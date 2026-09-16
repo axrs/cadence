@@ -6,7 +6,11 @@ environment:
   sdk: ^3.10.7
 
 # Add a package to this list when you create it.
-workspace: []
+workspace:
+  - packages/cadence
+  - packages/cadence_contract
+  - packages/cadence_shelf
+  - packages/cadence_test
 
 dev_dependencies:
   lints: ^6.0.0
