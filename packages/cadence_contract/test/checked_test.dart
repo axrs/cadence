@@ -1,0 +1,132 @@
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
+
+/// A text form of a result, so that tests can compare two results.
+String show<T>(Checked<T> checked) =>
+    checked.fold(pass: (value) => 'pass $value', fail: (issues) => 'fail ${issues.map((i) => i.code).join(',')}');
+
+Checked<int> fail(String code) => Fail(Issues.of(Issue(code)));
+
+void main() {
+  group('Pass', () {
+    const checked = Pass(2);
+
+    test('gives its value', () {
+      expect(checked.value, 2);
+      expect(checked.valueOrNull, 2);
+      expect(checked.valueOr(0), 2);
+      expect(checked.issuesOrNull, isNull);
+      expect(checked.isPass, isTrue);
+      expect(checked.isFail, isFalse);
+    });
+
+    test('fold calls pass', () {
+      expect(checked.fold(pass: (v) => 'pass $v', fail: (_) => 'fail'), 'pass 2');
+    });
+
+    test('map changes the value', () {
+      expect(show(checked.map((v) => v * 10)), 'pass 20');
+    });
+
+    test('andThen starts the next operation', () {
+      expect(show(checked.andThen((v) => Pass('$v!'))), 'pass 2!');
+      expect(show(checked.andThen((_) => fail('next'))), 'fail next');
+    });
+
+    test('a value of null is a correct value', () {
+      const nothing = Pass<int?>(null);
+      expect(nothing.isPass, isTrue);
+      expect(nothing.valueOr(5), isNull);
+    });
+  });
+
+  group('Fail', () {
+    final checked = fail('cadence.required');
+
+    test('gives its issues', () {
+      expect(checked.valueOrNull, isNull);
+      expect(checked.valueOr(7), 7);
+      expect(checked.issuesOrNull!.single.code, 'cadence.required');
+      expect(checked.isPass, isFalse);
+      expect(checked.isFail, isTrue);
+    });
+
+    test('fold calls fail', () {
+      expect(checked.fold(pass: (_) => 'pass', fail: (i) => 'fail ${i.length}'), 'fail 1');
+    });
+
+    test('map and andThen keep the issues and do not call the function', () {
+      var calls = 0;
+      expect(
+        show(
+          checked.map((v) {
+            calls++;
+            return v;
+          }),
+        ),
+        'fail cadence.required',
+      );
+      expect(
+        show(
+          checked.andThen((v) {
+            calls++;
+            return Pass(v);
+          }),
+        ),
+        'fail cadence.required',
+      );
+      expect(calls, 0);
+    });
+  });
+
+  test('Checked.ok is a Pass without a value', () {
+    expect(Checked.ok, isA<Pass<void>>());
+    expect(Checked.ok.isPass, isTrue);
+  });
+
+  test('a switch on Checked is exhaustive', () {
+    String describe(Checked<int> c) => switch (c) {
+      Pass(:final value) => 'value $value',
+      Fail(:final issues) => 'issues ${issues.length}',
+    };
+    expect(describe(const Pass(1)), 'value 1');
+    expect(describe(fail('x')), 'issues 1');
+  });
+
+  group('Issues', () {
+    test('has the first issue and the other issues, in order', () {
+      final issues = Issues.of(const Issue('a'), [const Issue('b'), const Issue('c')]);
+      expect(issues.map((i) => i.code), ['a', 'b', 'c']);
+    });
+  });
+
+  group('the laws of andThen', () {
+    Checked<int> half(int v) => v.isEven ? Pass(v ~/ 2) : fail('odd');
+    Checked<int> minusOne(int v) => v > 0 ? Pass(v - 1) : fail('zero');
+    final samples = <Checked<int>>[const Pass(0), const Pass(1), const Pass(4), const Pass(6), fail('start')];
+
+    test('left identity: Pass(a).andThen(f) is f(a)', () {
+      for (final a in [0, 1, 4, 6]) {
+        expect(show(Pass(a).andThen(half)), show(half(a)));
+      }
+    });
+
+    test('right identity: m.andThen(Pass.new) is m', () {
+      for (final m in samples) {
+        expect(show(m.andThen(Pass.new)), show(m));
+      }
+    });
+
+    test('associativity: m.andThen(f).andThen(g) is m.andThen((x) => f(x).andThen(g))', () {
+      for (final m in samples) {
+        expect(show(m.andThen(half).andThen(minusOne)), show(m.andThen((x) => half(x).andThen(minusOne))));
+      }
+    });
+
+    test('map is andThen with Pass', () {
+      for (final m in samples) {
+        expect(show(m.map((v) => v + 1)), show(m.andThen((v) => Pass(v + 1))));
+      }
+    });
+  });
+}
