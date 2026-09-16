@@ -3,13 +3,19 @@ library;
 
 /// A problem that an operation found.
 ///
-/// This is a minimal form: an issue has only a [code].
+/// This is a minimal form: an issue has a [code], and an issue from an exception also has the [cause].
 final class Issue {
   /// Makes an issue with the code [code].
-  const Issue(this.code);
+  const Issue(this.code, {this.cause, this.stackTrace});
 
   /// The code of the issue, for example `cadence.required`.
   final String code;
+
+  /// The exception or error that caused the issue, or `null` if there is no exception.
+  final Object? cause;
+
+  /// The stack trace of the [cause], or `null` if there is no exception.
+  final StackTrace? stackTrace;
 
   @override
   String toString() => 'Issue($code)';

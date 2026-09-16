@@ -1,6 +1,8 @@
 /// The result of an operation that can fail.
 library;
 
+import 'dart:async';
+
 import 'issues.dart';
 
 /// The result of an operation that can fail.
@@ -23,6 +25,33 @@ sealed class Checked<T> {
   /// Use it for a check that has no value, for example a gate or a rule: `=> Checked.ok`.
   static const Checked<void> ok = Pass<void>(null);
 
+  /// The code of the issue for an unexpected exception.
+  static const unexpectedCode = 'cadence.unexpected';
+
+  /// Calls [body] and changes an exception into a [Fail].
+  ///
+  /// Use it at the edge, where code from other packages can throw. The [Fail] has one issue with the code
+  /// [unexpectedCode], the exception and its stack trace.
+  static Checked<T> guard<T>(T Function() body) {
+    try {
+      return Pass(body());
+    } on Object catch (error, stackTrace) {
+      return Fail(Issues.of(Issue(unexpectedCode, cause: error, stackTrace: stackTrace)));
+    }
+  }
+
+  /// Calls the asynchronous [body] and changes an exception into a [Fail].
+  ///
+  /// [body] can throw before it returns a future, or the future can complete with an error. Both give a [Fail],
+  /// as for [guard].
+  static Future<Checked<T>> guardAsync<T>(Future<T> Function() body) async {
+    try {
+      return Pass(await body());
+    } on Object catch (error, stackTrace) {
+      return Fail(Issues.of(Issue(unexpectedCode, cause: error, stackTrace: stackTrace)));
+    }
+  }
+
   /// Calls [pass] with the value or [fail] with the issues.
   ///
   /// Returns the value that the called function returns.
@@ -37,6 +66,22 @@ sealed class Checked<T> {
   ///
   /// A [Fail] keeps its issues and does not call [f].
   Checked<R> andThen<R>(Checked<R> Function(T value) f);
+
+  /// Changes the issues of a [Fail] with [f].
+  ///
+  /// A [Pass] keeps its value and does not call [f].
+  Checked<T> mapIssues(Issues Function(Issues issues) f);
+
+  /// Starts the operation [f] with the issues of a [Fail].
+  ///
+  /// Use it to change an expected issue into a value. A [Pass] keeps its value and does not call [f].
+  ///
+  /// ```dart
+  /// final product = await found.recover((issues) => issues.first.code == 'cadence.not_found'
+  ///     ? Pass(Product.placeholder)
+  ///     : Fail(issues));
+  /// ```
+  Future<Checked<T>> recover(FutureOr<Checked<T>> Function(Issues issues) f);
 
   /// The value of a [Pass], or `null` for a [Fail].
   T? get valueOrNull;
@@ -77,6 +122,12 @@ final class Pass<T> extends Checked<T> {
   Checked<R> andThen<R>(Checked<R> Function(T value) f) => f(value);
 
   @override
+  Checked<T> mapIssues(Issues Function(Issues issues) f) => this;
+
+  @override
+  Future<Checked<T>> recover(FutureOr<Checked<T>> Function(Issues issues) f) async => this;
+
+  @override
   T? get valueOrNull => value;
 
   @override
@@ -102,6 +153,12 @@ final class Fail<T> extends Checked<T> {
 
   @override
   Checked<R> andThen<R>(Checked<R> Function(T value) f) => Fail(issues);
+
+  @override
+  Checked<T> mapIssues(Issues Function(Issues issues) f) => Fail(f(issues));
+
+  @override
+  Future<Checked<T>> recover(FutureOr<Checked<T>> Function(Issues issues) f) async => f(issues);
 
   @override
   T? get valueOrNull => null;
