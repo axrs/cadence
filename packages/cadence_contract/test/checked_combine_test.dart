@@ -1,8 +1,10 @@
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
+import 'support/test_issue.dart';
+
 Checked<int> fail(String code, [List<String> more = const []]) =>
-    Fail(Issues.of(Issue(code), [for (final c in more) Issue(c)]));
+    Fail(Issues.of(issue(code), [for (final c in more) issue(c)]));
 
 List<String> codes(Checked<Object?> checked) => checked.issuesOrNull!.map((i) => i.code).toList();
 
@@ -45,7 +47,7 @@ void main() {
     });
 
     test('mapIssues and recover', () async {
-      final mapped = await failLater('a').mapIssues((issues) => issues + Issues.of(const Issue('b')));
+      final mapped = await failLater('a').mapIssues((issues) => issues + Issues.of(issue('b')));
       expect(codes(mapped), ['a', 'b']);
       expect((await failLater('a').recover((_) => const Pass(9))).valueOrNull, 9);
     });
@@ -59,7 +61,7 @@ void main() {
 
   group('Issues +', () {
     test('keeps the order: these issues first, then the other issues', () {
-      final issues = Issues.of(const Issue('a'), [const Issue('b')]) + Issues.of(const Issue('c'));
+      final issues = Issues.of(issue('a'), [issue('b')]) + Issues.of(issue('c'));
       expect(issues.map((i) => i.code), ['a', 'b', 'c']);
     });
   });

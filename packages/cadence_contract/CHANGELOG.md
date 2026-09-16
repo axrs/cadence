@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add Issue with visibility, received, hints and params
 - feature: add IssueSource and JSON Pointer paths
 - feature: Future<Checked> extensions and combinators
 - feature: mapIssues and guard a checked class

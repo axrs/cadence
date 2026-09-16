@@ -1,11 +1,13 @@
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
+import 'support/test_issue.dart';
+
 /// A text form of a result, so that tests can compare two results.
 String show<T>(Checked<T> checked) =>
     checked.fold(pass: (value) => 'pass $value', fail: (issues) => 'fail ${issues.map((i) => i.code).join(',')}');
 
-Checked<int> fail(String code) => Fail(Issues.of(Issue(code)));
+Checked<int> fail(String code) => Fail(Issues.of(issue(code)));
 
 void main() {
   group('Pass', () {
@@ -95,7 +97,7 @@ void main() {
 
   group('Issues', () {
     test('has the first issue and the other issues, in order', () {
-      final issues = Issues.of(const Issue('a'), [const Issue('b'), const Issue('c')]);
+      final issues = Issues.of(issue('a'), [issue('b'), issue('c')]);
       expect(issues.map((i) => i.code), ['a', 'b', 'c']);
     });
   });

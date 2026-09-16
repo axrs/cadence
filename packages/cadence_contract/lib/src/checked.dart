@@ -3,6 +3,8 @@ library;
 
 import 'dart:async';
 
+import 'issue.dart';
+import 'issue_kind.dart';
 import 'issues.dart';
 
 /// The result of an operation that can fail.
@@ -25,18 +27,15 @@ sealed class Checked<T> {
   /// Use it for a check that has no value, for example a gate or a rule: `=> Checked.ok`.
   static const Checked<void> ok = Pass<void>(null);
 
-  /// The code of the issue for an unexpected exception.
-  static const unexpectedCode = 'cadence.unexpected';
-
   /// Calls [body] and changes an exception into a [Fail].
   ///
-  /// Use it at the edge, where code from other packages can throw. The [Fail] has one issue with the code
-  /// [unexpectedCode], the exception and its stack trace.
+  /// Use it at the edge, where code from other packages can throw. The [Fail] has one issue of the kind
+  /// [Unexpected], with the exception and its stack trace.
   static Checked<T> guard<T>(T Function() body) {
     try {
       return Pass(body());
     } on Object catch (error, stackTrace) {
-      return Fail(Issues.of(Issue(unexpectedCode, cause: error, stackTrace: stackTrace)));
+      return Fail(Issues.of(Issue(Unexpected(error, stackTrace))));
     }
   }
 
@@ -48,7 +47,7 @@ sealed class Checked<T> {
     try {
       return Pass(await body());
     } on Object catch (error, stackTrace) {
-      return Fail(Issues.of(Issue(unexpectedCode, cause: error, stackTrace: stackTrace)));
+      return Fail(Issues.of(Issue(Unexpected(error, stackTrace))));
     }
   }
 

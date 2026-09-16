@@ -1,12 +1,14 @@
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
-Checked<int> fail(String code) => Fail(Issues.of(Issue(code)));
+import 'support/test_issue.dart';
+
+Checked<int> fail(String code) => Fail(Issues.of(issue(code)));
 
 void main() {
   group('mapIssues', () {
     test('changes the issues of a Fail', () {
-      final changed = fail('a').mapIssues((issues) => Issues.of(const Issue('b'), issues));
+      final changed = fail('a').mapIssues((issues) => Issues.of(issue('b'), issues));
       expect(changed.issuesOrNull!.map((i) => i.code), ['b', 'a']);
     });
 
@@ -59,21 +61,21 @@ void main() {
       final error = StateError('broken');
       final checked = Checked.guard<int>(() => throw error);
 
-      final issue = checked.issuesOrNull!.single;
-      expect(issue.code, Checked.unexpectedCode);
-      expect(issue.cause, same(error));
-      expect(issue.stackTrace, isNotNull);
+      final found = checked.issuesOrNull!.single;
+      expect(found.code, Unexpected.info.code);
+      expect((found.kind as Unexpected).error, same(error));
+      expect((found.kind as Unexpected).stackTrace, isNotNull);
     });
 
     test('changes an Error into a Fail too', () {
       final checked = Checked.guard<int>(() => <int>[].first);
-      expect(checked.issuesOrNull!.single.cause, isA<StateError>());
+      expect(causeOf(checked), isA<StateError>());
     });
 
     test('changes a thrown value that is not an exception into a Fail', () {
       // ignore: only_throw_errors
       final checked = Checked.guard<int>(() => throw 'text');
-      expect(checked.issuesOrNull!.single.cause, 'text');
+      expect(causeOf(checked), 'text');
     });
   });
 
@@ -84,13 +86,13 @@ void main() {
 
     test('changes a future that completes with an error into a Fail', () async {
       final checked = await Checked.guardAsync<int>(() => Future.error(const FormatException('bad')));
-      expect(checked.issuesOrNull!.single.cause, isA<FormatException>());
-      expect(checked.issuesOrNull!.single.code, Checked.unexpectedCode);
+      expect(causeOf(checked), isA<FormatException>());
+      expect(checked.issuesOrNull!.single.code, Unexpected.info.code);
     });
 
     test('changes an exception before the future into a Fail', () async {
       final checked = await Checked.guardAsync<int>(() => throw ArgumentError('early'));
-      expect(checked.issuesOrNull!.single.cause, isA<ArgumentError>());
+      expect(causeOf(checked), isA<ArgumentError>());
     });
 
     test('changes an error after an await into a Fail', () async {
@@ -98,7 +100,7 @@ void main() {
         await Future<void>.delayed(Duration.zero);
         throw StateError('late');
       });
-      expect(checked.issuesOrNull!.single.cause, isA<StateError>());
+      expect(causeOf(checked), isA<StateError>());
     });
   });
 }
