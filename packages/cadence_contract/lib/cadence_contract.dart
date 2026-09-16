@@ -2,4 +2,5 @@
 library;
 
 export 'src/checked.dart';
+export 'src/issue_path.dart';
 export 'src/issues.dart';
