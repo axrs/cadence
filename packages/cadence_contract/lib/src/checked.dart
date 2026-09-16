@@ -52,6 +52,37 @@ sealed class Checked<T> {
     }
   }
 
+  /// Combines two results into one result with both values.
+  ///
+  /// If one or both results are a [Fail], the result is a [Fail] with all of their issues: the issues of [a] first.
+  static Checked<(A, B)> both<A, B>(Checked<A> a, Checked<B> b) => switch ((a, b)) {
+    (Pass(value: final x), Pass(value: final y)) => Pass((x, y)),
+    _ => Fail(_issuesOf([a, b])),
+  };
+
+  /// Combines results into one result with all values, in the same order.
+  ///
+  /// The function reads all [items]. If one or more items are a [Fail], the result is a [Fail] with all of their
+  /// issues, in the order of the items. If there are no items, the result is a [Pass] with an empty list.
+  static Checked<List<T>> all<T>(Iterable<Checked<T>> items) {
+    final list = items.toList();
+    if (list.any((item) => item.isFail)) return Fail(_issuesOf(list));
+    return Pass([for (final item in list) (item as Pass<T>).value]);
+  }
+
+  /// Combines checks that have no useful value, for example gates or rules.
+  ///
+  /// The function reads all [checks]. If one or more checks are a [Fail], the result is a [Fail] with all of their
+  /// issues. Otherwise the result is [ok]. Use [all] if you need the values.
+  static Checked<void> every(Iterable<Checked<Object?>> checks) {
+    final list = checks.toList();
+    return list.any((check) => check.isFail) ? Fail(_issuesOf(list)) : ok;
+  }
+
+  /// Returns the issues of all failed results in [items], in order. There must be one failed result or more.
+  static Issues _issuesOf(List<Checked<Object?>> items) =>
+      items.whereType<Fail<Object?>>().map((f) => f.issues).reduce((a, b) => a + b);
+
   /// Calls [pass] with the value or [fail] with the issues.
   ///
   /// Returns the value that the called function returns.
@@ -66,6 +97,11 @@ sealed class Checked<T> {
   ///
   /// A [Fail] keeps its issues and does not call [f].
   Checked<R> andThen<R>(Checked<R> Function(T value) f);
+
+  /// Starts the next operation [f] with the value of a [Pass].
+  ///
+  /// [f] can be asynchronous. A [Fail] keeps its issues and does not call [f]. Use [andThen] if [f] is synchronous.
+  Future<Checked<R>> flatMap<R>(FutureOr<Checked<R>> Function(T value) f);
 
   /// Changes the issues of a [Fail] with [f].
   ///
@@ -122,6 +158,9 @@ final class Pass<T> extends Checked<T> {
   Checked<R> andThen<R>(Checked<R> Function(T value) f) => f(value);
 
   @override
+  Future<Checked<R>> flatMap<R>(FutureOr<Checked<R>> Function(T value) f) async => f(value);
+
+  @override
   Checked<T> mapIssues(Issues Function(Issues issues) f) => this;
 
   @override
@@ -155,6 +194,9 @@ final class Fail<T> extends Checked<T> {
   Checked<R> andThen<R>(Checked<R> Function(T value) f) => Fail(issues);
 
   @override
+  Future<Checked<R>> flatMap<R>(FutureOr<Checked<R>> Function(T value) f) async => Fail(issues);
+
+  @override
   Checked<T> mapIssues(Issues Function(Issues issues) f) => Fail(f(issues));
 
   @override
@@ -168,4 +210,53 @@ final class Fail<T> extends Checked<T> {
 
   @override
   String toString() => 'Fail($issues)';
+}
+
+/// The [Checked] operations on a future result.
+///
+/// These methods remove the inner `await` from a chain. Each method waits for the result and then does the same
+/// operation as the [Checked] method.
+///
+/// ```dart
+/// final product = await store
+///     .findById(id)
+///     .andThen((row) => row == null ? notFound : Pass(row))
+///     .map(toOutgoing);
+/// ```
+extension FutureChecked<T> on Future<Checked<T>> {
+  /// Waits for the result and changes the value of a [Pass] with [f].
+  ///
+  /// See [Checked.map].
+  Future<Checked<R>> map<R>(R Function(T value) f) async => (await this).map(f);
+
+  /// Waits for the result and starts the synchronous operation [f].
+  ///
+  /// See [Checked.andThen].
+  Future<Checked<R>> andThen<R>(Checked<R> Function(T value) f) async => (await this).andThen(f);
+
+  /// Waits for the result and starts the operation [f].
+  ///
+  /// See [Checked.flatMap].
+  Future<Checked<R>> flatMap<R>(FutureOr<Checked<R>> Function(T value) f) async => (await this).flatMap(f);
+
+  /// Waits for the result and changes the issues of a [Fail] with [f].
+  ///
+  /// See [Checked.mapIssues].
+  Future<Checked<T>> mapIssues(Issues Function(Issues issues) f) async => (await this).mapIssues(f);
+
+  /// Waits for the result and starts the operation [f] with the issues.
+  ///
+  /// See [Checked.recover].
+  Future<Checked<T>> recover(FutureOr<Checked<T>> Function(Issues issues) f) async => (await this).recover(f);
+
+  /// Waits for the result and gives the value of a [Pass], or [fallback] for a [Fail].
+  ///
+  /// See [Checked.valueOr].
+  Future<T> valueOr(T fallback) async => (await this).valueOr(fallback);
+
+  /// Waits for the result and calls [pass] or [fail].
+  ///
+  /// See [Checked.fold].
+  Future<R> fold<R>({required R Function(T value) pass, required R Function(Issues issues) fail}) async =>
+      (await this).fold(pass: pass, fail: fail);
 }
