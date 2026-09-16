@@ -1,0 +1,8 @@
+name: shop_service
+description: The internal models, stores and handlers of the example shop service.
+publish_to: none
+
+environment:
+  sdk: ^3.10.7
+
+resolution: workspace

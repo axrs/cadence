@@ -11,6 +11,8 @@ workspace:
   - packages/cadence_contract
   - packages/cadence_shelf
   - packages/cadence_test
+  - examples/shop/shop_contracts
+  - examples/shop/shop_service
 
 dev_dependencies:
   lints: ^6.0.0
