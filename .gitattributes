@@ -1,0 +1,6 @@
+# Use LF line endings in all text files. Then `dart format` gives the same result on all operating systems.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary
+*.cbor binary

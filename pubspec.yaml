@@ -1,0 +1,12 @@
+name: cadence_workspace
+description: Workspace root for the cadence packages. Not published.
+publish_to: none
+
+environment:
+  sdk: ^3.10.7
+
+# Add a package to this list when you create it.
+workspace: []
+
+dev_dependencies:
+  lints: ^6.0.0

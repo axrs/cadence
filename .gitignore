@@ -1,0 +1,18 @@
+# Dart
+.dart_tool/
+build/
+coverage/
+doc/api/
+*.js.deps
+*.js.map
+
+# The packages use the lock file at the root. Do not keep a lock file in a package.
+packages/*/pubspec.lock
+examples/**/pubspec.lock
+
+# IDEs and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
