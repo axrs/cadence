@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add Data equality, debug form and withPath
 - feature: resolve response status from issues
 - feature: add non-empty Issues collection
 - feature: add the other internal issue kinds
