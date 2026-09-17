@@ -4,6 +4,7 @@ library;
 export 'src/checked.dart';
 export 'src/data.dart';
 export 'src/data_path.dart';
+export 'src/data_values.dart';
 export 'src/issue.dart';
 export 'src/issue_kind.dart';
 export 'src/issue_path.dart';

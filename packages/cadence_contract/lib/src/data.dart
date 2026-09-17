@@ -1,6 +1,8 @@
 /// The neutral value tree between the codecs and the schemas.
 library;
 
+import 'data_values.dart';
+
 /// The operations on Data, the neutral value tree.
 ///
 /// Data is a plain Dart value. A codec decodes bytes into Data, and a schema parses Data into a typed value. These
@@ -9,6 +11,7 @@ library;
 /// * `null`, a [bool], an [int], a [BigInt], a [double] and a [String].
 /// * A [List] of Data.
 /// * A [Map] with [String] keys and Data values.
+/// * A [DataTimestamp], a [DataBytes], a [DataDecimal] and, only in a request, a [DataFile].
 ///
 /// A number is equal to a number of a different type when the two values are equal. For example, `1`, `1.0` and
 /// `BigInt.one` are equal. The web platform cannot tell `1` from `1.0`, so Data does not tell them apart.
@@ -18,7 +21,15 @@ abstract final class Data {
 
   /// Whether [value] and all values in it are Data.
   static bool isData(Object? value) => switch (value) {
-    null || bool() || num() || BigInt() || String() => true,
+    null ||
+    bool() ||
+    num() ||
+    BigInt() ||
+    String() ||
+    DataTimestamp() ||
+    DataBytes() ||
+    DataDecimal() ||
+    DataFile() => true,
     List<Object?>() => value.every(isData),
     Map<String, Object?>() => value.values.every(isData),
     _ => false,
@@ -57,6 +68,7 @@ abstract final class Data {
     String() => '"${value.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"',
     bool() => '$value',
     num() || BigInt() => _debugNumber(value),
+    DataTimestamp() || DataBytes() || DataDecimal() || DataFile() => '$value',
     List<Object?>() => '[${value.map(debug).join(', ')}]',
     Map<String, Object?>() => '{${_sortedKeys(value).map((k) => '${debug(k)}: ${debug(value[k])}').join(', ')}}',
     _ => '<not data: ${value.runtimeType}>',
