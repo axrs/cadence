@@ -198,6 +198,12 @@ final class Issue {
   /// Use it to add the key or the index of a parent value.
   Issue prefixed(PathSegment segment) => _copy(source, _join(at.source, [segment, ...at.segments]));
 
+  /// Returns a copy of this issue at the path [at]. The old path is not kept.
+  ///
+  /// If [at] has a source root, the copy has that source. Otherwise the copy keeps the source of this issue. Use it
+  /// to put an issue without a pointer at a field, for example a `SkuTaken` from a store at `IssuePath.body / 'sku'`.
+  Issue rehome(IssuePath at) => _copy(at.source ?? source, at);
+
   Issue _copy(IssueSource source, IssuePath at) =>
       Issue(kind, source: source, at: at, severity: severity, received: received, hint: hint, causes: causes);
 

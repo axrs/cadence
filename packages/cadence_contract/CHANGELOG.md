@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add non-empty Issues collection
 - feature: add the other internal issue kinds
 - feature: add HTTP and system issue kinds
 - feature: add input validation issue kinds
