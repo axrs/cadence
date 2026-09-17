@@ -8,3 +8,5 @@ export 'src/http/raw_request.dart';
 export 'src/http/raw_response.dart';
 export 'src/http/request_body.dart';
 export 'src/http/status_class.dart';
+export 'src/trace/decision_trace.dart';
+export 'src/trace/node.dart';

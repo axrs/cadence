@@ -1,0 +1,209 @@
+/// The record of the path of one request through the decision diagram.
+library;
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import 'node.dart';
+
+/// One step of a [DecisionTrace].
+sealed class TraceStep {
+  const TraceStep(this.at);
+
+  /// The time since the start of the request.
+  final Duration at;
+
+  /// The step as Data. Every step has `type` and `at` (in microseconds).
+  Map<String, Object?> toData();
+}
+
+/// The engine visited a [node], and the node gave an [answer].
+final class NodeVisited extends TraceStep {
+  /// Makes the step.
+  const NodeVisited(super.at, this.node, this.answer, {this.took = Duration.zero, this.issues});
+
+  /// The node.
+  final Node node;
+
+  /// The answer of the node.
+  final Answer answer;
+
+  /// The time that the node used.
+  final Duration took;
+
+  /// The issues of the node, or `null` if it has none.
+  final Issues? issues;
+
+  @override
+  Map<String, Object?> toData() => {
+    'type': 'node',
+    'at': at.inMicroseconds,
+    'node': node.wireName,
+    'phase': node.phase.name,
+    'answer': answer.name,
+    'took': took.inMicroseconds,
+    if (issues case final issues?) 'issues': [for (final issue in issues) Problem.issueToData(issue)],
+  };
+}
+
+/// The code recorded a note, for example with `ctx.note`.
+final class NoteRecorded extends TraceStep {
+  /// Makes the step.
+  const NoteRecorded(super.at, this.key, this.value);
+
+  /// The name of the note.
+  final String key;
+
+  /// The value of the note.
+  final Object? value;
+
+  @override
+  Map<String, Object?> toData() => {
+    'type': 'note',
+    'at': at.inMicroseconds,
+    'key': key,
+    'value': Data.isData(value) ? value : Data.debug(value),
+  };
+}
+
+/// The record of the path of one request through the decision diagram.
+///
+/// The trace explains the status: [terminalNode] is the node that decided it, and [steps] are all steps in order.
+final class DecisionTrace {
+  /// Makes a trace. Use a [TraceRecorder] to make one during a request.
+  DecisionTrace({
+    required this.requestId,
+    required this.startedAt,
+    required this.duration,
+    required this.status,
+    required this.terminalNode,
+    required List<TraceStep> steps,
+    this.traceId,
+    this.endpoint,
+    this.routeTemplate,
+    this.droppedSteps = 0,
+  }) : steps = List.unmodifiable(steps);
+
+  /// The id of the request.
+  final String requestId;
+
+  /// The W3C or X-Ray trace id, or `null`.
+  final String? traceId;
+
+  /// The time when the request started.
+  final DateTime startedAt;
+
+  /// The time that the request used.
+  final Duration duration;
+
+  /// The name of the endpoint, or `null` if no route matched.
+  final String? endpoint;
+
+  /// The template of the route, for example `/products/{productId}`. It is never the path of the request.
+  final String? routeTemplate;
+
+  /// The status of the response.
+  final int status;
+
+  /// The node that decided the status.
+  final Node terminalNode;
+
+  /// The steps, in order. This list cannot be changed.
+  final List<TraceStep> steps;
+
+  /// The number of steps that the trace did not keep, because of the limit of steps.
+  final int droppedSteps;
+
+  /// Whether the trace did not keep all steps.
+  bool get truncated => droppedSteps > 0;
+
+  /// The trace as Data, for the explorer, the CLI and the logs. Durations are in microseconds.
+  Map<String, Object?> toData() => {
+    'requestId': requestId,
+    'traceId': ?traceId,
+    'startedAt': DataTimestamp(startedAt),
+    'duration': duration.inMicroseconds,
+    'endpoint': ?endpoint,
+    'routeTemplate': ?routeTemplate,
+    'status': status,
+    'terminalNode': terminalNode.wireName,
+    'steps': [for (final step in steps) step.toData()],
+    if (truncated) 'droppedSteps': droppedSteps,
+  };
+}
+
+/// Records the steps of one request, and then makes the [DecisionTrace].
+///
+/// Recording only adds a step to a list. It does no I/O and no formatting. The recorder keeps a maximum of
+/// [maxSteps] steps and counts the other steps.
+final class TraceRecorder {
+  /// Makes a recorder for the request [requestId].
+  ///
+  /// [clock] gives the time since the start of the request. The default is a new [Stopwatch]. Give a different
+  /// clock in tests.
+  TraceRecorder({
+    required this.requestId,
+    this.traceId,
+    this.maxSteps = 500,
+    DateTime? startedAt,
+    Duration Function()? clock,
+  }) : startedAt = startedAt ?? DateTime.now().toUtc(),
+       _clock = clock ?? (Stopwatch()..start()).elapsedFunction;
+
+  /// The id of the request.
+  final String requestId;
+
+  /// The trace id, or `null`.
+  final String? traceId;
+
+  /// The maximum number of steps to keep.
+  final int maxSteps;
+
+  /// The time when the request started.
+  final DateTime startedAt;
+
+  final Duration Function() _clock;
+  final List<TraceStep> _steps = [];
+  var _dropped = 0;
+
+  /// The time since the start of the request.
+  Duration get elapsed => _clock();
+
+  /// Records that the engine visited [node], and the [answer] of the node.
+  void visit(Node node, Answer answer, {Duration took = Duration.zero, Issues? issues}) =>
+      _add(NodeVisited(_clock(), node, answer, took: took, issues: issues));
+
+  /// Records a note with the name [key] and the [value].
+  void note(String key, Object? value) => _add(NoteRecorded(_clock(), key, value));
+
+  void _add(TraceStep step) {
+    if (_steps.length < maxSteps) {
+      _steps.add(step);
+    } else {
+      _dropped++;
+    }
+  }
+
+  /// Makes the trace of the request, which ended with the [status] that [terminalNode] decided.
+  DecisionTrace finish({
+    required int status,
+    required Node terminalNode,
+    String? endpoint,
+    String? routeTemplate,
+  }) => DecisionTrace(
+    requestId: requestId,
+    traceId: traceId,
+    startedAt: startedAt,
+    duration: _clock(),
+    endpoint: endpoint,
+    routeTemplate: routeTemplate,
+    status: status,
+    terminalNode: terminalNode,
+    steps: _steps,
+    droppedSteps: _dropped,
+  );
+}
+
+extension on Stopwatch {
+  Duration Function() get elapsedFunction =>
+      () => elapsed;
+}
