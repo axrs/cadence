@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add Schema with collecting parse and describe
 - feature: add timestamp, bytes, decimal and DataFile to Data
 - feature: add Data equality, debug form and withPath
 - feature: resolve response status from issues
