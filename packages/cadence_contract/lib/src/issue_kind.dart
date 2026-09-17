@@ -4,7 +4,9 @@ library;
 import 'checked.dart';
 import 'issue_path.dart';
 
+part 'kinds/http_kinds.dart';
 part 'kinds/input_kinds.dart';
+part 'kinds/system_kinds.dart';
 
 /// Whether the client can see an issue.
 enum Visibility {

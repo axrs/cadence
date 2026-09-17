@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add HTTP and system issue kinds
 - feature: add input validation issue kinds
 - feature: add Issue with visibility, received, hints and params
 - feature: add IssueSource and JSON Pointer paths

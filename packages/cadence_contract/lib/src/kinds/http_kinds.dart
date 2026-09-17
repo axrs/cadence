@@ -1,0 +1,217 @@
+part of '../issue_kind.dart';
+
+/// A body that the codec cannot decode, for example JSON with a syntax error.
+final class Malformed extends IssueKind {
+  /// Makes the kind for the media [format], for example `json`. [offset] is the position of the error, if known.
+  const Malformed(this.format, [this.offset]);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<Malformed>('cadence.malformed', status: 400);
+
+  /// The media format, for example `json` or `cbor`.
+  final String format;
+
+  /// The position of the error in the body, or `null` if it is not known.
+  final int? offset;
+
+  @override
+  IssueInfo<Malformed> get descriptor => info;
+
+  @override
+  IssueSource get defaultSource => IssueSource.body;
+
+  @override
+  Map<String, Object?> get params => {'format': format, 'offset': ?offset};
+}
+
+/// A body that is larger than the [limit].
+final class PayloadTooLarge extends IssueKind {
+  /// Makes the kind for the limit [limit] in bytes.
+  const PayloadTooLarge(this.limit);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<PayloadTooLarge>('cadence.payload_too_large', status: 413);
+
+  /// The maximum number of bytes in the body.
+  final int limit;
+
+  @override
+  IssueInfo<PayloadTooLarge> get descriptor => info;
+
+  @override
+  IssueSource get defaultSource => IssueSource.body;
+
+  @override
+  Map<String, Object?> get params => {'limit': limit};
+}
+
+/// A body with a media type that the endpoint does not accept.
+final class UnsupportedMediaType extends IssueKind {
+  /// Makes the kind for the media type [received] and the media types that the endpoint accepts.
+  const UnsupportedMediaType(this.received, this.supported);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<UnsupportedMediaType>('cadence.unsupported_media_type', status: 415);
+
+  /// The `Content-Type` of the request, or `null` if the request has no `Content-Type`.
+  final String? received;
+
+  /// The media types that the endpoint accepts.
+  final List<String> supported;
+
+  @override
+  IssueInfo<UnsupportedMediaType> get descriptor => info;
+
+  @override
+  IssueSource get defaultSource => IssueSource.header;
+
+  @override
+  Map<String, Object?> get params => {'received': ?received, 'supported': supported};
+}
+
+/// A request that accepts no media type that the endpoint can give.
+final class NotAcceptable extends IssueKind {
+  /// Makes the kind for the `Accept` header [accept] and the media types that the endpoint can give.
+  const NotAcceptable(this.accept, this.available);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<NotAcceptable>('cadence.not_acceptable', status: 406);
+
+  /// The `Accept` header of the request.
+  final String accept;
+
+  /// The media types that the endpoint can give.
+  final List<String> available;
+
+  @override
+  IssueInfo<NotAcceptable> get descriptor => info;
+
+  @override
+  IssueSource get defaultSource => IssueSource.header;
+
+  @override
+  Map<String, Object?> get params => {'accept': accept, 'available': available};
+}
+
+/// The base of the kinds for the authentication and the permissions of the caller. The source is auth.
+sealed class _AccessKind extends IssueKind {
+  const _AccessKind();
+
+  @override
+  IssueSource get defaultSource => IssueSource.auth;
+}
+
+/// A request without the credentials that the endpoint needs.
+final class AuthenticationRequired extends _AccessKind {
+  /// Makes the kind. [scheme] is the authentication scheme that the endpoint needs, for example `Bearer`.
+  const AuthenticationRequired({this.scheme});
+
+  /// The public description of this kind.
+  static const info = IssueInfo<AuthenticationRequired>('cadence.authentication_required', status: 401);
+
+  /// The authentication scheme, or `null` if it is not known.
+  final String? scheme;
+
+  @override
+  IssueInfo<AuthenticationRequired> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => {'scheme': ?scheme};
+}
+
+/// A request with credentials that are not correct, for example a token that has expired.
+final class AuthenticationInvalid extends _AccessKind {
+  /// Makes the kind for the [reason].
+  const AuthenticationInvalid(this.reason);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<AuthenticationInvalid>('cadence.authentication_invalid', status: 401);
+
+  /// Why the credentials are not correct, for example `expired` or `signature`. Only the logs show it.
+  final String reason;
+
+  @override
+  IssueInfo<AuthenticationInvalid> get descriptor => info;
+
+  /// Always empty. The [reason] is not in the params, because it helps an attacker.
+  @override
+  Map<String, Object?> get params => const {};
+}
+
+/// The credentials are correct, but the app does not know the identity that they name.
+final class IdentityUnresolvable extends _AccessKind {
+  /// Makes the kind.
+  const IdentityUnresolvable();
+
+  /// The public description of this kind.
+  static const info = IssueInfo<IdentityUnresolvable>('cadence.identity_unresolvable', status: 403);
+
+  @override
+  IssueInfo<IdentityUnresolvable> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => const {};
+}
+
+/// The credentials do not have all the scopes that the endpoint needs.
+final class InsufficientScope extends _AccessKind {
+  /// Makes the kind for the scopes [required] and the scopes [granted].
+  const InsufficientScope(this.required, this.granted);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<InsufficientScope>('cadence.insufficient_scope', status: 403);
+
+  /// The scopes that the endpoint needs.
+  final List<String> required;
+
+  /// The scopes that the credentials have.
+  final List<String> granted;
+
+  @override
+  IssueInfo<InsufficientScope> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => {'required': required, 'granted': granted};
+}
+
+/// The caller does not have the permission for the operation.
+final class Forbidden extends _AccessKind {
+  /// Makes the kind. [permission] is the permission that the caller does not have, and [reason] tells why.
+  const Forbidden({this.permission, this.reason});
+
+  /// The public description of this kind.
+  static const info = IssueInfo<Forbidden>('cadence.forbidden', status: 403);
+
+  /// The permission that the caller does not have, for example `refunds.create`.
+  final String? permission;
+
+  /// The reason, for example `membership_suspended`.
+  final String? reason;
+
+  @override
+  IssueInfo<Forbidden> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => {'permission': ?permission, 'reason': ?reason};
+}
+
+/// The plan of the caller does not include the feature.
+final class PaymentRequired extends _AccessKind {
+  /// Makes the kind. [feature] is the feature that the caller wants, and [plan] is a plan that includes it.
+  const PaymentRequired({this.feature, this.plan});
+
+  /// The public description of this kind.
+  static const info = IssueInfo<PaymentRequired>('cadence.payment_required', status: 402);
+
+  /// The feature that the caller wants, for example `refunds_api`.
+  final String? feature;
+
+  /// A plan that includes the feature.
+  final String? plan;
+
+  @override
+  IssueInfo<PaymentRequired> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => {'feature': ?feature, 'plan': ?plan};
+}
