@@ -3,4 +3,6 @@ library;
 
 export 'src/http/headers.dart';
 export 'src/http/http_method.dart';
+export 'src/http/raw_request.dart';
+export 'src/http/request_body.dart';
 export 'src/http/status_class.dart';

@@ -9,5 +9,8 @@ environment:
 
 resolution: workspace
 
+dependencies:
+  cadence_contract: ^0.1.0-dev
+
 dev_dependencies:
   test: ^1.31.1
