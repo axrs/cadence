@@ -111,8 +111,8 @@ final class Format {
   /// Whether the app gives this format. If `false`, the format is built in.
   final bool isPattern;
 
-  /// The params of the format: `format`, and the `pattern` name for a format of the app.
-  Map<String, Object?> get params => isPattern ? {'format': 'pattern', 'pattern': name} : {'format': name};
+  /// The params of the format: `format`, and the `name` of a format of the app.
+  Map<String, Object?> get params => isPattern ? {'format': 'pattern', 'name': name} : {'format': name};
 
   @override
   bool operator ==(Object other) => other is Format && other.name == name && other.isPattern == isPattern;

@@ -22,7 +22,7 @@ void main() {
     const InvalidFormat(Format.email): ('cadence.invalid_format', {'format': 'email'}),
     const InvalidFormat(Format.pattern('product id')): (
       'cadence.invalid_format',
-      {'format': 'pattern', 'pattern': 'product id'},
+      {'format': 'pattern', 'name': 'product id'},
     ),
     const NotOneOf(['card', 'invoice']): (
       'cadence.not_one_of',

@@ -1,0 +1,41 @@
+{
+  "type": "about:blank",
+  "status": 400,
+  "requestId": "req_1",
+  "issues": [
+    {
+      "code": "cadence.too_small",
+      "source": "body",
+      "pointer": "/body/name",
+      "params": {
+        "measure": "length",
+        "limit": 1,
+        "inclusive": true
+      },
+      "received": ""
+    },
+    {
+      "code": "cadence.unknown_field",
+      "source": "body",
+      "pointer": "/body/nmae",
+      "params": {
+        "name": "nmae"
+      },
+      "hint": {
+        "didYouMean": "name"
+      }
+    },
+    {
+      "code": "cadence.invalid_format",
+      "source": "path",
+      "pointer": "/path/productId",
+      "params": {
+        "format": "pattern",
+        "name": "product_id"
+      },
+      "hint": {
+        "expected": "prd_01JEXAMPLE0000000000000000"
+      }
+    }
+  ]
+}

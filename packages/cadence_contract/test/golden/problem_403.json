@@ -1,0 +1,14 @@
+{
+  "type": "about:blank",
+  "status": 403,
+  "requestId": "req_2",
+  "issues": [
+    {
+      "code": "cadence.forbidden",
+      "source": "auth",
+      "params": {
+        "permission": "refunds.create"
+      }
+    }
+  ]
+}

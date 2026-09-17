@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: render issues as RFC 9457 problem data
 - feature: add Schema with collecting parse and describe
 - feature: add timestamp, bytes, decimal and DataFile to Data
 - feature: add Data equality, debug form and withPath

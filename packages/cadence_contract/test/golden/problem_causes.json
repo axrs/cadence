@@ -1,0 +1,64 @@
+{
+  "type": "about:blank",
+  "title": "The request is invalid",
+  "status": 400,
+  "issues": [
+    {
+      "code": "cadence.no_variant_matched",
+      "source": "body",
+      "pointer": "/body/payment",
+      "causes": [
+        {
+          "code": "cadence.required",
+          "source": "body",
+          "pointer": "/body/payment/card"
+        },
+        {
+          "code": "cadence.required",
+          "source": "body",
+          "pointer": "/body/payment/iban"
+        }
+      ]
+    },
+    {
+      "code": "cadence.not_one_of",
+      "source": "query",
+      "pointer": "/query/sort",
+      "params": {
+        "allowed": [
+          "a",
+          "b"
+        ]
+      },
+      "hint": {
+        "allowedValues": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "code": "cadence.inconsistent",
+      "source": "body",
+      "pointer": "/body",
+      "params": {
+        "fields": [
+          "startsAt",
+          "endsAt"
+        ],
+        "rule": "endsAfterStart"
+      },
+      "hint": {
+        "because": "ends first"
+      }
+    },
+    {
+      "code": "cadence.unavailable",
+      "source": "internal",
+      "hint": {
+        "retryAfter": 30
+      },
+      "severity": "warning"
+    }
+  ]
+}

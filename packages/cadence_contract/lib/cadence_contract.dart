@@ -9,4 +9,5 @@ export 'src/issue.dart';
 export 'src/issue_kind.dart';
 export 'src/issue_path.dart';
 export 'src/issues.dart';
+export 'src/problem.dart';
 export 'src/schema.dart';

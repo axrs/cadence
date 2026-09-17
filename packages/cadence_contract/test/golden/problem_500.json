@@ -1,0 +1,11 @@
+{
+  "type": "about:blank",
+  "status": 500,
+  "requestId": "req_3",
+  "issues": [
+    {
+      "code": "cadence.internal",
+      "source": "internal"
+    }
+  ]
+}
