@@ -6,6 +6,7 @@ import 'issue_path.dart';
 
 part 'kinds/http_kinds.dart';
 part 'kinds/input_kinds.dart';
+part 'kinds/internal_kinds.dart';
 part 'kinds/system_kinds.dart';
 
 /// Whether the client can see an issue.
@@ -107,35 +108,4 @@ abstract base class DomainIssue extends IssueKind {
   /// The default source of a domain kind is [IssueSource.resource]. Override it if a different source applies.
   @override
   IssueSource get defaultSource => IssueSource.resource;
-}
-
-/// An exception that the code did not expect. The safety net and `Checked.guard` make this kind.
-///
-/// This kind is [Visibility.internal]. The client sees only a generic 500. The logs show the [error] and the
-/// [stackTrace].
-final class Unexpected extends IssueKind {
-  /// Makes the kind for the exception [error] with its [stackTrace].
-  const Unexpected(this.error, [this.stackTrace]);
-
-  /// The public description of this kind. A client cannot make this kind again from its params.
-  static const info = IssueInfo<Unexpected>('cadence.unexpected', status: 500);
-
-  /// The exception or error that the code threw.
-  final Object error;
-
-  /// The stack trace of the [error], or `null` if it is not known.
-  final StackTrace? stackTrace;
-
-  @override
-  IssueInfo<Unexpected> get descriptor => Unexpected.info;
-
-  @override
-  IssueSource get defaultSource => IssueSource.internal;
-
-  @override
-  Visibility get visibility => Visibility.internal;
-
-  /// Always empty. Do not put the error in the params, because it can contain secrets.
-  @override
-  Map<String, Object?> get params => const {};
 }

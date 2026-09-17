@@ -149,6 +149,10 @@ void main() {
       UpstreamTimedOut.info,
       DeadlineExceeded.info,
       Unavailable.info,
+      ContractViolation.info,
+      WorkClosed.info,
+      WorkMismatch.info,
+      UnregisteredEffect.info,
     ];
     expect(infos.map((i) => i.code).toSet(), hasLength(infos.length));
   });
