@@ -65,6 +65,101 @@ final class Issues extends Iterable<Issue> {
   /// The issues with the JSON Pointer [pointer], for example `/body/sku`.
   Iterable<Issue> at(String pointer) => _items.where((issue) => issue.pointer == pointer);
 
+  /// The HTTP status of a response with these issues.
+  ///
+  /// The issue of the earliest node of the decision diagram decides the status. See [statusWith].
+  int get status => statusWith();
+
+  /// Returns the HTTP status of a response with these issues.
+  ///
+  /// The rules are:
+  ///
+  /// 1. If an issue is [Visibility.internal], the status is 500. If all internal issues come from an upstream
+  ///    system, the status is 502.
+  /// 2. Only the issues with [Severity.error] decide. If there is no error, all issues decide.
+  /// 3. The issue of the earliest node of the decision diagram wins. If two issues have the same node, the first
+  ///    issue wins.
+  ///
+  /// The input validation kinds give [validationStatus]. The default is 400.
+  int statusWith({int validationStatus = 400}) {
+    final internal = _items.where((issue) => issue.visibility == Visibility.internal).toList();
+    if (internal.isNotEmpty) {
+      return internal.every((issue) => issue.status == 502) ? 502 : 500;
+    }
+    final deciding = errors.isEmpty ? _items : errors.toList();
+    var winner = deciding.first;
+    for (final issue in deciding.skip(1)) {
+      if (_node(issue.kind) < _node(winner.kind)) winner = issue;
+    }
+    return _isValidation(winner.kind) ? validationStatus : winner.status;
+  }
+
+  /// These issues as the client can see them.
+  ///
+  /// If there is an internal issue, returns one issue of the kind [Internal] and nothing more. Otherwise returns
+  /// these issues.
+  Issues get public =>
+      _items.any((issue) => issue.visibility == Visibility.internal) ? Issues.single(const Internal()) : this;
+
+  /// The position of the node of the decision diagram that gives [kind]. A lower node is earlier.
+  ///
+  /// The order is `503`, `401`, `403` for the identity and the scopes, `413`, `415`, `400`, `428`, `403` and `404`
+  /// for the tenant, `402`, `406`, the idempotency kinds, `410`, `412`, `409`, and then `502` and `504`.
+  static int _node(IssueKind kind) => switch (kind) {
+    Unavailable() => 0,
+    AuthenticationRequired() || AuthenticationInvalid() => 2,
+    IdentityUnresolvable() || InsufficientScope() => 3,
+    PayloadTooLarge() => 4,
+    UnsupportedMediaType() => 5,
+    Malformed() => 6,
+    _ when _isValidation(kind) => 6,
+    PreconditionRequired() => 7,
+    Forbidden() || NotFound() => 8,
+    PaymentRequired() => 9,
+    NotAcceptable() => 10,
+    IdempotencyInProgress() || IdempotencyKeyReused() => 11,
+    Gone() => 13,
+    PreconditionFailed() => 14,
+    Conflict() => 15,
+    UpstreamFailed() || UpstreamTimedOut() || DeadlineExceeded() => 17,
+    DomainIssue(:final status) => _nodeOfStatus(status),
+    _ => 18,
+  };
+
+  /// The position for a kind of an app, from its [status].
+  static int _nodeOfStatus(int status) => switch (status) {
+    503 => 0,
+    401 => 2,
+    413 => 4,
+    415 => 5,
+    400 || 422 => 6,
+    428 => 7,
+    403 || 404 => 8,
+    402 => 9,
+    406 => 10,
+    410 => 13,
+    412 => 14,
+    409 => 15,
+    502 || 504 => 17,
+    _ => 16,
+  };
+
+  static bool _isValidation(IssueKind kind) => switch (kind) {
+    Required() ||
+    UnknownField() ||
+    TypeMismatch() ||
+    NullNotAllowed() ||
+    TooSmall() ||
+    TooLarge() ||
+    NotMultipleOf() ||
+    InvalidFormat() ||
+    NotOneOf() ||
+    NoVariantMatched() ||
+    DuplicateItem() ||
+    Inconsistent() => true,
+    _ => false,
+  };
+
   Issues _map(Issue Function(Issue issue) f) => Issues._(List.unmodifiable(_items.map(f)));
 
   @override

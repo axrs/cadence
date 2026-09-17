@@ -125,3 +125,25 @@ final class UnregisteredEffect extends _InternalKind {
   @override
   Map<String, Object?> get params => {'type': '$type'};
 }
+
+/// The public form of all internal issues of a response. The client sees this kind and nothing more.
+///
+/// `Issues.public` makes this kind. Do not make it in the code of an app.
+final class Internal extends IssueKind {
+  /// Makes the kind.
+  const Internal();
+
+  /// The public description of this kind.
+  static const info = IssueInfo<Internal>('cadence.internal', status: 500, fromParams: _fromParams);
+
+  static Checked<Internal> _fromParams(Map<String, Object?> params) => const Pass(Internal());
+
+  @override
+  IssueInfo<Internal> get descriptor => info;
+
+  @override
+  IssueSource get defaultSource => IssueSource.internal;
+
+  @override
+  Map<String, Object?> get params => const {};
+}

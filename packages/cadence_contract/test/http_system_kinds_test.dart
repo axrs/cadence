@@ -153,6 +153,7 @@ void main() {
       WorkClosed.info,
       WorkMismatch.info,
       UnregisteredEffect.info,
+      Internal.info,
     ];
     expect(infos.map((i) => i.code).toSet(), hasLength(infos.length));
   });
