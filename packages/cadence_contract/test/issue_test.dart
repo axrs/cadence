@@ -83,13 +83,14 @@ void main() {
       expect(Unexpected.info.fromParams, isNull);
     });
 
-    test('a switch on a kind needs a DomainIssue case', () {
+    test('a switch on a kind can tell the kinds of an app from the kinds of the framework', () {
       String group(IssueKind kind) => switch (kind) {
-        Unexpected() => 'framework',
         DomainIssue() => 'app',
+        _ => 'framework',
       };
       expect(group(const SkuTaken('A')), 'app');
       expect(group(const Unexpected(1)), 'framework');
+      expect(group(const Required()), 'framework');
     });
   });
 
