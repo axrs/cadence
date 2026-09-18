@@ -1,0 +1,153 @@
+/// The rule for a list.
+library;
+
+import 'dart:collection';
+
+import '../checked.dart';
+import '../data.dart';
+import '../issue.dart';
+import '../issue_kind.dart';
+import '../issue_path.dart';
+import '../schema.dart';
+import 'rule_support.dart';
+
+/// A rule for a list, whose items each obey [item].
+///
+/// The rule parses each item, also after an item with an issue. Each issue of an item has the index of the item at
+/// the start of its path, for example `/3/quantity`.
+///
+/// ```dart
+/// static const tags = Many(TextRule(maxLength: 20), maxItems: 10, unique: true, csv: true);
+/// ```
+final class Many<T> extends Schema<List<T>> {
+  /// Makes a rule for a list of items that obey [item].
+  ///
+  /// * [minItems] and [maxItems] are the limits of the number of items.
+  /// * If [unique] is `true`, two items must not have the same parsed value.
+  /// * If [uniqueBy] has a value, two items must not have the same value in the field [uniqueBy].
+  /// * If [csv] is `true`, a text from the path, the query, a header or a cookie is a list with a comma between the
+  ///   items.
+  const Many(
+    this.item, {
+    this.minItems,
+    this.maxItems,
+    this.unique = false,
+    this.uniqueBy,
+    this.csv = false,
+    this.description,
+  });
+
+  /// The rule of each item.
+  final Schema<T> item;
+
+  /// The minimum number of items, or `null` for no minimum.
+  final int? minItems;
+
+  /// The maximum number of items, or `null` for no maximum.
+  final int? maxItems;
+
+  /// Whether two items must not have the same parsed value. The rule compares the values as Data.
+  final bool unique;
+
+  /// The name of the field that two items must not have the same value in, or `null`.
+  ///
+  /// The rule compares the received values of the field. An item that is not an object, or that does not have the
+  /// field, is not compared.
+  final String? uniqueBy;
+
+  /// Whether a text under `Coercion.fromText` is a list with a comma between the items.
+  ///
+  /// An empty text is an empty list. Under the other coercions, a text is a `TypeMismatch`.
+  final bool csv;
+
+  /// A description for people, or `null`.
+  final String? description;
+
+  @override
+  Checked<List<T>> check(Object? data, ParseContext context) {
+    final List<Object?> elements;
+    switch (data) {
+      case final List<Object?> list:
+        elements = list;
+      case final String text when csv && context.coercion == Coercion.fromText:
+        elements = text.isEmpty ? const [] : text.split(',');
+      default:
+        return mismatch(DataType.array, data);
+    }
+
+    final issues = <Issue>[];
+    if (minItems case final min? when elements.length < min) {
+      issues.add(Issue(TooSmall(Bound(measure: Measure.items, limit: min))));
+    }
+    if (maxItems case final max? when elements.length > max) {
+      issues.add(Issue(TooLarge(Bound(measure: Measure.items, limit: max))));
+    }
+
+    final values = <T>[];
+    final firstOfValue = _indexMap();
+    final firstOfField = _indexMap();
+    for (final (index, element) in elements.indexed) {
+      final at = ItemIndex(index);
+      switch (item.parse(element, context: context)) {
+        case Pass(:final value):
+          values.add(value);
+          if (unique) _checkDuplicate(issues, firstOfValue, value, index, IssuePath([at]), element);
+        case Fail(issues: final itemIssues):
+          issues.addAll(itemIssues.prefixed(at));
+      }
+      if (uniqueBy case final field? when element is Map<String, Object?> && element.containsKey(field)) {
+        _checkDuplicate(
+          issues,
+          firstOfField,
+          element[field],
+          index,
+          IssuePath([at, FieldKey(field)]),
+          element[field],
+          by: field,
+        );
+      }
+    }
+    return passOrFail(issues, () => List.unmodifiable(values));
+  }
+
+  /// Adds a `DuplicateItem` to [issues] if [key] is in [first]. Otherwise, puts [key] in [first] with [index].
+  ///
+  /// If the rule compares one field, [by] is the name of the field.
+  void _checkDuplicate(
+    List<Issue> issues,
+    Map<Object?, int> first,
+    Object? key,
+    int index,
+    IssuePath at,
+    Object? received, {
+    String? by,
+  }) {
+    if (first[key] case final original?) {
+      issues.add(
+        Issue(
+          DuplicateItem(original, by: by),
+          at: at,
+          received: Recorded(received),
+        ),
+      );
+    } else {
+      first[key] = index;
+    }
+  }
+
+  static Map<Object?, int> _indexMap() => LinkedHashMap<Object?, int>(equals: Data.equals, hashCode: Data.hash);
+
+  @override
+  SchemaDescription describe() => SchemaDescription(
+    'list',
+    constraints: withoutNulls({
+      'minItems': minItems,
+      'maxItems': maxItems,
+      'unique': unique,
+      'uniqueBy': uniqueBy,
+      'csv': csv,
+    }),
+    children: {'item': item.describe()},
+    description: description,
+  );
+}

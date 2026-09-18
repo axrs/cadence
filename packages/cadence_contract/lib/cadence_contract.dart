@@ -12,6 +12,7 @@ export 'src/issue_messages.dart';
 export 'src/issue_path.dart';
 export 'src/issues.dart';
 export 'src/problem.dart';
+export 'src/rules/many.dart';
 export 'src/rules/number_rules.dart';
 export 'src/rules/sensitive_field.dart';
 export 'src/rules/text_rule.dart';
