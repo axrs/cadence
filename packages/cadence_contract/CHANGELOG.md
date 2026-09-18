@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add EnglishIssueMessages
 - feature: add TextRule, Integer, Number and DecimalRule
 - feature: render issues as RFC 9457 problem data
 - feature: add Schema with collecting parse and describe

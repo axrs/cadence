@@ -1,11 +1,13 @@
 {
   "type": "about:blank",
+  "title": "An internal error occurred",
   "status": 500,
   "requestId": "req_3",
   "issues": [
     {
       "code": "cadence.internal",
-      "source": "internal"
+      "source": "internal",
+      "message": "An internal error occurred"
     }
   ]
 }

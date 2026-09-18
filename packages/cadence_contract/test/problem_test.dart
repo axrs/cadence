@@ -88,8 +88,20 @@ void main() {
       ]);
     });
 
-    test('leaves out the title and the request id when there are none', () {
-      expect(Problem.toData(Issues.single(const Conflict())).keys, ['type', 'status', 'issues']);
+    test('leaves out the request id when there is none', () {
+      expect(Problem.toData(Issues.single(const Conflict())).keys, ['type', 'title', 'status', 'issues']);
+    });
+
+    test('takes the title from the messages unless the caller gives one', () {
+      expect(Problem.toData(invalid)['title'], 'The request is invalid');
+      expect(Problem.toData(invalid, status: 422)['title'], 'The request cannot be processed');
+      expect(Problem.toData(invalid, title: 'Bad')['title'], 'Bad');
+    });
+
+    test('uses the messages that the caller gives', () {
+      final data = Problem.toData(invalid, messages: const _Shouting());
+      expect(data['title'], 'TITLE 400');
+      expect((data['issues']! as List<Object?>).first, containsPair('message', 'CADENCE.TOO_SMALL'));
     });
 
     test('takes the status from the issues unless the caller gives one', () {
@@ -103,6 +115,14 @@ void main() {
   });
 
   group('issueToData', () {
+    test('has a message only when the caller gives the messages', () {
+      expect(Problem.issueToData(Issue(const Required())), isNot(contains('message')));
+      expect(
+        Problem.issueToData(Issue(const Required()), messages: const EnglishIssueMessages()),
+        containsPair('message', 'Required'),
+      );
+    });
+
     test('leaves out the pointer, params, received, hint and severity when there are none', () {
       expect(Problem.issueToData(Issue(const Conflict())), {'code': 'cadence.conflict', 'source': 'resource'});
     });
@@ -124,4 +144,14 @@ void main() {
       );
     });
   });
+}
+
+final class _Shouting implements IssueMessages {
+  const _Shouting();
+
+  @override
+  String message(Issue issue) => issue.code.toUpperCase();
+
+  @override
+  String title(int status) => 'TITLE $status';
 }

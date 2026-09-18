@@ -1,5 +1,6 @@
 {
   "type": "about:blank",
+  "title": "The request is invalid",
   "status": 400,
   "requestId": "req_1",
   "issues": [
@@ -7,6 +8,7 @@
       "code": "cadence.too_small",
       "source": "body",
       "pointer": "/body/name",
+      "message": "Must be at least 1 character",
       "params": {
         "measure": "length",
         "limit": 1,
@@ -18,6 +20,7 @@
       "code": "cadence.unknown_field",
       "source": "body",
       "pointer": "/body/nmae",
+      "message": "Unknown field",
       "params": {
         "name": "nmae"
       },
@@ -29,6 +32,7 @@
       "code": "cadence.invalid_format",
       "source": "path",
       "pointer": "/path/productId",
+      "message": "Must be a product id",
       "params": {
         "format": "pattern",
         "name": "product_id"

@@ -1,11 +1,13 @@
 {
   "type": "about:blank",
+  "title": "The request is forbidden",
   "status": 403,
   "requestId": "req_2",
   "issues": [
     {
       "code": "cadence.forbidden",
       "source": "auth",
+      "message": "Requires the permission refunds.create",
       "params": {
         "permission": "refunds.create"
       }

@@ -7,16 +7,19 @@
       "code": "cadence.no_variant_matched",
       "source": "body",
       "pointer": "/body/payment",
+      "message": "Does not match any variant",
       "causes": [
         {
           "code": "cadence.required",
           "source": "body",
-          "pointer": "/body/payment/card"
+          "pointer": "/body/payment/card",
+          "message": "Required"
         },
         {
           "code": "cadence.required",
           "source": "body",
-          "pointer": "/body/payment/iban"
+          "pointer": "/body/payment/iban",
+          "message": "Required"
         }
       ]
     },
@@ -24,6 +27,7 @@
       "code": "cadence.not_one_of",
       "source": "query",
       "pointer": "/query/sort",
+      "message": "Must be one of: a, b",
       "params": {
         "allowed": [
           "a",
@@ -41,6 +45,7 @@
       "code": "cadence.inconsistent",
       "source": "body",
       "pointer": "/body",
+      "message": "The fields startsAt, endsAt break the rule endsAfterStart",
       "params": {
         "fields": [
           "startsAt",
@@ -55,6 +60,7 @@
     {
       "code": "cadence.unavailable",
       "source": "internal",
+      "message": "The service is unavailable",
       "hint": {
         "retryAfter": 30
       },
