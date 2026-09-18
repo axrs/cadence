@@ -53,6 +53,8 @@ base class EnglishIssueMessages implements IssueMessages {
     DuplicateItem(:final index, by: null) => 'Duplicates item $index',
     DuplicateItem(:final index, :final by?) => 'Duplicates the $by of item $index',
     Inconsistent(:final fields, :final rule) => 'The fields ${fields.join(', ')} break the rule $rule',
+    TooDeep(:final limit) => 'Must be nested at most ${_count(limit, 'level')}',
+    TooManyIssues(:final limit) => 'There are more than ${_count(limit, 'issue')}. Only the first are shown',
     NotFound(:final resource) => 'The $resource does not exist',
     Gone(:final resource) => 'The $resource no longer exists',
     Conflict(reason: null) => 'Conflicts with the current state',

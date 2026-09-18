@@ -74,6 +74,8 @@ void main() {
         NoVariantMatched.info,
         DuplicateItem.info,
         Inconsistent.info,
+        TooDeep.info,
+        TooManyIssues.info,
       ];
       expect(infos.map((i) => i.code).toSet(), hasLength(infos.length));
     });

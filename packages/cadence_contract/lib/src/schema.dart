@@ -22,13 +22,41 @@ enum Coercion {
   store,
 }
 
-/// The facts that a parse needs about the value: for now, the [coercion].
+/// The limits of a parse. The app sets them, and the engine puts them in each [ParseContext].
+///
+/// The limits stop a small request that makes a large amount of work, for example a list of a million items.
+final class ContractPolicy {
+  /// Makes the limits. The defaults are the defaults of the app.
+  const ContractPolicy({this.maxKeysPerObject = 256, this.maxItemsPerList = 10000, this.maxIssues = 100});
+
+  /// The maximum number of keys in an object or a map. A rule does not parse the values of a larger object.
+  final int maxKeysPerObject;
+
+  /// The maximum number of items in a list. A rule does not parse the items of a larger list.
+  ///
+  /// This limit is a safety limit. Give each `Many` a `maxItems` that is much smaller.
+  final int maxItemsPerList;
+
+  /// The maximum number of issues. After this number, the parse stops and adds `TooManyIssues`.
+  final int maxIssues;
+}
+
+/// The facts that a parse needs about the value.
 final class ParseContext {
-  /// Makes a context with the [coercion]. The default is [Coercion.strict].
-  const ParseContext({this.coercion = Coercion.strict});
+  /// Makes a context with the [coercion] and the [policy]. The default coercion is [Coercion.strict].
+  const ParseContext({this.coercion = Coercion.strict, this.policy = const ContractPolicy(), this.depth = 0});
 
   /// How a schema reads a value of the wrong type.
   final Coercion coercion;
+
+  /// The limits of the parse.
+  final ContractPolicy policy;
+
+  /// The number of recursive levels above the value. Each `Lazy` adds one level.
+  final int depth;
+
+  /// Returns this context with one more recursive level.
+  ParseContext deeper() => ParseContext(coercion: coercion, policy: policy, depth: depth + 1);
 }
 
 /// A structural description of a schema.

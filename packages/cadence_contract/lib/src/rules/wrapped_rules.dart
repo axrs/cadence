@@ -98,3 +98,39 @@ final class Refined<T> extends Schema<T> {
   @override
   SchemaDescription describe() => schema.describe();
 }
+
+/// A rule for a recursive shape, for example a category that has a list of categories.
+///
+/// The rule calls [schema] only when it parses a value, so a rule can refer to itself. Each `Lazy` adds one level
+/// to the depth of the parse. If the depth is [maxDepth] or more, the issue is `TooDeep`, and the rule does not
+/// parse the value.
+///
+/// ```dart
+/// Schema<Category> category() => const CategoryRule(children: Many(Lazy(category, name: 'Category', maxDepth: 8)));
+/// ```
+///
+/// Give each recursive incoming rule a small [maxDepth]. The default is a safety limit only.
+final class Lazy<T> extends Schema<T> {
+  /// Makes a rule that parses with the rule that [schema] gives.
+  ///
+  /// The [name] identifies the shape in a description, so that the description does not repeat without end.
+  const Lazy(this.schema, {required this.name, this.maxDepth = 32});
+
+  /// Gives the rule of the value.
+  final Schema<T> Function() schema;
+
+  /// The name of the shape, for example `Category`.
+  final String name;
+
+  /// The maximum number of recursive levels.
+  final int maxDepth;
+
+  @override
+  Checked<T> check(Object? data, ParseContext context) => context.depth >= maxDepth
+      ? Fail(Issues.single(TooDeep(maxDepth)))
+      : schema().parse(data, context: context.deeper());
+
+  /// Returns a reference to the shape [name], with the constraint `maxDepth`. It does not describe the shape again.
+  @override
+  SchemaDescription describe() => SchemaDescription('ref', constraints: {'name': name, 'maxDepth': maxDepth});
+}

@@ -359,3 +359,39 @@ final class Inconsistent extends _InputKind {
   @override
   Map<String, Object?> get params => {'fields': fields, 'rule': rule};
 }
+
+/// The value is nested deeper than the limit, for example a recursive contract or the decoded Data of a body.
+final class TooDeep extends _InputKind {
+  /// Makes the kind for the maximum depth [limit].
+  const TooDeep(this.limit);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<TooDeep>('cadence.too_deep', status: 400);
+
+  /// The maximum depth.
+  final int limit;
+
+  @override
+  IssueInfo<TooDeep> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => {'limit': limit};
+}
+
+/// The parse found more issues than the limit, and stopped. The issues before this one are the first that it found.
+final class TooManyIssues extends _InputKind {
+  /// Makes the kind for the maximum number of issues [limit].
+  const TooManyIssues(this.limit);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<TooManyIssues>('cadence.too_many_issues', status: 400);
+
+  /// The maximum number of issues.
+  final int limit;
+
+  @override
+  IssueInfo<TooManyIssues> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => {'limit': limit};
+}

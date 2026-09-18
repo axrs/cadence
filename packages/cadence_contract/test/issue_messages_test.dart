@@ -63,6 +63,9 @@ void main() {
       const DuplicateItem(3, by: 'sku'): 'Duplicates the sku of item 3',
       const Inconsistent(['startsAt', 'endsAt'], 'endsAfterStart'):
           'The fields startsAt, endsAt break the rule endsAfterStart',
+      const TooDeep(1): 'Must be nested at most 1 level',
+      const TooDeep(8): 'Must be nested at most 8 levels',
+      const TooManyIssues(100): 'There are more than 100 issues. Only the first are shown',
       const NotFound('product', 'prd_1'): 'The product does not exist',
       const Gone('product'): 'The product no longer exists',
       const Conflict(): 'Conflicts with the current state',

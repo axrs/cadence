@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add recursive schemas with depth and size limits
 - feature: add discriminated unions
 - feature: add Nullable, Mapped and Refined
 - feature: add MapOf with key and value rules

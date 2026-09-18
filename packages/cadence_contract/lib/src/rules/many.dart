@@ -8,12 +8,13 @@ import '../data.dart';
 import '../issue.dart';
 import '../issue_kind.dart';
 import '../issue_path.dart';
+import '../issues.dart';
 import '../schema.dart';
 import 'rule_support.dart';
 
 /// A rule for a list, whose items each obey [item].
 ///
-/// The rule parses each item, also after an item with an issue. Each issue of an item has the index of the item at
+/// The rule parses each item, also after an item with an issue. It stops after the `maxIssues` of the policy. Each issue of an item has the index of the item at
 /// the start of its path, for example `/3/quantity`.
 ///
 /// ```dart
@@ -22,7 +23,8 @@ import 'rule_support.dart';
 final class Many<T> extends Schema<List<T>> {
   /// Makes a rule for a list of items that obey [item].
   ///
-  /// * [minItems] and [maxItems] are the limits of the number of items.
+  /// * [minItems] and [maxItems] are the limits of the number of items. If the list has more items than the
+  ///   `maxItemsPerList` of the policy, the rule gives `TooLarge` and does not parse the items.
   /// * If [unique] is `true`, two items must not have the same parsed value.
   /// * If [uniqueBy] has a value, two items must not have the same value in the field [uniqueBy].
   /// * If [csv] is `true`, a text from the path, the query, a header or a cookie is a list with a comma between the
@@ -75,6 +77,11 @@ final class Many<T> extends Schema<List<T>> {
         return mismatch(DataType.array, data);
     }
 
+    final backstop = context.policy.maxItemsPerList;
+    if (elements.length > backstop) {
+      return Fail(Issues.single(TooLarge(Bound(measure: Measure.items, limit: backstop))));
+    }
+
     final issues = <Issue>[];
     if (minItems case final min? when elements.length < min) {
       issues.add(Issue(TooSmall(Bound(measure: Measure.items, limit: min))));
@@ -106,6 +113,7 @@ final class Many<T> extends Schema<List<T>> {
           by: field,
         );
       }
+      if (!capIssues(issues, context)) break;
     }
     return passOrFail(issues, () => List.unmodifiable(values));
   }

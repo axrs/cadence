@@ -5,13 +5,16 @@ import '../checked.dart';
 import '../issue.dart';
 import '../issue_kind.dart';
 import '../issue_path.dart';
+import '../issues.dart';
 import '../schema.dart';
 import 'rule_support.dart';
 
 /// A rule for a map whose keys obey [key] and whose values obey [value].
 ///
-/// The rule parses each key and each value, also after an issue. Each issue has the key at the end of its path, for
-/// example `/metadata/Campaign`. An issue of a key also has the param `key: true`, so that a client can show the key
+/// The rule parses each key and each value, also after an issue. It stops after the `maxIssues` of the policy. If
+/// the map has more keys than the `maxKeysPerObject` of the policy, the rule gives `TooLarge` and parses nothing.
+///
+/// Each issue has the key at the end of its path, for example `/metadata/Campaign`. An issue of a key also has the param `key: true`, so that a client can show the key
 /// and not the value.
 ///
 /// ```dart
@@ -42,6 +45,11 @@ final class MapOf<V> extends Schema<Map<String, V>> {
   @override
   Checked<Map<String, V>> check(Object? data, ParseContext context) {
     if (data is! Map<String, Object?>) return mismatch(DataType.object, data);
+
+    final backstop = context.policy.maxKeysPerObject;
+    if (data.length > backstop) {
+      return Fail(Issues.single(TooLarge(Bound(measure: Measure.items, limit: backstop))));
+    }
 
     final issues = <Issue>[];
     if (maxKeys case final max? when data.length > max) {
@@ -84,6 +92,7 @@ final class MapOf<V> extends Schema<Map<String, V>> {
         case Fail(issues: final valueIssues):
           issues.addAll(valueIssues.prefixed(at));
       }
+      if (!capIssues(issues, context)) break;
     }
     return passOrFail(issues, () => Map.unmodifiable(values));
   }
