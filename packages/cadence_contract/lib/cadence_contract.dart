@@ -17,6 +17,7 @@ export 'src/rules/map_of.dart';
 export 'src/rules/number_rules.dart';
 export 'src/rules/sensitive_field.dart';
 export 'src/rules/text_rule.dart';
+export 'src/rules/union.dart';
 export 'src/rules/value_rules.dart';
 export 'src/rules/wrapped_rules.dart';
 export 'src/schema.dart';

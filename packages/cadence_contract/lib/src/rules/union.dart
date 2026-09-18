@@ -1,0 +1,146 @@
+/// The rule for a discriminated union.
+library;
+
+import '../checked.dart';
+import '../issue.dart';
+import '../issue_kind.dart';
+import '../issue_path.dart';
+import '../issues.dart';
+import '../schema.dart';
+import 'rule_support.dart';
+
+/// What a [Union] does if the discriminator is not in the object.
+enum UnionFallback {
+  /// Give a `Required` issue at the discriminator. Use this for your own incoming contracts.
+  none,
+
+  /// Try each variant in sequence, and use the first that passes.
+  ///
+  /// If no variant passes, the issue is `NoVariantMatched`, with the issues of each variant in its causes. Use this
+  /// only for data that you do not control, for example the payloads of an upstream service.
+  tryEach,
+}
+
+/// What a lenient [Union] gives for a known variant that does not parse.
+final class VariantFailure<T> {
+  /// Gives the value that [keep] makes, and not a `Fail`.
+  ///
+  /// The function gets the discriminator, the object and the issues of the variant.
+  const VariantFailure.keep(this.keep);
+
+  /// Makes the value for a variant that does not parse.
+  final T Function(String type, Map<String, Object?> data, Issues issues) keep;
+}
+
+/// A rule for an object whose field [discriminator] tells which of the [variants] parses it.
+///
+/// The variant gets the object without the discriminator. The issues of the variant have paths relative to the
+/// object, so a pointer follows the JSON, for example `/payment/terms`.
+///
+/// If the discriminator is not known, the rule does not examine the other fields:
+///
+/// * If the discriminator is not in the object, the issue is `Required` at the discriminator. With
+///   [UnionFallback.tryEach], the rule tries each variant.
+/// * If the discriminator is not a text, the issue is `TypeMismatch` at the discriminator.
+/// * If the discriminator is a text that is not a variant, the issue is `NotOneOf`. If [unknown] has a value, the
+///   result is the value that [unknown] makes.
+///
+/// ```dart
+/// static const payment = Union<IncomingPaymentMethod>('type', {'card': cardSchema, 'invoice': invoiceSchema});
+/// ```
+final class Union<T> extends Schema<T> {
+  /// Makes a rule for the [variants], by the value of the field [discriminator].
+  const Union(
+    this.discriminator,
+    this.variants, {
+    this.unknown,
+    this.onVariantFailure,
+    this.fallback = UnionFallback.none,
+    this.description,
+  });
+
+  /// The name of the field that tells the variant, for example `type`.
+  final String discriminator;
+
+  /// The rule of each variant, by the value of the discriminator.
+  final Map<String, Schema<T>> variants;
+
+  /// Makes a value for a discriminator that is not a variant, or `null` to give a `NotOneOf` issue.
+  ///
+  /// The function gets the discriminator and the full object.
+  final T Function(String type, Map<String, Object?> data)? unknown;
+
+  /// What to give for a known variant that does not parse, or `null` to give the issues of the variant.
+  final VariantFailure<T>? onVariantFailure;
+
+  /// What to do if the discriminator is not in the object.
+  final UnionFallback fallback;
+
+  /// A description for people, or `null`.
+  final String? description;
+
+  @override
+  Checked<T> check(Object? data, ParseContext context) {
+    if (data is! Map<String, Object?>) return mismatch(DataType.object, data);
+    final at = IssuePath([FieldKey(discriminator)]);
+    if (!data.containsKey(discriminator)) {
+      return switch (fallback) {
+        UnionFallback.none => Fail(Issues.single(const Required(), at: at)),
+        UnionFallback.tryEach => _tryEach(data, context),
+      };
+    }
+
+    final type = data[discriminator];
+    if (type is! String) {
+      return Fail(mismatch<T>(DataType.string, type).issues.prefixed(FieldKey(discriminator)));
+    }
+    final variant = variants[type];
+    if (variant == null) {
+      if (unknown case final unknown?) return Pass(unknown(type, data));
+      return Fail(
+        Issues.of(
+          Issue(NotOneOf(variants.keys.toList()), at: at, received: Recorded(type)),
+        ),
+      );
+    }
+
+    final fields = {...data}..remove(discriminator);
+    return switch (variant.parse(fields, context: context)) {
+      Fail(:final issues) when onVariantFailure != null => Pass(onVariantFailure!.keep(type, data, issues)),
+      final result => result,
+    };
+  }
+
+  Checked<T> _tryEach(Map<String, Object?> data, ParseContext context) {
+    final causes = <Issue>[];
+    for (final variant in variants.values) {
+      switch (variant.parse(data, context: context)) {
+        case Pass(:final value):
+          return Pass(value);
+        case Fail(:final issues):
+          causes.addAll(issues);
+      }
+    }
+    return Fail(
+      Issues.of(
+        Issue(
+          NoVariantMatched(discriminator),
+          causes: causes.isEmpty ? null : Issues.of(causes.first, causes.skip(1)),
+        ),
+      ),
+    );
+  }
+
+  @override
+  SchemaDescription describe() => SchemaDescription(
+    'union',
+    constraints: withoutNulls({
+      'discriminator': discriminator,
+      'acceptsUnknown': unknown != null,
+      'keepsFailures': onVariantFailure != null,
+      'tryEach': fallback == UnionFallback.tryEach,
+    }),
+    children: {for (final MapEntry(:key, :value) in variants.entries) key: value.describe()},
+    description: description,
+  );
+}

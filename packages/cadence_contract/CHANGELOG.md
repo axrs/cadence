@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add discriminated unions
 - feature: add Nullable, Mapped and Refined
 - feature: add MapOf with key and value rules
 - feature: add Many with size, uniqueness and csv rules
