@@ -138,15 +138,100 @@ void main() {
       expect(causeOf(ObjectRule(wrong).parse({'a': 'x'})), isA<StateError>());
     });
 
-    test('a nullable type can pass with null', () {
-      Checked<int?> reader(ObjectReader f) {
-        final a = f.required('a', const Nullable(Integer()));
-        return f.build(a.call);
+    group('absent and null', () {
+      (Checked<Object?>, Checked<Object?>, Checked<Object?>) read(Field<Object?> Function(ObjectReader f) field) {
+        final rule = ObjectRule<Object?>((f) {
+          final value = field(f);
+          return f.build(value.call);
+        });
+        return (rule.parse({'a': 7}), rule.parse({'a': null}), rule.parse(<String, Object?>{}));
       }
 
-      final result = ObjectRule(reader).parse({'a': null});
-      expect(result.isPass, isTrue);
-      expect(result.valueOrNull, isNull);
+      test('required: present and not null', () {
+        final (seven, isNull, absent) = read((f) => f.required('a', const Integer()));
+        expect(seven.valueOrNull, 7);
+        expect(isNull.issuesOrNull!.single.code, 'cadence.null_not_allowed');
+        expect(absent.issuesOrNull!.single.code, 'cadence.required');
+        expect(absent.issuesOrNull!.single.at, const IssuePath([FieldKey('a')]));
+      });
+
+      test('nullable: present, and can be null', () {
+        final (seven, isNull, absent) = read((f) => f.nullable('a', const Integer()));
+        expect(seven.valueOrNull, 7);
+        expect((isNull.isPass, isNull.valueOrNull), (true, null));
+        expect(absent.issuesOrNull!.single.code, 'cadence.required');
+      });
+
+      test('optional: absent or null gives null', () {
+        final (seven, isNull, absent) = read((f) => f.optional('a', const Integer()));
+        expect(seven.valueOrNull, 7);
+        expect((isNull.isPass, isNull.valueOrNull), (true, null));
+        expect((absent.isPass, absent.valueOrNull), (true, null));
+      });
+
+      test('withDefault: absent gives the fallback, and null is not allowed', () {
+        final (seven, isNull, absent) = read((f) => f.withDefault('a', const Integer(), 3));
+        expect(seven.valueOrNull, 7);
+        expect(isNull.issuesOrNull!.single.code, 'cadence.null_not_allowed');
+        expect(absent.valueOrNull, 3);
+      });
+
+      test('each read parses a present value with its rule, under the key', () {
+        for (final read in <Field<Object?> Function(ObjectReader)>[
+          (f) => f.required('a', const Integer(max: 1)),
+          (f) => f.nullable('a', const Integer(max: 1)),
+          (f) => f.optional('a', const Integer(max: 1)),
+          (f) => f.withDefault('a', const Integer(max: 1), 0),
+        ]) {
+          final issue = ObjectRule<Object?>((f) => f.build(read(f).call)).parse({'a': 7}).issuesOrNull!.single;
+          expect((issue.at, issue.code), (const IssuePath([FieldKey('a')]), 'cadence.too_large'));
+        }
+      });
+    });
+
+    group('strict', () {
+      test('a key that no read names is an UnknownField, with DidYouMean for a near key', () {
+        final data = anOrder()
+          ..['quantiy'] = 2
+          ..['notes'] = 'x';
+        expect(found(order.parse(data)), [
+          ('/body/quantiy', 'cadence.unknown_field'),
+          ('/body/notes', 'cadence.unknown_field'),
+        ]);
+        final issues = order.parse(data).issuesOrNull!.toList();
+        expect(issues[0].params, {'name': 'quantiy'});
+        expect(issues[0].hint, isA<DidYouMean>().having((h) => h.candidate, 'candidate', 'quantity'));
+        expect(issues[1].hint, isNull);
+      });
+
+      test('a typo in a nested object is caught at its own path', () {
+        final data = anOrder();
+        (data['shipping']! as Map<String, Object?>)['postcdoe'] = '2000';
+        final issue = order.parse(data).issuesOrNull!.single;
+        expect(issue.under(IssueSource.body).pointer, '/body/shipping/postcdoe');
+        expect(issue.hint, isA<DidYouMean>().having((h) => h.candidate, 'candidate', 'postcode'));
+      });
+
+      test('unknown keys come with the issues of the fields, in one Fail', () {
+        expect(found(order.parse(anOrder(quantity: 0)..['extra'] = 1)), [
+          ('/body/quantity', 'cadence.too_small'),
+          ('/body/extra', 'cadence.unknown_field'),
+        ]);
+      });
+
+      test('a rule that is not strict ignores other keys', () {
+        Checked<int> reader(ObjectReader f) {
+          final a = f.required('a', const Integer());
+          return f.build(a.call);
+        }
+
+        expect(ObjectRule(reader, strict: false).parse({'a': 1, 'b': 2}).valueOrNull, 1);
+        expect(ObjectRule(reader).parse({'a': 1, 'b': 2}).issuesOrNull!.single.code, 'cadence.unknown_field');
+      });
+
+      test('a key that a failed read names is not unknown', () {
+        expect(found(order.parse(anOrder(quantity: 'x'))), [('/body/quantity', 'cadence.type_mismatch')]);
+      });
     });
 
     test('an object over maxKeysPerObject is TooLarge, and the builder does not run', () {

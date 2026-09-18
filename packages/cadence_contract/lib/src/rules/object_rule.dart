@@ -27,10 +27,26 @@ abstract interface class Field<T> {
 ///
 /// Each read parses its field at once. The issues have the key of the field at the start of their path.
 abstract interface class ObjectReader {
-  /// Reads the field [key] with [schema]. The field must be present.
+  /// Reads the field [key] with [schema]. The field must be present, and its value must not be `null`.
   ///
-  /// If the key is not in the object, the issue is `Required` at the key.
+  /// If the key is not in the object, the issue is `Required` at the key. If the value is `null`, the issue is
+  /// `NullNotAllowed`.
   Field<T> required<T>(String key, Schema<T> schema);
+
+  /// Reads the field [key] with [schema]. The field must be present, but its value can be `null`.
+  ///
+  /// If the key is not in the object, the issue is `Required` at the key. An outgoing contract uses this read,
+  /// because each key of an outgoing object is present.
+  Field<T?> nullable<T>(String key, Schema<T> schema);
+
+  /// Reads the field [key] with [schema]. If the key is not in the object, or its value is `null`, the field is
+  /// `null`.
+  Field<T?> optional<T>(String key, Schema<T> schema);
+
+  /// Reads the field [key] with [schema]. If the key is not in the object, the field is [fallback].
+  ///
+  /// If the value is `null`, the issue is `NullNotAllowed`. To accept `null`, use [optional].
+  Field<T> withDefault<T>(String key, Schema<T> schema, T fallback);
 
   /// Runs [rule], a rule that reads more than one field, if all [fields] passed.
   ///
@@ -40,7 +56,8 @@ abstract interface class ObjectReader {
 
   /// Gives a `Fail` with all issues, or a `Pass` with the value that [construct] makes.
   ///
-  /// The reader calls [construct] only if there are no issues.
+  /// If the rule is strict, each key that no read named is an `UnknownField`. If the key is near to a known key, the
+  /// issue has a `DidYouMean` hint. The reader calls [construct] only if there are no issues.
   Checked<T> build<T>(T Function() construct);
 }
 
@@ -57,10 +74,16 @@ abstract interface class ObjectReader {
 /// ```
 final class ObjectRule<T> extends Schema<T> {
   /// Makes a rule for an object that [builder] reads.
-  const ObjectRule(this.builder, {this.description});
+  ///
+  /// If [strict] is `true`, a key that the builder does not read is an `UnknownField`. Incoming objects are strict.
+  /// A row from a store is not strict, because a column can contain more keys.
+  const ObjectRule(this.builder, {this.strict = true, this.description});
 
   /// Reads the fields and makes the value.
   final ObjectBuilder<T> builder;
+
+  /// Whether a key that the builder does not read is an issue.
+  final bool strict;
 
   /// A description for people, or `null`.
   final String? description;
@@ -72,7 +95,7 @@ final class ObjectRule<T> extends Schema<T> {
     if (data.length > backstop) {
       return Fail(Issues.single(TooLarge(Bound(measure: Measure.items, limit: backstop))));
     }
-    return builder(_Reader(data, context));
+    return builder(_Reader(data, context, strict: strict));
   }
 
   /// Returns the description of an object.
@@ -83,26 +106,54 @@ final class ObjectRule<T> extends Schema<T> {
 }
 
 final class _Reader implements ObjectReader {
-  _Reader(this._data, this._context);
+  _Reader(this._data, this._context, {required this.strict});
 
   final Map<String, Object?> _data;
   final ParseContext _context;
+  final bool strict;
   final List<Issue> _issues = [];
   final Set<String> _failed = {};
+  final Set<String> _known = {};
 
   @override
-  Field<T> required<T>(String key, Schema<T> schema) {
-    final at = FieldKey(key);
-    if (!_data.containsKey(key)) {
-      return _fail(key, [
-        Issue(const Required(), at: IssuePath([at])),
-      ]);
-    }
-    return switch (schema.parse(_data[key], context: _context)) {
-      Pass(:final value) => _Field.passed(key, value),
-      Fail(:final issues) => _fail(key, issues.prefixed(at)),
-    };
+  Field<T> required<T>(String key, Schema<T> schema) => switch (_read(key)) {
+    _Absent() => _fail(key, [_issue(const Required(), key)]),
+    _Present(value: null) => _fail(key, [_issue(const NullNotAllowed(), key)]),
+    _Present(:final value) => _parse(key, schema, value),
+  };
+
+  @override
+  Field<T?> nullable<T>(String key, Schema<T> schema) => switch (_read(key)) {
+    _Absent() => _fail(key, [_issue(const Required(), key)]),
+    _Present(value: null) => _Field<T?>.passed(key, null),
+    _Present(:final value) => _parse<T?>(key, schema, value),
+  };
+
+  @override
+  Field<T?> optional<T>(String key, Schema<T> schema) => switch (_read(key)) {
+    _Absent() || _Present(value: null) => _Field<T?>.passed(key, null),
+    _Present(:final value) => _parse<T?>(key, schema, value),
+  };
+
+  @override
+  Field<T> withDefault<T>(String key, Schema<T> schema, T fallback) => switch (_read(key)) {
+    _Absent() => _Field.passed(key, fallback),
+    _Present(value: null) => _fail(key, [_issue(const NullNotAllowed(), key)]),
+    _Present(:final value) => _parse(key, schema, value),
+  };
+
+  /// Marks [key] as known, and gives its value or `_Absent`.
+  _Read _read(String key) {
+    _known.add(key);
+    return _data.containsKey(key) ? _Present(_data[key]) : const _Absent();
   }
+
+  static Issue _issue(IssueKind kind, String key) => Issue(kind, at: IssuePath([FieldKey(key)]));
+
+  Field<T> _parse<T>(String key, Schema<T> schema, Object? value) => switch (schema.parse(value, context: _context)) {
+    Pass(:final value) => _Field.passed(key, value),
+    Fail(:final issues) => _fail(key, issues.prefixed(FieldKey(key))),
+  };
 
   Field<T> _fail<T>(String key, Iterable<Issue> issues) {
     _failed.add(key);
@@ -122,8 +173,65 @@ final class _Reader implements ObjectReader {
   }
 
   @override
-  Checked<T> build<T>(T Function() construct) =>
-      _issues.isEmpty ? Pass(construct()) : Fail(Issues.of(_issues.first, _issues.skip(1)));
+  Checked<T> build<T>(T Function() construct) {
+    if (strict) {
+      for (final key in _data.keys.where((key) => !_known.contains(key))) {
+        final near = _nearestKey(key, _known);
+        _issues.add(
+          Issue(UnknownField(key), at: IssuePath([FieldKey(key)]), hint: near == null ? null : DidYouMean(near)),
+        );
+        if (!capIssues(_issues, _context)) break;
+      }
+    }
+    return _issues.isEmpty ? Pass(construct()) : Fail(Issues.of(_issues.first, _issues.skip(1)));
+  }
+}
+
+/// The result of a read of one key.
+sealed class _Read {
+  const _Read();
+}
+
+final class _Absent extends _Read {
+  const _Absent();
+}
+
+final class _Present extends _Read {
+  const _Present(this.value);
+
+  final Object? value;
+}
+
+/// Gives the key in [known] that is nearest to [key], if its edit distance is 2 or less. Otherwise gives `null`.
+///
+/// If two keys have the same distance, the function gives the first key.
+String? _nearestKey(String key, Iterable<String> known) {
+  String? best;
+  var bestDistance = 3;
+  for (final candidate in known) {
+    final distance = _distance(key, candidate, bestDistance);
+    if (distance < bestDistance) {
+      best = candidate;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+/// The Levenshtein distance between [a] and [b]. If the distance is [limit] or more, gives [limit].
+int _distance(String a, String b, int limit) {
+  if ((a.length - b.length).abs() >= limit) return limit;
+  var previous = List<int>.generate(b.length + 1, (i) => i);
+  for (var i = 1; i <= a.length; i++) {
+    final current = List<int>.filled(b.length + 1, 0)..[0] = i;
+    for (var j = 1; j <= b.length; j++) {
+      final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+      final best = [previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost].reduce((x, y) => x < y ? x : y);
+      current[j] = best;
+    }
+    previous = current;
+  }
+  return previous[b.length] < limit ? previous[b.length] : limit;
 }
 
 final class _Field<T> implements Field<T> {

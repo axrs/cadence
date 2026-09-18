@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add unknown-key strictness and absent versus null
 - feature: add Schema.object with typed collecting reads
 - feature: add recursive schemas with depth and size limits
 - feature: add discriminated unions
