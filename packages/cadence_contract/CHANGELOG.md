@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add Flag, Timestamp, DateOnly, Bytes, Uuid and Email
 - feature: add EnglishIssueMessages
 - feature: add TextRule, Integer, Number and DecimalRule
 - feature: render issues as RFC 9457 problem data

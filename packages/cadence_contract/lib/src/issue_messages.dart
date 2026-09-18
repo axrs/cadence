@@ -138,6 +138,7 @@ base class EnglishIssueMessages implements IssueMessages {
       Format.timestamp => 'an RFC 3339 timestamp',
       Format.date => 'a date in the form YYYY-MM-DD',
       Format.decimal => 'a decimal number',
+      Format.base64url => 'base64url text',
       _ => 'a ${format.name}',
     };
   }

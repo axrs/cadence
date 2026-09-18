@@ -54,6 +54,7 @@ void main() {
       const InvalidFormat(Format.timestamp): 'Must be an RFC 3339 timestamp',
       const InvalidFormat(Format.date): 'Must be a date in the form YYYY-MM-DD',
       const InvalidFormat(Format.decimal): 'Must be a decimal number',
+      const InvalidFormat(Format.base64url): 'Must be base64url text',
       const InvalidFormat(Format.pattern('product_id')): 'Must be a product id',
       const InvalidFormat(Format.pattern('order_ref')): 'Must be an order ref',
       const NotOneOf(['card', 'invoice']): 'Must be one of: card, invoice',

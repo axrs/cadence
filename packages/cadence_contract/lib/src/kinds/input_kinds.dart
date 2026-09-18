@@ -105,6 +105,9 @@ final class Format {
   /// A decimal number in a text.
   static const decimal = Format._('decimal');
 
+  /// Bytes in a base64url text.
+  static const base64url = Format._('base64url');
+
   /// The name of the format.
   final String name;
 
