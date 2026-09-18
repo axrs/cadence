@@ -6,6 +6,7 @@ import 'data.dart';
 import 'issue_kind.dart';
 import 'issues.dart';
 import 'rules/sensitive_field.dart';
+import 'rules/wrapped_rules.dart';
 
 /// How a schema reads a value of the wrong type. The engine chooses it from the source of the value.
 enum Coercion {
@@ -118,4 +119,20 @@ abstract base class Schema<T> {
   ///
   /// This method is the same as `SensitiveField(this)`. Use `SensitiveField` in a `const` rule.
   SensitiveField<T> sensitive() => SensitiveField(this);
+
+  /// Returns a rule that parses like this schema, and also accepts `null`.
+  ///
+  /// This method is the same as `Nullable(this)`. Use `Nullable` in a `const` rule.
+  Nullable<T> nullable() => Nullable(this);
+
+  /// Returns a rule that parses like this schema, and then changes the value with [convert].
+  ///
+  /// This method is the same as `Mapped(this, convert)`. Use `Mapped` in a `const` rule.
+  Mapped<T, R> map<R>(R Function(T value) convert) => Mapped(this, convert);
+
+  /// Returns a rule that parses like this schema, and then examines the value with [test].
+  ///
+  /// If [test] gives `false`, the issue has the kind that [issue] makes. This method is the same as
+  /// `Refined(this, test, issue)`. Use `Refined` in a `const` rule.
+  Refined<T> refine(bool Function(T value) test, IssueKind Function(T value) issue) => Refined(this, test, issue);
 }
