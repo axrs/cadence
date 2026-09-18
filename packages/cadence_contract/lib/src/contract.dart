@@ -53,6 +53,11 @@ final class Contract<T> {
     };
   }
 
+  /// Returns the description of the [schema], with the [name] of the contract.
+  ///
+  /// The description is the same on each run, so a contract snapshot can compare its `toData` form.
+  SchemaDescription describe() => schema.describe().named(name);
+
   @override
   String toString() => 'Contract($name)';
 }

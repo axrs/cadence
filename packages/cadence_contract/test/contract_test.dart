@@ -141,4 +141,90 @@ void main() {
       expect(OutgoingMoney.contract.toString(), 'Contract(OutgoingMoney)');
     });
   });
+
+  describeAndRows();
+}
+
+Checked<int> readCount(ObjectReader f) {
+  final count = f.required('count', const Integer(min: 0));
+  return f.build(count.call);
+}
+
+void describeAndRows() {
+  group('describe', () {
+    test('gives the full tree of OutgoingProduct, with the name of the contract', () {
+      expect(OutgoingProduct.contract.describe().toData(), {
+        'name': 'OutgoingProduct',
+        'type': 'object',
+        'constraints': {
+          'required': ['id', 'name', 'description', 'price', 'tags', 'updatedAt'],
+        },
+        'children': {
+          'id': {
+            'type': 'string',
+            'constraints': {'pattern': r'^prd_', 'patternName': 'product_id'},
+          },
+          'name': {
+            'type': 'string',
+            'constraints': {'minLength': 1, 'maxLength': 120},
+          },
+          'description': {
+            'type': 'string',
+            'constraints': {'maxLength': 2000, 'nullable': true},
+          },
+          'price': OutgoingMoney.contract.schema.describe().toData(),
+          'tags': {
+            'type': 'list',
+            'constraints': {'nullable': true},
+            'children': {
+              'item': {
+                'type': 'string',
+                'constraints': {'maxLength': 20},
+              },
+            },
+          },
+          'updatedAt': const Timestamp().describe().toData(),
+        },
+      });
+    });
+
+    test('is the same on each run', () {
+      final first = Data.debug(OutgoingProduct.contract.describe().toData());
+      for (var i = 0; i < 3; i++) {
+        expect(Data.debug(OutgoingProduct.contract.describe().toData()), first);
+      }
+      expect(OutgoingProduct.contract.describe(), OutgoingProduct.contract.describe());
+    });
+  });
+
+  group('row contracts', () {
+    const row = ObjectRule(readCount, strict: false);
+
+    test('a row parses with the store coercion, and extra columns are not issues', () {
+      final result = row.parse({'count': 3, 'extra_column': 'x'}, context: const ParseContext.row('counters'));
+      expect(result.valueOrNull, 3);
+      expect(const ParseContext.row('counters').coercion, Coercion.store);
+    });
+
+    test('a row that does not parse is one internal ContractViolation, with the issues as causes', () {
+      final issue = row.parse({'count': -1}, context: const ParseContext.row('counters')).issuesOrNull!.single;
+      expect(issue.kind, sameKind(const ContractViolation('counters', direction: Direction.row)));
+      expect(issue.status, 500);
+      expect(issue.visibility, Visibility.internal);
+      expect(issue.causes!.map((c) => (c.at.pointer, c.code)), [('/count', 'cadence.too_small')]);
+    });
+
+    test('a nested rule does not wrap the issues again', () {
+      const rows = Many(ObjectRule(readCount, strict: false));
+      final issue = rows
+          .parse([
+            {'count': 1},
+            {'count': -1},
+          ], context: const ParseContext.row('counters'))
+          .issuesOrNull!
+          .single;
+      expect(issue.causes!.single.at.pointer, '/1/count');
+      expect(issue.causes!.single.code, 'cadence.too_small');
+    });
+  });
 }

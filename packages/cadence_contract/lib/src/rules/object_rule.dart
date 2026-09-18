@@ -2,6 +2,7 @@
 library;
 
 import '../checked.dart';
+import '../data.dart';
 import '../issue.dart';
 import '../issue_kind.dart';
 import '../issue_path.dart';
@@ -98,11 +99,70 @@ final class ObjectRule<T> extends Schema<T> {
     return builder(_Reader(data, context, strict: strict));
   }
 
-  /// Returns the description of an object.
+  /// Returns the description of an object, with a child for each field, in the sequence of the reads.
   ///
-  /// The description does not list the fields, because the reader knows them only during a parse.
+  /// The builder runs once with a reader that records the reads and parses nothing. The constraint `required` lists
+  /// the keys that must be present. A field that accepts `null` has `nullable: true`. A field with a fallback has
+  /// `default`, if the fallback is Data. A rule that is not strict has `strict: false`.
+  ///
+  /// The description is the same on each run, so a contract snapshot can compare it.
   @override
-  SchemaDescription describe() => SchemaDescription('object', description: description);
+  SchemaDescription describe() {
+    final reader = _Describer();
+    try {
+      builder(reader);
+    } on Object {
+      // A builder can read a field before `build`. The reads until then are in the description.
+    }
+    return SchemaDescription(
+      'object',
+      constraints: {
+        if (reader.requiredKeys.isNotEmpty) 'required': reader.requiredKeys,
+        if (!strict) 'strict': false,
+      },
+      children: reader.children,
+      description: description,
+    );
+  }
+}
+
+/// A reader that records the fields for [ObjectRule.describe]. It parses nothing.
+final class _Describer implements ObjectReader {
+  final List<String> requiredKeys = [];
+  final Map<String, SchemaDescription> children = {};
+
+  Field<T> _record<T>(
+    String key,
+    Schema<Object?> schema, {
+    required bool present,
+    Map<String, Object?> more = const {},
+  }) {
+    if (present) requiredKeys.add(key);
+    final inner = schema.describe();
+    children[key] = more.isEmpty ? inner : inner.constrained(more);
+    return _Field<T>.failed(key);
+  }
+
+  @override
+  Field<T> required<T>(String key, Schema<T> schema) => _record(key, schema, present: true);
+
+  @override
+  Field<T?> nullable<T>(String key, Schema<T> schema) =>
+      _record(key, schema, present: true, more: const {'nullable': true});
+
+  @override
+  Field<T?> optional<T>(String key, Schema<T> schema) =>
+      _record(key, schema, present: false, more: const {'nullable': true});
+
+  @override
+  Field<T> withDefault<T>(String key, Schema<T> schema, T fallback) =>
+      _record(key, schema, present: false, more: {if (Data.isData(fallback)) 'default': fallback});
+
+  @override
+  void check(Checked<void> Function() rule, {List<String> fields = const []}) {}
+
+  @override
+  Checked<T> build<T>(T Function() construct) => Fail(Issues.single(const Internal()));
 }
 
 final class _Reader implements ObjectReader {

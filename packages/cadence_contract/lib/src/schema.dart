@@ -3,6 +3,7 @@ library;
 
 import 'checked.dart';
 import 'data.dart';
+import 'issue.dart';
 import 'issue_kind.dart';
 import 'issues.dart';
 import 'rules/object_rule.dart';
@@ -45,7 +46,20 @@ final class ContractPolicy {
 /// The facts that a parse needs about the value.
 final class ParseContext {
   /// Makes a context with the [coercion] and the [policy]. The default coercion is [Coercion.strict].
-  const ParseContext({this.coercion = Coercion.strict, this.policy = const ContractPolicy(), this.depth = 0});
+  const ParseContext({this.coercion = Coercion.strict, this.policy = const ContractPolicy(), this.depth = 0})
+    : row = null;
+
+  /// Makes the context for a row of the store table [table]. The coercion is [Coercion.store].
+  ///
+  /// A row that does not parse is an error of the app, not of the caller. Thus `Schema.parse` gives one
+  /// `ContractViolation` with the direction `row`, and the issues of the row are its causes. The issue is internal,
+  /// so the status is 500.
+  const ParseContext.row(String table, {this.policy = const ContractPolicy()})
+    : coercion = Coercion.store,
+      depth = 0,
+      row = table;
+
+  const ParseContext._(this.coercion, this.policy, this.depth, this.row);
 
   /// How a schema reads a value of the wrong type.
   final Coercion coercion;
@@ -56,8 +70,11 @@ final class ParseContext {
   /// The number of recursive levels above the value. Each `Lazy` adds one level.
   final int depth;
 
+  /// The store table of a row, or `null` if the value is not a row.
+  final String? row;
+
   /// Returns this context with one more recursive level.
-  ParseContext deeper() => ParseContext(coercion: coercion, policy: policy, depth: depth + 1);
+  ParseContext deeper() => ParseContext._(coercion, policy, depth + 1, row);
 }
 
 /// A structural description of a schema.
@@ -75,7 +92,31 @@ final class SchemaDescription {
     this.children = const {},
     this.description,
     this.examples = const [],
+    this.name,
   });
+
+  /// The name of the shape, for example `OutgoingProduct`, or `null`. A `Contract` gives its name.
+  final String? name;
+
+  /// Returns a copy of this description with the [name].
+  SchemaDescription named(String name) => SchemaDescription(
+    type,
+    constraints: constraints,
+    children: children,
+    description: description,
+    examples: examples,
+    name: name,
+  );
+
+  /// Returns a copy of this description with [more] added to the [constraints].
+  SchemaDescription constrained(Map<String, Object?> more) => SchemaDescription(
+    type,
+    constraints: {...constraints, ...more},
+    children: children,
+    description: description,
+    examples: examples,
+    name: name,
+  );
 
   /// The kind of the schema, for example `string`, `integer`, `list` or `object`.
   final String type;
@@ -96,6 +137,7 @@ final class SchemaDescription {
   ///
   /// [Data.debug] of this form is stable, so a snapshot can compare it.
   Map<String, Object?> toData() => {
+    'name': ?name,
     'type': type,
     if (constraints.isNotEmpty) 'constraints': constraints,
     if (children.isNotEmpty) 'children': {for (final MapEntry(:key, :value) in children.entries) key: value.toData()},
@@ -127,7 +169,15 @@ abstract base class Schema<T> {
   /// Parses [data] into a value of the type [T], or gives all issues.
   ///
   /// This method does not throw. If [check] throws, the result is a [Fail] with an `Unexpected` issue.
+  ///
+  /// If the context is for a row, a `Fail` has one `ContractViolation` with the issues of the row as its causes.
   Checked<T> parse(Object? data, {ParseContext context = const ParseContext()}) {
+    if (context.row case final table?) {
+      final inner = ParseContext._(context.coercion, context.policy, context.depth, null);
+      return parse(data, context: inner).mapIssues(
+        (issues) => Issues.of(Issue(ContractViolation(table, direction: Direction.row), causes: issues)),
+      );
+    }
     try {
       return check(data, context);
     } on Object catch (error, stackTrace) {

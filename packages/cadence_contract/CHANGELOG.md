@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add row contracts and a stable describe tree
 - feature: add Contract with toData and round-trip parse
 - feature: add unknown-key strictness and absent versus null
 - feature: add Schema.object with typed collecting reads

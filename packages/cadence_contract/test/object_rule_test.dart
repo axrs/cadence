@@ -263,10 +263,72 @@ void main() {
 
     test('Schema.object gives the same rule, and describes an object', () {
       expect(Schema.object(readOrder).parse(anOrder()).isPass, isTrue);
-      expect(const ObjectRule(readOrder, description: 'An order').describe().toData(), {
-        'type': 'object',
-        'description': 'An order',
+      final description = const ObjectRule(readOrder, description: 'An order').describe();
+      expect(description.description, 'An order');
+      expect(description.constraints, {
+        'required': ['customer', 'shipping', 'quantity'],
       });
+      expect(description.children.keys, ['customer', 'shipping', 'quantity']);
+      expect(description.children['shipping']!.children.keys, ['lines', 'postcode', 'country']);
+    });
+
+    test('describes each kind of read, and a rule that is not strict', () {
+      Checked<void> reads(ObjectReader f) {
+        f
+          ..required('a', const Integer())
+          ..nullable('b', const Integer())
+          ..optional('c', const Integer())
+          ..withDefault('d', const Integer(), 3)
+          ..withDefault('e', const Many(Integer()), const <int>[]);
+        return f.build(() {});
+      }
+
+      expect(ObjectRule(reads, strict: false).describe().toData(), {
+        'type': 'object',
+        'constraints': {
+          'required': ['a', 'b'],
+          'strict': false,
+        },
+        'children': {
+          'a': {'type': 'integer'},
+          'b': {
+            'type': 'integer',
+            'constraints': {'nullable': true},
+          },
+          'c': {
+            'type': 'integer',
+            'constraints': {'nullable': true},
+          },
+          'd': {
+            'type': 'integer',
+            'constraints': {'default': 3},
+          },
+          'e': {
+            'type': 'list',
+            'constraints': {'default': <Object?>[]},
+            'children': {
+              'item': {'type': 'integer'},
+            },
+          },
+        },
+      });
+    });
+
+    test('describe does not run checks or build, and keeps the reads before a field read that throws', () {
+      var runs = 0;
+      Checked<int> early(ObjectReader f) {
+        final a = f.required('a', const Integer());
+        f.check(() {
+          runs++;
+          return Checked.ok;
+        });
+        final value = a();
+        f.required('b', const Integer());
+        return Pass(value);
+      }
+
+      expect(ObjectRule(early).describe().children.keys, ['a']);
+      expect(runs, 0);
     });
   });
 }
