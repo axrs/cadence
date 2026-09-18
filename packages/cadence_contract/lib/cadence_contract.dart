@@ -10,4 +10,6 @@ export 'src/issue_kind.dart';
 export 'src/issue_path.dart';
 export 'src/issues.dart';
 export 'src/problem.dart';
+export 'src/rules/number_rules.dart';
+export 'src/rules/text_rule.dart';
 export 'src/schema.dart';
