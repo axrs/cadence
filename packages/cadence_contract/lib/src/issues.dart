@@ -43,6 +43,9 @@ final class Issues extends Iterable<Issue> {
   /// Returns a new collection in which each issue is at the path [at]. See [Issue.rehome].
   Issues rehome(IssuePath at) => _map((issue) => issue.rehome(at));
 
+  /// Returns a new collection in which no issue keeps its received value. See [Issue.redacted].
+  Issues redacted() => _map((issue) => issue.redacted());
+
   /// The issues with the severity [Severity.error].
   Iterable<Issue> get errors => _items.where((issue) => issue.severity == Severity.error);
 

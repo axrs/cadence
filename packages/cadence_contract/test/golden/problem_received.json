@@ -1,0 +1,71 @@
+{
+  "type": "about:blank",
+  "title": "The request is invalid",
+  "status": 400,
+  "requestId": "req_4",
+  "issues": [
+    {
+      "code": "cadence.required",
+      "source": "body",
+      "pointer": "/body/note",
+      "message": "Required",
+      "received": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+    },
+    {
+      "code": "cadence.invalid_format",
+      "source": "header",
+      "pointer": "/header/x-request-id",
+      "message": "Must be a UUID",
+      "params": {
+        "format": "uuid"
+      }
+    },
+    {
+      "code": "cadence.invalid_format",
+      "source": "cookie",
+      "pointer": "/cookie/session",
+      "message": "Must be a UUID",
+      "params": {
+        "format": "uuid"
+      }
+    },
+    {
+      "code": "cadence.too_small",
+      "source": "body",
+      "pointer": "/body/password",
+      "message": "Must be at least 8 characters",
+      "params": {
+        "measure": "length",
+        "limit": 8,
+        "inclusive": true
+      }
+    },
+    {
+      "code": "cadence.not_one_of",
+      "source": "query",
+      "pointer": "/query/tags",
+      "message": "Must be one of: a",
+      "params": {
+        "allowed": [
+          "a"
+        ]
+      },
+      "received": [
+        "b",
+        "c"
+      ]
+    },
+    {
+      "code": "cadence.not_one_of",
+      "source": "body",
+      "pointer": "/body/big",
+      "message": "Must be one of: a",
+      "params": {
+        "allowed": [
+          "a"
+        ]
+      },
+      "received": "[\"long\", \"long\", \"long\", \"long\", \"long\", \"long\", \"long\", \"long\",…"
+    }
+  ]
+}

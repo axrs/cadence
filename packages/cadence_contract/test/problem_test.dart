@@ -75,6 +75,21 @@ void main() {
       );
       expectGolden(Problem.toData(issues, status: 400, title: 'The request is invalid'), 'problem_causes');
     });
+
+    test('received values are bounded', () {
+      final issues = Issues.of(Issue(const Required(), at: IssuePath.body / 'note', received: Recorded('x' * 70)), [
+        Issue(const InvalidFormat(Format.uuid), at: IssuePath.header / 'x-request-id', received: const Recorded('abc')),
+        Issue(const InvalidFormat(Format.uuid), at: IssuePath.cookie / 'session', received: const Recorded('abc')),
+        Issue(
+          const TooSmall(Bound(measure: Measure.length, limit: 8)),
+          at: IssuePath.body / 'password',
+          received: const Recorded('hunter2'),
+        ).redacted(),
+        Issue(const NotOneOf(['a']), at: IssuePath.query / 'tags', received: const Recorded(['b', 'c'])),
+        Issue(const NotOneOf(['a']), at: IssuePath.body / 'big', received: Recorded(List.filled(20, 'long'))),
+      ]);
+      expectGolden(Problem.toData(issues, requestId: 'req_4'), 'problem_received');
+    });
   });
 
   group('toData', () {
@@ -111,6 +126,41 @@ void main() {
 
     test('is Data', () {
       expect(Data.isData(Problem.toData(invalid, requestId: 'r')), isTrue);
+    });
+  });
+
+  group('received in a problem', () {
+    List<Object?> receivedIn(Issue issue) => [
+      for (final data in Problem.toData(Issues.of(issue))['issues']! as List<Object?>) (data! as Map)['received'],
+    ];
+
+    test('a text of 64 characters is not cut, and a longer text is cut', () {
+      expect(receivedIn(Issue(const Required(), received: Recorded('a' * 64))), ['a' * 64]);
+      expect(receivedIn(Issue(const Required(), received: Recorded('a' * 65))), ['${'a' * 64}…']);
+    });
+
+    test('a cut does not split a character outside the basic plane', () {
+      final cut = receivedIn(Issue(const Required(), received: Recorded('😀' * 70))).single! as String;
+      expect(cut, '${'😀' * 64}…');
+    });
+
+    test('numbers, flags and null are shown as they are', () {
+      expect(receivedIn(Issue(const Required(), received: Recorded(BigInt.two.pow(80)))), [BigInt.two.pow(80)]);
+      expect(receivedIn(Issue(const Required(), received: const Recorded(12.5))), [12.5]);
+      expect(receivedIn(Issue(const Required(), received: const Recorded(null))), [null]);
+    });
+
+    test('a cause from a header has no received value too', () {
+      final cause = Issue(const Required(), at: IssuePath.header / 'x', received: const Recorded('v'));
+      final problem = Problem.toData(Issues.of(Issue(const NoVariantMatched(), causes: Issues.of(cause))));
+      final issue = (problem['issues']! as List<Object?>).single! as Map<String, Object?>;
+      expect((issue['causes']! as List<Object?>).single, isNot(contains('received')));
+    });
+
+    test('issueToData keeps the full value unless it is for the client', () {
+      final issue = Issue(const Required(), at: IssuePath.header / 'x', received: Recorded('a' * 100));
+      expect(Problem.issueToData(issue)['received'], 'a' * 100);
+      expect(Problem.issueToData(issue, forClient: true), isNot(contains('received')));
     });
   });
 

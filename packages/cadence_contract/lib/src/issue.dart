@@ -204,6 +204,23 @@ final class Issue {
   /// to put an issue without a pointer at a field, for example a `SkuTaken` from a store at `IssuePath.body / 'sku'`.
   Issue rehome(IssuePath at) => _copy(at.source ?? source, at);
 
+  /// Returns a copy of this issue that does not keep the received value. The causes do not keep it too.
+  ///
+  /// A `Recorded` value becomes `Redacted`. If the value is a `String`, the `Redacted` keeps its length.
+  Issue redacted() => Issue(
+    kind,
+    source: source,
+    at: at,
+    severity: severity,
+    received: switch (received) {
+      Recorded(value: final String text) => Redacted(text.length),
+      Recorded() => const Redacted(),
+      final other => other,
+    },
+    hint: hint,
+    causes: causes?.redacted(),
+  );
+
   Issue _copy(IssueSource source, IssuePath at) =>
       Issue(kind, source: source, at: at, severity: severity, received: received, hint: hint, causes: causes);
 

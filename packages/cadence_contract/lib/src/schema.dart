@@ -5,6 +5,7 @@ import 'checked.dart';
 import 'data.dart';
 import 'issue_kind.dart';
 import 'issues.dart';
+import 'rules/sensitive_field.dart';
 
 /// How a schema reads a value of the wrong type. The engine chooses it from the source of the value.
 enum Coercion {
@@ -112,4 +113,9 @@ abstract base class Schema<T> {
 
   /// Returns the structural description of this schema.
   SchemaDescription describe();
+
+  /// Returns a rule that parses like this schema, and does not keep the received value in an issue.
+  ///
+  /// This method is the same as `SensitiveField(this)`. Use `SensitiveField` in a `const` rule.
+  SensitiveField<T> sensitive() => SensitiveField(this);
 }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: apply visibility, truncation and redaction to problems
 - feature: add Flag, Timestamp, DateOnly, Bytes, Uuid and Email
 - feature: add EnglishIssueMessages
 - feature: add TextRule, Integer, Number and DecimalRule
