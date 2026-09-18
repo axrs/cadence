@@ -3,6 +3,7 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../telemetry/redaction.dart';
 import 'node.dart';
 
 /// One step of a [DecisionTrace].
@@ -13,7 +14,9 @@ sealed class TraceStep {
   final Duration at;
 
   /// The step as Data. Every step has `type` and `at` (in microseconds).
-  Map<String, Object?> toData();
+  ///
+  /// The [redaction] applies to the values that came from the request or from the code.
+  Map<String, Object?> toData({Redaction redaction = const Redaction.standard()});
 }
 
 /// The engine visited a [node], and the node gave an [answer].
@@ -34,14 +37,14 @@ final class NodeVisited extends TraceStep {
   final Issues? issues;
 
   @override
-  Map<String, Object?> toData() => {
+  Map<String, Object?> toData({Redaction redaction = const Redaction.standard()}) => {
     'type': 'node',
     'at': at.inMicroseconds,
     'node': node.wireName,
     'phase': node.phase.name,
     'answer': answer.name,
     'took': took.inMicroseconds,
-    if (issues case final issues?) 'issues': [for (final issue in issues) Problem.issueToData(issue)],
+    if (issues case final issues?) 'issues': redaction.apply(issues),
   };
 }
 
@@ -57,11 +60,11 @@ final class NoteRecorded extends TraceStep {
   final Object? value;
 
   @override
-  Map<String, Object?> toData() => {
+  Map<String, Object?> toData({Redaction redaction = const Redaction.standard()}) => {
     'type': 'note',
     'at': at.inMicroseconds,
     'key': key,
-    'value': Data.isData(value) ? value : Data.debug(value),
+    'value': redaction.apply(value),
   };
 }
 
@@ -117,7 +120,9 @@ final class DecisionTrace {
   bool get truncated => droppedSteps > 0;
 
   /// The trace as Data, for the explorer, the CLI and the logs. Durations are in microseconds.
-  Map<String, Object?> toData() => {
+  ///
+  /// The [redaction] applies to the issues and the notes of the steps, so that a sink does not get a secret.
+  Map<String, Object?> toData({Redaction redaction = const Redaction.standard()}) => {
     'requestId': requestId,
     'traceId': ?traceId,
     'startedAt': DataTimestamp(startedAt),
@@ -126,7 +131,7 @@ final class DecisionTrace {
     'routeTemplate': ?routeTemplate,
     'status': status,
     'terminalNode': terminalNode.wireName,
-    'steps': [for (final step in steps) step.toData()],
+    'steps': [for (final step in steps) step.toData(redaction: redaction)],
     if (truncated) 'droppedSteps': droppedSteps,
   };
 }

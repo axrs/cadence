@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: redact values once before any log sink
 - feature: add request summary line and JSON logs
 - feature: add DecisionTrace and the Node enum
 - feature: add RawResponse and EncodedBody

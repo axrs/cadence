@@ -4,6 +4,7 @@ library;
 import '../trace/decision_trace.dart';
 import '../trace/node.dart';
 import 'json_logger.dart';
+import 'redaction.dart';
 
 /// The facts about one request that the app logs for each request, with or without a kept trace.
 ///
@@ -52,10 +53,11 @@ final class RequestSummary {
 
   /// Writes the summary line to [logger].
   ///
-  /// If the level is [LogLevel.error], the line also has the full trace in the field `trace`.
+  /// If the level is [LogLevel.error], the line also has the full trace in the field `trace`. The redaction of the
+  /// logger applies to the trace.
   void writeTo(JsonLogger logger, {bool logBadRequests = false}) {
     final level = this.level(logBadRequests: logBadRequests);
-    logger.log(level, message, {...toData(), if (level == LogLevel.error) 'trace': trace.toData()});
+    logger.log(level, message, {...toData(), if (level == LogLevel.error) 'trace': trace});
   }
 }
 
@@ -67,19 +69,31 @@ final class LogPolicy {
   /// Writes one line of the log.
   final LineWriter write;
 
-  /// Returns a logger that writes with this policy. Each record has the [context].
-  JsonLogger logger({Map<String, Object?> context = const {}, DateTime Function()? clock}) =>
-      JsonLogger(write: write, context: context, clock: clock);
+  /// Returns a logger that writes with this policy. Each record has the [context], and the [redaction] applies to
+  /// each record.
+  JsonLogger logger({
+    Map<String, Object?> context = const {},
+    DateTime Function()? clock,
+    Redaction redaction = const Redaction.standard(),
+  }) => JsonLogger(write: write, context: context, clock: clock, redaction: redaction);
 }
 
-/// The telemetry of the app. For now, this is only the [logs]. Spans, metrics and trace stores come later.
+/// The telemetry of the app. For now, this is the [logs] and the [redaction]. Spans, metrics and trace stores come
+/// later.
 final class Observability {
-  /// Makes the telemetry of the app with the [logs].
-  const Observability({this.logs = const LogPolicy.json()});
+  /// Makes the telemetry of the app with the [logs] and the [redaction].
+  const Observability({this.logs = const LogPolicy.json(), this.redaction = const Redaction.standard()});
 
-  /// The default: JSON logs and summary lines on the standard output, and no exporters.
-  const Observability.stdout() : logs = const LogPolicy.json();
+  /// The default: JSON logs and summary lines on the standard output, the standard redaction, and no exporters.
+  const Observability.stdout() : logs = const LogPolicy.json(), redaction = const Redaction.standard();
 
   /// How the app writes its logs.
   final LogPolicy logs;
+
+  /// The rule that removes secrets from values before any sink gets them.
+  final Redaction redaction;
+
+  /// Returns a logger that writes with [logs] and applies [redaction]. Each record has the [context].
+  JsonLogger logger({Map<String, Object?> context = const {}, DateTime Function()? clock}) =>
+      logs.logger(context: context, clock: clock, redaction: redaction);
 }

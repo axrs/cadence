@@ -9,6 +9,7 @@ export 'src/http/raw_response.dart';
 export 'src/http/request_body.dart';
 export 'src/http/status_class.dart';
 export 'src/telemetry/json_logger.dart';
+export 'src/telemetry/redaction.dart';
 export 'src/telemetry/request_summary.dart';
 export 'src/trace/decision_trace.dart';
 export 'src/trace/node.dart';
