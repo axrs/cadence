@@ -2,6 +2,7 @@
 library;
 
 export 'src/checked.dart';
+export 'src/contract.dart';
 export 'src/data.dart';
 export 'src/data_path.dart';
 export 'src/data_values.dart';
