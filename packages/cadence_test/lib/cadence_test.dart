@@ -1,2 +1,4 @@
 /// Test tools for cadence: mocks, fakes, matchers and the conformance suites.
 library;
+
+export 'src/mk_queue.dart';
