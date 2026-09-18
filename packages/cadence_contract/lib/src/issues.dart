@@ -46,6 +46,9 @@ final class Issues extends Iterable<Issue> {
   /// Returns a new collection in which no issue keeps its received value. See [Issue.redacted].
   Issues redacted() => _map((issue) => issue.redacted());
 
+  /// Returns a new collection in which each issue is about the key of a map. See [Issue.keyed].
+  Issues keyed() => _map((issue) => issue.keyed());
+
   /// The issues with the severity [Severity.error].
   Iterable<Issue> get errors => _items.where((issue) => issue.severity == Severity.error);
 

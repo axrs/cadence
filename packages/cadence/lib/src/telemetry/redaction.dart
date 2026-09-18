@@ -90,18 +90,13 @@ final class Redaction {
   /// value is bounded with [apply].
   Issue issue(Issue issue) {
     final causes = issue.causes;
-    return Issue(
-      issue.kind,
-      source: issue.source,
-      at: issue.at,
-      severity: issue.severity,
-      received: switch (issue.received) {
+    return issue.withReceived(
+      switch (issue.received) {
         Recorded(value: final String text) when _secret(issue) => Redacted(text.length),
         Recorded() when _secret(issue) => const Redacted(),
         Recorded(:final value) => Recorded(apply(value)),
         final other => other,
       },
-      hint: issue.hint,
       causes: causes == null ? null : Issues.of(this.issue(causes.first), causes.skip(1).map(this.issue)),
     );
   }

@@ -142,6 +142,7 @@ final class Issue {
     this.received = const Unrecorded(),
     this.hint,
     this.causes,
+    this.atKey = false,
   }) : source = source ?? at.source ?? kind.defaultSource;
 
   /// What is wrong.
@@ -165,6 +166,11 @@ final class Issue {
   /// The issues that caused this issue, or `null`. For example, a union has the issues of each variant that it tried.
   final Issues? causes;
 
+  /// Whether the problem is in the key of a map, and not in its value. The [at] path then ends with the key.
+  ///
+  /// If `true`, the [params] contain `key: true`, so that a client can show the key.
+  final bool atKey;
+
   /// The code of the [kind], for example `cadence.too_small`.
   String get code => kind.code;
 
@@ -174,8 +180,8 @@ final class Issue {
   /// Whether the client can see this issue. It comes from the [kind].
   Visibility get visibility => kind.visibility;
 
-  /// The params of the [kind].
-  Map<String, Object?> get params => kind.params;
+  /// The params of the [kind]. If [atKey] is `true`, the params also contain `key: true`.
+  Map<String, Object?> get params => atKey ? {...kind.params, 'key': true} : kind.params;
 
   /// The RFC 6901 JSON Pointer to the value, for example `/body/items/0/sku`.
   ///
@@ -207,22 +213,47 @@ final class Issue {
   /// Returns a copy of this issue that does not keep the received value. The causes do not keep it too.
   ///
   /// A `Recorded` value becomes `Redacted`. If the value is a `String`, the `Redacted` keeps its length.
-  Issue redacted() => Issue(
+  Issue redacted() => withReceived(switch (received) {
+    Recorded(value: final String text) => Redacted(text.length),
+    Recorded() => const Redacted(),
+    final other => other,
+  }, causes: causes?.redacted());
+
+  /// Returns a copy of this issue that keeps [received]. If you give [causes], the copy has them in place of
+  /// the causes of this issue.
+  Issue withReceived(Received received, {Issues? causes}) => Issue(
     kind,
     source: source,
     at: at,
     severity: severity,
-    received: switch (received) {
-      Recorded(value: final String text) => Redacted(text.length),
-      Recorded() => const Redacted(),
-      final other => other,
-    },
+    received: received,
     hint: hint,
-    causes: causes?.redacted(),
+    causes: causes ?? this.causes,
+    atKey: atKey,
   );
 
-  Issue _copy(IssueSource source, IssuePath at) =>
-      Issue(kind, source: source, at: at, severity: severity, received: received, hint: hint, causes: causes);
+  /// Returns a copy of this issue that is about the key of a map. See [atKey].
+  Issue keyed() => Issue(
+    kind,
+    source: source,
+    at: at,
+    severity: severity,
+    received: received,
+    hint: hint,
+    causes: causes,
+    atKey: true,
+  );
+
+  Issue _copy(IssueSource source, IssuePath at) => Issue(
+    kind,
+    source: source,
+    at: at,
+    severity: severity,
+    received: received,
+    hint: hint,
+    causes: causes,
+    atKey: atKey,
+  );
 
   static IssuePath _join(IssueSource? source, List<PathSegment> segments) =>
       segments.fold(source == null ? IssuePath.root : IssuePath.from(source), (path, s) => path.append(s));

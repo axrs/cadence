@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add MapOf with key and value rules
 - feature: add Many with size, uniqueness and csv rules
 - feature: apply visibility, truncation and redaction to problems
 - feature: add Flag, Timestamp, DateOnly, Bytes, Uuid and Email
