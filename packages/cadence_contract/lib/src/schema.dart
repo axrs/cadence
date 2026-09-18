@@ -5,6 +5,7 @@ import 'checked.dart';
 import 'data.dart';
 import 'issue_kind.dart';
 import 'issues.dart';
+import 'rules/object_rule.dart';
 import 'rules/sensitive_field.dart';
 import 'rules/wrapped_rules.dart';
 
@@ -163,4 +164,7 @@ abstract base class Schema<T> {
   /// If [test] gives `false`, the issue has the kind that [issue] makes. This method is the same as
   /// `Refined(this, test, issue)`. Use `Refined` in a `const` rule.
   Refined<T> refine(bool Function(T value) test, IssueKind Function(T value) issue) => Refined(this, test, issue);
+
+  /// Returns a rule for an object that [builder] reads. This method is the same as `ObjectRule(builder)`.
+  static ObjectRule<T> object<T>(ObjectBuilder<T> builder) => ObjectRule(builder);
 }

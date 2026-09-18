@@ -15,6 +15,7 @@ export 'src/problem.dart';
 export 'src/rules/many.dart';
 export 'src/rules/map_of.dart';
 export 'src/rules/number_rules.dart';
+export 'src/rules/object_rule.dart';
 export 'src/rules/sensitive_field.dart';
 export 'src/rules/text_rule.dart';
 export 'src/rules/union.dart';

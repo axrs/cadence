@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add Schema.object with typed collecting reads
 - feature: add recursive schemas with depth and size limits
 - feature: add discriminated unions
 - feature: add Nullable, Mapped and Refined
