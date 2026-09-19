@@ -28,6 +28,7 @@ final class SystemPolicy {
     this.maxHeaderBytes = 16 * 1024,
     this.knownMethods = standardMethods,
     this.allowTrace = false,
+    this.maxBodyBytes = 1024 * 1024,
   });
 
   /// The methods that cadence knows: `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` and `TRACE`.
@@ -53,6 +54,10 @@ final class SystemPolicy {
 
   /// The methods that the server knows. A different method gives `501`.
   final Set<HttpMethod> knownMethods;
+
+  /// The maximum size of a request body, in bytes, for an endpoint with no `Endpoint.maxBodyBytes`. A larger body
+  /// gives `413`. The default is 1 MB.
+  final int maxBodyBytes;
 
   /// Whether a route can answer `TRACE`. If it is `false`, `TRACE` gives `405`, because `TRACE` can show the
   /// headers of a request to a script.

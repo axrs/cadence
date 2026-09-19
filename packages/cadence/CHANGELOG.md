@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add 413 and 415 body checks
 - feature: enforce Endpoint.authentication with 401 and 403
 - feature: add Authenticator, Identity and NoAuthenticator
 - feature: answer 501, 405, OPTIONS and TRACE in the SYSTEM phase

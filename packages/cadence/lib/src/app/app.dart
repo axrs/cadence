@@ -9,6 +9,7 @@ import '../codec/codec_registry.dart';
 import '../codec/json_codec.dart';
 import '../http/accept_header.dart';
 import '../http/headers.dart';
+import '../http/media_type.dart';
 import '../http/raw_request.dart';
 import '../http/raw_response.dart';
 import '../reply/reply.dart';
@@ -90,6 +91,17 @@ final class App<R, D> {
       }
     }
     final registry = codecs ?? CodecRegistry(const [JsonCodec()], fallback: const JsonCodec());
+    for (final route in routes) {
+      for (final type in route.endpoint.consumes ?? const <String>{}) {
+        if (registry.forContentType(type) case Fail()) {
+          startup.route(
+            route.endpoint.name,
+            UnsupportedMediaType(type, registry.supported),
+            'the route consumes $type, but no codec of the app decodes it',
+          );
+        }
+      }
+    }
     return startup.finish(
       () => App._(
         root,
@@ -219,9 +231,28 @@ final class App<R, D> {
         final dependencies = _unbound(root);
         final issues = await _authorize(request, route, dependencies, trace);
         if (issues != null) return halt(Node.isAuthorized, Answer.fail, issues);
+
+        final endpoint = route.endpoint;
+        final limit = endpoint.maxBodyBytes ?? system.maxBodyBytes;
+        final length = request.body.contentLength;
+        if (length != null && length > limit) {
+          return halt(Node.isContentTooLarge, Answer.yes, Issues.single(PayloadTooLarge(limit)), status: 413);
+        }
+        trace.visit(Node.isContentTooLarge, Answer.no);
+
+        final contentType = request.header('content-type');
+        final hasBody = length == null ? contentType != null : length > 0;
+        if (!hasBody || endpoint.incoming.body == BodyRule.none) {
+          trace.visit(Node.isContentTypeAccepted, Answer.skipped);
+        } else if (_unsupported(contentType, endpoint.consumes) case final unsupported?) {
+          return halt(Node.isContentTypeAccepted, Answer.no, unsupported);
+        } else {
+          trace.visit(Node.isContentTypeAccepted, Answer.yes);
+        }
+
         // A later change replaces this temporary response: the handler of the route answers.
         const response = RawResponse(status: 501);
-        return Handled(response, trace.finish(status: 501, terminalNode: Node.isAuthorized));
+        return Handled(response, trace.finish(status: 501, terminalNode: Node.isContentTypeAccepted));
       case RouteMethodNotAllowed() || RouteNotFound():
         return notAllowed(Node.isMethodAllowed, Answer.no);
     }
@@ -263,6 +294,20 @@ final class App<R, D> {
     if (access.credentials.isNotEmpty && !access.credentials.contains(identity.kind))
       Issue(Forbidden(reason: 'credential_${identity.kind.name}')),
   ];
+
+  /// The `415` issues for the media type [contentType], or `null` if the endpoint accepts it.
+  ///
+  /// If the endpoint has [consumes], the media type must be one of them. A codec must also decode the media type.
+  Issues? _unsupported(String? contentType, Set<String>? consumes) {
+    if (consumes != null) {
+      final essence = contentType == null ? null : MediaType.parse(contentType)?.essence;
+      final accepted = {for (final type in consumes) MediaType.parse(type)?.essence ?? type.toLowerCase()};
+      if (!accepted.contains(essence)) {
+        return Issues.single(UnsupportedMediaType(contentType, [...accepted]..sort()));
+      }
+    }
+    return codecs.forContentType(contentType).issuesOrNull;
+  }
 
   Handled _reject(
     RawRequest request,
