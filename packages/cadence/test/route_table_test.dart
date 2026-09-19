@@ -2,6 +2,8 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
+import 'support/fake_handler.dart';
+
 Checked<String> readNothing(RequestReader r) => r.build(() => '');
 
 const incoming = RequestContract<String>(name: 'Incoming', read: readNothing);
@@ -15,7 +17,7 @@ Route<Object?, String> route(String name, HttpMethod method, String path) => Rou
     authentication: Authentication.none,
     responses: const {},
   ),
-  (deps) => '$name handler with $deps',
+  (deps) => FakeHandler('$name handler with $deps'),
 );
 
 final routes = [
@@ -103,7 +105,7 @@ void main() {
   group('build', () {
     test('keeps the routes in their sequence, and the factory makes the handler', () {
       expect(table.routes.map((r) => r.endpoint.name), routes.map((r) => r.endpoint.name));
-      expect(table.routes.first.create('deps'), 'GetProduct handler with deps');
+      expect(table.routes.first.create('deps').toString(), 'FakeHandler(GetProduct handler with deps)');
       expect(table.routes.first.toString(), 'Route(GetProduct, GET /products/{productId})');
     });
 

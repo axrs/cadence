@@ -4,6 +4,8 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
+import 'support/fake_handler.dart';
+
 Checked<String> readId(RequestReader r) {
   final id = r.path('id', const TextRule());
   return r.build(id.call);
@@ -21,7 +23,7 @@ Route<Object?, String> route(String path, Preconditions preconditions) => Route.
     preconditions: preconditions,
     responses: const {},
   ),
-  (deps) => deps,
+  (deps) => FakeHandler(deps),
 );
 
 final app = App.build<String, String>(
@@ -112,7 +114,7 @@ void main() {
             preconditions: Preconditions.ifMatchRequired,
             responses: {},
           ),
-          (deps) => deps,
+          (deps) => FakeHandler(deps),
         ),
       ],
       root: 'root',

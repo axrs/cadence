@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add sealed ApiHandler with ActionHandler
 - feature: require declared precondition headers with 428
 - feature: parse incoming requests in from_content
 - feature: add 413 and 415 body checks

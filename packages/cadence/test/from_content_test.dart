@@ -4,6 +4,8 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
+import 'support/fake_handler.dart';
+
 typedef Refund = ({String paymentId, int amount, int limit, String? trace, String? session});
 
 Checked<({int amount, String? reason})> readBody(ObjectReader f) {
@@ -48,7 +50,7 @@ final app = App.build<String, String>(
         idempotency: Idempotency.notApplicable(reason: 'test'),
         responses: {},
       ),
-      (deps) => deps,
+      (deps) => FakeHandler(deps),
     ),
   ],
   root: 'root',

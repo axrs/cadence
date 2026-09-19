@@ -13,6 +13,8 @@ export 'src/codec/codec.dart';
 export 'src/codec/codec_registry.dart';
 export 'src/codec/form_codec.dart';
 export 'src/codec/json_codec.dart';
+export 'src/handler/api_handler.dart';
+export 'src/handler/request_context.dart';
 export 'src/http/accept_header.dart';
 export 'src/http/encoded_body.dart';
 export 'src/http/headers.dart';

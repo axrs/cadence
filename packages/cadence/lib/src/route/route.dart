@@ -4,12 +4,13 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../auth/authenticator.dart';
+import '../handler/api_handler.dart';
 
-/// Makes the handler of a route from the dependencies [D] of the app.
+/// Makes the handler for the incoming type [I] from the dependencies [D] of the app.
 ///
-/// The factory is plain and synchronous, and it cannot fail. The result type is `Object` until the `ApiHandler`
-/// type exists. Then the result type becomes the handler type.
-typedef HandlerFactory<D> = Object Function(D dependencies);
+/// The factory is plain and synchronous, and it cannot fail. If the dependency injection of the app can fail, make
+/// it fail when the app makes [D], not for each request.
+typedef HandlerFactory<I, D> = ApiHandler<I> Function(D dependencies);
 
 /// A route of an app: the public [endpoint], the [create] factory for the handler, and an optional [authenticator].
 ///
@@ -29,7 +30,7 @@ final class Route<I, D> {
   final Endpoint<I> endpoint;
 
   /// Makes the handler for one request.
-  final HandlerFactory<D> create;
+  final HandlerFactory<I, D> create;
 
   /// The authenticator of this route, or `null` for the authenticator of the app. Only the server uses it.
   final Authenticator<D>? authenticator;

@@ -2,6 +2,8 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
+import 'support/fake_handler.dart';
+
 Checked<String> readNothing(RequestReader r) => r.build(() => '');
 
 const incoming = RequestContract<String>(name: 'Incoming', read: readNothing);
@@ -90,9 +92,18 @@ void main() {
   });
 
   group('App.build', () {
-    final open = Route<Object?, String>.of(endpoint('ListProducts', '/products', Authentication.none), (d) => d);
-    final optional = Route<Object?, String>.of(endpoint('Search', '/search', Authentication.optional), (d) => d);
-    final protected = Route<Object?, String>.of(endpoint('GetOrder', '/orders/:id', Authentication.required), (d) => d);
+    final open = Route<Object?, String>.of(
+      endpoint('ListProducts', '/products', Authentication.none),
+      (d) => FakeHandler(d),
+    );
+    final optional = Route<Object?, String>.of(
+      endpoint('Search', '/search', Authentication.optional),
+      (d) => FakeHandler(d),
+    );
+    final protected = Route<Object?, String>.of(
+      endpoint('GetOrder', '/orders/:id', Authentication.required),
+      (d) => FakeHandler(d),
+    );
 
     test('the default authenticator is NoAuthenticator, and open routes need nothing more', () {
       final app = App.build<String, String>(routes: [open, optional], root: 'root').valueOrNull!;
@@ -100,7 +111,10 @@ void main() {
     });
 
     test('a route that requires authentication with NoAuthenticator fails the build, for each route', () {
-      final other = Route<Object?, String>.of(endpoint('GetCart', '/cart', Authentication.required), (d) => d);
+      final other = Route<Object?, String>.of(
+        endpoint('GetCart', '/cart', Authentication.required),
+        (d) => FakeHandler(d),
+      );
       final result = App.build<String, String>(routes: [open, protected, other], root: 'root');
       expect(
         [
@@ -126,7 +140,7 @@ void main() {
     test('an authenticator of the route makes the build pass, also with NoAuthenticator for the app', () {
       final webhook = Route<Object?, String>.of(
         endpoint('StripeWebhook', '/webhooks/stripe', Authentication.required),
-        (d) => d,
+        (d) => FakeHandler(d),
         authenticator: const FakeAuthenticator('webhook:stripe'),
       );
       expect(App.build<String, String>(routes: [webhook], root: 'root').valueOrNull, isNotNull);

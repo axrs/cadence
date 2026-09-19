@@ -4,6 +4,8 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
+import 'support/fake_handler.dart';
+
 Checked<String> readNothing(RequestReader r) => r.build(() => '');
 
 const incoming = RequestContract<String>(name: 'Incoming', read: readNothing);
@@ -18,7 +20,7 @@ final routes = [
       authentication: Authentication.none,
       responses: {},
     ),
-    (deps) => 'handler',
+    (deps) => const FakeHandler(),
   ),
 ];
 

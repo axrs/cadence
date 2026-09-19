@@ -1,0 +1,58 @@
+/// What a handler knows about the request, apart from the incoming value.
+library;
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import '../auth/identity.dart';
+import '../http/headers.dart';
+import '../trace/decision_trace.dart';
+
+/// The context of one request. The engine gives it to the gates and to `handle`, after the incoming value.
+///
+/// A later feature adds its own fields, for example the API version, the clock, the logger and the effects.
+final class RequestContext {
+  /// Makes the context of the request [requestId] for the [endpoint].
+  ///
+  /// If you give a [trace], [note] records each note in it. A unit test of a handler can make a context with no
+  /// trace.
+  RequestContext({
+    required this.requestId,
+    required this.endpoint,
+    this.identity,
+    this.deadline,
+    this.headers = const Headers.empty(),
+    TraceRecorder? trace,
+  }) : _trace = trace;
+
+  /// The id of the request.
+  final String requestId;
+
+  /// The endpoint that matched the request.
+  final Endpoint<Object?> endpoint;
+
+  /// The identity of the caller, or `null` if the caller is anonymous or the endpoint does not authenticate.
+  final Identity? identity;
+
+  /// The time when the runtime stops the request, or `null`. Use it for the time limits of calls to other systems.
+  final DateTime? deadline;
+
+  /// The headers of the request. Read a header in the contract of the endpoint if you can.
+  final Headers headers;
+
+  final TraceRecorder? _trace;
+
+  /// Gives the user of the app as a [T], with `Identity.userAs`.
+  ///
+  /// If the caller is anonymous, the result is a `Fail` with `AuthenticationRequired` (401). This method does not
+  /// throw.
+  Checked<T> userAs<T>() => switch (identity) {
+    final identity? => identity.userAs<T>(),
+    null => Fail(Issues.single(const AuthenticationRequired())),
+  };
+
+  /// Records a decision of a policy, for example `note('refund.approval', 'manager')`, in the trace of the request.
+  void note(String key, Object? value) => _trace?.note(key, value);
+
+  @override
+  String toString() => 'RequestContext($requestId, ${endpoint.name})';
+}

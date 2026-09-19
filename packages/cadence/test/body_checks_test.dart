@@ -4,6 +4,8 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
+import 'support/fake_handler.dart';
+
 Checked<String> readNothing(RequestReader r) => r.build(() => '');
 
 const withBody = RequestContract<String>(name: 'WithBody', read: readNothing, body: BodyRule.required);
@@ -27,7 +29,7 @@ Route<Object?, String> route(
     consumes: consumes,
     responses: const {},
   ),
-  (deps) => deps,
+  (deps) => FakeHandler(deps),
 );
 
 final routes = [

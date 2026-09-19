@@ -2,6 +2,8 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
+import 'support/fake_handler.dart';
+
 Checked<String> readNothing(RequestReader r) => r.build(() => '');
 
 const incoming = RequestContract<String>(name: 'Incoming', read: readNothing);
@@ -24,7 +26,7 @@ Route<Object?, String> route(
     idempotency: idempotency,
     responses: const {},
   ),
-  (deps) => name,
+  (deps) => FakeHandler(name),
 );
 
 /// An authenticator for the build. The listing does not call it.
