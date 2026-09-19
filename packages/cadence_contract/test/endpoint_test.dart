@@ -71,6 +71,7 @@ const methodTable = <(Endpoint<String>, HttpMethod)>[
       name: 'A',
       incoming: incomingGetProduct,
       authentication: Authentication.none,
+      idempotency: Idempotency.notApplicable(reason: 'a test'),
       responses: methodResponses,
     ),
     HttpMethod.post,
@@ -81,6 +82,7 @@ const methodTable = <(Endpoint<String>, HttpMethod)>[
       name: 'A',
       incoming: incomingGetProduct,
       authentication: Authentication.none,
+      idempotency: Idempotency.notApplicable(reason: 'a test'),
       responses: methodResponses,
     ),
     HttpMethod.patch,
@@ -231,6 +233,7 @@ void main() {
         authentication: Authentication.required,
         access: Access(scopes: {'refunds:write'}, permissions: {'refunds.create'}, feature: 'refunds_api'),
         preconditions: Preconditions.ifMatchRequired,
+        idempotency: Idempotency.required(),
         responses: {
           201: ResponseSpec.of(OutgoingProduct.contract, headers: {'location', 'etag'}),
         },
@@ -270,6 +273,67 @@ void main() {
       for (final (endpoint, _) in methodTable) {
         if (endpoint.method != HttpMethod.put) expect(endpoint.preconditions, Preconditions.none);
       }
+    });
+  });
+
+  group('idempotency, body limit and consumes', () {
+    test('required and optional have the default header and retention', () {
+      const required = Idempotency.required();
+      expect(
+        (required.mode, required.header, required.retention),
+        (
+          IdempotencyMode.required,
+          'idempotency-key',
+          const Duration(hours: 24),
+        ),
+      );
+      expect((required.usesKeys, required.reason), (true, null));
+      const optional = Idempotency.optional(header: 'x-request-key', retention: Duration(hours: 1));
+      expect(
+        (optional.mode, optional.header, optional.retention),
+        (
+          IdempotencyMode.optional,
+          'x-request-key',
+          const Duration(hours: 1),
+        ),
+      );
+      expect(optional.usesKeys, isTrue);
+    });
+
+    test('notApplicable keeps its reason, and uses no keys', () {
+      const search = Idempotency.notApplicable(reason: 'a search');
+      expect((search.mode, search.reason, search.usesKeys), (IdempotencyMode.notApplicable, 'a search', false));
+      expect(search.toString(), 'Idempotency.notApplicable(a search)');
+      expect((Idempotency.none.usesKeys, Idempotency.none.toString()), (false, 'Idempotency.none'));
+    });
+
+    test('get, head, put and delete use no keys by default; post and patch keep their declaration', () {
+      for (final (endpoint, method) in methodTable) {
+        final expected = switch (method) {
+          HttpMethod.post || HttpMethod.patch => IdempotencyMode.notApplicable,
+          _ => IdempotencyMode.none,
+        };
+        expect(endpoint.idempotency.mode, expected, reason: method.value);
+        expect((endpoint.maxBodyBytes, endpoint.consumes), (null, null), reason: method.value);
+      }
+    });
+
+    test('the CreateProduct endpoint keeps the body limit and the media types', () {
+      const createProduct = Endpoint<String>.post(
+        '/products',
+        name: 'CreateProduct',
+        incoming: incomingGetProduct,
+        authentication: Authentication.required,
+        idempotency: Idempotency.optional(),
+        maxBodyBytes: 64 * 1024,
+        consumes: {'application/json'},
+        responses: {
+          201: ResponseSpec.of(OutgoingProduct.contract, headers: {'location'}),
+        },
+      );
+      expect(createProduct.idempotency.mode, IdempotencyMode.optional);
+      expect(createProduct.maxBodyBytes, 65536);
+      expect(createProduct.consumes, {'application/json'});
     });
   });
 

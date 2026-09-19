@@ -11,6 +11,7 @@ export 'src/data_values.dart';
 export 'src/date.dart';
 export 'src/endpoint.dart';
 export 'src/http_method.dart';
+export 'src/idempotency.dart';
 export 'src/issue.dart';
 export 'src/issue_kind.dart';
 export 'src/issue_messages.dart';

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add idempotency, body limit and consumes declarations
 - feature: add authentication, access and precondition declarations
 - feature: add Endpoint method constructors
 - feature: add ResponseSpec and the general Endpoint constructor

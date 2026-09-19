@@ -4,6 +4,7 @@ library;
 import 'access.dart';
 import 'contract.dart';
 import 'http_method.dart';
+import 'idempotency.dart';
 import 'issue_kind.dart';
 import 'request/request_contract.dart';
 
@@ -80,11 +81,15 @@ final class Endpoint<I> {
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.none,
+    this.idempotency = Idempotency.none,
+    this.maxBodyBytes,
+    this.consumes,
     this.description,
     this.tags = const [],
   });
 
-  /// Makes the `GET` endpoint [name] for the [path]. Fetches a resource. A `GET` request has no body.
+  /// Makes the `GET` endpoint [name] for the [path]. Fetches a resource. A `GET` request has no body and
+  /// no idempotency key, so this constructor has no parameters for them.
   const Endpoint.get(
     this.path, {
     required this.name,
@@ -95,9 +100,13 @@ final class Endpoint<I> {
     this.preconditions = Preconditions.none,
     this.description,
     this.tags = const [],
-  }) : method = HttpMethod.get;
+  }) : method = HttpMethod.get,
+       idempotency = Idempotency.none,
+       maxBodyBytes = null,
+       consumes = null;
 
   /// Makes the `HEAD` endpoint [name] for the [path]. The same as `get`, but the response has no body.
+  /// It has no parameters for a body or an idempotency key.
   const Endpoint.head(
     this.path, {
     required this.name,
@@ -108,9 +117,15 @@ final class Endpoint<I> {
     this.preconditions = Preconditions.none,
     this.description,
     this.tags = const [],
-  }) : method = HttpMethod.head;
+  }) : method = HttpMethod.head,
+       idempotency = Idempotency.none,
+       maxBodyBytes = null,
+       consumes = null;
 
   /// Makes the `POST` endpoint [name] for the [path]. Makes a resource or starts an action.
+  ///
+  /// The [idempotency] is required, because `POST` is not idempotent. Use `Idempotency.notApplicable` with a reason
+  /// if the endpoint does not need keys.
   const Endpoint.post(
     this.path, {
     required this.name,
@@ -119,11 +134,14 @@ final class Endpoint<I> {
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.none,
+    required this.idempotency,
+    this.maxBodyBytes,
+    this.consumes,
     this.description,
     this.tags = const [],
   }) : method = HttpMethod.post;
 
-  /// Makes the `PATCH` endpoint [name] for the [path]. Changes a part of a resource.
+  /// Makes the `PATCH` endpoint [name] for the [path]. Changes a part of a resource. The [idempotency] is required, as for `post`.
   const Endpoint.patch(
     this.path, {
     required this.name,
@@ -132,6 +150,9 @@ final class Endpoint<I> {
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.none,
+    required this.idempotency,
+    this.maxBodyBytes,
+    this.consumes,
     this.description,
     this.tags = const [],
   }) : method = HttpMethod.patch;
@@ -148,6 +169,9 @@ final class Endpoint<I> {
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.ifMatchRequired,
+    this.idempotency = Idempotency.none,
+    this.maxBodyBytes,
+    this.consumes,
     this.description,
     this.tags = const [],
   }) : method = HttpMethod.put;
@@ -161,6 +185,9 @@ final class Endpoint<I> {
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.none,
+    this.idempotency = Idempotency.none,
+    this.maxBodyBytes,
+    this.consumes,
     this.description,
     this.tags = const [],
   }) : method = HttpMethod.delete;
@@ -188,6 +215,19 @@ final class Endpoint<I> {
 
   /// The conditional headers that a request must have.
   final Preconditions preconditions;
+
+  /// What the endpoint declares about idempotency keys.
+  final Idempotency idempotency;
+
+  /// The maximum size of the body in bytes, or `null` for the limit of the app. A larger body is `413`.
+  final int? maxBodyBytes;
+
+  /// The media types of the request bodies that the endpoint accepts, for example `multipart/form-data`, or `null`
+  /// for all codecs of the app. Another media type is `415`.
+  ///
+  /// Each value is a type and a subtype in lower case, with no parameters. The values are texts, so an endpoint
+  /// stays `const`.
+  final Set<String>? consumes;
 
   /// A description for people, or `null`.
   final String? description;
