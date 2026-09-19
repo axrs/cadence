@@ -1,0 +1,61 @@
+/// The content of a reply, without a media type.
+library;
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import '../http/encoded_body.dart';
+
+/// The content of a reply. A payload does not name a media type: the engine chooses the codec from `Accept`.
+sealed class Payload {
+  const Payload();
+
+  /// A payload with no content.
+  static const empty = EmptyPayload();
+}
+
+/// A payload with no content, for example for `204 No Content`.
+final class EmptyPayload extends Payload {
+  /// Makes the empty payload. Use [Payload.empty].
+  const EmptyPayload();
+
+  @override
+  String toString() => 'EmptyPayload()';
+}
+
+/// The usual payload: a [value] and the [contract] that makes Data from it.
+///
+/// Each codec can encode it. Before the engine encodes it, the engine makes sure that the Data parses again with
+/// the contract.
+final class Contracted<T> extends Payload {
+  /// Makes the payload of [value] with the [contract]. You can also write `contract.of(value)`.
+  const Contracted(this.value, this.contract);
+
+  /// The value.
+  final T value;
+
+  /// The contract that makes Data from the [value].
+  final Contract<T> contract;
+
+  @override
+  String toString() => 'Contracted(${contract.name})';
+}
+
+/// Exact bytes, with no negotiation. Use it for a file or a proxy.
+///
+/// The [body] gives its own content type. The engine does not change the bytes.
+final class RawPayload extends Payload {
+  /// Makes the payload of the [body].
+  const RawPayload(this.body);
+
+  /// The bytes and their content type.
+  final EncodedBody body;
+
+  @override
+  String toString() => 'RawPayload(${body.contentType ?? 'no content type'})';
+}
+
+/// Makes a payload from a value of a contract.
+extension ContractPayload<T> on Contract<T> {
+  /// Returns the payload of [value] with this contract.
+  Contracted<T> of(T value) => Contracted(value, this);
+}

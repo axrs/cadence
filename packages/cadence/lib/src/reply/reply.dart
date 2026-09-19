@@ -1,0 +1,97 @@
+/// What a handler gives back: a response to send, or issues.
+library;
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import '../http/headers.dart';
+import 'payload.dart';
+
+/// What a handler gives back. A handler does not make a `RawResponse`, and it does not throw.
+///
+/// A [Respond] is a success or a redirect. A [Reject] is a failure, as a value.
+sealed class Reply {
+  const Reply();
+
+  /// `200 OK` with the [payload].
+  const factory Reply.ok(Payload payload, {Headers headers}) = Respond._ok;
+
+  /// `201 Created` with the [payload], and the URI of the new resource in the header `Location`.
+  factory Reply.created(Payload payload, {required Uri location, Headers headers = const Headers.empty()}) =>
+      Respond._(201, payload, headers.set('location', location));
+
+  /// `202 Accepted`. The request is accepted, but the work is not complete.
+  ///
+  /// If you do not give a [payload], the response has no body. If you give [monitor], the header `Location` has the
+  /// URI where the client can see the progress.
+  factory Reply.accepted({Payload payload = Payload.empty, Uri? monitor}) => Respond._(
+    202,
+    payload,
+    monitor == null ? const Headers.empty() : const Headers.empty().add('location', monitor),
+  );
+
+  /// `204 No Content`. The response has no body.
+  const factory Reply.noContent({Headers headers}) = Respond._noContent;
+
+  /// `303 See Other`. The client must get the [location] with `GET`. The response has no body.
+  factory Reply.seeOther(Uri location) =>
+      Respond._(303, Payload.empty, const Headers.empty().add('location', location));
+
+  /// `300 Multiple Choices`. The [payload] lists the choices.
+  const factory Reply.multipleChoices(Payload payload) = Respond._multipleChoices;
+
+  /// A failure with the [issues].
+  ///
+  /// If you do not give [status], the status comes from the issues. Give [status] only for a kind that you return
+  /// with a status that is not its own.
+  const factory Reply.reject(Issues issues, {int? status}) = Reject;
+
+  /// A failure with one issue of the kind [kind]. The arguments have the same meaning as in `Issue.new`.
+  factory Reply.fail(IssueKind kind, {IssuePath at = IssuePath.root, Hint? hint, IssueSource? source}) =>
+      Reject(Issues.of(Issue(kind, at: at, hint: hint, source: source)));
+
+  /// Uses [checked] to decide. A `Pass` gives the reply of [onPass]. A `Fail` gives a [Reject] with its issues.
+  static Reply from<T>(Checked<T> checked, Reply Function(T value) onPass) => switch (checked) {
+    Pass(:final value) => onPass(value),
+    Fail(:final issues) => Reject(issues),
+  };
+}
+
+/// A success or a redirect: the [status], the [payload] and the [headers].
+///
+/// The codec sets the header `Content-Type`. A header in [headers] does not change it.
+final class Respond extends Reply {
+  const Respond._(this.status, this.payload, this.headers);
+
+  const Respond._ok(this.payload, {this.headers = const Headers.empty()}) : status = 200;
+
+  const Respond._noContent({this.headers = const Headers.empty()}) : status = 204, payload = Payload.empty;
+
+  const Respond._multipleChoices(this.payload) : status = 300, headers = const Headers.empty();
+
+  /// The status of the response.
+  final int status;
+
+  /// The content of the response.
+  final Payload payload;
+
+  /// The headers that the handler adds.
+  final Headers headers;
+
+  @override
+  String toString() => 'Respond($status, $payload)';
+}
+
+/// A failure as a value: the [issues], and a [status] if the handler gives one.
+final class Reject extends Reply {
+  /// Makes a failure with the [issues]. Use `Reply.reject`.
+  const Reject(this.issues, {this.status});
+
+  /// The issues. There is always one issue or more.
+  final Issues issues;
+
+  /// The status that the handler gives, or `null`. If it is `null`, the status comes from the [issues].
+  final int? status;
+
+  @override
+  String toString() => 'Reject(${status ?? issues.status}, ${issues.map((i) => i.code).join(', ')})';
+}
