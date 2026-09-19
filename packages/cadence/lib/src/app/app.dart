@@ -14,6 +14,7 @@ import '../codec/json_codec.dart';
 import '../handler/api_handler.dart';
 import '../handler/request_context.dart';
 import '../http/accept_header.dart';
+import '../http/encoded_body.dart';
 import '../http/headers.dart';
 import '../http/media_type.dart';
 import '../http/raw_request.dart';
@@ -190,6 +191,11 @@ final class App<R, D> {
   ///   at `safety_net`, with a `SafetyNet` step.
   /// - The app writes each exception to the log as an error, with `handler.threw` set to `true`.
   /// - After the response, the exception does not change the response. The log has `afterResponse` set to `true`.
+  ///
+  /// Each response gets the post steps, also a problem:
+  ///
+  /// - The header `X-Request-Id` is the id of the request. It replaces an `X-Request-Id` of the handler.
+  /// - The response to `HEAD` has no body. It keeps the headers, the `Content-Type` and the `Content-Encoding`.
   Future<Handled> handle(RawRequest request) {
     final trace = TraceRecorder(requestId: request.meta.requestId, traceId: request.meta.traceId);
     final done = Completer<Handled>();
@@ -212,7 +218,31 @@ final class App<R, D> {
         }
       },
     );
-    return done.future;
+    return done.future.then((handled) {
+      try {
+        return _post(request, handled);
+      } on Object {
+        // If a post step throws, send the response without the post steps. `handle` does not throw.
+        return handled;
+      }
+    });
+  }
+
+  /// The post steps for each response: the header `X-Request-Id`, and no body for `HEAD`.
+  static Handled _post(RawRequest request, Handled handled) {
+    final response = handled.response;
+    final body = response.body;
+    final strip = request.method == HttpMethod.head && (body.stream != null || (body.bytes?.isNotEmpty ?? false));
+    return Handled(
+      RawResponse(
+        status: response.status,
+        headers: response.headers.set('x-request-id', request.meta.requestId),
+        body: strip
+            ? EncodedBody.bytes(const [], contentType: body.contentType, contentEncoding: body.contentEncoding)
+            : body,
+      ),
+      handled.trace,
+    );
   }
 
   /// Gives the `500` response for an exception, records it in the [trace], and writes it to the log.
