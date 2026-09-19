@@ -11,6 +11,7 @@ import '../auth/identity.dart';
 import '../codec/codec.dart';
 import '../codec/codec_registry.dart';
 import '../codec/json_codec.dart';
+import '../handler/api_handler.dart';
 import '../handler/request_context.dart';
 import '../http/accept_header.dart';
 import '../http/headers.dart';
@@ -120,7 +121,7 @@ final class App<R, D> {
         system,
         contracts,
         startup.warnings,
-        ReplyEncoder(registry, messages: messages),
+        ReplyEncoder(registry, strictAccept: system.strictAccept, messages: messages),
       ),
     );
   }
@@ -304,9 +305,39 @@ final class App<R, D> {
         }
         trace.visit(Node.isPaid, Answer.pass);
 
-        // A later change replaces this temporary response: the handler answers with `handle`.
-        const response = RawResponse(status: 501);
-        return Handled(response, trace.finish(status: 501, terminalNode: Node.isPaid));
+        // The ACCEPT phase. A request with no `Accept` header accepts all media types.
+        if (request.header('accept') == null) {
+          trace
+            ..visit(Node.hasAccept, Answer.no)
+            ..visit(Node.acceptMatches, Answer.skipped);
+        } else {
+          trace.visit(Node.hasAccept, Answer.yes);
+          switch (codecs.negotiate(accept, strict: system.strictAccept)) {
+            case Fail(:final issues):
+              return halt(Node.acceptMatches, Answer.no, issues);
+            case Pass(:final value) when value.matched:
+              trace.visit(Node.acceptMatches, Answer.yes);
+            case Pass(:final value):
+              // No codec agrees, and the policy is not strict. The response uses the fallback codec.
+              trace
+                ..note('accept.fallback', '${value.mediaType}')
+                ..visit(Node.acceptMatches, Answer.no);
+          }
+        }
+
+        final reply = switch (handler) {
+          ActionHandler() => await handler.handle(incoming, ctx),
+        };
+        switch (reply) {
+          case Reject(:final issues, :final status):
+            return halt(Node.handle, Answer.fail, issues, status: status);
+          case Respond():
+            trace.visit(Node.handle, Answer.pass);
+        }
+        final encoded = _encoder.encode(reply, accept: accept, requestId: request.meta.requestId);
+        final response = encoded.response;
+        trace.visit(Node.toContent, encoded.issues == null ? Answer.pass : Answer.fail, issues: encoded.issues);
+        return Handled(response, trace.finish(status: response.status, terminalNode: Node.toContent));
       case RouteMethodNotAllowed() || RouteNotFound():
         return notAllowed(Node.isMethodAllowed, Answer.no);
     }

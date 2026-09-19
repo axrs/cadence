@@ -91,7 +91,7 @@ void main() {
   test('Authentication.none does not call the authenticator', () async {
     final authenticator = FakeAuthenticator(Refused(Issues.single(const AuthenticationInvalid('expired'))));
     final handled = await app(authenticator).handle(get('/open'));
-    expect(handled.response.status, 501);
+    expect(handled.response.status, 204);
     expect(answerOf(handled.trace), Answer.skipped);
     expect(authenticator.dependencies, isEmpty);
   });
@@ -105,7 +105,7 @@ void main() {
   group('an anonymous caller', () {
     test('passes an optional endpoint', () async {
       final handled = await app(FakeAuthenticator(const Anonymous())).handle(get('/optional'));
-      expect((handled.response.status, answerOf(handled.trace)), (501, Answer.pass));
+      expect((handled.response.status, answerOf(handled.trace)), (204, Answer.pass));
     });
 
     test('gets 401 from a required endpoint, and the trace halts at is_authorized', () async {
@@ -136,7 +136,7 @@ void main() {
   group('an authenticated caller', () {
     test('passes, and the trace has the subject', () async {
       final handled = await app(FakeAuthenticator(Authenticated(identity()))).handle(get('/required'));
-      expect((handled.response.status, answerOf(handled.trace)), (501, Answer.pass));
+      expect((handled.response.status, answerOf(handled.trace)), (204, Answer.pass));
       expect(
         handled.trace.steps.whereType<NoteRecorded>().map((note) => (note.key, note.value)),
         [('auth.subject', 'usr_1')],
@@ -145,7 +145,7 @@ void main() {
 
     test('with all scopes and a user credential passes the scoped endpoint', () async {
       final authenticated = FakeAuthenticator(Authenticated(identity(scopes: {'orders:read', 'orders:write', 'x'})));
-      expect((await app(authenticated).handle(get('/scoped'))).response.status, 501);
+      expect((await app(authenticated).handle(get('/scoped'))).response.status, 204);
     });
 
     test('with a missing scope gets 403 InsufficientScope with the scopes', () async {
@@ -182,7 +182,7 @@ void main() {
       unbound: (root) => root.name,
       authenticator: FakeAuthenticator(const Anonymous()),
     ).valueOrNull!;
-    expect((await built.handle(get('/webhook'))).response.status, 501);
+    expect((await built.handle(get('/webhook'))).response.status, 204);
   });
 
   test('an authenticator that throws gives a 500 at the safety net', () async {

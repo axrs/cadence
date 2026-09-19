@@ -100,9 +100,9 @@ void main() {
 
   test('a member of a paid order passes both gates, in sequence', () async {
     final handled = await app.handle(post('/orders/ord_2/refunds', user: 'usr_2'));
-    expect(handled.response.status, 501);
+    expect(handled.response.status, 204);
     expect(RefundHandler.calls, ['ensureAuthorized ord_2 usr_2', 'ensurePaid ord_2']);
-    expect(handled.trace.terminalNode, Node.isPaid);
+    expect(handled.trace.terminalNode, Node.toContent);
   });
 
   test('a caller who is not a member gets 404, and ensurePaid does not run', () async {

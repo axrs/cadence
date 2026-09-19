@@ -72,7 +72,7 @@ List<String> bodyNodes(DecisionTrace trace) => [
 void main() {
   group('is_content_too_large', () {
     test('a body larger than the limit of the system gives 413 with the limit', () async {
-      expect((await app().handle(post('/products', bytes(20), contentType: 'application/json'))).response.status, 501);
+      expect((await app().handle(post('/products', bytes(20), contentType: 'application/json'))).response.status, 204);
       final handled = await app().handle(post('/products', bytes(21), contentType: 'application/json'));
       expect(handled.response.status, 413);
       expect(issueOf(handled.response), containsPair('params', {'limit': 20}));
@@ -93,7 +93,7 @@ void main() {
 
     test('a stream with no length passes the node, and from_content gives 413 when it reads too much', () async {
       final small = RequestBody.stream(Stream.value(utf8.encode('"${'a' * 18}"')));
-      expect((await app().handle(post('/products', small, contentType: 'application/json'))).response.status, 501);
+      expect((await app().handle(post('/products', small, contentType: 'application/json'))).response.status, 204);
       final large = RequestBody.stream(Stream.value(utf8.encode('"${'a' * 28}"')));
       final handled = await app().handle(post('/products', large, contentType: 'application/json'));
       expect((handled.response.status, handled.trace.terminalNode), (413, Node.fromContent));
@@ -108,7 +108,7 @@ void main() {
   group('is_content_type_accepted', () {
     test('a media type that a codec decodes passes, with its parameters', () async {
       final handled = await app().handle(post('/products', bytes(2), contentType: 'application/json; charset=utf-8'));
-      expect(handled.response.status, 501);
+      expect(handled.response.status, 204);
       expect(bodyNodes(handled.trace), ['is_content_too_large:no', 'is_content_type_accepted:yes']);
     });
 
@@ -135,7 +135,7 @@ void main() {
         'received': 'application/x-www-form-urlencoded',
         'supported': ['application/json'],
       });
-      expect((await app().handle(post('/images', bytes(2), contentType: 'application/json'))).response.status, 501);
+      expect((await app().handle(post('/images', bytes(2), contentType: 'application/json'))).response.status, 204);
     });
 
     test('a request with no body, or an endpoint with no body, skips the check, and the contract decides', () async {

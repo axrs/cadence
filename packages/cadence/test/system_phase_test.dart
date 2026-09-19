@@ -48,7 +48,7 @@ List<Object?> codesOf(RawResponse response) => [
 void main() {
   test('a request that passes the SYSTEM phase visits each node, then the route', () async {
     final handled = await app().handle(get('/products/prd_1'));
-    expect(handled.response.status, 501);
+    expect(handled.response.status, 204);
     expect(visited(handled.trace), [
       'is_service_available:yes',
       'is_uri_too_long:no',
@@ -65,8 +65,12 @@ void main() {
       'is_precondition_required:skipped',
       'is_forbidden:pass',
       'is_paid:pass',
+      'has_accept:no',
+      'accept_matches:skipped',
+      'handle:pass',
+      'to_content:pass',
     ]);
-    expect((handled.trace.terminalNode, handled.trace.status), (Node.isPaid, 501));
+    expect((handled.trace.terminalNode, handled.trace.status), (Node.toContent, 204));
     expect((handled.trace.requestId, handled.trace.traceId), ('req_1', 'trace_1'));
   });
 
@@ -89,7 +93,7 @@ void main() {
 
     test('a Pass continues', () async {
       final system = SystemPolicy(isServiceAvailable: () => Checked.ok);
-      expect((await app(system).handle(get('/products/prd_1'))).response.status, 501);
+      expect((await app(system).handle(get('/products/prd_1'))).response.status, 204);
     });
 
     test('a check that throws gives a 500 with only cadence.internal, at the safety net', () async {
@@ -107,7 +111,7 @@ void main() {
 
     test('a path and a query longer than the limit give 414', () async {
       // `/products/1?a=123456` has 20 characters, and one more is too long.
-      expect((await app(system).handle(get('/products/1?a=123456'))).response.status, 501);
+      expect((await app(system).handle(get('/products/1?a=123456'))).response.status, 204);
       final handled = await app(system).handle(get('/products/1?a=1234567'));
       expect(handled.response.status, 414);
       expect(codesOf(handled.response), ['cadence.too_large']);
@@ -128,7 +132,7 @@ void main() {
       // `x-a: 1234567890123` is 4 + 13 + 4 = 20 bytes on the wire, and one more is too large.
       expect(
         (await app(system).handle(get('/products/1', headers: Headers.of({'x-a': '1234567890123'})))).response.status,
-        501,
+        204,
       );
       final handled = await app(system).handle(get('/products/1', headers: Headers.of({'x-a': '12345678901234'})));
       expect(handled.response.status, 431);
@@ -157,8 +161,8 @@ void main() {
     test('an app can know fewer methods', () async {
       const system = SystemPolicy(knownMethods: {HttpMethod.get, HttpMethod.head});
       expect((await app(system).handle(get('/products/1', method: HttpMethod.delete))).response.status, 501);
-      expect((await app(system).handle(get('/products/1'))).response.status, 501);
-      expect((await app(system).handle(get('/products/1'))).trace.terminalNode, Node.isPaid);
+      expect((await app(system).handle(get('/products/1'))).response.status, 204);
+      expect((await app(system).handle(get('/products/1'))).trace.terminalNode, Node.toContent);
     });
   });
 

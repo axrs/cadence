@@ -87,8 +87,8 @@ void main() {
         headers: {'x-trace': 'abc', 'cookie': 'session=s1; other=x'},
       ),
     );
-    expect(handled.response.status, 501);
-    expect(handled.trace.terminalNode, Node.isPaid);
+    expect(handled.response.status, 204);
+    expect(handled.trace.terminalNode, Node.toContent);
     expect(parsed.single, (paymentId: 'pay_1', amount: 5, limit: 20, trace: 'abc', session: 's1'));
   });
 
@@ -114,7 +114,7 @@ void main() {
     final form = await app.handle(
       post('/payments/pay_1/refunds', 'amount=7', contentType: 'application/x-www-form-urlencoded'),
     );
-    expect(form.response.status, 501);
+    expect(form.response.status, 204);
     expect(parsed.single.amount, 7);
   });
 
@@ -133,7 +133,7 @@ void main() {
     final utf = await app.handle(
       post('/payments/pay_1/refunds', '{"amount": 5}', contentType: 'application/json; charset=utf-8'),
     );
-    expect(utf.response.status, 501);
+    expect(utf.response.status, 204);
   });
 
   test('a query escape that does not decode is a literal text for the contract', () async {

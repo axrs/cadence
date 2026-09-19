@@ -97,16 +97,16 @@ void main() {
       expect([for (final issue in problem['issues']! as List) (issue as Map)['code']], ['cadence.not_found']);
     });
 
-    test('a route that accepts the method gives 501 until the engine is complete', () async {
+    test('a route that accepts the method runs its handler', () async {
       for (final method in [HttpMethod.get, HttpMethod.head]) {
         final response = await app().call(request(method, Uri.parse('/products/prd_1')));
-        expect((response.status, response.body.length), (501, 0), reason: method.value);
+        expect((response.status, response.body.length), (204, 0), reason: method.value);
       }
     });
 
     test('the query does not change the match, and unicode paths match', () async {
-      expect((await app().call(get('/products/caf%C3%A9?include=price'))).status, 501);
-      expect((await app().call(get('/products/café'))).status, 501);
+      expect((await app().call(get('/products/caf%C3%A9?include=price'))).status, 204);
+      expect((await app().call(get('/products/café'))).status, 204);
     });
 
     test('an exception gives a 500 problem with only cadence.internal, and call does not throw', () async {

@@ -20,6 +20,9 @@ typedef AvailabilityCheck = Checked<void> Function();
 ///
 /// Then the engine finds the routes of the path. `OPTIONS` gives `204` with `Allow`. If [allowTrace] is `false`,
 /// `TRACE` gives `405`.
+///
+/// After the gates of the handler, the ACCEPT phase compares `Accept` with the codecs. If no codec agrees and
+/// [strictAccept] is `true`, the response is `406`.
 final class SystemPolicy {
   /// Makes the policy. The defaults come from the request limits of cadence.
   const SystemPolicy({
@@ -29,6 +32,7 @@ final class SystemPolicy {
     this.knownMethods = standardMethods,
     this.allowTrace = false,
     this.maxBodyBytes = 1024 * 1024,
+    this.strictAccept = false,
   });
 
   /// The methods that cadence knows: `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` and `TRACE`.
@@ -62,4 +66,10 @@ final class SystemPolicy {
   /// Whether a route can answer `TRACE`. If it is `false`, `TRACE` gives `405`, because `TRACE` can show the
   /// headers of a request to a script.
   final bool allowTrace;
+
+  /// Whether a request that no codec can answer for its `Accept` header gets `406`.
+  ///
+  /// If it is `false`, the response uses the fallback codec. The default is `false`. The check occurs before
+  /// `handle`, so a handler does not run for a `406`. A problem never gives `406`.
+  final bool strictAccept;
 }

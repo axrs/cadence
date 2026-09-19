@@ -55,7 +55,7 @@ Answer? answerOf(DecisionTrace trace) => [
 void main() {
   test('an endpoint with no preconditions skips the node', () async {
     final handled = await app.handle(delete('/free/1'));
-    expect((handled.response.status, answerOf(handled.trace)), (501, Answer.skipped));
+    expect((handled.response.status, answerOf(handled.trace)), (204, Answer.skipped));
   });
 
   group('ifMatchRequired', () {
@@ -78,7 +78,7 @@ void main() {
 
     test('If-Match passes, with any letter case of the name', () async {
       final handled = await app.handle(delete('/match/1', {'If-Match': '"v1"'}));
-      expect((handled.response.status, answerOf(handled.trace)), (501, Answer.no));
+      expect((handled.response.status, answerOf(handled.trace)), (204, Answer.no));
     });
 
     test('If-Unmodified-Since is not enough', () async {
@@ -95,9 +95,9 @@ void main() {
     });
 
     test('either header passes', () async {
-      expect((await app.handle(delete('/either/1', {'if-match': '*'}))).response.status, 501);
+      expect((await app.handle(delete('/either/1', {'if-match': '*'}))).response.status, 204);
       final since = await app.handle(delete('/either/1', {'if-unmodified-since': 'Mon, 07 Dec 2026 09:00:00 GMT'}));
-      expect(since.response.status, 501);
+      expect(since.response.status, 204);
     });
   });
 
