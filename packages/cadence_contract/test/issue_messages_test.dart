@@ -24,6 +24,8 @@ void main() {
       const UnsupportedMediaType(null, []): 'A media type is required',
       const UnsupportedMediaType('text/xml', ['application/json']): 'The media type text/xml is not supported',
       const NotAcceptable('text/xml', ['application/json']): 'No media type in the Accept header is available',
+      const NotImplemented('PROPFIND'): 'The method PROPFIND is not implemented',
+      const MethodNotAllowed('DELETE', ['GET', 'HEAD']): 'The method DELETE is not allowed. Use GET, HEAD',
       const AuthenticationRequired(): 'Authentication is required',
       const AuthenticationInvalid('expired'): 'The credentials are not valid',
       const IdentityUnresolvable(): 'The identity cannot be resolved',

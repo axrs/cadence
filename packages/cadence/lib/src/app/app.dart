@@ -6,6 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '../codec/codec_registry.dart';
 import '../codec/json_codec.dart';
 import '../http/accept_header.dart';
+import '../http/headers.dart';
 import '../http/raw_request.dart';
 import '../http/raw_response.dart';
 import '../reply/reply.dart';
@@ -82,8 +83,13 @@ final class App<R, D> {
 
   /// Gives the response for [request] and the [DecisionTrace] of the request. This method does not throw.
   ///
-  /// The engine does the checks of [system] first. Then it finds the route. The decision engine is not complete,
-  /// thus a path with a route gives `501` with no body. A path with no route gives a `404` problem.
+  /// The engine does the SYSTEM phase first, with the checks of [system]:
+  ///
+  /// - A path with no route gives a `404` problem.
+  /// - `OPTIONS` gives `204` with the header `Allow`.
+  /// - A method that the path does not accept gives a `405` problem with `Allow`.
+  ///
+  /// The decision engine is not complete. Thus a route that accepts the method gives `501` with no body.
   ///
   /// If an exception occurs, the response is a `500` problem that shows only `cadence.internal`.
   Future<Handled> handle(RawRequest request) async {
@@ -124,14 +130,42 @@ final class App<R, D> {
     }
     trace.visit(Node.areHeadersTooLarge, Answer.no);
 
-    switch (_table.find(request.method, uri.path)) {
-      case RouteNotFound():
-        return halt(Node.routeMatched, Answer.no, Issues.single(const NotFound('route')));
-      case RouteMatched() || MethodNotAllowed():
-        // Later changes replace this temporary response: the 405 and the handlers.
-        trace.visit(Node.routeMatched, Answer.yes);
+    final method = request.method;
+    if (!system.knownMethods.contains(method)) {
+      return halt(Node.isMethodImplemented, Answer.no, Issues.single(NotImplemented(method.value)), status: 501);
+    }
+    trace.visit(Node.isMethodImplemented, Answer.yes);
+
+    final methods = _table.allowedMethods(uri.path);
+    if (methods.isEmpty) return halt(Node.routeMatched, Answer.no, Issues.single(const NotFound('route')));
+    trace.visit(Node.routeMatched, Answer.yes);
+    final allow = [
+      for (final allowed in {...methods, HttpMethod.options}) allowed.value,
+    ];
+
+    Handled notAllowed(Node node, Answer answer) {
+      final handled = halt(node, answer, Issues.single(MethodNotAllowed(method.value, allow)), status: 405);
+      return handled.withHeader('allow', allow.join(', '));
+    }
+
+    if (method == HttpMethod.options && !methods.contains(HttpMethod.options)) {
+      trace.visit(Node.isMethodOptions, Answer.yes);
+      final response = RawResponse(status: 204, headers: const Headers.empty().add('allow', allow.join(', ')));
+      return Handled(response, trace.finish(status: 204, terminalNode: Node.isMethodOptions));
+    }
+    trace.visit(Node.isMethodOptions, Answer.no);
+
+    if (method == HttpMethod.trace && !system.allowTrace) return notAllowed(Node.isMethodTrace, Answer.yes);
+    trace.visit(Node.isMethodTrace, Answer.no);
+
+    switch (_table.find(method, uri.path)) {
+      case RouteMatched():
+        // A later change replaces this temporary response: the handler of the route answers.
+        trace.visit(Node.isMethodAllowed, Answer.yes);
         const response = RawResponse(status: 501);
-        return Handled(response, trace.finish(status: 501, terminalNode: Node.routeMatched));
+        return Handled(response, trace.finish(status: 501, terminalNode: Node.isMethodAllowed));
+      case RouteMethodNotAllowed() || RouteNotFound():
+        return notAllowed(Node.isMethodAllowed, Answer.no);
     }
   }
 
@@ -167,4 +201,10 @@ final class Handled {
 
   /// The path of the request through the decision diagram.
   final DecisionTrace trace;
+
+  /// This result with the header [name] added to the response.
+  Handled withHeader(String name, String value) => Handled(
+    RawResponse(status: response.status, headers: response.headers.add(name, value), body: response.body),
+    trace,
+  );
 }

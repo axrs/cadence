@@ -36,7 +36,7 @@ final table = RouteTable.build(routes).valueOrNull!;
 String find(HttpMethod method, String path) => switch (table.find(method, path)) {
   RouteMatched(:final route, :final parameters) => '${route.endpoint.name} $parameters',
   RouteNotFound() => '404',
-  MethodNotAllowed(:final allowHeader) => '405 $allowHeader',
+  RouteMethodNotAllowed(:final allowHeader) => '405 $allowHeader',
 };
 
 void main() {

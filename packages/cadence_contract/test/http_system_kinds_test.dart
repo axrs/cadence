@@ -26,6 +26,16 @@ void main() {
         'available': ['application/json'],
       },
     ),
+    const NotImplemented('PROPFIND'): ('cadence.not_implemented', 501, IssueSource.internal, {'method': 'PROPFIND'}),
+    const MethodNotAllowed('DELETE', ['GET', 'HEAD']): (
+      'cadence.method_not_allowed',
+      405,
+      IssueSource.resource,
+      {
+        'method': 'DELETE',
+        'allowed': ['GET', 'HEAD'],
+      },
+    ),
     const AuthenticationRequired(scheme: 'Bearer'): (
       'cadence.authentication_required',
       401,
@@ -132,6 +142,8 @@ void main() {
       PayloadTooLarge.info,
       UnsupportedMediaType.info,
       NotAcceptable.info,
+      NotImplemented.info,
+      MethodNotAllowed.info,
       AuthenticationRequired.info,
       AuthenticationInvalid.info,
       IdentityUnresolvable.info,

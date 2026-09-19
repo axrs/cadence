@@ -16,9 +16,31 @@ typedef AvailabilityCheck = Checked<void> Function();
 /// 1. [isServiceAvailable]: if it gives `Fail`, the response is `503`.
 /// 2. [maxUriLength]: if the path and the query are longer, the response is `414`.
 /// 3. [maxHeaderBytes]: if the headers are larger, the response is `431`.
+/// 4. [knownMethods]: if the method is not in the set, the response is `501`.
+///
+/// Then the engine finds the routes of the path. `OPTIONS` gives `204` with `Allow`. If [allowTrace] is `false`,
+/// `TRACE` gives `405`.
 final class SystemPolicy {
   /// Makes the policy. The defaults come from the request limits of cadence.
-  const SystemPolicy({this.isServiceAvailable, this.maxUriLength = 8 * 1024, this.maxHeaderBytes = 16 * 1024});
+  const SystemPolicy({
+    this.isServiceAvailable,
+    this.maxUriLength = 8 * 1024,
+    this.maxHeaderBytes = 16 * 1024,
+    this.knownMethods = standardMethods,
+    this.allowTrace = false,
+  });
+
+  /// The methods that cadence knows: `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` and `TRACE`.
+  static const standardMethods = {
+    HttpMethod.get,
+    HttpMethod.head,
+    HttpMethod.post,
+    HttpMethod.put,
+    HttpMethod.patch,
+    HttpMethod.delete,
+    HttpMethod.options,
+    HttpMethod.trace,
+  };
 
   /// Tells if the service is available, or `null` if the service is always available.
   final AvailabilityCheck? isServiceAvailable;
@@ -28,4 +50,11 @@ final class SystemPolicy {
 
   /// The maximum size of all headers, in bytes. `Headers.byteLength` gives the size.
   final int maxHeaderBytes;
+
+  /// The methods that the server knows. A different method gives `501`.
+  final Set<HttpMethod> knownMethods;
+
+  /// Whether a route can answer `TRACE`. If it is `false`, `TRACE` gives `405`, because `TRACE` can show the
+  /// headers of a request to a script.
+  final bool allowTrace;
 }

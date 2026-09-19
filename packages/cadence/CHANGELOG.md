@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: answer 501, 405, OPTIONS and TRACE in the SYSTEM phase
 - feature: add SystemPolicy with 503, 414 and 431 checks
 - feature: add RouteListing and App.describe
 - feature: add App.build and an App.call that never throws

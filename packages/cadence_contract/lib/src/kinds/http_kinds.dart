@@ -93,6 +93,51 @@ final class NotAcceptable extends IssueKind {
   Map<String, Object?> get params => {'accept': accept, 'available': available};
 }
 
+/// A request with a method that the server does not know, for example `PROPFIND`.
+final class NotImplemented extends IssueKind {
+  /// Makes the kind for the [method] of the request.
+  const NotImplemented(this.method);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<NotImplemented>('cadence.not_implemented', status: 501);
+
+  /// The method of the request.
+  final String method;
+
+  @override
+  IssueInfo<NotImplemented> get descriptor => info;
+
+  @override
+  IssueSource get defaultSource => IssueSource.internal;
+
+  @override
+  Map<String, Object?> get params => {'method': method};
+}
+
+/// A request with a method that the path does not accept. The response also has the header `Allow`.
+final class MethodNotAllowed extends IssueKind {
+  /// Makes the kind for the [method] of the request and the methods that the path accepts.
+  const MethodNotAllowed(this.method, this.allowed);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<MethodNotAllowed>('cadence.method_not_allowed', status: 405);
+
+  /// The method of the request.
+  final String method;
+
+  /// The methods that the path accepts, as in the header `Allow`.
+  final List<String> allowed;
+
+  @override
+  IssueInfo<MethodNotAllowed> get descriptor => info;
+
+  @override
+  IssueSource get defaultSource => IssueSource.resource;
+
+  @override
+  Map<String, Object?> get params => {'method': method, 'allowed': allowed};
+}
+
 /// The base of the kinds for the authentication and the permissions of the caller. The source is auth.
 sealed class _AccessKind extends IssueKind {
   const _AccessKind();

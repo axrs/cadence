@@ -95,9 +95,8 @@ void main() {
       expect([for (final issue in problem['issues']! as List) (issue as Map)['code']], ['cadence.not_found']);
     });
 
-    test('a path with a route gives 501 until the engine is complete, also for a method that the path does not '
-        'accept', () async {
-      for (final method in [HttpMethod.get, HttpMethod.head, HttpMethod.delete]) {
+    test('a route that accepts the method gives 501 until the engine is complete', () async {
+      for (final method in [HttpMethod.get, HttpMethod.head]) {
         final response = await app().call(request(method, Uri.parse('/products/prd_1')));
         expect((response.status, response.body.length), (501, 0), reason: method.value);
       }

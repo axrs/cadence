@@ -25,8 +25,8 @@ final routes = [
 App<String, String> app([SystemPolicy system = const SystemPolicy()]) =>
     App.build<String, String>(routes: routes, root: 'root', system: system).valueOrNull!;
 
-RawRequest get(String uri, {Headers headers = const Headers.empty()}) => RawRequest(
-  method: HttpMethod.get,
+RawRequest get(String uri, {Headers headers = const Headers.empty(), HttpMethod method = HttpMethod.get}) => RawRequest(
+  method: method,
   uri: Uri.parse(uri),
   headers: headers,
   body: RequestBody.empty(),
@@ -51,9 +51,13 @@ void main() {
       'is_service_available:yes',
       'is_uri_too_long:no',
       'are_headers_too_large:no',
+      'is_method_implemented:yes',
       'route_matched:yes',
+      'is_method_options:no',
+      'is_method_trace:no',
+      'is_method_allowed:yes',
     ]);
-    expect((handled.trace.terminalNode, handled.trace.status), (Node.routeMatched, 501));
+    expect((handled.trace.terminalNode, handled.trace.status), (Node.isMethodAllowed, 501));
     expect((handled.trace.requestId, handled.trace.traceId), ('req_1', 'trace_1'));
   });
 
@@ -132,8 +136,73 @@ void main() {
     expect(visited(handled.trace).last, 'route_matched:no');
   });
 
+  group('is_method_implemented', () {
+    test('a method that the server does not know gives 501, before the route', () async {
+      final handled = await app().handle(get('/orders/1', method: const HttpMethod('PROPFIND')));
+      expect(handled.response.status, 501);
+      expect(codesOf(handled.response), ['cadence.not_implemented']);
+      expect(handled.trace.terminalNode, Node.isMethodImplemented);
+      expect(visited(handled.trace).last, 'is_method_implemented:no');
+    });
+
+    test('an app can know fewer methods', () async {
+      const system = SystemPolicy(knownMethods: {HttpMethod.get, HttpMethod.head});
+      expect((await app(system).handle(get('/products/1', method: HttpMethod.delete))).response.status, 501);
+      expect((await app(system).handle(get('/products/1'))).response.status, 501);
+      expect((await app(system).handle(get('/products/1'))).trace.terminalNode, Node.isMethodAllowed);
+    });
+  });
+
+  group('is_method_allowed', () {
+    test('a method that the path does not accept gives 405 with Allow', () async {
+      final handled = await app().handle(get('/products/prd_1', method: HttpMethod.delete));
+      expect(handled.response.status, 405);
+      expect(handled.response.headers.first('allow'), 'GET, HEAD, OPTIONS');
+      final problem = jsonDecode(utf8.decode(handled.response.body.bytes!)) as Map;
+      expect(((problem['issues'] as List).single as Map)['params'], {
+        'method': 'DELETE',
+        'allowed': ['GET', 'HEAD', 'OPTIONS'],
+      });
+      expect(handled.trace.terminalNode, Node.isMethodAllowed);
+      expect(visited(handled.trace).last, 'is_method_allowed:no');
+    });
+  });
+
+  group('is_method_options', () {
+    test('OPTIONS gives 204 with Allow and no body', () async {
+      final handled = await app().handle(get('/products/prd_1', method: HttpMethod.options));
+      expect((handled.response.status, handled.response.body.length), (204, 0));
+      expect(handled.response.headers.first('allow'), 'GET, HEAD, OPTIONS');
+      expect(handled.trace.terminalNode, Node.isMethodOptions);
+    });
+
+    test('OPTIONS for a path with no route gives 404', () async {
+      expect((await app().handle(get('/orders', method: HttpMethod.options))).response.status, 404);
+    });
+  });
+
+  group('is_method_trace', () {
+    test('TRACE gives 405 by default', () async {
+      final handled = await app().handle(get('/products/prd_1', method: HttpMethod.trace));
+      expect(handled.response.status, 405);
+      expect(handled.response.headers.first('allow'), 'GET, HEAD, OPTIONS');
+      expect(handled.trace.terminalNode, Node.isMethodTrace);
+      expect(visited(handled.trace).last, 'is_method_trace:yes');
+    });
+
+    test('with allowTrace, TRACE goes on to is_method_allowed', () async {
+      final handled = await app(const SystemPolicy(allowTrace: true)).handle(
+        get('/products/prd_1', method: HttpMethod.trace),
+      );
+      expect(handled.response.status, 405);
+      expect(handled.trace.terminalNode, Node.isMethodAllowed);
+    });
+  });
+
   test('the defaults are 8 KB for the URI and 16 KB for the headers', () {
     const system = SystemPolicy();
     expect((system.maxUriLength, system.maxHeaderBytes, system.isServiceAvailable), (8192, 16384, null));
+    expect((system.knownMethods.length, system.allowTrace), (8, false));
+    expect(system.knownMethods, isNot(contains(HttpMethod.connect)));
   });
 }

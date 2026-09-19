@@ -22,6 +22,8 @@ void main() {
       const PayloadTooLarge(10): 413,
       const UnsupportedMediaType(null, []): 415,
       const NotAcceptable('text/html', []): 406,
+      const NotImplemented('PROPFIND'): 501,
+      const MethodNotAllowed('DELETE', ['GET']): 405,
       unauthenticated: 401,
       noScope: 403,
       forbidden: 403,
@@ -55,6 +57,13 @@ void main() {
       '428 before 403': ([forbidden, const PreconditionRequired('If-Match')], 428),
       '403 before 402': ([unpaid, forbidden], 403),
       'a non-member gets 404, not 402': ([unpaid, notMember], 404),
+      '405 before 401': (
+        [
+          unauthenticated,
+          const MethodNotAllowed('DELETE', ['GET']),
+        ],
+        405,
+      ),
       '402 before 406': ([const NotAcceptable('text/html', []), unpaid], 402),
       '406 before the idempotency kinds': ([const IdempotencyInProgress(), const NotAcceptable('x', [])], 406),
       'the idempotency kinds before 410': ([const Gone('order'), const IdempotencyKeyReused()], 422),

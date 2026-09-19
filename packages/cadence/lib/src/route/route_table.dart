@@ -30,9 +30,9 @@ final class RouteNotFound<D> extends RouteLookup<D> {
 }
 
 /// A route matches the path, but not the method. The engine gives `405` with the header `Allow`.
-final class MethodNotAllowed<D> extends RouteLookup<D> {
+final class RouteMethodNotAllowed<D> extends RouteLookup<D> {
   /// Makes the result with the [allowed] methods for the path.
-  const MethodNotAllowed(this.allowed);
+  const RouteMethodNotAllowed(this.allowed);
 
   /// The methods that the path accepts.
   final Set<HttpMethod> allowed;
@@ -165,7 +165,7 @@ final class RouteTable<D> {
       }
       if (best case (final entry, final parameters)) return RouteMatched(entry.route, parameters);
     }
-    return MethodNotAllowed(_methodsOf(matches.map((match) => match.$1)));
+    return RouteMethodNotAllowed(_methodsOf(matches.map((match) => match.$1)));
   }
 
   /// The methods that the encoded [path] accepts. It is empty if no route matches the path.
