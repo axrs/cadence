@@ -73,4 +73,8 @@ void main() {
     expect(codec.accepts, {MediaType.form});
     expect(codec.problemType, MediaType.problemJson);
   });
+
+  test('the codec decodes, but it does not encode', () {
+    expect((codec.canDecode, codec.canEncode), (true, false));
+  });
 }

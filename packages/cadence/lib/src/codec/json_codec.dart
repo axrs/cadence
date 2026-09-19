@@ -38,6 +38,12 @@ final class JsonCodec implements Codec {
   MediaType get problemType => MediaType.problemJson;
 
   @override
+  bool get canDecode => true;
+
+  @override
+  bool get canEncode => true;
+
+  @override
   Checked<Object?> decode(Uint8List bytes, {String? charset}) {
     if (charset != null && !const {'utf-8', 'utf8'}.contains(charset.toLowerCase())) {
       return Fail(Issues.single(const Malformed('json')));

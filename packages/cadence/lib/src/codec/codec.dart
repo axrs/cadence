@@ -23,6 +23,16 @@ abstract interface class Codec {
   /// The media type of a problem response, for example `application/problem+json`.
   MediaType get problemType;
 
+  /// Whether this codec can decode a request body.
+  ///
+  /// If it is `false`, the registry does not use this codec for a request, and [decode] returns a `Fail`.
+  bool get canDecode;
+
+  /// Whether this codec can encode a response body.
+  ///
+  /// If it is `false`, the registry does not use this codec for a response, and [encode] returns a `Fail`.
+  bool get canEncode;
+
   /// Changes [bytes] into Data. The [charset] is the parameter of `Content-Type`, or `null`.
   ///
   /// If the bytes are not correct, returns a `Fail` with `Malformed` (400).

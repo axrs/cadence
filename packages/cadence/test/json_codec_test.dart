@@ -130,5 +130,6 @@ void main() {
     expect(codec.mediaType, MediaType.json);
     expect(codec.accepts, contains(const MediaType('application', '*+json')));
     expect(codec.problemType.toString(), 'application/problem+json');
+    expect((codec.canDecode, codec.canEncode), (true, true));
   });
 }

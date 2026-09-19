@@ -34,6 +34,13 @@ final class FormCodec implements Codec {
   MediaType get problemType => MediaType.problemJson;
 
   @override
+  bool get canDecode => true;
+
+  /// Always `false`. This codec decodes only.
+  @override
+  bool get canEncode => false;
+
+  @override
   Checked<Object?> decode(Uint8List bytes, {String? charset}) {
     if (charset != null && !const {'utf-8', 'utf8', 'us-ascii'}.contains(charset.toLowerCase())) {
       return Fail(Issues.single(const Malformed('form')));

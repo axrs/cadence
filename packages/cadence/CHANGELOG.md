@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add canDecode and canEncode flags to codecs
 - feature: add decode-only FormCodec
 - feature: add Codec interface and JsonCodec
 - feature: add Payload and Reply variants
