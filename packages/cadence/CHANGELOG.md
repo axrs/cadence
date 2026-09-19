@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add RequestContext and the ensureAuthorized and ensurePaid gates
 - feature: add sealed ApiHandler with ActionHandler
 - feature: require declared precondition headers with 428
 - feature: parse incoming requests in from_content

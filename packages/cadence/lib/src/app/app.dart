@@ -1,6 +1,7 @@
 /// The app: the routes and the settings of a service, and the entry point for each request.
 library;
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -10,6 +11,7 @@ import '../auth/identity.dart';
 import '../codec/codec.dart';
 import '../codec/codec_registry.dart';
 import '../codec/json_codec.dart';
+import '../handler/request_context.dart';
 import '../http/accept_header.dart';
 import '../http/headers.dart';
 import '../http/media_type.dart';
@@ -239,8 +241,14 @@ final class App<R, D> {
         trace.visit(Node.isMethodAllowed, Answer.yes);
         // A later change replaces `_unbound` with the unit of work of the request.
         final dependencies = _unbound(root);
-        final issues = await _authorize(request, route, dependencies, trace);
-        if (issues != null) return halt(Node.isAuthorized, Answer.fail, issues);
+        final handler = route.create(dependencies);
+        final Identity? identity;
+        switch (await _authorize(request, route, dependencies, trace)) {
+          case Fail(:final issues):
+            return halt(Node.isAuthorized, Answer.fail, issues);
+          case Pass(:final value):
+            identity = value;
+        }
 
         final endpoint = route.endpoint;
         final limit = endpoint.maxBodyBytes ?? system.maxBodyBytes;
@@ -260,10 +268,12 @@ final class App<R, D> {
           trace.visit(Node.isContentTypeAccepted, Answer.yes);
         }
 
+        final Object? incoming;
         switch (await _fromContent(request, endpoint, parameters, limit)) {
           case Fail(:final issues):
             return halt(Node.fromContent, Answer.fail, issues);
-          case Pass():
+          case Pass(:final value):
+            incoming = value;
             trace.visit(Node.fromContent, Answer.pass);
         }
 
@@ -275,41 +285,69 @@ final class App<R, D> {
           trace.visit(Node.isPreconditionRequired, Answer.no);
         }
 
-        // A later change replaces this temporary response: the handler of the route gets the incoming value.
+        final ctx = RequestContext(
+          requestId: request.meta.requestId,
+          endpoint: endpoint,
+          identity: identity,
+          deadline: request.meta.deadline,
+          headers: request.headers,
+          trace: trace,
+        );
+        // The gates run in this sequence: a caller with no authorization does not learn the state of the
+        // payment.
+        if (await _gate(() => handler.ensureAuthorized(incoming, ctx)) case final issues?) {
+          return halt(Node.isForbidden, Answer.fail, issues);
+        }
+        trace.visit(Node.isForbidden, Answer.pass);
+        if (await _gate(() => handler.ensurePaid(incoming, ctx)) case final issues?) {
+          return halt(Node.isPaid, Answer.fail, issues);
+        }
+        trace.visit(Node.isPaid, Answer.pass);
+
+        // A later change replaces this temporary response: the handler answers with `handle`.
         const response = RawResponse(status: 501);
-        return Handled(response, trace.finish(status: 501, terminalNode: Node.isPreconditionRequired));
+        return Handled(response, trace.finish(status: 501, terminalNode: Node.isPaid));
       case RouteMethodNotAllowed() || RouteNotFound():
         return notAllowed(Node.isMethodAllowed, Answer.no);
     }
   }
 
-  /// The `is_authorized` node. Gives the issues for `401` or `403`, or `null` if the caller can continue.
+  /// The `is_authorized` node. Gives a `Fail` with the issues for `401` or `403`, or a `Pass` with the identity of
+  /// the caller. The identity is `null` for an anonymous caller.
   ///
   /// The node records its answer, except a `fail`. The caller records the `fail` with the issues.
-  Future<Issues?> _authorize(RawRequest request, Route<Object?, D> route, D dependencies, TraceRecorder trace) async {
+  Future<Checked<Identity?>> _authorize(
+    RawRequest request,
+    Route<Object?, D> route,
+    D dependencies,
+    TraceRecorder trace,
+  ) async {
     final endpoint = route.endpoint;
     if (endpoint.authentication == Authentication.none) {
       trace.visit(Node.isAuthorized, Answer.skipped);
-      return null;
+      return const Pass(null);
     }
     final outcome = await (route.authenticator ?? authenticator).authenticate(request, dependencies);
     switch (outcome) {
       case Refused(:final issues):
-        return issues;
+        return Fail(issues);
       case Anonymous() when endpoint.authentication == Authentication.required:
-        return Issues.single(const AuthenticationRequired());
+        return Fail(Issues.single(const AuthenticationRequired()));
       case Anonymous():
         trace.visit(Node.isAuthorized, Answer.pass);
-        return null;
+        return const Pass(null);
       case Authenticated(:final identity):
         final denied = _deniedAccess(endpoint.access, identity);
-        if (denied.isNotEmpty) return Issues.of(denied.first, denied.skip(1));
+        if (denied.isNotEmpty) return Fail(Issues.of(denied.first, denied.skip(1)));
         trace
           ..note('auth.subject', identity.subject)
           ..visit(Node.isAuthorized, Answer.pass);
-        return null;
+        return Pass(identity);
     }
   }
+
+  /// Runs a gate of the handler, and gives its issues, or `null` if it passed.
+  static Future<Issues?> _gate(FutureOr<Checked<void>> Function() gate) async => (await gate()).issuesOrNull;
 
   /// The access issues of [identity] for [access]: the scopes that it does not have, and a kind of credential that
   /// the endpoint does not accept.
