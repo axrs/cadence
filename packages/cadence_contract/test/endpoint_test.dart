@@ -26,6 +26,33 @@ Checked<String> readProductId(RequestReader r) {
 
 const incomingGetProduct = RequestContract<String>(name: 'IncomingGetProduct', read: readProductId);
 
+final class SkuTaken extends DomainIssue {
+  const SkuTaken();
+
+  static const info = IssueInfo<SkuTaken>('shop.sku_taken', status: 409);
+
+  @override
+  IssueInfo<SkuTaken> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => const {};
+}
+
+final class UnknownSupplier extends DomainIssue {
+  const UnknownSupplier();
+
+  static const info = IssueInfo<UnknownSupplier>('shop.unknown_supplier', status: 400);
+
+  @override
+  IssueInfo<UnknownSupplier> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => const {};
+}
+
+/// A shared set of gate kinds.
+const productWriteAccess = {Forbidden.info};
+
 const getProduct = Endpoint<String>(
   name: 'GetProduct',
   method: HttpMethod.get,
@@ -334,6 +361,47 @@ void main() {
       expect(createProduct.idempotency.mode, IdempotencyMode.optional);
       expect(createProduct.maxBodyBytes, 65536);
       expect(createProduct.consumes, {'application/json'});
+    });
+  });
+
+  group('issues', () {
+    test('an endpoint declares no issues by default', () {
+      expect(getProduct.issues, isEmpty);
+      for (final (endpoint, method) in methodTable) {
+        expect(endpoint.issues, isEmpty, reason: method.value);
+      }
+    });
+
+    test('the CreateProduct endpoint lists its domain and gate kinds, with a shared set', () {
+      const createProduct = Endpoint<String>.post(
+        '/products',
+        name: 'CreateProduct',
+        incoming: incomingGetProduct,
+        authentication: Authentication.required,
+        idempotency: Idempotency.optional(),
+        responses: {
+          201: ResponseSpec.of(OutgoingProduct.contract, headers: {'location'}),
+        },
+        issues: {SkuTaken.info, UnknownSupplier.info, ...productWriteAccess},
+      );
+      expect(createProduct.issues, {SkuTaken.info, UnknownSupplier.info, Forbidden.info});
+      expect(createProduct.issues.map((info) => (info.code, info.status)), [
+        ('shop.sku_taken', 409),
+        ('shop.unknown_supplier', 400),
+        ('cadence.forbidden', 403),
+      ]);
+    });
+
+    test('each method constructor takes issues', () {
+      const delete = Endpoint<String>.delete(
+        '/products/:productId',
+        name: 'DeleteProduct',
+        incoming: incomingGetProduct,
+        authentication: Authentication.required,
+        responses: {204: ResponseSpec.empty()},
+        issues: {SkuTaken.info},
+      );
+      expect(delete.issues, {SkuTaken.info});
     });
   });
 

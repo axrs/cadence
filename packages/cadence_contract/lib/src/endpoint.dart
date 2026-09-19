@@ -78,6 +78,7 @@ final class Endpoint<I> {
     required this.path,
     required this.incoming,
     required this.responses,
+    this.issues = const {},
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.none,
@@ -95,6 +96,7 @@ final class Endpoint<I> {
     required this.name,
     required this.incoming,
     required this.responses,
+    this.issues = const {},
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.none,
@@ -112,6 +114,7 @@ final class Endpoint<I> {
     required this.name,
     required this.incoming,
     required this.responses,
+    this.issues = const {},
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.none,
@@ -131,6 +134,7 @@ final class Endpoint<I> {
     required this.name,
     required this.incoming,
     required this.responses,
+    this.issues = const {},
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.none,
@@ -147,6 +151,7 @@ final class Endpoint<I> {
     required this.name,
     required this.incoming,
     required this.responses,
+    this.issues = const {},
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.none,
@@ -166,6 +171,7 @@ final class Endpoint<I> {
     required this.name,
     required this.incoming,
     required this.responses,
+    this.issues = const {},
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.ifMatchRequired,
@@ -182,6 +188,7 @@ final class Endpoint<I> {
     required this.name,
     required this.incoming,
     required this.responses,
+    this.issues = const {},
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.none,
@@ -206,6 +213,17 @@ final class Endpoint<I> {
 
   /// The response for each success and redirect status.
   final Map<int, ResponseSpec> responses;
+
+  /// The domain and gate issue kinds that the endpoint can return, by their `IssueInfo`.
+  ///
+  /// Each kind is in the documents under its own status. Do not list the issues that the declaration gives, for
+  /// example the validation issues of the incoming contract or `401` for an endpoint that needs authentication. The
+  /// framework adds them.
+  ///
+  /// ```dart
+  /// issues: {SkuTaken.info, UnknownSupplier.info, Forbidden.info},
+  /// ```
+  final Set<IssueInfo> issues;
 
   /// Whether the caller must be authenticated. There is no default.
   final Authentication authentication;
