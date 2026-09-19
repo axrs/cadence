@@ -48,6 +48,9 @@ enum Node {
   /// Does the server know the method? If not, 501.
   isMethodImplemented(Phase.system, 'is_method_implemented'),
 
+  /// Does a route have the path of the request? If not, 404. The diagram calls it "route matched".
+  routeMatched(Phase.system, 'route_matched'),
+
   /// Is the caller over a rate limit? Not in the diagram. 429. It runs before and after authentication.
   isRateLimited(Phase.system, 'is_rate_limited'),
 

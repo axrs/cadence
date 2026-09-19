@@ -1,0 +1,139 @@
+import 'dart:convert' hide JsonCodec;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
+
+Checked<String> readNothing(RequestReader r) => r.build(() => '');
+
+const incoming = RequestContract<String>(name: 'Incoming', read: readNothing);
+
+final routes = [
+  Route<Object?, String>.of(
+    const Endpoint<String>(
+      name: 'GetProduct',
+      method: HttpMethod.get,
+      path: '/products/:productId',
+      incoming: incoming,
+      authentication: Authentication.none,
+      responses: {},
+    ),
+    (deps) => 'handler',
+  ),
+];
+
+App<String, String> app([SystemPolicy system = const SystemPolicy()]) =>
+    App.build<String, String>(routes: routes, root: 'root', system: system).valueOrNull!;
+
+RawRequest get(String uri, {Headers headers = const Headers.empty()}) => RawRequest(
+  method: HttpMethod.get,
+  uri: Uri.parse(uri),
+  headers: headers,
+  body: RequestBody.empty(),
+  meta: const RequestMeta(requestId: 'req_1', source: 'test', traceId: 'trace_1'),
+);
+
+/// The visited nodes of [trace], each with its answer, for example `is_uri_too_long:no`.
+List<String> visited(DecisionTrace trace) => [
+  for (final step in trace.steps)
+    if (step case NodeVisited(:final node, :final answer)) '${node.wireName}:${answer.name}',
+];
+
+List<Object?> codesOf(RawResponse response) => [
+  for (final issue in (jsonDecode(utf8.decode(response.body.bytes!)) as Map)['issues'] as List) (issue as Map)['code'],
+];
+
+void main() {
+  test('a request that passes the SYSTEM phase visits each node, then the route', () async {
+    final handled = await app().handle(get('/products/prd_1'));
+    expect(handled.response.status, 501);
+    expect(visited(handled.trace), [
+      'is_service_available:yes',
+      'is_uri_too_long:no',
+      'are_headers_too_large:no',
+      'route_matched:yes',
+    ]);
+    expect((handled.trace.terminalNode, handled.trace.status), (Node.routeMatched, 501));
+    expect((handled.trace.requestId, handled.trace.traceId), ('req_1', 'trace_1'));
+  });
+
+  group('is_service_available', () {
+    test('a Fail gives 503 with its issues, and the trace halts at the node', () async {
+      final system = SystemPolicy(
+        isServiceAvailable: () => Fail(Issues.single(const Unavailable(retryAfter: Duration(seconds: 30)))),
+      );
+      final handled = await app(system).handle(get('/products/prd_1'));
+      expect(handled.response.status, 503);
+      expect(codesOf(handled.response), ['cadence.unavailable']);
+      expect(handled.trace.terminalNode, Node.isServiceAvailable);
+      expect(visited(handled.trace), ['is_service_available:no']);
+    });
+
+    test('a Fail with a kind of another status still gives 503', () async {
+      final system = SystemPolicy(isServiceAvailable: () => Fail(Issues.single(const Conflict())));
+      expect((await app(system).handle(get('/products/prd_1'))).response.status, 503);
+    });
+
+    test('a Pass continues', () async {
+      final system = SystemPolicy(isServiceAvailable: () => Checked.ok);
+      expect((await app(system).handle(get('/products/prd_1'))).response.status, 501);
+    });
+
+    test('a check that throws gives a 500 with only cadence.internal, at the safety net', () async {
+      final system = SystemPolicy(isServiceAvailable: () => throw StateError('the flag store is down'));
+      final handled = await app(system).handle(get('/products/prd_1'));
+      expect(handled.response.status, 500);
+      expect(codesOf(handled.response), ['cadence.internal']);
+      expect(handled.trace.terminalNode, Node.safetyNet);
+      expect(visited(handled.trace), ['safety_net:fail']);
+    });
+  });
+
+  group('is_uri_too_long', () {
+    const system = SystemPolicy(maxUriLength: 20);
+
+    test('a path and a query longer than the limit give 414', () async {
+      // `/products/1?a=123456` has 20 characters, and one more is too long.
+      expect((await app(system).handle(get('/products/1?a=123456'))).response.status, 501);
+      final handled = await app(system).handle(get('/products/1?a=1234567'));
+      expect(handled.response.status, 414);
+      expect(codesOf(handled.response), ['cadence.too_large']);
+      expect(handled.trace.terminalNode, Node.isUriTooLong);
+      expect(visited(handled.trace), ['is_service_available:yes', 'is_uri_too_long:yes']);
+    });
+
+    test('the limit counts the encoded form of the path', () async {
+      // `é` is `%C3%A9`: six characters.
+      expect((await app(system).handle(get('/products/ééé'))).response.status, 414);
+    });
+  });
+
+  group('are_headers_too_large', () {
+    const system = SystemPolicy(maxHeaderBytes: 20);
+
+    test('headers larger than the limit give 431', () async {
+      // `x-a: 1234567890123` is 4 + 13 + 4 = 20 bytes on the wire, and one more is too large.
+      expect(
+        (await app(system).handle(get('/products/1', headers: Headers.of({'x-a': '1234567890123'})))).response.status,
+        501,
+      );
+      final handled = await app(system).handle(get('/products/1', headers: Headers.of({'x-a': '12345678901234'})));
+      expect(handled.response.status, 431);
+      expect(codesOf(handled.response), ['cadence.too_large']);
+      expect(handled.trace.terminalNode, Node.areHeadersTooLarge);
+      expect(visited(handled.trace), ['is_service_available:yes', 'is_uri_too_long:no', 'are_headers_too_large:yes']);
+    });
+  });
+
+  test('a path with no route gives 404 at route_matched', () async {
+    final handled = await app().handle(get('/orders/1'));
+    expect(handled.response.status, 404);
+    expect(handled.trace.terminalNode, Node.routeMatched);
+    expect(visited(handled.trace).last, 'route_matched:no');
+  });
+
+  test('the defaults are 8 KB for the URI and 16 KB for the headers', () {
+    const system = SystemPolicy();
+    expect((system.maxUriLength, system.maxHeaderBytes, system.isServiceAvailable), (8192, 16384, null));
+  });
+}

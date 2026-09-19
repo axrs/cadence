@@ -6,6 +6,7 @@ export 'package:cadence_contract/cadence_contract.dart' show HttpMethod;
 export 'src/app/app.dart';
 export 'src/app/route_listing.dart';
 export 'src/app/startup_issues.dart';
+export 'src/app/system_policy.dart';
 export 'src/codec/codec.dart';
 export 'src/codec/codec_registry.dart';
 export 'src/codec/form_codec.dart';
