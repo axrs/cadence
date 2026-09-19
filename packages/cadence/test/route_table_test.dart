@@ -126,6 +126,84 @@ void main() {
     test('an empty table finds nothing', () {
       final empty = RouteTable.build(<Route<Object?, String>>[]).valueOrNull!;
       expect(empty.find(HttpMethod.get, '/'), isA<RouteNotFound<String>>());
+      expect(empty.routeKeys(), isEmpty);
+      expect((empty.byName('GetProduct'), empty.byRouteKey('GET /')), (null, null));
+    });
+  });
+
+  group('overlaps', () {
+    /// The issues of [result] as text: the code, the parameters and the reason.
+    List<String> problems(Checked<Object?> result) => [
+      for (final issue in result.issuesOrNull!) '${issue.code} ${issue.params} ${(issue.hint! as Because).reason}',
+    ];
+
+    test('two routes with the same method and path overlap, whatever the names of the parameters', () {
+      final result = RouteTable.build([
+        route('GetProduct', HttpMethod.get, '/products/:productId'),
+        route('UpdateProduct', HttpMethod.patch, '/products/:productId'),
+        route('GetFeatured', HttpMethod.get, '/products/featured'),
+        route('GetById', HttpMethod.get, '/products/:id'),
+      ]);
+      expect(problems(result), [
+        'cadence.duplicate_item {index: 0, by: routeKey} GetById: the route GetProduct has the same method and path',
+      ]);
+      expect(result.issuesOrNull!.single.source, IssueSource.internal);
+    });
+
+    test('two routes with the same name are a problem, also with different paths', () {
+      final result = RouteTable.build([
+        route('GetProduct', HttpMethod.get, '/products/:productId'),
+        route('GetProduct', HttpMethod.get, '/v2/products/:productId'),
+      ]);
+      expect(problems(result), [
+        'cadence.duplicate_item {index: 0, by: name} GetProduct: the route GET /products/{productId} has the same name',
+      ]);
+    });
+
+    test('build gives all problems together: templates, names and overlaps', () {
+      final result = RouteTable.build([
+        route('A', HttpMethod.get, '/a/:id'),
+        route('B', HttpMethod.get, 'b'),
+        route('A', HttpMethod.post, '/a'),
+        route('C', HttpMethod.get, '/a/:other'),
+        route('D', HttpMethod.get, '/a/:x/:x'),
+      ]);
+      expect(problems(result), [
+        'cadence.invalid_format {format: pattern, name: path_template} B: The template must start with "/".',
+        'cadence.duplicate_item {index: 0, by: name} A: the route GET /a/{id} has the same name',
+        'cadence.duplicate_item {index: 0, by: routeKey} C: the route A has the same method and path',
+        'cadence.invalid_format {format: pattern, name: path_template} D: The parameter name "x" occurs more than one time.',
+      ]);
+    });
+  });
+
+  group('route keys', () {
+    test('routeKeys gives the key of each route, in the sequence of the routes', () {
+      expect(table.routeKeys(), [
+        'GET /products/{productId}',
+        'PATCH /products/{productId}',
+        'GET /products/featured',
+        'GET /products',
+        'POST /products',
+        'GET /orders/{orderId}/lines/{lineId}',
+        'GET /orders/mine/lines/{lineId}',
+        'HEAD /tags/{tag}',
+        'GET /tags/{tag}',
+      ]);
+    });
+
+    test('byRouteKey finds the route with the same key, and nothing for another key', () {
+      expect(table.byRouteKey('PATCH /products/{productId}')?.endpoint.name, 'UpdateProduct');
+      expect(table.byRouteKey('GET /products/featured')?.endpoint.name, 'GetFeatured');
+      for (final key in ['GET /products/:productId', 'GET /products/{id}', 'get /products', r'$default', '']) {
+        expect(table.byRouteKey(key), isNull, reason: key);
+      }
+    });
+
+    test('byName finds the route with the endpoint name, and nothing for another name', () {
+      expect(table.byName('GetLine')?.endpoint.path, '/orders/:orderId/lines/:lineId');
+      expect(table.byName('getLine'), isNull);
+      expect(table.byName(''), isNull);
     });
   });
 }

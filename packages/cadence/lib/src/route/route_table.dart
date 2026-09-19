@@ -53,16 +53,47 @@ final class RouteTable<D> {
 
   /// Makes the table of the [routes].
   ///
-  /// If a path template is not correct, the result is a `Fail` with the issues of all routes. Each issue has a
-  /// `Because` hint that starts with the name of the endpoint. `App.build` gives these issues with the other issues
-  /// at startup.
+  /// The result is a `Fail` with the issues of all routes if one of these conditions is true:
+  ///
+  /// - A path template is not correct. The issue is `InvalidFormat`.
+  /// - Two routes have the same endpoint name. The issue is `DuplicateItem` with `by: 'name'`.
+  /// - Two routes have the same method and the same path. The names of the parameters can be different. The issue is
+  ///   `DuplicateItem` with `by: 'routeKey'`.
+  ///
+  /// The `index` of a `DuplicateItem` is the index of the first route in [routes]. Each issue has a `Because` hint
+  /// that starts with the name of the endpoint. `App.build` gives these issues with the other issues at startup.
   static Checked<RouteTable<D>> build<D>(List<Route<Object?, D>> routes) {
     final entries = <_Entry<D>>[];
     final issues = <Issue>[];
-    for (final route in routes) {
+    final names = <String, int>{};
+    final shapes = <String, int>{};
+    void duplicate(int first, String by, String reason) => issues.add(
+      Issue(
+        DuplicateItem(first, by: by),
+        source: IssueSource.internal,
+        hint: Because(reason),
+      ),
+    );
+    for (final (index, route) in routes.indexed) {
+      final name = route.endpoint.name;
+      if (names[name] case final first?) {
+        duplicate(first, 'name', '$name: the route ${routes[first].endpoint.routeKey} has the same name');
+      } else {
+        names[name] = index;
+      }
       switch (PathTemplate.parse(route.endpoint.path)) {
         case Pass(value: final template):
           entries.add(_Entry(route, template));
+          final shape = '${route.endpoint.method.value} ${_shapeOf(template)}';
+          if (shapes[shape] case final first?) {
+            duplicate(
+              first,
+              'routeKey',
+              '$name: the route ${routes[first].endpoint.name} has the same method and path',
+            );
+          } else {
+            shapes[shape] = index;
+          }
         case Fail(issues: final problems):
           for (final problem in problems) {
             final reason = (problem.hint as Because?)?.reason ?? problem.code;
@@ -81,8 +112,43 @@ final class RouteTable<D> {
     return Pass(RouteTable._(List.unmodifiable(entries)));
   }
 
+  /// The path of [template] with `{}` for each parameter, for example `/products/{}`.
+  static String _shapeOf(PathTemplate template) => [
+    for (final segment in template.segments)
+      switch (segment) {
+        LiteralSegment(:final text) => '/$text',
+        ParameterSegment() => '/{}',
+      },
+  ].join();
+
   /// The routes, in the sequence that the app gave.
   List<Route<Object?, D>> get routes => [for (final entry in _entries) entry.route];
+
+  /// The route keys of the routes, in the sequence that the app gave, for example `GET /products/{productId}`.
+  ///
+  /// A tool uses the keys to make the routes of an API gateway.
+  List<String> routeKeys() => [for (final entry in _entries) entry.route.endpoint.routeKey];
+
+  /// The route with the endpoint name [name], or `null` if no route has the name.
+  ///
+  /// An adapter uses it when the name of the route comes with the request, for example in a header.
+  Route<Object?, D>? byName(String name) {
+    for (final entry in _entries) {
+      if (entry.route.endpoint.name == name) return entry.route;
+    }
+    return null;
+  }
+
+  /// The route with the route key [key], or `null` if no route has the key.
+  ///
+  /// The key must be the same as [routeKeys] gives, for example `GET /products/{productId}`. The Lambda adapter
+  /// uses it with the `routeKey` of an API Gateway event.
+  Route<Object?, D>? byRouteKey(String key) {
+    for (final entry in _entries) {
+      if (entry.route.endpoint.routeKey == key) return entry.route;
+    }
+    return null;
+  }
 
   /// Finds the route for the [method] and the encoded [path] of a request. This method does not throw.
   RouteLookup<D> find(HttpMethod method, String path) {
