@@ -110,4 +110,160 @@ void main() {
       expect(await mk.reply(Find('2')), 'x');
     });
   });
+
+  group('take', () {
+    test('gives the recorded calls in the sequence of the calls, then a Fail', () async {
+      final mk = MkQueue<StoreCall, String>()..next(const MkReply.value('x'), count: null);
+      await mk.reply(Find('1'));
+      await mk.reply(Save('2'));
+      expect(mk.queries, 2);
+      expect(mk.take().valueOrNull.toString(), 'Find(1)');
+      expect(mk.take().valueOrNull.toString(), 'Save(2)');
+      final issue = mk.take().issuesOrNull!.single;
+      expect(issue.code, 'cadence.not_found');
+      expect((issue.hint! as Because).reason, 'No recorded call got an answer that is anything.');
+    });
+
+    test('with answer, gives the first call whose answer matches', () async {
+      final mk = MkQueue<StoreCall, Checked<String>>()
+        ..next(const MkReply.value(Pass('found')))
+        ..next(MkReply.value(Fail(Issues.single(const NotFound('thing')))));
+      await mk.reply(Find('1'));
+      await mk.reply(Find('2'));
+      expect(mk.take(answer: isA<Fail<Object?>>()).valueOrNull.toString(), 'Find(2)');
+      expect(mk.take(answer: isA<Fail<Object?>>()).isFail, isTrue);
+      expect(mk.take().valueOrNull.toString(), 'Find(1)');
+    });
+
+    test('a call with no answer is not recorded', () async {
+      final mk = MkQueue<StoreCall, Checked<String>>();
+      await mk.reply(Find('1'));
+      expect(mk.queries, 0);
+      expect(mk.take().isFail, isTrue);
+    });
+
+    test('a matcher that throws does not match', () async {
+      final mk = MkQueue<StoreCall, String>()..next(const MkReply.value('x'));
+      await mk.reply(Find('1'));
+      expect(mk.take(answer: predicate<Object?>((_) => throw StateError('boom'))).isFail, isTrue);
+      expect(mk.queries, 1);
+    });
+  });
+
+  group('takeAll', () {
+    test('removes all calls whose answers match, in the sequence of the calls', () async {
+      final mk = MkQueue<StoreCall, String>()
+        ..next(const MkReply.value('a'), condition: isA<Find>(), count: null)
+        ..next(const MkReply.value('b'), condition: isA<Save>(), count: null);
+      for (final call in [Find('1'), Save('2'), Find('3')]) {
+        await mk.reply(call);
+      }
+      expect(mk.takeAll(answer: equals('a')).valueOrNull.toString(), '[Find(1), Find(3)]');
+      expect(mk.takeAll(answer: equals('a')).isFail, isTrue);
+      expect(mk.takeAll().valueOrNull.toString(), '[Save(2)]');
+      expect(mk.queries, 0);
+    });
+  });
+
+  group('unused', () {
+    test('counts the uses that are left, and an answer with no limit until its first use', () async {
+      final mk = MkQueue<StoreCall, String>()
+        ..next(const MkReply.value('a'), count: 2)
+        ..next(const MkReply.value('never'), count: 0)
+        ..next(const MkReply.value('any'), count: null);
+      expect(mk.unused, 3);
+      await mk.reply(Find('1'));
+      expect(mk.unused, 2);
+      await mk.reply(Find('2'));
+      await mk.reply(Find('3'));
+      expect(mk.unused, 0);
+    });
+  });
+
+  group('describe', () {
+    test('a queue with nothing', () {
+      expect(MkQueue<StoreCall, String>().describe(), '''
+MkQueue<StoreCall, String> scenario: 0 answers (0 not used), 0 calls (0 with no match)
+Answers:
+  (none)
+Calls:
+  (none)''');
+    });
+
+    test('gives the state of each answer and the answer of each call', () async {
+      final mk = MkQueue<StoreCall, String>()
+        ..next(const MkReply.value('used'), condition: isA<Save>())
+        ..next(const MkReply.value('partly'), condition: isA<Find>(), count: 3)
+        ..next(const MkReply.value('not used'), condition: findOf('9'))
+        ..next(const MkReply.value('never'), count: 0)
+        ..next(const MkReply.value('any'), condition: findOf('x'), count: null)
+        ..next(
+          const MkReply.value('broken'),
+          condition: predicate<StoreCall>((call) => call is Save ? throw StateError('boom') : false, 'broken'),
+        );
+      await mk.reply(Save('1'));
+      await mk.reply(Find('2'));
+      await expectLater(mk.reply(Save('3')), throwsStateError);
+      expect(mk.describe(), '''
+MkQueue<StoreCall, String> scenario: 6 answers (4 not used), 3 calls (1 with no match)
+Answers:
+  #1 [USED 1/1] value(used)
+     when: <Instance of 'Save'>
+  #2 [PARTLY USED 1/3] value(partly)
+     when: <Instance of 'Find'>
+  #3 [NOT USED 0/1] value(not used)
+     when: <Instance of 'Find'> with `id`: '9'
+  #4 [NEVER 0/0] value(never)
+     when: anything
+  #5 [NOT USED 0/any] value(any)
+     when: <Instance of 'Find'> with `id`: 'x'
+  #6 [NOT USED 0/1] value(broken)
+     when: broken
+Calls:
+  1. Save(1) -> #1
+  2. Find(2) -> #2
+  3. Save(3) -> CONDITION FAILED: Bad state: boom''');
+    });
+
+    test('debugPrint writes the report to the log', () {
+      final lines = <String>[];
+      final mk = MkQueue<StoreCall, String>()..debugPrint(log: lines.add);
+      expect(lines, [mk.describe()]);
+    });
+  });
+
+  group('verboseLog', () {
+    test('writes each step, with the name of the queue', () async {
+      final lines = <String>[];
+      final mk = MkQueue<StoreCall, String>(verboseLog: lines.add)
+        ..next(const MkReply.value('save'), condition: isA<Save>())
+        ..next(const MkReply.value('find'), count: -1);
+      await mk.reply(Save('1'));
+      await mk.reply(Find('2')).then((_) {}, onError: (_) {});
+      mk
+        ..take()
+        ..takeAll();
+      expect(lines.map((line) => line.replaceFirst('[MkQueue<StoreCall, String>] ', '')), [
+        'added answer #1: value(save), count 1',
+        "  when: <Instance of 'Save'>",
+        'added answer #2: value(find), count 0 (from -1)',
+        '  when: anything',
+        'call #1: Save(1)',
+        '  answer #1 matches: value(save), used 1/1',
+        'call #2: Find(2)',
+        '  answer #1 skipped: used 1/1',
+        '  answer #2 skipped: count is 0',
+        '  no answer matches',
+        'take: Save(1), 0 left',
+        'takeAll: no call got an answer that is anything',
+      ]);
+      expect(lines.every((line) => line.startsWith('[MkQueue<StoreCall, String>] ')), isTrue);
+    });
+
+    test('a queue with no log does not make the messages', () async {
+      final mk = MkQueue<StoreCall, String>()..next(const MkReply.value('x'));
+      expect(await mk.reply(Find('1')), 'x');
+      expect(mk.verboseLog, isNull);
+    });
+  });
 }
