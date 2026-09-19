@@ -1,8 +1,9 @@
 /// The request that every adapter gives to the core.
 library;
 
+import 'package:cadence_contract/cadence_contract.dart';
+
 import 'headers.dart';
-import 'http_method.dart';
 import 'request_body.dart';
 
 /// Facts about a request that do not come from the HTTP message.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add ResponseSpec and the general Endpoint constructor
 - feature: encode replies into RawResponse
 - feature: add CodecRegistry with Accept negotiation
 - feature: add canDecode and canEncode flags to codecs

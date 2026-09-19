@@ -8,6 +8,8 @@ export 'src/data.dart';
 export 'src/data_path.dart';
 export 'src/data_values.dart';
 export 'src/date.dart';
+export 'src/endpoint.dart';
+export 'src/http_method.dart';
 export 'src/issue.dart';
 export 'src/issue_kind.dart';
 export 'src/issue_messages.dart';

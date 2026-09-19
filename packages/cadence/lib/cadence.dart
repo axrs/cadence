@@ -1,6 +1,8 @@
 /// The core of cadence: the decision engine, routes, codecs, units of work and effects. It does not use a transport.
 library;
 
+// `HttpMethod` is in `cadence_contract`, because an `Endpoint` names its method. Export it here too.
+export 'package:cadence_contract/cadence_contract.dart' show HttpMethod;
 export 'src/codec/codec.dart';
 export 'src/codec/codec_registry.dart';
 export 'src/codec/form_codec.dart';
@@ -8,7 +10,6 @@ export 'src/codec/json_codec.dart';
 export 'src/http/accept_header.dart';
 export 'src/http/encoded_body.dart';
 export 'src/http/headers.dart';
-export 'src/http/http_method.dart';
 export 'src/http/media_type.dart';
 export 'src/http/raw_request.dart';
 export 'src/http/raw_response.dart';

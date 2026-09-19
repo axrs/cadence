@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add ResponseSpec and the general Endpoint constructor
 - feature: add Present, CookieParam and IssueCode annotations
 - feature: add body reading with BodyRule
 - feature: add RequestContract for path, query and headers
