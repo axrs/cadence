@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: require declared precondition headers with 428
 - feature: parse incoming requests in from_content
 - feature: add 413 and 415 body checks
 - feature: enforce Endpoint.authentication with 401 and 403

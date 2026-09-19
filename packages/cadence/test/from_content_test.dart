@@ -86,7 +86,7 @@ void main() {
       ),
     );
     expect(handled.response.status, 501);
-    expect(handled.trace.terminalNode, Node.fromContent);
+    expect(handled.trace.terminalNode, Node.isPreconditionRequired);
     expect(parsed.single, (paymentId: 'pay_1', amount: 5, limit: 20, trace: 'abc', session: 's1'));
   });
 

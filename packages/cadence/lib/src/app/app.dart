@@ -267,9 +267,17 @@ final class App<R, D> {
             trace.visit(Node.fromContent, Answer.pass);
         }
 
+        if (endpoint.preconditions == Preconditions.none) {
+          trace.visit(Node.isPreconditionRequired, Answer.skipped);
+        } else if (_missingPrecondition(request, endpoint.preconditions) case final missing?) {
+          return halt(Node.isPreconditionRequired, Answer.yes, missing);
+        } else {
+          trace.visit(Node.isPreconditionRequired, Answer.no);
+        }
+
         // A later change replaces this temporary response: the handler of the route gets the incoming value.
         const response = RawResponse(status: 501);
-        return Handled(response, trace.finish(status: 501, terminalNode: Node.fromContent));
+        return Handled(response, trace.finish(status: 501, terminalNode: Node.isPreconditionRequired));
       case RouteMethodNotAllowed() || RouteNotFound():
         return notAllowed(Node.isMethodAllowed, Answer.no);
     }
@@ -367,6 +375,28 @@ final class App<R, D> {
       body: body,
     );
     return endpoint.incoming.parse(parts, policy: contracts);
+  }
+
+  /// The `428` issues if [request] does not have the conditional header that [preconditions] needs, or `null`.
+  ///
+  /// The node checks only that the header is there and is not blank. The PRECONDITION phase compares its value.
+  static Issues? _missingPrecondition(RawRequest request, Preconditions preconditions) {
+    bool has(String name) => request.header(name)?.trim().isNotEmpty ?? false;
+    final at = IssuePath.header / 'if-match';
+    return switch (preconditions) {
+      Preconditions.none => null,
+      Preconditions.ifMatchRequired when !has('if-match') => Issues.single(
+        const PreconditionRequired('If-Match'),
+        at: at,
+      ),
+      Preconditions.ifMatchOrUnmodifiedSinceRequired when !has('if-match') && !has('if-unmodified-since') =>
+        Issues.single(
+          const PreconditionRequired('If-Match'),
+          at: at,
+          hint: const Because('Send If-Match or If-Unmodified-Since.'),
+        ),
+      _ => null,
+    };
   }
 
   /// The `415` issues for the media type [contentType], or `null` if the endpoint accepts it.
