@@ -27,8 +27,10 @@ final class Many<T> extends Schema<List<T>> {
   ///   `maxItemsPerList` of the policy, the rule gives `TooLarge` and does not parse the items.
   /// * If [unique] is `true`, two items must not have the same parsed value.
   /// * If [uniqueBy] has a value, two items must not have the same value in the field [uniqueBy].
+  /// * Under `Coercion.fromText`, one text is a list with one item. A query parameter that occurs one time is one
+  ///   text.
   /// * If [csv] is `true`, a text from the path, the query, a header or a cookie is a list with a comma between the
-  ///   items.
+  ///   items. If the parameter occurs more than one time, the rule splits each text.
   const Many(
     this.item, {
     this.minItems,
@@ -59,7 +61,8 @@ final class Many<T> extends Schema<List<T>> {
 
   /// Whether a text under `Coercion.fromText` is a list with a comma between the items.
   ///
-  /// An empty text is an empty list. Under the other coercions, a text is a `TypeMismatch`.
+  /// An empty text is an empty list. Under the other coercions, a text is a `TypeMismatch`. Without [csv], a text
+  /// under `Coercion.fromText` is a list with one item.
   final bool csv;
 
   /// A description for people, or `null`.
@@ -69,10 +72,14 @@ final class Many<T> extends Schema<List<T>> {
   Checked<List<T>> check(Object? data, ParseContext context) {
     final List<Object?> elements;
     switch (data) {
+      case final List<Object?> list when csv && context.coercion == Coercion.fromText:
+        elements = [
+          for (final item in list) ...(item is String ? _split(item) : [item]),
+        ];
       case final List<Object?> list:
         elements = list;
-      case final String text when csv && context.coercion == Coercion.fromText:
-        elements = text.isEmpty ? const [] : text.split(',');
+      case final String text when context.coercion == Coercion.fromText:
+        elements = csv ? _split(text) : [text];
       default:
         return mismatch(DataType.array, data);
     }
@@ -142,6 +149,8 @@ final class Many<T> extends Schema<List<T>> {
       first[key] = index;
     }
   }
+
+  static List<Object?> _split(String text) => text.isEmpty ? const [] : text.split(',');
 
   static Map<Object?, int> _indexMap() => LinkedHashMap<Object?, int>(equals: Data.equals, hashCode: Data.hash);
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add RequestContract for path, query and headers
 - feature: add Choice rule for enums
 - feature: add coercion rules per request source
 - feature: add row contracts and a stable describe tree

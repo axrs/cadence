@@ -236,7 +236,7 @@ final class _Reader implements ObjectReader {
   Checked<T> build<T>(T Function() construct) {
     if (strict) {
       for (final key in _data.keys.where((key) => !_known.contains(key))) {
-        final near = _nearestKey(key, _known);
+        final near = nearestKey(key, _known);
         _issues.add(
           Issue(UnknownField(key), at: IssuePath([FieldKey(key)]), hint: near == null ? null : DidYouMean(near)),
         );
@@ -260,38 +260,6 @@ final class _Present extends _Read {
   const _Present(this.value);
 
   final Object? value;
-}
-
-/// Gives the key in [known] that is nearest to [key], if its edit distance is 2 or less. Otherwise gives `null`.
-///
-/// If two keys have the same distance, the function gives the first key.
-String? _nearestKey(String key, Iterable<String> known) {
-  String? best;
-  var bestDistance = 3;
-  for (final candidate in known) {
-    final distance = _distance(key, candidate, bestDistance);
-    if (distance < bestDistance) {
-      best = candidate;
-      bestDistance = distance;
-    }
-  }
-  return best;
-}
-
-/// The Levenshtein distance between [a] and [b]. If the distance is [limit] or more, gives [limit].
-int _distance(String a, String b, int limit) {
-  if ((a.length - b.length).abs() >= limit) return limit;
-  var previous = List<int>.generate(b.length + 1, (i) => i);
-  for (var i = 1; i <= a.length; i++) {
-    final current = List<int>.filled(b.length + 1, 0)..[0] = i;
-    for (var j = 1; j <= b.length; j++) {
-      final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
-      final best = [previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost].reduce((x, y) => x < y ? x : y);
-      current[j] = best;
-    }
-    previous = current;
-  }
-  return previous[b.length] < limit ? previous[b.length] : limit;
 }
 
 final class _Field<T> implements Field<T> {

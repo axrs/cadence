@@ -127,9 +127,18 @@ void main() {
         expect(found(ids.parse('1,x', context: fromText)), [('/body/1', 'cadence.type_mismatch')]);
       });
 
-      test('a text is a TypeMismatch in a body, or without csv', () {
+      test('a text is a TypeMismatch in a body', () {
         expect(tags.parse('x,y').issuesOrNull!.single.code, 'cadence.type_mismatch');
-        expect(quantities.parse('1,2', context: fromText).issuesOrNull!.single.code, 'cadence.type_mismatch');
+      });
+
+      test('without csv, one text under fromText is a list with one item', () {
+        const texts = Many(TextRule());
+        expect(texts.parse('1,2', context: fromText).valueOrNull, ['1,2']);
+      });
+
+      test('with csv, each text of a repeated parameter is split', () {
+        expect(tags.parse(['x,y', 'z'], context: fromText).valueOrNull, ['x', 'y', 'z']);
+        expect(tags.parse(['x,y'], context: fromText.deeper()).valueOrNull, ['x', 'y']);
       });
     });
 
