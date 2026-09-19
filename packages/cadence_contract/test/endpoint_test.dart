@@ -31,6 +31,7 @@ const getProduct = Endpoint<String>(
   method: HttpMethod.get,
   path: '/products/:productId',
   incoming: incomingGetProduct,
+  authentication: Authentication.none,
   description: 'Fetch one published product.',
   tags: ['products'],
   responses: {
@@ -38,6 +39,73 @@ const getProduct = Endpoint<String>(
     304: ResponseSpec.empty(headers: {'etag'}),
   },
 );
+
+const methodResponses = {200: ResponseSpec.of(OutgoingProduct.contract)};
+const methodPath = '/products/:productId';
+
+// Each row: the endpoint, and its method.
+const methodTable = <(Endpoint<String>, HttpMethod)>[
+  (
+    Endpoint.get(
+      methodPath,
+      name: 'A',
+      incoming: incomingGetProduct,
+      authentication: Authentication.none,
+      responses: methodResponses,
+    ),
+    HttpMethod.get,
+  ),
+  (
+    Endpoint.head(
+      methodPath,
+      name: 'A',
+      incoming: incomingGetProduct,
+      authentication: Authentication.none,
+      responses: methodResponses,
+    ),
+    HttpMethod.head,
+  ),
+  (
+    Endpoint.post(
+      methodPath,
+      name: 'A',
+      incoming: incomingGetProduct,
+      authentication: Authentication.none,
+      responses: methodResponses,
+    ),
+    HttpMethod.post,
+  ),
+  (
+    Endpoint.patch(
+      methodPath,
+      name: 'A',
+      incoming: incomingGetProduct,
+      authentication: Authentication.none,
+      responses: methodResponses,
+    ),
+    HttpMethod.patch,
+  ),
+  (
+    Endpoint.put(
+      methodPath,
+      name: 'A',
+      incoming: incomingGetProduct,
+      authentication: Authentication.none,
+      responses: methodResponses,
+    ),
+    HttpMethod.put,
+  ),
+  (
+    Endpoint.delete(
+      methodPath,
+      name: 'A',
+      incoming: incomingGetProduct,
+      authentication: Authentication.none,
+      responses: methodResponses,
+    ),
+    HttpMethod.delete,
+  ),
+];
 
 void main() {
   group('Endpoint', () {
@@ -63,6 +131,7 @@ void main() {
         method: HttpMethod.delete,
         path: '/orders/:orderId/lines/:lineId',
         incoming: incomingGetProduct,
+        authentication: Authentication.none,
         responses: {204: ResponseSpec.empty()},
       );
       expect(nested.routeKey, 'DELETE /orders/{orderId}/lines/{lineId}');
@@ -76,6 +145,7 @@ void main() {
         method: HttpMethod.get,
         path: '/products',
         incoming: incomingGetProduct,
+        authentication: Authentication.none,
         responses: {},
       );
       expect(list.routeKey, 'GET /products');
@@ -112,18 +182,9 @@ void main() {
   });
 
   group('method constructors', () {
-    const responses = {200: ResponseSpec.of(OutgoingProduct.contract)};
-    const path = '/products/:productId';
-
-    // Each row: the endpoint, and its method.
-    const table = <(Endpoint<String>, HttpMethod)>[
-      (Endpoint.get(path, name: 'A', incoming: incomingGetProduct, responses: responses), HttpMethod.get),
-      (Endpoint.head(path, name: 'A', incoming: incomingGetProduct, responses: responses), HttpMethod.head),
-      (Endpoint.post(path, name: 'A', incoming: incomingGetProduct, responses: responses), HttpMethod.post),
-      (Endpoint.patch(path, name: 'A', incoming: incomingGetProduct, responses: responses), HttpMethod.patch),
-      (Endpoint.put(path, name: 'A', incoming: incomingGetProduct, responses: responses), HttpMethod.put),
-      (Endpoint.delete(path, name: 'A', incoming: incomingGetProduct, responses: responses), HttpMethod.delete),
-    ];
+    const responses = methodResponses;
+    const path = methodPath;
+    const table = methodTable;
 
     for (final (endpoint, method) in table) {
       test('${method.value} sets the method, and keeps the other fields', () {
@@ -139,6 +200,7 @@ void main() {
         '/products/:productId',
         name: 'GetProduct',
         incoming: incomingGetProduct,
+        authentication: Authentication.none,
         description: 'Fetch one published product.',
         tags: ['products'],
         responses: {
@@ -150,6 +212,64 @@ void main() {
       expect(endpoint.description, getProduct.description);
       expect(endpoint.tags, ['products']);
       expect(endpoint.responses.keys, getProduct.responses.keys);
+    });
+  });
+
+  group('authentication, access and preconditions', () {
+    test('the defaults: no access requirements and no preconditions', () {
+      expect(getProduct.authentication, Authentication.none);
+      expect(getProduct.access, same(Access.none));
+      expect(getProduct.access.isNone, isTrue);
+      expect(getProduct.preconditions, Preconditions.none);
+    });
+
+    test('the CreateRefund endpoint keeps its access and preconditions', () {
+      const createRefund = Endpoint<String>.post(
+        '/shops/:shopId/orders/:orderId/refunds',
+        name: 'CreateRefund',
+        incoming: incomingGetProduct,
+        authentication: Authentication.required,
+        access: Access(scopes: {'refunds:write'}, permissions: {'refunds.create'}, feature: 'refunds_api'),
+        preconditions: Preconditions.ifMatchRequired,
+        responses: {
+          201: ResponseSpec.of(OutgoingProduct.contract, headers: {'location', 'etag'}),
+        },
+      );
+      expect(createRefund.authentication, Authentication.required);
+      expect(createRefund.access.scopes, {'refunds:write'});
+      expect(createRefund.access.permissions, {'refunds.create'});
+      expect((createRefund.access.feature, createRefund.access.isNone), ('refunds_api', false));
+      expect(createRefund.preconditions, Preconditions.ifMatchRequired);
+    });
+
+    test('credentials and freshAuth', () {
+      const access = Access(credentials: {CredentialKind.user}, freshAuth: Duration(minutes: 10));
+      expect(access.credentials, {CredentialKind.user});
+      expect(access.freshAuth, const Duration(minutes: 10));
+      expect(access.isNone, isFalse);
+    });
+
+    test('put requires If-Match by default, and the other methods do not', () {
+      const put = Endpoint<String>.put(
+        '/products/:productId',
+        name: 'ReplaceProduct',
+        incoming: incomingGetProduct,
+        authentication: Authentication.required,
+        responses: {},
+      );
+      expect(put.preconditions, Preconditions.ifMatchRequired);
+      const relaxed = Endpoint<String>.put(
+        '/products/:productId',
+        name: 'ReplaceProduct',
+        incoming: incomingGetProduct,
+        authentication: Authentication.required,
+        preconditions: Preconditions.none,
+        responses: {},
+      );
+      expect(relaxed.preconditions, Preconditions.none);
+      for (final (endpoint, _) in methodTable) {
+        if (endpoint.method != HttpMethod.put) expect(endpoint.preconditions, Preconditions.none);
+      }
     });
   });
 

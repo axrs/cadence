@@ -1,6 +1,7 @@
 /// The public description of a route, which a client can share.
 library;
 
+import 'access.dart';
 import 'contract.dart';
 import 'http_method.dart';
 import 'issue_kind.dart';
@@ -61,6 +62,7 @@ final class ResponseSpec {
 ///   '/products/:productId',
 ///   name: 'GetProduct',
 ///   incoming: IncomingGetProduct.contract,
+///   authentication: Authentication.none,
 ///   responses: {200: ResponseSpec.of(OutgoingProduct.contract)},
 /// );
 /// ```
@@ -75,6 +77,9 @@ final class Endpoint<I> {
     required this.path,
     required this.incoming,
     required this.responses,
+    required this.authentication,
+    this.access = Access.none,
+    this.preconditions = Preconditions.none,
     this.description,
     this.tags = const [],
   });
@@ -85,6 +90,9 @@ final class Endpoint<I> {
     required this.name,
     required this.incoming,
     required this.responses,
+    required this.authentication,
+    this.access = Access.none,
+    this.preconditions = Preconditions.none,
     this.description,
     this.tags = const [],
   }) : method = HttpMethod.get;
@@ -95,6 +103,9 @@ final class Endpoint<I> {
     required this.name,
     required this.incoming,
     required this.responses,
+    required this.authentication,
+    this.access = Access.none,
+    this.preconditions = Preconditions.none,
     this.description,
     this.tags = const [],
   }) : method = HttpMethod.head;
@@ -105,6 +116,9 @@ final class Endpoint<I> {
     required this.name,
     required this.incoming,
     required this.responses,
+    required this.authentication,
+    this.access = Access.none,
+    this.preconditions = Preconditions.none,
     this.description,
     this.tags = const [],
   }) : method = HttpMethod.post;
@@ -115,16 +129,25 @@ final class Endpoint<I> {
     required this.name,
     required this.incoming,
     required this.responses,
+    required this.authentication,
+    this.access = Access.none,
+    this.preconditions = Preconditions.none,
     this.description,
     this.tags = const [],
   }) : method = HttpMethod.patch;
 
   /// Makes the `PUT` endpoint [name] for the [path]. Replaces a resource.
+  ///
+  /// The default [preconditions] is [Preconditions.ifMatchRequired], because a client must not replace a version
+  /// that it did not see.
   const Endpoint.put(
     this.path, {
     required this.name,
     required this.incoming,
     required this.responses,
+    required this.authentication,
+    this.access = Access.none,
+    this.preconditions = Preconditions.ifMatchRequired,
     this.description,
     this.tags = const [],
   }) : method = HttpMethod.put;
@@ -135,6 +158,9 @@ final class Endpoint<I> {
     required this.name,
     required this.incoming,
     required this.responses,
+    required this.authentication,
+    this.access = Access.none,
+    this.preconditions = Preconditions.none,
     this.description,
     this.tags = const [],
   }) : method = HttpMethod.delete;
@@ -153,6 +179,15 @@ final class Endpoint<I> {
 
   /// The response for each success and redirect status.
   final Map<int, ResponseSpec> responses;
+
+  /// Whether the caller must be authenticated. There is no default.
+  final Authentication authentication;
+
+  /// The scopes, the credentials and the other access metadata.
+  final Access access;
+
+  /// The conditional headers that a request must have.
+  final Preconditions preconditions;
 
   /// A description for people, or `null`.
   final String? description;

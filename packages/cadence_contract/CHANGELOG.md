@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add authentication, access and precondition declarations
 - feature: add Endpoint method constructors
 - feature: add ResponseSpec and the general Endpoint constructor
 - feature: add Present, CookieParam and IssueCode annotations
