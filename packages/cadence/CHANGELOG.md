@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: enforce Endpoint.authentication with 401 and 403
 - feature: add Authenticator, Identity and NoAuthenticator
 - feature: answer 501, 405, OPTIONS and TRACE in the SYSTEM phase
 - feature: add SystemPolicy with 503, 414 and 431 checks

@@ -56,8 +56,9 @@ void main() {
       'is_method_options:no',
       'is_method_trace:no',
       'is_method_allowed:yes',
+      'is_authorized:skipped',
     ]);
-    expect((handled.trace.terminalNode, handled.trace.status), (Node.isMethodAllowed, 501));
+    expect((handled.trace.terminalNode, handled.trace.status), (Node.isAuthorized, 501));
     expect((handled.trace.requestId, handled.trace.traceId), ('req_1', 'trace_1'));
   });
 
@@ -149,7 +150,7 @@ void main() {
       const system = SystemPolicy(knownMethods: {HttpMethod.get, HttpMethod.head});
       expect((await app(system).handle(get('/products/1', method: HttpMethod.delete))).response.status, 501);
       expect((await app(system).handle(get('/products/1'))).response.status, 501);
-      expect((await app(system).handle(get('/products/1'))).trace.terminalNode, Node.isMethodAllowed);
+      expect((await app(system).handle(get('/products/1'))).trace.terminalNode, Node.isAuthorized);
     });
   });
 

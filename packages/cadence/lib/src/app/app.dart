@@ -4,6 +4,7 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../auth/authenticator.dart';
+import '../auth/identity.dart';
 import '../codec/codec_registry.dart';
 import '../codec/json_codec.dart';
 import '../http/accept_header.dart';
@@ -25,7 +26,16 @@ import 'system_policy.dart';
 /// [R] is the type of the root dependencies, which the app makes one time for each process. [D] is the type of the
 /// dependencies of one request. The route factories get a `D`. cadence does not look into `R` or `D`.
 final class App<R, D> {
-  App._(this.root, this._table, this.authenticator, this.codecs, this.system, this.warnings, this._encoder);
+  App._(
+    this.root,
+    this._unbound,
+    this._table,
+    this.authenticator,
+    this.codecs,
+    this.system,
+    this.warnings,
+    this._encoder,
+  );
 
   /// Makes the app, and does all startup checks.
   ///
@@ -37,6 +47,8 @@ final class App<R, D> {
   ///
   /// - [routes]: the routes of the app.
   /// - [root]: the root dependencies.
+  /// - [unbound]: makes the dependencies of a request from [root], with no unit of work. If you do not give it,
+  ///   [root] must be a [D], and each request gets [root]. If [root] is not a [D], the build fails.
   /// - [authenticator]: finds the caller of each request. A route can replace it. The default is
   ///   [NoAuthenticator]. A route with `Authentication.required` and a [NoAuthenticator] is a startup error.
   /// - [codecs]: the codecs of the app. The default is JSON only.
@@ -45,6 +57,7 @@ final class App<R, D> {
   static Checked<App<R, D>> build<R, D>({
     required List<Route<Object?, D>> routes,
     required R root,
+    D Function(R root)? unbound,
     Authenticator<D>? authenticator,
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
@@ -53,6 +66,18 @@ final class App<R, D> {
     final startup = StartupIssues();
     final table = startup.take(RouteTable.build(routes));
     final appAuthenticator = authenticator ?? NoAuthenticator<D>();
+    final D Function(R root)? dependencies = switch ((unbound, root)) {
+      (final function?, _) => function,
+      (null, final D _) => (root) => root as D,
+      (null, _) => null,
+    };
+    if (dependencies == null) {
+      startup.setting(
+        'unbound',
+        const Required(),
+        'the root is a ${root.runtimeType}, not a $D. Give App.build an unbound function that makes a $D',
+      );
+    }
     for (final route in routes) {
       if (route.endpoint.authentication == Authentication.required &&
           (route.authenticator ?? appAuthenticator) is NoAuthenticator) {
@@ -68,6 +93,7 @@ final class App<R, D> {
     return startup.finish(
       () => App._(
         root,
+        dependencies!,
         table!,
         appAuthenticator,
         registry,
@@ -93,6 +119,7 @@ final class App<R, D> {
   /// The warnings of the startup checks. They did not stop the build. Show them in the start log.
   final List<Issue> warnings;
 
+  final D Function(R root) _unbound;
   final RouteTable<D> _table;
   final ReplyEncoder _encoder;
 
@@ -122,7 +149,7 @@ final class App<R, D> {
   Future<Handled> handle(RawRequest request) async {
     final trace = TraceRecorder(requestId: request.meta.requestId, traceId: request.meta.traceId);
     try {
-      return _answer(request, trace);
+      return await _answer(request, trace);
     } on Object catch (error, stackTrace) {
       final issues = Issues.single(Unexpected(error, stackTrace));
       trace.visit(Node.safetyNet, Answer.fail, issues: issues);
@@ -130,7 +157,7 @@ final class App<R, D> {
     }
   }
 
-  Handled _answer(RawRequest request, TraceRecorder trace) {
+  Future<Handled> _answer(RawRequest request, TraceRecorder trace) async {
     final accept = AcceptHeader.parse(request.header('accept'));
     Handled halt(Node node, Answer answer, Issues issues, {int? status}) {
       trace.visit(node, answer, issues: issues);
@@ -186,15 +213,56 @@ final class App<R, D> {
     trace.visit(Node.isMethodTrace, Answer.no);
 
     switch (_table.find(method, uri.path)) {
-      case RouteMatched():
-        // A later change replaces this temporary response: the handler of the route answers.
+      case RouteMatched(:final route):
         trace.visit(Node.isMethodAllowed, Answer.yes);
+        // A later change replaces `_unbound` with the unit of work of the request.
+        final dependencies = _unbound(root);
+        final issues = await _authorize(request, route, dependencies, trace);
+        if (issues != null) return halt(Node.isAuthorized, Answer.fail, issues);
+        // A later change replaces this temporary response: the handler of the route answers.
         const response = RawResponse(status: 501);
-        return Handled(response, trace.finish(status: 501, terminalNode: Node.isMethodAllowed));
+        return Handled(response, trace.finish(status: 501, terminalNode: Node.isAuthorized));
       case RouteMethodNotAllowed() || RouteNotFound():
         return notAllowed(Node.isMethodAllowed, Answer.no);
     }
   }
+
+  /// The `is_authorized` node. Gives the issues for `401` or `403`, or `null` if the caller can continue.
+  ///
+  /// The node records its answer, except a `fail`. The caller records the `fail` with the issues.
+  Future<Issues?> _authorize(RawRequest request, Route<Object?, D> route, D dependencies, TraceRecorder trace) async {
+    final endpoint = route.endpoint;
+    if (endpoint.authentication == Authentication.none) {
+      trace.visit(Node.isAuthorized, Answer.skipped);
+      return null;
+    }
+    final outcome = await (route.authenticator ?? authenticator).authenticate(request, dependencies);
+    switch (outcome) {
+      case Refused(:final issues):
+        return issues;
+      case Anonymous() when endpoint.authentication == Authentication.required:
+        return Issues.single(const AuthenticationRequired());
+      case Anonymous():
+        trace.visit(Node.isAuthorized, Answer.pass);
+        return null;
+      case Authenticated(:final identity):
+        final denied = _deniedAccess(endpoint.access, identity);
+        if (denied.isNotEmpty) return Issues.of(denied.first, denied.skip(1));
+        trace
+          ..note('auth.subject', identity.subject)
+          ..visit(Node.isAuthorized, Answer.pass);
+        return null;
+    }
+  }
+
+  /// The access issues of [identity] for [access]: the scopes that it does not have, and a kind of credential that
+  /// the endpoint does not accept.
+  static List<Issue> _deniedAccess(Access access, Identity identity) => [
+    if (!identity.scopes.containsAll(access.scopes))
+      Issue(InsufficientScope([...access.scopes]..sort(), [...identity.scopes]..sort())),
+    if (access.credentials.isNotEmpty && !access.credentials.contains(identity.kind))
+      Issue(Forbidden(reason: 'credential_${identity.kind.name}')),
+  ];
 
   Handled _reject(
     RawRequest request,
