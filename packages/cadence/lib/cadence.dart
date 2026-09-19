@@ -7,6 +7,8 @@ export 'src/app/app.dart';
 export 'src/app/route_listing.dart';
 export 'src/app/startup_issues.dart';
 export 'src/app/system_policy.dart';
+export 'src/auth/authenticator.dart';
+export 'src/auth/identity.dart';
 export 'src/codec/codec.dart';
 export 'src/codec/codec_registry.dart';
 export 'src/codec/form_codec.dart';

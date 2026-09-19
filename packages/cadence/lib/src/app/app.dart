@@ -3,6 +3,7 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../auth/authenticator.dart';
 import '../codec/codec_registry.dart';
 import '../codec/json_codec.dart';
 import '../http/accept_header.dart';
@@ -24,7 +25,7 @@ import 'system_policy.dart';
 /// [R] is the type of the root dependencies, which the app makes one time for each process. [D] is the type of the
 /// dependencies of one request. The route factories get a `D`. cadence does not look into `R` or `D`.
 final class App<R, D> {
-  App._(this.root, this._table, this.codecs, this.system, this.warnings, this._encoder);
+  App._(this.root, this._table, this.authenticator, this.codecs, this.system, this.warnings, this._encoder);
 
   /// Makes the app, and does all startup checks.
   ///
@@ -36,26 +37,52 @@ final class App<R, D> {
   ///
   /// - [routes]: the routes of the app.
   /// - [root]: the root dependencies.
+  /// - [authenticator]: finds the caller of each request. A route can replace it. The default is
+  ///   [NoAuthenticator]. A route with `Authentication.required` and a [NoAuthenticator] is a startup error.
   /// - [codecs]: the codecs of the app. The default is JSON only.
   /// - [system]: the limits and the checks of the SYSTEM phase.
   /// - [messages]: the messages and the titles of the problems.
   static Checked<App<R, D>> build<R, D>({
     required List<Route<Object?, D>> routes,
     required R root,
+    Authenticator<D>? authenticator,
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
     IssueMessages messages = const EnglishIssueMessages(),
   }) {
     final startup = StartupIssues();
     final table = startup.take(RouteTable.build(routes));
+    final appAuthenticator = authenticator ?? NoAuthenticator<D>();
+    for (final route in routes) {
+      if (route.endpoint.authentication == Authentication.required &&
+          (route.authenticator ?? appAuthenticator) is NoAuthenticator) {
+        startup.route(
+          route.endpoint.name,
+          const AuthenticationRequired(),
+          'the route requires authentication, but its authenticator is NoAuthenticator. Give App.build an '
+          'authenticator, or give the route one',
+        );
+      }
+    }
     final registry = codecs ?? CodecRegistry(const [JsonCodec()], fallback: const JsonCodec());
     return startup.finish(
-      () => App._(root, table!, registry, system, startup.warnings, ReplyEncoder(registry, messages: messages)),
+      () => App._(
+        root,
+        table!,
+        appAuthenticator,
+        registry,
+        system,
+        startup.warnings,
+        ReplyEncoder(registry, messages: messages),
+      ),
     );
   }
 
   /// The root dependencies.
   final R root;
+
+  /// The authenticator of the app. A route can replace it with `Route.authenticator`.
+  final Authenticator<D> authenticator;
 
   /// The codecs of the app.
   final CodecRegistry codecs;

@@ -27,7 +27,14 @@ Route<Object?, String> route(
   (deps) => name,
 );
 
+/// An authenticator for the build. The listing does not call it.
+final class FakeAuthenticator implements Authenticator<String> {
+  @override
+  Future<AuthOutcome> authenticate(RawRequest request, String dependencies) async => const Anonymous();
+}
+
 final shop = App.build<String, String>(
+  authenticator: FakeAuthenticator(),
   routes: [
     route('GetProduct', HttpMethod.get, '/products/:productId', authentication: Authentication.none),
     route(
