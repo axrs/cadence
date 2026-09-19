@@ -1,0 +1,128 @@
+/// Changes a reply into the response that an adapter sends.
+library;
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import '../codec/codec_registry.dart';
+import '../http/accept_header.dart';
+import '../http/encoded_body.dart';
+import '../http/headers.dart';
+import '../http/raw_response.dart';
+import 'payload.dart';
+import 'reply.dart';
+
+/// The result of [ReplyEncoder.encode]: the [response], and the [issues] that the client does not see in full.
+final class EncodedReply {
+  /// Makes the result.
+  const EncodedReply(this.response, {this.issues, this.negotiation});
+
+  /// The response to send.
+  final RawResponse response;
+
+  /// The issues of a failure, with the internal issues, or `null` if there is no failure.
+  ///
+  /// The problem in the [response] has the public form of these issues. Give the full issues to the logs.
+  final Issues? issues;
+
+  /// The codec and the media type that the negotiation chose, or `null` if there was no negotiation.
+  final Negotiation? negotiation;
+}
+
+/// Changes a [Reply] into a [RawResponse]. It does not throw.
+///
+/// The steps for a `Respond` are:
+///
+/// 1. If the payload is empty, send no body. If the payload is a `RawPayload`, send its bytes with no negotiation.
+/// 2. For a `Contracted` payload, choose the codec from `Accept`.
+/// 3. Make the Data with `contract.encode`. This step makes sure that the Data parses again with the contract.
+/// 4. Encode the Data with the codec.
+///
+/// A `Reject`, or a failure in a step, gives a problem. The problem uses the `problemType` of the codec that
+/// `Accept` chooses. If no codec agrees, the problem uses the fallback codec.
+final class ReplyEncoder {
+  /// Makes the encoder with the [codecs].
+  ///
+  /// If [strictAccept] is `true`, a `Contracted` payload that no codec can give for `Accept` is a
+  /// `NotAcceptable` (406). The [messages] give the messages and the titles of the problems.
+  const ReplyEncoder(this.codecs, {this.strictAccept = false, this.messages = const EnglishIssueMessages()});
+
+  /// The codecs of the app.
+  final CodecRegistry codecs;
+
+  /// Whether a response that no codec can give for `Accept` is a 406.
+  final bool strictAccept;
+
+  /// The messages and the titles of the problems.
+  final IssueMessages messages;
+
+  /// Changes [reply] into a response for a request with the header [accept].
+  ///
+  /// The [requestId] goes into a problem. This method does not throw. If all steps fail, the result is a 500
+  /// with no body.
+  EncodedReply encode(Reply reply, {AcceptHeader accept = AcceptHeader.any, String? requestId}) {
+    try {
+      return switch (reply) {
+        Respond() => _respond(reply, accept, requestId),
+        Reject(:final issues, :final status) => _problem(issues, status, accept, requestId),
+      };
+    } on Object catch (error, stackTrace) {
+      return EncodedReply(
+        const RawResponse(status: 500),
+        issues: Issues.single(Unexpected(error, stackTrace)),
+      );
+    }
+  }
+
+  EncodedReply _respond(Respond reply, AcceptHeader accept, String? requestId) {
+    final headers = reply.headers.reset('content-type').reset('content-encoding');
+    switch (reply.payload) {
+      case EmptyPayload():
+        return EncodedReply(RawResponse(status: reply.status, headers: headers));
+      case RawPayload(:final body):
+        return EncodedReply(RawResponse(status: reply.status, headers: headers, body: body));
+      case Contracted(:final value, :final contract):
+        final Negotiation negotiation;
+        switch (codecs.negotiate(accept, strict: strictAccept)) {
+          case Pass(:final value):
+            negotiation = value;
+          case Fail(:final issues):
+            return _problem(issues, null, accept, requestId);
+        }
+        final encoded = switch (contract.encode(value)) {
+          Pass(value: final data) => negotiation.codec.encode(data),
+          Fail(:final issues) => Fail<EncodedBody>(issues),
+        };
+        return switch (encoded) {
+          Pass(value: final body) => EncodedReply(
+            RawResponse(status: reply.status, headers: headers.add('vary', 'Accept'), body: body),
+            negotiation: negotiation,
+          ),
+          Fail(:final issues) => _problem(issues, null, accept, requestId),
+        };
+    }
+  }
+
+  EncodedReply _problem(Issues issues, int? status, AcceptHeader accept, String? requestId) {
+    final resolved = status ?? issues.status;
+    final data = Problem.toData(issues, status: resolved, requestId: requestId, messages: messages);
+    final negotiation = codecs.negotiate(accept, problem: true).valueOrNull!;
+    final headers = const Headers.empty().add('vary', 'Accept');
+    return switch (negotiation.codec.encode(data)) {
+      Pass(value: final body) => EncodedReply(
+        RawResponse(
+          status: resolved,
+          headers: headers,
+          body: EncodedBody.bytes(
+            body.bytes ?? const [],
+            contentType: negotiation.mediaType.toString(),
+            fixesMediaType: true,
+          ),
+        ),
+        issues: issues,
+        negotiation: negotiation,
+      ),
+      // The codec cannot write the problem. Send the status with no body.
+      Fail(issues: final failure) => EncodedReply(RawResponse(status: resolved), issues: issues + failure),
+    };
+  }
+}

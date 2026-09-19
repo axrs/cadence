@@ -16,6 +16,7 @@ export 'src/http/request_body.dart';
 export 'src/http/status_class.dart';
 export 'src/reply/payload.dart';
 export 'src/reply/reply.dart';
+export 'src/reply/reply_encoder.dart';
 export 'src/telemetry/json_logger.dart';
 export 'src/telemetry/redaction.dart';
 export 'src/telemetry/request_summary.dart';

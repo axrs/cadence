@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: encode replies into RawResponse
 - feature: add CodecRegistry with Accept negotiation
 - feature: add canDecode and canEncode flags to codecs
 - feature: add decode-only FormCodec

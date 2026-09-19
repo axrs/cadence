@@ -1,0 +1,147 @@
+import 'dart:convert' hide JsonCodec;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
+
+final class Product {
+  const Product(this.id, this.updatedAt);
+  final String id;
+  final DateTime updatedAt;
+
+  static const contract = Contract<Product>(name: 'Product', schema: ObjectRule(_read), toData: _toData);
+
+  static Checked<Product> _read(ObjectReader f) {
+    final id = f.required('id', const TextRule(pattern: r'^prd_', patternName: 'product_id'));
+    final updatedAt = f.required('updatedAt', const Timestamp());
+    return f.build(() => Product(id(), updatedAt()));
+  }
+
+  static Object? _toData(Product p) => {'id': p.id, 'updatedAt': DataTimestamp(p.updatedAt)};
+}
+
+final product = Product('prd_1', DateTime.utc(2026, 12, 7));
+
+final encoder = ReplyEncoder(CodecRegistry(const [JsonCodec(), FormCodec()], fallback: const JsonCodec()));
+final strict = ReplyEncoder(encoder.codecs, strictAccept: true);
+
+EncodedReply encode(Reply reply, {String? accept, ReplyEncoder? using}) =>
+    (using ?? encoder).encode(reply, accept: AcceptHeader.parse(accept), requestId: 'req_1');
+
+Object? bodyOf(EncodedReply encoded) => jsonDecode(utf8.decode(encoded.response.body.bytes!));
+
+void main() {
+  group('Respond', () {
+    test('a Contracted payload is JSON, with Vary: Accept', () {
+      final encoded = encode(Reply.ok(Product.contract.of(product)));
+      final response = encoded.response;
+      expect(response.status, 200);
+      expect(response.body.contentType, 'application/json');
+      expect(response.headers.first('vary'), 'Accept');
+      expect(bodyOf(encoded), {'id': 'prd_1', 'updatedAt': '2026-12-07T00:00:00.000Z'});
+      expect(encoded.issues, isNull);
+      expect(encoded.negotiation!.matched, isTrue);
+    });
+
+    test('the headers of the reply stay, but they do not change Content-Type', () {
+      final headers = const Headers.empty().add('etag', '"1"').add('content-type', 'text/plain');
+      final response = encode(Reply.ok(Product.contract.of(product), headers: headers)).response;
+      expect(response.headers.first('etag'), '"1"');
+      expect(response.headers.contains('content-type'), isFalse);
+      expect(response.body.contentType, 'application/json');
+    });
+
+    test('created keeps the status and the location', () {
+      final location = Uri.parse('/products/prd_1');
+      final response = encode(Reply.created(Product.contract.of(product), location: location)).response;
+      expect((response.status, response.headers.first('location')), (201, '/products/prd_1'));
+    });
+
+    test('an empty payload has no body and no negotiation', () {
+      final encoded = encode(const Reply.noContent(), accept: 'text/html');
+      expect(encoded.response.status, 204);
+      expect(encoded.response.body.length, 0);
+      expect(encoded.response.headers.contains('vary'), isFalse);
+      expect(encoded.negotiation, isNull);
+    });
+
+    test('a raw payload keeps its bytes and its content type, with no negotiation', () {
+      const body = EncodedBody.bytes([1, 2, 3], contentType: 'image/png');
+      final encoded = encode(const Reply.ok(RawPayload(body)), accept: 'application/json');
+      expect(encoded.response.body, same(body));
+      expect(encoded.negotiation, isNull);
+    });
+
+    test('an Accept that no codec agrees with uses the fallback codec', () {
+      final encoded = encode(Reply.ok(Product.contract.of(product)), accept: 'text/html');
+      expect(encoded.response.status, 200);
+      expect(encoded.response.body.contentType, 'application/json');
+      expect(encoded.negotiation!.matched, isFalse);
+    });
+
+    test('with strictAccept, the same Accept is a 406 problem with the fallback codec', () {
+      final encoded = encode(Reply.ok(Product.contract.of(product)), accept: 'text/html', using: strict);
+      expect(encoded.response.status, 406);
+      expect(encoded.response.body.contentType, 'application/problem+json');
+      expect(bodyOf(encoded), containsPair('status', 406));
+      expect(encoded.issues!.single.code, 'cadence.not_acceptable');
+    });
+
+    test('a value that its contract refuses is a 500 with one internal issue, and the full issues for the logs', () {
+      final encoded = encode(Reply.ok(Product.contract.of(Product('bad', DateTime.utc(2026)))));
+      expect(encoded.response.status, 500);
+      expect(bodyOf(encoded), {
+        'type': 'about:blank',
+        'title': 'An internal error occurred',
+        'status': 500,
+        'requestId': 'req_1',
+        'issues': [
+          {'code': 'cadence.internal', 'source': 'internal', 'message': 'An internal error occurred'},
+        ],
+      });
+      final issue = encoded.issues!.single;
+      expect(issue.code, 'cadence.contract_violation');
+      expect(issue.causes!.single.at.pointer, '/id');
+    });
+  });
+
+  group('Reject', () {
+    test('is a problem with the status of the issues', () {
+      final encoded = encode(Reply.fail(const NotFound('product', 'prd_9')));
+      expect(encoded.response.status, 404);
+      expect(encoded.response.body.contentType, 'application/problem+json');
+      expect(encoded.response.body.fixesMediaType, isTrue);
+      expect(encoded.response.headers.first('vary'), 'Accept');
+      final body = bodyOf(encoded)! as Map<String, Object?>;
+      expect((body['status'], body['requestId']), (404, 'req_1'));
+      expect((body['issues']! as List).single, containsPair('code', 'cadence.not_found'));
+    });
+
+    test('a status from the handler replaces the status of the issues', () {
+      final encoded = encode(Reply.reject(Issues.single(const NotFound('product')), status: 410));
+      expect(encoded.response.status, 410);
+      expect(bodyOf(encoded), containsPair('status', 410));
+    });
+
+    test('a problem does not give 406, also with strictAccept', () {
+      final encoded = encode(Reply.fail(const NotFound('product')), accept: 'text/html', using: strict);
+      expect(encoded.response.status, 404);
+      expect(encoded.response.body.contentType, 'application/problem+json');
+    });
+  });
+
+  test('if the messages throw, the result is a 500 with no body, and encode does not throw', () {
+    final broken = ReplyEncoder(encoder.codecs, messages: const _Throwing());
+    final encoded = broken.encode(Reply.fail(const NotFound('product')));
+    expect(encoded.response.status, 500);
+    expect(encoded.response.body.length, 0);
+    expect((encoded.issues!.single.kind as Unexpected).error, isA<StateError>());
+  });
+}
+
+final class _Throwing extends EnglishIssueMessages {
+  const _Throwing();
+
+  @override
+  String title(int status) => throw StateError('no title');
+}
