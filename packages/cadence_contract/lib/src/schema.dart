@@ -5,6 +5,7 @@ import 'checked.dart';
 import 'data.dart';
 import 'issue.dart';
 import 'issue_kind.dart';
+import 'issue_path.dart';
 import 'issues.dart';
 import 'rules/object_rule.dart';
 import 'rules/sensitive_field.dart';
@@ -22,6 +23,19 @@ enum Coercion {
 
   /// A value from a store driver is accepted as it is, for example a `DateTime` or a `Uint8List`.
   store,
+  ;
+
+  /// Returns the coercion for a value from the [source].
+  ///
+  /// The path, the query, the headers and the cookies are texts, so they use [fromText]. The body uses [strict],
+  /// because JSON and CBOR have types. If [textBody] is `true`, the body uses [fromText]. Give `true` for a body that
+  /// has only texts, for example a form. A store uses [store]. Each other source uses [strict].
+  static Coercion forSource(IssueSource source, {bool textBody = false}) => switch (source) {
+    IssueSource.path || IssueSource.query || IssueSource.header || IssueSource.cookie => fromText,
+    IssueSource.body => textBody ? fromText : strict,
+    IssueSource.store => store,
+    IssueSource.auth || IssueSource.resource || IssueSource.upstream || IssueSource.internal => strict,
+  };
 }
 
 /// The limits of a parse. The app sets them, and the engine puts them in each [ParseContext].
@@ -58,6 +72,19 @@ final class ParseContext {
     : coercion = Coercion.store,
       depth = 0,
       row = table;
+
+  /// Makes the context for a value of the request from the [source], with the coercion of `Coercion.forSource`.
+  ///
+  /// The engine uses this constructor, so the author of a handler does not choose the coercion. The same rule
+  /// reads `"7"` in a path, and refuses `"7"` in a JSON body.
+  factory ParseContext.forSource(
+    IssueSource source, {
+    bool textBody = false,
+    ContractPolicy policy = const ContractPolicy(),
+  }) => ParseContext(
+    coercion: Coercion.forSource(source, textBody: textBody),
+    policy: policy,
+  );
 
   const ParseContext._(this.coercion, this.policy, this.depth, this.row);
 
