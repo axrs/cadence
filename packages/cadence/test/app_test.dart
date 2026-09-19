@@ -1,0 +1,120 @@
+import 'dart:convert' hide JsonCodec;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
+
+Checked<String> readNothing(RequestReader r) => r.build(() => '');
+
+const incoming = RequestContract<String>(name: 'Incoming', read: readNothing);
+
+Route<Object?, String> route(String name, HttpMethod method, String path) => Route.of(
+  Endpoint<String>(
+    name: name,
+    method: method,
+    path: path,
+    incoming: incoming,
+    authentication: Authentication.none,
+    responses: const {},
+  ),
+  (deps) => name,
+);
+
+final shop = [
+  route('GetProduct', HttpMethod.get, '/products/:productId'),
+  route('CreateProduct', HttpMethod.post, '/products'),
+];
+
+App<String, String> app() => App.build<String, String>(routes: shop, root: 'root').valueOrNull!;
+
+RawRequest request(HttpMethod method, Uri uri, {String? accept}) => RawRequest(
+  method: method,
+  uri: uri,
+  headers: accept == null ? const Headers.empty() : Headers.of({'accept': accept}),
+  body: RequestBody.empty(),
+  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+);
+
+RawRequest get(String path, {String? accept}) => request(HttpMethod.get, Uri.parse(path), accept: accept);
+
+Map<String, Object?> problemOf(RawResponse response) =>
+    jsonDecode(utf8.decode(response.body.bytes!)) as Map<String, Object?>;
+
+/// A `Uri` that throws when the app reads it. It makes an exception inside `App.call`.
+final class ThrowingUri implements Uri {
+  @override
+  Object? noSuchMethod(Invocation invocation) => throw StateError('the uri is broken');
+}
+
+void main() {
+  group('build', () {
+    test('gives the app with the root, the routes and JSON as the default codec', () {
+      final built = app();
+      expect(built.root, 'root');
+      expect(built.routes.map((r) => r.endpoint.name), ['GetProduct', 'CreateProduct']);
+      expect(built.codecs.fallback, isA<JsonCodec>());
+      expect(built.warnings, isEmpty);
+      expect(built.toString(), 'App(2 routes)');
+    });
+
+    test('a build with three problems gives all three in one Fail', () {
+      final result = App.build<String, String>(
+        routes: [
+          route('GetProduct', HttpMethod.get, '/products/:productId'),
+          route('GetById', HttpMethod.get, '/products/:id'),
+          route('GetProduct', HttpMethod.post, '/products'),
+          route('ListOrders', HttpMethod.get, 'orders'),
+        ],
+        root: 'root',
+      );
+      expect(
+        [for (final issue in result.issuesOrNull!) (issue.hint! as Because).reason],
+        [
+          'GetById: the route GetProduct has the same method and path',
+          'GetProduct: the route GET /products/{productId} has the same name',
+          'ListOrders: The template must start with "/".',
+        ],
+      );
+    });
+
+    test('uses the codecs of the app', () {
+      final codecs = CodecRegistry(const [FormCodec(), JsonCodec()], fallback: const JsonCodec());
+      final built = App.build<String, String>(routes: shop, root: 'root', codecs: codecs).valueOrNull!;
+      expect(built.codecs, same(codecs));
+    });
+  });
+
+  group('call', () {
+    test('a path with no route gives a 404 problem', () async {
+      final response = await app().call(get('/orders/1'));
+      expect(response.status, 404);
+      expect(response.body.contentType, 'application/problem+json');
+      final problem = problemOf(response);
+      expect(problem['status'], 404);
+      expect(problem['requestId'], 'req_1');
+      expect([for (final issue in problem['issues']! as List) (issue as Map)['code']], ['cadence.not_found']);
+    });
+
+    test('a path with a route gives 501 until the engine is complete, also for a method that the path does not '
+        'accept', () async {
+      for (final method in [HttpMethod.get, HttpMethod.head, HttpMethod.delete]) {
+        final response = await app().call(request(method, Uri.parse('/products/prd_1')));
+        expect((response.status, response.body.length), (501, 0), reason: method.value);
+      }
+    });
+
+    test('the query does not change the match, and unicode paths match', () async {
+      expect((await app().call(get('/products/caf%C3%A9?include=price'))).status, 501);
+      expect((await app().call(get('/products/café'))).status, 501);
+    });
+
+    test('an exception gives a 500 problem with only cadence.internal, and call does not throw', () async {
+      final response = await app().call(request(HttpMethod.get, ThrowingUri()));
+      expect(response.status, 500);
+      final problem = problemOf(response);
+      expect([for (final issue in problem['issues']! as List) (issue as Map)['code']], ['cadence.internal']);
+      expect(jsonEncode(problem), isNot(contains('the uri is broken')));
+      expect(problem['requestId'], 'req_1');
+    });
+  });
+}
