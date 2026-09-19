@@ -111,6 +111,48 @@ void main() {
     });
   });
 
+  group('method constructors', () {
+    const responses = {200: ResponseSpec.of(OutgoingProduct.contract)};
+    const path = '/products/:productId';
+
+    // Each row: the endpoint, and its method.
+    const table = <(Endpoint<String>, HttpMethod)>[
+      (Endpoint.get(path, name: 'A', incoming: incomingGetProduct, responses: responses), HttpMethod.get),
+      (Endpoint.head(path, name: 'A', incoming: incomingGetProduct, responses: responses), HttpMethod.head),
+      (Endpoint.post(path, name: 'A', incoming: incomingGetProduct, responses: responses), HttpMethod.post),
+      (Endpoint.patch(path, name: 'A', incoming: incomingGetProduct, responses: responses), HttpMethod.patch),
+      (Endpoint.put(path, name: 'A', incoming: incomingGetProduct, responses: responses), HttpMethod.put),
+      (Endpoint.delete(path, name: 'A', incoming: incomingGetProduct, responses: responses), HttpMethod.delete),
+    ];
+
+    for (final (endpoint, method) in table) {
+      test('${method.value} sets the method, and keeps the other fields', () {
+        expect(endpoint.method, method);
+        expect((endpoint.path, endpoint.name, endpoint.incoming), (path, 'A', incomingGetProduct));
+        expect(endpoint.responses, same(responses));
+        expect(endpoint.routeKey, '${method.value} /products/{productId}');
+      });
+    }
+
+    test('the GetProduct endpoint, with get', () {
+      const endpoint = Endpoint<String>.get(
+        '/products/:productId',
+        name: 'GetProduct',
+        incoming: incomingGetProduct,
+        description: 'Fetch one published product.',
+        tags: ['products'],
+        responses: {
+          200: ResponseSpec.of(OutgoingProduct.contract, headers: {'etag', 'last-modified'}),
+          304: ResponseSpec.empty(headers: {'etag'}),
+        },
+      );
+      expect(endpoint.routeKey, getProduct.routeKey);
+      expect(endpoint.description, getProduct.description);
+      expect(endpoint.tags, ['products']);
+      expect(endpoint.responses.keys, getProduct.responses.keys);
+    });
+  });
+
   test('HttpMethod is in the contract package, so an endpoint can name its method', () {
     expect(HttpMethod.get.value, 'GET');
     expect(const HttpMethod('PURGE').value, 'PURGE');

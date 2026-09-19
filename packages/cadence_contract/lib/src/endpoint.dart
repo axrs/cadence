@@ -52,6 +52,18 @@ final class ResponseSpec {
 /// The public description of a route. A client can use it, because it is in the contracts package.
 ///
 /// The [path] is a template, for example `/products/:productId`. Each parameter starts with `:`.
+///
+/// Use a method constructor, for example `Endpoint.get`. The path comes first, because people look for it first.
+/// Use the general constructor for a different method, or for a method that the code chooses at runtime.
+///
+/// ```dart
+/// const getProduct = Endpoint<IncomingGetProduct>.get(
+///   '/products/:productId',
+///   name: 'GetProduct',
+///   incoming: IncomingGetProduct.contract,
+///   responses: {200: ResponseSpec.of(OutgoingProduct.contract)},
+/// );
+/// ```
 final class Endpoint<I> {
   /// Makes the endpoint [name] for the [method] and the [path].
   ///
@@ -66,6 +78,66 @@ final class Endpoint<I> {
     this.description,
     this.tags = const [],
   });
+
+  /// Makes the `GET` endpoint [name] for the [path]. Fetches a resource. A `GET` request has no body.
+  const Endpoint.get(
+    this.path, {
+    required this.name,
+    required this.incoming,
+    required this.responses,
+    this.description,
+    this.tags = const [],
+  }) : method = HttpMethod.get;
+
+  /// Makes the `HEAD` endpoint [name] for the [path]. The same as `get`, but the response has no body.
+  const Endpoint.head(
+    this.path, {
+    required this.name,
+    required this.incoming,
+    required this.responses,
+    this.description,
+    this.tags = const [],
+  }) : method = HttpMethod.head;
+
+  /// Makes the `POST` endpoint [name] for the [path]. Makes a resource or starts an action.
+  const Endpoint.post(
+    this.path, {
+    required this.name,
+    required this.incoming,
+    required this.responses,
+    this.description,
+    this.tags = const [],
+  }) : method = HttpMethod.post;
+
+  /// Makes the `PATCH` endpoint [name] for the [path]. Changes a part of a resource.
+  const Endpoint.patch(
+    this.path, {
+    required this.name,
+    required this.incoming,
+    required this.responses,
+    this.description,
+    this.tags = const [],
+  }) : method = HttpMethod.patch;
+
+  /// Makes the `PUT` endpoint [name] for the [path]. Replaces a resource.
+  const Endpoint.put(
+    this.path, {
+    required this.name,
+    required this.incoming,
+    required this.responses,
+    this.description,
+    this.tags = const [],
+  }) : method = HttpMethod.put;
+
+  /// Makes the `DELETE` endpoint [name] for the [path]. Deletes a resource.
+  const Endpoint.delete(
+    this.path, {
+    required this.name,
+    required this.incoming,
+    required this.responses,
+    this.description,
+    this.tags = const [],
+  }) : method = HttpMethod.delete;
 
   /// The name of the endpoint, for example `GetProduct`. The name is unique in an app.
   final String name;
