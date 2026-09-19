@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add Route.of and RouteTable with 404 and 405
 - feature: add path templates with parameter matching
 - feature: add ResponseSpec and the general Endpoint constructor
 - feature: encode replies into RawResponse
