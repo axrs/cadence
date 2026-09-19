@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add Choice rule for enums
 - feature: add coercion rules per request source
 - feature: add row contracts and a stable describe tree
 - feature: add Contract with toData and round-trip parse
