@@ -1,0 +1,93 @@
+/// The JSON codec.
+library;
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import '../http/encoded_body.dart';
+import '../http/media_type.dart';
+import 'codec.dart';
+
+/// The codec for `application/json`.
+///
+/// The [encode] method writes the Data values in this form:
+///
+/// * A `DataTimestamp` becomes an RFC 3339 text in UTC.
+/// * A `DataBytes` becomes a base64url text.
+/// * A `DataDecimal` becomes its text, for example `"19.90"`.
+/// * A `BigInt` becomes a number if it is in ±(2^53 − 1). If it is not, it becomes a text.
+///
+/// For plain JSON values, the bytes are the same as the bytes of `jsonEncode`.
+final class JsonCodec implements Codec {
+  /// Makes the codec.
+  const JsonCodec();
+
+  static final _maxSafe = BigInt.from(9007199254740991);
+
+  @override
+  MediaType get mediaType => MediaType.json;
+
+  @override
+  Set<MediaType> get accepts => _accepts;
+
+  static final _accepts = Set<MediaType>.unmodifiable({MediaType.json, const MediaType('application', '*+json')});
+
+  @override
+  MediaType get problemType => MediaType.problemJson;
+
+  @override
+  Checked<Object?> decode(Uint8List bytes, {String? charset}) {
+    if (charset != null && !const {'utf-8', 'utf8'}.contains(charset.toLowerCase())) {
+      return Fail(Issues.single(const Malformed('json')));
+    }
+    try {
+      return Pass(jsonDecode(utf8.decode(bytes)));
+    } on FormatException catch (error) {
+      return Fail(Issues.single(Malformed('json', error.offset)));
+    } on Object {
+      // A body with a very deep structure can stop the parser. It is an error of the client.
+      return Fail(Issues.single(const Malformed('json')));
+    }
+  }
+
+  @override
+  Checked<EncodedBody> encode(Object? data) {
+    final List<int> bytes;
+    try {
+      bytes = utf8.encode(jsonEncode(_json(data, '')));
+    } on _NotJson catch (error) {
+      return Fail(Issues.single(Unexpected(ArgumentError(error.message))));
+    } on Object catch (error, stackTrace) {
+      return Fail(Issues.single(Unexpected(error, stackTrace)));
+    }
+    return Pass(EncodedBody.bytes(bytes, contentType: mediaType.toString(), fixesMediaType: true));
+  }
+
+  /// Changes [value] into a value that `jsonEncode` accepts. The [at] is the JSON pointer of [value].
+  static Object? _json(Object? value, String at) => switch (value) {
+    null || bool() || String() || int() => value,
+    double(isFinite: true) => value,
+    double() => throw _NotJson('The number at "$at" is not finite. JSON cannot write it.'),
+    BigInt() when value.abs() <= _maxSafe => value.toInt(),
+    BigInt() => value.toString(),
+    DataTimestamp(:final value) => value.toIso8601String(),
+    DataBytes(:final bytes) => base64Url.encode(bytes),
+    DataDecimal(:final text) => text,
+    List<Object?>() => [for (var i = 0; i < value.length; i++) _json(value[i], '$at/$i')],
+    Map<String, Object?>() => {
+      for (final MapEntry(:key, :value) in value.entries) key: _json(value, '$at/${_escape(key)}'),
+    },
+    _ => throw _NotJson('The value at "$at" is a ${value.runtimeType}. JSON cannot write it.'),
+  };
+
+  static String _escape(String key) => key.replaceAll('~', '~0').replaceAll('/', '~1');
+}
+
+/// A value that JSON cannot write. The message gives the location, but not the value.
+final class _NotJson implements Exception {
+  const _NotJson(this.message);
+
+  final String message;
+}

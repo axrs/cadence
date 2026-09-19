@@ -1,0 +1,35 @@
+/// The conversion between bytes and Data for one media type.
+library;
+
+import 'dart:typed_data';
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import '../http/encoded_body.dart';
+import '../http/media_type.dart';
+
+/// Changes bytes into Data, and Data into bytes, for one media type.
+///
+/// A handler does not choose a codec. The engine chooses the codec from `Content-Type` for a request, and from
+/// `Accept` for a response. A codec does not throw.
+abstract interface class Codec {
+  /// The media type that [encode] gives, for example `application/json`.
+  MediaType get mediaType;
+
+  /// The media types of the requests that this codec can decode. A subtype `*+json` agrees with each subtype that
+  /// has the suffix `+json`.
+  Set<MediaType> get accepts;
+
+  /// The media type of a problem response, for example `application/problem+json`.
+  MediaType get problemType;
+
+  /// Changes [bytes] into Data. The [charset] is the parameter of `Content-Type`, or `null`.
+  ///
+  /// If the bytes are not correct, returns a `Fail` with `Malformed` (400).
+  Checked<Object?> decode(Uint8List bytes, {String? charset});
+
+  /// Changes [data] into bytes with the media type [mediaType].
+  ///
+  /// If this codec cannot write the [data], returns a `Fail` with an internal issue (500).
+  Checked<EncodedBody> encode(Object? data);
+}

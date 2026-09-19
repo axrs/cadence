@@ -1,0 +1,134 @@
+import 'dart:convert' hide JsonCodec;
+import 'dart:typed_data';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
+
+const codec = JsonCodec();
+
+String encoded(Object? data) => utf8.decode(codec.encode(data).valueOrNull!.bytes!);
+
+Uint8List bytesOf(String text) => utf8.encode(text);
+
+void main() {
+  group('MediaType', () {
+    test('parse gives the type, the subtype and the parameters', () {
+      final type = MediaType.parse('Application/JSON; Charset="UTF-8" ; q')!;
+      expect((type.type, type.subtype, type.essence), ('application', 'json', 'application/json'));
+      expect(type.parameters, {'charset': 'UTF-8'});
+      expect(type.toString(), 'application/json; charset=UTF-8');
+    });
+
+    test('a text that is not a media type gives null', () {
+      for (final text in ['', 'json', 'a/b/c', 'a /b', '/json', 'text/']) {
+        expect(MediaType.parse(text), isNull, reason: text);
+      }
+    });
+
+    test('equality uses the essence and the parameters', () {
+      expect(MediaType.parse('application/json'), MediaType.json);
+      expect(MediaType.parse('application/json').hashCode, MediaType.json.hashCode);
+      expect(MediaType.parse('application/json; charset=utf-8'), isNot(MediaType.json));
+      expect(MediaType.problemJson.suffix, 'json');
+      expect(MediaType.json.suffix, isNull);
+    });
+  });
+
+  group('JsonCodec encode', () {
+    test('plain JSON values give the same bytes as jsonEncode', () {
+      final data = {
+        'a': 1,
+        'b': [true, null, 1.5, 'x'],
+        'c': {'d': 'é ✓'},
+        'e': 'quote " and backslash \\ and tab \t',
+      };
+      expect(codec.encode(data).valueOrNull!.bytes, utf8.encode(jsonEncode(data)));
+    });
+
+    test('the body has the media type application/json, and the codec fixes it', () {
+      final body = codec.encode(const {'a': 1}).valueOrNull!;
+      expect(body.contentType, 'application/json');
+      expect(body.fixesMediaType, isTrue);
+      expect(body.contentTypeFor('text/plain'), 'application/json');
+    });
+
+    test('a timestamp is an RFC 3339 text in UTC', () {
+      final local = DateTime.utc(2026, 12, 7, 9, 30).toLocal();
+      expect(encoded(DataTimestamp(local)), '"2026-12-07T09:30:00.000Z"');
+    });
+
+    test('bytes are a base64url text', () {
+      expect(encoded(DataBytes(const [251, 255, 191])), '"-_-_"');
+    });
+
+    test('a decimal is its text, with its scale', () {
+      expect(encoded(DataDecimal(BigInt.from(1990), 2)), '"19.90"');
+    });
+
+    test('a BigInt is a number in the safe range, and a text outside it', () {
+      final safe = BigInt.from(9007199254740991);
+      expect(encoded([safe, -safe]), '[9007199254740991,-9007199254740991]');
+      expect(encoded([safe + BigInt.one, -safe - BigInt.one]), '["9007199254740992","-9007199254740992"]');
+    });
+
+    test('a value that is not finite is an internal issue with its location', () {
+      final issue = codec
+          .encode({
+            'a': [1, double.nan],
+          })
+          .issuesOrNull!
+          .single;
+      expect(issue.status, 500);
+      expect(((issue.kind as Unexpected).error as ArgumentError).message, contains('"/a/1"'));
+    });
+
+    test('a value that is not Data is an internal issue, and the message does not show the value', () {
+      final issue = codec.encode({'a/b': Object()}).issuesOrNull!.single;
+      final message = ((issue.kind as Unexpected).error as ArgumentError).message as String;
+      expect(message, contains('"/a~1b"'));
+      expect(message, contains('Object'));
+    });
+
+    test('a file is request Data only, so JSON cannot write it', () {
+      final file = DataFile.bytes(const [1], filename: 'a.txt');
+      expect(codec.encode([file]).issuesOrNull!.single.code, 'cadence.unexpected');
+    });
+  });
+
+  group('JsonCodec decode', () {
+    test('gives Data', () {
+      expect(codec.decode(bytesOf('{"a":[1,2.5,"é",null,true]}')).valueOrNull, {
+        'a': [1, 2.5, 'é', null, true],
+      });
+    });
+
+    test('a body that is not JSON is Malformed with the offset', () {
+      final issue = codec.decode(bytesOf('{"a":')).issuesOrNull!.single;
+      expect(issue.kind, isA<Malformed>().having((k) => k.format, 'format', 'json'));
+      expect(issue.status, 400);
+      expect(issue.params['offset'], isA<int>());
+    });
+
+    test('an empty body and bytes that are not UTF-8 are Malformed', () {
+      expect(codec.decode(Uint8List(0)).issuesOrNull!.single.code, 'cadence.malformed');
+      expect(codec.decode(Uint8List.fromList([0x22, 0xff, 0x22])).issuesOrNull!.single.code, 'cadence.malformed');
+    });
+
+    test('a charset other than UTF-8 is Malformed', () {
+      expect(codec.decode(bytesOf('1'), charset: 'UTF-8').valueOrNull, 1);
+      expect(codec.decode(bytesOf('1'), charset: 'latin1').issuesOrNull!.single.code, 'cadence.malformed');
+    });
+
+    test('decode, then encode, gives the same bytes for plain JSON', () {
+      const text = '{"a":[1,{"b":null}],"c":"d"}';
+      expect(encoded(codec.decode(bytesOf(text)).valueOrNull), text);
+    });
+  });
+
+  test('the codec accepts application/json and the +json suffix, and its problems are application/problem+json', () {
+    expect(codec.mediaType, MediaType.json);
+    expect(codec.accepts, contains(const MediaType('application', '*+json')));
+    expect(codec.problemType.toString(), 'application/problem+json');
+  });
+}
