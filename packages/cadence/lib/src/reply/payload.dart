@@ -36,6 +36,11 @@ final class Contracted<T> extends Payload {
   /// The contract that makes Data from the [value].
   final Contract<T> contract;
 
+  /// Returns the Data of the [value] from `Contract.toData`, with no check. If `toData` throws, this method throws.
+  ///
+  /// Use `contract.encode(value)` to get the Data with the check.
+  Object? toData() => contract.toData(value);
+
   @override
   String toString() => 'Contracted(${contract.name})';
 }

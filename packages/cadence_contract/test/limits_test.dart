@@ -81,6 +81,7 @@ void main() {
     test('has the defaults of 18', () {
       const policy = ContractPolicy();
       expect((policy.maxKeysPerObject, policy.maxItemsPerList, policy.maxIssues), (256, 10000, 100));
+      expect(policy.outgoing, OutgoingPolicy.fail);
     });
 
     test('a list over maxItemsPerList is TooLarge, and the rule does not parse the items', () {

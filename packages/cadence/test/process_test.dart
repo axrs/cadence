@@ -40,7 +40,11 @@ final class HelloHandler extends ActionHandler<String> {
   }
 }
 
-App<Object?, Object?> app({SystemPolicy system = const SystemPolicy()}) => App.build<Object?, Object?>(
+App<Object?, Object?> app({
+  SystemPolicy system = const SystemPolicy(),
+  ContractPolicy contracts = const ContractPolicy(),
+  List<String>? lines,
+}) => App.build<Object?, Object?>(
   routes: [
     Route.of(
       const Endpoint<String>(
@@ -56,6 +60,8 @@ App<Object?, Object?> app({SystemPolicy system = const SystemPolicy()}) => App.b
   ],
   root: null,
   system: system,
+  contracts: contracts,
+  observability: Observability(logs: LogPolicy.json(write: (lines ?? []).add)),
 ).valueOrNull!;
 
 RawRequest get(String path, {String? accept}) => RawRequest(
@@ -116,6 +122,37 @@ void main() {
       expect(handled.trace.terminalNode, Node.toContent);
       expect(answerOf(handled.trace, Node.toContent), Answer.fail);
       expect(jsonEncode(bodyOf(handled.response)), isNot(contains('Bye')));
+    });
+  });
+
+  group('the outgoing contract check', () {
+    test('by default, a payload that its contract refuses gives 500, and the app writes no log', () async {
+      final lines = <String>[];
+      final response = await app(lines: lines).call(get('/hello/broken'));
+      expect(response.status, 500);
+      expect(lines, isEmpty);
+    });
+
+    test('with logAndSend, the app sends the payload and writes the violation to the log as an error', () async {
+      final lines = <String>[];
+      final handled = await app(
+        contracts: const ContractPolicy(outgoing: OutgoingPolicy.logAndSend),
+        lines: lines,
+      ).handle(get('/hello/broken'));
+      expect(handled.response.status, 200);
+      expect(bodyOf(handled.response), {'text': 'Bye'});
+      expect((handled.trace.terminalNode, answerOf(handled.trace, Node.toContent)), (Node.toContent, Answer.pass));
+      expect(
+        handled.trace.steps.whereType<NoteRecorded>().map((note) => (note.key, note.value)),
+        [('contract.logged', 'Greeting')],
+      );
+      final log = jsonDecode(lines.single) as Map<String, Object?>;
+      expect(log['level'], 'error');
+      expect(log, containsPair('requestId', 'req_1'));
+      expect(log, containsPair('endpoint', 'SayHello'));
+      expect(log, containsPair('contract', 'Greeting'));
+      expect(log['causes'], ['Issue(cadence.invalid_format at /body/text)']);
+      expect(lines.single, isNot(contains('Bye')));
     });
   });
 

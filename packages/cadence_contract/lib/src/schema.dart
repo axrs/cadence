@@ -38,12 +38,29 @@ enum Coercion {
   };
 }
 
+/// What the engine does when a response payload does not agree with its outgoing contract.
+enum OutgoingPolicy {
+  /// Send a `500` with a `ContractViolation`. Use this policy in tests and in staging.
+  fail,
+
+  /// Send the payload, and write the `ContractViolation` to the log as an error.
+  ///
+  /// Use this policy only in production, if one bad item must not stop a list endpoint. The caller can get a
+  /// payload that does not agree with the contract.
+  logAndSend,
+}
+
 /// The limits of a parse. The app sets them, and the engine puts them in each [ParseContext].
 ///
 /// The limits stop a small request that makes a large amount of work, for example a list of a million items.
 final class ContractPolicy {
   /// Makes the limits. The defaults are the defaults of the app.
-  const ContractPolicy({this.maxKeysPerObject = 256, this.maxItemsPerList = 10000, this.maxIssues = 100});
+  const ContractPolicy({
+    this.maxKeysPerObject = 256,
+    this.maxItemsPerList = 10000,
+    this.maxIssues = 100,
+    this.outgoing = OutgoingPolicy.fail,
+  });
 
   /// The maximum number of keys in an object or a map. A rule does not parse the values of a larger object.
   final int maxKeysPerObject;
@@ -55,6 +72,10 @@ final class ContractPolicy {
 
   /// The maximum number of issues. After this number, the parse stops and adds `TooManyIssues`.
   final int maxIssues;
+
+  /// What the engine does when a response payload does not agree with its outgoing contract. The default is
+  /// [OutgoingPolicy.fail].
+  final OutgoingPolicy outgoing;
 }
 
 /// The facts that a parse needs about the value.

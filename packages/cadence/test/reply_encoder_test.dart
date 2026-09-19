@@ -102,6 +102,31 @@ void main() {
       final issue = encoded.issues!.single;
       expect(issue.code, 'cadence.contract_violation');
       expect(issue.causes!.single.at.pointer, '/id');
+      expect(encoded.logged, isNull);
+    });
+
+    group('with OutgoingPolicy.logAndSend', () {
+      final lenient = ReplyEncoder(encoder.codecs, outgoing: OutgoingPolicy.logAndSend);
+
+      test('a value that its contract refuses is sent, and the violation is in logged', () {
+        final encoded = encode(Reply.ok(Product.contract.of(Product('bad', DateTime.utc(2026)))), using: lenient);
+        expect(encoded.response.status, 200);
+        expect(bodyOf(encoded), {'id': 'bad', 'updatedAt': '2026-01-01T00:00:00.000Z'});
+        expect(encoded.issues, isNull);
+        expect(encoded.logged!.single.code, 'cadence.contract_violation');
+        expect(encoded.logged!.single.causes!.single.at.pointer, '/id');
+      });
+
+      test('a value that agrees with its contract has nothing in logged', () {
+        expect(encode(Reply.ok(Product.contract.of(product)), using: lenient).logged, isNull);
+      });
+
+      test('a toData that throws is still a 500, because there is no Data to send', () {
+        const broken = Contract<Product>(name: 'Product', schema: ObjectRule(Product._read), toData: _throws);
+        final encoded = encode(Reply.ok(broken.of(product)), using: lenient);
+        expect(encoded.response.status, 500);
+        expect((encoded.issues!.single.code, encoded.logged), ('cadence.unexpected', null));
+      });
     });
   });
 
@@ -145,3 +170,5 @@ final class _Throwing extends EnglishIssueMessages {
   @override
   String title(int status) => throw StateError('no title');
 }
+
+Object? _throws(Product product) => throw StateError('broken toData');

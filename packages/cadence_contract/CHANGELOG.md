@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: check outgoing data against the response contract
 - feature: answer 501, 405, OPTIONS and TRACE in the SYSTEM phase
 - feature: add issues declarations with IssueInfo
 - feature: add idempotency, body limit and consumes declarations

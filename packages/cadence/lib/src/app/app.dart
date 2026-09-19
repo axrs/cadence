@@ -22,6 +22,8 @@ import '../reply/reply.dart';
 import '../reply/reply_encoder.dart';
 import '../route/route.dart';
 import '../route/route_table.dart';
+import '../telemetry/json_logger.dart';
+import '../telemetry/request_summary.dart';
 import '../trace/decision_trace.dart';
 import '../trace/node.dart';
 import 'route_listing.dart';
@@ -43,7 +45,8 @@ final class App<R, D> {
     this.contracts,
     this.warnings,
     this._encoder,
-  );
+    this.observability,
+  ) : _logger = observability.logger();
 
   /// Makes the app, and does all startup checks.
   ///
@@ -63,6 +66,7 @@ final class App<R, D> {
   /// - [system]: the limits and the checks of the SYSTEM phase.
   /// - [contracts]: the limits and the rules of the contracts that parse each request.
   /// - [messages]: the messages and the titles of the problems.
+  /// - [observability]: the logs of the app. The default writes JSON logs to the standard output.
   static Checked<App<R, D>> build<R, D>({
     required List<Route<Object?, D>> routes,
     required R root,
@@ -72,6 +76,7 @@ final class App<R, D> {
     SystemPolicy system = const SystemPolicy(),
     ContractPolicy contracts = const ContractPolicy(),
     IssueMessages messages = const EnglishIssueMessages(),
+    Observability observability = const Observability.stdout(),
   }) {
     final startup = StartupIssues();
     final table = startup.take(RouteTable.build(routes));
@@ -121,7 +126,13 @@ final class App<R, D> {
         system,
         contracts,
         startup.warnings,
-        ReplyEncoder(registry, strictAccept: system.strictAccept, messages: messages),
+        ReplyEncoder(
+          registry,
+          strictAccept: system.strictAccept,
+          outgoing: contracts.outgoing,
+          messages: messages,
+        ),
+        observability,
       ),
     );
   }
@@ -143,6 +154,11 @@ final class App<R, D> {
 
   /// The warnings of the startup checks. They did not stop the build. Show them in the start log.
   final List<Issue> warnings;
+
+  /// The logs of the app.
+  final Observability observability;
+
+  final JsonLogger _logger;
 
   final D Function(R root) _unbound;
   final RouteTable<D> _table;
@@ -336,6 +352,7 @@ final class App<R, D> {
         }
         final encoded = _encoder.encode(reply, accept: accept, requestId: request.meta.requestId);
         final response = encoded.response;
+        if (encoded.logged case final logged?) _logSent(logged, request, endpoint, trace);
         trace.visit(Node.toContent, encoded.issues == null ? Answer.pass : Answer.fail, issues: encoded.issues);
         return Handled(response, trace.finish(status: response.status, terminalNode: Node.toContent));
       case RouteMethodNotAllowed() || RouteNotFound():
@@ -375,6 +392,22 @@ final class App<R, D> {
           ..visit(Node.isAuthorized, Answer.pass);
         return Pass(identity);
     }
+  }
+
+  /// Writes the `ContractViolation` of a payload that the app sent with `OutgoingPolicy.logAndSend` to the log, as
+  /// an error. The trace gets the note `contract.logged` with the name of the contract.
+  ///
+  /// The log has the codes and the pointers of the causes, but not the values.
+  void _logSent(Issues logged, RawRequest request, Endpoint<Object?> endpoint, TraceRecorder trace) {
+    final violation = logged.first;
+    final contract = (violation.kind as ContractViolation).contract;
+    trace.note('contract.logged', contract);
+    _logger.log(LogLevel.error, 'The response does not agree with its contract. The app sent it.', {
+      'requestId': request.meta.requestId,
+      'endpoint': endpoint.name,
+      'contract': contract,
+      'causes': [for (final cause in violation.causes ?? const <Issue>[]) '$cause'],
+    });
   }
 
   /// Runs a gate of the handler, and gives its issues, or `null` if it passed.

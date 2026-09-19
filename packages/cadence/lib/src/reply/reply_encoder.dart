@@ -14,7 +14,7 @@ import 'reply.dart';
 /// The result of [ReplyEncoder.encode]: the [response], and the [issues] that the client does not see in full.
 final class EncodedReply {
   /// Makes the result.
-  const EncodedReply(this.response, {this.issues, this.negotiation});
+  const EncodedReply(this.response, {this.issues, this.negotiation, this.logged});
 
   /// The response to send.
   final RawResponse response;
@@ -26,6 +26,11 @@ final class EncodedReply {
 
   /// The codec and the media type that the negotiation chose, or `null` if there was no negotiation.
   final Negotiation? negotiation;
+
+  /// The `ContractViolation` of a payload that the encoder sent with `OutgoingPolicy.logAndSend`, or `null`.
+  ///
+  /// The [response] has the payload, and [issues] is `null`. Write these issues to the log as an error.
+  final Issues? logged;
 }
 
 /// Changes a [Reply] into a [RawResponse]. It does not throw.
@@ -35,6 +40,8 @@ final class EncodedReply {
 /// 1. If the payload is empty, send no body. If the payload is a `RawPayload`, send its bytes with no negotiation.
 /// 2. For a `Contracted` payload, choose the codec from `Accept`.
 /// 3. Make the Data with `contract.encode`. This step makes sure that the Data parses again with the contract.
+///    If the Data does not parse and [outgoing] is `OutgoingPolicy.logAndSend`, send the Data, and give the
+///    `ContractViolation` in `EncodedReply.logged`.
 /// 4. Encode the Data with the codec.
 ///
 /// A `Reject`, or a failure in a step, gives a problem. The problem uses the `problemType` of the codec that
@@ -43,14 +50,24 @@ final class ReplyEncoder {
   /// Makes the encoder with the [codecs].
   ///
   /// If [strictAccept] is `true`, a `Contracted` payload that no codec can give for `Accept` is a
-  /// `NotAcceptable` (406). The [messages] give the messages and the titles of the problems.
-  const ReplyEncoder(this.codecs, {this.strictAccept = false, this.messages = const EnglishIssueMessages()});
+  /// `NotAcceptable` (406). The [outgoing] policy tells what to do with a payload that does not agree with its
+  /// contract. The [messages] give the messages and the titles of the problems.
+  const ReplyEncoder(
+    this.codecs, {
+    this.strictAccept = false,
+    this.outgoing = OutgoingPolicy.fail,
+    this.messages = const EnglishIssueMessages(),
+  });
 
   /// The codecs of the app.
   final CodecRegistry codecs;
 
   /// Whether a response that no codec can give for `Accept` is a 406.
   final bool strictAccept;
+
+  /// What to do with a payload that does not agree with its outgoing contract. The default is
+  /// `OutgoingPolicy.fail`.
+  final OutgoingPolicy outgoing;
 
   /// The messages and the titles of the problems.
   final IssueMessages messages;
@@ -80,7 +97,7 @@ final class ReplyEncoder {
         return EncodedReply(RawResponse(status: reply.status, headers: headers));
       case RawPayload(:final body):
         return EncodedReply(RawResponse(status: reply.status, headers: headers, body: body));
-      case Contracted(:final value, :final contract):
+      case final Contracted<Object?> payload:
         final Negotiation negotiation;
         switch (codecs.negotiate(accept, strict: strictAccept)) {
           case Pass(:final value):
@@ -88,19 +105,33 @@ final class ReplyEncoder {
           case Fail(:final issues):
             return _problem(issues, null, accept, requestId);
         }
-        final encoded = switch (contract.encode(value)) {
+        Issues? logged;
+        final encoded = switch (payload.contract.encode(payload.value)) {
           Pass(value: final data) => negotiation.codec.encode(data),
+          Fail(:final issues) when outgoing == OutgoingPolicy.logAndSend && _mismatch(issues) => () {
+            logged = issues;
+            // The Data did not parse, but `toData` gave Data. Thus this second call gives Data again.
+            return negotiation.codec.encode(payload.toData());
+          }(),
           Fail(:final issues) => Fail<EncodedBody>(issues),
         };
         return switch (encoded) {
           Pass(value: final body) => EncodedReply(
             RawResponse(status: reply.status, headers: headers.add('vary', 'Accept'), body: body),
             negotiation: negotiation,
+            logged: logged,
           ),
           Fail(:final issues) => _problem(issues, null, accept, requestId),
         };
     }
   }
+
+  /// Whether [issues] tell that the Data of a payload does not parse with its contract.
+  ///
+  /// The issue is a `ContractViolation` with causes. Without causes, `toData` did not give Data, so the encoder
+  /// cannot send it.
+  static bool _mismatch(Issues issues) =>
+      issues.length == 1 && issues.first.kind is ContractViolation && issues.first.causes != null;
 
   EncodedReply _problem(Issues issues, int? status, AcceptHeader accept, String? requestId) {
     final resolved = status ?? issues.status;
