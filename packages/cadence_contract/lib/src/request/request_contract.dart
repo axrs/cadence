@@ -1,4 +1,4 @@
-/// The incoming contract of a whole request: the path, the query and the headers.
+/// The incoming contract of a whole request: the path, the query, the headers, the cookies and the body.
 library;
 
 import '../checked.dart';
@@ -10,13 +10,46 @@ import '../rules/object_rule.dart';
 import '../rules/rule_support.dart';
 import '../schema.dart';
 
+/// What the request contract permits for the body of a request.
+enum BodyRule {
+  /// The request must not have a body. A body is an `UnknownField` at `/body`.
+  none,
+
+  /// The request can have a body.
+  optional,
+
+  /// The request must have a body. If there is no body, the issue is `Required` at `/body`.
+  required,
+}
+
+/// The body of a request, after a codec decoded it into Data.
+final class DecodedBody {
+  /// Makes the body with the [data].
+  ///
+  /// If the codec gives only texts, for example a form, set [textOnly] to `true`. Then the reader parses the body
+  /// with `Coercion.fromText`.
+  const DecodedBody(this.data, {this.textOnly = false});
+
+  /// The Data that the codec gave. It can be `null`, for example for the JSON body `null`.
+  final Object? data;
+
+  /// Whether the Data has only texts.
+  final bool textOnly;
+}
+
 /// The parts of a request that a [RequestContract] reads on the server.
 ///
 /// The engine makes these parts from the request. The names of the [headers] are in lower case. A query parameter or
 /// a header that occurs more than one time has more than one value.
 final class RequestParts {
   /// Makes the parts of a request.
-  const RequestParts({this.path = const {}, this.query = const {}, this.headers = const {}, this.cookies = const {}});
+  const RequestParts({
+    this.path = const {},
+    this.query = const {},
+    this.headers = const {},
+    this.cookies = const {},
+    this.body,
+  });
 
   /// The parameters of the path template, for example `{'productId': 'prd_1'}`.
   final Map<String, String> path;
@@ -29,6 +62,9 @@ final class RequestParts {
 
   /// The cookies, by name.
   final Map<String, String> cookies;
+
+  /// The decoded body, or `null` if the request has no body. A request with an empty body has no body.
+  final DecodedBody? body;
 }
 
 /// The parts of a request that a client sends. A [RequestContract] makes them with its `toRequest` function.
@@ -72,6 +108,15 @@ abstract interface class RequestReader {
   /// Reads the cookie [name] with [schema]. If the cookie is not there, the field is `null`.
   Field<T?> cookie<T>(String name, Schema<T> schema);
 
+  /// Reads the body with [schema]. If there is no body, the issue is `Required` at `/body`.
+  ///
+  /// A JSON or CBOR body uses `Coercion.strict`. A body with only texts, for example a form, uses
+  /// `Coercion.fromText`.
+  Field<T> body<T>(Schema<T> schema);
+
+  /// Reads the body with [schema]. If there is no body, the field is [fallback]. Use it with `BodyRule.optional`.
+  Field<T> bodyOr<T>(Schema<T> schema, T fallback);
+
   /// Makes each query parameter that no read named an `UnknownField`. The check occurs in [build].
   void rejectUnknownQuery();
 
@@ -81,15 +126,17 @@ abstract interface class RequestReader {
   Checked<T> build<T>(T Function() construct);
 }
 
-/// The incoming contract of a whole request. One contract for each endpoint reads the path, the query and the
-/// headers, so all issues come back in one response.
+/// The incoming contract of a whole request. One contract for each endpoint reads the path, the query, the headers,
+/// the cookies and the body, so all issues come back in one response.
 ///
 /// ```dart
 /// static const contract = RequestContract<IncomingGetProduct>(name: 'IncomingGetProduct', read: _read);
 /// ```
 final class RequestContract<I> {
   /// Makes the contract [name] with the [read] function, and the [toRequest] function for a client.
-  const RequestContract({required this.name, required this.read, this.toRequest});
+  ///
+  /// The [body] rule tells if the request can have a body. The default is [BodyRule.none].
+  const RequestContract({required this.name, required this.read, this.body = BodyRule.none, this.toRequest});
 
   /// The name of the contract, for example `IncomingGetProduct`.
   final String name;
@@ -97,15 +144,21 @@ final class RequestContract<I> {
   /// Reads a request on the server.
   final RequestBuilder<I> read;
 
+  /// What the contract permits for the body.
+  final BodyRule body;
+
   /// Makes the parts of a request on a client, or `null` if the contract is for the server only.
   final ClientRequestParts Function(I value)? toRequest;
 
   /// Reads [parts] with [read]. The issues of all parts come back in one `Fail`.
   ///
+  /// The [body] rule applies first. If the rule is [BodyRule.none], a body is an `UnknownField` at `/body`. If the
+  /// rule is [BodyRule.required], no body is `Required` at `/body`.
+  ///
   /// If [read] throws, the result is an `Unexpected` issue. This method does not throw.
   Checked<I> parse(RequestParts parts, {ContractPolicy policy = const ContractPolicy()}) {
     try {
-      return read(_Reader(parts, policy));
+      return read(_Reader(parts, policy, body));
     } on Object catch (error, stackTrace) {
       return Fail(Issues.single(Unexpected(error, stackTrace)));
     }
@@ -116,10 +169,27 @@ final class RequestContract<I> {
 }
 
 final class _Reader implements RequestReader {
-  _Reader(this._parts, ContractPolicy policy) : _context = ParseContext.forSource(IssueSource.query, policy: policy);
+  _Reader(this._parts, ContractPolicy policy, this._rule)
+    : _context = ParseContext.forSource(IssueSource.query, policy: policy),
+      _bodyContext = ParseContext.forSource(
+        IssueSource.body,
+        textBody: _parts.body?.textOnly ?? false,
+        policy: policy,
+      ) {
+    switch ((_rule, _parts.body)) {
+      case (BodyRule.none, _?):
+        _issues.add(Issue(const UnknownField('body')).under(IssueSource.body));
+      case (BodyRule.required, null):
+        _issues.add(Issue(const Required()).under(IssueSource.body));
+      case _:
+        break;
+    }
+  }
 
   final RequestParts _parts;
+  final BodyRule _rule;
   final ParseContext _context;
+  final ParseContext _bodyContext;
   final List<Issue> _issues = [];
   final Set<String> _readQuery = {};
   bool _rejectUnknownQuery = false;
@@ -161,6 +231,26 @@ final class _Reader implements RequestReader {
   );
 
   @override
+  Field<T> body<T>(Schema<T> schema) => switch (_parts.body) {
+    // A required body that is not there already has its issue.
+    null when _rule == BodyRule.required => _Field<T>.failed('body'),
+    null => _fail('body', Issues.single(const Required()), IssueSource.body, prefix: false),
+    final body => _parseBody(schema, body),
+  };
+
+  @override
+  Field<T> bodyOr<T>(Schema<T> schema, T fallback) => switch (_parts.body) {
+    null => _Field.passed(fallback),
+    final body => _parseBody(schema, body),
+  };
+
+  Field<T> _parseBody<T>(Schema<T> schema, DecodedBody body) =>
+      switch (schema.parse(body.data, context: _bodyContext)) {
+        Pass(:final value) => _Field.passed(value),
+        Fail(:final issues) => _fail('body', issues, IssueSource.body, prefix: false),
+      };
+
+  @override
   void rejectUnknownQuery() => _rejectUnknownQuery = true;
 
   @override
@@ -200,8 +290,8 @@ final class _Reader implements RequestReader {
         Fail(:final issues) => _fail(name, issues, source),
       };
 
-  Field<T> _fail<T>(String name, Issues issues, IssueSource source) {
-    _issues.addAll(issues.prefixed(FieldKey(name)).under(source));
+  Field<T> _fail<T>(String name, Issues issues, IssueSource source, {bool prefix = true}) {
+    _issues.addAll((prefix ? issues.prefixed(FieldKey(name)) : issues).under(source));
     capIssues(_issues, _context);
     return _Field<T>.failed(name);
   }
