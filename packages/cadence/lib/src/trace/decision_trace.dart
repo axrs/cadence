@@ -68,6 +68,55 @@ final class NoteRecorded extends TraceStep {
   };
 }
 
+/// Something threw an exception, and the safety net caught it.
+///
+/// The step does not keep the message of the exception, because the message can contain a secret. The log of the
+/// safety net has the message, after the redaction pass.
+final class SafetyNet extends TraceStep {
+  /// Makes the step.
+  const SafetyNet(super.at, this.errorType, this.stackHash);
+
+  /// Makes the step for the [error] and its [stackTrace].
+  SafetyNet.of(Duration at, Object error, StackTrace stackTrace)
+    : this(at, error.runtimeType.toString(), hashOf(stackTrace));
+
+  /// The type of the exception, for example `StateError`.
+  final String errorType;
+
+  /// The hash of the stack trace, as 8 hexadecimal digits. The same stack gives the same hash on each run.
+  ///
+  /// Use it to find the exceptions that have the same cause.
+  final String stackHash;
+
+  /// Returns the hash of [stackTrace]. The hash is the 32-bit FNV-1a hash of the text of the stack trace.
+  ///
+  /// If `toString` of [stackTrace] throws, the hash is the hash of an empty text. This method does not throw.
+  static String hashOf(StackTrace stackTrace) {
+    String text;
+    try {
+      text = stackTrace.toString();
+    } on Object {
+      text = '';
+    }
+    var hash = 0x811c9dc5;
+    for (final unit in text.codeUnits) {
+      hash ^= unit;
+      // Multiply by the prime 0x01000193 in two parts. Each part stays below 2^53, so the result is the same on the
+      // web.
+      hash = (hash * 0x193 + ((hash & 0xff) << 24)) & 0xffffffff;
+    }
+    return hash.toRadixString(16).padLeft(8, '0');
+  }
+
+  @override
+  Map<String, Object?> toData({Redaction redaction = const Redaction.standard()}) => {
+    'type': 'safety_net',
+    'at': at.inMicroseconds,
+    'errorType': errorType,
+    'stackHash': stackHash,
+  };
+}
+
 /// The record of the path of one request through the decision diagram.
 ///
 /// The trace explains the status: [terminalNode] is the node that decided it, and [steps] are all steps in order.
@@ -179,6 +228,9 @@ final class TraceRecorder {
 
   /// Records a note with the name [key] and the [value].
   void note(String key, Object? value) => _add(NoteRecorded(_clock(), key, value));
+
+  /// Records that the safety net caught the [error] with its [stackTrace].
+  void safetyNet(Object error, StackTrace stackTrace) => _add(SafetyNet.of(_clock(), error, stackTrace));
 
   void _add(TraceStep step) {
     if (_steps.length < maxSteps) {

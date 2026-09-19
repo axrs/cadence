@@ -1,0 +1,139 @@
+import 'dart:async';
+import 'dart:convert' hide JsonCodec;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
+
+Checked<String> readMode(RequestReader r) {
+  final mode = r.path('mode', const TextRule());
+  return r.build(() => mode());
+}
+
+/// A handler that fails in the way that the path tells.
+final class BrokenHandler extends ActionHandler<String> {
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async {
+    switch (incoming) {
+      case 'throws':
+        throw StateError('the store is down');
+      case 'lost':
+        // An error of a future that the handler does not await. The handler then waits for ever.
+        unawaited(Future<void>.error(ArgumentError('lost error')));
+        await Completer<void>().future;
+      case 'late':
+        unawaited(Future<void>.delayed(const Duration(milliseconds: 5), () => throw StateError('late error')));
+      case 'no-text':
+        throw NoText();
+    }
+    return const Reply.noContent();
+  }
+}
+
+/// An exception whose `toString` throws.
+final class NoText implements Exception {
+  @override
+  String toString() => throw StateError('no text');
+}
+
+App<Object?, Object?> app(List<String> lines) => App.build<Object?, Object?>(
+  routes: [
+    Route.of(
+      const Endpoint<String>(
+        name: 'Break',
+        method: HttpMethod.get,
+        path: '/break/:mode',
+        incoming: RequestContract<String>(name: 'IncomingBreak', read: readMode),
+        authentication: Authentication.none,
+        responses: {},
+      ),
+      (deps) => BrokenHandler(),
+    ),
+  ],
+  root: null,
+  observability: Observability(logs: LogPolicy.json(write: lines.add)),
+).valueOrNull!;
+
+RawRequest get(String path) => RawRequest(
+  method: HttpMethod.get,
+  uri: Uri.parse(path),
+  headers: const Headers.empty(),
+  body: RequestBody.empty(),
+  meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+);
+
+Map<String, Object?> decode(String text) => jsonDecode(text) as Map<String, Object?>;
+
+List<Object?> codesOf(RawResponse response) => [
+  for (final issue in decode(utf8.decode(response.body.bytes!))['issues']! as List) (issue as Map)['code'],
+];
+
+void main() {
+  late List<String> lines;
+  setUp(() => lines = []);
+
+  test('a handler that throws gives a 500 that shows only cadence.internal', () async {
+    final handled = await app(lines).handle(get('/break/throws'));
+    expect(handled.response.status, 500);
+    expect(codesOf(handled.response), ['cadence.internal']);
+    expect(utf8.decode(handled.response.body.bytes!), isNot(contains('store is down')));
+    expect(handled.trace.terminalNode, Node.safetyNet);
+  });
+
+  test('the trace has a SafetyNet step with the type and the hash of the stack, but not the message', () async {
+    final trace = (await app(lines).handle(get('/break/throws'))).trace;
+    final step = trace.steps.whereType<SafetyNet>().single;
+    expect(step.errorType, 'StateError');
+    expect(step.stackHash, matches(RegExp(r'^[0-9a-f]{8}$')));
+    expect(step.toData(), {
+      'type': 'safety_net',
+      'at': step.at.inMicroseconds,
+      'errorType': 'StateError',
+      'stackHash': step.stackHash,
+    });
+  });
+
+  test('the app writes the exception to the log as an error, after the redaction pass', () async {
+    await app(lines).handle(get('/break/throws'));
+    final log = decode(lines.single);
+    expect(log['level'], 'error');
+    expect(log, containsPair('requestId', 'req_1'));
+    expect(log, containsPair('handler.threw', true));
+    expect(log, containsPair('errorType', 'StateError'));
+    expect(log['error'], contains('the store is down'));
+    expect(log['stackTrace'], isA<String>());
+    expect(log, isNot(contains('afterResponse')));
+  });
+
+  test('an error of a future that the handler does not await gives a 500, and the request ends', () async {
+    final handled = await app(lines).handle(get('/break/lost'));
+    expect((handled.response.status, handled.trace.terminalNode), (500, Node.safetyNet));
+    expect(handled.trace.steps.whereType<SafetyNet>().single.errorType, 'ArgumentError');
+    expect(decode(lines.single)['errorType'], 'ArgumentError');
+  });
+
+  test('an error after the response does not change the response, and the log tells it', () async {
+    final handled = await app(lines).handle(get('/break/late'));
+    expect(handled.response.status, 204);
+    expect(lines, isEmpty);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final log = decode(lines.single);
+    expect(log, containsPair('afterResponse', true));
+    expect(log['error'], contains('late error'));
+  });
+
+  test('an exception whose toString throws still gives a 500 and a log line', () async {
+    final handled = await app(lines).handle(get('/break/no-text'));
+    expect(handled.response.status, 500);
+    expect(decode(lines.single)['error'], 'a NoText that has no text');
+  });
+
+  test('the same stack gives the same hash, and a different stack gives a different hash', () {
+    final one = StackTrace.fromString('#0 main (file.dart:1)');
+    expect(SafetyNet.hashOf(one), SafetyNet.hashOf(StackTrace.fromString('#0 main (file.dart:1)')));
+    expect(SafetyNet.hashOf(one), isNot(SafetyNet.hashOf(StackTrace.fromString('#0 main (file.dart:2)'))));
+    // The FNV-1a hash of an empty text is its offset basis.
+    expect(SafetyNet.hashOf(StackTrace.fromString('')), '811c9dc5');
+    expect(SafetyNet.hashOf(StackTrace.fromString('a')), 'e40c292c');
+  });
+}

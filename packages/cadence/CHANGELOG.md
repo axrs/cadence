@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add the safety net for thrown exceptions
 - feature: check outgoing data against the response contract
 - feature: negotiate Accept and run handle in the PROCESS phase
 - feature: add RequestContext and the ensureAuthorized and ensurePaid gates

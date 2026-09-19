@@ -184,17 +184,66 @@ final class App<R, D> {
   /// - `OPTIONS` gives `204` with the header `Allow`.
   /// - A method that the path does not accept gives a `405` problem with `Allow`.
   ///
-  /// The decision engine is not complete. Thus a route that accepts the method gives `501` with no body.
+  /// The safety net catches each exception of the request, also an error of a future that the code did not await:
   ///
-  /// If an exception occurs, the response is a `500` problem that shows only `cadence.internal`.
-  Future<Handled> handle(RawRequest request) async {
+  /// - Before the response, the exception gives a `500` problem that shows only `cadence.internal`. The trace ends
+  ///   at `safety_net`, with a `SafetyNet` step.
+  /// - The app writes each exception to the log as an error, with `handler.threw` set to `true`.
+  /// - After the response, the exception does not change the response. The log has `afterResponse` set to `true`.
+  Future<Handled> handle(RawRequest request) {
     final trace = TraceRecorder(requestId: request.meta.requestId, traceId: request.meta.traceId);
+    final done = Completer<Handled>();
+    runZonedGuarded(
+      () async {
+        final Handled handled;
+        try {
+          handled = await _answer(request, trace);
+        } on Object catch (error, stackTrace) {
+          if (!done.isCompleted) done.complete(_safetyNet(request, trace, error, stackTrace));
+          return;
+        }
+        if (!done.isCompleted) done.complete(handled);
+      },
+      (error, stackTrace) {
+        if (done.isCompleted) {
+          _logThrown(request, error, stackTrace, afterResponse: true);
+        } else {
+          done.complete(_safetyNet(request, trace, error, stackTrace));
+        }
+      },
+    );
+    return done.future;
+  }
+
+  /// Gives the `500` response for an exception, records it in the [trace], and writes it to the log.
+  Handled _safetyNet(RawRequest request, TraceRecorder trace, Object error, StackTrace stackTrace) {
+    _logThrown(request, error, stackTrace);
+    final issues = Issues.single(Unexpected(error, stackTrace));
+    trace
+      ..safetyNet(error, stackTrace)
+      ..visit(Node.safetyNet, Answer.fail, issues: issues);
+    return _reject(request, trace, Node.safetyNet, issues, accept: AcceptHeader.any);
+  }
+
+  /// Writes an exception to the log as an error. The redaction pass of the logger applies to the message.
+  void _logThrown(RawRequest request, Object error, StackTrace stackTrace, {bool afterResponse = false}) {
+    _logger.log(LogLevel.error, 'The code threw an exception. Return failures as values.', {
+      'requestId': request.meta.requestId,
+      'handler.threw': true,
+      if (afterResponse) 'afterResponse': true,
+      'errorType': error.runtimeType.toString(),
+      'error': _text(error),
+      'stackHash': SafetyNet.hashOf(stackTrace),
+      'stackTrace': _text(stackTrace),
+    });
+  }
+
+  /// The text of [value]. If `toString` throws, gives a text with the type of [value].
+  static String _text(Object value) {
     try {
-      return await _answer(request, trace);
-    } on Object catch (error, stackTrace) {
-      final issues = Issues.single(Unexpected(error, stackTrace));
-      trace.visit(Node.safetyNet, Answer.fail, issues: issues);
-      return _reject(request, trace, Node.safetyNet, issues, accept: AcceptHeader.any);
+      return value.toString();
+    } on Object {
+      return 'a ${value.runtimeType} that has no text';
     }
   }
 
