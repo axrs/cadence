@@ -12,6 +12,7 @@ import '../reply/reply.dart';
 import '../reply/reply_encoder.dart';
 import '../route/route.dart';
 import '../route/route_table.dart';
+import 'route_listing.dart';
 import 'startup_issues.dart';
 
 /// A service with its routes and settings. Every adapter gives each request to [call].
@@ -61,6 +62,12 @@ final class App<R, D> {
 
   /// The routes of the app, in the sequence that [build] got them.
   List<Route<Object?, D>> get routes => _table.routes;
+
+  /// Gives the listing of the routes and the startup warnings. Write it to the start log, so a person can see what
+  /// the app has.
+  RouteListing describe() => RouteListing([
+    for (final route in _table.routes) RouteEntry.of(route.endpoint),
+  ], warnings: warnings);
 
   /// Gives the response for [request]. This method does not throw.
   ///

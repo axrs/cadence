@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add RouteListing and App.describe
 - feature: add App.build and an App.call that never throws
 - feature: collect startup issues for App.build
 - feature: add route keys, byName lookup and overlap detection

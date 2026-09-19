@@ -1,0 +1,104 @@
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
+
+Checked<String> readNothing(RequestReader r) => r.build(() => '');
+
+const incoming = RequestContract<String>(name: 'Incoming', read: readNothing);
+
+Route<Object?, String> route(
+  String name,
+  HttpMethod method,
+  String path, {
+  Authentication authentication = Authentication.required,
+  Access access = Access.none,
+  Idempotency idempotency = Idempotency.none,
+}) => Route.of(
+  Endpoint<String>(
+    name: name,
+    method: method,
+    path: path,
+    incoming: incoming,
+    authentication: authentication,
+    access: access,
+    idempotency: idempotency,
+    responses: const {},
+  ),
+  (deps) => name,
+);
+
+final shop = App.build<String, String>(
+  routes: [
+    route('GetProduct', HttpMethod.get, '/products/:productId', authentication: Authentication.none),
+    route(
+      'CreateProduct',
+      HttpMethod.post,
+      '/products',
+      access: const Access(scopes: {'products:write', 'products:read'}),
+      idempotency: const Idempotency.required(),
+    ),
+    route(
+      'SearchProducts',
+      HttpMethod.post,
+      '/products/search',
+      authentication: Authentication.optional,
+      idempotency: const Idempotency.notApplicable(reason: 'a search changes nothing'),
+    ),
+  ],
+  root: 'root',
+).valueOrNull!;
+
+void main() {
+  test('describe lists every route with its declarations, then the anonymous routes', () {
+    expect(shop.describe().toString(), '''
+METHOD  PATH                   ENDPOINT        AUTH      SCOPES                        IDEMPOTENCY
+GET     /products/{productId}  GetProduct      none      -                             -
+POST    /products              CreateProduct   required  products:write products:read  required
+POST    /products/search       SearchProducts  optional  -                             not applicable: a search changes nothing
+
+Anonymous routes:
+  GET /products/{productId} (none)
+  POST /products/search (optional)''');
+  });
+
+  test('the listing as Data has each route and no warnings', () {
+    final data = shop.describe().toData();
+    expect(data['warnings'], isEmpty);
+    expect((data['routes']! as List)[1], {
+      'method': 'POST',
+      'path': '/products',
+      'endpoint': 'CreateProduct',
+      'authentication': 'required',
+      'scopes': ['products:write', 'products:read'],
+      'idempotency': 'required',
+    });
+    expect((data['routes']! as List)[2], containsPair('idempotencyReason', 'a search changes nothing'));
+  });
+
+  test('anonymous gives the routes that do not require authentication', () {
+    expect(shop.describe().anonymous.map((r) => r.endpoint), ['GetProduct', 'SearchProducts']);
+  });
+
+  test('the warnings come after the routes, each with its pointer and its reason', () {
+    final startup = StartupIssues()
+      ..setting('work', const Required(), 'no unit of work is set', severity: Severity.warning);
+    final listing = RouteListing([
+      RouteEntry.of(shop.routes.first.endpoint),
+    ], warnings: startup.warnings);
+    expect(
+      listing.toString(),
+      endsWith('''
+Warnings:
+  cadence.required /settings/work: work: no unit of work is set'''),
+    );
+    expect(listing.toData()['warnings'], [
+      {'code': 'cadence.required', 'at': '/settings/work', 'reason': 'work: no unit of work is set'},
+    ]);
+  });
+
+  test('an app with no routes gives only the header', () {
+    final empty = App.build<String, String>(routes: [], root: 'root').valueOrNull!;
+    expect(empty.describe().toString(), 'METHOD  PATH  ENDPOINT  AUTH  SCOPES  IDEMPOTENCY');
+    expect(empty.describe().routes, isEmpty);
+  });
+}
