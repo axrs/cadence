@@ -1,6 +1,7 @@
 /// The shared part of cadence: data, schemas, issues, contracts and endpoints. Server and client code can use it.
 library;
 
+export 'src/annotations.dart';
 export 'src/checked.dart';
 export 'src/contract.dart';
 export 'src/data.dart';

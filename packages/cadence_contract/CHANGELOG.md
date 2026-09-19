@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add Present, CookieParam and IssueCode annotations
 - feature: add body reading with BodyRule
 - feature: add RequestContract for path, query and headers
 - feature: add Choice rule for enums
