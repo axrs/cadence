@@ -2,6 +2,7 @@
 library;
 
 export 'src/codec/codec.dart';
+export 'src/codec/form_codec.dart';
 export 'src/codec/json_codec.dart';
 export 'src/http/encoded_body.dart';
 export 'src/http/headers.dart';

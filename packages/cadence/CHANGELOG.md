@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add decode-only FormCodec
 - feature: add Codec interface and JsonCodec
 - feature: add Payload and Reply variants
 - feature: add MapOf with key and value rules
