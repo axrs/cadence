@@ -59,8 +59,9 @@ void main() {
       'is_authorized:skipped',
       'is_content_too_large:no',
       'is_content_type_accepted:skipped',
+      'from_content:pass',
     ]);
-    expect((handled.trace.terminalNode, handled.trace.status), (Node.isContentTypeAccepted, 501));
+    expect((handled.trace.terminalNode, handled.trace.status), (Node.fromContent, 501));
     expect((handled.trace.requestId, handled.trace.traceId), ('req_1', 'trace_1'));
   });
 
@@ -152,7 +153,7 @@ void main() {
       const system = SystemPolicy(knownMethods: {HttpMethod.get, HttpMethod.head});
       expect((await app(system).handle(get('/products/1', method: HttpMethod.delete))).response.status, 501);
       expect((await app(system).handle(get('/products/1'))).response.status, 501);
-      expect((await app(system).handle(get('/products/1'))).trace.terminalNode, Node.isContentTypeAccepted);
+      expect((await app(system).handle(get('/products/1'))).trace.terminalNode, Node.fromContent);
     });
   });
 

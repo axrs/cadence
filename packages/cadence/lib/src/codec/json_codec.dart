@@ -43,6 +43,10 @@ final class JsonCodec implements Codec {
   @override
   bool get canEncode => true;
 
+  /// Always `false`. JSON has numbers and booleans.
+  @override
+  bool get textOnly => false;
+
   @override
   Checked<Object?> decode(Uint8List bytes, {String? charset}) {
     if (charset != null && !const {'utf-8', 'utf8'}.contains(charset.toLowerCase())) {

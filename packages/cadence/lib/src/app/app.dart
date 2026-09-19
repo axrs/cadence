@@ -1,10 +1,13 @@
 /// The app: the routes and the settings of a service, and the entry point for each request.
 library;
 
+import 'dart:typed_data';
+
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../auth/authenticator.dart';
 import '../auth/identity.dart';
+import '../codec/codec.dart';
 import '../codec/codec_registry.dart';
 import '../codec/json_codec.dart';
 import '../http/accept_header.dart';
@@ -34,6 +37,7 @@ final class App<R, D> {
     this.authenticator,
     this.codecs,
     this.system,
+    this.contracts,
     this.warnings,
     this._encoder,
   );
@@ -54,6 +58,7 @@ final class App<R, D> {
   ///   [NoAuthenticator]. A route with `Authentication.required` and a [NoAuthenticator] is a startup error.
   /// - [codecs]: the codecs of the app. The default is JSON only.
   /// - [system]: the limits and the checks of the SYSTEM phase.
+  /// - [contracts]: the limits and the rules of the contracts that parse each request.
   /// - [messages]: the messages and the titles of the problems.
   static Checked<App<R, D>> build<R, D>({
     required List<Route<Object?, D>> routes,
@@ -62,6 +67,7 @@ final class App<R, D> {
     Authenticator<D>? authenticator,
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
+    ContractPolicy contracts = const ContractPolicy(),
     IssueMessages messages = const EnglishIssueMessages(),
   }) {
     final startup = StartupIssues();
@@ -110,6 +116,7 @@ final class App<R, D> {
         appAuthenticator,
         registry,
         system,
+        contracts,
         startup.warnings,
         ReplyEncoder(registry, messages: messages),
       ),
@@ -127,6 +134,9 @@ final class App<R, D> {
 
   /// The settings of the SYSTEM phase.
   final SystemPolicy system;
+
+  /// The limits and the rules of the contracts that parse each request.
+  final ContractPolicy contracts;
 
   /// The warnings of the startup checks. They did not stop the build. Show them in the start log.
   final List<Issue> warnings;
@@ -225,7 +235,7 @@ final class App<R, D> {
     trace.visit(Node.isMethodTrace, Answer.no);
 
     switch (_table.find(method, uri.path)) {
-      case RouteMatched(:final route):
+      case RouteMatched(:final route, :final parameters):
         trace.visit(Node.isMethodAllowed, Answer.yes);
         // A later change replaces `_unbound` with the unit of work of the request.
         final dependencies = _unbound(root);
@@ -250,9 +260,16 @@ final class App<R, D> {
           trace.visit(Node.isContentTypeAccepted, Answer.yes);
         }
 
-        // A later change replaces this temporary response: the handler of the route answers.
+        switch (await _fromContent(request, endpoint, parameters, limit)) {
+          case Fail(:final issues):
+            return halt(Node.fromContent, Answer.fail, issues);
+          case Pass():
+            trace.visit(Node.fromContent, Answer.pass);
+        }
+
+        // A later change replaces this temporary response: the handler of the route gets the incoming value.
         const response = RawResponse(status: 501);
-        return Handled(response, trace.finish(status: 501, terminalNode: Node.isContentTypeAccepted));
+        return Handled(response, trace.finish(status: 501, terminalNode: Node.fromContent));
       case RouteMethodNotAllowed() || RouteNotFound():
         return notAllowed(Node.isMethodAllowed, Answer.no);
     }
@@ -294,6 +311,63 @@ final class App<R, D> {
     if (access.credentials.isNotEmpty && !access.credentials.contains(identity.kind))
       Issue(Forbidden(reason: 'credential_${identity.kind.name}')),
   ];
+
+  /// The `from_content` node: reads the body, decodes it, and parses the request with the incoming contract.
+  ///
+  /// The issues of all parts come back together. The steps are:
+  ///
+  /// 1. Read the body with the [limit]. A larger body gives `413`.
+  /// 2. If the contract has `BodyRule.none`, do not decode the body. The contract gives `UnknownField` for it.
+  /// 3. Decode the body with the codec of its `Content-Type`. A body that does not decode gives `400`.
+  /// 4. Parse the path [parameters], the query, the headers, the cookies and the body with the contract.
+  Future<Checked<Object?>> _fromContent(
+    RawRequest request,
+    Endpoint<Object?> endpoint,
+    Map<String, String> parameters,
+    int limit,
+  ) async {
+    final Uint8List bytes;
+    switch (await request.body.bytes(limit: limit)) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(:final value):
+        bytes = value;
+    }
+    DecodedBody? body;
+    if (bytes.isNotEmpty && endpoint.incoming.body == BodyRule.none) {
+      body = const DecodedBody(null);
+    } else if (bytes.isNotEmpty) {
+      final contentType = request.header('content-type');
+      final Codec codec;
+      switch (codecs.forContentType(contentType)) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(:final value):
+          codec = value;
+      }
+      final charset = MediaType.parse(contentType!)?.parameters['charset'];
+      switch (codec.decode(bytes, charset: charset)) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(:final value):
+          body = DecodedBody(value, textOnly: codec.textOnly);
+      }
+    }
+    // `Uri` keeps only escapes that decode, so this step does not fail.
+    final query = request.uri.queryParametersAll;
+    final headers = <String, List<String>>{};
+    for (final MapEntry(:key, :value) in request.headers.entries) {
+      (headers[key.toLowerCase()] ??= []).add(value);
+    }
+    final parts = RequestParts(
+      path: parameters,
+      query: query,
+      headers: headers,
+      cookies: request.cookies,
+      body: body,
+    );
+    return endpoint.incoming.parse(parts, policy: contracts);
+  }
 
   /// The `415` issues for the media type [contentType], or `null` if the endpoint accepts it.
   ///

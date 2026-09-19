@@ -51,7 +51,8 @@ RawRequest post(String path, RequestBody body, {String? contentType}) => RawRequ
   meta: const RequestMeta(requestId: 'req_1', source: 'test'),
 );
 
-RequestBody bytes(int count) => RequestBody.bytes(List.filled(count, 0x20));
+/// A JSON text with [count] bytes, for example `"aaa"`.
+RequestBody bytes(int count) => RequestBody.bytes(utf8.encode('"${'a' * (count - 2)}"'));
 
 Map<Object?, Object?> issueOf(RawResponse response) =>
     ((jsonDecode(utf8.decode(response.body.bytes!)) as Map)['issues'] as List).single as Map;
@@ -83,11 +84,18 @@ void main() {
       expect(issueOf(handled.response), containsPair('params', {'limit': 10}));
     });
 
-    test('a stream uses its declared length, and a stream with no length passes to the read', () async {
-      final long = RequestBody.stream(Stream.value(List.filled(30, 0x20)), contentLength: 30);
+    test('a stream uses its declared length', () async {
+      final long = RequestBody.stream(Stream.value(utf8.encode('"${'a' * 28}"')), contentLength: 30);
       expect((await app().handle(post('/products', long, contentType: 'application/json'))).response.status, 413);
-      final unknown = RequestBody.stream(Stream.value(List.filled(30, 0x20)));
-      expect((await app().handle(post('/products', unknown, contentType: 'application/json'))).response.status, 501);
+    });
+
+    test('a stream with no length passes the node, and from_content gives 413 when it reads too much', () async {
+      final small = RequestBody.stream(Stream.value(utf8.encode('"${'a' * 18}"')));
+      expect((await app().handle(post('/products', small, contentType: 'application/json'))).response.status, 501);
+      final large = RequestBody.stream(Stream.value(utf8.encode('"${'a' * 28}"')));
+      final handled = await app().handle(post('/products', large, contentType: 'application/json'));
+      expect((handled.response.status, handled.trace.terminalNode), (413, Node.fromContent));
+      expect(bodyNodes(handled.trace), ['is_content_too_large:no', 'is_content_type_accepted:yes']);
     });
 
     test('the default limit of the system is 1 MB', () {
@@ -128,11 +136,13 @@ void main() {
       expect((await app().handle(post('/images', bytes(2), contentType: 'application/json'))).response.status, 501);
     });
 
-    test('a request with no body, or an endpoint with no body, skips the check', () async {
+    test('a request with no body, or an endpoint with no body, skips the check, and the contract decides', () async {
       final empty = await app().handle(post('/products', RequestBody.empty(), contentType: 'text/xml'));
       expect(bodyNodes(empty.trace), ['is_content_too_large:no', 'is_content_type_accepted:skipped']);
+      expect((empty.response.status, issueOf(empty.response)['code']), (400, 'cadence.required'));
       final ping = await app().handle(post('/ping', bytes(2), contentType: 'text/xml'));
-      expect((ping.response.status, bodyNodes(ping.trace).last), (501, 'is_content_type_accepted:skipped'));
+      expect(bodyNodes(ping.trace).last, 'is_content_type_accepted:skipped');
+      expect((ping.response.status, issueOf(ping.response)['code']), (400, 'cadence.unknown_field'));
     });
   });
 

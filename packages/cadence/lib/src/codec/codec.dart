@@ -33,6 +33,10 @@ abstract interface class Codec {
   /// If it is `false`, the registry does not use this codec for a response, and [encode] returns a `Fail`.
   bool get canEncode;
 
+  /// Whether [decode] gives only texts, for example a form. Then the engine parses the body with
+  /// `Coercion.fromText`, so a text such as `"12"` can become a number.
+  bool get textOnly;
+
   /// Changes [bytes] into Data. The [charset] is the parameter of `Content-Type`, or `null`.
   ///
   /// If the bytes are not correct, returns a `Fail` with `Malformed` (400).

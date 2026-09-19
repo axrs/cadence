@@ -40,6 +40,10 @@ final class FormCodec implements Codec {
   @override
   bool get canEncode => false;
 
+  /// Always `true`. Each value of a form is a text.
+  @override
+  bool get textOnly => true;
+
   @override
   Checked<Object?> decode(Uint8List bytes, {String? charset}) {
     if (charset != null && !const {'utf-8', 'utf8', 'us-ascii'}.contains(charset.toLowerCase())) {

@@ -24,6 +24,9 @@ final class FakeCborCodec implements Codec {
   bool get canEncode => true;
 
   @override
+  bool get textOnly => false;
+
+  @override
   Checked<Object?> decode(Uint8List bytes, {String? charset}) => const Pass(null);
 
   @override
