@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add path templates with parameter matching
 - feature: add ResponseSpec and the general Endpoint constructor
 - feature: encode replies into RawResponse
 - feature: add CodecRegistry with Accept negotiation
