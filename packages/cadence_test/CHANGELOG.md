@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add MkResponse with decoded data and issues
 - feature: add MkRequest builders
 - feature: add MkReply variants and allAnswersUsed
 - feature: add take, takeAll, unused and describe to MkQueue
