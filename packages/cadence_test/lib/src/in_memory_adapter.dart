@@ -1,0 +1,63 @@
+/// The adapter of reference for the conformance suite. It has no transport.
+library;
+
+import 'package:cadence/cadence.dart';
+import 'package:matcher/expect.dart' show fail;
+
+import 'adapter_conformance.dart';
+
+/// An adapter that sends each request to the app in memory, with no transport.
+///
+/// It does the same things that each server adapter must do:
+///
+/// 1. It gives each request a new id: `mem_1`, `mem_2` and so on.
+/// 2. It sets the source of the request to `memory`.
+/// 3. It gives the body to the app as a stream, with the length that the request declares.
+///
+/// It adds no response headers. The [handled] list keeps the result and the trace of each request.
+///
+/// ```dart
+/// void main() => runAdapterConformance('InMemoryAdapter', InMemoryAdapter.new);
+/// ```
+///
+/// Warning: Use `InMemoryAdapter` only in a test. If you call [send] before [start] or after [stop], the test
+/// fails.
+final class InMemoryAdapter implements AdapterUnderTest {
+  App<Object?, Object?>? _app;
+  var _count = 0;
+
+  /// The result of each request that the adapter sent, in the sequence of [send].
+  final List<Handled> handled = [];
+
+  @override
+  Set<String> get transportHeaders => const {};
+
+  @override
+  Future<void> start(App<Object?, Object?> app) async => _app = app;
+
+  @override
+  Future<RawResponse> send(RawRequest request) async {
+    final app = _app ?? fail('Call start before send. The InMemoryAdapter has no app.');
+    final body = request.body;
+    final copy = RawRequest(
+      method: request.method,
+      uri: request.uri,
+      headers: request.headers,
+      body: RequestBody.stream(body.read(), contentLength: body.contentLength),
+      meta: RequestMeta(
+        requestId: 'mem_${++_count}',
+        source: 'memory',
+        deadline: request.meta.deadline,
+        traceId: request.meta.traceId,
+      ),
+      pathParameters: request.pathParameters,
+      principal: request.principal,
+    );
+    final result = await app.handle(copy);
+    handled.add(result);
+    return result.response;
+  }
+
+  @override
+  Future<void> stop() async => _app = null;
+}

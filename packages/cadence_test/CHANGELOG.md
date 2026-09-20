@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add InMemoryAdapter
 - feature: add runAdapterConformance
 - feature: add UnitOfWork.none and the missing-work warning
 - feature: add FakeUnitOfWork with strict scope checks
