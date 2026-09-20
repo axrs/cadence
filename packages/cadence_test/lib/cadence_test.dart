@@ -1,6 +1,7 @@
 /// Test tools for cadence: mocks, fakes, matchers and the conformance suites.
 library;
 
+export 'src/adapter_conformance.dart';
 export 'src/fake_unit_of_work.dart';
 export 'src/issue_matchers.dart';
 export 'src/mk_app.dart';

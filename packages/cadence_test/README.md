@@ -81,6 +81,18 @@ final res = await MkResponse.read(await app.handle(MkRequest.get('/products/prd_
 expect(res, allOf(hasStatus(200), hasContract(Product.contract), hasHeader('x-request-id', isNotEmpty)));
 ```
 
+## Adapter conformance
+
+Each runtime adapter runs the same suite. Implement `AdapterUnderTest`, and call `runAdapterConformance` in a test file:
+
+```dart
+void main() => runAdapterConformance('ShelfAdapter', ShelfAdapterUnderTest.new);
+```
+
+The suite starts the adapter with `conformanceApp()`, an app that echoes each request. It sends each request of
+`conformanceCases` directly to `App.handle` and through the adapter. The two responses must be identical, apart from
+the request id and the `transportHeaders` of the adapter.
+
 ## The hand-written fake pattern
 
 A fake for an interface needs no code generation. Write it in four steps. [example/fake_pattern.dart](example/fake_pattern.dart) has the full code, and runs with `dart test example/fake_pattern.dart`.

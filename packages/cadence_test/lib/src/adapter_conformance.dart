@@ -1,0 +1,226 @@
+/// The conformance suite of the runtime adapters.
+library;
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:matcher/expect.dart';
+import 'package:test_api/scaffolding.dart';
+
+import 'mk_request.dart';
+
+/// An adapter in a conformance test: it puts a transport between the suite and an [App].
+///
+/// The suite calls [start] one time, then [send] for each request, then [stop].
+abstract interface class AdapterUnderTest {
+  /// The names of the response headers that the transport adds, for example `date`. The suite ignores them.
+  ///
+  /// The names are lowercase.
+  Set<String> get transportHeaders;
+
+  /// Starts the adapter in front of [app]. For example, a server adapter binds a port.
+  Future<void> start(App<Object?, Object?> app);
+
+  /// Sends [request] through the transport to the app, and gives the response that the transport gave back.
+  ///
+  /// Change the request into the form of the transport, for example a shelf `Request` or a Lambda event. Then
+  /// change the response of the transport back into a `RawResponse`.
+  Future<RawResponse> send(RawRequest request);
+
+  /// Stops the adapter.
+  Future<void> stop();
+}
+
+/// One request of the conformance suite.
+final class ConformanceCase {
+  /// Makes the case [name] with the [request].
+  const ConformanceCase(this.name, this.request);
+
+  /// What the case tests.
+  final String name;
+
+  /// The request that the suite sends directly and through the adapter.
+  final MkRequest request;
+
+  @override
+  String toString() => 'ConformanceCase($name)';
+}
+
+/// The request headers that the echo app sends back, with the prefix `x-echo-`.
+const _echoed = ['accept', 'content-type', 'cookie', 'x-repeat'];
+
+/// The response headers that the suite always ignores. The adapter gives each request its own id.
+const _alwaysIgnored = {'x-request-id'};
+
+/// The cases of the suite.
+///
+/// The suite sends each request two times: directly to `App.handle`, and through the adapter. The two responses
+/// must be identical, apart from the request id and the [AdapterUnderTest.transportHeaders].
+final List<ConformanceCase> conformanceCases = [
+  ConformanceCase('a GET with a query that repeats a key', MkRequest.get('/echo/plain?tag=a&tag=b&empty=')),
+  ConformanceCase(
+    'repeated request headers',
+    MkRequest.get('/echo/plain').header('x-repeat', 'one').header('x-repeat', 'two'),
+  ),
+  ConformanceCase('a cookie', MkRequest.get('/echo/plain').header('cookie', 'a=1; b=2')),
+  ConformanceCase('two Set-Cookie headers in the response', MkRequest.get('/echo/cookies')),
+  ConformanceCase(
+    'a binary CBOR body',
+    MkRequest(HttpMethod.post, '/echo/binary').contentType('application/cbor').raw([for (var i = 0; i < 256; i++) i]),
+  ),
+  ConformanceCase(
+    'a large body of 1 MiB',
+    MkRequest(
+      HttpMethod.post,
+      '/echo/large',
+    ).contentType('application/octet-stream').raw(Uint8List.fromList([for (var i = 0; i < 1 << 20; i++) i % 251])),
+  ),
+  ConformanceCase('an empty body', MkRequest(HttpMethod.post, '/echo/empty')),
+  ConformanceCase('a HEAD', MkRequest(HttpMethod.head, '/echo/plain')),
+  ConformanceCase('an OPTIONS', MkRequest(HttpMethod.options, '/echo/plain')),
+  ConformanceCase('a unicode path and query', MkRequest.get('/echo/caf%C3%A9?q=%E2%9C%93')),
+  ConformanceCase('a path with no route (404)', MkRequest.get('/missing')),
+  ConformanceCase('a method that the path does not allow (405)', MkRequest(HttpMethod.delete, '/echo/plain')),
+];
+
+/// Makes the app that the suite tests each adapter with.
+///
+/// The app has the routes `GET /echo/:name` and `POST /echo/:name`. An interceptor answers each request on them.
+/// The response has the method, the path, the query, the echoed request headers and the body of the request. The
+/// path `/echo/cookies` also gives two `Set-Cookie` headers.
+App<Object?, Object?> conformanceApp() => App.build<Object?, Object?>(
+  routes: [
+    for (final method in [HttpMethod.get, HttpMethod.post]) _echoRoute(method),
+  ],
+  root: null,
+  work: const UnitOfWork.none(reason: 'the echo app of the conformance suite'),
+  interceptors: const [_Echo()],
+  observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
+).valueOrNull!;
+
+/// Runs the conformance suite for the adapter [name]. Call it in the `main` function of a test file.
+///
+/// The [build] function makes the adapter. The suite starts it with [conformanceApp], and stops it at the end.
+void runAdapterConformance(String name, AdapterUnderTest Function() build) {
+  group('$name conformance', () {
+    final app = conformanceApp();
+    late AdapterUnderTest adapter;
+    setUpAll(() async {
+      adapter = build();
+      await adapter.start(app);
+    });
+    tearDownAll(() => adapter.stop());
+
+    for (final item in conformanceCases) {
+      test(item.name, () async {
+        final ignored = {..._alwaysIgnored, ...adapter.transportHeaders};
+        final direct = await app.handle(_raw(item.request, 'req_direct'));
+        final through = await adapter.send(_raw(item.request, 'req_adapter'));
+        expect(
+          await comparableResponse(through, ignored: ignored),
+          await comparableResponse(direct.response, ignored: ignored),
+          reason: '${item.request} gave a different response through $name',
+        );
+      });
+    }
+  });
+}
+
+/// Gives the parts of [response] that the suite compares, as a map.
+///
+/// The map has the status, the headers grouped by lowercase name, the content type, the content encoding and the
+/// bytes of the body. The [ignored] headers are not in the map. The values of one name keep their order.
+///
+/// A problem body contains the request id. Thus the text `{requestId}` replaces the `X-Request-Id` of the response
+/// in the body.
+Future<Map<String, Object?>> comparableResponse(RawResponse response, {Set<String> ignored = const {}}) async {
+  final headers = <String, List<String>>{};
+  for (final MapEntry(:key, :value) in response.headers.entries) {
+    final name = key.toLowerCase();
+    if (!ignored.contains(name)) (headers[name] ??= []).add(value);
+  }
+  final body = response.body;
+  final bytes = switch (body.stream) {
+    final stream? => [for (final chunk in await stream.toList()) ...chunk],
+    null => body.bytes ?? const <int>[],
+  };
+  final requestId = response.headers.first('x-request-id');
+  return {
+    'status': response.status,
+    'headers': {for (final name in headers.keys.toList()..sort()) name: headers[name]},
+    'contentType': body.contentType,
+    'contentEncoding': body.contentEncoding,
+    'body': requestId == null ? bytes : _replace(bytes, utf8.encode(requestId), utf8.encode('{requestId}')),
+  };
+}
+
+/// Gives [bytes] with each [pattern] replaced by [replacement].
+List<int> _replace(List<int> bytes, List<int> pattern, List<int> replacement) {
+  if (pattern.isEmpty) return bytes;
+  final result = <int>[];
+  var index = 0;
+  while (index < bytes.length) {
+    var found = index + pattern.length <= bytes.length;
+    for (var offset = 0; found && offset < pattern.length; offset++) {
+      found = bytes[index + offset] == pattern[offset];
+    }
+    if (found) {
+      result.addAll(replacement);
+      index += pattern.length;
+    } else {
+      result.add(bytes[index++]);
+    }
+  }
+  return result;
+}
+
+RawRequest _raw(MkRequest request, String requestId) => switch (request.toRaw(requestId: requestId)) {
+  Pass(:final value) => value,
+  Fail(:final issues) => fail('$request does not encode: ${issues.map((issue) => issue.code).toList()}'),
+};
+
+Route<Object?, Object?> _echoRoute(HttpMethod method) => Route.of(
+  Endpoint<Object?>(
+    name: 'Echo${method.value}',
+    method: method,
+    path: '/echo/:name',
+    incoming: RequestContract<Object?>(name: 'IncomingEcho${method.value}', read: _readNothing),
+    authentication: Authentication.none,
+    responses: const {},
+  ),
+  (_) => throw StateError('The echo interceptor answers each request. The handler does not run.'),
+);
+
+Checked<Object?> _readNothing(RequestReader r) => r.build(() => null);
+
+/// Answers each request with what the app got.
+final class _Echo implements Interceptor<Object?> {
+  const _Echo();
+
+  @override
+  Future<RawResponse> intercept(Exchange<Object?> exchange, Next<Object?> next) async {
+    final request = exchange.request;
+    final bytes = (await request.body.bytes(limit: 1 << 24)).valueOrNull ?? Uint8List(0);
+    var headers = const Headers.empty()
+        .add('x-echo-method', request.method.value)
+        .add('x-echo-path', request.uri.path)
+        .add('x-echo-query', request.uri.query)
+        .add('x-echo-length', bytes.length);
+    for (final name in _echoed) {
+      for (final value in request.headers.values(name)) {
+        headers = headers.add('x-echo-$name', value);
+      }
+    }
+    if (request.uri.path == '/echo/cookies') {
+      headers = headers.add('set-cookie', 'a=1; Path=/').add('set-cookie', 'b=2; Path=/');
+    }
+    final type = request.header('content-type') ?? 'application/octet-stream';
+    return RawResponse(
+      status: 200,
+      headers: headers,
+      body: EncodedBody.bytes(bytes, contentType: type),
+    );
+  }
+}
