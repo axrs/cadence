@@ -93,7 +93,7 @@ void main() {
     final log = <String>[];
     final work = TransactionUnitOfWork<Object?, Object?, int>(
       begin: (root) async => const Pass(1),
-      bind: (root, tx) => root,
+      bind: (root, tx, work) => root,
       commit: (tx) async {
         log.add('commit');
         return Checked.ok;

@@ -30,7 +30,7 @@ UnitOfWork<Root, Deps> memoryWork({bool withUnbound = true}) => TransactionUnitO
     root.log.add('begin#${tx.number}');
     return Pass(tx);
   },
-  bind: (root, tx) => Deps(tx),
+  bind: (root, tx, work) => Deps(tx),
   commit: (tx) async {
     tx.log.add('commit#${tx.number}');
     return Checked.ok;
@@ -76,7 +76,7 @@ void main() {
     WorkState? during;
     final unit = TransactionUnitOfWork<Root, Deps, MemoryTx>(
       begin: (root) async => Pass(MemoryTx(1, root.log)),
-      bind: (root, tx) => Deps(tx),
+      bind: (root, tx, work) => Deps(tx),
       commit: (tx) async {
         during = work.state;
         return Checked.ok;
@@ -106,7 +106,7 @@ void main() {
   test('a failed commit gives its issues, and the work closes', () async {
     final unit = TransactionUnitOfWork<Root, Deps, MemoryTx>(
       begin: (root) async => Pass(MemoryTx(1, root.log)),
-      bind: (root, tx) => Deps(tx),
+      bind: (root, tx, work) => Deps(tx),
       commit: (tx) async => Fail(Issues.single(const Unavailable())),
       rollback: (tx) async => Checked.ok,
     );
@@ -118,7 +118,7 @@ void main() {
   test('a commit that throws closes the work, and the error goes to the caller', () async {
     final unit = TransactionUnitOfWork<Root, Deps, MemoryTx>(
       begin: (root) async => Pass(MemoryTx(1, root.log)),
-      bind: (root, tx) => Deps(tx),
+      bind: (root, tx, work) => Deps(tx),
       commit: (tx) => Future.error(StateError('connection lost')),
       rollback: (tx) async => Checked.ok,
     );

@@ -466,7 +466,11 @@ final class App<R, D> {
     var committed = false;
     Handled handled;
     try {
-      handled = await _processWith(exchange, route, accept, begun.dependencies, opened: (ctx) => context = ctx);
+      handled = await Work.runIn(
+        begun,
+        () => _processWith(exchange, route, accept, begun.dependencies, opened: (ctx) => context = ctx),
+        onRefused: (work, refusal) => _logRefused(request, work, refusal),
+      );
       final result = handled.trace;
       final settlement = Settlement(
         status: handled.response.status,
@@ -504,6 +508,17 @@ final class App<R, D> {
       if (step case NodeVisited(:final node, :final issues) when node == trace.terminalNode) return issues;
     }
     return null;
+  }
+
+  /// Writes a call that a work refused to the log as an error, with the id of the work and of the [request].
+  ///
+  /// The [request] is the request of the zone of the call. For `WorkMismatch`, it is not the request of the work.
+  void _logRefused(RawRequest request, Work<Object?> work, IssueKind refusal) {
+    _logger.log(LogLevel.error, 'A store used a unit of work that is closed or that is not of its request.', {
+      'requestId': request.meta.requestId,
+      'workId': work.id,
+      'issue': refusal.code,
+    });
   }
 
   /// Rolls back the work [begun], and records the step in the [trace].

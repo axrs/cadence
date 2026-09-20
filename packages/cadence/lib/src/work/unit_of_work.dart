@@ -1,6 +1,8 @@
 /// The unit of work: the transaction of one request, and the request dependencies that use it.
 library;
 
+import 'dart:async';
+
 import 'package:cadence_contract/cadence_contract.dart';
 
 /// The state of a [Work]. A work goes from [open] to [settling] to [closed], and does not go back.
@@ -35,10 +37,41 @@ abstract interface class UnitOfWork<R, D> {
   D Function(R root)? get unbound;
 }
 
+/// Receives each call that a [Work] refused. The engine writes the refusal to the log.
+typedef WorkRefused = void Function(Work<Object?> work, IssueKind refusal);
+
 /// The work of one request: the transaction and the request dependencies that are bound to it.
 ///
 /// The engine calls [commit] or [rollback] one time, in the settle step. The handlers do not call them.
+///
+/// A bound store calls [check] before each call to the transaction. The check refuses a call on a closed work, and
+/// a call from the zone of a different work.
 abstract interface class Work<D> {
+  /// The work of the zone of the current request, or `null` if the code does not run in the zone of a work.
+  static Work<Object?>? get current => Zone.current[_workKey] as Work<Object?>?;
+
+  /// Runs [body] in a new zone that holds the [work]. The engine runs each request with a work in this zone.
+  ///
+  /// If [onRefused] is not `null`, it receives each call that a work refused in the zone.
+  static T runIn<T>(Work<Object?> work, T Function() body, {WorkRefused? onRefused}) =>
+      runZoned(body, zoneValues: {_workKey: work, _refusedKey: onRefused});
+
+  /// Does the [check] of the [work]. Use it to write the `check` method of a new type of work.
+  ///
+  /// If the current zone holds a different work, the result is a `Fail` with `WorkMismatch`. Else, if the work is
+  /// not [WorkState.open], the result is a `Fail` with `WorkClosed`. Each `Fail` also goes to the `onRefused`
+  /// function of the zone.
+  static Checked<void> checkFor(Work<Object?> work) {
+    final IssueKind? refusal = switch (current) {
+      final other? when !identical(other, work) => const WorkMismatch(),
+      _ when work.state != WorkState.open => const WorkClosed(),
+      _ => null,
+    };
+    if (refusal == null) return Checked.ok;
+    (Zone.current[_refusedKey] as WorkRefused?)?.call(work, refusal);
+    return Fail(Issues.single(refusal));
+  }
+
   /// The id of the work. The trace and the logs show it.
   String get id;
 
@@ -57,14 +90,26 @@ abstract interface class Work<D> {
   ///
   /// If the work is not [WorkState.open], the result is a `Fail` with `WorkClosed`.
   Future<Checked<void>> rollback();
+
+  /// Checks that a store can use this work now. A bound store calls it before each call to the transaction.
+  ///
+  /// The result is a `Fail` with `WorkMismatch` if the call comes from the request of a different work. Else, the
+  /// result is a `Fail` with `WorkClosed` if the work is not open. This method does not throw.
+  Checked<void> check();
 }
+
+/// The key of the work in the zone of a request.
+const _workKey = #cadence.work;
+
+/// The key of the [WorkRefused] function in the zone of a request.
+const _refusedKey = #cadence.work.refused;
 
 /// A [UnitOfWork] for a store that has one transaction object of the type [T].
 ///
 /// ```dart
 /// final work = TransactionUnitOfWork<ShopRoot, ShopDeps, PgTx>(
 ///   begin: (root) => root.pool.begin(),
-///   bind: (root, tx) => ShopDeps.bound(root, tx),
+///   bind: (root, tx, work) => ShopDeps.bound(root, tx, work),
 ///   commit: (tx) => tx.commit(),
 ///   rollback: (tx) => tx.rollback(),
 ///   unbound: ShopDeps.unbound,
@@ -77,13 +122,14 @@ final class TransactionUnitOfWork<R, D, T> implements UnitOfWork<R, D> {
   /// Makes a unit of work from the functions of the app.
   ///
   /// - [begin]: begins a transaction.
-  /// - [bind]: makes the request dependencies, with stores that use the transaction.
+  /// - [bind]: makes the request dependencies, with stores that use the transaction. Give the work to each store.
+  ///   The store calls `work.check()` before each call. Do not read `work.dependencies` in [bind].
   /// - [commit]: commits the transaction.
   /// - [rollback]: rolls back the transaction.
   /// - [unbound]: makes the request dependencies with no transaction. It is optional.
   const TransactionUnitOfWork({
     required Future<Checked<T>> Function(R root) begin,
-    required D Function(R root, T transaction) bind,
+    required D Function(R root, T transaction, Work<D> work) bind,
     required Future<Checked<void>> Function(T transaction) commit,
     required Future<Checked<void>> Function(T transaction) rollback,
     this.unbound,
@@ -93,7 +139,7 @@ final class TransactionUnitOfWork<R, D, T> implements UnitOfWork<R, D> {
        _rollback = rollback;
 
   final Future<Checked<T>> Function(R root) _begin;
-  final D Function(R root, T transaction) _bind;
+  final D Function(R root, T transaction, Work<D> work) _bind;
   final Future<Checked<void>> Function(T transaction) _commit;
   final Future<Checked<void>> Function(T transaction) _rollback;
 
@@ -101,22 +147,27 @@ final class TransactionUnitOfWork<R, D, T> implements UnitOfWork<R, D> {
   final D Function(R root)? unbound;
 
   @override
-  Future<Checked<Work<D>>> begin(R root, {required String requestId}) async => switch (await _begin(root)) {
-    Fail(:final issues) => Fail(issues),
-    Pass(value: final transaction) => Pass(
-      _TransactionWork<D, T>(requestId, _bind(root, transaction), transaction, _commit, _rollback),
-    ),
-  };
+  Future<Checked<Work<D>>> begin(R root, {required String requestId}) async {
+    switch (await _begin(root)) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(value: final transaction):
+        final work = _TransactionWork<D, T>(requestId, transaction, _commit, _rollback);
+        work.dependencies = _bind(root, transaction, work);
+        return Pass(work);
+    }
+  }
 }
 
 final class _TransactionWork<D, T> implements Work<D> {
-  _TransactionWork(this.id, this.dependencies, this._transaction, this._commit, this._rollback);
+  _TransactionWork(this.id, this._transaction, this._commit, this._rollback);
 
   @override
   final String id;
 
+  // The `bind` function makes the dependencies after the work. Thus the field is late.
   @override
-  final D dependencies;
+  late final D dependencies;
 
   final T _transaction;
   final Future<Checked<void>> Function(T transaction) _commit;
@@ -130,6 +181,9 @@ final class _TransactionWork<D, T> implements Work<D> {
 
   @override
   Future<Checked<void>> rollback() => _settle(_rollback);
+
+  @override
+  Checked<void> check() => Work.checkFor(this);
 
   Future<Checked<void>> _settle(Future<Checked<void>> Function(T transaction) step) async {
     if (state != WorkState.open) return Fail(Issues.single(const WorkClosed()));

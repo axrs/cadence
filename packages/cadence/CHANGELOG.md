@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: refuse calls on closed or foreign units of work
 - feature: add settle step with commitWhen
 - feature: begin a unit of work per request and bind D
 - feature: add UnitOfWork with root and request dependencies
