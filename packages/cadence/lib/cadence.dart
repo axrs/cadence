@@ -23,6 +23,7 @@ export 'src/http/raw_request.dart';
 export 'src/http/raw_response.dart';
 export 'src/http/request_body.dart';
 export 'src/http/status_class.dart';
+export 'src/interceptor/interceptor.dart';
 export 'src/reply/payload.dart';
 export 'src/reply/reply.dart';
 export 'src/reply/reply_encoder.dart';

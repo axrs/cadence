@@ -68,6 +68,34 @@ final class NoteRecorded extends TraceStep {
   };
 }
 
+/// An interceptor ran. The [took] time includes the rest of the request, because the interceptor runs around it.
+final class InterceptorRan extends TraceStep {
+  /// Makes the step.
+  const InterceptorRan(super.at, this.name, this.took, {required this.swappedRoot, required this.calledNext});
+
+  /// The name of the interceptor: the name of its type.
+  final String name;
+
+  /// The time that the interceptor used, with the rest of the request.
+  final Duration took;
+
+  /// Whether the interceptor gave a different root to the rest of the request.
+  final bool swappedRoot;
+
+  /// Whether the interceptor called `next`. If not, its response is the answer.
+  final bool calledNext;
+
+  @override
+  Map<String, Object?> toData({Redaction redaction = const Redaction.standard()}) => {
+    'type': 'interceptor',
+    'at': at.inMicroseconds,
+    'name': name,
+    'took': took.inMicroseconds,
+    'swappedRoot': swappedRoot,
+    'calledNext': calledNext,
+  };
+}
+
 /// Something threw an exception, and the safety net caught it.
 ///
 /// The step does not keep the message of the exception, because the message can contain a secret. The log of the
@@ -228,6 +256,10 @@ final class TraceRecorder {
 
   /// Records a note with the name [key] and the [value].
   void note(String key, Object? value) => _add(NoteRecorded(_clock(), key, value));
+
+  /// Records that the interceptor [name] ran from [startedAt] until now.
+  void interceptor(String name, Duration startedAt, {required bool swappedRoot, required bool calledNext}) =>
+      _add(InterceptorRan(startedAt, name, _clock() - startedAt, swappedRoot: swappedRoot, calledNext: calledNext));
 
   /// Records that the safety net caught the [error] with its [stackTrace].
   void safetyNet(Object error, StackTrace stackTrace) => _add(SafetyNet.of(_clock(), error, stackTrace));

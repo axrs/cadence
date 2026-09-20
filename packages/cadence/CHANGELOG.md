@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add interceptor chain with Exchange and withRoot
 - feature: strip HEAD bodies and set X-Request-Id
 - feature: add the safety net for thrown exceptions
 - feature: check outgoing data against the response contract

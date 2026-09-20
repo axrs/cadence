@@ -63,6 +63,9 @@ enum Node {
   /// Is the method `TRACE`? If yes and `TRACE` is off, 405.
   isMethodTrace(Phase.system, 'is_method_trace'),
 
+  /// Did an interceptor answer without the engine? An interceptor that does not call `next` gives the response.
+  intercepted(Phase.system, 'intercepted'),
+
   /// Is the caller authenticated, with the correct scopes? If not, 401 or 403.
   isAuthorized(Phase.request, 'is_authorized'),
 

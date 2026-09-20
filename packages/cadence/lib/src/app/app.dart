@@ -19,6 +19,7 @@ import '../http/headers.dart';
 import '../http/media_type.dart';
 import '../http/raw_request.dart';
 import '../http/raw_response.dart';
+import '../interceptor/interceptor.dart';
 import '../reply/reply.dart';
 import '../reply/reply_encoder.dart';
 import '../route/route.dart';
@@ -47,6 +48,7 @@ final class App<R, D> {
     this.warnings,
     this._encoder,
     this.observability,
+    this.interceptors,
   ) : _logger = observability.logger();
 
   /// Makes the app, and does all startup checks.
@@ -68,6 +70,8 @@ final class App<R, D> {
   /// - [contracts]: the limits and the rules of the contracts that parse each request.
   /// - [messages]: the messages and the titles of the problems.
   /// - [observability]: the logs of the app. The default writes JSON logs to the standard output.
+  /// - [interceptors]: the code that runs around the engine for each request with a route. The first interceptor is
+  ///   the outer one.
   static Checked<App<R, D>> build<R, D>({
     required List<Route<Object?, D>> routes,
     required R root,
@@ -78,6 +82,7 @@ final class App<R, D> {
     ContractPolicy contracts = const ContractPolicy(),
     IssueMessages messages = const EnglishIssueMessages(),
     Observability observability = const Observability.stdout(),
+    List<Interceptor<R>> interceptors = const [],
   }) {
     final startup = StartupIssues();
     final table = startup.take(RouteTable.build(routes));
@@ -134,6 +139,7 @@ final class App<R, D> {
           messages: messages,
         ),
         observability,
+        List.unmodifiable(interceptors),
       ),
     );
   }
@@ -158,6 +164,9 @@ final class App<R, D> {
 
   /// The logs of the app.
   final Observability observability;
+
+  /// The interceptors, in sequence. The first interceptor is the outer one: it runs first and gives the response.
+  final List<Interceptor<R>> interceptors;
 
   final JsonLogger _logger;
 
@@ -335,108 +344,170 @@ final class App<R, D> {
     switch (_table.find(method, uri.path)) {
       case RouteMatched(:final route, :final parameters):
         trace.visit(Node.isMethodAllowed, Answer.yes);
-        // A later change replaces `_unbound` with the unit of work of the request.
-        final dependencies = _unbound(root);
-        final handler = route.create(dependencies);
-        final Identity? identity;
-        switch (await _authorize(request, route, dependencies, trace)) {
-          case Fail(:final issues):
-            return halt(Node.isAuthorized, Answer.fail, issues);
-          case Pass(:final value):
-            identity = value;
+        Handled? processed;
+        Future<RawResponse> engine(Exchange<R> exchange) async {
+          final handled = await _process(exchange, route, accept);
+          processed = handled;
+          return handled.response;
         }
-
-        final endpoint = route.endpoint;
-        final limit = endpoint.maxBodyBytes ?? system.maxBodyBytes;
-        final length = request.body.contentLength;
-        if (length != null && length > limit) {
-          return halt(Node.isContentTooLarge, Answer.yes, Issues.single(PayloadTooLarge(limit)), status: 413);
-        }
-        trace.visit(Node.isContentTooLarge, Answer.no);
-
-        final contentType = request.header('content-type');
-        final hasBody = length == null ? contentType != null : length > 0;
-        if (!hasBody || endpoint.incoming.body == BodyRule.none) {
-          trace.visit(Node.isContentTypeAccepted, Answer.skipped);
-        } else if (_unsupported(contentType, endpoint.consumes) case final unsupported?) {
-          return halt(Node.isContentTypeAccepted, Answer.no, unsupported);
-        } else {
-          trace.visit(Node.isContentTypeAccepted, Answer.yes);
-        }
-
-        final Object? incoming;
-        switch (await _fromContent(request, endpoint, parameters, limit)) {
-          case Fail(:final issues):
-            return halt(Node.fromContent, Answer.fail, issues);
-          case Pass(:final value):
-            incoming = value;
-            trace.visit(Node.fromContent, Answer.pass);
-        }
-
-        if (endpoint.preconditions == Preconditions.none) {
-          trace.visit(Node.isPreconditionRequired, Answer.skipped);
-        } else if (_missingPrecondition(request, endpoint.preconditions) case final missing?) {
-          return halt(Node.isPreconditionRequired, Answer.yes, missing);
-        } else {
-          trace.visit(Node.isPreconditionRequired, Answer.no);
-        }
-
-        final ctx = RequestContext(
-          requestId: request.meta.requestId,
-          endpoint: endpoint,
-          identity: identity,
-          deadline: request.meta.deadline,
-          headers: request.headers,
+        final exchange = Exchange<R>(
+          request: request,
+          endpoint: route.endpoint,
+          pathParameters: parameters,
+          root: root,
           trace: trace,
         );
-        // The gates run in this sequence: a caller with no authorization does not learn the state of the
-        // payment.
-        if (await _gate(() => handler.ensureAuthorized(incoming, ctx)) case final issues?) {
-          return halt(Node.isForbidden, Answer.fail, issues);
+        final response = await _intercept(exchange, 0, engine);
+        switch (processed) {
+          case null:
+            trace.visit(Node.intercepted, Answer.yes);
+            return Handled(response, trace.finish(status: response.status, terminalNode: Node.intercepted));
+          case final handled when identical(handled.response, response):
+            return handled;
+          case final handled:
+            return Handled(response, trace.finish(status: response.status, terminalNode: handled.trace.terminalNode));
         }
-        trace.visit(Node.isForbidden, Answer.pass);
-        if (await _gate(() => handler.ensurePaid(incoming, ctx)) case final issues?) {
-          return halt(Node.isPaid, Answer.fail, issues);
-        }
-        trace.visit(Node.isPaid, Answer.pass);
-
-        // The ACCEPT phase. A request with no `Accept` header accepts all media types.
-        if (request.header('accept') == null) {
-          trace
-            ..visit(Node.hasAccept, Answer.no)
-            ..visit(Node.acceptMatches, Answer.skipped);
-        } else {
-          trace.visit(Node.hasAccept, Answer.yes);
-          switch (codecs.negotiate(accept, strict: system.strictAccept)) {
-            case Fail(:final issues):
-              return halt(Node.acceptMatches, Answer.no, issues);
-            case Pass(:final value) when value.matched:
-              trace.visit(Node.acceptMatches, Answer.yes);
-            case Pass(:final value):
-              // No codec agrees, and the policy is not strict. The response uses the fallback codec.
-              trace
-                ..note('accept.fallback', '${value.mediaType}')
-                ..visit(Node.acceptMatches, Answer.no);
-          }
-        }
-
-        final reply = switch (handler) {
-          ActionHandler() => await handler.handle(incoming, ctx),
-        };
-        switch (reply) {
-          case Reject(:final issues, :final status):
-            return halt(Node.handle, Answer.fail, issues, status: status);
-          case Respond():
-            trace.visit(Node.handle, Answer.pass);
-        }
-        final encoded = _encoder.encode(reply, accept: accept, requestId: request.meta.requestId);
-        final response = encoded.response;
-        if (encoded.logged case final logged?) _logSent(logged, request, endpoint, trace);
-        trace.visit(Node.toContent, encoded.issues == null ? Answer.pass : Answer.fail, issues: encoded.issues);
-        return Handled(response, trace.finish(status: response.status, terminalNode: Node.toContent));
       case RouteMethodNotAllowed() || RouteNotFound():
         return notAllowed(Node.isMethodAllowed, Answer.no);
     }
+  }
+
+  /// Runs the interceptor at [index] around the rest of the request. After the last interceptor, runs [engine].
+  ///
+  /// Each interceptor gets a `next` function that it can call one time. A second call throws a `StateError`, and the
+  /// safety net gives a `500`.
+  Future<RawResponse> _intercept(Exchange<R> exchange, int index, Next<R> engine) async {
+    if (index == interceptors.length) return engine(exchange);
+    final interceptor = interceptors[index];
+    final startedAt = exchange.trace.elapsed;
+    var calledNext = false;
+    var swappedRoot = false;
+    final response = await interceptor.intercept(exchange, (next) {
+      if (calledNext) throw StateError('The interceptor ${interceptor.runtimeType} called next two times.');
+      calledNext = true;
+      swappedRoot = !identical(next.root, exchange.root);
+      return _intercept(next, index + 1, engine);
+    });
+    exchange.trace.interceptor(
+      '${interceptor.runtimeType}',
+      startedAt,
+      swappedRoot: swappedRoot,
+      calledNext: calledNext,
+    );
+    return response;
+  }
+
+  /// Runs the request on its [route], after the interceptors: the REQUEST, ACCEPT and PROCESS phases.
+  ///
+  /// The dependencies of the request come from the root of the [exchange].
+  Future<Handled> _process(Exchange<R> exchange, Route<Object?, D> route, AcceptHeader accept) async {
+    final request = exchange.request;
+    final parameters = exchange.pathParameters;
+    final trace = exchange.trace;
+    Handled halt(Node node, Answer answer, Issues issues, {int? status}) {
+      trace.visit(node, answer, issues: issues);
+      return _reject(request, trace, node, issues, accept: accept, status: status);
+    }
+
+    // A later change replaces `_unbound` with the unit of work of the request.
+    final dependencies = _unbound(exchange.root);
+    final handler = route.create(dependencies);
+    final Identity? identity;
+    switch (await _authorize(request, route, dependencies, trace)) {
+      case Fail(:final issues):
+        return halt(Node.isAuthorized, Answer.fail, issues);
+      case Pass(:final value):
+        identity = value;
+    }
+
+    final endpoint = route.endpoint;
+    final limit = endpoint.maxBodyBytes ?? system.maxBodyBytes;
+    final length = request.body.contentLength;
+    if (length != null && length > limit) {
+      return halt(Node.isContentTooLarge, Answer.yes, Issues.single(PayloadTooLarge(limit)), status: 413);
+    }
+    trace.visit(Node.isContentTooLarge, Answer.no);
+
+    final contentType = request.header('content-type');
+    final hasBody = length == null ? contentType != null : length > 0;
+    if (!hasBody || endpoint.incoming.body == BodyRule.none) {
+      trace.visit(Node.isContentTypeAccepted, Answer.skipped);
+    } else if (_unsupported(contentType, endpoint.consumes) case final unsupported?) {
+      return halt(Node.isContentTypeAccepted, Answer.no, unsupported);
+    } else {
+      trace.visit(Node.isContentTypeAccepted, Answer.yes);
+    }
+
+    final Object? incoming;
+    switch (await _fromContent(request, endpoint, parameters, limit)) {
+      case Fail(:final issues):
+        return halt(Node.fromContent, Answer.fail, issues);
+      case Pass(:final value):
+        incoming = value;
+        trace.visit(Node.fromContent, Answer.pass);
+    }
+
+    if (endpoint.preconditions == Preconditions.none) {
+      trace.visit(Node.isPreconditionRequired, Answer.skipped);
+    } else if (_missingPrecondition(request, endpoint.preconditions) case final missing?) {
+      return halt(Node.isPreconditionRequired, Answer.yes, missing);
+    } else {
+      trace.visit(Node.isPreconditionRequired, Answer.no);
+    }
+
+    final ctx = RequestContext(
+      requestId: request.meta.requestId,
+      endpoint: endpoint,
+      identity: identity,
+      deadline: request.meta.deadline,
+      headers: request.headers,
+      trace: trace,
+    );
+    // The gates run in this sequence: a caller with no authorization does not learn the state of the
+    // payment.
+    if (await _gate(() => handler.ensureAuthorized(incoming, ctx)) case final issues?) {
+      return halt(Node.isForbidden, Answer.fail, issues);
+    }
+    trace.visit(Node.isForbidden, Answer.pass);
+    if (await _gate(() => handler.ensurePaid(incoming, ctx)) case final issues?) {
+      return halt(Node.isPaid, Answer.fail, issues);
+    }
+    trace.visit(Node.isPaid, Answer.pass);
+
+    // The ACCEPT phase. A request with no `Accept` header accepts all media types.
+    if (request.header('accept') == null) {
+      trace
+        ..visit(Node.hasAccept, Answer.no)
+        ..visit(Node.acceptMatches, Answer.skipped);
+    } else {
+      trace.visit(Node.hasAccept, Answer.yes);
+      switch (codecs.negotiate(accept, strict: system.strictAccept)) {
+        case Fail(:final issues):
+          return halt(Node.acceptMatches, Answer.no, issues);
+        case Pass(:final value) when value.matched:
+          trace.visit(Node.acceptMatches, Answer.yes);
+        case Pass(:final value):
+          // No codec agrees, and the policy is not strict. The response uses the fallback codec.
+          trace
+            ..note('accept.fallback', '${value.mediaType}')
+            ..visit(Node.acceptMatches, Answer.no);
+      }
+    }
+
+    final reply = switch (handler) {
+      ActionHandler() => await handler.handle(incoming, ctx),
+    };
+    switch (reply) {
+      case Reject(:final issues, :final status):
+        return halt(Node.handle, Answer.fail, issues, status: status);
+      case Respond():
+        trace.visit(Node.handle, Answer.pass);
+    }
+    final encoded = _encoder.encode(reply, accept: accept, requestId: request.meta.requestId);
+    final response = encoded.response;
+    if (encoded.logged case final logged?) _logSent(logged, request, endpoint, trace);
+    trace.visit(Node.toContent, encoded.issues == null ? Answer.pass : Answer.fail, issues: encoded.issues);
+    return Handled(response, trace.finish(status: response.status, terminalNode: Node.toContent));
   }
 
   /// The `is_authorized` node. Gives a `Fail` with the issues for `401` or `403`, or a `Pass` with the identity of
