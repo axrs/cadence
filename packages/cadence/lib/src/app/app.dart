@@ -11,6 +11,8 @@ import '../auth/identity.dart';
 import '../codec/codec.dart';
 import '../codec/codec_registry.dart';
 import '../codec/json_codec.dart';
+import '../effect/effect_registry.dart';
+import '../effect/effects.dart';
 import '../handler/api_handler.dart';
 import '../handler/request_context.dart';
 import '../http/accept_header.dart';
@@ -44,6 +46,8 @@ final class App<R, D> {
     this.work,
     this.commitWhen,
     this._unbound,
+    this.effects,
+    this._effectDependencies,
     this._table,
     this.authenticator,
     this.codecs,
@@ -73,6 +77,9 @@ final class App<R, D> {
   /// - [unbound]: makes the dependencies of a request from [root], if the app has no [work]. If you do not give it,
   ///   [root] must be a [D], and each request gets [root]. If [root] is not a [D] and there is no [work], the
   ///   build fails.
+  /// - [effects]: the delivery of each type of effect that a handler records. An effect handler gets the
+  ///   dependencies from [unbound], from [root] if it is a [D], or from the `unbound` function of [work]. If the
+  ///   registry has routes and there is no such function, the build fails.
   /// - [authenticator]: finds the caller of each request. A route can replace it. The default is
   ///   [NoAuthenticator]. A route with `Authentication.required` and a [NoAuthenticator] is a startup error.
   /// - [codecs]: the codecs of the app. The default is JSON only.
@@ -88,6 +95,7 @@ final class App<R, D> {
     UnitOfWork<R, D>? work,
     CommitWhen? commitWhen,
     D Function(R root)? unbound,
+    EffectRegistry<D> effects = const EffectRegistry.none(),
     Authenticator<D>? authenticator,
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
@@ -120,6 +128,15 @@ final class App<R, D> {
         'the root is a ${root.runtimeType}, not a $D. Give App.build an unbound function that makes a $D',
       );
     }
+    final effectDependencies = dependencies ?? work?.unbound;
+    if (effects.routes.isNotEmpty && effectDependencies == null) {
+      startup.setting(
+        'unbound',
+        const Required(),
+        'the effect handlers need a $D outside the unit of work, and the root is a ${root.runtimeType}. Give '
+            'App.build an unbound function, or give the work one',
+      );
+    }
     for (final route in routes) {
       if (route.endpoint.authentication == Authentication.required &&
           (route.authenticator ?? appAuthenticator) is NoAuthenticator) {
@@ -149,6 +166,8 @@ final class App<R, D> {
         work,
         commitWhen ?? Commit.statusBelow(400),
         dependencies,
+        effects,
+        effectDependencies,
         table!,
         appAuthenticator,
         registry,
@@ -199,7 +218,11 @@ final class App<R, D> {
 
   final JsonLogger _logger;
 
+  /// The delivery of each type of effect.
+  final EffectRegistry<D> effects;
+
   final D Function(R root)? _unbound;
+  final D Function(R root)? _effectDependencies;
   final RouteTable<D> _table;
   final ReplyEncoder _encoder;
 
@@ -457,9 +480,32 @@ final class App<R, D> {
   Future<Handled> _process(Exchange<R> exchange, Route<Object?, D> route, AcceptHeader accept) async {
     final unit = work;
     if (unit is NoUnitOfWork<R, D>) exchange.trace.note('work.none', unit.reason);
-    if (unit == null || unit is NoUnitOfWork) return _processWith(exchange, route, accept, _unbound!(exchange.root));
     final request = exchange.request;
     final trace = exchange.trace;
+    if (unit == null || unit is NoUnitOfWork) {
+      RequestContext? context;
+      final handled = await _processWith(
+        exchange,
+        route,
+        accept,
+        _unbound!(exchange.root),
+        opened: (ctx) => context = ctx,
+      );
+      final records = context?.effects.records ?? const <RecordedEffect>[];
+      if (records.isEmpty) return handled;
+      // With no unit of work, the policy still decides if the effects go out.
+      if (_commits(route, handled, context, trace)) {
+        if (_unregistered(records) case final issues?) {
+          trace.visit(Node.settle, Answer.fail, issues: issues);
+          return _reject(request, trace, Node.settle, issues, accept: accept, status: 500);
+        }
+        await _deliver(records, exchange.root, request);
+      } else {
+        trace.note('effects.discarded', records.length);
+      }
+      final result = handled.trace;
+      return Handled(handled.response, trace.finish(status: result.status, terminalNode: result.terminalNode));
+    }
     final Work<D> begun;
     switch (await unit.begin(exchange.root, requestId: request.meta.requestId)) {
       case Fail(:final issues):
@@ -482,16 +528,13 @@ final class App<R, D> {
         () => _processWith(exchange, route, accept, begun.dependencies, opened: (ctx) => context = ctx),
         onRefused: (work, refusal) => _logRefused(request, work, refusal),
       );
-      final result = handled.trace;
-      final settlement = Settlement(
-        status: handled.response.status,
-        endpoint: route.endpoint,
-        issues: _issuesOf(result),
-        context: context,
-      );
-      final policy = route.commitWhen ?? commitWhen;
-      trace.note('settle.policy', route.commitWhen == null ? 'app' : 'route');
-      if (policy(settlement)) {
+      final records = context?.effects.records ?? const <RecordedEffect>[];
+      if (_commits(route, handled, context, trace)) {
+        if (_unregistered(records) case final issues?) {
+          // A failure in the settle step keeps nothing. The response becomes a 500.
+          trace.visit(Node.settle, Answer.fail, issues: issues);
+          return _reject(request, trace, Node.settle, issues, accept: accept, status: 500);
+        }
         committed = true;
         final commit = await begun.commit();
         trace.work(WorkEventKind.commit, workId: begun.id, issues: commit.issuesOrNull);
@@ -501,7 +544,9 @@ final class App<R, D> {
           return _reject(request, trace, Node.settle, issues, accept: accept, status: 500);
         }
         trace.visit(Node.settle, Answer.yes);
+        await _deliver(records, exchange.root, request);
       } else {
+        if (records.isNotEmpty) trace.note('effects.discarded', records.length);
         trace.visit(Node.settle, Answer.no);
       }
     } finally {
@@ -511,6 +556,66 @@ final class App<R, D> {
     // Make the trace again, so that it has the steps of the settle step.
     final result = handled.trace;
     return Handled(handled.response, trace.finish(status: result.status, terminalNode: result.terminalNode));
+  }
+
+  /// Asks the commit policy of [route], or of the app, about the response in [handled]. Records the source of the
+  /// policy in the [trace].
+  bool _commits(Route<Object?, D> route, Handled handled, RequestContext? context, TraceRecorder trace) {
+    final settlement = Settlement(
+      status: handled.response.status,
+      endpoint: route.endpoint,
+      issues: _issuesOf(handled.trace),
+      context: context,
+    );
+    trace.note('settle.policy', route.commitWhen == null ? 'app' : 'route');
+    return (route.commitWhen ?? commitWhen)(settlement);
+  }
+
+  /// Gives an `UnregisteredEffect` for each type in [records] that has no route in [effects], or `null`.
+  Issues? _unregistered(List<RecordedEffect> records) {
+    final types = <Type>{
+      for (final record in records)
+        if (effects.routeFor(record.effect) == null) record.effect.runtimeType,
+    };
+    if (types.isEmpty) return null;
+    final issues = [for (final type in types) Issue(UnregisteredEffect(type))];
+    return Issues.of(issues.first, issues.skip(1));
+  }
+
+  /// Runs the handler of each effect in [records], one at a time, with the dependencies outside the unit of work.
+  ///
+  /// This is best effort. If a handler gives a `Fail` or throws, the app writes an error to the log and drops the
+  /// effect. The response does not change.
+  Future<void> _deliver(List<RecordedEffect> records, R root, RawRequest request) async {
+    if (records.isEmpty) return;
+    final dependencies = _effectDependencies!(root);
+    for (final record in records) {
+      final route = effects.routeFor(record.effect)!;
+      final ctx = EffectContext(
+        effectId: record.effectId,
+        type: route.name,
+        requestId: request.meta.requestId,
+        traceId: request.meta.traceId,
+        recordedAt: record.recordedAt,
+        deadline: request.meta.deadline,
+      );
+      Object failure;
+      try {
+        if (await route.handle(record.effect, ctx, dependencies) case Fail(:final issues)) {
+          failure = [for (final issue in issues) issue.code];
+        } else {
+          continue;
+        }
+      } on Object catch (error) {
+        failure = '$error';
+      }
+      _logger.log(LogLevel.error, 'An effect handler failed after the commit. The app dropped the effect.', {
+        'requestId': request.meta.requestId,
+        'effectId': record.effectId,
+        'type': route.name,
+        'failure': failure,
+      });
+    }
   }
 
   /// The issues of the node that decided the status of [trace], or `null` if that node has no issues.

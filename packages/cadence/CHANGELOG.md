@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: deliver or discard effects with the commit decision
 - feature: add recorded effects and EffectRegistry
 - feature: derive implied issues from endpoint declarations
 - feature: add UnitOfWork.none and the missing-work warning

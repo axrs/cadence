@@ -101,7 +101,7 @@ void main() {
     test('finds the route for the type of an effect', () {
       expect(registry.routeFor(const CachePurged('/a')), same(purge));
       expect(registry.routeFor(const StockChanged('MUG')), isNull);
-      expect(EffectRegistry<Deps>.empty().routeFor(const CachePurged('/a')), isNull);
+      expect(const EffectRegistry<Deps>.none().routeFor(const CachePurged('/a')), isNull);
     });
 
     test('names the route by the type, or by the name that you give', () {

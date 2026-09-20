@@ -90,8 +90,8 @@ final class EffectRegistry<D> {
   /// Makes a registry with the [routes].
   EffectRegistry(List<EffectRoute<D>> routes) : routes = List.unmodifiable(routes);
 
-  /// A registry with no routes.
-  EffectRegistry.empty() : routes = const [];
+  /// A registry with no routes. An effect that a handler records with this registry is an error.
+  const EffectRegistry.none() : routes = const [];
 
   /// The routes, in the sequence that the app gave.
   final List<EffectRoute<D>> routes;
