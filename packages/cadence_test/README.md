@@ -5,4 +5,97 @@ Test tools for cadence. Mocks, fakes, matchers and conformance suites.
 Use this package only in tests.
 Do not import `treble` in this package.
 
-Status: **pre-release**. This package has no public API yet.
+Status: **pre-release**. The API can change. The vocabulary follows the mocks of [treble](https://github.com/axrs/treble).
+
+## The recording mock: `MkQueue`
+
+`MkQueue<Q, A>` mocks any dependency. `Q` is the type of a call, and `A` is the type of an answer.
+
+| Member | What it does |
+|---|---|
+| `next(reply, condition:, count:)` | Adds an answer. The first answer whose `condition` matches the call wins. `count: null` has no limit. |
+| `reply(call)` | Gives the answer for a call, and records the call. A fake calls it. |
+| `take({answer})`, `takeAll({answer})` | Remove recorded calls, in the order of the calls. `answer` matches the value that the call got. |
+| `queries`, `unused` | The calls not taken yet, and the uses of answers that are left. |
+| `verifyAllUsed()`, `allAnswersUsed` | Check that the test used each answer. |
+| `describe()`, `debugPrint()`, `verboseLog` | Show the answers and the calls. |
+
+A call with no answer does not throw. It gives a `Fail` with `Unexpected` (`MkNoMatch.fail`), as a server gives a 500.
+
+The answers are `MkReply.value`, `MkReply.pass`, `MkReply.fail`, `MkReply.later`, `MkReply.compute` and `MkReply.throws`. Use `MkReply.throws` only to test the safety net: a real dependency returns a failure as a value.
+
+## The hand-written fake pattern
+
+A fake for an interface needs no code generation. Write it in four steps. [example/fake_pattern.dart](example/fake_pattern.dart) has the full code, and runs with `dart test example/fake_pattern.dart`.
+
+**1. One call class for each method.** Put them under a sealed class, so a condition can match one method with `isA<FindProduct>()`. Give each call a `toString`, because `describe()` shows it.
+
+```dart
+sealed class ProductStoreCall {}
+
+final class FindProduct extends ProductStoreCall {
+  FindProduct(this.id);
+  final String id;
+
+  @override
+  String toString() => 'FindProduct($id)';
+}
+```
+
+**2. The recording mock, `Mk*`.** Each method gives its call to a queue. One queue has one answer type, so a store whose methods have different answer types has one queue for each type.
+
+```dart
+final class MkProductStore implements ProductStore {
+  final finds = MkQueue<ProductStoreCall, Checked<Product?>>();
+  final saves = MkQueue<ProductStoreCall, Checked<void>>();
+
+  @override
+  Future<Checked<Product?>> findById(String id) => finds.reply(FindProduct(id));
+
+  @override
+  Future<Checked<void>> save(Product product) => saves.reply(SaveProduct(product));
+}
+```
+
+**3. The simple fake, `Fake*`.** An in-memory store with no recording, for tests that do not examine the calls. It can take seed data in its constructor. A `Fake*.handler(fn)` constructor that gives each call to a function is optional.
+
+```dart
+final class FakeProductStore implements ProductStore {
+  FakeProductStore([Iterable<Product> seed = const []]) : products = {for (final p in seed) p.id: p};
+
+  final Map<String, Product> products;
+
+  @override
+  Future<Checked<Product?>> findById(String id) async => Pass(products[id]);
+
+  @override
+  Future<Checked<void>> save(Product product) async {
+    products[product.id] = product;
+    return Checked.ok;
+  }
+}
+```
+
+**4. The test.** Add the answers, run the code, read the calls, and check that every answer was used.
+
+```dart
+final store = MkProductStore();
+store.finds.next(MkReply.pass(const Product('p1', 'Old')), condition: isA<FindProduct>());
+store.saves.next(MkReply.pass(null));
+
+expect(await rename(store, 'p1', 'New'), isA<Pass<void>>());
+
+final saved = store.saves.take().valueOrNull! as SaveProduct;
+expect(saved.product.name, 'New');
+expect(store.finds, allAnswersUsed);
+expect(store.saves, allAnswersUsed);
+```
+
+Rules:
+
+- A fake implements the interface of the app. It does not extend the real class.
+- A fake returns failures as values (`MkReply.fail`), as the real dependency does. It does not throw.
+- A test names only the answers that it needs. A `D.fake({...})` constructor of the app's dependencies fills the rest with `Fake*` stores.
+- `allAnswersUsed` finds answers that the code does not need. Use it at the end of each test that uses an `Mk*`.
+
+An optional `@mk` generator, which makes the call classes and the `Mk*` and `Fake*` classes from an interface, comes later.
