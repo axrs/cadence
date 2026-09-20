@@ -44,19 +44,22 @@ final class ProductHandler extends ActionHandler<({String id, int limit})> {
   };
 }
 
+/// The route of `GetProduct`.
+final productRoute = Route.of(
+  const Endpoint<({String id, int limit})>(
+    name: 'GetProduct',
+    method: HttpMethod.get,
+    path: '/products/:id',
+    incoming: RequestContract(name: 'IncomingGetProduct', read: readProduct),
+    authentication: Authentication.none,
+    responses: {},
+  ),
+  (deps) => ProductHandler(),
+);
+
 final app = App.build<Object?, Object?>(
   routes: [
-    Route.of(
-      const Endpoint<({String id, int limit})>(
-        name: 'GetProduct',
-        method: HttpMethod.get,
-        path: '/products/:id',
-        incoming: RequestContract(name: 'IncomingGetProduct', read: readProduct),
-        authentication: Authentication.none,
-        responses: {},
-      ),
-      (deps) => ProductHandler(),
-    ),
+    productRoute,
   ],
   root: null,
   observability: Observability(logs: LogPolicy.json(write: (_) {})),

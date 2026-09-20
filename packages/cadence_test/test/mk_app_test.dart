@@ -1,0 +1,110 @@
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
+import 'package:test/test.dart';
+
+import 'support/products_app.dart';
+
+/// A route that requires authentication, and consumes a media type with no codec. `App.build` refuses it two times.
+final brokenRoute = Route.of(
+  const Endpoint<({String id, int limit})>(
+    name: 'BrokenProduct',
+    method: HttpMethod.post,
+    path: '/broken',
+    incoming: RequestContract(name: 'IncomingBroken', read: readProduct),
+    authentication: Authentication.required,
+    consumes: {'text/csv'},
+    responses: {},
+  ),
+  (deps) => ProductHandler(),
+);
+
+/// The message of the failure of [body].
+Future<String> failure(Future<void> Function() body) async {
+  try {
+    await body();
+  } on TestFailure catch (failure) {
+    return failure.message ?? '';
+  }
+  fail('the body did not fail the test');
+}
+
+/// Logs the name of each request in the dependencies, which are a list.
+final class ListInterceptor implements Interceptor<List<String>> {
+  const ListInterceptor();
+
+  @override
+  Future<RawResponse> intercept(Exchange<List<String>> exchange, Next<List<String>> next) {
+    exchange.root.add(exchange.endpoint.name);
+    return next(exchange);
+  }
+}
+
+void main() {
+  test('send gives each request to the engine, and reads the response', () async {
+    final app = MkApp<Object?>(routes: [productRoute], dependencies: null);
+    final res = await app.send(MkRequest.get('/products/prd_1'));
+    expect(res, allOf(hasStatus(200), hasData({'id': 'prd_1', 'name': 'Lamp'}), haltedAt(Node.toContent)));
+    expect(await app.send(MkRequest.get('/products/nope')), hasIssue(code: 'cadence.invalid_format'));
+  });
+
+  test('each request gets the next request id', () async {
+    final app = MkApp<Object?>(routes: [productRoute], dependencies: null);
+    final ids = [for (var i = 0; i < 3; i++) (await app.send(MkRequest.get('/products/prd_1'))).trace.requestId];
+    expect(ids, ['req_1', 'req_2', 'req_3']);
+  });
+
+  test('if App.build fails, the test fails and the message lists every issue', () async {
+    final message = await failure(() async => MkApp<Object?>(routes: [productRoute, brokenRoute], dependencies: null));
+    expect(message, contains('App.build failed with 2 issue(s)'));
+    expect(message, contains('cadence.authentication_required at /routes/BrokenProduct'));
+    expect(message, contains('cadence.unsupported_media_type at /routes/BrokenProduct'));
+    expect(message, contains('but no codec of the app decodes it'));
+  });
+
+  test('if the Data of a request does not encode, the test fails', () async {
+    final app = MkApp<Object?>(routes: [productRoute], dependencies: null);
+    final message = await failure(
+      () => app.send(MkRequest.post('/products', data: {'a': 1}).contentType('text/csv')),
+    );
+    expect(message, contains('MkRequest(POST /products) does not encode'));
+    expect(message, contains('cadence.unsupported_media_type'));
+  });
+
+  test('the logs of the app go to logs, and are not printed', () async {
+    final app = MkApp<Object?>(routes: [productRoute], dependencies: null);
+    await app.send(MkRequest.get('/products/prd_404'));
+    expect(app.logs.single, contains('"status":404'));
+  });
+
+  test('the dependencies are the root, and the interceptors get them', () async {
+    final names = <String>[];
+    final app = MkApp<List<String>>(
+      routes: [Route.of(productRoute.endpoint, (List<String> deps) => ProductHandler())],
+      dependencies: names,
+      interceptors: const [ListInterceptor()],
+    );
+    await app.send(MkRequest.get('/products/prd_1'));
+    expect(app.dependencies, same(names));
+    expect(names, ['GetProduct']);
+  });
+
+  test('a unit of work and a commit policy go to App.build', () async {
+    final log = <String>[];
+    final work = TransactionUnitOfWork<Object?, Object?, int>(
+      begin: (root) async => const Pass(1),
+      bind: (root, tx) => root,
+      commit: (tx) async {
+        log.add('commit');
+        return Checked.ok;
+      },
+      rollback: (tx) async {
+        log.add('rollback');
+        return Checked.ok;
+      },
+    );
+    final app = MkApp<Object?>(routes: [productRoute], dependencies: null, work: work, commitWhen: Commit.always());
+    await app.send(MkRequest.get('/products/prd_404'));
+    expect(log, ['commit']);
+  });
+}

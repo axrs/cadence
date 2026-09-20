@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add MkApp over App.build
 - feature: add visited, haltedAt and hasNote trace matchers
 - feature: add issue, problem and Checked matchers
 - feature: add status, data, contract and header matchers

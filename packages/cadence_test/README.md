@@ -24,9 +24,22 @@ A call with no answer does not throw. It gives a `Fail` with `Unexpected` (`MkNo
 
 The answers are `MkReply.value`, `MkReply.pass`, `MkReply.fail`, `MkReply.later`, `MkReply.compute` and `MkReply.throws`. Use `MkReply.throws` only to test the safety net: a real dependency returns a failure as a value.
 
+## The app in a test: `MkApp`
+
+`MkApp` makes the app with `App.build`, and sends each `MkRequest` through the full engine. If the build fails, the
+test fails, and the message lists every startup issue.
+
+```dart
+final app = MkApp(routes: [GetProductHandler.route], dependencies: ShopDeps.fake(products: store));
+final res = await app.send(MkRequest.get('/products/prd_1'));
+expect(res, allOf(hasStatus(200), hasContract(OutgoingProduct.contract)));
+```
+
+The root and the request dependencies are the same `dependencies`. `MkApp.logs` keeps the log lines of the app.
+
 ## Requests, responses and matchers
 
-`MkRequest` builds a request, and `MkResponse.read` reads the response of the app one time.
+`MkRequest` builds a request, and `MkResponse.read` reads the response of an `App` one time.
 
 | Matcher | Matches an `MkResponse` with |
 |---|---|
