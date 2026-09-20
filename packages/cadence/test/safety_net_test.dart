@@ -51,7 +51,7 @@ App<Object?, Object?> app(List<String> lines) => App.build<Object?, Object?>(
     ),
   ],
   root: null,
-  observability: Observability(logs: LogPolicy.json(write: lines.add)),
+  observability: Observability(logs: LogPolicy.json(write: lines.add, summary: false)),
 ).valueOrNull!;
 
 RawRequest get(String path) => RawRequest(

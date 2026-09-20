@@ -61,7 +61,7 @@ App<Object?, Object?> app({
   root: null,
   system: system,
   contracts: contracts,
-  observability: Observability(logs: LogPolicy.json(write: (lines ?? []).add)),
+  observability: Observability(logs: LogPolicy.json(write: (lines ?? []).add, summary: false)),
 ).valueOrNull!;
 
 RawRequest get(String path, {String? accept}) => RawRequest(

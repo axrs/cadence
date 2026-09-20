@@ -64,10 +64,19 @@ final class RequestSummary {
 /// How the app writes its logs.
 final class LogPolicy {
   /// Writes JSON logs, one object on each line, with [write]. The default writer is `print`.
-  const LogPolicy.json({this.write = print});
+  ///
+  /// If [summary] is `true`, the app writes one summary line for each request. If [logBadRequests] is `true`, the
+  /// summary line of a `400` has the level `warn`, not `info`.
+  const LogPolicy.json({this.write = print, this.summary = true, this.logBadRequests = false});
 
   /// Writes one line of the log.
   final LineWriter write;
+
+  /// Whether the app writes one summary line for each request. The default is `true`.
+  final bool summary;
+
+  /// Whether the summary line of a `400` has the level `warn`. The default is `false`, so the level is `info`.
+  final bool logBadRequests;
 
   /// Returns a logger that writes with this policy. Each record has the [context], and the [redaction] applies to
   /// each record.

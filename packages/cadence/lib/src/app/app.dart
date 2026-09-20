@@ -186,7 +186,7 @@ final class App<R, D> {
   /// Gives the response for [request]. This method does not throw. It is [handle] without the trace.
   Future<RawResponse> call(RawRequest request) async => (await handle(request)).response;
 
-  /// Gives the response for [request] and the [DecisionTrace] of the request. This method does not throw.
+  /// Gives the response for [received] and the [DecisionTrace] of the request. This method does not throw.
   ///
   /// The engine does the SYSTEM phase first, with the checks of [system]:
   ///
@@ -205,8 +205,10 @@ final class App<R, D> {
   ///
   /// - The header `X-Request-Id` is the id of the request. It replaces an `X-Request-Id` of the handler.
   /// - The response to `HEAD` has no body. It keeps the headers, the `Content-Type` and the `Content-Encoding`.
-  Future<Handled> handle(RawRequest request) {
+  Future<Handled> handle(RawRequest received) {
+    final request = _withRequestId(received);
     final trace = TraceRecorder(requestId: request.meta.requestId, traceId: request.meta.traceId);
+    if (!identical(request, received)) trace.note('request_id.adapter', received.meta.requestId);
     final done = Completer<Handled>();
     runZonedGuarded(
       () async {
@@ -228,13 +230,31 @@ final class App<R, D> {
       },
     );
     return done.future.then((handled) {
+      Handled result;
       try {
-        return _post(request, handled);
+        result = _post(request, handled);
       } on Object {
         // If a post step throws, send the response without the post steps. `handle` does not throw.
-        return handled;
+        result = handled;
       }
+      final logs = observability.logs;
+      if (logs.summary) RequestSummary.of(result.trace).writeTo(_logger, logBadRequests: logs.logBadRequests);
+      return result;
     });
+  }
+
+  /// Gives [request] with the request id of its header `X-Request-Id`, if [SystemPolicy.trustRequestIdHeader] is
+  /// `true` and the id agrees with [SystemPolicy.requestIdPattern]. Otherwise gives [request].
+  RawRequest _withRequestId(RawRequest request) {
+    if (!system.trustRequestIdHeader) return request;
+    try {
+      final id = request.header('x-request-id')?.trim();
+      if (id == null || !SystemPolicy.requestIdPattern.hasMatch(id) || id == request.meta.requestId) return request;
+      return request.copyWith(meta: request.meta.withRequestId(id));
+    } on Object {
+      // The safety net cannot see this step. Keep the request as it is.
+      return request;
+    }
   }
 
   /// The post steps for each response: the header `X-Request-Id`, and no body for `HEAD`.
@@ -343,7 +363,10 @@ final class App<R, D> {
 
     switch (_table.find(method, uri.path)) {
       case RouteMatched(:final route, :final parameters):
-        trace.visit(Node.isMethodAllowed, Answer.yes);
+        trace
+          ..endpoint = route.endpoint.name
+          ..routeTemplate = route.endpoint.path
+          ..visit(Node.isMethodAllowed, Answer.yes);
         Handled? processed;
         Future<RawResponse> engine(Exchange<R> exchange) async {
           final handled = await _process(exchange, route, accept);

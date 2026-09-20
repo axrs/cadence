@@ -33,7 +33,12 @@ final class SystemPolicy {
     this.allowTrace = false,
     this.maxBodyBytes = 1024 * 1024,
     this.strictAccept = false,
+    this.trustRequestIdHeader = false,
   });
+
+  /// The pattern of a request id that the app takes from the header `X-Request-Id`: 1 to 128 characters, each a
+  /// letter, a digit, or one of `-`, `_`, `.`, `:`, `/`, `+` and `=`.
+  static final requestIdPattern = RegExp(r'^[A-Za-z0-9\-_.:/+=]{1,128}$');
 
   /// The methods that cadence knows: `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` and `TRACE`.
   static const standardMethods = {
@@ -72,4 +77,10 @@ final class SystemPolicy {
   /// If it is `false`, the response uses the fallback codec. The default is `false`. The check occurs before
   /// `handle`, so a handler does not run for a `406`. A problem never gives `406`.
   final bool strictAccept;
+
+  /// Whether the app takes the request id from the header `X-Request-Id` of the request.
+  ///
+  /// Set it to `true` only if a proxy that you trust sets the header. The id must agree with [requestIdPattern].
+  /// If it does not, the app keeps the id of the adapter. The default is `false`.
+  final bool trustRequestIdHeader;
 }

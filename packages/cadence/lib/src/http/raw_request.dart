@@ -27,6 +27,10 @@ final class RequestMeta {
   ///
   /// Do not use it in a handler. It makes the handler depend on one runtime.
   final Object? raw;
+
+  /// Gives these facts with the request id [requestId].
+  RequestMeta withRequestId(String requestId) =>
+      RequestMeta(requestId: requestId, source: source, deadline: deadline, traceId: traceId, raw: raw);
 }
 
 /// The claims of an identity that a system before the app verified, for example an API Gateway authorizer.
@@ -107,12 +111,12 @@ final class RawRequest {
   }
 
   /// Returns a copy of this request with other [pathParameters] or another [principal].
-  RawRequest copyWith({Map<String, String>? pathParameters, Principal? principal}) => RawRequest(
+  RawRequest copyWith({Map<String, String>? pathParameters, Principal? principal, RequestMeta? meta}) => RawRequest(
     method: method,
     uri: uri,
     headers: headers,
     body: body,
-    meta: meta,
+    meta: meta ?? this.meta,
     pathParameters: pathParameters ?? this.pathParameters,
     principal: principal ?? this.principal,
   );

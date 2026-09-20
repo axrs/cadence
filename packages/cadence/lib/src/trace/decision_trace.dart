@@ -243,6 +243,12 @@ final class TraceRecorder {
   /// The time when the request started.
   final DateTime startedAt;
 
+  /// The name of the endpoint of the request, or `null` if the engine did not find a route.
+  String? endpoint;
+
+  /// The path template of the route, or `null` if the engine did not find a route.
+  String? routeTemplate;
+
   final Duration Function() _clock;
   final List<TraceStep> _steps = [];
   var _dropped = 0;
@@ -283,8 +289,8 @@ final class TraceRecorder {
     traceId: traceId,
     startedAt: startedAt,
     duration: _clock(),
-    endpoint: endpoint,
-    routeTemplate: routeTemplate,
+    endpoint: endpoint ?? this.endpoint,
+    routeTemplate: routeTemplate ?? this.routeTemplate,
     status: status,
     terminalNode: terminalNode,
     steps: _steps,
