@@ -27,6 +27,7 @@ export 'src/interceptor/interceptor.dart';
 export 'src/reply/payload.dart';
 export 'src/reply/reply.dart';
 export 'src/reply/reply_encoder.dart';
+export 'src/route/endpoint_issues.dart';
 export 'src/route/path_template.dart';
 export 'src/route/route.dart';
 export 'src/route/route_table.dart';
