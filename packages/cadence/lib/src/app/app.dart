@@ -28,6 +28,7 @@ import '../telemetry/json_logger.dart';
 import '../telemetry/request_summary.dart';
 import '../trace/decision_trace.dart';
 import '../trace/node.dart';
+import '../work/settlement.dart';
 import '../work/unit_of_work.dart';
 import 'route_listing.dart';
 import 'startup_issues.dart';
@@ -41,6 +42,7 @@ final class App<R, D> {
   App._(
     this.root,
     this.work,
+    this.commitWhen,
     this._unbound,
     this._table,
     this.authenticator,
@@ -65,6 +67,8 @@ final class App<R, D> {
   /// - [root]: the root dependencies.
   /// - [work]: begins one unit of work for each request with a route, and binds the dependencies of the request to
   ///   it. The work begins after the interceptors and before the authentication.
+  /// - [commitWhen]: decides, in the settle step, if the work of a request commits. A route can replace it. The
+  ///   default is `Commit.statusBelow(400)`.
   /// - [unbound]: makes the dependencies of a request from [root], if the app has no [work]. If you do not give it,
   ///   [root] must be a [D], and each request gets [root]. If [root] is not a [D] and there is no [work], the
   ///   build fails.
@@ -81,6 +85,7 @@ final class App<R, D> {
     required List<Route<Object?, D>> routes,
     required R root,
     UnitOfWork<R, D>? work,
+    CommitWhen? commitWhen,
     D Function(R root)? unbound,
     Authenticator<D>? authenticator,
     CodecRegistry? codecs,
@@ -132,6 +137,7 @@ final class App<R, D> {
       () => App._(
         root,
         work,
+        commitWhen ?? Commit.statusBelow(400),
         dependencies,
         table!,
         appAuthenticator,
@@ -156,6 +162,9 @@ final class App<R, D> {
 
   /// The unit of work of each request with a route, or `null` if the app has no unit of work.
   final UnitOfWork<R, D>? work;
+
+  /// Decides if the work of a request commits. `Route.commitWhen` replaces it for one route.
+  final CommitWhen commitWhen;
 
   /// The authenticator of the app. A route can replace it with `Route.authenticator`.
   final Authenticator<D> authenticator;
@@ -433,8 +442,8 @@ final class App<R, D> {
   /// Runs the request on its [route], after the interceptors, in the unit of work of the request.
   ///
   /// If the app has a [work], the dependencies of the request are bound to a new work. If the work does not begin,
-  /// the response is `503`. The work rolls back after the response is made. A later change adds the settle step,
-  /// which can commit. If the app has no [work], the dependencies come from the `unbound` function.
+  /// the response is `503`. When the response is made, the settle step commits the work or rolls it back. If the
+  /// app has no [work], the dependencies come from the `unbound` function.
   Future<Handled> _process(Exchange<R> exchange, Route<Object?, D> route, AcceptHeader accept) async {
     final unit = work;
     if (unit == null) return _processWith(exchange, route, accept, _unbound!(exchange.root));
@@ -453,16 +462,48 @@ final class App<R, D> {
     trace
       ..workId = begun.id
       ..work(WorkEventKind.begin, workId: begun.id);
-    final Handled handled;
+    RequestContext? context;
+    var committed = false;
+    Handled handled;
     try {
-      handled = await _processWith(exchange, route, accept, begun.dependencies);
+      handled = await _processWith(exchange, route, accept, begun.dependencies, opened: (ctx) => context = ctx);
+      final result = handled.trace;
+      final settlement = Settlement(
+        status: handled.response.status,
+        endpoint: route.endpoint,
+        issues: _issuesOf(result),
+        context: context,
+      );
+      final policy = route.commitWhen ?? commitWhen;
+      trace.note('settle.policy', route.commitWhen == null ? 'app' : 'route');
+      if (policy(settlement)) {
+        committed = true;
+        final commit = await begun.commit();
+        trace.work(WorkEventKind.commit, workId: begun.id, issues: commit.issuesOrNull);
+        if (commit case Fail(:final issues)) {
+          // A failure in the settle step keeps nothing. The response becomes a 500.
+          trace.visit(Node.settle, Answer.fail, issues: issues);
+          return _reject(request, trace, Node.settle, issues, accept: accept, status: 500);
+        }
+        trace.visit(Node.settle, Answer.yes);
+      } else {
+        trace.visit(Node.settle, Answer.no);
+      }
     } finally {
-      // Roll back also if the request throws. A later change replaces this rollback.
-      await _rollback(begun, request, trace);
+      // Roll back if the work did not commit, also if the request or the policy throws.
+      if (!committed) await _rollback(begun, request, trace);
     }
-    // Make the trace again, so that it has the steps of the work.
+    // Make the trace again, so that it has the steps of the settle step.
     final result = handled.trace;
     return Handled(handled.response, trace.finish(status: result.status, terminalNode: result.terminalNode));
+  }
+
+  /// The issues of the node that decided the status of [trace], or `null` if that node has no issues.
+  static Issues? _issuesOf(DecisionTrace trace) {
+    for (final step in trace.steps.reversed) {
+      if (step case NodeVisited(:final node, :final issues) when node == trace.terminalNode) return issues;
+    }
+    return null;
   }
 
   /// Rolls back the work [begun], and records the step in the [trace].
@@ -485,8 +526,9 @@ final class App<R, D> {
     Exchange<R> exchange,
     Route<Object?, D> route,
     AcceptHeader accept,
-    D dependencies,
-  ) async {
+    D dependencies, {
+    void Function(RequestContext ctx)? opened,
+  }) async {
     final request = exchange.request;
     final parameters = exchange.pathParameters;
     final trace = exchange.trace;
@@ -547,6 +589,7 @@ final class App<R, D> {
       headers: request.headers,
       trace: trace,
     );
+    opened?.call(ctx);
     // The gates run in this sequence: a caller with no authorization does not learn the state of the
     // payment.
     if (await _gate(() => handler.ensureAuthorized(incoming, ctx)) case final issues?) {

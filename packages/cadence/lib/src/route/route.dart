@@ -5,6 +5,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import '../auth/authenticator.dart';
 import '../handler/api_handler.dart';
+import '../work/settlement.dart';
 
 /// Makes the handler for the incoming type [I] from the dependencies [D] of the app.
 ///
@@ -24,7 +25,9 @@ final class Route<I, D> {
   ///
   /// If you give an [authenticator], it replaces the authenticator of the app for this route only. For example, a
   /// webhook route uses the authenticator of its provider.
-  const Route.of(this.endpoint, this.create, {this.authenticator});
+  ///
+  /// If you give [commitWhen], it replaces the policy of the app for this route only.
+  const Route.of(this.endpoint, this.create, {this.authenticator, this.commitWhen});
 
   /// The public description of the route.
   final Endpoint<I> endpoint;
@@ -34,6 +37,10 @@ final class Route<I, D> {
 
   /// The authenticator of this route, or `null` for the authenticator of the app. Only the server uses it.
   final Authenticator<D>? authenticator;
+
+  /// Decides if the work of a request on this route commits, or `null` for the policy of the app. Only the server
+  /// uses it.
+  final CommitWhen? commitWhen;
 
   @override
   String toString() => 'Route(${endpoint.name}, ${endpoint.routeKey})';
