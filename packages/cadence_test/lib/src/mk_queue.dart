@@ -20,26 +20,162 @@ enum MkNoMatch {
 
 /// An answer that a mock gives to a call.
 ///
-/// More kinds of answer come later. For now, an answer is a fixed value.
+/// Make an answer with a constructor or a static method:
+///
+/// - [MkReply.value]: a fixed value.
+/// - [MkReply.pass] and [MkReply.fail]: a `Pass` or a `Fail`, for an answer type `Checked<T>`.
+/// - [MkReply.later]: a value after a delay, for a test of latency or of a deadline.
+/// - [MkReply.compute]: a value that a function makes from the call.
+/// - [MkReply.throws]: an exception. Use it only to test the safety net.
 sealed class MkReply<A> {
   const MkReply();
 
   /// An answer that gives [value].
   const factory MkReply.value(A value) = _ValueReply<A>;
 
+  /// An answer that gives [value] after [delay].
+  const factory MkReply.later(Duration delay, A value) = _LaterReply<A>;
+
+  /// An answer that gives the result of [compute]. The function gets the call.
+  const factory MkReply.compute(FutureOr<A> Function(Object? call) compute) = _ComputeReply<A>;
+
+  /// An answer that throws [error].
+  ///
+  /// Use it only to test the safety net. A real dependency returns a failure as a value, and does not throw.
+  const factory MkReply.throws(Object error) = _ThrowsReply<A>;
+
+  /// An answer that gives `Pass(value)`, for an answer type `Checked<T>`.
+  ///
+  /// This method is static, because a constructor cannot find `T` in the answer type. Dart finds `T` from the
+  /// queue: `mk.next(MkReply.pass(product))`.
+  static MkReply<Checked<T>> pass<T>(T value) => _ValueReply(Pass(value), label: 'pass($value)');
+
+  /// An answer that gives a `Fail` with one issue of the [kind], for an answer type `Checked<T>`.
+  ///
+  /// The [source] and the [at] path go into the issue.
+  static MkReply<Checked<T>> fail<T>(IssueKind kind, {IssueSource? source, IssuePath at = IssuePath.root}) =>
+      _ValueReply(
+        Fail(Issues.single(kind, source: source, at: at)),
+        label: 'fail(${kind.code})',
+      );
+
   FutureOr<A> _answer(Object? call);
 }
 
 final class _ValueReply<A> extends MkReply<A> {
-  const _ValueReply(this.value);
+  const _ValueReply(this.value, {this.label});
 
   final A value;
+  final String? label;
 
   @override
   A _answer(Object? call) => value;
 
   @override
-  String toString() => 'value($value)';
+  String toString() => label ?? 'value($value)';
+}
+
+final class _LaterReply<A> extends MkReply<A> {
+  const _LaterReply(this.delay, this.value);
+
+  final Duration delay;
+  final A value;
+
+  @override
+  Future<A> _answer(Object? call) => Future.delayed(delay, () => value);
+
+  @override
+  String toString() => 'later(${delay.inMilliseconds} ms, $value)';
+}
+
+final class _ComputeReply<A> extends MkReply<A> {
+  const _ComputeReply(this.compute);
+
+  final FutureOr<A> Function(Object? call) compute;
+
+  @override
+  FutureOr<A> _answer(Object? call) => compute(call);
+
+  @override
+  String toString() => 'compute';
+}
+
+final class _ThrowsReply<A> extends MkReply<A> {
+  const _ThrowsReply(this.error);
+
+  final Object error;
+
+  @override
+  Future<A> _answer(Object? call) => Future.error(error);
+
+  @override
+  String toString() => 'throws(${error.runtimeType})';
+}
+
+/// The issue of [MkQueue.verifyAllUsed]: the mock did not give each of its answers.
+///
+/// The code is `cadence_test.unused_answers`, and the status is 500. The [report] comes from [MkQueue.describe].
+final class UnusedAnswers extends DomainIssue {
+  /// Makes the kind for [unused] uses that are left, with the [report] of the mock.
+  const UnusedAnswers(this.unused, this.report);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<UnusedAnswers>('cadence_test.unused_answers', status: 500);
+
+  /// The number of uses that the answers have left.
+  final int unused;
+
+  /// The report of the mock, from [MkQueue.describe].
+  final String report;
+
+  @override
+  IssueInfo<UnusedAnswers> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => {'unused': unused};
+}
+
+/// Matches a mock that gave each of its answers: its `unused` is 0.
+///
+/// The matcher accepts each object with `int get unused` and `String describe()`, for example [MkQueue] and the
+/// `MkWire` of treble. If the match fails, the message contains the report of `describe()`.
+///
+/// ```dart
+/// expect(store.mk, allAnswersUsed);
+/// ```
+const Matcher allAnswersUsed = _AllAnswersUsed();
+
+final class _AllAnswersUsed extends Matcher {
+  const _AllAnswersUsed();
+
+  /// The `unused` and the report of [item], or `null` if [item] does not have them.
+  static (int, String)? _read(Object? item) {
+    try {
+      // The check is structural, so the matcher also accepts a mock of treble. The `try` catches a missing member.
+      final dynamic mock = item;
+      // ignore: avoid_dynamic_calls
+      return (mock.unused as int, mock.describe() as String);
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  bool matches(Object? item, Map<Object?, Object?> matchState) => _read(item)?.$1 == 0;
+
+  @override
+  Description describe(Description description) => description.add('a mock that gave each answer');
+
+  @override
+  Description describeMismatch(
+    Object? item,
+    Description mismatchDescription,
+    Map<Object?, Object?> matchState,
+    bool verbose,
+  ) => switch (_read(item)) {
+    null => mismatchDescription.add('is not a mock with unused and describe()'),
+    (final unused, final report) => mismatchDescription.add('did not give $unused answers:\n$report'),
+  };
 }
 
 /// A recording mock for any dependency: the calls are [Q], and the answers are [A].
@@ -174,6 +310,18 @@ final class MkQueue<Q, A> {
   ///
   /// An answer with no limit counts as one use until a call uses it. After that, it counts as 0.
   int get unused => _answers.fold(0, (sum, item) => sum + item.remaining);
+
+  /// Checks that the mock gave each of its answers.
+  ///
+  /// If an answer has a use left, the result is a `Fail` with [UnusedAnswers]. The issue has the report of
+  /// [describe]. An answer with a count of 0 does not cause a failure. In a test, the matcher [allAnswersUsed] gives
+  /// a clear message.
+  Checked<void> verifyAllUsed() {
+    final left = unused;
+    if (left == 0) return Checked.ok;
+    final report = describe();
+    return Fail(Issues.single(UnusedAnswers(left, report), hint: Because(report)));
+  }
 
   /// Returns a report of the answers and the calls.
   ///
