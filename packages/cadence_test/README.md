@@ -34,6 +34,11 @@ The answers are `MkReply.value`, `MkReply.pass`, `MkReply.fail`, `MkReply.later`
 | `hasData(expected)` | The decoded Data. It compares Data, not bytes, so JSON and CBOR give the same result. |
 | `hasContract(contract, [valueMatcher])` | Data that parses with the public contract, and a value that matches. |
 | `hasHeader(name, valuesMatcher)` | The values of a header, as a `List<String>`. `Content-Type` comes from the body. |
+| `hasIssue(code:, kind:, source:, pointer:, hint:, params:)` | One issue that matches. It also matches an `Issue`, `Issues`, or the Data of an issue in a problem. |
+| `hasOnlyIssues([...])` | Exactly these issues, in any order. It also matches `Issues`. |
+| `hasProblem(status:, issues:)` | A problem body. The `issues` matcher gets the issues as Data. |
+
+`isPass([valueMatcher])` and `isFail([issuesMatcher])` match a `Checked`.
 
 ```dart
 final res = await MkResponse.read(await app.handle(MkRequest.get('/products/prd_1').toRaw().valueOrNull!));
