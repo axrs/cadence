@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: begin a unit of work per request and bind D
 - feature: add UnitOfWork with root and request dependencies
 - feature: adopt X-Request-Id and log one summary line per request
 - feature: add interceptor chain with Exchange and withRoot

@@ -28,6 +28,7 @@ import '../telemetry/json_logger.dart';
 import '../telemetry/request_summary.dart';
 import '../trace/decision_trace.dart';
 import '../trace/node.dart';
+import '../work/unit_of_work.dart';
 import 'route_listing.dart';
 import 'startup_issues.dart';
 import 'system_policy.dart';
@@ -39,6 +40,7 @@ import 'system_policy.dart';
 final class App<R, D> {
   App._(
     this.root,
+    this.work,
     this._unbound,
     this._table,
     this.authenticator,
@@ -61,8 +63,11 @@ final class App<R, D> {
   ///
   /// - [routes]: the routes of the app.
   /// - [root]: the root dependencies.
-  /// - [unbound]: makes the dependencies of a request from [root], with no unit of work. If you do not give it,
-  ///   [root] must be a [D], and each request gets [root]. If [root] is not a [D], the build fails.
+  /// - [work]: begins one unit of work for each request with a route, and binds the dependencies of the request to
+  ///   it. The work begins after the interceptors and before the authentication.
+  /// - [unbound]: makes the dependencies of a request from [root], if the app has no [work]. If you do not give it,
+  ///   [root] must be a [D], and each request gets [root]. If [root] is not a [D] and there is no [work], the
+  ///   build fails.
   /// - [authenticator]: finds the caller of each request. A route can replace it. The default is
   ///   [NoAuthenticator]. A route with `Authentication.required` and a [NoAuthenticator] is a startup error.
   /// - [codecs]: the codecs of the app. The default is JSON only.
@@ -75,6 +80,7 @@ final class App<R, D> {
   static Checked<App<R, D>> build<R, D>({
     required List<Route<Object?, D>> routes,
     required R root,
+    UnitOfWork<R, D>? work,
     D Function(R root)? unbound,
     Authenticator<D>? authenticator,
     CodecRegistry? codecs,
@@ -92,7 +98,7 @@ final class App<R, D> {
       (null, final D _) => (root) => root as D,
       (null, _) => null,
     };
-    if (dependencies == null) {
+    if (dependencies == null && work == null) {
       startup.setting(
         'unbound',
         const Required(),
@@ -125,7 +131,8 @@ final class App<R, D> {
     return startup.finish(
       () => App._(
         root,
-        dependencies!,
+        work,
+        dependencies,
         table!,
         appAuthenticator,
         registry,
@@ -146,6 +153,9 @@ final class App<R, D> {
 
   /// The root dependencies.
   final R root;
+
+  /// The unit of work of each request with a route, or `null` if the app has no unit of work.
+  final UnitOfWork<R, D>? work;
 
   /// The authenticator of the app. A route can replace it with `Route.authenticator`.
   final Authenticator<D> authenticator;
@@ -170,7 +180,7 @@ final class App<R, D> {
 
   final JsonLogger _logger;
 
-  final D Function(R root) _unbound;
+  final D Function(R root)? _unbound;
   final RouteTable<D> _table;
   final ReplyEncoder _encoder;
 
@@ -420,10 +430,63 @@ final class App<R, D> {
     return response;
   }
 
-  /// Runs the request on its [route], after the interceptors: the REQUEST, ACCEPT and PROCESS phases.
+  /// Runs the request on its [route], after the interceptors, in the unit of work of the request.
   ///
-  /// The dependencies of the request come from the root of the [exchange].
+  /// If the app has a [work], the dependencies of the request are bound to a new work. If the work does not begin,
+  /// the response is `503`. The work rolls back after the response is made. A later change adds the settle step,
+  /// which can commit. If the app has no [work], the dependencies come from the `unbound` function.
   Future<Handled> _process(Exchange<R> exchange, Route<Object?, D> route, AcceptHeader accept) async {
+    final unit = work;
+    if (unit == null) return _processWith(exchange, route, accept, _unbound!(exchange.root));
+    final request = exchange.request;
+    final trace = exchange.trace;
+    final Work<D> begun;
+    switch (await unit.begin(exchange.root, requestId: request.meta.requestId)) {
+      case Fail(:final issues):
+        trace
+          ..work(WorkEventKind.begin, issues: issues)
+          ..visit(Node.isServiceAvailable, Answer.no, issues: issues);
+        return _reject(request, trace, Node.isServiceAvailable, issues, accept: accept, status: 503);
+      case Pass(:final value):
+        begun = value;
+    }
+    trace
+      ..workId = begun.id
+      ..work(WorkEventKind.begin, workId: begun.id);
+    final Handled handled;
+    try {
+      handled = await _processWith(exchange, route, accept, begun.dependencies);
+    } finally {
+      // Roll back also if the request throws. A later change replaces this rollback.
+      await _rollback(begun, request, trace);
+    }
+    // Make the trace again, so that it has the steps of the work.
+    final result = handled.trace;
+    return Handled(handled.response, trace.finish(status: result.status, terminalNode: result.terminalNode));
+  }
+
+  /// Rolls back the work [begun], and records the step in the [trace].
+  ///
+  /// If the rollback fails, the app writes an error to the log. The response does not change.
+  Future<void> _rollback(Work<D> begun, RawRequest request, TraceRecorder trace) async {
+    final rolledBack = await begun.rollback();
+    trace.work(WorkEventKind.rollback, workId: begun.id, issues: rolledBack.issuesOrNull);
+    if (rolledBack case Fail(:final issues)) {
+      _logger.log(LogLevel.error, 'The unit of work did not roll back. The response does not change.', {
+        'requestId': request.meta.requestId,
+        'workId': begun.id,
+        'issues': [for (final issue in issues) issue.code],
+      });
+    }
+  }
+
+  /// Runs the REQUEST, ACCEPT and PROCESS phases of the request, with the [dependencies] of the request.
+  Future<Handled> _processWith(
+    Exchange<R> exchange,
+    Route<Object?, D> route,
+    AcceptHeader accept,
+    D dependencies,
+  ) async {
     final request = exchange.request;
     final parameters = exchange.pathParameters;
     final trace = exchange.trace;
@@ -432,8 +495,6 @@ final class App<R, D> {
       return _reject(request, trace, node, issues, accept: accept, status: status);
     }
 
-    // A later change replaces `_unbound` with the unit of work of the request.
-    final dependencies = _unbound(exchange.root);
     final handler = route.create(dependencies);
     final Identity? identity;
     switch (await _authorize(request, route, dependencies, trace)) {

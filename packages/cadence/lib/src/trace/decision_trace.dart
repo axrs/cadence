@@ -96,6 +96,42 @@ final class InterceptorRan extends TraceStep {
   };
 }
 
+/// What a unit of work did.
+enum WorkEventKind {
+  /// The work began.
+  begin,
+
+  /// The work committed.
+  commit,
+
+  /// The work rolled back.
+  rollback,
+}
+
+/// The unit of work of the request did a step: it began, committed or rolled back.
+final class WorkEvent extends TraceStep {
+  /// Makes the step.
+  const WorkEvent(super.at, this.kind, {this.workId, this.issues});
+
+  /// What the work did.
+  final WorkEventKind kind;
+
+  /// The id of the work, or `null` if the work did not begin.
+  final String? workId;
+
+  /// The issues of the step, or `null` if the step passed.
+  final Issues? issues;
+
+  @override
+  Map<String, Object?> toData({Redaction redaction = const Redaction.standard()}) => {
+    'type': 'work',
+    'at': at.inMicroseconds,
+    'kind': kind.name,
+    'workId': ?workId,
+    if (issues case final issues?) 'issues': redaction.apply(issues),
+  };
+}
+
 /// Something threw an exception, and the safety net caught it.
 ///
 /// The step does not keep the message of the exception, because the message can contain a secret. The log of the
@@ -160,6 +196,7 @@ final class DecisionTrace {
     this.traceId,
     this.endpoint,
     this.routeTemplate,
+    this.workId,
     this.droppedSteps = 0,
   }) : steps = List.unmodifiable(steps);
 
@@ -180,6 +217,9 @@ final class DecisionTrace {
 
   /// The template of the route, for example `/products/{productId}`. It is never the path of the request.
   final String? routeTemplate;
+
+  /// The id of the unit of work of the request, or `null` if the request had no work.
+  final String? workId;
 
   /// The status of the response.
   final int status;
@@ -206,6 +246,7 @@ final class DecisionTrace {
     'duration': duration.inMicroseconds,
     'endpoint': ?endpoint,
     'routeTemplate': ?routeTemplate,
+    'workId': ?workId,
     'status': status,
     'terminalNode': terminalNode.wireName,
     'steps': [for (final step in steps) step.toData(redaction: redaction)],
@@ -249,6 +290,9 @@ final class TraceRecorder {
   /// The path template of the route, or `null` if the engine did not find a route.
   String? routeTemplate;
 
+  /// The id of the unit of work of the request. The engine sets it when the work begins.
+  String? workId;
+
   final Duration Function() _clock;
   final List<TraceStep> _steps = [];
   var _dropped = 0;
@@ -266,6 +310,10 @@ final class TraceRecorder {
   /// Records that the interceptor [name] ran from [startedAt] until now.
   void interceptor(String name, Duration startedAt, {required bool swappedRoot, required bool calledNext}) =>
       _add(InterceptorRan(startedAt, name, _clock() - startedAt, swappedRoot: swappedRoot, calledNext: calledNext));
+
+  /// Records that the unit of work did the step [kind].
+  void work(WorkEventKind kind, {String? workId, Issues? issues}) =>
+      _add(WorkEvent(_clock(), kind, workId: workId, issues: issues));
 
   /// Records that the safety net caught the [error] with its [stackTrace].
   void safetyNet(Object error, StackTrace stackTrace) => _add(SafetyNet.of(_clock(), error, stackTrace));
@@ -291,6 +339,7 @@ final class TraceRecorder {
     duration: _clock(),
     endpoint: endpoint ?? this.endpoint,
     routeTemplate: routeTemplate ?? this.routeTemplate,
+    workId: workId,
     status: status,
     terminalNode: terminalNode,
     steps: _steps,
