@@ -27,7 +27,11 @@ final shop = [
   route('CreateProduct', HttpMethod.post, '/products'),
 ];
 
-App<String, String> app() => App.build<String, String>(routes: shop, root: 'root').valueOrNull!;
+App<String, String> app() => App.build<String, String>(
+  routes: shop,
+  root: 'root',
+  work: const UnitOfWork.none(reason: 'no store'),
+).valueOrNull!;
 
 RawRequest request(HttpMethod method, Uri uri, {String? accept}) => RawRequest(
   method: method,
@@ -70,7 +74,7 @@ void main() {
         root: 'root',
       );
       expect(
-        [for (final issue in result.issuesOrNull!) (issue.hint! as Because).reason],
+        [for (final issue in result.issuesOrNull!.errors) (issue.hint! as Because).reason],
         [
           'GetById: the route GetProduct has the same method and path',
           'GetProduct: the route GET /products/{productId} has the same name',

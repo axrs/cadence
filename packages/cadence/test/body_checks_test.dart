@@ -156,7 +156,7 @@ void main() {
       ],
       root: 'root',
     );
-    final issue = result.issuesOrNull!.single;
+    final issue = result.issuesOrNull!.errors.single;
     expect((issue.code, issue.at.pointer), ('cadence.unsupported_media_type', '/routes/UploadPhoto'));
     expect(
       (issue.hint! as Because).reason,

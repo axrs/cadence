@@ -37,6 +37,7 @@ final class FakeAuthenticator implements Authenticator<String> {
 
 final shop = App.build<String, String>(
   authenticator: FakeAuthenticator(),
+  work: const UnitOfWork.none(reason: 'no store'),
   routes: [
     route('GetProduct', HttpMethod.get, '/products/:productId', authentication: Authentication.none),
     route(
@@ -106,7 +107,11 @@ Warnings:
   });
 
   test('an app with no routes gives only the header', () {
-    final empty = App.build<String, String>(routes: [], root: 'root').valueOrNull!;
+    final empty = App.build<String, String>(
+      routes: [],
+      root: 'root',
+      work: const UnitOfWork.none(reason: 'no store'),
+    ).valueOrNull!;
     expect(empty.describe().toString(), 'METHOD  PATH  ENDPOINT  AUTH  SCOPES  IDEMPOTENCY');
     expect(empty.describe().routes, isEmpty);
   });

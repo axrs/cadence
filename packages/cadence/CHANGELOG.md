@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add UnitOfWork.none and the missing-work warning
 - feature: refuse calls on closed or foreign units of work
 - feature: add settle step with commitWhen
 - feature: begin a unit of work per request and bind D

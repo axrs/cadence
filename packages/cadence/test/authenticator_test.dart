@@ -118,7 +118,7 @@ void main() {
       final result = App.build<String, String>(routes: [open, protected, other], root: 'root');
       expect(
         [
-          for (final issue in result.issuesOrNull!)
+          for (final issue in result.issuesOrNull!.errors)
             '${issue.code} ${issue.at.pointer} ${(issue.hint! as Because).reason.split(',').first}',
         ],
         [
@@ -153,7 +153,7 @@ void main() {
         root: 'root',
         authenticator: const FakeAuthenticator('usr_1'),
       );
-      expect(result.issuesOrNull!.single.code, 'cadence.authentication_required');
+      expect(result.issuesOrNull!.errors.single.code, 'cadence.authentication_required');
     });
   });
 }

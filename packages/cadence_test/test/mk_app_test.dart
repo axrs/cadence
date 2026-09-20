@@ -6,6 +6,8 @@ import 'package:test/test.dart';
 import 'support/products_app.dart';
 
 /// A route that requires authentication, and consumes a media type with no codec. `App.build` refuses it two times.
+///
+/// The test app has no unit of work, so the build also gives a warning.
 final brokenRoute = Route.of(
   const Endpoint<({String id, int limit})>(
     name: 'BrokenProduct',
@@ -56,7 +58,8 @@ void main() {
 
   test('if App.build fails, the test fails and the message lists every issue', () async {
     final message = await failure(() async => MkApp<Object?>(routes: [productRoute, brokenRoute], dependencies: null));
-    expect(message, contains('App.build failed with 2 issue(s)'));
+    expect(message, contains('App.build failed with 3 issue(s)'));
+    expect(message, contains('cadence.required at /settings/work'));
     expect(message, contains('cadence.authentication_required at /routes/BrokenProduct'));
     expect(message, contains('cadence.unsupported_media_type at /routes/BrokenProduct'));
     expect(message, contains('but no codec of the app decodes it'));

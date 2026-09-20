@@ -210,7 +210,7 @@ void main() {
 
     test('without unbound, a root that is not a D fails the build at /settings/unbound', () {
       final result = App.build<Root, String>(routes: [open], root: const Root('shop'));
-      final issue = result.issuesOrNull!.single;
+      final issue = result.issuesOrNull!.errors.single;
       expect((issue.code, issue.at.pointer), ('cadence.required', '/settings/unbound'));
       expect((issue.hint! as Because).reason, startsWith('unbound: the root is a Root, not a String.'));
     });

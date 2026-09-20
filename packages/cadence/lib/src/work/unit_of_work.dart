@@ -25,6 +25,12 @@ enum WorkState {
 /// cadence does not know the database. The app gives each function. Use [TransactionUnitOfWork] for a store that
 /// has one transaction object.
 abstract interface class UnitOfWork<R, D> {
+  /// Tells that the app has no unit of work on purpose. The [reason] goes into the trace of each request.
+  ///
+  /// Requests then run with no transaction. Their dependencies come from `App.build(unbound:)`, or are the root. Use
+  /// it for a service with no database, for example a stateless proxy. It stops the startup warning of `App.build`.
+  const factory UnitOfWork.none({required String reason}) = NoUnitOfWork<R, D>;
+
   /// Begins the work of the request [requestId], and binds the request dependencies to it.
   ///
   /// If the work cannot begin, for example because the database is down, the result is a `Fail`. This method does
@@ -35,6 +41,27 @@ abstract interface class UnitOfWork<R, D> {
   ///
   /// A route with no work uses this function. The stores of these dependencies can open their own transactions.
   D Function(R root)? get unbound;
+}
+
+/// The unit of work of an app that has no unit of work on purpose. Make it with `UnitOfWork.none`.
+///
+/// The engine does not begin a work for a request. [begin] gives a `Fail`.
+final class NoUnitOfWork<R, D> implements UnitOfWork<R, D> {
+  /// Makes the marker with the [reason].
+  const NoUnitOfWork({required this.reason});
+
+  /// Why the app has no unit of work, for example `stateless proxy`.
+  final String reason;
+
+  @override
+  D Function(R root)? get unbound => null;
+
+  @override
+  Future<Checked<Work<D>>> begin(R root, {required String requestId}) async =>
+      Fail(Issues.single(Unexpected(StateError('UnitOfWork.none does not begin a work: $reason'))));
+
+  @override
+  String toString() => 'UnitOfWork.none($reason)';
 }
 
 /// Receives each call that a [Work] refused. The engine writes the refusal to the log.

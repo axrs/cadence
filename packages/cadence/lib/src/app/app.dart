@@ -66,7 +66,8 @@ final class App<R, D> {
   /// - [routes]: the routes of the app.
   /// - [root]: the root dependencies.
   /// - [work]: begins one unit of work for each request with a route, and binds the dependencies of the request to
-  ///   it. The work begins after the interceptors and before the authentication.
+  ///   it. The work begins after the interceptors and before the authentication. If you do not give it, the build
+  ///   gives a warning. Give `UnitOfWork.none(reason:)` if the app has no unit of work on purpose.
   /// - [commitWhen]: decides, in the settle step, if the work of a request commits. A route can replace it. The
   ///   default is `Commit.statusBelow(400)`.
   /// - [unbound]: makes the dependencies of a request from [root], if the app has no [work]. If you do not give it,
@@ -103,7 +104,16 @@ final class App<R, D> {
       (null, final D _) => (root) => root as D,
       (null, _) => null,
     };
-    if (dependencies == null && work == null) {
+    if (work == null) {
+      startup.setting(
+        'work',
+        const Required(),
+        'no unit of work is set, so requests run with no transaction. Give App.build a work, or give '
+            'UnitOfWork.none(reason:) if the app does not need one',
+        severity: Severity.warning,
+      );
+    }
+    if (dependencies == null && (work == null || work is NoUnitOfWork)) {
       startup.setting(
         'unbound',
         const Required(),
@@ -446,7 +456,8 @@ final class App<R, D> {
   /// app has no [work], the dependencies come from the `unbound` function.
   Future<Handled> _process(Exchange<R> exchange, Route<Object?, D> route, AcceptHeader accept) async {
     final unit = work;
-    if (unit == null) return _processWith(exchange, route, accept, _unbound!(exchange.root));
+    if (unit is NoUnitOfWork<R, D>) exchange.trace.note('work.none', unit.reason);
+    if (unit == null || unit is NoUnitOfWork) return _processWith(exchange, route, accept, _unbound!(exchange.root));
     final request = exchange.request;
     final trace = exchange.trace;
     final Work<D> begun;
