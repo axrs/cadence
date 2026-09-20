@@ -3,8 +3,11 @@ library;
 
 import 'dart:async';
 
+import 'package:cadence/cadence.dart' show Work, WorkState;
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/matcher.dart';
+
+import 'fake_unit_of_work.dart';
 
 /// What [MkQueue.reply] does if no answer agrees with a call.
 enum MkNoMatch {
@@ -198,8 +201,11 @@ final class MkQueue<Q, A> {
   /// Makes a queue with no answers.
   ///
   /// [onNoMatch] tells what [reply] does if no answer agrees with a call. If [verboseLog] is not `null`, the queue
-  /// writes each step to it.
-  MkQueue({this.verboseLog, this.onNoMatch = MkNoMatch.fail});
+  /// writes each step to it. The [name] is the name of the store, for example `products`, in the reports.
+  MkQueue({this.verboseLog, this.onNoMatch = MkNoMatch.fail, this.name});
+
+  /// The name of the store, or `null`. The reports use the type of the queue if it is `null`.
+  final String? name;
 
   /// What [reply] does if no answer agrees with a call.
   final MkNoMatch onNoMatch;
@@ -215,7 +221,7 @@ final class MkQueue<Q, A> {
   final List<_Event<Q, A>> _history = [];
 
   /// The name of the queue in the report of [describe], for example `MkQueue<StoreCall, String>`.
-  String get scenarioName => '$runtimeType';
+  String get scenarioName => name ?? '$runtimeType';
 
   /// Adds [reply] at the end of the answers.
   ///
@@ -237,9 +243,20 @@ final class MkQueue<Q, A> {
   ///
   /// The queue records [call] and its answer. If no answer agrees, the result depends on [onNoMatch], and [take]
   /// does not see the call. If a condition throws, the result is the same as for no match.
+  ///
+  /// If the call runs in the zone of a work that is not open, the queue uses no answer. The result is then a `Fail`
+  /// with `StoreCalledOutsideWork`, or a `StateError` if [onNoMatch] is [MkNoMatch.throwStateError]. A `FakeWork` records
+  /// the call.
   Future<A> reply(Q call) async {
     final number = _history.length + 1;
     _verbose(() => 'call #$number: $call');
+    if (Work.current case final work? when work.state != WorkState.open) {
+      final outside = StoreCalledOutsideWork(store: scenarioName, call: '$call', workId: work.id);
+      _verbose(() => '  outside the work ${work.id}, which is ${work.state.name}');
+      _history.add(_Event(call, null, 'OUTSIDE WORK ${work.id}'));
+      if (work is FakeWork<Object?>) work.recordOutside(outside);
+      return _refuse(StateError('The store $scenarioName got $call after the work ${work.id} closed'), outside);
+    }
     for (final (index, item) in _answers.indexed) {
       final label = 'answer #${index + 1}';
       if (!item.hasUse) {
@@ -354,8 +371,13 @@ final class MkQueue<Q, A> {
 
   A _noMatch(Q call, String reason) {
     final error = StateError('$reason: $call');
+    return _refuse(error, Unexpected(error));
+  }
+
+  /// Gives a `Fail` with [kind] if [onNoMatch] is [MkNoMatch.fail] and [A] can be a `Fail`. Else throws [error].
+  A _refuse(StateError error, IssueKind kind) {
     if (onNoMatch == MkNoMatch.fail) {
-      final fail = Fail<Never>(Issues.single(Unexpected(error)));
+      final fail = Fail<Never>(Issues.single(kind));
       if (fail is A) return fail as A;
     }
     throw error;

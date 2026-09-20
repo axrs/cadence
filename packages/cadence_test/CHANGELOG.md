@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add FakeUnitOfWork with strict scope checks
 - feature: refuse calls on closed or foreign units of work
 - feature: add MkApp over App.build
 - feature: add visited, haltedAt and hasNote trace matchers

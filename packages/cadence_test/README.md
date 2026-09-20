@@ -37,6 +37,21 @@ expect(res, allOf(hasStatus(200), hasContract(OutgoingProduct.contract)));
 
 The root and the request dependencies are the same `dependencies`. `MkApp.logs` keeps the log lines of the app.
 
+### The unit of work in a test: `FakeUnitOfWork`
+
+Give a `FakeUnitOfWork` to `MkApp(work:)`. Its `log` records each step, and `verify()` checks the scope of each work.
+
+```dart
+final work = FakeUnitOfWork<ShopDeps>();
+final app = MkApp(routes: routes, dependencies: deps, work: work);
+await app.send(MkRequest.get('/products/prd_1'));
+expect(work.log, ['begin#1', 'commit#1']);
+expect(work.verify(), isPass());
+```
+
+If a `Mk*` store gets a call after the work of its request closed, `MkQueue` uses no answer. The call gives a `Fail`
+with `StoreCalledOutsideWork`, and `verify()` lists it. Give each queue a `name`, so that the issue names the store.
+
 ## Requests, responses and matchers
 
 `MkRequest` builds a request, and `MkResponse.read` reads the response of an `App` one time.
