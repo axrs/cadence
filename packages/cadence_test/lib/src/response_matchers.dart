@@ -1,0 +1,113 @@
+/// The matchers for an `MkResponse`: the status, the Data, the contract and the headers.
+library;
+
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:matcher/matcher.dart';
+
+import 'mk_response.dart';
+
+/// Matches an [MkResponse] whose status matches [statusOrMatcher].
+///
+/// ```dart
+/// expect(res, hasStatus(200));
+/// expect(res, hasStatus(greaterThanOrEqualTo(400)));
+/// ```
+///
+/// If the status does not match, the message also shows the issues of a problem response.
+Matcher hasStatus(Object statusOrMatcher) =>
+    _Feature('status', wrapMatcher(statusOrMatcher), (res) => Pass(res.status));
+
+/// Matches an [MkResponse] whose decoded Data matches [expected].
+///
+/// The matcher compares Data, not bytes, so a JSON body and a CBOR body with the same Data both match. If [expected]
+/// is not a matcher, the matcher uses `equals`. If the body does not decode, the response does not match.
+Matcher hasData(Object? expected) => _Feature('Data', wrapMatcher(expected), (res) => res.decoded);
+
+/// Matches an [MkResponse] whose Data parses with the public [contract].
+///
+/// If you give a [valueMatcher], the parsed value must also match it. If the Data does not parse, the message shows
+/// the issues.
+Matcher hasContract<T>(Contract<T> contract, [Object? valueMatcher]) => _Feature(
+  'a value of ${contract.name}',
+  valueMatcher == null ? anything : wrapMatcher(valueMatcher),
+  (res) => res.as(contract),
+);
+
+/// Matches an [MkResponse] whose values of the header [name] match [valuesMatcher].
+///
+/// The values are a `List<String>`, in the order of the response. A header that is not there gives an empty list.
+/// The name is not case-sensitive. The header `Content-Type` comes from the body.
+///
+/// ```dart
+/// expect(res, hasHeader('etag', ['"prd_1.1"']));
+/// expect(res, hasHeader('location', [startsWith('/products/')]));
+/// ```
+Matcher hasHeader(String name, Object valuesMatcher) => _Feature(
+  'header $name',
+  wrapMatcher(valuesMatcher),
+  (res) => Pass([
+    ...res.headers.values(name),
+    if (name.toLowerCase() == 'content-type') ?res.response.body.contentType,
+  ]),
+);
+
+/// A matcher that reads one feature of an [MkResponse], and gives it to an inner matcher.
+///
+/// The function [_read] returns a `Checked`. If the result is a `Fail`, the response does not match, and the message
+/// shows the issues.
+final class _Feature extends Matcher {
+  const _Feature(this._name, this._inner, this._read);
+
+  final String _name;
+  final Matcher _inner;
+  final Checked<Object?> Function(MkResponse res) _read;
+
+  @override
+  bool matches(Object? item, Map<Object?, Object?> matchState) {
+    if (item is! MkResponse) return false;
+    switch (_read(item)) {
+      case Fail(:final issues):
+        matchState['issues'] = issues;
+        return false;
+      case Pass(:final value):
+        final innerState = <Object?, Object?>{};
+        if (_inner.matches(value, innerState)) return true;
+        addStateInfo(matchState, {'value': value, 'state': innerState});
+        return false;
+    }
+  }
+
+  @override
+  Description describe(Description description) =>
+      description.add('an MkResponse with $_name ').addDescriptionOf(_inner);
+
+  @override
+  Description describeMismatch(
+    Object? item,
+    Description mismatchDescription,
+    Map<Object?, Object?> matchState,
+    bool verbose,
+  ) {
+    if (item is! MkResponse) return mismatchDescription.add('is not an MkResponse');
+    if (matchState['issues'] case final Issues issues?) {
+      return mismatchDescription.add('does not give $_name, because of the issues ${_codes(issues)}');
+    }
+    final value = matchState['value'];
+    mismatchDescription.add('has $_name ').addDescriptionOf(value);
+    final inner = StringDescription();
+    _inner.describeMismatch(value, inner, matchState['state']! as Map<Object?, Object?>, verbose);
+    if (inner.length > 0) mismatchDescription.add(', which ').add(inner.toString());
+    if (item.issues case final issues? when _name == 'status') {
+      mismatchDescription.add(', with the issues ${_codes(issues)}');
+    }
+    return mismatchDescription;
+  }
+
+  static String _codes(Issues issues) => [
+    for (final issue in issues)
+      switch (issue.pointer) {
+        final pointer? when pointer.isNotEmpty => '${issue.code} at $pointer',
+        _ => issue.code,
+      },
+  ].toString();
+}

@@ -5,63 +5,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
-final class Product {
-  const Product(this.id, this.name);
-  final String id;
-  final String name;
-
-  static const contract = Contract<Product>(name: 'Product', schema: ObjectRule(_read), toData: _toData);
-
-  static Checked<Product> _read(ObjectReader f) {
-    final id = f.required('id', const TextRule(pattern: r'^prd_', patternName: 'product_id'));
-    final name = f.required('name', const TextRule());
-    return f.build(() => Product(id(), name()));
-  }
-
-  static Object? _toData(Product p) => {'id': p.id, 'name': p.name};
-}
-
-Checked<({String id, int limit})> readProduct(RequestReader r) {
-  final id = r.path('id', const TextRule(pattern: r'^prd_', patternName: 'product_id'));
-  final limit = r.queryOr('limit', const Integer(max: 10), 5);
-  return r.build(() => (id: id(), limit: limit()));
-}
-
-/// `prd_1` is found, `prd_404` is missing, and `prd_500` is a broken row.
-final class ProductHandler extends ActionHandler<({String id, int limit})> {
-  @override
-  Future<Reply> handle(({String id, int limit}) incoming, RequestContext ctx) async => switch (incoming.id) {
-    'prd_404' => Reply.fail(NotFound('product', incoming.id)),
-    'prd_500' => Reply.fail(const ContractViolation('products row', direction: Direction.row)),
-    'prd_raw' => Reply.ok(
-      RawPayload(
-        EncodedBody.stream(Stream.fromIterable([utf8.encode('a,'), utf8.encode('b')]), contentType: 'text/csv'),
-      ),
-    ),
-    final id => Reply.ok(Product.contract.of(Product(id, 'Lamp'))),
-  };
-}
-
-final app = App.build<Object?, Object?>(
-  routes: [
-    Route.of(
-      const Endpoint<({String id, int limit})>(
-        name: 'GetProduct',
-        method: HttpMethod.get,
-        path: '/products/:id',
-        incoming: RequestContract(name: 'IncomingGetProduct', read: readProduct),
-        authentication: Authentication.none,
-        responses: {},
-      ),
-      (deps) => ProductHandler(),
-    ),
-  ],
-  root: null,
-  observability: Observability(logs: LogPolicy.json(write: (_) {})),
-).valueOrNull!;
-
-Future<MkResponse> send(MkRequest request) async =>
-    MkResponse.read(await app.handle(request.toRaw().valueOrNull!), codecs: app.codecs);
+import 'support/products_app.dart';
 
 void main() {
   test('a 200 has the status, the headers, the media type and the decoded Data', () async {

@@ -24,6 +24,22 @@ A call with no answer does not throw. It gives a `Fail` with `Unexpected` (`MkNo
 
 The answers are `MkReply.value`, `MkReply.pass`, `MkReply.fail`, `MkReply.later`, `MkReply.compute` and `MkReply.throws`. Use `MkReply.throws` only to test the safety net: a real dependency returns a failure as a value.
 
+## Requests, responses and matchers
+
+`MkRequest` builds a request, and `MkResponse.read` reads the response of the app one time.
+
+| Matcher | Matches an `MkResponse` with |
+|---|---|
+| `hasStatus(statusOrMatcher)` | The status. A message for a problem also shows its issues. |
+| `hasData(expected)` | The decoded Data. It compares Data, not bytes, so JSON and CBOR give the same result. |
+| `hasContract(contract, [valueMatcher])` | Data that parses with the public contract, and a value that matches. |
+| `hasHeader(name, valuesMatcher)` | The values of a header, as a `List<String>`. `Content-Type` comes from the body. |
+
+```dart
+final res = await MkResponse.read(await app.handle(MkRequest.get('/products/prd_1').toRaw().valueOrNull!));
+expect(res, allOf(hasStatus(200), hasContract(Product.contract), hasHeader('x-request-id', isNotEmpty)));
+```
+
 ## The hand-written fake pattern
 
 A fake for an interface needs no code generation. Write it in four steps. [example/fake_pattern.dart](example/fake_pattern.dart) has the full code, and runs with `dart test example/fake_pattern.dart`.

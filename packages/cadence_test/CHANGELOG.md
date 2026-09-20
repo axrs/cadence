@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add status, data, contract and header matchers
 - feature: add MkResponse with decoded data and issues
 - feature: add MkRequest builders
 - feature: add MkReply variants and allAnswersUsed
