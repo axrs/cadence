@@ -2,3 +2,4 @@
 library;
 
 export 'src/from_shelf.dart';
+export 'src/to_shelf.dart';
