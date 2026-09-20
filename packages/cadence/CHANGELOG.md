@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add recorded effects and EffectRegistry
 - feature: derive implied issues from endpoint declarations
 - feature: add UnitOfWork.none and the missing-work warning
 - feature: refuse calls on closed or foreign units of work

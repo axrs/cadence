@@ -4,25 +4,28 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../auth/identity.dart';
+import '../effect/effects.dart';
 import '../http/headers.dart';
 import '../trace/decision_trace.dart';
 
 /// The context of one request. The engine gives it to the gates and to `handle`, after the incoming value.
 ///
-/// A later feature adds its own fields, for example the API version, the clock, the logger and the effects.
+/// A later feature adds its own fields, for example the API version, the clock and the logger.
 final class RequestContext {
   /// Makes the context of the request [requestId] for the [endpoint].
   ///
   /// If you give a [trace], [note] records each note in it. A unit test of a handler can make a context with no
-  /// trace.
+  /// trace. If you do not give [effects], the context makes an empty set.
   RequestContext({
     required this.requestId,
     required this.endpoint,
     this.identity,
     this.deadline,
     this.headers = const Headers.empty(),
+    Effects? effects,
     TraceRecorder? trace,
-  }) : _trace = trace;
+  }) : effects = effects ?? Effects(),
+       _trace = trace;
 
   /// The id of the request.
   final String requestId;
@@ -38,6 +41,9 @@ final class RequestContext {
 
   /// The headers of the request. Read a header in the contract of the endpoint if you can.
   final Headers headers;
+
+  /// The effects that the handler records.
+  final Effects effects;
 
   final TraceRecorder? _trace;
 
