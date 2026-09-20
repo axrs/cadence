@@ -40,6 +40,14 @@ The answers are `MkReply.value`, `MkReply.pass`, `MkReply.fail`, `MkReply.later`
 
 `isPass([valueMatcher])` and `isFail([issuesMatcher])` match a `Checked`.
 
+The trace matchers accept a `DecisionTrace` or an `MkResponse`:
+
+| Matcher | Matches a trace that |
+|---|---|
+| `visited([...])` | Visited these nodes in this order. Other nodes can come between them. |
+| `haltedAt(node)` | Ended at this node, which decided the status. |
+| `hasNote(key, [value])` | Has a note with this key and, if you give it, a value that matches. |
+
 ```dart
 final res = await MkResponse.read(await app.handle(MkRequest.get('/products/prd_1').toRaw().valueOrNull!));
 expect(res, allOf(hasStatus(200), hasContract(Product.contract), hasHeader('x-request-id', isNotEmpty)));
