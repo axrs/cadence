@@ -2,3 +2,4 @@
 library;
 
 export 'src/mk_queue.dart';
+export 'src/mk_request.dart';

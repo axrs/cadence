@@ -70,7 +70,7 @@ final class RequestParts {
 /// The parts of a request that a client sends. A [RequestContract] makes them with its `toRequest` function.
 final class ClientRequestParts {
   /// Makes the parts of a request.
-  const ClientRequestParts({this.path = const {}, this.query = const {}, this.headers = const {}});
+  const ClientRequestParts({this.path = const {}, this.query = const {}, this.headers = const {}, this.body});
 
   /// The values of the parameters of the path template.
   final Map<String, String> path;
@@ -80,6 +80,9 @@ final class ClientRequestParts {
 
   /// The headers.
   final Map<String, String> headers;
+
+  /// The Data of the body, or `null` if the request has no body. The client encodes it with a codec.
+  final Object? body;
 }
 
 /// The function that reads a request with a [RequestReader], and makes the value with [RequestReader.build].

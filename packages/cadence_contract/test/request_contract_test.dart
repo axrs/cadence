@@ -78,11 +78,18 @@ void main() {
       expect(result.issuesOrNull!.map((issue) => issue.source), [IssueSource.path, IssueSource.query]);
     });
 
+    test('the parts of a client can have the Data of a body', () {
+      const parts = ClientRequestParts(body: {'name': 'Lamp'});
+      expect([parts.path, parts.query, parts.headers], everyElement(isEmpty));
+      expect(parts.body, {'name': 'Lamp'});
+    });
+
     test('toRequest gives the parts that the contract reads again', () {
       const value = IncomingGetProduct(productId: 'prd_1', include: {ProductInclude.images});
       final parts = IncomingGetProduct.contract.toRequest!(value);
       expect(parts.path, {'productId': 'prd_1'});
       expect(parts.query, {'include': 'images'});
+      expect(parts.body, isNull);
       final again = IncomingGetProduct.contract
           .parse(
             RequestParts(
