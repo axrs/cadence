@@ -11,9 +11,9 @@ resolution: workspace
 
 dependencies:
   cadence: ^0.1.0-dev
+  cadence_contract: ^0.1.0-dev
   shelf: ^1.4.2
 
 dev_dependencies:
-  cadence_contract: ^0.1.0-dev
   cadence_test: ^0.1.0-dev
   test: ^1.31.1
