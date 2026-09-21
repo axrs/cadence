@@ -202,13 +202,19 @@ final class MkQueue<Q, A> {
   ///
   /// [onNoMatch] tells what [reply] does if no answer agrees with a call. If [verboseLog] is not `null`, the queue
   /// writes each step to it. The [name] is the name of the store, for example `products`, in the reports.
-  MkQueue({this.verboseLog, this.onNoMatch = MkNoMatch.fail, this.name});
+  ///
+  /// If [otherwise] is not `null`, [reply] gives it when no answer agrees with a call. Then [onNoMatch] does not
+  /// apply, and [take] sees the call.
+  MkQueue({this.verboseLog, this.onNoMatch = MkNoMatch.fail, this.name, this.otherwise});
 
   /// The name of the store, or `null`. The reports use the type of the queue if it is `null`.
   final String? name;
 
   /// What [reply] does if no answer agrees with a call.
   final MkNoMatch onNoMatch;
+
+  /// The answer if no answer agrees with a call, or `null`. It has no limit, and [unused] does not count it.
+  final MkReply<A>? otherwise;
 
   /// The function that gets each step of the queue, one line at a time, or `null` for no log.
   ///
@@ -284,6 +290,15 @@ final class MkQueue<Q, A> {
       served.answer = (answer,);
       return answer;
     }
+    if (otherwise case final fallback?) {
+      _verbose(() => '  no answer matches, so the queue gives otherwise: $fallback');
+      final served = _Served<Q, A>(call);
+      _served.add(served);
+      _history.add(_Event(call, null, 'OTHERWISE $fallback', otherwise: true));
+      final answer = await fallback._answer(call);
+      served.answer = (answer,);
+      return answer;
+    }
     _verbose(() => '  no answer matches');
     _history.add(_Event(call, null, 'NO MATCH'));
     return _noMatch(call, 'No answer matches the call');
@@ -346,7 +361,7 @@ final class MkQueue<Q, A> {
   /// number of its answer, or the reason for no answer.
   String describe() {
     final unusedAnswers = _answers.where((item) => item.remaining > 0).length;
-    final missed = _history.where((event) => event.answer == null).length;
+    final missed = _history.where((event) => event.answer == null && !event.otherwise).length;
     return [
       '$scenarioName scenario: ${_count(_answers.length, 'answer')} ($unusedAnswers not used), '
           '${_count(_history.length, 'call')} ($missed with no match)',
@@ -356,6 +371,7 @@ final class MkQueue<Q, A> {
         '  #${index + 1} [${item.state} ${item.used}/${item.countText}] ${item.reply}',
         '     when: ${_condition(item.condition)}',
       ],
+      if (otherwise case final fallback?) '  otherwise: $fallback',
       'Calls:',
       if (_history.isEmpty) '  (none)',
       for (final (index, event) in _history.indexed)
@@ -464,7 +480,7 @@ final class _Served<Q, A> {
 
 /// One call that the queue received, with the answer that it got.
 final class _Event<Q, A> {
-  const _Event(this.call, this.answer, this.problem);
+  const _Event(this.call, this.answer, this.problem, {this.otherwise = false});
 
   final Q call;
 
@@ -473,4 +489,7 @@ final class _Event<Q, A> {
 
   /// The reason for no answer, or `null`.
   final String? problem;
+
+  /// Whether the call got the answer `MkQueue.otherwise`.
+  final bool otherwise;
 }

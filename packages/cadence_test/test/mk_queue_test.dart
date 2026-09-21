@@ -266,4 +266,25 @@ Calls:
       expect(mk.verboseLog, isNull);
     });
   });
+
+  group('otherwise', () {
+    test('answers the calls that no answer agrees with, and take sees them', () async {
+      final mk = MkQueue<StoreCall, String>(otherwise: const MkReply.value('default'))
+        ..next(const MkReply.value('a'), condition: findOf('1'));
+      expect(await mk.reply(Save('2')), 'default');
+      expect(await mk.reply(Find('1')), 'a');
+      expect(await mk.reply(Find('1')), 'default');
+      expect(mk.unused, 0);
+      expect(mk.takeAll(answer: equals('default')).valueOrNull?.map((call) => '$call'), ['Save(2)', 'Find(1)']);
+    });
+
+    test('describe shows the otherwise answer and does not count its calls as no match', () async {
+      final mk = MkQueue<StoreCall, String>(otherwise: const MkReply.value('default'));
+      await mk.reply(Find('1'));
+      final report = mk.describe();
+      expect(report, contains('1 call (0 with no match)'));
+      expect(report, contains('  otherwise: value(default)'));
+      expect(report, contains('1. Find(1) -> OTHERWISE value(default)'));
+    });
+  });
 }
