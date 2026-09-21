@@ -46,7 +46,8 @@ const route = Route.of(
     path: '/products/:id',
     incoming: RequestContract<String>(name: 'IncomingGetProduct', read: readId),
     authentication: Authentication.none,
-    responses: {},
+    responses: {204: ResponseSpec.empty()},
+    issues: {NotFound.info},
   ),
   ProductHandler.new,
 );

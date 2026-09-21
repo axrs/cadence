@@ -1,0 +1,73 @@
+/// The checks of the strict mode of `MkApp`.
+library;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+
+/// Gives the problems that strict mode finds in [handled], or an empty list. [routes] are the routes of the app.
+///
+/// The checks are:
+///
+/// - An issue of an internal kind is a fault: for example the safety net, an outgoing `ContractViolation` or an
+///   `UnregisteredEffect`.
+/// - The status and each issue must be in the documents of the endpoint. The statuses `500` and `503` are always
+///   in the documents.
+///
+/// A request with no endpoint (the SYSTEM phase) and a response of an interceptor get only the first check.
+List<String> strictProblems(Handled handled, List<Route<Object?, Object?>> routes) {
+  final trace = handled.trace;
+  final status = handled.response.status;
+  final issues = _issuesOf(trace);
+  final problems = <String>[
+    for (final issue in issues)
+      if (issue.kind.visibility == Visibility.internal)
+        'the app gave the internal issue ${issue.code}${issue.pointer == null ? '' : ' at ${issue.pointer}'}'
+            '${_detail(issue, trace)}. Fix the app; do not document this issue',
+  ];
+  final name = trace.endpoint;
+  if (name == null || trace.terminalNode == Node.intercepted || status == 500 || status == 503) return problems;
+  final endpoint = routes.firstWhere((route) => route.endpoint.name == name).endpoint;
+  final documented = endpoint.documentedIssues;
+  if (issues.isEmpty) {
+    if (!endpoint.responses.containsKey(status) && !documented.containsKey(status)) {
+      problems.add('the status $status is not documented: add $status: ResponseSpec… to $name.responses');
+    }
+    return problems;
+  }
+  final codes = {for (final info in documented[status] ?? const <IssueInfo>{}) info.code};
+  for (final issue in issues) {
+    if (issue.kind.visibility == Visibility.internal || codes.contains(issue.code)) continue;
+    final type = '${issue.kind.runtimeType}.info';
+    problems.add(
+      issue.kind.status == status
+          ? 'the issue ${issue.code} ($status) is not documented: add $type to $name.issues'
+          : 'the issue ${issue.code} is not documented at $status: add '
+                '$status: ResponseSpec.problem(issues: {$type}) to $name.responses',
+    );
+  }
+  return problems;
+}
+
+/// The issues of the node that decided the status of [trace].
+List<Issue> _issuesOf(DecisionTrace trace) {
+  for (final step in trace.steps.reversed) {
+    if (step case NodeVisited(:final node, :final issues) when node == trace.terminalNode) {
+      return [...?issues];
+    }
+  }
+  return const [];
+}
+
+/// The type of the exception for an issue of the safety net, or the causes of a `ContractViolation`.
+String _detail(Issue issue, DecisionTrace trace) {
+  if (issue.kind is Unexpected) {
+    for (final step in trace.steps) {
+      if (step case SafetyNet(:final errorType)) return ' (the safety net caught a $errorType)';
+    }
+  }
+  if (issue.kind case ContractViolation(:final contract)) {
+    final causes = [...?issue.causes];
+    return ' (the response does not agree with $contract: ${causes.map((cause) => '$cause').join(', ')})';
+  }
+  return '';
+}

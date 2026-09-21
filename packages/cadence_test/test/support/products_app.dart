@@ -52,7 +52,8 @@ final productRoute = Route.of(
     path: '/products/:id',
     incoming: RequestContract(name: 'IncomingGetProduct', read: readProduct),
     authentication: Authentication.none,
-    responses: {},
+    responses: {200: ResponseSpec.of(Product.contract)},
+    issues: {NotFound.info},
   ),
   (deps) => ProductHandler(),
 );

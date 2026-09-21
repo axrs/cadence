@@ -7,6 +7,7 @@ import 'package:matcher/expect.dart' show fail;
 
 import 'mk_request.dart';
 import 'mk_response.dart';
+import 'strict_check.dart';
 
 /// An app for a test. It makes the app with `App.build`, and sends each [MkRequest] through the full engine.
 ///
@@ -19,6 +20,13 @@ import 'mk_response.dart';
 /// The root dependencies and the request dependencies are the same [dependencies] of the type [D]. A unit of work
 /// can bind a different `D` for each request.
 ///
+/// Strict mode is on by default. Then a request fails the test in these cases:
+///
+/// - The app gives an internal issue, for example from the safety net or from an outgoing contract. Strict mode
+///   sets the outgoing `ContractPolicy` to `fail`.
+/// - The status or an issue of the response is not in the documents of the endpoint (`documentedIssues` and
+///   `responses`). The message gives the line to add.
+///
 /// Warning: Use `MkApp` only in a test. If `App.build` fails, or if a request does not encode, `MkApp` fails the
 /// test.
 final class MkApp<D> {
@@ -26,6 +34,8 @@ final class MkApp<D> {
   ///
   /// If the build fails, the test fails, and the message lists all startup issues. Each parameter has the same
   /// meaning as in `App.build`. The default [observability] keeps the log lines in [logs], and does not print them.
+  /// If [strict] is `false`, `MkApp` does not do the checks of strict mode, and keeps the outgoing policy of
+  /// [contracts].
   factory MkApp({
     required List<Route<Object?, D>> routes,
     required D dependencies,
@@ -39,6 +49,7 @@ final class MkApp<D> {
     IssueMessages messages = const EnglishIssueMessages(),
     Observability? observability,
     List<Interceptor<D>> interceptors = const [],
+    bool strict = true,
   }) {
     final logs = <String>[];
     final built = App.build<D, D>(
@@ -50,24 +61,33 @@ final class MkApp<D> {
       authenticator: authenticator,
       codecs: codecs,
       system: system,
-      contracts: contracts,
+      contracts: strict
+          ? ContractPolicy(
+              maxKeysPerObject: contracts.maxKeysPerObject,
+              maxItemsPerList: contracts.maxItemsPerList,
+              maxIssues: contracts.maxIssues,
+            )
+          : contracts,
       messages: messages,
       observability: observability ?? Observability(logs: LogPolicy.json(write: logs.add)),
       interceptors: interceptors,
     );
     return switch (built) {
-      Pass(:final value) => MkApp._(value, logs),
+      Pass(:final value) => MkApp._(value, logs, strict: strict),
       Fail(:final issues) => fail('App.build failed with ${issues.length} issue(s):\n${_list(issues)}'),
     };
   }
 
-  MkApp._(this.app, this.logs);
+  MkApp._(this.app, this.logs, {required this.strict});
 
   /// The app that `App.build` made.
   final App<D, D> app;
 
   /// The log lines of the app, in order, if the test did not give an `observability`.
   final List<String> logs;
+
+  /// Whether the checks of strict mode apply to each request.
+  final bool strict;
 
   var _count = 0;
 
@@ -91,6 +111,16 @@ final class MkApp<D> {
     };
     final handled = await app.handle(raw);
     await handled.afterResponse?.call();
+    if (strict) {
+      final problems = strictProblems(handled, app.routes);
+      if (problems.isNotEmpty) {
+        fail(
+          'Strict mode: $request gave ${handled.response.status}, and ${problems.length} problem(s):\n'
+          '${problems.map((problem) => '  - $problem').join('\n')}\n'
+          'Give MkApp(strict: false) only to test a response that the app must not give.',
+        );
+      }
+    }
     return MkResponse.read(handled, codecs: app.codecs);
   }
 

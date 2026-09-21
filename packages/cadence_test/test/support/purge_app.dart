@@ -36,7 +36,7 @@ const purgeRoute = Route<Object?, List<String>>.of(
     path: '/purge/:path',
     incoming: RequestContract<String>(name: 'IncomingPurge', read: readPath),
     authentication: Authentication.none,
-    responses: {},
+    responses: {204: ResponseSpec.empty()},
   ),
   PurgeHandler.new,
 );
