@@ -7,6 +7,7 @@ import 'issue.dart';
 import 'issue_kind.dart';
 import 'issue_path.dart';
 import 'issues.dart';
+import 'rules/deprecated_field.dart';
 import 'rules/object_rule.dart';
 import 'rules/sensitive_field.dart';
 import 'rules/wrapped_rules.dart';
@@ -246,6 +247,12 @@ abstract base class Schema<T> {
   ///
   /// This method is the same as `SensitiveField(this)`. Use `SensitiveField` in a `const` rule.
   SensitiveField<T> sensitive() => SensitiveField(this);
+
+  /// Returns a rule that parses like this schema, and marks the field as deprecated.
+  ///
+  /// The [since] and [sunset] dates are ISO 8601 texts, for example `2026-12` and `2027-06-01`. This method is the
+  /// same as `DeprecatedField(this, since: since, sunset: sunset)`. Use `DeprecatedField` in a `const` rule.
+  DeprecatedField<T> deprecated({String? since, String? sunset}) => DeprecatedField(this, since: since, sunset: sunset);
 
   /// Returns a rule that parses like this schema, and also accepts `null`.
   ///

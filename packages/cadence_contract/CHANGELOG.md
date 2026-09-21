@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add field deprecation metadata
 - feature: add MkRequest builders
 - feature: check outgoing data against the response contract
 - feature: answer 501, 405, OPTIONS and TRACE in the SYSTEM phase

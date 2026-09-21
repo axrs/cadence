@@ -20,6 +20,7 @@ export 'src/issues.dart';
 export 'src/problem.dart';
 export 'src/request/request_contract.dart';
 export 'src/rules/choice.dart';
+export 'src/rules/deprecated_field.dart';
 export 'src/rules/many.dart';
 export 'src/rules/map_of.dart';
 export 'src/rules/number_rules.dart';
