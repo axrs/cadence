@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: group documented issues by status
 - feature: return after-response work from App.call
 - feature: deliver or discard effects with the commit decision
 - feature: add recorded effects and EffectRegistry

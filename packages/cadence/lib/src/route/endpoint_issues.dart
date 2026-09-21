@@ -24,7 +24,7 @@ const _validation = <IssueInfo>{
 /// The kinds that each endpoint can give: `406`, `500` and `503`.
 const _always = <IssueInfo>{NotAcceptable.info, Internal.info, Unavailable.info};
 
-/// The issues that an endpoint documents with no work from the app.
+/// The issues that an endpoint documents: the issues that it declares, and the issues that its declarations imply.
 extension EndpointIssues on Endpoint<Object?> {
   /// The issue kinds that the declarations of this endpoint imply. The app does not list them in `issues`.
   ///
@@ -58,4 +58,27 @@ extension EndpointIssues on Endpoint<Object?> {
     },
     ..._always,
   };
+
+  /// The issue kinds of this endpoint, grouped by status, in the sequence of the status. This is what clients can
+  /// expect, and what the documents of the API show.
+  ///
+  /// The map has:
+  ///
+  /// - Each kind in `issues` and in [impliedIssues], at the status of the kind.
+  /// - Each kind of a `ResponseSpec.problem`, at the status of that response. The handler gives these kinds with
+  ///   that status, for example `Reply.reject(issues, status: 422)`.
+  ///
+  /// The map and its sets do not change.
+  Map<int, Set<IssueInfo>> get documentedIssues {
+    final grouped = <int, Set<IssueInfo>>{};
+    for (final info in {...issues, ...impliedIssues}) {
+      (grouped[info.status] ??= {}).add(info);
+    }
+    for (final MapEntry(key: status, value: spec) in responses.entries) {
+      if (spec.isProblem) (grouped[status] ??= {}).addAll(spec.issues);
+    }
+    return Map.unmodifiable({
+      for (final status in grouped.keys.toList()..sort()) status: Set<IssueInfo>.unmodifiable(grouped[status]!),
+    });
+  }
 }
