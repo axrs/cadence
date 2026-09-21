@@ -35,6 +35,7 @@ export 'src/route/route.dart';
 export 'src/route/route_table.dart';
 export 'src/support/clock.dart';
 export 'src/support/id_generator.dart';
+export 'src/support/retry_policy.dart';
 export 'src/telemetry/json_logger.dart';
 export 'src/telemetry/redaction.dart';
 export 'src/telemetry/request_summary.dart';

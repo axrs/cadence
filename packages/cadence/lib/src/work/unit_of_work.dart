@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../support/retry_policy.dart';
 import 'work_options.dart';
 
 /// The state of a [Work]. A work goes from [open] to [settling] to [closed], and does not go back.
@@ -40,6 +41,13 @@ abstract interface class UnitOfWork<R, D> {
   /// the database is down, the result is a `Fail`. This method does not throw.
   Future<Checked<Work<D>>> begin(R root, {required String requestId, WorkOptions options = const WorkOptions()});
 
+  /// How many times the engine runs a request whose work fails as a concurrent update.
+  ///
+  /// The work tells the engine about this failure with a `Fail` that has `Conflict(reason: 'concurrent_update')`.
+  /// For example, a serialization failure of the database. The engine then runs the whole request again, from
+  /// `begin`. If the attempts run out, the response is `409` with `Retry-After`.
+  RetryPolicy get retry;
+
   /// Makes the request dependencies with no work, or `null` if this unit of work cannot do this.
   ///
   /// A route with no work uses this function. The stores of these dependencies can open their own transactions.
@@ -58,6 +66,9 @@ final class NoUnitOfWork<R, D> implements UnitOfWork<R, D> {
 
   @override
   D Function(R root)? get unbound => null;
+
+  @override
+  RetryPolicy get retry => const RetryPolicy.none();
 
   @override
   Future<Checked<Work<D>>> begin(
@@ -160,12 +171,17 @@ final class TransactionUnitOfWork<R, D, T> implements UnitOfWork<R, D> {
   /// - [commit]: commits the transaction.
   /// - [rollback]: rolls back the transaction.
   /// - [unbound]: makes the request dependencies with no transaction. It is optional.
+  /// - [retry]: the attempts for a concurrent update. The default is 3 attempts.
+  ///
+  /// If a function finds a serialization failure, it must give a `Fail` with `Conflict(reason:
+  /// 'concurrent_update')`. Then the engine runs the request again.
   const TransactionUnitOfWork({
     required Future<Checked<T>> Function(R root, WorkOptions options) begin,
     required D Function(R root, T transaction, Work<D> work) bind,
     required Future<Checked<void>> Function(T transaction) commit,
     required Future<Checked<void>> Function(T transaction) rollback,
     this.unbound,
+    this.retry = const RetryPolicy(),
   }) : _begin = begin,
        _bind = bind,
        _commit = commit,
@@ -178,6 +194,9 @@ final class TransactionUnitOfWork<R, D, T> implements UnitOfWork<R, D> {
 
   @override
   final D Function(R root)? unbound;
+
+  @override
+  final RetryPolicy retry;
 
   @override
   Future<Checked<Work<D>>> begin(

@@ -236,6 +236,15 @@ final class DecisionTrace {
   /// Whether the trace did not keep all steps.
   bool get truncated => droppedSteps > 0;
 
+  /// The number of attempts of the request: one for each `begin` of a unit of work, and 1 at least.
+  ///
+  /// The engine runs a request again if its work fails as a concurrent update. The steps of each attempt start at
+  /// its `begin`.
+  int get attempts {
+    final begins = steps.whereType<WorkEvent>().where((step) => step.kind == WorkEventKind.begin).length;
+    return begins < 1 ? 1 : begins;
+  }
+
   /// The trace as Data, for the explorer, the CLI and the logs. Durations are in microseconds.
   ///
   /// The [redaction] applies to the issues and the notes of the steps, so that a sink does not get a secret.

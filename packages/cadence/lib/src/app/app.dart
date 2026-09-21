@@ -586,13 +586,64 @@ final class App<R, D> {
       now: DateTime.now().toUtc(),
     );
     trace.note('work.options', options.toData());
+    final retry = unit.retry;
+    for (var attempt = 1; ; attempt++) {
+      final (handled, again) = await _attempt(exchange, route, accept, unit, options);
+      if (!again) return handled;
+      if (attempt >= retry.attempts) {
+        // The attempts ran out. The caller can try again later.
+        final issues = Issues.single(const Conflict(reason: _concurrentUpdate));
+        trace.visit(Node.settle, Answer.fail, issues: issues);
+        final rejected = _reject(request, trace, Node.settle, issues, accept: accept, status: 409);
+        final seconds = (retry.backoff.max.inMilliseconds / 1000).ceil();
+        final response = rejected.response;
+        return Handled(
+          RawResponse(
+            status: response.status,
+            headers: response.headers.set('Retry-After', seconds < 1 ? 1 : seconds),
+            body: response.body,
+          ),
+          rejected.trace,
+        );
+      }
+      trace.note('work.retry', attempt);
+      await Future<void>.delayed(retry.backoff.delay(attempt));
+    }
+  }
+
+  /// The reason of a `Conflict` that a concurrent update caused.
+  static const _concurrentUpdate = 'concurrent_update';
+
+  /// Whether [issues] has a `Conflict` that a concurrent update caused.
+  static bool _isConcurrentUpdate(Issues? issues) =>
+      issues?.any(
+        (issue) => switch (issue.kind) {
+          Conflict(reason: _concurrentUpdate) => true,
+          _ => false,
+        },
+      ) ??
+      false;
+
+  /// Runs one attempt of the request on its [route], in a new work of [unit].
+  ///
+  /// Gives the result, and `true` if the work failed as a concurrent update and did not commit. Then the engine can
+  /// run the request again.
+  Future<(Handled, bool)> _attempt(
+    Exchange<R> exchange,
+    Route<Object?, D> route,
+    AcceptHeader accept,
+    UnitOfWork<R, D> unit,
+    WorkOptions options,
+  ) async {
+    final request = exchange.request;
+    final trace = exchange.trace;
     final Work<D> begun;
     switch (await unit.begin(exchange.root, requestId: request.meta.requestId, options: options)) {
       case Fail(:final issues):
         trace
           ..work(WorkEventKind.begin, issues: issues)
           ..visit(Node.isServiceAvailable, Answer.no, issues: issues);
-        return _reject(request, trace, Node.isServiceAvailable, issues, accept: accept, status: 503);
+        return (_reject(request, trace, Node.isServiceAvailable, issues, accept: accept, status: 503), false);
       case Pass(:final value):
         begun = value;
     }
@@ -614,15 +665,18 @@ final class App<R, D> {
         if (_unregistered(records) case final issues?) {
           // A failure in the settle step keeps nothing. The response becomes a 500.
           trace.visit(Node.settle, Answer.fail, issues: issues);
-          return _reject(request, trace, Node.settle, issues, accept: accept, status: 500);
+          return (_reject(request, trace, Node.settle, issues, accept: accept, status: 500), false);
         }
         committed = true;
         final commit = await begun.commit();
         trace.work(WorkEventKind.commit, workId: begun.id, issues: commit.issuesOrNull);
         if (commit case Fail(:final issues)) {
-          // A failure in the settle step keeps nothing. The response becomes a 500.
+          // A failure in the settle step keeps nothing. The response becomes a 500, or the request runs again.
           trace.visit(Node.settle, Answer.fail, issues: issues);
-          return _reject(request, trace, Node.settle, issues, accept: accept, status: 500);
+          return (
+            _reject(request, trace, Node.settle, issues, accept: accept, status: 500),
+            _isConcurrentUpdate(issues),
+          );
         }
         trace.visit(Node.settle, Answer.yes);
         if (records.isNotEmpty) trace.note('effects.delivered', records.length);
@@ -637,10 +691,13 @@ final class App<R, D> {
     }
     // Make the trace again, so that it has the steps of the settle step.
     final result = handled.trace;
-    return Handled(
-      handled.response,
-      trace.finish(status: result.status, terminalNode: result.terminalNode),
-      afterResponse: delivered.isEmpty ? null : () => _deliver(delivered, exchange.root, request),
+    return (
+      Handled(
+        handled.response,
+        trace.finish(status: result.status, terminalNode: result.terminalNode),
+        afterResponse: delivered.isEmpty ? null : () => _deliver(delivered, exchange.root, request),
+      ),
+      !committed && _isConcurrentUpdate(_issuesOf(result)),
     );
   }
 

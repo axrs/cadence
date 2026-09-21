@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: rerun whole requests on retryable commit failures
 - feature: add WorkScope.none with unbound dependencies
 - feature: add WorkOptions and per-route work overrides
 - feature: add MkAuthenticator, MkClock and MkIds

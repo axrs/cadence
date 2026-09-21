@@ -115,6 +115,28 @@ void main() {
     expect(work.verify(), isPass());
   });
 
+  test('failNextCommitAsRetryable runs the whole request again, and one attempt commits', () async {
+    work.failNextCommitAsRetryable();
+    deps.products.next(MkReply.pass('Lamp'), count: 2);
+    final res = await app.send(MkRequest.get('/products/p1'));
+    expect(res, hasStatus(204));
+    expect(res.trace.attempts, 2);
+    expect(work.log, ['begin#1', 'commit#1 failed', 'begin#2', 'commit#2']);
+    expect(work.verify(), isPass());
+    expect(deps.products, allAnswersUsed);
+  });
+
+  test('when the attempts run out, the response is 409 with Retry-After', () async {
+    work = FakeUnitOfWork<Deps>();
+    app = MkApp(routes: [route], dependencies: deps, work: work, strict: false);
+    work.failNextCommitAsRetryable(3);
+    deps.products.next(MkReply.pass('Lamp'), count: null);
+    final res = await app.send(MkRequest.get('/products/p1'));
+    expect(res, allOf(hasStatus(409), haltedAt(Node.settle), hasHeader('Retry-After', ['1'])));
+    expect(res, hasIssue(code: 'cadence.conflict', params: {'reason': 'concurrent_update'}));
+    expect(work.log.where((line) => line.startsWith('begin')), hasLength(3));
+  });
+
   test('a store call after the work closed is refused with StoreCalledOutsideWork, and verify lists it', () async {
     deps.products.next(MkReply.pass('Lamp'), count: null);
     expect(await app.send(MkRequest.get('/products/leak')), hasStatus(204));

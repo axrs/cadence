@@ -74,6 +74,12 @@ final class WorkNotSettled extends DomainIssue {
 /// An `MkQueue` refuses a call in the zone of a work that is not open. [verify] lists each refused call, and each
 /// work that did not commit or roll back.
 final class FakeUnitOfWork<D> implements UnitOfWork<D, D> {
+  /// Makes the unit of work. The default [retry] has 3 attempts and does not wait between them.
+  FakeUnitOfWork({this.retry = const RetryPolicy(backoff: Backoff.none())});
+
+  @override
+  final RetryPolicy retry;
+
   /// The steps of all works, in order.
   final List<String> log = [];
 
@@ -85,6 +91,7 @@ final class FakeUnitOfWork<D> implements UnitOfWork<D, D> {
 
   IssueKind? _failBegin;
   IssueKind? _failCommit;
+  var _retryableCommits = 0;
 
   @override
   D Function(D root) get unbound =>
@@ -95,6 +102,12 @@ final class FakeUnitOfWork<D> implements UnitOfWork<D, D> {
 
   /// Makes the next `commit` fail with [kind]. The engine then gives a `500`.
   void failNextCommit([IssueKind kind = const Unavailable()]) => _failCommit = kind;
+
+  /// Makes the next [count] commits fail as a concurrent update, as a serialization failure of a database.
+  ///
+  /// The commit gives `Conflict(reason: 'concurrent_update')`, so the engine runs the request again. If the
+  /// attempts of [retry] run out, the response is `409`.
+  void failNextCommitAsRetryable([int count = 1]) => _retryableCommits = count;
 
   @override
   Future<Checked<Work<D>>> begin(D root, {required String requestId, WorkOptions options = const WorkOptions()}) async {
@@ -152,8 +165,12 @@ final class FakeWork<D> implements Work<D> {
 
   @override
   Future<Checked<void>> commit() async {
-    final failure = _unit._failCommit;
+    var failure = _unit._failCommit;
     _unit._failCommit = null;
+    if (failure == null && _unit._retryableCommits > 0) {
+      _unit._retryableCommits--;
+      failure = const Conflict(reason: 'concurrent_update');
+    }
     return _close(failure == null ? 'commit#$number' : 'commit#$number failed') ??
         (failure == null ? Checked.ok : Fail(Issues.single(failure)));
   }
