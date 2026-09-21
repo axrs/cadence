@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: drain requests and after-response work on shutdown
 - feature: add serveShelf with startup listing and exit code 78
 - feature: pass conformance with handleHttpRequest over dart:io
 - feature: run after-response work once the response is returned

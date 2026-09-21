@@ -1,10 +1,12 @@
 /// The local server of an app: build, list the routes, and serve.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:shelf/shelf.dart' as shelf;
 
 import 'after_response_queue.dart';
 import 'handle_http_request.dart';
@@ -13,9 +15,21 @@ import 'to_shelf.dart';
 /// The exit code for an error in the configuration: `EX_CONFIG` of `sysexits.h`.
 const exitConfig = 78;
 
+/// The default limit of the time to stop: [ShelfServer.stop] waits this long at most.
+const defaultShutdownTimeout = Duration(seconds: 10);
+
 /// A running server of an app.
 final class ShelfServer {
-  ShelfServer._(this.server, this.afterResponse);
+  ShelfServer._(this.server, this.afterResponse, shelf.Handler handler)
+    : url = Uri(scheme: 'http', host: server.address.host, port: server.port) {
+    server.listen((request) {
+      late final Future<void> answer;
+      answer = handleHttpRequest(request, handler).whenComplete(() => _open.remove(answer));
+      _open.add(answer);
+    });
+  }
+
+  final Set<Future<void>> _open = {};
 
   /// The `dart:io` server.
   final HttpServer server;
@@ -23,11 +37,50 @@ final class ShelfServer {
   /// The queue of the after-response work of the requests.
   final AfterResponseQueue afterResponse;
 
-  /// The address of the server, for example `http://localhost:8080`.
-  Uri get url => Uri(scheme: 'http', host: server.address.host, port: server.port);
+  /// The address of the server, for example `http://localhost:8080`. It stays the same after [stop].
+  final Uri url;
+
+  /// The number of requests that the server did not answer yet.
+  int get openRequests => _open.length;
 
   /// Stops the server at once, and does not wait for the requests that are open.
   Future<void> close() => server.close(force: true);
+
+  /// Stops the server, and lets the work that started finish in [timeout] at most.
+  ///
+  /// The steps are:
+  ///
+  /// 1. Stop the new connections.
+  /// 2. Wait for the requests that are open.
+  /// 3. Wait for the after-response work, also the work of the requests in step 2.
+  /// 4. Close all connections.
+  ///
+  /// Gives `true` if all work finished before the limit. Gives `false` if the server stopped work that did not
+  /// finish. This method does not throw.
+  Future<bool> stop({Duration timeout = defaultShutdownTimeout}) async {
+    final watch = Stopwatch()..start();
+    Duration left() => timeout - watch.elapsed;
+    var finished = true;
+    Future<void> wait(Future<void> Function() step) async {
+      if (!finished) return;
+      try {
+        await step().timeout(left() < Duration.zero ? Duration.zero : left());
+      } on Object {
+        finished = false;
+      }
+    }
+
+    final closing = server.close();
+    await wait(() async {
+      while (_open.isNotEmpty) {
+        await Future.wait([..._open]);
+      }
+    });
+    await wait(afterResponse.drain);
+    await server.close(force: true);
+    await closing.catchError((Object _) {});
+    return finished;
+  }
 
   @override
   String toString() => 'ShelfServer($url)';
@@ -75,9 +128,7 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
     return Fail(Issues.single(const Unavailable()));
   }
   final queue = AfterResponseQueue();
-  final handler = toShelf(app, afterResponse: queue);
-  server.listen((request) => handleHttpRequest(request, handler));
-  final running = ShelfServer._(server, queue);
+  final running = ShelfServer._(server, queue, toShelf(app, afterResponse: queue));
   output.writeln('Listening on ${running.url}');
   return Pass(running);
 }
@@ -86,19 +137,48 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
 ///
 /// If the app does not build, writes each issue to the standard error, and stops the process with the exit code
 /// 78 ([exitConfig]). The port does not open. If the port does not open, stops the process with the exit code 1.
+///
+/// On `SIGINT` or `SIGTERM`, stops the server with `ShelfServer.stop` and the [shutdownTimeout], then stops the
+/// process with the exit code 0. Windows has no `SIGTERM`, so there only `SIGINT` (Ctrl+C) stops the server.
 Future<void> serveShelf<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
   int port = 8080,
+  Duration shutdownTimeout = defaultShutdownTimeout,
 }) async {
+  final ShelfServer server;
   switch (await startShelf(build, host: host, port: port)) {
     case Fail(:final issues) when issues.first.kind is Unavailable:
       exit(1);
     case Fail():
       exit(exitConfig);
-    case Pass():
-      break;
+    case Pass(:final value):
+      server = value;
   }
+  final signal = await _stopSignals().first;
+  stdout.writeln(
+    'Stopping on $signal: ${server.openRequests} open requests, ${server.afterResponse.pending} after-response works.',
+  );
+  if (!await server.stop(timeout: shutdownTimeout)) {
+    stderr.writeln('The server stopped work that did not finish in $shutdownTimeout.');
+  }
+  stdout.writeln('Stopped.');
+  exit(0);
+}
+
+/// The signals that stop the server. Windows has no `SIGTERM`.
+Stream<ProcessSignal> _stopSignals() {
+  final controller = StreamController<ProcessSignal>();
+  final subscriptions = [
+    for (final signal in [ProcessSignal.sigint, if (!Platform.isWindows) ProcessSignal.sigterm])
+      signal.watch().listen(controller.add),
+  ];
+  controller.onCancel = () async {
+    for (final subscription in subscriptions) {
+      await subscription.cancel();
+    }
+  };
+  return controller.stream;
 }
 
 String _line(Issue issue) => [
