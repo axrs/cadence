@@ -14,7 +14,9 @@ import 'adapter_conformance.dart';
 /// 2. It sets the source of the request to `memory`.
 /// 3. It gives the body to the app as a stream, with the length that the request declares.
 ///
-/// It adds no response headers. The [handled] list keeps the result and the trace of each request.
+/// It adds no response headers. The [handled] list keeps the result and the trace of each request. After it gives
+/// the response, it starts the after-response work of the request in a later event, as a server does. [stop]
+/// waits for this work.
 ///
 /// ```dart
 /// void main() => runAdapterConformance('InMemoryAdapter', InMemoryAdapter.new);
@@ -25,6 +27,7 @@ import 'adapter_conformance.dart';
 final class InMemoryAdapter implements AdapterUnderTest {
   App<Object?, Object?>? _app;
   var _count = 0;
+  final List<Future<void>> _working = [];
 
   /// The result of each request that the adapter sent, in the sequence of [send].
   final List<Handled> handled = [];
@@ -55,9 +58,22 @@ final class InMemoryAdapter implements AdapterUnderTest {
     );
     final result = await app.handle(copy);
     handled.add(result);
+    if (result.afterResponse case final work?) _working.add(Future(work));
     return result.response;
   }
 
+  /// Waits for the after-response work of each request that the adapter sent.
+  Future<void> settle() async {
+    while (_working.isNotEmpty) {
+      final working = [..._working];
+      _working.clear();
+      await Future.wait(working);
+    }
+  }
+
   @override
-  Future<void> stop() async => _app = null;
+  Future<void> stop() async {
+    await settle();
+    _app = null;
+  }
 }

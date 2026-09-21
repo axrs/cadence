@@ -5,6 +5,8 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
+import 'support/purge_app.dart';
+
 /// Keeps each request that the app got, and answers `204`.
 final class Recorder implements Interceptor<Object?> {
   final List<RawRequest> requests = [];
@@ -87,6 +89,29 @@ void main() {
       expect(adapter.handled.single.response, same(response));
       expect(adapter.handled.single.trace.requestId, 'mem_1');
       expect(adapter.transportHeaders, isEmpty);
+    });
+
+    test('gives the response first, then does the after-response work in a later event', () async {
+      final log = <String>[];
+      final effects = InMemoryAdapter();
+      await effects.start(
+        App.build<Object?, Object?>(
+          routes: [Route<Object?, Object?>.of(purgeRoute.endpoint, (_) => PurgeHandler(log))],
+          root: log,
+          work: const UnitOfWork.none(reason: 'a test of the adapter'),
+          effects: EffectRegistry<Object?>([
+            EffectRoute.afterCommit<Purged, Object?>(
+              handle: (effect, ctx, _) => purgeEffects.routes.single.handle(effect, ctx, log),
+            ),
+          ]),
+          observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
+        ).valueOrNull!,
+      );
+      final response = await effects.send(raw(MkRequest.get('/purge/home')));
+      expect(response.status, 204);
+      expect(log, ['handle home']);
+      await effects.stop();
+      expect(log, ['handle home', 'purge home']);
     });
 
     test('fails the test if send comes after stop', () async {

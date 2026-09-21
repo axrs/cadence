@@ -4,6 +4,7 @@ import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
 import 'support/products_app.dart';
+import 'support/purge_app.dart';
 
 /// A route that requires authentication, and consumes a media type with no codec. `App.build` refuses it two times.
 ///
@@ -48,6 +49,18 @@ void main() {
     final res = await app.send(MkRequest.get('/products/prd_1'));
     expect(res, allOf(hasStatus(200), hasData({'id': 'prd_1', 'name': 'Lamp'}), haltedAt(Node.toContent)));
     expect(await app.send(MkRequest.get('/products/nope')), hasIssue(code: 'cadence.invalid_format'));
+  });
+
+  test('send does the after-response work before it returns', () async {
+    final log = <String>[];
+    final app = MkApp<List<String>>(
+      routes: [purgeRoute],
+      dependencies: log,
+      work: const UnitOfWork.none(reason: 'a test of the effects'),
+      effects: purgeEffects,
+    );
+    expect(await app.send(MkRequest.get('/purge/home')), hasStatus(204));
+    expect(log, ['handle home', 'purge home']);
   });
 
   test('each request gets the next request id', () async {

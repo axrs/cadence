@@ -32,6 +32,7 @@ final class MkApp<D> {
     Authenticator<D>? authenticator,
     UnitOfWork<D, D>? work,
     CommitWhen? commitWhen,
+    EffectRegistry<D> effects = const EffectRegistry.none(),
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
     ContractPolicy contracts = const ContractPolicy(),
@@ -45,6 +46,7 @@ final class MkApp<D> {
       root: dependencies,
       work: work,
       commitWhen: commitWhen,
+      effects: effects,
       authenticator: authenticator,
       codecs: codecs,
       system: system,
@@ -79,12 +81,17 @@ final class MkApp<D> {
   ///
   /// Each request gets the next request id: `req_1`, `req_2` and so on. If the Data of the request does not encode,
   /// the test fails.
+  ///
+  /// The after-response work of the request, for example the `afterCommit` effects, is done before this method
+  /// returns. Thus a test can check the work at once.
   Future<MkResponse> send(MkRequest request) async {
     final raw = switch (request.toRaw(codecs: app.codecs, requestId: 'req_${++_count}')) {
       Pass(:final value) => value,
       Fail(:final issues) => fail('$request does not encode:\n${_list(issues)}'),
     };
-    return MkResponse.read(await app.handle(raw), codecs: app.codecs);
+    final handled = await app.handle(raw);
+    await handled.afterResponse?.call();
+    return MkResponse.read(handled, codecs: app.codecs);
   }
 
   static String _list(Issues issues) => [

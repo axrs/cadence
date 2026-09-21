@@ -236,7 +236,14 @@ final class App<R, D> {
   ], warnings: warnings);
 
   /// Gives the response for [request]. This method does not throw. It is [handle] without the trace.
-  Future<RawResponse> call(RawRequest request) async => (await handle(request)).response;
+  ///
+  /// If the request has after-response work, this method starts it in a later event, and does not wait for it.
+  /// An adapter that must control the work uses [handle] and runs `Handled.afterResponse` itself.
+  Future<RawResponse> call(RawRequest request) async {
+    final handled = await handle(request);
+    if (handled.afterResponse case final work?) unawaited(Future(work));
+    return handled.response;
+  }
 
   /// Gives the response for [received] and the [DecisionTrace] of the request. This method does not throw.
   ///
@@ -323,6 +330,7 @@ final class App<R, D> {
             : body,
       ),
       handled.trace,
+      afterResponse: handled.afterResponse,
     );
   }
 
@@ -440,7 +448,12 @@ final class App<R, D> {
           case final handled when identical(handled.response, response):
             return handled;
           case final handled:
-            return Handled(response, trace.finish(status: response.status, terminalNode: handled.trace.terminalNode));
+            // An interceptor replaced the response. The work settled, so its after-response work stays.
+            return Handled(
+              response,
+              trace.finish(status: response.status, terminalNode: handled.trace.terminalNode),
+              afterResponse: handled.afterResponse,
+            );
         }
       case RouteMethodNotAllowed() || RouteNotFound():
         return notAllowed(Node.isMethodAllowed, Answer.no);
@@ -499,10 +512,15 @@ final class App<R, D> {
           trace.visit(Node.settle, Answer.fail, issues: issues);
           return _reject(request, trace, Node.settle, issues, accept: accept, status: 500);
         }
-        await _deliver(records, exchange.root, request);
-      } else {
-        trace.note('effects.discarded', records.length);
+        trace.note('effects.delivered', records.length);
+        final result = handled.trace;
+        return Handled(
+          handled.response,
+          trace.finish(status: result.status, terminalNode: result.terminalNode),
+          afterResponse: () => _deliver(records, exchange.root, request),
+        );
       }
+      trace.note('effects.discarded', records.length);
       final result = handled.trace;
       return Handled(handled.response, trace.finish(status: result.status, terminalNode: result.terminalNode));
     }
@@ -521,6 +539,7 @@ final class App<R, D> {
       ..work(WorkEventKind.begin, workId: begun.id);
     RequestContext? context;
     var committed = false;
+    var delivered = const <RecordedEffect>[];
     Handled handled;
     try {
       handled = await Work.runIn(
@@ -544,7 +563,8 @@ final class App<R, D> {
           return _reject(request, trace, Node.settle, issues, accept: accept, status: 500);
         }
         trace.visit(Node.settle, Answer.yes);
-        await _deliver(records, exchange.root, request);
+        if (records.isNotEmpty) trace.note('effects.delivered', records.length);
+        delivered = records;
       } else {
         if (records.isNotEmpty) trace.note('effects.discarded', records.length);
         trace.visit(Node.settle, Answer.no);
@@ -555,7 +575,11 @@ final class App<R, D> {
     }
     // Make the trace again, so that it has the steps of the settle step.
     final result = handled.trace;
-    return Handled(handled.response, trace.finish(status: result.status, terminalNode: result.terminalNode));
+    return Handled(
+      handled.response,
+      trace.finish(status: result.status, terminalNode: result.terminalNode),
+      afterResponse: delivered.isEmpty ? null : () => _deliver(delivered, exchange.root, request),
+    );
   }
 
   /// Asks the commit policy of [route], or of the app, about the response in [handled]. Records the source of the
@@ -584,11 +608,16 @@ final class App<R, D> {
 
   /// Runs the handler of each effect in [records], one at a time, with the dependencies outside the unit of work.
   ///
-  /// This is best effort. If a handler gives a `Fail` or throws, the app writes an error to the log and drops the
-  /// effect. The response does not change.
+  /// This is the after-response work of the request. It is best effort. If a handler gives a `Fail` or throws, the
+  /// app writes an error to the log and drops the effect. This method does not throw.
   Future<void> _deliver(List<RecordedEffect> records, R root, RawRequest request) async {
-    if (records.isEmpty) return;
-    final dependencies = _effectDependencies!(root);
+    final D dependencies;
+    try {
+      dependencies = _effectDependencies!(root);
+    } on Object catch (error, stackTrace) {
+      _logThrown(request, error, stackTrace, afterResponse: true);
+      return;
+    }
     for (final record in records) {
       final route = effects.routeFor(record.effect)!;
       final ctx = EffectContext(
@@ -948,7 +977,7 @@ final class App<R, D> {
 /// The response to a request, and the trace of the request.
 final class Handled {
   /// Makes the result of [App.handle].
-  const Handled(this.response, this.trace);
+  const Handled(this.response, this.trace, {this.afterResponse});
 
   /// The response.
   final RawResponse response;
@@ -956,9 +985,16 @@ final class Handled {
   /// The path of the request through the decision diagram.
   final DecisionTrace trace;
 
+  /// The work to do after the response, or `null` if there is no work. For example, the `afterCommit` effects.
+  ///
+  /// Send the response to the client first. Then call this function one time. It does not throw. If you do not
+  /// call it, the work does not occur.
+  final Future<void> Function()? afterResponse;
+
   /// This result with the header [name] added to the response.
   Handled withHeader(String name, String value) => Handled(
     RawResponse(status: response.status, headers: response.headers.add(name, value), body: response.body),
     trace,
+    afterResponse: afterResponse,
   );
 }

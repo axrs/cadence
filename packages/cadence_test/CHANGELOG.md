@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: return after-response work from App.call
 - feature: add InMemoryAdapter
 - feature: add runAdapterConformance
 - feature: add UnitOfWork.none and the missing-work warning
