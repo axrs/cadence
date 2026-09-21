@@ -6,6 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '../auth/authenticator.dart';
 import '../handler/api_handler.dart';
 import '../work/settlement.dart';
+import '../work/work_options.dart';
 
 /// Makes the handler for the incoming type [I] from the dependencies [D] of the app.
 ///
@@ -27,7 +28,9 @@ final class Route<I, D> {
   /// webhook route uses the authenticator of its provider.
   ///
   /// If you give [commitWhen], it replaces the policy of the app for this route only.
-  const Route.of(this.endpoint, this.create, {this.authenticator, this.commitWhen});
+  ///
+  /// If you give [work], each option that is not `null` replaces the option of the app for this route only.
+  const Route.of(this.endpoint, this.create, {this.authenticator, this.commitWhen, this.work});
 
   /// The public description of the route.
   final Endpoint<I> endpoint;
@@ -41,6 +44,9 @@ final class Route<I, D> {
   /// Decides if the work of a request on this route commits, or `null` for the policy of the app. Only the server
   /// uses it.
   final CommitWhen? commitWhen;
+
+  /// The options of the work of this route, or `null` for the options of the app. Only the server uses them.
+  final WorkOptions? work;
 
   @override
   String toString() => 'Route(${endpoint.name}, ${endpoint.routeKey})';

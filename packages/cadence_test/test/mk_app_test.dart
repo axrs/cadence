@@ -108,7 +108,7 @@ void main() {
   test('a unit of work and a commit policy go to App.build', () async {
     final log = <String>[];
     final work = TransactionUnitOfWork<Object?, Object?, int>(
-      begin: (root) async => const Pass(1),
+      begin: (root, _) async => const Pass(1),
       bind: (root, tx, work) => root,
       commit: (tx) async {
         log.add('commit');

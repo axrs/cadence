@@ -32,6 +32,7 @@ import '../trace/decision_trace.dart';
 import '../trace/node.dart';
 import '../work/settlement.dart';
 import '../work/unit_of_work.dart';
+import '../work/work_options.dart';
 import 'route_listing.dart';
 import 'startup_issues.dart';
 import 'system_policy.dart';
@@ -44,6 +45,7 @@ final class App<R, D> {
   App._(
     this.root,
     this.work,
+    this.workDefaults,
     this.commitWhen,
     this._unbound,
     this.effects,
@@ -72,6 +74,8 @@ final class App<R, D> {
   /// - [work]: begins one unit of work for each request with a route, and binds the dependencies of the request to
   ///   it. The work begins after the interceptors and before the authentication. If you do not give it, the build
   ///   gives a warning. Give `UnitOfWork.none(reason:)` if the app has no unit of work on purpose.
+  /// - [workDefaults]: the options of the work of each request. `Route.work` replaces each option for one route.
+  ///   The scope `WorkScope.attempt` is for jobs only, so the build fails if a route or [workDefaults] uses it.
   /// - [commitWhen]: decides, in the settle step, if the work of a request commits. A route can replace it. The
   ///   default is `Commit.statusBelow(400)`.
   /// - [unbound]: makes the dependencies of a request from [root], if the app has no [work]. If you do not give it,
@@ -93,6 +97,7 @@ final class App<R, D> {
     required List<Route<Object?, D>> routes,
     required R root,
     UnitOfWork<R, D>? work,
+    WorkOptions workDefaults = const WorkOptions(),
     CommitWhen? commitWhen,
     D Function(R root)? unbound,
     EffectRegistry<D> effects = const EffectRegistry.none(),
@@ -137,7 +142,13 @@ final class App<R, D> {
             'App.build an unbound function, or give the work one',
       );
     }
+    if (workDefaults.scope == WorkScope.attempt) {
+      startup.setting('workDefaults', NotOneOf([WorkScope.request.name]), _attemptOnRoute);
+    }
     for (final route in routes) {
+      if (route.work?.scope == WorkScope.attempt) {
+        startup.route(route.endpoint.name, NotOneOf([WorkScope.request.name]), _attemptOnRoute);
+      }
       if (route.endpoint.authentication == Authentication.required &&
           (route.authenticator ?? appAuthenticator) is NoAuthenticator) {
         startup.route(
@@ -164,6 +175,7 @@ final class App<R, D> {
       () => App._(
         root,
         work,
+        workDefaults,
         commitWhen ?? Commit.statusBelow(400),
         dependencies,
         effects,
@@ -194,6 +206,11 @@ final class App<R, D> {
 
   /// Decides if the work of a request commits. `Route.commitWhen` replaces it for one route.
   final CommitWhen commitWhen;
+
+  /// The options of the work of each request. `Route.work` replaces each option for one route.
+  final WorkOptions workDefaults;
+
+  static const _attemptOnRoute = 'the scope attempt is for jobs only. Give a route the scope request';
 
   /// The authenticator of the app. A route can replace it with `Route.authenticator`.
   final Authenticator<D> authenticator;
@@ -524,8 +541,16 @@ final class App<R, D> {
       final result = handled.trace;
       return Handled(handled.response, trace.finish(status: result.status, terminalNode: result.terminalNode));
     }
+    final options = WorkOptions.resolve(
+      route: route.work,
+      app: workDefaults,
+      method: request.method,
+      deadline: request.meta.deadline,
+      now: DateTime.now().toUtc(),
+    );
+    trace.note('work.options', options.toData());
     final Work<D> begun;
-    switch (await unit.begin(exchange.root, requestId: request.meta.requestId)) {
+    switch (await unit.begin(exchange.root, requestId: request.meta.requestId, options: options)) {
       case Fail(:final issues):
         trace
           ..work(WorkEventKind.begin, issues: issues)

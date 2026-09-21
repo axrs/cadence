@@ -5,6 +5,8 @@ import 'dart:async';
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'work_options.dart';
+
 /// The state of a [Work]. A work goes from [open] to [settling] to [closed], and does not go back.
 enum WorkState {
   /// The work accepts calls. The stores of the request can use it.
@@ -33,9 +35,10 @@ abstract interface class UnitOfWork<R, D> {
 
   /// Begins the work of the request [requestId], and binds the request dependencies to it.
   ///
-  /// If the work cannot begin, for example because the database is down, the result is a `Fail`. This method does
-  /// not throw.
-  Future<Checked<Work<D>>> begin(R root, {required String requestId});
+  /// The engine gives the [options] of the route, with each option from the app or from the defaults. Give the
+  /// isolation, the read-only mode and the timeout to the database. If the work cannot begin, for example because
+  /// the database is down, the result is a `Fail`. This method does not throw.
+  Future<Checked<Work<D>>> begin(R root, {required String requestId, WorkOptions options = const WorkOptions()});
 
   /// Makes the request dependencies with no work, or `null` if this unit of work cannot do this.
   ///
@@ -57,8 +60,11 @@ final class NoUnitOfWork<R, D> implements UnitOfWork<R, D> {
   D Function(R root)? get unbound => null;
 
   @override
-  Future<Checked<Work<D>>> begin(R root, {required String requestId}) async =>
-      Fail(Issues.single(Unexpected(StateError('UnitOfWork.none does not begin a work: $reason'))));
+  Future<Checked<Work<D>>> begin(
+    R root, {
+    required String requestId,
+    WorkOptions options = const WorkOptions(),
+  }) async => Fail(Issues.single(Unexpected(StateError('UnitOfWork.none does not begin a work: $reason'))));
 
   @override
   String toString() => 'UnitOfWork.none($reason)';
@@ -135,7 +141,7 @@ const _refusedKey = #cadence.work.refused;
 ///
 /// ```dart
 /// final work = TransactionUnitOfWork<ShopRoot, ShopDeps, PgTx>(
-///   begin: (root) => root.pool.begin(),
+///   begin: (root, options) => root.pool.begin(isolation: options.isolation, readOnly: options.readOnly),
 ///   bind: (root, tx, work) => ShopDeps.bound(root, tx, work),
 ///   commit: (tx) => tx.commit(),
 ///   rollback: (tx) => tx.rollback(),
@@ -148,14 +154,14 @@ const _refusedKey = #cadence.work.refused;
 final class TransactionUnitOfWork<R, D, T> implements UnitOfWork<R, D> {
   /// Makes a unit of work from the functions of the app.
   ///
-  /// - [begin]: begins a transaction.
+  /// - [begin]: begins a transaction with the options of the work.
   /// - [bind]: makes the request dependencies, with stores that use the transaction. Give the work to each store.
   ///   The store calls `work.check()` before each call. Do not read `work.dependencies` in [bind].
   /// - [commit]: commits the transaction.
   /// - [rollback]: rolls back the transaction.
   /// - [unbound]: makes the request dependencies with no transaction. It is optional.
   const TransactionUnitOfWork({
-    required Future<Checked<T>> Function(R root) begin,
+    required Future<Checked<T>> Function(R root, WorkOptions options) begin,
     required D Function(R root, T transaction, Work<D> work) bind,
     required Future<Checked<void>> Function(T transaction) commit,
     required Future<Checked<void>> Function(T transaction) rollback,
@@ -165,7 +171,7 @@ final class TransactionUnitOfWork<R, D, T> implements UnitOfWork<R, D> {
        _commit = commit,
        _rollback = rollback;
 
-  final Future<Checked<T>> Function(R root) _begin;
+  final Future<Checked<T>> Function(R root, WorkOptions options) _begin;
   final D Function(R root, T transaction, Work<D> work) _bind;
   final Future<Checked<void>> Function(T transaction) _commit;
   final Future<Checked<void>> Function(T transaction) _rollback;
@@ -174,8 +180,12 @@ final class TransactionUnitOfWork<R, D, T> implements UnitOfWork<R, D> {
   final D Function(R root)? unbound;
 
   @override
-  Future<Checked<Work<D>>> begin(R root, {required String requestId}) async {
-    switch (await _begin(root)) {
+  Future<Checked<Work<D>>> begin(
+    R root, {
+    required String requestId,
+    WorkOptions options = const WorkOptions(),
+  }) async {
+    switch (await _begin(root, options)) {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(value: final transaction):

@@ -86,7 +86,7 @@ App<Shop, Shop> workApp(Shop shop, {List<String>? logs, CommitWhen? commitWhen})
   routes: [Route.of(endpoint, (Shop shop) => PurgeHandler(shop.log))],
   root: shop,
   work: TransactionUnitOfWork<Shop, Shop, String>(
-    begin: (shop) async => const Pass('tx'),
+    begin: (shop, _) async => const Pass('tx'),
     bind: (shop, tx, work) => shop,
     commit: (tx) async {
       shop.log.add('commit');
@@ -310,7 +310,7 @@ void main() {
       routes: [],
       root: Object(),
       work: TransactionUnitOfWork<Object, Shop, String>(
-        begin: (_) async => const Pass('tx'),
+        begin: (_, _) async => const Pass('tx'),
         bind: (_, _, _) => Shop(),
         commit: (_) async => Checked.ok,
         rollback: (_) async => Checked.ok,
@@ -326,7 +326,7 @@ void main() {
       routes: [],
       root: Object(),
       work: TransactionUnitOfWork<Object, Shop, String>(
-        begin: (_) async => const Pass('tx'),
+        begin: (_, _) async => const Pass('tx'),
         bind: (_, _, _) => Shop(),
         commit: (_) async => Checked.ok,
         rollback: (_) async => Checked.ok,

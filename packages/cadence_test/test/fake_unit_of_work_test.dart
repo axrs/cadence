@@ -85,6 +85,12 @@ void main() {
     expect(work.verify(), isPass());
   });
 
+  test('each work keeps the options that the engine gave to begin', () async {
+    deps.products.next(MkReply.pass('Lamp'));
+    await app.send(MkRequest.get('/products/p1'));
+    expect(work.works.single.options, const WorkOptions(scope: WorkScope.request, readOnly: true));
+  });
+
   test('the request dependencies are the root dependencies', () async {
     deps.products.next(MkReply.pass('Lamp'));
     await app.send(MkRequest.get('/products/p1'));

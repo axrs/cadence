@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add WorkOptions and per-route work overrides
 - feature: add HandlerProbe and sendConcurrently
 - feature: add MkAuthenticator, MkClock and MkIds
 - feature: add strict mode to MkApp

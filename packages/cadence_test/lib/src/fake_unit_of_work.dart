@@ -97,13 +97,13 @@ final class FakeUnitOfWork<D> implements UnitOfWork<D, D> {
   void failNextCommit([IssueKind kind = const Unavailable()]) => _failCommit = kind;
 
   @override
-  Future<Checked<Work<D>>> begin(D root, {required String requestId}) async {
+  Future<Checked<Work<D>>> begin(D root, {required String requestId, WorkOptions options = const WorkOptions()}) async {
     if (_failBegin case final kind?) {
       _failBegin = null;
       log.add('begin failed');
       return Fail(Issues.single(kind));
     }
-    final work = FakeWork<D>._(this, works.length + 1, requestId, root);
+    final work = FakeWork<D>._(this, works.length + 1, requestId, root, options);
     works.add(work);
     log.add('begin#${work.number}');
     return Pass(work);
@@ -128,7 +128,7 @@ final class FakeUnitOfWork<D> implements UnitOfWork<D, D> {
 
 /// One work of a [FakeUnitOfWork].
 final class FakeWork<D> implements Work<D> {
-  FakeWork._(this._unit, this.number, this.id, this.dependencies);
+  FakeWork._(this._unit, this.number, this.id, this.dependencies, this.options);
 
   final FakeUnitOfWork<D> _unit;
 
@@ -140,6 +140,9 @@ final class FakeWork<D> implements Work<D> {
 
   @override
   final D dependencies;
+
+  /// The options that the engine gave to `begin`, for example `readOnly: true` for a `GET`.
+  final WorkOptions options;
 
   @override
   WorkState state = WorkState.open;

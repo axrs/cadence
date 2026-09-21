@@ -18,6 +18,9 @@ final class Root {
   bool failRollback = false;
   bool failCommit = false;
 
+  /// The options of each begin, in sequence.
+  final options = <WorkOptions>[];
+
   /// The dependencies that the request `ncapture` kept, for a later request.
   Deps? captured;
 
@@ -38,7 +41,8 @@ final class Deps {
 
 /// A unit of work in memory. It logs each begin, commit and rollback in the log of the [root].
 UnitOfWork<Root, Deps> memoryWork(Root root) => TransactionUnitOfWork<Root, Deps, MemoryTx>(
-  begin: (root) async {
+  begin: (root, options) async {
+    root.options.add(options);
     if (root.down) return Fail(Issues.single(const Unavailable()));
     final tx = MemoryTx(++root.count);
     root.log.add('begin#${tx.number}');
@@ -104,35 +108,43 @@ final class LogInterceptor implements Interceptor<Root> {
   }
 }
 
-App<Root, Deps> appWith(Root root, {List<String>? logs, CommitWhen? commitWhen, CommitWhen? routeCommitWhen}) =>
-    App.build<Root, Deps>(
-      routes: [
-        Route.of(
-          const Endpoint<String>(
-            name: 'GetNote',
-            method: HttpMethod.get,
-            path: '/notes/:id',
-            incoming: RequestContract<String>(name: 'IncomingGetNote', read: readId),
-            authentication: Authentication.none,
-            responses: {},
-          ),
-          NoteHandler.new,
-          commitWhen: routeCommitWhen,
-        ),
-      ],
-      root: root,
-      work: memoryWork(root),
-      commitWhen: commitWhen,
-      interceptors: const [LogInterceptor()],
-      observability: Observability(logs: LogPolicy.json(write: logs?.add ?? (_) {}, summary: false)),
-    ).valueOrNull!;
+App<Root, Deps> appWith(
+  Root root, {
+  List<String>? logs,
+  CommitWhen? commitWhen,
+  CommitWhen? routeCommitWhen,
+  WorkOptions workDefaults = const WorkOptions(),
+  WorkOptions? routeWork,
+}) => App.build<Root, Deps>(
+  routes: [
+    Route.of(
+      const Endpoint<String>(
+        name: 'GetNote',
+        method: HttpMethod.get,
+        path: '/notes/:id',
+        incoming: RequestContract<String>(name: 'IncomingGetNote', read: readId),
+        authentication: Authentication.none,
+        responses: {},
+      ),
+      NoteHandler.new,
+      commitWhen: routeCommitWhen,
+      work: routeWork,
+    ),
+  ],
+  root: root,
+  work: memoryWork(root),
+  workDefaults: workDefaults,
+  commitWhen: commitWhen,
+  interceptors: const [LogInterceptor()],
+  observability: Observability(logs: LogPolicy.json(write: logs?.add ?? (_) {}, summary: false)),
+).valueOrNull!;
 
-RawRequest get(String path, [String requestId = 'req_1']) => RawRequest(
+RawRequest get(String path, [String requestId = 'req_1', DateTime? deadline]) => RawRequest(
   method: HttpMethod.get,
   uri: Uri.parse(path),
   headers: const Headers.empty(),
   body: RequestBody.empty(),
-  meta: RequestMeta(requestId: requestId, source: 'test'),
+  meta: RequestMeta(requestId: requestId, source: 'test', deadline: deadline),
 );
 
 List<String> workSteps(DecisionTrace trace) => [
