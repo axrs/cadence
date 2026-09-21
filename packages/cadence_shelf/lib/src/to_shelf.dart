@@ -4,14 +4,25 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:shelf/shelf.dart' as shelf;
 
+import 'after_response_queue.dart';
 import 'from_shelf.dart';
 
 /// Makes a shelf handler that sends each request to [app].
 ///
-/// The handler changes the shelf request with [fromShelf], calls the app, and changes the response with
+/// The handler changes the shelf request with [fromShelf], calls `App.handle`, and changes the response with
 /// [toShelfResponse]. The app does not throw, thus the handler does not throw.
-shelf.Handler toShelf(App<Object?, Object?> app) =>
-    (request) async => toShelfResponse(await app.call(fromShelf(request)));
+///
+/// If the request has after-response work, for example `afterCommit` effects, the handler gives it to
+/// [afterResponse]. The work starts after the handler returned the shelf response. Give your own queue to wait for
+/// the work when the server stops. The default is a new queue for this handler.
+shelf.Handler toShelf(App<Object?, Object?> app, {AfterResponseQueue? afterResponse}) {
+  final queue = afterResponse ?? AfterResponseQueue();
+  return (request) async {
+    final handled = await app.handle(fromShelf(request));
+    if (handled.afterResponse case final work?) queue.schedule(work);
+    return toShelfResponse(handled.response);
+  };
+}
 
 /// Changes [response] into a shelf response.
 ///
