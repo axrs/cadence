@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add HandlerProbe and sendConcurrently
 - feature: add MkAuthenticator, MkClock and MkIds
 - feature: add strict mode to MkApp
 - feature: return after-response work from App.call

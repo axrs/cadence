@@ -3,6 +3,7 @@ library;
 
 export 'src/adapter_conformance.dart';
 export 'src/fake_unit_of_work.dart';
+export 'src/handler_probe.dart';
 export 'src/in_memory_adapter.dart';
 export 'src/issue_matchers.dart';
 export 'src/mk_app.dart';

@@ -124,6 +124,15 @@ final class MkApp<D> {
     return MkResponse.read(handled, codecs: app.codecs);
   }
 
+  /// Sends all [requests] at the same time, and gives the responses in the sequence of [requests].
+  ///
+  /// The requests get their ids in the sequence of [requests]. Their steps interleave at each `await`. Use this
+  /// method to test that two requests do not share a unit of work. If one request fails the test, the result
+  /// fails.
+  Future<List<MkResponse>> sendConcurrently(List<MkRequest> requests) => Future.wait([
+    for (final request in requests) send(request),
+  ]);
+
   static String _list(Issues issues) => [
     for (final issue in issues)
       [

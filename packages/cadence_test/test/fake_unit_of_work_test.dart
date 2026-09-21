@@ -75,6 +75,16 @@ void main() {
     expect(deps.products, allAnswersUsed);
   });
 
+  test('sendConcurrently interleaves the requests, and each request has its own work', () async {
+    deps.products.next(const MkReply.later(Duration(milliseconds: 5), Pass('Lamp')), count: 2);
+    final responses = await app.sendConcurrently([MkRequest.get('/products/p1'), MkRequest.get('/products/p2')]);
+    expect(responses, everyElement(hasStatus(204)));
+    expect(work.log.take(2), ['begin#1', 'begin#2']);
+    expect(work.log, unorderedEquals(['begin#1', 'begin#2', 'commit#1', 'commit#2']));
+    expect([for (final w in work.works) w.id], ['req_1', 'req_2']);
+    expect(work.verify(), isPass());
+  });
+
   test('the request dependencies are the root dependencies', () async {
     deps.products.next(MkReply.pass('Lamp'));
     await app.send(MkRequest.get('/products/p1'));
