@@ -75,7 +75,9 @@ final class App<R, D> {
   ///   it. The work begins after the interceptors and before the authentication. If you do not give it, the build
   ///   gives a warning. Give `UnitOfWork.none(reason:)` if the app has no unit of work on purpose.
   /// - [workDefaults]: the options of the work of each request. `Route.work` replaces each option for one route.
-  ///   The scope `WorkScope.attempt` is for jobs only, so the build fails if a route or [workDefaults] uses it.
+  ///   The scope `WorkScope.attempt` is for jobs only, so the build fails if a route or [workDefaults] uses it. A
+  ///   route with the scope `WorkScope.none` gets its dependencies from the `unbound` function of [work], or else
+  ///   from [unbound] or [root]. If there is no such function, or the endpoint declares idempotency, the build fails.
   /// - [commitWhen]: decides, in the settle step, if the work of a request commits. A route can replace it. The
   ///   default is `Commit.statusBelow(400)`.
   /// - [unbound]: makes the dependencies of a request from [root], if the app has no [work]. If you do not give it,
@@ -143,11 +145,30 @@ final class App<R, D> {
       );
     }
     if (workDefaults.scope == WorkScope.attempt) {
-      startup.setting('workDefaults', NotOneOf([WorkScope.request.name]), _attemptOnRoute);
+      startup.setting('workDefaults', const NotOneOf(_routeScopes), _attemptOnRoute);
     }
+    final hasWork = work != null && work is! NoUnitOfWork;
     for (final route in routes) {
+      final name = route.endpoint.name;
       if (route.work?.scope == WorkScope.attempt) {
-        startup.route(route.endpoint.name, NotOneOf([WorkScope.request.name]), _attemptOnRoute);
+        startup.route(name, const NotOneOf(_routeScopes), _attemptOnRoute);
+      }
+      if (hasWork && _scopeOf(route, workDefaults) == WorkScope.none) {
+        if (work.unbound == null && dependencies == null) {
+          startup.route(
+            name,
+            const Required(),
+            'the route has the scope none, but the unit of work has no unbound function, and the root is a '
+            '${root.runtimeType}, not a $D. Give the work an unbound function',
+          );
+        }
+        if (route.endpoint.idempotency.mode case IdempotencyMode.required || IdempotencyMode.optional) {
+          startup.route(
+            name,
+            const Inconsistent(['work.scope', 'idempotency'], 'idempotency_needs_work'),
+            'the route declares idempotency, which needs a unit of work, but its scope is none',
+          );
+        }
       }
       if (route.endpoint.authentication == Authentication.required &&
           (route.authenticator ?? appAuthenticator) is NoAuthenticator) {
@@ -210,7 +231,18 @@ final class App<R, D> {
   /// The options of the work of each request. `Route.work` replaces each option for one route.
   final WorkOptions workDefaults;
 
-  static const _attemptOnRoute = 'the scope attempt is for jobs only. Give a route the scope request';
+  static const _attemptOnRoute = 'the scope attempt is for jobs only. Give a route the scope request or none';
+
+  /// The scopes that a route can have.
+  static const _routeScopes = ['request', 'none'];
+
+  /// The scope of the work of [route]: the scope of the route, of the [defaults], or [WorkScope.request].
+  static WorkScope _scopeOf(Route<Object?, Object?> route, WorkOptions defaults) =>
+      (route.work ?? const WorkOptions()).over(defaults).scope ?? WorkScope.request;
+
+  /// Whether [route] runs with no work, although the app has a unit of work.
+  bool _noWork(Route<Object?, D> route) =>
+      work != null && work is! NoUnitOfWork && _scopeOf(route, workDefaults) == WorkScope.none;
 
   /// The authenticator of the app. A route can replace it with `Route.authenticator`.
   final Authenticator<D> authenticator;
@@ -249,7 +281,7 @@ final class App<R, D> {
   /// Gives the listing of the routes and the startup warnings. Write it to the start log, so a person can see what
   /// the app has.
   RouteListing describe() => RouteListing([
-    for (final route in _table.routes) RouteEntry.of(route.endpoint),
+    for (final route in _table.routes) RouteEntry.of(route.endpoint, noWork: _noWork(route)),
   ], warnings: warnings);
 
   /// Gives the response for [request]. This method does not throw. It is [handle] without the trace.
@@ -506,19 +538,24 @@ final class App<R, D> {
   ///
   /// If the app has a [work], the dependencies of the request are bound to a new work. If the work does not begin,
   /// the response is `503`. When the response is made, the settle step commits the work or rolls it back. If the
-  /// app has no [work], the dependencies come from the `unbound` function.
+  /// app has no [work], the dependencies come from the `unbound` function. A route with the scope `WorkScope.none`
+  /// gets no work, and its dependencies come from the `unbound` function of [work].
   Future<Handled> _process(Exchange<R> exchange, Route<Object?, D> route, AcceptHeader accept) async {
     final unit = work;
     if (unit is NoUnitOfWork<R, D>) exchange.trace.note('work.none', unit.reason);
     final request = exchange.request;
     final trace = exchange.trace;
-    if (unit == null || unit is NoUnitOfWork) {
+    final noWork = _noWork(route);
+    if (noWork) trace.note('work.scope', WorkScope.none.name);
+    if (unit == null || unit is NoUnitOfWork || noWork) {
+      // `App.build` makes sure that the function exists for each request that comes here.
+      final unbound = noWork ? (unit!.unbound ?? _unbound)! : _unbound!;
       RequestContext? context;
       final handled = await _processWith(
         exchange,
         route,
         accept,
-        _unbound!(exchange.root),
+        unbound(exchange.root),
         opened: (ctx) => context = ctx,
       );
       final records = context?.effects.records ?? const <RecordedEffect>[];

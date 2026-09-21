@@ -14,10 +14,13 @@ final class RouteEntry {
     this.scopes = const {},
     this.idempotency = IdempotencyMode.none,
     this.idempotencyReason,
+    this.noWork = false,
   });
 
   /// Makes the entry from the declaration of [endpoint].
-  factory RouteEntry.of(Endpoint<Object?> endpoint) => RouteEntry(
+  ///
+  /// If [noWork] is `true`, the route has the scope `WorkScope.none`.
+  factory RouteEntry.of(Endpoint<Object?> endpoint, {bool noWork = false}) => RouteEntry(
     method: endpoint.method,
     path: endpoint.routeKey.substring(endpoint.method.value.length + 1),
     endpoint: endpoint.name,
@@ -25,6 +28,7 @@ final class RouteEntry {
     scopes: endpoint.access.scopes,
     idempotency: endpoint.idempotency.mode,
     idempotencyReason: endpoint.idempotency.reason,
+    noWork: noWork,
   );
 
   /// The method of the route.
@@ -48,6 +52,9 @@ final class RouteEntry {
   /// The reason for `IdempotencyMode.notApplicable`, or `null`.
   final String? idempotencyReason;
 
+  /// Whether the route runs with no unit of work (`WorkScope.none`).
+  final bool noWork;
+
   /// Whether an anonymous caller can call the route.
   bool get anonymous => authentication != Authentication.required;
 
@@ -60,6 +67,7 @@ final class RouteEntry {
     'scopes': [...scopes],
     'idempotency': idempotency.name,
     'idempotencyReason': ?idempotencyReason,
+    if (noWork) 'work': 'none',
   };
 
   /// The cells of the entry in the table of [RouteListing.toString].
@@ -113,7 +121,14 @@ final class RouteListing {
     ],
   };
 
-  /// The listing as text: a table of the routes, then the anonymous routes, then the warnings.
+  /// The routes that run with no unit of work. The start log shows them in a separate list.
+  List<RouteEntry> get noWork => [
+    for (final route in routes)
+      if (route.noWork) route,
+  ];
+
+  /// The listing as text: a table of the routes, then the anonymous routes, the routes with no work, and the
+  /// warnings.
   @override
   String toString() {
     final rows = [
@@ -136,6 +151,13 @@ final class RouteListing {
         ..add('')
         ..add('Anonymous routes:')
         ..addAll([for (final route in open) '  ${route.method.value} ${route.path} (${route.authentication.name})']);
+    }
+    final unbound = noWork;
+    if (unbound.isNotEmpty) {
+      lines
+        ..add('')
+        ..add('Routes with no unit of work:')
+        ..addAll([for (final route in unbound) '  ${route.method.value} ${route.path} (work: none)']);
     }
     if (warnings.isNotEmpty) {
       lines

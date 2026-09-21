@@ -9,6 +9,13 @@ enum WorkScope {
   /// the default.
   request,
 
+  /// No work. The engine does not begin, commit or roll back a work for the request.
+  ///
+  /// The route factory gets the dependencies from the `unbound` function of the unit of work. Their stores can
+  /// open their own transactions, for example for a long export. The commit policy still decides if the recorded
+  /// effects go out.
+  none,
+
   /// One work for each attempt of a job. Only jobs use this scope. `App.build` refuses it on a route.
   attempt,
 }
