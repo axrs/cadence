@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: serve the shop locally from bin/server.dart
 - feature: enforce the request timeout
 - feature: hide internal problem detail in production
 - feature: add field deprecation metadata
