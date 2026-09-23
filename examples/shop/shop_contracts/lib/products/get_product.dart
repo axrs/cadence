@@ -66,7 +66,8 @@ final class IncomingGetProduct {
 /// `GET /products/:productId`: gets one published product.
 ///
 /// The declaration gives the documented issues: `400` for validation, `406`, `500`, `503` and `504`. The handler
-/// adds `404`. A later change adds the `ETag` and `Last-Modified` headers and the `304` response.
+/// adds `404` for a missing product or a draft, and `410` for a discontinued product. A later change adds the `ETag` and
+/// `Last-Modified` headers and the `304` response.
 const getProduct = Endpoint<IncomingGetProduct>.get(
   '/products/:productId',
   name: 'GetProduct',
@@ -74,5 +75,5 @@ const getProduct = Endpoint<IncomingGetProduct>.get(
   authentication: Authentication.none,
   description: 'Fetch one published product.',
   responses: {200: ResponseSpec.of(OutgoingProduct.contract)},
-  issues: {NotFound.info},
+  issues: {NotFound.info, Gone.info},
 );

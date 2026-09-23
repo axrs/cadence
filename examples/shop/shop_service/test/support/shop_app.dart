@@ -1,3 +1,30 @@
-// The test fixture of the shop service.
-//
-// Add the `shopApp` function here when `MkApp` exists in cadence_test.
+/// The test fixture of the shop service.
+library;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_test/cadence_test.dart';
+import 'package:shop_service/shop_service.dart';
+
+/// Makes an `MkApp` of the shop service, with all parts connected.
+///
+/// Each test starts with one call, for example `shopApp(dependencies: ShopDeps.fake(products: store))`.
+///
+/// - [routes]: the default is all routes. Give fewer routes to test one route alone.
+/// - [dependencies]: the default is `ShopDeps.fake()`, with an empty store in memory for each store.
+/// - [work]: the default is a new `FakeUnitOfWork`. Give one to examine its log or to cause a failure.
+/// - [authenticator]: the default is an anonymous caller.
+MkApp<ShopDeps> shopApp({
+  List<Route<Object?, ShopDeps>> routes = shopRoutes,
+  ShopDeps? dependencies,
+  FakeUnitOfWork<ShopDeps>? work,
+  Authenticator<ShopDeps>? authenticator,
+  Observability? observability,
+  CodecRegistry? codecs,
+}) => MkApp(
+  routes: routes,
+  dependencies: dependencies ?? ShopDeps.fake(),
+  work: work ?? FakeUnitOfWork<ShopDeps>(),
+  authenticator: authenticator ?? MkAuthenticator<ShopDeps>.anonymous(),
+  observability: observability,
+  codecs: codecs,
+);

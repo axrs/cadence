@@ -1,0 +1,10 @@
+/// The routes of the shop service.
+library;
+
+import 'package:cadence/cadence.dart';
+
+import 'products/get_product_handler.dart';
+import 'shop_deps.dart';
+
+/// All routes of the shop service, in the sequence of the startup listing.
+const shopRoutes = <Route<Object?, ShopDeps>>[GetProductHandler.route];
