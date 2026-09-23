@@ -353,6 +353,9 @@ final class App<R, D> {
   /// Each response gets the post steps, also a problem:
   ///
   /// - The header `X-Request-Id` is the id of the request. It replaces an `X-Request-Id` of the handler.
+  /// - The security headers of `SecurityPolicy.headers` replace the same headers of the handler. The engine removes
+  ///   `Server` and `X-Powered-By`. A response to an HTTPS request gets `Strict-Transport-Security`.
+  /// - The response to an authenticated caller gets `Cache-Control: no-store`, so a shared cache does not keep it.
   /// - The response to `HEAD` has no body. It keeps the headers, the `Content-Type` and the `Content-Encoding`.
   Future<Handled> handle(RawRequest received) {
     final request = _withRequestId(received);
@@ -406,15 +409,29 @@ final class App<R, D> {
     }
   }
 
-  /// The post steps for each response: the header `X-Request-Id`, and no body for `HEAD`.
-  static Handled _post(RawRequest request, Handled handled) {
+  /// The post steps for each response: the header `X-Request-Id`, the security headers, `no-store` for an
+  /// authenticated caller, and no body for `HEAD`.
+  Handled _post(RawRequest request, Handled handled) {
     final response = handled.response;
     final body = response.body;
     final strip = request.method == HttpMethod.head && (body.stream != null || (body.bytes?.isNotEmpty ?? false));
+    final secure = security.headers;
+    var headers = response.headers.set('x-request-id', request.meta.requestId);
+    for (final name in SecureHeaders.removed) {
+      headers = headers.reset(name);
+    }
+    for (final MapEntry(key: name, :value) in SecureHeaders.values.entries) {
+      headers = headers.set(name, value);
+    }
+    if (secure.hstsFor(request.uri)) headers = headers.set('Strict-Transport-Security', secure.hstsValue);
+    // The note `auth.subject` tells that the engine accepted the identity of the caller.
+    if (handled.trace.steps.any((step) => step is NoteRecorded && step.key == 'auth.subject')) {
+      headers = headers.set('Cache-Control', 'no-store');
+    }
     return Handled(
       RawResponse(
         status: response.status,
-        headers: response.headers.set('x-request-id', request.meta.requestId),
+        headers: headers,
         body: strip
             ? EncodedBody.bytes(const [], contentType: body.contentType, contentEncoding: body.contentEncoding)
             : body,

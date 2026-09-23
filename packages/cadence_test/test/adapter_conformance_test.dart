@@ -68,6 +68,7 @@ void main() {
         'x-echo-query': ['tag=a&tag=b'],
         'x-echo-x-repeat': ['one', 'two'],
         'x-request-id': ['req_test'],
+        for (final MapEntry(:key, :value) in SecureHeaders.values.entries) key.toLowerCase(): [value],
       });
       expect((response['contentType'], utf8.decode(response['body']! as List<int>)), ('text/plain', 'hello'));
     });

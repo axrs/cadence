@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add secure headers and no-store for authenticated responses
 - feature: add SecurityPolicy with strict and relaxed presets
 - feature: rerun whole requests on retryable commit failures
 - feature: add WorkOptions and per-route work overrides
