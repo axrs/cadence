@@ -3,6 +3,7 @@ library;
 
 import 'data.dart';
 import 'issue.dart';
+import 'issue_kind.dart';
 import 'issue_messages.dart';
 import 'issue_path.dart';
 import 'issues.dart';
@@ -23,6 +24,9 @@ abstract final class Problem {
   /// `cadence.internal` issue. The [status] is `issues.status` if you do not give it. The [messages] give the
   /// message of each issue, and the [title] if you do not give it.
   ///
+  /// If [showInternal] is `true`, the `cadence.internal` issue has all [issues] as its `causes`. Use it only
+  /// for local development. The causes show the internal detail of the server.
+  ///
   /// The problem is for the client, so the received values are bounded. See [issueToData] with `forClient`.
   static Map<String, Object?> toData(
     Issues issues, {
@@ -31,14 +35,17 @@ abstract final class Problem {
     String? title,
     String type = 'about:blank',
     IssueMessages messages = const EnglishIssueMessages(),
+    bool showInternal = false,
   }) {
     final resolved = status ?? issues.status;
+    final public = issues.public;
+    final shown = showInternal && !identical(public, issues) ? [Issue(const Internal(), causes: issues)] : public;
     return {
       'type': type,
       'title': title ?? messages.title(resolved),
       'status': resolved,
       'requestId': ?requestId,
-      'issues': [for (final issue in issues.public) issueToData(issue, messages: messages, forClient: true)],
+      'issues': [for (final issue in shown) issueToData(issue, messages: messages, forClient: true)],
     };
   }
 

@@ -36,23 +36,25 @@ final class NoText implements Exception {
   String toString() => throw StateError('no text');
 }
 
-App<Object?, Object?> app(List<String> lines) => App.build<Object?, Object?>(
-  routes: [
-    Route.of(
-      const Endpoint<String>(
-        name: 'Break',
-        method: HttpMethod.get,
-        path: '/break/:mode',
-        incoming: RequestContract<String>(name: 'IncomingBreak', read: readMode),
-        authentication: Authentication.none,
-        responses: {},
-      ),
-      (deps) => BrokenHandler(),
-    ),
-  ],
-  root: null,
-  observability: Observability(logs: LogPolicy.json(write: lines.add, summary: false)),
-).valueOrNull!;
+App<Object?, Object?> app(List<String> lines, {SecurityPolicy security = const SecurityPolicy.strict()}) =>
+    App.build<Object?, Object?>(
+      routes: [
+        Route.of(
+          const Endpoint<String>(
+            name: 'Break',
+            method: HttpMethod.get,
+            path: '/break/:mode',
+            incoming: RequestContract<String>(name: 'IncomingBreak', read: readMode),
+            authentication: Authentication.none,
+            responses: {},
+          ),
+          (deps) => BrokenHandler(),
+        ),
+      ],
+      root: null,
+      security: security,
+      observability: Observability(logs: LogPolicy.json(write: lines.add, summary: false)),
+    ).valueOrNull!;
 
 RawRequest get(String path) => RawRequest(
   method: HttpMethod.get,
@@ -78,6 +80,33 @@ void main() {
     expect(codesOf(handled.response), ['cadence.internal']);
     expect(utf8.decode(handled.response.body.bytes!), isNot(contains('store is down')));
     expect(handled.trace.terminalNode, Node.safetyNet);
+  });
+
+  test('a strict app in production shows no causes, also when the environment is not given', () async {
+    for (final security in const [
+      SecurityPolicy.strict(),
+      SecurityPolicy.strict(environment: Environment.production),
+    ]) {
+      final handled = await app(lines, security: security).handle(get('/break/throws'));
+      final issue = (decode(utf8.decode(handled.response.body.bytes!))['issues']! as List).single as Map;
+      expect(issue.keys, isNot(contains('causes')));
+    }
+  });
+
+  test('ProblemExposure.internal shows the internal issues as causes, but not the message of the error', () async {
+    const security = SecurityPolicy.strict(problems: ProblemExposure.internal, environment: Environment.local);
+    final handled = await app(lines, security: security).handle(get('/break/throws'));
+    final issue = (decode(utf8.decode(handled.response.body.bytes!))['issues']! as List).single as Map;
+    expect(issue['code'], 'cadence.internal');
+    expect([for (final cause in issue['causes']! as List) (cause as Map)['code']], ['cadence.unexpected']);
+    expect(utf8.decode(handled.response.body.bytes!), isNot(contains('store is down')));
+  });
+
+  test('the relaxed preset shows the causes', () async {
+    const security = SecurityPolicy.relaxed(environment: Environment.local);
+    final handled = await app(lines, security: security).handle(get('/break/throws'));
+    final issue = (decode(utf8.decode(handled.response.body.bytes!))['issues']! as List).single as Map;
+    expect(issue['causes'], hasLength(1));
   });
 
   test('the trace has a SafetyNet step with the type and the hash of the stack, but not the message', () async {

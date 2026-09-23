@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: hide internal problem detail in production
 - feature: add field deprecation metadata
 - feature: add MkRequest builders
 - feature: check outgoing data against the response contract

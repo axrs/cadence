@@ -225,6 +225,7 @@ final class App<R, D> {
           strictAccept: system.strictAccept,
           outgoing: outgoing,
           messages: messages,
+          problems: security.problems,
         ),
         observability,
         List.unmodifiable(interceptors),

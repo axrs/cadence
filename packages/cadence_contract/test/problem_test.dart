@@ -58,6 +58,28 @@ void main() {
       expectGolden(Problem.toData(issues, requestId: 'req_3'), 'problem_500');
     });
 
+    test('showInternal puts every issue into the causes of cadence.internal', () {
+      final issues = Issues.of(Issue(Unexpected(StateError('db password is hunter2'))), [
+        Issue(const Required(), at: IssuePath.body / 'name'),
+      ]);
+      final shown = Problem.toData(issues, requestId: 'req_3', showInternal: true);
+      final issue = (shown['issues']! as List).single as Map;
+      expect(issue['code'], 'cadence.internal');
+      expect(
+        [for (final cause in issue['causes']! as List) (cause as Map)['code']],
+        [
+          'cadence.unexpected',
+          'cadence.required',
+        ],
+      );
+      expect(jsonEncode(shown), isNot(contains('hunter2')));
+    });
+
+    test('showInternal does not change a problem with no internal issue', () {
+      final issues = Issues.single(const Required(), at: IssuePath.body / 'name');
+      expect(Problem.toData(issues, showInternal: true), Problem.toData(issues));
+    });
+
     test('a union with causes, a warning and every kind of hint', () {
       final issues = Issues.of(
         Issue(

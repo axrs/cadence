@@ -3,6 +3,7 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../app/security_policy.dart';
 import '../codec/codec_registry.dart';
 import '../http/accept_header.dart';
 import '../http/encoded_body.dart';
@@ -51,12 +52,14 @@ final class ReplyEncoder {
   ///
   /// If [strictAccept] is `true`, a `Contracted` payload that no codec can give for `Accept` is a
   /// `NotAcceptable` (406). The [outgoing] policy tells what to do with a payload that does not agree with its
-  /// contract. The [messages] give the messages and the titles of the problems.
+  /// contract. The [messages] give the messages and the titles of the problems. The [problems] tell how much
+  /// internal detail a problem shows.
   const ReplyEncoder(
     this.codecs, {
     this.strictAccept = false,
     this.outgoing = OutgoingPolicy.fail,
     this.messages = const EnglishIssueMessages(),
+    this.problems = ProblemExposure.public,
   });
 
   /// The codecs of the app.
@@ -71,6 +74,9 @@ final class ReplyEncoder {
 
   /// The messages and the titles of the problems.
   final IssueMessages messages;
+
+  /// How much detail a problem shows about an internal issue. The default is [ProblemExposure.public].
+  final ProblemExposure problems;
 
   /// Changes [reply] into a response for a request with the header [accept].
   ///
@@ -135,7 +141,13 @@ final class ReplyEncoder {
 
   EncodedReply _problem(Issues issues, int? status, AcceptHeader accept, String? requestId) {
     final resolved = status ?? issues.status;
-    final data = Problem.toData(issues, status: resolved, requestId: requestId, messages: messages);
+    final data = Problem.toData(
+      issues,
+      status: resolved,
+      requestId: requestId,
+      messages: messages,
+      showInternal: problems == ProblemExposure.internal,
+    );
     final negotiation = codecs.negotiate(accept, problem: true).valueOrNull!;
     final headers = const Headers.empty().add('vary', 'Accept');
     return switch (negotiation.codec.encode(data)) {
