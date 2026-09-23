@@ -2,3 +2,9 @@
 ///
 /// Do not import `shop_service` here.
 library;
+
+export 'products/get_product.dart';
+export 'products/outgoing_money.dart';
+export 'products/outgoing_product.dart';
+export 'rules/money_rules.dart';
+export 'rules/product_rules.dart';

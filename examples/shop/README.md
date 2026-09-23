@@ -7,4 +7,4 @@ An example service that uses cadence. It shows the layout of a cadence app:
 
 `shop_contracts` must not import `shop_service`. The import check (`dart run tool/check_imports.dart`) makes sure of this.
 
-Status: **pre-release**. The example has no endpoints yet.
+Status: **pre-release**. `shop_contracts` has the contracts of `GetProduct`. The service has no handlers yet.
