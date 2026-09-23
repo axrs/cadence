@@ -9,6 +9,17 @@ import 'mk_request.dart';
 import 'mk_response.dart';
 import 'strict_check.dart';
 
+/// When `MkApp.send` runs the after-response work of a request, for example the `afterCommit` effects.
+enum AfterResponseMode {
+  /// `send` runs the work before it returns. A test can check the work at once. This is the default.
+  beforeSendReturns,
+
+  /// `send` returns the response first, and keeps the work. The work runs when the test calls `MkApp.settle`.
+  ///
+  /// Use this mode to test the state between the response and the work, as a client sees it.
+  deferred,
+}
+
 /// An app for a test. It makes the app with `App.build`, and sends each [MkRequest] through the full engine.
 ///
 /// ```dart
@@ -49,6 +60,7 @@ final class MkApp<D> {
     IssueMessages messages = const EnglishIssueMessages(),
     Observability? observability,
     List<Interceptor<D>> interceptors = const [],
+    AfterResponseMode afterResponse = AfterResponseMode.beforeSendReturns,
     bool strict = true,
   }) {
     final logs = <String>[];
@@ -68,12 +80,12 @@ final class MkApp<D> {
       interceptors: interceptors,
     );
     return switch (built) {
-      Pass(:final value) => MkApp._(value, logs, strict: strict),
+      Pass(:final value) => MkApp._(value, logs, strict: strict, afterResponse: afterResponse),
       Fail(:final issues) => fail('App.build failed with ${issues.length} issue(s):\n${_list(issues)}'),
     };
   }
 
-  MkApp._(this.app, this.logs, {required this.strict});
+  MkApp._(this.app, this.logs, {required this.strict, required this.afterResponse});
 
   /// The app that `App.build` made.
   final App<D, D> app;
@@ -83,6 +95,12 @@ final class MkApp<D> {
 
   /// Whether the checks of strict mode apply to each request.
   final bool strict;
+
+  /// When `send` runs the after-response work of a request.
+  final AfterResponseMode afterResponse;
+
+  /// The after-response work that `send` kept in [AfterResponseMode.deferred], in the sequence of the requests.
+  final _pending = <Future<void> Function()>[];
 
   var _count = 0;
 
@@ -98,14 +116,21 @@ final class MkApp<D> {
   /// the test fails.
   ///
   /// The after-response work of the request, for example the `afterCommit` effects, is done before this method
-  /// returns. Thus a test can check the work at once.
+  /// returns. Thus a test can check the work at once. In [AfterResponseMode.deferred], the work waits for [settle].
   Future<MkResponse> send(MkRequest request) async {
     final raw = switch (request.toRaw(codecs: app.codecs, requestId: 'req_${++_count}')) {
       Pass(:final value) => value,
       Fail(:final issues) => fail('$request does not encode:\n${_list(issues)}'),
     };
     final handled = await app.handle(raw);
-    await handled.afterResponse?.call();
+    if (handled.afterResponse case final work?) {
+      switch (afterResponse) {
+        case AfterResponseMode.beforeSendReturns:
+          await work();
+        case AfterResponseMode.deferred:
+          _pending.add(work);
+      }
+    }
     if (strict) {
       final problems = strictProblems(handled, app.routes);
       if (problems.isNotEmpty) {
@@ -127,6 +152,18 @@ final class MkApp<D> {
   Future<List<MkResponse>> sendConcurrently(List<MkRequest> requests) => Future.wait([
     for (final request in requests) send(request),
   ]);
+
+  /// The number of requests whose after-response work waits for [settle].
+  int get pending => _pending.length;
+
+  /// Runs the after-response work that `send` kept, one request at a time, in the sequence of the requests.
+  ///
+  /// In [AfterResponseMode.beforeSendReturns], there is no kept work, and this method does nothing.
+  Future<void> settle() async {
+    while (_pending.isNotEmpty) {
+      await _pending.removeAt(0)();
+    }
+  }
 
   static String _list(Issues issues) => [
     for (final issue in issues)

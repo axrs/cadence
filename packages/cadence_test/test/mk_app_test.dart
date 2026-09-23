@@ -63,6 +63,40 @@ void main() {
     expect(log, ['handle home', 'purge home']);
   });
 
+  test('in the deferred mode, send returns first, and settle runs the work in the sequence of the requests', () async {
+    final log = <String>[];
+    final app = MkApp<List<String>>(
+      routes: [purgeRoute],
+      dependencies: log,
+      work: const UnitOfWork.none(reason: 'a test of the effects'),
+      effects: purgeEffects,
+      afterResponse: AfterResponseMode.deferred,
+    );
+    expect(await app.send(MkRequest.get('/purge/home')), hasStatus(204));
+    expect(await app.send(MkRequest.get('/purge/about')), hasStatus(204));
+    expect(log, ['handle home', 'handle about']);
+    expect(app.pending, 2);
+    await app.settle();
+    expect(log, ['handle home', 'handle about', 'purge home', 'purge about']);
+    expect(app.pending, 0);
+    await app.settle();
+    expect(log, hasLength(4));
+  });
+
+  test('in the default mode, no work waits, and settle does nothing', () async {
+    final log = <String>[];
+    final app = MkApp<List<String>>(
+      routes: [purgeRoute],
+      dependencies: log,
+      work: const UnitOfWork.none(reason: 'a test of the effects'),
+      effects: purgeEffects,
+    );
+    await app.send(MkRequest.get('/purge/home'));
+    expect((app.afterResponse, app.pending), (AfterResponseMode.beforeSendReturns, 0));
+    await app.settle();
+    expect(log, ['handle home', 'purge home']);
+  });
+
   test('each request gets the next request id', () async {
     final app = MkApp<Object?>(routes: [productRoute], dependencies: null);
     final ids = [for (var i = 0; i < 3; i++) (await app.send(MkRequest.get('/products/prd_1'))).trace.requestId];

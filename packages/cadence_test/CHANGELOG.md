@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add AfterResponseMode to MkApp
 - feature: enforce the request timeout
 - feature: enforce request limits from SecurityPolicy
 - feature: add secure headers and no-store for authenticated responses
