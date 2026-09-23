@@ -13,6 +13,8 @@ import 'package:shop_service/shop_service.dart';
 /// - [dependencies]: the default is `ShopDeps.fake()`, with an empty store in memory for each store.
 /// - [work]: the default is a new `FakeUnitOfWork`. Give one to examine its log or to cause a failure.
 /// - [authenticator]: the default is an anonymous caller.
+/// - [strict]: the default is `true`. Give `false` only to test a response that the app must not give, for
+///   example a `500`.
 MkApp<ShopDeps> shopApp({
   List<Route<Object?, ShopDeps>> routes = shopRoutes,
   ShopDeps? dependencies,
@@ -20,6 +22,7 @@ MkApp<ShopDeps> shopApp({
   Authenticator<ShopDeps>? authenticator,
   Observability? observability,
   CodecRegistry? codecs,
+  bool strict = true,
 }) => MkApp(
   routes: routes,
   dependencies: dependencies ?? ShopDeps.fake(),
@@ -27,4 +30,5 @@ MkApp<ShopDeps> shopApp({
   authenticator: authenticator ?? MkAuthenticator<ShopDeps>.anonymous(),
   observability: observability,
   codecs: codecs,
+  strict: strict,
 );
