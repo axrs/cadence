@@ -14,8 +14,8 @@ typedef AvailabilityCheck = Checked<void> Function();
 /// The checks occur in this sequence, before the engine finds the route:
 ///
 /// 1. [isServiceAvailable]: if it gives `Fail`, the response is `503`.
-/// 2. [maxUriLength]: if the path and the query are longer, the response is `414`.
-/// 3. [maxHeaderBytes]: if the headers are larger, the response is `431`.
+/// 2. The URI length of `SecurityPolicy.limits`: if the path and the query are longer, the response is `414`.
+/// 3. The header size of `SecurityPolicy.limits`: if the headers are larger, the response is `431`.
 /// 4. [knownMethods]: if the method is not in the set, the response is `501`.
 ///
 /// Then the engine finds the routes of the path. `OPTIONS` gives `204` with `Allow`. If [allowTrace] is `false`,
@@ -24,14 +24,11 @@ typedef AvailabilityCheck = Checked<void> Function();
 /// After the gates of the handler, the ACCEPT phase compares `Accept` with the codecs. If no codec agrees and
 /// [strictAccept] is `true`, the response is `406`.
 final class SystemPolicy {
-  /// Makes the policy. The defaults come from the request limits of cadence.
+  /// Makes the policy. The limits of a request are in `SecurityPolicy.limits`.
   const SystemPolicy({
     this.isServiceAvailable,
-    this.maxUriLength = 8 * 1024,
-    this.maxHeaderBytes = 16 * 1024,
     this.knownMethods = standardMethods,
     this.allowTrace = false,
-    this.maxBodyBytes = 1024 * 1024,
     this.strictAccept = false,
     this.trustRequestIdHeader = false,
   });
@@ -55,18 +52,8 @@ final class SystemPolicy {
   /// Tells if the service is available, or `null` if the service is always available.
   final AvailabilityCheck? isServiceAvailable;
 
-  /// The maximum length of the path and the query, in characters of their encoded form.
-  final int maxUriLength;
-
-  /// The maximum size of all headers, in bytes. `Headers.byteLength` gives the size.
-  final int maxHeaderBytes;
-
   /// The methods that the server knows. A different method gives `501`.
   final Set<HttpMethod> knownMethods;
-
-  /// The maximum size of a request body, in bytes, for an endpoint with no `Endpoint.maxBodyBytes`. A larger body
-  /// gives `413`. The default is 1 MB.
-  final int maxBodyBytes;
 
   /// Whether a route can answer `TRACE`. If it is `false`, `TRACE` gives `405`, because `TRACE` can show the
   /// headers of a request to a script.

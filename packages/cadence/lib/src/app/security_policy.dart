@@ -68,6 +68,58 @@ final class SecureHeaders {
   String toString() => 'SecureHeaders.api(hsts: $hsts)';
 }
 
+/// The limits of a request. The engine refuses a request that is larger, before the handler runs.
+///
+/// The limits stop a small request that makes a large amount of work. Each limit has its status:
+///
+/// | Limit | Status |
+/// |---|---|
+/// | [uriLength] | `414` |
+/// | [headerBytes] | `431` |
+/// | [bodyBytes] | `413`. `Endpoint.maxBodyBytes` replaces it for one endpoint. |
+/// | [queryParameters], [depth], [keysPerObject], [itemsPerList] | `400` |
+/// | [issues] | The parse stops, and adds `cadence.too_many_issues`. |
+final class RequestLimits {
+  /// Makes the limits. Each limit has a default.
+  const RequestLimits.standard({
+    this.uriLength = 8 * 1024,
+    this.headerBytes = 16 * 1024,
+    this.bodyBytes = 1024 * 1024,
+    this.queryParameters = 100,
+    this.depth = 32,
+    this.keysPerObject = 256,
+    this.itemsPerList = 10000,
+    this.issues = 100,
+  });
+
+  /// The maximum length of the path and the query, in characters of their encoded form.
+  final int uriLength;
+
+  /// The maximum size of all headers, in bytes. `Headers.byteLength` gives the size.
+  final int headerBytes;
+
+  /// The maximum size of a request body, in bytes, for an endpoint with no `Endpoint.maxBodyBytes`.
+  final int bodyBytes;
+
+  /// The maximum number of query parameters. Each value of a repeated parameter counts.
+  final int queryParameters;
+
+  /// The maximum depth of the decoded Data of a body. A value in an object or a list is one level deeper.
+  final int depth;
+
+  /// The maximum number of keys in an object or a map.
+  final int keysPerObject;
+
+  /// The maximum number of items in a list.
+  final int itemsPerList;
+
+  /// The maximum number of issues. After this number, the parse stops.
+  final int issues;
+
+  @override
+  String toString() => 'RequestLimits(uri: $uriLength, headers: $headerBytes, body: $bodyBytes)';
+}
+
 /// How much detail a problem shows about an internal issue.
 enum ProblemExposure {
   /// A problem shows `cadence.internal` and the request id only. The causes stay in the trace and the logs.
@@ -92,6 +144,7 @@ final class SecurityPolicy {
   /// The safe settings. This is the default of `App.build`.
   const SecurityPolicy.strict({
     this.headers = const SecureHeaders.api(),
+    this.limits = const RequestLimits.standard(),
     this.problems = ProblemExposure.public,
     this.environment = Environment.fromRuntime,
   }) : relaxed = false;
@@ -104,13 +157,17 @@ final class SecurityPolicy {
   /// adapter does not tell the environment.
   const SecurityPolicy.relaxed({this.environment = Environment.fromRuntime})
     : headers = const SecureHeaders.api(hsts: false),
+      limits = const RequestLimits.standard(),
       problems = ProblemExposure.internal,
       relaxed = true;
 
-  const SecurityPolicy._(this.headers, this.problems, this.environment, this.relaxed);
+  const SecurityPolicy._(this.headers, this.limits, this.problems, this.environment, this.relaxed);
 
   /// The security headers of each response.
   final SecureHeaders headers;
+
+  /// The limits of each request.
+  final RequestLimits limits;
 
   /// How much detail a problem shows about an internal issue.
   final ProblemExposure problems;
@@ -122,8 +179,18 @@ final class SecurityPolicy {
   final bool relaxed;
 
   /// Returns a copy of these settings with each value that is not `null`.
-  SecurityPolicy copyWith({SecureHeaders? headers, ProblemExposure? problems, Environment? environment}) =>
-      SecurityPolicy._(headers ?? this.headers, problems ?? this.problems, environment ?? this.environment, relaxed);
+  SecurityPolicy copyWith({
+    SecureHeaders? headers,
+    RequestLimits? limits,
+    ProblemExposure? problems,
+    Environment? environment,
+  }) => SecurityPolicy._(
+    headers ?? this.headers,
+    limits ?? this.limits,
+    problems ?? this.problems,
+    environment ?? this.environment,
+    relaxed,
+  );
 
   @override
   String toString() =>

@@ -42,7 +42,7 @@ final class HelloHandler extends ActionHandler<String> {
 
 App<Object?, Object?> app({
   SystemPolicy system = const SystemPolicy(),
-  ContractPolicy contracts = const ContractPolicy(),
+  OutgoingPolicy outgoing = OutgoingPolicy.fail,
   List<String>? lines,
 }) => App.build<Object?, Object?>(
   routes: [
@@ -60,7 +60,7 @@ App<Object?, Object?> app({
   ],
   root: null,
   system: system,
-  contracts: contracts,
+  outgoing: outgoing,
   observability: Observability(logs: LogPolicy.json(write: (lines ?? []).add, summary: false)),
 ).valueOrNull!;
 
@@ -136,7 +136,7 @@ void main() {
     test('with logAndSend, the app sends the payload and writes the violation to the log as an error', () async {
       final lines = <String>[];
       final handled = await app(
-        contracts: const ContractPolicy(outgoing: OutgoingPolicy.logAndSend),
+        outgoing: OutgoingPolicy.logAndSend,
         lines: lines,
       ).handle(get('/hello/broken'));
       expect(handled.response.status, 200);

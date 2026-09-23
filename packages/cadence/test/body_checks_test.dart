@@ -38,10 +38,10 @@ final routes = [
   route('Ping', '/ping', incoming: noBody),
 ];
 
-App<String, String> app({SystemPolicy system = const SystemPolicy(maxBodyBytes: 20)}) => App.build<String, String>(
+App<String, String> app() => App.build<String, String>(
   routes: routes,
   root: 'root',
-  system: system,
+  security: const SecurityPolicy.strict(limits: RequestLimits.standard(bodyBytes: 20)),
   codecs: CodecRegistry(const [JsonCodec(), FormCodec()], fallback: const JsonCodec()),
 ).valueOrNull!;
 
@@ -100,8 +100,8 @@ void main() {
       expect(bodyNodes(handled.trace), ['is_content_too_large:no', 'is_content_type_accepted:yes']);
     });
 
-    test('the default limit of the system is 1 MB', () {
-      expect(const SystemPolicy().maxBodyBytes, 1024 * 1024);
+    test('the default limit of the app is 1 MB', () {
+      expect(const RequestLimits.standard().bodyBytes, 1024 * 1024);
     });
   });
 

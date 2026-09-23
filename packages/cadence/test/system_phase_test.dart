@@ -24,8 +24,15 @@ final routes = [
   ),
 ];
 
-App<String, String> app([SystemPolicy system = const SystemPolicy()]) =>
-    App.build<String, String>(routes: routes, root: 'root', system: system).valueOrNull!;
+App<String, String> app([
+  SystemPolicy system = const SystemPolicy(),
+  RequestLimits limits = const RequestLimits.standard(),
+]) => App.build<String, String>(
+  routes: routes,
+  root: 'root',
+  system: system,
+  security: SecurityPolicy.strict(limits: limits),
+).valueOrNull!;
 
 RawRequest get(String uri, {Headers headers = const Headers.empty(), HttpMethod method = HttpMethod.get}) => RawRequest(
   method: method,
@@ -107,12 +114,12 @@ void main() {
   });
 
   group('is_uri_too_long', () {
-    const system = SystemPolicy(maxUriLength: 20);
+    final limited = app(const SystemPolicy(), const RequestLimits.standard(uriLength: 20));
 
     test('a path and a query longer than the limit give 414', () async {
       // `/products/1?a=123456` has 20 characters, and one more is too long.
-      expect((await app(system).handle(get('/products/1?a=123456'))).response.status, 204);
-      final handled = await app(system).handle(get('/products/1?a=1234567'));
+      expect((await limited.handle(get('/products/1?a=123456'))).response.status, 204);
+      final handled = await limited.handle(get('/products/1?a=1234567'));
       expect(handled.response.status, 414);
       expect(codesOf(handled.response), ['cadence.too_large']);
       expect(handled.trace.terminalNode, Node.isUriTooLong);
@@ -121,20 +128,20 @@ void main() {
 
     test('the limit counts the encoded form of the path', () async {
       // `é` is `%C3%A9`: six characters.
-      expect((await app(system).handle(get('/products/ééé'))).response.status, 414);
+      expect((await limited.handle(get('/products/ééé'))).response.status, 414);
     });
   });
 
   group('are_headers_too_large', () {
-    const system = SystemPolicy(maxHeaderBytes: 20);
+    final limited = app(const SystemPolicy(), const RequestLimits.standard(headerBytes: 20));
 
     test('headers larger than the limit give 431', () async {
       // `x-a: 1234567890123` is 4 + 13 + 4 = 20 bytes on the wire, and one more is too large.
       expect(
-        (await app(system).handle(get('/products/1', headers: Headers.of({'x-a': '1234567890123'})))).response.status,
+        (await limited.handle(get('/products/1', headers: Headers.of({'x-a': '1234567890123'})))).response.status,
         204,
       );
-      final handled = await app(system).handle(get('/products/1', headers: Headers.of({'x-a': '12345678901234'})));
+      final handled = await limited.handle(get('/products/1', headers: Headers.of({'x-a': '12345678901234'})));
       expect(handled.response.status, 431);
       expect(codesOf(handled.response), ['cadence.too_large']);
       expect(handled.trace.terminalNode, Node.areHeadersTooLarge);
@@ -214,7 +221,8 @@ void main() {
 
   test('the defaults are 8 KB for the URI and 16 KB for the headers', () {
     const system = SystemPolicy();
-    expect((system.maxUriLength, system.maxHeaderBytes, system.isServiceAvailable), (8192, 16384, null));
+    const limits = RequestLimits.standard();
+    expect((limits.uriLength, limits.headerBytes, system.isServiceAvailable), (8192, 16384, null));
     expect((system.knownMethods.length, system.allowTrace), (8, false));
     expect(system.knownMethods, isNot(contains(HttpMethod.connect)));
   });

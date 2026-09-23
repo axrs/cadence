@@ -94,7 +94,8 @@ final class App<R, D> {
   /// - [system]: the limits and the checks of the SYSTEM phase.
   /// - [security]: the security settings. The default is `SecurityPolicy.strict()`. The build fails if a setting is
   ///   not safe for the environment, and gives a warning for `SecurityPolicy.relaxed()`.
-  /// - [contracts]: the limits and the rules of the contracts that parse each request.
+  /// - [outgoing]: what the engine does when a payload does not agree with its outgoing contract. The default is
+  ///   `OutgoingPolicy.fail`. The limits of a parse come from `SecurityPolicy.limits`.
   /// - [messages]: the messages and the titles of the problems.
   /// - [observability]: the logs of the app. The default writes JSON logs to the standard output.
   /// - [interceptors]: the code that runs around the engine for each request with a route. The first interceptor is
@@ -111,7 +112,7 @@ final class App<R, D> {
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
     SecurityPolicy security = const SecurityPolicy.strict(),
-    ContractPolicy contracts = const ContractPolicy(),
+    OutgoingPolicy outgoing = OutgoingPolicy.fail,
     IssueMessages messages = const EnglishIssueMessages(),
     Observability observability = const Observability.stdout(),
     List<Interceptor<R>> interceptors = const [],
@@ -212,12 +213,17 @@ final class App<R, D> {
         registry,
         system,
         security,
-        contracts,
+        ContractPolicy(
+          maxKeysPerObject: security.limits.keysPerObject,
+          maxItemsPerList: security.limits.itemsPerList,
+          maxIssues: security.limits.issues,
+          outgoing: outgoing,
+        ),
         startup.warnings,
         ReplyEncoder(
           registry,
           strictAccept: system.strictAccept,
-          outgoing: contracts.outgoing,
+          outgoing: outgoing,
           messages: messages,
         ),
         observability,
@@ -294,7 +300,8 @@ final class App<R, D> {
     }
   }
 
-  /// The limits and the rules of the contracts that parse each request.
+  /// The limits and the rules of the contracts that parse each request. `App.build` makes it from
+  /// `SecurityPolicy.limits` and the outgoing policy.
   final ContractPolicy contracts;
 
   /// The warnings of the startup checks. They did not stop the build. Show them in the start log.
@@ -487,14 +494,15 @@ final class App<R, D> {
 
     final uri = request.uri;
     final uriLength = uri.path.length + (uri.hasQuery ? uri.query.length + 1 : 0);
-    if (uriLength > system.maxUriLength) {
-      final bound = Bound(measure: Measure.length, limit: system.maxUriLength);
+    final limits = security.limits;
+    if (uriLength > limits.uriLength) {
+      final bound = Bound(measure: Measure.length, limit: limits.uriLength);
       return halt(Node.isUriTooLong, Answer.yes, Issues.single(TooLarge(bound), source: IssueSource.path), status: 414);
     }
     trace.visit(Node.isUriTooLong, Answer.no);
 
-    if (request.headers.byteLength > system.maxHeaderBytes) {
-      final bound = Bound(measure: Measure.bytes, limit: system.maxHeaderBytes);
+    if (request.headers.byteLength > limits.headerBytes) {
+      final bound = Bound(measure: Measure.bytes, limit: limits.headerBytes);
       final issues = Issues.single(TooLarge(bound), source: IssueSource.header);
       return halt(Node.areHeadersTooLarge, Answer.yes, issues, status: 431);
     }
@@ -884,7 +892,7 @@ final class App<R, D> {
     }
 
     final endpoint = route.endpoint;
-    final limit = endpoint.maxBodyBytes ?? system.maxBodyBytes;
+    final limit = endpoint.maxBodyBytes ?? security.limits.bodyBytes;
     final length = request.body.contentLength;
     if (length != null && length > limit) {
       return halt(Node.isContentTooLarge, Answer.yes, Issues.single(PayloadTooLarge(limit)), status: 413);
@@ -1074,11 +1082,18 @@ final class App<R, D> {
         case Fail(:final issues):
           return Fail(issues);
         case Pass(:final value):
+          final depth = security.limits.depth;
+          if (_deeperThan(value, depth)) return Fail(Issues.single(TooDeep(depth), source: IssueSource.body));
           body = DecodedBody(value, textOnly: codec.textOnly);
       }
     }
     // `Uri` keeps only escapes that decode, so this step does not fail.
     final query = request.uri.queryParametersAll;
+    final count = query.values.fold(0, (sum, values) => sum + values.length);
+    if (count > security.limits.queryParameters) {
+      final bound = Bound(measure: Measure.items, limit: security.limits.queryParameters);
+      return Fail(Issues.single(TooLarge(bound), source: IssueSource.query));
+    }
     final headers = <String, List<String>>{};
     for (final MapEntry(:key, :value) in request.headers.entries) {
       (headers[key.toLowerCase()] ??= []).add(value);
@@ -1091,6 +1106,26 @@ final class App<R, D> {
       body: body,
     );
     return endpoint.incoming.parse(parts, policy: contracts);
+  }
+
+  /// Whether [data] has a value deeper than [limit] levels. A value in an object or a list is one level deeper.
+  ///
+  /// The check does not use recursion, so a very deep value cannot overflow the stack.
+  static bool _deeperThan(Object? data, int limit) {
+    final pending = [(data, 0)];
+    while (pending.isNotEmpty) {
+      final (value, level) = pending.removeLast();
+      final Iterable<Object?> children = switch (value) {
+        Map<Object?, Object?>() => value.values,
+        List<Object?>() => value,
+        _ => const [],
+      };
+      for (final child in children) {
+        if (level + 1 > limit) return true;
+        pending.add((child, level + 1));
+      }
+    }
+    return false;
   }
 
   /// The `428` issues if [request] does not have the conditional header that [preconditions] needs, or `null`.

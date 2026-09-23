@@ -64,12 +64,12 @@ Route<Object?, Object?> route({Set<IssueInfo> issues = const {Gone.info}, Map<in
 MkApp<Object?> mkApp({
   Route<Object?, Object?>? with_,
   bool strict = true,
-  ContractPolicy contracts = const ContractPolicy(),
+  OutgoingPolicy outgoing = OutgoingPolicy.fail,
 }) => MkApp<Object?>(
   routes: [with_ ?? route()],
   dependencies: null,
   work: const UnitOfWork.none(reason: 'a test of strict mode'),
-  contracts: contracts,
+  outgoing: outgoing,
   strict: strict,
 );
 
@@ -142,7 +142,7 @@ void main() {
     });
 
     test('for an outgoing contract violation, also if the app sends with logAndSend', () async {
-      final app = mkApp(contracts: const ContractPolicy(outgoing: OutgoingPolicy.logAndSend));
+      final app = mkApp(outgoing: OutgoingPolicy.logAndSend);
       final message = await failure(() => app.send(MkRequest.get('/items/bad')));
       expect(message, contains('the internal issue cadence.contract_violation'));
       expect(message, contains('the response does not agree with Product'));
@@ -163,7 +163,7 @@ void main() {
     });
 
     test('the outgoing policy of the app stays', () async {
-      final app = mkApp(strict: false, contracts: const ContractPolicy(outgoing: OutgoingPolicy.logAndSend));
+      final app = mkApp(strict: false, outgoing: OutgoingPolicy.logAndSend);
       expect(await app.send(MkRequest.get('/items/bad')), hasStatus(200));
       expect(app.strict, isFalse);
     });
