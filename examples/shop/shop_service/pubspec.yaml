@@ -6,3 +6,10 @@ environment:
   sdk: ^3.10.7
 
 resolution: workspace
+
+dependencies:
+  cadence_contract: ^0.1.0-dev
+  shop_contracts: any
+
+dev_dependencies:
+  test: ^1.31.1

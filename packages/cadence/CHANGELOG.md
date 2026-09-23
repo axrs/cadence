@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add product model, store and transformer
 - feature: enforce the request timeout
 - feature: hide internal problem detail in production
 - feature: enforce request limits from SecurityPolicy

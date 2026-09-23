@@ -143,7 +143,8 @@ void main() {
     final handled = await app(root, endpointTimeout: const Duration(seconds: 5)).handle(get('/run/fast'));
     expect(handled.response.status, 204);
     final deadline = DateTime.parse(noteOf(handled.trace, 'test.deadline')! as String);
-    expect(deadline.difference(before).inMilliseconds, inInclusiveRange(4000, 5000));
+    // The engine reads the time after `before`, so the deadline is 5 seconds or a little more after `before`.
+    expect(deadline.difference(before).inMilliseconds, inInclusiveRange(5000, 6000));
     expect(root.options.single.timeout!.inMilliseconds, inInclusiveRange(4000, 5000));
   });
 
