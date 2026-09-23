@@ -1,9 +1,12 @@
 /// The internal models, stores and handlers of the shop service. Only the server uses this library.
 library;
 
+export 'build_shop_app.dart';
+export 'local_root.dart';
 export 'products/get_product_handler.dart';
 export 'products/product.dart';
 export 'products/product_responses.dart';
 export 'products/product_store.dart';
 export 'routes.dart';
 export 'shop_deps.dart';
+export 'shop_root.dart';

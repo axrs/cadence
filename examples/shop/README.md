@@ -7,4 +7,4 @@ An example service that uses cadence. It shows the layout of a cadence app:
 
 `shop_contracts` must not import `shop_service`. The import check (`dart run tool/check_imports.dart`) makes sure of this.
 
-Status: **pre-release**. `shop_contracts` has the contracts of `GetProduct`. `shop_service` has the product model, an in-memory store, the transformer and the `GetProduct` handler. It has no server yet.
+Status: **pre-release**. `shop_contracts` has the contracts of `GetProduct`. `shop_service` has the product model, an in-memory store, the transformer, the `GetProduct` handler, `buildShopApp` and `localRoot`. It has no server yet.
