@@ -78,6 +78,24 @@ void main() {
     expect(message, contains('but no codec of the app decodes it'));
   });
 
+  test('the security settings go to App.build, and the default is strict', () async {
+    expect(MkApp<Object?>(routes: [productRoute], dependencies: null).app.security.relaxed, isFalse);
+    final local = MkApp<Object?>(
+      routes: [productRoute],
+      dependencies: null,
+      security: const SecurityPolicy.relaxed(environment: Environment.local),
+    );
+    expect(local.app.security.relaxed, isTrue);
+    final message = await failure(
+      () async => MkApp<Object?>(
+        routes: [productRoute],
+        dependencies: null,
+        security: const SecurityPolicy.relaxed(),
+      ),
+    );
+    expect(message, contains('cadence.inconsistent at /settings/security'));
+  });
+
   test('if the Data of a request does not encode, the test fails', () async {
     final app = MkApp<Object?>(routes: [productRoute], dependencies: null);
     final message = await failure(

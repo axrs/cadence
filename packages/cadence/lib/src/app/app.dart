@@ -34,6 +34,7 @@ import '../work/settlement.dart';
 import '../work/unit_of_work.dart';
 import '../work/work_options.dart';
 import 'route_listing.dart';
+import 'security_policy.dart';
 import 'startup_issues.dart';
 import 'system_policy.dart';
 
@@ -54,6 +55,7 @@ final class App<R, D> {
     this.authenticator,
     this.codecs,
     this.system,
+    this.security,
     this.contracts,
     this.warnings,
     this._encoder,
@@ -90,6 +92,8 @@ final class App<R, D> {
   ///   [NoAuthenticator]. A route with `Authentication.required` and a [NoAuthenticator] is a startup error.
   /// - [codecs]: the codecs of the app. The default is JSON only.
   /// - [system]: the limits and the checks of the SYSTEM phase.
+  /// - [security]: the security settings. The default is `SecurityPolicy.strict()`. The build fails if a setting is
+  ///   not safe for the environment, and gives a warning for `SecurityPolicy.relaxed()`.
   /// - [contracts]: the limits and the rules of the contracts that parse each request.
   /// - [messages]: the messages and the titles of the problems.
   /// - [observability]: the logs of the app. The default writes JSON logs to the standard output.
@@ -106,6 +110,7 @@ final class App<R, D> {
     Authenticator<D>? authenticator,
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
+    SecurityPolicy security = const SecurityPolicy.strict(),
     ContractPolicy contracts = const ContractPolicy(),
     IssueMessages messages = const EnglishIssueMessages(),
     Observability observability = const Observability.stdout(),
@@ -180,6 +185,7 @@ final class App<R, D> {
         );
       }
     }
+    _checkSecurity(security, startup);
     final registry = codecs ?? CodecRegistry(const [JsonCodec()], fallback: const JsonCodec());
     for (final route in routes) {
       for (final type in route.endpoint.consumes ?? const <String>{}) {
@@ -205,6 +211,7 @@ final class App<R, D> {
         appAuthenticator,
         registry,
         system,
+        security,
         contracts,
         startup.warnings,
         ReplyEncoder(
@@ -252,6 +259,40 @@ final class App<R, D> {
 
   /// The settings of the SYSTEM phase.
   final SystemPolicy system;
+
+  /// The security settings.
+  final SecurityPolicy security;
+
+  /// Adds the issues of the [security] settings to [startup].
+  ///
+  /// The relaxed settings and the internal problems are errors in production. The relaxed settings give a warning
+  /// in a different environment, so the start log shows them each time.
+  static void _checkSecurity(SecurityPolicy security, StartupIssues startup) {
+    final production = security.environment.resolve() == Environment.production;
+    if (security.relaxed) {
+      if (production) {
+        startup.setting(
+          'security',
+          const Inconsistent(['security', 'environment'], 'relaxed_in_production'),
+          'SecurityPolicy.relaxed() is for local development, and the environment is production. Give '
+              'Environment.local, or use SecurityPolicy.strict()',
+        );
+      } else {
+        startup.setting(
+          'security',
+          const Inconsistent(['security'], 'relaxed'),
+          'SecurityPolicy.relaxed() is on: problems show internal detail. Do not use it in production',
+          severity: Severity.warning,
+        );
+      }
+    } else if (security.problems == ProblemExposure.internal && production) {
+      startup.setting(
+        'security',
+        const Inconsistent(['security.problems', 'environment'], 'internal_problems_in_production'),
+        'ProblemExposure.internal shows internal detail in each 500, and the environment is production',
+      );
+    }
+  }
 
   /// The limits and the rules of the contracts that parse each request.
   final ContractPolicy contracts;

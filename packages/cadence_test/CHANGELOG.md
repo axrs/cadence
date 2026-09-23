@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add SecurityPolicy with strict and relaxed presets
 - feature: rerun whole requests on retryable commit failures
 - feature: add WorkOptions and per-route work overrides
 - feature: add HandlerProbe and sendConcurrently

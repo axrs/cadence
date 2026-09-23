@@ -5,6 +5,7 @@ library;
 export 'package:cadence_contract/cadence_contract.dart' show HttpMethod;
 export 'src/app/app.dart';
 export 'src/app/route_listing.dart';
+export 'src/app/security_policy.dart';
 export 'src/app/startup_issues.dart';
 export 'src/app/system_policy.dart';
 export 'src/auth/authenticator.dart';

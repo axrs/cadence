@@ -45,6 +45,7 @@ final class MkApp<D> {
     EffectRegistry<D> effects = const EffectRegistry.none(),
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
+    SecurityPolicy security = const SecurityPolicy.strict(),
     ContractPolicy contracts = const ContractPolicy(),
     IssueMessages messages = const EnglishIssueMessages(),
     Observability? observability,
@@ -61,6 +62,7 @@ final class MkApp<D> {
       authenticator: authenticator,
       codecs: codecs,
       system: system,
+      security: security,
       contracts: strict
           ? ContractPolicy(
               maxKeysPerObject: contracts.maxKeysPerObject,
