@@ -79,6 +79,7 @@ final class SecureHeaders {
 /// | [bodyBytes] | `413`. `Endpoint.maxBodyBytes` replaces it for one endpoint. |
 /// | [queryParameters], [depth], [keysPerObject], [itemsPerList] | `400` |
 /// | [issues] | The parse stops, and adds `cadence.too_many_issues`. |
+/// | [timeout] | `504`. `Endpoint.timeout` replaces it for one endpoint. |
 final class RequestLimits {
   /// Makes the limits. Each limit has a default.
   const RequestLimits.standard({
@@ -90,6 +91,7 @@ final class RequestLimits {
     this.keysPerObject = 256,
     this.itemsPerList = 10000,
     this.issues = 100,
+    this.timeout = const Duration(seconds: 30),
   });
 
   /// The maximum length of the path and the query, in characters of their encoded form.
@@ -115,6 +117,12 @@ final class RequestLimits {
 
   /// The maximum number of issues. After this number, the parse stops.
   final int issues;
+
+  /// The maximum time to answer a request, for an endpoint with no `Endpoint.timeout`.
+  ///
+  /// The time starts when the engine finds the route. If the deadline of the runtime comes first, that deadline
+  /// applies. If the time passes, the response is `504` with `DeadlineExceeded`, and the unit of work rolls back.
+  final Duration timeout;
 
   @override
   String toString() => 'RequestLimits(uri: $uriLength, headers: $headerBytes, body: $bodyBytes)';

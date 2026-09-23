@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: enforce the request timeout
 - feature: hide internal problem detail in production
 - feature: enforce request limits from SecurityPolicy
 - feature: add secure headers and no-store for authenticated responses

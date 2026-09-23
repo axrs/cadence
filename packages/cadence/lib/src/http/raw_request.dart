@@ -31,6 +31,10 @@ final class RequestMeta {
   /// Gives these facts with the request id [requestId].
   RequestMeta withRequestId(String requestId) =>
       RequestMeta(requestId: requestId, source: source, deadline: deadline, traceId: traceId, raw: raw);
+
+  /// Gives these facts with the deadline [deadline].
+  RequestMeta withDeadline(DateTime deadline) =>
+      RequestMeta(requestId: requestId, source: source, deadline: deadline, traceId: traceId, raw: raw);
 }
 
 /// The claims of an identity that a system before the app verified, for example an API Gateway authorizer.

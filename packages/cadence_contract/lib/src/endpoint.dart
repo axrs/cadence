@@ -87,6 +87,7 @@ final class Endpoint<I> {
     this.consumes,
     this.description,
     this.tags = const [],
+    this.timeout,
   });
 
   /// Makes the `GET` endpoint [name] for the [path]. Fetches a resource. A `GET` request has no body and
@@ -102,6 +103,7 @@ final class Endpoint<I> {
     this.preconditions = Preconditions.none,
     this.description,
     this.tags = const [],
+    this.timeout,
   }) : method = HttpMethod.get,
        idempotency = Idempotency.none,
        maxBodyBytes = null,
@@ -120,6 +122,7 @@ final class Endpoint<I> {
     this.preconditions = Preconditions.none,
     this.description,
     this.tags = const [],
+    this.timeout,
   }) : method = HttpMethod.head,
        idempotency = Idempotency.none,
        maxBodyBytes = null,
@@ -143,6 +146,7 @@ final class Endpoint<I> {
     this.consumes,
     this.description,
     this.tags = const [],
+    this.timeout,
   }) : method = HttpMethod.post;
 
   /// Makes the `PATCH` endpoint [name] for the [path]. Changes a part of a resource. The [idempotency] is required, as for `post`.
@@ -160,6 +164,7 @@ final class Endpoint<I> {
     this.consumes,
     this.description,
     this.tags = const [],
+    this.timeout,
   }) : method = HttpMethod.patch;
 
   /// Makes the `PUT` endpoint [name] for the [path]. Replaces a resource.
@@ -180,6 +185,7 @@ final class Endpoint<I> {
     this.consumes,
     this.description,
     this.tags = const [],
+    this.timeout,
   }) : method = HttpMethod.put;
 
   /// Makes the `DELETE` endpoint [name] for the [path]. Deletes a resource.
@@ -197,6 +203,7 @@ final class Endpoint<I> {
     this.consumes,
     this.description,
     this.tags = const [],
+    this.timeout,
   }) : method = HttpMethod.delete;
 
   /// The name of the endpoint, for example `GetProduct`. The name is unique in an app.
@@ -239,6 +246,12 @@ final class Endpoint<I> {
 
   /// The maximum size of the body in bytes, or `null` for the limit of the app. A larger body is `413`.
   final int? maxBodyBytes;
+
+  /// The maximum time to answer a request, or `null` for the limit of the app.
+  ///
+  /// If the time passes, the response is `504` with `DeadlineExceeded`. A deadline of the runtime that comes
+  /// first replaces this limit.
+  final Duration? timeout;
 
   /// The media types of the request bodies that the endpoint accepts, for example `multipart/form-data`, or `null`
   /// for all codecs of the app. Another media type is `415`.

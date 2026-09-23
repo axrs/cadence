@@ -607,9 +607,21 @@ final class App<R, D> {
   /// the response is `503`. When the response is made, the settle step commits the work or rolls it back. If the
   /// app has no [work], the dependencies come from the `unbound` function. A route with the scope `WorkScope.none`
   /// gets no work, and its dependencies come from the `unbound` function of [work].
-  Future<Handled> _process(Exchange<R> exchange, Route<Object?, D> route, AcceptHeader accept) async {
+  ///
+  /// The request must complete before its deadline. The deadline is the deadline of the runtime, or the time now
+  /// plus the timeout of the endpoint, whichever comes first. If the deadline passes, the response is `504`, and
+  /// the work rolls back.
+  Future<Handled> _process(Exchange<R> received, Route<Object?, D> route, AcceptHeader accept) async {
     final unit = work;
-    if (unit is NoUnitOfWork<R, D>) exchange.trace.note('work.none', unit.reason);
+    if (unit is NoUnitOfWork<R, D>) received.trace.note('work.none', unit.reason);
+    final deadline = _deadline(route.endpoint, received.request.meta.deadline);
+    final exchange = Exchange(
+      request: received.request.copyWith(meta: received.request.meta.withDeadline(deadline)),
+      endpoint: received.endpoint,
+      pathParameters: received.pathParameters,
+      root: received.root,
+      trace: received.trace,
+    );
     final request = exchange.request;
     final trace = exchange.trace;
     final noWork = _noWork(route);
@@ -618,14 +630,18 @@ final class App<R, D> {
       // `App.build` makes sure that the function exists for each request that comes here.
       final unbound = noWork ? (unit!.unbound ?? _unbound)! : _unbound!;
       RequestContext? context;
-      final handled = await _processWith(
-        exchange,
-        route,
-        accept,
-        unbound(exchange.root),
-        opened: (ctx) => context = ctx,
+      final processed = await _beforeDeadline(
+        deadline,
+        request,
+        () => _processWith(exchange, route, accept, unbound(exchange.root), opened: (ctx) => context = ctx),
       );
       final records = context?.effects.records ?? const <RecordedEffect>[];
+      if (processed == null) {
+        // The handler can still run. Its effects do not go out.
+        if (records.isNotEmpty) trace.note('effects.discarded', records.length);
+        return _timedOut(request, trace, accept, deadline);
+      }
+      final handled = processed;
       if (records.isEmpty) return handled;
       // With no unit of work, the policy still decides if the effects go out.
       if (_commits(route, handled, context, trace)) {
@@ -655,7 +671,7 @@ final class App<R, D> {
     trace.note('work.options', options.toData());
     final retry = unit.retry;
     for (var attempt = 1; ; attempt++) {
-      final (handled, again) = await _attempt(exchange, route, accept, unit, options);
+      final (handled, again) = await _attempt(exchange, route, accept, unit, options, deadline);
       if (!again) return handled;
       if (attempt >= retry.attempts) {
         // The attempts ran out. The caller can try again later.
@@ -676,6 +692,51 @@ final class App<R, D> {
       trace.note('work.retry', attempt);
       await Future<void>.delayed(retry.backoff.delay(attempt));
     }
+  }
+
+  /// The deadline of a request to [endpoint]: the time now plus the timeout, or the deadline of the [runtime] if
+  /// it comes first.
+  DateTime _deadline(Endpoint<Object?> endpoint, DateTime? runtime) {
+    final own = DateTime.now().toUtc().add(endpoint.timeout ?? security.limits.timeout);
+    return runtime != null && runtime.isBefore(own) ? runtime : own;
+  }
+
+  /// Gives the result of [run], or `null` if [deadline] passes first.
+  ///
+  /// The engine cannot stop [run]. If [run] throws after the deadline, the app writes the exception to the log
+  /// as an error after the response.
+  Future<Handled?> _beforeDeadline(DateTime deadline, RawRequest request, Future<Handled> Function() run) {
+    final done = Completer<Handled?>();
+    final left = deadline.difference(DateTime.now().toUtc());
+    final timer = Timer(left.isNegative ? Duration.zero : left, () {
+      if (!done.isCompleted) done.complete(null);
+    });
+    unawaited(
+      run().then(
+        (handled) {
+          timer.cancel();
+          if (!done.isCompleted) done.complete(handled);
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          timer.cancel();
+          if (done.isCompleted) {
+            _logThrown(request, error, stackTrace, afterResponse: true);
+          } else {
+            done.completeError(error, stackTrace);
+          }
+        },
+      ),
+    );
+    return done.future;
+  }
+
+  /// Gives the `504` response for a request that did not complete before its [deadline].
+  Handled _timedOut(RawRequest request, TraceRecorder trace, AcceptHeader accept, DateTime deadline) {
+    final issues = Issues.single(const DeadlineExceeded(), source: IssueSource.internal);
+    trace
+      ..note('deadline.passed', deadline.toIso8601String())
+      ..visit(Node.handle, Answer.fail, issues: issues);
+    return _reject(request, trace, Node.handle, issues, accept: accept, status: 504);
   }
 
   /// The reason of a `Conflict` that a concurrent update caused.
@@ -701,6 +762,7 @@ final class App<R, D> {
     AcceptHeader accept,
     UnitOfWork<R, D> unit,
     WorkOptions options,
+    DateTime deadline,
   ) async {
     final request = exchange.request;
     final trace = exchange.trace;
@@ -722,13 +784,19 @@ final class App<R, D> {
     var delivered = const <RecordedEffect>[];
     Handled handled;
     try {
-      handled = await Work.runIn(
+      final processed = await Work.runIn(
         begun,
-        () => _processWith(exchange, route, accept, begun.dependencies, opened: (ctx) => context = ctx),
+        () => _beforeDeadline(
+          deadline,
+          request,
+          () => _processWith(exchange, route, accept, begun.dependencies, opened: (ctx) => context = ctx),
+        ),
         onRefused: (work, refusal) => _logRefused(request, work, refusal),
       );
       final records = context?.effects.records ?? const <RecordedEffect>[];
-      if (_commits(route, handled, context, trace)) {
+      // After the deadline, the handler can still run. The work rolls back, so a later store call is refused.
+      handled = processed ?? _timedOut(request, trace, accept, deadline);
+      if (processed != null && _commits(route, handled, context, trace)) {
         if (_unregistered(records) case final issues?) {
           // A failure in the settle step keeps nothing. The response becomes a 500.
           trace.visit(Node.settle, Answer.fail, issues: issues);

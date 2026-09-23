@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: enforce the request timeout
 - feature: hide internal problem detail in production
 - feature: add field deprecation metadata
 - feature: add MkRequest builders

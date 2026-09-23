@@ -22,7 +22,7 @@ const _validation = <IssueInfo>{
 };
 
 /// The kinds that each endpoint can give: `406`, `500` and `503`.
-const _always = <IssueInfo>{NotAcceptable.info, Internal.info, Unavailable.info};
+const _always = <IssueInfo>{NotAcceptable.info, Internal.info, Unavailable.info, DeadlineExceeded.info};
 
 /// The issues that an endpoint documents: the issues that it declares, and the issues that its declarations imply.
 extension EndpointIssues on Endpoint<Object?> {
@@ -31,7 +31,7 @@ extension EndpointIssues on Endpoint<Object?> {
   /// The rules are:
   ///
   /// - Each endpoint: the validation kinds of the incoming contract (`400`), `NotAcceptable` (`406`), `Internal`
-  ///   (`500`) and `Unavailable` (`503`).
+  ///   (`500`), `Unavailable` (`503`) and `DeadlineExceeded` (`504`).
   /// - A body: `Malformed` (`400`), `PayloadTooLarge` (`413`) and `UnsupportedMediaType` (`415`).
   /// - `Authentication.required` or `Authentication.optional`: `AuthenticationRequired` and `AuthenticationInvalid`
   ///   (`401`), and `IdentityUnresolvable` (`403`). If the access has scopes, also `InsufficientScope` (`403`).

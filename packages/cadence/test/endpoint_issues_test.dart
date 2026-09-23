@@ -63,12 +63,15 @@ Map<int, Set<String>> codesByStatus(Endpoint<Object?> declared) => {
 };
 
 void main() {
-  test('each endpoint has the validation kinds, 406, 500 and 503', () {
+  test('each endpoint has the validation kinds, 406, 500, 503 and 504', () {
     final implied = endpoint().impliedIssues;
     expect(implied, containsAll(<IssueInfo>[Required.info, TypeMismatch.info, UnknownField.info, TooManyIssues.info]));
-    expect(implied, containsAll(<IssueInfo>[NotAcceptable.info, Internal.info, Unavailable.info]));
-    expect({for (final info in implied) info.status}, {400, 406, 500, 503});
-    expect(implied, hasLength(17));
+    expect(
+      implied,
+      containsAll(<IssueInfo>[NotAcceptable.info, Internal.info, Unavailable.info, DeadlineExceeded.info]),
+    );
+    expect({for (final info in implied) info.status}, {400, 406, 500, 503, 504});
+    expect(implied, hasLength(18));
   });
 
   test('a body adds 400 Malformed, 413 and 415', () {
@@ -130,7 +133,7 @@ void main() {
   group('documentedIssues', () {
     test('CreateProduct documents the status map', () {
       final codes = codesByStatus(createProduct);
-      expect(codes.keys, [400, 401, 403, 406, 409, 413, 415, 422, 500, 503]);
+      expect(codes.keys, [400, 401, 403, 406, 409, 413, 415, 422, 500, 503, 504]);
       expect(codes[400], containsAll(['shop.unknown_supplier', 'shop.publish_requires_image', 'cadence.malformed']));
       expect(codes[400], contains('cadence.required'));
       expect(codes[401], {'cadence.authentication_required', 'cadence.authentication_invalid'});

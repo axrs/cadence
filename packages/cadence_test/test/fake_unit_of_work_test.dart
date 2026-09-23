@@ -88,7 +88,10 @@ void main() {
   test('each work keeps the options that the engine gave to begin', () async {
     deps.products.next(MkReply.pass('Lamp'));
     await app.send(MkRequest.get('/products/p1'));
-    expect(work.works.single.options, const WorkOptions(scope: WorkScope.request, readOnly: true));
+    final options = work.works.single.options;
+    expect((options.scope, options.readOnly), (WorkScope.request, true));
+    // The deadline of the request limits the time of the work.
+    expect(options.timeout, lessThanOrEqualTo(const Duration(seconds: 30)));
   });
 
   test('the request dependencies are the root dependencies', () async {

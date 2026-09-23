@@ -188,6 +188,9 @@ final class UpstreamTimedOut extends _UpstreamKind {
 }
 
 /// The deadline of the request passed before a call to another system completed.
+///
+/// The engine also gives this kind, with the source `internal`, if the request does not complete before its own
+/// deadline.
 final class DeadlineExceeded extends _UpstreamKind {
   /// Makes the kind.
   const DeadlineExceeded();
