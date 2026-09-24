@@ -160,4 +160,12 @@ void main() {
       expect(copy.copyWith().principal, same(copy.principal));
     });
   });
+
+  test('withRequestId and withDeadline keep the client IP', () {
+    const meta = RequestMeta(requestId: 'req_1', source: 'test', clientIp: '203.0.113.7');
+    final deadline = DateTime.utc(2026, 12, 7);
+    expect(meta.withRequestId('req_2').clientIp, '203.0.113.7');
+    expect(meta.withDeadline(deadline).clientIp, '203.0.113.7');
+    expect(const RequestMeta(requestId: 'req_1', source: 'test').clientIp, isNull);
+  });
 }

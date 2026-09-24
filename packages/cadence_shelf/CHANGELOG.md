@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add ClientIp.fromForwarded with trusted hops
 - feature: serve the shop locally from bin/server.dart
 - feature: drain requests and after-response work on shutdown
 - feature: add serveShelf with startup listing and exit code 78

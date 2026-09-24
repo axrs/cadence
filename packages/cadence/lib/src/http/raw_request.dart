@@ -9,7 +9,14 @@ import 'request_body.dart';
 /// Facts about a request that do not come from the HTTP message.
 final class RequestMeta {
   /// Makes the facts of a request.
-  const RequestMeta({required this.requestId, required this.source, this.deadline, this.traceId, this.raw});
+  const RequestMeta({
+    required this.requestId,
+    required this.source,
+    this.deadline,
+    this.traceId,
+    this.clientIp,
+    this.raw,
+  });
 
   /// The id of the request: the Lambda request id, or an id that the adapter made.
   final String requestId;
@@ -23,18 +30,36 @@ final class RequestMeta {
   /// The adapter that made the request, for example `shelf`, `lambda:apigw-v2`, `dart_frog` or `test`.
   final String source;
 
+  /// The IP address of the client, or `null` if the adapter does not know it.
+  ///
+  /// The adapter decides the address. On shelf, the `ClientIp` strategy decides it. On Lambda, API Gateway sets
+  /// it. A client cannot change the address, except through the hops that the strategy trusts.
+  final String? clientIp;
+
   /// The original event or request of the runtime, or `null`.
   ///
   /// Do not use it in a handler. It makes the handler depend on one runtime.
   final Object? raw;
 
   /// Gives these facts with the request id [requestId].
-  RequestMeta withRequestId(String requestId) =>
-      RequestMeta(requestId: requestId, source: source, deadline: deadline, traceId: traceId, raw: raw);
+  RequestMeta withRequestId(String requestId) => RequestMeta(
+    requestId: requestId,
+    source: source,
+    deadline: deadline,
+    traceId: traceId,
+    clientIp: clientIp,
+    raw: raw,
+  );
 
   /// Gives these facts with the deadline [deadline].
-  RequestMeta withDeadline(DateTime deadline) =>
-      RequestMeta(requestId: requestId, source: source, deadline: deadline, traceId: traceId, raw: raw);
+  RequestMeta withDeadline(DateTime deadline) => RequestMeta(
+    requestId: requestId,
+    source: source,
+    deadline: deadline,
+    traceId: traceId,
+    clientIp: clientIp,
+    raw: raw,
+  );
 }
 
 /// The claims of an identity that a system before the app verified, for example an API Gateway authorizer.

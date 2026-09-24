@@ -9,6 +9,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:shelf/shelf.dart' as shelf;
 
 import 'after_response_queue.dart';
+import 'client_ip.dart';
 import 'handle_http_request.dart';
 import 'to_shelf.dart';
 
@@ -91,10 +92,13 @@ final class ShelfServer {
 /// If [build] gives a `Fail` or throws, writes each issue to [err], and gives a `Fail` with the issues. Then the
 /// port does not open. If the port does not open, the result is a `Fail` with `Unavailable`. The default [out] is
 /// the standard output, and the default [err] is the standard error. This function does not throw.
+///
+/// The [clientIp] strategy decides the address of each client, and [out] gets a line with the strategy.
 Future<Checked<ShelfServer>> startShelf<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
   int port = 8080,
+  ClientIp clientIp = const ClientIp.socket(),
   StringSink? out,
   StringSink? err,
 }) async {
@@ -128,8 +132,10 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
     return Fail(Issues.single(const Unavailable()));
   }
   final queue = AfterResponseQueue();
-  final running = ShelfServer._(server, queue, toShelf(app, afterResponse: queue));
-  output.writeln('Listening on ${running.url}');
+  final running = ShelfServer._(server, queue, toShelf(app, afterResponse: queue, clientIp: clientIp));
+  output
+    ..writeln('Client IP: $clientIp')
+    ..writeln('Listening on ${running.url}');
   return Pass(running);
 }
 
@@ -140,14 +146,17 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
 ///
 /// On `SIGINT` or `SIGTERM`, stops the server with `ShelfServer.stop` and the [shutdownTimeout], then stops the
 /// process with the exit code 0. Windows has no `SIGTERM`, so there only `SIGINT` (Ctrl+C) stops the server.
+///
+/// The [clientIp] strategy decides the address of each client. The default trusts no header.
 Future<void> serveShelf<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
   int port = 8080,
+  ClientIp clientIp = const ClientIp.socket(),
   Duration shutdownTimeout = defaultShutdownTimeout,
 }) async {
   final ShelfServer server;
-  switch (await startShelf(build, host: host, port: port)) {
+  switch (await startShelf(build, host: host, port: port, clientIp: clientIp)) {
     case Fail(:final issues) when issues.first.kind is Unavailable:
       exit(1);
     case Fail():

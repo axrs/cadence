@@ -84,4 +84,9 @@ void main() {
     expect((got.method, got.requestedUri.path, got.requestedUri.query, body), ('POST', '/a', 'b=1', 'hello'));
     expect(got.headersAll['x-repeat'], ['one', 'two']);
   });
+
+  test('gives the connection to the shelf request, so ClientIp.socket finds the peer', () async {
+    final (_, body) = await fetch((request) => shelf.Response.ok('${const ClientIp.socket().resolve(request)}'));
+    expect(body, '127.0.0.1');
+  });
 }

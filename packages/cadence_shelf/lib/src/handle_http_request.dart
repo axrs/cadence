@@ -14,6 +14,9 @@ import 'package:shelf/shelf.dart' as shelf;
 /// - A response with no `Content-Type` has no `Content-Type`. `dart:io` does not add `text/plain`.
 /// - The response has no `X-Powered-By` header.
 ///
+/// As with `shelf_io`, the context of the shelf request has the connection at `shelf.io.connection_info`.
+/// `ClientIp` reads the address of the peer from it.
+///
 /// The response gets a `Date` header if it has none. If the length of the body is not known, the body goes in
 /// chunks. If [handler] throws, the response is a `500` with no body. This function does not throw for an error of
 /// the handler.
@@ -30,6 +33,7 @@ Future<void> handleHttpRequest(HttpRequest request, shelf.Handler handler) async
         protocolVersion: request.protocolVersion,
         headers: headers,
         body: request,
+        context: {'shelf.io.connection_info': ?request.connectionInfo},
       ),
     );
   } on Object {

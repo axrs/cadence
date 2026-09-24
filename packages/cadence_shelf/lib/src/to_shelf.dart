@@ -5,6 +5,7 @@ import 'package:cadence/cadence.dart';
 import 'package:shelf/shelf.dart' as shelf;
 
 import 'after_response_queue.dart';
+import 'client_ip.dart';
 import 'from_shelf.dart';
 
 /// Makes a shelf handler that sends each request to [app].
@@ -15,10 +16,16 @@ import 'from_shelf.dart';
 /// If the request has after-response work, for example `afterCommit` effects, the handler gives it to
 /// [afterResponse]. The work starts after the handler returned the shelf response. Give your own queue to wait for
 /// the work when the server stops. The default is a new queue for this handler.
-shelf.Handler toShelf(App<Object?, Object?> app, {AfterResponseQueue? afterResponse}) {
+///
+/// The [clientIp] strategy decides `RequestMeta.clientIp`. The default trusts no header.
+shelf.Handler toShelf(
+  App<Object?, Object?> app, {
+  AfterResponseQueue? afterResponse,
+  ClientIp clientIp = const ClientIp.socket(),
+}) {
   final queue = afterResponse ?? AfterResponseQueue();
   return (request) async {
-    final handled = await app.handle(fromShelf(request));
+    final handled = await app.handle(fromShelf(request, clientIp: clientIp));
     if (handled.afterResponse case final work?) queue.schedule(work);
     return toShelfResponse(handled.response);
   };

@@ -6,6 +6,8 @@ import 'dart:math';
 import 'package:cadence/cadence.dart';
 import 'package:shelf/shelf.dart' as shelf;
 
+import 'client_ip.dart';
+
 /// The source of each request that this adapter makes.
 const shelfSource = 'shelf';
 
@@ -22,15 +24,25 @@ final _random = Random.secure();
 ///   of the endpoint.
 /// - The [pathParameters] that the runtime found. If [pathParameters] is empty, the route table finds them.
 /// - A new request id of the form `req_` and 24 hexadecimal digits, and the source `shelf`.
+/// - The address of the client that [clientIp] decides. The default trusts no header.
 ///
 /// The original shelf request is in `meta.raw`. This function does not read the body, and it does not throw.
-RawRequest fromShelf(shelf.Request request, {Map<String, String> pathParameters = const {}}) => RawRequest(
+RawRequest fromShelf(
+  shelf.Request request, {
+  Map<String, String> pathParameters = const {},
+  ClientIp clientIp = const ClientIp.socket(),
+}) => RawRequest(
   method: HttpMethod(request.method.toUpperCase()),
   uri: request.requestedUri,
   headers: Headers.of(request.headersAll),
   body: RequestBody.stream(request.read(), contentLength: request.contentLength),
   pathParameters: pathParameters,
-  meta: RequestMeta(requestId: _requestId(), source: shelfSource, raw: request),
+  meta: RequestMeta(
+    requestId: _requestId(),
+    source: shelfSource,
+    clientIp: clientIp.resolve(request),
+    raw: request,
+  ),
 );
 
 /// Makes a request id from 12 random bytes.
