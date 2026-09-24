@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add ETag and Last-Modified to resource responses
 - feature: add ResourceHandler and Lookup for RETRIEVE
 
 ## 0.1.0

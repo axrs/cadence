@@ -19,6 +19,7 @@ import '../handler/request_context.dart';
 import '../http/accept_header.dart';
 import '../http/encoded_body.dart';
 import '../http/headers.dart';
+import '../http/http_date.dart';
 import '../http/media_type.dart';
 import '../http/raw_request.dart';
 import '../http/raw_response.dart';
@@ -1040,6 +1041,8 @@ final class App<R, D> {
     // The node that made the reply, and the node that decides the status of a success.
     var replied = Node.handle;
     var terminal = Node.toContent;
+    // The validators of a resource that the handler found. A success gets them.
+    var validators = const Headers.empty();
     switch (handler) {
       case ActionHandler():
         reply = await handler.handle(incoming, ctx);
@@ -1067,6 +1070,7 @@ final class App<R, D> {
               return halt(Node.isForbidden, Answer.fail, issues);
             }
             replied = Node.handleFound;
+            validators = _validators(handler, value);
             reply = await handler.handleFound(incoming, value, ctx);
         }
     }
@@ -1077,7 +1081,18 @@ final class App<R, D> {
         trace.visit(replied, Answer.pass);
     }
     final encoded = _encoder.encode(reply, accept: accept, requestId: request.meta.requestId);
-    final response = encoded.response;
+    var response = encoded.response;
+    if (response.isSuccess) {
+      for (final name in ['etag', 'last-modified']) {
+        if (validators.first(name) case final value? when !response.headers.contains(name)) {
+          response = RawResponse(
+            status: response.status,
+            headers: response.headers.add(name, value),
+            body: response.body,
+          );
+        }
+      }
+    }
     if (encoded.logged case final logged?) _logSent(logged, request, endpoint, trace);
     trace.visit(Node.toContent, encoded.issues == null ? Answer.pass : Answer.fail, issues: encoded.issues);
     return Handled(
@@ -1137,6 +1152,14 @@ final class App<R, D> {
   }
 
   /// Runs a gate of the handler, and gives its issues, or `null` if it passed.
+  /// The `ETag` header and the `Last-Modified` header of the [resource], as [handler] gives them.
+  static Headers _validators(ResourceHandler<dynamic, dynamic> handler, Object? resource) {
+    var headers = const Headers.empty();
+    if (handler.etag(resource) case final etag?) headers = headers.add('etag', etag);
+    if (handler.lastModified(resource) case final time?) headers = headers.add('last-modified', formatHttpDate(time));
+    return headers;
+  }
+
   static Future<Issues?> _gate(FutureOr<Checked<void>> Function() gate) async => (await gate()).issuesOrNull;
 
   /// The access issues of [identity] for [access]: the scopes that it does not have, and a kind of credential that

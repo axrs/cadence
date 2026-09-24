@@ -1,4 +1,5 @@
 import 'package:cadence/cadence.dart';
+import 'package:cadence/src/http/http_date.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
@@ -14,7 +15,7 @@ final class NoteHandler extends ResourceHandler<String, String> {
 
   @override
   Future<Lookup<String>> load(String incoming, RequestContext ctx) async => switch (incoming) {
-    'p1' || 'secret' || 'conflict' => Lookup.found('note $incoming'),
+    'p1' || 'secret' || 'conflict' || 'renamed' => Lookup.found('note $incoming'),
     'draft' => Lookup.missing(NotFound('note', incoming)),
     'old' => Lookup.gone(Gone('note', incoming)),
     'old-default' => const Lookup.gone(),
@@ -31,8 +32,17 @@ final class NoteHandler extends ResourceHandler<String, String> {
       resource == 'note secret' ? Fail(Issues.single(NotFound('note', incoming))) : Checked.ok;
 
   @override
-  Future<Reply> handleFound(String incoming, String resource, RequestContext ctx) async =>
-      incoming == 'conflict' ? Reply.fail(const Conflict()) : const Reply.noContent();
+  String? etag(String resource) => '"${resource.substring(5)}.3"';
+
+  @override
+  DateTime? lastModified(String resource) => DateTime.utc(2026, 12, 6, 9, 30, 15, 500);
+
+  @override
+  Future<Reply> handleFound(String incoming, String resource, RequestContext ctx) async => switch (incoming) {
+    'conflict' => Reply.fail(const Conflict()),
+    'renamed' => Reply.noContent(headers: const Headers.empty().add('etag', '"renamed.4"')),
+    _ => const Reply.noContent(),
+  };
 }
 
 /// A handler for `PUT` that makes a note that is not there.
@@ -174,5 +184,31 @@ void main() {
     final res = await get('broken');
     expect(res, hasStatus(503));
     expect(res.trace, haltedAt(Node.missing));
+  });
+
+  group('validators', () {
+    test('a success of handleFound has the ETag and the Last-Modified of the resource', () async {
+      final res = await get('p1');
+      expect(res, hasHeader('etag', ['"p1.3"']));
+      expect(res, hasHeader('last-modified', ['Sun, 06 Dec 2026 09:30:15 GMT']));
+    });
+
+    test('an ETag of the reply replaces the ETag of the resource', () async {
+      expect(await get('renamed'), hasHeader('etag', ['"renamed.4"']));
+    });
+
+    test('a failure, a missing resource and a move have no validators', () async {
+      for (final id in ['conflict', 'draft', 'nothing', 'moved']) {
+        final res = await get(id);
+        expect(res.headers.contains('etag'), isFalse, reason: id);
+        expect(res.headers.contains('last-modified'), isFalse, reason: id);
+      }
+    });
+
+    test('formatHttpDate gives the IMF-fixdate of RFC 9110 in UTC, with no fractions', () {
+      expect(formatHttpDate(DateTime.utc(1994, 11, 6, 8, 49, 37)), 'Sun, 06 Nov 1994 08:49:37 GMT');
+      expect(formatHttpDate(DateTime.utc(2026, 1, 1, 0, 0, 0, 999)), 'Thu, 01 Jan 2026 00:00:00 GMT');
+      expect(formatHttpDate(DateTime.utc(2026, 7, 1, 12).toLocal()), 'Wed, 01 Jul 2026 12:00:00 GMT');
+    });
   });
 }

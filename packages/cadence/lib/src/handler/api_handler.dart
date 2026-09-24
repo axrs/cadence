@@ -59,8 +59,9 @@ abstract class ActionHandler<I> extends ApiHandler<I> {
 /// 1. [load] finds the resource. See `Lookup`.
 /// 2. If the resource is there, [ensureAuthorizedFor] checks the caller against the resource. A `Fail` gives `403`,
 ///    or `404` for a `NotFound` kind.
-/// 3. [handleFound] makes the reply for the resource. If the resource is not there and the `Lookup` has no kind,
-///    [handleMissing] makes the reply.
+/// 3. [handleFound] makes the reply for the resource. If the reply is a success, the response gets the [etag] and
+///    the [lastModified] of the resource, unless the reply has its own headers for them.
+/// 4. If the resource is not there and the `Lookup` has no kind, [handleMissing] makes the reply.
 ///
 /// Do not throw from these methods. Return a `Lookup.failed` or a `Reply.fail` instead.
 abstract class ResourceHandler<I, R> extends ApiHandler<I> {
@@ -72,6 +73,17 @@ abstract class ResourceHandler<I, R> extends ApiHandler<I> {
 
   /// Checks that the caller can use the [resource]. The default gives `Pass`.
   FutureOr<Checked<void>> ensureAuthorizedFor(I incoming, R resource, RequestContext ctx) => Checked.ok;
+
+  /// The entity tag of the [resource] for the `ETag` header, or `null` if the resource has no entity tag.
+  ///
+  /// Give the full entity tag with its quotes, for example `"prd_1.3"`, or `W/"prd_1.3"` for a weak tag. Change the
+  /// tag each time that the representation of the resource changes, for example with the version of the row.
+  String? etag(R resource) => null;
+
+  /// The time of the last change of the [resource] for the `Last-Modified` header, or `null` if it is not known.
+  ///
+  /// The header has no fractions of a second.
+  DateTime? lastModified(R resource) => null;
 
   /// Makes the reply for the [resource] that [load] found.
   Future<Reply> handleFound(I incoming, R resource, RequestContext ctx);
