@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - feature: add ClientIp.fromForwarded with trusted hops
 - feature: serve the shop locally from bin/server.dart

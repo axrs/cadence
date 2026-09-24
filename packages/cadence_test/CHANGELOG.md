@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - feature: classify snapshot changes with ContractDiff
 - feature: add contract snapshots
