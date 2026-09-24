@@ -12,7 +12,7 @@ import 'mk_response.dart';
 /// A test of one [handler] for its [endpoint].
 ///
 /// - [send] sends a request through the full engine, with one route. Strict mode applies, as in `MkApp`.
-/// - [run] calls `handle` with an incoming value. It does not parse a request, and it does not call the gates.
+/// - [run] calls the handler with an incoming value. It does not parse a request, and it does not call the gates.
 ///
 /// ```dart
 /// final probe = HandlerProbe(getProduct, GetProductHandler(store));
@@ -55,7 +55,11 @@ final class HandlerProbe<I> {
   /// Sends the [request] through the engine, as `MkApp.send` does.
   Future<MkResponse> send(MkRequest request) => app.send(request);
 
-  /// Calls `handle` of the [handler] with the [incoming] value, and gives its reply.
+  /// Calls the [handler] with the [incoming] value, and gives its reply.
+  ///
+  /// For an `ActionHandler`, [run] calls `handle`. For a `ResourceHandler`, [run] calls `load`, and then
+  /// `handleFound` or `handleMissing` as the engine does. Each other `Lookup` gives the reply of the engine, for
+  /// example `Reply.moved` or `Reply.fail` with `Gone`. [run] does not call `ensureAuthorizedFor`.
   ///
   /// The context has the [identity] and the [headers]. Its request id is `run_1`, `run_2` and so on. The context
   /// has no trace, and the probe keeps it in [lastContext].
@@ -64,8 +68,26 @@ final class HandlerProbe<I> {
     lastContext = ctx;
     return switch (handler) {
       final ActionHandler<I> action => action.handle(incoming, ctx),
+      final ResourceHandler<dynamic, dynamic> resource => _retrieve(resource, incoming, ctx),
     };
   }
+
+  static Future<Reply> _retrieve(
+    ResourceHandler<dynamic, dynamic> handler,
+    Object? incoming,
+    RequestContext ctx,
+  ) async => switch (await handler.load(incoming, ctx)) {
+    Found(:final value) => await handler.handleFound(incoming, value, ctx),
+    Missing(:final kind?) => Reply.fail(kind),
+    Missing() => await handler.handleMissing(incoming, ctx),
+    Moved(:final to, :final permanent, :final preserveMethod) => Reply.moved(
+      to,
+      permanent: permanent,
+      preserveMethod: preserveMethod,
+    ),
+    GoneLookup(:final kind) => Reply.fail(kind ?? const Gone('resource')),
+    LookupFailed(:final issues) => Reply.reject(issues),
+  };
 
   @override
   String toString() => 'HandlerProbe(${endpoint.name}, $handler)';

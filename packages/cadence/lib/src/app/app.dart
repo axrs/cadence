@@ -14,6 +14,7 @@ import '../codec/json_codec.dart';
 import '../effect/effect_registry.dart';
 import '../effect/effects.dart';
 import '../handler/api_handler.dart';
+import '../handler/lookup.dart';
 import '../handler/request_context.dart';
 import '../http/accept_header.dart';
 import '../http/encoded_body.dart';
@@ -1035,20 +1036,54 @@ final class App<R, D> {
       }
     }
 
-    final reply = switch (handler) {
-      ActionHandler() => await handler.handle(incoming, ctx),
-    };
+    final Reply reply;
+    // The node that made the reply, and the node that decides the status of a success.
+    var replied = Node.handle;
+    var terminal = Node.toContent;
+    switch (handler) {
+      case ActionHandler():
+        reply = await handler.handle(incoming, ctx);
+      // The RETRIEVE phase.
+      case ResourceHandler():
+        switch (await handler.load(incoming, ctx)) {
+          case LookupFailed(:final issues):
+            return halt(Node.missing, Answer.fail, issues);
+          case Missing(:final kind?):
+            return halt(Node.missing, Answer.yes, Issues.single(kind));
+          case Missing():
+            trace.visit(Node.missing, Answer.yes);
+            replied = Node.handleMissing;
+            reply = await handler.handleMissing(incoming, ctx);
+          case Moved(:final to, :final permanent, :final preserveMethod):
+            trace.visit(Node.missing, Answer.no);
+            replied = terminal = permanent ? Node.movedPermanently : Node.movedTemporarily;
+            reply = Reply.moved(to, permanent: permanent, preserveMethod: preserveMethod);
+          case GoneLookup(:final kind):
+            trace.visit(Node.missing, Answer.no);
+            return halt(Node.gonePermanently, Answer.yes, Issues.single(kind ?? const Gone('resource')));
+          case Found(:final value):
+            trace.visit(Node.missing, Answer.no);
+            if (await _gate(() => handler.ensureAuthorizedFor(incoming, value, ctx)) case final issues?) {
+              return halt(Node.isForbidden, Answer.fail, issues);
+            }
+            replied = Node.handleFound;
+            reply = await handler.handleFound(incoming, value, ctx);
+        }
+    }
     switch (reply) {
       case Reject(:final issues, :final status):
-        return halt(Node.handle, Answer.fail, issues, status: status);
+        return halt(replied, Answer.fail, issues, status: status);
       case Respond():
-        trace.visit(Node.handle, Answer.pass);
+        trace.visit(replied, Answer.pass);
     }
     final encoded = _encoder.encode(reply, accept: accept, requestId: request.meta.requestId);
     final response = encoded.response;
     if (encoded.logged case final logged?) _logSent(logged, request, endpoint, trace);
     trace.visit(Node.toContent, encoded.issues == null ? Answer.pass : Answer.fail, issues: encoded.issues);
-    return Handled(response, trace.finish(status: response.status, terminalNode: Node.toContent));
+    return Handled(
+      response,
+      trace.finish(status: response.status, terminalNode: encoded.issues == null ? terminal : Node.toContent),
+    );
   }
 
   /// The `is_authorized` node. Gives a `Fail` with the issues for `401` or `403`, or a `Pass` with the identity of

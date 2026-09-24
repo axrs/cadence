@@ -17,6 +17,7 @@ export 'src/codec/json_codec.dart';
 export 'src/effect/effect_registry.dart';
 export 'src/effect/effects.dart';
 export 'src/handler/api_handler.dart';
+export 'src/handler/lookup.dart';
 export 'src/handler/request_context.dart';
 export 'src/http/accept_header.dart';
 export 'src/http/encoded_body.dart';

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: add ResourceHandler and Lookup for RETRIEVE
+
 ## 0.1.0
 
 - feature: classify snapshot changes with ContractDiff

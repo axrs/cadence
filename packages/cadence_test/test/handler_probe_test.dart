@@ -18,6 +18,27 @@ const greet = Endpoint<String>(
   issues: {NotFound.info},
 );
 
+/// Finds a greeting by name: `ada` is there, `old` is gone, `moved` moved, and each other name is missing.
+final class GreetingHandler extends ResourceHandler<String, String> {
+  const GreetingHandler();
+
+  @override
+  Future<Lookup<String>> load(String incoming, RequestContext ctx) async => switch (incoming) {
+    'ada' => const Lookup.found('hello ada'),
+    'old' => const Lookup.gone(),
+    'moved' => Lookup.moved(Uri.parse('/greetings/ada'), permanent: true),
+    'hidden' => Lookup.missing(NotFound('greeting', incoming)),
+    _ => const Lookup.missing(),
+  };
+
+  @override
+  Future<Reply> handleFound(String incoming, String resource, RequestContext ctx) async => const Reply.noContent();
+
+  @override
+  Future<Reply> handleMissing(String incoming, RequestContext ctx) async =>
+      Reply.created(Payload.empty, location: Uri.parse('/greetings/$incoming'));
+}
+
 /// Greets the name, and adds the subject of the caller to the log. The name `nobody` gives a 404.
 final class GreetHandler extends ActionHandler<String> {
   GreetHandler(this.log);
@@ -88,5 +109,19 @@ void main() {
     );
     await probe.run('bob');
     expect(log, ['run_1 ops greets ada', 'run_2 anonymous greets bob']);
+  });
+
+  test('run follows the RETRIEVE phase of a ResourceHandler, as the engine does', () async {
+    final probe = HandlerProbe(greet, const GreetingHandler());
+    Future<int?> status(String name) async => switch (await probe.run(name)) {
+      Respond(:final status) => status,
+      Reject(:final issues) => issues.first.status,
+    };
+    expect(
+      [
+        for (final name in ['ada', 'bob', 'hidden', 'old', 'moved']) await status(name),
+      ],
+      [204, 201, 404, 410, 301],
+    );
   });
 }

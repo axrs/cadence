@@ -36,6 +36,21 @@ sealed class Reply {
   factory Reply.seeOther(Uri location) =>
       Respond._(303, Payload.empty, const Headers.empty().add('location', location));
 
+  /// A redirect to [location]. The response has no body.
+  ///
+  /// The status is `301` if [permanent] is `true`, else `302`. If [preserveMethod] is `true`, the status is `308` or
+  /// `307`, and the client must send the same method again.
+  factory Reply.moved(Uri location, {bool permanent = false, bool preserveMethod = false}) => Respond._(
+    switch ((permanent, preserveMethod)) {
+      (true, false) => 301,
+      (true, true) => 308,
+      (false, false) => 302,
+      (false, true) => 307,
+    },
+    Payload.empty,
+    const Headers.empty().add('location', location),
+  );
+
   /// `300 Multiple Choices`. The [payload] lists the choices.
   const factory Reply.multipleChoices(Payload payload) = Respond._multipleChoices;
 

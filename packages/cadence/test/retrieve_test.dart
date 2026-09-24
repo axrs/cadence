@@ -1,0 +1,178 @@
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
+import 'package:test/test.dart';
+
+Checked<String> readId(RequestReader r) {
+  final id = r.path('id', const TextRule());
+  return r.build(() => id());
+}
+
+/// A handler that finds what the id tells. `p1` and `secret` are there.
+final class NoteHandler extends ResourceHandler<String, String> {
+  const NoteHandler();
+
+  @override
+  Future<Lookup<String>> load(String incoming, RequestContext ctx) async => switch (incoming) {
+    'p1' || 'secret' || 'conflict' => Lookup.found('note $incoming'),
+    'draft' => Lookup.missing(NotFound('note', incoming)),
+    'old' => Lookup.gone(Gone('note', incoming)),
+    'old-default' => const Lookup.gone(),
+    'moved' => Lookup.moved(Uri.parse('/notes/p1'), permanent: true),
+    'moved-308' => Lookup.moved(Uri.parse('/notes/p1'), permanent: true, preserveMethod: true),
+    'temp' => Lookup.moved(Uri.parse('/notes/p1')),
+    'temp-307' => Lookup.moved(Uri.parse('/notes/p1'), preserveMethod: true),
+    'broken' => Lookup.failed(Issues.single(const Unavailable())),
+    _ => const Lookup.missing(),
+  };
+
+  @override
+  Checked<void> ensureAuthorizedFor(String incoming, String resource, RequestContext ctx) =>
+      resource == 'note secret' ? Fail(Issues.single(NotFound('note', incoming))) : Checked.ok;
+
+  @override
+  Future<Reply> handleFound(String incoming, String resource, RequestContext ctx) async =>
+      incoming == 'conflict' ? Reply.fail(const Conflict()) : const Reply.noContent();
+}
+
+/// A handler for `PUT` that makes a note that is not there.
+final class PutNoteHandler extends ResourceHandler<String, String> {
+  const PutNoteHandler();
+
+  @override
+  Future<Lookup<String>> load(String incoming, RequestContext ctx) async =>
+      incoming == 'p1' ? const Lookup.found('note p1') : const Lookup.missing();
+
+  @override
+  Future<Reply> handleFound(String incoming, String resource, RequestContext ctx) async => const Reply.noContent();
+
+  @override
+  Future<Reply> handleMissing(String incoming, RequestContext ctx) async =>
+      Reply.created(Payload.empty, location: Uri.parse('/notes/$incoming'));
+}
+
+const redirects = {
+  301: ResponseSpec.empty(),
+  302: ResponseSpec.empty(),
+  307: ResponseSpec.empty(),
+  308: ResponseSpec.empty(),
+};
+
+final routes = <Route<Object?, String>>[
+  Route.of(
+    const Endpoint<String>(
+      name: 'GetNote',
+      method: HttpMethod.get,
+      path: '/notes/:id',
+      incoming: RequestContract<String>(name: 'IncomingGetNote', read: readId),
+      authentication: Authentication.none,
+      issues: {NotFound.info, Gone.info, Conflict.info},
+      responses: {204: ResponseSpec.empty(), ...redirects},
+    ),
+    (_) => const NoteHandler(),
+  ),
+  Route.of(
+    const Endpoint<String>(
+      name: 'PutNote',
+      method: HttpMethod.put,
+      path: '/notes/:id',
+      incoming: RequestContract<String>(name: 'IncomingPutNote', read: readId),
+      authentication: Authentication.none,
+      issues: {NotFound.info},
+      responses: {201: ResponseSpec.empty(), 204: ResponseSpec.empty()},
+    ),
+    (_) => const PutNoteHandler(),
+  ),
+];
+
+final app = MkApp<String>(routes: routes, dependencies: 'deps');
+
+Future<MkResponse> get(String id) => app.send(MkRequest.get('/notes/$id'));
+
+/// The nodes until the RETRIEVE phase, in the order of the engine.
+const beforeRetrieve = [Node.isPaid, Node.hasAccept, Node.acceptMatches];
+
+void main() {
+  test('found: the handler gets the resource in handleFound', () async {
+    final res = await get('p1');
+    expect(res, hasStatus(204));
+    expect(res.trace, haltedAt(Node.toContent));
+    expect(res.trace, visited([...beforeRetrieve, Node.missing, Node.handleFound, Node.toContent]));
+  });
+
+  test('found: a Reject of handleFound halts at handle_found', () async {
+    final res = await get('conflict');
+    expect(res, hasStatus(409));
+    expect(res.trace, haltedAt(Node.handleFound));
+  });
+
+  test('found: ensureAuthorizedFor can hide the resource with 404', () async {
+    final res = await get('secret');
+    expect(res, allOf(hasStatus(404), hasProblem(issues: contains(hasIssue(code: 'cadence.not_found')))));
+    expect(res.trace, haltedAt(Node.isForbidden));
+    expect(res.trace, visited([...beforeRetrieve, Node.missing, Node.isForbidden]));
+  });
+
+  group('missing', () {
+    test('a kind gives 404 with the kind, and handleMissing is not called', () async {
+      final res = await get('draft');
+      expect(res, hasStatus(404));
+      expect(
+        res,
+        hasProblem(
+          issues: contains(hasIssue(code: 'cadence.not_found', params: containsPair('id', 'draft'))),
+        ),
+      );
+      expect(res.trace, haltedAt(Node.missing));
+    });
+
+    test('no kind calls handleMissing, which gives 404 by default', () async {
+      final res = await get('nothing');
+      expect(res, hasStatus(404));
+      expect(res.trace, haltedAt(Node.handleMissing));
+      expect(res.trace, visited([...beforeRetrieve, Node.missing, Node.handleMissing]));
+    });
+
+    test('a PUT can make the resource in handleMissing', () async {
+      final res = await app.send(MkRequest(HttpMethod.put, '/notes/new'));
+      expect(res, allOf(hasStatus(201), hasHeader('location', ['/notes/new'])));
+      expect(res.trace, visited([Node.missing, Node.handleMissing, Node.toContent]));
+    });
+  });
+
+  group('moved', () {
+    test('a permanent move gives 301, and 308 if the method stays', () async {
+      final res = await get('moved');
+      expect(res, allOf(hasStatus(301), hasHeader('location', ['/notes/p1'])));
+      expect(res.trace, haltedAt(Node.movedPermanently));
+      expect((await get('moved-308')).status, 308);
+    });
+
+    test('a temporary move gives 302, and 307 if the method stays', () async {
+      final res = await get('temp');
+      expect(res, allOf(hasStatus(302), hasHeader('location', ['/notes/p1'])));
+      expect(res.trace, haltedAt(Node.movedTemporarily));
+      expect((await get('temp-307')).status, 307);
+    });
+  });
+
+  test('gone: 410 with the kind, or Gone(resource) by default', () async {
+    final res = await get('old');
+    expect(res, hasStatus(410));
+    expect(
+      res,
+      hasProblem(
+        issues: contains(hasIssue(code: 'cadence.gone', params: containsPair('id', 'old'))),
+      ),
+    );
+    expect(res.trace, haltedAt(Node.gonePermanently));
+    expect(res.trace, visited([...beforeRetrieve, Node.missing, Node.gonePermanently]));
+    expect((await get('old-default')).status, 410);
+  });
+
+  test('failed: the status comes from the issues', () async {
+    final res = await get('broken');
+    expect(res, hasStatus(503));
+    expect(res.trace, haltedAt(Node.missing));
+  });
+}

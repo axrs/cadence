@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../reply/reply.dart';
+import 'lookup.dart';
 import 'request_context.dart';
 
 /// The handler of an endpoint. [I] is the incoming value that the contract of the endpoint parses.
@@ -49,4 +50,35 @@ abstract class ActionHandler<I> extends ApiHandler<I> {
   ///
   /// Do not throw. Give a `Reject` for a failure. If the method throws, the safety net gives `500`.
   Future<Reply> handle(I incoming, RequestContext ctx);
+}
+
+/// A handler for one addressable resource. It adds the RETRIEVE phase to the decision diagram.
+///
+/// The engine calls the methods in this sequence:
+///
+/// 1. [load] finds the resource. See `Lookup`.
+/// 2. If the resource is there, [ensureAuthorizedFor] checks the caller against the resource. A `Fail` gives `403`,
+///    or `404` for a `NotFound` kind.
+/// 3. [handleFound] makes the reply for the resource. If the resource is not there and the `Lookup` has no kind,
+///    [handleMissing] makes the reply.
+///
+/// Do not throw from these methods. Return a `Lookup.failed` or a `Reply.fail` instead.
+abstract class ResourceHandler<I, R> extends ApiHandler<I> {
+  /// Makes the handler.
+  const ResourceHandler();
+
+  /// Finds the resource of the request.
+  Future<Lookup<R>> load(I incoming, RequestContext ctx);
+
+  /// Checks that the caller can use the [resource]. The default gives `Pass`.
+  FutureOr<Checked<void>> ensureAuthorizedFor(I incoming, R resource, RequestContext ctx) => Checked.ok;
+
+  /// Makes the reply for the [resource] that [load] found.
+  Future<Reply> handleFound(I incoming, R resource, RequestContext ctx);
+
+  /// Makes the reply if [load] gave `Lookup.missing` with no kind. The default gives `404` with
+  /// `NotFound('resource')`.
+  ///
+  /// Override this method to make the resource, for example for a `PUT` that creates.
+  Future<Reply> handleMissing(I incoming, RequestContext ctx) async => Reply.fail(const NotFound('resource'));
 }

@@ -69,6 +69,7 @@ void main() {
     test('the engine can examine each kind of handler with a switch', () {
       String kind(ApiHandler<String> handler) => switch (handler) {
         ActionHandler<String>() => 'action',
+        ResourceHandler<dynamic, dynamic>() => 'resource',
       };
       expect(kind(const GetOrderHandler()), 'action');
     });
