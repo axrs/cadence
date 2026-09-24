@@ -256,4 +256,96 @@ void main() {
       expect((thrown.issuesOrNull!.single.kind as Unexpected).error, isA<StateError>());
     });
   });
+
+  group('describe', () {
+    test('describes the path and the query of GetProduct', () {
+      expect(IncomingGetProduct.contract.describe().toData(), {
+        'name': 'IncomingGetProduct',
+        'type': 'request',
+        'constraints': {'body': 'none'},
+        'children': {
+          'path': {
+            'type': 'object',
+            'constraints': {
+              'required': ['productId'],
+            },
+            'children': {
+              'productId': {
+                'type': 'string',
+                'constraints': {'pattern': '^prd_', 'patternName': 'product_id'},
+              },
+            },
+          },
+          'query': {
+            'type': 'object',
+            'children': {
+              'include': {
+                'type': 'list',
+                'constraints': {'csv': true, 'unique': true},
+                'children': {
+                  'item': {
+                    'type': 'string',
+                    'constraints': {
+                      'enum': ['images', 'availability'],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+    });
+
+    test('describes each kind of read, and does not call build', () {
+      var built = false;
+      final contract = RequestContract<void>(
+        name: 'IncomingNote',
+        body: BodyRule.required,
+        read: (r) {
+          r
+            ..query('q', const TextRule())
+            ..queryOr('limit', const Integer(), 20)
+            ..header('X-Trace', const TextRule())
+            ..cookie('session', const TextRule())
+            ..body(const TextRule())
+            ..rejectUnknownQuery();
+          return r.build(() => built = true);
+        },
+      );
+      final children = contract.describe().toData()['children']! as Map<String, Object?>;
+      expect(built, isFalse);
+      expect(children.keys, ['query', 'headers', 'cookies', 'body']);
+      expect(children['query'], {
+        'type': 'object',
+        'constraints': {'strict': true},
+        'children': {
+          'q': {'type': 'string'},
+          'limit': {
+            'type': 'integer',
+            'constraints': {'default': 20},
+          },
+        },
+      });
+      expect((children['headers']! as Map)['children'], {
+        'x-trace': {'type': 'string'},
+      });
+      expect(children['body'], {'type': 'string'});
+      expect(contract.describe().toData()['constraints'], {'body': 'required'});
+    });
+
+    test('keeps the reads before a value that the read function uses before build', () {
+      final contract = RequestContract<String>(
+        name: 'IncomingEarly',
+        read: (r) {
+          final id = r.path('id', const TextRule());
+          final upper = id().toUpperCase();
+          r.query('never', const TextRule());
+          return r.build(() => upper);
+        },
+      );
+      expect((contract.describe().toData()['children']! as Map).keys, ['path']);
+      expect(contract.describe(), contract.describe());
+    });
+  });
 }

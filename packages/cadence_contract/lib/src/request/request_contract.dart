@@ -2,6 +2,7 @@
 library;
 
 import '../checked.dart';
+import '../data.dart';
 import '../issue.dart';
 import '../issue_kind.dart';
 import '../issue_path.dart';
@@ -167,8 +168,106 @@ final class RequestContract<I> {
     }
   }
 
+  /// Returns the description of the request, with a child for each part that [read] reads.
+  ///
+  /// The [read] function runs once with a reader that records the reads and parses nothing. The parts are `path`,
+  /// `query`, `headers`, `cookies` and `body`, and a part without reads is not in the description:
+  ///
+  /// - Each part except `body` is an object with a child for each parameter, in the sequence of the reads.
+  /// - The constraint `required` of the `path` lists all path parameters.
+  /// - A parameter with a fallback has `default`, if the fallback is Data.
+  /// - The `query` has `strict: true` if [read] calls `rejectUnknownQuery`.
+  /// - The constraint `body` of the request is the name of the [body] rule.
+  ///
+  /// The description is the same on each run, so a contract snapshot can compare it.
+  SchemaDescription describe() {
+    final reader = _Describer();
+    try {
+      read(reader);
+    } on Object {
+      // A read function can read a value before `build`. The reads until then are in the description.
+    }
+    return SchemaDescription(
+      'request',
+      name: name,
+      constraints: {'body': body.name},
+      children: {
+        if (reader.paths.isNotEmpty)
+          'path': SchemaDescription(
+            'object',
+            constraints: {
+              'required': [...reader.paths.keys],
+            },
+            children: reader.paths,
+          ),
+        if (reader.queries.isNotEmpty)
+          'query': SchemaDescription(
+            'object',
+            constraints: {if (reader.strictQuery) 'strict': true},
+            children: reader.queries,
+          ),
+        if (reader.headers.isNotEmpty) 'headers': SchemaDescription('object', children: reader.headers),
+        if (reader.cookies.isNotEmpty) 'cookies': SchemaDescription('object', children: reader.cookies),
+        'body': ?reader.bodyDescription,
+      },
+    );
+  }
+
   @override
   String toString() => 'RequestContract($name)';
+}
+
+/// A reader that records the reads for [RequestContract.describe]. It parses nothing.
+final class _Describer implements RequestReader {
+  final Map<String, SchemaDescription> paths = {};
+  final Map<String, SchemaDescription> queries = {};
+  final Map<String, SchemaDescription> headers = {};
+  final Map<String, SchemaDescription> cookies = {};
+  SchemaDescription? bodyDescription;
+  bool strictQuery = false;
+
+  static SchemaDescription _describe(Schema<Object?> schema, [Object? fallback]) =>
+      Data.isData(fallback) && fallback != null
+      ? schema.describe().constrained({'default': fallback})
+      : schema.describe();
+
+  Field<T> _record<T>(Map<String, SchemaDescription> part, String name, Schema<Object?> schema, [Object? fallback]) {
+    part[name] = _describe(schema, fallback);
+    return _Field<T>.failed(name);
+  }
+
+  @override
+  Field<T> path<T>(String name, Schema<T> schema) => _record(paths, name, schema);
+
+  @override
+  Field<T?> query<T>(String name, Schema<T> schema) => _record(queries, name, schema);
+
+  @override
+  Field<T> queryOr<T>(String name, Schema<T> schema, T fallback) => _record(queries, name, schema, fallback);
+
+  @override
+  Field<T?> header<T>(String name, Schema<T> schema) => _record(headers, name.toLowerCase(), schema);
+
+  @override
+  Field<T?> cookie<T>(String name, Schema<T> schema) => _record(cookies, name, schema);
+
+  @override
+  Field<T> body<T>(Schema<T> schema) {
+    bodyDescription = _describe(schema);
+    return _Field<T>.failed('body');
+  }
+
+  @override
+  Field<T> bodyOr<T>(Schema<T> schema, T fallback) {
+    bodyDescription = _describe(schema, fallback);
+    return _Field<T>.failed('body');
+  }
+
+  @override
+  void rejectUnknownQuery() => strictQuery = true;
+
+  @override
+  Checked<T> build<T>(T Function() construct) => Fail(Issues.single(const Internal()));
 }
 
 final class _Reader implements RequestReader {

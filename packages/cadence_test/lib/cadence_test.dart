@@ -2,6 +2,7 @@
 library;
 
 export 'src/adapter_conformance.dart';
+export 'src/contract_snapshots.dart';
 export 'src/contract_tests.dart';
 export 'src/fake_unit_of_work.dart';
 export 'src/handler_probe.dart';
