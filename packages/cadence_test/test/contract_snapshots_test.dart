@@ -85,8 +85,8 @@ void main() {
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
-  void check(List<Route<Object?, Object?>> routes, {bool? update}) =>
-      expectContractSnapshots(routes, dir: dir.path, update: update ?? false);
+  void check(List<Route<Object?, Object?>> routes, {bool? acceptBreaking}) =>
+      expectContractSnapshots(routes, dir: dir.path, acceptBreaking: acceptBreaking ?? false);
 
   test('the snapshot keeps the method, the path, the request and the responses, in the sequence of the names', () {
     final snapshot = jsonDecode(contractSnapshot([getNote(), archiveNote()])) as Map<String, Object?>;
@@ -111,26 +111,33 @@ void main() {
     check([getNote()]);
   });
 
-  test('a change fails the check and lists each change with its pointer', () {
-    check([getNote()], update: true);
+  test('a breaking change fails the check, lists each change, and keeps the file', () {
+    check([getNote()], acceptBreaking: true);
     final message = failure(() => check([getNote(withCount: false), archiveNote()]));
-    expect(message, contains('2 change(s) from'));
-    expect(message, contains('  - removed /GetNote/responses/200/body/children/count\n'));
-    expect(message, contains('  - added /ArchiveNote\n'));
-    expect(message, contains('CADENCE_UPDATE_SNAPSHOTS=1'));
+    expect(message, contains('1 breaking change(s) from'));
+    expect(message, contains('  - removed /GetNote/responses/200/body/children/count (an outgoing field is gone)\n'));
+    expect(message, contains('Changes that are not breaking:\n  - added /ArchiveNote (a new endpoint)\n'));
+    expect(message, contains('CADENCE_ACCEPT_BREAKING=1'));
+    expect(file.readAsStringSync(), contractSnapshot([getNote()]));
   });
 
-  test('a changed value gives the old value and the new value', () {
+  test('if all changes are not breaking, the check writes the snapshot and passes', () {
+    check([getNote(withCount: false)], acceptBreaking: true);
+    check([getNote(), archiveNote()]);
+    expect(file.readAsStringSync(), contractSnapshot([getNote(), archiveNote()]));
+  });
+
+  test('a changed value gives the old value, the new value and the reason', () {
     file.writeAsStringSync(contractSnapshot([getNote()]).replaceFirst('"/notes/:id"', '"/notes/:noteId"'));
     expect(
       failure(() => check([getNote()])),
-      contains('changed /GetNote/path: "/notes/:noteId" became "/notes/:id"'),
+      contains('changed /GetNote/path: "/notes/:noteId" became "/notes/:id" (the route changed)'),
     );
   });
 
-  test('update writes the snapshot again and passes', () {
-    check([getNote()], update: true);
-    check([getNote(withCount: false)], update: true);
+  test('acceptBreaking writes the snapshot again and passes', () {
+    check([getNote()], acceptBreaking: true);
+    check([getNote(withCount: false)], acceptBreaking: true);
     expect(file.readAsStringSync(), contractSnapshot([getNote(withCount: false)]));
     check([getNote(withCount: false)]);
   });

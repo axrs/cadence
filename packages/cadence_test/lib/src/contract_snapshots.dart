@@ -8,8 +8,10 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/expect.dart' show fail;
 
-/// The name of the environment variable that writes the snapshot again. Set it to `1`.
-const updateSnapshotsVariable = 'CADENCE_UPDATE_SNAPSHOTS';
+import 'contract_diff.dart';
+
+/// The name of the environment variable that accepts breaking changes. Set it to `1`.
+const acceptBreakingVariable = 'CADENCE_ACCEPT_BREAKING';
 
 /// Checks the description of each endpoint of the [routes] against the snapshot file in [dir].
 ///
@@ -19,20 +21,22 @@ const updateSnapshotsVariable = 'CADENCE_UPDATE_SNAPSHOTS';
 ///
 /// The check does these steps:
 ///
-/// 1. If [update] is `true`, write the snapshot and pass.
+/// 1. If [acceptBreaking] is `true`, write the snapshot and pass.
 /// 2. If the file is not there, write it and fail. Examine the new file, and then commit it.
-/// 3. If the file is different from the description, fail. The message lists each change with its pointer.
+/// 3. Sort the changes from the file with `ContractDiff`.
+/// 4. If one or more changes are breaking, fail. The message lists each change with its pointer and its reason.
+/// 5. If all changes are not breaking, write the snapshot and pass. Commit the new file.
 ///
-/// If [update] is `null`, the check reads the environment variable `CADENCE_UPDATE_SNAPSHOTS`. The value `1`
-/// is the same as `true`.
+/// If [acceptBreaking] is `null`, the check reads the environment variable `CADENCE_ACCEPT_BREAKING`. The value
+/// `1` is the same as `true`.
 void expectContractSnapshots(
   Iterable<Route<Object?, Object?>> routes, {
   String dir = 'test/contracts',
-  bool? update,
+  bool? acceptBreaking,
 }) {
   final file = File('$dir/v1.snapshot.json');
   final text = contractSnapshot(routes);
-  if (update ?? Platform.environment[updateSnapshotsVariable] == '1') {
+  if (acceptBreaking ?? Platform.environment[acceptBreakingVariable] == '1') {
     _write(file, text);
     return;
   }
@@ -45,13 +49,17 @@ void expectContractSnapshots(
   }
   final kept = file.readAsStringSync().replaceAll('\r\n', '\n');
   if (kept == text) return;
-  final changes = <String>[];
-  _diff(jsonDecode(kept), jsonDecode(text), '', changes);
-  if (changes.isEmpty) changes.add('the text changed, but the Data is the same');
+  final diff = ContractDiff.of(jsonDecode(kept), jsonDecode(text));
+  if (!diff.isBreaking) {
+    _write(file, text);
+    return;
+  }
+  String lines(Iterable<ContractChange> changes) => changes.map((change) => '  - $change\n').join();
   fail(
-    'expectContractSnapshots: ${changes.length} change(s) from ${file.path}:\n'
-    '${changes.map((change) => '  - $change').join('\n')}\n'
-    'If the changes are correct, run the tests again with $updateSnapshotsVariable=1.',
+    'expectContractSnapshots: ${diff.breaking.length} breaking change(s) from ${file.path}:\n'
+    '${lines(diff.breaking)}'
+    '${diff.nonBreaking.isEmpty ? '' : 'Changes that are not breaking:\n${lines(diff.nonBreaking)}'}'
+    'If the breaking changes are correct, run the tests again with $acceptBreakingVariable=1.',
   );
 }
 
@@ -92,30 +100,3 @@ void _write(File file, String text) {
   file.parent.createSync(recursive: true);
   file.writeAsStringSync(text);
 }
-
-/// Adds to [changes] each difference between [kept] and [now], with the pointer [at].
-void _diff(Object? kept, Object? now, String at, List<String> changes) {
-  switch ((kept, now)) {
-    case (final Map<String, Object?> kept, final Map<String, Object?> now):
-      for (final MapEntry(:key, :value) in kept.entries) {
-        final pointer = '$at/${_escape(key)}';
-        if (now.containsKey(key)) {
-          _diff(value, now[key], pointer, changes);
-        } else {
-          changes.add('removed $pointer');
-        }
-      }
-      changes.addAll([
-        for (final key in now.keys)
-          if (!kept.containsKey(key)) 'added $at/${_escape(key)}',
-      ]);
-    case (final List<Object?> kept, final List<Object?> now) when kept.length == now.length:
-      for (final (index, item) in kept.indexed) {
-        _diff(item, now[index], '$at/$index', changes);
-      }
-    case _ when jsonEncode(kept) != jsonEncode(now):
-      changes.add('changed ${at.isEmpty ? '/' : at}: ${jsonEncode(kept)} became ${jsonEncode(now)}');
-  }
-}
-
-String _escape(String key) => key.replaceAll('~', '~0').replaceAll('/', '~1');

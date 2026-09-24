@@ -71,4 +71,4 @@ dart test
 
 The tests use `shopApp` in `test/support/shop_app.dart`, which builds an `MkApp` with all routes and fakes. `test/server_test.dart` starts `bin/server.dart` and sends real HTTP requests.
 
-`test/contracts_test.dart` compares the public contracts with `test/contracts/v1.snapshot.json`. If you change a contract on purpose, run the tests with `CADENCE_UPDATE_SNAPSHOTS=1` and commit the new snapshot.
+`test/contracts_test.dart` compares the public contracts with `test/contracts/v1.snapshot.json`. A change that is not breaking updates the snapshot, so commit it with the change. A breaking change fails the test. If the break is on purpose, run the tests with `CADENCE_ACCEPT_BREAKING=1` and commit the new snapshot.

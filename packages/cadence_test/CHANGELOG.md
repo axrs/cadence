@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: classify snapshot changes with ContractDiff
 - feature: add contract snapshots
 - feature: add expectRoundTrip and forEachCodec
 - feature: serve the shop locally from bin/server.dart
