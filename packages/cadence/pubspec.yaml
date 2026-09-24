@@ -13,4 +13,5 @@ dependencies:
   cadence_contract: ^0.1.0-dev
 
 dev_dependencies:
+  cadence_test: ^0.1.0-dev
   test: ^1.31.1
