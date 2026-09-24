@@ -1,0 +1,101 @@
+import 'dart:io';
+
+import 'package:cadence/cadence.dart';
+import 'package:test/test.dart';
+
+/// The state of the tests of one node of the decision diagram.
+sealed class Coverage {
+  const Coverage();
+}
+
+/// A test file in `test/` sends requests through `MkApp` that stop at the node, or that go through the node.
+final class Covered extends Coverage {
+  const Covered(this.test);
+
+  /// The name of the test file, for example `system_nodes_test.dart`.
+  final String test;
+}
+
+/// The engine visits the node, but the node does not have its `MkApp` test yet. A later [piece] adds it.
+final class Awaiting extends Coverage {
+  const Awaiting(this.piece);
+  final int piece;
+}
+
+/// The engine does not visit the node yet. The [ticket] adds the node.
+final class Pending extends Coverage {
+  const Pending(this.ticket);
+  final String ticket;
+}
+
+/// One row for each `Node`, in the sequence of the enum.
+const coverage = <Node, Coverage>{
+  Node.isServiceAvailable: Awaiting(2),
+  Node.isUriTooLong: Awaiting(2),
+  Node.areHeadersTooLarge: Awaiting(2),
+  Node.resolveVersion: Pending('later'),
+  Node.isMethodImplemented: Awaiting(2),
+  Node.routeMatched: Awaiting(2),
+  Node.isRateLimited: Pending('later'),
+  Node.isMethodAllowed: Awaiting(2),
+  Node.isMethodOptions: Awaiting(2),
+  Node.isMethodTrace: Awaiting(2),
+  Node.intercepted: Awaiting(2),
+  Node.isAuthorized: Awaiting(3),
+  Node.isContentTooLarge: Awaiting(3),
+  Node.isContentTypeAccepted: Awaiting(3),
+  Node.fromContent: Awaiting(3),
+  Node.isPreconditionRequired: Awaiting(3),
+  Node.isForbidden: Awaiting(3),
+  Node.isPaid: Awaiting(3),
+  Node.hasAccept: Awaiting(3),
+  Node.acceptMatches: Awaiting(3),
+  Node.checkIdempotency: Pending('later'),
+  Node.hasAcceptLanguage: Pending('later'),
+  Node.hasAcceptEncoding: Pending('later'),
+  Node.missing: Pending('later'),
+  Node.movedPermanently: Pending('later'),
+  Node.movedTemporarily: Pending('later'),
+  Node.gonePermanently: Pending('later'),
+  Node.hasIfMatch: Pending('later'),
+  Node.hasIfUnmodifiedSince: Pending('later'),
+  Node.hasIfNoneMatch: Pending('later'),
+  Node.hasIfModifiedSince: Pending('later'),
+  Node.handle: Awaiting(3),
+  Node.handleMissing: Pending('later'),
+  Node.handleFound: Pending('later'),
+  // The engine decides 202, 303 and 300 at `to_content`. No ticket visits these three nodes yet.
+  Node.isDone: Pending('none'),
+  Node.seeOther: Pending('none'),
+  Node.hasMultipleChoices: Pending('none'),
+  Node.toContent: Awaiting(3),
+  Node.settle: Awaiting(3),
+  Node.safetyNet: Awaiting(3),
+};
+
+void main() {
+  test('the table has one row for each Node, in the sequence of the enum', () {
+    final missing = [
+      for (final node in Node.values)
+        if (!coverage.containsKey(node)) node.wireName,
+    ];
+    expect(missing, isEmpty, reason: 'Add a row to the coverage table for each new Node.');
+    expect(coverage.keys, Node.values);
+  });
+
+  group('node coverage', () {
+    for (final MapEntry(key: node, value: state) in coverage.entries) {
+      final name = '${node.phase.name} ${node.wireName}';
+      switch (state) {
+        case Covered(:final test):
+          _check(name, () => expect(File('test/$test').existsSync(), isTrue, reason: 'test/$test is not there'));
+        case Awaiting(:final piece):
+          _check(name, null, skip: 'awaiting its MkApp test: step $piece');
+        case Pending(:final ticket):
+          _check(name, null, skip: ticket == 'none' ? 'pending: no ticket yet' : 'pending: $ticket');
+      }
+    }
+  });
+}
+
+void _check(String name, void Function()? body, {String? skip}) => test(name, body ?? () {}, skip: skip);
