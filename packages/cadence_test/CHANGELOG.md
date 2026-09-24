@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add expectRoundTrip and forEachCodec
 - feature: serve the shop locally from bin/server.dart
 - feature: add AfterResponseMode to MkApp
 - feature: enforce the request timeout
