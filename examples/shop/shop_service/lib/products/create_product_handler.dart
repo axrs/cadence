@@ -48,14 +48,11 @@ final class CreateProductHandler extends ActionHandler<IncomingCreateProduct> {
 }
 
 /// Gives the fields of a new product from the [incoming] request.
-///
-/// The contract already checked the amount: it has two decimal places, so the amount in minor units is the
-/// amount with no decimal point.
 NewProduct toNewProduct(IncomingCreateProduct incoming) => NewProduct(
   sku: Sku(incoming.sku),
   name: incoming.name,
   description: incoming.description,
-  price: Money.minor(int.parse(incoming.price.amount.replaceFirst('.', '')), incoming.price.currency),
+  price: Money.decimal(incoming.price.amount, incoming.price.currency),
   supplierId: SupplierId(incoming.supplierId),
   status: switch (incoming.status) {
     IncomingProductStatus.draft => ProductStatus.draft,

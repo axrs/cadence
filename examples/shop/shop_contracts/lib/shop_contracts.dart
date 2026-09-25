@@ -8,6 +8,7 @@ export 'products/delete_product.dart';
 export 'products/get_product.dart';
 export 'products/outgoing_money.dart';
 export 'products/outgoing_product.dart';
+export 'products/search_products.dart';
 export 'products/update_product.dart';
 export 'rules/money_rules.dart';
 export 'rules/product_rules.dart';

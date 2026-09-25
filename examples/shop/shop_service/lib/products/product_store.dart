@@ -37,6 +37,37 @@ final class NewProduct {
   final ProductStatus status;
 }
 
+/// A search for published products. See `IncomingSearchProducts` for the meaning of each field.
+final class ProductSearch {
+  /// Makes the search.
+  const ProductSearch({
+    this.text,
+    this.minPrice,
+    this.maxPrice,
+    this.currency,
+    this.sort = ProductSort.name,
+    this.limit = 20,
+  });
+
+  /// A text that the SKU, the name or the description contains, or `null`.
+  final String? text;
+
+  /// The lowest price, or `null`. It has the same currency as [currency].
+  final Money? minPrice;
+
+  /// The highest price, or `null`. It has the same currency as [currency].
+  final Money? maxPrice;
+
+  /// The currency of the price, or `null` for all currencies.
+  final String? currency;
+
+  /// The sequence of the result.
+  final ProductSort sort;
+
+  /// The maximum number of products.
+  final int limit;
+}
+
 /// Reads and writes the products.
 abstract interface class ProductStore {
   /// Gives the product [id], or `null` if there is no product with this id.
@@ -61,6 +92,11 @@ abstract interface class ProductStore {
   /// If an other request changed the product first, gives a `Fail` with `PreconditionFailed('If-Match')`. If there
   /// is no product with the id, gives a `Fail` with `NotFound`.
   Future<Checked<void>> delete(Product product);
+
+  /// Gives the published products that agree with [search], in the sequence of `search.sort`.
+  ///
+  /// If a row does not agree with the row contract, gives a `Fail` with one `ContractViolation`.
+  Future<Checked<List<Product>>> search(ProductSearch search);
 }
 
 /// A [ProductStore] in memory. It keeps each product as a row, the same as a table of a database.
@@ -190,6 +226,43 @@ final class MemoryProductStore implements ProductStore {
     );
     put(updated);
     return Pass(updated);
+  }
+
+  /// Reads each row, so a bad row gives a `ContractViolation`, the same as a scan of a table. Products with the same
+  /// name or price are in the sequence of their ids.
+  @override
+  Future<Checked<List<Product>>> search(ProductSearch search) async {
+    final found = <Product>[];
+    for (final data in _rows.values) {
+      switch (row.parse(data, context: const ParseContext.row('products'))) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(value: final product) when _matches(product, search):
+          found.add(product);
+        case Pass():
+      }
+    }
+    found.sort((a, b) {
+      final order = switch (search.sort) {
+        ProductSort.name => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        ProductSort.priceUp => a.price.minor.compareTo(b.price.minor),
+        ProductSort.priceDown => b.price.minor.compareTo(a.price.minor),
+      };
+      return order != 0 ? order : a.id.value.compareTo(b.id.value);
+    });
+    return Pass(found.take(search.limit).toList());
+  }
+
+  static bool _matches(Product product, ProductSearch search) {
+    if (product.status != ProductStatus.published) return false;
+    if (search.currency case final currency? when product.price.currency != currency) return false;
+    if (search.minPrice case final min? when product.price.minor < min.minor) return false;
+    if (search.maxPrice case final max? when product.price.minor > max.minor) return false;
+    if (search.text?.toLowerCase() case final text?) {
+      final fields = [product.sku.value, product.name, product.description ?? ''];
+      if (!fields.any((field) => field.toLowerCase().contains(text))) return false;
+    }
+    return true;
   }
 
   /// Compares the versions, and then removes the row. The memory store has no other writers between the two steps.

@@ -2,7 +2,15 @@
 
 An example service that uses cadence. It is a small product catalog, and it shows how a cadence app is laid out, served, tested and called.
 
-Status: the service has four endpoints, `GetProduct`, `CreateProduct`, `UpdateProduct` and `DeleteProduct`, with in-memory stores and no authentication. A later change adds SearchProducts next, with its section in this walkthrough.
+Status: the service has five endpoints, with in-memory stores and no authentication:
+
+| Endpoint | Request | Shows |
+|---|---|---|
+| `GetProduct` | `GET /products/:productId` | A `ResourceHandler`, `404` / `410`, `ETag` and `304` |
+| `SearchProducts` | `GET /products?q=…` | The parsing of the query string, and rules that use two parameters |
+| `CreateProduct` | `POST /products` | A JSON body, `201` with `Location`, and a domain issue (`409`) |
+| `UpdateProduct` | `PUT /products/:productId` | A required `If-Match`: `428` and `412` |
+| `DeleteProduct` | `DELETE /products/:productId` | A required `If-Match`, and `204` |
 
 - [Setup](#setup)
 - [Run it locally](#run-it-locally)
@@ -42,12 +50,14 @@ GET     /products/{productId}  GetProduct     none  -       -
 POST    /products              CreateProduct  none  -       not applicable: the example has no idempotency store until a later change
 PUT     /products/{productId}  UpdateProduct  none  -       -
 DELETE  /products/{productId}  DeleteProduct  none  -       -
+GET     /products              SearchProducts  none  -       -
 
 Anonymous routes:
   GET /products/{productId} (none)
   POST /products (none)
   PUT /products/{productId} (none)
   DELETE /products/{productId} (none)
+  GET /products (none)
 
 Client IP: ClientIp.socket()
 Listening on http://localhost:8080
@@ -132,6 +142,58 @@ curl -i -H 'If-Modified-Since: Tue, 01 Dec 2026 00:00:00 GMT' localhost:8080/pro
 ```
 
 An older tag, for example `"prd_1.0"`, or an earlier date gives the full `200`. If a request has both headers, the engine uses only `If-None-Match`.
+
+### Search products
+
+`GET /products` gives the published products. Each parameter is in the query string, and each one is optional:
+
+| Parameter | Rule | Default |
+|---|---|---|
+| `q` | A text of 1 to 100 characters. The SKU, the name or the description must contain it, in any case | none |
+| `minPrice`, `maxPrice` | An amount with two decimal places, for example `20.00`. Each one needs `currency` | none |
+| `currency` | An ISO 4217 code, for example `EUR` | all currencies |
+| `sort` | `name`, `price` (low to high) or `-price` (high to low) | `name` |
+| `limit` | A number from 1 to 50 | `20` |
+| `include` | `images`, `availability`, or both with a comma between them | none |
+
+```sh
+curl -s 'localhost:8080/products?currency=EUR&minPrice=20.00&sort=-price&limit=5'
+```
+
+```json
+{"items":[{"id":"prd_2","sku":"CHAIR-01","name":"Oak chair","description":null,"price":{"amount":"129.00","currency":"EUR"},"images":null,"updatedAt":"2026-12-01T00:00:00.000Z"}]}
+```
+
+`curl -s localhost:8080/products` gives the lamp and the chair. The draft and the discontinued product are not public, so a search does not find them. The products that you make with `"status":"published"` are in the result too.
+
+The parameters are checked in two steps.
+
+1. **The contract** (`IncomingSearchProducts` in `shop_contracts`) checks each parameter alone. A query string has only texts, so the contract also changes each text into its type: `limit` becomes an `int`, and `sort` becomes a `ProductSort`. A parameter that the contract does not know is an issue too (`rejectUnknownQuery`). All issues come back in one `400`, and the handler does not run:
+
+   ```sh
+   curl -s 'localhost:8080/products?q=&limit=500&sort=cheapest&colour=red'
+   ```
+
+   | Pointer | Code | Message |
+   |---|---|---|
+   | `/query/q` | `cadence.too_small` | Must be at least 1 character |
+   | `/query/sort` | `cadence.not_one_of` | Must be one of: name, price, -price |
+   | `/query/limit` | `cadence.too_large` | Must be at most 50 |
+   | `/query/colour` | `cadence.unknown_field` | Unknown field |
+
+2. **The handler** (`toProductSearch`) checks the rules that use two parameters: a price needs a currency, and `minPrice` must not be more than `maxPrice`. It also gives all its issues at once, as `cadence.inconsistent` with the name of the rule:
+
+   ```sh
+   curl -s 'localhost:8080/products?minPrice=50.00&maxPrice=10.00'
+   ```
+
+   | Pointer | Rule | Fields |
+   |---|---|---|
+   | `/query/minPrice` | `price_needs_currency` | `minPrice`, `currency` |
+   | `/query/maxPrice` | `price_needs_currency` | `maxPrice`, `currency` |
+   | `/query/minPrice` | `min_not_above_max` | `minPrice`, `maxPrice` |
+
+A search has no pages yet. It gives at most `limit` products and no cursor. A later change adds cursors.
 
 ### Make a product
 
@@ -363,6 +425,8 @@ The other files:
 | [`lib/products/update_product_handler.dart`](shop_service/lib/products/update_product_handler.dart) | A `ResourceHandler`: `load`, `etag` and `lastModified` let the engine check `If-Match`. `handleFound` calls `ProductStore.update` |
 | [`shop_contracts/lib/products/delete_product.dart`](shop_contracts/lib/products/delete_product.dart) | The endpoint `DeleteProduct` and its incoming contract, with a required `If-Match` |
 | [`lib/products/delete_product_handler.dart`](shop_service/lib/products/delete_product_handler.dart) | A `ResourceHandler` like `UpdateProduct`. `handleFound` calls `ProductStore.delete` and gives `204` |
+| [`shop_contracts/lib/products/search_products.dart`](shop_contracts/lib/products/search_products.dart) | The endpoint `SearchProducts`, the query parameters and their rules, and the result `OutgoingProductList` |
+| [`lib/products/search_products_handler.dart`](shop_service/lib/products/search_products_handler.dart) | An `ActionHandler`. `toProductSearch` checks the rules that use two parameters, then the store searches |
 | [`lib/shop_issue_messages.dart`](shop_service/lib/shop_issue_messages.dart) | `ShopIssueMessages`: the messages of the domain kinds of the shop |
 
 ## Tests
@@ -384,6 +448,8 @@ cd ../shop_service && dart test
 | `shop_service/test/update_product_test.dart` | UpdateProduct through `MkApp`: `200`, `428`, `412` from the engine and from the store, `404`, `410` and `400` |
 | `shop_contracts/test/delete_product_test.dart` | The DeleteProduct contract, and its required `If-Match` |
 | `shop_service/test/delete_product_test.dart` | DeleteProduct through `MkApp`: `204`, `428`, `412` from the engine and from the store, `404`, `410` and `400` |
+| `shop_contracts/test/search_products_test.dart` | The query string: defaults, types, wire names, every bad parameter at once, and `toRequest` |
+| `shop_service/test/search_products_test.dart` | SearchProducts through `MkApp`: text, price, currency, sort, limit, include, and the rules of the handler |
 | `shop_service/test/get_product_test.dart` | The endpoint through `MkApp`, with a scripted `MkProductStore`: `200`, `400`, `404`, `410`, `500` and `304` |
 | `shop_service/test/get_product_handler_test.dart` | The endpoint with a `MemoryProductStore` and a `FakeUnitOfWork` |
 | `shop_service/test/server_test.dart` | Starts `bin/server.dart` and sends real HTTP requests |

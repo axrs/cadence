@@ -29,6 +29,11 @@ final class Money {
   /// Makes the amount [minor] in the [currency].
   const Money.minor(this.minor, this.currency);
 
+  /// Makes the amount from a decimal text with two decimal places, for example `19.95`.
+  ///
+  /// Use it only for a text that `MoneyRules.amount` accepted. Then the minor units are the text with no point.
+  Money.decimal(String amount, this.currency) : minor = int.parse(amount.replaceFirst('.', ''));
+
   /// The amount in minor units.
   final int minor;
 

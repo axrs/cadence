@@ -72,7 +72,7 @@ Product applyUpdate(Product product, IncomingUpdateProduct incoming) => Product(
   sku: product.sku,
   name: incoming.name,
   description: incoming.description,
-  price: Money.minor(int.parse(incoming.price.amount.replaceFirst('.', '')), incoming.price.currency),
+  price: Money.decimal(incoming.price.amount, incoming.price.currency),
   costPrice: product.costPrice,
   supplierId: product.supplierId,
   status: switch (incoming.status) {

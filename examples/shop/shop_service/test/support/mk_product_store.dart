@@ -56,6 +56,18 @@ final class DeleteProduct extends ProductStoreCall {
   String toString() => 'DeleteProduct(${product.id.value}, version ${product.version})';
 }
 
+/// A call of `search`.
+final class SearchProducts extends ProductStoreCall {
+  /// Makes the call for the [search].
+  SearchProducts(this.search);
+
+  /// The search.
+  final ProductSearch search;
+
+  @override
+  String toString() => 'SearchProducts(${search.text})';
+}
+
 /// A [ProductStore] that gives the answers of its queue [mk], and records each call.
 final class MkProductStore implements ProductStore {
   /// The answers and the calls.
@@ -77,6 +89,15 @@ final class MkProductStore implements ProductStore {
   Future<Checked<Product>> update(Product product) async => switch (await mk.reply(UpdateProduct(product))) {
     Pass(value: final Product updated) => Pass(updated),
     Pass() => Fail(Issues.single(const Unexpected('MkProductStore.update needs a product'))),
+    Fail(:final issues) => Fail(issues),
+  };
+
+  /// Gives the next answer of [mk]. A `Pass` with a product gives a list with that product. A `Pass` with `null`
+  /// gives an empty list.
+  @override
+  Future<Checked<List<Product>>> search(ProductSearch search) async => switch (await mk.reply(SearchProducts(search))) {
+    Pass(value: final Product product) => Pass([product]),
+    Pass() => const Pass([]),
     Fail(:final issues) => Fail(issues),
   };
 

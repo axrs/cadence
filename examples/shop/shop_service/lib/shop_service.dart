@@ -9,6 +9,7 @@ export 'products/get_product_handler.dart';
 export 'products/product.dart';
 export 'products/product_responses.dart';
 export 'products/product_store.dart';
+export 'products/search_products_handler.dart';
 export 'products/update_product_handler.dart';
 export 'routes.dart';
 export 'shop_deps.dart';
