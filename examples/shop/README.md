@@ -2,7 +2,7 @@
 
 An example service that uses cadence. It is a small product catalog, and it shows how a cadence app is laid out, served, tested and called.
 
-Status: the service has five endpoints, with in-memory stores and no authentication:
+Status: the service has five endpoints, with a database in memory and no authentication. Each request runs in a transaction:
 
 | Endpoint | Request | Shows |
 |---|---|---|
@@ -24,7 +24,7 @@ You need:
 
 - The **Dart SDK 3.10.7 or later**. The packages say `sdk: ^3.10.7`. A Flutter SDK that includes Dart 3.10.7 or later also works. Check with `dart --version`.
 - **curl**, to try the requests below. Any HTTP client works.
-- Nothing else: no database, no Docker and no cloud account. The stores are in memory.
+- Nothing else: no database server, no Docker and no cloud account. The database is in memory.
 
 Get the dependencies. The repository is a [pub workspace](https://dart.dev/tools/pub/workspaces), so run `dart pub get` once, at the **root** of your clone. It resolves every package, this example included.
 
@@ -320,6 +320,32 @@ After that, `GET /products/prd_2` gives `404`. A second `DELETE` also gives `404
 
 `Endpoint.delete` does not require `If-Match` by default. `deleteProduct` sets `preconditions: Preconditions.ifMatchRequired`.
 
+### Each request is a transaction
+
+Each request runs in a transaction of `MemoryDatabase`, the database in memory of the shop. The engine begins the transaction before the handler, and commits or rolls back after it:
+
+- If the reply is `2xx` or `3xx`, the engine commits. The next request sees the writes.
+- If the reply is `4xx` or `5xx`, or the handler throws, the engine rolls back. No write stays.
+- If an other request changed the same row first, the commit gives `Conflict(reason: 'concurrent_update')`. The engine then runs the request again from the start, a maximum of 3 times. If all attempts fail, the client gets `409` with `Retry-After`.
+
+`buildShopApp` connects the database to the engine with a `TransactionUnitOfWork`:
+
+```dart
+final shopWork = TransactionUnitOfWork<ShopRoot, ShopDeps, MemoryTransaction>(
+  begin: (root, options) async => Pass(root.database.begin()),
+  bind: ShopDeps.bound,
+  commit: (transaction) async => transaction.commit(),
+  rollback: (transaction) async => transaction.rollback(),
+  unbound: ShopDeps.unbound,
+);
+```
+
+`ShopDeps.bound` gives the handler a `ProductStore` on the rows of the transaction. The store calls `work.check()` before each call, so a store that a handler keeps after its request gives `WorkClosed` and does not write.
+
+A transaction reads the rows as they were at `begin`, and writes to its own copy. At the commit, `MemoryDatabase` compares a stamp of each written row with the stamp at `begin`. It also refuses a SKU that an other committed row has, the same as a unique index. A database server does the same work, and `SqlUnitOfWork` does it on Postgres. The handlers do not change.
+
+You cannot see a rollback with curl, because the shop handlers fail before they write. [`test/build_shop_app_test.dart`](shop_service/test/build_shop_app_test.dart) has a handler that writes and then fails, and shows that the product is not there after the `409`.
+
 ### Errors are problems
 
 Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem (`application/problem+json`) with a list of `issues`. Each issue has a stable `code`, a `message`, and `params` that a client can use to make its own message.
@@ -377,7 +403,7 @@ curl -i -X OPTIONS localhost:8080/products/prd_1 # 204, with allow: GET, PUT, DE
 
 ### Seed data
 
-`localRoot` in [`shop_service/lib/local_root.dart`](shop_service/lib/local_root.dart) fills the store at each start:
+`localRoot` in [`shop_service/lib/local_root.dart`](shop_service/lib/local_root.dart) fills the database at each start:
 
 | Id | Product | Status | `GET /products/:id` |
 |---|---|---|---|
@@ -416,9 +442,10 @@ The other files:
 
 | File | What it does |
 |---|---|
-| [`lib/shop_root.dart`](shop_service/lib/shop_root.dart) | `ShopRoot`: the objects that live as long as the process, for example the stores |
-| [`lib/shop_deps.dart`](shop_service/lib/shop_deps.dart) | `ShopDeps`: what a handler gets for one request. `ShopDeps.fake` is for tests |
+| [`lib/shop_root.dart`](shop_service/lib/shop_root.dart) | `ShopRoot`: the objects that live as long as the process, for example the database |
+| [`lib/shop_deps.dart`](shop_service/lib/shop_deps.dart) | `ShopDeps`: what a handler gets for one request. `ShopDeps.bound` uses the transaction. `ShopDeps.fake` is for tests |
 | [`lib/local_root.dart`](shop_service/lib/local_root.dart) | The root for a local machine, with the seed data |
+| [`lib/memory_database.dart`](shop_service/lib/memory_database.dart) | `MemoryDatabase` and `MemoryTransaction`: the rows in memory, with a commit, a rollback and a check for a concurrent update |
 | [`shop_contracts/lib/products/create_product.dart`](shop_contracts/lib/products/create_product.dart) | The endpoint `CreateProduct`, its incoming contract, and the domain kind `SkuTaken` |
 | [`lib/products/create_product_handler.dart`](shop_service/lib/products/create_product_handler.dart) | An `ActionHandler`: it changes the request into a `NewProduct`, calls `ProductStore.create`, and gives the `201` |
 | [`shop_contracts/lib/products/update_product.dart`](shop_contracts/lib/products/update_product.dart) | The endpoint `UpdateProduct` and its incoming contract. `Endpoint.put` requires `If-Match` by default |
@@ -452,6 +479,8 @@ cd ../shop_service && dart test
 | `shop_service/test/search_products_test.dart` | SearchProducts through `MkApp`: text, price, currency, sort, limit, include, and the rules of the handler |
 | `shop_service/test/get_product_test.dart` | The endpoint through `MkApp`, with a scripted `MkProductStore`: `200`, `400`, `404`, `410`, `500` and `304` |
 | `shop_service/test/get_product_handler_test.dart` | The endpoint with a `MemoryProductStore` and a `FakeUnitOfWork` |
+| `shop_service/test/memory_database_test.dart` | Transactions: commit, rollback, a snapshot at `begin`, a concurrent update, two SKUs, and a closed work |
+| `shop_service/test/build_shop_app_test.dart` | The app of `localRoot`: the routes, the seed, a commit, and a rollback after a write |
 | `shop_service/test/server_test.dart` | Starts `bin/server.dart` and sends real HTTP requests |
 | `shop_service/test/contracts_test.dart` | Compares the public contracts with `test/contracts/v1.snapshot.json` |
 

@@ -1,7 +1,30 @@
 import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:shop_contracts/shop_contracts.dart';
 import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';
+
+/// A handler of `CreateProduct` that keeps the product, and then fails with `409`.
+final class _WriteThenFail extends ActionHandler<IncomingCreateProduct> {
+  _WriteThenFail(this._products);
+
+  final ProductStore _products;
+
+  @override
+  Future<Reply> handle(IncomingCreateProduct incoming, RequestContext ctx) async {
+    await _products.create(toNewProduct(incoming));
+    return Reply.fail(SkuTaken(incoming.sku), at: IssuePath.body / 'sku');
+  }
+}
+
+const _desk = {
+  'sku': 'DESK-01',
+  'name': 'Standing desk',
+  'price': {'amount': '349.00', 'currency': 'EUR'},
+  'supplierId': '4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c',
+  'status': 'published',
+};
 
 /// The app of a local root, with no log output.
 Future<App<ShopRoot, ShopDeps>> localApp() async {
@@ -13,10 +36,12 @@ Future<App<ShopRoot, ShopDeps>> localApp() async {
   ).valueOrNull!;
 }
 
-Future<MkResponse> get(App<ShopRoot, ShopDeps> app, String path) async {
-  final handled = await app.handle(MkRequest.get(path).toRaw(codecs: app.codecs).valueOrNull!);
+Future<MkResponse> send(App<ShopRoot, ShopDeps> app, MkRequest request) async {
+  final handled = await app.handle(request.toRaw(codecs: app.codecs).valueOrNull!);
   return MkResponse.read(handled, codecs: app.codecs);
 }
+
+Future<MkResponse> get(App<ShopRoot, ShopDeps> app, String path) => send(app, MkRequest.get(path));
 
 void main() {
   test('localRoot and buildShopApp make an app with no startup issues', () async {
@@ -47,8 +72,30 @@ void main() {
     expect(await get(app, '/products/prd_2'), hasData(containsPair('description', isNull)));
   });
 
-  test('a request runs with no transaction, and the trace tells why', () async {
-    final res = await get(await localApp(), '/products/prd_1');
-    expect(res.trace, hasNote('work.none', 'the stores are in memory and have no transactions'));
+  test('a request runs in a transaction, and a commit makes its writes visible to the next request', () async {
+    final app = await localApp();
+    final created = await send(
+      app,
+      MkRequest.post('/products', data: _desk),
+    );
+    expect(created, hasStatus(201));
+    expect(created.trace, hasNote('work.options', anything));
+    final id = (created.data as Map<String, Object?>)['id'];
+    expect(await get(app, '/products/$id'), hasStatus(200));
+  });
+
+  test('if the handler fails after a write, the engine rolls back, and no change stays', () async {
+    final root = (await localRoot()).valueOrNull!;
+    final app = App.build<ShopRoot, ShopDeps>(
+      routes: [Route<IncomingCreateProduct, ShopDeps>.of(createProduct, (deps) => _WriteThenFail(deps.products))],
+      root: root,
+      work: shopWork,
+      unbound: ShopDeps.unbound,
+      authenticator: const NoAuthenticator<ShopDeps>(),
+      observability: Observability(logs: LogPolicy.json(write: (_) {})),
+    ).valueOrNull!;
+    expect(await send(app, MkRequest.post('/products', data: _desk)), hasStatus(409));
+    final search = await root.database.products.search(const ProductSearch());
+    expect([for (final product in search.valueOrNull!) product.sku.value], isNot(contains('DESK-01')));
   });
 }

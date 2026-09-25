@@ -3,14 +3,14 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'memory_database.dart';
 import 'products/product.dart';
-import 'products/product_store.dart';
 import 'shop_root.dart';
 
-/// Makes a root with stores in memory, and fills them with [seedProducts].
+/// Makes a root with a database in memory, and fills it with [seedProducts].
 ///
 /// The function does no I/O. The result is a `Future` and a `Checked`, the same as a root that opens a database.
-Future<Checked<ShopRoot>> localRoot() async => Pass(ShopRoot(products: MemoryProductStore(seedProducts)));
+Future<Checked<ShopRoot>> localRoot() async => Pass(ShopRoot(database: MemoryDatabase(products: seedProducts)));
 
 /// The products of a local root:
 ///

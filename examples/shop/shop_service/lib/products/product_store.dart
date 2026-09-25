@@ -1,6 +1,7 @@
 /// The store of the products.
 library;
 
+import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:shop_contracts/shop_contracts.dart';
 
@@ -106,12 +107,30 @@ final class MemoryProductStore implements ProductStore {
   /// Makes the store with the products [seed].
   ///
   /// The store uses [now] for the times of a new product. The default is the clock of the machine.
-  MemoryProductStore([Iterable<Product> seed = const [], DateTime Function()? now]) : _now = now ?? DateTime.now {
+  MemoryProductStore([Iterable<Product> seed = const [], DateTime Function()? now])
+    : _rows = {},
+      _now = now ?? DateTime.now,
+      _work = null {
     seed.forEach(put);
   }
 
-  final _rows = <String, Map<String, Object?>>{};
+  /// Makes the store on the [rows] of a `MemoryTransaction`. The store writes to [rows].
+  ///
+  /// If you give [work], the store calls `work.check()` before each read and each write. A closed work refuses them.
+  MemoryProductStore.on(Map<String, Map<String, Object?>> rows, {DateTime Function()? now, Work<Object?>? work})
+    : _rows = rows,
+      _now = now ?? DateTime.now,
+      _work = work;
+
+  final Map<String, Map<String, Object?>> _rows;
   final DateTime Function() _now;
+  final Work<Object?>? _work;
+
+  /// Gives the `Fail` of the check of the work, or `null` if the store can continue.
+  Fail<Never>? _refused() => switch (_work?.check()) {
+    Fail(:final issues) => Fail(issues),
+    _ => null,
+  };
 
   /// The rule of a row of the table `products`. A row can have more columns, so the rule is not strict.
   static const row = ObjectRule<Product>(_read, strict: false);
@@ -166,18 +185,24 @@ final class MemoryProductStore implements ProductStore {
   /// Keeps [product]. It replaces a product with the same id.
   void put(Product product) => _rows[product.id.value] = toRow(product);
 
+  /// Keeps each of the [products].
+  void putAll(Iterable<Product> products) => products.forEach(put);
+
   /// Keeps [data] as the row of [id], with no check. Use it to test a bad row.
   void putRow(ProductId id, Map<String, Object?> data) => _rows[id.value] = data;
 
   @override
-  Future<Checked<Product?>> findById(ProductId id) async => switch (_rows[id.value]) {
-    null => const Pass(null),
-    final data => row.parse(data, context: const ParseContext.row('products')),
-  };
+  Future<Checked<Product?>> findById(ProductId id) async =>
+      _refused() ??
+      switch (_rows[id.value]) {
+        null => const Pass(null),
+        final data => row.parse(data, context: const ParseContext.row('products')),
+      };
 
   /// Gives the next id that is free: `prd_1`, `prd_2` and so on. The cost price of a new product is `0`.
   @override
   Future<Checked<Product>> create(NewProduct product) async {
+    if (_refused() case final refused?) return refused;
     if (_rows.values.any((data) => data['sku'] == product.sku.value)) {
       return Fail(Issues.single(SkuTaken(product.sku.value)));
     }
@@ -207,6 +232,7 @@ final class MemoryProductStore implements ProductStore {
   /// Compares the versions, and then writes the row. The memory store has no other writers between the two steps.
   @override
   Future<Checked<Product>> update(Product product) async {
+    if (_refused() case final refused?) return refused;
     final current = _rows[product.id.value];
     if (current == null) return Fail(Issues.single(NotFound('product', product.id.value)));
     if (current['version'] != product.version) return Fail(Issues.single(const PreconditionFailed('If-Match')));
@@ -232,6 +258,7 @@ final class MemoryProductStore implements ProductStore {
   /// name or price are in the sequence of their ids.
   @override
   Future<Checked<List<Product>>> search(ProductSearch search) async {
+    if (_refused() case final refused?) return refused;
     final found = <Product>[];
     for (final data in _rows.values) {
       switch (row.parse(data, context: const ParseContext.row('products'))) {
@@ -268,6 +295,7 @@ final class MemoryProductStore implements ProductStore {
   /// Compares the versions, and then removes the row. The memory store has no other writers between the two steps.
   @override
   Future<Checked<void>> delete(Product product) async {
+    if (_refused() case final refused?) return refused;
     final current = _rows[product.id.value];
     if (current == null) return Fail(Issues.single(NotFound('product', product.id.value)));
     if (current['version'] != product.version) return Fail(Issues.single(const PreconditionFailed('If-Match')));
