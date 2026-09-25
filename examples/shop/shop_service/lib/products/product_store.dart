@@ -48,6 +48,13 @@ abstract interface class ProductStore {
   ///
   /// If an other product has the same SKU, gives a `Fail` with `SkuTaken`.
   Future<Checked<Product>> create(NewProduct product);
+
+  /// Keeps [product] in place of the product with the same id, if that product still has the version of [product].
+  /// Gives the product with the next version and the new time of the last change.
+  ///
+  /// If an other request changed the product first, gives a `Fail` with `PreconditionFailed('If-Match')`. If there
+  /// is no product with the id, gives a `Fail` with `NotFound`.
+  Future<Checked<Product>> update(Product product);
 }
 
 /// A [ProductStore] in memory. It keeps each product as a row, the same as a table of a database.
@@ -153,5 +160,29 @@ final class MemoryProductStore implements ProductStore {
     );
     put(created);
     return Pass(created);
+  }
+
+  /// Compares the versions, and then writes the row. The memory store has no other writers between the two steps.
+  @override
+  Future<Checked<Product>> update(Product product) async {
+    final current = _rows[product.id.value];
+    if (current == null) return Fail(Issues.single(NotFound('product', product.id.value)));
+    if (current['version'] != product.version) return Fail(Issues.single(const PreconditionFailed('If-Match')));
+    final updated = Product(
+      id: product.id,
+      sku: product.sku,
+      name: product.name,
+      description: product.description,
+      price: product.price,
+      costPrice: product.costPrice,
+      supplierId: product.supplierId,
+      status: product.status,
+      images: product.images,
+      version: product.version + 1,
+      createdAt: product.createdAt,
+      updatedAt: _now().toUtc(),
+    );
+    put(updated);
+    return Pass(updated);
   }
 }

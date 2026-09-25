@@ -32,6 +32,18 @@ final class CreateProduct extends ProductStoreCall {
   String toString() => 'CreateProduct(${product.sku.value})';
 }
 
+/// A call of `update`.
+final class UpdateProduct extends ProductStoreCall {
+  /// Makes the call for the [product].
+  UpdateProduct(this.product);
+
+  /// The product with its new fields and its old version.
+  final Product product;
+
+  @override
+  String toString() => 'UpdateProduct(${product.id.value}, version ${product.version})';
+}
+
 /// A [ProductStore] that gives the answers of its queue [mk], and records each call.
 final class MkProductStore implements ProductStore {
   /// The answers and the calls.
@@ -45,6 +57,14 @@ final class MkProductStore implements ProductStore {
   Future<Checked<Product>> create(NewProduct product) async => switch (await mk.reply(CreateProduct(product))) {
     Pass(value: final Product created) => Pass(created),
     Pass() => Fail(Issues.single(const Unexpected('MkProductStore.create needs a product'))),
+    Fail(:final issues) => Fail(issues),
+  };
+
+  /// Gives the next answer of [mk]. The answer must be a `Pass` with a product, or a `Fail`.
+  @override
+  Future<Checked<Product>> update(Product product) async => switch (await mk.reply(UpdateProduct(product))) {
+    Pass(value: final Product updated) => Pass(updated),
+    Pass() => Fail(Issues.single(const Unexpected('MkProductStore.update needs a product'))),
     Fail(:final issues) => Fail(issues),
   };
 }

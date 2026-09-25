@@ -1,0 +1,86 @@
+/// The handler of `UpdateProduct`.
+library;
+
+import 'dart:io' show HttpDate;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:shop_contracts/shop_contracts.dart';
+
+import '../shop_deps.dart';
+import 'product.dart';
+import 'product_responses.dart';
+import 'product_store.dart';
+
+/// Replaces the fields of a product.
+///
+/// The engine does these checks before `handleFound`:
+///
+/// - If the request has no `If-Match`, the response is `428`.
+/// - If the `If-Match` is not the current `ETag`, the response is `412`.
+///
+/// The handler does not throw:
+///
+/// - If there is no product, the reply is `404`. A draft is found, because the shop can change a draft.
+/// - If the product is discontinued, the reply is `410`.
+/// - If an other request changed the product after `load`, the store gives `412`.
+/// - Else the reply is `200` with the product and its new validators.
+final class UpdateProductHandler extends ResourceHandler<IncomingUpdateProduct, Product> {
+  /// Makes the handler with the store of the products.
+  UpdateProductHandler(this._products);
+
+  final ProductStore _products;
+
+  /// The route of `UpdateProduct`.
+  static const route = Route<IncomingUpdateProduct, ShopDeps>.of(updateProduct, _create);
+
+  static UpdateProductHandler _create(ShopDeps deps) => UpdateProductHandler(deps.products);
+
+  @override
+  Future<Lookup<Product>> load(IncomingUpdateProduct incoming, RequestContext ctx) async =>
+      switch (await _products.findById(ProductId(incoming.productId))) {
+        Fail(:final issues) => Lookup.failed(issues),
+        Pass(value: null) => Lookup.missing(NotFound('product', incoming.productId)),
+        Pass(value: Product(status: ProductStatus.discontinued)) => Lookup.gone(Gone('product', incoming.productId)),
+        Pass(value: final Product product) => Lookup.found(product),
+      };
+
+  @override
+  String etag(Product resource) => etagOf(resource);
+
+  @override
+  DateTime lastModified(Product resource) => resource.updatedAt;
+
+  @override
+  Future<Reply> handleFound(IncomingUpdateProduct incoming, Product resource, RequestContext ctx) async =>
+      switch (await _products.update(applyUpdate(resource, incoming))) {
+        Fail(:final issues) => Reply.reject(issues),
+        // The engine adds the validators of the loaded product. They are old now, so the reply sets the new ones.
+        Pass(value: final product) => Reply.ok(
+          OutgoingProduct.contract.of(toOutgoingProduct(product, include: const {})),
+          headers: const Headers.empty()
+              .add('etag', etagOf(product))
+              .add('last-modified', HttpDate.format(product.updatedAt)),
+        ),
+      };
+}
+
+/// Gives [product] with the fields of the [incoming] request. The version stays the same: the store adds one.
+Product applyUpdate(Product product, IncomingUpdateProduct incoming) => Product(
+  id: product.id,
+  sku: product.sku,
+  name: incoming.name,
+  description: incoming.description,
+  price: Money.minor(int.parse(incoming.price.amount.replaceFirst('.', '')), incoming.price.currency),
+  costPrice: product.costPrice,
+  supplierId: product.supplierId,
+  status: switch (incoming.status) {
+    IncomingUpdateStatus.draft => ProductStatus.draft,
+    IncomingUpdateStatus.published => ProductStatus.published,
+    IncomingUpdateStatus.discontinued => ProductStatus.discontinued,
+  },
+  images: product.images,
+  version: product.version,
+  createdAt: product.createdAt,
+  updatedAt: product.updatedAt,
+);

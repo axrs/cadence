@@ -2,7 +2,7 @@
 
 An example service that uses cadence. It is a small product catalog, and it shows how a cadence app is laid out, served, tested and called.
 
-Status: the service has two endpoints, `GetProduct` and `CreateProduct`, with in-memory stores and no authentication. A later change adds UpdateProduct and DeleteProduct next, and each of them adds its section to this walkthrough.
+Status: the service has three endpoints, `GetProduct`, `CreateProduct` and `UpdateProduct`, with in-memory stores and no authentication. A later change adds DeleteProduct and SearchProducts next, and each of them adds its section to this walkthrough.
 
 - [Setup](#setup)
 - [Run it locally](#run-it-locally)
@@ -40,10 +40,12 @@ At startup the server prints its routes, the anonymous routes and how it finds t
 METHOD  PATH                   ENDPOINT       AUTH  SCOPES  IDEMPOTENCY
 GET     /products/{productId}  GetProduct     none  -       -
 POST    /products              CreateProduct  none  -       not applicable: the example has no idempotency store until a later change
+PUT     /products/{productId}  UpdateProduct  none  -       -
 
 Anonymous routes:
   GET /products/{productId} (none)
   POST /products (none)
+  PUT /products/{productId} (none)
 
 Client IP: ClientIp.socket()
 Listening on http://localhost:8080
@@ -185,6 +187,56 @@ curl -i -X POST localhost:8080/products   -H 'Content-Type: application/json'   
 
 No body gives `400` with `cadence.required` at `/body`. A body that is not JSON, for example `Content-Type: text/plain`, gives `415`.
 
+### Change a product
+
+`PUT /products/:productId` replaces the name, the description, the price and the status. The SKU and the supplier do not change. The `status` can also be `discontinued`.
+
+The request **must** say which version it changes. Send the `ETag` of your last `GET` in `If-Match`. Without it, the engine answers `428` before it reads the store:
+
+```sh
+curl -i -X PUT localhost:8080/products/prd_1   -H 'Content-Type: application/json'   -d '{"name":"Desk lamp, brass","price":{"amount":"24.95","currency":"EUR"},"status":"published"}'
+```
+
+```http
+HTTP/1.1 428 Status 428
+content-type: application/problem+json
+
+{"type":"about:blank","title":"A precondition is required","status":428,"requestId":"req_2af109db768360236be652e4","issues":[{"code":"cadence.precondition_required","source":"header","pointer":"/header/if-match","message":"The If-Match header is required","params":{"header":"If-Match"}}]}
+```
+
+(The local server has no reason phrase for `428`, so the status line says `Status 428`. The status code is correct.)
+
+With the current `ETag`, the product changes, and the response has the new `ETag` and `Last-Modified`:
+
+```sh
+curl -i -X PUT localhost:8080/products/prd_1   -H 'Content-Type: application/json'   -H 'If-Match: "prd_1.1"'   -d '{"name":"Desk lamp, brass","price":{"amount":"24.95","currency":"EUR"},"status":"published"}'
+```
+
+```http
+HTTP/1.1 200 OK
+content-type: application/json
+etag: "prd_1.2"
+last-modified: Mon, 07 Dec 2026 12:48:45 GMT
+
+{"id":"prd_1","sku":"LAMP-01","name":"Desk lamp, brass","description":null,"price":{"amount":"24.95","currency":"EUR"},"images":null,"updatedAt":"2026-12-07T12:48:45.989286Z"}
+```
+
+Send the same request again. `"prd_1.1"` is old now, so the engine answers `412`, and the product does not change. Two clients that edit the same product cannot overwrite each other: the second one gets `412`, does a new `GET`, and decides again.
+
+```http
+HTTP/1.1 412 Precondition Failed
+content-type: application/problem+json
+
+{"type":"about:blank","title":"A precondition failed","status":412,"requestId":"req_89c49490ba732875e91a47c9","issues":[{"code":"cadence.precondition_failed","source":"header","pointer":"/header/if-match","message":"The If-Match condition failed","params":{"header":"If-Match"}}]}
+```
+
+The version is checked two times:
+
+1. The engine compares `If-Match` with the `ETag` of the product that `load` found. Most old requests stop here.
+2. `ProductStore.update` compares the version again when it writes. This catches a change between `load` and the write.
+
+Other answers: a missing product is `404`, and a discontinued product is `410`. A draft can change, so the shop can prepare a product before it is public. `If-Match: *` matches any product that is there.
+
 ### Errors are problems
 
 Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem (`application/problem+json`) with a list of `issues`. Each issue has a stable `code`, a `message`, and `params` that a client can use to make its own message.
@@ -286,6 +338,8 @@ The other files:
 | [`lib/local_root.dart`](shop_service/lib/local_root.dart) | The root for a local machine, with the seed data |
 | [`shop_contracts/lib/products/create_product.dart`](shop_contracts/lib/products/create_product.dart) | The endpoint `CreateProduct`, its incoming contract, and the domain kind `SkuTaken` |
 | [`lib/products/create_product_handler.dart`](shop_service/lib/products/create_product_handler.dart) | An `ActionHandler`: it changes the request into a `NewProduct`, calls `ProductStore.create`, and gives the `201` |
+| [`shop_contracts/lib/products/update_product.dart`](shop_contracts/lib/products/update_product.dart) | The endpoint `UpdateProduct` and its incoming contract. `Endpoint.put` requires `If-Match` by default |
+| [`lib/products/update_product_handler.dart`](shop_service/lib/products/update_product_handler.dart) | A `ResourceHandler`: `load`, `etag` and `lastModified` let the engine check `If-Match`. `handleFound` calls `ProductStore.update` |
 | [`lib/shop_issue_messages.dart`](shop_service/lib/shop_issue_messages.dart) | `ShopIssueMessages`: the messages of the domain kinds of the shop |
 
 ## Tests
@@ -303,6 +357,8 @@ cd ../shop_service && dart test
 | `shop_service/test/products_test.dart` | `Money`, and the row rules of `MemoryProductStore` |
 | `shop_contracts/test/create_product_test.dart` | The CreateProduct contract: round trip, defaults, `SkuTaken` and the endpoint |
 | `shop_service/test/create_product_test.dart` | CreateProduct through `MkApp`: `201`, `409`, every `400` issue, and what the handler gives the store |
+| `shop_contracts/test/update_product_test.dart` | The UpdateProduct contract, and its required `If-Match` |
+| `shop_service/test/update_product_test.dart` | UpdateProduct through `MkApp`: `200`, `428`, `412` from the engine and from the store, `404`, `410` and `400` |
 | `shop_service/test/get_product_test.dart` | The endpoint through `MkApp`, with a scripted `MkProductStore`: `200`, `400`, `404`, `410`, `500` and `304` |
 | `shop_service/test/get_product_handler_test.dart` | The endpoint with a `MemoryProductStore` and a `FakeUnitOfWork` |
 | `shop_service/test/server_test.dart` | Starts `bin/server.dart` and sends real HTTP requests |
