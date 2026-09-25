@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: parse and validate Idempotency-Key
+
 ## 0.1.0
 
 - feature: add contract snapshots

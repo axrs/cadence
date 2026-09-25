@@ -1,6 +1,23 @@
 /// What an endpoint declares about idempotency keys.
 library;
 
+import 'rules/text_rule.dart';
+
+/// The rules of an idempotency key.
+abstract final class IdempotencyRules {
+  /// A key: 16 to 255 printable ASCII characters. A shorter key can be the same as the key of an other client.
+  ///
+  /// Use a UUID version 4 or a ULID. An incoming contract that reads the key, for example for an audit row, uses
+  /// this rule too.
+  static const key = TextRule(
+    minLength: 16,
+    maxLength: 255,
+    pattern: r'^[ -~]*$',
+    patternName: 'idempotency_key',
+    examples: ['8e03978e-40d5-43e8-bc93-6894a57f9324'],
+  );
+}
+
 /// The kind of an [Idempotency] declaration.
 enum IdempotencyMode {
   /// The endpoint does not accept a key.

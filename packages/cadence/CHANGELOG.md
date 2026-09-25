@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: parse and validate Idempotency-Key
 - fix: add loaded validators only to GET and HEAD responses
 - feature: evaluate If-None-Match and If-Modified-Since with 304
 - feature: evaluate If-Match and If-Unmodified-Since with 412

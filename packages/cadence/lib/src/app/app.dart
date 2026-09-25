@@ -24,6 +24,7 @@ import '../http/http_date.dart';
 import '../http/media_type.dart';
 import '../http/raw_request.dart';
 import '../http/raw_response.dart';
+import '../idempotency/idempotency_key.dart';
 import '../interceptor/interceptor.dart';
 import '../reply/reply.dart';
 import '../reply/reply_encoder.dart';
@@ -58,6 +59,7 @@ final class App<R, D> {
     this.authenticator,
     this.codecs,
     this.system,
+    this.idempotencyPolicy,
     this.security,
     this.contracts,
     this.warnings,
@@ -95,6 +97,7 @@ final class App<R, D> {
   ///   [NoAuthenticator]. A route with `Authentication.required` and a [NoAuthenticator] is a startup error.
   /// - [codecs]: the codecs of the app. The default is JSON only.
   /// - [system]: the limits and the checks of the SYSTEM phase.
+  /// - [idempotencyPolicy]: the settings of the idempotency keys, for example if a key with no quotes is correct.
   /// - [security]: the security settings. The default is `SecurityPolicy.strict()`. The build fails if a setting is
   ///   not safe for the environment, and gives a warning for `SecurityPolicy.relaxed()`.
   /// - [outgoing]: what the engine does when a payload does not agree with its outgoing contract. The default is
@@ -114,6 +117,7 @@ final class App<R, D> {
     Authenticator<D>? authenticator,
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
+    IdempotencyPolicy idempotencyPolicy = const IdempotencyPolicy(),
     SecurityPolicy security = const SecurityPolicy.strict(),
     OutgoingPolicy outgoing = OutgoingPolicy.fail,
     IssueMessages messages = const EnglishIssueMessages(),
@@ -215,6 +219,7 @@ final class App<R, D> {
         appAuthenticator,
         registry,
         system,
+        idempotencyPolicy,
         security,
         ContractPolicy(
           maxKeysPerObject: security.limits.keysPerObject,
@@ -269,6 +274,9 @@ final class App<R, D> {
 
   /// The settings of the SYSTEM phase.
   final SystemPolicy system;
+
+  /// The settings of the idempotency keys.
+  final IdempotencyPolicy idempotencyPolicy;
 
   /// The security settings.
   final SecurityPolicy security;
@@ -1307,6 +1315,7 @@ final class App<R, D> {
   /// 2. If the contract has `BodyRule.none`, do not decode the body. The contract gives `UnknownField` for it.
   /// 3. Decode the body with the codec of its `Content-Type`. A body that does not decode gives `400`.
   /// 4. Parse the path [parameters], the query, the headers, the cookies and the body with the contract.
+  /// 5. If the endpoint uses idempotency keys, read the key. Its issues come back with the issues of the contract.
   Future<Checked<Object?>> _fromContent(
     RawRequest request,
     Endpoint<Object?> endpoint,
@@ -1360,7 +1369,17 @@ final class App<R, D> {
       cookies: request.cookies,
       body: body,
     );
-    return endpoint.incoming.parse(parts, policy: contracts);
+    final parsed = endpoint.incoming.parse(parts, policy: contracts);
+    final key = idempotencyKeyOf(
+      headers[endpoint.idempotency.header] ?? const [],
+      endpoint.idempotency,
+      acceptBareToken: idempotencyPolicy.acceptBareToken,
+    );
+    return switch ((parsed, key)) {
+      (Fail(issues: final first), Fail(issues: final second)) => Fail(first + second),
+      (_, Fail(:final issues)) => Fail(issues),
+      _ => parsed,
+    };
   }
 
   /// Whether [data] has a value deeper than [limit] levels. A value in an object or a list is one level deeper.

@@ -1,0 +1,72 @@
+/// The `Idempotency-Key` header: its settings and its parser.
+library;
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+/// The settings of the idempotency keys of an app.
+final class IdempotencyPolicy {
+  /// Makes the settings.
+  const IdempotencyPolicy({this.acceptBareToken = true});
+
+  /// Whether the engine accepts a key with no quotes, for example `Idempotency-Key: 8e03978e-…`.
+  ///
+  /// The header is a Structured Field string, so the correct form has quotes. Many clients send the key with no
+  /// quotes. Thus the default is `true`.
+  final bool acceptBareToken;
+}
+
+/// Reads the idempotency key of a request from the [values] of the header of [declaration].
+///
+/// The result is:
+///
+/// - `Pass(null)` if the endpoint does not use keys, or if the key is optional and the request has none.
+/// - `Pass(key)` with the text of the key, with no quotes.
+/// - `Fail` with `Required` if the key is required and the request has none.
+/// - `Fail` with `InvalidFormat` if the value is not a Structured Field string. If [acceptBareToken] is `true`, a
+///   value with no quotes is also correct.
+/// - `Fail` with the issues of `IdempotencyRules.key` if the text is not a correct key.
+///
+/// Each issue is at `/header/<name>`. This function does not throw.
+Checked<String?> idempotencyKeyOf(List<String> values, Idempotency declaration, {required bool acceptBareToken}) {
+  if (!declaration.usesKeys) return const Pass(null);
+  final at = IssuePath.header / declaration.header;
+  final present = [
+    for (final value in values)
+      if (value.trim().isNotEmpty) value.trim(),
+  ];
+  if (present.isEmpty) {
+    return declaration.mode == IdempotencyMode.required
+        ? Fail(Issues.single(const Required(), at: at))
+        : const Pass(null);
+  }
+  // More than one value is a list, not one string.
+  final text = present.length == 1 ? _unquote(present.single, acceptBareToken: acceptBareToken) : null;
+  if (text == null) return Fail(Issues.single(const InvalidFormat(Format.pattern('quoted_string')), at: at));
+  return switch (IdempotencyRules.key.parse(text)) {
+    Pass(:final value) => Pass(value),
+    Fail(:final issues) => Fail(issues.rehome(at)),
+  };
+}
+
+/// Gives the text of the Structured Field string [value], or `null` if [value] is not one (RFC 9651, section 3.3.3).
+///
+/// If [acceptBareToken] is `true`, a value with no quotes at the start is the text itself.
+String? _unquote(String value, {required bool acceptBareToken}) {
+  if (!value.startsWith('"')) return acceptBareToken ? value : null;
+  final text = StringBuffer();
+  for (var i = 1; i < value.length; i++) {
+    final char = value[i];
+    if (char == '"') return i == value.length - 1 ? text.toString() : null;
+    if (char == r'\') {
+      // Only `\"` and `\\` are escapes.
+      if (i + 1 >= value.length || (value[i + 1] != '"' && value[i + 1] != r'\')) return null;
+      text.write(value[++i]);
+      continue;
+    }
+    final code = char.codeUnitAt(0);
+    if (code < 0x20 || code > 0x7E) return null;
+    text.write(char);
+  }
+  // There is no closing quote.
+  return null;
+}
