@@ -1,4 +1,235 @@
 {
+  "CreateProduct": {
+    "method": "POST",
+    "path": "/products",
+    "incoming": {
+      "name": "IncomingCreateProduct",
+      "type": "request",
+      "constraints": {
+        "body": "required"
+      },
+      "children": {
+        "body": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "sku",
+              "name",
+              "price",
+              "supplierId"
+            ]
+          },
+          "children": {
+            "sku": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^[A-Z0-9][A-Z0-9-]{1,31}$",
+                "patternName": "sku"
+              },
+              "examples": [
+                "LAMP-01"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "constraints": {
+                "trim": true,
+                "minLength": 1,
+                "maxLength": 120
+              }
+            },
+            "description": {
+              "type": "string",
+              "constraints": {
+                "maxLength": 2000,
+                "nullable": true
+              }
+            },
+            "price": {
+              "type": "object",
+              "constraints": {
+                "required": [
+                  "amount",
+                  "currency"
+                ]
+              },
+              "children": {
+                "amount": {
+                  "type": "string",
+                  "constraints": {
+                    "pattern": "^(0|[1-9][0-9]{0,9})\\.[0-9]{2}$",
+                    "patternName": "amount"
+                  },
+                  "examples": [
+                    "19.95"
+                  ]
+                },
+                "currency": {
+                  "type": "string",
+                  "constraints": {
+                    "pattern": "^[A-Z]{3}$",
+                    "patternName": "currency"
+                  },
+                  "examples": [
+                    "EUR"
+                  ]
+                }
+              }
+            },
+            "supplierId": {
+              "type": "string",
+              "constraints": {
+                "format": "uuid"
+              }
+            },
+            "status": {
+              "type": "string",
+              "constraints": {
+                "enum": [
+                  "draft",
+                  "published"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "201": {
+        "body": {
+          "name": "OutgoingProduct",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "sku",
+              "name",
+              "description",
+              "price",
+              "images",
+              "updatedAt"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^prd_[A-Za-z0-9]{1,32}$",
+                "patternName": "product_id"
+              },
+              "examples": [
+                "prd_1"
+              ]
+            },
+            "sku": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^[A-Z0-9][A-Z0-9-]{1,31}$",
+                "patternName": "sku"
+              },
+              "examples": [
+                "LAMP-01"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "constraints": {
+                "trim": true,
+                "minLength": 1,
+                "maxLength": 120
+              }
+            },
+            "description": {
+              "type": "string",
+              "constraints": {
+                "maxLength": 2000,
+                "nullable": true
+              }
+            },
+            "price": {
+              "type": "object",
+              "constraints": {
+                "required": [
+                  "amount",
+                  "currency"
+                ]
+              },
+              "children": {
+                "amount": {
+                  "type": "string",
+                  "constraints": {
+                    "pattern": "^(0|[1-9][0-9]{0,9})\\.[0-9]{2}$",
+                    "patternName": "amount"
+                  },
+                  "examples": [
+                    "19.95"
+                  ]
+                },
+                "currency": {
+                  "type": "string",
+                  "constraints": {
+                    "pattern": "^[A-Z]{3}$",
+                    "patternName": "currency"
+                  },
+                  "examples": [
+                    "EUR"
+                  ]
+                }
+              }
+            },
+            "images": {
+              "type": "list",
+              "constraints": {
+                "maxItems": 20,
+                "nullable": true
+              },
+              "children": {
+                "item": {
+                  "type": "object",
+                  "constraints": {
+                    "required": [
+                      "url",
+                      "alt"
+                    ]
+                  },
+                  "children": {
+                    "url": {
+                      "type": "string",
+                      "constraints": {
+                        "maxLength": 2048,
+                        "format": "uri",
+                        "schemes": [
+                          "https"
+                        ]
+                      }
+                    },
+                    "alt": {
+                      "type": "string",
+                      "constraints": {
+                        "maxLength": 300,
+                        "nullable": true
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "updatedAt": {
+              "type": "string",
+              "constraints": {
+                "format": "timestamp"
+              }
+            }
+          }
+        },
+        "headers": [
+          "etag",
+          "location"
+        ]
+      }
+    }
+  },
   "GetProduct": {
     "method": "GET",
     "path": "/products/:productId",

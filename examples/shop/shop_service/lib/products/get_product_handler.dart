@@ -42,7 +42,7 @@ final class GetProductHandler extends ResourceHandler<IncomingGetProduct, Produc
       };
 
   @override
-  String etag(Product resource) => '"${resource.id.value}.${resource.version}"';
+  String etag(Product resource) => etagOf(resource);
 
   @override
   DateTime lastModified(Product resource) => resource.updatedAt;

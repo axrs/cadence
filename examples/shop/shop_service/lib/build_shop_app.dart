@@ -6,6 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'routes.dart';
 import 'shop_deps.dart';
+import 'shop_issue_messages.dart';
 import 'shop_root.dart';
 
 /// Builds the app of the shop service from the [root].
@@ -26,4 +27,5 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   unbound: ShopDeps.unbound,
   authenticator: auth,
   observability: observability,
+  messages: const ShopIssueMessages(),
 );

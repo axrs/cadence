@@ -20,6 +20,18 @@ final class FindProduct extends ProductStoreCall {
   String toString() => 'FindProduct(${id.value})';
 }
 
+/// A call of `create`.
+final class CreateProduct extends ProductStoreCall {
+  /// Makes the call for the [product].
+  CreateProduct(this.product);
+
+  /// The fields of the new product.
+  final NewProduct product;
+
+  @override
+  String toString() => 'CreateProduct(${product.sku.value})';
+}
+
 /// A [ProductStore] that gives the answers of its queue [mk], and records each call.
 final class MkProductStore implements ProductStore {
   /// The answers and the calls.
@@ -27,4 +39,12 @@ final class MkProductStore implements ProductStore {
 
   @override
   Future<Checked<Product?>> findById(ProductId id) => mk.reply(FindProduct(id));
+
+  /// Gives the next answer of [mk]. The answer must be a `Pass` with a product, or a `Fail`.
+  @override
+  Future<Checked<Product>> create(NewProduct product) async => switch (await mk.reply(CreateProduct(product))) {
+    Pass(value: final Product created) => Pass(created),
+    Pass() => Fail(Issues.single(const Unexpected('MkProductStore.create needs a product'))),
+    Fail(:final issues) => Fail(issues),
+  };
 }

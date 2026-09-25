@@ -2,7 +2,7 @@
 
 An example service that uses cadence. It is a small product catalog, and it shows how a cadence app is laid out, served, tested and called.
 
-Status: **0.1.0**. The service has one endpoint, `GetProduct`, with in-memory stores and no authentication. A later change adds CreateProduct, UpdateProduct and DeleteProduct, and each of them adds its section to this walkthrough.
+Status: the service has two endpoints, `GetProduct` and `CreateProduct`, with in-memory stores and no authentication. A later change adds UpdateProduct and DeleteProduct next, and each of them adds its section to this walkthrough.
 
 - [Setup](#setup)
 - [Run it locally](#run-it-locally)
@@ -37,11 +37,13 @@ dart run bin/server.dart
 At startup the server prints its routes, the anonymous routes and how it finds the client IP. Then it listens:
 
 ```text
-METHOD  PATH                   ENDPOINT    AUTH  SCOPES  IDEMPOTENCY
-GET     /products/{productId}  GetProduct  none  -       -
+METHOD  PATH                   ENDPOINT       AUTH  SCOPES  IDEMPOTENCY
+GET     /products/{productId}  GetProduct     none  -       -
+POST    /products              CreateProduct  none  -       not applicable: the example has no idempotency store until a later change
 
 Anonymous routes:
   GET /products/{productId} (none)
+  POST /products (none)
 
 Client IP: ClientIp.socket()
 Listening on http://localhost:8080
@@ -49,7 +51,7 @@ Listening on http://localhost:8080
 
 - **Port.** Set `PORT` to use another port: `PORT=9000 dart run bin/server.dart`. On PowerShell, use `$env:PORT = '9000'` first.
 - **Stop.** Press Ctrl+C. The server finishes the open requests, then stops.
-- **Data.** Each start has fresh seed data (see [Seed data](#seed-data)). Nothing is kept between runs.
+- **Data.** Each start has fresh seed data (see [Seed data](#seed-data)). The products that you make are lost when the server stops.
 - **Logs.** Each request writes one line of JSON to stdout: the request id, the endpoint, the status, the node of the decision diagram that decided the status, and the duration.
 
 ```json
@@ -126,6 +128,62 @@ curl -i -H 'If-Modified-Since: Tue, 01 Dec 2026 00:00:00 GMT' localhost:8080/pro
 ```
 
 An older tag, for example `"prd_1.0"`, or an earlier date gives the full `200`. If a request has both headers, the engine uses only `If-None-Match`.
+
+### Make a product
+
+`POST /products` with a JSON body. `sku`, `name`, `price` and `supplierId` are required. `description` is optional. `status` is `draft` (the default) or `published`:
+
+```sh
+curl -i -X POST localhost:8080/products   -H 'Content-Type: application/json'   -d '{"sku":"DESK-01","name":"Standing desk","price":{"amount":"349.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c","status":"published"}'
+```
+
+```http
+HTTP/1.1 201 Created
+content-type: application/json
+location: /products/prd_3
+etag: "prd_3.1"
+vary: Accept
+x-request-id: req_91a2b88d9e64102a6ce883e5
+
+{"id":"prd_3","sku":"DESK-01","name":"Standing desk","description":null,"price":{"amount":"349.00","currency":"EUR"},"images":null,"updatedAt":"2026-12-07T12:44:30.005306Z"}
+```
+
+Things to notice:
+
+- **The store makes the id**, the version (`1`) and the times. The first new product is `prd_3`, because the seed uses `prd_1` and `prd_2`.
+- **`Location` and `ETag`** tell the client where the product is and which version it has. `GET /products/prd_3` gives the same `ETag`.
+- **The incoming shape is not the outgoing shape.** The client sends `supplierId` and `status`, but a response never shows them. `IncomingCreateProduct` and `OutgoingProduct` are two contracts, so each can change on its own.
+- **A draft is not public.** Without `"status":"published"`, the product is made, but `GET` gives `404`.
+
+A SKU that an other product has gives `409`. The issue points to the field, and `ShopIssueMessages` gives it its message:
+
+```sh
+curl -i -X POST localhost:8080/products   -H 'Content-Type: application/json'   -d '{"sku":"LAMP-01","name":"Lamp","price":{"amount":"1.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c"}'
+```
+
+```http
+HTTP/1.1 409 Conflict
+content-type: application/problem+json
+
+{"type":"about:blank","title":"The request conflicts with the current state","status":409,"requestId":"req_425a4373e0bd247a15a8cd4f","issues":[{"code":"shop.sku_taken","source":"body","pointer":"/body/sku","message":"An other product has the SKU LAMP-01","params":{"sku":"LAMP-01"}}]}
+```
+
+A bad body gives **all** its problems in one `400`, also a field that the contract does not know:
+
+```sh
+curl -i -X POST localhost:8080/products   -H 'Content-Type: application/json'   -d '{"sku":"desk","price":{"amount":"349","currency":"EUR"},"supplierId":"nope","status":"discontinued","colour":"red"}'
+```
+
+| Pointer | Code | Message |
+|---|---|---|
+| `/body/sku` | `cadence.invalid_format` | Must be a sku |
+| `/body/name` | `cadence.required` | Required |
+| `/body/price/amount` | `cadence.invalid_format` | Must be an amount |
+| `/body/supplierId` | `cadence.invalid_format` | Must be a UUID |
+| `/body/status` | `cadence.not_one_of` | Must be one of: draft, published |
+| `/body/colour` | `cadence.unknown_field` | Unknown field |
+
+No body gives `400` with `cadence.required` at `/body`. A body that is not JSON, for example `Content-Type: text/plain`, gives `415`.
 
 ### Errors are problems
 
@@ -226,6 +284,9 @@ The other files:
 | [`lib/shop_root.dart`](shop_service/lib/shop_root.dart) | `ShopRoot`: the objects that live as long as the process, for example the stores |
 | [`lib/shop_deps.dart`](shop_service/lib/shop_deps.dart) | `ShopDeps`: what a handler gets for one request. `ShopDeps.fake` is for tests |
 | [`lib/local_root.dart`](shop_service/lib/local_root.dart) | The root for a local machine, with the seed data |
+| [`shop_contracts/lib/products/create_product.dart`](shop_contracts/lib/products/create_product.dart) | The endpoint `CreateProduct`, its incoming contract, and the domain kind `SkuTaken` |
+| [`lib/products/create_product_handler.dart`](shop_service/lib/products/create_product_handler.dart) | An `ActionHandler`: it changes the request into a `NewProduct`, calls `ProductStore.create`, and gives the `201` |
+| [`lib/shop_issue_messages.dart`](shop_service/lib/shop_issue_messages.dart) | `ShopIssueMessages`: the messages of the domain kinds of the shop |
 
 ## Tests
 
@@ -240,6 +301,8 @@ cd ../shop_service && dart test
 |---|---|
 | `shop_contracts/test/get_product_test.dart` | The contracts on their own: round trips, rules and the endpoint |
 | `shop_service/test/products_test.dart` | `Money`, and the row rules of `MemoryProductStore` |
+| `shop_contracts/test/create_product_test.dart` | The CreateProduct contract: round trip, defaults, `SkuTaken` and the endpoint |
+| `shop_service/test/create_product_test.dart` | CreateProduct through `MkApp`: `201`, `409`, every `400` issue, and what the handler gives the store |
 | `shop_service/test/get_product_test.dart` | The endpoint through `MkApp`, with a scripted `MkProductStore`: `200`, `400`, `404`, `410`, `500` and `304` |
 | `shop_service/test/get_product_handler_test.dart` | The endpoint with a `MemoryProductStore` and a `FakeUnitOfWork` |
 | `shop_service/test/server_test.dart` | Starts `bin/server.dart` and sends real HTTP requests |

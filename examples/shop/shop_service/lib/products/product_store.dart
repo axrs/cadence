@@ -6,12 +6,48 @@ import 'package:shop_contracts/shop_contracts.dart';
 
 import 'product.dart';
 
-/// Reads the products.
+/// The fields of a product that a client gives. The store adds the id, the version and the times.
+final class NewProduct {
+  /// Makes the fields.
+  const NewProduct({
+    required this.sku,
+    required this.name,
+    required this.description,
+    required this.price,
+    required this.supplierId,
+    required this.status,
+  });
+
+  /// The stock keeping unit.
+  final Sku sku;
+
+  /// The name.
+  final String name;
+
+  /// The description, or `null`.
+  final String? description;
+
+  /// The price for a customer.
+  final Money price;
+
+  /// The supplier.
+  final SupplierId supplierId;
+
+  /// The state in the catalog.
+  final ProductStatus status;
+}
+
+/// Reads and writes the products.
 abstract interface class ProductStore {
   /// Gives the product [id], or `null` if there is no product with this id.
   ///
   /// If a row does not agree with the row contract, gives a `Fail` with one `ContractViolation`.
   Future<Checked<Product?>> findById(ProductId id);
+
+  /// Keeps [product] as a new product, and gives it with its id, its version `1` and its times.
+  ///
+  /// If an other product has the same SKU, gives a `Fail` with `SkuTaken`.
+  Future<Checked<Product>> create(NewProduct product);
 }
 
 /// A [ProductStore] in memory. It keeps each product as a row, the same as a table of a database.
@@ -19,11 +55,14 @@ abstract interface class ProductStore {
 /// Each read parses the row with [row], so a bad row gives a `ContractViolation`, the same as a database row.
 final class MemoryProductStore implements ProductStore {
   /// Makes the store with the products [seed].
-  MemoryProductStore([Iterable<Product> seed = const []]) {
+  ///
+  /// The store uses [now] for the times of a new product. The default is the clock of the machine.
+  MemoryProductStore([Iterable<Product> seed = const [], DateTime Function()? now]) : _now = now ?? DateTime.now {
     seed.forEach(put);
   }
 
   final _rows = <String, Map<String, Object?>>{};
+  final DateTime Function() _now;
 
   /// The rule of a row of the table `products`. A row can have more columns, so the rule is not strict.
   static const row = ObjectRule<Product>(_read, strict: false);
@@ -86,4 +125,33 @@ final class MemoryProductStore implements ProductStore {
     null => const Pass(null),
     final data => row.parse(data, context: const ParseContext.row('products')),
   };
+
+  /// Gives the next id that is free: `prd_1`, `prd_2` and so on. The cost price of a new product is `0`.
+  @override
+  Future<Checked<Product>> create(NewProduct product) async {
+    if (_rows.values.any((data) => data['sku'] == product.sku.value)) {
+      return Fail(Issues.single(SkuTaken(product.sku.value)));
+    }
+    var next = 1;
+    while (_rows.containsKey('prd_$next')) {
+      next++;
+    }
+    final now = _now().toUtc();
+    final created = Product(
+      id: ProductId('prd_$next'),
+      sku: product.sku,
+      name: product.name,
+      description: product.description,
+      price: product.price,
+      costPrice: Money.minor(0, product.price.currency),
+      supplierId: product.supplierId,
+      status: product.status,
+      images: const [],
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    );
+    put(created);
+    return Pass(created);
+  }
 }

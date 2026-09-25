@@ -3,6 +3,7 @@
 /// Do not import `shop_service` here.
 library;
 
+export 'products/create_product.dart';
 export 'products/get_product.dart';
 export 'products/outgoing_money.dart';
 export 'products/outgoing_product.dart';

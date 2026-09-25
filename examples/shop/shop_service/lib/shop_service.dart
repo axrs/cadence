@@ -3,10 +3,12 @@ library;
 
 export 'build_shop_app.dart';
 export 'local_root.dart';
+export 'products/create_product_handler.dart';
 export 'products/get_product_handler.dart';
 export 'products/product.dart';
 export 'products/product_responses.dart';
 export 'products/product_store.dart';
 export 'routes.dart';
 export 'shop_deps.dart';
+export 'shop_issue_messages.dart';
 export 'shop_root.dart';

@@ -40,7 +40,7 @@ void main() {
     expect(await shopApp().send(MkRequest.get('/products/prd_1')), hasStatus(404));
   });
 
-  test('shopRoutes has GetProduct', () {
-    expect([for (final route in shopRoutes) route.endpoint.name], ['GetProduct']);
+  test('shopRoutes has GetProduct and CreateProduct', () {
+    expect([for (final route in shopRoutes) route.endpoint.name], ['GetProduct', 'CreateProduct']);
   });
 }

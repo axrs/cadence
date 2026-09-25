@@ -20,5 +20,8 @@ OutgoingProduct toOutgoingProduct(Product product, {required Set<ProductInclude>
   updatedAt: product.updatedAt,
 );
 
+/// Gives the `ETag` of [product]: its id and its version, for example `"prd_1.3"`.
+String etagOf(Product product) => '"${product.id.value}.${product.version}"';
+
 /// Gives the public form of [image].
 OutgoingImage toOutgoingImage(ProductImage image) => OutgoingImage(url: image.url, alt: image.alt);
