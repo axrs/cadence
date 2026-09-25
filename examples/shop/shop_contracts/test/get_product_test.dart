@@ -123,13 +123,13 @@ void main() {
     });
   });
 
-  test('getProduct is GET /products/:productId with no authentication', () {
+  test('getProduct is GET /products/:productId with no authentication, and 200 or 304', () {
     expect(
       (getProduct.method, getProduct.path, getProduct.name),
       (HttpMethod.get, '/products/:productId', 'GetProduct'),
     );
     expect(getProduct.authentication, Authentication.none);
-    expect(getProduct.responses.keys, [200]);
+    expect(getProduct.responses.keys, [200, 304]);
     expect(getProduct.responses[200]!.contract, same(OutgoingProduct.contract));
   });
 }

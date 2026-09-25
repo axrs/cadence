@@ -17,7 +17,10 @@ import 'product_store.dart';
 /// - If the store fails, the reply has the issues of the store. An internal issue gives `500`.
 /// - If there is no product, or the product is a draft, the reply is `404`.
 /// - If the product is discontinued, the reply is `410`.
-final class GetProductHandler extends ActionHandler<IncomingGetProduct> {
+///
+/// The `ETag` has the id and the version of the product. The engine compares it with `If-None-Match`, and gives
+/// `304` if the client has the current version.
+final class GetProductHandler extends ResourceHandler<IncomingGetProduct, Product> {
   /// Makes the handler with the store of the products.
   GetProductHandler(this._products);
 
@@ -29,14 +32,22 @@ final class GetProductHandler extends ActionHandler<IncomingGetProduct> {
   static GetProductHandler _create(ShopDeps deps) => GetProductHandler(deps.products);
 
   @override
-  Future<Reply> handle(IncomingGetProduct incoming, RequestContext ctx) async =>
+  Future<Lookup<Product>> load(IncomingGetProduct incoming, RequestContext ctx) async =>
       switch (await _products.findById(ProductId(incoming.productId))) {
-        Fail(:final issues) => Reply.reject(issues),
+        Fail(:final issues) => Lookup.failed(issues),
         Pass(value: null) ||
-        Pass(value: Product(status: ProductStatus.draft)) => Reply.fail(NotFound('product', incoming.productId)),
-        Pass(value: Product(status: ProductStatus.discontinued)) => Reply.fail(Gone('product', incoming.productId)),
-        Pass(value: final Product product) => Reply.ok(
-          OutgoingProduct.contract.of(toOutgoingProduct(product, include: incoming.include)),
-        ),
+        Pass(value: Product(status: ProductStatus.draft)) => Lookup.missing(NotFound('product', incoming.productId)),
+        Pass(value: Product(status: ProductStatus.discontinued)) => Lookup.gone(Gone('product', incoming.productId)),
+        Pass(value: final Product product) => Lookup.found(product),
       };
+
+  @override
+  String etag(Product resource) => '"${resource.id.value}.${resource.version}"';
+
+  @override
+  DateTime lastModified(Product resource) => resource.updatedAt;
+
+  @override
+  Future<Reply> handleFound(IncomingGetProduct incoming, Product resource, RequestContext ctx) async =>
+      Reply.ok(OutgoingProduct.contract.of(toOutgoingProduct(resource, include: incoming.include)));
 }

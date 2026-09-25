@@ -8,6 +8,7 @@ Product aProduct({
   String id = 'prd_1',
   ProductStatus status = ProductStatus.published,
   List<ProductImage> images = const [],
+  int version = 3,
 }) => Product(
   id: ProductId(id),
   sku: const Sku('LAMP-01'),
@@ -18,7 +19,7 @@ Product aProduct({
   supplierId: const SupplierId('4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c'),
   status: status,
   images: images,
-  version: 3,
+  version: version,
   createdAt: DateTime.utc(2026, 11, 1),
   updatedAt: DateTime.utc(2026, 12, 6, 9, 30),
 );

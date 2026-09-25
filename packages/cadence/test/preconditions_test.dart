@@ -39,8 +39,29 @@ final class PutNoteHandler extends ResourceHandler<String, String> {
       Reply.created(Payload.empty, location: Uri.parse('/notes/$incoming'));
 }
 
+/// The same handler for `GET`, which gives `200` with the id.
+final class GetNoteHandler extends PutNoteHandler {
+  const GetNoteHandler();
+
+  @override
+  Future<Reply> handleFound(String incoming, String resource, RequestContext ctx) async =>
+      Reply.ok(RawPayload(EncodedBody.bytes(resource.codeUnits, contentType: 'text/plain')));
+}
+
 final app = MkApp<String>(
   routes: [
+    Route.of(
+      const Endpoint<String>(
+        name: 'GetNote',
+        method: HttpMethod.get,
+        path: '/notes/:id',
+        incoming: RequestContract<String>(name: 'IncomingGetNote', read: readId),
+        authentication: Authentication.none,
+        issues: {NotFound.info, PreconditionFailed.info},
+        responses: {200: ResponseSpec.empty(), 304: ResponseSpec.empty()},
+      ),
+      (_) => const GetNoteHandler(),
+    ),
     Route.of(
       const Endpoint<String>(
         name: 'PutNote',
@@ -66,6 +87,24 @@ Future<MkResponse> put(String id, [Map<String, String> headers = const {}]) {
   }
   return app.send(request);
 }
+
+/// Sends `GET /notes/[id]` with the [headers].
+Future<MkResponse> get(String id, [Map<String, String> headers = const {}]) {
+  var request = MkRequest.get('/notes/$id');
+  for (final MapEntry(:key, :value) in headers.entries) {
+    request = request.header(key, value);
+  }
+  return app.send(request);
+}
+
+/// Matches a `304` with no body and the validators of `p1`, that halted at [node].
+Matcher notModified(Node node) => allOf(
+  hasStatus(304),
+  hasHeader('etag', ['"p1.3"']),
+  hasHeader('last-modified', [lastModified]),
+  hasHeader('vary', ['Accept']),
+  isA<MkResponse>().having((res) => res.trace.terminalNode, 'terminal node', node),
+);
 
 /// Matches a `412` with one `PreconditionFailed` for the [header], that halted at [node].
 Matcher failed(String header, Node node) => allOf(
@@ -142,6 +181,68 @@ void main() {
       final res = await put('p1', {'if-match': '"p1.3"', 'if-unmodified-since': 'Sun, 06 Dec 2026 09:30:14 GMT'});
       expect(res, hasStatus(204));
     });
+  });
+
+  group('If-None-Match', () {
+    test('a GET with the current tag gives 304 with no body, and handleFound does not run', () async {
+      final res = await get('p1', {'if-none-match': '"p1.3"'});
+      expect(res, notModified(Node.hasIfNoneMatch));
+      expect(res.response.body.bytes ?? const <int>[], isEmpty);
+      expect(res.trace, visited([Node.hasIfMatch, Node.hasIfUnmodifiedSince, Node.hasIfNoneMatch]));
+      expect(res.trace.steps.whereType<NodeVisited>().map((step) => step.node), isNot(contains(Node.handleFound)));
+    });
+
+    test('the comparison is weak, so a weak tag matches, and * matches each resource', () async {
+      expect(await get('p1', {'if-none-match': 'W/"p1.3"'}), hasStatus(304));
+      expect(await get('weak', {'if-none-match': '"weak.1"'}), hasStatus(304));
+      expect(await get('plain', {'if-none-match': '*'}), hasStatus(304));
+    });
+
+    test('an other tag, a value that does not parse, or a resource with no tag give 200', () async {
+      final res = await get('p1', {'if-none-match': '"p1.2", "x"'});
+      expect(res, allOf(hasStatus(200), hasHeader('etag', ['"p1.3"'])));
+      expect(res.trace, visited([Node.hasIfNoneMatch, Node.hasIfModifiedSince, Node.handleFound]));
+      expect(await get('p1', {'if-none-match': 'p1.3'}), hasStatus(200));
+      expect(await get('plain', {'if-none-match': '"plain"'}), hasStatus(200));
+    });
+
+    test('a PUT with a tag that matches gives 412', () async {
+      expect(await put('p1', {'if-none-match': '"p1.3"'}), failed('if-none-match', Node.hasIfNoneMatch));
+      expect(await put('p1', {'if-none-match': '*'}), failed('if-none-match', Node.hasIfNoneMatch));
+    });
+
+    test('a resource that is not there ignores If-None-Match, so a PUT can make it', () async {
+      expect(await put('new', {'if-none-match': '*'}), hasStatus(201));
+    });
+
+    test('If-None-Match has priority, so the engine ignores If-Modified-Since', () async {
+      final res = await get('p1', {'if-none-match': '"other"', 'if-modified-since': lastModified});
+      expect(res, hasStatus(200));
+    });
+  });
+
+  group('If-Modified-Since', () {
+    test('no change since the date gives 304', () async {
+      expect(await get('p1', {'if-modified-since': lastModified}), notModified(Node.hasIfModifiedSince));
+      expect(await get('p1', {'if-modified-since': 'Mon, 07 Dec 2026 00:00:00 GMT'}), hasStatus(304));
+    });
+
+    test('a change after the date gives 200', () async {
+      final res = await get('p1', {'if-modified-since': 'Sun, 06 Dec 2026 09:30:14 GMT'});
+      expect(res, hasStatus(200));
+      expect(res.trace, visited([Node.hasIfNoneMatch, Node.hasIfModifiedSince, Node.handleFound]));
+    });
+
+    test('a date that does not parse, a resource with no time, and a PUT make the engine ignore it', () async {
+      expect(await get('p1', {'if-modified-since': 'yesterday'}), hasStatus(200));
+      expect(await get('plain', {'if-modified-since': lastModified}), hasStatus(200));
+      expect(await put('p1', {'if-modified-since': lastModified}), hasStatus(204));
+    });
+  });
+
+  test('If-Match runs first: a failed If-Match gives 412 before If-None-Match', () async {
+    final res = await get('p1', {'if-match': '"other"', 'if-none-match': '"p1.3"'});
+    expect(res, failed('if-match', Node.hasIfMatch));
   });
 
   group('EntityTag', () {

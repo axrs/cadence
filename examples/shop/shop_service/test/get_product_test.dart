@@ -9,7 +9,7 @@ import 'support/a_product.dart';
 import 'support/mk_product_store.dart';
 import 'support/shop_app.dart';
 
-// The tests for GetProduct. A later change adds the CBOR case, and a later change adds the ETag and the 304 case.
+// The tests for GetProduct. A later change adds the CBOR case.
 void main() {
   group('GetProduct', () {
     late MkProductStore store;
@@ -82,6 +82,33 @@ void main() {
       final broken = await app.send(MkRequest.get('/products/${aProduct().id.value}'));
       expect(broken, hasStatus(500));
       expect(broken.issues, hasOnlyIssues([hasIssue(code: 'cadence.internal')]));
+    });
+
+    test('a 200 has the ETag of the version and the Last-Modified of the last change', () async {
+      store.mk.next(MkReply.pass(aProduct(version: 3)));
+      final res = await app.send(MkRequest.get('/products/${aProduct().id.value}'));
+      expect(
+        res,
+        allOf(hasHeader('etag', ['"prd_1.3"']), hasHeader('last-modified', ['Sun, 06 Dec 2026 09:30:00 GMT'])),
+      );
+    });
+
+    test('304 on a matching If-None-Match', () async {
+      store.mk.next(MkReply.pass(aProduct(version: 3)));
+      final res = await app.send(
+        MkRequest.get('/products/${aProduct().id.value}').header('if-none-match', '"${aProduct().id.value}.3"'),
+      );
+      expect(res, allOf(hasStatus(304), hasHeader('etag', ['"prd_1.3"'])));
+      expect(res.trace, visited([Node.missing, Node.hasIfNoneMatch]));
+      expect(res.trace, haltedAt(Node.hasIfNoneMatch));
+    });
+
+    test('an old version in If-None-Match gives the 200', () async {
+      store.mk.next(MkReply.pass(aProduct(version: 4)));
+      final res = await app.send(
+        MkRequest.get('/products/${aProduct().id.value}').header('if-none-match', '"prd_1.3"'),
+      );
+      expect(res, allOf(hasStatus(200), hasHeader('etag', ['"prd_1.4"'])));
     });
   });
 }

@@ -1075,12 +1075,20 @@ final class App<R, D> {
               return halt(Node.isForbidden, Answer.fail, issues);
             }
             // The PRECONDITION phase.
-            if (_ifMatch(request, handler.etag(value), handler.lastModified(value), trace)
-                case (final node, final issues)?) {
+            final etag = handler.etag(value);
+            final lastModified = handler.lastModified(value);
+            validators = _validators(etag, lastModified);
+            if (_ifMatch(request, etag, lastModified, trace) case (final node, final issues)?) {
               return halt(node, Answer.fail, issues);
             }
+            switch (_ifNoneMatch(request, etag, lastModified, trace)) {
+              case (final node, final Issues issues)?:
+                return halt(node, Answer.fail, issues);
+              case (final node, _)?:
+                return _notModified(node, validators, trace);
+              case null:
+            }
             replied = Node.handleFound;
-            validators = _validators(handler, value);
             reply = await handler.handleFound(incoming, value, ctx);
         }
     }
@@ -1161,7 +1169,6 @@ final class App<R, D> {
     });
   }
 
-  /// Runs a gate of the handler, and gives its issues, or `null` if it passed.
   /// The nodes `has_if_match` and `has_if_unmodified_since` for a resource with the [etag] and the [lastModified]
   /// time (RFC 9110, section 13.2.2).
   ///
@@ -1196,15 +1203,72 @@ final class App<R, D> {
       trace.visit(Node.hasIfUnmodifiedSince, Answer.skipped);
       return null;
     }
-    // The header has no fractions of a second, thus the comparison uses whole seconds.
-    final modified = DateTime.fromMillisecondsSinceEpoch(
-      lastModified.millisecondsSinceEpoch ~/ 1000 * 1000,
-      isUtc: true,
-    );
-    if (modified.isAfter(date)) return (Node.hasIfUnmodifiedSince, _preconditionFailed('If-Unmodified-Since'));
+    if (_wholeSeconds(lastModified).isAfter(date)) {
+      return (Node.hasIfUnmodifiedSince, _preconditionFailed('If-Unmodified-Since'));
+    }
     trace.visit(Node.hasIfUnmodifiedSince, Answer.pass);
     return null;
   }
+
+  /// The nodes `has_if_none_match` and `has_if_modified_since` for a resource with the [etag] and the [lastModified]
+  /// time (RFC 9110, section 13.2.2).
+  ///
+  /// The method records the nodes that let the request continue, and then gives `null`. Else it gives the node and:
+  ///
+  /// - the `412` issues, if the method is not `GET` or `HEAD`.
+  /// - `null` issues for a `304`.
+  ///
+  /// `If-None-Match` uses the weak comparison. `*` matches each resource. If the request has `If-None-Match`, the
+  /// engine ignores `If-Modified-Since`. The engine uses `If-Modified-Since` only for `GET` and `HEAD`.
+  static (Node, Issues?)? _ifNoneMatch(
+    RawRequest request,
+    String? etag,
+    DateTime? lastModified,
+    TraceRecorder trace,
+  ) {
+    final read = request.method == HttpMethod.get || request.method == HttpMethod.head;
+    if (_has(request, 'if-none-match')) {
+      final value = request.headers.values('if-none-match').join(', ').trim();
+      final current = etag == null ? null : EntityTag.parse(etag);
+      final matches =
+          value == '*' ||
+          switch (EntityTag.parseList(value)) {
+            final tags? => current != null && tags.any(current.weakMatch),
+            null => false,
+          };
+      if (matches) return (Node.hasIfNoneMatch, read ? null : _preconditionFailed('If-None-Match'));
+      trace
+        ..visit(Node.hasIfNoneMatch, Answer.pass)
+        ..visit(Node.hasIfModifiedSince, Answer.skipped);
+      return null;
+    }
+    trace.visit(Node.hasIfNoneMatch, Answer.no);
+    if (!_has(request, 'if-modified-since')) {
+      trace.visit(Node.hasIfModifiedSince, Answer.no);
+      return null;
+    }
+    final date = parseHttpDate(request.header('if-modified-since')!);
+    if (!read || date == null || lastModified == null) {
+      trace.visit(Node.hasIfModifiedSince, Answer.skipped);
+      return null;
+    }
+    if (!_wholeSeconds(lastModified).isAfter(date)) return (Node.hasIfModifiedSince, null);
+    trace.visit(Node.hasIfModifiedSince, Answer.pass);
+    return null;
+  }
+
+  /// The `304` response for a node of [_ifNoneMatch]. The response has the [validators] and no body.
+  ///
+  /// A `304` has the headers that a `200` has for the same request. Thus it also has `Vary: Accept`.
+  static Handled _notModified(Node node, Headers validators, TraceRecorder trace) {
+    trace.visit(node, Answer.yes);
+    final response = RawResponse(status: 304, headers: validators.add('vary', 'Accept'));
+    return Handled(response, trace.finish(status: 304, terminalNode: node));
+  }
+
+  /// Gives [time] in UTC with no fractions of a second. An HTTP date has no fractions of a second.
+  static DateTime _wholeSeconds(DateTime time) =>
+      DateTime.fromMillisecondsSinceEpoch(time.millisecondsSinceEpoch ~/ 1000 * 1000, isUtc: true);
 
   /// `true` if the request has the header [name] with a value that is not blank.
   static bool _has(RawRequest request, String name) => request.header(name)?.trim().isNotEmpty ?? false;
@@ -1213,14 +1277,15 @@ final class App<R, D> {
   static Issues _preconditionFailed(String header) =>
       Issues.single(PreconditionFailed(header), at: IssuePath.header / header.toLowerCase());
 
-  /// The `ETag` header and the `Last-Modified` header of the [resource], as [handler] gives them.
-  static Headers _validators(ResourceHandler<dynamic, dynamic> handler, Object? resource) {
+  /// The `ETag` header and the `Last-Modified` header for the [etag] and the [lastModified] time of a resource.
+  static Headers _validators(String? etag, DateTime? lastModified) {
     var headers = const Headers.empty();
-    if (handler.etag(resource) case final etag?) headers = headers.add('etag', etag);
-    if (handler.lastModified(resource) case final time?) headers = headers.add('last-modified', formatHttpDate(time));
+    if (etag != null) headers = headers.add('etag', etag);
+    if (lastModified != null) headers = headers.add('last-modified', formatHttpDate(lastModified));
     return headers;
   }
 
+  /// Runs a gate of the handler, and gives its issues, or `null` if it passed.
   static Future<Issues?> _gate(FutureOr<Checked<void>> Function() gate) async => (await gate()).issuesOrNull;
 
   /// The access issues of [identity] for [access]: the scopes that it does not have, and a kind of credential that
