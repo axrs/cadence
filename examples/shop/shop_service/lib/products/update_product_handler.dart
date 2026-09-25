@@ -55,7 +55,8 @@ final class UpdateProductHandler extends ResourceHandler<IncomingUpdateProduct, 
   Future<Reply> handleFound(IncomingUpdateProduct incoming, Product resource, RequestContext ctx) async =>
       switch (await _products.update(applyUpdate(resource, incoming))) {
         Fail(:final issues) => Reply.reject(issues),
-        // The engine adds the validators of the loaded product. They are old now, so the reply sets the new ones.
+        // The engine does not add validators to a `PUT`, because the loaded product is old now. Thus the reply sets the
+        // validators of the new version.
         Pass(value: final product) => Reply.ok(
           OutgoingProduct.contract.of(toOutgoingProduct(product, include: const {})),
           headers: const Headers.empty()

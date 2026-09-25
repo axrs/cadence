@@ -1042,7 +1042,7 @@ final class App<R, D> {
     // The node that made the reply, and the node that decides the status of a success.
     var replied = Node.handle;
     var terminal = Node.toContent;
-    // The validators of a resource that the handler found. A success gets them.
+    // The validators of a resource that the handler found. A success of `GET` or `HEAD` gets them.
     var validators = const Headers.empty();
     switch (handler) {
       case ActionHandler():
@@ -1100,7 +1100,9 @@ final class App<R, D> {
     }
     final encoded = _encoder.encode(reply, accept: accept, requestId: request.meta.requestId);
     var response = encoded.response;
-    if (response.isSuccess) {
+    // A success of an other method, for example `PUT`, can change the resource. Then the validators of the loaded
+    // resource are old. Thus only `GET` and `HEAD` get them. A handler that changes the resource sets the new ones.
+    if (response.isSuccess && (request.method == HttpMethod.get || request.method == HttpMethod.head)) {
       for (final name in ['etag', 'last-modified']) {
         if (validators.first(name) case final value? when !response.headers.contains(name)) {
           response = RawResponse(

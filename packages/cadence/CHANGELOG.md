@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: add loaded validators only to GET and HEAD responses
 - feature: evaluate If-None-Match and If-Modified-Since with 304
 - feature: evaluate If-Match and If-Unmodified-Since with 412
 - feature: add ETag and Last-Modified to resource responses

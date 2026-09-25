@@ -245,6 +245,21 @@ void main() {
     expect(res, failed('if-match', Node.hasIfMatch));
   });
 
+  group('the validators of the loaded resource', () {
+    test('a GET and a HEAD get them', () async {
+      expect(await get('p1'), allOf(hasHeader('etag', ['"p1.3"']), hasHeader('last-modified', [lastModified])));
+      final head = await app.send(MkRequest(HttpMethod.head, '/notes/p1'));
+      expect(head, allOf(hasStatus(200), hasHeader('etag', ['"p1.3"']), hasHeader('last-modified', [lastModified])));
+    });
+
+    test('a PUT does not get them, because the PUT can change the resource', () async {
+      final res = await put('p1', {'if-match': '"p1.3"'});
+      expect(res, hasStatus(204));
+      expect(res.headers.contains('etag'), isFalse);
+      expect(res.headers.contains('last-modified'), isFalse);
+    });
+  });
+
   group('EntityTag', () {
     test('parses strong and weak tags, and lists', () {
       expect('${EntityTag.parse('W/"a"')}', 'W/"a"');
