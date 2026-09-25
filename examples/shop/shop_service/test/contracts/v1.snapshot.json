@@ -230,6 +230,42 @@
       }
     }
   },
+  "DeleteProduct": {
+    "method": "DELETE",
+    "path": "/products/:productId",
+    "incoming": {
+      "name": "IncomingDeleteProduct",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "productId"
+            ]
+          },
+          "children": {
+            "productId": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^prd_[A-Za-z0-9]{1,32}$",
+                "patternName": "product_id"
+              },
+              "examples": [
+                "prd_1"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "204": {}
+    }
+  },
   "GetProduct": {
     "method": "GET",
     "path": "/products/:productId",

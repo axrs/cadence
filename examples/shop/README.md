@@ -2,7 +2,7 @@
 
 An example service that uses cadence. It is a small product catalog, and it shows how a cadence app is laid out, served, tested and called.
 
-Status: the service has three endpoints, `GetProduct`, `CreateProduct` and `UpdateProduct`, with in-memory stores and no authentication. A later change adds DeleteProduct and SearchProducts next, and each of them adds its section to this walkthrough.
+Status: the service has four endpoints, `GetProduct`, `CreateProduct`, `UpdateProduct` and `DeleteProduct`, with in-memory stores and no authentication. A later change adds SearchProducts next, with its section in this walkthrough.
 
 - [Setup](#setup)
 - [Run it locally](#run-it-locally)
@@ -41,11 +41,13 @@ METHOD  PATH                   ENDPOINT       AUTH  SCOPES  IDEMPOTENCY
 GET     /products/{productId}  GetProduct     none  -       -
 POST    /products              CreateProduct  none  -       not applicable: the example has no idempotency store until a later change
 PUT     /products/{productId}  UpdateProduct  none  -       -
+DELETE  /products/{productId}  DeleteProduct  none  -       -
 
 Anonymous routes:
   GET /products/{productId} (none)
   POST /products (none)
   PUT /products/{productId} (none)
+  DELETE /products/{productId} (none)
 
 Client IP: ClientIp.socket()
 Listening on http://localhost:8080
@@ -237,6 +239,25 @@ The version is checked two times:
 
 Other answers: a missing product is `404`, and a discontinued product is `410`. A draft can change, so the shop can prepare a product before it is public. `If-Match: *` matches any product that is there.
 
+### Delete a product
+
+`DELETE /products/:productId` also requires `If-Match`, so a client cannot delete a version that it did not see. Without it, the answer is `428`, the same as for `PUT`. With the current `ETag`, the product is deleted:
+
+```sh
+curl -i -X DELETE localhost:8080/products/prd_2 -H 'If-Match: "prd_2.1"'
+```
+
+```http
+HTTP/1.1 204 No Content
+x-request-id: req_77835e152571d854ef86be71
+```
+
+After that, `GET /products/prd_2` gives `404`. A second `DELETE` also gives `404`: the product is not there, so there is nothing to compare with `If-Match`. An old `ETag` gives `412`, and a discontinued product gives `410`.
+
+`DeleteProduct` uses the same `ResourceHandler` steps as `UpdateProduct`. Only `handleFound` is different: it calls `ProductStore.delete`, which compares the version again before it removes the row.
+
+`Endpoint.delete` does not require `If-Match` by default. `deleteProduct` sets `preconditions: Preconditions.ifMatchRequired`.
+
 ### Errors are problems
 
 Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem (`application/problem+json`) with a list of `issues`. Each issue has a stable `code`, a `message`, and `params` that a client can use to make its own message.
@@ -288,8 +309,8 @@ The engine answers some requests before any handler runs:
 
 ```sh
 curl -i localhost:8080/orders/1                  # 404, "The route does not exist"
-curl -i -X DELETE localhost:8080/products/prd_1  # 405, with allow: GET, HEAD, OPTIONS
-curl -i -X OPTIONS localhost:8080/products/prd_1 # 204, with allow: GET, HEAD, OPTIONS
+curl -i -X PATCH localhost:8080/products/prd_1   # 405, with allow: GET, PUT, DELETE, HEAD, OPTIONS
+curl -i -X OPTIONS localhost:8080/products/prd_1 # 204, with allow: GET, PUT, DELETE, HEAD, OPTIONS
 ```
 
 ### Seed data
@@ -340,6 +361,8 @@ The other files:
 | [`lib/products/create_product_handler.dart`](shop_service/lib/products/create_product_handler.dart) | An `ActionHandler`: it changes the request into a `NewProduct`, calls `ProductStore.create`, and gives the `201` |
 | [`shop_contracts/lib/products/update_product.dart`](shop_contracts/lib/products/update_product.dart) | The endpoint `UpdateProduct` and its incoming contract. `Endpoint.put` requires `If-Match` by default |
 | [`lib/products/update_product_handler.dart`](shop_service/lib/products/update_product_handler.dart) | A `ResourceHandler`: `load`, `etag` and `lastModified` let the engine check `If-Match`. `handleFound` calls `ProductStore.update` |
+| [`shop_contracts/lib/products/delete_product.dart`](shop_contracts/lib/products/delete_product.dart) | The endpoint `DeleteProduct` and its incoming contract, with a required `If-Match` |
+| [`lib/products/delete_product_handler.dart`](shop_service/lib/products/delete_product_handler.dart) | A `ResourceHandler` like `UpdateProduct`. `handleFound` calls `ProductStore.delete` and gives `204` |
 | [`lib/shop_issue_messages.dart`](shop_service/lib/shop_issue_messages.dart) | `ShopIssueMessages`: the messages of the domain kinds of the shop |
 
 ## Tests
@@ -359,6 +382,8 @@ cd ../shop_service && dart test
 | `shop_service/test/create_product_test.dart` | CreateProduct through `MkApp`: `201`, `409`, every `400` issue, and what the handler gives the store |
 | `shop_contracts/test/update_product_test.dart` | The UpdateProduct contract, and its required `If-Match` |
 | `shop_service/test/update_product_test.dart` | UpdateProduct through `MkApp`: `200`, `428`, `412` from the engine and from the store, `404`, `410` and `400` |
+| `shop_contracts/test/delete_product_test.dart` | The DeleteProduct contract, and its required `If-Match` |
+| `shop_service/test/delete_product_test.dart` | DeleteProduct through `MkApp`: `204`, `428`, `412` from the engine and from the store, `404`, `410` and `400` |
 | `shop_service/test/get_product_test.dart` | The endpoint through `MkApp`, with a scripted `MkProductStore`: `200`, `400`, `404`, `410`, `500` and `304` |
 | `shop_service/test/get_product_handler_test.dart` | The endpoint with a `MemoryProductStore` and a `FakeUnitOfWork` |
 | `shop_service/test/server_test.dart` | Starts `bin/server.dart` and sends real HTTP requests |

@@ -4,6 +4,7 @@ library;
 export 'build_shop_app.dart';
 export 'local_root.dart';
 export 'products/create_product_handler.dart';
+export 'products/delete_product_handler.dart';
 export 'products/get_product_handler.dart';
 export 'products/product.dart';
 export 'products/product_responses.dart';

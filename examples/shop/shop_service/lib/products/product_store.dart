@@ -55,6 +55,12 @@ abstract interface class ProductStore {
   /// If an other request changed the product first, gives a `Fail` with `PreconditionFailed('If-Match')`. If there
   /// is no product with the id, gives a `Fail` with `NotFound`.
   Future<Checked<Product>> update(Product product);
+
+  /// Deletes [product], if the product with the same id still has the version of [product].
+  ///
+  /// If an other request changed the product first, gives a `Fail` with `PreconditionFailed('If-Match')`. If there
+  /// is no product with the id, gives a `Fail` with `NotFound`.
+  Future<Checked<void>> delete(Product product);
 }
 
 /// A [ProductStore] in memory. It keeps each product as a row, the same as a table of a database.
@@ -184,5 +190,15 @@ final class MemoryProductStore implements ProductStore {
     );
     put(updated);
     return Pass(updated);
+  }
+
+  /// Compares the versions, and then removes the row. The memory store has no other writers between the two steps.
+  @override
+  Future<Checked<void>> delete(Product product) async {
+    final current = _rows[product.id.value];
+    if (current == null) return Fail(Issues.single(NotFound('product', product.id.value)));
+    if (current['version'] != product.version) return Fail(Issues.single(const PreconditionFailed('If-Match')));
+    _rows.remove(product.id.value);
+    return Checked.ok;
   }
 }

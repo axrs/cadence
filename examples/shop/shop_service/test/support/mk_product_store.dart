@@ -44,6 +44,18 @@ final class UpdateProduct extends ProductStoreCall {
   String toString() => 'UpdateProduct(${product.id.value}, version ${product.version})';
 }
 
+/// A call of `delete`.
+final class DeleteProduct extends ProductStoreCall {
+  /// Makes the call for the [product].
+  DeleteProduct(this.product);
+
+  /// The product, with the version that the request saw.
+  final Product product;
+
+  @override
+  String toString() => 'DeleteProduct(${product.id.value}, version ${product.version})';
+}
+
 /// A [ProductStore] that gives the answers of its queue [mk], and records each call.
 final class MkProductStore implements ProductStore {
   /// The answers and the calls.
@@ -65,6 +77,13 @@ final class MkProductStore implements ProductStore {
   Future<Checked<Product>> update(Product product) async => switch (await mk.reply(UpdateProduct(product))) {
     Pass(value: final Product updated) => Pass(updated),
     Pass() => Fail(Issues.single(const Unexpected('MkProductStore.update needs a product'))),
+    Fail(:final issues) => Fail(issues),
+  };
+
+  /// Gives the next answer of [mk]. A `Pass` with any value tells that the product is deleted.
+  @override
+  Future<Checked<void>> delete(Product product) async => switch (await mk.reply(DeleteProduct(product))) {
+    Pass() => Checked.ok,
     Fail(:final issues) => Fail(issues),
   };
 }

@@ -28,7 +28,10 @@ void main() {
 
   test('the route listing has each product endpoint, and anonymous callers can call them', () async {
     final listing = (await localApp()).describe();
-    expect([for (final route in listing.anonymous) route.endpoint], ['GetProduct', 'CreateProduct', 'UpdateProduct']);
+    expect(
+      [for (final route in listing.anonymous) route.endpoint],
+      ['GetProduct', 'CreateProduct', 'UpdateProduct', 'DeleteProduct'],
+    );
   });
 
   test('a seed product is 200, and a bad id is a 400 problem', () async {

@@ -41,6 +41,9 @@ void main() {
   });
 
   test('shopRoutes has each product endpoint', () {
-    expect([for (final route in shopRoutes) route.endpoint.name], ['GetProduct', 'CreateProduct', 'UpdateProduct']);
+    expect(
+      [for (final route in shopRoutes) route.endpoint.name],
+      ['GetProduct', 'CreateProduct', 'UpdateProduct', 'DeleteProduct'],
+    );
   });
 }
