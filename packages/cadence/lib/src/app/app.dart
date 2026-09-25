@@ -18,6 +18,7 @@ import '../handler/lookup.dart';
 import '../handler/request_context.dart';
 import '../http/accept_header.dart';
 import '../http/encoded_body.dart';
+import '../http/entity_tag.dart';
 import '../http/headers.dart';
 import '../http/http_date.dart';
 import '../http/media_type.dart';
@@ -1055,6 +1056,10 @@ final class App<R, D> {
             return halt(Node.missing, Answer.yes, Issues.single(kind));
           case Missing():
             trace.visit(Node.missing, Answer.yes);
+            // `If-Match` needs a current representation, so a resource that is not there fails it (RFC 9110).
+            if (_has(request, 'if-match')) {
+              return halt(Node.hasIfMatch, Answer.fail, _preconditionFailed('If-Match'));
+            }
             replied = Node.handleMissing;
             reply = await handler.handleMissing(incoming, ctx);
           case Moved(:final to, :final permanent, :final preserveMethod):
@@ -1068,6 +1073,11 @@ final class App<R, D> {
             trace.visit(Node.missing, Answer.no);
             if (await _gate(() => handler.ensureAuthorizedFor(incoming, value, ctx)) case final issues?) {
               return halt(Node.isForbidden, Answer.fail, issues);
+            }
+            // The PRECONDITION phase.
+            if (_ifMatch(request, handler.etag(value), handler.lastModified(value), trace)
+                case (final node, final issues)?) {
+              return halt(node, Answer.fail, issues);
             }
             replied = Node.handleFound;
             validators = _validators(handler, value);
@@ -1152,6 +1162,57 @@ final class App<R, D> {
   }
 
   /// Runs a gate of the handler, and gives its issues, or `null` if it passed.
+  /// The nodes `has_if_match` and `has_if_unmodified_since` for a resource with the [etag] and the [lastModified]
+  /// time (RFC 9110, section 13.2.2).
+  ///
+  /// The method records the nodes that do not fail. If a precondition fails, it gives the node and the `412` issues.
+  ///
+  /// - `If-Match` uses the strong comparison. `*` matches each resource. A value that does not parse fails.
+  /// - If there is no `If-Match`, `If-Unmodified-Since` fails if the resource changed after the date. A date that
+  ///   does not parse, or a resource with no [lastModified] time, makes the engine ignore the header.
+  static (Node, Issues)? _ifMatch(RawRequest request, String? etag, DateTime? lastModified, TraceRecorder trace) {
+    if (_has(request, 'if-match')) {
+      final value = request.headers.values('if-match').join(', ').trim();
+      final current = etag == null ? null : EntityTag.parse(etag);
+      final matches =
+          value == '*' ||
+          switch (EntityTag.parseList(value)) {
+            final tags? => current != null && tags.any(current.strongMatch),
+            null => false,
+          };
+      if (!matches) return (Node.hasIfMatch, _preconditionFailed('If-Match'));
+      trace
+        ..visit(Node.hasIfMatch, Answer.pass)
+        ..visit(Node.hasIfUnmodifiedSince, Answer.skipped);
+      return null;
+    }
+    trace.visit(Node.hasIfMatch, Answer.no);
+    if (!_has(request, 'if-unmodified-since')) {
+      trace.visit(Node.hasIfUnmodifiedSince, Answer.no);
+      return null;
+    }
+    final date = parseHttpDate(request.header('if-unmodified-since')!);
+    if (date == null || lastModified == null) {
+      trace.visit(Node.hasIfUnmodifiedSince, Answer.skipped);
+      return null;
+    }
+    // The header has no fractions of a second, thus the comparison uses whole seconds.
+    final modified = DateTime.fromMillisecondsSinceEpoch(
+      lastModified.millisecondsSinceEpoch ~/ 1000 * 1000,
+      isUtc: true,
+    );
+    if (modified.isAfter(date)) return (Node.hasIfUnmodifiedSince, _preconditionFailed('If-Unmodified-Since'));
+    trace.visit(Node.hasIfUnmodifiedSince, Answer.pass);
+    return null;
+  }
+
+  /// `true` if the request has the header [name] with a value that is not blank.
+  static bool _has(RawRequest request, String name) => request.header(name)?.trim().isNotEmpty ?? false;
+
+  /// The `412` issue for the [header].
+  static Issues _preconditionFailed(String header) =>
+      Issues.single(PreconditionFailed(header), at: IssuePath.header / header.toLowerCase());
+
   /// The `ETag` header and the `Last-Modified` header of the [resource], as [handler] gives them.
   static Headers _validators(ResourceHandler<dynamic, dynamic> handler, Object? resource) {
     var headers = const Headers.empty();

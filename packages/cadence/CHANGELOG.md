@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: evaluate If-Match and If-Unmodified-Since with 412
 - feature: add ETag and Last-Modified to resource responses
 - feature: add ResourceHandler and Lookup for RETRIEVE
 
