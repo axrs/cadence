@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: fingerprint parsed requests and scope keys
 - feature: add IdempotencyStore and FakeIdempotencyStore
 - feature: parse and validate Idempotency-Key
 - fix: add loaded validators only to GET and HEAD responses
