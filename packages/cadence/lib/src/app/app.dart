@@ -736,8 +736,9 @@ final class App<R, D> {
     final authenticated = trace.steps.any((step) => step is NoteRecorded && step.key == 'auth.subject');
     final policy = _caches[trace.endpoint];
     if (policy != null && ((status >= 200 && status < 300) || status == 304)) {
-      if (!authenticated || policy.scope == CacheScope.private)
+      if (!authenticated || policy.scope == CacheScope.private) {
         return headers.set('Cache-Control', policy.headerValue!);
+      }
     }
     return authenticated ? headers.set('Cache-Control', 'no-store') : headers;
   }
