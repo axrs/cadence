@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: order relay deliveries and dead-letter failures
 - feature: append outbox effects during settle
 - feature: add OutboxStore and FakeOutboxStore
 - feature: add idempotency store conformance and expectIdempotent

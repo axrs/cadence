@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
@@ -23,19 +25,29 @@ final class ProductCreated {
 }
 
 final _start = DateTime.utc(2026, 12, 8, 10);
-const _backoff = Backoff.exponential(first: Duration(seconds: 30), max: Duration(minutes: 5), jitter: false);
+const _retry = RetryPolicy(
+  maxAttempts: 3,
+  backoff: Backoff.exponential(first: Duration(seconds: 30), max: Duration(minutes: 5), jitter: false),
+);
 
-EffectEnvelope _envelope(String id, {Object? data, String type = 'ProductCreated', bool eager = false}) =>
-    EffectEnvelope(
-      effectId: id,
-      type: type,
-      data: data ?? {'productId': 'prd_$id'},
-      eager: eager,
-      requestId: 'req_$id',
-      traceId: 'trace_$id',
-      endpoint: 'CreateProduct',
-      recordedAt: _start,
-    );
+EffectEnvelope _envelope(
+  String id, {
+  Object? data,
+  String type = 'ProductCreated',
+  bool eager = false,
+  String? key,
+  Duration after = Duration.zero,
+}) => EffectEnvelope(
+  effectId: id,
+  type: type,
+  data: data ?? {'productId': 'prd_$id'},
+  eager: eager,
+  requestId: 'req_$id',
+  traceId: 'trace_$id',
+  endpoint: 'CreateProduct',
+  orderingKey: key,
+  recordedAt: _start.add(after),
+);
 
 void main() {
   late MkClock clock;
@@ -44,8 +56,8 @@ void main() {
   late List<String> handled;
   late List<EffectContext> contexts;
 
-  /// The handler fails for the products in this set.
-  late Set<String> failing;
+  /// The handler fails with the issue for the products in this map.
+  late Map<String, IssueKind> failing;
 
   setUp(() {
     clock = MkClock(_start);
@@ -56,12 +68,13 @@ void main() {
     failing = {};
   });
 
-  EffectRegistry<String> effects() => EffectRegistry<String>([
+  EffectRegistry<String> effects({RetryPolicy? retry}) => EffectRegistry<String>([
     EffectRoute.outbox<ProductCreated, String>(
       ProductCreated.contract,
+      retry: retry,
       handle: (e, ctx, deps) async {
         contexts.add(ctx);
-        if (failing.contains(e.productId)) return Fail(Issues.single(const Unavailable()));
+        if (failing[e.productId] case final kind?) return Fail(Issues.single(kind));
         if (e.productId == 'prd_throws') throw StateError('boom');
         handled.add('${e.productId} $deps');
         return Checked.ok;
@@ -69,15 +82,16 @@ void main() {
     ),
   ]);
 
-  OutboxRelay<String, String> relay({int batch = 50}) => OutboxRelay<String, String>(
-    root: 'deps',
-    work: work,
-    outbox: (_) => outbox,
-    effects: effects(),
-    batch: batch,
-    backoff: _backoff,
-    clock: clock,
-  );
+  OutboxRelay<String, String> relay({int batch = 50, RetryPolicy? routeRetry, OutboxStore? store}) =>
+      OutboxRelay<String, String>(
+        root: 'deps',
+        work: work,
+        outbox: (_) => store ?? outbox,
+        effects: effects(retry: routeRetry),
+        batch: batch,
+        retry: _retry,
+        clock: clock,
+      );
 
   test('runOnce claims a batch in one work, and delivers each entry in its own work', () async {
     await outbox.append([_envelope('a'), _envelope('b')]);
@@ -106,7 +120,7 @@ void main() {
   });
 
   test('a failed delivery rolls back its work only, and the entry is due again after the backoff', () async {
-    failing = {'prd_a'};
+    failing = {'prd_a': const Unavailable()};
     await outbox.append([_envelope('a'), _envelope('b')]);
     final report = (await relay().runOnce()).valueOrNull!;
     expect((report.claimed, report.delivered), (2, 1));
@@ -138,7 +152,7 @@ void main() {
     expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'rollback#2', 'begin#3', 'commit#3']);
   });
 
-  test('Data that the contract does not parse, and a type with no route, are failures', () async {
+  test('Data that the contract does not parse, and a type with no route, are dead at once', () async {
     await outbox.append([
       _envelope('bad', data: {'productId': ''}),
       _envelope('unknown', type: 'ProductDeleted'),
@@ -146,8 +160,121 @@ void main() {
     final report = (await relay().runOnce()).valueOrNull!;
     expect(report.failures['bad'], hasIssue(code: 'cadence.contract_violation'));
     expect(report.failures['unknown'], hasIssue(code: 'cadence.unexpected'));
+    expect(report.dead, {'bad', 'unknown'});
     expect(handled, isEmpty);
-    expect(outbox.pending, hasLength(2));
+    expect(outbox.withStatus(FakeOutboxStatus.dead), hasLength(2));
+    expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'commit#2', 'begin#3', 'commit#3'], reason: 'no delivery work');
+  });
+
+  test('a failure that is not retryable is dead at once, with its issues', () async {
+    failing = {'prd_a': const NotFound('product', 'prd_a')};
+    await outbox.append([_envelope('a')]);
+    final report = (await relay().runOnce()).valueOrNull!;
+    expect(report.dead, {'a'});
+    expect(outbox.withStatus(FakeOutboxStatus.dead).single.issues, hasIssue(code: 'cadence.not_found'));
+    expect(outbox.log.last, 'dead a');
+  });
+
+  test('a retryable failure is dead after the last attempt of the retry policy', () async {
+    failing = {'prd_a': const UpstreamFailed('events')};
+    await outbox.append([_envelope('a')]);
+    expect((await relay().runOnce()).valueOrNull!.dead, isEmpty);
+    clock.advance(const Duration(seconds: 30));
+    expect((await relay().runOnce()).valueOrNull!.dead, isEmpty);
+    clock.advance(const Duration(seconds: 60));
+    final last = (await relay().runOnce()).valueOrNull!;
+    expect(contexts.last.attempt, 3);
+    expect(last.dead, {'a'});
+    expect(outbox.log.skip(1).where((line) => !line.startsWith('claim')), ['retry_later a', 'retry_later a', 'dead a']);
+  });
+
+  test('the retry policy of the route replaces the policy of the relay', () async {
+    failing = {'prd_a': const Unavailable()};
+    await outbox.append([_envelope('a')]);
+    final report = (await relay(routeRetry: const RetryPolicy.none()).runOnce()).valueOrNull!;
+    expect(report.dead, {'a'}, reason: 'the route allows one attempt');
+  });
+
+  test('a concurrent update is retryable', () async {
+    failing = {'prd_a': const Conflict(reason: 'concurrent_update')};
+    await outbox.append([_envelope('a')]);
+    expect((await relay().runOnce()).valueOrNull!.dead, isEmpty);
+    expect(outbox.pending, hasLength(1));
+  });
+
+  group('ordering keys', () {
+    test('the relay delivers the entries of one key in sequence, and other keys do not wait', () async {
+      failing = {'prd_a1': const Unavailable()};
+      await outbox.append([
+        _envelope('a1', key: 'a'),
+        _envelope('a2', key: 'a', after: const Duration(seconds: 1)),
+        _envelope('b1', key: 'b', after: const Duration(seconds: 2)),
+      ]);
+      clock.advance(const Duration(seconds: 2));
+      final first = (await relay().runOnce()).valueOrNull!;
+      expect((first.claimed, first.delivered), (2, 1), reason: 'a2 waits for a1');
+      expect(handled, ['prd_b1 deps']);
+      failing = {};
+      clock.advance(const Duration(seconds: 30));
+      expect((await relay().runOnce()).valueOrNull!.delivered, 1);
+      expect((await relay().runOnce()).valueOrNull!.delivered, 1);
+      expect(handled, ['prd_b1 deps', 'prd_a1 deps', 'prd_a2 deps']);
+    });
+
+    test('a dead entry does not stop the next entry of its key', () async {
+      failing = {'prd_a1': const NotFound('product')};
+      await outbox.append([_envelope('a1', key: 'a'), _envelope('a2', key: 'a', after: const Duration(seconds: 1))]);
+      clock.advance(const Duration(seconds: 1));
+      expect((await relay().runOnce()).valueOrNull!.dead, {'a1'});
+      expect((await relay().runOnce()).valueOrNull!.delivered, 1);
+    });
+
+    test(
+      'if a store gives two entries of one key and the first fails, the relay does not deliver the second',
+      () async {
+        failing = {'prd_a1': const Unavailable()};
+        final store = _AllAtOnce([_envelope('a1', key: 'a'), _envelope('a2', key: 'a'), _envelope('b1', key: 'b')]);
+        final report = (await relay(store: store).runOnce()).valueOrNull!;
+        expect((report.claimed, report.delivered, report.failed), (3, 1, 1));
+        expect(handled, ['prd_b1 deps']);
+        expect(store.log, ['retry_later a1', 'delivered b1']);
+      },
+    );
+  });
+
+  group('runForever', () {
+    test('runs batches until stop completes, and gives each result to onBatch', () async {
+      await outbox.append([_envelope('a'), _envelope('b')]);
+      final stop = Completer<void>();
+      final results = <int>[];
+      await relay(batch: 1).runForever(
+        idle: const Duration(milliseconds: 1),
+        stop: stop.future,
+        onBatch: (result) {
+          results.add(result.valueOrNull?.claimed ?? -1);
+          if (results.length == 4) stop.complete();
+        },
+      );
+      expect(results, [1, 1, 0, 0]);
+      expect(handled, hasLength(2));
+    });
+
+    test('continues after a failed claim', () async {
+      await outbox.append([_envelope('a')]);
+      outbox.failNext(Issues.single(const Unavailable()));
+      final stop = Completer<void>();
+      final results = <Checked<RelayReport>>[];
+      await relay().runForever(
+        idle: const Duration(milliseconds: 1),
+        stop: stop.future,
+        onBatch: (result) {
+          results.add(result);
+          if (results.length == 2) stop.complete();
+        },
+      );
+      expect(results.first, isFail());
+      expect(results.last.valueOrNull!.delivered, 1);
+    });
   });
 
   test('an entry of a relay that stopped is claimed again when its lease ends', () async {
@@ -200,4 +327,40 @@ void main() {
       );
     });
   });
+}
+
+/// A store that gives each entry in one claim, with no sequence of the keys. It records the calls after the claim.
+final class _AllAtOnce implements OutboxStore {
+  _AllAtOnce(this._envelopes);
+
+  final List<EffectEnvelope> _envelopes;
+  final log = <String>[];
+
+  @override
+  Future<Checked<void>> append(List<EffectEnvelope> envelopes) async => Checked.ok;
+
+  @override
+  Future<Checked<List<OutboxEntry>>> claim({
+    required int limit,
+    required Duration lease,
+    required Duration eagerGrace,
+  }) async => Pass([for (final envelope in _envelopes) OutboxEntry(envelope, attempt: 1)]);
+
+  @override
+  Future<Checked<void>> delivered(String effectId) async {
+    log.add('delivered $effectId');
+    return Checked.ok;
+  }
+
+  @override
+  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) async {
+    log.add('retry_later $effectId');
+    return Checked.ok;
+  }
+
+  @override
+  Future<Checked<void>> dead(String effectId, {required Issues issues}) async {
+    log.add('dead $effectId');
+    return Checked.ok;
+  }
 }

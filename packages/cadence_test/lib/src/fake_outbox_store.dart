@@ -48,7 +48,10 @@ final class FakeOutboxRecord {
 /// An [OutboxStore] in memory, with a claim that has a lease.
 ///
 /// The store has no transaction: [append] adds the entries at once. Give an `MkClock` to `clock`, and move the time
-/// in the test. The store does not apply the `orderingKey` of an envelope.
+/// in the test.
+///
+/// The claim keeps the sequence of an `orderingKey`. It does not give an entry if an earlier entry with the same key
+/// is pending or claimed. A delivered entry or a dead entry does not stop the next entry.
 ///
 /// The [log] records each call:
 ///
@@ -117,11 +120,16 @@ final class FakeOutboxStore implements OutboxStore {
   }) async {
     if (_failure() case final failure?) return failure;
     final now = _clock.now();
-    final free = _records.values.where((record) => _claimable(record, now, eagerGrace)).toList()
-      ..sort((a, b) {
-        final order = a.envelope.recordedAt.compareTo(b.envelope.recordedAt);
-        return order != 0 ? order : a.envelope.effectId.compareTo(b.envelope.effectId);
-      });
+    final sorted = _records.values.toList()..sort(_bySequence);
+    // A key is blocked when its first open entry is not free now.
+    final blocked = <String>{};
+    final free = <FakeOutboxRecord>[];
+    for (final record in sorted) {
+      if (record.status == FakeOutboxStatus.delivered || record.status == FakeOutboxStatus.dead) continue;
+      final key = record.envelope.orderingKey;
+      if (key != null && !blocked.add(key)) continue;
+      if (_claimable(record, now, eagerGrace)) free.add(record);
+    }
     final claimed = <OutboxEntry>[];
     for (final record in free.take(limit)) {
       record
@@ -154,6 +162,11 @@ final class FakeOutboxStore implements OutboxStore {
       .._status = FakeOutboxStatus.dead
       .._issues = issues;
   });
+
+  static int _bySequence(FakeOutboxRecord a, FakeOutboxRecord b) {
+    final order = a.envelope.recordedAt.compareTo(b.envelope.recordedAt);
+    return order != 0 ? order : a.envelope.effectId.compareTo(b.envelope.effectId);
+  }
 
   /// Whether a relay can claim the [record] at [now].
   static bool _claimable(FakeOutboxRecord record, DateTime now, Duration eagerGrace) => switch (record.status) {

@@ -97,6 +97,9 @@ abstract interface class OutboxStore {
   /// entry for [lease]. If the relay stops, an other relay can claim the entry after the lease. An eager entry that
   /// no attempt claimed yet is not claimed until [eagerGrace] after its record time. Thus the relay does not race
   /// the delivery after the response.
+  ///
+  /// Keep the sequence of each `orderingKey`. Do not give an entry if an earlier entry with the same key is pending
+  /// or claimed. A delivered entry or a dead entry does not stop the next entry.
   Future<Checked<List<OutboxEntry>>> claim({required int limit, required Duration lease, required Duration eagerGrace});
 
   /// Records that the effect [effectId] was delivered. The entry is not claimed again.

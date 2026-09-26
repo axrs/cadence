@@ -8,15 +8,17 @@ const _lease = Duration(minutes: 2);
 const _grace = Duration(seconds: 30);
 
 /// An envelope of the effect [id], recorded [after] the start.
-EffectEnvelope _envelope(String id, {Duration after = Duration.zero, bool eager = false}) => EffectEnvelope(
-  effectId: id,
-  type: 'ProductCreated',
-  data: {'productId': 'prd_$id'},
-  eager: eager,
-  requestId: 'req_$id',
-  endpoint: 'CreateProduct',
-  recordedAt: _start.add(after),
-);
+EffectEnvelope _envelope(String id, {Duration after = Duration.zero, bool eager = false, String? key}) =>
+    EffectEnvelope(
+      effectId: id,
+      type: 'ProductCreated',
+      data: {'productId': 'prd_$id'},
+      eager: eager,
+      requestId: 'req_$id',
+      endpoint: 'CreateProduct',
+      orderingKey: key,
+      recordedAt: _start.add(after),
+    );
 
 void main() {
   late MkClock clock;
@@ -69,6 +71,23 @@ void main() {
     expect(await claim(), isEmpty);
     clock.advance(const Duration(seconds: 1));
     expect(await claim(), [('eager', 1)]);
+  });
+
+  test('claim gives one entry of a key at a time, until the earlier entry is delivered or dead', () async {
+    await outbox.append([
+      _envelope('a1', key: 'a'),
+      _envelope('a2', key: 'a', after: const Duration(seconds: 1)),
+      _envelope('a3', key: 'a', after: const Duration(seconds: 2)),
+      _envelope('b1', key: 'b', after: const Duration(seconds: 3)),
+    ]);
+    clock.advance(const Duration(seconds: 3));
+    expect(await claim(), [('a1', 1), ('b1', 1)]);
+    await outbox.retryLater('a1', at: clock.now(), issues: Issues.single(const Unavailable()));
+    expect(await claim(), [('a1', 2)], reason: 'a2 waits for a1, also when a1 waits for a retry');
+    await outbox.delivered('a1');
+    expect(await claim(), [('a2', 1)]);
+    await outbox.dead('a2', issues: Issues.single(const NotFound('product')));
+    expect(await claim(), [('a3', 1)], reason: 'a dead entry does not stop the next entry');
   });
 
   test('retryLater makes the entry pending, due at the time, with the issues of the failure', () async {

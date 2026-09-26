@@ -3,6 +3,8 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../support/retry_policy.dart';
+
 /// The facts that an effect handler gets about the effect.
 final class EffectContext {
   /// Makes the context of one try to deliver an effect.
@@ -62,6 +64,7 @@ final class EffectRoute<D> {
     this._accepts,
     this._handle, {
     this.eager = false,
+    this.retry,
     Checked<Object?> Function(Object effect)? encode,
     Checked<Object> Function(Object? data)? decode,
     String? Function(Object effect)? orderingKey,
@@ -89,6 +92,7 @@ final class EffectRoute<D> {
   /// - [eager]: if `true`, the engine also delivers the effect after the response. The relay delivers each effect
   ///   that the engine did not deliver.
   /// - [orderingKey]: the key of the sequence of an effect. The relay delivers the effects with one key in sequence.
+  /// - [retry]: the attempts and the backoff of the relay for this route. The default is the policy of the relay.
   /// - [name]: the default is the name of the [contract].
   ///
   /// Delivery is at least one time, so [handle] must be safe to repeat. Use `ctx.effectId` as the idempotency key.
@@ -97,6 +101,7 @@ final class EffectRoute<D> {
     required EffectHandler<E, D> handle,
     bool eager = false,
     String Function(E effect)? orderingKey,
+    RetryPolicy? retry,
     String? name,
   }) => EffectRoute._(
     name ?? contract.name,
@@ -104,6 +109,7 @@ final class EffectRoute<D> {
     (effect) => effect is E,
     (effect, ctx, dependencies) => handle(effect as E, ctx, dependencies),
     eager: eager,
+    retry: retry,
     encode: (effect) => contract.encode(effect as E),
     decode: (data) => switch (contract.parse(data)) {
       Pass(:final value) => Pass(value),
@@ -122,6 +128,9 @@ final class EffectRoute<D> {
 
   /// Whether the engine also delivers an outbox effect after the response. It is `false` for other routes.
   final bool eager;
+
+  /// The attempts and the backoff of the relay for an outbox route, or `null` for the policy of the relay.
+  final RetryPolicy? retry;
 
   final bool Function(Object effect) _accepts;
   final EffectHandler<Object, D> _handle;
