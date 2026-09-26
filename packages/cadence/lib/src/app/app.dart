@@ -505,6 +505,7 @@ final class App<R, D> {
       ),
       handled.trace,
       afterResponse: handled.afterResponse,
+      effects: handled.effects,
     );
   }
 
@@ -628,6 +629,7 @@ final class App<R, D> {
               response,
               trace.finish(status: response.status, terminalNode: handled.trace.terminalNode),
               afterResponse: handled.afterResponse,
+              effects: handled.effects,
             );
         }
       case RouteMethodNotAllowed() || RouteNotFound():
@@ -702,24 +704,31 @@ final class App<R, D> {
       }
       final handled = processed;
       if (records.isEmpty) return handled;
+      final discarded = _settled(records, committed: false);
       // With no unit of work, the policy still decides if the effects go out.
       if (_commits(route, handled, context, trace)) {
         final issues = _unregistered(records) ?? _outboxWithNoWork(records);
         if (issues != null) {
           trace.visit(Node.settle, Answer.fail, issues: issues);
-          return _reject(request, trace, Node.settle, issues, accept: accept, status: 500);
+          return _reject(request, trace, Node.settle, issues, accept: accept, status: 500).withEffects(discarded);
         }
         trace.note('effects.delivered', records.length);
         final result = handled.trace;
+        final settled = _settled(records, committed: true);
         return Handled(
           handled.response,
           trace.finish(status: result.status, terminalNode: result.terminalNode),
-          afterResponse: () => _deliver(records, exchange.root, request),
+          afterResponse: () => _deliver(settled, exchange.root, request),
+          effects: settled,
         );
       }
       trace.note('effects.discarded', records.length);
       final result = handled.trace;
-      return Handled(handled.response, trace.finish(status: result.status, terminalNode: result.terminalNode));
+      return Handled(
+        handled.response,
+        trace.finish(status: result.status, terminalNode: result.terminalNode),
+        effects: discarded,
+      );
     }
     final options = WorkOptions.resolve(
       route: route.work,
@@ -842,8 +851,10 @@ final class App<R, D> {
     RequestContext? context;
     _KeyClaim? claim;
     var committed = false;
-    var eager = const <RecordedEffect>[];
-    var delivered = const <RecordedEffect>[];
+    var eager = const <SettledEffect>[];
+    var delivered = const <SettledEffect>[];
+    var settled = const <SettledEffect>[];
+    var discarded = const <SettledEffect>[];
     Handled handled;
     try {
       final processed = await Work.runIn(
@@ -863,13 +874,17 @@ final class App<R, D> {
         onRefused: (work, refusal) => _logRefused(request, work, refusal),
       );
       final records = context?.effects.records ?? const <RecordedEffect>[];
+      discarded = _settled(records, committed: false);
       // After the deadline, the handler can still run. The work rolls back, so a later store call is refused.
       handled = processed ?? _timedOut(request, trace, accept, deadline);
       if (processed != null && _commits(route, handled, context, trace)) {
         if (_unregistered(records) case final issues?) {
           // A failure in the settle step keeps nothing. The response becomes a 500.
           trace.visit(Node.settle, Answer.fail, issues: issues);
-          return (_reject(request, trace, Node.settle, issues, accept: accept, status: 500), false);
+          return (
+            _reject(request, trace, Node.settle, issues, accept: accept, status: 500).withEffects(discarded),
+            false,
+          );
         }
         // Add the outbox effects in the work, so that they commit with the data.
         final appended = switch (_envelopes(records, request, route.endpoint, context)) {
@@ -882,7 +897,10 @@ final class App<R, D> {
         };
         if (appended case Fail(:final issues)) {
           trace.visit(Node.settle, Answer.fail, issues: issues);
-          return (_reject(request, trace, Node.settle, issues, accept: accept, status: 500), false);
+          return (
+            _reject(request, trace, Node.settle, issues, accept: accept, status: 500).withEffects(discarded),
+            false,
+          );
         }
         if (claim case final claim?) {
           // Complete or release the key in the work, so that it commits with the data.
@@ -890,7 +908,10 @@ final class App<R, D> {
           trace.note('idempotency.settle', claim.response == null ? 'released' : 'completed');
           if (settled case Fail(:final issues)) {
             trace.visit(Node.settle, Answer.fail, issues: issues);
-            return (_reject(request, trace, Node.settle, issues, accept: accept, status: 500), false);
+            return (
+              _reject(request, trace, Node.settle, issues, accept: accept, status: 500).withEffects(discarded),
+              false,
+            );
           }
         }
         committed = true;
@@ -901,20 +922,21 @@ final class App<R, D> {
           if (claim case final claim?) await _release(claim, trace);
           trace.visit(Node.settle, Answer.fail, issues: issues);
           return (
-            _reject(request, trace, Node.settle, issues, accept: accept, status: 500),
+            _reject(request, trace, Node.settle, issues, accept: accept, status: 500).withEffects(discarded),
             _isConcurrentUpdate(issues),
           );
         }
         trace.visit(Node.settle, Answer.yes);
         // After the response, the engine delivers the eager outbox effects and the `afterCommit` effects. The relay
         // delivers the other outbox effects, and each eager effect that the engine did not deliver.
+        settled = _settled(records, committed: true);
         eager = [
-          for (final record in records)
-            if (effects.routeFor(record.effect)! case EffectRoute(delivery: EffectDelivery.outbox, eager: true)) record,
+          for (final effect in settled)
+            if (effect.delivery == EffectDelivery.outbox && effect.eager) effect,
         ];
         delivered = [
-          for (final record in records)
-            if (effects.routeFor(record.effect)!.delivery == EffectDelivery.afterCommit) record,
+          for (final effect in settled)
+            if (effect.delivery == EffectDelivery.afterCommit) effect,
         ];
         if (eager.isNotEmpty) trace.note('effects.eager', eager.length);
         if (delivered.isNotEmpty) trace.note('effects.delivered', delivered.length);
@@ -943,6 +965,7 @@ final class App<R, D> {
                 await _dispatch(eager, unit, exchange.root, request);
                 if (delivered.isNotEmpty) await _deliver(delivered, exchange.root, request);
               },
+        effects: committed ? settled : discarded,
       ),
       !committed && _isConcurrentUpdate(_issuesOf(result)),
     );
@@ -968,6 +991,25 @@ final class App<R, D> {
     trace.note('settle.policy', route.commitWhen == null ? 'app' : 'route');
     return (route.commitWhen ?? commitWhen)(settlement);
   }
+
+  /// Gives the state of each effect in [records], for `Handled.effects`.
+  ///
+  /// If the request did not commit, each effect is discarded. Else an outbox effect is stored, and an eager effect or
+  /// an `afterCommit` effect waits for the work after the response.
+  List<SettledEffect> _settled(List<RecordedEffect> records, {required bool committed}) => [
+    for (final record in records)
+      if (effects.routeFor(record.effect) case final route)
+        SettledEffect._(
+          record,
+          route?.delivery,
+          eager: route?.eager ?? false,
+          status: switch (route) {
+            _ when !committed || route == null => EffectStatus.discarded,
+            EffectRoute(delivery: EffectDelivery.outbox, eager: false) => EffectStatus.stored,
+            _ => EffectStatus.pending,
+          },
+        ),
+  ];
 
   /// Gives an `UnregisteredEffect` for each type in [records] that has no route in [effects], or `null`.
   Issues? _unregistered(List<RecordedEffect> records) {
@@ -1026,7 +1068,7 @@ final class App<R, D> {
     return Pass(envelopes);
   }
 
-  /// Delivers each eager outbox effect in [records], one at a time. Each effect gets its own work from [unit].
+  /// Delivers each eager outbox effect in [settled], one at a time. Each effect gets its own work from [unit].
   ///
   /// This is the after-response work of the request. For each effect, this method does these steps:
   ///
@@ -1036,8 +1078,9 @@ final class App<R, D> {
   ///
   /// If a step fails or throws, the work rolls back and the app writes a warning to the log. The entry stays
   /// pending, and the relay delivers it later. This method does not throw.
-  Future<void> _dispatch(List<RecordedEffect> records, UnitOfWork<R, D> unit, R root, RawRequest request) async {
-    for (final record in records) {
+  Future<void> _dispatch(List<SettledEffect> settled, UnitOfWork<R, D> unit, R root, RawRequest request) async {
+    for (final effect in settled) {
+      final record = effect.record;
       final route = effects.routeFor(record.effect)!;
       Work<D>? open;
       Object? failure;
@@ -1079,6 +1122,7 @@ final class App<R, D> {
           failure = '$failure; rollback: $error';
         }
       }
+      effect._status = failure == null ? EffectStatus.delivered : EffectStatus.failed;
       if (failure == null) continue;
       _logger.log(LogLevel.warn, 'An eager effect was not delivered after the response. The relay delivers it.', {
         'requestId': request.meta.requestId,
@@ -1089,19 +1133,23 @@ final class App<R, D> {
     }
   }
 
-  /// Runs the handler of each effect in [records], one at a time, with the dependencies outside the unit of work.
+  /// Runs the handler of each effect in [settled], one at a time, with the dependencies outside the unit of work.
   ///
   /// This is the after-response work of the request. It is best effort. If a handler gives a `Fail` or throws, the
   /// app writes an error to the log and drops the effect. This method does not throw.
-  Future<void> _deliver(List<RecordedEffect> records, R root, RawRequest request) async {
+  Future<void> _deliver(List<SettledEffect> settled, R root, RawRequest request) async {
     final D dependencies;
     try {
       dependencies = _effectDependencies!(root);
     } on Object catch (error, stackTrace) {
+      for (final effect in settled) {
+        effect._status = EffectStatus.failed;
+      }
       _logThrown(request, error, stackTrace, afterResponse: true);
       return;
     }
-    for (final record in records) {
+    for (final effect in settled) {
+      final record = effect.record;
       final route = effects.routeFor(record.effect)!;
       final ctx = EffectContext(
         effectId: record.effectId,
@@ -1116,11 +1164,13 @@ final class App<R, D> {
         if (await route.handle(record.effect, ctx, dependencies) case Fail(:final issues)) {
           failure = [for (final issue in issues) issue.code];
         } else {
+          effect._status = EffectStatus.delivered;
           continue;
         }
       } on Object catch (error) {
         failure = '$error';
       }
+      effect._status = EffectStatus.failed;
       _logger.log(LogLevel.error, 'An effect handler failed after the commit. The app dropped the effect.', {
         'requestId': request.meta.requestId,
         'effectId': record.effectId,
@@ -1848,7 +1898,7 @@ final class App<R, D> {
 /// The response to a request, and the trace of the request.
 final class Handled {
   /// Makes the result of [App.handle].
-  const Handled(this.response, this.trace, {this.afterResponse});
+  const Handled(this.response, this.trace, {this.afterResponse, this.effects = const []});
 
   /// The response.
   final RawResponse response;
@@ -1862,12 +1912,65 @@ final class Handled {
   /// call it, the work does not occur.
   final Future<void> Function()? afterResponse;
 
+  /// The effects that the handler recorded, with their state, in the sequence of the records.
+  ///
+  /// The work in [afterResponse] changes the state of an eager effect and of an `afterCommit` effect.
+  final List<SettledEffect> effects;
+
   /// This result with the header [name] added to the response.
   Handled withHeader(String name, String value) => Handled(
     RawResponse(status: response.status, headers: response.headers.add(name, value), body: response.body),
     trace,
     afterResponse: afterResponse,
+    effects: effects,
   );
+
+  /// This result with the [effects].
+  Handled withEffects(List<SettledEffect> effects) =>
+      Handled(response, trace, afterResponse: afterResponse, effects: effects);
+}
+
+/// The state of a recorded effect, in `Handled.effects`.
+enum EffectStatus {
+  /// The request did not commit, so the effect does not go out.
+  discarded,
+
+  /// The effect is in the outbox. The relay delivers it.
+  stored,
+
+  /// The effect waits for the work after the response.
+  pending,
+
+  /// The work after the response delivered the effect.
+  delivered,
+
+  /// The work after the response did not deliver the effect. An eager effect stays in the outbox for the relay. An
+  /// `afterCommit` effect is dropped.
+  failed,
+}
+
+/// A recorded effect, with its delivery and its state.
+final class SettledEffect {
+  SettledEffect._(this.record, this.delivery, {required this.eager, required EffectStatus status}) : _status = status;
+
+  /// The record of the effect.
+  final RecordedEffect record;
+
+  /// The effect: the value that the handler recorded.
+  Object get effect => record.effect;
+
+  /// The delivery of the route of the effect, or `null` if no route accepts the effect.
+  final EffectDelivery? delivery;
+
+  /// Whether the effect is an eager outbox effect.
+  final bool eager;
+
+  /// The state of the effect. The work after the response can change it.
+  EffectStatus get status => _status;
+  EffectStatus _status;
+
+  @override
+  String toString() => 'SettledEffect(${effect.runtimeType}, ${delivery?.name}, ${_status.name})';
 }
 
 /// The result of the `from_content` node: the parsed request, its idempotency key, and the parts that the node

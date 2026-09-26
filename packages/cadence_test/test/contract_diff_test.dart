@@ -200,4 +200,52 @@ void main() {
       ]);
     });
   });
+
+  group('events', () {
+    Map<String, Object?> withEvent(Map<String, Object?> fields, {List<String>? required}) => {
+      ...base,
+      eventsKey: {'NoteSaved': object(fields, required: required)},
+    };
+    final event = withEvent({'title': title});
+
+    List<(String, bool)> eventChanges(Map<String, Object?> after) => [
+      for (final change in ContractDiff.of(event, after).changes) (change.pointer, change.breaking),
+    ];
+
+    test('a new event is not breaking, and an event that is gone is breaking', () {
+      expect(
+        [for (final c in ContractDiff.of(base, event).changes) (c.pointer, c.breaking)],
+        [
+          ('/@events', false),
+        ],
+      );
+      final other = {
+        ...base,
+        eventsKey: {
+          'NoteSaved': object({'title': title}),
+          'NoteDeleted': object({'title': title}),
+        },
+      };
+      expect(ContractDiff.of(event, other).changes.single.breaking, isFalse);
+      expect(ContractDiff.of(other, event).changes.single.breaking, isTrue);
+    });
+
+    test('a field that is not required is not breaking', () {
+      expect(eventChanges(withEvent({'title': title, 'note': title}, required: ['title'])), [
+        ('/@events/NoteSaved/children/note', false),
+      ]);
+    });
+
+    test('a new required field is breaking: a stored event does not have it', () {
+      final diff = ContractDiff.of(event, withEvent({'title': title, 'note': title}));
+      expect(diff.isBreaking, isTrue);
+      expect(diff.breaking.single.pointer, '/@events/NoteSaved/constraints/required');
+      expect(diff.breaking.single.reason, contains('stored events do not parse'));
+    });
+
+    test('a field that is gone is breaking: consumers of the event read it', () {
+      final changes = ContractDiff.of(withEvent({'title': title, 'note': title}), event).changes;
+      expect([for (final c in changes) c.breaking], everyElement(isTrue));
+    });
+  });
 }

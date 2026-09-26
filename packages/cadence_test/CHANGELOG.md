@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add effect matchers, MkApp.relay and event snapshots
 - feature: order relay deliveries and dead-letter failures
 - feature: append outbox effects during settle
 - feature: add OutboxStore and FakeOutboxStore

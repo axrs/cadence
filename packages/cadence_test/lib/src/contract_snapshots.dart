@@ -10,6 +10,9 @@ import 'package:matcher/expect.dart' show fail;
 
 import 'contract_diff.dart';
 
+/// The key of the event contracts in a snapshot. An endpoint name cannot start with `@`.
+const eventsKey = '@events';
+
 /// The name of the environment variable that accepts breaking changes. Set it to `1`.
 const acceptBreakingVariable = 'CADENCE_ACCEPT_BREAKING';
 
@@ -18,6 +21,10 @@ const acceptBreakingVariable = 'CADENCE_ACCEPT_BREAKING';
 /// The snapshot is the file `v1.snapshot.json`. For each endpoint, it keeps the method, the path, the
 /// description of the incoming request, and the responses by status. The endpoints are in the sequence of
 /// their names.
+///
+/// If you give the [effects] of the app, the snapshot also keeps the contract of each outbox route, by its name, in
+/// `@events`. An event goes out to consumers, and the relay parses the stored Data again. Thus a change of an
+/// event is breaking if it is breaking for a request or for a response.
 ///
 /// The check does these steps:
 ///
@@ -31,11 +38,12 @@ const acceptBreakingVariable = 'CADENCE_ACCEPT_BREAKING';
 /// `1` is the same as `true`.
 void expectContractSnapshots(
   Iterable<Route<Object?, Object?>> routes, {
+  EffectRegistry<Object?>? effects,
   String dir = 'test/contracts',
   bool? acceptBreaking,
 }) {
   final file = File('$dir/v1.snapshot.json');
-  final text = contractSnapshot(routes);
+  final text = contractSnapshot(routes, effects: effects);
   if (acceptBreaking ?? Platform.environment[acceptBreakingVariable] == '1') {
     _write(file, text);
     return;
@@ -63,10 +71,17 @@ void expectContractSnapshots(
   );
 }
 
-/// Returns the text of the contract snapshot of the [routes], as JSON with an indent of two spaces.
-String contractSnapshot(Iterable<Route<Object?, Object?>> routes) {
+/// Returns the text of the contract snapshot of the [routes] and the [effects], as JSON with an indent of two spaces.
+String contractSnapshot(Iterable<Route<Object?, Object?>> routes, {EffectRegistry<Object?>? effects}) {
   final endpoints = [for (final route in routes) route.endpoint]..sort((a, b) => a.name.compareTo(b.name));
-  final data = {for (final endpoint in endpoints) endpoint.name: _describe(endpoint)};
+  final events = [
+    for (final route in effects?.routes ?? const <EffectRoute<Object?>>[])
+      if (route.describe() case final description?) (route.name, description),
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
+  final data = {
+    for (final endpoint in endpoints) endpoint.name: _describe(endpoint),
+    if (events.isNotEmpty) eventsKey: {for (final (name, description) in events) name: description.toData()},
+  };
   return '${const JsonEncoder.withIndent('  ').convert(_json(data))}\n';
 }
 

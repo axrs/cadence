@@ -5,6 +5,7 @@ export 'src/adapter_conformance.dart';
 export 'src/contract_diff.dart';
 export 'src/contract_snapshots.dart';
 export 'src/contract_tests.dart';
+export 'src/effect_matchers.dart';
 export 'src/expect_idempotent.dart';
 export 'src/fake_idempotency_store.dart';
 export 'src/fake_outbox_store.dart';

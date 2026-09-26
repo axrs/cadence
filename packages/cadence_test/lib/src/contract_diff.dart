@@ -3,6 +3,8 @@ library;
 
 import 'dart:convert';
 
+import 'contract_snapshots.dart' show eventsKey;
+
 /// The kind of a change at a pointer of a snapshot.
 enum ContractChangeKind {
   /// The pointer is only in the new snapshot.
@@ -113,6 +115,23 @@ ContractChange _change(ContractChangeKind kind, List<String> at, Object? before,
 
 const _unknown = (true, 'the diff cannot tell if this change is safe');
 
+/// Sorts a change of an event contract at [at], which starts with `@events`.
+///
+/// The relay parses the stored Data again, and consumers read the event. Thus the change is breaking if it is
+/// breaking for a request or for a response.
+(bool, String) _classifyEvent(ContractChangeKind kind, List<String> at, Object? before, Object? after) {
+  if (at.length == 1) return kind == ContractChangeKind.added ? (false, 'new events') : (true, 'the events are gone');
+  if (at.length == 2) {
+    return kind == ContractChangeKind.added ? (false, 'a new event') : (true, 'the event is gone');
+  }
+  final rest = at.skip(2);
+  final asIncoming = _classify(kind, ['event', 'incoming', ...rest], before, after);
+  final asOutgoing = _classify(kind, ['event', 'responses', '200', 'body', ...rest], before, after);
+  if (asIncoming.$1) return (true, '${asIncoming.$2}; stored events do not parse');
+  if (asOutgoing.$1) return (true, '${asOutgoing.$2}; consumers of the event see it');
+  return asOutgoing;
+}
+
 /// The upper bounds and the lower bounds of the rules. A bound that is new or closer makes the rule tighter.
 const _upper = {'maximum', 'maxLength', 'maxItems', 'maxKeys', 'maxScale', 'maxDepth'};
 const _lower = {'minimum', 'minLength', 'minItems'};
@@ -123,6 +142,7 @@ const _information = {'deprecated', 'deprecatedSince', 'sunset', 'sensitive'};
 (bool, String) _classify(ContractChangeKind kind, List<String> at, Object? before, Object? after) {
   final added = kind == ContractChangeKind.added;
   final removed = kind == ContractChangeKind.removed;
+  if (at.first == eventsKey) return _classifyEvent(kind, at, before, after);
   if (at.length == 1) return added ? (false, 'a new endpoint') : (true, 'the endpoint is gone');
   if (at[1] == 'method' || at[1] == 'path') return (true, 'the route changed');
   final incoming = at[1] == 'incoming';

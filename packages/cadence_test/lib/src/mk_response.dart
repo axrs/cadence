@@ -10,7 +10,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 ///
 /// Make it with [MkResponse.read]. The body is read one time, so each getter is synchronous.
 final class MkResponse {
-  MkResponse._(this.response, this.trace, this.bytes, this._codecs);
+  MkResponse._(this.response, this.trace, this.bytes, this._codecs, this.effects);
 
   /// Reads the body of [handled], and makes the response.
   ///
@@ -28,6 +28,7 @@ final class MkResponse {
       handled.trace,
       Uint8List.fromList(bytes),
       codecs ?? CodecRegistry(const [JsonCodec()], fallback: const JsonCodec()),
+      handled.effects,
     );
   }
 
@@ -39,6 +40,12 @@ final class MkResponse {
 
   /// The bytes of the body.
   final Uint8List bytes;
+
+  /// The effects that the handler recorded, with their delivery and their state, in the sequence of the records.
+  ///
+  /// Match them with `isRecordedEffect`. The state of an eager effect or an `afterCommit` effect changes when the
+  /// work after the response runs.
+  final List<SettledEffect> effects;
 
   final CodecRegistry _codecs;
 

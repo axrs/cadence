@@ -105,6 +105,26 @@ void main() {
     expect((body['body']! as Map)['name'], 'OutgoingNote');
   });
 
+  test('with the effects, the snapshot keeps each outbox event in @events; an afterCommit route is not there', () {
+    final archived = Contract<String>(
+      name: 'NoteArchived',
+      schema: ObjectRule((f) {
+        final id = f.required('noteId', const TextRule());
+        return f.build(() => id());
+      }),
+      toData: (id) => {'noteId': id},
+    );
+    final effects = EffectRegistry<Object?>([
+      EffectRoute.outbox<String, Object?>(archived, handle: (e, ctx, _) async => Checked.ok),
+      EffectRoute.afterCommit<int, Object?>(handle: (e, ctx, _) async => Checked.ok),
+    ]);
+    final snapshot = jsonDecode(contractSnapshot([getNote()], effects: effects)) as Map<String, Object?>;
+    expect(snapshot.keys, ['GetNote', eventsKey]);
+    expect((snapshot[eventsKey]! as Map).keys, ['NoteArchived']);
+    expect(((snapshot[eventsKey]! as Map)['NoteArchived'] as Map)['name'], 'NoteArchived');
+    expect(contractSnapshot([getNote()]), isNot(contains(eventsKey)), reason: 'no effects, no events');
+  });
+
   test('if there is no snapshot, the check writes it and fails, and the next check passes', () {
     expect(failure(() => check([getNote()])), contains('there was no snapshot, so the check wrote'));
     expect(file.readAsStringSync(), contractSnapshot([getNote()]));

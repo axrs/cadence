@@ -67,9 +67,11 @@ final class EffectRoute<D> {
     this.retry,
     Checked<Object?> Function(Object effect)? encode,
     Checked<Object> Function(Object? data)? decode,
+    SchemaDescription Function()? describe,
     String? Function(Object effect)? orderingKey,
   }) : _encode = encode,
        _decode = decode,
+       _describe = describe,
        _orderingKey = orderingKey;
 
   /// Registers the effects of the type [E] for delivery after the commit, with [handle].
@@ -111,6 +113,7 @@ final class EffectRoute<D> {
     eager: eager,
     retry: retry,
     encode: (effect) => contract.encode(effect as E),
+    describe: contract.describe,
     decode: (data) => switch (contract.parse(data)) {
       Pass(:final value) => Pass(value),
       Fail(:final issues) => Fail(
@@ -136,6 +139,7 @@ final class EffectRoute<D> {
   final EffectHandler<Object, D> _handle;
   final Checked<Object?> Function(Object effect)? _encode;
   final Checked<Object> Function(Object? data)? _decode;
+  final SchemaDescription Function()? _describe;
   final String? Function(Object effect)? _orderingKey;
 
   /// Whether this route is for [effect].
@@ -154,6 +158,9 @@ final class EffectRoute<D> {
   Checked<Object> decode(Object? data) =>
       _decode?.call(data) ??
       Fail(Issues.single(Unexpected(StateError('The effect route $name is not an outbox route. It has no contract.'))));
+
+  /// Gives the description of the contract of an outbox route, for the contract snapshot. Other routes give `null`.
+  SchemaDescription? describe() => _describe?.call();
 
   /// Gives the key of the sequence of [effect], or `null` if the route has no key.
   String? orderingKeyOf(Object effect) => _orderingKey?.call(effect);
