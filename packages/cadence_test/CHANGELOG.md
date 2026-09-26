@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add arbitrary generators for scalar rules
 - feature: add expectSecureDefaults
 - feature: add SecurityPolicy.cors with preflight handling
 - feature: add per-version snapshots, forEachVersion and MkRequest.version
