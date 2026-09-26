@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add OutboxStore and FakeOutboxStore
 - feature: add idempotency store conformance and expectIdempotent
 - feature: add idempotency startup checks
 - feature: complete or release keys during settle

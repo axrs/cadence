@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add OutboxStore and FakeOutboxStore
 - feature: add idempotency startup checks
 - feature: complete or release keys during settle
 - feature: claim, replay and reject reused keys

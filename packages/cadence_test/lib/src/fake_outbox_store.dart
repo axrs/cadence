@@ -1,0 +1,180 @@
+/// An outbox store in memory, for tests.
+library;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+
+/// The state of an entry of a [FakeOutboxStore].
+enum FakeOutboxStatus {
+  /// The entry waits for a delivery.
+  pending,
+
+  /// A relay claimed the entry, and its lease did not end.
+  claimed,
+
+  /// The effect was delivered.
+  delivered,
+
+  /// The delivery failed, and the store does not give the entry again.
+  dead,
+}
+
+/// An entry of a [FakeOutboxStore], with its state.
+final class FakeOutboxRecord {
+  FakeOutboxRecord._(this.envelope, this._dueAt);
+
+  /// The recorded effect.
+  final EffectEnvelope envelope;
+
+  /// The state of the entry.
+  FakeOutboxStatus get status => _status;
+  FakeOutboxStatus _status = FakeOutboxStatus.pending;
+
+  /// The number of claims of the entry.
+  int get attempts => _attempts;
+  var _attempts = 0;
+
+  /// The issues of the last failed attempt, or `null`.
+  Issues? get issues => _issues;
+  Issues? _issues;
+
+  DateTime _dueAt;
+  DateTime? _leaseUntil;
+
+  @override
+  String toString() => 'FakeOutboxRecord(${envelope.type}, ${envelope.effectId}, ${_status.name})';
+}
+
+/// An [OutboxStore] in memory, with a claim that has a lease.
+///
+/// The store has no transaction: [append] adds the entries at once. Give an `MkClock` to `clock`, and move the time
+/// in the test. The store does not apply the `orderingKey` of an envelope.
+///
+/// The [log] records each call:
+///
+/// - `append <type> <id>`, one item for each envelope.
+/// - `claim <count>`.
+/// - `delivered <id>`, `retry_later <id>` or `dead <id>`.
+///
+/// ```dart
+/// final outbox = FakeOutboxStore(clock: MkClock(DateTime.utc(2026, 12, 8)));
+/// // Send the requests.
+/// expect(outbox.pending.map((record) => record.envelope.type), ['ProductCreated']);
+/// ```
+final class FakeOutboxStore implements OutboxStore {
+  /// Makes an empty store. The default [clock] is the clock of the system.
+  FakeOutboxStore({Clock clock = const Clock.system()}) : _clock = clock;
+
+  final Clock _clock;
+  final Map<String, FakeOutboxRecord> _records = {};
+  final List<String> _log = [];
+  final List<Issues> _failures = [];
+
+  /// The calls, in sequence.
+  List<String> get log => List.unmodifiable(_log);
+
+  /// Each entry, in the sequence of [append].
+  List<FakeOutboxRecord> get records => List.unmodifiable(_records.values);
+
+  /// The entries that wait for a delivery, also the claimed entries.
+  List<FakeOutboxRecord> get pending => [
+    for (final record in _records.values)
+      if (record.status == FakeOutboxStatus.pending || record.status == FakeOutboxStatus.claimed) record,
+  ];
+
+  /// The entries with the [status], in the sequence of [append].
+  List<FakeOutboxRecord> withStatus(FakeOutboxStatus status) => [
+    for (final record in _records.values)
+      if (record.status == status) record,
+  ];
+
+  /// Makes the next call fail with the [issues]. The call does not change the store.
+  ///
+  /// Each call to this method adds one failure. The calls use the failures in sequence.
+  void failNext(Issues issues) => _failures.add(issues);
+
+  @override
+  Future<Checked<void>> append(List<EffectEnvelope> envelopes) async {
+    if (_failure() case final failure?) return failure;
+    final ids = <String>{};
+    for (final envelope in envelopes) {
+      if (_records.containsKey(envelope.effectId) || !ids.add(envelope.effectId)) {
+        return Fail(Issues.single(const Conflict(reason: 'duplicate_effect')));
+      }
+    }
+    for (final envelope in envelopes) {
+      _records[envelope.effectId] = FakeOutboxRecord._(envelope, envelope.recordedAt);
+      _log.add('append ${envelope.type} ${envelope.effectId}');
+    }
+    return Checked.ok;
+  }
+
+  @override
+  Future<Checked<List<OutboxEntry>>> claim({
+    required int limit,
+    required Duration lease,
+    required Duration eagerGrace,
+  }) async {
+    if (_failure() case final failure?) return failure;
+    final now = _clock.now();
+    final free = _records.values.where((record) => _claimable(record, now, eagerGrace)).toList()
+      ..sort((a, b) {
+        final order = a.envelope.recordedAt.compareTo(b.envelope.recordedAt);
+        return order != 0 ? order : a.envelope.effectId.compareTo(b.envelope.effectId);
+      });
+    final claimed = <OutboxEntry>[];
+    for (final record in free.take(limit)) {
+      record
+        .._status = FakeOutboxStatus.claimed
+        .._leaseUntil = now.add(lease)
+        .._attempts += 1;
+      claimed.add(OutboxEntry(record.envelope, attempt: record._attempts, issues: record._issues));
+    }
+    _log.add('claim ${claimed.length}');
+    return Pass(claimed);
+  }
+
+  @override
+  Future<Checked<void>> delivered(String effectId) => _finish(effectId, 'delivered', (record) {
+    record._status = FakeOutboxStatus.delivered;
+  });
+
+  @override
+  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) =>
+      _finish(effectId, 'retry_later', (record) {
+        record
+          .._status = FakeOutboxStatus.pending
+          .._dueAt = at
+          .._issues = issues;
+      });
+
+  @override
+  Future<Checked<void>> dead(String effectId, {required Issues issues}) => _finish(effectId, 'dead', (record) {
+    record
+      .._status = FakeOutboxStatus.dead
+      .._issues = issues;
+  });
+
+  /// Whether a relay can claim the [record] at [now].
+  static bool _claimable(FakeOutboxRecord record, DateTime now, Duration eagerGrace) => switch (record.status) {
+    FakeOutboxStatus.pending =>
+      !record._dueAt.isAfter(now) &&
+          !(record.envelope.eager && record.attempts == 0 && record.envelope.recordedAt.add(eagerGrace).isAfter(now)),
+    FakeOutboxStatus.claimed => !record._leaseUntil!.isAfter(now),
+    FakeOutboxStatus.delivered || FakeOutboxStatus.dead => false,
+  };
+
+  Future<Checked<void>> _finish(String effectId, String name, void Function(FakeOutboxRecord record) change) async {
+    if (_failure() case final failure?) return failure;
+    final record = _records[effectId];
+    if (record == null) return Fail(Issues.single(NotFound('outbox entry', effectId)));
+    change(record);
+    _log.add('$name $effectId');
+    return Checked.ok;
+  }
+
+  Fail<Never>? _failure() => _failures.isEmpty ? null : Fail(_failures.removeAt(0));
+
+  @override
+  String toString() => 'FakeOutboxStore(${_records.length} entries)';
+}
