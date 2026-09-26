@@ -344,6 +344,8 @@ final shopWork = TransactionUnitOfWork<ShopRoot, ShopDeps, MemoryTransaction>(
 
 A transaction reads the rows as they were at `begin`, and writes to its own copy. At the commit, `MemoryDatabase` compares a stamp of each written row with the stamp at `begin`. It also refuses a SKU that an other committed row has, the same as a unique index. A database server does the same work, and `SqlUnitOfWork` does it on Postgres. The handlers do not change.
 
+The idempotency keys are in the same database, in their own table. `MemoryIdempotencyStore` writes a claim and the stored response in the transaction of the request, so a rollback also drops the claim. A claim locks its key until the commit or the rollback, the same as a row lock: an other request with the same key gets `409 IdempotencyInProgress`. The store passes the conformance suite of `cadence_test`.
+
 You cannot see a rollback with curl, because the shop handlers fail before they write. [`test/build_shop_app_test.dart`](shop_service/test/build_shop_app_test.dart) has a handler that writes and then fails, and shows that the product is not there after the `409`.
 
 ### Errors are problems
@@ -445,7 +447,8 @@ The other files:
 | [`lib/shop_root.dart`](shop_service/lib/shop_root.dart) | `ShopRoot`: the objects that live as long as the process, for example the database |
 | [`lib/shop_deps.dart`](shop_service/lib/shop_deps.dart) | `ShopDeps`: what a handler gets for one request. `ShopDeps.bound` uses the transaction. `ShopDeps.fake` is for tests |
 | [`lib/local_root.dart`](shop_service/lib/local_root.dart) | The root for a local machine, with the seed data |
-| [`lib/memory_database.dart`](shop_service/lib/memory_database.dart) | `MemoryDatabase` and `MemoryTransaction`: the rows in memory, with a commit, a rollback and a check for a concurrent update |
+| [`lib/memory_database.dart`](shop_service/lib/memory_database.dart) | `MemoryDatabase` and `MemoryTransaction`: the rows in memory, with a table for each store, a commit, a rollback and a check for a concurrent update |
+| [`lib/memory_idempotency_store.dart`](shop_service/lib/memory_idempotency_store.dart) | `MemoryIdempotencyStore`: the idempotency keys in the transaction of the request, with a lock for each claimed key |
 | [`shop_contracts/lib/products/create_product.dart`](shop_contracts/lib/products/create_product.dart) | The endpoint `CreateProduct`, its incoming contract, and the domain kind `SkuTaken` |
 | [`lib/products/create_product_handler.dart`](shop_service/lib/products/create_product_handler.dart) | An `ActionHandler`: it changes the request into a `NewProduct`, calls `ProductStore.create`, and gives the `201` |
 | [`shop_contracts/lib/products/update_product.dart`](shop_contracts/lib/products/update_product.dart) | The endpoint `UpdateProduct` and its incoming contract. `Endpoint.put` requires `If-Match` by default |
@@ -480,6 +483,7 @@ cd ../shop_service && dart test
 | `shop_service/test/get_product_test.dart` | The endpoint through `MkApp`, with a scripted `MkProductStore`: `200`, `400`, `404`, `410`, `500` and `304` |
 | `shop_service/test/get_product_handler_test.dart` | The endpoint with a `MemoryProductStore` and a `FakeUnitOfWork` |
 | `shop_service/test/memory_database_test.dart` | Transactions: commit, rollback, a snapshot at `begin`, a concurrent update, two SKUs, and a closed work |
+| `shop_service/test/memory_idempotency_store_test.dart` | The idempotency conformance suite, and the keys in transactions: locks, a replay after the commit, a rollback and a concurrent claim |
 | `shop_service/test/build_shop_app_test.dart` | The app of `localRoot`: the routes, the seed, a commit, and a rollback after a write |
 | `shop_service/test/server_test.dart` | Starts `bin/server.dart` and sends real HTTP requests |
 | `shop_service/test/contracts_test.dart` | Compares the public contracts with `test/contracts/v1.snapshot.json` |

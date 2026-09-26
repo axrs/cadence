@@ -19,6 +19,8 @@ import 'shop_root.dart';
 /// the transaction, and no write stays. If an other request changed the same rows first, the commit gives
 /// `Conflict(reason: 'concurrent_update')`. The engine then runs the request again. A later change adds the same unit of work
 /// on Postgres.
+///
+/// The engine keeps the idempotency keys in the same transaction, in the table `idempotency`.
 Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   ShopRoot root, {
   required Authenticator<ShopDeps> auth,
@@ -28,6 +30,7 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   root: root,
   work: shopWork,
   unbound: ShopDeps.unbound,
+  idempotency: (deps) => deps.idempotency,
   authenticator: auth,
   observability: observability,
   messages: const ShopIssueMessages(),
