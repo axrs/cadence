@@ -1,0 +1,198 @@
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
+import 'package:test/test.dart';
+
+/// An event that goes through the outbox.
+final class ProductCreated {
+  const ProductCreated(this.productId);
+  final String productId;
+
+  static const contract = Contract<ProductCreated>(
+    name: 'ProductCreated',
+    schema: ObjectRule(_read),
+    toData: _toData,
+  );
+
+  static Checked<ProductCreated> _read(ObjectReader f) {
+    final id = f.required('productId', const TextRule(minLength: 1));
+    return f.build(() => ProductCreated(id()));
+  }
+
+  static Object? _toData(ProductCreated e) => {'productId': e.productId};
+}
+
+/// An effect that goes after the commit.
+final class Purged {
+  const Purged(this.path);
+  final String path;
+}
+
+Checked<String> _readId(RequestReader r) {
+  final id = r.path('id', const TextRule());
+  return r.build(() => id());
+}
+
+/// Records effects. The id changes what it does:
+///
+/// - `missing`: records `ProductCreated` and gives `404`.
+/// - `bad`: records a `ProductCreated` with an empty id, which the contract refuses.
+/// - Else: records `ProductCreated` with the id and `Purged`, and gives `204`.
+final class _Create extends ActionHandler<String> {
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async {
+    switch (incoming) {
+      case 'missing':
+        ctx.effects.record(const ProductCreated('prd_9'));
+        return Reply.fail(NotFound('product', incoming));
+      case 'bad':
+        ctx.effects.record(const ProductCreated(''));
+      default:
+        ctx.effects
+          ..record(ProductCreated(incoming))
+          ..record(Purged('/products/$incoming'));
+    }
+    return const Reply.noContent();
+  }
+}
+
+Endpoint<String> _endpoint({String name = 'CreateProduct'}) => Endpoint<String>(
+  name: name,
+  method: HttpMethod.post,
+  path: '/${name.toLowerCase()}/:id',
+  incoming: const RequestContract<String>(name: 'IncomingCreate', read: _readId),
+  authentication: Authentication.optional,
+  idempotency: const Idempotency.notApplicable(reason: 'a test'),
+  responses: const {204: ResponseSpec.empty()},
+  issues: {NotFound.info},
+);
+
+/// The effect handlers write to this log.
+final _handled = <String>[];
+
+final _effects = EffectRegistry<String>([
+  EffectRoute.outbox<ProductCreated, String>(
+    ProductCreated.contract,
+    handle: (e, ctx, _) async {
+      _handled.add('created ${e.productId}');
+      return Checked.ok;
+    },
+    eager: true,
+    orderingKey: (e) => e.productId,
+  ),
+  EffectRoute.afterCommit<Purged, String>(
+    handle: (e, ctx, _) async {
+      _handled.add('purged ${e.path}');
+      return Checked.ok;
+    },
+  ),
+]);
+
+void main() {
+  late MkClock clock;
+  late FakeOutboxStore outbox;
+  late FakeUnitOfWork<String> work;
+
+  setUp(() {
+    _handled.clear();
+    clock = MkClock(DateTime.utc(2026, 12, 8, 10));
+    outbox = FakeOutboxStore(clock: clock);
+    work = FakeUnitOfWork<String>();
+  });
+
+  MkApp<String> app({List<Route<Object?, String>>? routes}) => MkApp<String>(
+    routes: routes ?? [Route<String, String>.of(_endpoint(), (_) => _Create())],
+    dependencies: 'deps',
+    work: work,
+    outbox: outbox,
+    effects: _effects,
+    authenticator: MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
+    strict: false,
+  );
+
+  test('a commit appends the outbox effects in the work, before the commit', () async {
+    final res = await app().send(MkRequest.post('/createproduct/prd_1'));
+    expect(res, hasStatus(204));
+    expect(outbox.log, [startsWith('append ProductCreated ')]);
+    expect(work.log, ['begin#1', 'commit#1']);
+    expect(res.trace, allOf(hasNote('effects.appended', 1), hasNote('effects.delivered', 1)));
+    expect(_handled, ['purged /products/prd_1'], reason: 'the engine delivers only the afterCommit effect');
+  });
+
+  test('the envelope has the Data of the contract and the facts of the request', () async {
+    final res = await app().send(MkRequest.post('/createproduct/prd_1'));
+    final envelope = outbox.pending.single.envelope;
+    expect(envelope.type, 'ProductCreated');
+    expect(envelope.data, {'productId': 'prd_1'});
+    expect((envelope.eager, envelope.orderingKey), (true, 'prd_1'));
+    expect((envelope.requestId, envelope.endpoint, envelope.subject), (res.trace.requestId, 'CreateProduct', 'usr_1'));
+    expect(envelope.effectId, hasLength(26), reason: 'a ULID');
+  });
+
+  test('a rollback appends nothing, and the trace tells that the effects were discarded', () async {
+    final res = await app().send(MkRequest.post('/createproduct/missing'));
+    expect(res, hasStatus(404));
+    expect(outbox.records, isEmpty);
+    expect(work.log, ['begin#1', 'rollback#1']);
+    expect(res.trace, hasNote('effects.discarded', 1));
+  });
+
+  test('an effect that its contract refuses is a 500, and the work rolls back', () async {
+    final res = await app().send(MkRequest.post('/createproduct/bad'));
+    expect(res, hasStatus(500));
+    expect(res.trace, haltedAt(Node.settle));
+    expect(outbox.records, isEmpty);
+    expect(work.log, ['begin#1', 'rollback#1']);
+  });
+
+  test('if the append fails, the response is 500, the work rolls back, and no effect goes out', () async {
+    outbox.failNext(Issues.single(const Unavailable()));
+    final res = await app().send(MkRequest.post('/createproduct/prd_1'));
+    expect(res, hasStatus(500));
+    expect(work.log, ['begin#1', 'rollback#1']);
+    expect(_handled, isEmpty);
+  });
+
+  test('a route with no work that records an outbox effect is a 500', () async {
+    final noWork = Route<String, String>.of(
+      _endpoint(name: 'Export'),
+      (_) => _Create(),
+      work: const WorkOptions(scope: WorkScope.none),
+    );
+    final res = await MkApp<String>(
+      routes: [noWork],
+      dependencies: 'deps',
+      work: FakeUnitOfWork<String>(),
+      outbox: outbox,
+      effects: _effects,
+      strict: false,
+    ).send(MkRequest.post('/export/prd_1'));
+    expect(res, hasStatus(500));
+    expect(outbox.records, isEmpty);
+    expect(_handled, isEmpty);
+  });
+
+  group('App.build', () {
+    List<(String, String?)> issuesOf({bool store = true, bool hasWork = true}) => [
+      for (final issue
+          in App.build<String, String>(
+                routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
+                root: 'root',
+                work: hasWork ? FakeUnitOfWork<String>() : const UnitOfWork.none(reason: 'a test'),
+                outbox: store ? (_) => FakeOutboxStore() : null,
+                effects: _effects,
+              ).issuesOrNull ??
+              const <Issue>[])
+        (issue.code, issue.pointer),
+    ];
+
+    test('accepts an outbox route with a work and a store', () {
+      expect(issuesOf(), isEmpty);
+    });
+
+    test('fails for an outbox route with no store, or with no work', () {
+      expect(issuesOf(store: false), [('cadence.required', '/settings/outbox')]);
+      expect(issuesOf(hasWork: false), [('cadence.inconsistent', '/settings/work')]);
+    });
+  });
+}

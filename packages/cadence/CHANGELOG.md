@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: append outbox effects during settle
 - feature: add OutboxStore and FakeOutboxStore
 - feature: add idempotency startup checks
 - feature: complete or release keys during settle

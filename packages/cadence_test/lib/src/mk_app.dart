@@ -6,6 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/expect.dart' show fail;
 
 import 'fake_idempotency_store.dart';
+import 'fake_outbox_store.dart';
 import 'fake_unit_of_work.dart';
 import 'mk_request.dart';
 import 'mk_response.dart';
@@ -51,6 +52,9 @@ final class MkApp<D> {
   ///
   /// If a route uses idempotency keys, the default [idempotency] store is a new `FakeIdempotencyStore`, and the
   /// default [work] is a new `FakeUnitOfWork`. Read the store with [idempotency].
+  ///
+  /// If [effects] has an outbox route, the default [outbox] store is a new `FakeOutboxStore`, and the default [work]
+  /// is a new `FakeUnitOfWork`. Read the store with [outbox].
   factory MkApp({
     required List<Route<Object?, D>> routes,
     required D dependencies,
@@ -59,6 +63,7 @@ final class MkApp<D> {
     CommitWhen? commitWhen,
     IdempotencyStore? idempotency,
     IdempotencyPolicy idempotencyPolicy = const IdempotencyPolicy(),
+    OutboxStore? outbox,
     EffectRegistry<D> effects = const EffectRegistry.none(),
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
@@ -73,12 +78,15 @@ final class MkApp<D> {
     final logs = <String>[];
     final usesKeys = routes.any((route) => route.endpoint.idempotency.usesKeys);
     final store = idempotency ?? (usesKeys ? FakeIdempotencyStore() : null);
+    final usesOutbox = effects.routes.any((route) => route.delivery == EffectDelivery.outbox);
+    final outboxStore = outbox ?? (usesOutbox ? FakeOutboxStore() : null);
     final built = App.build<D, D>(
       routes: routes,
       root: dependencies,
-      work: work ?? (usesKeys ? FakeUnitOfWork<D>() : null),
+      work: work ?? (usesKeys || usesOutbox ? FakeUnitOfWork<D>() : null),
       commitWhen: commitWhen,
       idempotency: store == null ? null : (_) => store,
+      outbox: outboxStore == null ? null : (_) => outboxStore,
       idempotencyPolicy: idempotencyPolicy,
       effects: effects,
       authenticator: authenticator,
@@ -91,18 +99,21 @@ final class MkApp<D> {
       interceptors: interceptors,
     );
     return switch (built) {
-      Pass(:final value) => MkApp._(value, logs, store, strict: strict, afterResponse: afterResponse),
+      Pass(:final value) => MkApp._(value, logs, store, outboxStore, strict: strict, afterResponse: afterResponse),
       Fail(:final issues) => fail('App.build failed with ${issues.length} issue(s):\n${_list(issues)}'),
     };
   }
 
-  MkApp._(this.app, this.logs, this.idempotency, {required this.strict, required this.afterResponse});
+  MkApp._(this.app, this.logs, this.idempotency, this.outbox, {required this.strict, required this.afterResponse});
 
   /// The app that `App.build` made.
   final App<D, D> app;
 
   /// The idempotency store of the app, or `null` if the app has no store.
   final IdempotencyStore? idempotency;
+
+  /// The outbox store of the app, or `null` if the app has no store.
+  final OutboxStore? outbox;
 
   /// The log lines of the app, in order, if the test did not give an `observability`.
   final List<String> logs;

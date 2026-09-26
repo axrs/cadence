@@ -176,4 +176,27 @@ void main() {
     await app.send(MkRequest.get('/products/prd_404'));
     expect(log, ['commit']);
   });
+
+  test('with an outbox route, the default outbox is a FakeOutboxStore, and the default work is a fake', () async {
+    final app = MkApp<List<String>>(
+      routes: [purgeRoute],
+      dependencies: [],
+      effects: EffectRegistry<List<String>>([
+        EffectRoute.outbox<Purged, List<String>>(
+          const Contract<Purged>(name: 'Purged', schema: ObjectRule(_readPurged), toData: _pathOf),
+          handle: (_, _, _) async => Checked.ok,
+        ),
+      ]),
+    );
+    expect(await app.send(MkRequest.get('/purge/lamp')), hasStatus(204));
+    final outbox = app.outbox! as FakeOutboxStore;
+    expect(outbox.pending.single.envelope.data, {'path': 'lamp'});
+  });
+}
+
+Object? _pathOf(Purged purged) => {'path': purged.path};
+
+Checked<Purged> _readPurged(ObjectReader f) {
+  final path = f.required('path', const TextRule());
+  return f.build(() => Purged(path()));
 }

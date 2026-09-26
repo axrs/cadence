@@ -13,6 +13,7 @@ import '../codec/codec_registry.dart';
 import '../codec/json_codec.dart';
 import '../effect/effect_registry.dart';
 import '../effect/effects.dart';
+import '../effect/outbox_store.dart';
 import '../handler/api_handler.dart';
 import '../handler/lookup.dart';
 import '../handler/request_context.dart';
@@ -64,6 +65,7 @@ final class App<R, D> {
     this.system,
     this.idempotencyPolicy,
     this._idempotency,
+    this._outbox,
     this.security,
     this.contracts,
     this.warnings,
@@ -104,6 +106,8 @@ final class App<R, D> {
   /// - [idempotencyPolicy]: the settings of the idempotency keys, for example if a key with no quotes is correct.
   /// - [idempotency]: gives the idempotency store from the dependencies of a request. The engine calls it with the
   ///   bound dependencies, so the store can use the transaction of the request.
+  /// - [outbox]: gives the outbox store from the dependencies of a request. The engine calls it with the bound
+  ///   dependencies, and adds the outbox effects in the unit of work. An outbox route in [effects] needs it.
   /// - [security]: the security settings. The default is `SecurityPolicy.strict()`. The build fails if a setting is
   ///   not safe for the environment, and gives a warning for `SecurityPolicy.relaxed()`.
   /// - [outgoing]: what the engine does when a payload does not agree with its outgoing contract. The default is
@@ -125,6 +129,7 @@ final class App<R, D> {
     SystemPolicy system = const SystemPolicy(),
     IdempotencyPolicy idempotencyPolicy = const IdempotencyPolicy(),
     IdempotencyStore Function(D dependencies)? idempotency,
+    OutboxStore Function(D dependencies)? outbox,
     SecurityPolicy security = const SecurityPolicy.strict(),
     OutgoingPolicy outgoing = OutgoingPolicy.fail,
     IssueMessages messages = const EnglishIssueMessages(),
@@ -168,6 +173,23 @@ final class App<R, D> {
       startup.setting('workDefaults', const NotOneOf(_routeScopes), _attemptOnRoute);
     }
     final hasWork = work != null && work is! NoUnitOfWork;
+    if (effects.routes.any((route) => route.delivery == EffectDelivery.outbox)) {
+      if (!hasWork) {
+        startup.setting(
+          'work',
+          const Inconsistent(['work', 'effects'], 'outbox_needs_work'),
+          'an outbox route adds its effects in the unit of work of the request, but the app has none. Give '
+              'App.build a work',
+        );
+      }
+      if (outbox == null) {
+        startup.setting(
+          'outbox',
+          const Required(),
+          'the effects have an outbox route, but the app has no outbox store. Give App.build an outbox function',
+        );
+      }
+    }
     for (final route in routes) {
       final name = route.endpoint.name;
       if (route.work?.scope == WorkScope.attempt) {
@@ -236,6 +258,7 @@ final class App<R, D> {
         system,
         idempotencyPolicy,
         idempotency,
+        outbox,
         security,
         ContractPolicy(
           maxKeysPerObject: security.limits.keysPerObject,
@@ -296,6 +319,9 @@ final class App<R, D> {
 
   /// Gives the idempotency store from the dependencies of a request, or `null` if the app has no store.
   final IdempotencyStore Function(D dependencies)? _idempotency;
+
+  /// Gives the outbox store from the dependencies of a request, or `null` if the app has no store.
+  final OutboxStore Function(D dependencies)? _outbox;
 
   /// The security settings.
   final SecurityPolicy security;
@@ -675,7 +701,8 @@ final class App<R, D> {
       if (records.isEmpty) return handled;
       // With no unit of work, the policy still decides if the effects go out.
       if (_commits(route, handled, context, trace)) {
-        if (_unregistered(records) case final issues?) {
+        final issues = _unregistered(records) ?? _outboxWithNoWork(records);
+        if (issues != null) {
           trace.visit(Node.settle, Answer.fail, issues: issues);
           return _reject(request, trace, Node.settle, issues, accept: accept, status: 500);
         }
@@ -840,6 +867,19 @@ final class App<R, D> {
           trace.visit(Node.settle, Answer.fail, issues: issues);
           return (_reject(request, trace, Node.settle, issues, accept: accept, status: 500), false);
         }
+        // Add the outbox effects in the work, so that they commit with the data.
+        final appended = switch (_envelopes(records, request, route.endpoint, context)) {
+          Pass(value: final envelopes) when envelopes.isEmpty => Checked.ok,
+          Pass(value: final envelopes) => await Work.runIn(begun, () async {
+            trace.note('effects.appended', envelopes.length);
+            return _outbox!(begun.dependencies).append(envelopes);
+          }),
+          Fail(:final issues) => Fail<void>(issues),
+        };
+        if (appended case Fail(:final issues)) {
+          trace.visit(Node.settle, Answer.fail, issues: issues);
+          return (_reject(request, trace, Node.settle, issues, accept: accept, status: 500), false);
+        }
         if (claim case final claim?) {
           // Complete or release the key in the work, so that it commits with the data.
           final settled = await Work.runIn(begun, claim.settle);
@@ -862,8 +902,12 @@ final class App<R, D> {
           );
         }
         trace.visit(Node.settle, Answer.yes);
-        if (records.isNotEmpty) trace.note('effects.delivered', records.length);
-        delivered = records;
+        // The relay delivers the outbox effects. The engine delivers only the `afterCommit` effects.
+        delivered = [
+          for (final record in records)
+            if (effects.routeFor(record.effect)!.delivery == EffectDelivery.afterCommit) record,
+        ];
+        if (delivered.isNotEmpty) trace.note('effects.delivered', delivered.length);
       } else {
         if (records.isNotEmpty) trace.note('effects.discarded', records.length);
         trace.visit(Node.settle, Answer.no);
@@ -919,6 +963,52 @@ final class App<R, D> {
     if (types.isEmpty) return null;
     final issues = [for (final type in types) Issue(UnregisteredEffect(type))];
     return Issues.of(issues.first, issues.skip(1));
+  }
+
+  /// Gives an `Unexpected` issue if a route with no unit of work recorded an outbox effect, or `null`.
+  Issues? _outboxWithNoWork(List<RecordedEffect> records) {
+    if (!records.any((record) => effects.routeFor(record.effect)!.delivery == EffectDelivery.outbox)) return null;
+    return Issues.single(
+      Unexpected(StateError('The route has no unit of work, so it cannot add an outbox effect. Give it a work.')),
+    );
+  }
+
+  /// Gives an envelope for each outbox effect in [records], in the sequence of the records.
+  ///
+  /// If the Data of an effect does not parse with its contract, gives `Fail` with each `ContractViolation`.
+  Checked<List<EffectEnvelope>> _envelopes(
+    List<RecordedEffect> records,
+    RawRequest request,
+    Endpoint<Object?> endpoint,
+    RequestContext? context,
+  ) {
+    final envelopes = <EffectEnvelope>[];
+    final issues = <Issue>[];
+    for (final record in records) {
+      final route = effects.routeFor(record.effect)!;
+      if (route.delivery != EffectDelivery.outbox) continue;
+      switch (route.encode(record.effect)) {
+        case Fail(issues: final failed):
+          issues.addAll(failed);
+        case Pass(value: final data):
+          envelopes.add(
+            EffectEnvelope(
+              effectId: record.effectId,
+              type: route.name,
+              data: data,
+              eager: route.eager,
+              orderingKey: route.orderingKeyOf(record.effect),
+              requestId: request.meta.requestId,
+              traceId: request.meta.traceId,
+              subject: context?.identity?.subject,
+              endpoint: endpoint.name,
+              recordedAt: record.recordedAt,
+            ),
+          );
+      }
+    }
+    if (issues.isNotEmpty) return Fail(Issues.of(issues.first, issues.skip(1)));
+    return Pass(envelopes);
   }
 
   /// Runs the handler of each effect in [records], one at a time, with the dependencies outside the unit of work.

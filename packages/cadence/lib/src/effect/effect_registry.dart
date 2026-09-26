@@ -48,11 +48,24 @@ enum EffectDelivery {
   /// After the response, in the same process, if the request commits. This is best effort: the effect runs one
   /// time at most, and the engine can drop it.
   afterCommit,
+
+  /// Through the outbox. The engine adds the effect to the outbox in the unit of work of the request, so the effect
+  /// commits or rolls back with the data. A relay then delivers it at least one time.
+  outbox,
 }
 
 /// The registration of one type of effect: its delivery mode and its handler.
 final class EffectRoute<D> {
-  const EffectRoute._(this.name, this.delivery, this._accepts, this._handle);
+  const EffectRoute._(
+    this.name,
+    this.delivery,
+    this._accepts,
+    this._handle, {
+    this.eager = false,
+    Checked<Object?> Function(Object effect)? encode,
+    String? Function(Object effect)? orderingKey,
+  }) : _encode = encode,
+       _orderingKey = orderingKey;
 
   /// Registers the effects of the type [E] for delivery after the commit, with [handle].
   ///
@@ -66,17 +79,58 @@ final class EffectRoute<D> {
         (effect, ctx, dependencies) => handle(effect as E, ctx, dependencies),
       );
 
+  /// Registers the effects of the type [E] for delivery through the outbox, with [handle].
+  ///
+  /// The outbox keeps each effect as the Data of its [contract], so a relay in an other process can parse it. Use
+  /// this route if a lost effect needs a person to repair it, for example a domain event or an email.
+  ///
+  /// - [eager]: if `true`, the engine also delivers the effect after the response. The relay delivers each effect
+  ///   that the engine did not deliver.
+  /// - [orderingKey]: the key of the sequence of an effect. The relay delivers the effects with one key in sequence.
+  /// - [name]: the default is the name of the [contract].
+  ///
+  /// Delivery is at least one time, so [handle] must be safe to repeat. Use `ctx.effectId` as the idempotency key.
+  static EffectRoute<D> outbox<E extends Object, D>(
+    Contract<E> contract, {
+    required EffectHandler<E, D> handle,
+    bool eager = false,
+    String Function(E effect)? orderingKey,
+    String? name,
+  }) => EffectRoute._(
+    name ?? contract.name,
+    EffectDelivery.outbox,
+    (effect) => effect is E,
+    (effect, ctx, dependencies) => handle(effect as E, ctx, dependencies),
+    eager: eager,
+    encode: (effect) => contract.encode(effect as E),
+    orderingKey: orderingKey == null ? null : (effect) => orderingKey(effect as E),
+  );
+
   /// The name of the type of effect, for the logs and the `EffectContext`.
   final String name;
 
   /// When the engine delivers the effect.
   final EffectDelivery delivery;
 
+  /// Whether the engine also delivers an outbox effect after the response. It is `false` for other routes.
+  final bool eager;
+
   final bool Function(Object effect) _accepts;
   final EffectHandler<Object, D> _handle;
+  final Checked<Object?> Function(Object effect)? _encode;
+  final String? Function(Object effect)? _orderingKey;
 
   /// Whether this route is for [effect].
   bool accepts(Object effect) => _accepts(effect);
+
+  /// Gives the Data of [effect] from the contract of an outbox route. The Data must parse again with the contract.
+  ///
+  /// If the Data does not parse, gives `Fail` with `ContractViolation`. A route that is not an outbox route gives
+  /// `Pass` with `null`. Give only an effect that this route [accepts].
+  Checked<Object?> encode(Object effect) => _encode?.call(effect) ?? const Pass(null);
+
+  /// Gives the key of the sequence of [effect], or `null` if the route has no key.
+  String? orderingKeyOf(Object effect) => _orderingKey?.call(effect);
 
   /// Calls the handler with [effect]. Give only an effect that this route [accepts].
   Future<Checked<void>> handle(Object effect, EffectContext ctx, D dependencies) => _handle(effect, ctx, dependencies);
