@@ -5,6 +5,8 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/expect.dart' show fail;
 
+import 'fake_idempotency_store.dart';
+import 'fake_unit_of_work.dart';
 import 'mk_request.dart';
 import 'mk_response.dart';
 import 'strict_check.dart';
@@ -46,12 +48,17 @@ final class MkApp<D> {
   /// If the build fails, the test fails, and the message lists all startup issues. Each parameter has the same
   /// meaning as in `App.build`. The default [observability] keeps the log lines in [logs], and does not print them.
   /// If [strict] is `false`, `MkApp` does not do the checks of strict mode, and keeps the [outgoing] policy.
+  ///
+  /// If a route uses idempotency keys, the default [idempotency] store is a new `FakeIdempotencyStore`, and the
+  /// default [work] is a new `FakeUnitOfWork`. Read the store with [idempotency].
   factory MkApp({
     required List<Route<Object?, D>> routes,
     required D dependencies,
     Authenticator<D>? authenticator,
     UnitOfWork<D, D>? work,
     CommitWhen? commitWhen,
+    IdempotencyStore? idempotency,
+    IdempotencyPolicy idempotencyPolicy = const IdempotencyPolicy(),
     EffectRegistry<D> effects = const EffectRegistry.none(),
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
@@ -64,11 +71,15 @@ final class MkApp<D> {
     bool strict = true,
   }) {
     final logs = <String>[];
+    final usesKeys = routes.any((route) => route.endpoint.idempotency.usesKeys);
+    final store = idempotency ?? (usesKeys ? FakeIdempotencyStore() : null);
     final built = App.build<D, D>(
       routes: routes,
       root: dependencies,
-      work: work,
+      work: work ?? (usesKeys ? FakeUnitOfWork<D>() : null),
       commitWhen: commitWhen,
+      idempotency: store == null ? null : (_) => store,
+      idempotencyPolicy: idempotencyPolicy,
       effects: effects,
       authenticator: authenticator,
       codecs: codecs,
@@ -80,15 +91,18 @@ final class MkApp<D> {
       interceptors: interceptors,
     );
     return switch (built) {
-      Pass(:final value) => MkApp._(value, logs, strict: strict, afterResponse: afterResponse),
+      Pass(:final value) => MkApp._(value, logs, store, strict: strict, afterResponse: afterResponse),
       Fail(:final issues) => fail('App.build failed with ${issues.length} issue(s):\n${_list(issues)}'),
     };
   }
 
-  MkApp._(this.app, this.logs, {required this.strict, required this.afterResponse});
+  MkApp._(this.app, this.logs, this.idempotency, {required this.strict, required this.afterResponse});
 
   /// The app that `App.build` made.
   final App<D, D> app;
+
+  /// The idempotency store of the app, or `null` if the app has no store.
+  final IdempotencyStore? idempotency;
 
   /// The log lines of the app, in order, if the test did not give an `observability`.
   final List<String> logs;

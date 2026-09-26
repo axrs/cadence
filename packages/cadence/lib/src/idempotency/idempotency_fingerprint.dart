@@ -9,12 +9,22 @@ import 'package:crypto/crypto.dart';
 import '../auth/identity.dart';
 import 'idempotency_store.dart';
 
-/// Gives the scoped key of the idempotency [key] for the [identity] on the [endpoint].
+/// Gives the scoped key of the idempotency [key] of a request to the [endpoint].
 ///
-/// The subject is `identity.subject`. The endpoint part is the name of the endpoint, not its path. Thus the key is
-/// the same in each API version.
-IdempotencyScopedKey idempotencyScopedKeyOf(Identity identity, Endpoint<Object?> endpoint, String key) =>
-    IdempotencyScopedKey(subject: identity.subject, endpoint: endpoint.name, key: key);
+/// The subject comes from the scope of the declaration. `IdempotencyScope.by` gives it from the [parts] of the
+/// request. `IdempotencyScope.bySubject` uses the subject of the [identity]. The endpoint part is the name of the
+/// endpoint, not its path. Thus the key is the same in each API version.
+///
+/// The result is `null` if the scope uses the caller and the [identity] is `null`.
+IdempotencyScopedKey? idempotencyScopedKeyOf(
+  Endpoint<Object?> endpoint,
+  RequestParts parts,
+  String key, {
+  Identity? identity,
+}) => switch (endpoint.idempotency.scope.subjectOf(parts) ?? identity?.subject) {
+  final subject? => IdempotencyScopedKey(subject: subject, endpoint: endpoint.name, key: key),
+  null => null,
+};
 
 /// Gives the fingerprint of a request to the [endpoint], with the [parts] that the engine parsed.
 ///

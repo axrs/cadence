@@ -29,6 +29,7 @@ App<Object?, Object?> echoApp() => App.build<Object?, Object?>(
         path: '/echo',
         incoming: RequestContract<Object?>(name: 'IncomingEcho', read: readNothing),
         authentication: Authentication.none,
+        idempotency: Idempotency.notApplicable(reason: 'the echo app keeps nothing'),
         responses: {},
       ),
       (_) => throw StateError('The echo interceptor answers each request.'),

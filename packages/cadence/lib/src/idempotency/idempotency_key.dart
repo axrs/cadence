@@ -6,7 +6,11 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// The settings of the idempotency keys of an app.
 final class IdempotencyPolicy {
   /// Makes the settings.
-  const IdempotencyPolicy({this.acceptBareToken = true, this.lease = const Duration(minutes: 1)});
+  const IdempotencyPolicy({
+    this.acceptBareToken = true,
+    this.lease = const Duration(minutes: 1),
+    this.requireDeclaration = true,
+  });
 
   /// Whether the engine accepts a key with no quotes, for example `Idempotency-Key: 8e03978e-…`.
   ///
@@ -17,8 +21,15 @@ final class IdempotencyPolicy {
   /// The maximum time of a claim on a key. The default is 1 minute.
   ///
   /// A store with a leased claim keeps the claim for this time. If the process stops, an other request can claim
-  /// the key after this time. Make the lease longer than the timeout of the request.
+  /// the key after this time. `App.build` fails if the lease is not longer than the timeout of an endpoint that
+  /// uses keys.
   final Duration lease;
+
+  /// Whether each `POST` and each `PATCH` endpoint must declare its idempotency. The default is `true`.
+  ///
+  /// If it is `true`, `App.build` fails for a `POST` or a `PATCH` endpoint with `Idempotency.none`. Declare
+  /// `Idempotency.required`, `Idempotency.optional` or `Idempotency.notApplicable` with a reason.
+  final bool requireDeclaration;
 }
 
 /// Reads the idempotency key of a request from the [values] of the header of [declaration].

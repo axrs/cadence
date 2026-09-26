@@ -26,6 +26,8 @@ App<Object?, Object?> recordingApp(Recorder recorder) => App.build<Object?, Obje
   ],
   root: null,
   work: const UnitOfWork.none(reason: 'a test of the adapter'),
+  // The interceptor answers each request, so the declarations of the routes do not matter here.
+  idempotencyPolicy: const IdempotencyPolicy(requireDeclaration: false),
   interceptors: [recorder],
   observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
 ).valueOrNull!;

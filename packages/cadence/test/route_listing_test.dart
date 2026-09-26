@@ -1,5 +1,6 @@
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
 import 'support/fake_handler.dart';
@@ -37,7 +38,8 @@ final class FakeAuthenticator implements Authenticator<String> {
 
 final shop = App.build<String, String>(
   authenticator: FakeAuthenticator(),
-  work: const UnitOfWork.none(reason: 'no store'),
+  work: FakeUnitOfWork<String>(),
+  idempotency: (_) => FakeIdempotencyStore(),
   routes: [
     route('GetProduct', HttpMethod.get, '/products/:productId', authentication: Authentication.none),
     route(
@@ -110,7 +112,8 @@ Warnings:
     final empty = App.build<String, String>(
       routes: [],
       root: 'root',
-      work: const UnitOfWork.none(reason: 'no store'),
+      work: FakeUnitOfWork<String>(),
+      idempotency: (_) => FakeIdempotencyStore(),
     ).valueOrNull!;
     expect(empty.describe().toString(), 'METHOD  PATH  ENDPOINT  AUTH  SCOPES  IDEMPOTENCY');
     expect(empty.describe().routes, isEmpty);

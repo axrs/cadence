@@ -188,6 +188,9 @@ Route<Object?, Object?> _echoRoute(HttpMethod method) => Route.of(
     path: '/echo/:name',
     incoming: RequestContract<Object?>(name: 'IncomingEcho${method.value}', read: _readNothing),
     authentication: Authentication.none,
+    idempotency: method == HttpMethod.post
+        ? const Idempotency.notApplicable(reason: 'the echo app keeps nothing')
+        : Idempotency.none,
     responses: const {},
   ),
   (_) => throw StateError('The echo interceptor answers each request. The handler does not run.'),

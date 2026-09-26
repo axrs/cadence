@@ -14,6 +14,7 @@ const greet = Endpoint<String>(
   path: '/greetings/:name',
   incoming: RequestContract<String>(name: 'IncomingGreet', read: readName),
   authentication: Authentication.optional,
+  idempotency: Idempotency.notApplicable(reason: 'a greeting changes nothing'),
   responses: {204: ResponseSpec.empty()},
   issues: {NotFound.info},
 );
@@ -82,6 +83,7 @@ void main() {
       path: '/greetings/:name',
       incoming: RequestContract<String>(name: 'IncomingGreet', read: readName),
       authentication: Authentication.none,
+      idempotency: Idempotency.notApplicable(reason: 'a greeting changes nothing'),
       responses: {204: ResponseSpec.empty()},
     );
     final strict = HandlerProbe(undocumented, GreetHandler(log));

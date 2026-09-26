@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add idempotency startup checks
 - feature: parse and validate Idempotency-Key
 
 ## 0.1.0

@@ -29,12 +29,17 @@ Checked<int> _amount(ObjectReader f) {
   return f.build(() => amount());
 }
 
+/// The scope of the keys of the test app. The endpoints have no authentication, so the scope gives one subject.
+const _byClient = IdempotencyScope.by(_client, name: 'client');
+
+String _client(RequestParts parts) => 'client';
+
 /// An app with a `POST` for each mode of idempotency.
 MkApp<String> app() => MkApp<String>(
   routes: [
     for (final (path, idempotency) in [
-      ('/required', const Idempotency.required()),
-      ('/optional', const Idempotency.optional(header: 'x-request-key')),
+      ('/required', const Idempotency.required(scope: _byClient)),
+      ('/optional', const Idempotency.optional(header: 'x-request-key', scope: _byClient)),
     ])
       Route.of(
         Endpoint<int>(

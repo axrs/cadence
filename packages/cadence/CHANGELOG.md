@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add idempotency startup checks
 - feature: complete or release keys during settle
 - feature: claim, replay and reject reused keys
 - feature: fingerprint parsed requests and scope keys

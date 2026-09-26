@@ -190,6 +190,14 @@ final class App<R, D> {
           );
         }
       }
+      _checkDeclaration(
+        route.endpoint,
+        idempotencyPolicy,
+        security,
+        startup,
+        hasStore: idempotency != null,
+        hasWork: hasWork,
+      );
       if (route.endpoint.authentication == Authentication.required &&
           (route.authenticator ?? appAuthenticator) is NoAuthenticator) {
         startup.route(
@@ -1195,6 +1203,61 @@ final class App<R, D> {
     );
   }
 
+  /// Adds the issues of the idempotency declaration of [endpoint] to [startup].
+  static void _checkDeclaration(
+    Endpoint<Object?> endpoint,
+    IdempotencyPolicy policy,
+    SecurityPolicy security,
+    StartupIssues startup, {
+    required bool hasStore,
+    required bool hasWork,
+  }) {
+    final declaration = endpoint.idempotency;
+    final name = endpoint.name;
+    if (policy.requireDeclaration &&
+        declaration.mode == IdempotencyMode.none &&
+        (endpoint.method == HttpMethod.post || endpoint.method == HttpMethod.patch)) {
+      startup.route(
+        name,
+        const Required(),
+        'a ${endpoint.method.value} endpoint must declare its idempotency. Give Idempotency.required, '
+        'Idempotency.optional, or Idempotency.notApplicable with a reason',
+      );
+    }
+    if (!declaration.usesKeys) return;
+    if (!hasWork) {
+      startup.route(
+        name,
+        const Inconsistent(['work', 'idempotency'], 'idempotency_needs_work'),
+        'the endpoint uses idempotency keys, which need a unit of work, but the app has none. Give App.build a work',
+      );
+    }
+    if (!hasStore) {
+      startup.route(
+        name,
+        const Required(),
+        'the endpoint uses idempotency keys, but the app has no store. Give App.build an idempotency function',
+      );
+    }
+    if (declaration.scope.usesCaller && endpoint.authentication != Authentication.required) {
+      startup.route(
+        name,
+        const Inconsistent(['authentication', 'idempotency.scope'], 'anonymous_idempotency_needs_scope'),
+        'an anonymous caller has no subject, so a key would be shared by all callers. Give the declaration a '
+        'scope, for example IdempotencyScope.by(clientIdOf, name: "client_id")',
+      );
+    }
+    final timeout = endpoint.timeout ?? security.limits.timeout;
+    if (policy.lease <= timeout) {
+      startup.route(
+        name,
+        const Inconsistent(['idempotencyPolicy.lease', 'timeout'], 'lease_not_longer_than_timeout'),
+        'the lease of a claim (${policy.lease}) must be longer than the timeout of the endpoint ($timeout). If '
+        'not, a retry can claim the key while the first request still runs',
+      );
+    }
+  }
+
   /// The `check_idempotency` node. Claims the idempotency key of the request in the store.
   ///
   /// The result has issues for a `409` or a `422`, a stored response for a replay, or neither if the request
@@ -1207,15 +1270,17 @@ final class App<R, D> {
     TraceRecorder trace,
   ) async {
     final key = content.key;
-    final store = _idempotency?.call(dependencies);
-    if (key == null || store == null || identity == null) {
-      // TODO: Remove the skip for an anonymous caller when the scope rule is in place.
-      if (key != null) trace.note('idempotency.skipped', store == null ? 'no_store' : 'anonymous');
+    if (key == null) {
       trace.visit(Node.checkIdempotency, Answer.skipped);
       return (null, null, null);
     }
+    final store = _idempotency?.call(dependencies);
+    final scoped = idempotencyScopedKeyOf(endpoint, content.parts, key, identity: identity);
+    if (store == null || scoped == null) {
+      // `App.build` makes sure that a store and a subject exist. Thus this is an error of the app.
+      return (Issues.single(const Internal()), null, null);
+    }
     final fingerprint = idempotencyFingerprint(endpoint, content.parts);
-    final scoped = idempotencyScopedKeyOf(identity, endpoint, key);
     final claim = await store.claim(scoped, fingerprint, lease: idempotencyPolicy.lease);
     final at = IssuePath.header / endpoint.idempotency.header;
     switch (claim) {

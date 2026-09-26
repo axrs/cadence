@@ -1,5 +1,6 @@
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
 /// The root of the process. It is not a `Deps`, so the app must make the request dependencies.
@@ -53,7 +54,11 @@ final class ExportHandler extends ActionHandler<String> {
   }
 }
 
-Route<Object?, Deps> route(String name, {WorkOptions? work, Idempotency idempotency = Idempotency.none}) => Route.of(
+Route<Object?, Deps> route(
+  String name, {
+  WorkOptions? work,
+  Idempotency idempotency = const Idempotency.notApplicable(reason: 'a test'),
+}) => Route.of(
   Endpoint<String>(
     name: name,
     method: HttpMethod.post,
@@ -156,12 +161,13 @@ void main() {
           route(
             'Pay',
             work: const WorkOptions(scope: WorkScope.none),
-            idempotency: const Idempotency.required(),
+            idempotency: const Idempotency.required(scope: IdempotencyScope.by(_payer, name: 'payer')),
           ),
           route('Note'),
         ],
         root: root,
         work: memoryWork(withUnbound: false),
+        idempotency: (_) => FakeIdempotencyStore(),
       );
       final issues = built.issuesOrNull!;
       expect(issues.map((issue) => (issue.pointer, issue.code)), [
@@ -207,3 +213,5 @@ void main() {
     expect('$listing', contains('Routes with no unit of work:\n  POST /export/{name} (work: none)'));
   });
 }
+
+String _payer(RequestParts parts) => 'payer';

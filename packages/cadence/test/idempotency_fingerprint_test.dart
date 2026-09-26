@@ -160,11 +160,40 @@ void main() {
     });
   });
 
-  test('idempotencyScopedKeyOf uses the subject of the identity and the name of the endpoint', () {
-    const identity = Identity(subject: 'usr_1', issuer: 'test', kind: CredentialKind.user);
-    expect(
-      idempotencyScopedKeyOf(identity, _refund, 'k1-0123456789abcdef'),
-      const IdempotencyScopedKey(subject: 'usr_1', endpoint: 'CreateRefund', key: 'k1-0123456789abcdef'),
+  group('idempotencyScopedKeyOf', () {
+    const parts = RequestParts(
+      headers: {
+        'x-client-id': ['cli_9'],
+      },
     );
+    const identity = Identity(subject: 'usr_1', issuer: 'test', kind: CredentialKind.user);
+
+    test('uses the subject of the identity and the name of the endpoint', () {
+      expect(
+        idempotencyScopedKeyOf(_refund, parts, 'k1-0123456789abcdef', identity: identity),
+        const IdempotencyScopedKey(subject: 'usr_1', endpoint: 'CreateRefund', key: 'k1-0123456789abcdef'),
+      );
+    });
+
+    test('is null with no identity, if the scope uses the caller', () {
+      expect(idempotencyScopedKeyOf(_refund, parts, 'k1-0123456789abcdef'), isNull);
+    });
+
+    test('IdempotencyScope.by gives the subject from the parts, also for an authenticated caller', () {
+      const byClient = Endpoint<Object?>(
+        name: 'CreateRefund',
+        method: HttpMethod.post,
+        path: '/orders/:orderId/refunds',
+        incoming: _incoming,
+        authentication: Authentication.none,
+        idempotency: Idempotency.required(scope: IdempotencyScope.by(_clientId, name: 'client_id')),
+        responses: {201: ResponseSpec.empty()},
+      );
+      expect(idempotencyScopedKeyOf(byClient, parts, 'k1-0123456789abcdef', identity: identity)?.subject, 'cli_9');
+      expect(idempotencyScopedKeyOf(byClient, parts, 'k1-0123456789abcdef')?.subject, 'cli_9');
+      expect(byClient.idempotency.toString(), contains('by client_id'));
+    });
   });
 }
+
+String _clientId(RequestParts parts) => parts.headers['x-client-id']?.first ?? '';

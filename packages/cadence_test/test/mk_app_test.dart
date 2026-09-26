@@ -17,6 +17,7 @@ final brokenRoute = Route.of(
     incoming: RequestContract(name: 'IncomingBroken', read: readProduct),
     authentication: Authentication.required,
     consumes: {'text/csv'},
+    idempotency: Idempotency.notApplicable(reason: 'a test'),
     responses: {},
   ),
   (deps) => ProductHandler(),

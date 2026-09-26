@@ -27,7 +27,7 @@ Endpoint<int> _endpoint(String name, Idempotency idempotency) => Endpoint<int>(
   method: HttpMethod.post,
   path: '/${name.toLowerCase()}',
   incoming: const RequestContract<int>(name: 'IncomingAmount', read: _readAmount, body: BodyRule.required),
-  authentication: Authentication.optional,
+  authentication: Authentication.required,
   idempotency: idempotency,
   responses: const {
     200: ResponseSpec.empty(),
@@ -102,7 +102,6 @@ void main() {
 
   App<String, String> app({
     Authenticator<String>? authenticator,
-    bool withStore = true,
     IdempotencyStore? override,
     CommitWhen? commitWhen,
   }) => App.build<String, String>(
@@ -118,7 +117,7 @@ void main() {
     work: work,
     commitWhen: commitWhen,
     authenticator: authenticator ?? MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
-    idempotency: override != null ? (_) => override : (withStore ? (_) => store : null),
+    idempotency: (_) => override ?? store,
     observability: Observability(logs: LogPolicy.json(write: (_) {})),
   ).valueOrNull!;
 
@@ -210,15 +209,6 @@ void main() {
       expect(await send(app(), path: '/plain', key: null), hasStatus(201));
       expect(store.log, isEmpty);
     });
-
-    test('with no store, or with an anonymous caller, the node skips the key and the trace tells why', () async {
-      final noStore = await send(app(withStore: false));
-      expect(noStore, hasStatus(201));
-      expect(noStore.trace, hasNote('idempotency.skipped', 'no_store'));
-      final anonymous = await send(app(authenticator: MkAuthenticator<String>.anonymous()));
-      expect(anonymous.trace, hasNote('idempotency.skipped', 'anonymous'));
-      expect(store.log, isEmpty);
-    });
   });
 
   group('settle', () {
@@ -247,7 +237,7 @@ void main() {
     });
 
     test('if the completion fails, the response is 500, the work rolls back, and the key is released', () async {
-      final res = await send(app(withStore: false, override: _FailingComplete(store)));
+      final res = await send(app(override: _FailingComplete(store)));
       expect(res, hasStatus(500));
       expect(work.log, ['begin#1', 'rollback#1']);
       expect(store.log, ['claim $_key fresh', 'release $_key']);
