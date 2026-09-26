@@ -89,6 +89,28 @@ void main() {
         ]),
       );
     });
+
+    test('keeps the idempotency contract with an optional key', () async {
+      await expectIdempotent(
+        app,
+        createProduct,
+        request: MkRequest.post('/products', data: aBody()),
+        mutated: MkRequest.post('/products', data: aBody({'name': 'Sitting desk'})),
+        failing: MkRequest.post('/products', data: aBody({'sku': 'LAMP-01'})),
+      );
+    });
+
+    test('with a key, a retry replays the 201; with no key, a retry is 409 SkuTaken', () async {
+      const key = '4f9c2a3e-6b1d-4f0e-9d0a-2f5a7c1e8b11';
+      final first = await app.send(MkRequest.post('/products', data: aBody()).idempotencyKey(key));
+      final retry = await app.send(MkRequest.post('/products', data: aBody()).idempotencyKey(key));
+      expect(retry, allOf(hasStatus(201), hasHeader('idempotent-replayed', ['true'])));
+      expect(retry, hasHeader('location', first.headers.values('location')));
+      expect((await store.findById(const ProductId('prd_3'))).valueOrNull, isNull, reason: 'the handler ran once');
+      final noKey = await create(aBody());
+      expect(noKey, hasStatus(409));
+      expect(noKey.issues, hasOnlyIssues([hasIssue(code: 'shop.sku_taken', pointer: '/body/sku')]));
+    });
   });
 
   test('the handler gives the store the fields of the body, with the price in minor units', () async {

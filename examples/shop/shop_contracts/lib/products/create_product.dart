@@ -134,16 +134,28 @@ final class SkuTaken extends DomainIssue {
   Map<String, Object?> get params => {'sku': sku};
 }
 
+/// The scope of the idempotency keys of an endpoint with no authentication: one scope for all callers.
+///
+/// An anonymous caller has no subject, so the keys of all callers are in the subject `anonymous`. A key is a random
+/// UUID, so two callers do not use the same key. A later change adds the authentication, and the default scope by subject.
+const anonymousKeys = IdempotencyScope.by(_anonymous, name: 'anonymous');
+
+String _anonymous(RequestParts parts) => 'anonymous';
+
 /// `POST /products`: makes a product.
 ///
 /// A `201` has the new product, its URI in `Location`, and its `ETag`. If the SKU is not free, the response is
-/// `409` with `SkuTaken`. The endpoint has no authentication and no idempotency key. A later change adds them.
+/// `409` with `SkuTaken`.
+///
+/// The `Idempotency-Key` header is optional. With a key, a retry gets the same `201` with `Idempotent-Replayed: true`,
+/// and the handler does not run again. With no key, a retry is a new request, so it gets `409` with `SkuTaken`.
+/// The endpoint has no authentication, so all callers share one scope of keys. A later change adds the authentication.
 const createProduct = Endpoint<IncomingCreateProduct>.post(
   '/products',
   name: 'CreateProduct',
   incoming: IncomingCreateProduct.contract,
   authentication: Authentication.none,
-  idempotency: Idempotency.notApplicable(reason: 'the example has no idempotency store until a later change'),
+  idempotency: Idempotency.optional(scope: anonymousKeys),
   description: 'Make a product.',
   responses: {
     201: ResponseSpec.of(OutgoingProduct.contract, headers: {'location', 'etag'}),

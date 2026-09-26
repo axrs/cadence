@@ -84,6 +84,25 @@ void main() {
     expect(await get(app, '/products/$id'), hasStatus(200));
   });
 
+  test('the idempotency keys are in the database: a retry replays, and a concurrent request gets 409', () async {
+    final app = await localApp();
+    MkRequest create(String key) => MkRequest.post('/products', data: _desk).idempotencyKey(key);
+    const key = '4f9c2a3e-6b1d-4f0e-9d0a-2f5a7c1e8b11';
+    final first = await send(app, create(key));
+    expect(first, hasStatus(201));
+    final retry = await send(app, create(key));
+    expect(retry, allOf(hasStatus(201), hasHeader('idempotent-replayed', ['true'])));
+    expect(retry.trace, haltedAt(Node.checkIdempotency));
+
+    const other = '0b6f2d7e-3c4a-4e1b-8f9d-5a6b7c8d9e0f';
+    final both = await Future.wait([
+      send(app, MkRequest.post('/products', data: {..._desk, 'sku': 'DESK-02'}).idempotencyKey(other)),
+      send(app, MkRequest.post('/products', data: {..._desk, 'sku': 'DESK-02'}).idempotencyKey(other)),
+    ]);
+    expect([for (final res in both) res.status]..sort(), [201, 409]);
+    expect(both.firstWhere((res) => res.status == 409), hasIssue(code: 'cadence.idempotency_in_progress'));
+  });
+
   test('if the handler fails after a write, the engine rolls back, and no change stays', () async {
     final root = (await localRoot()).valueOrNull!;
     final app = App.build<ShopRoot, ShopDeps>(
@@ -91,6 +110,7 @@ void main() {
       root: root,
       work: shopWork,
       unbound: ShopDeps.unbound,
+      idempotency: (deps) => deps.idempotency,
       authenticator: const NoAuthenticator<ShopDeps>(),
       observability: Observability(logs: LogPolicy.json(write: (_) {})),
     ).valueOrNull!;

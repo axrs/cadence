@@ -8,7 +8,7 @@ Status: the service has five endpoints, with a database in memory and no authent
 |---|---|---|
 | `GetProduct` | `GET /products/:productId` | A `ResourceHandler`, `404` / `410`, `ETag` and `304` |
 | `SearchProducts` | `GET /products?q=…` | The parsing of the query string, and rules that use two parameters |
-| `CreateProduct` | `POST /products` | A JSON body, `201` with `Location`, and a domain issue (`409`) |
+| `CreateProduct` | `POST /products` | A JSON body, `201` with `Location`, a domain issue (`409`), and an optional `Idempotency-Key` |
 | `UpdateProduct` | `PUT /products/:productId` | A required `If-Match`: `428` and `412` |
 | `DeleteProduct` | `DELETE /products/:productId` | A required `If-Match`, and `204` |
 
@@ -45,11 +45,11 @@ dart run bin/server.dart
 At startup the server prints its routes, the anonymous routes and how it finds the client IP. Then it listens:
 
 ```text
-METHOD  PATH                   ENDPOINT       AUTH  SCOPES  IDEMPOTENCY
-GET     /products/{productId}  GetProduct     none  -       -
-POST    /products              CreateProduct  none  -       not applicable: the example has no idempotency store until a later change
-PUT     /products/{productId}  UpdateProduct  none  -       -
-DELETE  /products/{productId}  DeleteProduct  none  -       -
+METHOD  PATH                   ENDPOINT        AUTH  SCOPES  IDEMPOTENCY
+GET     /products/{productId}  GetProduct      none  -       -
+POST    /products              CreateProduct   none  -       optional
+PUT     /products/{productId}  UpdateProduct   none  -       -
+DELETE  /products/{productId}  DeleteProduct   none  -       -
 GET     /products              SearchProducts  none  -       -
 
 Anonymous routes:
@@ -250,6 +250,53 @@ curl -i -X POST localhost:8080/products   -H 'Content-Type: application/json'   
 | `/body/colour` | `cadence.unknown_field` | Unknown field |
 
 No body gives `400` with `cadence.required` at `/body`. A body that is not JSON, for example `Content-Type: text/plain`, gives `415`.
+
+### Retry with an idempotency key
+
+A client that gets no response does not know if the product was made. If it sends the request again, it can make the product two times, or get a `409`. An `Idempotency-Key` header makes a retry safe. Use a new random UUID for each new product, and the same key for each retry of it:
+
+```sh
+curl -i -X POST localhost:8080/products   -H 'Content-Type: application/json'   -H 'Idempotency-Key: 4f9c2a3e-6b1d-4f0e-9d0a-2f5a7c1e8b11'   -d '{"sku":"DESK-02","name":"Sitting desk","price":{"amount":"199.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c"}'
+```
+
+The first request makes the product. Send the same command again, and the engine replays the stored `201`, with `idempotent-replayed: true`. The handler does not run again, so the store has one product:
+
+```http
+HTTP/1.1 201 Created
+content-type: application/json
+location: /products/prd_3
+etag: "prd_3.1"
+idempotent-replayed: true
+x-request-id: req_cd72047fd23fbe5c85c538fa
+
+{"id":"prd_3","sku":"DESK-02","name":"Sitting desk","description":null,"price":{"amount":"199.00","currency":"EUR"},"images":null,"updatedAt":"2026-12-07T13:45:41.087154Z"}
+```
+
+The same key with a different body, for example `"amount":"149.00"`, is a mistake of the client. It gives `422`:
+
+```http
+HTTP/1.1 422 Status 422
+content-type: application/problem+json
+
+{"type":"about:blank","title":"The request cannot be processed","status":422,"requestId":"req_8dfbedcb785bee5d542fd7c1","issues":[{"code":"cadence.idempotency_key_reused","source":"header","pointer":"/header/idempotency-key","message":"The idempotency key was used for a different request"}]}
+```
+
+The key is optional. The same body with no key is a new request, and the SKU is now taken:
+
+```http
+HTTP/1.1 409 Conflict
+content-type: application/problem+json
+
+{"type":"about:blank","title":"The request conflicts with the current state","status":409,"requestId":"req_c97a7d17357ba83a38af4610","issues":[{"code":"shop.sku_taken","source":"body","pointer":"/body/sku","message":"An other product has the SKU DESK-02","params":{"sku":"DESK-02"}}]}
+```
+
+Things to notice:
+
+- **The engine does the work.** `CreateProduct` declares `Idempotency.optional(scope: anonymousKeys)`, and the handler has no code for keys. The engine fingerprints the request, claims the key, and stores the `201` in the same transaction as the product.
+- **A failure frees the key.** A `4xx` or `5xx` rolls back the transaction, and the claim goes with it. The client can try again with the same key.
+- **A concurrent retry gets `409`.** While the first request runs, the same key gives `409` with `cadence.idempotency_in_progress` and `Retry-After: 1`.
+- **A short key is a `400`.** A key must have 16 to 255 characters, for example a UUID. `Idempotency-Key: abc` gives `cadence.too_small` at `/header/idempotency-key`.
+- **All callers share one scope.** The endpoint has no authentication, so the keys are not kept apart for each caller. When the endpoint gets authentication, each caller gets its own keys.
 
 ### Change a product
 
@@ -473,7 +520,7 @@ cd ../shop_service && dart test
 | `shop_contracts/test/get_product_test.dart` | The contracts on their own: round trips, rules and the endpoint |
 | `shop_service/test/products_test.dart` | `Money`, and the row rules of `MemoryProductStore` |
 | `shop_contracts/test/create_product_test.dart` | The CreateProduct contract: round trip, defaults, `SkuTaken` and the endpoint |
-| `shop_service/test/create_product_test.dart` | CreateProduct through `MkApp`: `201`, `409`, every `400` issue, and what the handler gives the store |
+| `shop_service/test/create_product_test.dart` | CreateProduct through `MkApp`: `201`, `409`, every `400` issue, `expectIdempotent`, and what the handler gives the store |
 | `shop_contracts/test/update_product_test.dart` | The UpdateProduct contract, and its required `If-Match` |
 | `shop_service/test/update_product_test.dart` | UpdateProduct through `MkApp`: `200`, `428`, `412` from the engine and from the store, `404`, `410` and `400` |
 | `shop_contracts/test/delete_product_test.dart` | The DeleteProduct contract, and its required `If-Match` |
@@ -484,7 +531,7 @@ cd ../shop_service && dart test
 | `shop_service/test/get_product_handler_test.dart` | The endpoint with a `MemoryProductStore` and a `FakeUnitOfWork` |
 | `shop_service/test/memory_database_test.dart` | Transactions: commit, rollback, a snapshot at `begin`, a concurrent update, two SKUs, and a closed work |
 | `shop_service/test/memory_idempotency_store_test.dart` | The idempotency conformance suite, and the keys in transactions: locks, a replay after the commit, a rollback and a concurrent claim |
-| `shop_service/test/build_shop_app_test.dart` | The app of `localRoot`: the routes, the seed, a commit, and a rollback after a write |
+| `shop_service/test/build_shop_app_test.dart` | The app of `localRoot`: the routes, the seed, a commit, a replay and a concurrent key, and a rollback after a write |
 | `shop_service/test/server_test.dart` | Starts `bin/server.dart` and sends real HTTP requests |
 | `shop_service/test/contracts_test.dart` | Compares the public contracts with `test/contracts/v1.snapshot.json` |
 
