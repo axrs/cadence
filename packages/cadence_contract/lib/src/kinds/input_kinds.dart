@@ -108,6 +108,9 @@ final class Format {
   /// Bytes in a base64url text.
   static const base64url = Format._('base64url');
 
+  /// An API version: a number such as `2`, or a date such as `2026-12-01`.
+  static const apiVersion = Format._('api_version');
+
   /// The name of the format.
   final String name;
 

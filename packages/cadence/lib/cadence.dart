@@ -48,6 +48,7 @@ export 'src/telemetry/redaction.dart';
 export 'src/telemetry/request_summary.dart';
 export 'src/trace/decision_trace.dart';
 export 'src/trace/node.dart';
+export 'src/version/version_policy.dart';
 export 'src/work/settlement.dart';
 export 'src/work/unit_of_work.dart';
 export 'src/work/work_options.dart';

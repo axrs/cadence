@@ -109,47 +109,48 @@ final class Issues extends Iterable<Issue> {
 
   /// The position of the node of the decision diagram that gives [kind]. A lower node is earlier.
   ///
-  /// The order is `503`, `501` and `405`, `401`, `403` for the identity and the scopes, `413`, `415`, `400`, `428`, `403` and `404`
+  /// The order is `503`, `501` and `405`, the version kinds (`400` and `410`), `401`, `403` for the identity and the scopes, `413`, `415`, `400`, `428`, `403` and `404`
   /// for the tenant, `402`, `406`, the idempotency kinds, `410`, `412`, `409`, and then `502` and `504`.
   static int _node(IssueKind kind) => switch (kind) {
     Unavailable() => 0,
     NotImplemented() || MethodNotAllowed() => 1,
-    AuthenticationRequired() || AuthenticationInvalid() => 2,
-    IdentityUnresolvable() || InsufficientScope() => 3,
-    PayloadTooLarge() => 4,
-    UnsupportedMediaType() => 5,
-    Malformed() => 6,
-    _ when _isValidation(kind) => 6,
-    PreconditionRequired() => 7,
-    Forbidden() || NotFound() => 8,
-    PaymentRequired() => 9,
-    NotAcceptable() => 10,
-    IdempotencyInProgress() || IdempotencyKeyReused() => 11,
-    Gone() => 13,
-    PreconditionFailed() => 14,
-    Conflict() => 15,
-    UpstreamFailed() || UpstreamTimedOut() || DeadlineExceeded() => 17,
+    VersionRequired() || UnsupportedVersion() || VersionConflict() || VersionRetired() => 2,
+    AuthenticationRequired() || AuthenticationInvalid() => 3,
+    IdentityUnresolvable() || InsufficientScope() => 4,
+    PayloadTooLarge() => 5,
+    UnsupportedMediaType() => 6,
+    Malformed() => 7,
+    _ when _isValidation(kind) => 7,
+    PreconditionRequired() => 8,
+    Forbidden() || NotFound() => 9,
+    PaymentRequired() => 10,
+    NotAcceptable() => 11,
+    IdempotencyInProgress() || IdempotencyKeyReused() => 12,
+    Gone() => 14,
+    PreconditionFailed() => 15,
+    Conflict() => 16,
+    UpstreamFailed() || UpstreamTimedOut() || DeadlineExceeded() => 18,
     DomainIssue(:final status) => _nodeOfStatus(status),
-    _ => 18,
+    _ => 19,
   };
 
   /// The position for a kind of an app, from its [status].
   static int _nodeOfStatus(int status) => switch (status) {
     503 => 0,
     501 || 405 => 1,
-    401 => 2,
-    413 => 4,
-    415 => 5,
-    400 || 422 => 6,
-    428 => 7,
-    403 || 404 => 8,
-    402 => 9,
-    406 => 10,
-    410 => 13,
-    412 => 14,
-    409 => 15,
-    502 || 504 => 17,
-    _ => 16,
+    401 => 3,
+    413 => 5,
+    415 => 6,
+    400 || 422 => 7,
+    428 => 8,
+    403 || 404 => 9,
+    402 => 10,
+    406 => 11,
+    410 => 14,
+    412 => 15,
+    409 => 16,
+    502 || 504 => 18,
+    _ => 17,
   };
 
   static bool _isValidation(IssueKind kind) => switch (kind) {

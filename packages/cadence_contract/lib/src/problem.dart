@@ -99,5 +99,8 @@ abstract final class Problem {
     AllowedValues(:final values) => {'allowedValues': values},
     Because(:final reason) => {'because': reason},
     RetryAfter(:final after) => {'retryAfter': after.inSeconds},
+    AvailableIn(:final versions) => {
+      'availableIn': [for (final version in versions) '$version'],
+    },
   };
 }

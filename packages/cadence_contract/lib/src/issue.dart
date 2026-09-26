@@ -1,6 +1,7 @@
 /// An issue: one problem, with its kind, its source, its path and the help for the caller.
 library;
 
+import 'api_version.dart';
 import 'issue_kind.dart';
 import 'issue_path.dart';
 import 'issues.dart';
@@ -108,6 +109,18 @@ final class Because extends Hint {
 
   @override
   String toString() => 'Because($reason)';
+}
+
+/// The resource is not in the requested API version, but it is in the [versions].
+final class AvailableIn extends Hint {
+  /// Makes a hint with [versions].
+  const AvailableIn(this.versions);
+
+  /// The API versions that have the resource.
+  final List<ApiVersion> versions;
+
+  @override
+  String toString() => 'AvailableIn(${versions.join(', ')})';
 }
 
 /// The time to wait before the caller tries again.

@@ -1,0 +1,115 @@
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
+
+const v1 = ApiVersion.major(1);
+const v2 = ApiVersion.major(2);
+const december = ApiVersion.dated(Date(2026, 12, 1));
+
+void main() {
+  group('ApiVersion', () {
+    test('parse reads a major version or a dated version with its scheme', () {
+      expect(ApiVersion.parse('2', VersionScheme.major).valueOrNull, v2);
+      expect(ApiVersion.parse('2026-12-01', VersionScheme.dated).valueOrNull, december);
+    });
+
+    test('parse gives InvalidFormat with the received text for a text that is not a version', () {
+      for (final (raw, scheme) in [
+        ('v2', VersionScheme.major),
+        ('02', VersionScheme.major),
+        ('0', VersionScheme.major),
+        ('', VersionScheme.major),
+        ('2', VersionScheme.dated),
+        ('2026-02-30', VersionScheme.dated),
+      ]) {
+        final issue = ApiVersion.parse(raw, scheme).issuesOrNull!.single;
+        expect(issue.kind, const InvalidFormat(Format.apiVersion), reason: raw);
+        expect(issue.received, isA<Recorded>().having((r) => r.value, 'value', raw));
+      }
+    });
+
+    test('versions compare by number or by date, and a major version comes before a dated version', () {
+      expect([v2, december, v1]..sort(), [v1, v2, december]);
+      expect((v2 >= v1, v1 < v2, v1 >= v1), (true, true, true));
+      expect(const ApiVersion.dated(Date(2027, 1, 1)).compareTo(december), 1);
+    });
+
+    test('equal versions are equal, and the text is the number or the date', () {
+      expect(const ApiVersion.major(1), v1);
+      expect(<ApiVersion>{v1, ApiVersion.parse('1', VersionScheme.major).valueOrNull!}, hasLength(1));
+      expect(('$v2', '$december'), ('2', '2026-12-01'));
+      expect((v2.scheme, december.scheme), (VersionScheme.major, VersionScheme.dated));
+    });
+  });
+
+  group('the version kinds', () {
+    final retired = VersionRetired(v1, DateTime.utc(2027, 6, 30));
+
+    test('have their codes, their statuses and their params', () {
+      final kinds = <IssueKind>[
+        const VersionRequired(['path /v{version}', 'header api-version']),
+        const UnsupportedVersion(ApiVersion.major(9), [v1, v2]),
+        const VersionConflict({'path': '2', 'header api-version': '1'}),
+        retired,
+      ];
+      expect(
+        [for (final kind in kinds) (kind.code, kind.status)],
+        [
+          ('cadence.version_required', 400),
+          ('cadence.unsupported_version', 400),
+          ('cadence.version_conflict', 400),
+          ('cadence.version_retired', 410),
+        ],
+      );
+      expect(
+        [for (final kind in kinds) kind.params],
+        [
+          {
+            'sources': ['path /v{version}', 'header api-version'],
+          },
+          {
+            'requested': '9',
+            'supported': ['1', '2'],
+          },
+          {
+            'values': {'path': '2', 'header api-version': '1'},
+          },
+          {'version': '1', 'sunset': '2027-06-30T00:00:00.000Z'},
+        ],
+      );
+      expect(kinds.map((kind) => kind.defaultSource).toSet(), {IssueSource.header});
+    });
+
+    test('have English messages', () {
+      const english = EnglishIssueMessages();
+      expect(english.message(Issue(const VersionRequired(['header api-version']))), contains('header api-version'));
+      expect(
+        english.message(Issue(const UnsupportedVersion(ApiVersion.major(9), [v1, v2]))),
+        'The API version 9 is not supported. Use 1, 2',
+      );
+      expect(
+        english.message(Issue(const VersionConflict({'path': '2', 'header api-version': '1'}))),
+        'The API versions in path and header api-version do not agree',
+      );
+      expect(english.message(Issue(retired)), 'The API version 1 was retired on 2027-06-30');
+      expect(english.message(Issue(const InvalidFormat(Format.apiVersion))), 'Must be an API version');
+    });
+
+    test('come after 405 and before 401 in the precedence', () {
+      expect(Issues.of(Issue(const AuthenticationRequired()), [Issue(retired)]).status, 410);
+      expect(
+        Issues.of(Issue(retired), [
+          Issue(const MethodNotAllowed('POST', ['GET'])),
+        ]).status,
+        405,
+      );
+      expect(Issues.of(Issue(const Required()), [Issue(const VersionConflict({}))]).status, 400);
+    });
+  });
+
+  test('the hint AvailableIn gives the versions in the problem', () {
+    final data = Problem.issueToData(Issue(const NotFound('product'), hint: const AvailableIn([v2])));
+    expect(data['hint'], {
+      'availableIn': ['2'],
+    });
+  });
+}

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add VersionPolicy and version sources
 - feature: add effect matchers, MkApp.relay and event snapshots
 - feature: order relay deliveries and dead-letter failures
 - feature: add OutboxRelay with leases and runOnce

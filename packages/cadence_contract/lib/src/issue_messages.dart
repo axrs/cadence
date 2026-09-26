@@ -69,6 +69,12 @@ base class EnglishIssueMessages implements IssueMessages {
     UpstreamTimedOut(:final service) => 'The upstream service $service did not respond in time',
     DeadlineExceeded() => 'The request took too long',
     Unavailable() => 'The service is unavailable',
+    VersionRequired(:final sources) => 'An API version is required. Give it in ${sources.join(' or ')}',
+    UnsupportedVersion(:final requested, :final supported) =>
+      'The API version $requested is not supported. Use ${supported.join(', ')}',
+    VersionConflict(:final values) => 'The API versions in ${values.keys.join(' and ')} do not agree',
+    VersionRetired(:final version, :final sunset) =>
+      'The API version $version was retired on ${sunset.toUtc().toIso8601String().substring(0, 10)}',
     Unexpected() ||
     ContractViolation() ||
     WorkClosed() ||
@@ -145,6 +151,7 @@ base class EnglishIssueMessages implements IssueMessages {
       Format.date => 'a date in the form YYYY-MM-DD',
       Format.decimal => 'a decimal number',
       Format.base64url => 'base64url text',
+      Format.apiVersion => 'an API version',
       _ => 'a ${format.name}',
     };
   }
