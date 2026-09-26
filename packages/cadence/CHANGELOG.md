@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add ResponseSpec.byVersion
 - feature: route by Endpoint.versions
 - feature: resolve the request version with 400 and 410
 - feature: add VersionPolicy and version sources

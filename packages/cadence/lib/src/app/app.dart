@@ -1446,7 +1446,11 @@ final class App<R, D> {
       case Respond():
         trace.visit(replied, Answer.pass);
     }
+    if (_versionMismatch(endpoint, reply, ctx.version) case final issues?) {
+      return halt(Node.toContent, Answer.fail, issues);
+    }
     final encoded = _encoder.encode(reply, accept: accept, requestId: request.meta.requestId);
+
     var response = encoded.response;
     // A success of an other method, for example `PUT`, can change the resource. Then the validators of the loaded
     // resource are old. Thus only `GET` and `HEAD` get them. A handler that changes the resource sets the new ones.
@@ -1468,6 +1472,26 @@ final class App<R, D> {
       response,
       trace.finish(status: response.status, terminalNode: encoded.issues == null ? terminal : Node.toContent),
     );
+  }
+
+  /// Checks the contract of the payload of [reply] with `ResponseSpec.byVersion`.
+  ///
+  /// If the response of the status is by version, the payload must have the contract of the [version]. Otherwise
+  /// gives a `ContractViolation` with the name of the expected contract. For a different response, gives `null`.
+  static Issues? _versionMismatch(Endpoint<Object?> endpoint, Reply reply, ApiVersion version) {
+    if (reply case Respond(:final status, payload: Contracted(:final contract))) {
+      final spec = endpoint.responses[status];
+      if (spec == null || !spec.isByVersion) return null;
+      final expected = spec.contractFor(version);
+      if (expected?.name == contract.name) return null;
+      return Issues.single(
+        ContractViolation(expected?.name ?? 'none in the version $version', direction: Direction.outgoing),
+        hint: Because(
+          'the response $status of ${endpoint.name} in the version $version has the contract ${contract.name}',
+        ),
+      );
+    }
+    return null;
   }
 
   /// Adds the issues of the idempotency declaration of [endpoint] to [startup].

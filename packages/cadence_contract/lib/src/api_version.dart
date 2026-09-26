@@ -55,6 +55,25 @@ sealed class ApiVersion implements Comparable<ApiVersion> {
   /// Whether this version is earlier than [other].
   bool operator <(ApiVersion other) => compareTo(other) < 0;
 
+  /// Calls the choice of the latest key on or before this version, and gives its result.
+  ///
+  /// If no key is on or before this version, calls the choice of the earliest key. Thus a version `3` with the keys
+  /// `1` and `2` gets the choice of `2`.
+  ///
+  /// ```dart
+  /// Reply.ok(ctx.version.select({
+  ///   ApiVersion.major(1): () => OutgoingProductV1.contract.of(toV1(product)),
+  ///   ApiVersion.major(2): () => OutgoingProduct.contract.of(toV2(product)),
+  /// }));
+  /// ```
+  ///
+  /// Warning: Do not give an empty map. If [choices] is empty, this method throws a `StateError`.
+  T select<T>(Map<ApiVersion, T Function()> choices) {
+    final keys = choices.keys.toList()..sort();
+    final key = keys.lastWhere((key) => !(this < key), orElse: () => keys.first);
+    return choices[key]!();
+  }
+
   /// Compares the versions. A version of the scheme `major` comes before a version of the scheme `dated`.
   @override
   int compareTo(ApiVersion other) => switch ((this, other)) {

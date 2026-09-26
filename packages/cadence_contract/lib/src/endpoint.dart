@@ -19,18 +19,63 @@ final class ResponseSpec {
   ///
   /// The [name] names the variant in the generated client, for example `RefundPendingApproval`. If it is `null`,
   /// the name is the name of the endpoint and the status, for example `GetProduct200`.
-  const ResponseSpec.of(Contract<Object?> this.contract, {this.headers = const {}, this.name}) : issues = const {};
+  const ResponseSpec.of(Contract<Object?> this.contract, {this.headers = const {}, this.name})
+    : issues = const {},
+      versions = const [];
+
+  /// A response with a body that has a different contract in each API version.
+  ///
+  /// Each entry gives the first version of a contract. A version uses the contract of the latest entry on or before
+  /// it. The engine gives `500` with `ContractViolation` if the payload of the handler has a different contract.
+  ///
+  /// ```dart
+  /// 200: ResponseSpec.byVersion([
+  ///   (ApiVersion.major(1), OutgoingProductV1.contract),
+  ///   (ApiVersion.major(2), OutgoingProduct.contract),
+  /// ]),
+  /// ```
+  const ResponseSpec.byVersion(this.versions, {this.headers = const {}, this.name})
+    : contract = null,
+      issues = const {};
 
   /// A response with no body, for example `204` or `304`.
-  const ResponseSpec.empty({this.headers = const {}, this.name}) : contract = null, issues = const {};
+  const ResponseSpec.empty({this.headers = const {}, this.name})
+    : contract = null,
+      issues = const {},
+      versions = const [];
 
   /// A problem for [issues] that the handler returns with this status, and not with the status of their kinds.
   ///
   /// Use it only for `Reply.reject(issues, status: …)`. Declare all other issues in `Endpoint.issues`.
-  const ResponseSpec.problem({required this.issues}) : contract = null, headers = const {}, name = null;
+  const ResponseSpec.problem({required this.issues})
+    : contract = null,
+      headers = const {},
+      name = null,
+      versions = const [];
 
-  /// The contract of the body, or `null` for a response with no body or a problem.
+  /// The contract of the body, or `null` for a response with no body, a problem, or a response by version.
   final Contract<Object?>? contract;
+
+  /// The contract of each version for [ResponseSpec.byVersion], with the first version of each contract. For each
+  /// other response, this list is empty.
+  final List<(ApiVersion, Contract<Object?>)> versions;
+
+  /// Whether the response has a different contract in each version.
+  bool get isByVersion => versions.isNotEmpty;
+
+  /// The contract of the body in the [version], or `null` for a response with no body.
+  ///
+  /// For [ResponseSpec.byVersion], gives the contract of the latest entry on or before the [version]. If no entry is
+  /// on or before the [version], gives `null`.
+  Contract<Object?>? contractFor(ApiVersion version) {
+    if (!isByVersion) return contract;
+    (ApiVersion, Contract<Object?>)? found;
+    for (final entry in versions) {
+      if (version < entry.$1) continue;
+      if (found == null || found.$1 < entry.$1) found = entry;
+    }
+    return found?.$2;
+  }
 
   /// The names of the headers of the response, in lower case.
   final Set<String> headers;
@@ -47,6 +92,8 @@ final class ResponseSpec {
   @override
   String toString() => switch ((contract, isProblem)) {
     (final contract?, _) => 'ResponseSpec.of(${contract.name})',
+    _ when isByVersion =>
+      'ResponseSpec.byVersion(${versions.map((entry) => '${entry.$1}: ${entry.$2.name}').join(', ')})',
     (null, true) => 'ResponseSpec.problem(${issues.map((info) => info.code).join(', ')})',
     (null, false) => 'ResponseSpec.empty()',
   };

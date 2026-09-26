@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add ResponseSpec.byVersion
 - feature: route by Endpoint.versions
 - feature: add VersionPolicy and version sources
 - feature: add idempotency startup checks

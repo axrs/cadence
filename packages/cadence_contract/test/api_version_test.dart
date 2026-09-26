@@ -78,6 +78,42 @@ void main() {
     });
   });
 
+  test('select calls the choice of the latest key on or before the version', () {
+    final choices = {v2: () => 'two', v1: () => 'one'};
+    expect(v1.select(choices), 'one');
+    expect(v2.select(choices), 'two');
+    expect(const ApiVersion.major(5).select(choices), 'two');
+    expect(v1.select({v2: () => 'two'}), 'two');
+  });
+
+  group('ResponseSpec.byVersion', () {
+    const first = Contract<String>(name: 'First', schema: TextRule(), toData: _same);
+    const second = Contract<String>(name: 'Second', schema: TextRule(), toData: _same);
+    const spec = ResponseSpec.byVersion([(v2, first), (ApiVersion.major(4), second)]);
+
+    test('gives the contract of the latest entry on or before the version', () {
+      expect(spec.isByVersion, isTrue);
+      expect(spec.contract, isNull);
+      expect(
+        [
+          for (final major in [1, 2, 3, 4, 5]) spec.contractFor(ApiVersion.major(major))?.name,
+        ],
+        [null, 'First', 'First', 'Second', 'Second'],
+      );
+      expect(spec.isProblem, isFalse);
+    });
+
+    test('a response that is not by version gives its contract for each version', () {
+      expect(const ResponseSpec.of(first).contractFor(v1)?.name, 'First');
+      expect(const ResponseSpec.empty().contractFor(v1), isNull);
+      expect(const ResponseSpec.of(first).isByVersion, isFalse);
+    });
+
+    test('has a text', () {
+      expect('$spec', 'ResponseSpec.byVersion(2: First, 4: Second)');
+    });
+  });
+
   group('the version kinds', () {
     final retired = VersionRetired(v1, DateTime.utc(2027, 6, 30));
 
@@ -152,3 +188,5 @@ void main() {
 }
 
 Checked<String> _readNothing(RequestReader r) => r.build(() => '');
+
+Object? _same(String value) => value;
