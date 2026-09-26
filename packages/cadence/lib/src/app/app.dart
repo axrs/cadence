@@ -323,6 +323,9 @@ final class App<R, D> {
   /// Gives the outbox store from the dependencies of a request, or `null` if the app has no store.
   final OutboxStore Function(D dependencies)? _outbox;
 
+  /// Gives the outbox store from the dependencies of a work, or `null` if the app has no outbox.
+  OutboxStore Function(D dependencies)? get outbox => _outbox;
+
   /// The security settings.
   final SecurityPolicy security;
 

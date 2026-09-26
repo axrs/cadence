@@ -16,6 +16,7 @@ export 'src/codec/form_codec.dart';
 export 'src/codec/json_codec.dart';
 export 'src/effect/effect_registry.dart';
 export 'src/effect/effects.dart';
+export 'src/effect/outbox_relay.dart';
 export 'src/effect/outbox_store.dart';
 export 'src/handler/api_handler.dart';
 export 'src/handler/lookup.dart';

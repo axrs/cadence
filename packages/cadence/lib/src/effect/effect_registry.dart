@@ -63,8 +63,10 @@ final class EffectRoute<D> {
     this._handle, {
     this.eager = false,
     Checked<Object?> Function(Object effect)? encode,
+    Checked<Object> Function(Object? data)? decode,
     String? Function(Object effect)? orderingKey,
   }) : _encode = encode,
+       _decode = decode,
        _orderingKey = orderingKey;
 
   /// Registers the effects of the type [E] for delivery after the commit, with [handle].
@@ -103,6 +105,12 @@ final class EffectRoute<D> {
     (effect, ctx, dependencies) => handle(effect as E, ctx, dependencies),
     eager: eager,
     encode: (effect) => contract.encode(effect as E),
+    decode: (data) => switch (contract.parse(data)) {
+      Pass(:final value) => Pass(value),
+      Fail(:final issues) => Fail(
+        Issues.of(Issue(ContractViolation(contract.name, direction: Direction.row), causes: issues)),
+      ),
+    },
     orderingKey: orderingKey == null ? null : (effect) => orderingKey(effect as E),
   );
 
@@ -118,6 +126,7 @@ final class EffectRoute<D> {
   final bool Function(Object effect) _accepts;
   final EffectHandler<Object, D> _handle;
   final Checked<Object?> Function(Object effect)? _encode;
+  final Checked<Object> Function(Object? data)? _decode;
   final String? Function(Object effect)? _orderingKey;
 
   /// Whether this route is for [effect].
@@ -128,6 +137,14 @@ final class EffectRoute<D> {
   /// If the Data does not parse, gives `Fail` with `ContractViolation`. A route that is not an outbox route gives
   /// `Pass` with `null`. Give only an effect that this route [accepts].
   Checked<Object?> encode(Object effect) => _encode?.call(effect) ?? const Pass(null);
+
+  /// Gives the effect from its [data], with the contract of an outbox route. The relay uses it.
+  ///
+  /// If the [data] does not parse, gives `Fail` with `ContractViolation`. A route that is not an outbox route gives
+  /// `Fail` with `Unexpected`.
+  Checked<Object> decode(Object? data) =>
+      _decode?.call(data) ??
+      Fail(Issues.single(Unexpected(StateError('The effect route $name is not an outbox route. It has no contract.'))));
 
   /// Gives the key of the sequence of [effect], or `null` if the route has no key.
   String? orderingKeyOf(Object effect) => _orderingKey?.call(effect);
@@ -154,6 +171,14 @@ final class EffectRegistry<D> {
   EffectRoute<D>? routeFor(Object effect) {
     for (final route in routes) {
       if (route.accepts(effect)) return route;
+    }
+    return null;
+  }
+
+  /// Gives the first route with the [name], or `null` if no route has the name.
+  EffectRoute<D>? routeNamed(String name) {
+    for (final route in routes) {
+      if (route.name == name) return route;
     }
     return null;
   }
