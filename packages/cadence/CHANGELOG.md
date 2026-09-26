@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: claim, replay and reject reused keys
 - feature: fingerprint parsed requests and scope keys
 - feature: add IdempotencyStore and FakeIdempotencyStore
 - feature: parse and validate Idempotency-Key

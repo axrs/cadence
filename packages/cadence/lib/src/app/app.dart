@@ -24,7 +24,9 @@ import '../http/http_date.dart';
 import '../http/media_type.dart';
 import '../http/raw_request.dart';
 import '../http/raw_response.dart';
+import '../idempotency/idempotency_fingerprint.dart';
 import '../idempotency/idempotency_key.dart';
+import '../idempotency/idempotency_store.dart';
 import '../interceptor/interceptor.dart';
 import '../reply/reply.dart';
 import '../reply/reply_encoder.dart';
@@ -60,6 +62,7 @@ final class App<R, D> {
     this.codecs,
     this.system,
     this.idempotencyPolicy,
+    this._idempotency,
     this.security,
     this.contracts,
     this.warnings,
@@ -98,6 +101,8 @@ final class App<R, D> {
   /// - [codecs]: the codecs of the app. The default is JSON only.
   /// - [system]: the limits and the checks of the SYSTEM phase.
   /// - [idempotencyPolicy]: the settings of the idempotency keys, for example if a key with no quotes is correct.
+  /// - [idempotency]: gives the idempotency store from the dependencies of a request. The engine calls it with the
+  ///   bound dependencies, so the store can use the transaction of the request.
   /// - [security]: the security settings. The default is `SecurityPolicy.strict()`. The build fails if a setting is
   ///   not safe for the environment, and gives a warning for `SecurityPolicy.relaxed()`.
   /// - [outgoing]: what the engine does when a payload does not agree with its outgoing contract. The default is
@@ -118,6 +123,7 @@ final class App<R, D> {
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
     IdempotencyPolicy idempotencyPolicy = const IdempotencyPolicy(),
+    IdempotencyStore Function(D dependencies)? idempotency,
     SecurityPolicy security = const SecurityPolicy.strict(),
     OutgoingPolicy outgoing = OutgoingPolicy.fail,
     IssueMessages messages = const EnglishIssueMessages(),
@@ -220,6 +226,7 @@ final class App<R, D> {
         registry,
         system,
         idempotencyPolicy,
+        idempotency,
         security,
         ContractPolicy(
           maxKeysPerObject: security.limits.keysPerObject,
@@ -277,6 +284,9 @@ final class App<R, D> {
 
   /// The settings of the idempotency keys.
   final IdempotencyPolicy idempotencyPolicy;
+
+  /// Gives the idempotency store from the dependencies of a request, or `null` if the app has no store.
+  final IdempotencyStore Function(D dependencies)? _idempotency;
 
   /// The security settings.
   final SecurityPolicy security;
@@ -989,14 +999,15 @@ final class App<R, D> {
       trace.visit(Node.isContentTypeAccepted, Answer.yes);
     }
 
-    final Object? incoming;
+    final _Content content;
     switch (await _fromContent(request, endpoint, parameters, limit)) {
       case Fail(:final issues):
         return halt(Node.fromContent, Answer.fail, issues);
       case Pass(:final value):
-        incoming = value;
+        content = value;
         trace.visit(Node.fromContent, Answer.pass);
     }
+    final incoming = content.incoming;
 
     if (endpoint.preconditions == Preconditions.none) {
       trace.visit(Node.isPreconditionRequired, Answer.skipped);
@@ -1044,6 +1055,24 @@ final class App<R, D> {
             ..note('accept.fallback', '${value.mediaType}')
             ..visit(Node.acceptMatches, Answer.no);
       }
+    }
+
+    switch (await _checkIdempotency(endpoint, content, identity, dependencies, trace)) {
+      case (final issues?, _):
+        final rejected = halt(Node.checkIdempotency, Answer.fail, issues);
+        if (issues.first.kind is! IdempotencyInProgress) return rejected;
+        // The first request still runs. The client can send the same request again soon.
+        return Handled(
+          RawResponse(
+            status: rejected.response.status,
+            headers: rejected.response.headers.set('Retry-After', 1),
+            body: rejected.response.body,
+          ),
+          rejected.trace,
+        );
+      case (_, final stored?):
+        return _replay(request, stored, accept, trace);
+      case _:
     }
 
     final Reply reply;
@@ -1127,6 +1156,76 @@ final class App<R, D> {
       response,
       trace.finish(status: response.status, terminalNode: encoded.issues == null ? terminal : Node.toContent),
     );
+  }
+
+  /// The `check_idempotency` node. Claims the idempotency key of the request in the store.
+  ///
+  /// The result has issues for a `409` or a `422`, a stored response for a replay, or neither if the request
+  /// continues. The node records its answer, except a `fail`. The caller records the `fail` with the issues.
+  Future<(Issues?, StoredResponse?)> _checkIdempotency(
+    Endpoint<Object?> endpoint,
+    _Content content,
+    Identity? identity,
+    D dependencies,
+    TraceRecorder trace,
+  ) async {
+    final key = content.key;
+    final store = _idempotency?.call(dependencies);
+    if (key == null || store == null || identity == null) {
+      // TODO: Remove the skip for an anonymous caller when the scope rule is in place.
+      if (key != null) trace.note('idempotency.skipped', store == null ? 'no_store' : 'anonymous');
+      trace.visit(Node.checkIdempotency, Answer.skipped);
+      return (null, null);
+    }
+    final fingerprint = idempotencyFingerprint(endpoint, content.parts);
+    final claim = await store.claim(
+      idempotencyScopedKeyOf(identity, endpoint, key),
+      fingerprint,
+      lease: idempotencyPolicy.lease,
+    );
+    final at = IssuePath.header / endpoint.idempotency.header;
+    switch (claim) {
+      case Fail(:final issues):
+        return (issues, null);
+      case Pass(value: Fresh()):
+        trace
+          ..note('idempotency', 'fresh')
+          ..visit(Node.checkIdempotency, Answer.pass);
+        return (null, null);
+      case Pass(value: Replay(:final response)):
+        trace
+          ..note('idempotency', 'replay')
+          ..visit(Node.checkIdempotency, Answer.yes);
+        return (null, response);
+      case Pass(value: InProgress()):
+        return (Issues.single(const IdempotencyInProgress(), at: at), null);
+      case Pass(value: KeyReused()):
+        return (Issues.single(const IdempotencyKeyReused(), at: at), null);
+    }
+  }
+
+  /// The response of a replay: the [stored] status, headers and Data, encoded for the `Accept` of the request.
+  ///
+  /// The response has `Idempotent-Replayed: true`. The handler does not run, so it records no effects.
+  Handled _replay(RawRequest request, StoredResponse stored, AcceptHeader accept, TraceRecorder trace) {
+    var headers = stored.headers.set('Idempotent-Replayed', 'true');
+    var body = EncodedBody.empty;
+    if (stored.data != null || stored.contract != null) {
+      final encoded = switch (codecs.negotiate(accept, strict: system.strictAccept)) {
+        Pass(value: final negotiation) => negotiation.codec.encode(stored.data),
+        Fail(:final issues) => Fail<EncodedBody>(issues),
+      };
+      switch (encoded) {
+        case Fail(:final issues):
+          trace.visit(Node.toContent, Answer.fail, issues: issues);
+          return _reject(request, trace, Node.toContent, issues, accept: accept);
+        case Pass(:final value):
+          body = value;
+          headers = headers.reset('content-type').add('vary', 'Accept');
+      }
+    }
+    final response = RawResponse(status: stored.status, headers: headers, body: body);
+    return Handled(response, trace.finish(status: response.status, terminalNode: Node.checkIdempotency));
   }
 
   /// The `is_authorized` node. Gives a `Fail` with the issues for `401` or `403`, or a `Pass` with the identity of
@@ -1316,7 +1415,7 @@ final class App<R, D> {
   /// 3. Decode the body with the codec of its `Content-Type`. A body that does not decode gives `400`.
   /// 4. Parse the path [parameters], the query, the headers, the cookies and the body with the contract.
   /// 5. If the endpoint uses idempotency keys, read the key. Its issues come back with the issues of the contract.
-  Future<Checked<Object?>> _fromContent(
+  Future<Checked<_Content>> _fromContent(
     RawRequest request,
     Endpoint<Object?> endpoint,
     Map<String, String> parameters,
@@ -1377,8 +1476,8 @@ final class App<R, D> {
     );
     return switch ((parsed, key)) {
       (Fail(issues: final first), Fail(issues: final second)) => Fail(first + second),
-      (_, Fail(:final issues)) => Fail(issues),
-      _ => parsed,
+      (Fail(:final issues), _) || (_, Fail(:final issues)) => Fail(issues),
+      (Pass(value: final incoming), Pass(value: final key)) => Pass((incoming: incoming, key: key, parts: parts)),
     };
   }
 
@@ -1484,3 +1583,7 @@ final class Handled {
     afterResponse: afterResponse,
   );
 }
+
+/// The result of the `from_content` node: the parsed request, its idempotency key, and the parts that the node
+/// read.
+typedef _Content = ({Object? incoming, String? key, RequestParts parts});
