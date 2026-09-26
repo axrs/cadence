@@ -5,6 +5,7 @@ export 'package:glados/glados.dart' show ExploreConfig, Generator, Glados, Glado
 
 export 'src/adapter_conformance.dart';
 export 'src/arbitrary.dart';
+export 'src/arbitrary_invalid.dart';
 export 'src/contract_diff.dart';
 export 'src/contract_snapshots.dart';
 export 'src/contract_tests.dart';

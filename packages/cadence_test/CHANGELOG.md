@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add tagged invalid inputs
 - feature: add arbitrary generators for composite rules
 - feature: add arbitrary generators for scalar rules
 - feature: add expectSecureDefaults
