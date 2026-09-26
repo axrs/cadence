@@ -393,6 +393,13 @@ A transaction reads the rows as they were at `begin`, and writes to its own copy
 
 The idempotency keys are in the same database, in their own table. `MemoryIdempotencyStore` writes a claim and the stored response in the transaction of the request, so a rollback also drops the claim. A claim locks its key until the commit or the rollback, the same as a row lock: an other request with the same key gets `409 IdempotencyInProgress`. The store passes the conformance suite of `cadence_test`.
 
+The transaction also follows the `WorkOptions` that the engine gives to `begin`:
+
+- **Read-only.** A `GET` or a `HEAD` route is read-only by default. Its stores refuse each write, the same as a database refuses an `INSERT` in a read-only transaction. A handler that writes by mistake gives `500`, so a test finds the mistake.
+- **Time limit.** The engine gives the time that is left until the deadline of the request, or a shorter `timeout` of the route. After that time, the stores refuse each call with `DeadlineExceeded`, and the commit fails. A slow request does not keep a transaction open after the client stopped waiting.
+
+Each request writes its options to the trace, for example `{"scope":"request","readOnly":true,"timeoutMs":29999}` for `GetProduct`.
+
 You cannot see a rollback with curl, because the shop handlers fail before they write. [`test/build_shop_app_test.dart`](shop_service/test/build_shop_app_test.dart) has a handler that writes and then fails, and shows that the product is not there after the `409`.
 
 ### Errors are problems
@@ -495,6 +502,7 @@ The other files:
 | [`lib/shop_deps.dart`](shop_service/lib/shop_deps.dart) | `ShopDeps`: what a handler gets for one request. `ShopDeps.bound` uses the transaction. `ShopDeps.fake` is for tests |
 | [`lib/local_root.dart`](shop_service/lib/local_root.dart) | The root for a local machine, with the seed data |
 | [`lib/memory_database.dart`](shop_service/lib/memory_database.dart) | `MemoryDatabase` and `MemoryTransaction`: the rows in memory, with a table for each store, a commit, a rollback and a check for a concurrent update |
+| [`lib/memory_guard.dart`](shop_service/lib/memory_guard.dart) | `MemoryGuard`: the check of a transaction before each call of a store, for `readOnly` and the time limit |
 | [`lib/memory_idempotency_store.dart`](shop_service/lib/memory_idempotency_store.dart) | `MemoryIdempotencyStore`: the idempotency keys in the transaction of the request, with a lock for each claimed key |
 | [`shop_contracts/lib/products/create_product.dart`](shop_contracts/lib/products/create_product.dart) | The endpoint `CreateProduct`, its incoming contract, and the domain kind `SkuTaken` |
 | [`lib/products/create_product_handler.dart`](shop_service/lib/products/create_product_handler.dart) | An `ActionHandler`: it changes the request into a `NewProduct`, calls `ProductStore.create`, and gives the `201` |
@@ -529,9 +537,9 @@ cd ../shop_service && dart test
 | `shop_service/test/search_products_test.dart` | SearchProducts through `MkApp`: text, price, currency, sort, limit, include, and the rules of the handler |
 | `shop_service/test/get_product_test.dart` | The endpoint through `MkApp`, with a scripted `MkProductStore`: `200`, `400`, `404`, `410`, `500` and `304` |
 | `shop_service/test/get_product_handler_test.dart` | The endpoint with a `MemoryProductStore` and a `FakeUnitOfWork` |
-| `shop_service/test/memory_database_test.dart` | Transactions: commit, rollback, a snapshot at `begin`, a concurrent update, two SKUs, and a closed work |
+| `shop_service/test/memory_database_test.dart` | Transactions: commit, rollback, a snapshot at `begin`, a concurrent update, two SKUs, a closed work, read-only and a time limit |
 | `shop_service/test/memory_idempotency_store_test.dart` | The idempotency conformance suite, and the keys in transactions: locks, a replay after the commit, a rollback and a concurrent claim |
-| `shop_service/test/build_shop_app_test.dart` | The app of `localRoot`: the routes, the seed, a commit, a replay and a concurrent key, and a rollback after a write |
+| `shop_service/test/build_shop_app_test.dart` | The app of `localRoot`: the routes, the seed, a commit, a replay and a concurrent key, a write in a read-only `GET`, and a rollback after a write |
 | `shop_service/test/server_test.dart` | Starts `bin/server.dart` and sends real HTTP requests |
 | `shop_service/test/contracts_test.dart` | Compares the public contracts with `test/contracts/v1.snapshot.json` |
 

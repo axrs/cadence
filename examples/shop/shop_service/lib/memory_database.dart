@@ -41,9 +41,18 @@ final class MemoryDatabase {
   final DateTime Function() now;
 
   /// Begins a transaction. The transaction sees the rows as they are now.
-  MemoryTransaction begin() => MemoryTransaction._(this, {
-    for (final MapEntry(:key, :value) in _tables.entries) key: Map.of(value),
-  }, Map.of(_stamps));
+  ///
+  /// - [readOnly]: if `true`, the stores refuse each write. A database gives an error for a write in a read-only
+  ///   transaction, so the store gives `Unexpected`, and the response is `500`.
+  /// - [timeout]: if not `null`, the stores refuse each call after this time, and the commit fails. They give
+  ///   `DeadlineExceeded`, so the response is `504`.
+  MemoryTransaction begin({bool readOnly = false, Duration? timeout}) => MemoryTransaction._(
+    this,
+    {for (final MapEntry(:key, :value) in _tables.entries) key: Map.of(value)},
+    Map.of(_stamps),
+    readOnly: readOnly,
+    deadline: timeout == null ? null : now().add(timeout),
+  );
 
   /// A store that reads and writes the committed rows with no transaction. Use it only for a route with no work.
   ProductStore get products => MemoryProductStore.on(_tables[_products]!, now: now);
@@ -56,6 +65,7 @@ final class MemoryDatabase {
   /// the change. The locks of the transaction end in each case.
   Checked<void> _commit(MemoryTransaction transaction) {
     _unlock(transaction);
+    if (transaction._guard(write: false) case final Fail<void> late) return late;
     final changed = transaction._changed();
     final conflict = changed.any((id) => _stamps[id] != transaction._stamps[id]) || _skuTwice(transaction, changed);
     if (conflict) return Fail(Issues.single(const Conflict(reason: 'concurrent_update')));
@@ -91,8 +101,14 @@ final class MemoryDatabase {
 /// The reads see the rows at [MemoryDatabase.begin]. The writes change only the rows of the transaction. [commit]
 /// applies them, and [rollback] drops them.
 final class MemoryTransaction {
-  MemoryTransaction._(this._database, this._tables, this._stamps)
+  MemoryTransaction._(this._database, this._tables, this._stamps, {required this.readOnly, required this.deadline})
     : _start = {for (final MapEntry(:key, :value) in _tables.entries) key: Map.of(value)};
+
+  /// Whether the stores of the transaction refuse each write.
+  final bool readOnly;
+
+  /// The end of the time limit, or `null` if the transaction has no limit.
+  final DateTime? deadline;
 
   final MemoryDatabase _database;
   final Map<_RowId, int> _stamps;
@@ -101,7 +117,7 @@ final class MemoryTransaction {
 
   /// A store of the products on the rows of this transaction. It calls `work.check()` before each call.
   ProductStore products(Work<Object?> work) =>
-      MemoryProductStore.on(_tables[_products]!, now: _database.now, work: work);
+      MemoryProductStore.on(_tables[_products]!, now: _database.now, work: work, guard: _guard);
 
   /// A store of the idempotency keys on the rows of this transaction.
   ///
@@ -111,6 +127,7 @@ final class MemoryTransaction {
     _tables[_idempotency]!,
     now: _database.now,
     work: work,
+    guard: _guard,
     locks: MemoryKeyLocks(_database._locks, this),
   );
 
@@ -121,6 +138,18 @@ final class MemoryTransaction {
   /// Drops the changes, and ends the locks of the transaction.
   Checked<void> rollback() {
     _database._unlock(this);
+    return Checked.ok;
+  }
+
+  /// Gives `Fail` with `DeadlineExceeded` after the [deadline]. Gives `Fail` with `Unexpected` for a [write] in a
+  /// read-only transaction.
+  Checked<void> _guard({required bool write}) {
+    if (deadline case final deadline? when !_database.now().isBefore(deadline)) {
+      return Fail(Issues.single(const DeadlineExceeded()));
+    }
+    if (write && readOnly) {
+      return Fail(Issues.single(Unexpected(StateError('The transaction is read-only. It cannot write.'))));
+    }
     return Checked.ok;
   }
 

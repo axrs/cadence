@@ -111,4 +111,56 @@ void main() {
     expect(await products.findById(_lamp), isFail(hasIssue(kind: isA<WorkClosed>())));
     expect(await products.create(_desk()), isFail(hasIssue(kind: isA<WorkClosed>())));
   });
+
+  group('WorkOptions', () {
+    late MkClock clock;
+
+    setUp(() {
+      clock = MkClock(DateTime.utc(2026, 12, 7, 10));
+      database = MemoryDatabase(products: [aProduct(version: 1)], now: clock.now);
+    });
+
+    Future<Work<ShopDeps>> begin(WorkOptions options) async => (await shopWork.begin(
+      ShopRoot(database: database),
+      requestId: 'req_1',
+      options: options,
+    )).valueOrNull!;
+
+    test('a read-only transaction reads, and refuses each write with Unexpected', () async {
+      final work = await begin(const WorkOptions(readOnly: true));
+      final lamp = (await work.dependencies.products.findById(_lamp)).valueOrNull!;
+      expect(await work.dependencies.products.search(const ProductSearch()), isPass());
+      expect(await work.dependencies.products.create(_desk()), isFail(hasIssue(kind: isA<Unexpected>())));
+      expect(
+        await work.dependencies.products.update(_renamed(lamp, 'Lamp')),
+        isFail(hasIssue(kind: isA<Unexpected>())),
+      );
+      expect(await work.dependencies.products.delete(lamp), isFail(hasIssue(kind: isA<Unexpected>())));
+      expect(
+        await work.dependencies.idempotency.claim(
+          const IdempotencyScopedKey(subject: 'anonymous', endpoint: 'CreateProduct', key: 'k1-0123456789abcdef'),
+          'f1',
+          lease: const Duration(minutes: 1),
+        ),
+        isFail(hasIssue(kind: isA<Unexpected>())),
+      );
+      expect(await work.commit(), isPass());
+    });
+
+    test('after the timeout, the stores refuse each call, and the commit fails with no change', () async {
+      final work = await begin(const WorkOptions(timeout: Duration(seconds: 5)));
+      expect(await work.dependencies.products.create(_desk()), isPass(), reason: 'the time limit did not end');
+      clock.advance(const Duration(seconds: 5));
+      expect(await work.dependencies.products.findById(_lamp), isFail(hasIssue(kind: isA<DeadlineExceeded>())));
+      expect(await work.commit(), isFail(hasIssue(kind: isA<DeadlineExceeded>())));
+      expect(await _committed(database, const ProductId('prd_2')), isNull);
+    });
+
+    test('with no options, the transaction can write and has no time limit', () async {
+      final work = await begin(const WorkOptions());
+      clock.advance(const Duration(days: 1));
+      expect(await work.dependencies.products.create(_desk()), isPass());
+      expect(await work.commit(), isPass());
+    });
+  });
 }

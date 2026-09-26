@@ -5,6 +5,7 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:shop_contracts/shop_contracts.dart';
 
+import '../memory_guard.dart';
 import 'product.dart';
 
 /// The fields of a product that a client gives. The store adds the id, the version and the times.
@@ -110,27 +111,39 @@ final class MemoryProductStore implements ProductStore {
   MemoryProductStore([Iterable<Product> seed = const [], DateTime Function()? now])
     : _rows = {},
       _now = now ?? DateTime.now,
-      _work = null {
+      _work = null,
+      _guard = null {
     seed.forEach(put);
   }
 
   /// Makes the store on the [rows] of a `MemoryTransaction`. The store writes to [rows].
   ///
   /// If you give [work], the store calls `work.check()` before each read and each write. A closed work refuses them.
-  MemoryProductStore.on(Map<String, Map<String, Object?>> rows, {DateTime Function()? now, Work<Object?>? work})
-    : _rows = rows,
-      _now = now ?? DateTime.now,
-      _work = work;
+  /// If you give [guard], the store also calls it before each read and each write.
+  MemoryProductStore.on(
+    Map<String, Map<String, Object?>> rows, {
+    DateTime Function()? now,
+    Work<Object?>? work,
+    MemoryGuard? guard,
+  }) : _rows = rows,
+       _now = now ?? DateTime.now,
+       _work = work,
+       _guard = guard;
 
   final Map<String, Map<String, Object?>> _rows;
   final DateTime Function() _now;
   final Work<Object?>? _work;
+  final MemoryGuard? _guard;
 
-  /// Gives the `Fail` of the check of the work, or `null` if the store can continue.
-  Fail<Never>? _refused() => switch (_work?.check()) {
-    Fail(:final issues) => Fail(issues),
-    _ => null,
-  };
+  /// Gives the `Fail` of the checks of the work and the guard, or `null` if the store can continue.
+  ///
+  /// Give [write] `true` for a call that changes a row.
+  Fail<Never>? _refused({bool write = false}) {
+    for (final check in [_work?.check(), _guard?.call(write: write)]) {
+      if (check case Fail(:final issues)) return Fail(issues);
+    }
+    return null;
+  }
 
   /// The rule of a row of the table `products`. A row can have more columns, so the rule is not strict.
   static const row = ObjectRule<Product>(_read, strict: false);
@@ -202,7 +215,7 @@ final class MemoryProductStore implements ProductStore {
   /// Gives the next id that is free: `prd_1`, `prd_2` and so on. The cost price of a new product is `0`.
   @override
   Future<Checked<Product>> create(NewProduct product) async {
-    if (_refused() case final refused?) return refused;
+    if (_refused(write: true) case final refused?) return refused;
     if (_rows.values.any((data) => data['sku'] == product.sku.value)) {
       return Fail(Issues.single(SkuTaken(product.sku.value)));
     }
@@ -232,7 +245,7 @@ final class MemoryProductStore implements ProductStore {
   /// Compares the versions, and then writes the row. The memory store has no other writers between the two steps.
   @override
   Future<Checked<Product>> update(Product product) async {
-    if (_refused() case final refused?) return refused;
+    if (_refused(write: true) case final refused?) return refused;
     final current = _rows[product.id.value];
     if (current == null) return Fail(Issues.single(NotFound('product', product.id.value)));
     if (current['version'] != product.version) return Fail(Issues.single(const PreconditionFailed('If-Match')));
@@ -295,7 +308,7 @@ final class MemoryProductStore implements ProductStore {
   /// Compares the versions, and then removes the row. The memory store has no other writers between the two steps.
   @override
   Future<Checked<void>> delete(Product product) async {
-    if (_refused() case final refused?) return refused;
+    if (_refused(write: true) case final refused?) return refused;
     final current = _rows[product.id.value];
     if (current == null) return Fail(Issues.single(NotFound('product', product.id.value)));
     if (current['version'] != product.version) return Fail(Issues.single(const PreconditionFailed('If-Match')));

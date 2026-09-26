@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'memory_guard.dart';
+
 /// An [IdempotencyStore] on the table `idempotency` of a `MemoryDatabase`.
 ///
 /// The store works as a store on a SQL database: the claim is a row in the transaction of the request.
@@ -21,20 +23,24 @@ final class MemoryIdempotencyStore implements IdempotencyStore {
   /// Makes the store on the [rows] of a table. The store writes to [rows].
   ///
   /// The store uses [now] for the end of a lease and a retention. If you give [work], the store calls
-  /// `work.check()` before each claim and each completion. If you give [locks], a claim also locks the key.
+  /// `work.check()` before each claim and each completion. If you give [guard], the store also calls it before each
+  /// claim and each completion. If you give [locks], a claim also locks the key.
   MemoryIdempotencyStore.on(
     Map<String, Map<String, Object?>> rows, {
     DateTime Function()? now,
     Work<Object?>? work,
+    MemoryGuard? guard,
     MemoryKeyLocks? locks,
   }) : _rows = rows,
        _now = now ?? DateTime.now,
        _work = work,
+       _guard = guard,
        _locks = locks;
 
   final Map<String, Map<String, Object?>> _rows;
   final DateTime Function() _now;
   final Work<Object?>? _work;
+  final MemoryGuard? _guard;
   final MemoryKeyLocks? _locks;
 
   @override
@@ -96,11 +102,14 @@ final class MemoryIdempotencyStore implements IdempotencyStore {
     return Checked.ok;
   }
 
-  /// Gives the `Fail` of the check of the work, or `null` if the store can continue.
-  Fail<Never>? _refused() => switch (_work?.check()) {
-    Fail(:final issues) => Fail(issues),
-    _ => null,
-  };
+  /// Gives the `Fail` of the checks of the work and the guard, or `null` if the store can continue. A claim and a
+  /// completion are writes.
+  Fail<Never>? _refused() {
+    for (final check in [_work?.check(), _guard?.call(write: true)]) {
+      if (check case Fail(:final issues)) return Fail(issues);
+    }
+    return null;
+  }
 
   /// The id of the row of [key]. The JSON array keeps the three parts apart.
   static String _idOf(IdempotencyScopedKey key) => jsonEncode([key.subject, key.endpoint, key.key]);

@@ -5,6 +5,31 @@ import 'package:shop_contracts/shop_contracts.dart';
 import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';
 
+/// A handler of `GetProduct` that writes a product. A `GET` is read-only, so the write fails.
+final class _WriteOnGet extends ActionHandler<IncomingGetProduct> {
+  _WriteOnGet(this._products);
+
+  final ProductStore _products;
+
+  @override
+  Future<Reply> handle(IncomingGetProduct incoming, RequestContext ctx) async {
+    final created = await _products.create(
+      const NewProduct(
+        sku: Sku('DESK-09'),
+        name: 'Desk',
+        description: null,
+        price: Money.minor(100, 'EUR'),
+        supplierId: SupplierId('4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c'),
+        status: ProductStatus.published,
+      ),
+    );
+    return switch (created) {
+      Pass(:final value) => Reply.ok(OutgoingProduct.contract.of(toOutgoingProduct(value, include: const {}))),
+      Fail(:final issues) => Reply.reject(issues),
+    };
+  }
+}
+
 /// A handler of `CreateProduct` that keeps the product, and then fails with `409`.
 final class _WriteThenFail extends ActionHandler<IncomingCreateProduct> {
   _WriteThenFail(this._products);
@@ -101,6 +126,23 @@ void main() {
     ]);
     expect([for (final res in both) res.status]..sort(), [201, 409]);
     expect(both.firstWhere((res) => res.status == 409), hasIssue(code: 'cadence.idempotency_in_progress'));
+  });
+
+  test('a GET is read-only: a write in its handler gives 500, and no change stays', () async {
+    final root = (await localRoot()).valueOrNull!;
+    final app = App.build<ShopRoot, ShopDeps>(
+      routes: [Route<IncomingGetProduct, ShopDeps>.of(getProduct, (deps) => _WriteOnGet(deps.products))],
+      root: root,
+      work: shopWork,
+      unbound: ShopDeps.unbound,
+      authenticator: const NoAuthenticator<ShopDeps>(),
+      observability: Observability(logs: LogPolicy.json(write: (_) {})),
+    ).valueOrNull!;
+    final res = await get(app, '/products/prd_1');
+    expect(res, hasStatus(500));
+    expect(res.trace, hasNote('work.options', containsPair('readOnly', true)));
+    final search = await root.database.products.search(const ProductSearch());
+    expect([for (final product in search.valueOrNull!) product.sku.value], isNot(contains('DESK-09')));
   });
 
   test('if the handler fails after a write, the engine rolls back, and no change stays', () async {
