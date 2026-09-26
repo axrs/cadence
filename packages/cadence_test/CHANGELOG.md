@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add IdempotencyStore and FakeIdempotencyStore
 - feature: add ResourceHandler and Lookup for RETRIEVE
 
 ## 0.1.0
