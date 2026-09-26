@@ -52,7 +52,7 @@ const coverage = <Node, Coverage>{
   Node.acceptMatches: Covered('request_nodes_test.dart'),
   Node.checkIdempotency: Pending('later'),
   Node.hasAcceptLanguage: Pending('later'),
-  Node.hasAcceptEncoding: Pending('later'),
+  Node.hasAcceptEncoding: Covered('compression_interceptor_test.dart'),
   Node.missing: Covered('retrieve_test.dart'),
   Node.movedPermanently: Covered('retrieve_test.dart'),
   Node.movedTemporarily: Covered('retrieve_test.dart'),

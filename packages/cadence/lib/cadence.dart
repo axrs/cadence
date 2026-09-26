@@ -33,6 +33,7 @@ export 'src/http/status_class.dart';
 export 'src/idempotency/idempotency_fingerprint.dart';
 export 'src/idempotency/idempotency_key.dart' show IdempotencyPolicy;
 export 'src/idempotency/idempotency_store.dart';
+export 'src/interceptor/compression_interceptor.dart';
 export 'src/interceptor/interceptor.dart';
 export 'src/reply/payload.dart';
 export 'src/reply/reply.dart';

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add CompressionInterceptor
 - feature: add Rendered payloads
 - feature: add MethodPolicy.strict for read-only safe methods
 - feature: add the QUERY method
