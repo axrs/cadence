@@ -1662,11 +1662,11 @@ final class App<R, D> {
 
   /// The response that the store keeps for a replay, or `null` if the engine does not keep it.
   ///
-  /// The engine keeps only a `2xx`. It does not keep a `RawPayload`, because a replay cannot encode its bytes again
-  /// for an other `Accept`.
+  /// The engine keeps only a `2xx`. It does not keep a `RawPayload` or a `Rendered` payload, because a replay cannot
+  /// encode its bytes again for an other `Accept`.
   static StoredResponse? _storable(Endpoint<Object?> endpoint, Reply reply, EncodedReply encoded, RawResponse sent) {
     if (sent.status < 200 || sent.status > 299) return null;
-    if (reply case Respond(payload: RawPayload())) return null;
+    if (reply case Respond(payload: RawPayload() || Rendered())) return null;
     final names = {..._replayedHeaders, ...?endpoint.responses[sent.status]?.headers.map((h) => h.toLowerCase())};
     var headers = const Headers.empty();
     for (final MapEntry(:key, :value) in sent.headers.entries) {

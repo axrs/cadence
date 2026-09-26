@@ -8,6 +8,7 @@ import '../codec/codec_registry.dart';
 import '../http/accept_header.dart';
 import '../http/encoded_body.dart';
 import '../http/headers.dart';
+import '../http/media_type.dart';
 import '../http/raw_response.dart';
 import 'payload.dart';
 import 'reply.dart';
@@ -47,6 +48,8 @@ final class EncodedReply {
 /// The steps for a `Respond` are:
 ///
 /// 1. If the payload is empty, send no body. If the payload is a `RawPayload`, send its bytes with no negotiation.
+///    If the payload is `Rendered`, choose a media type of its renderers from `Accept`, and send the body of that
+///    renderer.
 /// 2. For a `Contracted` payload, choose the codec from `Accept`.
 /// 3. Make the Data with `contract.encode`. This step makes sure that the Data parses again with the contract.
 ///    If the Data does not parse and [outgoing] is `OutgoingPolicy.logAndSend`, send the Data, and give the
@@ -111,6 +114,8 @@ final class ReplyEncoder {
         return EncodedReply(RawResponse(status: reply.status, headers: headers));
       case RawPayload(:final body):
         return EncodedReply(RawResponse(status: reply.status, headers: headers, body: body));
+      case Rendered(:final renderers):
+        return _render(reply.status, headers, renderers, accept, requestId);
       case final Contracted<Object?> payload:
         final Negotiation negotiation;
         switch (codecs.negotiate(accept, strict: strictAccept)) {
@@ -141,6 +146,61 @@ final class ReplyEncoder {
           Fail(:final issues) => _problem(issues, null, accept, requestId),
         };
     }
+  }
+
+  /// Chooses the renderer for [accept], and sends its body.
+  ///
+  /// The steps of the choice are the same as for the codecs: the highest quality, then the most specific range,
+  /// then the order of the renderers.
+  EncodedReply _render(
+    int status,
+    Headers headers,
+    Map<MediaType, Checked<EncodedBody> Function()> renderers,
+    AcceptHeader accept,
+    String? requestId,
+  ) {
+    if (renderers.isEmpty) {
+      return _problem(Issues.single(const Required(), at: IssuePath.root / 'renderers'), 500, accept, requestId);
+    }
+    MediaType? best;
+    var bestRank = (0.0, -1);
+    for (final type in renderers.keys) {
+      final rank = accept.qualityOf(type);
+      if (rank.$1 > 0 && (rank.$1 > bestRank.$1 || (rank.$1 == bestRank.$1 && rank.$2 > bestRank.$2))) {
+        bestRank = rank;
+        best = type;
+      }
+    }
+    if (best == null && strictAccept) {
+      final available = [for (final type in renderers.keys) type.essence];
+      return _problem(Issues.single(NotAcceptable(accept.text, available)), null, accept, requestId);
+    }
+    final type = best ?? renderers.keys.first;
+    return switch (renderers[type]!()) {
+      Pass(value: final body) => EncodedReply(
+        RawResponse(
+          status: status,
+          headers: headers.add('vary', 'Accept'),
+          body: body.contentType == null
+              ? switch (body) {
+                  EncodedBody(:final bytes?) => EncodedBody.bytes(
+                    bytes,
+                    contentType: '$type',
+                    contentEncoding: body.contentEncoding,
+                  ),
+                  EncodedBody(:final stream?) => EncodedBody.stream(
+                    stream,
+                    contentType: '$type',
+                    contentEncoding: body.contentEncoding,
+                    length: body.length,
+                  ),
+                  _ => body,
+                }
+              : body,
+        ),
+      ),
+      Fail(:final issues) => _problem(issues, null, accept, requestId),
+    };
   }
 
   /// Whether [issues] tell that the Data of a payload does not parse with its contract.

@@ -4,6 +4,7 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../http/encoded_body.dart';
+import '../http/media_type.dart';
 
 /// The content of a reply. A payload does not name a media type: the engine chooses the codec from `Accept`.
 sealed class Payload {
@@ -43,6 +44,34 @@ final class Contracted<T> extends Payload {
 
   @override
   String toString() => 'Contracted(${contract.name})';
+}
+
+/// A representation that is not Data, for example an HTML page, a CSV export or an image.
+///
+/// Each entry of [renderers] makes the body for one media type. The engine chooses the media type from `Accept`,
+/// and calls only that renderer:
+///
+/// ```dart
+/// Reply.ok(Rendered({
+///   MediaType('text', 'html'): () => Pass(EncodedBody.bytes(utf8.encode(page))),
+///   MediaType('text', 'csv'): () => Pass(EncodedBody.bytes(utf8.encode(rows))),
+/// }));
+/// ```
+///
+/// No codec encodes a rendered payload, so it has only the media types of [renderers]. If `Accept` agrees with no
+/// media type, the engine uses the first renderer. With `SystemPolicy.strictAccept`, the response is a 406.
+///
+/// A renderer gives a `Fail` if it cannot make the body. Then the response is a problem. If the body of the
+/// renderer has no content type, the response has the media type of the renderer.
+final class Rendered extends Payload {
+  /// Makes the payload with the [renderers], in the order of the server.
+  const Rendered(this.renderers);
+
+  /// The function that makes the body of each media type, in the order of the server.
+  final Map<MediaType, Checked<EncodedBody> Function()> renderers;
+
+  @override
+  String toString() => 'Rendered(${renderers.keys.join(', ')})';
 }
 
 /// Exact bytes, with no negotiation. Use it for a file or a proxy.
