@@ -1,0 +1,150 @@
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
+import 'package:test/test.dart';
+
+Checked<String> _readId(RequestReader r) {
+  final id = r.path('id', const TextRule());
+  return r.build(() => id());
+}
+
+Checked<String> _readNote(RequestReader r) {
+  final body = r.body(
+    ObjectRule((f) {
+      final text = f.required('text', const TextRule());
+      return f.build(() => text());
+    }),
+  );
+  return r.build(() => body());
+}
+
+const _note = Contract<String>(name: 'OutgoingNote', schema: TextRule(), toData: _same);
+
+Object? _same(String text) => text;
+
+const _getNote = Endpoint<String>.get(
+  '/notes/:id',
+  name: 'GetNote',
+  incoming: RequestContract<String>(name: 'IncomingGetNote', read: _readId),
+  authentication: Authentication.required,
+  responses: {200: ResponseSpec.of(_note)},
+);
+
+const _saveNote = Endpoint<String>.post(
+  '/notes',
+  name: 'SaveNote',
+  incoming: RequestContract<String>(name: 'IncomingSaveNote', read: _readNote, body: BodyRule.required),
+  authentication: Authentication.required,
+  idempotency: Idempotency.notApplicable(reason: 'a test'),
+  responses: {200: ResponseSpec.of(_note)},
+);
+
+/// Gives `200` with the incoming text. If [cache] is set, the reply has it as `Cache-Control`.
+final class _NoteHandler extends ActionHandler<String> {
+  const _NoteHandler({this.cache});
+
+  final String? cache;
+
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async =>
+      Reply.ok(_note.of(incoming), headers: Headers.of({'cache-control': ?cache}));
+}
+
+/// Adds `Server` to each response.
+final class _AddServer<R> implements Interceptor<R> {
+  const _AddServer();
+
+  @override
+  Future<RawResponse> intercept(Exchange<R> exchange, Next<R> next) async {
+    final response = await next(exchange);
+    return RawResponse(
+      status: response.status,
+      headers: response.headers.add('server', 'cadence-test'),
+      body: response.body,
+    );
+  }
+}
+
+const _cors = Cors.allow(origins: {'https://app.example'});
+
+MkApp<String> _app({
+  SecurityPolicy security = const SecurityPolicy.strict(cors: _cors),
+  String? cache,
+  List<Interceptor<String>> interceptors = const [],
+}) => MkApp<String>(
+  routes: [
+    Route<String, String>.of(_getNote, (_) => _NoteHandler(cache: cache)),
+    Route<String, String>.of(_saveNote, (_) => const _NoteHandler()),
+  ],
+  dependencies: 'deps',
+  authenticator: MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
+  security: security,
+  interceptors: interceptors,
+);
+
+MkApp<String> _loose() => _app(
+  security: const SecurityPolicy.relaxed(
+    environment: Environment.local,
+    cors: Cors.allow(origins: {'*'}),
+  ),
+);
+
+MkRequest _caller(MkRequest request) => request.bearer('t');
+
+/// The message of the failure that [check] gives.
+Future<String> _failure(Future<void> Function() check) async {
+  try {
+    await check();
+  } on TestFailure catch (failure) {
+    return failure.message!;
+  }
+  fail('the check did not fail');
+}
+
+void main() {
+  test('an app with the strict policy passes', () async {
+    await expectSecureDefaults(_app(), authenticate: _caller);
+  });
+
+  test('the engine keeps the headers and no-store, also if an interceptor or a handler changes them', () async {
+    await expectSecureDefaults(
+      _app(cache: 'public, max-age=60', interceptors: const [_AddServer()]),
+      authenticate: _caller,
+    );
+  });
+
+  test('a relaxed policy and CORS for each origin give one failure for each rule and route', () async {
+    final message = await _failure(() => expectSecureDefaults(_loose(), authenticate: _caller));
+    expect(message, contains('4 failure(s)'));
+    expect(message, contains('cors at GetNote: the origin https://not-allowed.invalid is not allowed'));
+    expect(message, contains('internalErrors at GetNote: the 500 shows more than cadence.internal'));
+    expect(message, contains('If a failure is on purpose'));
+  });
+
+  test('allow removes a failure for a route, and * removes it for each route', () async {
+    final message = await _failure(
+      () => expectSecureDefaults(
+        _loose(),
+        authenticate: _caller,
+        allow: const {
+          SecureRule.cors: {'*'},
+          SecureRule.internalErrors: {'GetNote'},
+        },
+      ),
+    );
+    expect(message, contains('1 failure(s)'));
+    expect(message, contains('internalErrors at SaveNote'));
+    await expectSecureDefaults(
+      _loose(),
+      authenticate: _caller,
+      allow: const {
+        SecureRule.cors: {'*'},
+        SecureRule.internalErrors: {'*'},
+      },
+    );
+  });
+
+  test('with no authenticate, a body route that requires authentication is not checked for limits', () async {
+    await expectSecureDefaults(_app());
+  });
+}

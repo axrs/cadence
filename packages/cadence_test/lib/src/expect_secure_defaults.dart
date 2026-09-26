@@ -1,0 +1,244 @@
+/// One check of the security defaults of each route of an app.
+library;
+
+import 'dart:convert';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:matcher/expect.dart' show fail;
+
+import 'fake_idempotency_store.dart';
+import 'fake_outbox_store.dart';
+import 'fake_unit_of_work.dart';
+import 'mk_app.dart';
+import 'mk_request.dart';
+
+/// A rule that [expectSecureDefaults] checks.
+enum SecureRule {
+  /// Each response has the headers of `SecureHeaders`, and has no `Server` and no `X-Powered-By`.
+  headers,
+
+  /// A response to an authenticated caller has `Cache-Control: no-store`, unless the endpoint has a private
+  /// cache policy.
+  noStore,
+
+  /// A `500` shows only the code `cadence.internal` and the request id.
+  internalErrors,
+
+  /// An origin that is not allowed gets no `Access-Control-Allow-Origin`, and a preflight lists the methods of
+  /// the route. The origin `*` allows each origin, so it fails this rule.
+  cors,
+
+  /// A URI, headers, a body and a depth that are too large give `414`, `431`, `413` and `400`.
+  limits,
+}
+
+/// The origin that [expectSecureDefaults] sends as an origin that is not allowed.
+const _refusedOrigin = 'https://not-allowed.invalid';
+
+/// Checks the security defaults of each route of the [app], and fails with all failures.
+///
+/// For each route, the check sends a request with the method and the path of the endpoint. Each parameter of the
+/// path is `x`. The check sends the requests to `App.handle`, so the strict mode of `MkApp` does not apply. It
+/// checks each [SecureRule]:
+///
+/// - [SecureRule.headers]: for each route.
+/// - [SecureRule.noStore]: for each route, if you give [authenticate]. The function adds the credentials of a
+///   caller to a request, for example `(request) => request.bearer(token)`. A route that answers `401` is not
+///   checked.
+/// - [SecureRule.internalErrors]: for each route. The check makes a copy of the app with an interceptor that
+///   throws.
+/// - [SecureRule.cors]: for each route, if the app has CORS.
+/// - [SecureRule.limits]: the URI and the headers on the first route. The body and the depth on each route that
+///   can have a body. A route that requires authentication needs [authenticate] for the body checks.
+///
+/// If a team allows a failure on purpose, give the names of its routes for the rule in [allow]. The name `*`
+/// allows the rule on each route. The failure message names the rule and the route of each failure.
+///
+/// ```dart
+/// test('secure defaults hold on every route', () => expectSecureDefaults(app, authenticate: (r) => r.bearer('t')));
+/// ```
+Future<void> expectSecureDefaults<D>(
+  MkApp<D> app, {
+  MkRequest Function(MkRequest request)? authenticate,
+  Map<SecureRule, Set<String>> allow = const {},
+}) async {
+  final core = app.app;
+  final failures = <String>[];
+  void check(SecureRule rule, String route, bool passed, String message) {
+    final allowed = allow[rule] ?? const <String>{};
+    if (!passed && !allowed.contains(route) && !allowed.contains('*')) failures.add('${rule.name} at $route: $message');
+  }
+
+  var count = 0;
+  Future<RawResponse> send(MkRequest request, {App<D, D>? to}) async {
+    final target = to ?? core;
+    final raw = request.toRaw(codecs: target.codecs, versions: target.versions, requestId: 'req_secure_${++count}');
+    return (await target.handle(raw.valueOrNull!)).response;
+  }
+
+  final copy = App.build<D, D>(
+    routes: core.routes,
+    root: core.root,
+    work: core.work ?? FakeUnitOfWork<D>(),
+    authenticator: core.authenticator,
+    idempotency: (_) => FakeIdempotencyStore(),
+    outbox: (_) => FakeOutboxStore(),
+    idempotencyPolicy: core.idempotencyPolicy,
+    effects: core.effects,
+    codecs: core.codecs,
+    system: core.system,
+    versions: core.versions,
+    security: core.security,
+    messages: core.messages,
+    observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
+    interceptors: [_Throws<D>()],
+  );
+  final throwing = copy.valueOrNull;
+  if (copy case Fail(:final issues)) {
+    failures.add('internalErrors: the copy of the app with an interceptor that throws did not build: $issues');
+  }
+
+  for (final route in core.routes) {
+    final endpoint = route.endpoint;
+    final name = endpoint.name;
+    final base = _requestFor(endpoint, core.versions);
+
+    final plain = await send(base);
+    check(SecureRule.headers, name, _hasSecureHeaders(plain), 'the response has not got the security headers');
+
+    if (authenticate != null) {
+      final response = await send(authenticate(base));
+      if (response.status != 401) {
+        final success = (response.status >= 200 && response.status < 300) || response.status == 304;
+        final expected = success && endpoint.cache.scope == CacheScope.private
+            ? endpoint.cache.headerValue
+            : 'no-store';
+        final actual = response.headers.first('cache-control');
+        check(SecureRule.noStore, name, actual == expected, 'Cache-Control is $actual, not $expected');
+      }
+    }
+
+    if (throwing != null) {
+      final response = await send(base, to: throwing);
+      check(SecureRule.internalErrors, name, _onlyInternal(response), 'the 500 shows more than cadence.internal');
+    }
+
+    if (core.security.cors case final cors?) {
+      final preflight = MkRequest(
+        HttpMethod.options,
+        base.uri.toString(),
+      ).header('access-control-request-method', endpoint.method.value);
+      final refused = await send(preflight.header('origin', _refusedOrigin));
+      final simple = await send(base.header('origin', _refusedOrigin));
+      check(
+        SecureRule.cors,
+        name,
+        refused.headers.first('access-control-allow-origin') == null &&
+            simple.headers.first('access-control-allow-origin') == null,
+        'the origin $_refusedOrigin is not allowed, but it got Access-Control-Allow-Origin',
+      );
+      if (_allowedOrigin(cors) case final origin?) {
+        final allowed = await send(preflight.header('origin', origin));
+        final methods = allowed.headers.first('access-control-allow-methods') ?? '';
+        check(
+          SecureRule.cors,
+          name,
+          methods.split(',').map((method) => method.trim()).contains(endpoint.method.value),
+          'the preflight from $origin does not list ${endpoint.method.value}: "$methods"',
+        );
+      }
+    }
+
+    if (endpoint.incoming.body != BodyRule.none &&
+        (endpoint.authentication != Authentication.required || authenticate != null)) {
+      final caller = authenticate ?? (MkRequest request) => request;
+      final limit = endpoint.maxBodyBytes ?? core.security.limits.bodyBytes;
+      final large = await send(caller(base.raw(List.filled(limit + 1, 0x20)).contentType('application/json')));
+      check(SecureRule.limits, name, large.status == 413, 'a body of ${limit + 1} bytes gave ${large.status}');
+      final depth = core.security.limits.depth;
+      if (depth < limit ~/ 2) {
+        final nested = utf8.encode('${'[' * (depth + 1)}${']' * (depth + 1)}');
+        final deep = await send(caller(base.raw(nested).contentType('application/json')));
+        check(SecureRule.limits, name, deep.status == 400, 'a body ${depth + 1} levels deep gave ${deep.status}');
+      }
+    }
+  }
+
+  if (core.routes.isNotEmpty) {
+    final first = core.routes.first.endpoint;
+    final base = _requestFor(first, core.versions);
+    final limits = core.security.limits;
+    final longUri = await send(base.query('q', 'a' * limits.uriLength));
+    check(SecureRule.limits, first.name, longUri.status == 414, 'a URI that is too long gave ${longUri.status}');
+    final largeHeaders = await send(base.header('x-large', 'a' * limits.headerBytes));
+    check(
+      SecureRule.limits,
+      first.name,
+      largeHeaders.status == 431,
+      'headers that are too large gave ${largeHeaders.status}',
+    );
+  }
+
+  if (failures.isNotEmpty) {
+    fail(
+      'expectSecureDefaults: ${failures.length} failure(s):\n'
+      '${failures.map((failure) => '  - $failure').join('\n')}\n'
+      'If a failure is on purpose, give its route for the rule in allow.',
+    );
+  }
+}
+
+/// The request for [endpoint]: its method and its path, with `x` for each parameter. If the app has versions, the
+/// request has the first version of the endpoint.
+MkRequest _requestFor(Endpoint<Object?> endpoint, VersionPolicy versions) {
+  final path = endpoint.path.replaceAllMapped(RegExp(':([A-Za-z_][A-Za-z0-9_]*)'), (_) => 'x');
+  final request = MkRequest(endpoint.method, path);
+  if (versions.isSingle) return request;
+  for (final version in versions.known) {
+    if (endpoint.versions.contains(version)) return request.version(version);
+  }
+  return request;
+}
+
+/// Whether [response] has each header of `SecureHeaders`, and no removed header.
+bool _hasSecureHeaders(RawResponse response) =>
+    SecureHeaders.values.entries.every((entry) => response.headers.first(entry.key) == entry.value) &&
+    SecureHeaders.removed.every((name) => response.headers.first(name) == null);
+
+/// Whether [response] is a `500` whose problem has only issues with the code `cadence.internal`, and a request id.
+bool _onlyInternal(RawResponse response) {
+  if (response.status != 500) return false;
+  final bytes = response.body.bytes;
+  if (bytes == null || bytes.isEmpty) return true;
+  final Object? problem;
+  try {
+    problem = jsonDecode(utf8.decode(bytes));
+  } on FormatException {
+    return false;
+  }
+  if (problem is! Map<String, Object?> || problem['requestId'] == null) return false;
+  final issues = problem['issues'];
+  if (issues is! List<Object?>) return true;
+  return issues.every(
+    (issue) => issue is Map<String, Object?> && issue['code'] == 'cadence.internal' && issue['causes'] == null,
+  );
+}
+
+/// An origin that [cors] allows, or `null`. A wildcard origin gives its subdomain `check`.
+String? _allowedOrigin(Cors cors) {
+  for (final origin in cors.origins) {
+    if (origin == '*') return 'https://check.example';
+    return origin.replaceFirst('://*.', '://check.');
+  }
+  return null;
+}
+
+/// An interceptor that throws, so the safety net gives a `500`.
+final class _Throws<R> implements Interceptor<R> {
+  const _Throws();
+
+  @override
+  Future<RawResponse> intercept(Exchange<R> exchange, Next<R> next) =>
+      throw StateError('expectSecureDefaults: a forced 500');
+}
