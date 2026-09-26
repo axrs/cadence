@@ -39,6 +39,7 @@ import '../telemetry/json_logger.dart';
 import '../telemetry/request_summary.dart';
 import '../trace/decision_trace.dart';
 import '../trace/node.dart';
+import '../version/deprecation.dart';
 import '../version/version_policy.dart';
 import '../version/version_resolution.dart';
 import '../work/settlement.dart';
@@ -584,6 +585,60 @@ final class App<R, D> {
     return result;
   }
 
+  /// The descriptions of the incoming contracts that have a deprecated field, by the name of the endpoint. The value
+  /// is `null` if the contract has no deprecated field.
+  final _deprecatable = <String, SchemaDescription?>{};
+
+  /// Records the note `deprecated_used` for each deprecated field in [parts], and for the [version] if it is
+  /// deprecated. Each note has the name of the [endpoint].
+  void _noteDeprecations(Endpoint<Object?> endpoint, RequestParts parts, ApiVersion version, TraceRecorder trace) {
+    final description = _deprecatable.putIfAbsent(endpoint.name, () {
+      final described = endpoint.incoming.describe();
+      return hasDeprecatedField(described) ? described : null;
+    });
+    final uses = [
+      if (versions.infoOf(version) case VersionInfo(:final deprecated?, :final sunset, :final migrationGuide))
+        DeprecatedUse(version: version, since: deprecated, sunset: sunset, link: migrationGuide),
+      if (description != null) ...deprecatedFields(description, parts),
+    ];
+    for (final use in uses) {
+      trace.note('deprecated_used', {'endpoint': endpoint.name, ...use.toData()});
+    }
+  }
+
+  /// The deprecated uses of a request: its version, if the version is deprecated, and each deprecated field in the
+  /// notes `deprecated_used` of the [trace].
+  List<DeprecatedUse> _deprecatedUses(DecisionTrace trace) {
+    final uses = <DeprecatedUse>[];
+    for (final step in trace.steps) {
+      switch (step) {
+        case NoteRecorded(key: 'version', value: {'version': final String text}):
+          for (final info in versions.versions) {
+            if ('${info.version}' == text && info.deprecated != null) {
+              uses.add(
+                DeprecatedUse(
+                  version: info.version,
+                  since: info.deprecated,
+                  sunset: info.sunset,
+                  link: info.migrationGuide,
+                ),
+              );
+            }
+          }
+        case NoteRecorded(
+          key: 'deprecated_used',
+          value: {'field': final String field} && final Map<Object?, Object?> data,
+        ):
+          uses.add(
+            DeprecatedUse(field: field, since: parseIsoDate(data['since']), sunset: parseIsoDate(data['sunset'])),
+          );
+        default:
+          break;
+      }
+    }
+    return uses;
+  }
+
   /// Adds [name] to the `Vary` of [headers], if `Vary` does not have it.
   static Headers _addVary(Headers headers, String name) {
     final varied = {
@@ -613,6 +668,7 @@ final class App<R, D> {
       headers = headers.set('Cache-Control', 'no-store');
     }
     headers = _versionHeaders(headers, handled.trace);
+    headers = deprecationHeaders(headers, _deprecatedUses(handled.trace), now: DateTime.now().toUtc());
     if (languages.isNotEmpty) headers = _addVary(headers, 'Accept-Language');
     return Handled(
       RawResponse(
@@ -1410,6 +1466,7 @@ final class App<R, D> {
         content = value;
         trace.visit(Node.fromContent, Answer.pass);
     }
+    _noteDeprecations(endpoint, content.parts, exchange.version, trace);
     final incoming = content.incoming;
 
     if (endpoint.preconditions == Preconditions.none) {

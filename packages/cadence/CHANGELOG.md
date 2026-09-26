@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: send Deprecation, Sunset and Link headers
 - feature: choose issue messages from Accept-Language
 - feature: add CompressionInterceptor
 - feature: add Rendered payloads
