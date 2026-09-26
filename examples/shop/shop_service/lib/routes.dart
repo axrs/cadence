@@ -5,6 +5,7 @@ import 'package:cadence/cadence.dart';
 
 import 'products/create_product_handler.dart';
 import 'products/delete_product_handler.dart';
+import 'products/export_products_handler.dart';
 import 'products/get_product_handler.dart';
 import 'products/search_products_handler.dart';
 import 'products/update_product_handler.dart';
@@ -17,4 +18,5 @@ const shopRoutes = <Route<Object?, ShopDeps>>[
   UpdateProductHandler.route,
   DeleteProductHandler.route,
   SearchProductsHandler.route,
+  ExportProductsHandler.route,
 ];

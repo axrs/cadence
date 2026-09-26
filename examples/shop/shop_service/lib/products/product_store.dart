@@ -99,6 +99,11 @@ abstract interface class ProductStore {
   ///
   /// If a row does not agree with the row contract, gives a `Fail` with one `ContractViolation`.
   Future<Checked<List<Product>>> search(ProductSearch search);
+
+  /// Gives each product, also the drafts and the discontinued products, in the sequence of the ids.
+  ///
+  /// If a row does not agree with the row contract, gives a `Fail` with one `ContractViolation`.
+  Future<Checked<List<Product>>> all();
 }
 
 /// A [ProductStore] in memory. It keeps each product as a row, the same as a table of a database.
@@ -291,6 +296,22 @@ final class MemoryProductStore implements ProductStore {
       return order != 0 ? order : a.id.value.compareTo(b.id.value);
     });
     return Pass(found.take(search.limit).toList());
+  }
+
+  /// Reads each row, the same as a scan of a table.
+  @override
+  Future<Checked<List<Product>>> all() async {
+    if (_refused() case final refused?) return refused;
+    final found = <Product>[];
+    for (final data in _rows.values) {
+      switch (row.parse(data, context: const ParseContext.row('products'))) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(value: final product):
+          found.add(product);
+      }
+    }
+    return Pass(found..sort((a, b) => a.id.value.compareTo(b.id.value)));
   }
 
   static bool _matches(Product product, ProductSearch search) {

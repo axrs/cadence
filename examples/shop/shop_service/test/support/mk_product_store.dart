@@ -68,6 +68,12 @@ final class SearchProducts extends ProductStoreCall {
   String toString() => 'SearchProducts(${search.text})';
 }
 
+/// A call of `all`.
+final class AllProducts extends ProductStoreCall {
+  @override
+  String toString() => 'AllProducts()';
+}
+
 /// A [ProductStore] that gives the answers of its queue [mk], and records each call.
 final class MkProductStore implements ProductStore {
   /// The answers and the calls.
@@ -96,6 +102,15 @@ final class MkProductStore implements ProductStore {
   /// gives an empty list.
   @override
   Future<Checked<List<Product>>> search(ProductSearch search) async => switch (await mk.reply(SearchProducts(search))) {
+    Pass(value: final Product product) => Pass([product]),
+    Pass() => const Pass([]),
+    Fail(:final issues) => Fail(issues),
+  };
+
+  /// Gives the next answer of [mk]. A `Pass` with a product gives a list with that product. A `Pass` with `null`
+  /// gives an empty list.
+  @override
+  Future<Checked<List<Product>>> all() async => switch (await mk.reply(AllProducts())) {
     Pass(value: final Product product) => Pass([product]),
     Pass() => const Pass([]),
     Fail(:final issues) => Fail(issues),

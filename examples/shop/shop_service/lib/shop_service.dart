@@ -8,6 +8,7 @@ export 'memory_guard.dart';
 export 'memory_idempotency_store.dart';
 export 'products/create_product_handler.dart';
 export 'products/delete_product_handler.dart';
+export 'products/export_products_handler.dart';
 export 'products/get_product_handler.dart';
 export 'products/product.dart';
 export 'products/product_responses.dart';

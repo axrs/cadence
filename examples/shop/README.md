@@ -2,7 +2,7 @@
 
 An example service that uses cadence. It is a small product catalog, and it shows how a cadence app is laid out, served, tested and called.
 
-Status: the service has five endpoints, with a database in memory and no authentication. Each request runs in a transaction:
+Status: the service has six endpoints, with a database in memory and no authentication. Each request runs in a transaction, except the export:
 
 | Endpoint | Request | Shows |
 |---|---|---|
@@ -11,6 +11,7 @@ Status: the service has five endpoints, with a database in memory and no authent
 | `CreateProduct` | `POST /products` | A JSON body, `201` with `Location`, a domain issue (`409`), and an optional `Idempotency-Key` |
 | `UpdateProduct` | `PUT /products/:productId` | A required `If-Match`: `428` and `412` |
 | `DeleteProduct` | `DELETE /products/:productId` | A required `If-Match`, and `204` |
+| `ExportProducts` | `GET /exports/products` | A route with no transaction (`WorkScope.none`) that reads the committed rows |
 
 - [Setup](#setup)
 - [Run it locally](#run-it-locally)
@@ -51,6 +52,7 @@ POST    /products              CreateProduct   none  -       optional
 PUT     /products/{productId}  UpdateProduct   none  -       -
 DELETE  /products/{productId}  DeleteProduct   none  -       -
 GET     /products              SearchProducts  none  -       -
+GET     /exports/products      ExportProducts  none  -       -
 
 Anonymous routes:
   GET /products/{productId} (none)
@@ -58,6 +60,10 @@ Anonymous routes:
   PUT /products/{productId} (none)
   DELETE /products/{productId} (none)
   GET /products (none)
+  GET /exports/products (none)
+
+Routes with no unit of work:
+  GET /exports/products (work: none)
 
 Client IP: ClientIp.socket()
 Listening on http://localhost:8080
@@ -465,6 +471,28 @@ What happened:
 
 The second request has a `412` after 2 seconds: the time of the wait at the first commit. [`test/build_shop_app_test.dart`](shop_service/test/build_shop_app_test.dart) checks the same steps, and the `work.retry` note.
 
+### A route with no transaction
+
+`GET /exports/products` gives each product, also the draft and the discontinued product, with its state and its version:
+
+```sh
+curl -s localhost:8080/exports/products
+```
+
+```json
+{"items":[{"id":"prd_1","sku":"LAMP-01","name":"Desk lamp","status":"published","price":{"amount":"19.95","currency":"EUR"},"version":1,"updatedAt":"2026-12-01T00:00:00.000Z"},{"id":"prd_2","sku":"CHAIR-01","name":"Oak chair","status":"published","price":{"amount":"129.00","currency":"EUR"},"version":1,"updatedAt":"2026-12-01T00:00:00.000Z"},{"id":"prd_draft","sku":"SOFA-01","name":"Sofa","status":"draft","price":{"amount":"899.00","currency":"EUR"},"version":1,"updatedAt":"2026-12-01T00:00:00.000Z"},{"id":"prd_old","sku":"STOOL-01","name":"Stool","status":"discontinued","price":{"amount":"45.00","currency":"EUR"},"version":1,"updatedAt":"2026-12-01T00:00:00.000Z"}]}
+```
+
+The route has `work: const WorkOptions(scope: WorkScope.none)`. The engine does not begin a transaction for the request, so the handler gets the stores of `ShopDeps.unbound`. These stores read the committed rows. The startup listing names each route with no unit of work, and the trace has the note `work.scope: none`.
+
+Use `WorkScope.none` for a long read that must not hold a transaction, for example an export or a report:
+
+- **No snapshot.** Each call of a store reads the rows as they are now. A long read on a database server does not keep old rows for its snapshot.
+- **No rollback.** Nothing can drop a write, so do not write in such a route. A route that writes uses the default scope, `request`.
+- **No idempotency keys.** An endpoint with keys needs a unit of work, so `App.build` refuses keys on such a route.
+
+A write that is not committed is not in the export. [`test/export_products_test.dart`](shop_service/test/export_products_test.dart) shows it.
+
 ### Errors are problems
 
 Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem (`application/problem+json`) with a list of `issues`. Each issue has a stable `code`, a `message`, and `params` that a client can use to make its own message.
@@ -575,6 +603,8 @@ The other files:
 | [`lib/products/delete_product_handler.dart`](shop_service/lib/products/delete_product_handler.dart) | A `ResourceHandler` like `UpdateProduct`. `handleFound` calls `ProductStore.delete` and gives `204` |
 | [`shop_contracts/lib/products/search_products.dart`](shop_contracts/lib/products/search_products.dart) | The endpoint `SearchProducts`, the query parameters and their rules, and the result `OutgoingProductList` |
 | [`lib/products/search_products_handler.dart`](shop_service/lib/products/search_products_handler.dart) | An `ActionHandler`. `toProductSearch` checks the rules that use two parameters, then the store searches |
+| [`shop_contracts/lib/products/export_products.dart`](shop_contracts/lib/products/export_products.dart) | The endpoint `ExportProducts`, and the result `OutgoingProductExport` with the state and the version of each product |
+| [`lib/products/export_products_handler.dart`](shop_service/lib/products/export_products_handler.dart) | An `ActionHandler` on a route with `WorkScope.none`. It reads the committed rows |
 | [`lib/shop_issue_messages.dart`](shop_service/lib/shop_issue_messages.dart) | `ShopIssueMessages`: the messages of the domain kinds of the shop |
 
 ## Tests
@@ -598,6 +628,8 @@ cd ../shop_service && dart test
 | `shop_service/test/delete_product_test.dart` | DeleteProduct through `MkApp`: `204`, `428`, `412` from the engine and from the store, `404`, `410` and `400` |
 | `shop_contracts/test/search_products_test.dart` | The query string: defaults, types, wire names, every bad parameter at once, and `toRequest` |
 | `shop_service/test/search_products_test.dart` | SearchProducts through `MkApp`: text, price, currency, sort, limit, include, and the rules of the handler |
+| `shop_contracts/test/export_products_test.dart` | The ExportProducts endpoint, a round trip of the export, and a state that is not known |
+| `shop_service/test/export_products_test.dart` | ExportProducts: each seed product with its state, no work for the request, and only committed rows |
 | `shop_service/test/get_product_test.dart` | The endpoint through `MkApp`, with a scripted `MkProductStore`: `200`, `400`, `404`, `410`, `500` and `304` |
 | `shop_service/test/get_product_handler_test.dart` | The endpoint with a `MemoryProductStore` and a `FakeUnitOfWork` |
 | `shop_service/test/memory_database_test.dart` | Transactions: commit, rollback, a snapshot at `begin`, a concurrent update, two SKUs, a closed work, read-only, a time limit, and each isolation level |

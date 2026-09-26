@@ -80,7 +80,7 @@ void main() {
     final listing = (await localApp()).describe();
     expect(
       [for (final route in listing.anonymous) route.endpoint],
-      ['GetProduct', 'CreateProduct', 'UpdateProduct', 'DeleteProduct', 'SearchProducts'],
+      ['GetProduct', 'CreateProduct', 'UpdateProduct', 'DeleteProduct', 'SearchProducts', 'ExportProducts'],
     );
   });
 

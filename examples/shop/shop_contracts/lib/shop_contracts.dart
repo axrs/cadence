@@ -5,6 +5,7 @@ library;
 
 export 'products/create_product.dart';
 export 'products/delete_product.dart';
+export 'products/export_products.dart';
 export 'products/get_product.dart';
 export 'products/outgoing_money.dart';
 export 'products/outgoing_product.dart';
