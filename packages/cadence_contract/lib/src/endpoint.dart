@@ -2,6 +2,7 @@
 library;
 
 import 'access.dart';
+import 'api_version.dart';
 import 'contract.dart';
 import 'http_method.dart';
 import 'idempotency.dart';
@@ -88,6 +89,7 @@ final class Endpoint<I> {
     this.description,
     this.tags = const [],
     this.timeout,
+    this.versions = Versions.all,
   });
 
   /// Makes the `GET` endpoint [name] for the [path]. Fetches a resource. A `GET` request has no body and
@@ -104,6 +106,7 @@ final class Endpoint<I> {
     this.description,
     this.tags = const [],
     this.timeout,
+    this.versions = Versions.all,
   }) : method = HttpMethod.get,
        idempotency = Idempotency.none,
        maxBodyBytes = null,
@@ -123,6 +126,7 @@ final class Endpoint<I> {
     this.description,
     this.tags = const [],
     this.timeout,
+    this.versions = Versions.all,
   }) : method = HttpMethod.head,
        idempotency = Idempotency.none,
        maxBodyBytes = null,
@@ -147,6 +151,7 @@ final class Endpoint<I> {
     this.description,
     this.tags = const [],
     this.timeout,
+    this.versions = Versions.all,
   }) : method = HttpMethod.post;
 
   /// Makes the `PATCH` endpoint [name] for the [path]. Changes a part of a resource. The [idempotency] is required, as for `post`.
@@ -165,6 +170,7 @@ final class Endpoint<I> {
     this.description,
     this.tags = const [],
     this.timeout,
+    this.versions = Versions.all,
   }) : method = HttpMethod.patch;
 
   /// Makes the `PUT` endpoint [name] for the [path]. Replaces a resource.
@@ -186,6 +192,7 @@ final class Endpoint<I> {
     this.description,
     this.tags = const [],
     this.timeout,
+    this.versions = Versions.all,
   }) : method = HttpMethod.put;
 
   /// Makes the `DELETE` endpoint [name] for the [path]. Deletes a resource.
@@ -204,6 +211,7 @@ final class Endpoint<I> {
     this.description,
     this.tags = const [],
     this.timeout,
+    this.versions = Versions.all,
   }) : method = HttpMethod.delete;
 
   /// The name of the endpoint, for example `GetProduct`. The name is unique in an app.
@@ -252,6 +260,11 @@ final class Endpoint<I> {
   /// If the time passes, the response is `504` with `DeadlineExceeded`. A deadline of the runtime that comes
   /// first replaces this limit.
   final Duration? timeout;
+
+  /// The API versions that the endpoint serves. The default is [Versions.all].
+  ///
+  /// Two endpoints can have the same method and path if their versions do not overlap.
+  final Versions versions;
 
   /// The media types of the request bodies that the endpoint accepts, for example `multipart/form-data`, or `null`
   /// for all codecs of the app. Another media type is `415`.

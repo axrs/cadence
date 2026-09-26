@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: route by Endpoint.versions
 - feature: add VersionPolicy and version sources
 - feature: add idempotency startup checks
 - feature: parse and validate Idempotency-Key

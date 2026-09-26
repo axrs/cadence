@@ -108,3 +108,53 @@ final class DatedVersion extends ApiVersion {
   @override
   String toString() => '$date';
 }
+
+/// The range of API versions that an endpoint serves.
+///
+/// ```dart
+/// versions: Versions.range(from: ApiVersion.major(1), until: ApiVersion.major(3)), // 1 and 2
+/// ```
+final class Versions {
+  const Versions._(this.from, this.until);
+
+  /// The version [from] and all later versions.
+  const Versions.from(ApiVersion this.from) : until = null;
+
+  /// The versions from [from], up to and not including [until].
+  const Versions.range({required ApiVersion this.from, required ApiVersion this.until});
+
+  /// All versions. This is the default of an endpoint.
+  static const all = Versions._(null, null);
+
+  /// The first version of the range, or `null` if the range has no start.
+  final ApiVersion? from;
+
+  /// The first version after the range, or `null` if the range has no end.
+  final ApiVersion? until;
+
+  /// Whether the range has the [version].
+  bool contains(ApiVersion version) => (from == null || version >= from!) && (until == null || version < until!);
+
+  /// Whether this range and [other] have a version in common.
+  bool overlaps(Versions other) {
+    final starts = [?from, ?other.from];
+    final ends = [?until, ?other.until];
+    if (starts.isEmpty || ends.isEmpty) return true;
+    final start = starts.reduce((a, b) => a >= b ? a : b);
+    final end = ends.reduce((a, b) => a < b ? a : b);
+    return start < end;
+  }
+
+  @override
+  bool operator ==(Object other) => other is Versions && other.from == from && other.until == until;
+
+  @override
+  int get hashCode => Object.hash(from, until);
+
+  @override
+  String toString() => switch ((from, until)) {
+    (null, null) => 'Versions.all',
+    (final from?, null) => 'Versions.from($from)',
+    (final from, final until) => 'Versions.range(from: $from, until: $until)',
+  };
+}

@@ -147,6 +147,16 @@ final class App<R, D> {
     for (final problem in versions.problems()) {
       startup.setting('versions', const InvalidFormat(Format.apiVersion), problem);
     }
+    for (final route in routes) {
+      final Versions(:from, :until) = route.endpoint.versions;
+      if ([?from, ?until].any((version) => version.scheme != versions.scheme)) {
+        startup.route(
+          route.endpoint.name,
+          const InvalidFormat(Format.apiVersion),
+          'the versions ${route.endpoint.versions} are not in the scheme ${versions.scheme.name} of the app',
+        );
+      }
+    }
     final appAuthenticator = authenticator ?? NoAuthenticator<D>();
     final D Function(R root)? dependencies = switch ((unbound, root)) {
       (final function?, _) => function,
@@ -606,8 +616,13 @@ final class App<R, D> {
     }
     trace.visit(Node.isMethodImplemented, Answer.yes);
 
-    final methods = _table.allowedMethods(path);
-    if (methods.isEmpty) return halt(Node.routeMatched, Answer.no, Issues.single(const NotFound('route')));
+    final version = resolved.version;
+    final methods = _table.allowedMethods(path, version: version);
+    if (methods.isEmpty) {
+      final available = _table.availableIn(path, versions.known);
+      final hint = available.isEmpty ? null : AvailableIn(available);
+      return halt(Node.routeMatched, Answer.no, Issues.single(const NotFound('route'), hint: hint));
+    }
     trace.visit(Node.routeMatched, Answer.yes);
     final allow = [
       for (final allowed in {...methods, HttpMethod.options}) allowed.value,
@@ -628,7 +643,7 @@ final class App<R, D> {
     if (method == HttpMethod.trace && !system.allowTrace) return notAllowed(Node.isMethodTrace, Answer.yes);
     trace.visit(Node.isMethodTrace, Answer.no);
 
-    switch (_table.find(method, path)) {
+    switch (_table.find(method, path, version: version)) {
       case RouteMatched(:final route, :final parameters):
         trace
           ..endpoint = route.endpoint.name
@@ -646,7 +661,7 @@ final class App<R, D> {
           pathParameters: parameters,
           root: root,
           trace: trace,
-          version: resolved.version,
+          version: version,
         );
         final response = await _intercept(exchange, 0, engine);
         switch (processed) {
@@ -664,7 +679,7 @@ final class App<R, D> {
               effects: handled.effects,
             );
         }
-      case RouteMethodNotAllowed() || RouteNotFound():
+      case RouteMethodNotAllowed() || RouteNotFound() || RouteNotInVersion():
         return notAllowed(Node.isMethodAllowed, Answer.no);
     }
   }

@@ -41,6 +41,43 @@ void main() {
     });
   });
 
+  group('Versions', () {
+    const v3 = ApiVersion.major(3);
+
+    test('contains the versions of its range, and until is not in the range', () {
+      expect([v1, v2, v3].where(Versions.all.contains), [v1, v2, v3]);
+      expect([v1, v2, v3].where(const Versions.from(v2).contains), [v2, v3]);
+      expect([v1, v2, v3].where(const Versions.range(from: v1, until: v3).contains), [v1, v2]);
+    });
+
+    test('overlaps a range that has a version in common', () {
+      const early = Versions.range(from: v1, until: v2);
+      expect(early.overlaps(const Versions.from(v2)), isFalse);
+      expect(early.overlaps(const Versions.range(from: v1, until: v3)), isTrue);
+      expect(const Versions.from(v2).overlaps(const Versions.from(v3)), isTrue);
+      expect(Versions.all.overlaps(early), isTrue);
+    });
+
+    test('has a text and equality', () {
+      expect(
+        ['${Versions.all}', '${const Versions.from(v2)}', '${const Versions.range(from: v1, until: v2)}'],
+        ['Versions.all', 'Versions.from(2)', 'Versions.range(from: 1, until: 2)'],
+      );
+      expect(const Versions.from(v2), Versions.from(ApiVersion.parse('2', VersionScheme.major).valueOrNull!));
+    });
+
+    test('is Versions.all by default on an endpoint', () {
+      const endpoint = Endpoint<String>.get(
+        '/notes',
+        name: 'GetNotes',
+        incoming: RequestContract<String>(name: 'In', read: _readNothing),
+        authentication: Authentication.none,
+        responses: {},
+      );
+      expect(endpoint.versions, Versions.all);
+    });
+  });
+
   group('the version kinds', () {
     final retired = VersionRetired(v1, DateTime.utc(2027, 6, 30));
 
@@ -113,3 +150,5 @@ void main() {
     });
   });
 }
+
+Checked<String> _readNothing(RequestReader r) => r.build(() => '');

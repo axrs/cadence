@@ -8,17 +8,19 @@ Checked<String> readNothing(RequestReader r) => r.build(() => '');
 
 const incoming = RequestContract<String>(name: 'Incoming', read: readNothing);
 
-Route<Object?, String> route(String name, HttpMethod method, String path) => Route.of(
-  Endpoint<String>(
-    name: name,
-    method: method,
-    path: path,
-    incoming: incoming,
-    authentication: Authentication.none,
-    responses: const {},
-  ),
-  (deps) => FakeHandler('$name handler with $deps'),
-);
+Route<Object?, String> route(String name, HttpMethod method, String path, {Versions versions = Versions.all}) =>
+    Route.of(
+      Endpoint<String>(
+        name: name,
+        method: method,
+        path: path,
+        incoming: incoming,
+        authentication: Authentication.none,
+        responses: const {},
+        versions: versions,
+      ),
+      (deps) => FakeHandler('$name handler with $deps'),
+    );
 
 final routes = [
   route('GetProduct', HttpMethod.get, '/products/:productId'),
@@ -38,6 +40,7 @@ final table = RouteTable.build(routes).valueOrNull!;
 String find(HttpMethod method, String path) => switch (table.find(method, path)) {
   RouteMatched(:final route, :final parameters) => '${route.endpoint.name} $parameters',
   RouteNotFound() => '404',
+  RouteNotInVersion() => '404 in this version',
   RouteMethodNotAllowed(:final allowHeader) => '405 $allowHeader',
 };
 
@@ -176,6 +179,88 @@ void main() {
         'cadence.duplicate_item {index: 0, by: routeKey} C: the route A has the same method and path',
         'cadence.invalid_format {format: pattern, name: path_template} D: The parameter name "x" occurs more than one time.',
       ]);
+    });
+  });
+
+  group('versions', () {
+    const v1 = ApiVersion.major(1);
+    const v2 = ApiVersion.major(2);
+    const v3 = ApiVersion.major(3);
+    final versioned = RouteTable.build([
+      route(
+        'SearchV1',
+        HttpMethod.get,
+        '/search',
+        versions: const Versions.range(from: v1, until: v2),
+      ),
+      route('Search', HttpMethod.get, '/search', versions: const Versions.from(v2)),
+      route('Refund', HttpMethod.post, '/search', versions: const Versions.from(v3)),
+      route(
+        'Legacy',
+        HttpMethod.get,
+        '/legacy',
+        versions: const Versions.range(from: v1, until: v3),
+      ),
+    ]).valueOrNull!;
+
+    String findIn(ApiVersion version, HttpMethod method, String path) =>
+        switch (versioned.find(method, path, version: version)) {
+          RouteMatched(:final route) => route.endpoint.name,
+          RouteNotFound() => '404',
+          RouteNotInVersion() => '404 in this version',
+          RouteMethodNotAllowed(:final allowHeader) => '405 $allowHeader',
+        };
+
+    test('find uses only the routes that serve the version', () {
+      expect(
+        [
+          findIn(v1, HttpMethod.get, '/search'),
+          findIn(v2, HttpMethod.get, '/search'),
+          findIn(v3, HttpMethod.get, '/search'),
+          findIn(v2, HttpMethod.post, '/search'),
+          findIn(v3, HttpMethod.post, '/search'),
+          findIn(v3, HttpMethod.get, '/legacy'),
+          findIn(v3, HttpMethod.get, '/nothing'),
+        ],
+        ['SearchV1', 'Search', 'Search', '405 GET, HEAD', 'Refund', '404 in this version', '404'],
+      );
+      expect(switch (versioned.find(HttpMethod.get, '/search')) {
+        RouteMatched(:final route) => route.endpoint.name,
+        _ => null,
+      }, 'SearchV1');
+    });
+
+    test('allowedMethods and availableIn follow the versions', () {
+      expect(versioned.allowedMethods('/search', version: v2), {HttpMethod.get, HttpMethod.head});
+      expect(versioned.allowedMethods('/search', version: v3), {HttpMethod.get, HttpMethod.head, HttpMethod.post});
+      expect(versioned.allowedMethods('/legacy', version: v3), isEmpty);
+      expect(versioned.availableIn('/legacy', [v1, v2, v3]), [v1, v2]);
+      expect(versioned.availableIn('/search', [v1, v2, v3], method: HttpMethod.post), [v3]);
+    });
+
+    test('build fails for two routes with the same method and path, and versions that overlap', () {
+      final issues = RouteTable.build([
+        route(
+          'A',
+          HttpMethod.get,
+          '/a',
+          versions: const Versions.range(from: v1, until: v3),
+        ),
+        route('B', HttpMethod.get, '/a', versions: const Versions.from(v2)),
+        route(
+          'C',
+          HttpMethod.get,
+          '/c',
+          versions: const Versions.range(from: v1, until: v2),
+        ),
+        route('D', HttpMethod.get, '/c', versions: const Versions.from(v2)),
+      ]).issuesOrNull!;
+      expect(
+        [for (final issue in issues) (issue.hint! as Because).reason],
+        [
+          'B: the route A has the same method and path, and versions that overlap',
+        ],
+      );
     });
   });
 

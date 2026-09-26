@@ -29,6 +29,13 @@ final class RouteNotFound<D> extends RouteLookup<D> {
   const RouteNotFound();
 }
 
+/// A route matches the path, but not in the API version of the request. The engine gives `404` with the hint
+/// `AvailableIn`.
+final class RouteNotInVersion<D> extends RouteLookup<D> {
+  /// Makes the result.
+  const RouteNotInVersion();
+}
+
 /// A route matches the path, but not the method. The engine gives `405` with the header `Allow`.
 final class RouteMethodNotAllowed<D> extends RouteLookup<D> {
   /// Makes the result with the [allowed] methods for the path.
@@ -46,6 +53,9 @@ final class RouteMethodNotAllowed<D> extends RouteLookup<D> {
 /// A literal segment is more specific than a parameter. If two routes match a path, the route with a literal
 /// segment at the first place where they are different wins. A `HEAD` request uses the `GET` route of the path, if
 /// the path has no `HEAD` route.
+///
+/// Each route serves the `Endpoint.versions` of its endpoint. If a lookup gives a version, the table uses only the
+/// routes that serve that version.
 final class RouteTable<D> {
   RouteTable._(this._entries);
 
@@ -57,8 +67,8 @@ final class RouteTable<D> {
   ///
   /// - A path template is not correct. The issue is `InvalidFormat`.
   /// - Two routes have the same endpoint name. The issue is `DuplicateItem` with `by: 'name'`.
-  /// - Two routes have the same method and the same path. The names of the parameters can be different. The issue is
-  ///   `DuplicateItem` with `by: 'routeKey'`.
+  /// - Two routes have the same method, the same path and versions that overlap. The names of the parameters can be
+  ///   different. The issue is `DuplicateItem` with `by: 'routeKey'`.
   ///
   /// The `index` of a `DuplicateItem` is the index of the first route in [routes]. Each issue has a `Because` hint
   /// that starts with the name of the endpoint. `App.build` gives these issues with the other issues at startup.
@@ -66,7 +76,7 @@ final class RouteTable<D> {
     final entries = <_Entry<D>>[];
     final issues = <Issue>[];
     final names = <String, int>{};
-    final shapes = <String, int>{};
+    final shapes = <String, List<int>>{};
     void duplicate(int first, String by, String reason) => issues.add(
       Issue(
         DuplicateItem(first, by: by),
@@ -85,14 +95,16 @@ final class RouteTable<D> {
         case Pass(value: final template):
           entries.add(_Entry(route, template));
           final shape = '${route.endpoint.method.value} ${_shapeOf(template)}';
-          if (shapes[shape] case final first?) {
-            duplicate(
-              first,
-              'routeKey',
-              '$name: the route ${routes[first].endpoint.name} has the same method and path',
-            );
+          final same = shapes.putIfAbsent(shape, () => []);
+          final versions = route.endpoint.versions;
+          if (same.where((first) => routes[first].endpoint.versions.overlaps(versions)).firstOrNull case final first?) {
+            final other = routes[first].endpoint;
+            final overlap = versions == Versions.all && other.versions == Versions.all
+                ? ''
+                : ', and versions that overlap';
+            duplicate(first, 'routeKey', '$name: the route ${other.name} has the same method and path$overlap');
           } else {
-            shapes[shape] = index;
+            same.add(index);
           }
         case Fail(issues: final problems):
           for (final problem in problems) {
@@ -151,12 +163,20 @@ final class RouteTable<D> {
   }
 
   /// Finds the route for the [method] and the encoded [path] of a request. This method does not throw.
-  RouteLookup<D> find(HttpMethod method, String path) {
-    final matches = <(_Entry<D>, Map<String, String>)>[];
+  ///
+  /// If you give a [version], only the routes that serve it match. If a route matches the path in a different
+  /// version only, the result is [RouteNotInVersion].
+  RouteLookup<D> find(HttpMethod method, String path, {ApiVersion? version}) {
+    final all = <(_Entry<D>, Map<String, String>)>[];
     for (final entry in _entries) {
-      if (entry.template.match(path) case final parameters?) matches.add((entry, parameters));
+      if (entry.template.match(path) case final parameters?) all.add((entry, parameters));
     }
-    if (matches.isEmpty) return RouteNotFound<D>();
+    if (all.isEmpty) return RouteNotFound<D>();
+    final matches = [
+      for (final match in all)
+        if (version == null || match.$1.route.endpoint.versions.contains(version)) match,
+    ];
+    if (matches.isEmpty) return RouteNotInVersion<D>();
     for (final wanted in [method, if (method == HttpMethod.head) HttpMethod.get]) {
       (_Entry<D>, Map<String, String>)? best;
       for (final match in matches) {
@@ -169,8 +189,28 @@ final class RouteTable<D> {
   }
 
   /// The methods that the encoded [path] accepts. It is empty if no route matches the path.
-  Set<HttpMethod> allowedMethods(String path) =>
-      _methodsOf(_entries.where((entry) => entry.template.match(path) != null));
+  ///
+  /// If you give a [version], the result has only the methods of the routes that serve it.
+  Set<HttpMethod> allowedMethods(String path, {ApiVersion? version}) => _methodsOf(
+    _entries.where(
+      (entry) =>
+          entry.template.match(path) != null && (version == null || entry.route.endpoint.versions.contains(version)),
+    ),
+  );
+
+  /// The versions of [known] in which a route matches the encoded [path], for the hint `AvailableIn`.
+  ///
+  /// If you give a [method], only the routes of that method count.
+  List<ApiVersion> availableIn(String path, List<ApiVersion> known, {HttpMethod? method}) {
+    final entries = [
+      for (final entry in _entries)
+        if (entry.template.match(path) != null && (method == null || entry.route.endpoint.method == method)) entry,
+    ];
+    return [
+      for (final version in known)
+        if (entries.any((entry) => entry.route.endpoint.versions.contains(version))) version,
+    ];
+  }
 
   /// The methods of [entries]. If there is `GET`, the set also has `HEAD`.
   static Set<HttpMethod> _methodsOf(Iterable<_Entry<Object?>> entries) {
