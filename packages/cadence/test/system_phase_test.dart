@@ -74,6 +74,7 @@ void main() {
       'is_paid:pass',
       'has_accept:no',
       'accept_matches:skipped',
+      'has_accept_language:no',
       'check_idempotency:skipped',
       'handle:pass',
       'to_content:pass',

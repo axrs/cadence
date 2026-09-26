@@ -23,6 +23,7 @@ export 'src/handler/api_handler.dart';
 export 'src/handler/lookup.dart';
 export 'src/handler/request_context.dart';
 export 'src/http/accept_header.dart';
+export 'src/http/accept_language.dart';
 export 'src/http/encoded_body.dart';
 export 'src/http/headers.dart';
 export 'src/http/media_type.dart';

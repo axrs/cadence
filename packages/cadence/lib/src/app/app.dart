@@ -18,6 +18,7 @@ import '../handler/api_handler.dart';
 import '../handler/lookup.dart';
 import '../handler/request_context.dart';
 import '../http/accept_header.dart';
+import '../http/accept_language.dart';
 import '../http/encoded_body.dart';
 import '../http/entity_tag.dart';
 import '../http/headers.dart';
@@ -76,6 +77,9 @@ final class App<R, D> {
     this._encoder,
     this.observability,
     this.interceptors,
+    this.messages,
+    this.languages,
+    this.defaultLanguage,
   ) : _logger = observability.logger();
 
   /// Makes the app, and does all startup checks.
@@ -120,7 +124,12 @@ final class App<R, D> {
   ///   not safe for the environment, and gives a warning for `SecurityPolicy.relaxed()`.
   /// - [outgoing]: what the engine does when a payload does not agree with its outgoing contract. The default is
   ///   `OutgoingPolicy.fail`. The limits of a parse come from `SecurityPolicy.limits`.
-  /// - [messages]: the messages and the titles of the problems.
+  /// - [messages]: the messages and the titles of the problems in the [defaultLanguage].
+  /// - [languages]: the messages of each other language, by its language tag, for example `de` or `pt-BR`. The
+  ///   engine chooses the language from `Accept-Language`, and never gives a 406 for it. If the header agrees with no
+  ///   language, a problem uses [messages]. If [languages] is not empty, each response has `Vary: Accept-Language`,
+  ///   and each problem has `Content-Language`.
+  /// - [defaultLanguage]: the language tag of [messages]. The default is `en`.
   /// - [observability]: the logs of the app. The default writes JSON logs to the standard output.
   /// - [interceptors]: the code that runs around the engine for each request with a route. The first interceptor is
   ///   the outer one.
@@ -143,6 +152,8 @@ final class App<R, D> {
     SecurityPolicy security = const SecurityPolicy.strict(),
     OutgoingPolicy outgoing = OutgoingPolicy.fail,
     IssueMessages messages = const EnglishIssueMessages(),
+    Map<String, IssueMessages> languages = const {},
+    String defaultLanguage = 'en',
     Observability observability = const Observability.stdout(),
     List<Interceptor<R>> interceptors = const [],
   }) {
@@ -301,8 +312,32 @@ final class App<R, D> {
         ),
         observability,
         List.unmodifiable(interceptors),
+        messages,
+        Map.unmodifiable(languages),
+        defaultLanguage,
       ),
     );
+  }
+
+  /// The messages and the titles of the problems in the [defaultLanguage].
+  final IssueMessages messages;
+
+  /// The messages of each other language, by its language tag.
+  final Map<String, IssueMessages> languages;
+
+  /// The language tag of [messages].
+  final String defaultLanguage;
+
+  /// The language tag and the messages that the `Accept-Language` of [request] chooses.
+  ///
+  /// If the app has no [languages], or the header agrees with no language, the result is the [defaultLanguage].
+  (String, IssueMessages) _languageOf(RawRequest request) {
+    if (languages.isEmpty) return (defaultLanguage, messages);
+    final tag = chooseLanguage(request.header('accept-language'), [defaultLanguage, ...languages.keys]);
+    return switch (languages[tag]) {
+      final chosen? => (tag!, chosen),
+      null => (defaultLanguage, messages),
+    };
   }
 
   /// The root dependencies.
@@ -543,14 +578,19 @@ final class App<R, D> {
         }
       }
     }
-    final varied = {
-      for (final value in result.values('vary'))
-        for (final part in value.split(',')) part.trim().toLowerCase(),
-    };
     for (final name in versions.varyHeaders) {
-      if (!varied.contains(name.toLowerCase())) result = result.add('vary', name);
+      result = _addVary(result, name);
     }
     return result;
+  }
+
+  /// Adds [name] to the `Vary` of [headers], if `Vary` does not have it.
+  static Headers _addVary(Headers headers, String name) {
+    final varied = {
+      for (final value in headers.values('vary'))
+        for (final part in value.split(',')) part.trim().toLowerCase(),
+    };
+    return varied.contains(name.toLowerCase()) ? headers : headers.add('vary', name);
   }
 
   /// The post steps for each response: the header `X-Request-Id`, the security headers, `no-store` for an
@@ -573,6 +613,7 @@ final class App<R, D> {
       headers = headers.set('Cache-Control', 'no-store');
     }
     headers = _versionHeaders(headers, handled.trace);
+    if (languages.isNotEmpty) headers = _addVary(headers, 'Accept-Language');
     return Handled(
       RawResponse(
         status: response.status,
@@ -1419,6 +1460,14 @@ final class App<R, D> {
             ..visit(Node.acceptMatches, Answer.no);
       }
     }
+    // The language of the messages. A language that the app does not have gives the default, never a 406.
+    if (request.header('accept-language') == null) {
+      trace.visit(Node.hasAcceptLanguage, Answer.no);
+    } else {
+      trace
+        ..visit(Node.hasAcceptLanguage, Answer.yes)
+        ..note('language', _languageOf(request).$1);
+    }
 
     final _KeyClaim? claim;
     switch (await _checkIdempotency(endpoint, content, identity, dependencies, trace)) {
@@ -1504,7 +1553,12 @@ final class App<R, D> {
     if (_versionMismatch(endpoint, reply, ctx.version) case final issues?) {
       return halt(Node.toContent, Answer.fail, issues);
     }
-    final encoded = _encoder.encode(reply, accept: accept, requestId: request.meta.requestId);
+    final encoded = _encoder.encode(
+      reply,
+      accept: accept,
+      requestId: request.meta.requestId,
+      messages: _languageOf(request).$2,
+    );
 
     var response = encoded.response;
     // A success of an other method, for example `PUT`, can change the resource. Then the validators of the loaded
@@ -2016,13 +2070,22 @@ final class App<R, D> {
     required AcceptHeader accept,
     int? status,
   }) {
-    final response = _encoder
+    final (language, messages) = _languageOf(request);
+    var response = _encoder
         .encode(
           Reply.reject(issues, status: status),
           accept: accept,
           requestId: request.meta.requestId,
+          messages: messages,
         )
         .response;
+    if (languages.isNotEmpty) {
+      response = RawResponse(
+        status: response.status,
+        headers: response.headers.set('content-language', language),
+        body: response.body,
+      );
+    }
     return Handled(response, trace.finish(status: response.status, terminalNode: node));
   }
 

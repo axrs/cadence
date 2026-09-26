@@ -91,13 +91,20 @@ final class ReplyEncoder {
 
   /// Changes [reply] into a response for a request with the header [accept].
   ///
-  /// The [requestId] goes into a problem. This method does not throw. If all steps fail, the result is a 500
-  /// with no body.
-  EncodedReply encode(Reply reply, {AcceptHeader accept = AcceptHeader.any, String? requestId}) {
+  /// The [requestId] goes into a problem. If you give [messages], they replace the messages of the encoder for this
+  /// reply, for example for the language of the request. This method does not throw. If all steps fail, the result
+  /// is a 500 with no body.
+  EncodedReply encode(
+    Reply reply, {
+    AcceptHeader accept = AcceptHeader.any,
+    String? requestId,
+    IssueMessages? messages,
+  }) {
+    final using = messages ?? this.messages;
     try {
       return switch (reply) {
-        Respond() => _respond(reply, accept, requestId),
-        Reject(:final issues, :final status) => _problem(issues, status, accept, requestId),
+        Respond() => _respond(reply, accept, requestId, using),
+        Reject(:final issues, :final status) => _problem(issues, status, accept, requestId, using),
       };
     } on Object catch (error, stackTrace) {
       return EncodedReply(
@@ -107,7 +114,7 @@ final class ReplyEncoder {
     }
   }
 
-  EncodedReply _respond(Respond reply, AcceptHeader accept, String? requestId) {
+  EncodedReply _respond(Respond reply, AcceptHeader accept, String? requestId, IssueMessages messages) {
     final headers = reply.headers.reset('content-type').reset('content-encoding');
     switch (reply.payload) {
       case EmptyPayload():
@@ -115,14 +122,14 @@ final class ReplyEncoder {
       case RawPayload(:final body):
         return EncodedReply(RawResponse(status: reply.status, headers: headers, body: body));
       case Rendered(:final renderers):
-        return _render(reply.status, headers, renderers, accept, requestId);
+        return _render(reply.status, headers, renderers, accept, requestId, messages);
       case final Contracted<Object?> payload:
         final Negotiation negotiation;
         switch (codecs.negotiate(accept, strict: strictAccept)) {
           case Pass(:final value):
             negotiation = value;
           case Fail(:final issues):
-            return _problem(issues, null, accept, requestId);
+            return _problem(issues, null, accept, requestId, messages);
         }
         Issues? logged;
         Object? data;
@@ -143,7 +150,7 @@ final class ReplyEncoder {
             data: data,
             contract: payload.contract.name,
           ),
-          Fail(:final issues) => _problem(issues, null, accept, requestId),
+          Fail(:final issues) => _problem(issues, null, accept, requestId, messages),
         };
     }
   }
@@ -158,9 +165,11 @@ final class ReplyEncoder {
     Map<MediaType, Checked<EncodedBody> Function()> renderers,
     AcceptHeader accept,
     String? requestId,
+    IssueMessages messages,
   ) {
     if (renderers.isEmpty) {
-      return _problem(Issues.single(const Required(), at: IssuePath.root / 'renderers'), 500, accept, requestId);
+      final issues = Issues.single(const Required(), at: IssuePath.root / 'renderers');
+      return _problem(issues, 500, accept, requestId, messages);
     }
     MediaType? best;
     var bestRank = (0.0, -1);
@@ -173,7 +182,7 @@ final class ReplyEncoder {
     }
     if (best == null && strictAccept) {
       final available = [for (final type in renderers.keys) type.essence];
-      return _problem(Issues.single(NotAcceptable(accept.text, available)), null, accept, requestId);
+      return _problem(Issues.single(NotAcceptable(accept.text, available)), null, accept, requestId, messages);
     }
     final type = best ?? renderers.keys.first;
     return switch (renderers[type]!()) {
@@ -199,7 +208,7 @@ final class ReplyEncoder {
               : body,
         ),
       ),
-      Fail(:final issues) => _problem(issues, null, accept, requestId),
+      Fail(:final issues) => _problem(issues, null, accept, requestId, messages),
     };
   }
 
@@ -210,7 +219,7 @@ final class ReplyEncoder {
   static bool _mismatch(Issues issues) =>
       issues.length == 1 && issues.first.kind is ContractViolation && issues.first.causes != null;
 
-  EncodedReply _problem(Issues issues, int? status, AcceptHeader accept, String? requestId) {
+  EncodedReply _problem(Issues issues, int? status, AcceptHeader accept, String? requestId, IssueMessages messages) {
     final resolved = status ?? issues.status;
     final data = Problem.toData(
       issues,
