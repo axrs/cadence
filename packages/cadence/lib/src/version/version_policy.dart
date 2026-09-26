@@ -37,6 +37,9 @@ sealed class VersionSource {
   /// The name of the source for a person, for example `header api-version`.
   String get label;
 
+  /// The place in the request of an issue about the version of this source, for example `/header/api-version`.
+  IssuePath get at;
+
   @override
   String toString() => label;
 }
@@ -51,6 +54,9 @@ final class PathVersion extends VersionSource {
 
   @override
   String get label => 'path $pattern';
+
+  @override
+  IssuePath get at => IssuePath.path;
 
   @override
   String? read(RawRequest request) => split(request.uri.path)?.version;
@@ -95,6 +101,9 @@ final class HeaderVersion extends VersionSource {
   String get label => 'header $name';
 
   @override
+  IssuePath get at => IssuePath.header / name.toLowerCase();
+
+  @override
   String? read(RawRequest request) => request.header(name)?.trim();
 
   @override
@@ -114,6 +123,9 @@ final class MediaTypeParamVersion extends VersionSource {
 
   @override
   String get label => 'media type parameter $param';
+
+  @override
+  IssuePath get at => IssuePath.header / 'accept';
 
   /// Gives the value of the first media range in `Accept` that has the parameter.
   @override
@@ -144,6 +156,9 @@ final class VendorMediaTypeVersion extends VersionSource {
 
   @override
   String get label => 'vendor media type vnd.$vendor';
+
+  @override
+  IssuePath get at => IssuePath.header / 'accept';
 
   /// Gives the version of the first media range in `Accept` with the subtype `vnd.<vendor>.v<version>`.
   @override
@@ -176,6 +191,9 @@ final class QueryVersion extends VersionSource {
 
   @override
   String get label => 'query $name';
+
+  @override
+  IssuePath get at => IssuePath.query / name;
 
   @override
   String? read(RawRequest request) => request.uri.queryParameters[name];

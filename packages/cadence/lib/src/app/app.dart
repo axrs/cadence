@@ -38,6 +38,8 @@ import '../telemetry/json_logger.dart';
 import '../telemetry/request_summary.dart';
 import '../trace/decision_trace.dart';
 import '../trace/node.dart';
+import '../version/version_policy.dart';
+import '../version/version_resolution.dart';
 import '../work/settlement.dart';
 import '../work/unit_of_work.dart';
 import '../work/work_options.dart';
@@ -63,6 +65,7 @@ final class App<R, D> {
     this.authenticator,
     this.codecs,
     this.system,
+    this.versions,
     this.idempotencyPolicy,
     this._idempotency,
     this._outbox,
@@ -103,6 +106,8 @@ final class App<R, D> {
   ///   [NoAuthenticator]. A route with `Authentication.required` and a [NoAuthenticator] is a startup error.
   /// - [codecs]: the codecs of the app. The default is JSON only.
   /// - [system]: the limits and the checks of the SYSTEM phase.
+  /// - [versions]: the API versions of the app, and where a request gives its version. The default is
+  ///   `VersionPolicy.single()`: one version, `1`. The build fails if the policy has a problem.
   /// - [idempotencyPolicy]: the settings of the idempotency keys, for example if a key with no quotes is correct.
   /// - [idempotency]: gives the idempotency store from the dependencies of a request. The engine calls it with the
   ///   bound dependencies, so the store can use the transaction of the request.
@@ -127,6 +132,7 @@ final class App<R, D> {
     Authenticator<D>? authenticator,
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
+    VersionPolicy versions = const VersionPolicy.single(),
     IdempotencyPolicy idempotencyPolicy = const IdempotencyPolicy(),
     IdempotencyStore Function(D dependencies)? idempotency,
     OutboxStore Function(D dependencies)? outbox,
@@ -138,6 +144,9 @@ final class App<R, D> {
   }) {
     final startup = StartupIssues();
     final table = startup.take(RouteTable.build(routes));
+    for (final problem in versions.problems()) {
+      startup.setting('versions', const InvalidFormat(Format.apiVersion), problem);
+    }
     final appAuthenticator = authenticator ?? NoAuthenticator<D>();
     final D Function(R root)? dependencies = switch ((unbound, root)) {
       (final function?, _) => function,
@@ -256,6 +265,7 @@ final class App<R, D> {
         appAuthenticator,
         registry,
         system,
+        versions,
         idempotencyPolicy,
         idempotency,
         outbox,
@@ -325,6 +335,9 @@ final class App<R, D> {
 
   /// Gives the outbox store from the dependencies of a work, or `null` if the app has no outbox.
   OutboxStore Function(D dependencies)? get outbox => _outbox;
+
+  /// The API versions of the app, and where a request gives its version.
+  final VersionPolicy versions;
 
   /// The security settings.
   final SecurityPolicy security;
@@ -569,13 +582,31 @@ final class App<R, D> {
     }
     trace.visit(Node.areHeadersTooLarge, Answer.no);
 
+    final ResolvedVersion resolved;
+    switch (versions.resolve(request, now: DateTime.now().toUtc())) {
+      case Fail(:final issues):
+        return halt(Node.resolveVersion, Answer.fail, issues, status: issues.status);
+      case Pass(:final value):
+        resolved = value;
+    }
+    if (!versions.isSingle) {
+      trace
+        ..visit(Node.resolveVersion, Answer.pass)
+        ..note('version', {
+          'version': '${resolved.version}',
+          if (resolved.source case final source?) 'source': source.label,
+          if (resolved.requested case final requested? when requested != resolved.version) 'requested': '$requested',
+        });
+    }
+    final path = resolved.path;
+
     final method = request.method;
     if (!system.knownMethods.contains(method)) {
       return halt(Node.isMethodImplemented, Answer.no, Issues.single(NotImplemented(method.value)), status: 501);
     }
     trace.visit(Node.isMethodImplemented, Answer.yes);
 
-    final methods = _table.allowedMethods(uri.path);
+    final methods = _table.allowedMethods(path);
     if (methods.isEmpty) return halt(Node.routeMatched, Answer.no, Issues.single(const NotFound('route')));
     trace.visit(Node.routeMatched, Answer.yes);
     final allow = [
@@ -597,7 +628,7 @@ final class App<R, D> {
     if (method == HttpMethod.trace && !system.allowTrace) return notAllowed(Node.isMethodTrace, Answer.yes);
     trace.visit(Node.isMethodTrace, Answer.no);
 
-    switch (_table.find(method, uri.path)) {
+    switch (_table.find(method, path)) {
       case RouteMatched(:final route, :final parameters):
         trace
           ..endpoint = route.endpoint.name
@@ -615,6 +646,7 @@ final class App<R, D> {
           pathParameters: parameters,
           root: root,
           trace: trace,
+          version: resolved.version,
         );
         final response = await _intercept(exchange, 0, engine);
         switch (processed) {
@@ -682,6 +714,7 @@ final class App<R, D> {
       pathParameters: received.pathParameters,
       root: received.root,
       trace: received.trace,
+      version: received.version,
     );
     final request = exchange.request;
     final trace = exchange.trace;
@@ -1282,6 +1315,7 @@ final class App<R, D> {
       identity: identity,
       deadline: request.meta.deadline,
       headers: request.headers,
+      version: exchange.version,
       trace: trace,
     );
     opened?.call(ctx);

@@ -33,7 +33,7 @@ const coverage = <Node, Coverage>{
   Node.isServiceAvailable: Covered('system_nodes_test.dart'),
   Node.isUriTooLong: Covered('system_nodes_test.dart'),
   Node.areHeadersTooLarge: Covered('system_nodes_test.dart'),
-  Node.resolveVersion: Pending('later'),
+  Node.resolveVersion: Covered('resolve_version_test.dart'),
   Node.isMethodImplemented: Covered('system_nodes_test.dart'),
   Node.routeMatched: Covered('system_nodes_test.dart'),
   Node.isRateLimited: Pending('later'),

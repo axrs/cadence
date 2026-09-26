@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: resolve the request version with 400 and 410
 - feature: add VersionPolicy and version sources
 - feature: add effect matchers, MkApp.relay and event snapshots
 - feature: order relay deliveries and dead-letter failures

@@ -10,7 +10,7 @@ import '../trace/decision_trace.dart';
 
 /// The context of one request. The engine gives it to the gates and to `handle`, after the incoming value.
 ///
-/// A later feature adds its own fields, for example the API version, the clock and the logger.
+/// A later feature adds its own fields, for example the clock and the logger.
 final class RequestContext {
   /// Makes the context of the request [requestId] for the [endpoint].
   ///
@@ -22,6 +22,7 @@ final class RequestContext {
     this.identity,
     this.deadline,
     this.headers = const Headers.empty(),
+    this.version = const ApiVersion.major(1),
     Effects? effects,
     TraceRecorder? trace,
   }) : effects = effects ?? Effects(),
@@ -41,6 +42,11 @@ final class RequestContext {
 
   /// The headers of the request. Read a header in the contract of the endpoint if you can.
   final Headers headers;
+
+  /// The API version of the request. If the app has one version, this is the version `1`.
+  ///
+  /// Use it to choose the outgoing contract of the version.
+  final ApiVersion version;
 
   /// The effects that the handler records.
   final Effects effects;

@@ -20,6 +20,7 @@ final class Exchange<R> {
     required this.pathParameters,
     required this.root,
     required this.trace,
+    this.version = const ApiVersion.major(1),
   });
 
   /// The request.
@@ -37,9 +38,18 @@ final class Exchange<R> {
   /// The recorder of the trace. Use it to record a note.
   final TraceRecorder trace;
 
+  /// The API version of the request. If the app has one version, this is the version `1`.
+  final ApiVersion version;
+
   /// Gives this exchange with a different [root]. Give the result to `next`.
-  Exchange<R> withRoot(R root) =>
-      Exchange(request: request, endpoint: endpoint, pathParameters: pathParameters, root: root, trace: trace);
+  Exchange<R> withRoot(R root) => Exchange(
+    request: request,
+    endpoint: endpoint,
+    pathParameters: pathParameters,
+    root: root,
+    trace: trace,
+    version: version,
+  );
 }
 
 /// Runs the rest of the request: the next interceptor, or the engine after the last interceptor.
