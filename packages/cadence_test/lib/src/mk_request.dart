@@ -33,6 +33,7 @@ final class MkRequest {
     this.data,
     this.bytes,
     this.principal,
+    this.pendingVersion,
   });
 
   /// Makes the request of [endpoint] for the value [incoming], with the `toRequest` function of its contract.
@@ -85,6 +86,11 @@ final class MkRequest {
   /// The claims that a system before the app verified, or `null`.
   final Principal? principal;
 
+  /// The version that [toRaw] adds with the first source of the app, or `null`.
+  ///
+  /// `version` sets this value when it gets no source.
+  final ApiVersion? pendingVersion;
+
   /// Gives this request with the header [name] added. A header with the same name stays.
   MkRequest header(String name, Object value) => _with(headers: headers.add(name, value));
 
@@ -122,11 +128,71 @@ final class MkRequest {
   /// Gives this request with the body [bytes], with no encoding. Use it for a body that is not valid.
   MkRequest raw(List<int> bytes) => _with(bytes: bytes);
 
+  /// Gives this request with the API [version], in the place that the source [via] reads.
+  ///
+  /// These are the places for each source:
+  ///
+  /// - `VersionSource.path`: a prefix of the path, for example `/v2/products/prd_1`.
+  /// - `VersionSource.header`: the header.
+  /// - `VersionSource.query`: the query parameter.
+  /// - `VersionSource.mediaTypeParam`: a parameter of the header `Accept`, for example `application/json; v=2`.
+  /// - `VersionSource.vendorMediaType`: the header `Accept`, for example `application/vnd.shop.v2+json`.
+  ///
+  /// If [via] is `null`, [toRaw] uses the first source of the `VersionPolicy` of the app.
+  MkRequest version(ApiVersion version, {VersionSource? via}) {
+    final base = MkRequest._(
+      method: method,
+      uri: uri,
+      headers: headers,
+      data: data,
+      bytes: bytes,
+      principal: principal,
+    );
+    return switch (via) {
+      null => MkRequest._(
+        method: method,
+        uri: uri,
+        headers: headers,
+        data: data,
+        bytes: bytes,
+        principal: principal,
+        pendingVersion: version,
+      ),
+      PathVersion(:final pattern) => base._with(
+        uri: uri.replace(path: '${pattern.replaceAll('{version}', '$version')}${uri.path}'),
+      ),
+      HeaderVersion(:final name) => base._with(headers: headers.set(name, '$version')),
+      QueryVersion(:final name) => base.query(name, '$version'),
+      MediaTypeParamVersion(:final param) => base._with(
+        headers: headers.set('accept', '${headers.first('accept') ?? 'application/json'}; $param=$version'),
+      ),
+      VendorMediaTypeVersion(:final vendor) => base._with(
+        headers: headers.set('accept', 'application/vnd.$vendor.v$version+json'),
+      ),
+    };
+  }
+
   /// Changes this request into the [RawRequest] that an adapter gives to the app.
   ///
   /// The [codecs] encode the Data. The default is JSON only. If the request has no `Content-Type`, the encoded body
   /// gives it. If no codec encodes the Data, the result is a `Fail`.
-  Checked<RawRequest> toRaw({CodecRegistry? codecs, String requestId = 'req_test'}) {
+  ///
+  /// If the request has a [pendingVersion], the first source of [versions] adds it. If [versions] has no source,
+  /// the result is a `Fail` with `Required` at `/versions/sources`.
+  Checked<RawRequest> toRaw({CodecRegistry? codecs, VersionPolicy? versions, String requestId = 'req_test'}) {
+    if (pendingVersion case final version?) {
+      final source = versions?.sources.firstOrNull;
+      if (source == null) {
+        return Fail(
+          Issues.single(
+            const Required(),
+            at: IssuePath.root / 'versions' / 'sources',
+            hint: Because('$this has the version $version, and the app has no version source.'),
+          ),
+        );
+      }
+      return this.version(version, via: source).toRaw(codecs: codecs, requestId: requestId);
+    }
     final registry = codecs ?? CodecRegistry(const [JsonCodec()], fallback: const JsonCodec());
     var headers = this.headers;
     RequestBody body;
@@ -179,6 +245,7 @@ final class MkRequest {
     data: data,
     bytes: bytes ?? this.bytes,
     principal: principal ?? this.principal,
+    pendingVersion: pendingVersion,
   );
 
   @override

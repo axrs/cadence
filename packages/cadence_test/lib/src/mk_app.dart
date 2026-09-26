@@ -47,7 +47,8 @@ final class MkApp<D> {
   /// Makes the app with `App.build`.
   ///
   /// If the build fails, the test fails, and the message lists all startup issues. Each parameter has the same
-  /// meaning as in `App.build`. The default [observability] keeps the log lines in [logs], and does not print them.
+  /// meaning as in `App.build`. [MkRequest.version] with no source uses the first source of [versions].
+  /// The default [observability] keeps the log lines in [logs], and does not print them.
   /// If [strict] is `false`, `MkApp` does not do the checks of strict mode, and keeps the [outgoing] policy.
   ///
   /// If a route uses idempotency keys, the default [idempotency] store is a new `FakeIdempotencyStore`, and the
@@ -58,6 +59,7 @@ final class MkApp<D> {
   factory MkApp({
     required List<Route<Object?, D>> routes,
     required D dependencies,
+    VersionPolicy versions = const VersionPolicy.single(),
     Authenticator<D>? authenticator,
     UnitOfWork<D, D>? work,
     CommitWhen? commitWhen,
@@ -83,6 +85,7 @@ final class MkApp<D> {
     final built = App.build<D, D>(
       routes: routes,
       root: dependencies,
+      versions: versions,
       work: work ?? (usesKeys || usesOutbox ? FakeUnitOfWork<D>() : null),
       commitWhen: commitWhen,
       idempotency: store == null ? null : (_) => store,
@@ -138,12 +141,12 @@ final class MkApp<D> {
   /// Sends the [request] through the engine, and reads the response.
   ///
   /// Each request gets the next request id: `req_1`, `req_2` and so on. If the Data of the request does not encode,
-  /// the test fails.
+  /// the test fails. If the request has a version with no source, the first source of the app adds it.
   ///
   /// The after-response work of the request, for example the `afterCommit` effects, is done before this method
   /// returns. Thus a test can check the work at once. In [AfterResponseMode.deferred], the work waits for [settle].
   Future<MkResponse> send(MkRequest request) async {
-    final raw = switch (request.toRaw(codecs: app.codecs, requestId: 'req_${++_count}')) {
+    final raw = switch (request.toRaw(codecs: app.codecs, versions: app.versions, requestId: 'req_${++_count}')) {
       Pass(:final value) => value,
       Fail(:final issues) => fail('$request does not encode:\n${_list(issues)}'),
     };

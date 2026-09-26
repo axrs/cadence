@@ -10,6 +10,7 @@ export 'src/expect_idempotent.dart';
 export 'src/fake_idempotency_store.dart';
 export 'src/fake_outbox_store.dart';
 export 'src/fake_unit_of_work.dart';
+export 'src/for_each_version.dart';
 export 'src/handler_probe.dart';
 export 'src/idempotency_store_conformance.dart';
 export 'src/in_memory_adapter.dart';
