@@ -38,11 +38,17 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
 
 /// The unit of work of the shop: one [MemoryTransaction] for each request.
 ///
-/// The transaction follows the `readOnly` and the `timeout` of the `WorkOptions` of the route. A `GET` route is
+/// The transaction follows the `readOnly`, the `timeout` and the `isolation` of the `WorkOptions` of the route. The
+/// default isolation is `repeatableRead`. A `GET` route is
 /// read-only by default.
 final shopWork = TransactionUnitOfWork<ShopRoot, ShopDeps, MemoryTransaction>(
-  begin: (root, options) async =>
-      Pass(root.database.begin(readOnly: options.readOnly ?? false, timeout: options.timeout)),
+  begin: (root, options) async => Pass(
+    root.database.begin(
+      readOnly: options.readOnly ?? false,
+      timeout: options.timeout,
+      isolation: options.isolation ?? Isolation.repeatableRead,
+    ),
+  ),
   bind: ShopDeps.bound,
   commit: (transaction) async => transaction.commit(),
   rollback: (transaction) async => transaction.rollback(),

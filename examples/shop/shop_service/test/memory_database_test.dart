@@ -163,4 +163,78 @@ void main() {
       expect(await work.commit(), isPass());
     });
   });
+
+  group('Isolation', () {
+    Future<Work<ShopDeps>> begin([Isolation isolation = Isolation.repeatableRead]) async => (await shopWork.begin(
+      ShopRoot(database: database),
+      requestId: 'req_1',
+      options: WorkOptions(isolation: isolation),
+    )).valueOrNull!;
+
+    Future<Product> lampOf(Work<ShopDeps> work) async =>
+        (await work.dependencies.products.findById(_lamp)).valueOrNull!;
+
+    /// An other transaction renames the lamp, and commits.
+    Future<void> renameLamp(String name) async {
+      final other = await begin();
+      expect(await other.dependencies.products.update(_renamed(await lampOf(other), name)), isPass());
+      expect(await other.commit(), isPass());
+    }
+
+    final concurrentUpdate = isFail(hasIssue(code: 'cadence.conflict', params: {'reason': 'concurrent_update'}));
+
+    test('readCommitted reads each commit, and refuses a written row that changed after the write', () async {
+      final work = await begin(Isolation.readCommitted);
+      await renameLamp('Brass lamp');
+      final lamp = await lampOf(work);
+      expect(lamp.name, 'Brass lamp', reason: 'the read sees the commit after begin');
+      expect(await work.dependencies.products.update(_renamed(lamp, 'Lamp')), isPass());
+      expect(await work.commit(), isPass(), reason: 'the row did not change after the read');
+
+      final late = await begin(Isolation.readCommitted);
+      expect(await late.dependencies.products.update(_renamed(await lampOf(late), 'Old lamp')), isPass());
+      await renameLamp('New lamp');
+      expect(await late.commit(), concurrentUpdate);
+    });
+
+    test('repeatableRead reads the rows at begin, and refuses a written row that changed after begin', () async {
+      final work = await begin();
+      await renameLamp('Brass lamp');
+      final lamp = await lampOf(work);
+      expect(lamp.name, isNot('Brass lamp'), reason: 'the read does not see the commit after begin');
+      expect(await work.dependencies.products.update(_renamed(lamp, 'Lamp')), isPass());
+      expect(await work.commit(), concurrentUpdate);
+    });
+
+    test('repeatableRead allows a write that depends on a row that changed; serializable refuses it', () async {
+      for (final (isolation, matcher) in [
+        (Isolation.repeatableRead, isPass()),
+        (Isolation.serializable, concurrentUpdate),
+      ]) {
+        database = MemoryDatabase(products: [aProduct(version: 1)]);
+        final work = await begin(isolation);
+        await lampOf(work);
+        expect(await work.dependencies.products.create(_desk()), isPass());
+        await renameLamp('Brass lamp');
+        expect(await work.commit(), matcher, reason: '$isolation');
+      }
+    });
+
+    test('serializable refuses a write after a search, if an other commit added a row', () async {
+      final work = await begin(Isolation.serializable);
+      expect(await work.dependencies.products.search(const ProductSearch()), isPass());
+      expect(await work.dependencies.products.update(_renamed(await lampOf(work), 'Lamp')), isPass());
+      final other = await begin();
+      expect(await other.dependencies.products.create(_desk()), isPass());
+      expect(await other.commit(), isPass());
+      expect(await work.commit(), concurrentUpdate);
+    });
+
+    test('serializable commits a transaction that only read', () async {
+      final work = await begin(Isolation.serializable);
+      await lampOf(work);
+      await renameLamp('Brass lamp');
+      expect(await work.commit(), isPass());
+    });
+  });
 }

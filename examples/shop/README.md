@@ -397,6 +397,15 @@ The transaction also follows the `WorkOptions` that the engine gives to `begin`:
 
 - **Read-only.** A `GET` or a `HEAD` route is read-only by default. Its stores refuse each write, the same as a database refuses an `INSERT` in a read-only transaction. A handler that writes by mistake gives `500`, so a test finds the mistake.
 - **Time limit.** The engine gives the time that is left until the deadline of the request, or a shorter `timeout` of the route. After that time, the stores refuse each call with `DeadlineExceeded`, and the commit fails. A slow request does not keep a transaction open after the client stopped waiting.
+- **Isolation.** The default is `repeatableRead`: each read sees the rows at `begin`. A route can choose an other level, for example `Route.of(…, work: const WorkOptions(isolation: Isolation.serializable))`:
+
+  | Level | The reads see | The commit is refused with `concurrent_update` when |
+  |---|---|---|
+  | `readCommitted` | Each commit before the read | An other commit changed a written row after the last read |
+  | `repeatableRead` | The rows at `begin` | An other commit changed a written row after `begin` |
+  | `serializable` | The rows at `begin` | The same, or the transaction wrote and an other commit changed a row that it read. A search reads the whole table |
+
+  The engine runs a refused request again, so the client sees one response. [`test/memory_database_test.dart`](shop_service/test/memory_database_test.dart) shows the read that each level allows and the commit that it refuses.
 
 Each request writes its options to the trace, for example `{"scope":"request","readOnly":true,"timeoutMs":29999}` for `GetProduct`.
 
@@ -502,7 +511,7 @@ The other files:
 | [`lib/shop_deps.dart`](shop_service/lib/shop_deps.dart) | `ShopDeps`: what a handler gets for one request. `ShopDeps.bound` uses the transaction. `ShopDeps.fake` is for tests |
 | [`lib/local_root.dart`](shop_service/lib/local_root.dart) | The root for a local machine, with the seed data |
 | [`lib/memory_database.dart`](shop_service/lib/memory_database.dart) | `MemoryDatabase` and `MemoryTransaction`: the rows in memory, with a table for each store, a commit, a rollback and a check for a concurrent update |
-| [`lib/memory_guard.dart`](shop_service/lib/memory_guard.dart) | `MemoryGuard`: the check of a transaction before each call of a store, for `readOnly` and the time limit |
+| [`lib/memory_guard.dart`](shop_service/lib/memory_guard.dart) | `MemoryGuard`: the check of a transaction before each call of a store, for `readOnly`, the time limit and the isolation |
 | [`lib/memory_idempotency_store.dart`](shop_service/lib/memory_idempotency_store.dart) | `MemoryIdempotencyStore`: the idempotency keys in the transaction of the request, with a lock for each claimed key |
 | [`shop_contracts/lib/products/create_product.dart`](shop_contracts/lib/products/create_product.dart) | The endpoint `CreateProduct`, its incoming contract, and the domain kind `SkuTaken` |
 | [`lib/products/create_product_handler.dart`](shop_service/lib/products/create_product_handler.dart) | An `ActionHandler`: it changes the request into a `NewProduct`, calls `ProductStore.create`, and gives the `201` |
@@ -537,7 +546,7 @@ cd ../shop_service && dart test
 | `shop_service/test/search_products_test.dart` | SearchProducts through `MkApp`: text, price, currency, sort, limit, include, and the rules of the handler |
 | `shop_service/test/get_product_test.dart` | The endpoint through `MkApp`, with a scripted `MkProductStore`: `200`, `400`, `404`, `410`, `500` and `304` |
 | `shop_service/test/get_product_handler_test.dart` | The endpoint with a `MemoryProductStore` and a `FakeUnitOfWork` |
-| `shop_service/test/memory_database_test.dart` | Transactions: commit, rollback, a snapshot at `begin`, a concurrent update, two SKUs, a closed work, read-only and a time limit |
+| `shop_service/test/memory_database_test.dart` | Transactions: commit, rollback, a snapshot at `begin`, a concurrent update, two SKUs, a closed work, read-only, a time limit, and each isolation level |
 | `shop_service/test/memory_idempotency_store_test.dart` | The idempotency conformance suite, and the keys in transactions: locks, a replay after the commit, a rollback and a concurrent claim |
 | `shop_service/test/build_shop_app_test.dart` | The app of `localRoot`: the routes, the seed, a commit, a replay and a concurrent key, a write in a read-only `GET`, and a rollback after a write |
 | `shop_service/test/server_test.dart` | Starts `bin/server.dart` and sends real HTTP requests |

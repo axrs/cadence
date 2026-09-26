@@ -137,9 +137,9 @@ final class MemoryProductStore implements ProductStore {
 
   /// Gives the `Fail` of the checks of the work and the guard, or `null` if the store can continue.
   ///
-  /// Give [write] `true` for a call that changes a row.
-  Fail<Never>? _refused({bool write = false}) {
-    for (final check in [_work?.check(), _guard?.call(write: write)]) {
+  /// Give [write] `true` for a call that changes a row. Give [row] if the call reads only that row.
+  Fail<Never>? _refused({bool write = false, String? row}) {
+    for (final check in [_work?.check(), _guard?.call(write: write, row: row)]) {
       if (check case Fail(:final issues)) return Fail(issues);
     }
     return null;
@@ -206,7 +206,7 @@ final class MemoryProductStore implements ProductStore {
 
   @override
   Future<Checked<Product?>> findById(ProductId id) async =>
-      _refused() ??
+      _refused(row: id.value) ??
       switch (_rows[id.value]) {
         null => const Pass(null),
         final data => row.parse(data, context: const ParseContext.row('products')),
@@ -245,7 +245,7 @@ final class MemoryProductStore implements ProductStore {
   /// Compares the versions, and then writes the row. The memory store has no other writers between the two steps.
   @override
   Future<Checked<Product>> update(Product product) async {
-    if (_refused(write: true) case final refused?) return refused;
+    if (_refused(write: true, row: product.id.value) case final refused?) return refused;
     final current = _rows[product.id.value];
     if (current == null) return Fail(Issues.single(NotFound('product', product.id.value)));
     if (current['version'] != product.version) return Fail(Issues.single(const PreconditionFailed('If-Match')));
@@ -308,7 +308,7 @@ final class MemoryProductStore implements ProductStore {
   /// Compares the versions, and then removes the row. The memory store has no other writers between the two steps.
   @override
   Future<Checked<void>> delete(Product product) async {
-    if (_refused(write: true) case final refused?) return refused;
+    if (_refused(write: true, row: product.id.value) case final refused?) return refused;
     final current = _rows[product.id.value];
     if (current == null) return Fail(Issues.single(NotFound('product', product.id.value)));
     if (current['version'] != product.version) return Fail(Issues.single(const PreconditionFailed('If-Match')));

@@ -4,6 +4,7 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'memory_guard.dart';
 import 'memory_idempotency_store.dart';
 import 'products/product.dart';
 import 'products/product_store.dart';
@@ -46,12 +47,18 @@ final class MemoryDatabase {
   ///   transaction, so the store gives `Unexpected`, and the response is `500`.
   /// - [timeout]: if not `null`, the stores refuse each call after this time, and the commit fails. They give
   ///   `DeadlineExceeded`, so the response is `504`.
-  MemoryTransaction begin({bool readOnly = false, Duration? timeout}) => MemoryTransaction._(
+  /// - [isolation]: what the reads see, and which commits are refused. See [MemoryTransaction.isolation].
+  MemoryTransaction begin({
+    bool readOnly = false,
+    Duration? timeout,
+    Isolation isolation = Isolation.repeatableRead,
+  }) => MemoryTransaction._(
     this,
     {for (final MapEntry(:key, :value) in _tables.entries) key: Map.of(value)},
     Map.of(_stamps),
     readOnly: readOnly,
     deadline: timeout == null ? null : now().add(timeout),
+    isolation: isolation,
   );
 
   /// A store that reads and writes the committed rows with no transaction. Use it only for a route with no work.
@@ -65,9 +72,12 @@ final class MemoryDatabase {
   /// the change. The locks of the transaction end in each case.
   Checked<void> _commit(MemoryTransaction transaction) {
     _unlock(transaction);
-    if (transaction._guard(write: false) case final Fail<void> late) return late;
+    if (transaction._check(write: false) case final Fail<void> late) return late;
     final changed = transaction._changed();
-    final conflict = changed.any((id) => _stamps[id] != transaction._stamps[id]) || _skuTwice(transaction, changed);
+    final conflict =
+        changed.any((id) => _stamps[id] != transaction._stamps[id]) ||
+        _skuTwice(transaction, changed) ||
+        (transaction.isolation == Isolation.serializable && changed.isNotEmpty && transaction._readChanged());
     if (conflict) return Fail(Issues.single(const Conflict(reason: 'concurrent_update')));
     for (final id in changed) {
       final (table, key) = id;
@@ -98,11 +108,31 @@ final class MemoryDatabase {
 
 /// One transaction of a [MemoryDatabase].
 ///
-/// The reads see the rows at [MemoryDatabase.begin]. The writes change only the rows of the transaction. [commit]
-/// applies them, and [rollback] drops them.
+/// The writes change only the rows of the transaction. [commit] applies them, and [rollback] drops them. The
+/// [isolation] tells what the reads see.
 final class MemoryTransaction {
-  MemoryTransaction._(this._database, this._tables, this._stamps, {required this.readOnly, required this.deadline})
-    : _start = {for (final MapEntry(:key, :value) in _tables.entries) key: Map.of(value)};
+  MemoryTransaction._(
+    this._database,
+    this._tables,
+    this._stamps, {
+    required this.readOnly,
+    required this.deadline,
+    required this.isolation,
+  }) : _start = {for (final MapEntry(:key, :value) in _tables.entries) key: Map.of(value)};
+
+  /// What the reads see, and which commits are refused:
+  ///
+  /// - `readCommitted`: each call sees the rows that other transactions committed before the call. The commit
+  ///   refuses a row that the transaction wrote if an other commit changed it after the last read.
+  /// - `repeatableRead`: each call sees the rows at `begin`. The commit refuses a row that the transaction wrote if
+  ///   an other commit changed it after `begin`. This is the default.
+  /// - `serializable`: the same as `repeatableRead`. Also, if the transaction wrote a row, the commit refuses a row
+  ///   that the transaction read and an other commit changed after `begin`. A search reads each row of the table, so
+  ///   a new row also gives a refusal.
+  ///
+  /// Each refusal is `Conflict(reason: 'concurrent_update')`, so the engine runs the request again. The idempotency
+  /// keys of the engine do not count as reads.
+  final Isolation isolation;
 
   /// Whether the stores of the transaction refuse each write.
   final bool readOnly;
@@ -115,9 +145,15 @@ final class MemoryTransaction {
   final Map<String, MemoryRows> _start;
   final Map<String, MemoryRows> _tables;
 
+  /// The rows that one call read, by table and id.
+  final Set<_RowId> _readRows = {};
+
+  /// The tables in which a call read each row, for example a search.
+  final Set<String> _readTables = {};
+
   /// A store of the products on the rows of this transaction. It calls `work.check()` before each call.
   ProductStore products(Work<Object?> work) =>
-      MemoryProductStore.on(_tables[_products]!, now: _database.now, work: work, guard: _guard);
+      MemoryProductStore.on(_tables[_products]!, now: _database.now, work: work, guard: _guardOf(_products));
 
   /// A store of the idempotency keys on the rows of this transaction.
   ///
@@ -127,7 +163,7 @@ final class MemoryTransaction {
     _tables[_idempotency]!,
     now: _database.now,
     work: work,
-    guard: _guard,
+    guard: _guardOf(_idempotency, reads: false),
     locks: MemoryKeyLocks(_database._locks, this),
   );
 
@@ -141,9 +177,17 @@ final class MemoryTransaction {
     return Checked.ok;
   }
 
+  /// The guard of the stores on the [table]. If [reads] is `false`, the guard does not keep the reads.
+  MemoryGuard _guardOf(String table, {bool reads = true}) => ({required bool write, String? row}) {
+    if (_check(write: write) case final Fail<void> refused) return refused;
+    if (isolation == Isolation.readCommitted) _refresh(table);
+    if (reads) row == null ? _readTables.add(table) : _readRows.add((table, row));
+    return Checked.ok;
+  };
+
   /// Gives `Fail` with `DeadlineExceeded` after the [deadline]. Gives `Fail` with `Unexpected` for a [write] in a
   /// read-only transaction.
-  Checked<void> _guard({required bool write}) {
+  Checked<void> _check({required bool write}) {
     if (deadline case final deadline? when !_database.now().isBefore(deadline)) {
       return Fail(Issues.single(const DeadlineExceeded()));
     }
@@ -151,6 +195,35 @@ final class MemoryTransaction {
       return Fail(Issues.single(Unexpected(StateError('The transaction is read-only. It cannot write.'))));
     }
     return Checked.ok;
+  }
+
+  /// Gets the committed rows of the [table] that the transaction did not write. The stamps of these rows also
+  /// change, so the commit compares a written row with its last read.
+  void _refresh(String table) {
+    final committed = _database._tables[table]!;
+    final rows = _tables[table]!;
+    final start = _start[table]!;
+    for (final id in {...committed.keys, ...rows.keys}) {
+      if (!identical(start[id], rows[id])) continue;
+      if (committed[id] case final data?) {
+        rows[id] = start[id] = data;
+      } else {
+        rows.remove(id);
+        start.remove(id);
+      }
+      if (_database._stamps[(table, id)] case final stamp?) {
+        _stamps[(table, id)] = stamp;
+      } else {
+        _stamps.remove((table, id));
+      }
+    }
+  }
+
+  /// Whether an other commit changed a row that the transaction read, after `begin`.
+  bool _readChanged() {
+    bool changed(_RowId id) => _database._stamps[id] != _stamps[id];
+    return _readRows.any(changed) ||
+        {..._database._stamps.keys, ..._stamps.keys}.any((id) => _readTables.contains(id.$1) && changed(id));
   }
 
   /// The rows that the transaction added, changed or removed. A write puts a new map, so a row that has the same
