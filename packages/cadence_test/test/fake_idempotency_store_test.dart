@@ -9,6 +9,8 @@ const _retention = Duration(hours: 24);
 const _created = StoredResponse(status: 201, data: {'id': 'ref_1'}, contract: 'OutgoingRefund');
 
 void main() {
+  runIdempotencyStoreConformance('FakeIdempotencyStore', () async => FakeIdempotencyStoreUnderTest());
+
   late MkClock clock;
   late FakeIdempotencyStore store;
 
@@ -26,63 +28,10 @@ void main() {
     expect(store.log, ['claim ${_key.key} fresh', 'claim ${_key.key} in_progress']);
   });
 
-  test('after complete, the same fingerprint is a Replay of the stored response', () async {
-    await claim();
-    expect(await store.complete(_key, _created, retention: _retention), isPass());
-    final replay = await claim();
-    expect(replay, isA<Replay>());
-    expect((replay as Replay).response, same(_created));
-    expect(store.stored(_key), same(_created));
-  });
-
-  test('a different fingerprint is KeyReused, when the key is claimed and when it is completed', () async {
-    await claim();
-    expect(await claim(fingerprint: 'f2'), isA<KeyReused>());
-    await store.complete(_key, _created, retention: _retention);
-    expect(await claim(fingerprint: 'f2'), isA<KeyReused>());
-  });
-
-  test('the subject and the endpoint are part of the key', () async {
-    await claim();
-    expect(
-      await claim(
-        key: const IdempotencyScopedKey(subject: 'usr_2', endpoint: 'CreateRefund', key: 'k1-0123456789abcdef'),
-      ),
-      isA<Fresh>(),
-    );
-    expect(
-      await claim(
-        key: const IdempotencyScopedKey(subject: 'usr_1', endpoint: 'CreateOrder', key: 'k1-0123456789abcdef'),
-      ),
-      isA<Fresh>(),
-    );
-    expect(store.length, 3);
-  });
-
-  test('release removes a claim, and the same key is then Fresh again', () async {
-    await claim();
-    expect(await store.release(_key), isPass());
-    expect(await claim(fingerprint: 'f2'), isA<Fresh>());
-  });
-
   test('release also removes a completion, as a rollback of the transaction of the completion does', () async {
     await claim();
     await store.complete(_key, _created, retention: _retention);
     await store.release(_key);
-    expect(await claim(), isA<Fresh>());
-  });
-
-  test('when the lease ends, the claim ends, and an other request can claim the key', () async {
-    await claim();
-    clock.advance(_lease);
-    expect(await claim(fingerprint: 'f2'), isA<Fresh>());
-  });
-
-  test('when the retention ends, the completed request ends', () async {
-    await claim();
-    await store.complete(_key, _created, retention: _retention);
-    clock.advance(_retention);
-    expect(store.stored(_key), isNull);
     expect(await claim(), isA<Fresh>());
   });
 
