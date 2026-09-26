@@ -4,6 +4,7 @@ library;
 // `HttpMethod` is in `cadence_contract`, because an `Endpoint` names its method. Export it here too.
 export 'package:cadence_contract/cadence_contract.dart' show HttpMethod;
 export 'src/app/app.dart';
+export 'src/app/method_policy.dart';
 export 'src/app/route_listing.dart';
 export 'src/app/security_policy.dart';
 export 'src/app/startup_issues.dart';

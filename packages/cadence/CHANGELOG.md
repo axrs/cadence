@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add MethodPolicy.strict for read-only safe methods
 - feature: add the QUERY method
 - feature: set api-version, Vary and expose headers
 - feature: add ResponseSpec.byVersion

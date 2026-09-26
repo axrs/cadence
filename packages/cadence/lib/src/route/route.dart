@@ -30,7 +30,10 @@ final class Route<I, D> {
   /// If you give [commitWhen], it replaces the policy of the app for this route only.
   ///
   /// If you give [work], each option that is not `null` replaces the option of the app for this route only.
-  const Route.of(this.endpoint, this.create, {this.authenticator, this.commitWhen, this.work});
+  ///
+  /// If the route has a safe method and its work must write, give the reason in [writesBecause].
+  /// `MethodPolicy.strict` then accepts the route.
+  const Route.of(this.endpoint, this.create, {this.authenticator, this.commitWhen, this.work, this.writesBecause});
 
   /// The public description of the route.
   final Endpoint<I> endpoint;
@@ -47,6 +50,11 @@ final class Route<I, D> {
 
   /// The options of the work of this route, or `null` for the options of the app. Only the server uses them.
   final WorkOptions? work;
+
+  /// The reason why the work of this route writes, although the route has a safe method, or `null`.
+  ///
+  /// `MethodPolicy.strict` fails for a route of a safe method whose work is not read-only, if this value is `null`.
+  final String? writesBecause;
 
   @override
   String toString() => 'Route(${endpoint.name}, ${endpoint.routeKey})';

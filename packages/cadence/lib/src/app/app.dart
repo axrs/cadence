@@ -43,6 +43,7 @@ import '../version/version_resolution.dart';
 import '../work/settlement.dart';
 import '../work/unit_of_work.dart';
 import '../work/work_options.dart';
+import 'method_policy.dart';
 import 'route_listing.dart';
 import 'security_policy.dart';
 import 'startup_issues.dart';
@@ -108,6 +109,8 @@ final class App<R, D> {
   /// - [system]: the limits and the checks of the SYSTEM phase.
   /// - [versions]: the API versions of the app, and where a request gives its version. The default is
   ///   `VersionPolicy.single()`: one version, `1`. The build fails if the policy has a problem.
+  /// - [methods]: the rules for the HTTP methods. With `MethodPolicy.strict`, the build fails for a route of a safe
+  ///   method whose work is not read-only. The default has no rule.
   /// - [idempotencyPolicy]: the settings of the idempotency keys, for example if a key with no quotes is correct.
   /// - [idempotency]: gives the idempotency store from the dependencies of a request. The engine calls it with the
   ///   bound dependencies, so the store can use the transaction of the request.
@@ -133,6 +136,7 @@ final class App<R, D> {
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
     VersionPolicy versions = const VersionPolicy.single(),
+    MethodPolicy methods = const MethodPolicy(),
     IdempotencyPolicy idempotencyPolicy = const IdempotencyPolicy(),
     IdempotencyStore Function(D dependencies)? idempotency,
     OutboxStore Function(D dependencies)? outbox,
@@ -231,6 +235,7 @@ final class App<R, D> {
           );
         }
       }
+      _checkMethod(route, methods, workDefaults, startup, hasWork: hasWork);
       _checkDeclaration(
         route.endpoint,
         idempotencyPolicy,
@@ -316,6 +321,30 @@ final class App<R, D> {
 
   /// The scopes that a route can have.
   static const _routeScopes = ['request', 'none'];
+
+  /// Adds an issue to [startup] if [methods] is strict, and the work of [route] writes for a safe method.
+  ///
+  /// The check accepts a route with no work, and a route with a reason in `Route.writesBecause`.
+  static void _checkMethod(
+    Route<Object?, Object?> route,
+    MethodPolicy methods,
+    WorkOptions defaults,
+    StartupIssues startup, {
+    required bool hasWork,
+  }) {
+    if (!methods.readOnlySafeMethods || !hasWork || route.writesBecause != null) return;
+    final method = route.endpoint.method;
+    if (!MethodPolicy.safeMethods.contains(method)) return;
+    final options = (route.work ?? const WorkOptions()).over(defaults);
+    if (options.scope == WorkScope.none || options.readOnly != false) return;
+    final from = route.work?.readOnly == false ? 'the route' : 'App.build(workDefaults:)';
+    startup.route(
+      route.endpoint.name,
+      const Inconsistent(['method', 'work.readOnly'], 'safe_method_writes'),
+      'a ${method.value} route is safe, so MethodPolicy.strict keeps its work read-only, but $from sets '
+      'readOnly: false. Remove it, or give Route.of(writesBecause:) a reason',
+    );
+  }
 
   /// The scope of the work of [route]: the scope of the route, of the [defaults], or [WorkScope.request].
   static WorkScope _scopeOf(Route<Object?, Object?> route, WorkOptions defaults) =>
