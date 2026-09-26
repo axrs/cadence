@@ -257,6 +257,14 @@ final class App<R, D> {
         hasStore: idempotency != null,
         hasWork: hasWork,
       );
+      if (route.endpoint.cache.scope == CacheScope.public && route.endpoint.authentication == Authentication.required) {
+        startup.route(
+          route.endpoint.name,
+          const Inconsistent(['cache', 'authentication'], 'public_cache_with_authentication'),
+          'the route requires authentication, so its responses are personal, but CachePolicy.public lets a shared '
+          'cache keep them. Use CachePolicy.private',
+        );
+      }
       if (route.endpoint.authentication == Authentication.required &&
           (route.authenticator ?? appAuthenticator) is NoAuthenticator) {
         startup.route(
@@ -712,6 +720,28 @@ final class App<R, D> {
     return result;
   }
 
+  /// The cache policy of each endpoint that has one, by the name of the endpoint.
+  late final Map<String, CachePolicy> _caches = {
+    for (final route in _table.routes)
+      if (route.endpoint.cache != CachePolicy.none) route.endpoint.name: route.endpoint.cache,
+  };
+
+  /// Sets `Cache-Control` in [headers] for a response with the [status].
+  ///
+  /// - A `2xx` or `304` response of an endpoint with a cache policy gets the policy. If the engine authenticated
+  ///   the caller (the note `auth.subject`), only a private policy applies. A public policy then gives `no-store`.
+  /// - Each other response to an authenticated caller gets `no-store`.
+  /// - Each other response keeps the `Cache-Control` of the handler.
+  Headers _cacheControl(Headers headers, int status, DecisionTrace trace) {
+    final authenticated = trace.steps.any((step) => step is NoteRecorded && step.key == 'auth.subject');
+    final policy = _caches[trace.endpoint];
+    if (policy != null && ((status >= 200 && status < 300) || status == 304)) {
+      if (!authenticated || policy.scope == CacheScope.private)
+        return headers.set('Cache-Control', policy.headerValue!);
+    }
+    return authenticated ? headers.set('Cache-Control', 'no-store') : headers;
+  }
+
   /// Adds [name] to the `Vary` of [headers], if `Vary` does not have it.
   static Headers _addVary(Headers headers, String name) {
     final varied = {
@@ -736,10 +766,7 @@ final class App<R, D> {
       headers = headers.set(name, value);
     }
     if (secure.hstsFor(request.uri)) headers = headers.set('Strict-Transport-Security', secure.hstsValue);
-    // The note `auth.subject` tells that the engine accepted the identity of the caller.
-    if (handled.trace.steps.any((step) => step is NoteRecorded && step.key == 'auth.subject')) {
-      headers = headers.set('Cache-Control', 'no-store');
-    }
+    headers = _cacheControl(headers, response.status, handled.trace);
     headers = _versionHeaders(headers, handled.trace);
     if (!_isPreflight(request)) headers = _corsHeaders(request, headers);
     headers = deprecationHeaders(headers, _deprecatedUses(handled.trace), now: DateTime.now().toUtc());

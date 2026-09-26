@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add per-endpoint cache policies
 - feature: add SecurityPolicy.cors with preflight handling
 - feature: send Deprecation, Sunset and Link headers
 - feature: choose issue messages from Accept-Language

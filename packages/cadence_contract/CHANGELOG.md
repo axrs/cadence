@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add per-endpoint cache policies
 - feature: add the QUERY method
 - feature: add RequestContract.upgrade
 - feature: add ResponseSpec.byVersion
