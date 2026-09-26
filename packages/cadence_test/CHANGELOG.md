@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add SecurityPolicy.cors with preflight handling
 - feature: add per-version snapshots, forEachVersion and MkRequest.version
 - feature: set api-version, Vary and expose headers
 - feature: add effect matchers, MkApp.relay and event snapshots

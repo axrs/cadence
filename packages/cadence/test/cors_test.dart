@@ -1,0 +1,177 @@
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
+
+Checked<String> readNothing(RequestReader r) => r.build(() => '');
+
+/// Answers `204` with an `ETag`.
+final class NoteHandler extends ActionHandler<String> {
+  const NoteHandler();
+
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async =>
+      Reply.noContent(headers: Headers.of({'etag': '"n1"'}));
+}
+
+const shop = Cors.allow(origins: {'https://shop.example', 'https://*.shop.example'}, credentials: true);
+
+Checked<App<String, String>> build(Cors? cors, {VersionPolicy versions = const VersionPolicy.single()}) =>
+    App.build<String, String>(
+      routes: [
+        for (final method in [HttpMethod.get, HttpMethod.put])
+          Route.of(
+            Endpoint<String>(
+              name: 'Note${method.value}',
+              method: method,
+              path: '/note',
+              incoming: const RequestContract<String>(name: 'IncomingNote', read: readNothing),
+              authentication: Authentication.none,
+              preconditions: Preconditions.none,
+              responses: const {
+                204: ResponseSpec.empty(headers: {'etag'}),
+              },
+            ),
+            (_) => const NoteHandler(),
+          ),
+      ],
+      root: 'root',
+      work: const UnitOfWork.none(reason: 'no store'),
+      versions: versions,
+      security: SecurityPolicy.strict(cors: cors),
+      observability: Observability(logs: LogPolicy.json(write: (_) {})),
+    );
+
+Future<Handled> send(
+  HttpMethod method, {
+  Cors? cors = shop,
+  String? origin = 'https://shop.example',
+  String? requestMethod,
+  String path = '/note',
+  VersionPolicy versions = const VersionPolicy.single(),
+}) => build(cors, versions: versions).valueOrNull!.handle(
+  RawRequest(
+    method: method,
+    uri: Uri.parse(path),
+    headers: Headers.of({'origin': ?origin, 'access-control-request-method': ?requestMethod}),
+    body: RequestBody.empty(),
+    meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  ),
+);
+
+final majors = VersionPolicy(
+  scheme: VersionScheme.major,
+  versions: [VersionInfo(const ApiVersion.major(1), released: DateTime.utc(2026))],
+);
+
+void main() {
+  group('Cors.allows', () {
+    test('agrees with a named origin and with a subdomain of a wildcard', () {
+      expect(shop.allows('https://shop.example'), isTrue);
+      expect(shop.allows('https://admin.shop.example'), isTrue);
+      expect(shop.allows('https://a.b.shop.example'), isTrue);
+      expect(shop.allows('https://shop.example:443'), isTrue);
+    });
+
+    test('refuses a different scheme, port or host, a suffix, null and a value that is not an origin', () {
+      expect(shop.allows('http://shop.example'), isFalse);
+      expect(shop.allows('https://shop.example:8443'), isFalse);
+      expect(shop.allows('https://evilshop.example'), isFalse);
+      expect(shop.allows('https://shop.example.evil.test'), isFalse);
+      expect(shop.allows('null'), isFalse);
+      expect(shop.allows('https://shop.example/path'), isFalse);
+      expect(shop.allows('not an origin'), isFalse);
+    });
+
+    test('* agrees with each origin, but not with null', () {
+      const any = Cors.allow(origins: {'*'});
+      expect((any.allows('https://a.test'), any.allows('null')), (true, false));
+    });
+  });
+
+  group('App.build', () {
+    test('fails for * with credentials and for an origin that is not valid', () {
+      final issues = build(
+        const Cors.allow(origins: {'*', 'https://shop.example/app'}, credentials: true),
+      ).issuesOrNull!;
+      expect(issues.map((issue) => issue.kind), [
+        const Inconsistent(['origins', 'credentials'], 'any_origin_with_credentials'),
+        const InvalidFormat(Format.uri),
+      ]);
+    });
+  });
+
+  group('a preflight', () {
+    test('from an allowed origin gets the methods of the route and the CORS headers', () async {
+      final handled = await send(HttpMethod.options, requestMethod: 'PUT');
+      final headers = handled.response.headers;
+      expect(handled.response.status, 204);
+      expect(headers.first('access-control-allow-origin'), 'https://shop.example');
+      expect(headers.first('access-control-allow-methods'), 'GET, PUT, HEAD, OPTIONS');
+      expect(headers.first('access-control-allow-headers'), contains('idempotency-key'));
+      expect(headers.first('access-control-allow-credentials'), 'true');
+      expect(headers.first('access-control-max-age'), '3600');
+      expect(headers.values('vary'), containsAll(['Origin', 'Access-Control-Request-Method']));
+      expect(headers.first('access-control-expose-headers'), isNull);
+      expect(
+        handled.trace.steps.whereType<NoteRecorded>().singleWhere((note) => note.key == 'cors.preflight').value,
+        'allowed',
+      );
+    });
+
+    test('allows the version header of the policy', () async {
+      final handled = await send(HttpMethod.options, requestMethod: 'GET', versions: majors);
+      expect(handled.response.headers.first('access-control-allow-headers'), contains('api-version'));
+    });
+
+    test('from an origin that is not allowed gets only Allow', () async {
+      final handled = await send(HttpMethod.options, origin: 'https://evil.test', requestMethod: 'PUT');
+      expect(handled.response.status, 204);
+      expect(handled.response.headers.first('allow'), 'GET, PUT, HEAD, OPTIONS');
+      expect(handled.response.headers.first('access-control-allow-origin'), isNull);
+    });
+
+    test('with no CORS is a plain OPTIONS', () async {
+      final handled = await send(HttpMethod.options, cors: null, requestMethod: 'PUT');
+      expect(handled.response.headers.first('access-control-allow-origin'), isNull);
+    });
+  });
+
+  group('a request that is not a preflight', () {
+    test('from an allowed origin gets the origin and the exposed headers, with the version header', () async {
+      final handled = await send(HttpMethod.get, versions: majors);
+      final headers = handled.response.headers;
+      expect(handled.response.status, 204);
+      expect(headers.first('access-control-allow-origin'), 'https://shop.example');
+      expect(headers.first('access-control-allow-credentials'), 'true');
+      expect(headers.first('access-control-expose-headers'), allOf(contains('etag'), contains('api-version')));
+      expect(headers.values('vary'), contains('Origin'));
+    });
+
+    test('a problem also gets the CORS headers', () async {
+      final handled = await send(HttpMethod.get, path: '/nothing');
+      expect(handled.response.status, 404);
+      expect(handled.response.headers.first('access-control-allow-origin'), 'https://shop.example');
+    });
+
+    test('from an origin that is not allowed, or with no origin, gets only Vary: Origin', () async {
+      for (final origin in ['https://evil.test', null]) {
+        final headers = (await send(HttpMethod.get, origin: origin)).response.headers;
+        expect(headers.first('access-control-allow-origin'), isNull);
+        expect(headers.values('vary'), contains('Origin'));
+      }
+    });
+
+    test('* with no credentials sends * and no Vary: Origin', () async {
+      final headers = (await send(HttpMethod.get, cors: const Cors.allow(origins: {'*'}))).response.headers;
+      expect(headers.first('access-control-allow-origin'), '*');
+      expect(headers.first('access-control-allow-credentials'), isNull);
+      expect(headers.values('vary'), isNot(contains('Origin')));
+    });
+
+    test('with no CORS gets no CORS header', () async {
+      final headers = (await send(HttpMethod.get, cors: null)).response.headers;
+      expect(headers.first('access-control-allow-origin'), isNull);
+      expect(headers.values('vary'), isNot(contains('Origin')));
+    });
+  });
+}

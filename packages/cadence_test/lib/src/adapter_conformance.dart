@@ -89,7 +89,18 @@ final List<ConformanceCase> conformanceCases = [
     'two API versions that do not agree (400)',
     MkRequest.get('/v2/echo/plain').header('api-version', '1'),
   ),
+  ConformanceCase(
+    'a CORS preflight',
+    MkRequest(
+      HttpMethod.options,
+      '/echo/plain',
+    ).header('origin', conformanceOrigin).header('access-control-request-method', 'POST'),
+  ),
+  ConformanceCase('a request from an allowed origin', MkRequest.get('/echo/plain').header('origin', conformanceOrigin)),
 ];
+
+/// The origin that the CORS settings of the echo app allow.
+const conformanceOrigin = 'https://app.example';
 
 /// The API versions of the echo app: `1` and `2`, in the path and in the header `api-version`.
 final _versions = VersionPolicy(
@@ -108,6 +119,8 @@ final _versions = VersionPolicy(
 ///
 /// The app has the API versions `1` and `2`. A request gives the version in the path, for example `/v2/echo/plain`,
 /// or in the header `api-version`. Each response gives the version in `api-version`, and has `Vary: api-version`.
+///
+/// The app allows CORS from [conformanceOrigin]. Thus each response has `Vary: Origin`.
 App<Object?, Object?> conformanceApp() => App.build<Object?, Object?>(
   routes: [
     for (final method in [HttpMethod.get, HttpMethod.post]) _echoRoute(method),
@@ -116,6 +129,7 @@ App<Object?, Object?> conformanceApp() => App.build<Object?, Object?>(
   work: const UnitOfWork.none(reason: 'the echo app of the conformance suite'),
   interceptors: const [_Echo()],
   versions: _versions,
+  security: const SecurityPolicy.strict(cors: Cors.allow(origins: {conformanceOrigin})),
   observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
 ).valueOrNull!;
 
@@ -136,6 +150,25 @@ void runAdapterConformance(String name, AdapterUnderTest Function() build) {
       final through = await adapter.send(_raw(MkRequest.get('/v2/echo/plain'), 'req_adapter'));
       expect(through.headers.first('api-version'), '2');
       expect(through.headers.values('vary').join(', ').toLowerCase(), contains('api-version'));
+    });
+
+    test('the CORS headers come through the adapter', () async {
+      final preflight = await adapter.send(
+        _raw(
+          MkRequest(
+            HttpMethod.options,
+            '/echo/plain',
+          ).header('origin', conformanceOrigin).header('access-control-request-method', 'POST'),
+          'req_adapter',
+        ),
+      );
+      expect(preflight.headers.first('access-control-allow-origin'), conformanceOrigin);
+      expect(preflight.headers.first('access-control-allow-methods'), contains('POST'));
+      final simple = await adapter.send(
+        _raw(MkRequest.get('/echo/plain').header('origin', conformanceOrigin), 'req_adapter'),
+      );
+      expect(simple.headers.first('access-control-allow-origin'), conformanceOrigin);
+      expect(simple.headers.first('access-control-expose-headers'), contains('api-version'));
     });
 
     for (final item in conformanceCases) {

@@ -45,6 +45,7 @@ import '../version/version_resolution.dart';
 import '../work/settlement.dart';
 import '../work/unit_of_work.dart';
 import '../work/work_options.dart';
+import 'cors.dart';
 import 'method_policy.dart';
 import 'route_listing.dart';
 import 'security_policy.dart';
@@ -422,6 +423,24 @@ final class App<R, D> {
   /// The relaxed settings and the internal problems are errors in production. The relaxed settings give a warning
   /// in a different environment, so the start log shows them each time.
   static void _checkSecurity(SecurityPolicy security, StartupIssues startup) {
+    if (security.cors case final cors?) {
+      if (cors.anyOrigin && cors.credentials) {
+        startup.setting(
+          'security.cors',
+          const Inconsistent(['origins', 'credentials'], 'any_origin_with_credentials'),
+          'the origin * with credentials: true lets each web page use the cookies of a user. Name the origins',
+        );
+      }
+      for (final origin in cors.origins) {
+        if (origin != '*' && !cors.isValidOrigin(origin)) {
+          startup.setting(
+            'security.cors',
+            const InvalidFormat(Format.uri),
+            'the origin $origin is not a scheme, a host and an optional port, for example https://shop.example',
+          );
+        }
+      }
+    }
     final production = security.environment.resolve() == Environment.production;
     if (security.relaxed) {
       if (production) {
@@ -639,6 +658,60 @@ final class App<R, D> {
     return uses;
   }
 
+  /// Whether [request] is a CORS preflight, and the app has CORS: an `OPTIONS` request with the headers `Origin`
+  /// and `Access-Control-Request-Method`.
+  bool _isPreflight(RawRequest request) =>
+      security.cors != null &&
+      request.method == HttpMethod.options &&
+      request.header('origin') != null &&
+      request.header('access-control-request-method') != null;
+
+  /// The value of `Access-Control-Allow-Origin` for the allowed [origin]: `*` if each origin can call the app with
+  /// no credentials, else the [origin].
+  String _allowOrigin(Cors cors, String origin) => cors.anyOrigin && !cors.credentials ? '*' : origin;
+
+  /// Adds the headers of the answer to an allowed preflight from [origin] to [headers].
+  ///
+  /// The allowed methods are the methods of the route, [allow]. The allowed headers are the headers of the CORS
+  /// settings and the request headers that choose the version.
+  Headers _preflightHeaders(Headers headers, String origin, List<String> allow) {
+    final cors = security.cors!;
+    final requestHeaders = {
+      ...cors.allowHeaders,
+      for (final name in versions.varyHeaders)
+        if (name.toLowerCase() != 'accept') name.toLowerCase(),
+    }.toList()..sort();
+    var result = headers
+        .set('access-control-allow-origin', _allowOrigin(cors, origin))
+        .set('access-control-allow-methods', allow.join(', '))
+        .set('access-control-allow-headers', requestHeaders.join(', '))
+        .set('access-control-max-age', '${cors.maxAge.inSeconds}');
+    if (cors.credentials) result = result.set('access-control-allow-credentials', 'true');
+    for (final name in ['Origin', 'Access-Control-Request-Method', 'Access-Control-Request-Headers']) {
+      result = _addVary(result, name);
+    }
+    return result;
+  }
+
+  /// Adds the CORS headers of a response that is not a preflight to [headers].
+  ///
+  /// If the app has CORS, and the `Origin` of [request] is allowed, the response gets `Access-Control-Allow-Origin`
+  /// and `Access-Control-Expose-Headers`. The exposed headers have the version header. If the value of
+  /// `Access-Control-Allow-Origin` depends on the origin, the response gets `Vary: Origin`.
+  Headers _corsHeaders(RawRequest request, Headers headers) {
+    final cors = security.cors;
+    if (cors == null) return headers;
+    var result = cors.anyOrigin && !cors.credentials ? headers : _addVary(headers, 'Origin');
+    final origin = request.header('origin');
+    if (origin == null || !cors.allows(origin)) return result;
+    final exposed = {...cors.exposeHeaders, ?versions.echoHeader?.toLowerCase()}.toList()..sort();
+    result = result
+        .set('access-control-allow-origin', _allowOrigin(cors, origin))
+        .set('access-control-expose-headers', exposed.join(', '));
+    if (cors.credentials) result = result.set('access-control-allow-credentials', 'true');
+    return result;
+  }
+
   /// Adds [name] to the `Vary` of [headers], if `Vary` does not have it.
   static Headers _addVary(Headers headers, String name) {
     final varied = {
@@ -668,6 +741,7 @@ final class App<R, D> {
       headers = headers.set('Cache-Control', 'no-store');
     }
     headers = _versionHeaders(headers, handled.trace);
+    if (!_isPreflight(request)) headers = _corsHeaders(request, headers);
     headers = deprecationHeaders(headers, _deprecatedUses(handled.trace), now: DateTime.now().toUtc());
     if (languages.isNotEmpty) headers = _addVary(headers, 'Accept-Language');
     return Handled(
@@ -787,7 +861,14 @@ final class App<R, D> {
 
     if (method == HttpMethod.options && !methods.contains(HttpMethod.options)) {
       trace.visit(Node.isMethodOptions, Answer.yes);
-      final response = RawResponse(status: 204, headers: const Headers.empty().add('allow', allow.join(', ')));
+      var headers = const Headers.empty().add('allow', allow.join(', '));
+      if (_isPreflight(request)) {
+        final origin = request.header('origin')!;
+        final allowed = security.cors!.allows(origin);
+        trace.note('cors.preflight', allowed ? 'allowed' : 'refused');
+        if (allowed) headers = _preflightHeaders(headers, origin, allow);
+      }
+      final response = RawResponse(status: 204, headers: headers);
       return Handled(response, trace.finish(status: 204, terminalNode: Node.isMethodOptions));
     }
     trace.visit(Node.isMethodOptions, Answer.no);

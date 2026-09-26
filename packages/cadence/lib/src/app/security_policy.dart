@@ -1,6 +1,8 @@
 /// The security settings of an app, with a strict default and a relaxed preset for local development.
 library;
 
+import 'cors.dart';
+
 /// Where the app runs.
 enum Environment {
   /// A server that real callers use. The strict rules apply.
@@ -155,6 +157,7 @@ final class SecurityPolicy {
     this.limits = const RequestLimits.standard(),
     this.problems = ProblemExposure.public,
     this.environment = Environment.fromRuntime,
+    this.cors,
   }) : relaxed = false;
 
   /// The settings for local development only. A problem shows the causes of an internal issue, and no response
@@ -163,13 +166,13 @@ final class SecurityPolicy {
   /// `App.build` writes a warning on each start. If the environment is [Environment.production], `App.build`
   /// fails. Core cadence counts [Environment.fromRuntime] as production, so give [Environment.local] if the
   /// adapter does not tell the environment.
-  const SecurityPolicy.relaxed({this.environment = Environment.fromRuntime})
+  const SecurityPolicy.relaxed({this.environment = Environment.fromRuntime, this.cors})
     : headers = const SecureHeaders.api(hsts: false),
       limits = const RequestLimits.standard(),
       problems = ProblemExposure.internal,
       relaxed = true;
 
-  const SecurityPolicy._(this.headers, this.limits, this.problems, this.environment, this.relaxed);
+  const SecurityPolicy._(this.headers, this.limits, this.problems, this.environment, this.relaxed, this.cors);
 
   /// The security headers of each response.
   final SecureHeaders headers;
@@ -186,18 +189,23 @@ final class SecurityPolicy {
   /// Whether the settings come from [SecurityPolicy.relaxed].
   final bool relaxed;
 
+  /// The CORS settings, or `null` for no CORS. The default is `null`.
+  final Cors? cors;
+
   /// Returns a copy of these settings with each value that is not `null`.
   SecurityPolicy copyWith({
     SecureHeaders? headers,
     RequestLimits? limits,
     ProblemExposure? problems,
     Environment? environment,
+    Cors? cors,
   }) => SecurityPolicy._(
     headers ?? this.headers,
     limits ?? this.limits,
     problems ?? this.problems,
     environment ?? this.environment,
     relaxed,
+    cors ?? this.cors,
   );
 
   @override

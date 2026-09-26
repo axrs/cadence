@@ -70,7 +70,7 @@ void main() {
         'x-request-id': ['req_test'],
         for (final MapEntry(:key, :value) in SecureHeaders.values.entries) key.toLowerCase(): [value],
         'api-version': ['1'],
-        'vary': ['api-version'],
+        'vary': ['api-version', 'Origin'],
       });
       expect((response['contentType'], utf8.decode(response['body']! as List<int>)), ('text/plain', 'hello'));
     });
@@ -137,6 +137,8 @@ void main() {
       'an API version in the path',
       'an API version in a header',
       'two API versions that do not agree (400)',
+      'a CORS preflight',
+      'a request from an allowed origin',
     ]);
   });
 }
