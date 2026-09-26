@@ -6,6 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'memory_guard.dart';
 import 'memory_idempotency_store.dart';
+import 'memory_outbox_store.dart';
 import 'products/product.dart';
 import 'products/product_store.dart';
 
@@ -21,6 +22,9 @@ const _products = 'products';
 /// The table of the idempotency keys.
 const _idempotency = 'idempotency';
 
+/// The table of the outbox.
+const _outbox = 'outbox';
+
 /// The committed rows of the shop, in memory.
 ///
 /// Each request reads and writes in a [MemoryTransaction]. The database keeps a stamp for each row. A commit adds
@@ -35,7 +39,7 @@ final class MemoryDatabase {
     MemoryProductStore.on(_tables[_products]!).putAll(products);
   }
 
-  final Map<String, MemoryRows> _tables = {_products: {}, _idempotency: {}};
+  final Map<String, MemoryRows> _tables = {_products: {}, _idempotency: {}, _outbox: {}};
   final Map<_RowId, int> _stamps = {};
   var _lastStamp = 0;
 
@@ -73,6 +77,9 @@ final class MemoryDatabase {
 
   /// A store of the keys on the committed rows with no transaction. Use it only for a route with no work.
   IdempotencyStore get idempotency => MemoryIdempotencyStore.on(_tables[_idempotency]!, now: now);
+
+  /// The outbox on the committed rows, with no transaction. Use it to read the entries, or for a route with no work.
+  MemoryOutboxStore get outbox => MemoryOutboxStore.on(_tables[_outbox]!, now: now);
 
   /// Applies the changes of [transaction], or gives `Conflict(reason: 'concurrent_update')` if an other commit
   /// changed one of the same rows. The method does not await, so no other commit can run between the check and
@@ -172,6 +179,16 @@ final class MemoryTransaction {
     work: work,
     guard: _guardOf(_idempotency, reads: false),
     locks: MemoryKeyLocks(_database._locks, this),
+  );
+
+  /// The outbox on the rows of this transaction. It calls `work.check()` before each call.
+  ///
+  /// The outbox writes do not count as reads, so a `serializable` request does not conflict with the relay.
+  OutboxStore outbox(Work<Object?> work) => MemoryOutboxStore.on(
+    _tables[_outbox]!,
+    now: _database.now,
+    work: work,
+    guard: _guardOf(_outbox, reads: false),
   );
 
   /// Waits for the `commitDelay` of the database, and then applies the changes.

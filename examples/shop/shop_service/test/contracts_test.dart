@@ -5,8 +5,8 @@ import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('the contracts of the shop agree with the snapshot in test/contracts', () {
-    expectContractSnapshots(shopRoutes);
+  test('the contracts and the events of the shop agree with the snapshot in test/contracts', () {
+    expectContractSnapshots(shopRoutes, effects: shopEffects);
   });
 
   test('if GetProduct does not send an outgoing field, the change is breaking', () {

@@ -34,8 +34,13 @@ Product _renamed(Product product, String name) => Product(
 );
 
 /// The work of a new request on [database], with the stores of `ShopDeps.bound`.
-Future<Work<ShopDeps>> _begin(MemoryDatabase database) async =>
-    (await shopWork.begin(ShopRoot(database: database), requestId: 'req_1')).valueOrNull!;
+Future<Work<ShopDeps>> _begin(MemoryDatabase database) async => (await shopWork.begin(
+  ShopRoot(
+    database: database,
+    events: LogEventBus(write: (_) {}),
+  ),
+  requestId: 'req_1',
+)).valueOrNull!;
 
 /// The product [id] as the committed rows have it.
 Future<Product?> _committed(MemoryDatabase database, ProductId id) async =>
@@ -121,7 +126,10 @@ void main() {
     });
 
     Future<Work<ShopDeps>> begin(WorkOptions options) async => (await shopWork.begin(
-      ShopRoot(database: database),
+      ShopRoot(
+        database: database,
+        events: LogEventBus(write: (_) {}),
+      ),
       requestId: 'req_1',
       options: options,
     )).valueOrNull!;
@@ -166,7 +174,10 @@ void main() {
 
   group('Isolation', () {
     Future<Work<ShopDeps>> begin([Isolation isolation = Isolation.repeatableRead]) async => (await shopWork.begin(
-      ShopRoot(database: database),
+      ShopRoot(
+        database: database,
+        events: LogEventBus(write: (_) {}),
+      ),
       requestId: 'req_1',
       options: WorkOptions(isolation: isolation),
     )).valueOrNull!;

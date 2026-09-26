@@ -8,7 +8,7 @@ Status: the service has six endpoints, with a database in memory and no authenti
 |---|---|---|
 | `GetProduct` | `GET /products/:productId` | A `ResourceHandler`, `404` / `410`, `ETag` and `304` |
 | `SearchProducts` | `GET /products?q=…` | The parsing of the query string, and rules that use two parameters |
-| `CreateProduct` | `POST /products` | A JSON body, `201` with `Location`, a domain issue (`409`), and an optional `Idempotency-Key` |
+| `CreateProduct` | `POST /products` | A JSON body, `201` with `Location`, a domain issue (`409`), an optional `Idempotency-Key`, and the event `ProductCreated` through the outbox |
 | `UpdateProduct` | `PUT /products/:productId` | A required `If-Match`: `428` and `412` |
 | `DeleteProduct` | `DELETE /products/:productId` | A required `If-Match`, and `204` |
 | `ExportProducts` | `GET /exports/products` | A route with no transaction (`WorkScope.none`) that reads the committed rows |
@@ -493,6 +493,45 @@ Use `WorkScope.none` for a long read that must not hold a transaction, for examp
 
 A write that is not committed is not in the export. [`test/export_products_test.dart`](shop_service/test/export_products_test.dart) shows it.
 
+### An event after the commit
+
+When `CreateProduct` makes a product, the handler records the event `ProductCreated`. It does not publish it. The engine adds the event to the table `outbox` in the same transaction as the product. After the response, it publishes the event, and marks the entry as delivered. The server writes each published event to its log.
+
+Make a product, as in [Make a product](#make-a-product). The log of the server has the request, and then the event:
+
+```json
+{"time":"2026-12-07T14:31:21.160128Z","level":"info","message":"201 at to_content","requestId":"req_1c2b9e056b7450d0c12cda1c","endpoint":"CreateProduct","routeTemplate":"/products","status":201,"terminalNode":"to_content","durationMs":11.23}
+{"time":"2026-12-07T14:31:21.162632Z","level":"info","message":"Published an event.","topic":"product.created","eventId":"01M98EN5T6Y56HQ4SBGRX6X2EM","data":{"productId":"prd_3","sku":"DESK-01","name":"Standing desk","status":"published"}}
+```
+
+Send the same body again. The SKU is taken, so the response is `409`, and the transaction rolls back. The log has the request, and no event:
+
+```json
+{"time":"2026-12-07T14:31:21.203686Z","level":"info","message":"409 at handle","requestId":"req_3fbd1fe28bd50c2c50c76c46","endpoint":"CreateProduct","routeTemplate":"/products","status":409,"terminalNode":"handle","durationMs":4.355}
+```
+
+A retry with an idempotency key does not publish a second event. Send this command two times:
+
+```sh
+curl -i -X POST localhost:8080/products   -H 'Content-Type: application/json'   -H 'Idempotency-Key: 7d3e9b2a-5c1f-4a8e-b6d0-2e4f6a8c0b13'   -d '{"sku":"DESK-03","name":"Corner desk","price":{"amount":"259.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c"}'
+```
+
+The first request makes `prd_4` and publishes one event. The second request gets the stored `201`, with `idempotent-replayed: true`. The handler does not run again, so it records no event:
+
+```json
+{"time":"2026-12-07T14:31:21.250805Z","level":"info","message":"201 at to_content","requestId":"req_512d79c872904cda6db17518","endpoint":"CreateProduct","routeTemplate":"/products","status":201,"terminalNode":"to_content","durationMs":11.915}
+{"time":"2026-12-07T14:31:21.252312Z","level":"info","message":"Published an event.","topic":"product.created","eventId":"01M98EN5X0GE61XMD6SR07B43V","data":{"productId":"prd_4","sku":"DESK-03","name":"Corner desk","status":"draft"}}
+{"time":"2026-12-07T14:31:21.289442Z","level":"info","message":"201 at check_idempotency","requestId":"req_93dba01ec17b6aa50555bb0e","endpoint":"CreateProduct","routeTemplate":"/products","status":201,"terminalNode":"check_idempotency","durationMs":1.83}
+```
+
+Things to notice:
+
+- **The handler records, the engine delivers.** [`shop_effects.dart`](shop_service/lib/shop_effects.dart) registers `ProductCreated` with `EffectRoute.outbox(eager: true)`. The handler only calls `ctx.effects.record`, so a test of the handler needs no event bus.
+- **No event without the product.** The entry and the product commit together, or roll back together. A `409` or a `500` leaves no entry, so no consumer hears of a product that is not there.
+- **The relay is the safety net.** If the publish after the response fails, the entry stays `pending`. `bin/server.dart` runs an `OutboxRelay` in the same process. Every 5 seconds it claims the entries that are due, and it publishes each one in its own transaction. It waits 30 seconds (`eagerGrace`) before it claims an eager entry, so it does not race the publish after the response. When a batch has entries, the relay writes a line `The relay delivered a batch.` with the counts.
+- **At least once.** The relay can publish an event a second time, for example if the process stops after the publish and before the commit. The `eventId` is the same on each try, so a consumer can find a repeated event.
+- **The event has a contract.** [`ProductCreated`](shop_contracts/lib/products/product_created.dart) is in `shop_contracts`, so a consumer can parse it. The contract snapshot keeps it in `@events`. A change that breaks a consumer, or that breaks an entry that is already in the outbox, fails the snapshot test.
+
 ### Errors are problems
 
 Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem (`application/problem+json`) with a list of `issues`. Each issue has a stable `code`, a `message`, and `params` that a client can use to make its own message.
@@ -595,6 +634,10 @@ The other files:
 | [`lib/memory_database.dart`](shop_service/lib/memory_database.dart) | `MemoryDatabase` and `MemoryTransaction`: the rows in memory, with a table for each store, a commit, a rollback and a check for a concurrent update |
 | [`lib/memory_guard.dart`](shop_service/lib/memory_guard.dart) | `MemoryGuard`: the check of a transaction before each call of a store, for `readOnly`, the time limit and the isolation |
 | [`lib/memory_idempotency_store.dart`](shop_service/lib/memory_idempotency_store.dart) | `MemoryIdempotencyStore`: the idempotency keys in the transaction of the request, with a lock for each claimed key |
+| [`lib/memory_outbox_store.dart`](shop_service/lib/memory_outbox_store.dart) | `MemoryOutboxStore`: the outbox entries in the table `outbox`, with the claims, the leases and the ordering keys of the relay |
+| [`lib/shop_effects.dart`](shop_service/lib/shop_effects.dart) | `shopEffects`: how the shop delivers each effect. `ProductCreated` goes through the outbox, and the engine publishes it after the response |
+| [`lib/events/event_bus.dart`](shop_service/lib/events/event_bus.dart) | `EventBus`, and `LogEventBus`, which writes each event to the log of the server |
+| [`shop_contracts/lib/products/product_created.dart`](shop_contracts/lib/products/product_created.dart) | The event `ProductCreated` and its contract |
 | [`shop_contracts/lib/products/create_product.dart`](shop_contracts/lib/products/create_product.dart) | The endpoint `CreateProduct`, its incoming contract, and the domain kind `SkuTaken` |
 | [`lib/products/create_product_handler.dart`](shop_service/lib/products/create_product_handler.dart) | An `ActionHandler`: it changes the request into a `NewProduct`, calls `ProductStore.create`, and gives the `201` |
 | [`shop_contracts/lib/products/update_product.dart`](shop_contracts/lib/products/update_product.dart) | The endpoint `UpdateProduct` and its incoming contract. `Endpoint.put` requires `If-Match` by default |

@@ -2,10 +2,12 @@
 library;
 
 export 'build_shop_app.dart';
+export 'events/event_bus.dart';
 export 'local_root.dart';
 export 'memory_database.dart';
 export 'memory_guard.dart';
 export 'memory_idempotency_store.dart';
+export 'memory_outbox_store.dart';
 export 'products/create_product_handler.dart';
 export 'products/delete_product_handler.dart';
 export 'products/export_products_handler.dart';
@@ -17,5 +19,6 @@ export 'products/search_products_handler.dart';
 export 'products/update_product_handler.dart';
 export 'routes.dart';
 export 'shop_deps.dart';
+export 'shop_effects.dart';
 export 'shop_issue_messages.dart';
 export 'shop_root.dart';

@@ -3,19 +3,27 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'events/event_bus.dart';
 import 'memory_database.dart';
 import 'products/product.dart';
 import 'shop_root.dart';
 
 /// Makes a root with a database in memory, and fills it with [seedProducts].
 ///
-/// Each commit of the database waits for [commitDelay]. The default is no delay. The function does no I/O. The
+/// Each commit of the database waits for [commitDelay]. The default is no delay. The bus of the events is a
+/// `LogEventBus` that gives each line to [log]. The default [log] drops the lines. The function does no I/O. The
 /// result is a `Future` and a `Checked`, the same as a root that opens a database.
-Future<Checked<ShopRoot>> localRoot({Duration commitDelay = Duration.zero}) async => Pass(
+Future<Checked<ShopRoot>> localRoot({
+  Duration commitDelay = Duration.zero,
+  void Function(String line) log = _drop,
+}) async => Pass(
   ShopRoot(
     database: MemoryDatabase(products: seedProducts, commitDelay: commitDelay),
+    events: LogEventBus(write: log),
   ),
 );
+
+void _drop(String line) {}
 
 /// The products of a local root:
 ///

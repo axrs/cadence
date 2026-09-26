@@ -1063,5 +1063,58 @@
         ]
       }
     }
+  },
+  "@events": {
+    "ProductCreated": {
+      "name": "ProductCreated",
+      "type": "object",
+      "constraints": {
+        "required": [
+          "productId",
+          "sku",
+          "name",
+          "status"
+        ]
+      },
+      "children": {
+        "productId": {
+          "type": "string",
+          "constraints": {
+            "pattern": "^prd_[A-Za-z0-9]{1,32}$",
+            "patternName": "product_id"
+          },
+          "examples": [
+            "prd_1"
+          ]
+        },
+        "sku": {
+          "type": "string",
+          "constraints": {
+            "pattern": "^[A-Z0-9][A-Z0-9-]{1,31}$",
+            "patternName": "sku"
+          },
+          "examples": [
+            "LAMP-01"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "constraints": {
+            "trim": true,
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "status": {
+          "type": "string",
+          "constraints": {
+            "enum": [
+              "draft",
+              "published"
+            ]
+          }
+        }
+      }
+    }
   }
 }

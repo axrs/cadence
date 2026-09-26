@@ -16,7 +16,8 @@ import 'product_store.dart';
 ///
 /// - If the SKU is not free, the reply is `409` with `SkuTaken` at `/body/sku`.
 /// - If the store fails, the reply has the issues of the store.
-/// - Else the reply is `201` with the product, its URI in `Location`, and its `ETag`.
+/// - Else the reply is `201` with the product, its URI in `Location`, and its `ETag`. The handler records
+///   `ProductCreated`. The engine adds the event to the outbox in the same transaction as the product.
 final class CreateProductHandler extends ActionHandler<IncomingCreateProduct> {
   /// Makes the handler with the store of the products.
   CreateProductHandler(this._products);
@@ -38,14 +39,31 @@ final class CreateProductHandler extends ActionHandler<IncomingCreateProduct> {
         at: IssuePath.body / 'sku',
       ),
       Fail(:final issues) => Reply.reject(issues),
-      Pass(value: final product) => Reply.created(
-        OutgoingProduct.contract.of(toOutgoingProduct(product, include: const {})),
-        location: Uri.parse('/products/${product.id.value}'),
-        headers: const Headers.empty().add('etag', etagOf(product)),
-      ),
+      Pass(value: final product) => _created(product, ctx),
     };
   }
+
+  /// Records `ProductCreated`, and gives the `201` reply. The event goes out only if the request commits.
+  static Reply _created(Product product, RequestContext ctx) {
+    ctx.effects.record(toProductCreated(product));
+    return Reply.created(
+      OutgoingProduct.contract.of(toOutgoingProduct(product, include: const {})),
+      location: Uri.parse('/products/${product.id.value}'),
+      headers: const Headers.empty().add('etag', etagOf(product)),
+    );
+  }
 }
+
+/// Gives the event `ProductCreated` of a new [product].
+ProductCreated toProductCreated(Product product) => ProductCreated(
+  productId: product.id.value,
+  sku: product.sku.value,
+  name: product.name,
+  status: switch (product.status) {
+    ProductStatus.draft => EventProductStatus.draft,
+    _ => EventProductStatus.published,
+  },
+);
 
 /// Gives the fields of a new product from the [incoming] request.
 NewProduct toNewProduct(IncomingCreateProduct incoming) => NewProduct(

@@ -80,7 +80,10 @@ void main() {
     });
 
     test('a failed commit also ends the lock, and drops the claim', () async {
-      final root = ShopRoot(database: database);
+      final root = ShopRoot(
+        database: database,
+        events: LogEventBus(write: (_) {}),
+      );
       final first = (await shopWork.begin(root, requestId: 'req_1')).valueOrNull!;
       final second = (await shopWork.begin(root, requestId: 'req_2')).valueOrNull!;
       expect((await first.dependencies.idempotency.claim(_key, 'f1', lease: _lease)).valueOrNull, isA<Fresh>());
@@ -107,7 +110,13 @@ void main() {
     });
 
     test('a closed work refuses a claim, and accepts a release', () async {
-      final work = (await shopWork.begin(ShopRoot(database: database), requestId: 'req_1')).valueOrNull!;
+      final work = (await shopWork.begin(
+        ShopRoot(
+          database: database,
+          events: LogEventBus(write: (_) {}),
+        ),
+        requestId: 'req_1',
+      )).valueOrNull!;
       expect(await work.rollback(), isPass());
       final store = work.dependencies.idempotency;
       expect(await store.claim(_key, 'f1', lease: _lease), isFail());

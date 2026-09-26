@@ -7,6 +7,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'memory_database.dart';
 import 'routes.dart';
 import 'shop_deps.dart';
+import 'shop_effects.dart';
 import 'shop_issue_messages.dart';
 import 'shop_root.dart';
 
@@ -20,7 +21,9 @@ import 'shop_root.dart';
 /// `Conflict(reason: 'concurrent_update')`. The engine then runs the request again. A later change adds the same unit of work
 /// on Postgres.
 ///
-/// The engine keeps the idempotency keys in the same transaction, in the table `idempotency`.
+/// The engine keeps the idempotency keys in the same transaction, in the table `idempotency`. It also adds the
+/// outbox effects of [shopEffects] in the table `outbox`, and delivers the eager effects after the response. Run an
+/// `OutboxRelay` with the same app for the effects that the engine did not deliver.
 Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   ShopRoot root, {
   required Authenticator<ShopDeps> auth,
@@ -31,6 +34,8 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   work: shopWork,
   unbound: ShopDeps.unbound,
   idempotency: (deps) => deps.idempotency,
+  outbox: (deps) => deps.outbox,
+  effects: shopEffects,
   authenticator: auth,
   observability: observability,
   messages: const ShopIssueMessages(),
