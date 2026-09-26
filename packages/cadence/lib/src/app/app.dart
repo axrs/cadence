@@ -839,6 +839,7 @@ final class App<R, D> {
     RequestContext? context;
     _KeyClaim? claim;
     var committed = false;
+    var eager = const <RecordedEffect>[];
     var delivered = const <RecordedEffect>[];
     Handled handled;
     try {
@@ -902,11 +903,17 @@ final class App<R, D> {
           );
         }
         trace.visit(Node.settle, Answer.yes);
-        // The relay delivers the outbox effects. The engine delivers only the `afterCommit` effects.
+        // After the response, the engine delivers the eager outbox effects and the `afterCommit` effects. The relay
+        // delivers the other outbox effects, and each eager effect that the engine did not deliver.
+        eager = [
+          for (final record in records)
+            if (effects.routeFor(record.effect)! case EffectRoute(delivery: EffectDelivery.outbox, eager: true)) record,
+        ];
         delivered = [
           for (final record in records)
             if (effects.routeFor(record.effect)!.delivery == EffectDelivery.afterCommit) record,
         ];
+        if (eager.isNotEmpty) trace.note('effects.eager', eager.length);
         if (delivered.isNotEmpty) trace.note('effects.delivered', delivered.length);
       } else {
         if (records.isNotEmpty) trace.note('effects.discarded', records.length);
@@ -927,7 +934,12 @@ final class App<R, D> {
       Handled(
         handled.response,
         trace.finish(status: result.status, terminalNode: result.terminalNode),
-        afterResponse: delivered.isEmpty ? null : () => _deliver(delivered, exchange.root, request),
+        afterResponse: eager.isEmpty && delivered.isEmpty
+            ? null
+            : () async {
+                await _dispatch(eager, unit, exchange.root, request);
+                if (delivered.isNotEmpty) await _deliver(delivered, exchange.root, request);
+              },
       ),
       !committed && _isConcurrentUpdate(_issuesOf(result)),
     );
@@ -1009,6 +1021,69 @@ final class App<R, D> {
     }
     if (issues.isNotEmpty) return Fail(Issues.of(issues.first, issues.skip(1)));
     return Pass(envelopes);
+  }
+
+  /// Delivers each eager outbox effect in [records], one at a time. Each effect gets its own work from [unit].
+  ///
+  /// This is the after-response work of the request. For each effect, this method does these steps:
+  ///
+  /// 1. Begins a work.
+  /// 2. Runs the handler of the effect with the dependencies of the work.
+  /// 3. If the handler gives `Pass`, records the entry as delivered in the outbox, and commits the work.
+  ///
+  /// If a step fails or throws, the work rolls back and the app writes a warning to the log. The entry stays
+  /// pending, and the relay delivers it later. This method does not throw.
+  Future<void> _dispatch(List<RecordedEffect> records, UnitOfWork<R, D> unit, R root, RawRequest request) async {
+    for (final record in records) {
+      final route = effects.routeFor(record.effect)!;
+      Work<D>? open;
+      Object? failure;
+      try {
+        switch (await unit.begin(root, requestId: request.meta.requestId)) {
+          case Fail(:final issues):
+            failure = [for (final issue in issues) issue.code];
+          case Pass(value: final begun):
+            open = begun;
+            final ctx = EffectContext(
+              effectId: record.effectId,
+              type: route.name,
+              requestId: request.meta.requestId,
+              traceId: request.meta.traceId,
+              recordedAt: record.recordedAt,
+              deadline: request.meta.deadline,
+            );
+            final done = await Work.runIn(begun, () async {
+              if (await route.handle(record.effect, ctx, begun.dependencies) case Fail(:final issues)) {
+                return Fail<void>(issues);
+              }
+              return _outbox!(begun.dependencies).delivered(record.effectId);
+            }, onRefused: (work, refusal) => _logRefused(request, work, refusal));
+            if (done case Fail(:final issues)) {
+              failure = [for (final issue in issues) issue.code];
+            } else {
+              // A work that tried to commit does not roll back.
+              open = null;
+              if (await begun.commit() case Fail(:final issues)) failure = [for (final issue in issues) issue.code];
+            }
+        }
+      } on Object catch (error) {
+        failure = '$error';
+      }
+      if (open != null) {
+        try {
+          await open.rollback();
+        } on Object catch (error) {
+          failure = '$failure; rollback: $error';
+        }
+      }
+      if (failure == null) continue;
+      _logger.log(LogLevel.warn, 'An eager effect was not delivered after the response. The relay delivers it.', {
+        'requestId': request.meta.requestId,
+        'effectId': record.effectId,
+        'type': route.name,
+        'failure': failure,
+      });
+    }
   }
 
   /// Runs the handler of each effect in [records], one at a time, with the dependencies outside the unit of work.

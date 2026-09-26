@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: dispatch eager effects after the response
 - feature: append outbox effects during settle
 - feature: add OutboxStore and FakeOutboxStore
 - feature: add idempotency startup checks

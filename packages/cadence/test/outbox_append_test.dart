@@ -113,15 +113,146 @@ void main() {
   test('a commit appends the outbox effects in the work, before the commit', () async {
     final res = await app().send(MkRequest.post('/createproduct/prd_1'));
     expect(res, hasStatus(204));
-    expect(outbox.log, [startsWith('append ProductCreated ')]);
-    expect(work.log, ['begin#1', 'commit#1']);
+    expect(outbox.log.first, startsWith('append ProductCreated '));
+    expect(work.log.take(2), ['begin#1', 'commit#1']);
     expect(res.trace, allOf(hasNote('effects.appended', 1), hasNote('effects.delivered', 1)));
-    expect(_handled, ['purged /products/prd_1'], reason: 'the engine delivers only the afterCommit effect');
+  });
+
+  group('after the response', () {
+    test(
+      'an eager effect gets its own work, which records it as delivered; then the afterCommit effect runs',
+      () async {
+        final res = await app().send(MkRequest.post('/createproduct/prd_1'));
+        expect(res.trace, hasNote('effects.eager', 1));
+        final effectId = outbox.records.single.envelope.effectId;
+        expect(outbox.log, ['append ProductCreated $effectId', 'delivered $effectId']);
+        expect(outbox.withStatus(FakeOutboxStatus.delivered), hasLength(1));
+        expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'commit#2']);
+        expect(_handled, ['created prd_1', 'purged /products/prd_1']);
+      },
+    );
+
+    test('the engine does not dispatch an outbox effect that is not eager', () async {
+      final plain = EffectRegistry<String>([
+        EffectRoute.outbox<ProductCreated, String>(
+          ProductCreated.contract,
+          handle: (e, ctx, _) async {
+            _handled.add('created ${e.productId}');
+            return Checked.ok;
+          },
+        ),
+        EffectRoute.afterCommit<Purged, String>(handle: (e, ctx, _) async => Checked.ok),
+      ]);
+      final res = await MkApp<String>(
+        routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
+        dependencies: 'deps',
+        work: work,
+        outbox: outbox,
+        effects: plain,
+        strict: false,
+      ).send(MkRequest.post('/createproduct/prd_1'));
+      expect(res.trace, isNot(hasNote('effects.eager')));
+      expect(work.log, ['begin#1', 'commit#1']);
+      expect(outbox.pending, hasLength(1));
+      expect(_handled, isEmpty, reason: 'the relay delivers the effect');
+    });
+
+    test('the response goes before the eager dispatch', () async {
+      final deferred = MkApp<String>(
+        routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
+        dependencies: 'deps',
+        work: work,
+        outbox: outbox,
+        effects: _effects,
+        strict: false,
+        afterResponse: AfterResponseMode.deferred,
+      );
+      expect(await deferred.send(MkRequest.post('/createproduct/prd_1')), hasStatus(204));
+      expect(outbox.pending, hasLength(1));
+      expect(_handled, isEmpty);
+      await deferred.settle();
+      expect(outbox.pending, isEmpty);
+      expect(_handled, hasLength(2));
+    });
+
+    test('if the handler fails, the work rolls back, and the entry stays pending for the relay', () async {
+      final failing = EffectRegistry<String>([
+        EffectRoute.outbox<ProductCreated, String>(
+          ProductCreated.contract,
+          handle: (e, ctx, _) async => Fail(Issues.single(const Unavailable())),
+          eager: true,
+        ),
+        EffectRoute.afterCommit<Purged, String>(handle: (e, ctx, _) async => Checked.ok),
+      ]);
+      final mk = MkApp<String>(
+        routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
+        dependencies: 'deps',
+        work: work,
+        outbox: outbox,
+        effects: failing,
+        strict: false,
+      );
+      expect(await mk.send(MkRequest.post('/createproduct/prd_1')), hasStatus(204));
+      expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'rollback#2']);
+      expect(outbox.pending, hasLength(1));
+      expect(mk.logs.where((line) => line.contains('eager effect')).single, contains('cadence.unavailable'));
+    });
+
+    test('if the outbox does not record the delivery, the work rolls back, and the entry stays pending', () async {
+      final refused = EffectRegistry<String>([
+        EffectRoute.outbox<ProductCreated, String>(
+          ProductCreated.contract,
+          handle: (e, ctx, _) async {
+            // The next call to the store is the call that records the delivery.
+            outbox.failNext(Issues.single(const Unavailable()));
+            return Checked.ok;
+          },
+          eager: true,
+        ),
+        EffectRoute.afterCommit<Purged, String>(
+          handle: (e, ctx, _) async {
+            _handled.add('purged ${e.path}');
+            return Checked.ok;
+          },
+        ),
+      ]);
+      final mk = MkApp<String>(
+        routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
+        dependencies: 'deps',
+        work: work,
+        outbox: outbox,
+        effects: refused,
+        strict: false,
+      );
+      expect(await mk.send(MkRequest.post('/createproduct/prd_1')), hasStatus(204));
+      expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'rollback#2']);
+      expect(outbox.pending, hasLength(1));
+      expect(_handled, ['purged /products/prd_1'], reason: 'the afterCommit effect still runs');
+    });
+
+    test('if the work of the dispatch does not begin, the entry stays pending', () async {
+      final deferred = MkApp<String>(
+        routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
+        dependencies: 'deps',
+        work: work,
+        outbox: outbox,
+        effects: _effects,
+        strict: false,
+        afterResponse: AfterResponseMode.deferred,
+      );
+      expect(await deferred.send(MkRequest.post('/createproduct/prd_1')), hasStatus(204));
+      work.failNextBegin();
+      await deferred.settle();
+      expect(work.log, ['begin#1', 'commit#1', 'begin failed']);
+      expect(outbox.pending, hasLength(1));
+      expect(_handled, ['purged /products/prd_1']);
+      expect(deferred.logs.where((line) => line.contains('eager effect')), hasLength(1));
+    });
   });
 
   test('the envelope has the Data of the contract and the facts of the request', () async {
     final res = await app().send(MkRequest.post('/createproduct/prd_1'));
-    final envelope = outbox.pending.single.envelope;
+    final envelope = outbox.records.single.envelope;
     expect(envelope.type, 'ProductCreated');
     expect(envelope.data, {'productId': 'prd_1'});
     expect((envelope.eager, envelope.orderingKey), (true, 'prd_1'));
