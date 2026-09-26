@@ -44,6 +44,15 @@ App<Object?, Object?> echoApp() => App.build<Object?, Object?>(
 shelf.Request request(String method, String path) => shelf.Request(method, Uri.parse('http://localhost:8080$path'));
 
 void main() {
+  test('a response gets HSTS behind a trusted proxy that ends TLS, and not with ClientIp.socket', () async {
+    shelf.Request proxied() =>
+        shelf.Request('POST', Uri.parse('http://shop.example/echo'), headers: {'x-forwarded-proto': 'https'});
+    final trusted = await toShelf(echoApp(), clientIp: const ClientIp.fromForwarded(trustedHops: 1))(proxied());
+    expect(trusted.headers['strict-transport-security'], 'max-age=31536000; includeSubDomains');
+    final socket = await toShelf(echoApp())(proxied());
+    expect(socket.headers['strict-transport-security'], isNull);
+  });
+
   group('toShelfResponse', () {
     test('keeps the status, each header value and the bytes', () async {
       final response = toShelfResponse(

@@ -18,13 +18,14 @@ final class FakeConnection implements HttpConnectionInfo {
   int get localPort => 8080;
 }
 
-/// A request from the socket [peer] with the [headers].
-shelf.Request from(String? peer, [Map<String, Object> headers = const {}]) => shelf.Request(
-  'GET',
-  Uri.parse('http://localhost/notes'),
-  headers: headers,
-  context: {'shelf.io.connection_info': ?(peer == null ? null : FakeConnection(peer))},
-);
+/// A request from the socket [peer] with the [headers], for the [url].
+shelf.Request from(String? peer, [Map<String, Object> headers = const {}, String url = 'http://localhost/notes']) =>
+    shelf.Request(
+      'GET',
+      Uri.parse(url),
+      headers: headers,
+      context: {'shelf.io.connection_info': ?(peer == null ? null : FakeConnection(peer))},
+    );
 
 const proxy = '10.0.0.1';
 const client = '203.0.113.7';
@@ -97,6 +98,59 @@ void main() {
       expect('${const ClientIp.fromForwarded(trustedHops: 1)}', 'ClientIp.fromForwarded(trustedHops: 1)');
       expect('${const ClientIp.socket()}', 'ClientIp.socket()');
     });
+  });
+
+  group('isHttps', () {
+    const one = ClientIp.fromForwarded(trustedHops: 1);
+    const two = ClientIp.fromForwarded(trustedHops: 2);
+
+    test('a URI with https is HTTPS for each strategy', () {
+      final request = from(proxy, const {}, 'https://shop.example/notes');
+      expect((const ClientIp.socket().isHttps(request), one.isHttps(request)), (true, true));
+    });
+
+    test('ClientIp.socket and zero trusted hops ignore the forwarded protocol', () {
+      final request = from(proxy, {'x-forwarded-proto': 'https', 'forwarded': 'for=$client;proto=https'});
+      expect(const ClientIp.socket().isHttps(request), isFalse);
+      expect(const ClientIp.fromForwarded(trustedHops: 0).isHttps(request), isFalse);
+    });
+
+    test('one trusted hop reads the protocol that the proxy added', () {
+      expect(one.isHttps(from(proxy, {'x-forwarded-proto': 'https'})), isTrue);
+      expect(one.isHttps(from(proxy, {'x-forwarded-proto': 'HTTPS'})), isTrue);
+      expect(one.isHttps(from(proxy, {'x-forwarded-proto': 'http'})), isFalse);
+      expect(one.isHttps(from(proxy, {'forwarded': 'for=$client;proto=https'})), isTrue);
+      expect(one.isHttps(from(proxy, {'forwarded': 'for=$client'})), isFalse);
+      expect(one.isHttps(from(proxy)), isFalse);
+    });
+
+    test('a spoofed protocol on the left is ignored', () {
+      expect(one.isHttps(from(proxy, {'x-forwarded-proto': 'https, http'})), isFalse);
+      expect(one.isHttps(from(proxy, {'forwarded': 'proto=https, for=$client;proto=http'})), isFalse);
+    });
+
+    test('two trusted hops read the protocol of the proxy farther from the server', () {
+      expect(two.isHttps(from(proxy, {'x-forwarded-proto': 'http, https, http'})), isTrue);
+      expect(two.isHttps(from(proxy, {'x-forwarded-proto': 'https'})), isTrue, reason: 'a shorter chain');
+    });
+
+    test('Forwarded has priority over X-Forwarded-Proto', () {
+      expect(one.isHttps(from(proxy, {'forwarded': 'for=$client;proto=http', 'x-forwarded-proto': 'https'})), isFalse);
+    });
+  });
+
+  test('fromShelf gives the URI the scheme https behind a trusted proxy that ends TLS', () {
+    shelf.Request request() => from(proxy, {'x-forwarded-proto': 'https'}, 'http://shop.example/notes?a=1');
+    expect(fromShelf(request()).uri, Uri.parse('http://shop.example/notes?a=1'));
+    expect(
+      fromShelf(request(), clientIp: const ClientIp.fromForwarded(trustedHops: 1)).uri,
+      Uri.parse('https://shop.example/notes?a=1'),
+    );
+    final withPort = from(proxy, {'x-forwarded-proto': 'https'}, 'http://shop.example:8443/notes');
+    expect(
+      fromShelf(withPort, clientIp: const ClientIp.fromForwarded(trustedHops: 1)).uri,
+      Uri.parse('https://shop.example:8443/notes'),
+    );
   });
 
   test('fromShelf puts the address of the strategy in RequestMeta.clientIp', () {

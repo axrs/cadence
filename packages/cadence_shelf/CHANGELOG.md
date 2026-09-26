@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: detect HTTPS from the forwarded protocol
 - feature: add idempotency startup checks
 
 ## 0.1.0

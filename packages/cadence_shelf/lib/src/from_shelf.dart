@@ -17,7 +17,8 @@ final _random = Random.secure();
 ///
 /// The result has:
 ///
-/// - The method, the path and the query of the request. The URI also has the scheme and the host that shelf gives.
+/// - The method, the path and the query of the request. The URI also has the host that shelf gives, and the scheme
+///   that [clientIp] decides. Behind a trusted proxy that ends TLS, the scheme is `https`.
 /// - Each value of each header. A repeated header keeps all its values, in their sequence. Thus the cookies of all
 ///   `Cookie` headers stay in the request.
 /// - The body as a stream, with the length that the request declares. The core reads the body only to the limit
@@ -33,7 +34,7 @@ RawRequest fromShelf(
   ClientIp clientIp = const ClientIp.socket(),
 }) => RawRequest(
   method: HttpMethod(request.method.toUpperCase()),
-  uri: request.requestedUri,
+  uri: clientIp.uriOf(request),
   headers: Headers.of(request.headersAll),
   body: RequestBody.stream(request.read(), contentLength: request.contentLength),
   pathParameters: pathParameters,
