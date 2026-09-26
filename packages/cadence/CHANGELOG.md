@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: set api-version, Vary and expose headers
 - feature: add ResponseSpec.byVersion
 - feature: route by Endpoint.versions
 - feature: resolve the request version with 400 and 410

@@ -83,13 +83,31 @@ final List<ConformanceCase> conformanceCases = [
   ConformanceCase('a unicode path and query', MkRequest.get('/echo/caf%C3%A9?q=%E2%9C%93')),
   ConformanceCase('a path with no route (404)', MkRequest.get('/missing')),
   ConformanceCase('a method that the path does not allow (405)', MkRequest(HttpMethod.delete, '/echo/plain')),
+  ConformanceCase('an API version in the path', MkRequest.get('/v2/echo/plain')),
+  ConformanceCase('an API version in a header', MkRequest.get('/echo/plain').header('api-version', '2')),
+  ConformanceCase(
+    'two API versions that do not agree (400)',
+    MkRequest.get('/v2/echo/plain').header('api-version', '1'),
+  ),
 ];
+
+/// The API versions of the echo app: `1` and `2`, in the path and in the header `api-version`.
+final _versions = VersionPolicy(
+  scheme: VersionScheme.major,
+  versions: [
+    VersionInfo(const ApiVersion.major(1), released: DateTime.utc(2026)),
+    VersionInfo(const ApiVersion.major(2), released: DateTime.utc(2026)),
+  ],
+);
 
 /// Makes the app that the suite tests each adapter with.
 ///
 /// The app has the routes `GET /echo/:name` and `POST /echo/:name`. An interceptor answers each request on them.
 /// The response has the method, the path, the query, the echoed request headers and the body of the request. The
 /// path `/echo/cookies` also gives two `Set-Cookie` headers.
+///
+/// The app has the API versions `1` and `2`. A request gives the version in the path, for example `/v2/echo/plain`,
+/// or in the header `api-version`. Each response gives the version in `api-version`, and has `Vary: api-version`.
 App<Object?, Object?> conformanceApp() => App.build<Object?, Object?>(
   routes: [
     for (final method in [HttpMethod.get, HttpMethod.post]) _echoRoute(method),
@@ -97,6 +115,7 @@ App<Object?, Object?> conformanceApp() => App.build<Object?, Object?>(
   root: null,
   work: const UnitOfWork.none(reason: 'the echo app of the conformance suite'),
   interceptors: const [_Echo()],
+  versions: _versions,
   observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
 ).valueOrNull!;
 
@@ -112,6 +131,12 @@ void runAdapterConformance(String name, AdapterUnderTest Function() build) {
       await adapter.start(app);
     });
     tearDownAll(() => adapter.stop());
+
+    test('the version headers come through the adapter', () async {
+      final through = await adapter.send(_raw(MkRequest.get('/v2/echo/plain'), 'req_adapter'));
+      expect(through.headers.first('api-version'), '2');
+      expect(through.headers.values('vary').join(', ').toLowerCase(), contains('api-version'));
+    });
 
     for (final item in conformanceCases) {
       test(item.name, () async {

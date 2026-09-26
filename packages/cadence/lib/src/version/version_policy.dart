@@ -330,6 +330,21 @@ final class VersionPolicy {
   /// The name of the header that gives the version in each response, or `null` for no header.
   final String? echoHeader;
 
+  /// The names of the request headers that choose the version, for the header `Vary` of each response.
+  ///
+  /// A header source gives its name. A media type source gives `Accept`. The path and the query give no name,
+  /// because the URI is always in the key of a cache.
+  List<String> get varyHeaders => [
+    ...{
+      for (final source in sources)
+        switch (source) {
+          HeaderVersion(:final name) => name,
+          MediaTypeParamVersion() || VendorMediaTypeVersion() => 'Accept',
+          PathVersion() || QueryVersion() => null,
+        },
+    }.nonNulls,
+  ];
+
   /// Whether the policy has only the version `1` and no source.
   bool get isSingle => versions.isEmpty && sources.isEmpty;
 

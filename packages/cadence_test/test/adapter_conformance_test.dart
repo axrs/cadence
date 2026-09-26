@@ -69,6 +69,8 @@ void main() {
         'x-echo-x-repeat': ['one', 'two'],
         'x-request-id': ['req_test'],
         for (final MapEntry(:key, :value) in SecureHeaders.values.entries) key.toLowerCase(): [value],
+        'api-version': ['1'],
+        'vary': ['api-version'],
       });
       expect((response['contentType'], utf8.decode(response['body']! as List<int>)), ('text/plain', 'hello'));
     });
@@ -132,6 +134,9 @@ void main() {
       'a unicode path and query',
       'a path with no route (404)',
       'a method that the path does not allow (405)',
+      'an API version in the path',
+      'an API version in a header',
+      'two API versions that do not agree (400)',
     ]);
   });
 }

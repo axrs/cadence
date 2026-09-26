@@ -499,8 +499,33 @@ final class App<R, D> {
     }
   }
 
+  /// Adds the version headers of [versions] to [headers].
+  ///
+  /// - If the engine found the version of the request, the header [VersionPolicy.echoHeader] gives it. The note
+  ///   `version` of the [trace] has the version.
+  /// - Each name of [VersionPolicy.varyHeaders] is in `Vary`, also for a problem. A cache must keep a different
+  ///   response for each version.
+  Headers _versionHeaders(Headers headers, DecisionTrace trace) {
+    var result = headers;
+    if (versions.echoHeader case final name?) {
+      for (final step in trace.steps) {
+        if (step case NoteRecorded(key: 'version', value: {'version': final String version})) {
+          result = result.set(name, version);
+        }
+      }
+    }
+    final varied = {
+      for (final value in result.values('vary'))
+        for (final part in value.split(',')) part.trim().toLowerCase(),
+    };
+    for (final name in versions.varyHeaders) {
+      if (!varied.contains(name.toLowerCase())) result = result.add('vary', name);
+    }
+    return result;
+  }
+
   /// The post steps for each response: the header `X-Request-Id`, the security headers, `no-store` for an
-  /// authenticated caller, and no body for `HEAD`.
+  /// authenticated caller, the version headers, and no body for `HEAD`.
   Handled _post(RawRequest request, Handled handled) {
     final response = handled.response;
     final body = response.body;
@@ -518,6 +543,7 @@ final class App<R, D> {
     if (handled.trace.steps.any((step) => step is NoteRecorded && step.key == 'auth.subject')) {
       headers = headers.set('Cache-Control', 'no-store');
     }
+    headers = _versionHeaders(headers, handled.trace);
     return Handled(
       RawResponse(
         status: response.status,
