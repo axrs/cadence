@@ -7,7 +7,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// An [IdempotencyStore] in memory, with a claim that has a lease.
 ///
 /// The store works as a store on DynamoDB: a claim stays until [complete], [release] or the end of its lease. A
-/// completed key stays until the end of its retention. Give an `MkClock` to `clock`, and move the time in the test.
+/// completed key stays until the end of its retention, or until [release]. Give an `MkClock` to `clock`, and move the time in the test.
 ///
 /// The [log] records each call:
 ///
@@ -90,8 +90,9 @@ final class FakeIdempotencyStore implements IdempotencyStore {
   @override
   Future<Checked<void>> release(IdempotencyScopedKey key) async {
     if (_failure() case final failure?) return failure;
-    // Do not remove a completed request. A release comes only after a rollback, and a rollback does not complete.
-    if (_entries[key] case final entry? when entry.response == null) _entries.remove(key);
+    // The engine releases a key only if the work did not commit. A real store then has no completion, because the
+    // completion was in the same transaction. This store has no transaction, so it removes the completion too.
+    _entries.remove(key);
     _log.add('release ${key.key}');
     return Checked.ok;
   }

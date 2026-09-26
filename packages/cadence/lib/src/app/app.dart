@@ -28,6 +28,7 @@ import '../idempotency/idempotency_fingerprint.dart';
 import '../idempotency/idempotency_key.dart';
 import '../idempotency/idempotency_store.dart';
 import '../interceptor/interceptor.dart';
+import '../reply/payload.dart';
 import '../reply/reply.dart';
 import '../reply/reply_encoder.dart';
 import '../route/route.dart';
@@ -801,6 +802,7 @@ final class App<R, D> {
       ..workId = begun.id
       ..work(WorkEventKind.begin, workId: begun.id);
     RequestContext? context;
+    _KeyClaim? claim;
     var committed = false;
     var delivered = const <RecordedEffect>[];
     Handled handled;
@@ -810,7 +812,14 @@ final class App<R, D> {
         () => _beforeDeadline(
           deadline,
           request,
-          () => _processWith(exchange, route, accept, begun.dependencies, opened: (ctx) => context = ctx),
+          () => _processWith(
+            exchange,
+            route,
+            accept,
+            begun.dependencies,
+            opened: (ctx) => context = ctx,
+            claimed: (value) => claim = value,
+          ),
         ),
         onRefused: (work, refusal) => _logRefused(request, work, refusal),
       );
@@ -823,11 +832,21 @@ final class App<R, D> {
           trace.visit(Node.settle, Answer.fail, issues: issues);
           return (_reject(request, trace, Node.settle, issues, accept: accept, status: 500), false);
         }
+        if (claim case final claim?) {
+          // Complete or release the key in the work, so that it commits with the data.
+          final settled = await Work.runIn(begun, claim.settle);
+          trace.note('idempotency.settle', claim.response == null ? 'released' : 'completed');
+          if (settled case Fail(:final issues)) {
+            trace.visit(Node.settle, Answer.fail, issues: issues);
+            return (_reject(request, trace, Node.settle, issues, accept: accept, status: 500), false);
+          }
+        }
         committed = true;
         final commit = await begun.commit();
         trace.work(WorkEventKind.commit, workId: begun.id, issues: commit.issuesOrNull);
         if (commit case Fail(:final issues)) {
           // A failure in the settle step keeps nothing. The response becomes a 500, or the request runs again.
+          if (claim case final claim?) await _release(claim, trace);
           trace.visit(Node.settle, Answer.fail, issues: issues);
           return (
             _reject(request, trace, Node.settle, issues, accept: accept, status: 500),
@@ -843,7 +862,12 @@ final class App<R, D> {
       }
     } finally {
       // Roll back if the work did not commit, also if the request or the policy throws.
-      if (!committed) await _rollback(begun, request, trace);
+      if (!committed) {
+        await _rollback(begun, request, trace);
+        // Release the key after the rollback, so that the client can send the same key again. A store that
+        // claimed the key in the transaction does nothing here.
+        if (claim case final claim?) await _release(claim, trace);
+      }
     }
     // Make the trace again, so that it has the steps of the settle step.
     final result = handled.trace;
@@ -855,6 +879,14 @@ final class App<R, D> {
       ),
       !committed && _isConcurrentUpdate(_issuesOf(result)),
     );
+  }
+
+  /// Releases the key of [claim] after a rollback or a failed commit. Then the client can send the same key again.
+  ///
+  /// If the release fails, the lease of the claim ends later. The [trace] tells the result.
+  static Future<void> _release(_KeyClaim claim, TraceRecorder trace) async {
+    final released = await claim.store.release(claim.key);
+    trace.note('idempotency.release', released is Pass ? 'released' : 'failed');
   }
 
   /// Asks the commit policy of [route], or of the app, about the response in [handled]. Records the source of the
@@ -963,6 +995,7 @@ final class App<R, D> {
     AcceptHeader accept,
     D dependencies, {
     void Function(RequestContext ctx)? opened,
+    void Function(_KeyClaim claim)? claimed,
   }) async {
     final request = exchange.request;
     final parameters = exchange.pathParameters;
@@ -1057,8 +1090,9 @@ final class App<R, D> {
       }
     }
 
+    final _KeyClaim? claim;
     switch (await _checkIdempotency(endpoint, content, identity, dependencies, trace)) {
-      case (final issues?, _):
+      case (final issues?, _, _):
         final rejected = halt(Node.checkIdempotency, Answer.fail, issues);
         if (issues.first.kind is! IdempotencyInProgress) return rejected;
         // The first request still runs. The client can send the same request again soon.
@@ -1070,9 +1104,11 @@ final class App<R, D> {
           ),
           rejected.trace,
         );
-      case (_, final stored?):
+      case (_, final stored?, _):
         return _replay(request, stored, accept, trace);
-      case _:
+      case (_, _, final fresh):
+        claim = fresh;
+        if (fresh != null) claimed?.call(fresh);
     }
 
     final Reply reply;
@@ -1151,6 +1187,7 @@ final class App<R, D> {
       }
     }
     if (encoded.logged case final logged?) _logSent(logged, request, endpoint, trace);
+    if (claim != null && encoded.issues == null) claim.response = _storable(endpoint, reply, encoded, response);
     trace.visit(Node.toContent, encoded.issues == null ? Answer.pass : Answer.fail, issues: encoded.issues);
     return Handled(
       response,
@@ -1162,7 +1199,7 @@ final class App<R, D> {
   ///
   /// The result has issues for a `409` or a `422`, a stored response for a replay, or neither if the request
   /// continues. The node records its answer, except a `fail`. The caller records the `fail` with the issues.
-  Future<(Issues?, StoredResponse?)> _checkIdempotency(
+  Future<(Issues?, StoredResponse?, _KeyClaim?)> _checkIdempotency(
     Endpoint<Object?> endpoint,
     _Content content,
     Identity? identity,
@@ -1175,33 +1212,49 @@ final class App<R, D> {
       // TODO: Remove the skip for an anonymous caller when the scope rule is in place.
       if (key != null) trace.note('idempotency.skipped', store == null ? 'no_store' : 'anonymous');
       trace.visit(Node.checkIdempotency, Answer.skipped);
-      return (null, null);
+      return (null, null, null);
     }
     final fingerprint = idempotencyFingerprint(endpoint, content.parts);
-    final claim = await store.claim(
-      idempotencyScopedKeyOf(identity, endpoint, key),
-      fingerprint,
-      lease: idempotencyPolicy.lease,
-    );
+    final scoped = idempotencyScopedKeyOf(identity, endpoint, key);
+    final claim = await store.claim(scoped, fingerprint, lease: idempotencyPolicy.lease);
     final at = IssuePath.header / endpoint.idempotency.header;
     switch (claim) {
       case Fail(:final issues):
-        return (issues, null);
+        return (issues, null, null);
       case Pass(value: Fresh()):
         trace
           ..note('idempotency', 'fresh')
           ..visit(Node.checkIdempotency, Answer.pass);
-        return (null, null);
+        return (null, null, _KeyClaim(store, scoped, endpoint.idempotency.retention));
       case Pass(value: Replay(:final response)):
         trace
           ..note('idempotency', 'replay')
           ..visit(Node.checkIdempotency, Answer.yes);
-        return (null, response);
+        return (null, response, null);
       case Pass(value: InProgress()):
-        return (Issues.single(const IdempotencyInProgress(), at: at), null);
+        return (Issues.single(const IdempotencyInProgress(), at: at), null, null);
       case Pass(value: KeyReused()):
-        return (Issues.single(const IdempotencyKeyReused(), at: at), null);
+        return (Issues.single(const IdempotencyKeyReused(), at: at), null, null);
     }
+  }
+
+  /// The headers that a replay sends again, if the response has them. The endpoint can add more with
+  /// `ResponseSpec.headers`.
+  static const _replayedHeaders = {'location', 'etag', 'last-modified', 'api-version', 'content-location'};
+
+  /// The response that the store keeps for a replay, or `null` if the engine does not keep it.
+  ///
+  /// The engine keeps only a `2xx`. It does not keep a `RawPayload`, because a replay cannot encode its bytes again
+  /// for an other `Accept`.
+  static StoredResponse? _storable(Endpoint<Object?> endpoint, Reply reply, EncodedReply encoded, RawResponse sent) {
+    if (sent.status < 200 || sent.status > 299) return null;
+    if (reply case Respond(payload: RawPayload())) return null;
+    final names = {..._replayedHeaders, ...?endpoint.responses[sent.status]?.headers.map((h) => h.toLowerCase())};
+    var headers = const Headers.empty();
+    for (final MapEntry(:key, :value) in sent.headers.entries) {
+      if (names.contains(key.toLowerCase())) headers = headers.add(key, value);
+    }
+    return StoredResponse(status: sent.status, headers: headers, data: encoded.data, contract: encoded.contract);
   }
 
   /// The response of a replay: the [stored] status, headers and Data, encoded for the `Accept` of the request.
@@ -1587,3 +1640,24 @@ final class Handled {
 /// The result of the `from_content` node: the parsed request, its idempotency key, and the parts that the node
 /// read.
 typedef _Content = ({Object? incoming, String? key, RequestParts parts});
+
+/// A key that the `check_idempotency` node claimed for a request.
+///
+/// The settle step completes the key with the [response] if the work commits. If the work commits with no
+/// [response], or rolls back, the engine releases the key.
+final class _KeyClaim {
+  _KeyClaim(this.store, this.key, this.retention);
+
+  final IdempotencyStore store;
+  final IdempotencyScopedKey key;
+  final Duration retention;
+
+  /// The `2xx` response to keep, or `null`.
+  StoredResponse? response;
+
+  /// Completes the key with the [response], or releases the key if there is no [response].
+  Future<Checked<void>> settle() => switch (response) {
+    final response? => store.complete(key, response, retention: retention),
+    null => store.release(key),
+  };
+}

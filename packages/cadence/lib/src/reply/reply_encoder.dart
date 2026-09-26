@@ -15,7 +15,7 @@ import 'reply.dart';
 /// The result of [ReplyEncoder.encode]: the [response], and the [issues] that the client does not see in full.
 final class EncodedReply {
   /// Makes the result.
-  const EncodedReply(this.response, {this.issues, this.negotiation, this.logged});
+  const EncodedReply(this.response, {this.issues, this.negotiation, this.logged, this.data, this.contract});
 
   /// The response to send.
   final RawResponse response;
@@ -32,6 +32,14 @@ final class EncodedReply {
   ///
   /// The [response] has the payload, and [issues] is `null`. Write these issues to the log as an error.
   final Issues? logged;
+
+  /// The Data of a `Contracted` payload before the codec encoded it, or `null`.
+  ///
+  /// The engine keeps it for an idempotent replay, which encodes it again for the `Accept` of the retry.
+  final Object? data;
+
+  /// The name of the contract of [data], or `null` if the payload was not `Contracted`.
+  final String? contract;
 }
 
 /// Changes a [Reply] into a [RawResponse]. It does not throw.
@@ -112,12 +120,13 @@ final class ReplyEncoder {
             return _problem(issues, null, accept, requestId);
         }
         Issues? logged;
+        Object? data;
         final encoded = switch (payload.contract.encode(payload.value)) {
-          Pass(value: final data) => negotiation.codec.encode(data),
+          Pass(value: final value) => negotiation.codec.encode(data = value),
           Fail(:final issues) when outgoing == OutgoingPolicy.logAndSend && _mismatch(issues) => () {
             logged = issues;
             // The Data did not parse, but `toData` gave Data. Thus this second call gives Data again.
-            return negotiation.codec.encode(payload.toData());
+            return negotiation.codec.encode(data = payload.toData());
           }(),
           Fail(:final issues) => Fail<EncodedBody>(issues),
         };
@@ -126,6 +135,8 @@ final class ReplyEncoder {
             RawResponse(status: reply.status, headers: headers.add('vary', 'Accept'), body: body),
             negotiation: negotiation,
             logged: logged,
+            data: data,
+            contract: payload.contract.name,
           ),
           Fail(:final issues) => _problem(issues, null, accept, requestId),
         };

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: complete or release keys during settle
 - feature: add IdempotencyStore and FakeIdempotencyStore
 - feature: add ResourceHandler and Lookup for RETRIEVE
 

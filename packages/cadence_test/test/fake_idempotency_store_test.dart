@@ -65,11 +65,11 @@ void main() {
     expect(await claim(fingerprint: 'f2'), isA<Fresh>());
   });
 
-  test('release does not remove a completed request', () async {
+  test('release also removes a completion, as a rollback of the transaction of the completion does', () async {
     await claim();
     await store.complete(_key, _created, retention: _retention);
     await store.release(_key);
-    expect(await claim(), isA<Replay>());
+    expect(await claim(), isA<Fresh>());
   });
 
   test('when the lease ends, the claim ends, and an other request can claim the key', () async {
