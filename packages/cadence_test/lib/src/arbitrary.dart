@@ -6,7 +6,7 @@ import 'dart:math';
 
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:glados/glados.dart'
-    show Generator, GeneratorUtils, Shrinkable, any, AnyUtils, IntAnys, DoubleAnys, BoolAny, ListAnys;
+    show Generator, GeneratorUtils, Shrinkable, ShrinkableList, any, AnyUtils, IntAnys, DoubleAnys, BoolAny, ListAnys;
 import 'package:matcher/expect.dart' show fail;
 
 /// The number of tries to make a value that the schema accepts.
@@ -31,12 +31,34 @@ extension ArbitrarySchema<T> on Schema<T> {
   Generator<T> get arbitrary => arbitraryOf(this);
 }
 
+/// Gives `contract.arbitrary`, a `glados` generator of values that the schema of a contract accepts.
+///
+/// The description has the name of the contract, so a `Lazy` reference to that name needs no `shapes`.
+extension ArbitraryContract<T> on Contract<T> {
+  /// A generator of values that the schema of this contract accepts. See `ArbitrarySchema.arbitrary`.
+  Generator<T> get arbitrary => _arbitrary(schema, describe(), const ParseContext(), const {});
+}
+
 /// A generator of values that [schema] accepts. Parse with [context]. The default is a JSON body.
 ///
-/// This function is the same as `schema.arbitrary`, but you can give the [context].
-Generator<T> arbitraryOf<T>(Schema<T> schema, {ParseContext context = const ParseContext()}) {
+/// This function is the same as `schema.arbitrary`, but you can give the [context]. For a recursive rule, give the
+/// rule of each `Lazy` name in [shapes], if the name is not in the description. See [arbitraryData].
+Generator<T> arbitraryOf<T>(
+  Schema<T> schema, {
+  ParseContext context = const ParseContext(),
+  Map<String, Schema<Object?>> shapes = const {},
+}) {
   final description = schema.describe();
-  final data = arbitraryData(description);
+  return _arbitrary(schema, description, context, shapes);
+}
+
+Generator<T> _arbitrary<T>(
+  Schema<T> schema,
+  SchemaDescription description,
+  ParseContext context,
+  Map<String, Schema<Object?>> shapes,
+) {
+  final data = arbitraryData(description, shapes: shapes);
   return (random, size) {
     for (var i = 0; i < _tries; i++) {
       final sample = data(random, size);
@@ -55,9 +77,33 @@ Generator<T> arbitraryOf<T>(Schema<T> schema, {ParseContext context = const Pars
 ///
 /// The Data is the wire form, for example a text for a timestamp. The Data agrees with the constraints of the
 /// description, but not with a test that the description does not show. Use `schema.arbitrary` for typed values.
-Generator<Object?> arbitraryData(SchemaDescription description) {
+///
+/// A `Lazy` rule is a reference to a shape by its name. A description with the same name that contains the
+/// reference gives the shape, for example a `Contract`. If no description has the name, give the rule in [shapes].
+/// Each level of the recursion halves the size, so the recursion stops.
+Generator<Object?> arbitraryData(SchemaDescription description, {Map<String, Schema<Object?>> shapes = const {}}) =>
+    _data(description, {for (final MapEntry(:key, :value) in shapes.entries) key: value.describe()});
+
+/// The generator of [description]. The [named] map has the descriptions with a name that contain [description], so a
+/// `ref` can find its shape.
+Generator<Object?> _data(SchemaDescription description, Map<String, SchemaDescription> named) {
+  final inside = description.name == null ? named : {...named, description.name!: description};
   final constraints = description.constraints;
-  final generator = switch (description.type) {
+  final Generator<Object?> generator = switch (description.type) {
+    'list' => _list(description, inside),
+    'map' => _map(description, inside),
+    'object' => _object(description.children, constraints, inside),
+    'union' => _union(description, inside),
+    'ref' => _ref(constraints['name']! as String, inside),
+    _ => _atLeastOne(_scalar(description)),
+  };
+  return constraints['nullable'] == true ? _sometimesNull(generator) : generator;
+}
+
+/// The generator of a description that has no children.
+Generator<Object?> _scalar(SchemaDescription description) {
+  final constraints = description.constraints;
+  return switch (description.type) {
     'string' => _text(constraints, description.examples),
     'integer' => _integer(constraints),
     'number' => _number(constraints),
@@ -66,11 +112,96 @@ Generator<Object?> arbitraryData(SchemaDescription description) {
     'bytes' => _bytes(constraints),
     final type => _unknown(type),
   };
-  return constraints['nullable'] == true ? _sometimesNull(generator) : generator;
+}
+
+/// Gives [generator] a size of 1 or more. A recursive shape can make the size 0, and a list of size 0 is empty.
+Generator<Object?> _atLeastOne(Generator<Object?> generator) =>
+    (random, size) => generator(random, max(size, 1));
+
+/// The maximum number of items in a list or of keys in a map, if the rule has no maximum. The size of `glados` can
+/// be 100 or more, and a list of objects with lists grows fast.
+const _maxItems = 8;
+
+Generator<Object?> _list(SchemaDescription description, Map<String, SchemaDescription> named) {
+  final constraints = description.constraints;
+  final item = _data(description.children['item']!, named);
+  final min = constraints['minItems'] as int? ?? 0;
+  final max = constraints['maxItems'] as int? ?? min + _maxItems;
+  final uniqueBy = constraints['uniqueBy'] as String?;
+  final unique = constraints['unique'] == true || uniqueBy != null;
+  return (random, size) {
+    final length = min + random.nextInt(max - min + 1).clamp(0, size);
+    final items = <Shrinkable<Object?>>[];
+    for (var tries = 0; items.length < length && tries < length * 10; tries++) {
+      final next = item(random, size);
+      Object? keyOf(Object? value) => uniqueBy != null && value is Map<String, Object?> ? value[uniqueBy] : value;
+      if (unique && items.any((other) => Data.equals(keyOf(other.value), keyOf(next.value)))) continue;
+      items.add(next);
+    }
+    return ShrinkableList(items, min);
+  };
+}
+
+Generator<Object?> _map(SchemaDescription description, Map<String, SchemaDescription> named) {
+  final value = _data(description.children['value']!, named);
+  final key = switch (description.children['key']) {
+    final key? => _data(key, named),
+    null => _letterText(1, 12),
+  };
+  final max = description.constraints['maxKeys'] as int? ?? _maxItems;
+  return (random, size) {
+    final length = random.nextInt(max + 1).clamp(0, size);
+    final entries = <String, Shrinkable<Object?>>{};
+    for (var tries = 0; entries.length < length && tries < length * 10; tries++) {
+      if (key(random, size).value case final String name when !entries.containsKey(name)) {
+        entries[name] = value(random, size);
+      }
+    }
+    return _ShrinkableObject(entries, entries.keys.toSet());
+  };
+}
+
+Generator<Object?> _object(
+  Map<String, SchemaDescription> children,
+  Map<String, Object?> constraints,
+  Map<String, SchemaDescription> named, {
+  Map<String, Object?> fixed = const {},
+}) {
+  final required = {...?(constraints['required'] as List<Object?>?)?.cast<String>()};
+  final fields = {for (final MapEntry(:key, :value) in children.entries) key: _data(value, named)};
+  return (random, size) {
+    final entries = <String, Shrinkable<Object?>>{
+      for (final MapEntry(:key, :value) in fixed.entries) key: Shrinkable(value, () => const []),
+    };
+    for (final MapEntry(:key, :value) in fields.entries) {
+      if (required.contains(key) || random.nextBool()) entries[key] = value(random, size);
+    }
+    return _ShrinkableObject(entries, fields.keys.where((key) => !required.contains(key)).toSet());
+  };
+}
+
+Generator<Object?> _union(SchemaDescription description, Map<String, SchemaDescription> named) {
+  final discriminator = description.constraints['discriminator']! as String;
+  final variants = {
+    for (final MapEntry(:key, :value) in description.children.entries)
+      key: _object(value.children, value.constraints, named, fixed: {discriminator: key}),
+  };
+  if (variants.isEmpty) return _never('the union has no variant');
+  final names = variants.keys.toList();
+  return (random, size) => variants[names[random.nextInt(names.length)]]!(random, size);
+}
+
+/// The generator of the shape [name] that contains this `ref`. Each level of the recursion halves the size, so the
+/// lists become empty and the recursion stops.
+Generator<Object?> _ref(String name, Map<String, SchemaDescription> named) {
+  final shape = named[name];
+  if (shape == null) return _never('no shape has the name $name. Give the rule in shapes');
+  Generator<Object?>? generator;
+  return (random, size) => (generator ??= _data(shape, named))(random, size ~/ 2);
 }
 
 Generator<Object?> _text(Map<String, Object?> constraints, List<Object?> examples) {
-  if (constraints['enum'] case final List<Object?> names) return any.choose(names);
+  if (constraints['enum'] case final List<Object?> names) return _pick(names);
   if (constraints['pattern'] case final String pattern) return _fromExamples(examples, 'the pattern $pattern');
   return switch (constraints['format']) {
     'uuid' => _uuid,
@@ -86,16 +217,26 @@ const _letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789
 const _lowerLetters = 'abcdefghijklmnopqrstuvwxyz';
 
 Generator<String> _letterText(int? min, int? max, {String chars = _letters}) => any
-    .listWithLengthInRange(min ?? 0, max == null ? null : max + 1, any.choose(chars.split('')))
+    .listWithLengthInRange(min ?? 0, max == null ? null : max + 1, _pick(chars.split('')))
     .map((letters) => letters.join());
 
 Generator<Object?> _plainText(Map<String, Object?> constraints) =>
     _letterText(constraints['minLength'] as int?, constraints['maxLength'] as int?);
 
 Generator<Object?> _fromExamples(List<Object?> examples, String what) {
-  if (examples.isNotEmpty) return any.choose(examples);
+  if (examples.isNotEmpty) return _pick(examples);
   return (_, _) => fail('arbitrary: no generator for $what. Give examples to the rule.');
 }
+
+/// A generator that picks one of the [values]. Each value has the same chance. A shrink is a value nearer to the
+/// start of the list.
+///
+/// The `choose` of `glados` picks only from the first values when the size is small, and refuses a repeated value.
+Generator<T> _pick<T>(List<T> values) =>
+    (random, _) => _picked(values, random.nextInt(values.length));
+
+Shrinkable<T> _picked<T>(List<T> values, int index) =>
+    Shrinkable(values[index], () => [if (index > 0) _picked(values, index - 1)]);
 
 /// A generator with no shrink.
 Generator<T> _simple<T>(T Function(Random random, int size) make) =>
@@ -195,6 +336,29 @@ Generator<Object?> _unknown(String type) => _never('no generator for the type $t
 /// A value that a schema accepts, with the Data that gave it. A shrink is also a value that the schema accepts.
 ///
 /// If the schema does not accept a shrink of the Data, this value tries the shrinks of that shrink.
+/// An object or a map. A shrink removes one of the [optional] keys, or shrinks one value.
+final class _ShrinkableObject implements Shrinkable<Object?> {
+  _ShrinkableObject(this.entries, this.optional);
+
+  final Map<String, Shrinkable<Object?>> entries;
+  final Set<String> optional;
+
+  @override
+  Map<String, Object?> get value => {for (final MapEntry(:key, value: item) in entries.entries) key: item.value};
+
+  @override
+  Iterable<Shrinkable<Object?>> shrink() sync* {
+    for (final key in entries.keys) {
+      if (optional.contains(key)) yield _ShrinkableObject({...entries}..remove(key), optional);
+    }
+    for (final MapEntry(:key, value: item) in entries.entries) {
+      for (final smaller in item.shrink()) {
+        yield _ShrinkableObject({...entries, key: smaller}, optional);
+      }
+    }
+  }
+}
+
 final class _Parsed<T> implements Shrinkable<T> {
   _Parsed(this.data, this.value, this.schema, this.context);
 

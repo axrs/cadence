@@ -105,6 +105,21 @@ void main() {
       expect(message, contains('"title": "changed"'));
     });
 
+    test('arbitrary adds samples from contract.arbitrary, the same on each run', () {
+      expectRoundTrip(Note.contract, const <Note>[], arbitrary: 100);
+      final message = failure(
+        () => expectRoundTrip(Note.contract, [Note('a', at)], arbitrary: 5, seed: 3, codecs: const [LossyCodec()]),
+      );
+      expect(message, contains('in 6 of 6 sample(s)'));
+      expect(message, contains('sample 5 ('));
+      expect(
+        message,
+        failure(
+          () => expectRoundTrip(Note.contract, [Note('a', at)], arbitrary: 5, seed: 3, codecs: const [LossyCodec()]),
+        ),
+      );
+    });
+
     test('no samples fails the test', () {
       expect(failure(() => expectRoundTrip(Note.contract, const [])), contains('has no samples'));
     });

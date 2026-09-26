@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add arbitrary generators for composite rules
 - feature: add arbitrary generators for scalar rules
 - feature: add expectSecureDefaults
 - feature: add SecurityPolicy.cors with preflight handling

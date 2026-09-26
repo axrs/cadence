@@ -1,12 +1,15 @@
 /// The tests of contracts: the round trip of samples, and one test for each codec.
 library;
 
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/expect.dart' show fail;
 import 'package:test_api/scaffolding.dart' show group;
+
+import 'arbitrary.dart';
 
 /// Checks that each of the [samples] goes through the [contract] and comes back the same.
 ///
@@ -20,14 +23,24 @@ import 'package:test_api/scaffolding.dart' show group;
 ///
 /// The default [codecs] is JSON only. Give an empty list to check the Data only.
 ///
+/// If [arbitrary] is more than 0, the check also makes that number of samples with `contract.arbitrary`. The
+/// [seed] makes the samples the same on each run.
+///
 /// The check does not stop at the first sample that fails. If one or more samples fail, the test fails, and the
-/// message lists each problem. If [samples] is empty, the test fails.
+/// message lists each problem. If there is no sample, the test fails.
 void expectRoundTrip<T>(
   Contract<T> contract,
   List<T> samples, {
   bool Function(T parsed, T sample)? equals,
   List<Codec> codecs = const [JsonCodec()],
+  int arbitrary = 0,
+  int seed = 0,
 }) {
+  if (arbitrary > 0) {
+    final random = Random(seed);
+    final generator = contract.arbitrary;
+    samples = [...samples, for (var i = 0; i < arbitrary; i++) generator(random, i % 50 + 1).value];
+  }
   if (samples.isEmpty) fail('expectRoundTrip(${contract.name}) has no samples. Give one sample or more.');
   final problems = <String>[];
   var failed = 0;
