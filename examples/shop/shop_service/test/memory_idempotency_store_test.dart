@@ -65,7 +65,7 @@ void main() {
       final first = database.begin();
       await claim(first);
       await complete(first);
-      expect(first.commit(), isPass());
+      expect(await first.commit(), isPass());
       final replay = await claim(database.begin());
       expect(replay, isA<Replay>());
       expect((replay! as Replay).response.contract, 'OutgoingProduct');
@@ -99,9 +99,9 @@ void main() {
       clock.advance(_lease + const Duration(seconds: 1));
       expect(await claim(second), isA<Fresh>(), reason: 'the lock of the first transaction ended with the lease');
       await complete(second);
-      expect(second.commit(), isPass());
+      expect(await second.commit(), isPass());
       expect(
-        first.commit(),
+        await first.commit(),
         isFail(hasIssue(code: 'cadence.conflict', params: {'reason': 'concurrent_update'})),
       );
     });

@@ -51,9 +51,9 @@ const _desk = {
   'status': 'published',
 };
 
-/// The app of a local root, with no log output.
-Future<App<ShopRoot, ShopDeps>> localApp() async {
-  final root = (await localRoot()).valueOrNull!;
+/// The app of a local root, with no log output. Each commit waits for [commitDelay].
+Future<App<ShopRoot, ShopDeps>> localApp({Duration commitDelay = Duration.zero}) async {
+  final root = (await localRoot(commitDelay: commitDelay)).valueOrNull!;
   return buildShopApp(
     root,
     auth: const NoAuthenticator<ShopDeps>(),
@@ -143,6 +143,25 @@ void main() {
     expect(res.trace, hasNote('work.options', containsPair('readOnly', true)));
     final search = await root.database.products.search(const ProductSearch());
     expect([for (final product in search.valueOrNull!) product.sku.value], isNot(contains('DESK-09')));
+  });
+
+  test('two concurrent updates: the engine runs the second again, it gives 412, and one change stays', () async {
+    final app = await localApp(commitDelay: const Duration(milliseconds: 50));
+    MkRequest rename(String name) => MkRequest(
+      HttpMethod.put,
+      '/products/prd_1',
+      data: {
+        'name': name,
+        'price': {'amount': '24.95', 'currency': 'EUR'},
+        'status': 'published',
+      },
+    ).ifMatch('"prd_1.1"');
+    final both = await Future.wait([send(app, rename('Brass lamp')), send(app, rename('Steel lamp'))]);
+    expect([for (final res in both) res.status], [200, 412]);
+    expect(both[0].trace, isNot(hasNote('work.retry')));
+    expect(both[1].trace, hasNote('work.retry', 1));
+    final lamp = await get(app, '/products/prd_1');
+    expect(lamp, allOf(hasHeader('etag', ['"prd_1.2"']), hasData(containsPair('name', 'Brass lamp'))));
   });
 
   test('if the handler fails after a write, the engine rolls back, and no change stays', () async {

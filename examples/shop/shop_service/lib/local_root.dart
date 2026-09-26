@@ -9,8 +9,13 @@ import 'shop_root.dart';
 
 /// Makes a root with a database in memory, and fills it with [seedProducts].
 ///
-/// The function does no I/O. The result is a `Future` and a `Checked`, the same as a root that opens a database.
-Future<Checked<ShopRoot>> localRoot() async => Pass(ShopRoot(database: MemoryDatabase(products: seedProducts)));
+/// Each commit of the database waits for [commitDelay]. The default is no delay. The function does no I/O. The
+/// result is a `Future` and a `Checked`, the same as a root that opens a database.
+Future<Checked<ShopRoot>> localRoot({Duration commitDelay = Duration.zero}) async => Pass(
+  ShopRoot(
+    database: MemoryDatabase(products: seedProducts, commitDelay: commitDelay),
+  ),
+);
 
 /// The products of a local root:
 ///

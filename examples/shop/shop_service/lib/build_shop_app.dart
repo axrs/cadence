@@ -50,7 +50,7 @@ final shopWork = TransactionUnitOfWork<ShopRoot, ShopDeps, MemoryTransaction>(
     ),
   ),
   bind: ShopDeps.bound,
-  commit: (transaction) async => transaction.commit(),
+  commit: (transaction) => transaction.commit(),
   rollback: (transaction) async => transaction.rollback(),
   unbound: ShopDeps.unbound,
 );

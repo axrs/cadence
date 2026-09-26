@@ -64,6 +64,7 @@ Listening on http://localhost:8080
 ```
 
 - **Port.** Set `PORT` to use another port: `PORT=9000 dart run bin/server.dart`. On PowerShell, use `$env:PORT = '9000'` first.
+- **Commit delay.** Set `SHOP_COMMIT_DELAY_MS` to make each commit wait. See [Two requests at the same time](#two-requests-at-the-same-time).
 - **Stop.** Press Ctrl+C. The server finishes the open requests, then stops.
 - **Data.** Each start has fresh seed data (see [Seed data](#seed-data)). The products that you make are lost when the server stops.
 - **Logs.** Each request writes one line of JSON to stdout: the request id, the endpoint, the status, the node of the decision diagram that decided the status, and the duration.
@@ -411,6 +412,59 @@ Each request writes its options to the trace, for example `{"scope":"request","r
 
 You cannot see a rollback with curl, because the shop handlers fail before they write. [`test/build_shop_app_test.dart`](shop_service/test/build_shop_app_test.dart) has a handler that writes and then fails, and shows that the product is not there after the `409`.
 
+### Two requests at the same time
+
+A request on a local machine is fast, so two requests seldom overlap. Set `SHOP_COMMIT_DELAY_MS` to make each commit wait. Then start the server again:
+
+```sh
+SHOP_COMMIT_DELAY_MS=2000 dart run bin/server.dart
+```
+
+On PowerShell, use `$env:SHOP_COMMIT_DELAY_MS = '2000'` first. In a second terminal, send two changes of the lamp at the same time. Both requests have the same `If-Match`:
+
+```sh
+curl -i -X PUT localhost:8080/products/prd_1   -H 'Content-Type: application/json'   -H 'If-Match: "prd_1.1"'   -d '{"name":"Brass lamp","price":{"amount":"24.95","currency":"EUR"},"status":"published"}' &
+curl -i -X PUT localhost:8080/products/prd_1   -H 'Content-Type: application/json'   -H 'If-Match: "prd_1.1"'   -d '{"name":"Steel lamp","price":{"amount":"24.95","currency":"EUR"},"status":"published"}' &
+wait
+```
+
+The first request changes the lamp:
+
+```http
+HTTP/1.1 200 OK
+content-type: application/json
+etag: "prd_1.2"
+x-request-id: req_e87ee39a63c969cb49c60ff5
+
+{"id":"prd_1","sku":"LAMP-01","name":"Brass lamp","description":null,"price":{"amount":"24.95","currency":"EUR"},"images":null,"updatedAt":"2026-12-07T13:54:42.582843Z"}
+```
+
+The second request gives `412`:
+
+```http
+HTTP/1.1 412 Precondition Failed
+content-type: application/problem+json
+
+{"type":"about:blank","title":"A precondition failed","status":412,"requestId":"req_1b209d080feb23ef0ad16881","issues":[{"code":"cadence.precondition_failed","source":"header","pointer":"/header/if-match","message":"The If-Match condition failed","params":{"header":"If-Match"}}]}
+```
+
+The server log shows the two requests:
+
+```json
+{"time":"2026-12-07T13:54:44.595414Z","level":"info","message":"200 at to_content","requestId":"req_e87ee39a63c969cb49c60ff5","endpoint":"UpdateProduct","routeTemplate":"/products/:productId","status":200,"terminalNode":"to_content","durationMs":2023.058}
+{"time":"2026-12-07T13:54:44.893766Z","level":"warn","message":"412 at has_if_match","requestId":"req_1b209d080feb23ef0ad16881","endpoint":"UpdateProduct","routeTemplate":"/products/:productId","status":412,"terminalNode":"has_if_match","durationMs":2039.013}
+```
+
+What happened:
+
+1. Both requests read version `1` of the lamp, so both passed `If-Match: "prd_1.1"`. Both wrote in their own transaction.
+2. The first commit applied the change. The lamp is now version `2`.
+3. The second commit found that the lamp changed after its `begin`, and gave `Conflict(reason: 'concurrent_update')`.
+4. The engine rolled back the second transaction, and ran the request again in a new transaction. The trace has the note `work.retry: 1`.
+5. The retry read version `2`, so `If-Match: "prd_1.1"` failed with `412`. The client did not lose the first change, and the lamp is the brass lamp.
+
+The second request has a `412` after 2 seconds: the time of the wait at the first commit. [`test/build_shop_app_test.dart`](shop_service/test/build_shop_app_test.dart) checks the same steps, and the `work.retry` note.
+
 ### Errors are problems
 
 Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem (`application/problem+json`) with a list of `issues`. Each issue has a stable `code`, a `message`, and `params` that a client can use to make its own message.
@@ -548,7 +602,7 @@ cd ../shop_service && dart test
 | `shop_service/test/get_product_handler_test.dart` | The endpoint with a `MemoryProductStore` and a `FakeUnitOfWork` |
 | `shop_service/test/memory_database_test.dart` | Transactions: commit, rollback, a snapshot at `begin`, a concurrent update, two SKUs, a closed work, read-only, a time limit, and each isolation level |
 | `shop_service/test/memory_idempotency_store_test.dart` | The idempotency conformance suite, and the keys in transactions: locks, a replay after the commit, a rollback and a concurrent claim |
-| `shop_service/test/build_shop_app_test.dart` | The app of `localRoot`: the routes, the seed, a commit, a replay and a concurrent key, a write in a read-only `GET`, and a rollback after a write |
+| `shop_service/test/build_shop_app_test.dart` | The app of `localRoot`: the routes, the seed, a commit, a replay and a concurrent key, a write in a read-only `GET`, two concurrent updates and a retry, and a rollback after a write |
 | `shop_service/test/server_test.dart` | Starts `bin/server.dart` and sends real HTTP requests |
 | `shop_service/test/contracts_test.dart` | Compares the public contracts with `test/contracts/v1.snapshot.json` |
 

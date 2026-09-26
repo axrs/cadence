@@ -27,7 +27,11 @@ const _idempotency = 'idempotency';
 /// one to the stamp of each row that it writes. Thus a commit can find a row that an other transaction changed.
 final class MemoryDatabase {
   /// Makes the database with the [products]. The stores use [now] for the times of a change.
-  MemoryDatabase({Iterable<Product> products = const [], DateTime Function()? now}) : now = now ?? DateTime.now {
+  ///
+  /// Each commit waits for [commitDelay] before it applies the changes. Use a delay only to show a concurrent
+  /// update: two requests that run at the same time then change the same row.
+  MemoryDatabase({Iterable<Product> products = const [], DateTime Function()? now, this.commitDelay = Duration.zero})
+    : now = now ?? DateTime.now {
     MemoryProductStore.on(_tables[_products]!).putAll(products);
   }
 
@@ -40,6 +44,9 @@ final class MemoryDatabase {
 
   /// The clock of the stores.
   final DateTime Function() now;
+
+  /// The time that each commit waits before it applies the changes. The default is no delay.
+  final Duration commitDelay;
 
   /// Begins a transaction. The transaction sees the rows as they are now.
   ///
@@ -167,9 +174,14 @@ final class MemoryTransaction {
     locks: MemoryKeyLocks(_database._locks, this),
   );
 
-  /// Applies the changes. If an other transaction changed one of the same rows first, gives `Fail` with
+  /// Waits for the `commitDelay` of the database, and then applies the changes.
+  ///
+  /// If an other transaction changed one of the same rows first, gives `Fail` with
   /// `Conflict(reason: 'concurrent_update')`. Then the engine runs the request again.
-  Checked<void> commit() => _database._commit(this);
+  Future<Checked<void>> commit() async {
+    if (_database.commitDelay > Duration.zero) await Future<void>.delayed(_database.commitDelay);
+    return _database._commit(this);
+  }
 
   /// Drops the changes, and ends the locks of the transaction.
   Checked<void> rollback() {
