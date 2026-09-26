@@ -140,7 +140,11 @@ final class RequestContract<I> {
   /// Makes the contract [name] with the [read] function, and the [toRequest] function for a client.
   ///
   /// The [body] rule tells if the request can have a body. The default is [BodyRule.none].
-  const RequestContract({required this.name, required this.read, this.body = BodyRule.none, this.toRequest});
+  const RequestContract({required this.name, required this.read, this.body = BodyRule.none, this.toRequest})
+    : upgradedFrom = null;
+
+  RequestContract._upgraded(this.name, this.read, this.body, RequestContract<Object?> this.upgradedFrom)
+    : toRequest = null;
 
   /// The name of the contract, for example `IncomingGetProduct`.
   final String name;
@@ -213,8 +217,29 @@ final class RequestContract<I> {
     );
   }
 
+  /// The contract that reads the request in its wire shape, if this contract comes from [upgrade]. Otherwise `null`.
+  ///
+  /// A client sends the request in this shape.
+  final RequestContract<Object?>? upgradedFrom;
+
+  /// Gives a contract that reads the request with this contract, and then changes the value with [upgrade].
+  ///
+  /// Use it for a route of an old API version. The handler gets the value of the current version, but the client
+  /// sends the old shape. The name, the body rule and the description stay the same as in this contract.
+  ///
+  /// ```dart
+  /// incoming: IncomingCreateProductV1.contract.upgrade(
+  ///   (v1) => IncomingCreateProduct(sku: v1.sku, title: v1.name, subtitle: null),
+  /// ),
+  /// ```
+  ///
+  /// The engine calls [upgrade] only after a parse with no issues. Thus each issue refers to the old shape. The
+  /// result has no `toRequest`. A client uses [upgradedFrom].
+  RequestContract<J> upgrade<J>(J Function(I value) upgrade) =>
+      RequestContract<J>._upgraded(name, (r) => read(r).map(upgrade), body, this);
+
   @override
-  String toString() => 'RequestContract($name)';
+  String toString() => upgradedFrom == null ? 'RequestContract($name)' : 'RequestContract($name, upgraded)';
 }
 
 /// A reader that records the reads for [RequestContract.describe]. It parses nothing.
