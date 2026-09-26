@@ -37,10 +37,12 @@ final class SystemPolicy {
   /// letter, a digit, or one of `-`, `_`, `.`, `:`, `/`, `+` and `=`.
   static final requestIdPattern = RegExp(r'^[A-Za-z0-9\-_.:/+=]{1,128}$');
 
-  /// The methods that cadence knows: `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` and `TRACE`.
+  /// The methods that cadence knows: `GET`, `HEAD`, `QUERY`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` and
+  /// `TRACE`.
   static const standardMethods = {
     HttpMethod.get,
     HttpMethod.head,
+    HttpMethod.query,
     HttpMethod.post,
     HttpMethod.put,
     HttpMethod.patch,

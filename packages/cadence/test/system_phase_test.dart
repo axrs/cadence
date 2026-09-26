@@ -224,7 +224,7 @@ void main() {
     const system = SystemPolicy();
     const limits = RequestLimits.standard();
     expect((limits.uriLength, limits.headerBytes, system.isServiceAvailable), (8192, 16384, null));
-    expect((system.knownMethods.length, system.allowTrace), (8, false));
+    expect((system.knownMethods.length, system.allowTrace), (9, false));
     expect(system.knownMethods, isNot(contains(HttpMethod.connect)));
   });
 }

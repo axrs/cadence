@@ -179,6 +179,28 @@ final class Endpoint<I> {
        maxBodyBytes = null,
        consumes = null;
 
+  /// Makes the `QUERY` endpoint [name] for the [path]. Reads a resource with the query in the body.
+  ///
+  /// `QUERY` is safe and idempotent, as `GET` is. Thus it has no idempotency key, and this constructor has no
+  /// parameter for it. The request has a body, with the limit [maxBodyBytes] and the media types [consumes].
+  const Endpoint.query(
+    this.path, {
+    required this.name,
+    required this.incoming,
+    required this.responses,
+    this.issues = const {},
+    required this.authentication,
+    this.access = Access.none,
+    this.preconditions = Preconditions.none,
+    this.maxBodyBytes,
+    this.consumes,
+    this.description,
+    this.tags = const [],
+    this.timeout,
+    this.versions = Versions.all,
+  }) : method = HttpMethod.query,
+       idempotency = Idempotency.none;
+
   /// Makes the `POST` endpoint [name] for the [path]. Makes a resource or starts an action.
   ///
   /// The [idempotency] is required, because `POST` is not idempotent. Use `Idempotency.notApplicable` with a reason

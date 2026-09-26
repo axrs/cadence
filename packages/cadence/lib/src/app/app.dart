@@ -1542,6 +1542,13 @@ final class App<R, D> {
       );
     }
     if (!declaration.usesKeys) return;
+    if (endpoint.method == HttpMethod.query) {
+      startup.route(
+        name,
+        const Inconsistent(['method', 'idempotency'], 'query_takes_no_keys'),
+        'a QUERY endpoint is idempotent, so it takes no idempotency keys. Give Idempotency.none',
+      );
+    }
     if (!hasWork) {
       startup.route(
         name,

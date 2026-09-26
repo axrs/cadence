@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add the QUERY method
 - feature: add RequestContract.upgrade
 - feature: add ResponseSpec.byVersion
 - feature: route by Endpoint.versions

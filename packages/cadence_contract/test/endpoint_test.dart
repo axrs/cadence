@@ -93,6 +93,16 @@ const methodTable = <(Endpoint<String>, HttpMethod)>[
     HttpMethod.head,
   ),
   (
+    Endpoint.query(
+      methodPath,
+      name: 'A',
+      incoming: incomingGetProduct,
+      authentication: Authentication.none,
+      responses: methodResponses,
+    ),
+    HttpMethod.query,
+  ),
+  (
     Endpoint.post(
       methodPath,
       name: 'A',

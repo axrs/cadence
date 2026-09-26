@@ -23,6 +23,7 @@ void main() {
       expect(resolve(), const WorkOptions(scope: WorkScope.request, readOnly: false));
       expect(resolve(method: HttpMethod.get).readOnly, isTrue);
       expect(resolve(method: HttpMethod.head).readOnly, isTrue);
+      expect(resolve(method: HttpMethod.query).readOnly, isTrue);
       expect(resolve(method: HttpMethod.delete).readOnly, isFalse);
       expect((resolve().isolation, resolve().timeout), (null, null));
     });

@@ -41,7 +41,7 @@ enum Isolation {
 ///
 /// 1. The options of the route.
 /// 2. The options of the app.
-/// 3. The defaults of the engine: the scope [WorkScope.request], and `readOnly: true` for `GET` and `HEAD`.
+/// 3. The defaults of the engine: the scope [WorkScope.request], and `readOnly: true` for `GET`, `HEAD` and `QUERY`.
 ///
 /// ```dart
 /// Route.of(createRefund, CreateRefundHandler.fromDeps, work: const WorkOptions(isolation: Isolation.serializable));
@@ -91,7 +91,7 @@ final class WorkOptions {
     return WorkOptions(
       scope: options.scope ?? WorkScope.request,
       isolation: options.isolation,
-      readOnly: options.readOnly ?? (method == HttpMethod.get || method == HttpMethod.head),
+      readOnly: options.readOnly ?? const {HttpMethod.get, HttpMethod.head, HttpMethod.query}.contains(method),
       timeout: switch ((options.timeout, left)) {
         (_, final left?) when left.isNegative => Duration.zero,
         (final timeout?, final left?) => timeout < left ? timeout : left,
