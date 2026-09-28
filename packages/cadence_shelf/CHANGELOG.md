@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - feature: detect HTTPS from the forwarded protocol
 - feature: add idempotency startup checks

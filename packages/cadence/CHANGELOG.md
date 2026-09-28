@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - feature: add per-endpoint cache policies
 - feature: add SecurityPolicy.cors with preflight handling

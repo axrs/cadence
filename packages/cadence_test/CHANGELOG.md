@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - feature: add tagged invalid inputs
 - feature: add arbitrary generators for composite rules
