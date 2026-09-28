@@ -1,0 +1,419 @@
+/// The paging, the sort and the filters of a list endpoint.
+library;
+
+import '../checked.dart';
+import '../issue.dart';
+import '../issue_kind.dart';
+import '../issue_path.dart';
+import '../issues.dart';
+import '../rules/number_rules.dart';
+import '../rules/object_rule.dart';
+import '../rules/rule_support.dart';
+import '../rules/text_rule.dart';
+import '../rules/value_rules.dart';
+import '../schema.dart';
+
+/// An operator of a filter, for example `gte` in `filter[price][gte]=10`.
+enum FilterOp {
+  /// Equal to the value. `filter[status]=published` is the same as `filter[status][eq]=published`.
+  eq('eq'),
+
+  /// Not equal to the value.
+  ne('ne'),
+
+  /// Greater than the value.
+  gt('gt'),
+
+  /// Greater than or equal to the value.
+  gte('gte'),
+
+  /// Less than the value.
+  lt('lt'),
+
+  /// Less than or equal to the value.
+  lte('lte'),
+
+  /// Equal to one of the values. The query gives the values as a comma-separated list.
+  in_('in'),
+
+  /// Starts with the value.
+  prefix('prefix'),
+
+  /// The field has a value (`true`) or has no value (`false`).
+  exists('exists')
+  ;
+
+  const FilterOp(this.wire);
+
+  /// The name in the query, for example `in`.
+  final String wire;
+
+  /// The operator with the name [wire], or `null`.
+  static FilterOp? byWire(String wire) => values.where((op) => op.wire == wire).firstOrNull;
+}
+
+/// One key of a sort: a field and a direction. In the query, `-createdAt` is [descending].
+final class SortKey<S extends Enum> {
+  /// Makes a key for [field].
+  const SortKey(this.field, {this.descending = false});
+
+  /// The field of the key.
+  final S field;
+
+  /// Whether the sort is from the largest value to the smallest value.
+  final bool descending;
+
+  /// The text in the query, for example `-createdAt`.
+  String get wire => '${descending ? '-' : ''}${field.name}';
+
+  @override
+  bool operator ==(Object other) => other is SortKey<S> && other.field == field && other.descending == descending;
+
+  @override
+  int get hashCode => Object.hash(field, descending);
+
+  @override
+  String toString() => wire;
+}
+
+/// The page that a request asks for: the [limit], the [sort] and the [cursor] of a previous page.
+final class PageRequest<S extends Enum> {
+  /// Makes a page request.
+  const PageRequest({required this.limit, required this.sort, this.cursor});
+
+  /// The maximum number of items in the page.
+  final int limit;
+
+  /// The keys of the sort, in order. If the query has no `sort`, the keys of `Paging.defaultSort`.
+  final List<SortKey<S>> sort;
+
+  /// The text of the cursor from a previous page, or `null` for the first page.
+  final String? cursor;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PageRequest<S> &&
+      other.limit == limit &&
+      other.cursor == cursor &&
+      other.sort.length == sort.length &&
+      [for (var i = 0; i < sort.length; i++) other.sort[i] == sort[i]].every((same) => same);
+
+  @override
+  int get hashCode => Object.hash(limit, cursor, Object.hashAll(sort));
+
+  @override
+  String toString() => 'PageRequest(limit: $limit, sort: ${sort.join(',')}${cursor == null ? '' : ', cursor'})';
+}
+
+/// The paging rules of a list endpoint. Give them to `RequestReader.page`.
+///
+/// ```dart
+/// final page = r.page(const Paging.cursor(sorts: ProductSort.values, defaultSort: '-createdAt', tieBreaker: 'id'));
+/// ```
+final class Paging<S extends Enum> {
+  /// Makes the rules for cursor paging.
+  ///
+  /// The [sorts] are the fields that a client can sort by. The [defaultSort] is the sort if the query has no `sort`,
+  /// for example `-createdAt,name`. The [tieBreaker] is a unique field of the item that the engine adds to each
+  /// sort. If [total] is `true`, a client can ask for the total. If [prev] is `false`, a page has no previous page.
+  const Paging.cursor({
+    required this.sorts,
+    required this.defaultSort,
+    required this.tieBreaker,
+    this.limit = 20,
+    this.maxLimit = 100,
+    this.total = false,
+    this.prev = true,
+  });
+
+  /// The fields that a client can sort by.
+  final List<S> sorts;
+
+  /// The sort if the query has no `sort`, as the text of a query.
+  final String defaultSort;
+
+  /// The unique field of the item that the engine adds at the end of each sort.
+  final String tieBreaker;
+
+  /// The limit if the query has no `limit`.
+  final int limit;
+
+  /// The largest limit that a client can ask for.
+  final int maxLimit;
+
+  /// Whether a client can ask for the total number of items.
+  final bool total;
+
+  /// Whether a page has a link to the previous page.
+  final bool prev;
+
+  /// The descriptions of the query parameters `limit`, `sort` and `cursor`.
+  Map<String, SchemaDescription> describe() => {
+    'limit': Integer(min: 1, max: maxLimit).describe().constrained({'default': limit}),
+    'sort': SchemaDescription(
+      'string',
+      constraints: {
+        'sorts': [for (final field in sorts) field.name],
+        'default': defaultSort,
+        'tieBreaker': tieBreaker,
+        if (total) 'total': true,
+        if (!prev) 'prev': false,
+      },
+    ),
+    'cursor': const TextRule().describe(),
+  };
+}
+
+/// The conditions of one filter field. `filter[price][gte]=10&filter[price][lte]=50` is one filter with two
+/// conditions.
+final class Filter<V> {
+  /// Makes a filter with the [conditions].
+  const Filter(this.conditions);
+
+  /// The conditions, in the sequence of the query.
+  final List<Condition<V>> conditions;
+
+  @override
+  String toString() => 'Filter(${conditions.join(', ')})';
+}
+
+/// One condition of a filter: an operator and its values.
+final class Condition<V> {
+  /// Makes a condition. The [values] are one value, or the values of `in`. For `exists`, give [exists].
+  const Condition(this.op, this.values, {this.exists});
+
+  /// The operator.
+  final FilterOp op;
+
+  /// The values. For `in`, each value of the list. For `exists`, no value.
+  final List<V> values;
+
+  /// For `exists`, whether the field must have a value. For other operators, `null`.
+  final bool? exists;
+
+  /// The one value of the condition. Do not use it for `in` or `exists`.
+  V get value => values.single;
+
+  @override
+  String toString() => '${op.wire} ${exists ?? values.join(',')}';
+}
+
+/// Reads the filter fields of a [FilterSet].
+abstract interface class FilterReader {
+  /// Reads the filter [name] with [schema], for the operators [ops]. If the query has no filter [name], the field
+  /// is `null`.
+  Field<Filter<V>?> field<V>(String name, Schema<V> schema, {required Set<FilterOp> ops});
+
+  /// Gives a `Fail` with all issues, or a `Pass` with the value that [construct] makes.
+  Checked<T> build<T>(T Function() construct);
+}
+
+/// The filters that a list endpoint accepts. Give them to `RequestReader.filters`.
+///
+/// A filter that the set does not read is an `UnknownField`. An operator that the field does not accept is a
+/// `NotOneOf`.
+final class FilterSet<T> {
+  /// Makes a set with the [name] and the function that reads the filters.
+  const FilterSet(this.name, this.read);
+
+  /// The name of the set, for example `ProductFilter`.
+  final String name;
+
+  /// Reads the filters with a [FilterReader], and makes the value.
+  final Checked<T> Function(FilterReader f) read;
+
+  /// The description of the set: a child for each field, with the constraint `ops`.
+  SchemaDescription describe() {
+    final describer = _FilterDescriber();
+    read(describer);
+    return SchemaDescription('filters', children: describer.fields, name: name);
+  }
+}
+
+/// The name of a query parameter of a filter: `filter[name]` or `filter[name][op]`.
+final _filterKey = RegExp(r'^filter\[([^\[\]]+)\](?:\[([^\[\]]+)\])?$');
+
+/// Whether the query parameter [name] belongs to the filters.
+bool isFilterKey(String name) => name == 'filter' || name.startsWith('filter[');
+
+/// Reads `limit`, `sort` and `cursor` from [query] with [paging]. Each issue has a path relative to the query.
+Checked<PageRequest<S>> readPage<S extends Enum>(
+  Paging<S> paging,
+  Map<String, List<String>> query,
+  ParseContext context,
+) {
+  final issues = <Issue>[];
+  var limit = paging.limit;
+  if (query['limit'] case [final text, ...]) {
+    switch (const Integer(min: 1).parse(text, context: context)) {
+      case Pass(:final value) when value > paging.maxLimit:
+        issues.add(
+          Issue(
+            TooLarge(Bound(measure: Measure.value, limit: paging.maxLimit)),
+            at: const IssuePath([FieldKey('limit')]),
+            received: Recorded(text),
+          ),
+        );
+      case Pass(:final value):
+        limit = value;
+      case Fail(issues: final found):
+        issues.addAll(found.prefixed(const FieldKey('limit')));
+    }
+  }
+  final sortText = query['sort']?.join(',');
+  final sort = _readSort(paging.sorts, sortText ?? paging.defaultSort, sortText == null ? null : issues);
+  final cursor = query['cursor']?.firstOrNull;
+  return passOrFail(issues, () => PageRequest(limit: limit, sort: sort, cursor: cursor));
+}
+
+/// Reads the keys of a sort from [text]. If [issues] is `null`, the function drops the keys that are not valid.
+List<SortKey<S>> _readSort<S extends Enum>(List<S> sorts, String text, List<Issue>? issues) {
+  final keys = <SortKey<S>>[];
+  final firstOf = <S, int>{};
+  for (final (index, item) in text.split(',').map((item) => item.trim()).indexed) {
+    final at = IssuePath([const FieldKey('sort'), ItemIndex(index)]);
+    final descending = item.startsWith('-');
+    final name = descending ? item.substring(1) : item;
+    final field = sorts.where((field) => field.name == name).firstOrNull;
+    if (field == null) {
+      issues?.add(Issue(NotOneOf([for (final field in sorts) field.name]), at: at, received: Recorded(item)));
+    } else if (firstOf[field] case final first?) {
+      issues?.add(Issue(DuplicateItem(first), at: at, received: Recorded(item)));
+    } else {
+      firstOf[field] = index;
+      keys.add(SortKey(field, descending: descending));
+    }
+  }
+  return List.unmodifiable(keys);
+}
+
+/// Reads the filters of [set] from [query]. Each issue has a path relative to the query.
+Checked<T> readFilters<T>(FilterSet<T> set, Map<String, List<String>> query, ParseContext context) {
+  final issues = <Issue>[];
+  final groups = <String, List<(String, String)>>{};
+  for (final MapEntry(:key, value: texts) in query.entries) {
+    if (!isFilterKey(key)) continue;
+    final match = _filterKey.firstMatch(key);
+    if (match == null) {
+      issues.add(Issue(UnknownField(key), at: IssuePath([FieldKey(key)])));
+      continue;
+    }
+    final op = match.group(2) ?? FilterOp.eq.wire;
+    groups.putIfAbsent(match.group(1)!, () => []).addAll([for (final text in texts) (op, text)]);
+  }
+  final reader = _FilterReader(groups, context, issues);
+  final result = set.read(reader);
+  return issues.isEmpty ? result : Fail(Issues.of(issues.first, issues.skip(1)));
+}
+
+final class _FilterReader implements FilterReader {
+  _FilterReader(this._groups, this._context, this._issues);
+
+  final Map<String, List<(String, String)>> _groups;
+  final ParseContext _context;
+  final List<Issue> _issues;
+  final Set<String> _known = {};
+
+  @override
+  Field<Filter<V>?> field<V>(String name, Schema<V> schema, {required Set<FilterOp> ops}) {
+    _known.add(name);
+    final entries = _groups[name];
+    if (entries == null) return _FilterField.passed(null);
+    final before = _issues.length;
+    final conditions = <Condition<V>>[];
+    for (final (wire, text) in entries) {
+      final at = IssuePath([const FieldKey('filter'), FieldKey(name), FieldKey(wire)]);
+      final op = FilterOp.byWire(wire);
+      if (op == null || !ops.contains(op)) {
+        final allowed = [
+          for (final op in FilterOp.values)
+            if (ops.contains(op)) op.wire,
+        ];
+        _issues.add(Issue(NotOneOf(allowed), at: at, received: Recorded(wire)));
+        continue;
+      }
+      if (_condition(op, schema, text, at) case final condition?) conditions.add(condition);
+    }
+    return _issues.length == before
+        ? _FilterField.passed(Filter(List.unmodifiable(conditions)))
+        : _FilterField.failed(name);
+  }
+
+  Condition<V>? _condition<V>(FilterOp op, Schema<V> schema, String text, IssuePath at) {
+    if (op == FilterOp.exists) {
+      return switch (const Flag().parse(text, context: _context)) {
+        Pass(:final value) => Condition(op, const [], exists: value),
+        Fail(:final issues) => _failed(issues, at),
+      };
+    }
+    final texts = op == FilterOp.in_ ? text.split(',') : [text];
+    final values = <V>[];
+    for (final (index, item) in texts.indexed) {
+      switch (schema.parse(item, context: _context)) {
+        case Pass(:final value):
+          values.add(value);
+        case Fail(:final issues):
+          _failed<V>(issues, op == FilterOp.in_ ? at.append(ItemIndex(index)) : at);
+      }
+    }
+    return values.length == texts.length ? Condition(op, List.unmodifiable(values)) : null;
+  }
+
+  Condition<V>? _failed<V>(Issues issues, IssuePath at) {
+    _issues.addAll([
+      for (final issue in issues) at.segments.reversed.fold(issue, (issue, segment) => issue.prefixed(segment)),
+    ]);
+    return null;
+  }
+
+  @override
+  Checked<T> build<T>(T Function() construct) {
+    for (final name in _groups.keys.where((name) => !_known.contains(name))) {
+      final near = nearestKey(name, _known);
+      _issues.add(
+        Issue(
+          UnknownField(name),
+          at: IssuePath([const FieldKey('filter'), FieldKey(name)]),
+          hint: near == null ? null : DidYouMean(near),
+        ),
+      );
+    }
+    capIssues(_issues, _context);
+    return _issues.isEmpty ? Pass(construct()) : Fail(Issues.of(_issues.first, _issues.skip(1)));
+  }
+}
+
+/// A reader that records the filter fields for [FilterSet.describe]. It parses nothing.
+final class _FilterDescriber implements FilterReader {
+  final Map<String, SchemaDescription> fields = {};
+
+  @override
+  Field<Filter<V>?> field<V>(String name, Schema<V> schema, {required Set<FilterOp> ops}) {
+    fields[name] = schema.describe().constrained({
+      'ops': [
+        for (final op in FilterOp.values)
+          if (ops.contains(op)) op.wire,
+      ],
+    });
+    return _FilterField.failed(name);
+  }
+
+  @override
+  Checked<T> build<T>(T Function() construct) => Fail(Issues.single(const Internal()));
+}
+
+final class _FilterField<T> implements Field<T> {
+  _FilterField.passed(T value) : _value = value, _passed = true, _name = null;
+
+  _FilterField.failed(String name) : _value = null, _passed = false, _name = name;
+
+  final T? _value;
+  final bool _passed;
+  final String? _name;
+
+  @override
+  T call() {
+    if (!_passed) throw StateError('The filter "$_name" did not pass. Read it only after it passed.');
+    return _value as T;
+  }
+}

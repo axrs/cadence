@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: parse PageRequest limit, sort and filters
+
 ## 0.2.0
 
 - feature: add per-endpoint cache policies

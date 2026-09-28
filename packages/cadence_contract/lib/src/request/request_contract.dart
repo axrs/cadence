@@ -10,6 +10,7 @@ import '../issues.dart';
 import '../rules/object_rule.dart';
 import '../rules/rule_support.dart';
 import '../schema.dart';
+import 'paging.dart';
 
 /// What the request contract permits for the body of a request.
 enum BodyRule {
@@ -120,6 +121,18 @@ abstract interface class RequestReader {
 
   /// Reads the body with [schema]. If there is no body, the field is [fallback]. Use it with `BodyRule.optional`.
   Field<T> bodyOr<T>(Schema<T> schema, T fallback);
+
+  /// Reads the query parameters `limit`, `sort` and `cursor` with [paging].
+  ///
+  /// If `limit` is not there, the limit is `Paging.limit`. A limit larger than `Paging.maxLimit` is `TooLarge` at
+  /// `/query/limit`: the reader does not make it smaller. A sort key that is not in `Paging.sorts` is `NotOneOf`,
+  /// and a field that occurs two times is `DuplicateItem`. This method does not examine the cursor.
+  Field<PageRequest<S>> page<S extends Enum>(Paging<S> paging);
+
+  /// Reads the query parameters `filter[field]` and `filter[field][op]` with [filters].
+  ///
+  /// The issues have the pointer `/query/filter/field/op`, for example `/query/filter/price/gte`.
+  Field<T> filters<T>(FilterSet<T> filters);
 
   /// Makes each query parameter that no read named an `UnknownField`. The check occurs in [build].
   void rejectUnknownQuery();
@@ -289,6 +302,18 @@ final class _Describer implements RequestReader {
   }
 
   @override
+  Field<PageRequest<S>> page<S extends Enum>(Paging<S> paging) {
+    queries.addAll(paging.describe());
+    return _Field<PageRequest<S>>.failed('page');
+  }
+
+  @override
+  Field<T> filters<T>(FilterSet<T> filters) {
+    queries['filter'] = filters.describe();
+    return _Field<T>.failed('filter');
+  }
+
+  @override
   void rejectUnknownQuery() => strictQuery = true;
 
   @override
@@ -376,6 +401,23 @@ final class _Reader implements RequestReader {
         Pass(:final value) => _Field.passed(value),
         Fail(:final issues) => _fail('body', issues, IssueSource.body, prefix: false),
       };
+
+  @override
+  Field<PageRequest<S>> page<S extends Enum>(Paging<S> paging) {
+    _readQuery.addAll(const ['limit', 'sort', 'cursor']);
+    return _checked('page', readPage(paging, _parts.query, _context));
+  }
+
+  @override
+  Field<T> filters<T>(FilterSet<T> filters) {
+    _readQuery.addAll(_parts.query.keys.where(isFilterKey));
+    return _checked('filter', readFilters(filters, _parts.query, _context));
+  }
+
+  Field<T> _checked<T>(String name, Checked<T> result) => switch (result) {
+    Pass(:final value) => _Field.passed(value),
+    Fail(:final issues) => _fail(name, issues, IssueSource.query, prefix: false),
+  };
 
   @override
   void rejectUnknownQuery() => _rejectUnknownQuery = true;

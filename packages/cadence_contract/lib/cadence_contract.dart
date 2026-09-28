@@ -20,6 +20,7 @@ export 'src/issue_messages.dart';
 export 'src/issue_path.dart';
 export 'src/issues.dart';
 export 'src/problem.dart';
+export 'src/request/paging.dart' hide isFilterKey, readFilters, readPage;
 export 'src/request/request_contract.dart';
 export 'src/rules/choice.dart';
 export 'src/rules/deprecated_field.dart';
