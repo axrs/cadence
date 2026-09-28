@@ -8,6 +8,7 @@ import 'issue_path.dart';
 part 'kinds/http_kinds.dart';
 part 'kinds/input_kinds.dart';
 part 'kinds/internal_kinds.dart';
+part 'kinds/paging_kinds.dart';
 part 'kinds/system_kinds.dart';
 part 'kinds/version_kinds.dart';
 

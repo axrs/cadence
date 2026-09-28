@@ -76,6 +76,58 @@ final class SortKey<S extends Enum> {
   String toString() => wire;
 }
 
+/// The direction of a cursor: to the next page or to the previous page.
+enum PageDirection {
+  /// To the next page.
+  forward,
+
+  /// To the previous page.
+  backward,
+}
+
+/// A cursor that the engine verified: the position of a page boundary.
+///
+/// The engine signs each cursor and binds it to the endpoint, the API version and the query. Thus the [keys] are
+/// values that the service wrote. They are not values of the client.
+final class Cursor {
+  /// Makes a verified cursor.
+  const Cursor({required this.direction, required this.keys, required this.text});
+
+  /// The direction from the boundary.
+  final PageDirection direction;
+
+  /// The sort values of the boundary row, in the sequence of the sort, with the tie-breaker last.
+  final List<Object?> keys;
+
+  /// The text of the cursor in the query.
+  final String text;
+
+  @override
+  String toString() => 'Cursor(${direction.name}, $keys)';
+}
+
+/// Verifies the text of a cursor. The engine makes one verifier for each request.
+abstract interface class CursorVerifier {
+  /// Verifies [text] for the [query] of the request.
+  ///
+  /// The [query] is the normal form of the sort and the filters, the same for each sequence of the parameters. If
+  /// the cursor is not valid, the result is a `Fail` with `InvalidCursor`, `CursorMismatch` or `CursorExpired`.
+  /// This method does not throw.
+  Checked<Cursor> verify(String text, {required String query});
+}
+
+/// The normal form of the sort and the filters of [query], with the [sort] that the page uses.
+///
+/// The filter parameters are in the sequence of their names, so the same filters in a different sequence give the
+/// same text.
+String normalQuery(List<SortKey<Enum>> sort, Map<String, List<String>> query) {
+  final filters = [for (final key in query.keys.where(isFilterKey)) key]..sort();
+  return [
+    'sort=${sort.map((key) => key.wire).join(',')}',
+    for (final key in filters) '$key=${query[key]!.join(',')}',
+  ].join('&');
+}
+
 /// The page that a request asks for: the [limit], the [sort] and the [cursor] of a previous page.
 final class PageRequest<S extends Enum> {
   /// Makes a page request.
@@ -87,19 +139,19 @@ final class PageRequest<S extends Enum> {
   /// The keys of the sort, in order. If the query has no `sort`, the keys of `Paging.defaultSort`.
   final List<SortKey<S>> sort;
 
-  /// The text of the cursor from a previous page, or `null` for the first page.
-  final String? cursor;
+  /// The verified cursor from a previous page, or `null` for the first page.
+  final Cursor? cursor;
 
   @override
   bool operator ==(Object other) =>
       other is PageRequest<S> &&
       other.limit == limit &&
-      other.cursor == cursor &&
+      other.cursor?.text == cursor?.text &&
       other.sort.length == sort.length &&
       [for (var i = 0; i < sort.length; i++) other.sort[i] == sort[i]].every((same) => same);
 
   @override
-  int get hashCode => Object.hash(limit, cursor, Object.hashAll(sort));
+  int get hashCode => Object.hash(limit, cursor?.text, Object.hashAll(sort));
 
   @override
   String toString() => 'PageRequest(limit: $limit, sort: ${sort.join(',')}${cursor == null ? '' : ', cursor'})';
@@ -237,6 +289,8 @@ final _filterKey = RegExp(r'^filter\[([^\[\]]+)\](?:\[([^\[\]]+)\])?$');
 bool isFilterKey(String name) => name == 'filter' || name.startsWith('filter[');
 
 /// Reads `limit`, `sort` and `cursor` from [query] with [paging]. Each issue has a path relative to the query.
+///
+/// The verifier of the policy in [context] verifies the cursor. With no verifier, the cursor is `InvalidCursor`.
 Checked<PageRequest<S>> readPage<S extends Enum>(
   Paging<S> paging,
   Map<String, List<String>> query,
@@ -262,7 +316,18 @@ Checked<PageRequest<S>> readPage<S extends Enum>(
   }
   final sortText = query['sort']?.join(',');
   final sort = _readSort(paging.sorts, sortText ?? paging.defaultSort, sortText == null ? null : issues);
-  final cursor = query['cursor']?.firstOrNull;
+  Cursor? cursor;
+  if (query['cursor']?.firstOrNull case final text?) {
+    const at = FieldKey('cursor');
+    switch (context.policy.cursors?.verify(text, query: normalQuery(sort, query))) {
+      case Pass(:final value):
+        cursor = value;
+      case Fail(issues: final found):
+        issues.addAll(found.prefixed(at));
+      case null:
+        issues.add(Issue(const InvalidCursor(), at: const IssuePath([at])));
+    }
+  }
   return passOrFail(issues, () => PageRequest(limit: limit, sort: sort, cursor: cursor));
 }
 

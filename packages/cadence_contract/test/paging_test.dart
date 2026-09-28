@@ -35,7 +35,24 @@ final listProducts = RequestContract<ListProducts>(
   },
 );
 
-Checked<ListProducts> parse(Map<String, List<String>> query) => listProducts.parse(RequestParts(query: query));
+/// A verifier that accepts each cursor and keeps the query that it got. The cursor `bad` is `CursorExpired`.
+final class FakeVerifier implements CursorVerifier {
+  final List<String> queries = [];
+
+  @override
+  Checked<Cursor> verify(String text, {required String query}) {
+    queries.add(query);
+    if (text == 'bad') return Fail(Issues.single(const CursorExpired()));
+    return Pass(Cursor(direction: PageDirection.forward, keys: const ['k'], text: text));
+  }
+}
+
+final verifier = FakeVerifier();
+
+Checked<ListProducts> parse(Map<String, List<String>> query, {CursorVerifier? cursors}) => listProducts.parse(
+  RequestParts(query: query),
+  policy: ContractPolicy(cursors: cursors ?? verifier),
+);
 
 /// The code, the params and the pointer of an issue of [kind] at [pointer].
 (String, String, String?) at(IssueKind kind, String? pointer) => (kind.code, '${kind.params}', pointer);
@@ -61,7 +78,8 @@ void main() {
       }).valueOrNull!.page;
       expect(page.limit, 50);
       expect(page.sort.map((key) => key.wire), ['-price', 'name']);
-      expect(page.cursor, 'abc.def');
+      expect(page.cursor?.text, 'abc.def');
+      expect(page.cursor?.keys, ['k']);
       expect('$page', 'PageRequest(limit: 50, sort: -price,name, cursor)');
     });
 
@@ -98,6 +116,49 @@ void main() {
           at(const DuplicateItem(0), '/query/sort/2'),
         ],
       );
+    });
+  });
+
+  group('the cursor', () {
+    test('the verifier gets the normal form of the sort and the filters, in the sequence of the names', () {
+      verifier.queries.clear();
+      parse({
+        'filter[status]': ['draft'],
+        'cursor': ['c1'],
+        'filter[price][gte]': ['1'],
+      });
+      parse({
+        'cursor': ['c2'],
+        'filter[price][gte]': ['1'],
+        'filter[status]': ['draft'],
+      });
+      expect(verifier.queries, [
+        'sort=-createdAt&filter[price][gte]=1&filter[status]=draft',
+        'sort=-createdAt&filter[price][gte]=1&filter[status]=draft',
+      ]);
+    });
+
+    test('an issue of the verifier is at /query/cursor', () {
+      expect(
+        issuesOf({
+          'cursor': ['bad'],
+        }),
+        [at(const CursorExpired(), '/query/cursor')],
+      );
+    });
+
+    test('with no verifier, a cursor is InvalidCursor', () {
+      final issues = listProducts
+          .parse(
+            const RequestParts(
+              query: {
+                'cursor': ['c'],
+              },
+            ),
+          )
+          .issuesOrNull!;
+      expect(issues.map((issue) => at(issue.kind, issue.pointer)), [at(const InvalidCursor(), '/query/cursor')]);
+      expect(issues.status, 400);
     });
   });
 

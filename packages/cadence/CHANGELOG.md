@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: sign and verify query-bound cursors
+
 ## 0.2.0
 
 - feature: add per-endpoint cache policies

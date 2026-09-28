@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: sign and verify query-bound cursors
 - feature: parse PageRequest limit, sort and filters
 
 ## 0.2.0

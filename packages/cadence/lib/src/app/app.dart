@@ -30,6 +30,7 @@ import '../idempotency/idempotency_fingerprint.dart';
 import '../idempotency/idempotency_key.dart';
 import '../idempotency/idempotency_store.dart';
 import '../interceptor/interceptor.dart';
+import '../paging/cursors.dart';
 import '../reply/payload.dart';
 import '../reply/reply.dart';
 import '../reply/reply_encoder.dart';
@@ -82,6 +83,7 @@ final class App<R, D> {
     this.messages,
     this.languages,
     this.defaultLanguage,
+    this.paging,
   ) : _logger = observability.logger();
 
   /// Makes the app, and does all startup checks.
@@ -117,6 +119,8 @@ final class App<R, D> {
   ///   `VersionPolicy.single()`: one version, `1`. The build fails if the policy has a problem.
   /// - [methods]: the rules for the HTTP methods. With `MethodPolicy.strict`, the build fails for a route of a safe
   ///   method whose work is not read-only. The default has no rule.
+  /// - [paging]: the keys that sign and verify the cursors of the list endpoints. The default has no key, so each
+  ///   cursor is `InvalidCursor`. The build fails for a key with less than 32 bytes.
   /// - [idempotencyPolicy]: the settings of the idempotency keys, for example if a key with no quotes is correct.
   /// - [idempotency]: gives the idempotency store from the dependencies of a request. The engine calls it with the
   ///   bound dependencies, so the store can use the transaction of the request.
@@ -148,6 +152,7 @@ final class App<R, D> {
     SystemPolicy system = const SystemPolicy(),
     VersionPolicy versions = const VersionPolicy.single(),
     MethodPolicy methods = const MethodPolicy(),
+    PagingPolicy paging = const PagingPolicy.none(),
     IdempotencyPolicy idempotencyPolicy = const IdempotencyPolicy(),
     IdempotencyStore Function(D dependencies)? idempotency,
     OutboxStore Function(D dependencies)? outbox,
@@ -161,6 +166,13 @@ final class App<R, D> {
   }) {
     final startup = StartupIssues();
     final table = startup.take(RouteTable.build(routes));
+    for (final (_, problem) in paging.problems()) {
+      startup.setting(
+        'paging',
+        const TooSmall(Bound(measure: Measure.bytes, limit: PagingPolicy.minKeyBytes)),
+        problem,
+      );
+    }
     for (final problem in versions.problems()) {
       startup.setting('versions', const InvalidFormat(Format.apiVersion), problem);
     }
@@ -325,6 +337,7 @@ final class App<R, D> {
         messages,
         Map.unmodifiable(languages),
         defaultLanguage,
+        paging,
       ),
     );
   }
@@ -478,6 +491,9 @@ final class App<R, D> {
   /// The limits and the rules of the contracts that parse each request. `App.build` makes it from
   /// `SecurityPolicy.limits` and the outgoing policy.
   final ContractPolicy contracts;
+
+  /// The keys and the expiry of the cursors. `App.build(paging:)` gives it.
+  final PagingPolicy paging;
 
   /// The warnings of the startup checks. They did not stop the build. Show them in the start log.
   final List<Issue> warnings;
@@ -1568,7 +1584,14 @@ final class App<R, D> {
     }
 
     final _Content content;
-    switch (await _fromContent(request, endpoint, parameters, limit)) {
+    switch (await _fromContent(
+      request,
+      endpoint,
+      parameters,
+      limit,
+      version: '${exchange.version}',
+      subject: identity?.subject,
+    )) {
       case Fail(:final issues):
         return halt(Node.fromContent, Answer.fail, issues);
       case Pass(:final value):
@@ -2110,8 +2133,10 @@ final class App<R, D> {
     RawRequest request,
     Endpoint<Object?> endpoint,
     Map<String, String> parameters,
-    int limit,
-  ) async {
+    int limit, {
+    required String version,
+    String? subject,
+  }) async {
     final Uint8List bytes;
     switch (await request.body.bytes(limit: limit)) {
       case Fail(:final issues):
@@ -2159,7 +2184,10 @@ final class App<R, D> {
       cookies: request.cookies,
       body: body,
     );
-    final parsed = endpoint.incoming.parse(parts, policy: contracts);
+    final parsed = endpoint.incoming.parse(
+      parts,
+      policy: contracts.withCursors(Cursors(paging, endpoint: endpoint.name, version: version, subject: subject)),
+    );
     final key = idempotencyKeyOf(
       headers[endpoint.idempotency.header] ?? const [],
       endpoint.idempotency,

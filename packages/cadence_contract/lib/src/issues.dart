@@ -154,6 +154,9 @@ final class Issues extends Iterable<Issue> {
   };
 
   static bool _isValidation(IssueKind kind) => switch (kind) {
+    InvalidCursor() ||
+    CursorMismatch() ||
+    CursorExpired() ||
     Required() ||
     UnknownField() ||
     TypeMismatch() ||

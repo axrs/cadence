@@ -7,6 +7,7 @@ import 'issue.dart';
 import 'issue_kind.dart';
 import 'issue_path.dart';
 import 'issues.dart';
+import 'request/paging.dart';
 import 'rules/deprecated_field.dart';
 import 'rules/object_rule.dart';
 import 'rules/sensitive_field.dart';
@@ -61,7 +62,17 @@ final class ContractPolicy {
     this.maxItemsPerList = 10000,
     this.maxIssues = 100,
     this.outgoing = OutgoingPolicy.fail,
+    this.cursors,
   });
+
+  /// Returns a copy of this policy with the verifier [cursors].
+  ContractPolicy withCursors(CursorVerifier? cursors) => ContractPolicy(
+    maxKeysPerObject: maxKeysPerObject,
+    maxItemsPerList: maxItemsPerList,
+    maxIssues: maxIssues,
+    outgoing: outgoing,
+    cursors: cursors,
+  );
 
   /// The maximum number of keys in an object or a map. A rule does not parse the values of a larger object.
   final int maxKeysPerObject;
@@ -77,6 +88,10 @@ final class ContractPolicy {
   /// What the engine does when a response payload does not agree with its outgoing contract. The default is
   /// [OutgoingPolicy.fail].
   final OutgoingPolicy outgoing;
+
+  /// Verifies the cursor of a page, or `null`. The engine gives a verifier for each request. With no verifier,
+  /// each cursor is `InvalidCursor`.
+  final CursorVerifier? cursors;
 }
 
 /// The facts that a parse needs about the value.
