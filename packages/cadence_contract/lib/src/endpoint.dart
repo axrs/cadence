@@ -8,6 +8,7 @@ import 'contract.dart';
 import 'http_method.dart';
 import 'idempotency.dart';
 import 'issue_kind.dart';
+import 'outgoing_page.dart';
 import 'request/request_contract.dart';
 
 /// The response of an endpoint for one status: its contract and its headers.
@@ -38,6 +39,12 @@ final class ResponseSpec {
   const ResponseSpec.byVersion(this.versions, {this.headers = const {}, this.name})
     : contract = null,
       issues = const {};
+
+  /// A page of the [item] contract, with the `link` header: the body is `OutgoingPage.of(item)`.
+  ///
+  /// The handler gives `Reply.page`. The engine signs the cursors and writes the `Link` header.
+  factory ResponseSpec.page(Contract<Object?> item, {String? name}) =>
+      ResponseSpec.of(OutgoingPage.of(item), headers: const {'link'}, name: name);
 
   /// A response with no body, for example `204` or `304`.
   const ResponseSpec.empty({this.headers = const {}, this.name})

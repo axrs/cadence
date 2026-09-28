@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add OutgoingPage and the Link header
 - feature: sign and verify query-bound cursors
 
 ## 0.2.0

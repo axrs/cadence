@@ -88,6 +88,30 @@ final class RawPayload extends Payload {
   String toString() => 'RawPayload(${body.contentType ?? 'no content type'})';
 }
 
+/// A page of a list, before the engine signs its cursors. Use `Reply.page`.
+///
+/// The engine makes a `Contracted` payload of `OutgoingPage.of(item)` from it. The engine signs the `next` and
+/// `prev` keys of the [page] as cursors, and adds the `Link` header.
+final class Paged<T> extends Payload {
+  /// Makes the payload of the [page] with the [item] contract.
+  const Paged(this.item, this.page);
+
+  /// The contract of each item.
+  final Contract<T> item;
+
+  /// The page that the store gave.
+  final Page<T> page;
+
+  /// Returns the payload of the page with the signed cursors [next] and [prev].
+  Contracted<OutgoingPage<T>> signed({String? next, String? prev}) => Contracted(
+    OutgoingPage(items: page.items, limit: page.request.limit, next: next, prev: prev, total: page.total),
+    OutgoingPage.of(item),
+  );
+
+  @override
+  String toString() => 'Paged(${item.name}, $page)';
+}
+
 /// Makes a payload from a value of a contract.
 extension ContractPayload<T> on Contract<T> {
   /// Returns the payload of [value] with this contract.

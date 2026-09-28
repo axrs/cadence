@@ -64,6 +64,12 @@ sealed class Reply {
   factory Reply.fail(IssueKind kind, {IssuePath at = IssuePath.root, Hint? hint, IssueSource? source}) =>
       Reject(Issues.of(Issue(kind, at: at, hint: hint, source: source)));
 
+  /// `200 OK` with a page of a list. The engine signs the cursors of the [page], and adds the `Link` header.
+  ///
+  /// Declare the response with `ResponseSpec.page(item)`.
+  static Reply page<T>(Contract<T> item, Page<T> page, {Headers headers = const Headers.empty()}) =>
+      Respond._(200, Paged(item, page), headers);
+
   /// Uses [checked] to decide. A `Pass` gives the reply of [onPass]. A `Fail` gives a [Reject] with its issues.
   static Reply from<T>(Checked<T> checked, Reply Function(T value) onPass) => switch (checked) {
     Pass(:final value) => onPass(value),

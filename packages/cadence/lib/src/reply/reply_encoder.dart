@@ -123,6 +123,10 @@ final class ReplyEncoder {
         return EncodedReply(RawResponse(status: reply.status, headers: headers, body: body));
       case Rendered(:final renderers):
         return _render(reply.status, headers, renderers, accept, requestId, messages);
+      case Paged():
+        // The engine signs the cursors of a page before it calls the encoder.
+        final issue = Issues.single(const Internal(), hint: const Because('the cursors of the page are not signed'));
+        return _problem(issue, null, accept, requestId, messages);
       case final Contracted<Object?> payload:
         final Negotiation negotiation;
         switch (codecs.negotiate(accept, strict: strictAccept)) {
