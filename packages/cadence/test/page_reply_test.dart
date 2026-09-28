@@ -153,11 +153,6 @@ void main() {
     expect((response.status, response.headers.first('link')), (200, null));
   });
 
-  test('with no keys, a page with a next cursor is a 500', () async {
-    final response = await send(build(paging: const PagingPolicy.none()), '/tags');
-    expect(response.status, 500);
-  });
-
   test('the encoder refuses a page that the engine did not sign', () {
     final encoded = ReplyEncoder(CodecRegistry(const [JsonCodec()], fallback: const JsonCodec())).encode(
       Reply.page(

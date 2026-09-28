@@ -46,12 +46,12 @@ String issueOf(Checked<Object?> checked) {
 
 enum ProductSort { createdAt }
 
-typedef Page = PageRequest<ProductSort>;
+typedef ListRequest = PageRequest<ProductSort>;
 
-final listProducts = Endpoint<Page>.get(
+final listProducts = Endpoint<ListRequest>.get(
   '/products',
   name: 'ListProducts',
-  incoming: RequestContract<Page>(
+  incoming: RequestContract<ListRequest>(
     name: 'IncomingListProducts',
     read: (r) {
       final page = r.page(const Paging.cursor(sorts: ProductSort.values, defaultSort: '-createdAt', tieBreaker: 'id'));
@@ -59,16 +59,23 @@ final listProducts = Endpoint<Page>.get(
     },
   ),
   authentication: Authentication.optional,
-  responses: const {204: ResponseSpec.empty()},
+  responses: {200: ResponseSpec.page(tag)},
 );
 
-/// Answers `204` with the keys of the cursor in `x-keys`.
-final class ListHandler extends ActionHandler<Page> {
+const tag = Contract<String>(name: 'OutgoingTag', schema: TextRule(), toData: _toData);
+
+Object? _toData(String value) => value;
+
+/// Answers an empty page with the keys of the cursor in `x-keys`.
+final class ListHandler extends ActionHandler<ListRequest> {
   const ListHandler();
 
   @override
-  Future<Reply> handle(Page incoming, RequestContext ctx) async =>
-      Reply.noContent(headers: Headers.of({'x-keys': jsonEncode(incoming.cursor?.keys)}));
+  Future<Reply> handle(ListRequest incoming, RequestContext ctx) async => Reply.page(
+    tag,
+    Page(items: const [], request: incoming),
+    headers: Headers.of({'x-keys': jsonEncode(incoming.cursor?.keys)}),
+  );
 }
 
 /// Authenticates the subject of the header `x-subject`. A request with no header is anonymous.
@@ -186,16 +193,16 @@ void main() {
       final anonymous = sign(cursors());
       final forUser = sign(cursors(subject: 'usr_1'));
       final response = await send(app, anonymous);
-      expect((response.status, response.headers.first('x-keys')), (204, '["2026-12-01","prd_9"]'));
-      expect((await send(app, forUser, subject: 'usr_1')).status, 204);
+      expect((response.status, response.headers.first('x-keys')), (200, '["2026-12-01","prd_9"]'));
+      expect((await send(app, forUser, subject: 'usr_1')).status, 200);
       expect((await send(app, forUser, subject: 'usr_2')).status, 400);
       expect((await send(app, sign(cursors(version: '2')))).status, 400);
       expect((await send(app, 'forged.cursor')).status, 400);
     });
 
-    test('with no keys, the engine refuses each cursor', () async {
-      final app = build(paging: const PagingPolicy.none()).valueOrNull!;
-      expect((await send(app, sign(cursors()))).status, 400);
+    test('with no keys, a route with paging is a startup issue', () {
+      final issues = build(paging: const PagingPolicy.none()).issuesOrNull!;
+      expect(issues.map((issue) => (issue.code, issue.at.pointer)), [('cadence.required', '/routes/ListProducts')]);
     });
   });
 }

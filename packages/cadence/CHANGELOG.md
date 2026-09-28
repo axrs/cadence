@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add @Paged declarations and startup checks
 - feature: add OutgoingPage and the Link header
 - feature: sign and verify query-bound cursors
 

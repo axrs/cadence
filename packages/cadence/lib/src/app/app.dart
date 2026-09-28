@@ -31,6 +31,7 @@ import '../idempotency/idempotency_key.dart';
 import '../idempotency/idempotency_store.dart';
 import '../interceptor/interceptor.dart';
 import '../paging/cursors.dart';
+import '../paging/paging_checks.dart';
 import '../reply/payload.dart';
 import '../reply/reply.dart';
 import '../reply/reply_encoder.dart';
@@ -120,7 +121,8 @@ final class App<R, D> {
   /// - [methods]: the rules for the HTTP methods. With `MethodPolicy.strict`, the build fails for a route of a safe
   ///   method whose work is not read-only. The default has no rule.
   /// - [paging]: the keys that sign and verify the cursors of the list endpoints. The default has no key, so each
-  ///   cursor is `InvalidCursor`. The build fails for a key with less than 32 bytes.
+  ///   cursor is `InvalidCursor`. The build fails for a key with less than 32 bytes, and for a route with paging
+  ///   if there is no key. The build also checks the sorts and the page response of each route with paging.
   /// - [idempotencyPolicy]: the settings of the idempotency keys, for example if a key with no quotes is correct.
   /// - [idempotency]: gives the idempotency store from the dependencies of a request. The engine calls it with the
   ///   bound dependencies, so the store can use the transaction of the request.
@@ -261,6 +263,7 @@ final class App<R, D> {
         }
       }
       _checkMethod(route, methods, workDefaults, startup, hasWork: hasWork);
+      checkPaging(route.endpoint, paging, startup);
       _checkDeclaration(
         route.endpoint,
         idempotencyPolicy,

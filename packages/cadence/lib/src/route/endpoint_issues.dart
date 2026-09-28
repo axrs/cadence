@@ -3,6 +3,8 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../paging/paging_checks.dart';
+
 /// The validation kinds that the parse of each incoming contract can give.
 const _validation = <IssueInfo>{
   Required.info,
@@ -39,8 +41,9 @@ extension EndpointIssues on Endpoint<Object?> {
   /// - Preconditions: `PreconditionFailed` (`412`) and `PreconditionRequired` (`428`).
   /// - Idempotency that is required or optional: `IdempotencyInProgress` (`409`) and `IdempotencyKeyReused`
   ///   (`422`).
+  /// - Cursor paging: `InvalidCursor`, `CursorMismatch` and `CursorExpired` (`400`).
   ///
-  /// The features that come later add their rules: pagination, rate limits, versions and resource handlers.
+  /// The features that come later add their rules: rate limits, versions and resource handlers.
   Set<IssueInfo> get impliedIssues => {
     ..._validation,
     if (incoming.body != BodyRule.none) ...{Malformed.info, PayloadTooLarge.info, UnsupportedMediaType.info},
@@ -56,6 +59,7 @@ extension EndpointIssues on Endpoint<Object?> {
       IdempotencyInProgress.info,
       IdempotencyKeyReused.info,
     },
+    if (paging != null) ...{InvalidCursor.info, CursorMismatch.info, CursorExpired.info},
     ..._always,
   };
 
