@@ -56,6 +56,8 @@ final class MkApp<D> {
   ///
   /// If [effects] has an outbox route, the default [outbox] store is a new `FakeOutboxStore`, and the default [work]
   /// is a new `FakeUnitOfWork`. Read the store with [outbox].
+  ///
+  /// The default [paging] has one fixed key for tests, so a route with paging builds.
   factory MkApp({
     required List<Route<Object?, D>> routes,
     required D dependencies,
@@ -69,6 +71,7 @@ final class MkApp<D> {
     EffectRegistry<D> effects = const EffectRegistry.none(),
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
+    PagingPolicy paging = MkApp.testPaging,
     SecurityPolicy security = const SecurityPolicy.strict(),
     OutgoingPolicy outgoing = OutgoingPolicy.fail,
     IssueMessages messages = const EnglishIssueMessages(),
@@ -95,6 +98,7 @@ final class MkApp<D> {
       authenticator: authenticator,
       codecs: codecs,
       system: system,
+      paging: paging,
       security: security,
       outgoing: strict ? OutgoingPolicy.fail : outgoing,
       messages: messages,
@@ -108,6 +112,9 @@ final class MkApp<D> {
   }
 
   MkApp._(this.app, this.logs, this.idempotency, this.outbox, {required this.strict, required this.afterResponse});
+
+  /// The paging policy of a test: one fixed key. Do not use this key in production.
+  static const testPaging = PagingPolicy(keys: ['cadence-test-key-for-cursors-only-0000']);
 
   /// The app that `App.build` made.
   final App<D, D> app;
