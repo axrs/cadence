@@ -20,6 +20,18 @@ final class FindProduct extends ProductStoreCall {
   String toString() => 'FindProduct(${id.value})';
 }
 
+/// A call of `findIdBySku`.
+final class FindSku extends ProductStoreCall {
+  /// Makes the call for the [sku].
+  FindSku(this.sku);
+
+  /// The SKU.
+  final Sku sku;
+
+  @override
+  String toString() => 'FindSku(${sku.value})';
+}
+
 /// A call of `create`.
 final class CreateProduct extends ProductStoreCall {
   /// Makes the call for the [product].
@@ -81,6 +93,15 @@ final class MkProductStore implements ProductStore {
 
   @override
   Future<Checked<Product?>> findById(ProductId id) => mk.reply(FindProduct(id));
+
+  /// Gives the next answer of [mk]. A `Pass` with a product gives the id of that product. A `Pass` with `null`
+  /// tells that the SKU is free.
+  @override
+  Future<Checked<ProductId?>> findIdBySku(Sku sku) async => switch (await mk.reply(FindSku(sku))) {
+    Pass(value: final Product product) => Pass(product.id),
+    Pass() => const Pass(null),
+    Fail(:final issues) => Fail(issues),
+  };
 
   /// Gives the next answer of [mk]. The answer must be a `Pass` with a product, or a `Fail`.
   @override

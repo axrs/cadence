@@ -14,7 +14,7 @@ Future<(App<ShopRoot, ShopDeps>, ShopRoot)> _localApp() async {
   final root = (await localRoot()).valueOrNull!;
   final app = buildShopApp(
     root,
-    auth: const NoAuthenticator<ShopDeps>(),
+    auth: staffAuthenticator(),
     observability: Observability(logs: LogPolicy.json(write: (_) {})),
   ).valueOrNull!;
   return (app, root);

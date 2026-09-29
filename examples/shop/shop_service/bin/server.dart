@@ -25,7 +25,7 @@ Future<void> main() => serveShelf<ShopRoot, ShopDeps>(
     final built = await localRoot(
       commitDelay: Duration(milliseconds: int.tryParse(Platform.environment['SHOP_COMMIT_DELAY_MS'] ?? '') ?? 0),
       log: stdout.writeln,
-    ).andThen((ShopRoot root) => buildShopApp(root, auth: const NoAuthenticator<ShopDeps>()));
+    ).andThen((ShopRoot root) => buildShopApp(root, auth: StaffAuthenticator.local()));
     if (built case Pass(value: final app)) _startRelay(app);
     return built;
   },

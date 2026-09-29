@@ -45,7 +45,7 @@ void main() {
     );
     app = buildShopApp(
       root,
-      auth: const NoAuthenticator<ShopDeps>(),
+      auth: staffAuthenticator(),
       observability: Observability(logs: LogPolicy.json(write: (_) {})),
     ).valueOrNull!;
   });

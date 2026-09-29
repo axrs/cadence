@@ -265,6 +265,12 @@
           "etag",
           "location"
         ]
+      },
+      "400": {
+        "problem": [
+          "shop.sku_taken",
+          "shop.supplier_inactive"
+        ]
       }
     }
   },

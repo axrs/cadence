@@ -14,7 +14,7 @@ import 'package:shop_service/shop_service.dart';
 /// - [work]: the default is a new `FakeUnitOfWork`. Give one to examine its log or to cause a failure.
 /// - [outbox]: the default is a new `FakeOutboxStore`, for the effects of [shopEffects]. Read it with `app.outbox`.
 /// - [afterResponse]: the default runs the work after the response before `send` returns.
-/// - [authenticator]: the default is an anonymous caller.
+/// - [authenticator]: the default is [staffAuthenticator], a [publisher] with the scope `products:write`.
 /// - [strict]: the default is `true`. Give `false` only to test a response that the app must not give, for
 ///   example a `500`.
 MkApp<ShopDeps> shopApp({
@@ -34,8 +34,17 @@ MkApp<ShopDeps> shopApp({
   outbox: outbox,
   effects: shopEffects,
   afterResponse: afterResponse,
-  authenticator: authenticator ?? MkAuthenticator<ShopDeps>.anonymous(),
+  authenticator: authenticator ?? staffAuthenticator(),
   observability: observability,
   codecs: codecs,
   strict: strict,
 );
+
+/// A member of the catalog staff who can make and publish products.
+const publisher = StaffUser('usr_publisher', catalogRole: CatalogRole.publisher);
+
+/// An authenticator that makes each caller the [user], with the scope `products:write`.
+///
+/// The default [user] is [publisher]. The routes with no authentication do not call the authenticator.
+Authenticator<ShopDeps> staffAuthenticator([StaffUser user = publisher]) =>
+    MkAuthenticator<ShopDeps>.as(user, scopes: {'products:write'});

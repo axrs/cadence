@@ -11,6 +11,14 @@ import 'support/shop_app.dart';
 
 const supplierId = '4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c';
 
+/// The fields of a published product with one image.
+const published = {
+  'status': 'published',
+  'images': [
+    {'url': 'https://cdn.example/desk.jpg', 'alt': 'The desk'},
+  ],
+};
+
 /// A body that the contract accepts. Give [changes] to replace or add fields.
 Map<String, Object?> aBody([Map<String, Object?> changes = const {}]) => {
   'sku': 'DESK-01',
@@ -45,7 +53,7 @@ void main() {
     Future<MkResponse> create(Map<String, Object?> body) => app.send(MkRequest.post('/products', data: body));
 
     test('201 with the product, its Location and its ETag', () async {
-      final res = await create(aBody({'status': 'published'}));
+      final res = await create(aBody(published));
       expect(res, allOf(hasStatus(201), hasContract(OutgoingProduct.contract)));
       expect(res, allOf(hasHeader('location', ['/products/prd_2']), hasHeader('etag', ['"prd_2.1"'])));
       expect(
@@ -60,7 +68,7 @@ void main() {
     });
 
     test('GetProduct can read a published product, with the same ETag', () async {
-      await create(aBody({'status': 'published'}));
+      await create(aBody(published));
       final res = await app.send(MkRequest.get('/products/prd_2'));
       expect(res, allOf(hasStatus(200), hasHeader('etag', ['"prd_2.1"'])));
     });
@@ -96,6 +104,36 @@ void main() {
       );
     });
 
+    test('the 201 has the images of the product', () async {
+      final res = await create(aBody(published));
+      expect(
+        res.data,
+        containsPair('images', [
+          {'url': 'https://cdn.example/desk.jpg', 'alt': 'The desk'},
+        ]),
+      );
+    });
+
+    test('an unknown supplier is 400, an inactive supplier is 409, and a 400 comes first', () async {
+      expect(
+        await create(aBody({'supplierId': '0d6c2b1a-3e4f-4a5b-8c7d-9e0f1a2b3c4d'})),
+        allOf(hasStatus(400), hasIssue(code: 'shop.unknown_supplier', pointer: '/body/supplierId')),
+      );
+      expect(
+        await create(aBody({'supplierId': '9b8e7d6c-5a4f-4e3d-8c2b-1a0f9e8d7c6b'})),
+        allOf(hasStatus(409), hasIssue(code: 'shop.supplier_inactive', pointer: '/body/supplierId')),
+      );
+      final both = await create(aBody({'sku': 'LAMP-01', 'status': 'published'}));
+      expect(both, hasStatus(400));
+      expect(
+        both.issues,
+        hasOnlyIssues([
+          hasIssue(code: 'shop.sku_taken', pointer: '/body/sku'),
+          hasIssue(code: 'shop.publish_requires_image', pointer: '/body/images'),
+        ]),
+      );
+    });
+
     test('keeps the idempotency contract with an optional key', () async {
       await expectIdempotent(
         app,
@@ -119,9 +157,45 @@ void main() {
     });
   });
 
+  group('CreateProduct and the role of the caller', () {
+    Future<MkResponse> createAs(StaffUser? user, Map<String, Object?> body) => shopApp(
+      authenticator: user == null ? MkAuthenticator<ShopDeps>.anonymous() : staffAuthenticator(user),
+    ).send(MkRequest.post('/products', data: body));
+
+    const editor = StaffUser('usr_editor', catalogRole: CatalogRole.editor);
+
+    test('an anonymous caller gets 401', () async {
+      expect(await createAs(null, aBody()), hasStatus(401));
+    });
+
+    test('a viewer cannot make a product', () async {
+      final res = await createAs(const StaffUser('usr_viewer', catalogRole: CatalogRole.viewer), aBody());
+      expect(
+        res,
+        allOf(hasStatus(403), hasIssue(code: 'cadence.forbidden', params: {'permission': 'products.create'})),
+      );
+    });
+
+    test('an editor can make a draft, and gets 403 at /body/status for a published product', () async {
+      expect(await createAs(editor, aBody()), hasStatus(201));
+      final res = await createAs(editor, aBody(published));
+      expect(res, hasStatus(403));
+      expect(res.issues, hasOnlyIssues([hasIssue(code: 'cadence.forbidden', pointer: '/body/status')]));
+    });
+
+    test('a caller with no scope products:write gets 403', () async {
+      final res = await shopApp(
+        authenticator: MkAuthenticator<ShopDeps>.as(publisher),
+      ).send(MkRequest.post('/products', data: aBody()));
+      expect(res, allOf(hasStatus(403), hasIssue(code: 'cadence.insufficient_scope')));
+    });
+  });
+
   test('the handler gives the store the fields of the body, with the price in minor units', () async {
     final store = MkProductStore();
     late CreateProduct call;
+    // The SKU is free.
+    store.mk.next(const MkReply.value(Pass<Product?>(null)));
     store.mk.next(
       MkReply.compute((received) {
         call = received! as CreateProduct;

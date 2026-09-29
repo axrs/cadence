@@ -5,6 +5,8 @@ import 'package:shop_contracts/shop_contracts.dart';
 import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';
 
+import 'support/shop_app.dart';
+
 /// A handler of `GetProduct` that writes a product. A `GET` is read-only, so the write fails.
 final class _WriteOnGet extends ActionHandler<IncomingGetProduct> {
   _WriteOnGet(this._products);
@@ -49,6 +51,9 @@ const _desk = {
   'price': {'amount': '349.00', 'currency': 'EUR'},
   'supplierId': '4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c',
   'status': 'published',
+  'images': [
+    {'url': 'https://cdn.example/desk.jpg', 'alt': 'The desk'},
+  ],
 };
 
 /// The app of a local root, with no log output. Each commit waits for [commitDelay].
@@ -56,7 +61,7 @@ Future<App<ShopRoot, ShopDeps>> localApp({Duration commitDelay = Duration.zero})
   final root = (await localRoot(commitDelay: commitDelay)).valueOrNull!;
   return buildShopApp(
     root,
-    auth: const NoAuthenticator<ShopDeps>(),
+    auth: staffAuthenticator(),
     observability: Observability(logs: LogPolicy.json(write: (_) {})),
   ).valueOrNull!;
 }
@@ -71,16 +76,16 @@ Future<MkResponse> get(App<ShopRoot, ShopDeps> app, String path) => send(app, Mk
 void main() {
   test('localRoot and buildShopApp make an app with no startup issues', () async {
     final root = await localRoot();
-    final built = root.andThen((root) => buildShopApp(root, auth: const NoAuthenticator<ShopDeps>()));
+    final built = root.andThen((root) => buildShopApp(root, auth: staffAuthenticator()));
     expect(built, isPass());
     expect(built.valueOrNull!.warnings, isEmpty);
   });
 
-  test('the route listing has each product endpoint, and anonymous callers can call them', () async {
+  test('the route listing has each product endpoint, and only CreateProduct needs a caller', () async {
     final listing = (await localApp()).describe();
     expect(
       [for (final route in listing.anonymous) route.endpoint],
-      ['GetProduct', 'CreateProduct', 'UpdateProduct', 'DeleteProduct', 'SearchProducts', 'ExportProducts'],
+      ['GetProduct', 'UpdateProduct', 'DeleteProduct', 'SearchProducts', 'ExportProducts'],
     );
   });
 
@@ -135,7 +140,7 @@ void main() {
       root: root,
       work: shopWork,
       unbound: ShopDeps.unbound,
-      authenticator: const NoAuthenticator<ShopDeps>(),
+      authenticator: staffAuthenticator(),
       observability: Observability(logs: LogPolicy.json(write: (_) {})),
     ).valueOrNull!;
     final res = await get(app, '/products/prd_1');
@@ -172,7 +177,7 @@ void main() {
       work: shopWork,
       unbound: ShopDeps.unbound,
       idempotency: (deps) => deps.idempotency,
-      authenticator: const NoAuthenticator<ShopDeps>(),
+      authenticator: staffAuthenticator(),
       observability: Observability(logs: LogPolicy.json(write: (_) {})),
     ).valueOrNull!;
     expect(await send(app, MkRequest.post('/products', data: _desk)), hasStatus(409));

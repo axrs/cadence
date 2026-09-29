@@ -227,7 +227,7 @@ Future<_TraceCost> _traceCost() async {
   final root = (await localRoot()).valueOrNull!;
   final app = buildShopApp(
     root,
-    auth: const NoAuthenticator<ShopDeps>(),
+    auth: StaffAuthenticator.local(),
     observability: Observability(logs: LogPolicy.json(write: (_) {})),
   ).valueOrNull!;
   RawRequest request() => RawRequest(

@@ -81,6 +81,9 @@ abstract interface class ProductStore {
   /// If a row does not agree with the row contract, gives a `Fail` with one `ContractViolation`.
   Future<Checked<Product?>> findById(ProductId id);
 
+  /// Gives the id of the product with the [sku], or `null` if the SKU is free.
+  Future<Checked<ProductId?>> findIdBySku(Sku sku);
+
   /// Keeps [product] as a new product, and gives it with its id, its version `1` and its times.
   ///
   /// If an other product has the same SKU, gives a `Fail` with `SkuTaken`.
@@ -170,6 +173,7 @@ final class MemoryProductStore implements ProductStore {
     final version = f.required('version', const Integer(min: 1));
     final createdAt = f.required('created_at', const Timestamp());
     final updatedAt = f.required('updated_at', const Timestamp());
+    final images = f.withDefault('images', const Many(_image), const <ProductImage>[]);
     return f.build(
       () => Product(
         id: id(),
@@ -180,7 +184,7 @@ final class MemoryProductStore implements ProductStore {
         costPrice: Money.minor(cost(), currency()),
         supplierId: supplierId(),
         status: status(),
-        images: const [],
+        images: images(),
         version: version(),
         createdAt: createdAt(),
         updatedAt: updatedAt(),
@@ -188,7 +192,17 @@ final class MemoryProductStore implements ProductStore {
     );
   }
 
-  /// The row of [product]. The row has no images, the same as the table `products`.
+  /// The rule of an image in a row.
+  static const _image = ObjectRule<ProductImage>(_readImage);
+
+  static Checked<ProductImage> _readImage(ObjectReader f) {
+    final url = f.required('url', const TextRule.uri(schemes: {'https'}));
+    final alt = f.nullable('alt', const TextRule());
+    return f.build(() => ProductImage(url: url(), alt: alt()));
+  }
+
+  /// The row of [product]. The images are in the row, in the column `images`. A database keeps them in an other
+  /// table.
   static Map<String, Object?> toRow(Product product) => {
     'product_id': product.id.value,
     'sku': product.sku.value,
@@ -202,6 +216,9 @@ final class MemoryProductStore implements ProductStore {
     'version': product.version,
     'created_at': DataTimestamp(product.createdAt),
     'updated_at': DataTimestamp(product.updatedAt),
+    'images': [
+      for (final image in product.images) {'url': image.url, 'alt': image.alt},
+    ],
   };
 
   /// Keeps [product]. It replaces a product with the same id.
@@ -220,6 +237,15 @@ final class MemoryProductStore implements ProductStore {
         null => const Pass(null),
         final data => row.parse(data, context: const ParseContext.row('products')),
       };
+
+  @override
+  Future<Checked<ProductId?>> findIdBySku(Sku sku) async {
+    if (_refused() case final refused?) return refused;
+    for (final MapEntry(:key, :value) in _rows.entries) {
+      if (value['sku'] == sku.value) return Pass(ProductId(key));
+    }
+    return const Pass(null);
+  }
 
   /// Gives the next id that is free: `prd_1`, `prd_2` and so on. The cost price of a new product is `0`.
   @override
@@ -242,7 +268,7 @@ final class MemoryProductStore implements ProductStore {
       costPrice: Money.minor(0, product.price.currency),
       supplierId: product.supplierId,
       status: product.status,
-      images: const [],
+      images: product.images,
       version: 1,
       createdAt: now,
       updatedAt: now,

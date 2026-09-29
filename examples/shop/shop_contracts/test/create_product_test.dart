@@ -87,18 +87,22 @@ void main() {
     );
   });
 
-  test('createProduct is POST /products with no authentication, and 201 with Location and ETag', () {
+  test('createProduct is POST /products for catalog staff, and 201 with Location and ETag', () {
     expect(
       (createProduct.method, createProduct.path, createProduct.name),
       (HttpMethod.post, '/products', 'CreateProduct'),
     );
-    expect(createProduct.authentication, Authentication.none);
+    expect(createProduct.authentication, Authentication.required);
+    expect(createProduct.access.scopes, {'products:write'});
+    expect(createProduct.access.permissions, {'products.create', 'products.publish'});
+    expect(createProduct.idempotency.scope.name, isNot('anonymous'));
     expect(createProduct.responses[201]!.headers, {'location', 'etag'});
     expect(createProduct.issues, {
       SkuTaken.info,
       UnknownSupplier.info,
       SupplierInactive.info,
       PublishRequiresImage.info,
+      Forbidden.info,
     });
   });
 }

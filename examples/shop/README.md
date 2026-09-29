@@ -2,7 +2,7 @@
 
 An example service that uses cadence. It is a small product catalog, and it shows how a cadence app is laid out, served, tested and called.
 
-Status: the service has six endpoints, with a database in memory and no authentication. Each request runs in a transaction, except the export:
+Status: the service has six endpoints, with a database in memory. Only `CreateProduct` needs a caller: catalog staff with a bearer token. Each request runs in a transaction, except the export:
 
 | Endpoint | Request | Shows |
 |---|---|---|
@@ -46,17 +46,16 @@ dart run bin/server.dart
 At startup the server prints its routes, the anonymous routes and how it finds the client IP. Then it listens:
 
 ```text
-METHOD  PATH                   ENDPOINT        AUTH  SCOPES  IDEMPOTENCY
-GET     /products/{productId}  GetProduct      none  -       -
-POST    /products              CreateProduct   none  -       optional
-PUT     /products/{productId}  UpdateProduct   none  -       -
-DELETE  /products/{productId}  DeleteProduct   none  -       -
-GET     /products              SearchProducts  none  -       -
-GET     /exports/products      ExportProducts  none  -       -
+METHOD  PATH                   ENDPOINT        AUTH      SCOPES          IDEMPOTENCY
+GET     /products/{productId}  GetProduct      none      -               -
+POST    /products              CreateProduct   required  products:write  optional
+PUT     /products/{productId}  UpdateProduct   none      -               -
+DELETE  /products/{productId}  DeleteProduct   none      -               -
+GET     /products              SearchProducts  none      -               -
+GET     /exports/products      ExportProducts  none      -               -
 
 Anonymous routes:
   GET /products/{productId} (none)
-  POST /products (none)
   PUT /products/{productId} (none)
   DELETE /products/{productId} (none)
   GET /products (none)
@@ -204,10 +203,19 @@ A search has no pages yet. It gives at most `limit` products and no cursor. A la
 
 ### Make a product
 
-`POST /products` with a JSON body. `sku`, `name`, `price` and `supplierId` are required. `description` is optional. `status` is `draft` (the default) or `published`:
+Only catalog staff can make a product. The local server knows one bearer token for each catalog role. The tokens are fixed texts for a local machine only:
+
+| Token | Role | Can make a draft | Can publish |
+|---|---|---|---|
+| `local-viewer` | viewer | no | no |
+| `local-editor` | editor | yes | no |
+| `local-publisher` | publisher | yes | yes |
+| `local-admin` | admin | yes | yes |
+
+`POST /products` with a JSON body. `sku`, `name`, `price` and `supplierId` are required. `description` is optional. `status` is `draft` (the default) or `published`. `images` is a list of ten or fewer HTTPS images, and a published product needs one image or more:
 
 ```sh
-curl -i -X POST localhost:8080/products   -H 'Content-Type: application/json'   -d '{"sku":"DESK-01","name":"Standing desk","price":{"amount":"349.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c","status":"published"}'
+curl -i -X POST localhost:8080/products   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -d '{"sku":"DESK-01","name":"Standing desk","price":{"amount":"349.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c","status":"published","images":[{"url":"https://cdn.example/desk.jpg","alt":"The desk"}]}'
 ```
 
 ```http
@@ -218,7 +226,7 @@ etag: "prd_3.1"
 vary: Accept
 x-request-id: req_91a2b88d9e64102a6ce883e5
 
-{"id":"prd_3","sku":"DESK-01","name":"Standing desk","description":null,"price":{"amount":"349.00","currency":"EUR"},"images":null,"updatedAt":"2026-12-07T12:44:30.005306Z"}
+{"id":"prd_3","sku":"DESK-01","name":"Standing desk","description":null,"price":{"amount":"349.00","currency":"EUR"},"images":[{"url":"https://cdn.example/desk.jpg","alt":"The desk"}],"updatedAt":"2026-12-07T12:44:30.005306Z"}
 ```
 
 Things to notice:
@@ -227,11 +235,13 @@ Things to notice:
 - **`Location` and `ETag`** tell the client where the product is and which version it has. `GET /products/prd_3` gives the same `ETag`.
 - **The incoming shape is not the outgoing shape.** The client sends `supplierId` and `status`, but a response never shows them. `IncomingCreateProduct` and `OutgoingProduct` are two contracts, so each can change on its own.
 - **A draft is not public.** Without `"status":"published"`, the product is made, but `GET` gives `404`.
+- **The permission depends on the body.** With `local-editor`, the same request gives `403` with `cadence.forbidden` at `/body/status`, because an editor can make only drafts. With no token, the response is `401`.
+- **The supplier must exist and be active.** An unknown `supplierId` gives `400` with `shop.unknown_supplier`. The supplier `9b8e7d6c-5a4f-4e3d-8c2b-1a0f9e8d7c6b` is not active, so it gives `409` with `shop.supplier_inactive`. If the issues have a `400` and a `409`, the status is `400`, and the response has all the issues.
 
 A SKU that an other product has gives `409`. The issue points to the field, and `ShopIssueMessages` gives it its message:
 
 ```sh
-curl -i -X POST localhost:8080/products   -H 'Content-Type: application/json'   -d '{"sku":"LAMP-01","name":"Lamp","price":{"amount":"1.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c"}'
+curl -i -X POST localhost:8080/products   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -d '{"sku":"LAMP-01","name":"Lamp","price":{"amount":"1.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c"}'
 ```
 
 ```http
@@ -244,7 +254,7 @@ content-type: application/problem+json
 A bad body gives **all** its problems in one `400`, also a field that the contract does not know:
 
 ```sh
-curl -i -X POST localhost:8080/products   -H 'Content-Type: application/json'   -d '{"sku":"desk","price":{"amount":"349","currency":"EUR"},"supplierId":"nope","status":"discontinued","colour":"red"}'
+curl -i -X POST localhost:8080/products   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -d '{"sku":"desk","price":{"amount":"349","currency":"EUR"},"supplierId":"nope","status":"discontinued","colour":"red"}'
 ```
 
 | Pointer | Code | Message |
@@ -263,7 +273,7 @@ No body gives `400` with `cadence.required` at `/body`. A body that is not JSON,
 A client that gets no response does not know if the product was made. If it sends the request again, it can make the product two times, or get a `409`. An `Idempotency-Key` header makes a retry safe. Use a new random UUID for each new product, and the same key for each retry of it:
 
 ```sh
-curl -i -X POST localhost:8080/products   -H 'Content-Type: application/json'   -H 'Idempotency-Key: 4f9c2a3e-6b1d-4f0e-9d0a-2f5a7c1e8b11'   -d '{"sku":"DESK-02","name":"Sitting desk","price":{"amount":"199.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c"}'
+curl -i -X POST localhost:8080/products   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -H 'Idempotency-Key: 4f9c2a3e-6b1d-4f0e-9d0a-2f5a7c1e8b11'   -d '{"sku":"DESK-02","name":"Sitting desk","price":{"amount":"199.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c"}'
 ```
 
 The first request makes the product. Send the same command again, and the engine replays the stored `201`, with `idempotent-replayed: true`. The handler does not run again, so the store has one product:
@@ -276,7 +286,7 @@ etag: "prd_3.1"
 idempotent-replayed: true
 x-request-id: req_cd72047fd23fbe5c85c538fa
 
-{"id":"prd_3","sku":"DESK-02","name":"Sitting desk","description":null,"price":{"amount":"199.00","currency":"EUR"},"images":null,"updatedAt":"2026-12-07T13:45:41.087154Z"}
+{"id":"prd_3","sku":"DESK-02","name":"Sitting desk","description":null,"price":{"amount":"199.00","currency":"EUR"},"images":[],"updatedAt":"2026-12-07T13:45:41.087154Z"}
 ```
 
 The same key with a different body, for example `"amount":"149.00"`, is a mistake of the client. It gives `422`:
@@ -299,11 +309,11 @@ content-type: application/problem+json
 
 Things to notice:
 
-- **The engine does the work.** `CreateProduct` declares `Idempotency.optional(scope: anonymousKeys)`, and the handler has no code for keys. The engine fingerprints the request, claims the key, and stores the `201` in the same transaction as the product.
+- **The engine does the work.** `CreateProduct` declares `Idempotency.optional()`, and the handler has no code for keys. The engine fingerprints the request, claims the key, and stores the `201` in the same transaction as the product.
 - **A failure frees the key.** A `4xx` or `5xx` rolls back the transaction, and the claim goes with it. The client can try again with the same key.
 - **A concurrent retry gets `409`.** While the first request runs, the same key gives `409` with `cadence.idempotency_in_progress` and `Retry-After: 1`.
 - **A short key is a `400`.** A key must have 16 to 255 characters, for example a UUID. `Idempotency-Key: abc` gives `cadence.too_small` at `/header/idempotency-key`.
-- **All callers share one scope.** The endpoint has no authentication, so the keys are not kept apart for each caller. When the endpoint gets authentication, each caller gets its own keys.
+- **Each caller has its own keys.** The scope of a key is the subject of the caller, so the same key from `local-editor` and `local-publisher` is two different keys.
 
 ### Change a product
 
@@ -513,7 +523,7 @@ Send the same body again. The SKU is taken, so the response is `409`, and the tr
 A retry with an idempotency key does not publish a second event. Send this command two times:
 
 ```sh
-curl -i -X POST localhost:8080/products   -H 'Content-Type: application/json'   -H 'Idempotency-Key: 7d3e9b2a-5c1f-4a8e-b6d0-2e4f6a8c0b13'   -d '{"sku":"DESK-03","name":"Corner desk","price":{"amount":"259.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c"}'
+curl -i -X POST localhost:8080/products   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -H 'Idempotency-Key: 7d3e9b2a-5c1f-4a8e-b6d0-2e4f6a8c0b13'   -d '{"sku":"DESK-03","name":"Corner desk","price":{"amount":"259.00","currency":"EUR"},"supplierId":"4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c"}'
 ```
 
 The first request makes `prd_4` and publishes one event. The second request gets the stored `201`, with `idempotent-replayed: true`. The handler does not run again, so it records no event:
