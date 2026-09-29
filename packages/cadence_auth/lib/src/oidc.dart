@@ -9,9 +9,28 @@ import 'http_jwks_fetch.dart';
 import 'jwk.dart';
 import 'jwks_cache.dart';
 import 'jwt_verifier.dart';
+import 'local_issuer.dart';
 
 /// Makes a [BearerJwtAuthenticator] for an OpenID Connect issuer.
 abstract final class Oidc {
+  /// Makes an authenticator for the tokens of a [LocalIssuer], with no discovery and no network.
+  ///
+  /// The authenticator gets the keys from the [issuer] in memory. The verification code is the real code.
+  static BearerJwtAuthenticator<D> forTest<D>(
+    LocalIssuer issuer, {
+    ResolveUser<D>? resolveUser,
+    String scopesClaim = 'scope',
+    CredentialKindOf? kindOf,
+  }) => BearerJwtAuthenticator<D>(
+    rules: issuer.rules,
+    jwks: JwksCache(issuer.jwksUri, fetch: issuer.fetch, clock: issuer.clock),
+    resolveUser: resolveUser,
+    scopesClaim: scopesClaim,
+    tenantClaim: issuer.tenantClaim,
+    kindOf: kindOf ?? (_) => CredentialKind.user,
+    clock: issuer.clock,
+  );
+
   /// Reads the discovery document of [issuer] (`/.well-known/openid-configuration`) one time.
   ///
   /// The document gives the `jwks_uri` and the algorithms of the issuer. The verifier accepts only the algorithms

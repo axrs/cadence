@@ -11,4 +11,5 @@ export 'src/http_jwks_fetch.dart';
 export 'src/jwk.dart' hide decodeBase64Url;
 export 'src/jwks_cache.dart';
 export 'src/jwt_verifier.dart';
+export 'src/local_issuer.dart';
 export 'src/oidc.dart';

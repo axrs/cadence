@@ -1,0 +1,72 @@
+/// A test helper that sends the classic attacks on JWT verification to an app.
+library;
+
+import 'dart:convert';
+
+import 'package:cadence_test/cadence_test.dart';
+import 'package:crypto/crypto.dart';
+import 'package:matcher/expect.dart';
+
+import '../local_issuer.dart';
+import 'mk_issuer.dart';
+
+/// Checks that the app refuses the classic attacks on JWT verification.
+///
+/// The helper does these steps:
+///
+/// 1. Send [request] with a correct token of [issuer] for [sub], with the [scopes]. The status must not be `401`.
+/// 2. Send [request] with each attack. Each response must be `401` with `cadence.authentication_invalid`. The trace
+///    must have the note `auth.reason` with the reason of the attack.
+///
+/// The attacks are:
+///
+/// - `alg: none` with no signature.
+/// - `HS256`, signed with the public key as the secret.
+/// - A forged `kid`.
+/// - A wrong `iss`.
+/// - No `aud`.
+/// - An `aud` of an other client.
+/// - An `exp` in the past.
+/// - An `nbf` in the future.
+/// - A correct token with an edited payload.
+///
+/// Give the app an authenticator from `Oidc.forTest(issuer)`.
+Future<void> expectJwtHardening<D>(
+  MkApp<D> app,
+  MkIssuer issuer, {
+  required MkRequest request,
+  String sub = 'mk_user',
+  Set<String> scopes = const {},
+}) async {
+  final good = issuer.token(sub: sub, scopes: scopes);
+  final accepted = await app.send(request.bearer(good));
+  expect(accepted.status, isNot(401), reason: 'A correct token of ${issuer.issuer} must pass.');
+
+  final [header, payload, _] = good.split('.');
+  final claims = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(payload)))) as Map<String, Object?>;
+  String signed(Map<String, Object?> changes) => issuer.sign({...claims, ...changes}..removeWhere((_, v) => v == null));
+  final hsInput = '${encodePart({'alg': 'HS256', 'typ': 'JWT', 'kid': issuer.keyId})}.$payload';
+  final hsSignature = Hmac(sha256, utf8.encode(jsonEncode(issuer.jwks['keys']))).convert(ascii.encode(hsInput)).bytes;
+  final now = issuer.clock.now().millisecondsSinceEpoch ~/ 1000;
+
+  final attacks = <String, (String, String)>{
+    'alg none': ('${encodePart({'alg': 'none', 'typ': 'JWT'})}.$payload.', 'malformed'),
+    'HS256 with the public key': ('$hsInput.${base64Url.encode(hsSignature).replaceAll('=', '')}', 'algorithm'),
+    'a forged kid': (issuer.sign(claims, header: {'kid': 'forged'}), 'unknown_key'),
+    'a wrong iss': (signed({'iss': '${issuer.issuer}/other'}), 'issuer'),
+    'no aud': (signed({'aud': null}), 'audience'),
+    'the aud of an other client': (signed({'aud': 'other-client'}), 'audience'),
+    'an exp in the past': (signed({'exp': now - 3600}), 'expired'),
+    'an nbf in the future': (signed({'nbf': now + 3600}), 'not_yet_valid'),
+    'an edited payload': (
+      '$header.${encodePart({...claims, 'sub': '${sub}_other'})}.${good.split('.').last}',
+      'signature',
+    ),
+  };
+  for (final MapEntry(key: attack, value: (token, reason)) in attacks.entries) {
+    final response = await app.send(request.bearer(token));
+    expect(response.status, 401, reason: 'The app must refuse $attack.');
+    expect(response, hasIssue(code: 'cadence.authentication_invalid'), reason: attack);
+    expect(response.trace, hasNote('auth.reason', reason), reason: attack);
+  }
+}
