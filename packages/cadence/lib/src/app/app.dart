@@ -2021,6 +2021,13 @@ final class App<R, D> {
         trace.visit(Node.isAuthorized, Answer.pass);
         return (const Pass<Identity?>(null), const <String>[]);
       case Authenticated(:final identity):
+        if (_stale(endpoint.access, identity) case final maxAge?) {
+          trace.note('auth.reason', 'stale');
+          return (
+            Fail<Identity?>(Issues.single(InsufficientUserAuthentication(maxAge))),
+            ['Bearer error="insufficient_user_authentication", max_age=${maxAge.inSeconds}'],
+          );
+        }
         final denied = _deniedAccess(endpoint.access, identity);
         if (denied.isNotEmpty) return (Fail<Identity?>(Issues.of(denied.first, denied.skip(1))), const <String>[]);
         trace
@@ -2167,6 +2174,18 @@ final class App<R, D> {
 
   /// The access issues of [identity] for [access]: the scopes that it does not have, and a kind of credential that
   /// the endpoint does not accept.
+  /// Gives `Access.freshAuth` if the authentication of [identity] is older than it, or has no time. Else `null`.
+  ///
+  /// The caller must authenticate again (RFC 9470). The engine checks this before the scopes, because a newer
+  /// credential can also have other scopes.
+  static Duration? _stale(Access access, Identity identity) {
+    final maxAge = access.freshAuth;
+    if (maxAge == null) return null;
+    final at = identity.authenticatedAt;
+    if (at == null || DateTime.now().toUtc().difference(at) > maxAge) return maxAge;
+    return null;
+  }
+
   static List<Issue> _deniedAccess(Access access, Identity identity) => [
     if (!identity.scopes.containsAll(access.scopes))
       Issue(InsufficientScope([...access.scopes]..sort(), [...identity.scopes]..sort())),

@@ -50,8 +50,8 @@ Route<Object?, String> route(
   authenticator: authenticator,
 );
 
-Identity identity({Set<String> scopes = const {}, CredentialKind kind = CredentialKind.user}) =>
-    Identity(subject: 'usr_1', issuer: 'test', kind: kind, scopes: scopes);
+Identity identity({Set<String> scopes = const {}, CredentialKind kind = CredentialKind.user, DateTime? at}) =>
+    Identity(subject: 'usr_1', issuer: 'test', kind: kind, scopes: scopes, authenticatedAt: at);
 
 final open = route('/open', Authentication.none);
 final optional = route('/optional', Authentication.optional);
@@ -62,8 +62,14 @@ final scoped = route(
   access: const Access(scopes: {'orders:write', 'orders:read'}, credentials: {CredentialKind.user}),
 );
 
+final fresh = route(
+  '/fresh',
+  Authentication.required,
+  access: const Access(scopes: {'refunds:write'}, freshAuth: Duration(minutes: 10)),
+);
+
 App<Root, String> app(FakeAuthenticator authenticator) => App.build<Root, String>(
-  routes: [open, optional, required, scoped],
+  routes: [open, optional, required, scoped, fresh],
   root: const Root('shop'),
   unbound: (root) => 'deps of ${root.name}',
   authenticator: authenticator,
@@ -202,6 +208,25 @@ void main() {
       ).handle(get('/scoped'));
       expect(handled.response.status, 403);
       expect(codesOf(handled.response), ['cadence.insufficient_scope', 'cadence.forbidden']);
+    });
+  });
+
+  group('freshAuth', () {
+    test('a recent authentication passes', () async {
+      final recent = identity(scopes: {'refunds:write'}, at: DateTime.now().toUtc());
+      expect((await app(FakeAuthenticator(Authenticated(recent))).handle(get('/fresh'))).response.status, 204);
+    });
+
+    test('an old or unknown authentication is a 401 with the step-up challenge, before the scopes', () async {
+      final old = DateTime.now().toUtc().subtract(const Duration(minutes: 11));
+      for (final caller in [identity(at: old), identity()]) {
+        final handled = await app(FakeAuthenticator(Authenticated(caller))).handle(get('/fresh'));
+        expect(handled.response.status, 401);
+        expect(codesOf(handled.response), ['cadence.insufficient_user_authentication']);
+        expect(handled.response.headers.values('www-authenticate'), [
+          'Bearer error="insufficient_user_authentication", max_age=600',
+        ]);
+      }
     });
   });
 

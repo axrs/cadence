@@ -8,6 +8,8 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:crypto/crypto.dart';
 
+import 'any_of.dart';
+
 /// The parts of an API key: `sk_<environment>_<keyId>_<secret>`.
 ///
 /// The prefix `sk_` helps secret scanners to find a key that leaked.
@@ -147,7 +149,7 @@ typedef ApiKeyTouch<D> = Future<void> Function(D dependencies, String keyId, Dat
 ///
 /// An unknown key, a wrong secret, a key of an other environment and an expired key give the same `401`. Only the
 /// trace shows the reason.
-final class ApiKeyAuthenticator<D> implements Authenticator<D> {
+final class ApiKeyAuthenticator<D> implements RecognisingAuthenticator<D> {
   /// Makes the authenticator.
   ///
   /// If you give an [environment], the authenticator refuses the keys of the other environments.
@@ -187,12 +189,17 @@ final class ApiKeyAuthenticator<D> implements Authenticator<D> {
   /// A hash that the authenticator compares when the key is unknown. Thus an unknown key takes the same time.
   static final _absent = ApiKey.hashOf('absent');
 
-  List<String> get _challenge => ['ApiKey header="$header"'];
+  @override
+  List<String> get challenges => ['ApiKey header="$header"'];
+
+  /// Whether the request has the [header], or a bearer token with the prefix `sk_`.
+  @override
+  bool recognises(RawRequest request) => _credential(request) != null;
 
   @override
   Future<AuthOutcome> authenticate(RawRequest request, D dependencies) async {
     final text = _credential(request);
-    if (text == null) return Anonymous(challenges: _challenge);
+    if (text == null) return Anonymous(challenges: challenges);
     final key = ApiKey.parse(text);
     if (key == null) return _refuse('malformed');
 
@@ -246,7 +253,7 @@ final class ApiKeyAuthenticator<D> implements Authenticator<D> {
     await write(dependencies, stored.keyId, now);
   }
 
-  Refused _refuse(String reason) => Refused(Issues.single(AuthenticationInvalid(reason)), challenges: _challenge);
+  Refused _refuse(String reason) => Refused(Issues.single(AuthenticationInvalid(reason)), challenges: challenges);
 
   @override
   String toString() => 'ApiKeyAuthenticator($header)';

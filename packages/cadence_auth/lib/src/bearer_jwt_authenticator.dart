@@ -4,6 +4,7 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'any_of.dart';
 import 'jwks_cache.dart';
 import 'jwt_verifier.dart';
 
@@ -27,7 +28,7 @@ typedef CredentialKindOf = CredentialKind Function(Jwt jwt);
 ///
 /// A request without a `Bearer` credential is `Anonymous`. A token that is not correct is `Refused` with
 /// `AuthenticationInvalid`, and the `401` has `WWW-Authenticate: Bearer error="invalid_token"`.
-final class BearerJwtAuthenticator<D> implements Authenticator<D> {
+final class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
   /// Makes the authenticator.
   BearerJwtAuthenticator({
     required this.rules,
@@ -68,7 +69,16 @@ final class BearerJwtAuthenticator<D> implements Authenticator<D> {
   static CredentialKind _user(Jwt jwt) => CredentialKind.user;
 
   /// The challenge of a request with no token.
-  List<String> get _challenge => [realm == null ? 'Bearer' : 'Bearer realm="$realm"'];
+  @override
+  List<String> get challenges => [realm == null ? 'Bearer' : 'Bearer realm="$realm"'];
+
+  /// Whether the request has one `Authorization: Bearer` header with a token in the shape of a JWT: three parts
+  /// with a dot between them.
+  @override
+  bool recognises(RawRequest request) => switch (request.headers.values('authorization')) {
+    [final value] => _scheme.firstMatch(value)?.group(1)?.split('.').length == 3,
+    _ => false,
+  };
 
   /// The challenge of a token that is not correct (RFC 6750, section 3).
   List<String> get _invalid => [
@@ -82,7 +92,7 @@ final class BearerJwtAuthenticator<D> implements Authenticator<D> {
       for (final value in values)
         if (_scheme.firstMatch(value) case final match?) match.group(1) ?? '',
     ];
-    if (bearer.isEmpty) return Anonymous(challenges: _challenge);
+    if (bearer.isEmpty) return Anonymous(challenges: challenges);
     if (values.length > 1 || !_token68.hasMatch(bearer.single)) return _refuse(JwtFailure.malformed.issues);
 
     final Jwt jwt;

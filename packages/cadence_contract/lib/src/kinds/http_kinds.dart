@@ -183,6 +183,29 @@ final class AuthenticationInvalid extends _AccessKind {
   Map<String, Object?> get params => const {};
 }
 
+/// The caller authenticated too long ago for the endpoint (RFC 9470, step-up authentication).
+///
+/// The caller must authenticate again, and send a newer credential.
+final class InsufficientUserAuthentication extends _AccessKind {
+  /// Makes the kind. [maxAge] is the maximum age of the authentication that the endpoint accepts.
+  const InsufficientUserAuthentication(this.maxAge);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<InsufficientUserAuthentication>(
+    'cadence.insufficient_user_authentication',
+    status: 401,
+  );
+
+  /// The maximum age of the authentication.
+  final Duration maxAge;
+
+  @override
+  IssueInfo<InsufficientUserAuthentication> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => {'maxAge': maxAge.inSeconds};
+}
+
 /// The credentials are correct, but the app does not know the identity that they name.
 final class IdentityUnresolvable extends _AccessKind {
   /// Makes the kind.

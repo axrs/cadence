@@ -36,6 +36,8 @@ base class EnglishIssueMessages implements IssueMessages {
     MethodNotAllowed(:final method, :final allowed) => 'The method $method is not allowed. Use ${allowed.join(', ')}',
     AuthenticationRequired() => 'Authentication is required',
     AuthenticationInvalid() => 'The credentials are not valid',
+    InsufficientUserAuthentication(:final maxAge) =>
+      'Authenticate again. The authentication must be at most ${_count(maxAge.inSeconds, 'second')} old',
     IdentityUnresolvable() => 'The identity cannot be resolved',
     InsufficientScope(:final required) => 'Requires the scope ${required.join(', ')}',
     Forbidden(permission: null) => 'You do not have permission',

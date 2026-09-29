@@ -44,6 +44,12 @@ void main() {
     ),
     const AuthenticationInvalid('expired'): ('cadence.authentication_invalid', 401, IssueSource.auth, {}),
     const IdentityUnresolvable(): ('cadence.identity_unresolvable', 403, IssueSource.auth, {}),
+    const InsufficientUserAuthentication(Duration(minutes: 10)): (
+      'cadence.insufficient_user_authentication',
+      401,
+      IssueSource.auth,
+      {'maxAge': 600},
+    ),
     const InsufficientScope(['refunds:write'], ['refunds:read']): (
       'cadence.insufficient_scope',
       403,
@@ -147,6 +153,7 @@ void main() {
       AuthenticationRequired.info,
       AuthenticationInvalid.info,
       IdentityUnresolvable.info,
+      InsufficientUserAuthentication.info,
       InsufficientScope.info,
       Forbidden.info,
       PaymentRequired.info,

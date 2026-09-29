@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add AnyOf and freshAuth step-up
 - feature: add opt-in offset paging
 - feature: add OutgoingPage and the Link header
 - feature: sign and verify query-bound cursors

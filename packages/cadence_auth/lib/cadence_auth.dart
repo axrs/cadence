@@ -4,6 +4,7 @@
 /// API keys and HTTP Basic.
 library;
 
+export 'src/any_of.dart';
 export 'src/api_keys.dart';
 export 'src/bearer_jwt_authenticator.dart';
 export 'src/http_jwks_fetch.dart';

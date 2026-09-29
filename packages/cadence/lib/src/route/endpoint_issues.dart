@@ -52,6 +52,7 @@ extension EndpointIssues on Endpoint<Object?> {
       AuthenticationInvalid.info,
       IdentityUnresolvable.info,
       if (access.scopes.isNotEmpty) InsufficientScope.info,
+      if (access.freshAuth != null) InsufficientUserAuthentication.info,
     },
     if (access.feature != null) PaymentRequired.info,
     if (preconditions != Preconditions.none) ...{PreconditionFailed.info, PreconditionRequired.info},

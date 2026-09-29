@@ -29,6 +29,8 @@ void main() {
       const AuthenticationRequired(): 'Authentication is required',
       const AuthenticationInvalid('expired'): 'The credentials are not valid',
       const IdentityUnresolvable(): 'The identity cannot be resolved',
+      const InsufficientUserAuthentication(Duration(minutes: 10)):
+          'Authenticate again. The authentication must be at most 600 seconds old',
       const InsufficientScope(['refunds:write', 'orders:read'], []): 'Requires the scope refunds:write, orders:read',
       const Forbidden(): 'You do not have permission',
       const Forbidden(permission: 'refunds.create'): 'Requires the permission refunds.create',
