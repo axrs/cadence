@@ -1,0 +1,95 @@
+/// Password hashes with Argon2id, in the PHC string format.
+library;
+
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:pointycastle/export.dart';
+
+/// Makes and verifies Argon2id password hashes (RFC 9106).
+///
+/// A hash is a PHC string, for example `$argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>`. The string contains the
+/// parameters, thus you can change the parameters later, and the old hashes stay valid.
+///
+/// The default parameters are the minimum that OWASP recommends: 19 MiB of memory, 2 passes and 1 lane.
+final class PasswordHasher {
+  /// Makes the hasher with the memory in KiB, the passes and the lanes.
+  const PasswordHasher({this.memoryKiB = 19456, this.iterations = 2, this.parallelism = 1});
+
+  /// The memory of one hash, in KiB.
+  final int memoryKiB;
+
+  /// The number of passes over the memory.
+  final int iterations;
+
+  /// The number of lanes.
+  final int parallelism;
+
+  /// The largest memory that [verify] accepts in a stored hash, in KiB (1 GiB).
+  static const maxMemoryKiB = 1 << 20;
+
+  static final _phc = RegExp(
+    r'^\$argon2id\$v=19\$m=(\d{1,7}),t=(\d{1,2}),p=(\d{1,2})\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$',
+  );
+
+  /// Makes the hash of [password] with a new random salt of 16 bytes.
+  String hash(String password, {Random? random}) {
+    final source = random ?? Random.secure();
+    final salt = Uint8List.fromList(List.generate(16, (_) => source.nextInt(256)));
+    final digest = _derive(password, salt, memoryKiB, iterations, parallelism, 32);
+    return '\$argon2id\$v=19\$m=$memoryKiB,t=$iterations,p=$parallelism\$${_encode(salt)}\$${_encode(digest)}';
+  }
+
+  /// Whether [password] agrees with the [stored] hash. If [stored] is not a correct hash, gives `false`.
+  ///
+  /// This method compares the hashes in constant time. It does not throw.
+  bool verify(String password, String stored) {
+    final match = _phc.firstMatch(stored);
+    if (match == null) return false;
+    final memory = int.parse(match.group(1)!);
+    final passes = int.parse(match.group(2)!);
+    final lanes = int.parse(match.group(3)!);
+    final salt = _decode(match.group(4)!);
+    final expected = _decode(match.group(5)!);
+    if (memory > maxMemoryKiB || memory < 8 * lanes || passes < 1 || lanes < 1) return false;
+    if (salt == null || expected == null || salt.length < 8 || expected.length < 16) return false;
+    try {
+      final actual = _derive(password, salt, memory, passes, lanes, expected.length);
+      var difference = 0;
+      for (var i = 0; i < actual.length; i++) {
+        difference |= actual[i] ^ expected[i];
+      }
+      return difference == 0;
+    } on Object {
+      // The library throws for parameters that it does not accept. Such a hash does not agree.
+      return false;
+    }
+  }
+
+  static Uint8List _derive(String password, Uint8List salt, int memory, int passes, int lanes, int length) {
+    final generator = Argon2BytesGenerator()
+      ..init(
+        Argon2Parameters(
+          Argon2Parameters.ARGON2_id,
+          salt,
+          desiredKeyLength: length,
+          iterations: passes,
+          memory: memory,
+          lanes: lanes,
+        ),
+      );
+    return generator.process(Uint8List.fromList(utf8.encode(password)));
+  }
+
+  /// Encodes with the base64 alphabet of PHC strings, without padding.
+  static String _encode(List<int> bytes) => base64.encode(bytes).replaceAll('=', '');
+
+  static Uint8List? _decode(String text) {
+    if (text.length % 4 == 1) return null;
+    return base64.decode(text.padRight((text.length + 3) ~/ 4 * 4, '='));
+  }
+
+  @override
+  String toString() => 'PasswordHasher(argon2id, m=$memoryKiB, t=$iterations, p=$parallelism)';
+}
