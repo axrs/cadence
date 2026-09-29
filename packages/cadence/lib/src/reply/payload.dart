@@ -104,7 +104,14 @@ final class Paged<T> extends Payload {
 
   /// Returns the payload of the page with the signed cursors [next] and [prev].
   Contracted<OutgoingPage<T>> signed({String? next, String? prev}) => Contracted(
-    OutgoingPage(items: page.items, limit: page.request.limit, next: next, prev: prev, total: page.total),
+    OutgoingPage(
+      items: page.items,
+      limit: page.request.limit,
+      next: next,
+      prev: prev,
+      total: page.total,
+      offset: page.request.offset,
+    ),
     OutgoingPage.of(item),
   );
 

@@ -404,7 +404,7 @@ final class _Reader implements RequestReader {
 
   @override
   Field<PageRequest<S>> page<S extends Enum>(Paging<S> paging) {
-    _readQuery.addAll(const ['limit', 'sort', 'cursor']);
+    _readQuery.addAll(['limit', 'sort', 'cursor', if (paging.maxOffset != null) 'offset']);
     return _checked('page', readPage(paging, _parts.query, _context));
   }
 

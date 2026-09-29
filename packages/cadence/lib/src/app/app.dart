@@ -1787,8 +1787,8 @@ final class App<R, D> {
   /// Signs the cursors of [paged], and makes the value of the `Link` header.
   ///
   /// Each cursor is bound to the endpoint, the version, the sort and the filters of [request], and the subject of
-  /// the caller. A link is the path and the query of [request], with the new cursor. The other parameters do not
-  /// change. If there is no next and no previous page, the link is `null`.
+  /// the caller. A link is the path and the query of [request], with the new cursor and with no `offset`. The other
+  /// parameters do not change. If there is no next and no previous page, the link is `null`.
   Checked<(Payload, String?)> _signPage(Paged<Object?> paged, RawRequest request, RequestContext ctx) {
     final page = paged.page;
     final query = request.uri.queryParametersAll;
@@ -1808,7 +1808,7 @@ final class App<R, D> {
       return Fail(Issues.of(issues.first, issues.skip(1)));
     }
     String link(String cursor, String rel) {
-      final uri = Uri(path: request.uri.path, queryParameters: {...query, 'cursor': cursor});
+      final uri = Uri(path: request.uri.path, queryParameters: {...query, 'cursor': cursor}..remove('offset'));
       return '<$uri>; rel="$rel"';
     }
 

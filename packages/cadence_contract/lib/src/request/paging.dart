@@ -129,9 +129,11 @@ String normalQuery(List<SortKey<Enum>> sort, Map<String, List<String>> query) {
 }
 
 /// The page that a request asks for: the [limit], the [sort] and the [cursor] of a previous page.
+///
+/// With offset paging, the [offset] is the number of items before the page, and [maxOffset] is its maximum.
 final class PageRequest<S extends Enum> {
   /// Makes a page request.
-  const PageRequest({required this.limit, required this.sort, this.cursor});
+  const PageRequest({required this.limit, required this.sort, this.cursor, this.offset, this.maxOffset});
 
   /// The maximum number of items in the page.
   final int limit;
@@ -142,19 +144,29 @@ final class PageRequest<S extends Enum> {
   /// The verified cursor from a previous page, or `null` for the first page.
   final Cursor? cursor;
 
+  /// The number of items before the page, or `null` for cursor paging. It comes from `offset` or from the cursor.
+  final int? offset;
+
+  /// The largest offset, or `null` for cursor paging.
+  final int? maxOffset;
+
   @override
   bool operator ==(Object other) =>
       other is PageRequest<S> &&
       other.limit == limit &&
+      other.offset == offset &&
+      other.maxOffset == maxOffset &&
       other.cursor?.text == cursor?.text &&
       other.sort.length == sort.length &&
       [for (var i = 0; i < sort.length; i++) other.sort[i] == sort[i]].every((same) => same);
 
   @override
-  int get hashCode => Object.hash(limit, cursor?.text, Object.hashAll(sort));
+  int get hashCode => Object.hash(limit, cursor?.text, offset, Object.hashAll(sort));
 
   @override
-  String toString() => 'PageRequest(limit: $limit, sort: ${sort.join(',')}${cursor == null ? '' : ', cursor'})';
+  String toString() =>
+      'PageRequest(limit: $limit, sort: ${sort.join(',')}${offset == null ? '' : ', offset: $offset'}'
+      '${cursor == null ? '' : ', cursor'})';
 }
 
 /// The paging rules of a list endpoint. Give them to `RequestReader.page`.
@@ -176,7 +188,21 @@ final class Paging<S extends Enum> {
     this.maxLimit = 100,
     this.total = false,
     this.prev = true,
-  });
+  }) : maxOffset = null;
+
+  /// Makes the rules for offset paging, with `?offset=` and the largest offset [maxOffset].
+  ///
+  /// Use it only for small tables where a client must go to a page by its number. A large offset is slow, and an
+  /// insert moves the items of each page after it. The `next` and `prev` cursors of a page hold the offset.
+  const Paging.offset({
+    required this.sorts,
+    required this.defaultSort,
+    required this.tieBreaker,
+    required int this.maxOffset,
+    this.limit = 20,
+    this.maxLimit = 100,
+    this.total = false,
+  }) : prev = true;
 
   /// The fields that a client can sort by.
   final List<S> sorts;
@@ -199,6 +225,9 @@ final class Paging<S extends Enum> {
   /// Whether a page has a link to the previous page.
   final bool prev;
 
+  /// The largest offset for offset paging, or `null` for cursor paging.
+  final int? maxOffset;
+
   /// The descriptions of the query parameters `limit`, `sort` and `cursor`.
   Map<String, SchemaDescription> describe() => {
     'limit': Integer(min: 1, max: maxLimit).describe().constrained({'default': limit}),
@@ -210,9 +239,12 @@ final class Paging<S extends Enum> {
         'tieBreaker': tieBreaker,
         if (total) 'total': true,
         if (!prev) 'prev': false,
+        'maxOffset': ?maxOffset,
       },
     ),
     'cursor': const TextRule().describe(),
+    if (maxOffset case final maxOffset?)
+      'offset': Integer(min: 0, max: maxOffset).describe().constrained({'default': 0}),
   };
 }
 
@@ -328,7 +360,41 @@ Checked<PageRequest<S>> readPage<S extends Enum>(
         issues.add(Issue(const InvalidCursor(), at: const IssuePath([at])));
     }
   }
-  return passOrFail(issues, () => PageRequest(limit: limit, sort: sort, cursor: cursor));
+  final maxOffset = paging.maxOffset;
+  if (maxOffset == null) return passOrFail(issues, () => PageRequest(limit: limit, sort: sort, cursor: cursor));
+  final offset = _readOffset(maxOffset, query, cursor, context, issues);
+  return passOrFail(
+    issues,
+    () => PageRequest(limit: limit, sort: sort, cursor: cursor, offset: offset, maxOffset: maxOffset),
+  );
+}
+
+/// Reads the offset of offset paging from `offset` or from the [cursor]. Adds each problem to [issues].
+///
+/// A query with a cursor and `offset` is `Inconsistent`. The cursor of offset paging has one key: the offset.
+int _readOffset(
+  int maxOffset,
+  Map<String, List<String>> query,
+  Cursor? cursor,
+  ParseContext context,
+  List<Issue> issues,
+) {
+  const at = IssuePath([FieldKey('offset')]);
+  final text = query['offset']?.firstOrNull;
+  if (cursor != null) {
+    if (text != null) issues.add(Issue(const Inconsistent(['cursor', 'offset'], 'cursor_with_offset'), at: at));
+    if (cursor.keys case [final int offset] when offset >= 0 && offset <= maxOffset) return offset;
+    issues.add(Issue(const InvalidCursor(), at: const IssuePath([FieldKey('cursor')])));
+    return 0;
+  }
+  if (text == null) return 0;
+  switch (Integer(min: 0, max: maxOffset).parse(text, context: context)) {
+    case Pass(:final value):
+      return value;
+    case Fail(issues: final found):
+      issues.addAll(found.prefixed(const FieldKey('offset')));
+      return 0;
+  }
 }
 
 /// Reads the keys of a sort from [text]. If [issues] is `null`, the function drops the keys that are not valid.
