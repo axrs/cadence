@@ -1,0 +1,144 @@
+/// An authenticator for `Authorization: Bearer <JWT>`.
+library;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+
+import 'jwks_cache.dart';
+import 'jwt_verifier.dart';
+
+/// Gives the kind of credential of a verified token.
+typedef CredentialKindOf = CredentialKind Function(Jwt jwt);
+
+/// Authenticates a caller with a JWT in the `Authorization` header.
+///
+/// The authenticator verifies the token with [rules] and the keys of [jwks]. Then it makes an `Identity`:
+///
+/// | `Identity` | From |
+/// |---|---|
+/// | `subject` | the `sub` claim |
+/// | `issuer` | `JwtRules.issuer` |
+/// | `kind` | [kindOf], `CredentialKind.user` by default |
+/// | `scopes` | the [scopesClaim], a text with spaces or a list |
+/// | `tenant` | the [tenantClaim], if you give one |
+/// | `authenticatedAt` | the `auth_time` claim |
+/// | `claims` | all the claims |
+/// | `user` | [resolveUser], if you give one |
+///
+/// A request without a `Bearer` credential is `Anonymous`. A token that is not correct is `Refused` with
+/// `AuthenticationInvalid`, and the `401` has `WWW-Authenticate: Bearer error="invalid_token"`.
+final class BearerJwtAuthenticator<D> implements Authenticator<D> {
+  /// Makes the authenticator.
+  BearerJwtAuthenticator({
+    required this.rules,
+    required this.jwks,
+    this.resolveUser,
+    this.scopesClaim = 'scope',
+    this.tenantClaim,
+    this.kindOf = _user,
+    this.realm,
+    Clock clock = const Clock.system(),
+  }) : _verifier = JwtVerifier(rules, clock: clock);
+
+  /// What a token must have.
+  final JwtRules rules;
+
+  /// The keys of the issuer.
+  final JwksCache jwks;
+
+  /// Finds the user of the app for the subject, or `null` for no user.
+  ///
+  /// If the result is `Pass(null)`, the caller gets `403` with `IdentityUnresolvable`.
+  final ResolveUser<D>? resolveUser;
+
+  /// The claim with the scopes, for example `scope`, `scp` or `permissions`.
+  final String scopesClaim;
+
+  /// The claim with the tenant of the caller, or `null` if the app has no tenants.
+  final String? tenantClaim;
+
+  /// Gives the kind of credential of a token.
+  final CredentialKindOf kindOf;
+
+  /// The `realm` of the challenge, or `null` for no realm.
+  final String? realm;
+
+  final JwtVerifier _verifier;
+
+  static CredentialKind _user(Jwt jwt) => CredentialKind.user;
+
+  /// The challenge of a request with no token.
+  List<String> get _challenge => [realm == null ? 'Bearer' : 'Bearer realm="$realm"'];
+
+  /// The challenge of a token that is not correct (RFC 6750, section 3).
+  List<String> get _invalid => [
+    realm == null ? 'Bearer error="invalid_token"' : 'Bearer realm="$realm", error="invalid_token"',
+  ];
+
+  @override
+  Future<AuthOutcome> authenticate(RawRequest request, D dependencies) async {
+    final values = request.headers.values('authorization');
+    final bearer = [
+      for (final value in values)
+        if (_scheme.firstMatch(value) case final match?) match.group(1) ?? '',
+    ];
+    if (bearer.isEmpty) return Anonymous(challenges: _challenge);
+    if (values.length > 1 || !_token68.hasMatch(bearer.single)) return _refuse(JwtFailure.malformed.issues);
+
+    final Jwt jwt;
+    switch (await _verifier.verifyFrom(bearer.single, jwks)) {
+      case Fail(:final issues):
+        // The engine adds the challenge only to a `401`. A failure of the key fetch is not a `401`.
+        return _refuse(issues);
+      case Pass(:final value):
+        jwt = value;
+    }
+    final subject = jwt.subject;
+    if (subject == null || subject.isEmpty) return _refuse(JwtFailure.malformed.issues);
+
+    Object? user;
+    if (resolveUser case final resolve?) {
+      switch (await resolve(dependencies, subject)) {
+        case Fail(:final issues):
+          return Refused(issues);
+        case Pass(value: null):
+          return Refused(Issues.single(const IdentityUnresolvable()));
+        case Pass(:final value):
+          user = value;
+      }
+    }
+    final authTime = jwt.claims['auth_time'];
+    return Authenticated(
+      Identity(
+        subject: subject,
+        issuer: rules.issuer,
+        kind: kindOf(jwt),
+        scopes: _scopes(jwt.claims[scopesClaim]),
+        tenant: tenantClaim == null ? null : _text(jwt.claims[tenantClaim]),
+        authenticatedAt: authTime is int ? DateTime.fromMillisecondsSinceEpoch(authTime * 1000, isUtc: true) : null,
+        claims: jwt.claims,
+        user: user,
+      ),
+    );
+  }
+
+  Refused _refuse(Issues issues) => Refused(issues, challenges: _invalid);
+
+  @override
+  String toString() => 'BearerJwtAuthenticator(${rules.issuer})';
+}
+
+/// The `Bearer` scheme and its credential. The name of the scheme ignores the case (RFC 9110, section 11.1).
+final _scheme = RegExp(r'^\s*bearer(?:\s+(.*?))?\s*$', caseSensitive: false);
+
+/// The syntax of a `token68` credential (RFC 9110, section 11.2).
+final _token68 = RegExp(r'^[A-Za-z0-9\-._~+/]+=*$');
+
+/// Reads the scopes from a text with spaces, or from a list of texts.
+Set<String> _scopes(Object? value) => switch (value) {
+  final String text => {...text.split(' ').where((scope) => scope.isNotEmpty)},
+  final List<Object?> list => {...list.whereType<String>()},
+  _ => const {},
+};
+
+String? _text(Object? value) => value is String && value.isNotEmpty ? value : null;

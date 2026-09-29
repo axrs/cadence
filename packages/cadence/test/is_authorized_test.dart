@@ -108,6 +108,14 @@ void main() {
       expect((handled.response.status, answerOf(handled.trace)), (204, Answer.pass));
     });
 
+    test('gets the challenges of the authenticator with a 401', () async {
+      final challenged = FakeAuthenticator(const Anonymous(challenges: ['Bearer realm="shop"', 'Basic realm="shop"']));
+      final required = await app(challenged).handle(get('/required'));
+      expect(required.response.headers.values('www-authenticate'), ['Bearer realm="shop"', 'Basic realm="shop"']);
+      final optional = await app(challenged).handle(get('/optional'));
+      expect(optional.response.headers.values('www-authenticate'), isEmpty);
+    });
+
     test('gets 401 from a required endpoint, and the trace halts at is_authorized', () async {
       final handled = await app(FakeAuthenticator(const Anonymous())).handle(get('/required'));
       expect(handled.response.status, 401);
@@ -125,6 +133,33 @@ void main() {
         expect(codesOf(handled.response), ['cadence.authentication_invalid']);
         expect(utf8.decode(handled.response.body.bytes!), isNot(contains('signature')));
       }
+    });
+
+    test('a 401 has the challenges, and the trace has the internal reason', () async {
+      final refused = FakeAuthenticator(
+        Refused(
+          Issues.single(const AuthenticationInvalid('expired')),
+          challenges: const ['Bearer error="invalid_token"'],
+        ),
+      );
+      final handled = await app(refused).handle(get('/required'));
+      expect(handled.response.headers.values('www-authenticate'), ['Bearer error="invalid_token"']);
+      expect(
+        [
+          for (final step in handled.trace.steps)
+            if (step case NoteRecorded(key: 'auth.reason', :final value)) value,
+        ],
+        ['expired'],
+      );
+    });
+
+    test('a 403 has no challenge', () async {
+      final refused = FakeAuthenticator(
+        Refused(Issues.single(const IdentityUnresolvable()), challenges: const ['Bearer realm="shop"']),
+      );
+      final handled = await app(refused).handle(get('/required'));
+      expect(handled.response.status, 403);
+      expect(handled.response.headers.values('www-authenticate'), isEmpty);
     });
 
     test('gives 403 for an identity that the authenticator cannot resolve', () async {

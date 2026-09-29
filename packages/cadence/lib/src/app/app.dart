@@ -1554,16 +1554,17 @@ final class App<R, D> {
     final request = exchange.request;
     final parameters = exchange.pathParameters;
     final trace = exchange.trace;
-    Handled halt(Node node, Answer answer, Issues issues, {int? status}) {
+    Handled halt(Node node, Answer answer, Issues issues, {int? status, List<String> challenges = const []}) {
       trace.visit(node, answer, issues: issues);
-      return _reject(request, trace, node, issues, accept: accept, status: status);
+      return _reject(request, trace, node, issues, accept: accept, status: status, challenges: challenges);
     }
 
     final handler = route.create(dependencies);
     final Identity? identity;
-    switch (await _authorize(request, route, dependencies, trace)) {
+    final (authorized, challenges) = await _authorize(request, route, dependencies, trace);
+    switch (authorized) {
       case Fail(:final issues):
-        return halt(Node.isAuthorized, Answer.fail, issues);
+        return halt(Node.isAuthorized, Answer.fail, issues, challenges: challenges);
       case Pass(:final value):
         identity = value;
     }
@@ -1991,10 +1992,12 @@ final class App<R, D> {
   }
 
   /// The `is_authorized` node. Gives a `Fail` with the issues for `401` or `403`, or a `Pass` with the identity of
-  /// the caller. The identity is `null` for an anonymous caller.
+  /// the caller. The identity is `null` for an anonymous caller. The second value is the `WWW-Authenticate` values
+  /// of the authenticator.
   ///
-  /// The node records its answer, except a `fail`. The caller records the `fail` with the issues.
-  Future<Checked<Identity?>> _authorize(
+  /// The node records its answer, except a `fail`. The caller records the `fail` with the issues. If the
+  /// authenticator refused a credential with `AuthenticationInvalid`, the trace gets the note `auth.reason`.
+  Future<(Checked<Identity?>, List<String>)> _authorize(
     RawRequest request,
     Route<Object?, D> route,
     D dependencies,
@@ -2003,24 +2006,27 @@ final class App<R, D> {
     final endpoint = route.endpoint;
     if (endpoint.authentication == Authentication.none) {
       trace.visit(Node.isAuthorized, Answer.skipped);
-      return const Pass(null);
+      return (const Pass<Identity?>(null), const <String>[]);
     }
     final outcome = await (route.authenticator ?? authenticator).authenticate(request, dependencies);
     switch (outcome) {
-      case Refused(:final issues):
-        return Fail(issues);
-      case Anonymous() when endpoint.authentication == Authentication.required:
-        return Fail(Issues.single(const AuthenticationRequired()));
+      case Refused(:final issues, :final challenges):
+        for (final issue in issues) {
+          if (issue.kind case AuthenticationInvalid(:final reason)) trace.note('auth.reason', reason);
+        }
+        return (Fail<Identity?>(issues), challenges);
+      case Anonymous(:final challenges) when endpoint.authentication == Authentication.required:
+        return (Fail<Identity?>(Issues.single(const AuthenticationRequired())), challenges);
       case Anonymous():
         trace.visit(Node.isAuthorized, Answer.pass);
-        return const Pass(null);
+        return (const Pass<Identity?>(null), const <String>[]);
       case Authenticated(:final identity):
         final denied = _deniedAccess(endpoint.access, identity);
-        if (denied.isNotEmpty) return Fail(Issues.of(denied.first, denied.skip(1)));
+        if (denied.isNotEmpty) return (Fail<Identity?>(Issues.of(denied.first, denied.skip(1))), const <String>[]);
         trace
           ..note('auth.subject', identity.subject)
           ..visit(Node.isAuthorized, Answer.pass);
-        return Pass(identity);
+        return (Pass<Identity?>(identity), const <String>[]);
     }
   }
 
@@ -2311,6 +2317,7 @@ final class App<R, D> {
     Issues issues, {
     required AcceptHeader accept,
     int? status,
+    List<String> challenges = const [],
   }) {
     final (language, messages) = _languageOf(request);
     var response = _encoder
@@ -2325,6 +2332,14 @@ final class App<R, D> {
       response = RawResponse(
         status: response.status,
         headers: response.headers.set('content-language', language),
+        body: response.body,
+      );
+    }
+    // RFC 9110, section 11.6.1: a 401 response has a challenge for each scheme that the server accepts.
+    if (response.status == 401 && challenges.isNotEmpty) {
+      response = RawResponse(
+        status: response.status,
+        headers: challenges.fold(response.headers, (headers, value) => headers.add('www-authenticate', value)),
         body: response.body,
       );
     }
