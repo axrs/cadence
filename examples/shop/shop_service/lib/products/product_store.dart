@@ -18,6 +18,7 @@ final class NewProduct {
     required this.price,
     required this.supplierId,
     required this.status,
+    this.images = const [],
   });
 
   /// The stock keeping unit.
@@ -37,6 +38,9 @@ final class NewProduct {
 
   /// The state in the catalog.
   final ProductStatus status;
+
+  /// The images, in their order.
+  final List<ProductImage> images;
 }
 
 /// A search for published products. See `IncomingSearchProducts` for the meaning of each field.

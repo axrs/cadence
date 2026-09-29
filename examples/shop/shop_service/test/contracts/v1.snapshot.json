@@ -90,6 +90,44 @@
                   "published"
                 ]
               }
+            },
+            "images": {
+              "type": "list",
+              "constraints": {
+                "maxItems": 10,
+                "uniqueBy": "url",
+                "default": []
+              },
+              "children": {
+                "item": {
+                  "type": "object",
+                  "constraints": {
+                    "required": [
+                      "url",
+                      "alt"
+                    ]
+                  },
+                  "children": {
+                    "url": {
+                      "type": "string",
+                      "constraints": {
+                        "maxLength": 2048,
+                        "format": "uri",
+                        "schemes": [
+                          "https"
+                        ]
+                      }
+                    },
+                    "alt": {
+                      "type": "string",
+                      "constraints": {
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    }
+                  }
+                }
+              }
             }
           }
         }

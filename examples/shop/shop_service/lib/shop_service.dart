@@ -13,6 +13,7 @@ export 'products/delete_product_handler.dart';
 export 'products/export_products_handler.dart';
 export 'products/get_product_handler.dart';
 export 'products/product.dart';
+export 'products/product_draft_rules.dart';
 export 'products/product_responses.dart';
 export 'products/product_store.dart';
 export 'products/search_products_handler.dart';

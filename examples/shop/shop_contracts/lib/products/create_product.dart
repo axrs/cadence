@@ -40,6 +40,33 @@ final class IncomingMoney {
   Map<String, Object?> toData() => {'amount': amount, 'currency': currency};
 }
 
+/// An image of a product in a request, for example `{"url": "https://cdn.example/lamp.jpg", "alt": "A lamp"}`.
+final class IncomingImage {
+  /// Makes the image.
+  const IncomingImage({required this.url, required this.alt});
+
+  /// The HTTPS address of the image.
+  final String url;
+
+  /// The text that describes the image.
+  final String alt;
+
+  /// The rule of an image.
+  static const rule = ObjectRule<IncomingImage>(_read);
+
+  /// The rule of the images of a product: ten or fewer, and each URL one time only.
+  static const many = Many(rule, maxItems: 10, uniqueBy: 'url');
+
+  static Checked<IncomingImage> _read(ObjectReader f) {
+    final url = f.required('url', const TextRule.uri(schemes: {'https'}, maxLength: 2048));
+    final alt = f.required('alt', const TextRule(minLength: 1, maxLength: 200));
+    return f.build(() => IncomingImage(url: url(), alt: alt()));
+  }
+
+  /// The data of this image.
+  Map<String, Object?> toData() => {'url': url, 'alt': alt};
+}
+
 /// The body of a request to make a product.
 final class IncomingCreateProduct {
   /// Makes the request.
@@ -50,6 +77,7 @@ final class IncomingCreateProduct {
     required this.price,
     required this.supplierId,
     this.status = IncomingProductStatus.draft,
+    this.images = const [],
   });
 
   /// The stock keeping unit. It must be unique in the shop.
@@ -69,6 +97,9 @@ final class IncomingCreateProduct {
 
   /// The state of the new product. The default is [IncomingProductStatus.draft].
   final IncomingProductStatus status;
+
+  /// The images, in their order. A published product must have one image or more.
+  final List<IncomingImage> images;
 
   /// The contract of the request. The request must have a body.
   static const contract = RequestContract<IncomingCreateProduct>(
@@ -92,6 +123,7 @@ final class IncomingCreateProduct {
     final price = f.required('price', IncomingMoney.rule);
     final supplierId = f.required('supplierId', const Uuid());
     final status = f.withDefault('status', const Choice(IncomingProductStatus.values), IncomingProductStatus.draft);
+    final images = f.withDefault('images', IncomingImage.many, const <IncomingImage>[]);
     return f.build(
       () => IncomingCreateProduct(
         sku: sku(),
@@ -100,6 +132,7 @@ final class IncomingCreateProduct {
         price: price(),
         supplierId: supplierId(),
         status: status(),
+        images: images(),
       ),
     );
   }
@@ -112,6 +145,7 @@ final class IncomingCreateProduct {
       'price': v.price.toData(),
       'supplierId': v.supplierId,
       'status': v.status.name,
+      'images': [for (final image in v.images) image.toData()],
     },
   );
 }
@@ -132,6 +166,57 @@ final class SkuTaken extends DomainIssue {
 
   @override
   Map<String, Object?> get params => {'sku': sku};
+}
+
+/// The supplier of a new product does not exist.
+final class UnknownSupplier extends DomainIssue {
+  /// Makes the kind for the [supplierId].
+  const UnknownSupplier(this.supplierId);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<UnknownSupplier>('shop.unknown_supplier', status: 400);
+
+  /// The id that the request gave.
+  final String supplierId;
+
+  @override
+  IssueInfo<UnknownSupplier> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => {'supplierId': supplierId};
+}
+
+/// The supplier of a new product exists, but it is not active.
+final class SupplierInactive extends DomainIssue {
+  /// Makes the kind for the [supplierId].
+  const SupplierInactive(this.supplierId);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<SupplierInactive>('shop.supplier_inactive', status: 409);
+
+  /// The id of the supplier that is not active.
+  final String supplierId;
+
+  @override
+  IssueInfo<SupplierInactive> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => {'supplierId': supplierId};
+}
+
+/// A published product must have one image or more.
+final class PublishRequiresImage extends DomainIssue {
+  /// Makes the kind.
+  const PublishRequiresImage();
+
+  /// The public description of this kind.
+  static const info = IssueInfo<PublishRequiresImage>('shop.publish_requires_image', status: 400);
+
+  @override
+  IssueInfo<PublishRequiresImage> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => const {};
 }
 
 /// The scope of the idempotency keys of an endpoint with no authentication: one scope for all callers.
@@ -160,5 +245,5 @@ const createProduct = Endpoint<IncomingCreateProduct>.post(
   responses: {
     201: ResponseSpec.of(OutgoingProduct.contract, headers: {'location', 'etag'}),
   },
-  issues: {SkuTaken.info},
+  issues: {SkuTaken.info, UnknownSupplier.info, SupplierInactive.info, PublishRequiresImage.info},
 );

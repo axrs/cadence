@@ -15,6 +15,9 @@ final class ShopIssueMessages extends EnglishIssueMessages {
   @override
   String message(Issue issue) => switch (issue.kind) {
     SkuTaken(:final sku) => 'An other product has the SKU $sku',
+    UnknownSupplier(:final supplierId) => 'The supplier $supplierId does not exist',
+    SupplierInactive(:final supplierId) => 'The supplier $supplierId is not active',
+    PublishRequiresImage() => 'A published product must have one image or more',
     _ => super.message(issue),
   };
 }
