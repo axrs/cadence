@@ -8,6 +8,7 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'jwk.dart';
+import 'jwks_cache.dart';
 
 /// Why the verifier refused a token. The `reason` of `AuthenticationInvalid` is the [reason] of the failure.
 ///
@@ -209,6 +210,30 @@ final class JwtVerifier {
     if (failure != null) return Fail(failure.issues);
     return Pass(Jwt._(algorithm: algorithm, header: header, claims: claims));
   }
+
+  /// Verifies the [token] with a key of the [cache].
+  ///
+  /// If the cache does not know the key of the token, the cache fetches the keys again, and the verifier tries one more
+  /// time. The cache limits these fetches. If the cache has no keys, the result is the `Fail` of the fetch, for example
+  /// `UpstreamFailed`. This method does not throw.
+  Future<Checked<Jwt>> verifyFrom(String token, JwksCache cache) async {
+    final keys = await cache.keys();
+    if (keys case Fail(:final issues)) return Fail(issues);
+    final first = verify(token, keys.valueOrNull!);
+    if (!_isUnknownKey(first)) return first;
+    return switch (await cache.refresh()) {
+      Pass(value: final fresh) when !identical(fresh, keys.valueOrNull) => verify(token, fresh),
+      _ => first,
+    };
+  }
+
+  static final _unknownKey = JwtFailure.unknownKey.reason;
+
+  static bool _isUnknownKey(Checked<Jwt> checked) =>
+      checked.issuesOrNull?.any(
+        (issue) => issue.kind is AuthenticationInvalid && (issue.kind as AuthenticationInvalid).reason == _unknownKey,
+      ) ??
+      false;
 
   JwtFailure? _checkClaims(Map<String, Object?> header, Map<String, Object?> claims) {
     if (claims['iss'] != rules.issuer) return JwtFailure.issuer;
