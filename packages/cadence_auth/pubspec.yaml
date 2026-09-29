@@ -1,0 +1,21 @@
+name: cadence_auth
+description: Authentication presets for cadence. JWT verification, OIDC, API keys and HTTP Basic.
+version: 0.1.0-dev
+# Do not publish until the package name is final.
+publish_to: none
+
+environment:
+  sdk: ^3.10.7
+
+resolution: workspace
+
+dependencies:
+  cadence: ^0.2.0
+  cadence_contract: ^0.2.0
+  ed25519_edwards: ^0.3.2
+  pointycastle: ^4.0.0
+
+dev_dependencies:
+  cadence_test: ^0.2.0
+  crypto: ^3.0.6
+  test: ^1.31.1
