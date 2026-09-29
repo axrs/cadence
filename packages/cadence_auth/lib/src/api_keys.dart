@@ -1,0 +1,266 @@
+/// API keys: the format, the stored record, the issuer and the authenticator.
+library;
+
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:crypto/crypto.dart';
+
+/// The parts of an API key: `sk_<environment>_<keyId>_<secret>`.
+///
+/// The prefix `sk_` helps secret scanners to find a key that leaked.
+final class ApiKey {
+  /// Makes the key from its parts.
+  const ApiKey({required this.environment, required this.keyId, required this.secret});
+
+  /// The prefix of each key.
+  static const prefix = 'sk_';
+
+  static final _format = RegExp(r'^sk_([a-z0-9]{1,16})_([0-9a-z]{8,64})_([0-9A-Za-z]{32,128})$');
+
+  /// The environment, for example `live` or `test`.
+  final String environment;
+
+  /// The id of the key. It is not secret, and it can show in logs.
+  final String keyId;
+
+  /// The secret. Do not log it, and do not keep it.
+  final String secret;
+
+  /// Reads the parts of [text]. Gives `null` if [text] does not have the format of a key.
+  static ApiKey? parse(String text) => switch (_format.firstMatch(text)) {
+    final match? => ApiKey(environment: match.group(1)!, keyId: match.group(2)!, secret: match.group(3)!),
+    null => null,
+  };
+
+  /// Gives the SHA-256 hash of [secret]. The store keeps only this hash.
+  static List<int> hashOf(String secret) => sha256.convert(utf8.encode(secret)).bytes;
+
+  /// Gives the key as one text. Show it to the owner one time only.
+  @override
+  String toString() => '$prefix${environment}_${keyId}_$secret';
+}
+
+/// The record of an API key in a store. It does not contain the secret.
+final class StoredApiKey {
+  /// Makes the record.
+  const StoredApiKey({
+    required this.keyId,
+    required this.environment,
+    required this.owner,
+    required this.secretHash,
+    required this.createdAt,
+    this.scopes = const {},
+    this.expiresAt,
+    this.lastUsedAt,
+  });
+
+  /// The id of the key.
+  final String keyId;
+
+  /// The environment of the key.
+  final String environment;
+
+  /// The owner of the key, for example the id of an account. An owner can have more than one key.
+  final String owner;
+
+  /// The SHA-256 hash of the secret.
+  final List<int> secretHash;
+
+  /// The scopes of the key.
+  final Set<String> scopes;
+
+  /// The time of the creation of the key.
+  final DateTime createdAt;
+
+  /// The time after which the key is not valid, or `null` if the key does not expire.
+  final DateTime? expiresAt;
+
+  /// The last time that a caller used the key, or `null`.
+  final DateTime? lastUsedAt;
+
+  /// Shows the id and the owner. It does not show the hash.
+  @override
+  String toString() => 'StoredApiKey($keyId, $owner)';
+}
+
+/// A new key: the text for the owner, and the record for the store.
+typedef IssuedApiKey = ({ApiKey key, StoredApiKey stored});
+
+/// Makes new API keys.
+final class ApiKeyIssuer {
+  /// Makes the issuer for the [environment]. The [random] source must be cryptographically secure.
+  ApiKeyIssuer({this.environment = 'live', this.clock = const Clock.system(), Random? random})
+    : _random = random ?? Random.secure();
+
+  /// The environment of the keys.
+  final String environment;
+
+  /// The source of the current time.
+  final Clock clock;
+
+  final Random _random;
+
+  static const _lower = '0123456789abcdefghijklmnopqrstuvwxyz';
+  static const _mixed = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
+  /// Makes a key for the [owner].
+  ///
+  /// The id has 20 characters. The secret has 43 characters, which is more than 256 bits of randomness. Show the key
+  /// to the owner one time, and keep only the record.
+  IssuedApiKey issue({required String owner, Set<String> scopes = const {}, DateTime? expiresAt}) {
+    final key = ApiKey(environment: environment, keyId: _text(_lower, 20), secret: _text(_mixed, 43));
+    return (
+      key: key,
+      stored: StoredApiKey(
+        keyId: key.keyId,
+        environment: environment,
+        owner: owner,
+        secretHash: ApiKey.hashOf(key.secret),
+        createdAt: clock.now(),
+        scopes: scopes,
+        expiresAt: expiresAt,
+      ),
+    );
+  }
+
+  String _text(String alphabet, int length) =>
+      String.fromCharCodes([for (var i = 0; i < length; i++) alphabet.codeUnitAt(_random.nextInt(alphabet.length))]);
+}
+
+/// Finds the stored key with the [keyId], or `Pass(null)` if there is no such key.
+typedef ApiKeyLookup<D> = Future<Checked<StoredApiKey?>> Function(D dependencies, String keyId);
+
+/// Writes the time of the last use of a key. The app writes it outside the unit of work of the request.
+typedef ApiKeyTouch<D> = Future<void> Function(D dependencies, String keyId, DateTime at);
+
+/// Authenticates a caller with an API key.
+///
+/// The key is in the [header], or in `Authorization: Bearer sk_…`. The identity has:
+///
+/// - The subject `key:<keyId>`.
+/// - The kind `CredentialKind.apiKey`.
+/// - The scopes of the stored key.
+/// - The claims `keyId` and `owner`.
+///
+/// An unknown key, a wrong secret, a key of an other environment and an expired key give the same `401`. Only the
+/// trace shows the reason.
+final class ApiKeyAuthenticator<D> implements Authenticator<D> {
+  /// Makes the authenticator.
+  ///
+  /// If you give an [environment], the authenticator refuses the keys of the other environments.
+  ApiKeyAuthenticator({
+    required this.lookup,
+    this.header = 'x-api-key',
+    this.environment,
+    this.touch,
+    this.issuer = 'api_key',
+    this.touchInterval = const Duration(minutes: 1),
+    this.clock = const Clock.system(),
+  });
+
+  /// Finds the stored key.
+  final ApiKeyLookup<D> lookup;
+
+  /// The name of the header with the key, in lower case.
+  final String header;
+
+  /// The environment of the keys that the authenticator accepts, or `null` for each environment.
+  final String? environment;
+
+  /// Writes the time of the last use, or `null`.
+  final ApiKeyTouch<D>? touch;
+
+  /// The value of `Identity.issuer`.
+  final String issuer;
+
+  /// The shortest time between two writes of the last use of one key.
+  final Duration touchInterval;
+
+  /// The source of the current time.
+  final Clock clock;
+
+  final _touched = <String, DateTime>{};
+
+  /// A hash that the authenticator compares when the key is unknown. Thus an unknown key takes the same time.
+  static final _absent = ApiKey.hashOf('absent');
+
+  List<String> get _challenge => ['ApiKey header="$header"'];
+
+  @override
+  Future<AuthOutcome> authenticate(RawRequest request, D dependencies) async {
+    final text = _credential(request);
+    if (text == null) return Anonymous(challenges: _challenge);
+    final key = ApiKey.parse(text);
+    if (key == null) return _refuse('malformed');
+
+    final StoredApiKey? stored;
+    switch (await lookup(dependencies, key.keyId)) {
+      case Fail(:final issues):
+        return Refused(issues);
+      case Pass(:final value):
+        stored = value;
+    }
+    final matches = _equal(ApiKey.hashOf(key.secret), stored?.secretHash ?? _absent);
+    if (stored == null) return _refuse('unknown_key');
+    if (!matches) return _refuse('secret');
+    if (stored.environment != key.environment || (environment != null && key.environment != environment)) {
+      return _refuse('environment');
+    }
+    final now = clock.now();
+    if (stored.expiresAt case final expiresAt? when !now.isBefore(expiresAt)) return _refuse('expired');
+
+    await _touch(dependencies, stored, now);
+    return Authenticated(
+      Identity(
+        subject: 'key:${stored.keyId}',
+        issuer: issuer,
+        kind: CredentialKind.apiKey,
+        scopes: stored.scopes,
+        claims: {'keyId': stored.keyId, 'owner': stored.owner},
+      ),
+    );
+  }
+
+  /// Gives the key of the request, or `null` if the request has no key.
+  ///
+  /// If the request has two keys, the result is an empty text, and thus the key is malformed.
+  String? _credential(RawRequest request) {
+    final values = request.headers.values(header);
+    if (values.isNotEmpty) return values.length == 1 ? values.single.trim() : '';
+    final bearer = [
+      for (final value in request.headers.values('authorization'))
+        if (_bearerKey.firstMatch(value) case final match?) match.group(1)!,
+    ];
+    return bearer.isEmpty ? null : (bearer.length == 1 ? bearer.single : '');
+  }
+
+  Future<void> _touch(D dependencies, StoredApiKey stored, DateTime now) async {
+    final write = touch;
+    if (write == null) return;
+    final last = _touched[stored.keyId] ?? stored.lastUsedAt;
+    if (last != null && now.difference(last) < touchInterval) return;
+    _touched[stored.keyId] = now;
+    await write(dependencies, stored.keyId, now);
+  }
+
+  Refused _refuse(String reason) => Refused(Issues.single(AuthenticationInvalid(reason)), challenges: _challenge);
+
+  @override
+  String toString() => 'ApiKeyAuthenticator($header)';
+}
+
+/// A key in `Authorization: Bearer sk_…`. A bearer token without the prefix is not an API key.
+final _bearerKey = RegExp(r'^\s*bearer\s+(sk_\S*)\s*$', caseSensitive: false);
+
+/// Compares two hashes in a time that does not depend on the first difference.
+bool _equal(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  var difference = 0;
+  for (var i = 0; i < a.length; i++) {
+    difference |= a[i] ^ b[i];
+  }
+  return difference == 0;
+}
