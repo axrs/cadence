@@ -363,6 +363,65 @@ final class Inconsistent extends _InputKind {
   Map<String, Object?> get params => {'fields': fields, 'rule': rule};
 }
 
+/// The sniffed media type of a file is not one of the [allowed] types.
+///
+/// The sniffed type comes from the first bytes of the file. It does not come from the type that the client declared.
+final class FileTypeNotAllowed extends _InputKind {
+  /// Makes the kind for the sniffed type [received] and the [allowed] types.
+  const FileTypeNotAllowed(this.received, this.allowed);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<FileTypeNotAllowed>('cadence.file_type_not_allowed', status: 400);
+
+  /// The sniffed media type of the file.
+  final String received;
+
+  /// The media types that the rule accepts.
+  final List<String> allowed;
+
+  @override
+  IssueInfo<FileTypeNotAllowed> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => {'received': received, 'allowed': allowed};
+}
+
+/// The media type that the client declared for a file does not agree with the sniffed type.
+final class FileTypeMismatch extends _InputKind {
+  /// Makes the kind for the [declared] type and the [sniffed] type.
+  const FileTypeMismatch({required this.declared, required this.sniffed});
+
+  /// The public description of this kind.
+  static const info = IssueInfo<FileTypeMismatch>('cadence.file_type_mismatch', status: 400);
+
+  /// The media type that the client declared.
+  final String declared;
+
+  /// The media type that the first bytes of the file show.
+  final String sniffed;
+
+  @override
+  IssueInfo<FileTypeMismatch> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => {'declared': declared, 'sniffed': sniffed};
+}
+
+/// A file must be an image, but the rule cannot read the width and the height of the image.
+final class InvalidImage extends _InputKind {
+  /// Makes the kind.
+  const InvalidImage();
+
+  /// The public description of this kind.
+  static const info = IssueInfo<InvalidImage>('cadence.invalid_image', status: 400);
+
+  @override
+  IssueInfo<InvalidImage> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => const {};
+}
+
 /// The value is nested deeper than the limit, for example a recursive contract or the decoded Data of a body.
 final class TooDeep extends _InputKind {
   /// Makes the kind for the maximum depth [limit].

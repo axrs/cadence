@@ -67,6 +67,12 @@ void main() {
       const DuplicateItem(3, by: 'sku'): 'Duplicates the sku of item 3',
       const Inconsistent(['startsAt', 'endsAt'], 'endsAfterStart'):
           'The fields startsAt, endsAt break the rule endsAfterStart',
+      const FileTypeNotAllowed('application/pdf', ['image/png', 'image/jpeg']):
+          'The file type application/pdf is not allowed. Use image/png, image/jpeg',
+      const FileTypeMismatch(declared: 'image/png', sniffed: 'application/pdf'):
+          'The file is application/pdf, not image/png',
+      const InvalidImage(): 'The image cannot be read',
+      const TooLarge(Bound(measure: Measure.pixels, limit: 4096)): 'Must be at most 4096 pixels',
       const TooDeep(1): 'Must be nested at most 1 level',
       const TooDeep(8): 'Must be nested at most 8 levels',
       const TooManyIssues(100): 'There are more than 100 issues. Only the first are shown',

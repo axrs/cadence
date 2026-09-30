@@ -41,6 +41,18 @@ void main() {
         'rule': 'endsAfterStart',
       },
     ),
+    const FileTypeNotAllowed('application/pdf', ['image/png']): (
+      'cadence.file_type_not_allowed',
+      {
+        'received': 'application/pdf',
+        'allowed': ['image/png'],
+      },
+    ),
+    const FileTypeMismatch(declared: 'image/png', sniffed: 'application/pdf'): (
+      'cadence.file_type_mismatch',
+      {'declared': 'image/png', 'sniffed': 'application/pdf'},
+    ),
+    const InvalidImage(): ('cadence.invalid_image', {}),
   };
 
   group('every input kind', () {
@@ -74,6 +86,9 @@ void main() {
         NoVariantMatched.info,
         DuplicateItem.info,
         Inconsistent.info,
+        FileTypeNotAllowed.info,
+        FileTypeMismatch.info,
+        InvalidImage.info,
         TooDeep.info,
         TooManyIssues.info,
       ];

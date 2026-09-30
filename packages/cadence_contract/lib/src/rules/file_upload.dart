@@ -1,0 +1,380 @@
+/// The rule for a file in a multipart request, and the file that the handler gets.
+library;
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import '../checked.dart';
+import '../data_values.dart';
+import '../issue.dart';
+import '../issue_kind.dart';
+import '../issues.dart';
+import '../schema.dart';
+import 'rule_support.dart';
+
+/// A file that obeys a [FileUpload] rule. The handler gets it.
+///
+/// The [filename] is for display only. Do not use it as a path to store the file. The client controls it.
+final class UploadedFile {
+  /// Makes a file with its [bytes] and its [sniffedType].
+  ///
+  /// The constructor cleans the [filename] with [cleanFilename].
+  UploadedFile(List<int> bytes, {required this.sniffedType, this.declaredType, String? filename})
+    : bytes = Uint8List.fromList(bytes).asUnmodifiableView(),
+      filename = cleanFilename(filename);
+
+  /// The bytes of the file. You cannot change them.
+  final Uint8List bytes;
+
+  /// The media type that the first bytes of the file show, for example `image/png`.
+  final String sniffedType;
+
+  /// The media type that the client declared, or `null`. Do not trust it.
+  final String? declaredType;
+
+  /// The clean name of the file, or `null` if the client did not send a usable name.
+  final String? filename;
+
+  /// The number of bytes.
+  int get length => bytes.length;
+
+  /// Gives the bytes as a stream. You can call it more than one time.
+  Stream<List<int>> openRead() => Stream.value(bytes);
+
+  /// The largest length of a clean filename, in UTF-8 bytes.
+  static const maxFilenameBytes = 255;
+
+  /// Gives a [name] that is safe to show.
+  ///
+  /// The function does these steps:
+  ///
+  /// 1. It removes the directories. Only the text after the last `/` or `\` stays.
+  /// 2. It removes the control characters and the characters that change the direction of the text.
+  /// 3. It removes the white space at the start and at the end.
+  /// 4. It cuts the name to [maxFilenameBytes] UTF-8 bytes. It does not cut a character.
+  ///
+  /// If the result is empty, `.` or `..`, the function gives `null`.
+  static String? cleanFilename(String? name) {
+    if (name == null) return null;
+    final last = name.lastIndexOf(RegExp(r'[/\\]'));
+    final base = String.fromCharCodes(name.substring(last + 1).runes.where((rune) => !_hidden(rune))).trim();
+    final kept = StringBuffer();
+    var size = 0;
+    for (final rune in base.runes) {
+      size += utf8.encode(String.fromCharCode(rune)).length;
+      if (size > maxFilenameBytes) break;
+      kept.writeCharCode(rune);
+    }
+    final clean = kept.toString().trimRight();
+    return clean.isEmpty || clean == '.' || clean == '..' ? null : clean;
+  }
+
+  /// Whether [rune] is a control character or a character that changes the direction of the text.
+  static bool _hidden(int rune) =>
+      rune < 0x20 ||
+      (rune >= 0x7f && rune <= 0x9f) ||
+      (rune >= 0x200e && rune <= 0x200f) ||
+      (rune >= 0x202a && rune <= 0x202e) ||
+      (rune >= 0x2066 && rune <= 0x2069);
+
+  /// Two files are equal when they have the same types, name and bytes.
+  @override
+  bool operator ==(Object other) =>
+      other is UploadedFile &&
+      other.sniffedType == sniffedType &&
+      other.declaredType == declaredType &&
+      other.filename == filename &&
+      DataBytes(other.bytes) == DataBytes(bytes);
+
+  @override
+  int get hashCode => Object.hash(sniffedType, declaredType, filename, Object.hashAll(bytes));
+
+  /// The name, the sniffed type and the length, for example `UploadedFile("a.png", image/png, 3 bytes)`.
+  @override
+  String toString() => 'UploadedFile(${filename == null ? 'no name' : '"$filename"'}, $sniffedType, $length bytes)';
+}
+
+/// The limits of the size of an image, in pixels.
+final class ImageRule {
+  /// Makes the limits. A `null` limit has no effect.
+  const ImageRule({this.maxWidth, this.maxHeight});
+
+  /// The largest width, or `null` for no maximum.
+  final int? maxWidth;
+
+  /// The largest height, or `null` for no maximum.
+  final int? maxHeight;
+}
+
+/// A rule for a file part of a multipart request. The result is an [UploadedFile].
+///
+/// The rule finds the media type of the file from its first bytes, with [sniffMediaType]. Then it does these checks
+/// and collects all the issues:
+///
+/// | Check | Issue |
+/// |---|---|
+/// | The file is empty | `TooSmall` (bytes). The rule does no other check |
+/// | The file is larger than [maxBytes] | `413` `PayloadTooLarge` |
+/// | The sniffed type is not in [types] | `FileTypeNotAllowed` |
+/// | The declared type does not agree with the sniffed type | `FileTypeMismatch` |
+/// | The [image] rule cannot read the size of the image | `InvalidImage` |
+/// | The image is larger than the [image] rule | `TooLarge` (pixels) |
+///
+/// If [types] is empty, the rule accepts no file.
+///
+/// The [image] rule reads the size from the header of a PNG, JPEG, GIF, WebP or BMP file. It does not decode the
+/// pixels. Thus, a file with a correct header and damaged pixels can pass.
+///
+/// The rule needs the bytes in memory. A `DataFile` with a stream gives `TypeMismatch`.
+final class FileUpload extends Schema<UploadedFile> {
+  /// Makes the rule.
+  const FileUpload({required this.maxBytes, required this.types, this.image, this.description});
+
+  /// The largest file, in bytes.
+  final int maxBytes;
+
+  /// The media types that the rule accepts, for example `{'image/png', 'image/jpeg'}`.
+  final Set<String> types;
+
+  /// The limits of an image, or `null` if the file does not have to be an image.
+  final ImageRule? image;
+
+  /// A description for people, or `null`.
+  final String? description;
+
+  @override
+  Checked<UploadedFile> check(Object? data, ParseContext context) {
+    if (data is! DataFile || data.bytes == null) return mismatch(DataType.bytes, data);
+    final bytes = data.bytes!;
+    if (bytes.isEmpty) return Fail(Issues.single(const TooSmall(Bound(measure: Measure.bytes, limit: 1))));
+
+    final declared = _essence(data.declaredType);
+    final sniffed = _refine(sniffMediaType(bytes), declared);
+    final issues = <Issue>[];
+    if (bytes.length > maxBytes) issues.add(Issue(PayloadTooLarge(maxBytes)));
+    final allowed = {for (final type in types) ?_essence(type)};
+    if (!allowed.contains(sniffed)) {
+      issues.add(Issue(FileTypeNotAllowed(sniffed, allowed.toList()..sort())));
+    }
+    if (declared != null && declared != _unknown && sniffed != _unknown && declared != sniffed) {
+      issues.add(Issue(FileTypeMismatch(declared: declared, sniffed: sniffed)));
+    }
+    if (image case final rule?) _checkImage(rule, bytes, issues);
+    return passOrFail(
+      issues,
+      () => UploadedFile(bytes, sniffedType: sniffed, declaredType: data.declaredType, filename: data.filename),
+    );
+  }
+
+  static void _checkImage(ImageRule rule, Uint8List bytes, List<Issue> issues) {
+    final size = imageSize(bytes);
+    if (size == null) {
+      issues.add(Issue(const InvalidImage()));
+      return;
+    }
+    final (width, height) = size;
+    for (final (value, limit) in [(width, rule.maxWidth), (height, rule.maxHeight)]) {
+      if (limit != null && value > limit) {
+        issues.add(
+          Issue(
+            TooLarge(Bound(measure: Measure.pixels, limit: limit)),
+            received: Recorded(value),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  SchemaDescription describe() => SchemaDescription(
+    'file',
+    constraints: withoutNulls({
+      'maxBytes': maxBytes,
+      'types': [for (final type in types) ?_essence(type)]..sort(),
+      'maxWidth': image?.maxWidth,
+      'maxHeight': image?.maxHeight,
+    }),
+    description: description,
+  );
+}
+
+/// The media type of a file with content that the sniffer does not know.
+const _unknown = 'application/octet-stream';
+
+/// Gives the type and the subtype of a media type in lower case, without parameters. `image/jpg` becomes
+/// `image/jpeg`.
+String? _essence(String? type) {
+  if (type == null) return null;
+  final essence = type.split(';').first.trim().toLowerCase();
+  if (essence.isEmpty) return null;
+  return essence == 'image/jpg' ? 'image/jpeg' : essence;
+}
+
+/// Gives the [declared] type if it is a more exact name for the [sniffed] content. Otherwise gives [sniffed].
+///
+/// The first bytes cannot show the difference between all text types, or between all ZIP containers. Thus a text
+/// file can be `text/csv` or `application/json`, and a ZIP file can be a `.docx` file.
+String _refine(String sniffed, String? declared) {
+  if (declared == null) return sniffed;
+  final text =
+      declared.startsWith('text/') ||
+      declared == 'application/json' ||
+      declared == 'application/xml' ||
+      declared.endsWith('+json');
+  final zip =
+      declared.endsWith('+zip') ||
+      declared.startsWith('application/vnd.openxmlformats-officedocument.') ||
+      declared.startsWith('application/vnd.oasis.opendocument.');
+  if ((sniffed == 'text/plain' && text) || (sniffed == 'application/zip' && zip)) return declared;
+  return sniffed;
+}
+
+/// Gives the media type that the first bytes of [bytes] show.
+///
+/// | First bytes | Type |
+/// |---|---|
+/// | `89 50 4E 47 0D 0A 1A 0A` | `image/png` |
+/// | `FF D8 FF` | `image/jpeg` |
+/// | `GIF87a` or `GIF89a` | `image/gif` |
+/// | `RIFF` and `WEBP` | `image/webp` |
+/// | `RIFF` and `WAVE` | `audio/wav` |
+/// | `BM` | `image/bmp` |
+/// | `II*` or `MM` and `*` | `image/tiff` |
+/// | `ftyp` box | `image/avif`, `image/heic`, `video/quicktime`, `audio/mp4` or `video/mp4` |
+/// | `1A 45 DF A3` | `video/webm` |
+/// | `OggS` | `audio/ogg` |
+/// | `ID3` | `audio/mpeg` |
+/// | `%PDF-` | `application/pdf` |
+/// | `PK 03 04` | `application/zip` |
+/// | `1F 8B` | `application/gzip` |
+/// | UTF-8 text without control characters | `text/plain` |
+///
+/// For other bytes, the function gives `application/octet-stream`. It does not identify SVG, HTML or scripts as
+/// such: they are text.
+String sniffMediaType(List<int> bytes) {
+  bool at(int offset, List<int> signature) {
+    if (bytes.length < offset + signature.length) return false;
+    for (var i = 0; i < signature.length; i++) {
+      if (bytes[offset + i] != signature[i]) return false;
+    }
+    return true;
+  }
+
+  if (at(0, const [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
+  if (at(0, const [0xff, 0xd8, 0xff])) return 'image/jpeg';
+  if (at(0, ascii.encode('GIF87a')) || at(0, ascii.encode('GIF89a'))) return 'image/gif';
+  if (at(0, ascii.encode('RIFF')) && at(8, ascii.encode('WEBP'))) return 'image/webp';
+  if (at(0, ascii.encode('RIFF')) && at(8, ascii.encode('WAVE'))) return 'audio/wav';
+  if (at(0, ascii.encode('%PDF-'))) return 'application/pdf';
+  if (at(0, const [0x50, 0x4b, 0x03, 0x04])) return 'application/zip';
+  if (at(0, const [0x1f, 0x8b])) return 'application/gzip';
+  if (at(0, const [0x49, 0x49, 0x2a, 0x00]) || at(0, const [0x4d, 0x4d, 0x00, 0x2a])) return 'image/tiff';
+  if (at(0, const [0x1a, 0x45, 0xdf, 0xa3])) return 'video/webm';
+  if (at(0, ascii.encode('OggS'))) return 'audio/ogg';
+  if (at(0, ascii.encode('ID3'))) return 'audio/mpeg';
+  if (at(4, ascii.encode('ftyp')) && bytes.length >= 12) return _brand(ascii.decode(bytes.sublist(8, 12)));
+  if (at(0, ascii.encode('BM')) && bytes.length >= 26) return 'image/bmp';
+  return _isText(bytes) ? 'text/plain' : _unknown;
+}
+
+/// Gives the media type of an ISO base media file from its major [brand].
+String _brand(String brand) => switch (brand) {
+  'avif' || 'avis' => 'image/avif',
+  'heic' || 'heix' || 'hevc' || 'heim' || 'heis' => 'image/heic',
+  'qt  ' => 'video/quicktime',
+  'M4A ' => 'audio/mp4',
+  _ => 'video/mp4',
+};
+
+/// Whether the first 4 KiB of [bytes] are UTF-8 text without control characters. Tab, line feed, form feed and
+/// carriage return are text.
+bool _isText(List<int> bytes) {
+  const sample = 4096;
+  for (final byte in bytes.take(sample)) {
+    if (byte == 0x7f || (byte < 0x20 && byte != 0x09 && byte != 0x0a && byte != 0x0c && byte != 0x0d)) return false;
+  }
+  final head = bytes.take(sample).toList();
+  // The sample can cut the last character. Thus, also try the sample without its last three bytes.
+  for (var cut = 0; cut <= 3 && cut < head.length; cut++) {
+    try {
+      utf8.decode(head.sublist(0, head.length - cut));
+      return true;
+    } on FormatException {
+      if (bytes.length <= sample) return false;
+    }
+  }
+  return false;
+}
+
+/// Gives the width and the height of a PNG, JPEG, GIF, WebP or BMP image from its header, or `null`.
+///
+/// The function does not decode the pixels. A width or a height of 0 gives `null`. This function does not throw.
+(int, int)? imageSize(List<int> bytes) {
+  final size = switch (sniffMediaType(bytes)) {
+    'image/png' => _png(bytes),
+    'image/jpeg' => _jpeg(bytes),
+    'image/gif' => bytes.length < 10 ? null : (_le16(bytes, 6), _le16(bytes, 8)),
+    'image/webp' => _webp(bytes),
+    'image/bmp' => (_le32(bytes, 18).toSigned(32).abs(), _le32(bytes, 22).toSigned(32).abs()),
+    _ => null,
+  };
+  if (size == null || size.$1 <= 0 || size.$2 <= 0) return null;
+  return size;
+}
+
+int _le16(List<int> b, int at) => b[at] | b[at + 1] << 8;
+int _le24(List<int> b, int at) => b[at] | b[at + 1] << 8 | b[at + 2] << 16;
+int _le32(List<int> b, int at) => _le24(b, at) | b[at + 3] << 24;
+int _be16(List<int> b, int at) => b[at] << 8 | b[at + 1];
+int _be32(List<int> b, int at) => _be16(b, at) << 16 | _be16(b, at + 2);
+
+/// Reads the `IHDR` chunk. It must be the first chunk.
+(int, int)? _png(List<int> b) {
+  if (b.length < 24 || ascii.decode(b.sublist(12, 16), allowInvalid: true) != 'IHDR') return null;
+  return (_be32(b, 16), _be32(b, 20));
+}
+
+/// Reads the markers until the first start of frame (`SOF`).
+(int, int)? _jpeg(List<int> b) {
+  var at = 2;
+  while (at + 3 < b.length) {
+    if (b[at] != 0xff) return null;
+    final marker = b[at + 1];
+    if (marker == 0xff) {
+      at++;
+      continue;
+    }
+    if (marker == 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
+      at += 2;
+      continue;
+    }
+    if (marker == 0xd9 || marker == 0xda) return null;
+    final length = _be16(b, at + 2);
+    if (length < 2) return null;
+    final frame = marker >= 0xc0 && marker <= 0xcf && marker != 0xc4 && marker != 0xc8 && marker != 0xcc;
+    if (frame) {
+      if (at + 9 > b.length) return null;
+      return (_be16(b, at + 7), _be16(b, at + 5));
+    }
+    at += 2 + length;
+  }
+  return null;
+}
+
+/// Reads the first chunk: `VP8 ` (lossy), `VP8L` (lossless) or `VP8X` (extended).
+(int, int)? _webp(List<int> b) {
+  if (b.length < 30) return null;
+  switch (ascii.decode(b.sublist(12, 16), allowInvalid: true)) {
+    case 'VP8 ':
+      if (b[23] != 0x9d || b[24] != 0x01 || b[25] != 0x2a) return null;
+      return (_le16(b, 26) & 0x3fff, _le16(b, 28) & 0x3fff);
+    case 'VP8L':
+      if (b[20] != 0x2f) return null;
+      final bits = _le32(b, 21);
+      return ((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1);
+    case 'VP8X':
+      return (_le24(b, 24) + 1, _le24(b, 27) + 1);
+    default:
+      return null;
+  }
+}

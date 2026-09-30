@@ -57,6 +57,10 @@ base class EnglishIssueMessages implements IssueMessages {
     DuplicateItem(:final index, by: null) => 'Duplicates item $index',
     DuplicateItem(:final index, :final by?) => 'Duplicates the $by of item $index',
     Inconsistent(:final fields, :final rule) => 'The fields ${fields.join(', ')} break the rule $rule',
+    FileTypeNotAllowed(:final received, :final allowed) =>
+      'The file type $received is not allowed. Use ${allowed.join(', ')}',
+    FileTypeMismatch(:final declared, :final sniffed) => 'The file is $sniffed, not $declared',
+    InvalidImage() => 'The image cannot be read',
     TooDeep(:final limit) => 'Must be nested at most ${_count(limit, 'level')}',
     InvalidCursor() => 'The cursor is not valid. Start again from the first page',
     CursorMismatch(:final part) => 'The cursor is for a different $part',

@@ -168,7 +168,10 @@ final class Issues extends Iterable<Issue> {
     NotOneOf() ||
     NoVariantMatched() ||
     DuplicateItem() ||
-    Inconsistent() => true,
+    Inconsistent() ||
+    FileTypeNotAllowed() ||
+    FileTypeMismatch() ||
+    InvalidImage() => true,
     _ => false,
   };
 

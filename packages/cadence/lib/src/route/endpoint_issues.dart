@@ -35,6 +35,8 @@ extension EndpointIssues on Endpoint<Object?> {
   /// - Each endpoint: the validation kinds of the incoming contract (`400`), `NotAcceptable` (`406`), `Internal`
   ///   (`500`), `Unavailable` (`503`) and `DeadlineExceeded` (`504`).
   /// - A body: `Malformed` (`400`), `PayloadTooLarge` (`413`) and `UnsupportedMediaType` (`415`).
+  /// - A body that can be `multipart/form-data`: the kinds of `FileUpload` (`400`). These are `FileTypeNotAllowed`,
+  ///   `FileTypeMismatch` and `InvalidImage`.
   /// - `Authentication.required` or `Authentication.optional`: `AuthenticationRequired` and `AuthenticationInvalid`
   ///   (`401`), and `IdentityUnresolvable` (`403`). If the access has scopes, also `InsufficientScope` (`403`).
   /// - A feature in the access: `PaymentRequired` (`402`).
@@ -47,6 +49,11 @@ extension EndpointIssues on Endpoint<Object?> {
   Set<IssueInfo> get impliedIssues => {
     ..._validation,
     if (incoming.body != BodyRule.none) ...{Malformed.info, PayloadTooLarge.info, UnsupportedMediaType.info},
+    if (incoming.body != BodyRule.none && (consumes?.contains('multipart/form-data') ?? false)) ...{
+      FileTypeNotAllowed.info,
+      FileTypeMismatch.info,
+      InvalidImage.info,
+    },
     if (authentication != Authentication.none) ...{
       AuthenticationRequired.info,
       AuthenticationInvalid.info,

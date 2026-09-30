@@ -10,6 +10,7 @@ Endpoint<Object?> endpoint({
   Access access = Access.none,
   Preconditions preconditions = Preconditions.none,
   Idempotency idempotency = Idempotency.none,
+  Set<String>? consumes,
 }) => Endpoint<Object?>(
   name: 'Example',
   method: HttpMethod.post,
@@ -19,6 +20,7 @@ Endpoint<Object?> endpoint({
   access: access,
   preconditions: preconditions,
   idempotency: idempotency,
+  consumes: consumes,
   responses: const {},
 );
 
@@ -78,6 +80,13 @@ void main() {
     final codes = {'cadence.malformed', 'cadence.payload_too_large', 'cadence.unsupported_media_type'};
     expect(extra(endpoint(body: BodyRule.required)), codes);
     expect(extra(endpoint(body: BodyRule.optional)), codes);
+  });
+
+  test('a multipart body adds the kinds of FileUpload', () {
+    final body = {'cadence.malformed', 'cadence.payload_too_large', 'cadence.unsupported_media_type'};
+    final files = {'cadence.file_type_not_allowed', 'cadence.file_type_mismatch', 'cadence.invalid_image'};
+    expect(extra(endpoint(body: BodyRule.required, consumes: {'multipart/form-data'})), {...body, ...files});
+    expect(extra(endpoint(body: BodyRule.required, consumes: {'application/json'})), body);
   });
 
   test('authentication adds 401 and 403, and scopes add InsufficientScope', () {

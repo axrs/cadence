@@ -38,6 +38,10 @@ const rules = <String, List<Schema<Object?>>>{
   'Bytes': [Bytes(minLength: 1, maxLength: 9)],
   'Uuid': [Uuid()],
   'Email': [Email()],
+  'FileUpload': [
+    FileUpload(maxBytes: 9, types: {'image/png'}),
+    FileUpload(maxBytes: 9, types: {'image/png'}, image: ImageRule(maxWidth: 9, maxHeight: 9), description: 'a'),
+  ],
   'Choice': [Choice(Size.values), Choice<Size>(Size.values, wire: upper)],
   'Many': [Many(Integer(), minItems: 1, maxItems: 9, unique: true, csv: true)],
   'MapOf': [MapOf(TextRule(), key: TextRule(maxLength: 9), maxKeys: 9)],
