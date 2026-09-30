@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add Job, JobOutcome and JobRegistry
 - feature: add FileUpload rules with content sniffing
 - feature: add MultipartCodec
 - feature: add AnyOf and freshAuth step-up

@@ -30,6 +30,7 @@ import '../idempotency/idempotency_fingerprint.dart';
 import '../idempotency/idempotency_key.dart';
 import '../idempotency/idempotency_store.dart';
 import '../interceptor/interceptor.dart';
+import '../job/job.dart';
 import '../paging/cursors.dart';
 import '../paging/paging_checks.dart';
 import '../reply/payload.dart';
@@ -66,6 +67,7 @@ final class App<R, D> {
     this.commitWhen,
     this._unbound,
     this.effects,
+    this.jobs,
     this._effectDependencies,
     this._table,
     this.authenticator,
@@ -112,6 +114,8 @@ final class App<R, D> {
   /// - [effects]: the delivery of each type of effect that a handler records. An effect handler gets the
   ///   dependencies from [unbound], from [root] if it is a [D], or from the `unbound` function of [work]. If the
   ///   registry has routes and there is no such function, the build fails.
+  /// - [jobs]: the background jobs of the app and the options of their queues. A job handler gets the
+  ///   dependencies as an effect handler does. The build fails for each problem of `JobRegistry.problems`.
   /// - [authenticator]: finds the caller of each request. A route can replace it. The default is
   ///   [NoAuthenticator]. A route with `Authentication.required` and a [NoAuthenticator] is a startup error.
   /// - [codecs]: the codecs of the app. The default is JSON only.
@@ -149,6 +153,7 @@ final class App<R, D> {
     CommitWhen? commitWhen,
     D Function(R root)? unbound,
     EffectRegistry<D> effects = const EffectRegistry.none(),
+    JobRegistry<D> jobs = const JobRegistry.none(),
     Authenticator<D>? authenticator,
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
@@ -218,6 +223,17 @@ final class App<R, D> {
         'the effect handlers need a $D outside the unit of work, and the root is a ${root.runtimeType}. Give '
             'App.build an unbound function, or give the work one',
       );
+    }
+    if (jobs.jobs.isNotEmpty && effectDependencies == null) {
+      startup.setting(
+        'unbound',
+        const Required(),
+        'the job handlers need a $D outside the unit of work, and the root is a ${root.runtimeType}. Give '
+            'App.build an unbound function, or give the work one',
+      );
+    }
+    for (final (kind, reason) in jobs.problems()) {
+      startup.setting('jobs', kind, reason);
     }
     if (workDefaults.scope == WorkScope.attempt) {
       startup.setting('workDefaults', const NotOneOf(_routeScopes), _attemptOnRoute);
@@ -311,6 +327,7 @@ final class App<R, D> {
         commitWhen ?? Commit.statusBelow(400),
         dependencies,
         effects,
+        jobs,
         effectDependencies,
         table!,
         appAuthenticator,
@@ -511,6 +528,9 @@ final class App<R, D> {
 
   /// The delivery of each type of effect.
   final EffectRegistry<D> effects;
+
+  /// The background jobs and the options of their queues.
+  final JobRegistry<D> jobs;
 
   final D Function(R root)? _unbound;
   final D Function(R root)? _effectDependencies;

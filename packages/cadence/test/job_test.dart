@@ -1,0 +1,224 @@
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
+
+Object? _same(String value) => value;
+
+const fileKey = Contract<String>(name: 'IncomingFileKey', schema: TextRule(minLength: 1), toData: _same);
+
+/// Counts the runs, and gives the outcome of the test.
+final class CountHandler extends JobHandler<String> {
+  CountHandler(this.runs);
+  final List<String> runs;
+
+  @override
+  Future<Checked<JobOutcome>> run(String job, JobContext ctx) async {
+    runs.add('$job#${ctx.attempt}');
+    return const Pass(JobOutcome.done());
+  }
+}
+
+Job<String, List<String>> job(
+  String name, {
+  JobQueue queue = JobQueue.standard,
+  WorkOptions work = const WorkOptions(scope: WorkScope.attempt),
+  Duration timeout = Job.defaultTimeout,
+}) => Job<String, List<String>>(
+  name: name,
+  incoming: fileKey,
+  create: CountHandler.new,
+  queue: queue,
+  work: work,
+  timeout: timeout,
+);
+
+/// Each issue as text: the pointer, the code and the reason.
+List<String> lines(Issues issues) => [
+  for (final issue in issues) '${issue.at.pointer} ${issue.code} ${(issue.hint! as Because).reason}',
+];
+
+void main() {
+  group('JobOutcome', () {
+    test('has equality and a short toString', () {
+      expect(const JobOutcome.done(), const JobDone());
+      expect(const JobOutcome.done(note: 'x'), isNot(const JobOutcome.done()));
+      expect(
+        const JobOutcome.retryLater(after: Duration(seconds: 5), reason: 'r'),
+        const JobRetryLater(after: Duration(seconds: 5), reason: 'r'),
+      );
+      expect(const JobOutcome.cancelled(reason: 'gone'), const JobCancelled(reason: 'gone'));
+      expect(const JobOutcome.cancelled(reason: 'gone').hashCode, const JobCancelled(reason: 'gone').hashCode);
+      expect(
+        [
+          '${const JobOutcome.done()}',
+          '${const JobOutcome.done(note: 'file deleted')}',
+          '${const JobOutcome.retryLater(after: Duration(seconds: 1))}',
+          '${const JobOutcome.cancelled(reason: 'gone')}',
+        ],
+        [
+          'JobOutcome.done',
+          'JobOutcome.done(file deleted)',
+          'JobOutcome.retryLater(0:00:01.000000)',
+          'JobOutcome.cancelled(gone)',
+        ],
+      );
+    });
+  });
+
+  group('JobContext', () {
+    test('gives the notes and the progress to the runner', () async {
+      final notes = <String, Object?>{};
+      final progress = <(double, String?)>[];
+      final ctx = JobContext(
+        jobId: 'job_1',
+        name: 'GenerateThumbnails',
+        attempt: 2,
+        enqueuedAt: DateTime.utc(2026, 12, 8),
+        deadline: DateTime.utc(2026, 12, 8, 0, 1),
+        effects: Effects(),
+        onNote: (key, value) => notes[key] = value,
+        onProgress: (fraction, message) async => progress.add((fraction, message)),
+      );
+      ctx.note('sizes', 2);
+      await ctx.progress(0.5, message: 'half');
+      await ctx.progress(1.5);
+      expect(notes, {'sizes': 2});
+      expect(progress, [(0.5, 'half'), (1.0, null)]);
+      expect('$ctx', 'JobContext(GenerateThumbnails, job_1, attempt 2)');
+    });
+
+    test('works with no runner callbacks', () async {
+      final ctx = JobContext(
+        jobId: 'job_1',
+        name: 'Cleanup',
+        attempt: 1,
+        enqueuedAt: DateTime.utc(2026),
+        deadline: DateTime.utc(2026),
+        effects: Effects(),
+      );
+      ctx.note('a', 1);
+      await ctx.progress(0.1);
+      expect(ctx.scheduledFor, isNull);
+    });
+  });
+
+  group('Job', () {
+    test('has defaults for the retries, the timeout, the queue and the scope', () async {
+      final thumbnails = job('GenerateThumbnails');
+      expect(thumbnails.retry.attempts, 5);
+      expect(thumbnails.retry.backoff.first, const Duration(seconds: 10));
+      expect(thumbnails.timeout, const Duration(minutes: 1));
+      expect(thumbnails.queue, JobQueue.standard);
+      expect(thumbnails.scope, WorkScope.attempt);
+      expect(job('A', work: const WorkOptions()).scope, WorkScope.attempt);
+      expect('$thumbnails', 'Job(GenerateThumbnails)');
+
+      final runs = <String>[];
+      final handler = thumbnails.create(runs);
+      final ctx = JobContext(
+        jobId: 'j',
+        name: thumbnails.name,
+        attempt: 1,
+        enqueuedAt: DateTime.utc(2026),
+        deadline: DateTime.utc(2026),
+        effects: Effects(),
+      );
+      expect(await handler.run('files/1', ctx), const Pass<JobOutcome>(JobOutcome.done()));
+      expect(runs, ['files/1#1']);
+    });
+  });
+
+  group('JobQueue', () {
+    test('two queues with the same name are equal', () {
+      expect(const JobQueue('emails'), const JobQueue('emails'));
+      expect(const JobQueue('standard'), JobQueue.standard);
+      expect('${const JobQueue('emails')}', 'JobQueue(emails)');
+    });
+  });
+
+  group('JobRegistry', () {
+    test('finds a job by its name, and gives the options of a queue', () {
+      final registry = JobRegistry<List<String>>(
+        [job('A'), job('B', queue: const JobQueue('emails'))],
+        queues: {const JobQueue('emails'): const QueueOptions(concurrency: 2)},
+      );
+      expect(registry.named('B')?.queue, const JobQueue('emails'));
+      expect(registry.named('C'), isNull);
+      expect(registry.optionsOf(const JobQueue('emails')).concurrency, 2);
+      expect(registry.optionsOf(JobQueue.standard).concurrency, 1);
+      expect(registry.problems(), isEmpty);
+      expect('$registry', 'JobRegistry(A, B)');
+      expect(const JobRegistry<Object?>.none().jobs, isEmpty);
+    });
+
+    test('gives every problem', () {
+      final registry = JobRegistry<List<String>>(
+        [
+          job('A'),
+          job('A'),
+          job(' '),
+          job('B', work: const WorkOptions(scope: WorkScope.request)),
+          job('C', queue: const JobQueue('emails')),
+          job('D', timeout: Duration.zero),
+        ],
+        queues: {const JobQueue('slow'): const QueueOptions(concurrency: 0)},
+      );
+      expect(
+        [for (final (kind, _) in registry.problems()) kind.code],
+        [
+          'cadence.duplicate_item',
+          'cadence.required',
+          'cadence.not_one_of',
+          'cadence.not_one_of',
+          'cadence.too_small',
+          'cadence.too_small',
+        ],
+      );
+      final (duplicate, _) = registry.problems().first;
+      expect(duplicate.params, {'index': 0, 'by': 'name'});
+      final queue = registry.problems().elementAt(3);
+      expect(queue.$1.params, {
+        'allowed': ['standard', 'slow'],
+      });
+    });
+  });
+
+  group('App.build', () {
+    test('keeps the jobs of the app', () {
+      final registry = JobRegistry<List<String>>([job('A')]);
+      final app = App.build<List<String>, List<String>>(
+        routes: const [],
+        root: [],
+        work: const UnitOfWork.none(reason: 'test'),
+        jobs: registry,
+      ).valueOrNull!;
+      expect(app.jobs, same(registry));
+    });
+
+    test('fails for each problem of the jobs, at /settings/jobs', () {
+      final result = App.build<List<String>, List<String>>(
+        routes: const [],
+        root: [],
+        work: const UnitOfWork.none(reason: 'test'),
+        jobs: JobRegistry([job('A'), job('A')]),
+      );
+      expect(lines(result.issuesOrNull!), [
+        '/settings/jobs cadence.duplicate_item jobs: two jobs have the name A. The queue finds a job by its name, so '
+            'each name must be unique',
+      ]);
+    });
+
+    test('fails if the job handlers have no dependencies outside the unit of work', () {
+      final result = App.build<String, List<String>>(
+        routes: const [],
+        root: 'root',
+        work: const UnitOfWork.none(reason: 'test'),
+        jobs: JobRegistry([job('A')]),
+      );
+      expect(
+        lines(result.issuesOrNull!),
+        contains(startsWith('/settings/unbound cadence.required unbound: the job handlers need a List<String>')),
+      );
+    });
+  });
+}
