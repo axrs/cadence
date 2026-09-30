@@ -1,8 +1,12 @@
 /// The builder of the requests that a test sends.
 library;
 
+import 'dart:convert';
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+
+import 'mk_file.dart';
 
 /// A request for a test. Each builder method gives a new request, so a test can share a base request.
 ///
@@ -25,6 +29,30 @@ final class MkRequest {
 
   /// Makes a `POST` request for the [path], with a body of [data] if it is not `null`.
   factory MkRequest.post(String path, {Object? data}) => MkRequest(HttpMethod.post, path, data: data);
+
+  /// Makes a request with a `multipart/form-data` body of the [parts] (RFC 7578).
+  ///
+  /// Each entry of [parts] is a name and a value:
+  ///
+  /// - An [MkFile] is a file part, with its filename and its type.
+  /// - A text, a number or a `bool` is a text part.
+  /// - A list gives one part for each item, with the same name.
+  /// - Another value is a part with its JSON text and the type `application/json`. `MultipartCodec` merges the
+  ///   fields of a part with the name `json`.
+  /// - A `null` value gives no part.
+  ///
+  /// The app must have `MultipartCodec` in its codecs.
+  factory MkRequest.multipart(
+    HttpMethod method,
+    String path,
+    Map<String, Object?> parts, {
+    String boundary = 'cadence-mk-boundary',
+  }) => MkRequest._(
+    method: method,
+    uri: Uri.parse(path),
+    headers: const Headers.empty().set('content-type', 'multipart/form-data; boundary=$boundary'),
+    bytes: _multipart(parts, boundary),
+  );
 
   const MkRequest._({
     required this.method,
@@ -234,6 +262,36 @@ final class MkRequest {
       ),
     );
   }
+
+  static List<int> _multipart(Map<String, Object?> parts, String boundary) {
+    final body = <int>[];
+    void add(String name, Object? value) {
+      if (value == null) return;
+      final disposition = 'Content-Disposition: form-data; name="${_quote(name)}"';
+      final (headers, content) = switch (value) {
+        MkFile(:final filename, :final type, :final bytes) => (
+          '$disposition; filename="${_quote(filename)}"\r\nContent-Type: $type',
+          bytes,
+        ),
+        String() || num() || bool() => (disposition, utf8.encode('$value')),
+        _ => ('$disposition\r\nContent-Type: application/json', utf8.encode(jsonEncode(value))),
+      };
+      body
+        ..addAll(utf8.encode('--$boundary\r\n$headers\r\n\r\n'))
+        ..addAll(content)
+        ..addAll(const [0x0d, 0x0a]);
+    }
+
+    for (final MapEntry(:key, :value) in parts.entries) {
+      for (final item in value is List<Object?> ? value : [value]) {
+        add(key, item);
+      }
+    }
+    return body..addAll(utf8.encode('--$boundary--\r\n'));
+  }
+
+  /// Escapes the quotes and the backslashes of a parameter of `Content-Disposition`.
+  static String _quote(String value) => value.replaceAllMapped(RegExp(r'["\\]'), (match) => '\\${match[0]}');
 
   MkRequest _set(String name, String? value) =>
       _with(headers: value == null ? headers.reset(name) : headers.set(name, value));

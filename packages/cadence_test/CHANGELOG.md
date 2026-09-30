@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add MkRequest.multipart and MkFile
 - feature: add MultipartCodec
 - feature: add expectPagination with an in-memory keyset
 
