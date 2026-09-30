@@ -123,6 +123,34 @@ final class EffectRoute<D> {
     orderingKey: orderingKey == null ? null : (effect) => orderingKey(effect as E),
   );
 
+  /// Registers the effects of the type [E] for delivery through the outbox, with their own [encode] and [decode].
+  ///
+  /// Use [outbox] for an effect with a contract. Use this factory for an effect that has its own Data form, for
+  /// example the built-in `EnqueueJob`. The [encode] function must give a `ContractViolation` for an effect that is
+  /// not correct, and [decode] must parse the Data that [encode] gives.
+  static EffectRoute<D> outboxEncoded<E extends Object, D>({
+    required String name,
+    required Checked<Object?> Function(E effect) encode,
+    required Checked<E> Function(Object? data) decode,
+    required EffectHandler<E, D> handle,
+    SchemaDescription Function()? describe,
+    bool eager = false,
+    RetryPolicy? retry,
+  }) => EffectRoute._(
+    name,
+    EffectDelivery.outbox,
+    (effect) => effect is E,
+    (effect, ctx, dependencies) => handle(effect as E, ctx, dependencies),
+    eager: eager,
+    retry: retry,
+    encode: (effect) => encode(effect as E),
+    decode: (data) => switch (decode(data)) {
+      Pass(:final value) => Pass(value),
+      Fail(:final issues) => Fail(issues),
+    },
+    describe: describe,
+  );
+
   /// The name of the type of effect, for the logs and the `EffectContext`.
   final String name;
 

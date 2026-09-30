@@ -30,7 +30,9 @@ import '../idempotency/idempotency_fingerprint.dart';
 import '../idempotency/idempotency_key.dart';
 import '../idempotency/idempotency_store.dart';
 import '../interceptor/interceptor.dart';
+import '../job/enqueue_job.dart';
 import '../job/job.dart';
+import '../job/job_store.dart';
 import '../paging/cursors.dart';
 import '../paging/paging_checks.dart';
 import '../reply/payload.dart';
@@ -115,7 +117,10 @@ final class App<R, D> {
   ///   dependencies from [unbound], from [root] if it is a [D], or from the `unbound` function of [work]. If the
   ///   registry has routes and there is no such function, the build fails.
   /// - [jobs]: the background jobs of the app and the options of their queues. A job handler gets the
-  ///   dependencies as an effect handler does. The build fails for each problem of `JobRegistry.problems`.
+  ///   dependencies as an effect handler does. The build fails for each problem of `JobRegistry.problems`. If
+  ///   [jobs] is not empty, the build adds the built-in outbox route of `EnqueueJob` to [effects], so the app needs
+  ///   a [work], an [outbox] and a [jobStore].
+  /// - [jobStore]: gives the job store from the dependencies of a work. The `EnqueueJob` route gives each job to it.
   /// - [authenticator]: finds the caller of each request. A route can replace it. The default is
   ///   [NoAuthenticator]. A route with `Authentication.required` and a [NoAuthenticator] is a startup error.
   /// - [codecs]: the codecs of the app. The default is JSON only.
@@ -154,6 +159,7 @@ final class App<R, D> {
     D Function(R root)? unbound,
     EffectRegistry<D> effects = const EffectRegistry.none(),
     JobRegistry<D> jobs = const JobRegistry.none(),
+    JobStore Function(D dependencies)? jobStore,
     Authenticator<D>? authenticator,
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
@@ -173,6 +179,16 @@ final class App<R, D> {
   }) {
     final startup = StartupIssues();
     final table = startup.take(RouteTable.build(routes));
+    final allEffects = jobs.jobs.isEmpty || jobStore == null
+        ? effects
+        : EffectRegistry<D>([...effects.routes, enqueueJobRoute(jobs, jobStore)]);
+    if (jobs.jobs.isNotEmpty && jobStore == null) {
+      startup.setting(
+        'jobStore',
+        const Required(),
+        'the app has jobs, but no job store. Give App.build a jobStore function',
+      );
+    }
     for (final (_, problem) in paging.problems()) {
       startup.setting(
         'paging',
@@ -216,7 +232,7 @@ final class App<R, D> {
       );
     }
     final effectDependencies = dependencies ?? work?.unbound;
-    if (effects.routes.isNotEmpty && effectDependencies == null) {
+    if (allEffects.routes.isNotEmpty && effectDependencies == null) {
       startup.setting(
         'unbound',
         const Required(),
@@ -239,7 +255,7 @@ final class App<R, D> {
       startup.setting('workDefaults', const NotOneOf(_routeScopes), _attemptOnRoute);
     }
     final hasWork = work != null && work is! NoUnitOfWork;
-    if (effects.routes.any((route) => route.delivery == EffectDelivery.outbox)) {
+    if (allEffects.routes.any((route) => route.delivery == EffectDelivery.outbox)) {
       if (!hasWork) {
         startup.setting(
           'work',
@@ -326,7 +342,7 @@ final class App<R, D> {
         workDefaults,
         commitWhen ?? Commit.statusBelow(400),
         dependencies,
-        effects,
+        allEffects,
         jobs,
         effectDependencies,
         table!,

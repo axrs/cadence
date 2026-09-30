@@ -1,0 +1,125 @@
+/// The effect that puts a job in the queue.
+library;
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import '../effect/effect_registry.dart';
+import '../effect/effects.dart';
+import 'job.dart';
+import 'job_store.dart';
+
+/// The effect that puts a job in the queue after the request commits.
+///
+/// A handler does not call a queue. It records this effect with `ctx.effects.enqueue`. Thus, if the request rolls
+/// back, the job does not exist. The outbox keeps the effect with the data of the request, and the relay gives the
+/// job to the `JobStore` of the app. The id of the effect becomes the `jobId`.
+final class EnqueueJob {
+  EnqueueJob._(this.job, this.input, this.delay, this.dedupeKey);
+
+  /// Makes the effect for [job] with the [input].
+  ///
+  /// The contract of the job encodes the [input] now. If the input does not obey the contract, the request fails
+  /// with `500` `ContractViolation` when it settles. A negative [delay] counts as zero.
+  static EnqueueJob of<I>(Job<I, Object?> job, I input, {Duration delay = Duration.zero, String? dedupeKey}) =>
+      EnqueueJob._(
+        job.name,
+        job.incoming.encode(input, direction: Direction.effect),
+        delay.isNegative ? Duration.zero : delay,
+        dedupeKey,
+      );
+
+  /// The name of the job.
+  final String job;
+
+  /// The Data of the input, or the issues of the contract of the job.
+  final Checked<Object?> input;
+
+  /// The time to wait after the record before a worker can run the job.
+  final Duration delay;
+
+  /// The key that stops a second job with the same name and key in the queue, or `null`.
+  final String? dedupeKey;
+
+  /// The name of the effect route of the jobs.
+  static const routeName = 'cadence.enqueue_job';
+
+  @override
+  bool operator ==(Object other) =>
+      other is EnqueueJob &&
+      other.job == job &&
+      other.delay == delay &&
+      other.dedupeKey == dedupeKey &&
+      switch ((other.input, input)) {
+        (Pass(value: final a), Pass(value: final b)) => Data.equals(a, b),
+        _ => false,
+      };
+
+  @override
+  int get hashCode => Object.hash(job, delay, dedupeKey, Data.hash(input.valueOrNull));
+
+  @override
+  String toString() => 'EnqueueJob($job${delay == Duration.zero ? '' : ', delay $delay'})';
+}
+
+/// Records jobs as effects.
+extension EnqueueJobs on Effects {
+  /// Records an [EnqueueJob] effect for [job] with the [input].
+  ///
+  /// ```dart
+  /// ctx.effects.enqueue(generateThumbnails, IncomingGenerateThumbnails(fileKey: file.key.value));
+  /// ctx.effects.enqueue(sendDigest, input, delay: const Duration(minutes: 5), dedupeKey: 'digest:$userId');
+  /// ```
+  void enqueue<I>(Job<I, Object?> job, I input, {Duration delay = Duration.zero, String? dedupeKey}) =>
+      record(EnqueueJob.of(job, input, delay: delay, dedupeKey: dedupeKey));
+}
+
+/// Gives the built-in outbox route of the `EnqueueJob` effects of an app with the [jobs].
+///
+/// The route is eager: the engine gives each job to the [store] after the response, and the relay gives each job
+/// that the engine did not give.
+EffectRoute<D> enqueueJobRoute<D>(JobRegistry<D> jobs, JobStore Function(D dependencies) store) {
+  final names = [for (final job in jobs.jobs) job.name];
+
+  Fail<T> violation<T>(Issues? causes) => Fail(
+    Issues.of(Issue(const ContractViolation('EnqueueJob', direction: Direction.effect), causes: causes)),
+  );
+
+  Fail<T> unknown<T>(Object? name) =>
+      violation(Issues.of(Issue(NotOneOf(names), at: IssuePath.root / 'job', received: Recorded(name))));
+
+  return EffectRoute.outboxEncoded<EnqueueJob, D>(
+    name: EnqueueJob.routeName,
+    eager: true,
+    encode: (effect) {
+      if (!names.contains(effect.job)) return unknown(effect.job);
+      return switch (effect.input) {
+        Fail(:final issues) => Fail(issues),
+        Pass(value: final input) => Pass({
+          'job': effect.job,
+          'input': input,
+          'delayMs': effect.delay.inMilliseconds,
+          'dedupeKey': ?effect.dedupeKey,
+        }),
+      };
+    },
+    decode: (data) {
+      if (data is! Map<String, Object?>) return violation(null);
+      final (name, delay, key) = (data['job'], data['delayMs'] ?? 0, data['dedupeKey']);
+      if (delay is! int || delay < 0 || (key != null && key is! String)) return violation(null);
+      if (name is! String || !names.contains(name)) return unknown(name);
+      return Pass(EnqueueJob._(name, Pass(data['input']), Duration(milliseconds: delay), key as String?));
+    },
+    handle: (effect, ctx, dependencies) => store(dependencies).enqueue(
+      QueuedJob(
+        jobId: ctx.effectId,
+        name: effect.job,
+        input: effect.input.valueOrNull,
+        enqueuedAt: ctx.recordedAt,
+        dueAt: ctx.recordedAt.add(effect.delay),
+        dedupeKey: effect.dedupeKey,
+        requestId: ctx.requestId,
+        traceId: ctx.traceId,
+      ),
+    ),
+  );
+}

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: enqueue jobs through effects
 - feature: add Job, JobOutcome and JobRegistry
 - feature: add FileUpload rules with content sniffing
 - feature: add MultipartCodec

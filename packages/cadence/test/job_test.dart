@@ -1,5 +1,6 @@
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
 Object? _same(String value) => value;
@@ -30,6 +31,24 @@ Job<String, List<String>> job(
   queue: queue,
   work: work,
   timeout: timeout,
+);
+
+/// A job store that keeps nothing.
+final class NoJobStore implements JobStore {
+  const NoJobStore();
+
+  @override
+  Future<Checked<void>> enqueue(QueuedJob job) async => Checked.ok;
+}
+
+/// Builds an app with a work, an outbox and a job store, and the [jobs].
+Checked<App<List<String>, List<String>>> build(JobRegistry<List<String>> jobs) => App.build(
+  routes: const [],
+  root: [],
+  work: FakeUnitOfWork<List<String>>(),
+  outbox: (_) => FakeOutboxStore(),
+  jobs: jobs,
+  jobStore: (_) => const NoJobStore(),
 );
 
 /// Each issue as text: the pointer, the code and the reason.
@@ -186,22 +205,12 @@ void main() {
   group('App.build', () {
     test('keeps the jobs of the app', () {
       final registry = JobRegistry<List<String>>([job('A')]);
-      final app = App.build<List<String>, List<String>>(
-        routes: const [],
-        root: [],
-        work: const UnitOfWork.none(reason: 'test'),
-        jobs: registry,
-      ).valueOrNull!;
+      final app = build(registry).valueOrNull!;
       expect(app.jobs, same(registry));
     });
 
     test('fails for each problem of the jobs, at /settings/jobs', () {
-      final result = App.build<List<String>, List<String>>(
-        routes: const [],
-        root: [],
-        work: const UnitOfWork.none(reason: 'test'),
-        jobs: JobRegistry([job('A'), job('A')]),
-      );
+      final result = build(JobRegistry([job('A'), job('A')]));
       expect(lines(result.issuesOrNull!), [
         '/settings/jobs cadence.duplicate_item jobs: two jobs have the name A. The queue finds a job by its name, so '
             'each name must be unique',
