@@ -14,7 +14,8 @@ import 'mk_issuer.dart';
 ///
 /// The helper does these steps:
 ///
-/// 1. Send [request] with a correct token of [issuer] for [sub], with the [scopes]. The status must not be `401`.
+/// 1. Send [request] with a correct token of [issuer] for [sub], with the [scopes] and the [claims]. The status must
+///    not be `401`.
 /// 2. Send [request] with each attack. Each response must be `401` with `cadence.authentication_invalid`. The trace
 ///    must have the note `auth.reason` with the reason of the attack.
 ///
@@ -30,21 +31,24 @@ import 'mk_issuer.dart';
 /// - An `nbf` in the future.
 /// - A correct token with an edited payload.
 ///
-/// Give the app an authenticator from `Oidc.forTest(issuer)`.
+/// Give the app an authenticator from `Oidc.forTest(issuer)`, or a preset with the keys of [issuer]. For a preset
+/// that reads the audience from an other claim, give the [audienceClaim], for example `client_id`.
 Future<void> expectJwtHardening<D>(
   MkApp<D> app,
   MkIssuer issuer, {
   required MkRequest request,
   String sub = 'mk_user',
   Set<String> scopes = const {},
+  Map<String, Object?> claims = const {},
+  String audienceClaim = 'aud',
 }) async {
-  final good = issuer.token(sub: sub, scopes: scopes);
+  final good = issuer.token(sub: sub, scopes: scopes, claims: claims);
   final accepted = await app.send(request.bearer(good));
   expect(accepted.status, isNot(401), reason: 'A correct token of ${issuer.issuer} must pass.');
 
   final [header, payload, _] = good.split('.');
-  final claims = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(payload)))) as Map<String, Object?>;
-  String signed(Map<String, Object?> changes) => issuer.sign({...claims, ...changes}..removeWhere((_, v) => v == null));
+  final all = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(payload)))) as Map<String, Object?>;
+  String signed(Map<String, Object?> changes) => issuer.sign({...all, ...changes}..removeWhere((_, v) => v == null));
   final hsInput = '${encodePart({'alg': 'HS256', 'typ': 'JWT', 'kid': issuer.keyId})}.$payload';
   final hsSignature = Hmac(sha256, utf8.encode(jsonEncode(issuer.jwks['keys']))).convert(ascii.encode(hsInput)).bytes;
   final now = issuer.clock.now().millisecondsSinceEpoch ~/ 1000;
@@ -52,14 +56,14 @@ Future<void> expectJwtHardening<D>(
   final attacks = <String, (String, String)>{
     'alg none': ('${encodePart({'alg': 'none', 'typ': 'JWT'})}.$payload.', 'malformed'),
     'HS256 with the public key': ('$hsInput.${base64Url.encode(hsSignature).replaceAll('=', '')}', 'algorithm'),
-    'a forged kid': (issuer.sign(claims, header: {'kid': 'forged'}), 'unknown_key'),
+    'a forged kid': (issuer.sign(all, header: {'kid': 'forged'}), 'unknown_key'),
     'a wrong iss': (signed({'iss': '${issuer.issuer}/other'}), 'issuer'),
-    'no aud': (signed({'aud': null}), 'audience'),
-    'the aud of an other client': (signed({'aud': 'other-client'}), 'audience'),
+    'no $audienceClaim': (signed({audienceClaim: null}), 'audience'),
+    'the $audienceClaim of an other client': (signed({audienceClaim: 'other-client'}), 'audience'),
     'an exp in the past': (signed({'exp': now - 3600}), 'expired'),
     'an nbf in the future': (signed({'nbf': now + 3600}), 'not_yet_valid'),
     'an edited payload': (
-      '$header.${encodePart({...claims, 'sub': '${sub}_other'})}.${good.split('.').last}',
+      '$header.${encodePart({...all, 'sub': '${sub}_other'})}.${good.split('.').last}',
       'signature',
     ),
   };

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add Cognito and Auth0 presets
 - feature: add BasicAuthenticator
 - feature: add LocalIssuer, MkIssuer and expectJwtHardening
 - feature: add AnyOf and freshAuth step-up

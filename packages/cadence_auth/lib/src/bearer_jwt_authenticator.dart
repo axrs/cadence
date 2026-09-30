@@ -20,7 +20,7 @@ typedef CredentialKindOf = CredentialKind Function(Jwt jwt);
 /// | `subject` | the `sub` claim |
 /// | `issuer` | `JwtRules.issuer` |
 /// | `kind` | [kindOf], `CredentialKind.user` by default |
-/// | `scopes` | the [scopesClaim], a text with spaces or a list |
+/// | `scopes` | the [scopesClaim], a text with spaces or a list, and the values of the [groupsClaim] |
 /// | `tenant` | the [tenantClaim], if you give one |
 /// | `authenticatedAt` | the `auth_time` claim |
 /// | `claims` | all the claims |
@@ -28,15 +28,16 @@ typedef CredentialKindOf = CredentialKind Function(Jwt jwt);
 ///
 /// A request without a `Bearer` credential is `Anonymous`. A token that is not correct is `Refused` with
 /// `AuthenticationInvalid`, and the `401` has `WWW-Authenticate: Bearer error="invalid_token"`.
-final class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
+base class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
   /// Makes the authenticator.
   BearerJwtAuthenticator({
     required this.rules,
     required this.jwks,
     this.resolveUser,
     this.scopesClaim = 'scope',
+    this.groupsClaim,
     this.tenantClaim,
-    this.kindOf = _user,
+    this.kindOf = user,
     this.realm,
     Clock clock = const Clock.system(),
   }) : _verifier = JwtVerifier(rules, clock: clock);
@@ -55,6 +56,9 @@ final class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
   /// The claim with the scopes, for example `scope`, `scp` or `permissions`.
   final String scopesClaim;
 
+  /// A claim with more scopes, for example the groups or the roles of the caller, or `null`.
+  final String? groupsClaim;
+
   /// The claim with the tenant of the caller, or `null` if the app has no tenants.
   final String? tenantClaim;
 
@@ -66,7 +70,8 @@ final class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
 
   final JwtVerifier _verifier;
 
-  static CredentialKind _user(Jwt jwt) => CredentialKind.user;
+  /// The default of [kindOf]: each token is of a user.
+  static CredentialKind user(Jwt jwt) => CredentialKind.user;
 
   /// The challenge of a request with no token.
   @override
@@ -123,7 +128,10 @@ final class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
         subject: subject,
         issuer: rules.issuer,
         kind: kindOf(jwt),
-        scopes: _scopes(jwt.claims[scopesClaim]),
+        scopes: {
+          ..._scopes(jwt.claims[scopesClaim]),
+          if (groupsClaim case final groups?) ..._scopes(jwt.claims[groups]),
+        },
         tenant: tenantClaim == null ? null : _text(jwt.claims[tenantClaim]),
         authenticatedAt: authTime is int ? DateTime.fromMillisecondsSinceEpoch(authTime * 1000, isUtc: true) : null,
         claims: jwt.claims,

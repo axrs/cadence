@@ -102,6 +102,8 @@ final class JwtRules {
   const JwtRules({
     required this.issuer,
     required this.audience,
+    this.otherAudiences = const {},
+    this.audienceClaim = 'aud',
     this.algorithms = const {JwsAlgorithm.rs256, JwsAlgorithm.ps256, JwsAlgorithm.es256, JwsAlgorithm.edDsa},
     this.clockSkew = const Duration(seconds: 60),
     this.type,
@@ -111,8 +113,14 @@ final class JwtRules {
   /// The issuer of the tokens.
   final String issuer;
 
-  /// The audience that the `aud` claim must contain.
+  /// The audience that the [audienceClaim] must contain.
   final String audience;
+
+  /// The other audiences that the verifier accepts, for example the other client ids of an app.
+  final Set<String> otherAudiences;
+
+  /// The claim with the audience. It is `aud` for most providers. Cognito access tokens use `client_id`.
+  final String audienceClaim;
 
   /// The algorithms that the verifier accepts.
   final Set<JwsAlgorithm> algorithms;
@@ -237,12 +245,13 @@ final class JwtVerifier {
 
   JwtFailure? _checkClaims(Map<String, Object?> header, Map<String, Object?> claims) {
     if (claims['iss'] != rules.issuer) return JwtFailure.issuer;
-    final audiences = switch (claims['aud']) {
+    final audiences = switch (claims[rules.audienceClaim]) {
       final String one => [one],
       final List<Object?> many => many,
       _ => const <Object?>[],
     };
-    if (!audiences.contains(rules.audience)) return JwtFailure.audience;
+    final accepted = {rules.audience, ...rules.otherAudiences};
+    if (!audiences.any(accepted.contains)) return JwtFailure.audience;
 
     final now = clock.now();
     final latest = now.add(rules.clockSkew);

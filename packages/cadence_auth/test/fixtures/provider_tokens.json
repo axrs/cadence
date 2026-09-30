@@ -1,0 +1,55 @@
+{
+  "cognito_access": {
+    "sub": "aaaaaaaa-bbbb-cccc-dddd-example",
+    "cognito:groups": ["admin", "staff"],
+    "iss": "https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_example",
+    "version": 2,
+    "client_id": "1example23456789",
+    "origin_jti": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "event_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "token_use": "access",
+    "scope": "aws.cognito.signin.user.admin phone openid profile email",
+    "auth_time": 1796731200,
+    "exp": 1796734800,
+    "iat": 1796731200,
+    "jti": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "username": "ada"
+  },
+  "cognito_id": {
+    "sub": "aaaaaaaa-bbbb-cccc-dddd-example",
+    "cognito:groups": ["admin"],
+    "email_verified": true,
+    "iss": "https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_example",
+    "cognito:username": "ada",
+    "origin_jti": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "aud": "1example23456789",
+    "event_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "token_use": "id",
+    "auth_time": 1796731200,
+    "exp": 1796734800,
+    "iat": 1796731200,
+    "jti": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "email": "ada@example.com"
+  },
+  "auth0_access": {
+    "iss": "https://shop.au.auth0.com/",
+    "sub": "auth0|5f7c8ec7c33c6c004bbafe82",
+    "aud": ["https://api.shop.example", "https://shop.au.auth0.com/userinfo"],
+    "iat": 1796731200,
+    "exp": 1796817600,
+    "scope": "openid profile email",
+    "azp": "AbCdEfGhIjKlMnOpQrStUvWxYz012345",
+    "permissions": ["refunds:write", "orders:read"]
+  },
+  "auth0_machine": {
+    "iss": "https://shop.au.auth0.com/",
+    "sub": "AbCdEfGhIjKlMnOpQrStUvWxYz012345@clients",
+    "aud": "https://api.shop.example",
+    "iat": 1796731200,
+    "exp": 1796817600,
+    "scope": "orders:read",
+    "gty": "client-credentials",
+    "azp": "AbCdEfGhIjKlMnOpQrStUvWxYz012345",
+    "permissions": ["orders:read"]
+  }
+}

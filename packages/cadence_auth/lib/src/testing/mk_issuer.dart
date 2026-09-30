@@ -8,7 +8,13 @@ import '../local_issuer.dart';
 /// Give it to `Oidc.forTest`, and make tokens with [token]. Use `MkClock` as the [clock] to control the time.
 final class MkIssuer extends LocalIssuer {
   /// Makes the issuer for the [audience].
-  MkIssuer({required super.audience, super.issuer = 'https://issuer.mk.test', super.seed, super.clock});
+  MkIssuer({
+    required super.audience,
+    super.issuer = 'https://issuer.mk.test',
+    super.algorithm,
+    super.seed,
+    super.clock,
+  });
 
   @override
   String toString() => 'MkIssuer($issuer)';
