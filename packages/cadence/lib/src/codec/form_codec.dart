@@ -45,7 +45,7 @@ final class FormCodec implements Codec {
   bool get textOnly => true;
 
   @override
-  Checked<Object?> decode(Uint8List bytes, {String? charset}) {
+  Checked<Object?> decode(Uint8List bytes, {String? charset, Map<String, String> parameters = const {}}) {
     if (charset != null && !const {'utf-8', 'utf8', 'us-ascii'}.contains(charset.toLowerCase())) {
       return Fail(Issues.single(const Malformed('form')));
     }

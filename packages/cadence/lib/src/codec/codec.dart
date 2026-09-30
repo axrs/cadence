@@ -37,10 +37,11 @@ abstract interface class Codec {
   /// `Coercion.fromText`, so a text such as `"12"` can become a number.
   bool get textOnly;
 
-  /// Changes [bytes] into Data. The [charset] is the parameter of `Content-Type`, or `null`.
+  /// Changes [bytes] into Data. The [charset] is the parameter of `Content-Type`, or `null`. The [parameters] are
+  /// all the parameters of `Content-Type`, with lower-case names, for example the `boundary` of a multipart body.
   ///
   /// If the bytes are not correct, returns a `Fail` with `Malformed` (400).
-  Checked<Object?> decode(Uint8List bytes, {String? charset});
+  Checked<Object?> decode(Uint8List bytes, {String? charset, Map<String, String> parameters = const {}});
 
   /// Changes [data] into bytes with the media type [mediaType].
   ///

@@ -2229,8 +2229,8 @@ final class App<R, D> {
         case Pass(:final value):
           codec = value;
       }
-      final charset = MediaType.parse(contentType!)?.parameters['charset'];
-      switch (codec.decode(bytes, charset: charset)) {
+      final parameters = MediaType.parse(contentType!)?.parameters ?? const <String, String>{};
+      switch (codec.decode(bytes, charset: parameters['charset'], parameters: parameters)) {
         case Fail(:final issues):
           return Fail(issues);
         case Pass(:final value):

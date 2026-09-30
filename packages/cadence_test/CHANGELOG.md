@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add MultipartCodec
 - feature: add expectPagination with an in-memory keyset
 
 ## 0.2.0

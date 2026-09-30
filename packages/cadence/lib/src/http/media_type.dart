@@ -18,6 +18,9 @@ final class MediaType {
   /// `application/x-www-form-urlencoded`.
   static const form = MediaType('application', 'x-www-form-urlencoded');
 
+  /// The media type of a body with parts and files: `multipart/form-data`.
+  static const multipart = MediaType('multipart', 'form-data');
+
   /// Parses [text], for example the value of a `Content-Type` header.
   ///
   /// If [text] is not a media type, returns `null`. A parameter with no `=` is ignored. This method does not throw.

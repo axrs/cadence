@@ -1,0 +1,189 @@
+import 'dart:convert' hide JsonCodec;
+import 'dart:typed_data';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
+
+import 'support/fake_handler.dart';
+
+const codec = MultipartCodec();
+const boundary = '----x';
+
+/// A part with the [headers] and the [content].
+String part(List<String> headers, String content) => '--$boundary\r\n${headers.join('\r\n')}\r\n\r\n$content\r\n';
+
+Uint8List body(List<String> parts, {String end = '--$boundary--\r\n'}) =>
+    Uint8List.fromList(utf8.encode('${parts.join()}$end'));
+
+Checked<Object?> decode(Uint8List bytes, {String? boundaryValue = boundary, MultipartCodec with_ = codec}) =>
+    with_.decode(bytes, parameters: {'boundary': ?boundaryValue});
+
+String? codeOf(Checked<Object?> checked) => checked.issuesOrNull?.single.code;
+
+void main() {
+  test('the avatar example gives a file and a text', () {
+    final decoded =
+        decode(
+              body([
+                part([
+                  'Content-Disposition: form-data; name="image"; filename="me.png"',
+                  'Content-Type: image/png',
+                ], 'PNGDATA'),
+                part(['Content-Disposition: form-data; name="alt"'], 'Me at the beach'),
+              ]),
+            ).valueOrNull!
+            as Map<String, Object?>;
+    final image = decoded['image']! as DataFile;
+    expect((image.filename, image.declaredType, utf8.decode(image.bytes!)), ('me.png', 'image/png', 'PNGDATA'));
+    expect(decoded['alt'], 'Me at the beach');
+  });
+
+  test('repeated names give a list, and a json part is merged', () {
+    final decoded =
+        decode(
+              body([
+                part(['Content-Disposition: form-data; name="tag"'], 'a'),
+                part(['content-disposition: FORM-DATA; name=tag'], 'b'),
+                part(['Content-Disposition: form-data; name="tag"'], 'c'),
+                part(['Content-Disposition: form-data; name="json"', 'Content-Type: application/json'], '{"count":2}'),
+              ]),
+            ).valueOrNull!
+            as Map<String, Object?>;
+    expect(decoded['tag'], ['a', 'b', 'c']);
+    expect(decoded['count'], 2);
+  });
+
+  test('a file without a type is application/octet-stream, and the filename keeps escaped quotes', () {
+    final decoded =
+        decode(
+              body([
+                part([r'Content-Disposition: form-data; name="file"; filename="a \"b\".txt"'], ''),
+              ]),
+            ).valueOrNull!
+            as Map<String, Object?>;
+    final file = decoded['file']! as DataFile;
+    expect((file.filename, file.declaredType), ('a "b".txt', 'application/octet-stream'));
+    expect(file.bytes, isEmpty);
+  });
+
+  test('a preamble, an epilogue and a part with CRLF in its content are allowed', () {
+    final bytes = Uint8List.fromList(
+      utf8.encode(
+        'preamble\r\n${part(['Content-Disposition: form-data; name="note"'], 'line 1\r\nline 2')}--$boundary--\r\nepilogue',
+      ),
+    );
+    expect((decode(bytes).valueOrNull! as Map)['note'], 'line 1\r\nline 2');
+  });
+
+  test('a body that is not correct is malformed', () {
+    final good = part(['Content-Disposition: form-data; name="a"'], 'x');
+    final cases = {
+      'no boundary parameter': decode(body([good]), boundaryValue: null),
+      'a boundary that is too long': decode(body([good]), boundaryValue: 'b' * 71),
+      'no delimiter': decode(Uint8List.fromList(utf8.encode('just text'))),
+      'no close delimiter': decode(body([good], end: '')),
+      'no Content-Disposition': decode(
+        body([
+          part(['Content-Type: text/plain'], 'x'),
+        ]),
+      ),
+      'no name': decode(
+        body([
+          part(['Content-Disposition: form-data; filename="a"'], 'x'),
+        ]),
+      ),
+      'an attachment': decode(
+        body([
+          part(['Content-Disposition: attachment; name="a"'], 'x'),
+        ]),
+      ),
+      'text that is not UTF-8': decode(
+        Uint8List.fromList([
+          ...utf8.encode('--$boundary\r\nContent-Disposition: form-data; name="a"\r\n\r\n'),
+          0xff,
+          ...utf8.encode('\r\n--$boundary--'),
+        ]),
+      ),
+    };
+    for (final MapEntry(key: name, value: decoded) in cases.entries) {
+      expect(codeOf(decoded), 'cadence.malformed', reason: name);
+    }
+    final json = decode(
+      body([
+        part(['Content-Disposition: form-data; name="json"', 'Content-Type: application/json'], '{'),
+      ]),
+    );
+    expect(json.issuesOrNull!.single.kind, isA<Malformed>().having((kind) => kind.format, 'format', 'json'));
+  });
+
+  test('the limits give 413 for the body, 400 for the parts and malformed for large headers', () {
+    final one = part(['Content-Disposition: form-data; name="a"'], 'x');
+    const small = MultipartCodec(maxBytes: 64, maxParts: 2, maxHeaderBytes: 60);
+    expect(codeOf(decode(body([one, one, one, one]), with_: small)), 'cadence.payload_too_large');
+    expect(codeOf(decode(body([one, one, one]), with_: const MultipartCodec(maxParts: 2))), 'cadence.too_large');
+    final long = part(['Content-Disposition: form-data; name="a"', 'X-Long: ${'y' * 80}'], 'x');
+    expect(codeOf(decode(body([long]), with_: const MultipartCodec(maxHeaderBytes: 60))), 'cadence.malformed');
+  });
+
+  test('the codec decodes only, and its text parts use Coercion.fromText', () {
+    expect((codec.canDecode, codec.canEncode, codec.textOnly), (true, false, true));
+    expect(codec.encode({}).issuesOrNull!.single.code, 'cadence.unexpected');
+    expect(codec.mediaType, MediaType.multipart);
+  });
+
+  test('in an app, the engine gives the boundary to the codec, and a text part can be a number', () async {
+    Checked<({int count, String name})> readBody(ObjectReader f) {
+      final count = f.required('count', const Integer(min: 1));
+      final name = f.required('name', const TextRule());
+      return f.build(() => (count: count(), name: name()));
+    }
+
+    final app = App.build<String, String>(
+      routes: [
+        Route.of(
+          Endpoint<String>(
+            name: 'CreateTag',
+            method: HttpMethod.post,
+            path: '/tags',
+            incoming: RequestContract<String>(
+              name: 'IncomingCreateTag',
+              body: BodyRule.required,
+              read: (r) {
+                final body = r.body(ObjectRule(readBody));
+                return r.build(() => '${body().name}:${body().count}');
+              },
+            ),
+            authentication: Authentication.none,
+            idempotency: const Idempotency.notApplicable(reason: 'test'),
+            consumes: const {'multipart/form-data'},
+            responses: const {},
+          ),
+          (deps) => FakeHandler(deps),
+        ),
+      ],
+      root: 'root',
+      codecs: CodecRegistry(const [JsonCodec(), MultipartCodec()], fallback: const JsonCodec()),
+    ).valueOrNull!;
+    RawRequest post(List<String> parts) => RawRequest(
+      method: HttpMethod.post,
+      uri: Uri.parse('/tags'),
+      headers: Headers.of({'content-type': 'multipart/form-data; boundary="$boundary"'}),
+      body: RequestBody.bytes(body(parts)),
+      meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+    );
+    final ok = await app.handle(
+      post([
+        part(['Content-Disposition: form-data; name="name"'], 'sale'),
+        part(['Content-Disposition: form-data; name="count"'], '3'),
+      ]),
+    );
+    expect(ok.response.status, 204);
+    final bad = await app.handle(
+      post([
+        part(['Content-Disposition: form-data; name="count"'], 'zero'),
+      ]),
+    );
+    expect(bad.response.status, 400);
+  });
+}

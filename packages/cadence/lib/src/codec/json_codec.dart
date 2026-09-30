@@ -48,7 +48,7 @@ final class JsonCodec implements Codec {
   bool get textOnly => false;
 
   @override
-  Checked<Object?> decode(Uint8List bytes, {String? charset}) {
+  Checked<Object?> decode(Uint8List bytes, {String? charset, Map<String, String> parameters = const {}}) {
     if (charset != null && !const {'utf-8', 'utf8'}.contains(charset.toLowerCase())) {
       return Fail(Issues.single(const Malformed('json')));
     }

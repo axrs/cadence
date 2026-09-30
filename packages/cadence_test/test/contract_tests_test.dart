@@ -48,7 +48,7 @@ final class LossyCodec implements Codec {
   @override
   Checked<EncodedBody> encode(Object? data) => _json.encode(data);
   @override
-  Checked<Object?> decode(Uint8List bytes, {String? charset}) => _json
+  Checked<Object?> decode(Uint8List bytes, {String? charset, Map<String, String> parameters = const {}}) => _json
       .decode(bytes, charset: charset)
       .map((data) => data is Map<String, Object?> ? {...data, 'title': 'changed'} : data);
 }

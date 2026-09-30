@@ -1,0 +1,208 @@
+/// The codec of `multipart/form-data` request bodies (RFC 7578).
+library;
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import '../http/encoded_body.dart';
+import '../http/media_type.dart';
+import 'codec.dart';
+
+/// Decodes a `multipart/form-data` body into Data. It does not encode.
+///
+/// The Data is a map from the name of each part to its value:
+///
+/// - A part without a filename is a text, under `Coercion.fromText`.
+/// - A part with a filename is a `DataFile`, with the filename and the declared type of the part.
+/// - If two parts have the same name, the value is a list.
+/// - A part with the name `json` and the type `application/json` is decoded, and its fields go in the map.
+///
+/// The codec applies these limits. The engine applies the limit of the endpoint before the codec.
+///
+/// | Limit | Issue |
+/// |---|---|
+/// | [maxBytes] for the whole body | `413` `PayloadTooLarge` |
+/// | [maxParts] | `400` `TooLarge` (items) |
+/// | [maxHeaderBytes] for the headers of one part | `400` `Malformed` |
+final class MultipartCodec implements Codec {
+  /// Makes the codec with its limits.
+  const MultipartCodec({this.maxBytes = 5 << 20, this.maxParts = 100, this.maxHeaderBytes = 8 << 10});
+
+  /// The largest body, in bytes. The default is 5 MiB.
+  final int maxBytes;
+
+  /// The largest number of parts.
+  final int maxParts;
+
+  /// The largest size of the headers of one part, in bytes.
+  final int maxHeaderBytes;
+
+  @override
+  MediaType get mediaType => MediaType.multipart;
+
+  @override
+  Set<MediaType> get accepts => _accepts;
+
+  static final _accepts = Set<MediaType>.unmodifiable({MediaType.multipart});
+
+  @override
+  MediaType get problemType => MediaType.problemJson;
+
+  @override
+  bool get canDecode => true;
+
+  @override
+  bool get canEncode => false;
+
+  @override
+  bool get textOnly => true;
+
+  static final _boundary = RegExp(r"^[0-9A-Za-z'()+_,\-./:=? ]{0,69}[0-9A-Za-z'()+_,\-./:=?]$");
+
+  @override
+  Checked<Object?> decode(Uint8List bytes, {String? charset, Map<String, String> parameters = const {}}) {
+    if (bytes.length > maxBytes) return Fail(Issues.single(PayloadTooLarge(maxBytes)));
+    final boundary = parameters['boundary'];
+    if (boundary == null || !_boundary.hasMatch(boundary)) return _malformed(0);
+    final delimiter = ascii.encode('--$boundary');
+    final next = ascii.encode('\r\n--$boundary');
+
+    var at = _indexOf(bytes, delimiter, 0);
+    if (at < 0) return _malformed(0);
+    at += delimiter.length;
+    final fields = <String, Object?>{};
+    final repeated = <String>{};
+    var parts = 0;
+    while (true) {
+      if (_startsWith(bytes, at, const [0x2d, 0x2d])) break;
+      while (at < bytes.length && (bytes[at] == 0x20 || bytes[at] == 0x09)) {
+        at++;
+      }
+      if (!_startsWith(bytes, at, _crlf)) return _malformed(at);
+      at += 2;
+      if (++parts > maxParts) {
+        return Fail(Issues.single(TooLarge(Bound(measure: Measure.items, limit: maxParts))));
+      }
+      final int headerEnd;
+      final int contentStart;
+      if (_startsWith(bytes, at, _crlf)) {
+        headerEnd = at;
+        contentStart = at + 2;
+      } else {
+        headerEnd = _indexOf(bytes, _blankLine, at);
+        if (headerEnd < 0) return _malformed(at);
+        contentStart = headerEnd + 4;
+      }
+      if (headerEnd - at > maxHeaderBytes) return _malformed(at);
+      final contentEnd = _indexOf(bytes, next, contentStart);
+      if (contentEnd < 0) return _malformed(contentStart);
+      final headers = _headers(latin1.decode(bytes.sublist(at, headerEnd)));
+      final disposition = _disposition(headers['content-disposition']);
+      if (disposition == null) return _malformed(at);
+      final content = Uint8List.sublistView(bytes, contentStart, contentEnd);
+      switch (_value(disposition, headers['content-type'], content)) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(:final value):
+          final (name, _) = disposition;
+          if (name == 'json' && value is Map<String, Object?>) {
+            value.forEach((key, item) => _add(fields, repeated, key, item));
+          } else {
+            _add(fields, repeated, name, value);
+          }
+      }
+      at = contentEnd + next.length;
+    }
+    return Pass(fields);
+  }
+
+  /// Gives the value of one part: a `DataFile`, a decoded JSON object, or a text.
+  static Checked<Object?> _value((String, String?) disposition, String? type, Uint8List content) {
+    final (name, filename) = disposition;
+    final declared = type == null ? null : MediaType.parse(type);
+    if (filename != null) {
+      return Pass(
+        DataFile.bytes(
+          Uint8List.fromList(content),
+          filename: filename,
+          declaredType: declared == null ? 'application/octet-stream' : '${declared.type}/${declared.subtype}',
+        ),
+      );
+    }
+    try {
+      final text = utf8.decode(content);
+      if (name == 'json' && declared != null && declared.type == 'application' && declared.subtype == 'json') {
+        return Pass(jsonDecode(text));
+      }
+      return Pass(text);
+    } on FormatException {
+      return Fail(Issues.single(Malformed(name == 'json' ? 'json' : 'multipart')));
+    }
+  }
+
+  /// Adds the [value] of [name]. The second value of a name makes a list. The [repeated] names have a list.
+  static void _add(Map<String, Object?> fields, Set<String> repeated, String name, Object? value) {
+    if (!fields.containsKey(name)) {
+      fields[name] = value;
+    } else if (repeated.add(name)) {
+      fields[name] = <Object?>[fields[name], value];
+    } else {
+      (fields[name]! as List<Object?>).add(value);
+    }
+  }
+
+  /// Reads the headers of a part. The names are in lower case.
+  static Map<String, String> _headers(String block) => {
+    for (final line in block.split('\r\n'))
+      if (line.indexOf(':') case final colon when colon > 0)
+        line.substring(0, colon).trim().toLowerCase(): line.substring(colon + 1).trim(),
+  };
+
+  /// Reads `form-data; name="…"; filename="…"`. Gives the name and the filename, or `null` if the header is not
+  /// correct.
+  static (String, String?)? _disposition(String? header) {
+    if (header == null) return null;
+    final match = _formData.firstMatch(header);
+    if (match == null) return null;
+    final parameters = <String, String>{};
+    for (final parameter in _parameter.allMatches(header.substring(match.end))) {
+      final quoted = parameter.group(2);
+      parameters[parameter.group(1)!.toLowerCase()] = quoted == null
+          ? parameter.group(3)!
+          : quoted.replaceAllMapped(_escape, (escaped) => escaped.group(1)!);
+    }
+    final name = parameters['name'];
+    if (name == null || name.isEmpty) return null;
+    return (name, parameters['filename']);
+  }
+
+  static final _formData = RegExp(r'^\s*form-data\s*', caseSensitive: false);
+  static final _parameter = RegExp(r';\s*([A-Za-z0-9!#$%&*+.^_`|~-]+)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;\s]*))');
+  static final _escape = RegExp(r'\\(.)');
+  static const _crlf = [0x0d, 0x0a];
+  static const _blankLine = [0x0d, 0x0a, 0x0d, 0x0a];
+
+  static Fail<Object?> _malformed(int offset) => Fail(Issues.single(Malformed('multipart', offset)));
+
+  static bool _startsWith(Uint8List bytes, int at, List<int> prefix) {
+    if (at + prefix.length > bytes.length) return false;
+    for (var i = 0; i < prefix.length; i++) {
+      if (bytes[at + i] != prefix[i]) return false;
+    }
+    return true;
+  }
+
+  static int _indexOf(Uint8List bytes, List<int> pattern, int from) {
+    final first = pattern.first;
+    for (var i = from; i <= bytes.length - pattern.length; i++) {
+      if (bytes[i] == first && _startsWith(bytes, i, pattern)) return i;
+    }
+    return -1;
+  }
+
+  @override
+  Checked<EncodedBody> encode(Object? data) =>
+      Fail(Issues.single(Unexpected(UnsupportedError('MultipartCodec decodes only. It cannot encode a response.'))));
+}
