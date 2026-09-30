@@ -189,4 +189,91 @@ void main() {
       await expectJwtHardening(appWith(preset), issuer, request: MkRequest.get('/me'));
     });
   });
+
+  group('Firebase', () {
+    Firebase<String> firebase() => Firebase<String>(
+      projectId: 'shop-prod',
+      fetch: keysAt('${Firebase.keys}', rsa),
+      clock: MkClock(sampleTime),
+    );
+
+    test('the sample ID token gives the uid and the time of the sign-in', () async {
+      final identity =
+          (await firebase().authenticate(request(rsa.token(fixture('firebase_id'))), 'd') as Authenticated).identity;
+      expect((identity.subject, identity.issuer), ('Vq3Example0uid', 'https://securetoken.google.com/shop-prod'));
+      expect(identity.authenticatedAt, DateTime.utc(2026, 12, 8, 12));
+    });
+
+    test('an auth_time in the future and a token of an other project are refused', () async {
+      final future = rsa.token({...fixture('firebase_id'), 'auth_time': 1796731200 + 7200});
+      expect(reasonOf(await firebase().authenticate(request(future), 'd')), 'not_yet_valid');
+      final other = rsa.token({...fixture('firebase_id'), 'aud': 'shop-dev'});
+      expect(reasonOf(await firebase().authenticate(request(other), 'd')), 'audience');
+    });
+
+    test('the preset refuses the classic attacks', () async {
+      final issuer = MkIssuer(
+        audience: 'shop-prod',
+        issuer: 'https://securetoken.google.com/shop-prod',
+        algorithm: JwsAlgorithm.rs256,
+      );
+      // The keys of Firebase are not below the issuer, so the fetch gives the keys of the issuer at that location.
+      final preset = Firebase<String>(
+        projectId: 'shop-prod',
+        fetch: (uri) => issuer.fetch(uri == Firebase.keys ? issuer.jwksUri : uri),
+      );
+      await expectJwtHardening(appWith(preset), issuer, request: MkRequest.get('/me'));
+    });
+  });
+
+  group('EntraId', () {
+    const tenant = '9188040d-6c67-4c5b-b112-36a304b66dad';
+    const keys = 'https://login.microsoftonline.com/$tenant/discovery/v2.0/keys';
+
+    EntraId<String> entra({bool rolesAsScopes = false}) => EntraId<String>(
+      tenantId: tenant,
+      audience: 'api://shop',
+      otherAudiences: {'6e74172b-be56-4843-9ff4-e66a39bb12e3'},
+      rolesAsScopes: rolesAsScopes,
+      fetch: keysAt(keys, rsa),
+      clock: MkClock(sampleTime),
+    );
+
+    test('the sample user token gives the delegated scopes, and the roles if you ask', () async {
+      final token = rsa.token(fixture('entra_user'));
+      final identity = (await entra().authenticate(request(token), 'd') as Authenticated).identity;
+      expect((identity.kind, identity.claims['oid']), (CredentialKind.user, '690222be-ff1a-4d56-abd1-7e4f7d38e474'));
+      expect(identity.scopes, {'orders.read', 'refunds.write'});
+      final roles = (await entra(rolesAsScopes: true).authenticate(request(token), 'd') as Authenticated).identity;
+      expect(roles.scopes, {'orders.read', 'refunds.write', 'Catalog.Admin'});
+    });
+
+    test('the sample app token is a machine, with its audience in otherAudiences', () async {
+      final outcome = await entra(rolesAsScopes: true).authenticate(request(rsa.token(fixture('entra_app'))), 'd');
+      final identity = (outcome as Authenticated).identity;
+      expect(identity.kind, CredentialKind.machine);
+      expect(identity.scopes, {'Orders.Read.All'});
+    });
+
+    test('a token of an other tenant or a v1 issuer is refused', () async {
+      final other = rsa.token({...fixture('entra_user'), 'iss': 'https://login.microsoftonline.com/other/v2.0'});
+      expect(reasonOf(await entra().authenticate(request(other), 'd')), 'issuer');
+      final v1 = rsa.token({...fixture('entra_user'), 'iss': 'https://sts.windows.net/$tenant/'});
+      expect(reasonOf(await entra().authenticate(request(v1), 'd')), 'issuer');
+    });
+
+    test('the preset refuses the classic attacks', () async {
+      final issuer = MkIssuer(
+        audience: 'api://shop',
+        issuer: 'https://login.microsoftonline.com/$tenant/v2.0',
+        algorithm: JwsAlgorithm.rs256,
+      );
+      final preset = EntraId<String>(
+        tenantId: tenant,
+        audience: 'api://shop',
+        fetch: (uri) => issuer.fetch('$uri' == keys ? issuer.jwksUri : uri),
+      );
+      await expectJwtHardening(appWith(preset), issuer, request: MkRequest.get('/me'));
+    });
+  });
 }

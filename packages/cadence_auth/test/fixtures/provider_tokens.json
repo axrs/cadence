@@ -1,7 +1,10 @@
 {
   "cognito_access": {
     "sub": "aaaaaaaa-bbbb-cccc-dddd-example",
-    "cognito:groups": ["admin", "staff"],
+    "cognito:groups": [
+      "admin",
+      "staff"
+    ],
     "iss": "https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_example",
     "version": 2,
     "client_id": "1example23456789",
@@ -17,7 +20,9 @@
   },
   "cognito_id": {
     "sub": "aaaaaaaa-bbbb-cccc-dddd-example",
-    "cognito:groups": ["admin"],
+    "cognito:groups": [
+      "admin"
+    ],
     "email_verified": true,
     "iss": "https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_example",
     "cognito:username": "ada",
@@ -34,12 +39,18 @@
   "auth0_access": {
     "iss": "https://shop.au.auth0.com/",
     "sub": "auth0|5f7c8ec7c33c6c004bbafe82",
-    "aud": ["https://api.shop.example", "https://shop.au.auth0.com/userinfo"],
+    "aud": [
+      "https://api.shop.example",
+      "https://shop.au.auth0.com/userinfo"
+    ],
     "iat": 1796731200,
     "exp": 1796817600,
     "scope": "openid profile email",
     "azp": "AbCdEfGhIjKlMnOpQrStUvWxYz012345",
-    "permissions": ["refunds:write", "orders:read"]
+    "permissions": [
+      "refunds:write",
+      "orders:read"
+    ]
   },
   "auth0_machine": {
     "iss": "https://shop.au.auth0.com/",
@@ -50,6 +61,66 @@
     "scope": "orders:read",
     "gty": "client-credentials",
     "azp": "AbCdEfGhIjKlMnOpQrStUvWxYz012345",
-    "permissions": ["orders:read"]
+    "permissions": [
+      "orders:read"
+    ]
+  },
+  "firebase_id": {
+    "iss": "https://securetoken.google.com/shop-prod",
+    "aud": "shop-prod",
+    "auth_time": 1796731200,
+    "user_id": "Vq3Example0uid",
+    "sub": "Vq3Example0uid",
+    "iat": 1796731200,
+    "exp": 1796734800,
+    "email": "ada@example.com",
+    "email_verified": true,
+    "firebase": {
+      "identities": {
+        "email": [
+          "ada@example.com"
+        ]
+      },
+      "sign_in_provider": "password"
+    }
+  },
+  "entra_user": {
+    "aud": "api://shop",
+    "iss": "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0",
+    "iat": 1796731200,
+    "nbf": 1796731200,
+    "exp": 1796734800,
+    "aio": "example",
+    "azp": "6e74172b-be56-4843-9ff4-e66a39bb12e3",
+    "azpacr": "0",
+    "name": "Ada Lovelace",
+    "oid": "690222be-ff1a-4d56-abd1-7e4f7d38e474",
+    "preferred_username": "ada@contoso.example",
+    "rh": "example",
+    "scp": "orders.read refunds.write",
+    "roles": [
+      "Catalog.Admin"
+    ],
+    "sub": "l3_roISQU222bULS9yi2k0XpqpOiMz5H3ZACo1GeXA",
+    "tid": "9188040d-6c67-4c5b-b112-36a304b66dad",
+    "uti": "example",
+    "ver": "2.0"
+  },
+  "entra_app": {
+    "aud": "6e74172b-be56-4843-9ff4-e66a39bb12e3",
+    "iss": "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0",
+    "iat": 1796731200,
+    "nbf": 1796731200,
+    "exp": 1796734800,
+    "azp": "0f2a7b1c-0000-4000-8000-000000000001",
+    "azpacr": "1",
+    "idtyp": "app",
+    "oid": "2d1e0c0b-0000-4000-8000-000000000002",
+    "roles": [
+      "Orders.Read.All"
+    ],
+    "sub": "2d1e0c0b-0000-4000-8000-000000000002",
+    "tid": "9188040d-6c67-4c5b-b112-36a304b66dad",
+    "ver": "2.0"
   }
 }

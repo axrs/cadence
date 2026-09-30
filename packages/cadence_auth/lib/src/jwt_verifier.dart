@@ -35,7 +35,7 @@ enum JwtFailure {
   /// The `exp` claim is in the past, or the token has no `exp` claim.
   expired('expired'),
 
-  /// The `nbf` claim or the `iat` claim is in the future.
+  /// The `nbf`, `iat` or `auth_time` claim is in the future.
   notYetValid('not_yet_valid'),
 
   /// The token is not of the type that the rules need.
@@ -259,7 +259,8 @@ final class JwtVerifier {
     if (expiresAt == null || !expiresAt.isAfter(now.subtract(rules.clockSkew))) return JwtFailure.expired;
     final notBefore = _time(claims['nbf']);
     final issuedAt = _time(claims['iat']);
-    if ((notBefore != null && notBefore.isAfter(latest)) || (issuedAt != null && issuedAt.isAfter(latest))) {
+    final authenticatedAt = _time(claims['auth_time']);
+    if ([notBefore, issuedAt, authenticatedAt].any((time) => time != null && time.isAfter(latest))) {
       return JwtFailure.notYetValid;
     }
     if (rules.type case final type? when !type._matches(header, claims)) return JwtFailure.tokenType;

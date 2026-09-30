@@ -117,3 +117,93 @@ final class Auth0<D> extends BearerJwtAuthenticator<D> {
   static CredentialKind machineIfClientCredentials(Jwt jwt) =>
       jwt.claims['gty'] == 'client-credentials' ? CredentialKind.machine : CredentialKind.user;
 }
+
+/// Authenticates the ID tokens of Firebase Authentication.
+///
+/// | Check or `Identity` | From |
+/// |---|---|
+/// | issuer | `https://securetoken.google.com/<projectId>` |
+/// | keys | the JWK set of `securetoken@system.gserviceaccount.com` at Google |
+/// | algorithm | `RS256` |
+/// | audience | `aud` must be the `projectId` |
+/// | times | `exp`, `iat` and `auth_time` (not in the future) |
+/// | `subject` | `sub`, the uid of the user |
+/// | `scopes` | none by default; give a `scopesClaim` for a custom claim |
+/// | `authenticatedAt` | `auth_time` |
+final class Firebase<D> extends BearerJwtAuthenticator<D> {
+  /// Makes the preset. The [fetch] function gets the keys. The default uses HTTPS.
+  Firebase({
+    required String projectId,
+    super.scopesClaim = 'scope',
+    super.resolveUser,
+    super.tenantClaim,
+    super.kindOf,
+    super.realm,
+    JwksFetch? fetch,
+    JwksPolicy jwksPolicy = const JwksPolicy(),
+    super.clock,
+  }) : super(
+         rules: JwtRules(
+           issuer: 'https://securetoken.google.com/$projectId',
+           audience: projectId,
+           algorithms: const {JwsAlgorithm.rs256},
+         ),
+         jwks: JwksCache(keys, fetch: fetch ?? httpJwksFetch(), policy: jwksPolicy, clock: clock),
+       );
+
+  /// The location of the keys of Firebase ID tokens.
+  static final keys = Uri.parse(
+    'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com',
+  );
+}
+
+/// Authenticates the v2 access tokens of one Microsoft Entra ID tenant.
+///
+/// | Check or `Identity` | From |
+/// |---|---|
+/// | issuer | `https://login.microsoftonline.com/<tenantId>/v2.0` |
+/// | keys | `https://login.microsoftonline.com/<tenantId>/discovery/v2.0/keys` |
+/// | algorithm | `RS256` |
+/// | audience | `aud` must be the `audience` (the application ID URI or the client id) or one of `otherAudiences` |
+/// | `subject` | `sub`. The claim `oid` is in `Identity.claims` |
+/// | `scopes` | `scp` (delegated scopes), and `roles` (app roles) if `rolesAsScopes` is `true` |
+/// | kind | `CredentialKind.machine` if `idtyp` is `app`, else `CredentialKind.user` |
+///
+/// Multi-tenant applications (`common` and `organizations`) are not supported: the issuer is different for each
+/// tenant.
+final class EntraId<D> extends BearerJwtAuthenticator<D> {
+  /// Makes the preset. The [fetch] function gets the keys. The default uses HTTPS.
+  EntraId({
+    required String tenantId,
+    required String audience,
+    Set<String> otherAudiences = const {},
+    bool rolesAsScopes = false,
+    super.resolveUser,
+    super.tenantClaim,
+    CredentialKindOf? kindOf,
+    super.realm,
+    JwksFetch? fetch,
+    JwksPolicy jwksPolicy = const JwksPolicy(),
+    super.clock,
+  }) : super(
+         rules: JwtRules(
+           issuer: 'https://login.microsoftonline.com/$tenantId/v2.0',
+           audience: audience,
+           otherAudiences: otherAudiences,
+           algorithms: const {JwsAlgorithm.rs256},
+         ),
+         jwks: JwksCache(
+           Uri.parse('https://login.microsoftonline.com/$tenantId/discovery/v2.0/keys'),
+           fetch: fetch ?? httpJwksFetch(),
+           policy: jwksPolicy,
+           clock: clock,
+         ),
+         scopesClaim: 'scp',
+         groupsClaim: rolesAsScopes ? 'roles' : null,
+         kindOf: kindOf ?? machineIfApp,
+       );
+
+  /// Gives `CredentialKind.machine` for an app-only token (`idtyp: app`), and `CredentialKind.user` for the others.
+  static CredentialKind machineIfApp(Jwt jwt) =>
+      jwt.claims['idtyp'] == 'app' ? CredentialKind.machine : CredentialKind.user;
+}
