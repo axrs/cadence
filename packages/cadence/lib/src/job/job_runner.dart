@@ -72,6 +72,8 @@ final class JobRunner<R, D> {
   ///
   /// - [maxEffects]: the maximum number of effects that one attempt can record. An attempt with more effects fails
   ///   with `TooLarge` (items) at `/effects`, so one attempt does not write a very large transaction.
+  /// - [store]: gives the job store from the dependencies of a work. [runOnce] and [run] need it.
+  /// - [lease]: how long a claim holds a job. Make it longer than the longest timeout of the jobs.
   JobRunner({
     required this.root,
     required this.jobs,
@@ -79,22 +81,35 @@ final class JobRunner<R, D> {
     this.work,
     this.outbox,
     this.unbound,
+    this.store,
     this.clock = const Clock.system(),
     this.maxEffects = defaultMaxEffects,
+    this.lease = const Duration(minutes: 5),
   });
 
-  /// Makes a runner with the root, the work, the outbox, the effects and the jobs of [app].
-  static JobRunner<R, D> of<R, D>(App<R, D> app, {Clock clock = const Clock.system(), int maxEffects = 1000}) =>
-      JobRunner<R, D>(
-        root: app.root,
-        jobs: app.jobs,
-        effects: app.effects,
-        work: app.work,
-        outbox: app.outbox,
-        unbound: app.unbound,
-        clock: clock,
-        maxEffects: maxEffects,
-      );
+  /// Makes a runner with the root, the work, the outbox, the effects, the jobs and the job store of [app].
+  ///
+  /// The default lease is the longest timeout of the jobs, and one minute more.
+  static JobRunner<R, D> of<R, D>(
+    App<R, D> app, {
+    Clock clock = const Clock.system(),
+    int maxEffects = defaultMaxEffects,
+    Duration? lease,
+  }) => JobRunner<R, D>(
+    root: app.root,
+    jobs: app.jobs,
+    effects: app.effects,
+    work: app.work,
+    outbox: app.outbox,
+    unbound: app.unbound,
+    store: app.jobStore,
+    clock: clock,
+    maxEffects: maxEffects,
+    lease:
+        lease ??
+        app.jobs.jobs.fold<Duration>(Duration.zero, (longest, job) => job.timeout > longest ? job.timeout : longest) +
+            const Duration(minutes: 1),
+  );
 
   /// The default maximum number of effects of one attempt.
   static const defaultMaxEffects = 1000;
@@ -123,8 +138,150 @@ final class JobRunner<R, D> {
   /// The maximum number of effects of one attempt.
   final int maxEffects;
 
-  /// Runs the attempt [attempt] of [job]. This method does not throw.
-  Future<JobAttempt> attempt(QueuedJob job, {int attempt = 1}) async {
+  /// Gives the job store from the dependencies of a work, or `null`.
+  final JobStore Function(D dependencies)? store;
+
+  /// How long a claim holds a job.
+  final Duration lease;
+
+  /// Claims a maximum of [limit] due jobs of [queue], and runs one attempt of each, one after the other.
+  ///
+  /// If the runner has no [store], or the claim fails, gives `Fail`. Else gives the result of each job. This method
+  /// does not throw.
+  Future<Checked<JobReport>> runOnce({JobQueue queue = JobQueue.standard, int limit = 10}) async {
+    final List<ClaimedJob> claimed;
+    switch (await _inWork(
+      'job_worker',
+      (store) => store.claim(queue: queue.name, limit: limit, lease: lease),
+    )) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(:final value):
+        claimed = value;
+    }
+    return Pass(JobReport([for (final job in claimed) await run(job)]));
+  }
+
+  /// Runs one attempt of the [claimed] job, and records the result in the job store.
+  ///
+  /// - A passed attempt records `done`, `cancelled` or a requeue in the work of the attempt.
+  /// - After a failed attempt, the runner records a retry after the backoff or a dead letter in a new work.
+  ///
+  /// See [decide] for the rules. This method does not throw.
+  Future<JobResult> run(ClaimedJob claimed) async {
+    final job = claimed.job;
+    final make = store;
+    if (make == null) {
+      final issues = Issues.single(const Required(), at: IssuePath.root / 'store');
+      final attempt = JobAttempt(job: job, attempt: claimed.attempt, issues: issues);
+      return JobResult(attempt, JobDecision(JobNext.dead, issues: issues), recorded: Fail(issues));
+    }
+    final attempt = await _attempt(job, claimed.attempt, (dependencies, outcome) {
+      final decision = decide(JobAttempt(job: job, attempt: claimed.attempt, outcome: outcome));
+      return _record(make(dependencies), job.jobId, decision);
+    });
+    final decision = decide(attempt);
+    if (attempt.passed) return JobResult(attempt, decision, recorded: Checked.ok);
+    final recorded = await _inWork(job.jobId, (store) => _record(store, job.jobId, decision));
+    return JobResult(attempt, decision, recorded: recorded);
+  }
+
+  /// Decides what the store does after the [attempt].
+  ///
+  /// | Attempt | Next |
+  /// |---|---|
+  /// | `done` | [JobNext.done] |
+  /// | `cancelled` | [JobNext.cancelled] |
+  /// | `retryLater(after)` | [JobNext.requeued] after `after`. It does not use an attempt |
+  /// | `Fail` with only retryable issues, and attempts remain | [JobNext.retried] after the backoff of the job |
+  /// | Other `Fail` | [JobNext.dead] |
+  ///
+  /// The retryable kinds are `UpstreamFailed`, `UpstreamTimedOut`, `DeadlineExceeded` (also a timeout),
+  /// `Unavailable`, `Conflict` with the reason `concurrent_update`, and `Unexpected` (a throw).
+  JobDecision decide(JobAttempt attempt) {
+    final now = clock.now();
+    switch (attempt.outcome) {
+      case JobDone(:final note):
+        return JobDecision(JobNext.done, note: note);
+      case JobCancelled(:final reason):
+        return JobDecision(JobNext.cancelled, note: reason);
+      case JobRetryLater(:final after, :final reason):
+        return JobDecision(JobNext.requeued, at: now.add(after), note: reason);
+      case null:
+    }
+    final issues = attempt.issues!;
+    final policy = jobs.named(attempt.job.name)?.retry;
+    if (policy != null && attempt.attempt < policy.attempts && isRetryable(issues)) {
+      return JobDecision(JobNext.retried, at: now.add(policy.backoff.delay(attempt.attempt)), issues: issues);
+    }
+    return JobDecision(JobNext.dead, issues: issues);
+  }
+
+  /// Whether a later attempt can pass after the [issues]: each issue is of a retryable kind.
+  static bool isRetryable(Issues issues) => issues.every(
+    (issue) => switch (issue.kind) {
+      UpstreamFailed() || UpstreamTimedOut() || DeadlineExceeded() || Unavailable() || Unexpected() => true,
+      Conflict(reason: 'concurrent_update') => true,
+      _ => false,
+    },
+  );
+
+  static Future<Checked<void>> _record(JobStore store, String jobId, JobDecision decision) => switch (decision.next) {
+    JobNext.done => store.finish(jobId, state: JobState.done, note: decision.note),
+    JobNext.cancelled => store.finish(jobId, state: JobState.cancelled, note: decision.note),
+    JobNext.requeued => store.requeue(jobId, at: decision.at!, countsAttempt: false),
+    JobNext.retried => store.requeue(jobId, at: decision.at!, issues: decision.issues),
+    JobNext.dead => store.dead(jobId, issues: decision.issues!),
+  };
+
+  /// Runs [body] with the job store, in a new work if the app has one. Commits after `Pass`, and rolls back after
+  /// `Fail`. This method does not throw.
+  Future<Checked<T>> _inWork<T>(String id, Future<Checked<T>> Function(JobStore store) body) async {
+    final make = store;
+    if (make == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'store'));
+    try {
+      final unit = work;
+      if (unit == null) {
+        final dependencies = unbound;
+        if (dependencies == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'unbound'));
+        return await body(make(dependencies(root)));
+      }
+      final Work<D> begun;
+      switch (await unit.begin(root, requestId: id)) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(:final value):
+          begun = value;
+      }
+      Checked<T> result;
+      try {
+        result = await Work.runIn(begun, () => body(make(begun.dependencies)));
+      } on Object catch (error, stackTrace) {
+        result = Fail(Issues.single(Unexpected(error, stackTrace)));
+      }
+      if (result is Fail<T>) {
+        await begun.rollback();
+        return result;
+      }
+      return switch (await begun.commit()) {
+        Fail(:final issues) => Fail(issues),
+        Pass() => result,
+      };
+    } on Object catch (error, stackTrace) {
+      return Fail(Issues.single(Unexpected(error, stackTrace)));
+    }
+  }
+
+  /// Runs the attempt [attempt] of [job], and records nothing in the job store. This method does not throw.
+  Future<JobAttempt> attempt(QueuedJob job, {int attempt = 1}) => _attempt(job, attempt, null);
+
+  /// Runs one attempt. If [record] is not `null`, the runner calls it after a passed handler, in the work of the
+  /// attempt and before the commit.
+  Future<JobAttempt> _attempt(
+    QueuedJob job,
+    int attempt,
+    Future<Checked<void>> Function(D dependencies, JobOutcome outcome)? record,
+  ) async {
     final notes = <String, Object?>{};
     JobAttempt failed(Issues issues, [List<RecordedEffect> effects = const []]) =>
         JobAttempt(job: job, attempt: attempt, issues: issues, effects: effects, notes: notes);
@@ -243,6 +400,13 @@ final class JobRunner<R, D> {
           return failed(issues, records);
         }
       }
+      if (record != null) {
+        final work = begun;
+        final recorded = work == null
+            ? await record(dependencies, outcome)
+            : await Work.runIn(work, () => record(dependencies, outcome));
+        if (recorded case Fail(:final issues)) return failed(issues, records);
+      }
       if (begun != null) {
         committed = true;
         if (await begun.commit() case Fail(:final issues)) return failed(issues, records);
@@ -328,4 +492,84 @@ final class JobRunner<R, D> {
 
   @override
   String toString() => 'JobRunner(${jobs.jobs.length} jobs)';
+}
+
+/// What the store does with a job after an attempt.
+enum JobNext {
+  /// The job is complete.
+  done,
+
+  /// The handler stopped the job.
+  cancelled,
+
+  /// The handler asked to run again later. The attempt does not count.
+  requeued,
+
+  /// The attempt failed, and the job runs again after the backoff.
+  retried,
+
+  /// The job failed, and does not run again. It is a dead letter.
+  dead,
+}
+
+/// The decision after an attempt: what the store does, when the job runs again, and why.
+final class JobDecision {
+  /// Makes the decision.
+  const JobDecision(this.next, {this.at, this.issues, this.note});
+
+  /// What the store does.
+  final JobNext next;
+
+  /// When the job is due again, for [JobNext.requeued] and [JobNext.retried]. Else `null`.
+  final DateTime? at;
+
+  /// The issues of a failed attempt, or `null`.
+  final Issues? issues;
+
+  /// The note of `done`, or the reason of `cancelled` or `retryLater`, or `null`.
+  final String? note;
+
+  @override
+  String toString() => 'JobDecision(${next.name}${at == null ? '' : ' at $at'})';
+}
+
+/// The result of one claimed job: the attempt, the decision, and the result of the record in the store.
+final class JobResult {
+  /// Makes the result.
+  const JobResult(this.attempt, this.decision, {required this.recorded});
+
+  /// The attempt.
+  final JobAttempt attempt;
+
+  /// The decision after the attempt.
+  final JobDecision decision;
+
+  /// The result of the record of the decision in the job store.
+  ///
+  /// If it is a `Fail`, the store did not change. The job runs again after the lease of its claim.
+  final Checked<void> recorded;
+
+  @override
+  String toString() => 'JobResult(${attempt.job.name}, ${decision.next.name})';
+}
+
+/// The results of one [JobRunner.runOnce].
+final class JobReport {
+  /// Makes the report.
+  JobReport(List<JobResult> results) : results = List.unmodifiable(results);
+
+  /// The result of each claimed job, in the sequence of the claim.
+  final List<JobResult> results;
+
+  /// The number of claimed jobs.
+  int get claimed => results.length;
+
+  /// The results with the decision [next].
+  List<JobResult> withNext(JobNext next) => [
+    for (final result in results)
+      if (result.decision.next == next) result,
+  ];
+
+  @override
+  String toString() => 'JobReport(${results.length} jobs)';
 }

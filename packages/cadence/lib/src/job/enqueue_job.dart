@@ -116,6 +116,7 @@ EffectRoute<D> enqueueJobRoute<D>(JobRegistry<D> jobs, JobStore Function(D depen
         input: effect.input.valueOrNull,
         enqueuedAt: ctx.recordedAt,
         dueAt: ctx.recordedAt.add(effect.delay),
+        queue: jobs.named(effect.job)?.queue.name ?? JobQueue.standard.name,
         dedupeKey: effect.dedupeKey,
         requestId: ctx.requestId,
         traceId: ctx.traceId,

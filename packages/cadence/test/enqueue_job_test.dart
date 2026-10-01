@@ -3,25 +3,11 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
+import 'support/memory_job_store.dart';
+
 Object? _same(String value) => value;
 
 const fileKey = Contract<String>(name: 'IncomingFileKey', schema: TextRule(minLength: 1), toData: _same);
-
-/// A job store in memory. It applies the rules of `JobStore.enqueue`.
-final class MemoryJobStore implements JobStore {
-  final List<QueuedJob> queued = [];
-
-  @override
-  Future<Checked<void>> enqueue(QueuedJob job) async {
-    final duplicate = queued.any(
-      (other) =>
-          other.jobId == job.jobId ||
-          (job.dedupeKey != null && other.name == job.name && other.dedupeKey == job.dedupeKey),
-    );
-    if (!duplicate) queued.add(job);
-    return Checked.ok;
-  }
-}
 
 /// The dependencies of the test app: the job store.
 typedef Deps = MemoryJobStore;

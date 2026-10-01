@@ -12,6 +12,7 @@ final class QueuedJob {
     required this.input,
     required this.enqueuedAt,
     required this.dueAt,
+    this.queue = 'standard',
     this.dedupeKey,
     this.requestId,
     this.traceId,
@@ -32,6 +33,9 @@ final class QueuedJob {
   /// The time from which a worker can run the job.
   final DateTime dueAt;
 
+  /// The name of the queue of the job.
+  final String queue;
+
   /// The key that stops a second job with the same name and key, or `null`.
   final String? dedupeKey;
 
@@ -49,21 +53,63 @@ final class QueuedJob {
       Data.equals(other.input, input) &&
       other.enqueuedAt == enqueuedAt &&
       other.dueAt == dueAt &&
+      other.queue == queue &&
       other.dedupeKey == dedupeKey &&
       other.requestId == requestId &&
       other.traceId == traceId;
 
   @override
-  int get hashCode => Object.hash(jobId, name, Data.hash(input), enqueuedAt, dueAt, dedupeKey, requestId, traceId);
+  int get hashCode =>
+      Object.hash(jobId, name, Data.hash(input), enqueuedAt, dueAt, queue, dedupeKey, requestId, traceId);
 
   @override
   String toString() => 'QueuedJob($name, $jobId)';
 }
 
+/// The state of a job in the store.
+enum JobState {
+  /// The job waits in the queue until its due time.
+  queued,
+
+  /// A worker claimed the job, and runs an attempt.
+  claimed,
+
+  /// The job is complete.
+  done,
+
+  /// The handler stopped the job. It does not run again, and it is not a dead letter.
+  cancelled,
+
+  /// The job failed, and it does not run again until an operator retries it.
+  dead,
+}
+
+/// A job that a worker claimed, with the number of the attempt.
+final class ClaimedJob {
+  /// Makes the claimed job.
+  const ClaimedJob(this.job, {required this.attempt, this.issues});
+
+  /// The queued job.
+  final QueuedJob job;
+
+  /// The number of this attempt. The first claim is 1. A requeue that does not count an attempt keeps the number.
+  final int attempt;
+
+  /// The issues of the last failed attempt, or `null`.
+  final Issues? issues;
+
+  @override
+  String toString() => 'ClaimedJob(${job.name}, ${job.jobId}, attempt $attempt)';
+}
+
 /// The queue of the jobs of an app.
 ///
 /// The app implements this interface for its database or its queue service. The outbox relay calls [enqueue] for
-/// each `EnqueueJob` effect, after the request committed. The methods do not throw. A failure is a `Fail`.
+/// each `EnqueueJob` effect, after the request committed. A worker calls [claim], runs each job, and records the
+/// result with [finish], [requeue] or [dead]. The methods do not throw. A failure is a `Fail`.
+///
+/// The `JobRunner` calls [finish], and [requeue] without issues, in the unit of work of the attempt. Thus the result
+/// commits with the data of the job.
 abstract interface class JobStore {
   /// Adds [job] to the queue.
   ///
@@ -73,4 +119,29 @@ abstract interface class JobStore {
   /// - If the job has a `dedupeKey`, and a job with the same name and key waits in the queue, give `Pass` and do
   ///   not add the job.
   Future<Checked<void>> enqueue(QueuedJob job);
+
+  /// Claims a maximum of [limit] jobs of the [queue] that are due now, in the sequence of their due time.
+  ///
+  /// A job can be claimed if it is queued and due, or if the lease of its last claim ended. The claim holds each job
+  /// for [lease], and adds one to its attempts. If the worker stops, another worker can claim the job after the
+  /// lease.
+  Future<Checked<List<ClaimedJob>>> claim({required String queue, required int limit, required Duration lease});
+
+  /// Records that the job [jobId] is `JobState.done` or `JobState.cancelled`, with an optional [note].
+  ///
+  /// If the store has no job [jobId], gives `Fail` with `NotFound`.
+  Future<Checked<void>> finish(String jobId, {required JobState state, String? note});
+
+  /// Puts the job [jobId] in the queue again, due [at].
+  ///
+  /// If [countsAttempt] is `false`, the next claim keeps the number of this attempt: the handler asked for more
+  /// time, and the attempt did not fail. The [issues] are the issues of a failed attempt, or `null`. If the store
+  /// has no job [jobId], gives `Fail` with `NotFound`.
+  Future<Checked<void>> requeue(String jobId, {required DateTime at, Issues? issues, bool countsAttempt = true});
+
+  /// Records that the job [jobId] failed with [issues], and must not run again.
+  ///
+  /// The job stays in the store with its input and its issues, so an operator can examine it and retry it. If the
+  /// store has no job [jobId], gives `Fail` with `NotFound`.
+  Future<Checked<void>> dead(String jobId, {required Issues issues});
 }

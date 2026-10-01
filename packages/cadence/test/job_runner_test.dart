@@ -3,6 +3,8 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
+import 'support/memory_job_store.dart';
+
 Object? _same(String value) => value;
 
 const command = Contract<String>(name: 'IncomingCommand', schema: TextRule(minLength: 1), toData: _same);
@@ -107,14 +109,6 @@ final _effects = EffectRegistry<String>([
   ),
 ]);
 
-/// A job store that keeps nothing.
-final class NoJobStore implements JobStore {
-  const NoJobStore();
-
-  @override
-  Future<Checked<void>> enqueue(QueuedJob job) async => Checked.ok;
-}
-
 void main() {
   late FakeUnitOfWork<String> work;
   late FakeOutboxStore outbox;
@@ -131,7 +125,7 @@ void main() {
       outbox: (_) => outbox,
       effects: _effects,
       jobs: JobRegistry([reindex, direct]),
-      jobStore: (_) => const NoJobStore(),
+      jobStore: (_) => MemoryJobStore(),
     ).valueOrNull!;
     runner = JobRunner.of(app, clock: MkClock(DateTime.utc(2026, 12, 8, 10)), maxEffects: 2);
   });

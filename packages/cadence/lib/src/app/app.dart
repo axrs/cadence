@@ -70,6 +70,7 @@ final class App<R, D> {
     this._unbound,
     this.effects,
     this.jobs,
+    this._jobStore,
     this._effectDependencies,
     this._table,
     this.authenticator,
@@ -344,6 +345,7 @@ final class App<R, D> {
         dependencies,
         allEffects,
         jobs,
+        jobStore,
         effectDependencies,
         table!,
         appAuthenticator,
@@ -553,6 +555,11 @@ final class App<R, D> {
 
   /// The background jobs and the options of their queues.
   final JobRegistry<D> jobs;
+
+  final JobStore Function(D dependencies)? _jobStore;
+
+  /// Gives the job store from the dependencies of a work, or `null` if the app has no job store.
+  JobStore Function(D dependencies)? get jobStore => _jobStore;
 
   final D Function(R root)? _unbound;
   final D Function(R root)? _effectDependencies;

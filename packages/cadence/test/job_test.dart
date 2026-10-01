@@ -3,6 +3,8 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
+import 'support/memory_job_store.dart';
+
 Object? _same(String value) => value;
 
 const fileKey = Contract<String>(name: 'IncomingFileKey', schema: TextRule(minLength: 1), toData: _same);
@@ -33,14 +35,6 @@ Job<String, List<String>> job(
   timeout: timeout,
 );
 
-/// A job store that keeps nothing.
-final class NoJobStore implements JobStore {
-  const NoJobStore();
-
-  @override
-  Future<Checked<void>> enqueue(QueuedJob job) async => Checked.ok;
-}
-
 /// Builds an app with a work, an outbox and a job store, and the [jobs].
 Checked<App<List<String>, List<String>>> build(JobRegistry<List<String>> jobs) => App.build(
   routes: const [],
@@ -48,7 +42,7 @@ Checked<App<List<String>, List<String>>> build(JobRegistry<List<String>> jobs) =
   work: FakeUnitOfWork<List<String>>(),
   outbox: (_) => FakeOutboxStore(),
   jobs: jobs,
-  jobStore: (_) => const NoJobStore(),
+  jobStore: (_) => MemoryJobStore(),
 );
 
 /// Each issue as text: the pointer, the code and the reason.
