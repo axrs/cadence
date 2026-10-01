@@ -9,6 +9,7 @@ environment:
 workspace:
   - packages/cadence
   - packages/cadence_auth
+  - packages/cadence_cli
   - packages/cadence_contract
   - packages/cadence_shelf
   - packages/cadence_test
