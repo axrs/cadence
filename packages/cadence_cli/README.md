@@ -11,4 +11,9 @@ roots:
   dev: package:shop_service/roots.dart#devRoot
 ```
 
+Run `dart run cadence_cli:cadence check` at the root of the service. The check builds the app with the tooling
+root, lists every issue of `App.build`, and compares the contract snapshots in `test/contracts` with the app. The
+exit code is 0 for no issues, 1 for issues, and 78 for a configuration error. The service needs `cadence_test` as a
+dev dependency.
+
 Status: **pre-release**.

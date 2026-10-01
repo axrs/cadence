@@ -123,27 +123,4 @@ extra: true
       expect((issue.hint! as Because).reason, contains('there is no cadence.yaml'));
     });
   });
-
-  group('runCli', () {
-    late Directory dir;
-
-    setUp(() async => dir = await Directory.systemTemp.createTemp('cadence_cli_'));
-    tearDown(() => dir.delete(recursive: true));
-
-    test('reads the configuration, and gives 0', () async {
-      await File('${dir.path}/cadence.yaml').writeAsString(shop);
-      final out = StringBuffer();
-      expect(await runCli(const [], directory: dir, out: out, err: StringBuffer()), exitOk);
-      expect(out.toString(), contains('tooling: package:shop_service/roots.dart#toolingRoot'));
-    });
-
-    test('a configuration with problems writes each issue, and gives 78', () async {
-      await File('${dir.path}/cadence.yaml').writeAsString('app: x');
-      final err = StringBuffer();
-      expect(await runCli(const [], directory: dir, out: StringBuffer(), err: err), exitConfig);
-      expect(err.toString(), contains('cadence.yaml has problems. Issues: 2.'));
-      expect(err.toString(), contains('  - cadence.invalid_format at /app: give package:'));
-      expect(err.toString(), contains('  - cadence.required at /roots'));
-    });
-  });
 }

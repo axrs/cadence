@@ -19,6 +19,7 @@ export 'products/product_store.dart';
 export 'products/search_products_handler.dart';
 export 'products/supplier_store.dart';
 export 'products/update_product_handler.dart';
+export 'roots.dart';
 export 'routes.dart';
 export 'shop_deps.dart';
 export 'shop_effects.dart';
