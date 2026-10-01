@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - feature: add FileUpload rules with content sniffing
 - feature: add AnyOf and freshAuth step-up

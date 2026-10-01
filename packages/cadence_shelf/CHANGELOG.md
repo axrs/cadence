@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - feature: add MkJobs and job matchers
 - feature: run job workers and the scheduler in process

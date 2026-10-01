@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - feature: run the outbox relay as a built-in job
 - feature: add scheduled jobs with slot ids

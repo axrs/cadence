@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - feature: add Firebase and Entra ID presets
 - feature: add Cognito and Auth0 presets
