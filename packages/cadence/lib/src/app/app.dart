@@ -33,6 +33,7 @@ import '../interceptor/interceptor.dart';
 import '../job/enqueue_job.dart';
 import '../job/job.dart';
 import '../job/job_store.dart';
+import '../job/outbox_relay_job.dart';
 import '../paging/cursors.dart';
 import '../paging/paging_checks.dart';
 import '../reply/payload.dart';
@@ -122,6 +123,9 @@ final class App<R, D> {
   ///   [jobs] is not empty, the build adds the built-in outbox route of `EnqueueJob` to [effects], so the app needs
   ///   a [work], an [outbox] and a [jobStore].
   /// - [jobStore]: gives the job store from the dependencies of a work. The `EnqueueJob` route gives each job to it.
+  /// - [outboxRelay]: the options of the built-in job that runs the outbox relay. If the app has [jobs], a
+  ///   [jobStore], an [outbox] and a [work], the build adds this job, with its own queue. Give `null` to not add
+  ///   the job.
   /// - [authenticator]: finds the caller of each request. A route can replace it. The default is
   ///   [NoAuthenticator]. A route with `Authentication.required` and a [NoAuthenticator] is a startup error.
   /// - [codecs]: the codecs of the app. The default is JSON only.
@@ -161,6 +165,7 @@ final class App<R, D> {
     EffectRegistry<D> effects = const EffectRegistry.none(),
     JobRegistry<D> jobs = const JobRegistry.none(),
     JobStore Function(D dependencies)? jobStore,
+    RelayJobOptions? outboxRelay = const RelayJobOptions(),
     Authenticator<D>? authenticator,
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
@@ -183,6 +188,24 @@ final class App<R, D> {
     final allEffects = jobs.jobs.isEmpty || jobStore == null
         ? effects
         : EffectRegistry<D>([...effects.routes, enqueueJobRoute(jobs, jobStore)]);
+    if (outboxRelay != null &&
+        jobs.jobs.isNotEmpty &&
+        jobStore != null &&
+        outbox != null &&
+        work != null &&
+        work is! NoUnitOfWork) {
+      final relay = outboxRelayJob<R, D>(
+        root: root,
+        work: work,
+        outbox: outbox,
+        effects: allEffects,
+        options: outboxRelay,
+      );
+      jobs = JobRegistry<D>(
+        [...jobs.jobs, relay],
+        queues: {RelayJobOptions.queue: const QueueOptions(), ...jobs.queues},
+      );
+    }
     if (jobs.jobs.isNotEmpty && jobStore == null) {
       startup.setting(
         'jobStore',

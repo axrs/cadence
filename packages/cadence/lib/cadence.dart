@@ -42,6 +42,7 @@ export 'src/job/enqueue_job.dart' hide enqueueJobRoute;
 export 'src/job/job.dart';
 export 'src/job/job_runner.dart';
 export 'src/job/job_store.dart';
+export 'src/job/outbox_relay_job.dart' hide outboxRelayJob;
 export 'src/paging/cursors.dart';
 export 'src/paging/paging_checks.dart' show EndpointPaging, PagingDeclaration;
 export 'src/reply/payload.dart';

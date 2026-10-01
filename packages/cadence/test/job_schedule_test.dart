@@ -54,6 +54,7 @@ void main() {
       outbox: (_) => FakeOutboxStore(),
       jobs: JobRegistry(jobs),
       jobStore: (_) => store,
+      outboxRelay: null,
     ).valueOrNull!;
     return JobRunner.of(app, clock: clock);
   }
