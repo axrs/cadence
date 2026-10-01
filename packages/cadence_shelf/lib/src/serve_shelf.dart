@@ -11,6 +11,7 @@ import 'package:shelf/shelf.dart' as shelf;
 import 'after_response_queue.dart';
 import 'client_ip.dart';
 import 'handle_http_request.dart';
+import 'job_workers.dart';
 import 'to_shelf.dart';
 
 /// The exit code for an error in the configuration: `EX_CONFIG` of `sysexits.h`.
@@ -21,7 +22,7 @@ const defaultShutdownTimeout = Duration(seconds: 10);
 
 /// A running server of an app.
 final class ShelfServer {
-  ShelfServer._(this.server, this.afterResponse, shelf.Handler handler)
+  ShelfServer._(this.server, this.afterResponse, shelf.Handler handler, {this.jobs})
     : url = Uri(scheme: 'http', host: server.address.host, port: server.port) {
     server.listen((request) {
       late final Future<void> answer;
@@ -38,14 +39,20 @@ final class ShelfServer {
   /// The queue of the after-response work of the requests.
   final AfterResponseQueue afterResponse;
 
+  /// The workers and the scheduler of the jobs, or `null` if the server does not run the jobs.
+  final JobWorkers<Object?, Object?>? jobs;
+
   /// The address of the server, for example `http://localhost:8080`. It stays the same after [stop].
   final Uri url;
 
   /// The number of requests that the server did not answer yet.
   int get openRequests => _open.length;
 
-  /// Stops the server at once, and does not wait for the requests that are open.
-  Future<void> close() => server.close(force: true);
+  /// Stops the server and the [jobs] at once, and does not wait for the requests that are open.
+  Future<void> close() async {
+    await jobs?.stop(timeout: Duration.zero);
+    await server.close(force: true);
+  }
 
   /// Stops the server, and lets the work that started finish in [timeout] at most.
   ///
@@ -54,7 +61,8 @@ final class ShelfServer {
   /// 1. Stop the new connections.
   /// 2. Wait for the requests that are open.
   /// 3. Wait for the after-response work, also the work of the requests in step 2.
-  /// 4. Close all connections.
+  /// 4. Stop the [jobs], and wait for the attempts that started.
+  /// 5. Close all connections.
   ///
   /// Gives `true` if all work finished before the limit. Gives `false` if the server stopped work that did not
   /// finish. This method does not throw.
@@ -78,6 +86,10 @@ final class ShelfServer {
       }
     });
     await wait(afterResponse.drain);
+    if (jobs case final workers?) {
+      final left = timeout - watch.elapsed;
+      if (!await workers.stop(timeout: left < Duration.zero ? Duration.zero : left)) finished = false;
+    }
     await server.close(force: true);
     await closing.catchError((Object _) {});
     return finished;
@@ -94,11 +106,15 @@ final class ShelfServer {
 /// the standard output, and the default [err] is the standard error. This function does not throw.
 ///
 /// The [clientIp] strategy decides the address of each client, and [out] gets a line with the strategy.
+///
+/// If [jobs] is `true`, the server also runs the jobs of the app with `JobWorkers`, and [out] gets a line with the
+/// queues. The workers write the issues of each failure to [err].
 Future<Checked<ShelfServer>> startShelf<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
   int port = 8080,
   ClientIp clientIp = const ClientIp.socket(),
+  bool jobs = false,
   StringSink? out,
   StringSink? err,
 }) async {
@@ -132,10 +148,31 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
     return Fail(Issues.single(const Unavailable()));
   }
   final queue = AfterResponseQueue();
-  final running = ShelfServer._(server, queue, toShelf(app, afterResponse: queue, clientIp: clientIp));
-  output
-    ..writeln('Client IP: $clientIp')
-    ..writeln('Listening on ${running.url}');
+  final workers = jobs && app.jobs.jobs.isNotEmpty
+      ? JobWorkers<R, D>(
+          JobRunner.of(app),
+          onFail: (where, issues) {
+            errors.writeln('A job $where failed. Issues: ${issues.length}.');
+            for (final issue in issues) {
+              errors.writeln(_line(issue));
+            }
+          },
+        )
+      : null;
+  final running = ShelfServer._(
+    server,
+    queue,
+    toShelf(app, afterResponse: queue, clientIp: clientIp),
+    jobs: workers,
+  );
+  output.writeln('Client IP: $clientIp');
+  if (workers != null) {
+    workers.start();
+    output.writeln(
+      'Jobs: ${[for (final MapEntry(:key, :value) in workers.queues.entries) '${key.name} ($value)'].join(', ')}',
+    );
+  }
+  output.writeln('Listening on ${running.url}');
   return Pass(running);
 }
 
@@ -147,16 +184,18 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
 /// On `SIGINT` or `SIGTERM`, stops the server with `ShelfServer.stop` and the [shutdownTimeout], then stops the
 /// process with the exit code 0. Windows has no `SIGTERM`, so there only `SIGINT` (Ctrl+C) stops the server.
 ///
-/// The [clientIp] strategy decides the address of each client. The default trusts no header.
+/// The [clientIp] strategy decides the address of each client. The default trusts no header. If [jobs] is `true`,
+/// the server also runs the workers and the scheduler of the jobs of the app.
 Future<void> serveShelf<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
   int port = 8080,
   ClientIp clientIp = const ClientIp.socket(),
+  bool jobs = false,
   Duration shutdownTimeout = defaultShutdownTimeout,
 }) async {
   final ShelfServer server;
-  switch (await startShelf(build, host: host, port: port, clientIp: clientIp)) {
+  switch (await startShelf(build, host: host, port: port, clientIp: clientIp, jobs: jobs)) {
     case Fail(:final issues) when issues.first.kind is Unavailable:
       exit(1);
     case Fail():
