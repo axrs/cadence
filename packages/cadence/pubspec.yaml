@@ -12,6 +12,7 @@ resolution: workspace
 dependencies:
   cadence_contract: ^0.2.0
   crypto: ^3.0.6
+  timezone: ^0.11.2
 
 dev_dependencies:
   cadence_test: ^0.2.0

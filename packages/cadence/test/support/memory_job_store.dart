@@ -15,7 +15,7 @@ final class MemoryJob {
 }
 
 /// A job store in memory for the tests. It applies the rules of `JobStore`, and logs each call.
-final class MemoryJobStore implements JobStore {
+base class MemoryJobStore implements JobStore {
   MemoryJobStore({DateTime Function()? now}) : _now = now ?? (() => DateTime.utc(2026, 12, 8));
 
   final DateTime Function() _now;
@@ -99,6 +99,18 @@ final class MemoryJobStore implements JobStore {
       ..state = JobState.dead
       ..issues = issues,
   );
+
+  @override
+  Future<Checked<ScheduledRun?>> lastScheduled(String name) async {
+    ScheduledRun? last;
+    for (final job in jobs.values) {
+      final slot = job.job.scheduledFor;
+      if (job.job.name == name && slot != null && (last == null || slot.isAfter(last.slot))) {
+        last = ScheduledRun(slot, job.state);
+      }
+    }
+    return Pass(last);
+  }
 
   Future<Checked<void>> _change(String jobId, String entry, void Function(MemoryJob job) change) async {
     final job = jobs[jobId];

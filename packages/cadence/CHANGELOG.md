@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add scheduled jobs with slot ids
 - feature: retry, requeue and dead-letter job attempts
 - feature: run each job attempt in its own unit of work
 - feature: enqueue jobs through effects

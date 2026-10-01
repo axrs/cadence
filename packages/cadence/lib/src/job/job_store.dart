@@ -16,6 +16,7 @@ final class QueuedJob {
     this.dedupeKey,
     this.requestId,
     this.traceId,
+    this.scheduledFor,
   });
 
   /// The id of the job. It is the id of the effect that enqueued the job, so it does not change across attempts.
@@ -45,6 +46,9 @@ final class QueuedJob {
   /// The id of the trace of the request that enqueued the job, or `null`.
   final String? traceId;
 
+  /// The slot of a scheduled job, or `null`.
+  final DateTime? scheduledFor;
+
   @override
   bool operator ==(Object other) =>
       other is QueuedJob &&
@@ -56,11 +60,12 @@ final class QueuedJob {
       other.queue == queue &&
       other.dedupeKey == dedupeKey &&
       other.requestId == requestId &&
-      other.traceId == traceId;
+      other.traceId == traceId &&
+      other.scheduledFor == scheduledFor;
 
   @override
   int get hashCode =>
-      Object.hash(jobId, name, Data.hash(input), enqueuedAt, dueAt, queue, dedupeKey, requestId, traceId);
+      Object.hash(jobId, name, Data.hash(input), enqueuedAt, dueAt, queue, dedupeKey, requestId, traceId, scheduledFor);
 
   @override
   String toString() => 'QueuedJob($name, $jobId)';
@@ -100,6 +105,30 @@ final class ClaimedJob {
 
   @override
   String toString() => 'ClaimedJob(${job.name}, ${job.jobId}, attempt $attempt)';
+}
+
+/// The latest slot of a scheduled job in the store, and the state of its run.
+final class ScheduledRun {
+  /// Makes the run.
+  const ScheduledRun(this.slot, this.state);
+
+  /// The slot, in UTC.
+  final DateTime slot;
+
+  /// The state of the run of the slot.
+  final JobState state;
+
+  /// Whether the run is not finished: it is queued or claimed.
+  bool get open => state == JobState.queued || state == JobState.claimed;
+
+  @override
+  bool operator ==(Object other) => other is ScheduledRun && other.slot == slot && other.state == state;
+
+  @override
+  int get hashCode => Object.hash(slot, state);
+
+  @override
+  String toString() => 'ScheduledRun($slot, ${state.name})';
 }
 
 /// The queue of the jobs of an app.
@@ -144,4 +173,9 @@ abstract interface class JobStore {
   /// The job stays in the store with its input and its issues, so an operator can examine it and retry it. If the
   /// store has no job [jobId], gives `Fail` with `NotFound`.
   Future<Checked<void>> dead(String jobId, {required Issues issues});
+
+  /// Gives the job with the name [name] that has the latest `scheduledFor`, or `null` if there is no such job.
+  ///
+  /// The scheduler of the `JobRunner` calls this method to find the slots that it must enqueue.
+  Future<Checked<ScheduledRun?>> lastScheduled(String name);
 }

@@ -162,6 +162,81 @@ final class JobRunner<R, D> {
     return Pass(JobReport([for (final job in claimed) await run(job)]));
   }
 
+  /// Enqueues the due slots of each scheduled job, in one work.
+  ///
+  /// For each `ScheduledJob`, the scheduler does these steps:
+  ///
+  /// 1. It finds the last slot in the store with `JobStore.lastScheduled`. If the store has no slot, the job starts
+  ///    now, and the scheduler does not run the old slots.
+  /// 2. It finds the slots after the last slot, to now, with the catch-up rule of the job. A slot that is older than
+  ///    [grace] is missed.
+  /// 3. If the run of the last slot is not finished, it applies the overlap rule of the job. `Overlap.skip` records
+  ///    each slot as cancelled, and `Overlap.queue` enqueues nothing until the run is finished.
+  /// 4. It enqueues each slot, the oldest first, with the id `ScheduledJob.slotId` and the due time of the slot.
+  ///
+  /// The store ignores a second job with the same id, so two schedulers enqueue each slot one time. If the runner
+  /// has no [store], or a call to the store fails, gives `Fail`, and the work rolls back. This method does not throw.
+  Future<Checked<ScheduleReport>> schedule({Duration grace = const Duration(minutes: 1)}) =>
+      _inWork('job_scheduler', (store) async {
+        final now = clock.now().toUtc();
+        final recent = now.subtract(grace);
+        final slots = <ScheduledSlot>[];
+        for (final job in jobs.jobs.whereType<ScheduledJob<D>>()) {
+          final ScheduledRun? last;
+          switch (await store.lastScheduled(job.name)) {
+            case Fail(:final issues):
+              return Fail(issues);
+            case Pass(:final value):
+              last = value;
+          }
+          final since = last?.slot ?? recent;
+          final due = switch (job.catchUp) {
+            CatchUp.none => job.schedule.slots(since.isAfter(recent) ? since : recent, now, limit: 1),
+            CatchUp.latestOnly => job.schedule.slots(since, now, limit: 1),
+            CatchUp.all => job.schedule.slots(since, now, limit: job.maxCatchUp),
+          }.reversed;
+          final busy = last != null && last.open;
+          for (final slot in due) {
+            final action = switch (job.overlap) {
+              Overlap.skip when busy => ScheduleAction.skipped,
+              Overlap.queue when busy => ScheduleAction.deferred,
+              _ => ScheduleAction.enqueued,
+            };
+            slots.add(ScheduledSlot(job.name, slot, action));
+            if (action == ScheduleAction.deferred) continue;
+            final queued = QueuedJob(
+              jobId: job.slotId(slot),
+              name: job.name,
+              input: ScheduledJob.slotData(slot),
+              enqueuedAt: now,
+              dueAt: slot,
+              queue: job.queue.name,
+              scheduledFor: slot,
+            );
+            if (await store.enqueue(queued) case Fail(:final issues)) return Fail(issues);
+            if (action == ScheduleAction.skipped) {
+              final note = 'skipped: the run for ${last!.slot.toIso8601String()} is not finished';
+              if (await store.finish(queued.jobId, state: JobState.cancelled, note: note) case Fail(:final issues)) {
+                return Fail(issues);
+              }
+            }
+          }
+        }
+        return Pass(ScheduleReport(slots));
+      });
+
+  /// Gives the first slot of all the scheduled jobs after [after], or `null` if there is no slot.
+  ///
+  /// A scheduler can wait until this time before it calls [schedule] again.
+  DateTime? nextSlot(DateTime after) {
+    DateTime? first;
+    for (final job in jobs.jobs.whereType<ScheduledJob<D>>()) {
+      final slot = job.schedule.next(after);
+      if (slot != null && (first == null || slot.isBefore(first))) first = slot;
+    }
+    return first;
+  }
+
   /// Runs one attempt of the [claimed] job, and records the result in the job store.
   ///
   /// - A passed attempt records `done`, `cancelled` or a requeue in the work of the attempt.
@@ -338,6 +413,7 @@ final class JobRunner<R, D> {
       name: job.name,
       attempt: attempt,
       enqueuedAt: job.enqueuedAt,
+      scheduledFor: job.scheduledFor,
       deadline: deadline,
       effects: recorded,
       clock: clock,
@@ -572,4 +648,59 @@ final class JobReport {
 
   @override
   String toString() => 'JobReport(${results.length} jobs)';
+}
+
+/// What the scheduler did with a slot.
+enum ScheduleAction {
+  /// The scheduler enqueued the slot.
+  enqueued,
+
+  /// The run of the last slot was not finished, so the store recorded the slot as cancelled.
+  skipped,
+
+  /// The run of the last slot was not finished, so the scheduler enqueues the slot later.
+  deferred,
+}
+
+/// A slot that the scheduler found, and what it did with the slot.
+final class ScheduledSlot {
+  /// Makes the slot.
+  const ScheduledSlot(this.job, this.slot, this.action);
+
+  /// The name of the scheduled job.
+  final String job;
+
+  /// The slot, in UTC.
+  final DateTime slot;
+
+  /// What the scheduler did.
+  final ScheduleAction action;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ScheduledSlot && other.job == job && other.slot == slot && other.action == action;
+
+  @override
+  int get hashCode => Object.hash(job, slot, action);
+
+  @override
+  String toString() => 'ScheduledSlot($job, ${slot.toIso8601String()}, ${action.name})';
+}
+
+/// The results of one [JobRunner.schedule].
+final class ScheduleReport {
+  /// Makes the report.
+  ScheduleReport(List<ScheduledSlot> slots) : slots = List.unmodifiable(slots);
+
+  /// Each slot that the scheduler found, in the sequence of the jobs, the oldest slot first.
+  final List<ScheduledSlot> slots;
+
+  /// The slots that the scheduler enqueued.
+  List<ScheduledSlot> get enqueued => [
+    for (final slot in slots)
+      if (slot.action == ScheduleAction.enqueued) slot,
+  ];
+
+  @override
+  String toString() => 'ScheduleReport(${slots.length} slots)';
 }

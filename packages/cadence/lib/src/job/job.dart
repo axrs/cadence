@@ -7,6 +7,9 @@ import '../effect/effects.dart';
 import '../support/clock.dart';
 import '../support/retry_policy.dart';
 import '../work/work_options.dart';
+import 'schedule.dart';
+
+export 'schedule.dart';
 
 /// The result of one attempt of a job that did not fail.
 ///
@@ -273,6 +276,66 @@ final class Job<I, D> {
   String toString() => 'Job($name)';
 }
 
+/// A job that runs at the slots of a [schedule], not from an `EnqueueJob` effect.
+///
+/// The input of the handler is the slot: the time that the run is for, in UTC. The id of each run is
+/// [slotId], so two schedulers that enqueue the same slot make only one job.
+///
+/// ```dart
+/// final nightlyCleanup = ScheduledJob<ShopDeps>(
+///   name: 'NightlyCleanup',
+///   schedule: const Schedule.cron('0 3 * * *', zone: 'Australia/Brisbane'),
+///   create: (d) => CleanupHandler(d.uploads, d.idempotency),
+/// );
+/// ```
+final class ScheduledJob<D> extends Job<DateTime, D> {
+  /// Makes the scheduled job.
+  ///
+  /// - [schedule]: the slots of the job.
+  /// - [overlap]: what the scheduler does with a slot while the run of the last slot is not finished. The default
+  ///   is `Overlap.skip`.
+  /// - [catchUp]: what the scheduler does with the slots that it missed. The default is `CatchUp.latestOnly`.
+  /// - [maxCatchUp]: the maximum number of missed slots that `CatchUp.all` runs. The default is 10.
+  ///
+  /// The other options are the options of [Job].
+  const ScheduledJob({
+    required super.name,
+    required this.schedule,
+    required super.create,
+    this.overlap = Overlap.skip,
+    this.catchUp = CatchUp.latestOnly,
+    this.maxCatchUp = 10,
+    super.retry,
+    super.timeout,
+    super.queue,
+    super.work,
+  }) : super(incoming: slot);
+
+  /// The contract of the input of a scheduled job: the slot, as an RFC 3339 text in UTC.
+  static const slot = Contract<DateTime>(name: 'ScheduledSlot', schema: Timestamp(), toData: slotData);
+
+  /// Gives the Data of the [slot]: an RFC 3339 text in UTC.
+  static Object? slotData(DateTime slot) => slot.toUtc().toIso8601String();
+
+  /// The slots of the job.
+  final Schedule schedule;
+
+  /// What the scheduler does with a slot while the run of the last slot is not finished.
+  final Overlap overlap;
+
+  /// What the scheduler does with the slots that it missed.
+  final CatchUp catchUp;
+
+  /// The maximum number of missed slots that `CatchUp.all` runs.
+  final int maxCatchUp;
+
+  /// Gives the id of the run for the [slot], for example `NightlyCleanup@2026-12-08T17:00:00.000Z`.
+  String slotId(DateTime slot) => '$name@${slotData(slot)}';
+
+  @override
+  String toString() => 'ScheduledJob($name, $schedule)';
+}
+
 /// All the jobs of an app, and the options of their queues.
 ///
 /// ```dart
@@ -322,6 +385,7 @@ final class JobRegistry<D> {
   /// - Each queue of a job is `JobQueue.standard` or is in [queues].
   /// - The timeout of each job is more than zero.
   /// - The concurrency of each queue is 1 or more.
+  /// - The schedule of each scheduled job is correct, and its `maxCatchUp` is 1 or more.
   Iterable<(IssueKind, String)> problems() sync* {
     final seen = <String>{};
     for (final job in jobs) {
@@ -346,6 +410,17 @@ final class JobRegistry<D> {
           const TooSmall(Bound(measure: Measure.value, limit: 0, inclusive: false)),
           'the job ${job.name} has the timeout ${job.timeout}. Give a time that is more than zero',
         );
+      }
+      if (job is ScheduledJob<D>) {
+        for (final (kind, reason) in job.schedule.problems()) {
+          yield (kind, 'the job ${job.name}: $reason');
+        }
+        if (job.maxCatchUp < 1) {
+          yield (
+            const TooSmall(Bound(measure: Measure.value, limit: 1)),
+            'the job ${job.name} has the maxCatchUp ${job.maxCatchUp}. Give 1 or more',
+          );
+        }
       }
     }
     for (final MapEntry(key: queue, value: options) in queues.entries) {
