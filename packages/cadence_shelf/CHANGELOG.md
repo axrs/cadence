@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add MkJobs and job matchers
 - feature: run job workers and the scheduler in process
 
 ## 0.2.0

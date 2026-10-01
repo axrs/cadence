@@ -6,8 +6,11 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/expect.dart' show fail;
 
 import 'fake_idempotency_store.dart';
+import 'fake_job_store.dart';
 import 'fake_outbox_store.dart';
 import 'fake_unit_of_work.dart';
+import 'mk_clock.dart';
+import 'mk_jobs.dart';
 import 'mk_request.dart';
 import 'mk_response.dart';
 import 'strict_check.dart';
@@ -58,6 +61,10 @@ final class MkApp<D> {
   /// is a new `FakeUnitOfWork`. Read the store with [outbox].
   ///
   /// The default [paging] has one fixed key for tests, so a route with paging builds.
+  ///
+  /// If [jobs] is not empty, the app gets a new `FakeJobStore`, a new `FakeOutboxStore` and a new `FakeUnitOfWork`,
+  /// if you do not give them. The jobs use the [clock]. The default clock starts at 2026-01-01T00:00:00Z. Run the
+  /// jobs with [MkApp.jobs].
   factory MkApp({
     required List<Route<Object?, D>> routes,
     required D dependencies,
@@ -69,6 +76,9 @@ final class MkApp<D> {
     IdempotencyPolicy idempotencyPolicy = const IdempotencyPolicy(),
     OutboxStore? outbox,
     EffectRegistry<D> effects = const EffectRegistry.none(),
+    JobRegistry<D> jobs = const JobRegistry.none(),
+    FakeJobStore? jobStore,
+    MkClock? clock,
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
     PagingPolicy paging = MkApp.testPaging,
@@ -83,8 +93,11 @@ final class MkApp<D> {
     final logs = <String>[];
     final usesKeys = routes.any((route) => route.endpoint.idempotency.usesKeys);
     final store = idempotency ?? (usesKeys ? FakeIdempotencyStore() : null);
-    final usesOutbox = effects.routes.any((route) => route.delivery == EffectDelivery.outbox);
+    final hasJobs = jobs.jobs.isNotEmpty;
+    final usesOutbox = hasJobs || effects.routes.any((route) => route.delivery == EffectDelivery.outbox);
     final outboxStore = outbox ?? (usesOutbox ? FakeOutboxStore() : null);
+    final time = clock ?? MkClock(DateTime.utc(2026));
+    final jobStore0 = jobStore ?? FakeJobStore(now: time.now);
     final built = App.build<D, D>(
       routes: routes,
       root: dependencies,
@@ -95,6 +108,8 @@ final class MkApp<D> {
       outbox: outboxStore == null ? null : (_) => outboxStore,
       idempotencyPolicy: idempotencyPolicy,
       effects: effects,
+      jobs: jobs,
+      jobStore: hasJobs ? (_) => jobStore0 : null,
       authenticator: authenticator,
       codecs: codecs,
       system: system,
@@ -106,12 +121,28 @@ final class MkApp<D> {
       interceptors: interceptors,
     );
     return switch (built) {
-      Pass(:final value) => MkApp._(value, logs, store, outboxStore, strict: strict, afterResponse: afterResponse),
+      Pass(:final value) => MkApp._(
+        value,
+        logs,
+        store,
+        outboxStore,
+        MkJobs(value, store: jobStore0, clock: time),
+        strict: strict,
+        afterResponse: afterResponse,
+      ),
       Fail(:final issues) => fail('App.build failed with ${issues.length} issue(s):\n${_list(issues)}'),
     };
   }
 
-  MkApp._(this.app, this.logs, this.idempotency, this.outbox, {required this.strict, required this.afterResponse});
+  MkApp._(
+    this.app,
+    this.logs,
+    this.idempotency,
+    this.outbox,
+    this.jobs, {
+    required this.strict,
+    required this.afterResponse,
+  });
 
   /// The paging policy of a test: one fixed key. Do not use this key in production.
   static const testPaging = PagingPolicy(keys: ['cadence-test-key-for-cursors-only-0000']);
@@ -124,6 +155,12 @@ final class MkApp<D> {
 
   /// The outbox store of the app, or `null` if the app has no store.
   final OutboxStore? outbox;
+
+  /// The jobs of the app: the queue, the store and the runner, with the clock of the app.
+  final MkJobs<D> jobs;
+
+  /// The clock of the jobs.
+  MkClock get clock => jobs.clock;
 
   /// The log lines of the app, in order, if the test did not give an `observability`.
   final List<String> logs;

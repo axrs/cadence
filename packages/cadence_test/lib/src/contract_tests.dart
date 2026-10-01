@@ -73,7 +73,7 @@ List<String> _roundTrip<T>(Contract<T> contract, T sample, bool Function(T, T)? 
       parsed = value;
   }
   final problems = <String>[];
-  switch (Checked.guard(() => contract.toData(parsed))) {
+  switch (contract.encode(parsed)) {
     case Fail(:final issues):
       problems.add('the parsed value does not encode: ${_codes(issues)}');
     case Pass(:final value) when !Data.equals(value, data):
@@ -108,7 +108,7 @@ String? _throughCodec<T>(Contract<T> contract, Object? data, Codec codec) {
   final context = ParseContext(coercion: Coercion.forSource(IssueSource.body, textBody: codec.textOnly));
   return switch (contract.parse(decoded, context: context)) {
     Fail(:final issues) => 'the decoded Data does not parse: ${_codes(issues)}',
-    Pass(:final value) => switch (Checked.guard(() => contract.toData(value))) {
+    Pass(:final value) => switch (contract.encode(value)) {
       Pass(value: final again) when Data.equals(again, data) => null,
       Pass(value: final again) => 'the Data changed: ${Data.debug(data)} became ${Data.debug(again)}',
       Fail(:final issues) => 'the parsed value does not encode: ${_codes(issues)}',

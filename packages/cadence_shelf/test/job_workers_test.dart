@@ -6,8 +6,6 @@ import 'package:cadence_shelf/cadence_shelf.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
-import 'fixtures/memory_job_store.dart';
-
 Object? _same(String value) => value;
 
 const _input = Contract<String>(name: 'IncomingText', schema: TextRule(), toData: _same);
@@ -55,14 +53,14 @@ Future<void> until(bool Function() done) async {
 }
 
 void main() {
-  late MemoryJobStore store;
+  late FakeJobStore store;
   late MkClock clock;
 
   setUp(() {
     ran.clear();
     gate = null;
     clock = MkClock(DateTime.utc(2026, 12, 8, 10));
-    store = MemoryJobStore(now: clock.now);
+    store = FakeJobStore(now: clock.now);
   });
 
   Checked<App<String, String>> build(List<Job<Object?, String>> jobs, {bool relay = false}) => App.build(
@@ -145,15 +143,16 @@ void main() {
 
   test('a failed claim goes to onFail, and the worker tries again', () async {
     final failures = <String>[];
-    final failing = _FailOnce(now: clock.now);
+    final failing = FakeJobStore(now: clock.now);
+    await failing.enqueue(
+      QueuedJob(jobId: 'a', name: 'Standard', input: 'a', enqueuedAt: clock.now(), dueAt: clock.now()),
+    );
+    failing.failNext(Issues.single(const Unavailable()));
     final workers = workersOf(
       [standard],
       other: failing,
       onFail: (where, issues) => failures.add('$where ${issues.single.code}'),
     )..start();
-    await failing.enqueue(
-      QueuedJob(jobId: 'a', name: 'Standard', input: 'a', enqueuedAt: clock.now(), dueAt: clock.now()),
-    );
     await until(() => ran.isNotEmpty);
     expect(failures, ['claim standard cadence.unavailable']);
     await workers.stop();
@@ -182,18 +181,4 @@ void main() {
       expect(out.toString(), isNot(contains('Jobs:')));
     });
   });
-}
-
-/// A store whose first claim fails.
-final class _FailOnce extends MemoryJobStore {
-  _FailOnce({super.now});
-
-  var _failed = false;
-
-  @override
-  Future<Checked<List<ClaimedJob>>> claim({required String queue, required int limit, required Duration lease}) {
-    if (_failed) return super.claim(queue: queue, limit: limit, lease: lease);
-    _failed = true;
-    return Future.value(Fail(Issues.single(const Unavailable())));
-  }
 }

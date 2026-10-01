@@ -1,0 +1,195 @@
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
+import 'package:test/test.dart';
+
+Object? _same(String value) => value;
+
+const fileKey = Contract<String>(name: 'IncomingFileKey', schema: TextRule(minLength: 1), toData: _same);
+
+/// Does what the key says: `files/flaky` fails two times, `files/broken` is not found, `files/throw` throws.
+final class ThumbnailsHandler extends JobHandler<String> {
+  const ThumbnailsHandler();
+
+  @override
+  Future<Checked<JobOutcome>> run(String job, JobContext ctx) async {
+    ctx.note('key', job);
+    return switch (job) {
+      'files/flaky' when ctx.attempt < 3 => Fail(Issues.single(const UpstreamTimedOut('images'))),
+      'files/broken' => Fail(Issues.single(const NotFound('file', 'broken'))),
+      'files/throw' => throw StateError('broken'),
+      _ => Pass(JobOutcome.done(note: 'attempt ${ctx.attempt}')),
+    };
+  }
+}
+
+final class SlotHandler extends JobHandler<DateTime> {
+  const SlotHandler();
+
+  @override
+  Future<Checked<JobOutcome>> run(DateTime job, JobContext ctx) async => const Pass(JobOutcome.done());
+}
+
+JobHandler<String> _thumbnails(String _) => const ThumbnailsHandler();
+JobHandler<DateTime> _slot(String _) => const SlotHandler();
+
+const thumbnails = Job<String, String>(name: 'GenerateThumbnails', incoming: fileKey, create: _thumbnails);
+const nightly = ScheduledJob<String>(name: 'Nightly', schedule: Schedule.cron('0 3 * * *'), create: _slot);
+
+Checked<String> _readId(RequestReader r) {
+  final id = r.path('id', const TextRule());
+  return r.build(() => id());
+}
+
+final class _Upload extends ActionHandler<String> {
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async {
+    ctx.effects.enqueue(thumbnails, 'files/$incoming');
+    return const Reply.noContent();
+  }
+}
+
+final _upload = Route<String, String>.of(
+  const Endpoint<String>(
+    name: 'Upload',
+    method: HttpMethod.post,
+    path: '/uploads/:id',
+    incoming: RequestContract<String>(name: 'IncomingUpload', read: _readId),
+    authentication: Authentication.none,
+    idempotency: Idempotency.notApplicable(reason: 'a test'),
+    responses: {204: ResponseSpec.empty()},
+  ),
+  (_) => _Upload(),
+);
+
+void main() {
+  MkApp<String> shop() => MkApp<String>(
+    routes: [_upload],
+    dependencies: 'deps',
+    jobs: JobRegistry([thumbnails, nightly]),
+    clock: MkClock(DateTime.utc(2026, 12, 8, 10)),
+  );
+
+  test('a request enqueues a job, and runQueued runs it', () async {
+    final app = shop();
+    expect(await app.send(MkRequest.post('/uploads/ok')), hasStatus(204));
+    expect(app.jobs.queued, [isJob(thumbnails).having((key) => key, 'key', 'files/ok')]);
+    final report = await app.jobs.runQueued();
+    expect(report, allJobsDone);
+    expect(report.ran(thumbnails).single.decision.note, 'attempt 1');
+    expect(app.jobs.queued, isEmpty);
+    expect('$report', 'MkJobReport(GenerateThumbnails done)');
+  });
+
+  test('runQueued delivers the outbox entries that the request did not deliver', () async {
+    final app = shop();
+    await app.jobs.enqueue(thumbnails, 'files/ok');
+    expect(await app.jobs.relay(), 0);
+    expect((await app.jobs.runQueued()).attempts, 1);
+  });
+
+  test('runUntilSettled advances the clock through the backoff', () async {
+    final app = shop();
+    await app.jobs.enqueue(thumbnails, 'files/flaky');
+    final report = await app.jobs.runUntilSettled();
+    expect(report.attempts, 3);
+    expect(report.withNext(JobNext.retried), hasLength(2));
+    expect(app.clock.now().isAfter(DateTime.utc(2026, 12, 8, 10)), isTrue);
+    expect(app.jobs.store.withState(JobState.done), hasLength(1));
+  });
+
+  test('runUntilSettled fails the test if the jobs do not settle', () async {
+    final app = shop();
+    await app.jobs.enqueue(thumbnails, 'files/flaky');
+    await expectLater(app.jobs.runUntilSettled(maxRounds: 1), throwsA(isA<TestFailure>()));
+  });
+
+  test('runDue runs the due slots of the scheduled jobs', () async {
+    final app = shop();
+    expect((await app.jobs.runDue()).ran(nightly), isEmpty);
+    app.clock.advance(const Duration(hours: 17));
+    expect((await app.jobs.runDue()).ran(nightly), hasLength(1));
+  });
+
+  group('allJobsDone', () {
+    test('fails for a report with a job that is not done, and tells why', () async {
+      final app = shop();
+      await app.jobs.enqueue(thumbnails, 'files/broken');
+      final report = await app.jobs.runQueued();
+      expect(report, isNot(allJobsDone));
+      final description = allJobsDone.describeMismatch(report, StringDescription(), {}, false).toString();
+      expect(description, 'GenerateThumbnails is dead with [cadence.not_found]');
+    });
+
+    test('fails for a report with no job', () {
+      expect(MkJobReport(const []), isNot(allJobsDone));
+      expect(
+        allJobsDone.describeMismatch(MkJobReport(const []), StringDescription(), {}, false).toString(),
+        'ran no job',
+      );
+    });
+  });
+
+  group('isJob', () {
+    QueuedJob queued(String name, Object? input) =>
+        QueuedJob(jobId: 'j', name: name, input: input, enqueuedAt: DateTime.utc(2026), dueAt: DateTime.utc(2026));
+
+    String mismatch(Matcher matcher, Object? item) {
+      final state = <Object?, Object?>{};
+      matcher.matches(item, state);
+      return matcher.describeMismatch(item, StringDescription(), state, false).toString();
+    }
+
+    test('tells the name, the input that does not parse, or the feature', () {
+      final matcher = isJob(thumbnails).having((key) => key, 'key', 'files/1');
+      expect(queued('GenerateThumbnails', 'files/1'), matcher);
+      expect(mismatch(matcher, queued('Other', 'files/1')), 'has the name Other');
+      expect(
+        mismatch(matcher, queued('GenerateThumbnails', '')),
+        'has an input that does not parse: [cadence.too_small]',
+      );
+      expect(mismatch(matcher, queued('GenerateThumbnails', 'files/2')), "has key 'files/2'");
+      expect(mismatch(matcher, 'text'), 'is not a QueuedJob');
+      expect(
+        StringDescription().addDescriptionOf(matcher).toString(),
+        "a queued job GenerateThumbnails with key 'files/1'",
+      );
+    });
+  });
+
+  group('JobProbe', () {
+    test('runs a handler with no app, and keeps the context and the notes', () async {
+      final probe = JobProbe(const ThumbnailsHandler());
+      expect(await probe.run('files/flaky', attempt: 3), isA<Pass<JobOutcome>>());
+      expect(probe.lastContext!.attempt, 3);
+      expect(probe.notes, {'key': 'files/flaky'});
+      expect(probe.effects, isEmpty);
+      expect((await probe.run('files/flaky')).issuesOrNull!.single.code, 'cadence.upstream_timeout');
+      expect('$probe', 'JobProbe(Probe)');
+    });
+
+    test('gives Unexpected if the handler throws', () async {
+      final result = await JobProbe(const ThumbnailsHandler()).run('files/throw');
+      expect(result.issuesOrNull!.single.kind, isA<Unexpected>());
+    });
+  });
+
+  test('expectJobContracts checks the contract of each job', () {
+    expectJobContracts(shop().app);
+  });
+
+  group('FakeJobStore', () {
+    test('failNext fails the next call, and the call does not change the store', () async {
+      final store = FakeJobStore();
+      store.failNext(Issues.single(const Unavailable()));
+      final job = QueuedJob(jobId: 'a', name: 'A', input: 1, enqueuedAt: DateTime.utc(2026), dueAt: DateTime.utc(2026));
+      expect((await store.enqueue(job)).isFail, isTrue);
+      expect(store.jobs, isEmpty);
+      expect((await store.enqueue(job)).isPass, isTrue);
+      expect(store.log, ['enqueue a']);
+      expect((await store.finish('missing', state: JobState.done)).issuesOrNull!.single.code, 'cadence.not_found');
+      expect('$store', 'FakeJobStore(1 jobs)');
+      expect('${store.jobs['a']}', 'FakeJob(A, a, queued)');
+    });
+  });
+}

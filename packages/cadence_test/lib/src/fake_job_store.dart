@@ -1,36 +1,88 @@
+/// A job store in memory for tests.
+library;
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
-/// One job in a [MemoryJobStore].
-final class MemoryJob {
-  MemoryJob(this.job) : dueAt = job.dueAt;
+/// One job in a [FakeJobStore].
+final class FakeJob {
+  FakeJob._(this.job) : dueAt = job.dueAt;
 
+  /// The job as the store got it.
   final QueuedJob job;
+
+  /// The state of the job.
   JobState state = JobState.queued;
+
+  /// The time from which a worker can claim the job.
   DateTime dueAt;
+
+  /// The end of the lease of the last claim, or `null`.
   DateTime? leaseEnds;
+
+  /// The number of claims.
   int attempts = 0;
+
+  /// The issues of the last failed attempt, or `null`.
   Issues? issues;
+
+  /// The note of `done` or `cancelled`, or `null`.
   String? note;
+
+  /// Whether the job is not finished: it is queued or claimed.
+  bool get open => state == JobState.queued || state == JobState.claimed;
+
+  @override
+  String toString() => 'FakeJob(${job.name}, ${job.jobId}, ${state.name})';
 }
 
-/// A job store in memory for the tests. It applies the rules of `JobStore`, and logs each call.
-base class MemoryJobStore implements JobStore {
-  MemoryJobStore({DateTime Function()? now}) : _now = now ?? (() => DateTime.utc(2026, 12, 8));
+/// A `JobStore` in memory. It applies the rules of `JobStore`, and logs each call.
+///
+/// ```dart
+/// final store = FakeJobStore(now: clock.now);
+/// App.build(jobs: …, jobStore: (_) => store, …);
+/// ```
+///
+/// The store has no transaction. A rollback of a work does not undo a call. Use [failNext] to make a call fail.
+final class FakeJobStore implements JobStore {
+  /// Makes the store. The [now] function gives the time for the due jobs. The default is the system clock.
+  FakeJobStore({DateTime Function()? now}) : _now = now ?? (() => DateTime.now().toUtc());
 
   final DateTime Function() _now;
+  final List<Issues> _failures = [];
 
   /// The jobs, by their id, in the sequence of `enqueue`.
-  final Map<String, MemoryJob> jobs = {};
+  final Map<String, FakeJob> jobs = {};
 
-  /// Each call, for example `finish job_1 done`.
+  /// Each call, for example `enqueue job_1`, `claim 2` or `finish job_1 done`.
   final List<String> log = [];
 
-  /// The queued jobs, in the sequence of `enqueue`.
-  List<QueuedJob> get queued => [for (final job in jobs.values) job.job];
+  /// The jobs that wait in the queue, in the sequence of `enqueue`.
+  List<QueuedJob> get queued => [
+    for (final job in jobs.values)
+      if (job.state == JobState.queued) job.job,
+  ];
+
+  /// The jobs that are not finished.
+  List<FakeJob> get open => [
+    for (final job in jobs.values)
+      if (job.open) job,
+  ];
+
+  /// The jobs in the [state].
+  List<FakeJob> withState(JobState state) => [
+    for (final job in jobs.values)
+      if (job.state == state) job,
+  ];
+
+  /// Makes the next call fail with the [issues]. The call does not change the store.
+  ///
+  /// Each call to this method adds one failure. The calls use the failures in sequence.
+  void failNext(Issues issues) => _failures.add(issues);
 
   @override
   Future<Checked<void>> enqueue(QueuedJob job) async {
+    if (_failure() case final failure?) return failure;
     final duplicate =
         jobs.containsKey(job.jobId) ||
         (job.dedupeKey != null &&
@@ -38,13 +90,14 @@ base class MemoryJobStore implements JobStore {
               (other) =>
                   other.state == JobState.queued && other.job.name == job.name && other.job.dedupeKey == job.dedupeKey,
             ));
-    if (!duplicate) jobs[job.jobId] = MemoryJob(job);
+    if (!duplicate) jobs[job.jobId] = FakeJob._(job);
     log.add('enqueue ${job.jobId}${duplicate ? ' skipped' : ''}');
     return Checked.ok;
   }
 
   @override
   Future<Checked<List<ClaimedJob>>> claim({required String queue, required int limit, required Duration lease}) async {
+    if (_failure() case final failure?) return failure;
     final now = _now();
     final due =
         jobs.values
@@ -102,6 +155,7 @@ base class MemoryJobStore implements JobStore {
 
   @override
   Future<Checked<ScheduledRun?>> lastScheduled(String name) async {
+    if (_failure() case final failure?) return failure;
     ScheduledRun? last;
     for (final job in jobs.values) {
       final slot = job.job.scheduledFor;
@@ -112,11 +166,17 @@ base class MemoryJobStore implements JobStore {
     return Pass(last);
   }
 
-  Future<Checked<void>> _change(String jobId, String entry, void Function(MemoryJob job) change) async {
+  Future<Checked<void>> _change(String jobId, String entry, void Function(FakeJob job) change) async {
+    if (_failure() case final failure?) return failure;
     final job = jobs[jobId];
     if (job == null) return Fail(Issues.single(NotFound('job', jobId)));
     change(job);
     log.add(entry);
     return Checked.ok;
   }
+
+  Fail<Never>? _failure() => _failures.isEmpty ? null : Fail(_failures.removeAt(0));
+
+  @override
+  String toString() => 'FakeJobStore(${jobs.length} jobs)';
 }
