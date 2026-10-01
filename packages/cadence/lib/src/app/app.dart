@@ -469,6 +469,12 @@ final class App<R, D> {
   /// Gives the outbox store from the dependencies of a work, or `null` if the app has no outbox.
   OutboxStore Function(D dependencies)? get outbox => _outbox;
 
+  /// Makes the dependencies outside a unit of work, or `null` if the app has no way to make them.
+  ///
+  /// The function comes from `App.build(unbound:)`, from a root that is a [D], or from the `unbound` function of
+  /// [work]. The effect handlers and the job handlers with the scope `WorkScope.none` use it.
+  D Function(R root)? get unbound => _effectDependencies;
+
   /// The API versions of the app, and where a request gives its version.
   final VersionPolicy versions;
 

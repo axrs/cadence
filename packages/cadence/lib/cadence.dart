@@ -40,6 +40,7 @@ export 'src/interceptor/compression_interceptor.dart';
 export 'src/interceptor/interceptor.dart';
 export 'src/job/enqueue_job.dart' hide enqueueJobRoute;
 export 'src/job/job.dart';
+export 'src/job/job_runner.dart';
 export 'src/job/job_store.dart';
 export 'src/paging/cursors.dart';
 export 'src/paging/paging_checks.dart' show EndpointPaging, PagingDeclaration;

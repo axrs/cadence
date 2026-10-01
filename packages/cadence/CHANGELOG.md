@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: run each job attempt in its own unit of work
 - feature: enqueue jobs through effects
 - feature: add Job, JobOutcome and JobRegistry
 - feature: add FileUpload rules with content sniffing
