@@ -9,7 +9,11 @@ app: package:shop_service/app.dart#buildShopApp
 roots:
   tooling: package:shop_service/roots.dart#toolingRoot
   dev: package:shop_service/roots.dart#devRoot
+auth:
+  dev: package:shop_service/roots.dart#devAuthenticator
 ```
+
+The app function has the shape `(R root, {required Authenticator<D> auth, SecurityPolicy security})`.
 
 Run `dart run cadence_cli:cadence check` at the root of the service. The check builds the app with the tooling
 root, lists every issue of `App.build`, and compares the contract snapshots in `test/contracts` with the app. The
@@ -18,5 +22,8 @@ dev dependency.
 
 Run `dart run cadence_cli:cadence routes` to list the routes of the app as a table. Add `--json` for JSON, and
 `--anonymous` for only the routes that an anonymous caller can call.
+
+Run `dart run cadence_cli:cadence dev` to serve the app on `localhost:8080` with the dev root, the authenticator of
+`auth.dev` and `SecurityPolicy.relaxed()`. Set `PORT` for a different port. Press Ctrl+C to stop the server.
 
 Status: **pre-release**.

@@ -64,7 +64,26 @@ roots:
   tooling: package:shop_service/roots.dart#toolingRoot
 ''').valueOrNull!;
       expect(config.dev, isNull);
+      expect(config.devAuth, isNull);
       expect(config.environments, isEmpty);
+    });
+
+    test('reads the authenticator of dev, and lists the problems of auth', () {
+      final config = CadenceConfig.parse('''
+app: package:shop_service/app.dart#buildShopApp
+roots:
+  tooling: package:shop_service/roots.dart#toolingRoot
+auth:
+  dev: package:shop_service/roots.dart#devAuthenticator
+''').valueOrNull!;
+      expect(config.devAuth, FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'devAuthenticator'));
+      expect(lines(CadenceConfig.parse('app: 1\nroots: {}\nauth: { prod: x, dev: y }')), [
+        '/app cadence.type_mismatch',
+        '/roots/tooling cadence.required',
+        '/auth/prod cadence.unknown_field',
+        '/auth/dev cadence.invalid_format',
+      ]);
+      expect(lines(CadenceConfig.parse('app: 1\nroots: {}\nauth: x')), contains('/auth cadence.type_mismatch'));
     });
 
     test('lists every problem at its path', () {

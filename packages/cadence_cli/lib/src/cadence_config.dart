@@ -64,17 +64,26 @@ final class FunctionRef {
 /// roots:
 ///   tooling: package:shop_service/roots.dart#toolingRoot   # no I/O: for check, routes and openapi
 ///   dev: package:shop_service/roots.dart#devRoot           # local stores: for dev
+/// auth:
+///   dev: package:shop_service/roots.dart#devAuthenticator  # the authenticator of dev
 /// environments:
 ///   staging: { traces: s3://shop-traces/staging, region: ap-southeast-2 }
 /// ```
 final class CadenceConfig {
   /// Makes the configuration.
-  const CadenceConfig({required this.app, required this.tooling, this.dev, this.environments = const {}});
+  const CadenceConfig({
+    required this.app,
+    required this.tooling,
+    this.dev,
+    this.devAuth,
+    this.environments = const {},
+  });
 
   /// The name of the file.
   static const fileName = 'cadence.yaml';
 
-  static const _keys = ['app', 'roots', 'environments'];
+  static const _keys = ['app', 'roots', 'auth', 'environments'];
+  static const _auth = ['dev'];
   static const _roots = ['tooling', 'dev'];
 
   /// The function that builds the app from a root. Every runtime uses the same function.
@@ -85,6 +94,11 @@ final class CadenceConfig {
 
   /// The function that makes the root of `cadence dev`, or `null`.
   final FunctionRef? dev;
+
+  /// The function that gives the authenticator of `cadence dev` from the dev root, or `null`.
+  ///
+  /// If it is `null`, `cadence dev` makes each caller anonymous.
+  final FunctionRef? devAuth;
 
   /// The settings of each environment, by its name. Each setting is a text.
   final Map<String, Map<String, String>> environments;
@@ -182,6 +196,25 @@ final class CadenceConfig {
       dev = ref(roots['dev'], rootsAt / 'dev', required: false);
     }
 
+    FunctionRef? devAuth;
+    final authAt = IssuePath.root / 'auth';
+    switch (document['auth']) {
+      case null:
+        break;
+      case final Map<Object?, Object?> auth:
+        for (final key in auth.keys) {
+          if (!_auth.contains(key)) issues.add(Issue(UnknownField('$key'), at: authAt / '$key', atKey: true));
+        }
+        devAuth = ref(auth['dev'], authAt / 'dev', required: false);
+      case final other:
+        issues.add(
+          Issue(
+            TypeMismatch(expected: DataType.object, received: _typeOf(other)),
+            at: authAt,
+          ),
+        );
+    }
+
     final environments = <String, Map<String, String>>{};
     final environmentsAt = IssuePath.root / 'environments';
     switch (document['environments']) {
@@ -214,7 +247,9 @@ final class CadenceConfig {
     }
 
     if (issues.isNotEmpty) return Fail(Issues.of(issues.first, issues.skip(1)));
-    return Pass(CadenceConfig(app: app!, tooling: tooling!, dev: dev, environments: environments));
+    return Pass(
+      CadenceConfig(app: app!, tooling: tooling!, dev: dev, devAuth: devAuth, environments: environments),
+    );
   }
 
   /// Adds a `TypeMismatch` for a setting that is not a text, and gives no entry.

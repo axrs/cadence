@@ -16,6 +16,8 @@ import 'shop_root.dart';
 /// Each runtime calls this function. Only the [root] and the authenticator [auth] are different. The function does
 /// not throw. If the build fails, the result is a `Fail` with all startup issues.
 ///
+/// The default [security] is `SecurityPolicy.strict()`. `cadence dev` gives `SecurityPolicy.relaxed()`.
+///
 /// Each request runs in a transaction of the database of the root. If the handler fails, the engine rolls back
 /// the transaction, and no write stays. If an other request changed the same rows first, the commit gives
 /// `Conflict(reason: 'concurrent_update')`. The engine then runs the request again. A later change adds the same unit of work
@@ -28,6 +30,7 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   ShopRoot root, {
   required Authenticator<ShopDeps> auth,
   Observability observability = const Observability.stdout(),
+  SecurityPolicy security = const SecurityPolicy.strict(),
 }) => App.build<ShopRoot, ShopDeps>(
   routes: shopRoutes,
   root: root,
@@ -38,6 +41,7 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   effects: shopEffects,
   authenticator: auth,
   observability: observability,
+  security: security,
   messages: const ShopIssueMessages(),
 );
 

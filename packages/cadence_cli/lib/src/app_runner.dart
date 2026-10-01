@@ -15,6 +15,12 @@ abstract interface class AppRunner {
   /// If the runner gives no result, for example because it does not compile, gives `Fail` with `Unavailable`. The
   /// hint has the output of the runner. This method does not throw.
   Future<Checked<Map<String, Object?>>> run(String name, String source, Directory directory);
+
+  /// Writes the [source] as the runner [name] in [directory], and runs it until it stops.
+  ///
+  /// The runner uses the standard input, output and error of this process. Gives the exit code of the runner. If
+  /// the runner does not start, writes the reason to the standard error, and gives 1. This method does not throw.
+  Future<int> serve(String name, String source, Directory directory);
 }
 
 /// An [AppRunner] that runs the file with `dart run` in the directory of the service.
@@ -34,11 +40,12 @@ final class DartAppRunner implements AppRunner {
       await folder.create(recursive: true);
       await script.writeAsString(source);
       if (await result.exists()) await result.delete();
+      final dart = _dart();
       final process = await Process.run(
-        _dart(),
+        dart,
         ['run', script.path, result.path],
         workingDirectory: service.path,
-        runInShell: Platform.isWindows,
+        runInShell: Platform.isWindows && dart == 'dart',
       );
       if (!await result.exists()) {
         final output = '${process.stdout}${process.stderr}'.trim();
@@ -52,7 +59,30 @@ final class DartAppRunner implements AppRunner {
     }
   }
 
-  /// Gives the `dart` executable. If the command runs on the Dart VM, it is the same executable.
+  @override
+  Future<int> serve(String name, String source, Directory directory) async {
+    final service = directory.absolute;
+    final script = File('${service.path}/.dart_tool/cadence/$name.dart');
+    try {
+      await script.parent.create(recursive: true);
+      await script.writeAsString(source);
+      final dart = _dart();
+      final process = await Process.start(
+        dart,
+        ['run', script.path],
+        workingDirectory: service.path,
+        mode: ProcessStartMode.inheritStdio,
+        runInShell: Platform.isWindows && dart == 'dart',
+      );
+      return await process.exitCode;
+    } on Object catch (error) {
+      stderr.writeln('The runner did not start: $error');
+      return 1;
+    }
+  }
+
+  /// Gives the `dart` executable. If the command runs on the Dart VM, it is the same executable. Else it is `dart`
+  /// from the `PATH`, through the shell on Windows.
   static String _dart() {
     final executable = Platform.resolvedExecutable;
     final name = executable.split(RegExp(r'[/\\]')).last.toLowerCase();
@@ -187,3 +217,67 @@ final class _Anonymous implements Authenticator<Never> {
 }
 
 $body''';
+
+/// Gives the source of the runner of `cadence dev` for the [config]. The [config] must have a dev root.
+///
+/// The runner calls the dev root, and builds the app with these arguments:
+///
+/// - `auth`: the authenticator of `auth.dev`, from the dev root. If the configuration has no `auth.dev`, an
+///   authenticator that makes each caller anonymous.
+/// - `security`: `SecurityPolicy.relaxed(environment: Environment.local)`.
+///
+/// Then the runner serves the app with `serveShelf` on `localhost`. The port is the environment variable `PORT`, or
+/// 8080. The package of the service must have `cadence_shelf` as a dependency or as a dev dependency. If a function
+/// of the configuration does not agree with its contract, the runner writes the error, and stops with 78.
+String devRunnerSource(CadenceConfig config) {
+  final dev = config.dev!;
+  final auth = config.devAuth;
+  return '''
+// The `cadence` command wrote this file. Do not change it. The command writes it again for each run.
+import 'dart:io';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_shelf/cadence_shelf.dart';
+import '${config.app.library}' as app_library;
+import '${dev.library}' as root_library;
+${auth == null ? '' : "import '${auth.library}' as auth_library;\n"}
+Future<void> main() => serveShelf<Object?, Object?>(
+  _build,
+  port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080,
+);
+
+Future<Checked<App<Object?, Object?>>> _build() async {
+  try {
+    final Object? made = await root_library.${dev.name}();
+    var root = made;
+    if (made is Checked<Object?>) {
+      switch (made) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(:final value):
+          root = value;
+      }
+    }
+    final Object? auth = ${auth == null ? 'const _Anonymous()' : '(auth_library.${auth.name} as Function)(root)'};
+    final Function build = app_library.${config.app.name};
+    final Object? built = await Function.apply(build, [root], {
+      #auth: auth,
+      #security: const SecurityPolicy.relaxed(environment: Environment.local),
+    });
+    if (built is Checked<App<Object?, Object?>>) return built;
+    stderr.writeln('${config.app} gave \${built.runtimeType}, not a Checked<App>.');
+  } on Object catch (error) {
+    stderr.writeln('cadence dev could not build the app with ${config.app} and $dev: \$error');
+  }
+  exit(78);
+}
+
+final class _Anonymous implements Authenticator<Never> {
+  const _Anonymous();
+
+  @override
+  Future<AuthOutcome> authenticate(RawRequest request, Never dependencies) async => const Anonymous();
+}
+''';
+}

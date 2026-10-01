@@ -8,6 +8,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'app_runner.dart';
 import 'cadence_config.dart';
 import 'check_command.dart';
+import 'dev_command.dart';
 import 'exit_codes.dart';
 import 'routes_command.dart';
 
@@ -17,6 +18,7 @@ Usage: cadence <command> [options]
 
 Commands:
   check    Build the app with the tooling root, and compare the contract snapshots with their files.
+  dev      Serve the app on localhost with the dev root. Set PORT to change the port from 8080.
   routes   List the routes of the app.
            --json        Write the listing as JSON.
            --anonymous   List only the routes that an anonymous caller can call.''';
@@ -24,6 +26,7 @@ Commands:
 /// The options of each command.
 const _options = {
   'check': <String>{},
+  'dev': <String>{},
   'routes': {'--json', '--anonymous'},
 };
 
@@ -72,6 +75,7 @@ Future<int> runCli(
   }
   final service = directory ?? Directory.current;
   return switch (command) {
+    'dev' => dev(config, directory: service, runner: runner, err: errors),
     'routes' => routes(
       config,
       directory: service,
