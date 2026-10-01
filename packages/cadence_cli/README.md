@@ -26,4 +26,7 @@ Run `dart run cadence_cli:cadence routes` to list the routes of the app as a tab
 Run `dart run cadence_cli:cadence dev` to serve the app on `localhost:8080` with the dev root, the authenticator of
 `auth.dev` and `SecurityPolicy.relaxed()`. Set `PORT` for a different port. Press Ctrl+C to stop the server.
 
+When a Dart file of the service changes, `cadence dev` reloads the code, and builds the app again with a new dev
+root. Thus the data of a root in memory starts again. If the code does not reload, the server starts again.
+
 Status: **pre-release**.

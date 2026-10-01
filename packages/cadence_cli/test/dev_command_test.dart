@@ -1,5 +1,3 @@
-import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:cadence_cli/cadence_cli.dart';
@@ -32,7 +30,7 @@ void main() {
     expect(source, contains('await root_library.devRoot()'));
     expect(source, contains('(auth_library.devAuthenticator as Function)(root)'));
     expect(source, contains('#security: const SecurityPolicy.relaxed(environment: Environment.local)'));
-    expect(source, contains('serveShelf<Object?, Object?>('));
+    expect(source, contains("registerExtension('ext.cadence.rebuild'"));
   });
 
   test('with no auth.dev, makes each caller anonymous', () async {
@@ -55,50 +53,59 @@ void main() {
   });
 
   test(
-    'the dev runner serves the example shop with the dev root and the relaxed security',
+    'serves the example shop with the dev root, and reloads when a source file changes',
     () async {
       final config = (await CadenceConfig.load(shopDirectory)).valueOrNull!;
-      final script = File('${shopDirectory.absolute.path}/.dart_tool/cadence/dev_test.dart');
+      final service = shopDirectory.absolute;
+      final script = File('${service.path}/.dart_tool/cadence/dev_test.dart');
       await script.parent.create(recursive: true);
       await script.writeAsString(devRunnerSource(config));
       final socket = await ServerSocket.bind('localhost', 0);
       final port = socket.port;
       await socket.close();
-      final process = await Process.start(
-        Platform.resolvedExecutable,
-        ['run', script.path],
-        workingDirectory: shopDirectory.absolute.path,
-        environment: {'PORT': '$port'},
-      );
-      final output = StringBuffer();
-      final listening = Completer<void>();
-      process.stdout.transform(utf8.decoder).listen((text) {
-        output.write(text);
-        if (output.toString().contains('Listening on') && !listening.isCompleted) listening.complete();
-      });
-      process.stderr.transform(utf8.decoder).listen(output.write);
+      final out = StringBuffer();
+      final server = DevServer(script, service, dart: Platform.resolvedExecutable, out: out, err: out, port: port);
+      final running = server.run();
       final client = HttpClient();
+      final roots = File('${service.path}/lib/roots.dart');
+      final text = await roots.readAsString();
+
+      Future<void> until(String line) async {
+        for (var wait = 0; !out.toString().contains(line); wait++) {
+          if (wait > 1200) {
+            fail('No line "$line" in:\n$out');
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+      }
+
+      Future<int> status(String method, String path, {String? token}) async {
+        final request = await client.open(method, 'localhost', port, path);
+        if (token != null) request.headers.set('authorization', 'Bearer $token');
+        if (method == 'POST') {
+          request.headers.contentType = ContentType.json;
+          request.write('{}');
+        }
+        final response = await request.close();
+        await response.drain<void>();
+        return response.statusCode;
+      }
+
       try {
-        await listening.future.timeout(const Duration(minutes: 1), onTimeout: () => fail('$output'));
-        expect(output.toString(), contains('/settings/security'));
-
-        final get = await (await client.get('localhost', port, '/products/prd_1')).close();
-        expect(get.statusCode, 200);
-        await get.drain<void>();
-
-        final post = await client.post('localhost', port, '/products');
-        post.headers
-          ..set('authorization', 'Bearer local-publisher')
-          ..contentType = ContentType.json;
-        post.write('{}');
-        final created = await post.close();
+        await until('Listening on');
+        // The relaxed security gives a startup warning.
+        expect(out.toString(), contains('/settings/security'));
+        expect(await status('GET', '/products/prd_1'), 200);
         // The caller is a publisher, so the request gets to the body, and the empty body gives 400.
-        expect(created.statusCode, 400);
-        await created.drain<void>();
+        expect(await status('POST', '/products', token: 'local-publisher'), 400);
+
+        await roots.writeAsString(text);
+        await until('cadence dev: reloaded.');
+        expect(await status('GET', '/products/prd_1'), 200);
       } finally {
         client.close(force: true);
-        process.kill();
-        await process.exitCode;
+        server.stop();
+        await running;
       }
     },
     timeout: const Timeout(Duration(minutes: 2)),

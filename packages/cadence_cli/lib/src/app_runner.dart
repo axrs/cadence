@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'cadence_config.dart';
+import 'dev_server.dart';
 
 /// Runs a generated Dart file in the package of a service, and gives the JSON result of the file.
 abstract interface class AppRunner {
@@ -18,8 +19,9 @@ abstract interface class AppRunner {
 
   /// Writes the [source] as the runner [name] in [directory], and runs it until it stops.
   ///
-  /// The runner uses the standard input, output and error of this process. Gives the exit code of the runner. If
-  /// the runner does not start, writes the reason to the standard error, and gives 1. This method does not throw.
+  /// When a Dart file of the service changes, the runner reloads (see `DevServer`). The output of the runner goes to
+  /// the standard output and the standard error of this process. Gives the exit code of the runner. If the runner
+  /// does not start, writes the reason to the standard error, and gives 1. This method does not throw.
   Future<int> serve(String name, String source, Directory directory);
 }
 
@@ -66,19 +68,11 @@ final class DartAppRunner implements AppRunner {
     try {
       await script.parent.create(recursive: true);
       await script.writeAsString(source);
-      final dart = _dart();
-      final process = await Process.start(
-        dart,
-        ['run', script.path],
-        workingDirectory: service.path,
-        mode: ProcessStartMode.inheritStdio,
-        runInShell: Platform.isWindows && dart == 'dart',
-      );
-      return await process.exitCode;
     } on Object catch (error) {
-      stderr.writeln('The runner did not start: $error');
+      stderr.writeln('The runner was not written: $error');
       return 1;
     }
+    return DevServer(script, service, dart: _dart()).run();
   }
 
   /// Gives the `dart` executable. If the command runs on the Dart VM, it is the same executable. Else it is `dart`
@@ -218,6 +212,12 @@ final class _Anonymous implements Authenticator<Never> {
 
 $body''';
 
+/// The name of the service extension that builds the app again in the runner of `cadence dev`.
+///
+/// The extension gives the JSON object `{"built": true}` if the new app serves the next requests. Else it gives
+/// `{"built": false}`, and the old app serves the requests.
+const rebuildExtension = 'ext.cadence.rebuild';
+
 /// Gives the source of the runner of `cadence dev` for the [config]. The [config] must have a dev root.
 ///
 /// The runner calls the dev root, and builds the app with these arguments:
@@ -226,14 +226,20 @@ $body''';
 ///   authenticator that makes each caller anonymous.
 /// - `security`: `SecurityPolicy.relaxed(environment: Environment.local)`.
 ///
-/// Then the runner serves the app with `serveShelf` on `localhost`. The port is the environment variable `PORT`, or
-/// 8080. The package of the service must have `cadence_shelf` as a dependency or as a dev dependency. If a function
-/// of the configuration does not agree with its contract, the runner writes the error, and stops with 78.
+/// Then the runner writes the route listing, and serves the app on `localhost`. The port is the environment variable
+/// `PORT`, or 8080. The service extension [rebuildExtension] builds the app again after a hot reload, and the new app
+/// serves the next requests. The package of the service must have `cadence_shelf` as a dependency or as a dev
+/// dependency.
+///
+/// If the app does not build at the start, the runner writes each issue, and stops with 78. If the port does not
+/// open, the runner stops with 1.
 String devRunnerSource(CadenceConfig config) {
   final dev = config.dev!;
   final auth = config.devAuth;
   return '''
 // The `cadence` command wrote this file. Do not change it. The command writes it again for each run.
+import 'dart:convert';
+import 'dart:developer';
 import 'dart:io';
 
 import 'package:cadence/cadence.dart';
@@ -242,10 +248,40 @@ import 'package:cadence_shelf/cadence_shelf.dart';
 import '${config.app.library}' as app_library;
 import '${dev.library}' as root_library;
 ${auth == null ? '' : "import '${auth.library}' as auth_library;\n"}
-Future<void> main() => serveShelf<Object?, Object?>(
-  _build,
-  port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080,
-);
+Future<void> main() async {
+  final App<Object?, Object?> app;
+  switch (await _build()) {
+    case Fail(:final issues):
+      _writeIssues(issues);
+      exit(78);
+    case Pass(:final value):
+      app = value;
+  }
+  stdout
+    ..writeln(app.describe())
+    ..writeln();
+  final queue = AfterResponseQueue();
+  var handler = toShelf(app, afterResponse: queue);
+  final port = int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080;
+  final HttpServer server;
+  try {
+    server = await HttpServer.bind('localhost', port);
+  } on Object catch (error) {
+    stderr.writeln('The server did not open localhost:\$port: \$error');
+    exit(1);
+  }
+  server.listen((request) => handleHttpRequest(request, (shelfRequest) => handler(shelfRequest)));
+  registerExtension('$rebuildExtension', (method, parameters) async {
+    switch (await _build()) {
+      case Fail():
+        return ServiceExtensionResponse.result(jsonEncode({'built': false}));
+      case Pass(:final value):
+        handler = toShelf(value, afterResponse: queue);
+        return ServiceExtensionResponse.result(jsonEncode({'built': true}));
+    }
+  });
+  stdout.writeln('Listening on http://localhost:\${server.port}');
+}
 
 Future<Checked<App<Object?, Object?>>> _build() async {
   try {
@@ -267,10 +303,22 @@ Future<Checked<App<Object?, Object?>>> _build() async {
     });
     if (built is Checked<App<Object?, Object?>>) return built;
     stderr.writeln('${config.app} gave \${built.runtimeType}, not a Checked<App>.');
-  } on Object catch (error) {
+    return Fail(Issues.single(Unexpected(built.runtimeType, StackTrace.current)));
+  } on Object catch (error, stackTrace) {
     stderr.writeln('cadence dev could not build the app with ${config.app} and $dev: \$error');
+    return Fail(Issues.single(Unexpected(error, stackTrace)));
   }
-  exit(78);
+}
+
+void _writeIssues(Issues issues) {
+  stderr.writeln('The app did not build. Issues: \${issues.length}.');
+  for (final issue in issues) {
+    stderr.writeln([
+      '  - \${issue.code}',
+      if (issue.at.pointer.isNotEmpty) ' at \${issue.at.pointer}',
+      if (issue.hint case Because(:final reason)) ': \$reason',
+    ].join());
+  }
 }
 
 final class _Anonymous implements Authenticator<Never> {
