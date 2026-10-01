@@ -16,4 +16,7 @@ root, lists every issue of `App.build`, and compares the contract snapshots in `
 exit code is 0 for no issues, 1 for issues, and 78 for a configuration error. The service needs `cadence_test` as a
 dev dependency.
 
+Run `dart run cadence_cli:cadence routes` to list the routes of the app as a table. Add `--json` for JSON, and
+`--anonymous` for only the routes that an anonymous caller can call.
+
 Status: **pre-release**.

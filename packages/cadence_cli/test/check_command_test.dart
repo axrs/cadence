@@ -4,25 +4,7 @@ import 'package:cadence_cli/cadence_cli.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
-const shop = '''
-app: package:shop_service/build_shop_app.dart#buildShopApp
-roots:
-  tooling: package:shop_service/roots.dart#toolingRoot
-''';
-
-/// An [AppRunner] that gives the [result], and keeps the name and the source of each run.
-final class FakeAppRunner implements AppRunner {
-  FakeAppRunner(this.result);
-
-  final Checked<Map<String, Object?>> result;
-  final runs = <(String, String)>[];
-
-  @override
-  Future<Checked<Map<String, Object?>>> run(String name, String source, Directory directory) async {
-    runs.add((name, source));
-    return result;
-  }
-}
+import 'support/fake_app_runner.dart';
 
 void main() {
   late Directory dir;
@@ -49,6 +31,16 @@ void main() {
     test('an unknown command writes the usage, and gives 64', () async {
       expect(await cli(const ['deploy'], const {}), exitUsage);
       expect(err.toString(), contains('unknown command or option: deploy'));
+    });
+
+    test('an unknown option, or an option two times, gives 64', () async {
+      for (final arguments in [
+        ['check', '--json'],
+        ['routes', '--all'],
+        ['routes', '--json', '--json'],
+      ]) {
+        expect(await cli(arguments, const {}), exitUsage, reason: '$arguments');
+      }
     });
 
     test('a configuration with problems writes each issue, and gives 78', () async {
@@ -162,8 +154,7 @@ void main() {
   test(
     'cadence check is green on the example shop',
     () async {
-      final shop = Directory('../../examples/shop/shop_service');
-      final code = await runCli(const ['check'], directory: shop, out: out, err: err);
+      final code = await runCli(const ['check'], directory: shopDirectory, out: out, err: err);
       expect(err.toString(), isEmpty);
       expect(code, exitOk, reason: '$out');
       expect(out.toString(), contains('Contract snapshot v1: current'));

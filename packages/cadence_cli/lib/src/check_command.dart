@@ -3,11 +3,10 @@ library;
 
 import 'dart:io';
 
-import 'package:cadence_contract/cadence_contract.dart';
-
 import 'app_runner.dart';
 import 'cadence_config.dart';
 import 'exit_codes.dart';
+import 'runner_result.dart';
 
 /// Runs `cadence check` for the [config] of the service in [directory], and gives the exit code.
 ///
@@ -28,41 +27,29 @@ Future<int> check(
   required StringSink out,
   required StringSink err,
 }) async {
-  final Map<String, Object?> result;
-  switch (await runner.run('check', checkRunnerSource(config), directory)) {
-    case Fail(:final issues):
-      err.writeln('cadence check could not build the app.');
-      for (final issue in issues) {
-        if (issue.hint case Because(:final reason)) err.writeln(reason);
-      }
-      return exitProblem;
-    case Pass(:final value):
-      result = value;
-  }
-  if (result['error'] case final String error) {
-    err
-      ..writeln('cadence check could not build the app with ${config.app} and ${config.tooling}.')
-      ..writeln(error);
-    return exitConfig;
-  }
+  final (result, code) = await runRunner(
+    'check',
+    checkRunnerSource(config),
+    config,
+    directory: directory,
+    runner: runner,
+    err: err,
+  );
+  if (result == null) return code;
 
-  final issues = _list(result['issues']);
-  final warnings = _list(result['warnings']);
-  final snapshots = _list(result['snapshots']);
+  final issues = objectsOf(result['issues']);
+  final warnings = objectsOf(result['warnings']);
+  final snapshots = objectsOf(result['snapshots']);
   if (issues.isNotEmpty) {
     out.writeln('App.build found ${issues.length} issue(s):');
-    for (final issue in issues) {
-      out.writeln(_issueLine(issue));
-    }
+    writeIssues(out, issues);
     out.writeln('The app does not build, so the check did not compare the contract snapshots.');
   } else {
     out.writeln('App.build: the app builds.');
   }
   if (warnings.isNotEmpty) {
     out.writeln('App.build gave ${warnings.length} warning(s):');
-    for (final warning in warnings) {
-      out.writeln(_issueLine(warning));
-    }
+    writeIssues(out, warnings);
   }
 
   var stale = 0;
@@ -100,18 +87,6 @@ Future<int> check(
   out.writeln('cadence check: ${issues.length} build issue(s), $stale snapshot(s) not current.');
   return exitProblem;
 }
-
-String _issueLine(Map<String, Object?> issue) => [
-  '  - ${issue['code']}',
-  if (issue['pointer'] case final String pointer when pointer.isNotEmpty) ' at $pointer',
-  if (issue['reason'] case final String reason) ': $reason',
-].join();
-
-List<Map<String, Object?>> _list(Object? value) => [
-  if (value is List<Object?>)
-    for (final item in value)
-      if (item is Map<String, Object?>) item,
-];
 
 List<String> _texts(Object? value) => [
   if (value is List<Object?>)

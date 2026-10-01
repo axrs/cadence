@@ -9,18 +9,29 @@ import 'app_runner.dart';
 import 'cadence_config.dart';
 import 'check_command.dart';
 import 'exit_codes.dart';
+import 'routes_command.dart';
 
 /// The text that tells how to use the command.
 const usage = '''
-Usage: cadence <command>
+Usage: cadence <command> [options]
 
 Commands:
-  check    Build the app with the tooling root, and compare the contract snapshots with their files.''';
+  check    Build the app with the tooling root, and compare the contract snapshots with their files.
+  routes   List the routes of the app.
+           --json        Write the listing as JSON.
+           --anonymous   List only the routes that an anonymous caller can call.''';
+
+/// The options of each command.
+const _options = {
+  'check': <String>{},
+  'routes': {'--json', '--anonymous'},
+};
 
 /// Runs the `cadence` command with the [arguments] in the [directory], and gives the exit code.
 ///
-/// The first argument is the command. If there is no command, writes [usage] to [out] and gives [exitOk]. If the
-/// command is unknown, writes [usage] to [err] and gives [exitUsage].
+/// The first argument is the command, and the other arguments are its options. If there is no command, writes
+/// [usage] to [out] and gives [exitOk]. If the command or an option is unknown, writes [usage] to [err] and gives
+/// [exitUsage]. Each option can occur one time only.
 ///
 /// The command reads `cadence.yaml` first. If the file has a problem, writes each issue to [err] and gives
 /// [exitConfig]. The [runner] runs the app in the package of the service. The default is a [DartAppRunner].
@@ -39,7 +50,9 @@ Future<int> runCli(
     output.writeln(usage);
     return exitOk;
   }
-  if (command != 'check' || arguments.length > 1) {
+  final options = arguments.skip(1).toSet();
+  final known = _options[command];
+  if (known == null || !known.containsAll(options) || options.length != arguments.length - 1) {
     errors
       ..writeln('cadence: unknown command or option: ${arguments.join(' ')}')
       ..writeln(usage);
@@ -57,7 +70,19 @@ Future<int> runCli(
     case Pass(:final value):
       config = value;
   }
-  return check(config, directory: directory ?? Directory.current, runner: runner, out: output, err: errors);
+  final service = directory ?? Directory.current;
+  return switch (command) {
+    'routes' => routes(
+      config,
+      directory: service,
+      runner: runner,
+      out: output,
+      err: errors,
+      json: options.contains('--json'),
+      anonymous: options.contains('--anonymous'),
+    ),
+    _ => check(config, directory: service, runner: runner, out: output, err: errors),
+  };
 }
 
 /// Gives one line for the [issue]: the code, the path, and the reason, if there is one.

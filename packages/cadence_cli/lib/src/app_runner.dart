@@ -65,19 +65,69 @@ final class DartAppRunner implements AppRunner {
 
 /// Gives the source of the runner of `cadence check` for the [config].
 ///
-/// The runner calls the tooling root, and builds the app with an authenticator that makes each caller anonymous.
-/// Thus a route that requires authentication builds with no provider. Then the runner compares the contract
-/// snapshot of each version with its file in `test/contracts`. The package of the service must have
-/// `cadence_test` as a dependency or as a dev dependency.
+/// The runner builds the app as [runnerSource] tells. Then it compares the contract snapshot of each version with its
+/// file in `test/contracts`. The package of the service must have `cadence_test` as a dependency or as a dev
+/// dependency.
 ///
-/// The runner writes a JSON object to the file of its first argument:
+/// The result has `issues`, `warnings` and `snapshots`. For each version, a snapshot has `version`, `file`, `state`
+/// (`current`, `missing` or `changed`), and the `breaking` and `nonBreaking` changes.
+String checkRunnerSource(CadenceConfig config) => runnerSource(
+  config,
+  imports: const ['package:cadence_test/cadence_test.dart'],
+  body: r'''
+Map<String, Object?> _run(App<Object?, Object?> app) => {
+  'issues': const <Object?>[],
+  'warnings': _issues(app.warnings),
+  'snapshots': [for (final version in app.versions.known) _snapshot(app, version)],
+};
+
+Map<String, Object?> _snapshot(App<Object?, Object?> app, ApiVersion version) {
+  final path = 'test/contracts/v$version.snapshot.json';
+  final found = {'version': '$version', 'file': path};
+  final file = File(path);
+  if (!file.existsSync()) return {...found, 'state': 'missing'};
+  final text = contractSnapshot(app.routes, version: version, effects: app.effects);
+  final kept = file.readAsStringSync().replaceAll('\r\n', '\n');
+  if (kept == text) return {...found, 'state': 'current'};
+  final diff = ContractDiff.of(jsonDecode(kept), jsonDecode(text));
+  return {
+    ...found,
+    'state': 'changed',
+    'breaking': [for (final change in diff.breaking) '$change'],
+    'nonBreaking': [for (final change in diff.nonBreaking) '$change'],
+  };
+}
+''',
+);
+
+/// Gives the source of the runner of `cadence routes` for the [config].
 ///
-/// - `issues`: the issues of the root and of `App.build`. Each issue has `code`, `pointer` and `reason`.
-/// - `warnings`: the warnings of the app, in the same form.
-/// - `snapshots`: for each version, `version`, `file`, `state` (`current`, `missing` or `changed`), and the
-///   `breaking` and `nonBreaking` changes.
-/// - `error`: a text, if a function of the configuration did not agree with its contract or threw.
-String checkRunnerSource(CadenceConfig config) =>
+/// The runner builds the app as [runnerSource] tells, and gives the `RouteListing` of `App.describe`. If [anonymous]
+/// is `true`, the listing has only the routes that an anonymous caller can call. The result has `issues`, `listing`
+/// (the listing as Data) and `text` (the listing as a table).
+String routesRunnerSource(CadenceConfig config, {bool anonymous = false}) => runnerSource(
+  config,
+  body:
+      '''
+Map<String, Object?> _run(App<Object?, Object?> app) {
+  final all = app.describe();
+  final listing = ${anonymous ? 'RouteListing(all.anonymous, warnings: all.warnings)' : 'all'};
+  return {'issues': const <Object?>[], 'listing': listing.toData(), 'text': '\$listing'};
+}
+''',
+);
+
+/// Gives the source of a runner for the [config]: the code that builds the app, and the [body] of the command.
+///
+/// The runner calls the tooling root. The root can be a value, a `Checked`, or a `Future` of one of them. Then the
+/// runner builds the app with an authenticator that makes each caller anonymous. Thus a route that requires
+/// authentication builds with no provider. The [body] must declare
+/// `Map<String, Object?> _run(App<Object?, Object?> app)`, and can import the libraries of [imports].
+///
+/// The runner writes a JSON object to the file of its first argument. If the root or the build fails, the object has
+/// the `issues`. Each issue has `code`, `pointer` and `reason`. If a function of the configuration does not agree
+/// with its contract or throws, the object has the text `error`. Else the object is the result of `_run`.
+String runnerSource(CadenceConfig config, {required String body, List<String> imports = const []}) =>
     '''
 // The `cadence` command wrote this file. Do not change it. The command writes it again for each run.
 import 'dart:convert';
@@ -85,14 +135,14 @@ import 'dart:io';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
-import 'package:cadence_test/cadence_test.dart';
-import '${config.app.library}' as app_library;
+${[for (final library in imports) "import '$library';\n"].join()}import '${config.app.library}' as app_library;
 import '${config.tooling.library}' as root_library;
 
 Future<void> main(List<String> arguments) async {
   Map<String, Object?> result;
   try {
-    result = await _check();
+    final built = await _build();
+    result = built is App<Object?, Object?> ? _run(built) : built as Map<String, Object?>;
   } on Object catch (error) {
     result = {'error': '\$error'};
   }
@@ -100,7 +150,7 @@ Future<void> main(List<String> arguments) async {
   exit(0);
 }
 
-Future<Map<String, Object?>> _check() async {
+Future<Object> _build() async {
   final Object? made = await root_library.${config.tooling.name}();
   var root = made;
   if (made is Checked<Object?>) {
@@ -113,18 +163,11 @@ Future<Map<String, Object?>> _check() async {
   }
   final Function build = app_library.${config.app.name};
   final Object? built = await Function.apply(build, [root], {#auth: const _Anonymous()});
-  switch (built) {
-    case Fail(:final issues):
-      return {'issues': _issues(issues)};
-    case Pass(value: final App<Object?, Object?> app):
-      return {
-        'issues': const <Object?>[],
-        'warnings': _issues(app.warnings),
-        'snapshots': [for (final version in app.versions.known) _snapshot(app, version)],
-      };
-    default:
-      return {'error': '${config.app} gave \${built.runtimeType}, not a Checked<App>'};
-  }
+  return switch (built) {
+    Fail(:final issues) => {'issues': _issues(issues)},
+    Pass(value: final App<Object?, Object?> app) => app,
+    _ => {'error': '${config.app} gave \${built.runtimeType}, not a Checked<App>'},
+  };
 }
 
 List<Object?> _issues(Iterable<Issue> issues) => [
@@ -136,27 +179,11 @@ List<Object?> _issues(Iterable<Issue> issues) => [
     },
 ];
 
-Map<String, Object?> _snapshot(App<Object?, Object?> app, ApiVersion version) {
-  final path = 'test/contracts/v\$version.snapshot.json';
-  final found = {'version': '\$version', 'file': path};
-  final file = File(path);
-  if (!file.existsSync()) return {...found, 'state': 'missing'};
-  final text = contractSnapshot(app.routes, version: version, effects: app.effects);
-  final kept = file.readAsStringSync().replaceAll('\\r\\n', '\\n');
-  if (kept == text) return {...found, 'state': 'current'};
-  final diff = ContractDiff.of(jsonDecode(kept), jsonDecode(text));
-  return {
-    ...found,
-    'state': 'changed',
-    'breaking': [for (final change in diff.breaking) '\$change'],
-    'nonBreaking': [for (final change in diff.nonBreaking) '\$change'],
-  };
-}
-
 final class _Anonymous implements Authenticator<Never> {
   const _Anonymous();
 
   @override
   Future<AuthOutcome> authenticate(RawRequest request, Never dependencies) async => const Anonymous();
 }
-''';
+
+$body''';
