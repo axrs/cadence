@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: add a job store conformance suite
+
 ## 0.3.0
 
 - feature: add MkJobs and job matchers
