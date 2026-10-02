@@ -7,6 +7,7 @@
 library;
 
 export 'src/pg_idempotency_store.dart';
+export 'src/pg_job_store.dart';
 export 'src/pg_outbox_store.dart';
 export 'src/pg_pool.dart' show PgErrors, PgPool, PgTx;
 export 'src/sql_unit_of_work.dart';
