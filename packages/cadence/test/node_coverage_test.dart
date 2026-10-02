@@ -64,10 +64,9 @@ const coverage = <Node, Coverage>{
   Node.handle: Covered('request_nodes_test.dart'),
   Node.handleMissing: Covered('retrieve_test.dart'),
   Node.handleFound: Covered('retrieve_test.dart'),
-  // The engine decides 202, 303 and 300 at `to_content`. No ticket visits these three nodes yet.
-  Node.isDone: Pending('none'),
-  Node.seeOther: Pending('none'),
-  Node.hasMultipleChoices: Pending('none'),
+  Node.isDone: Covered('response_nodes_test.dart'),
+  Node.seeOther: Covered('response_nodes_test.dart'),
+  Node.hasMultipleChoices: Covered('response_nodes_test.dart'),
   Node.toContent: Covered('request_nodes_test.dart'),
   Node.settle: Covered('request_nodes_test.dart'),
   Node.safetyNet: Covered('request_nodes_test.dart'),

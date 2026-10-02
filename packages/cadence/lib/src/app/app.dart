@@ -1827,6 +1827,7 @@ final class App<R, D> {
           sent = Reply.ok(payload, headers: link == null ? headers : headers.set('link', link));
       }
     }
+    if (terminal == Node.toContent) terminal = _visitResponseNodes(reply, trace);
     final encoded = _encoder.encode(
       sent,
       accept: accept,
@@ -1855,6 +1856,28 @@ final class App<R, D> {
       response,
       trace.finish(status: response.status, terminalNode: encoded.issues == null ? terminal : Node.toContent),
     );
+  }
+
+  /// Visits the nodes of the RESPONSE phase in the sequence of the diagram, and gives the node that decides the status.
+  ///
+  /// The status of the [reply] gives the answers:
+  ///
+  /// 1. `is_done` is `no` for a `202`, and the visits stop.
+  /// 2. `see_other` is `yes` for a `303`, and the visits stop.
+  /// 3. `has_multiple_choices` is `yes` for a `300`.
+  ///
+  /// If no node stops the visits, the node is `to_content`.
+  static Node _visitResponseNodes(Respond reply, TraceRecorder trace) {
+    for (final (node, stops) in [
+      (Node.isDone, reply.status == 202),
+      (Node.seeOther, reply.status == 303),
+      (Node.hasMultipleChoices, reply.status == 300),
+    ]) {
+      final answer = node == Node.isDone ? (stops ? Answer.no : Answer.yes) : (stops ? Answer.yes : Answer.no);
+      trace.visit(node, answer);
+      if (stops) return node;
+    }
+    return Node.toContent;
   }
 
   /// Signs the cursors of [paged], and makes the value of the `Link` header.

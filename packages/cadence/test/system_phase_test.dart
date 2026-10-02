@@ -77,6 +77,9 @@ void main() {
       'has_accept_language:no',
       'check_idempotency:skipped',
       'handle:pass',
+      'is_done:yes',
+      'see_other:no',
+      'has_multiple_choices:no',
       'to_content:pass',
     ]);
     expect((handled.trace.terminalNode, handled.trace.status), (Node.toContent, 204));

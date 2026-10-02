@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: visit the response nodes of the reply
 - feature: answer 503 when no connection is free in time
 
 ## 0.3.0
