@@ -12,6 +12,7 @@ workspace:
   - packages/cadence_cli
   - packages/cadence_contract
   - packages/cadence_shelf
+  - packages/cadence_sql
   - packages/cadence_test
   - examples/shop/shop_contracts
   - examples/shop/shop_service
