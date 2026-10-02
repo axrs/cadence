@@ -41,6 +41,8 @@ final class PostgresContainer {
       'run',
       '--detach',
       '--rm',
+      '--label',
+      'cadence.test=postgres',
       '--env',
       'POSTGRES_PASSWORD=cadence',
       '--publish',
