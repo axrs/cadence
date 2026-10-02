@@ -1,12 +1,11 @@
 /// The idempotency keys in a Postgres table.
 library;
 
-import 'dart:convert';
-
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart' hide Endpoint;
 import 'package:postgres/postgres.dart';
 
+import 'json_data.dart';
 import 'pg_pool.dart';
 
 /// An [IdempotencyStore] on the table `cadence_idempotency`, in the transaction of the request.
@@ -120,7 +119,7 @@ RETURNING 1''');
   }) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final Object? data;
-    switch (_json(response.data)) {
+    switch (jsonData(response.data)) {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(:final value):
@@ -161,12 +160,6 @@ RETURNING 1''');
     'subject': key.subject,
     'endpoint': key.endpoint,
     'key': key.key,
-  };
-
-  /// Changes the Data into plain JSON values, with the JSON codec of the engine.
-  static Checked<Object?> _json(Object? data) => switch (const JsonCodec().encode(data)) {
-    Fail(:final issues) => Fail(issues),
-    Pass(:final value) => Pass(jsonDecode(utf8.decode(value.bytes ?? const []))),
   };
 
   /// Makes the headers from the pairs of a row: a name and a value in each pair.

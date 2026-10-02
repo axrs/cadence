@@ -3,8 +3,11 @@
 /// - `SqlUnitOfWork` begins one transaction for each request.
 /// - `PgPool` and `PgTx` give the transactions of a Postgres database, with `package:postgres`.
 /// - `PgIdempotencyStore` keeps the idempotency keys in the transaction of the request.
+/// - `PgOutboxStore` keeps the outbox entries in the transaction of the request.
 library;
 
 export 'src/pg_idempotency_store.dart';
+export 'src/pg_outbox_store.dart';
 export 'src/pg_pool.dart' show PgErrors, PgPool, PgTx;
 export 'src/sql_unit_of_work.dart';
+export 'src/stored_issue.dart';
