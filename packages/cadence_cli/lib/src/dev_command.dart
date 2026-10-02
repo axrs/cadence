@@ -11,7 +11,10 @@ import 'exit_codes.dart';
 ///
 /// The command serves the app on `localhost` with the dev root, the authenticator of `auth.dev`, and
 /// `SecurityPolicy.relaxed()`. The server runs until you press Ctrl+C. The port is the environment variable
-/// `PORT`, or 8080.
+/// `PORT`, or 8080. If the app has jobs, the command also runs them in the same process.
+///
+/// If [clockSpeed] is not `null`, [clockSpeed] seconds pass in each second for the jobs and the stores of the dev
+/// root. Then the dev root must have a `clock` parameter.
 ///
 /// The exit code is:
 ///
@@ -25,6 +28,7 @@ Future<int> dev(
   required Directory directory,
   required AppRunner runner,
   required StringSink err,
+  num? clockSpeed,
 }) async {
   if (config.dev == null) {
     err.writeln(
@@ -32,5 +36,5 @@ Future<int> dev(
     );
     return exitConfig;
   }
-  return runner.serve('dev', devRunnerSource(config), directory);
+  return runner.serve('dev', devRunnerSource(config, clockSpeed: clockSpeed), directory);
 }

@@ -31,4 +31,7 @@ root. Thus the data of a root in memory starts again. If the app does not build 
 `cadence dev` writes the issues, and the old app continues to serve. If the VM cannot reload a change, the server
 starts again.
 
+If the app has jobs, `cadence dev` runs them in the same process. Add `--clock-speed 60` to make a minute pass in each
+second. Then the runner calls the dev root as `devRoot(clock: clock)`, so the stores use the same clock.
+
 Status: **pre-release**.

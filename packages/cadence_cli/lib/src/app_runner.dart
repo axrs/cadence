@@ -228,15 +228,44 @@ const rebuildExtension = 'ext.cadence.rebuild';
 /// - `security`: `SecurityPolicy.relaxed(environment: Environment.local)`.
 ///
 /// Then the runner writes the route listing, and serves the app on `localhost`. The port is the environment variable
-/// `PORT`, or 8080. The service extension [rebuildExtension] builds the app again after a hot reload, and the new app
-/// serves the next requests. The package of the service must have `cadence_shelf` as a dependency or as a dev
-/// dependency.
+/// `PORT`, or 8080. If the app has jobs, the runner also runs them with `JobWorkers`. The service extension
+/// [rebuildExtension] builds the app again after a hot reload. Then the new app serves the next requests, and new
+/// workers run its jobs. The package of the service must have `cadence_shelf` as a dependency or as a dev dependency.
+///
+/// If [clockSpeed] is not `null`, the runner makes a clock where [clockSpeed] seconds pass in each second. The
+/// runner calls the dev root as `devRoot(clock: clock)`, and the workers use the same clock. If the dev root has no
+/// `clock` parameter, the app does not build.
 ///
 /// If the app does not build at the start, the runner writes each issue, and stops with 78. If the port does not
 /// open, the runner stops with 1.
-String devRunnerSource(CadenceConfig config) {
+String devRunnerSource(CadenceConfig config, {num? clockSpeed}) {
   final dev = config.dev!;
   final auth = config.devAuth;
+  final makeRoot = clockSpeed == null
+      ? 'root_library.${dev.name}()'
+      : 'Function.apply(root_library.${dev.name}, const [], {#clock: _clock})';
+  final clockLine = clockSpeed == null
+      ? ''
+      : "\n  stdout.writeln('Clock: $clockSpeed seconds pass in each second, from \${_clock.now().toIso8601String()}.');";
+  // The scheduler waits for one minute of the clock at most.
+  final maxSleepLine = clockSpeed == null
+      ? ''
+      : '\n    maxSleep: Duration(microseconds: (60000000 / $clockSpeed).round()),';
+  final speedClock = clockSpeed == null
+      ? ''
+      : '''
+
+final class _SpeedClock implements Clock {
+  _SpeedClock(this.speed);
+
+  final num speed;
+  final DateTime _start = DateTime.now().toUtc();
+  final Stopwatch _watch = Stopwatch()..start();
+
+  @override
+  DateTime now() => _start.add(Duration(microseconds: (_watch.elapsedMicroseconds * speed).round()));
+}
+''';
   return '''
 // The `cadence` command wrote this file. Do not change it. The command writes it again for each run.
 import 'dart:convert';
@@ -249,9 +278,17 @@ import 'package:cadence_shelf/cadence_shelf.dart';
 import '${config.app.library}' as app_library;
 import '${dev.library}' as root_library;
 ${auth == null ? '' : "import '${auth.library}' as auth_library;\n"}
-Future<void> main() async {
-  final App<Object?, Object?> app;
-  switch (await _build()) {
+${clockSpeed == null ? 'const Clock _clock = Clock.system();' : 'final Clock _clock = _SpeedClock($clockSpeed);'}
+
+// The static types of the functions give the type arguments R and D.
+Future<void> main() => _serve(app_library.${config.app.name}${auth == null ? '' : ', auth: auth_library.${auth.name}'});
+
+Future<void> _serve<R, D>(
+  Checked<App<R, D>> Function(R root, {required Authenticator<D> auth, required SecurityPolicy security}) build, {
+  Authenticator<D> Function(R root)? auth,
+}) async {
+  final App<R, D> app;
+  switch (await _build(build, auth)) {
     case Fail(:final issues):
       _writeIssues(issues);
       exit(78);
@@ -263,6 +300,7 @@ Future<void> main() async {
     ..writeln();
   final queue = AfterResponseQueue();
   var handler = toShelf(app, afterResponse: queue);
+  var workers = _work(app);$clockLine
   final port = int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080;
   final HttpServer server;
   try {
@@ -273,21 +311,44 @@ Future<void> main() async {
   }
   server.listen((request) => handleHttpRequest(request, (shelfRequest) => handler(shelfRequest)));
   registerExtension('$rebuildExtension', (method, parameters) async {
-    switch (await _build()) {
+    switch (await _build(build, auth)) {
       case Fail(:final issues):
         _writeIssues(issues);
         return ServiceExtensionResponse.result(jsonEncode({'built': false}));
       case Pass(:final value):
         handler = toShelf(value, afterResponse: queue);
+        await workers?.stop();
+        workers = _work(value);
         return ServiceExtensionResponse.result(jsonEncode({'built': true}));
     }
   });
   stdout.writeln('Listening on http://localhost:\${server.port}');
 }
 
-Future<Checked<App<Object?, Object?>>> _build() async {
+/// Starts the workers of the jobs of the [app], or gives `null` if the app has no jobs.
+JobWorkers<R, D>? _work<R, D>(App<R, D> app) {
+  if (app.jobs.jobs.isEmpty) return null;
+  final workers = JobWorkers<R, D>(
+    JobRunner.of(app, clock: _clock),$maxSleepLine
+    onFail: (where, issues) {
+      stderr.writeln('A job \$where failed. Issues: \${issues.length}.');
+      for (final issue in issues) {
+        stderr.writeln('  - \${issue.code}');
+      }
+    },
+  )..start();
+  stdout.writeln(
+    'Jobs: \${[for (final MapEntry(:key, :value) in workers.queues.entries) '\${key.name} (\$value)'].join(', ')}',
+  );
+  return workers;
+}
+
+Future<Checked<App<R, D>>> _build<R, D>(
+  Checked<App<R, D>> Function(R root, {required Authenticator<D> auth, required SecurityPolicy security}) build,
+  Authenticator<D> Function(R root)? auth,
+) async {
   try {
-    final Object? made = await root_library.${dev.name}();
+    final Object? made = await $makeRoot;
     var root = made;
     if (made is Checked<Object?>) {
       switch (made) {
@@ -297,15 +358,15 @@ Future<Checked<App<Object?, Object?>>> _build() async {
           root = value;
       }
     }
-    final Object? auth = ${auth == null ? 'const _Anonymous()' : '(auth_library.${auth.name} as Function)(root)'};
-    final Function build = app_library.${config.app.name};
-    final Object? built = await Function.apply(build, [root], {
-      #auth: auth,
-      #security: const SecurityPolicy.relaxed(environment: Environment.local),
-    });
-    if (built is Checked<App<Object?, Object?>>) return built;
-    stderr.writeln('${config.app} gave \${built.runtimeType}, not a Checked<App>.');
-    return Fail(Issues.single(Unexpected(built.runtimeType, StackTrace.current)));
+    if (root is! R) {
+      stderr.writeln('$dev gave \${root.runtimeType}, not the root of ${config.app}.');
+      return Fail(Issues.single(Unexpected(root.runtimeType, StackTrace.current)));
+    }
+    return build(
+      root,
+      auth: auth?.call(root) ?? const _Anonymous(),
+      security: const SecurityPolicy.relaxed(environment: Environment.local),
+    );
   } on Object catch (error, stackTrace) {
     stderr.writeln('cadence dev could not build the app with ${config.app} and $dev: \$error');
     return Fail(Issues.single(Unexpected(error, stackTrace)));
@@ -329,5 +390,5 @@ final class _Anonymous implements Authenticator<Never> {
   @override
   Future<AuthOutcome> authenticate(RawRequest request, Never dependencies) async => const Anonymous();
 }
-''';
+$speedClock''';
 }

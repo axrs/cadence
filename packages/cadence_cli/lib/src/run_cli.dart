@@ -19,6 +19,7 @@ Usage: cadence <command> [options]
 Commands:
   check    Build the app with the tooling root, and compare the contract snapshots with their files.
   dev      Serve the app on localhost with the dev root. Set PORT to change the port from 8080.
+           --clock-speed <n>   Make n seconds pass in each second for the jobs and the stores.
   routes   List the routes of the app.
            --json        Write the listing as JSON.
            --anonymous   List only the routes that an anonymous caller can call.''';
@@ -34,7 +35,7 @@ const _options = {
 ///
 /// The first argument is the command, and the other arguments are its options. If there is no command, writes
 /// [usage] to [out] and gives [exitOk]. If the command or an option is unknown, writes [usage] to [err] and gives
-/// [exitUsage]. Each option can occur one time only.
+/// [exitUsage]. Each option can occur one time only. The value of `--clock-speed` must be a number larger than 0.
 ///
 /// The command reads `cadence.yaml` first. If the file has a problem, writes each issue to [err] and gives
 /// [exitConfig]. The [runner] runs the app in the package of the service. The default is a [DartAppRunner].
@@ -53,9 +54,20 @@ Future<int> runCli(
     output.writeln(usage);
     return exitOk;
   }
-  final options = arguments.skip(1).toSet();
+  var rest = arguments.skip(1).toList();
+  num? clockSpeed;
+  var wrong = false;
+  if (command == 'dev') {
+    final String? speed;
+    (speed, rest) = _value(rest, '--clock-speed');
+    if (speed != null) {
+      clockSpeed = num.tryParse(speed);
+      wrong = clockSpeed == null || clockSpeed <= 0 || clockSpeed.isNaN || clockSpeed.isInfinite;
+    }
+  }
+  final options = rest.toSet();
   final known = _options[command];
-  if (known == null || !known.containsAll(options) || options.length != arguments.length - 1) {
+  if (wrong || known == null || !known.containsAll(options) || options.length != rest.length) {
     errors
       ..writeln('cadence: unknown command or option: ${arguments.join(' ')}')
       ..writeln(usage);
@@ -75,7 +87,7 @@ Future<int> runCli(
   }
   final service = directory ?? Directory.current;
   return switch (command) {
-    'dev' => dev(config, directory: service, runner: runner, err: errors),
+    'dev' => dev(config, directory: service, runner: runner, err: errors, clockSpeed: clockSpeed),
     'routes' => routes(
       config,
       directory: service,
@@ -95,3 +107,26 @@ String issueLine(Issue issue) => [
   ' at ${issue.at.pointer}',
   if (issue.hint case Because(:final reason)) ': $reason',
 ].join();
+
+/// Takes the option [name] and its value from [arguments], in the form `--name value` or `--name=value`.
+///
+/// Gives the value, or `null` if the option is not there, and the other arguments. If the option has no value, or
+/// occurs two times, the value is an empty text.
+(String?, List<String>) _value(List<String> arguments, String name) {
+  String? value;
+  final rest = <String>[];
+  for (var i = 0; i < arguments.length; i++) {
+    final argument = arguments[i];
+    final String? found;
+    if (argument == name) {
+      found = i + 1 < arguments.length ? arguments[++i] : '';
+    } else if (argument.startsWith('$name=')) {
+      found = argument.substring(name.length + 1);
+    } else {
+      rest.add(argument);
+      continue;
+    }
+    value = value == null ? found : '';
+  }
+  return (value, rest);
+}

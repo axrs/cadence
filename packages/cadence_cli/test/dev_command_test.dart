@@ -28,8 +28,8 @@ void main() {
     expect(name, 'dev');
     expect(source, contains("import 'package:shop_service/roots.dart' as root_library;"));
     expect(source, contains('await root_library.devRoot()'));
-    expect(source, contains('(auth_library.devAuthenticator as Function)(root)'));
-    expect(source, contains('#security: const SecurityPolicy.relaxed(environment: Environment.local)'));
+    expect(source, contains('_serve(app_library.buildShopApp, auth: auth_library.devAuthenticator);'));
+    expect(source, contains('security: const SecurityPolicy.relaxed(environment: Environment.local)'));
     expect(source, contains("registerExtension('ext.cadence.rebuild'"));
   });
 
@@ -38,9 +38,88 @@ void main() {
     final yaml = shop.substring(0, shop.indexOf('auth:'));
     expect(await cli(yaml, runner), exitOk);
     final source = runner.runs.single.$2;
-    expect(source, contains('final Object? auth = const _Anonymous();'));
+    expect(source, contains('_serve(app_library.buildShopApp);'));
     expect(source, isNot(contains('auth_library')));
   });
+
+  test('--clock-speed gives a fast clock to the dev root and the jobs', () async {
+    for (final arguments in [
+      ['dev', '--clock-speed', '60'],
+      ['dev', '--clock-speed=60'],
+    ]) {
+      final runner = FakeAppRunner(const Pass(<String, Object?>{}));
+      await File('${dir.path}/cadence.yaml').writeAsString(shop);
+      expect(await runCli(arguments, directory: dir, out: StringBuffer(), err: err, runner: runner), exitOk);
+      final source = runner.runs.single.$2;
+      expect(source, contains('final Clock _clock = _SpeedClock(60);'));
+      expect(source, contains('Function.apply(root_library.devRoot, const [], {#clock: _clock})'));
+      expect(source, contains('maxSleep: Duration(microseconds: (60000000 / 60).round()),'));
+    }
+    final runner = FakeAppRunner(const Pass(<String, Object?>{}));
+    await cli(shop, runner);
+    expect(runner.runs.single.$2, contains('const Clock _clock = Clock.system();'));
+    expect(runner.runs.single.$2, contains('await root_library.devRoot()'));
+  });
+
+  test('a --clock-speed that is not a number larger than 0 gives 64', () async {
+    await File('${dir.path}/cadence.yaml').writeAsString(shop);
+    for (final arguments in [
+      ['dev', '--clock-speed'],
+      ['dev', '--clock-speed', 'fast'],
+      ['dev', '--clock-speed', '0'],
+      ['dev', '--clock-speed=-2'],
+      ['dev', '--clock-speed', '2', '--clock-speed', '3'],
+      ['routes', '--clock-speed', '2'],
+    ]) {
+      final code = await runCli(
+        arguments,
+        directory: dir,
+        out: StringBuffer(),
+        err: StringBuffer(),
+        runner: FakeAppRunner(const Pass(<String, Object?>{})),
+      );
+      expect(code, exitUsage, reason: '$arguments');
+    }
+  });
+
+  test(
+    'with --clock-speed 60, a job of each minute runs about one time in each second',
+    () async {
+      final service = shopDirectory.absolute;
+      final appFile = File('${service.path}/lib/cadence_dev_jobs_test_app.dart');
+      final script = File('${service.path}/.dart_tool/cadence/dev_jobs_test.dart');
+      await appFile.writeAsString(_jobsApp);
+      const library = 'package:shop_service/cadence_dev_jobs_test_app.dart';
+      final config = CadenceConfig(
+        app: FunctionRef(Uri.parse(library), 'buildJobsApp'),
+        tooling: FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'toolingRoot'),
+        dev: FunctionRef(Uri.parse(library), 'jobsRoot'),
+      );
+      await script.parent.create(recursive: true);
+      await script.writeAsString(devRunnerSource(config, clockSpeed: 60));
+      final socket = await ServerSocket.bind('localhost', 0);
+      final port = socket.port;
+      await socket.close();
+      final out = StringBuffer();
+      final server = DevServer(script, service, dart: Platform.resolvedExecutable, out: out, err: out, port: port);
+      final running = server.run();
+      try {
+        for (var wait = 0; 'tick '.allMatches(out.toString()).length < 3; wait++) {
+          if (wait > 1200) {
+            fail('Fewer than 3 ticks in:\n$out');
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+        expect(out.toString(), contains('Clock: 60 seconds pass in each second'));
+        expect(out.toString(), contains('Jobs: '));
+      } finally {
+        server.stop();
+        await running;
+        if (appFile.existsSync()) await appFile.delete();
+      }
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 
   test('with no dev root, gives 78', () async {
     final runner = FakeAppRunner(const Pass(<String, Object?>{}));
@@ -182,3 +261,49 @@ $marker
     );
   });
 }
+
+/// An app of the shop with a job that runs each minute, and a dev root that takes the clock. Only the test of
+/// the clock speed imports the file.
+const _jobsApp = r'''
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
+import 'package:shop_service/shop_service.dart';
+
+late FakeJobStore _store;
+
+Future<Checked<ShopRoot>> jobsRoot({Clock clock = const Clock.system()}) {
+  _store = FakeJobStore(now: clock.now);
+  return localRoot();
+}
+
+Checked<App<ShopRoot, ShopDeps>> buildJobsApp(
+  ShopRoot root, {
+  required Authenticator<ShopDeps> auth,
+  SecurityPolicy security = const SecurityPolicy.strict(),
+}) => App.build<ShopRoot, ShopDeps>(
+  routes: shopRoutes,
+  root: root,
+  work: shopWork,
+  unbound: ShopDeps.unbound,
+  idempotency: (deps) => deps.idempotency,
+  outbox: (deps) => deps.outbox,
+  effects: shopEffects,
+  jobs: JobRegistry([
+    ScheduledJob<ShopDeps>(name: 'tick', schedule: const Schedule.every(Duration(minutes: 1)), create: (_) => const _Tick()),
+  ]),
+  jobStore: (_) => _store,
+  authenticator: auth,
+  security: security,
+);
+
+final class _Tick extends JobHandler<DateTime> {
+  const _Tick();
+
+  @override
+  Future<Checked<JobOutcome>> run(DateTime slot, JobContext ctx) async {
+    print('tick ${slot.toIso8601String()}');
+    return const Pass(JobOutcome.done());
+  }
+}
+''';
