@@ -6,5 +6,6 @@ export 'src/client_ip.dart';
 export 'src/from_shelf.dart';
 export 'src/handle_http_request.dart';
 export 'src/job_workers.dart';
+export 'src/relay_worker.dart';
 export 'src/serve_shelf.dart';
 export 'src/to_shelf.dart';

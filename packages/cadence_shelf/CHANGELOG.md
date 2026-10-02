@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: run the outbox relay in process
+
 ## 0.3.0
 
 - feature: add MkJobs and job matchers

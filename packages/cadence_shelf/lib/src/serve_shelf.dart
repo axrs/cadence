@@ -12,6 +12,7 @@ import 'after_response_queue.dart';
 import 'client_ip.dart';
 import 'handle_http_request.dart';
 import 'job_workers.dart';
+import 'relay_worker.dart';
 import 'to_shelf.dart';
 
 /// The exit code for an error in the configuration: `EX_CONFIG` of `sysexits.h`.
@@ -22,7 +23,7 @@ const defaultShutdownTimeout = Duration(seconds: 10);
 
 /// A running server of an app.
 final class ShelfServer {
-  ShelfServer._(this.server, this.afterResponse, shelf.Handler handler, {this.jobs})
+  ShelfServer._(this.server, this.afterResponse, shelf.Handler handler, {this.jobs, this.relay})
     : url = Uri(scheme: 'http', host: server.address.host, port: server.port) {
     server.listen((request) {
       late final Future<void> answer;
@@ -42,15 +43,21 @@ final class ShelfServer {
   /// The workers and the scheduler of the jobs, or `null` if the server does not run the jobs.
   final JobWorkers<Object?, Object?>? jobs;
 
+  /// The outbox relay, or `null` if the server does not run the relay.
+  final RelayWorker<Object?, Object?>? relay;
+
   /// The address of the server, for example `http://localhost:8080`. It stays the same after [stop].
   final Uri url;
 
   /// The number of requests that the server did not answer yet.
   int get openRequests => _open.length;
 
-  /// Stops the server and the [jobs] at once, and does not wait for the requests that are open.
+  /// Stops the server, the [jobs] and the [relay] at once, and does not wait for the requests that are open.
+  ///
+  /// An outbox entry that the relay did not deliver keeps its lease. A relay claims it again after the lease.
   Future<void> close() async {
     await jobs?.stop(timeout: Duration.zero);
+    await relay?.stop(timeout: Duration.zero);
     await server.close(force: true);
   }
 
@@ -61,7 +68,7 @@ final class ShelfServer {
   /// 1. Stop the new connections.
   /// 2. Wait for the requests that are open.
   /// 3. Wait for the after-response work, also the work of the requests in step 2.
-  /// 4. Stop the [jobs], and wait for the attempts that started.
+  /// 4. Stop the [jobs] and the [relay], and wait for the attempts and the batch that started.
   /// 5. Close all connections.
   ///
   /// Gives `true` if all work finished before the limit. Gives `false` if the server stopped work that did not
@@ -86,10 +93,12 @@ final class ShelfServer {
       }
     });
     await wait(afterResponse.drain);
-    if (jobs case final workers?) {
-      final left = timeout - watch.elapsed;
-      if (!await workers.stop(timeout: left < Duration.zero ? Duration.zero : left)) finished = false;
-    }
+    final limit = left() < Duration.zero ? Duration.zero : left();
+    final stopped = await Future.wait([
+      if (jobs case final workers?) workers.stop(timeout: limit),
+      if (relay case final relay?) relay.stop(timeout: limit),
+    ]);
+    if (stopped.contains(false)) finished = false;
     await server.close(force: true);
     await closing.catchError((Object _) {});
     return finished;
@@ -109,12 +118,18 @@ final class ShelfServer {
 ///
 /// If [jobs] is `true`, the server also runs the jobs of the app with `JobWorkers`, and [out] gets a line with the
 /// queues. The workers write the issues of each failure to [err].
+///
+/// If you give [relay], the server also runs an `OutboxRelay` with these options. The relay writes a line to [out] for
+/// each batch with entries, and writes the issues of each failure to [err]. If the app has no outbox or no unit of
+/// work, the result is a `Fail`, and the port does not open. If [jobs] is `true` and the app has the built-in job
+/// `cadence.outbox_relay`, that job delivers the entries, and the server does not run a second relay.
 Future<Checked<ShelfServer>> startShelf<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
   int port = 8080,
   ClientIp clientIp = const ClientIp.socket(),
   bool jobs = false,
+  RelayOptions? relay,
   StringSink? out,
   StringSink? err,
 }) async {
@@ -137,6 +152,31 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
     case Pass(:final value):
       app = value;
   }
+  final runJobs = jobs && app.jobs.jobs.isNotEmpty;
+  final relayJob = runJobs && app.jobs.jobs.any((job) => job.name == RelayJobOptions.name);
+  RelayWorker<R, D>? relayWorker;
+  if (relay != null && !relayJob) {
+    switch (OutboxRelay.of(
+      app,
+      batch: relay.batch,
+      lease: relay.lease,
+      eagerGrace: relay.eagerGrace,
+      retry: relay.retry,
+    )) {
+      case Fail(:final issues):
+        errors.writeln('The outbox relay did not start. Issues: ${issues.length}.');
+        for (final issue in issues) {
+          errors.writeln(_line(issue));
+        }
+        return Fail(issues);
+      case Pass(:final value):
+        relayWorker = RelayWorker<R, D>(
+          value,
+          idle: relay.idle,
+          onBatch: (result) => _writeBatch(result, output, errors),
+        );
+    }
+  }
   output
     ..writeln(app.describe())
     ..writeln();
@@ -148,7 +188,7 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
     return Fail(Issues.single(const Unavailable()));
   }
   final queue = AfterResponseQueue();
-  final workers = jobs && app.jobs.jobs.isNotEmpty
+  final workers = runJobs
       ? JobWorkers<R, D>(
           JobRunner.of(app),
           onFail: (where, issues) {
@@ -164,6 +204,7 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
     queue,
     toShelf(app, afterResponse: queue, clientIp: clientIp),
     jobs: workers,
+    relay: relayWorker,
   );
   output.writeln('Client IP: $clientIp');
   if (workers != null) {
@@ -171,6 +212,12 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
     output.writeln(
       'Jobs: ${[for (final MapEntry(:key, :value) in workers.queues.entries) '${key.name} ($value)'].join(', ')}',
     );
+  }
+  if (relayWorker != null) {
+    relayWorker.start();
+    output.writeln('Outbox relay: batch ${relayWorker.relay.batch}, idle ${relay!.idle.inMilliseconds} ms');
+  } else if (relay != null) {
+    output.writeln('Outbox relay: the job ${RelayJobOptions.name}');
   }
   output.writeln('Listening on ${running.url}');
   return Pass(running);
@@ -185,17 +232,19 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
 /// process with the exit code 0. Windows has no `SIGTERM`, so there only `SIGINT` (Ctrl+C) stops the server.
 ///
 /// The [clientIp] strategy decides the address of each client. The default trusts no header. If [jobs] is `true`,
-/// the server also runs the workers and the scheduler of the jobs of the app.
+/// the server also runs the workers and the scheduler of the jobs of the app. If you give [relay], the server also
+/// runs the outbox relay of the app with these options.
 Future<void> serveShelf<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
   int port = 8080,
   ClientIp clientIp = const ClientIp.socket(),
   bool jobs = false,
+  RelayOptions? relay,
   Duration shutdownTimeout = defaultShutdownTimeout,
 }) async {
   final ShelfServer server;
-  switch (await startShelf(build, host: host, port: port, clientIp: clientIp, jobs: jobs)) {
+  switch (await startShelf(build, host: host, port: port, clientIp: clientIp, jobs: jobs, relay: relay)) {
     case Fail(:final issues) when issues.first.kind is Unavailable:
       exit(1);
     case Fail():
@@ -227,6 +276,27 @@ Stream<ProcessSignal> _stopSignals() {
     }
   };
   return controller.stream;
+}
+
+/// Writes a line to [out] for a batch with entries. Writes the issues of a failed claim or delivery to [err].
+void _writeBatch(Checked<RelayReport> result, StringSink out, StringSink err) {
+  switch (result) {
+    case Fail(:final issues):
+      err.writeln('The outbox relay did not claim a batch. Issues: ${issues.length}.');
+      for (final issue in issues) {
+        err.writeln(_line(issue));
+      }
+    case Pass(value: final report) when report.claimed > 0:
+      out.writeln('Outbox relay: $report');
+      for (final MapEntry(key: id, value: issues) in report.failures.entries) {
+        err.writeln('The outbox relay did not deliver $id. Issues: ${issues.length}.');
+        for (final issue in issues) {
+          err.writeln(_line(issue));
+        }
+      }
+    case Pass():
+      break;
+  }
 }
 
 String _line(Issue issue) => [
