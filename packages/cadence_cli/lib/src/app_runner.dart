@@ -214,8 +214,9 @@ $body''';
 
 /// The name of the service extension that builds the app again in the runner of `cadence dev`.
 ///
-/// The extension gives the JSON object `{"built": true}` if the new app serves the next requests. Else it gives
-/// `{"built": false}`, and the old app serves the requests.
+/// The extension gives the JSON object `{"built": true}` if the new app serves the next requests. Else the runner
+/// writes each issue to the standard error, and the extension gives `{"built": false}`. Then the old app continues
+/// to serve the requests.
 const rebuildExtension = 'ext.cadence.rebuild';
 
 /// Gives the source of the runner of `cadence dev` for the [config]. The [config] must have a dev root.
@@ -273,7 +274,8 @@ Future<void> main() async {
   server.listen((request) => handleHttpRequest(request, (shelfRequest) => handler(shelfRequest)));
   registerExtension('$rebuildExtension', (method, parameters) async {
     switch (await _build()) {
-      case Fail():
+      case Fail(:final issues):
+        _writeIssues(issues);
         return ServiceExtensionResponse.result(jsonEncode({'built': false}));
       case Pass(:final value):
         handler = toShelf(value, afterResponse: queue);

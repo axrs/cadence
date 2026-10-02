@@ -27,6 +27,8 @@ Run `dart run cadence_cli:cadence dev` to serve the app on `localhost:8080` with
 `auth.dev` and `SecurityPolicy.relaxed()`. Set `PORT` for a different port. Press Ctrl+C to stop the server.
 
 When a Dart file of the service changes, `cadence dev` reloads the code, and builds the app again with a new dev
-root. Thus the data of a root in memory starts again. If the code does not reload, the server starts again.
+root. Thus the data of a root in memory starts again. If the app does not build or the code does not compile,
+`cadence dev` writes the issues, and the old app continues to serve. If the VM cannot reload a change, the server
+starts again.
 
 Status: **pre-release**.

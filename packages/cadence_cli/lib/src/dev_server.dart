@@ -12,14 +12,17 @@ import 'app_runner.dart';
 
 /// Runs the runner of `cadence dev`, and reloads it when a Dart file in the service changes.
 ///
-/// For each change, the server does these steps:
+/// For each change, the server does a hot reload of the sources through the VM service. Then it calls
+/// [rebuildExtension], so that the runner builds the app again. The result of a change is one of these:
 ///
-/// 1. Do a hot reload of the sources through the VM service.
-/// 2. Call [rebuildExtension], so that the runner builds the app again and serves the new app.
-/// 3. If the reload or the build fails, stop the runner, and start it again (a fast restart).
+/// - If the app builds, the new app serves the next requests.
+/// - If the app does not build, the runner writes the issues, and the old app continues to serve.
+/// - If the sources do not compile, the server writes the errors, and the old app continues to serve.
+/// - If the VM cannot reload the change for a different reason, the server stops the runner and starts it again.
 ///
-/// The server watches each Dart file in the directory of the service, but not in `.dart_tool` and `build`. It waits
-/// for [settle] after the last change before it reloads.
+/// If the runner stops after it served one time, the server continues to watch. It starts the runner again at the
+/// next change. The server watches each Dart file in the directory of the service, but not in `.dart_tool` and
+/// `build`. It waits for [settle] after the last change before it reloads.
 final class DevServer {
   /// Makes the server for the runner [script] in the service [directory].
   ///
@@ -56,20 +59,25 @@ final class DevServer {
   final _done = Completer<int>();
   Process? _process;
   Future<VmService>? _service;
+  var _served = false;
   var _restarting = false;
+  var _stopping = false;
   var _busy = false;
   var _again = false;
   Timer? _timer;
 
-  /// The number of reloads and restarts that completed.
-  int get reloads => _reloads;
-  var _reloads = 0;
-
   static final _serviceLine = RegExp(r'Dart VM service is listening on (http\S+)');
+  static final _compileError = RegExp(r'\.dart:\d+:\d+: Error: ');
 
-  /// Starts the runner, and watches the files. Gives the exit code of the runner when it stops.
+  /// Starts the runner, and watches the files. Gives the exit code of the runner when the server stops.
   ///
-  /// If the runner stops for a restart, the server does not stop. This method does not throw.
+  /// The server stops in these conditions:
+  ///
+  /// - The first runner stops before it serves, for example because the app does not build. The exit code is the
+  ///   exit code of the runner.
+  /// - [stop] stopped the runner.
+  ///
+  /// This method does not throw.
   Future<int> run() async {
     final StreamSubscription<FileSystemEvent> watch;
     try {
@@ -83,6 +91,17 @@ final class DevServer {
     _timer?.cancel();
     await watch.cancel();
     return code;
+  }
+
+  /// Stops the runner and the server. Then [run] gives the exit code of the runner, or 0 if no runner is open.
+  void stop() {
+    _stopping = true;
+    final process = _process;
+    if (process == null) {
+      if (!_done.isCompleted) _done.complete(0);
+    } else {
+      process.kill();
+    }
   }
 
   bool _isSource(FileSystemEvent event) {
@@ -100,12 +119,7 @@ final class DevServer {
     _service = service.future;
     final process = await Process.start(
       dart,
-      [
-        'run',
-        '--enable-vm-service=0',
-        '--no-serve-devtools',
-        script.path,
-      ],
+      ['run', '--enable-vm-service=0', '--no-serve-devtools', script.path],
       workingDirectory: directory.path,
       environment: {if (port case final port?) 'PORT': '$port'},
     );
@@ -113,18 +127,25 @@ final class DevServer {
     process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {
       final match = _serviceLine.firstMatch(line);
       if (match == null) {
+        if (line.startsWith('Listening on ')) _served = true;
         _out.writeln(line);
       } else if (!service.isCompleted) {
         service.complete(_connect(match[1]!));
       }
     });
     process.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen(_err.writeln);
-    unawaited(
-      process.exitCode.then((code) {
-        if (!service.isCompleted) service.completeError(StateError('the runner stopped'));
-        if (!_restarting && !_done.isCompleted) _done.complete(code);
-      }),
-    );
+    unawaited(process.exitCode.then((code) => _stopped(process, service, code)));
+  }
+
+  void _stopped(Process process, Completer<VmService> service, int code) {
+    if (!service.isCompleted) service.completeError(StateError('the runner stopped'));
+    if (_restarting || _done.isCompleted) return;
+    if (identical(_process, process)) _process = null;
+    if (_stopping || !_served) {
+      _done.complete(code);
+    } else {
+      _out.writeln('cadence dev: the runner stopped with the exit code $code. It starts again when a file changes.');
+    }
   }
 
   static Future<VmService> _connect(String http) {
@@ -140,36 +161,56 @@ final class DevServer {
     }
     _busy = true;
     try {
-      final reason = await _hotReload();
-      if (reason == null) {
-        _out.writeln('cadence dev: reloaded.');
+      if (_process == null) {
+        _out.writeln('cadence dev: a file changed, so the runner starts again.');
+        await _start();
       } else {
-        _out.writeln('cadence dev: $reason, so the runner starts again.');
-        await _restart();
+        await _hotReload();
       }
-      _reloads++;
+    } on Object catch (error) {
+      _err.writeln('cadence dev did not start the runner: $error');
     } finally {
       _busy = false;
     }
-    if (_again) {
+    if (_again && !_done.isCompleted) {
       _again = false;
       await _reload();
     }
   }
 
-  /// Does a hot reload and a rebuild. Gives `null` if both pass, or the reason of the failure.
-  Future<String?> _hotReload() async {
+  /// Does a hot reload and a rebuild, and writes the result.
+  Future<void> _hotReload() async {
+    String reason;
     try {
       final service = await _service!;
       final isolate = (await service.getVM()).isolates!.first.id!;
-      final report = await service.reloadSources(isolate);
-      if (report.success != true) return 'the sources did not reload';
-      final response = await service.callServiceExtension(rebuildExtension, isolateId: isolate);
-      if (response.json?['built'] != true) return 'the app did not build';
-      return null;
+      // Reload all sources. The VM finds a changed file from its time of change. It does not see a change that
+      // occurs a short time after the last reload.
+      final report = await service.reloadSources(isolate, force: true);
+      if (report.success == true) {
+        final response = await service.callServiceExtension(rebuildExtension, isolateId: isolate);
+        _out.writeln(
+          response.json?['built'] == true
+              ? 'cadence dev: reloaded.'
+              : 'cadence dev: the app did not build, so the old app continues to serve.',
+        );
+        return;
+      }
+      final messages = [
+        for (final notice in (report.json?['notices'] as List<Object?>?) ?? const <Object?>[])
+          if (notice case {'message': final String message}) message,
+      ];
+      if (messages.any(_compileError.hasMatch)) {
+        messages.forEach(_err.writeln);
+        _out.writeln('cadence dev: the code does not compile, so the old app continues to serve.');
+        return;
+      }
+      reason = messages.isEmpty ? 'the code did not reload' : 'the code did not reload (${messages.join(' ')})';
     } on Object catch (error) {
-      return 'the reload failed ($error)';
+      reason = 'the reload failed ($error)';
     }
+    _out.writeln('cadence dev: $reason, so the runner starts again.');
+    await _restart();
   }
 
   Future<void> _restart() async {
@@ -180,15 +221,10 @@ final class DevServer {
       unawaited(_service?.then((service) => service.dispose(), onError: (_) {}));
       old.kill();
       await old.exitCode;
-      await _start();
-    } on Object catch (error) {
-      _err.writeln('cadence dev did not start again: $error');
-      if (!_done.isCompleted) _done.complete(1);
+      _process = null;
     } finally {
       _restarting = false;
     }
+    await _start();
   }
-
-  /// Stops the runner. Then [run] gives its exit code.
-  void stop() => _process?.kill();
 }
