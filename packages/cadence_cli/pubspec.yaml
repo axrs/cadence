@@ -13,6 +13,7 @@ executables:
   cadence: cadence
 
 dependencies:
+  cadence_auth: ^0.1.0
   cadence_contract: ^0.3.0
   vm_service: ^15.0.0
   yaml: ^3.1.3

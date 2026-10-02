@@ -8,6 +8,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'cadence_config.dart';
 import 'dev_server.dart';
+import 'local_issuer_seed.dart';
 
 /// Runs a generated Dart file in the package of a service, and gives the JSON result of the file.
 abstract interface class AppRunner {
@@ -236,11 +237,31 @@ const rebuildExtension = 'ext.cadence.rebuild';
 /// runner calls the dev root as `devRoot(clock: clock)`, and the workers use the same clock. If the dev root has no
 /// `clock` parameter, the app does not build.
 ///
+/// If [localSeed] is not `null`, the runner makes the `LocalIssuer` with the seed. It gives the dev root and
+/// the issuer to the function of `auth.local`, and uses the result in place of the authenticator of `auth.dev`. The
+/// [config] must then have `auth.local`, and the package of the service must have `cadence_auth`.
+///
 /// If the app does not build at the start, the runner writes each issue, and stops with 78. If the port does not
 /// open, the runner stops with 1.
-String devRunnerSource(CadenceConfig config, {num? clockSpeed}) {
+String devRunnerSource(CadenceConfig config, {num? clockSpeed, List<int>? localSeed}) {
   final dev = config.dev!;
-  final auth = config.devAuth;
+  final local = localSeed == null ? null : config.localAuth!;
+  final auth = local ?? config.devAuth;
+  final authArgument = switch ((local, auth)) {
+    (final local?, _) => ', auth: (root) => auth_library.${local.name}(root, _issuer)',
+    (null, final auth?) => ', auth: auth_library.${auth.name}',
+    (null, null) => '',
+  };
+  final issuer = local == null
+      ? ''
+      : '''
+
+final _issuer = cadence_auth.LocalIssuer(issuer: '$localIssuerUrl', audience: '$localAudience', seed: const $localSeed);
+''';
+  final issuerLine = local == null
+      ? ''
+      : "\n  stdout.writeln('Local issuer: $localIssuerUrl, audience $localAudience. "
+            "Run cadence token --sub <id> for a token.');";
   final makeRoot = clockSpeed == null
       ? 'root_library.${dev.name}()'
       : 'Function.apply(root_library.${dev.name}, const [], {#clock: _clock})';
@@ -277,11 +298,11 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_shelf/cadence_shelf.dart';
 import '${config.app.library}' as app_library;
 import '${dev.library}' as root_library;
-${auth == null ? '' : "import '${auth.library}' as auth_library;\n"}
+${local == null ? '' : "import 'package:cadence_auth/cadence_auth.dart' as cadence_auth;\n"}${auth == null ? '' : "import '${auth.library}' as auth_library;\n"}
 ${clockSpeed == null ? 'const Clock _clock = Clock.system();' : 'final Clock _clock = _SpeedClock($clockSpeed);'}
-
+$issuer
 // The static types of the functions give the type arguments R and D.
-Future<void> main() => _serve(app_library.${config.app.name}${auth == null ? '' : ', auth: auth_library.${auth.name}'});
+Future<void> main() => _serve(app_library.${config.app.name}$authArgument);
 
 Future<void> _serve<R, D>(
   Checked<App<R, D>> Function(R root, {required Authenticator<D> auth, required SecurityPolicy security}) build, {
@@ -300,7 +321,7 @@ Future<void> _serve<R, D>(
     ..writeln();
   final queue = AfterResponseQueue();
   var handler = toShelf(app, afterResponse: queue);
-  var workers = _work(app);$clockLine
+  var workers = _work(app);$clockLine$issuerLine
   final port = int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080;
   final HttpServer server;
   try {

@@ -5,3 +5,4 @@ roots:
   dev: package:shop_service/roots.dart#devRoot
 auth:
   dev: package:shop_service/roots.dart#devAuthenticator
+  local: package:shop_service/roots.dart#localAuthenticator

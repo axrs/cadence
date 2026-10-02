@@ -3,9 +3,12 @@ library;
 
 import 'dart:io';
 
+import 'package:cadence_contract/cadence_contract.dart';
+
 import 'app_runner.dart';
 import 'cadence_config.dart';
 import 'exit_codes.dart';
+import 'local_issuer_seed.dart';
 
 /// Runs `cadence dev` for the [config] of the service in [directory], and gives the exit code.
 ///
@@ -15,6 +18,9 @@ import 'exit_codes.dart';
 ///
 /// If [clockSpeed] is not `null`, [clockSpeed] seconds pass in each second for the jobs and the stores of the dev
 /// root. Then the dev root must have a `clock` parameter.
+///
+/// If [localAuth] is `true`, the app gets the authenticator of `auth.local` with the local issuer. Then
+/// `cadence token` gives the tokens. If the configuration has no `auth.local`, the exit code is [exitConfig].
 ///
 /// The exit code is:
 ///
@@ -29,6 +35,7 @@ Future<int> dev(
   required AppRunner runner,
   required StringSink err,
   num? clockSpeed,
+  bool localAuth = false,
 }) async {
   if (config.dev == null) {
     err.writeln(
@@ -36,5 +43,24 @@ Future<int> dev(
     );
     return exitConfig;
   }
-  return runner.serve('dev', devRunnerSource(config, clockSpeed: clockSpeed), directory);
+  List<int>? seed;
+  if (localAuth) {
+    if (config.localAuth == null) {
+      err.writeln(
+        '  - cadence.required at /auth/local: cadence dev --auth local needs auth.local in ${CadenceConfig.fileName}',
+      );
+      return exitConfig;
+    }
+    switch (await localIssuerSeed(directory)) {
+      case Fail(:final issues):
+        err.writeln('cadence dev did not get the key of the local issuer.');
+        for (final issue in issues) {
+          if (issue.hint case Because(:final reason)) err.writeln(reason);
+        }
+        return exitProblem;
+      case Pass(:final value):
+        seed = value;
+    }
+  }
+  return runner.serve('dev', devRunnerSource(config, clockSpeed: clockSpeed, localSeed: seed), directory);
 }

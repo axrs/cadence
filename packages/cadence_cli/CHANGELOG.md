@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add cadence dev --auth local and cadence token
 - feature: add cadence dev --clock-speed
 - feature: keep serving and show issues when a rebuild fails
 - feature: reload cadence dev on file changes

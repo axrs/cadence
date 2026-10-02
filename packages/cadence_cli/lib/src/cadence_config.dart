@@ -66,6 +66,7 @@ final class FunctionRef {
 ///   dev: package:shop_service/roots.dart#devRoot           # local stores: for dev
 /// auth:
 ///   dev: package:shop_service/roots.dart#devAuthenticator  # the authenticator of dev
+///   local: package:shop_service/roots.dart#localAuthenticator  # the authenticator of dev --auth local
 /// environments:
 ///   staging: { traces: s3://shop-traces/staging, region: ap-southeast-2 }
 /// ```
@@ -76,6 +77,7 @@ final class CadenceConfig {
     required this.tooling,
     this.dev,
     this.devAuth,
+    this.localAuth,
     this.environments = const {},
   });
 
@@ -83,7 +85,7 @@ final class CadenceConfig {
   static const fileName = 'cadence.yaml';
 
   static const _keys = ['app', 'roots', 'auth', 'environments'];
-  static const _auth = ['dev'];
+  static const _auth = ['dev', 'local'];
   static const _roots = ['tooling', 'dev'];
 
   /// The function that builds the app from a root. Every runtime uses the same function.
@@ -99,6 +101,11 @@ final class CadenceConfig {
   ///
   /// If it is `null`, `cadence dev` makes each caller anonymous.
   final FunctionRef? devAuth;
+
+  /// The function that gives the authenticator of `cadence dev --auth local`, or `null`.
+  ///
+  /// The function gets the dev root and the `LocalIssuer`.
+  final FunctionRef? localAuth;
 
   /// The settings of each environment, by its name. Each setting is a text.
   final Map<String, Map<String, String>> environments;
@@ -197,6 +204,7 @@ final class CadenceConfig {
     }
 
     FunctionRef? devAuth;
+    FunctionRef? localAuth;
     final authAt = IssuePath.root / 'auth';
     switch (document['auth']) {
       case null:
@@ -206,6 +214,7 @@ final class CadenceConfig {
           if (!_auth.contains(key)) issues.add(Issue(UnknownField('$key'), at: authAt / '$key', atKey: true));
         }
         devAuth = ref(auth['dev'], authAt / 'dev', required: false);
+        localAuth = ref(auth['local'], authAt / 'local', required: false);
       case final other:
         issues.add(
           Issue(
@@ -248,7 +257,14 @@ final class CadenceConfig {
 
     if (issues.isNotEmpty) return Fail(Issues.of(issues.first, issues.skip(1)));
     return Pass(
-      CadenceConfig(app: app!, tooling: tooling!, dev: dev, devAuth: devAuth, environments: environments),
+      CadenceConfig(
+        app: app!,
+        tooling: tooling!,
+        dev: dev,
+        devAuth: devAuth,
+        localAuth: localAuth,
+        environments: environments,
+      ),
     );
   }
 

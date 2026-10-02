@@ -77,6 +77,12 @@ auth:
   dev: package:shop_service/roots.dart#devAuthenticator
 ''').valueOrNull!;
       expect(config.devAuth, FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'devAuthenticator'));
+      expect(config.localAuth, isNull);
+      final local = CadenceConfig.parse(
+        'app: package:shop/app.dart#build\nroots: { tooling: package:shop/roots.dart#tooling }\n'
+        'auth: { local: package:shop/roots.dart#localAuthenticator }',
+      ).valueOrNull!;
+      expect(local.localAuth, FunctionRef(Uri.parse('package:shop/roots.dart'), 'localAuthenticator'));
       expect(lines(CadenceConfig.parse('app: 1\nroots: {}\nauth: { prod: x, dev: y }')), [
         '/app cadence.type_mismatch',
         '/roots/tooling cadence.required',

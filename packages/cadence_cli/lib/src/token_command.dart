@@ -1,0 +1,110 @@
+/// The command `cadence token`.
+library;
+
+import 'dart:io';
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import 'exit_codes.dart';
+import 'local_issuer_seed.dart';
+
+/// The options of `cadence token`.
+final class TokenOptions {
+  /// Makes the options.
+  const TokenOptions({required this.subject, this.scopes = const {}, this.tenant, this.expiresIn = _hour});
+
+  static const _hour = Duration(hours: 1);
+
+  /// The `sub` of the token.
+  final String subject;
+
+  /// The scopes of the token.
+  final Set<String> scopes;
+
+  /// The tenant of the token, or `null`.
+  final String? tenant;
+
+  /// The time until the token expires.
+  final Duration expiresIn;
+
+  static final _duration = RegExp(r'^(\d+)(s|m|h|d)$');
+
+  /// Reads the options from the [arguments] of the command.
+  ///
+  /// The options are `--sub <id>` (required), `--scope <scope>` (zero or more times, or with scopes that a space
+  /// separates), `--tenant <id>`, and `--expires-in <time>`, for example `90s`, `30m`, `2h` or `7d`. Each option
+  /// can also have the form `--name=value`. If an argument is not correct, gives `null`.
+  static TokenOptions? parse(List<String> arguments) {
+    String? subject;
+    String? tenant;
+    Duration? expiresIn;
+    final scopes = <String>{};
+    for (var i = 0; i < arguments.length; i++) {
+      final argument = arguments[i];
+      final equals = argument.indexOf('=');
+      final name = equals < 0 ? argument : argument.substring(0, equals);
+      final String value;
+      if (equals >= 0) {
+        value = argument.substring(equals + 1);
+      } else if (i + 1 < arguments.length) {
+        value = arguments[++i];
+      } else {
+        return null;
+      }
+      if (value.isEmpty) return null;
+      switch (name) {
+        case '--sub' when subject == null:
+          subject = value;
+        case '--tenant' when tenant == null:
+          tenant = value;
+        case '--scope':
+          scopes.addAll(value.split(' ').where((scope) => scope.isNotEmpty));
+        case '--expires-in' when expiresIn == null:
+          final match = _duration.firstMatch(value);
+          if (match == null) return null;
+          final count = int.parse(match[1]!);
+          expiresIn = switch (match[2]) {
+            's' => Duration(seconds: count),
+            'm' => Duration(minutes: count),
+            'h' => Duration(hours: count),
+            _ => Duration(days: count),
+          };
+        default:
+          return null;
+      }
+    }
+    if (subject == null) return null;
+    return TokenOptions(subject: subject, scopes: scopes, tenant: tenant, expiresIn: expiresIn ?? _hour);
+  }
+}
+
+/// Runs `cadence token` with the [options] for the service in [directory], and gives the exit code.
+///
+/// Writes a token of the local issuer of `cadence dev --auth local` to [out]. If the service has no key for
+/// the local issuer, the command makes the key. If the key cannot be read or written, writes the reason to [err],
+/// and gives [exitProblem]. This method does not throw.
+Future<int> token(
+  TokenOptions options, {
+  required Directory directory,
+  required StringSink out,
+  required StringSink err,
+}) async {
+  switch (await localIssuerSeed(directory)) {
+    case Fail(:final issues):
+      err.writeln('cadence token did not get the key of the local issuer.');
+      for (final issue in issues) {
+        if (issue.hint case Because(:final reason)) err.writeln(reason);
+      }
+      return exitProblem;
+    case Pass(value: final seed):
+      out.writeln(
+        localIssuer(seed).token(
+          sub: options.subject,
+          scopes: options.scopes,
+          tenant: options.tenant,
+          expiresIn: options.expiresIn,
+        ),
+      );
+      return exitOk;
+  }
+}

@@ -11,6 +11,7 @@ import 'check_command.dart';
 import 'dev_command.dart';
 import 'exit_codes.dart';
 import 'routes_command.dart';
+import 'token_command.dart';
 
 /// The text that tells how to use the command.
 const usage = '''
@@ -20,15 +21,22 @@ Commands:
   check    Build the app with the tooling root, and compare the contract snapshots with their files.
   dev      Serve the app on localhost with the dev root. Set PORT to change the port from 8080.
            --clock-speed <n>   Make n seconds pass in each second for the jobs and the stores.
+           --auth local        Use the authenticator of auth.local with the local issuer.
   routes   List the routes of the app.
            --json        Write the listing as JSON.
-           --anonymous   List only the routes that an anonymous caller can call.''';
+           --anonymous   List only the routes that an anonymous caller can call.
+  token    Write a token of the local issuer of dev --auth local.
+           --sub <id>          The subject. Required.
+           --scope <scope>     A scope. Give it one or more times.
+           --tenant <id>       The tenant.
+           --expires-in <t>    The time until the token expires, for example 30m or 2h. The default is 1h.''';
 
 /// The options of each command.
 const _options = {
   'check': <String>{},
   'dev': <String>{},
   'routes': {'--json', '--anonymous'},
+  'token': <String>{},
 };
 
 /// Runs the `cadence` command with the [arguments] in the [directory], and gives the exit code.
@@ -56,6 +64,8 @@ Future<int> runCli(
   }
   var rest = arguments.skip(1).toList();
   num? clockSpeed;
+  String? auth;
+  TokenOptions? tokenOptions;
   var wrong = false;
   if (command == 'dev') {
     final String? speed;
@@ -64,6 +74,12 @@ Future<int> runCli(
       clockSpeed = num.tryParse(speed);
       wrong = clockSpeed == null || clockSpeed <= 0 || clockSpeed.isNaN || clockSpeed.isInfinite;
     }
+    (auth, rest) = _value(rest, '--auth');
+    if (auth != null && auth != 'local') wrong = true;
+  } else if (command == 'token') {
+    tokenOptions = TokenOptions.parse(rest);
+    wrong = tokenOptions == null;
+    rest = const [];
   }
   final options = rest.toSet();
   final known = _options[command];
@@ -87,7 +103,15 @@ Future<int> runCli(
   }
   final service = directory ?? Directory.current;
   return switch (command) {
-    'dev' => dev(config, directory: service, runner: runner, err: errors, clockSpeed: clockSpeed),
+    'dev' => dev(
+      config,
+      directory: service,
+      runner: runner,
+      err: errors,
+      clockSpeed: clockSpeed,
+      localAuth: auth == 'local',
+    ),
+    'token' => token(tokenOptions!, directory: service, out: output, err: errors),
     'routes' => routes(
       config,
       directory: service,

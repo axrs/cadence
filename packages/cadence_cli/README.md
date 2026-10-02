@@ -11,6 +11,7 @@ roots:
   dev: package:shop_service/roots.dart#devRoot
 auth:
   dev: package:shop_service/roots.dart#devAuthenticator
+  local: package:shop_service/roots.dart#localAuthenticator
 ```
 
 The app function has the shape `(R root, {required Authenticator<D> auth, SecurityPolicy security})`.
@@ -30,6 +31,9 @@ When a Dart file of the service changes, `cadence dev` reloads the code, and bui
 root. Thus the data of a root in memory starts again. If the app does not build or the code does not compile,
 `cadence dev` writes the issues, and the old app continues to serve. If the VM cannot reload a change, the server
 starts again.
+
+Add `--auth local` to use the authenticator of `auth.local` with a local token issuer. Then
+`dart run cadence_cli:cadence token --sub usr_publisher --scope products:write` writes a token for it.
 
 If the app has jobs, `cadence dev` runs them in the same process. Add `--clock-speed 60` to make a minute pass in each
 second. Then the runner calls the dev root as `devRoot(clock: clock)`, so the stores use the same clock.

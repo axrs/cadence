@@ -131,6 +131,39 @@ void main() {
     expect(runner.runs, isEmpty);
   });
 
+  test('--auth local gives the local issuer to the function of auth.local', () async {
+    final runner = FakeAppRunner(const Pass(<String, Object?>{}));
+    await File('${dir.path}/cadence.yaml').writeAsString(shop);
+    final code = await runCli(
+      const ['dev', '--auth', 'local'],
+      directory: dir,
+      out: StringBuffer(),
+      err: err,
+      runner: runner,
+    );
+    expect(code, exitOk);
+    final source = runner.runs.single.$2;
+    final seed = (await localIssuerSeed(dir)).valueOrNull!;
+    expect(source, contains("import 'package:cadence_auth/cadence_auth.dart' as cadence_auth;"));
+    expect(source, contains("audience: 'cadence-dev', seed: const $seed"));
+    expect(source, contains('auth: (root) => auth_library.localAuthenticator(root, _issuer)'));
+  });
+
+  test('--auth local with no auth.local gives 78, and --auth with another value gives 64', () async {
+    final runner = FakeAppRunner(const Pass(<String, Object?>{}));
+    final yaml = shop.substring(0, shop.indexOf('  local:'));
+    await File('${dir.path}/cadence.yaml').writeAsString(yaml);
+    expect(
+      await runCli(const ['dev', '--auth=local'], directory: dir, out: StringBuffer(), err: err, runner: runner),
+      exitConfig,
+    );
+    expect(err.toString(), contains('cadence.required at /auth/local'));
+    expect(
+      await runCli(const ['dev', '--auth', 'oidc'], directory: dir, out: StringBuffer(), err: err, runner: runner),
+      exitUsage,
+    );
+  });
+
   group('the example shop with the dev root', () {
     final service = shopDirectory.absolute;
     final appFile = File('${service.path}/lib/cadence_dev_test_app.dart');
@@ -260,6 +293,64 @@ $marker
       timeout: const Timeout(Duration(minutes: 2)),
     );
   });
+
+  test(
+    'with --auth local, the example shop accepts a token of cadence token',
+    () async {
+      final service = shopDirectory.absolute;
+      final config = (await CadenceConfig.load(service)).valueOrNull!;
+      final seed = (await localIssuerSeed(service)).valueOrNull!;
+      final script = File('${service.path}/.dart_tool/cadence/dev_local_test.dart');
+      await script.parent.create(recursive: true);
+      await script.writeAsString(devRunnerSource(config, localSeed: seed));
+      final socket = await ServerSocket.bind('localhost', 0);
+      final port = socket.port;
+      await socket.close();
+      final out = StringBuffer();
+      final server = DevServer(script, service, dart: Platform.resolvedExecutable, out: out, err: out, port: port);
+      final running = server.run();
+      final client = HttpClient();
+
+      Future<String> tokenFor(String subject) async {
+        final text = StringBuffer();
+        final arguments = ['token', '--sub', subject, '--scope', 'products:write'];
+        expect(await runCli(arguments, directory: service, out: text, err: text), exitOk);
+        return text.toString().trim();
+      }
+
+      Future<int> create({String? token}) async {
+        final request = await client.post('localhost', port, '/products');
+        if (token != null) request.headers.set('authorization', 'Bearer $token');
+        request.headers.contentType = ContentType.json;
+        request.write('{}');
+        final response = await request.close();
+        await response.drain<void>();
+        return response.statusCode;
+      }
+
+      try {
+        for (var wait = 0; !out.toString().contains('Listening on'); wait++) {
+          if (wait > 1200) {
+            fail('The server did not start:\n$out');
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+        expect(out.toString(), contains('Local issuer: http://localhost:8787, audience cadence-dev.'));
+        expect(await create(), 401);
+        // The caller is a publisher, so the request gets to the body, and the empty body gives 400.
+        expect(await create(token: await tokenFor('usr_publisher')), 400);
+        // The token is correct, but the subject is not a staff user.
+        expect(await create(token: await tokenFor('usr_nobody')), 403);
+        // The old fixed tokens of auth.dev are not correct JWTs.
+        expect(await create(token: 'local-publisher'), 401);
+      } finally {
+        client.close(force: true);
+        server.stop();
+        await running;
+      }
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 }
 
 /// An app of the shop with a job that runs each minute, and a dev root that takes the clock. Only the test of

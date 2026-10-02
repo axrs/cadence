@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 
 import 'package:cadence/cadence.dart';
+import 'package:cadence_auth/cadence_auth.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'events/event_bus.dart';
@@ -29,5 +30,20 @@ Future<Checked<ShopRoot>> devRoot() => localRoot(log: stdout.writeln);
 ///
 /// For example, send `Authorization: Bearer local-publisher`. The function does not use the [root].
 Authenticator<ShopDeps> devAuthenticator(ShopRoot root) => StaffAuthenticator.local();
+
+/// Gives the authenticator of `cadence dev --auth local`: a `BearerJwtAuthenticator` for the tokens of the [issuer].
+///
+/// The real verification code checks each token. The subject `usr_<role>` is the staff user with the catalog role,
+/// for example `usr_publisher`. A token for another subject gives `403`. Get a token with
+/// `cadence token --sub usr_publisher --scope products:write`. The function does not use the [root].
+Authenticator<ShopDeps> localAuthenticator(ShopRoot root, LocalIssuer issuer) => BearerJwtAuthenticator<ShopDeps>(
+  rules: issuer.rules,
+  jwks: JwksCache(issuer.jwksUri, fetch: issuer.fetch),
+  resolveUser: (dependencies, subject) async => Pass(_localStaff[subject]),
+);
+
+final _localStaff = {
+  for (final role in CatalogRole.values) 'usr_${role.name}': StaffUser('usr_${role.name}', catalogRole: role),
+};
 
 void _drop(String line) {}

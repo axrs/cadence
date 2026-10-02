@@ -11,6 +11,7 @@ roots:
   dev: package:shop_service/roots.dart#devRoot
 auth:
   dev: package:shop_service/roots.dart#devAuthenticator
+  local: package:shop_service/roots.dart#localAuthenticator
 ''';
 
 /// The directory of the example shop, from the directory of this package.
