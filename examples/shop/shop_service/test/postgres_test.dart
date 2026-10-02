@@ -6,10 +6,12 @@ import 'package:cadence_contract/cadence_contract.dart' hide Endpoint;
 import 'package:cadence_sql/cadence_sql.dart';
 import 'package:cadence_sql/testing.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:postgres/postgres.dart' show Sql;
 import 'package:shop_contracts/shop_contracts.dart';
 import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';
 
+import 'support/create_product_suite.dart';
 import 'support/shop_app.dart';
 
 const supplierId = '4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c';
@@ -21,6 +23,30 @@ Map<String, Object?> desk([String sku = 'DESK-01']) => {
   'supplierId': supplierId,
   'status': 'draft',
 };
+
+/// The shop on the Postgres database of the test.
+final class PgShopUnderTest implements ShopUnderTest {
+  PgShopUnderTest(this.root);
+
+  @override
+  final ShopRoot root;
+
+  @override
+  Future<List<(String, String)>> outbox() async => [
+    for (final row in await root.pool!.pool.execute('SELECT type, status FROM cadence_outbox ORDER BY recorded_at'))
+      (row[0]! as String, row[1]! as String),
+  ];
+
+  @override
+  Future<int> productsWithSku(String sku) async =>
+      (await root.pool!.pool.execute(
+            Sql.named('SELECT count(*) FROM products WHERE sku = @sku'),
+            parameters: {
+              'sku': sku,
+            },
+          )).single.single!
+          as int;
+}
 
 void main() {
   group('on Postgres', skip: skipWithoutRuntime, () {
@@ -147,6 +173,8 @@ void main() {
         ],
       );
     });
+
+    runCreateProductSuite('Postgres', () async => PgShopUnderTest(root));
 
     group('PgProductStore', () {
       Future<PgProductStore> store() async =>
