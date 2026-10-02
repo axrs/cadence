@@ -12,6 +12,7 @@ import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';
 
 import 'support/create_product_suite.dart';
+import 'support/create_refund_suite.dart';
 import 'support/shop_app.dart';
 
 const supplierId = '4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c';
@@ -48,6 +49,27 @@ final class PgShopUnderTest implements ShopUnderTest {
           as int;
 }
 
+/// The shop on the Postgres database of the test, with a clock of its own.
+final class PgRefundShopUnderTest extends PgShopUnderTest implements RefundShopUnderTest {
+  PgRefundShopUnderTest(ShopRoot root, this.clock)
+    : super(ShopRoot.postgres(pool: root.pool!, events: root.events, clock: clock));
+
+  @override
+  final MkClock clock;
+
+  @override
+  Future<int> orderVersion(String orderId) async =>
+      (await root.pool!.pool.execute(
+            Sql.named("SELECT version FROM orders WHERE order_id = @id AND shop_id = 'shp_1'"),
+            parameters: {'id': orderId},
+          )).single.single!
+          as int;
+
+  @override
+  Future<int> refundCount() async =>
+      (await root.pool!.pool.execute('SELECT count(*) FROM refunds')).single.single! as int;
+}
+
 void main() {
   group('on Postgres', skip: skipWithoutRuntime, () {
     late PostgresContainer container;
@@ -72,6 +94,7 @@ void main() {
     setUp(() async {
       await pool().pool.execute('TRUNCATE products, refunds, orders, cadence_idempotency, cadence_outbox');
       expect(await migrateShop(pool(), seed: seedProducts, orders: seedOrders), isPass());
+      await pool().pool.execute('ALTER SEQUENCE refund_ids RESTART');
     });
 
     Future<MkResponse> send(MkRequest request) async {
@@ -175,6 +198,7 @@ void main() {
     });
 
     runCreateProductSuite('Postgres', () async => PgShopUnderTest(root));
+    runCreateRefundSuite('Postgres', () async => PgRefundShopUnderTest(root, MkClock(start)));
 
     group('CreateRefund', () {
       const agent = StaffUser(
