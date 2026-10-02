@@ -12,6 +12,11 @@ import 'memory_outbox_store.dart';
 import 'products/pg_product_store.dart';
 import 'products/product_store.dart';
 import 'products/supplier_store.dart';
+import 'refunds/order.dart';
+import 'refunds/order_store.dart';
+import 'refunds/pg_order_store.dart';
+import 'refunds/refund.dart';
+import 'refunds/shop_store.dart';
 import 'shop_root.dart';
 
 /// The dependencies that the routes of the shop service get for each request.
@@ -22,7 +27,10 @@ final class ShopDeps {
     required this.idempotency,
     required this.outbox,
     required this.events,
+    required this.orders,
     this.suppliers = const MemorySupplierStore.local(),
+    this.shops = const MemoryShopStore.local(),
+    this.clock = const Clock.system(),
   });
 
   /// Makes the dependencies for a test. Each store that you do not give is an empty store in memory.
@@ -35,12 +43,18 @@ final class ShopDeps {
     OutboxStore? outbox,
     EventBus? events,
     SupplierStore? suppliers,
+    OrderStore? orders,
+    ShopStore? shops,
+    Clock? clock,
   }) => ShopDeps(
     products: products ?? MemoryProductStore(),
     idempotency: idempotency ?? MemoryIdempotencyStore.on({}),
     outbox: outbox ?? MemoryOutboxStore.on({}),
     events: events ?? LogEventBus(write: (_) {}),
     suppliers: suppliers ?? const MemorySupplierStore.local(),
+    orders: orders ?? MemoryOrderStore.on({}, {}),
+    shops: shops ?? const MemoryShopStore.local(),
+    clock: clock ?? const Clock.system(),
   );
 
   /// Makes the dependencies of a request in the [transaction]. Each store calls `work.check()` before each call.
@@ -50,6 +64,9 @@ final class ShopDeps {
     outbox: transaction.outbox(work),
     events: root.events,
     suppliers: root.suppliers,
+    orders: transaction.orders(work),
+    shops: root.shops,
+    clock: root.clock,
   );
 
   /// Makes the dependencies of a request in the Postgres transaction [tx]. Each store calls `work.check()` before
@@ -60,6 +77,9 @@ final class ShopDeps {
     outbox: PgOutboxStore(tx, work: work),
     events: root.events,
     suppliers: root.suppliers,
+    orders: PgOrderStore(tx, work: work),
+    shops: root.shops,
+    clock: root.clock,
   );
 
   /// Makes the dependencies of a request with no transaction.
@@ -74,6 +94,9 @@ final class ShopDeps {
       outbox: database.outbox,
       events: root.events,
       suppliers: root.suppliers,
+      orders: database.orders,
+      shops: root.shops,
+      clock: root.clock,
     ),
     (_, final pool) => ShopDeps(
       products: PgProductStore.unbound(pool!),
@@ -81,6 +104,9 @@ final class ShopDeps {
       outbox: const _NoOutboxStore(),
       events: root.events,
       suppliers: root.suppliers,
+      orders: const _NoOrderStore(),
+      shops: root.shops,
+      clock: root.clock,
     ),
   };
 
@@ -98,6 +124,15 @@ final class ShopDeps {
 
   /// The store of the suppliers.
   final SupplierStore suppliers;
+
+  /// The orders and their refunds.
+  final OrderStore orders;
+
+  /// The shops and their plans.
+  final ShopStore shops;
+
+  /// The clock of the refund rules.
+  final Clock clock;
 }
 
 /// The refusal of the stores of a route with no transaction.
@@ -128,6 +163,16 @@ final class _NoIdempotencyStore implements IdempotencyStore {
 }
 
 /// The outbox of a route with no transaction on Postgres. Such a route records no outbox effects.
+final class _NoOrderStore implements OrderStore {
+  const _NoOrderStore();
+
+  @override
+  Future<Checked<Order?>> findInShop(String shopId, String orderId) async => _noWork('order store');
+
+  @override
+  Future<Checked<Refund>> recordRefund(RefundDraft draft) async => _noWork('order store');
+}
+
 final class _NoOutboxStore implements OutboxStore {
   const _NoOutboxStore();
 

@@ -19,4 +19,20 @@ final shopEffects = EffectRegistry<ShopDeps>([
     eager: true,
     orderingKey: (event) => event.productId,
   ),
+  // The relay delivers the events of a refund after the commit. They are not eager: the payment provider is slow.
+  EffectRoute.outbox<RefundRequested, ShopDeps>(
+    RefundRequested.contract,
+    handle: (event, ctx, deps) =>
+        deps.events.publish('refund.requested', RefundRequested.contract.toData(event), id: ctx.effectId),
+    orderingKey: (event) => event.orderId,
+  ),
+  EffectRoute.outbox<RefundApprovalRequested, ShopDeps>(
+    RefundApprovalRequested.contract,
+    handle: (event, ctx, deps) => deps.events.publish(
+      'refund.approval_requested',
+      RefundApprovalRequested.contract.toData(event),
+      id: ctx.effectId,
+    ),
+    orderingKey: (event) => event.orderId,
+  ),
 ]);

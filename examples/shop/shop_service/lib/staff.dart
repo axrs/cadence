@@ -4,6 +4,7 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'refunds/membership.dart';
 import 'shop_deps.dart';
 
 /// The role of a member of the catalog staff.
@@ -42,14 +43,29 @@ Set<CatalogPermission> catalogPermissionsOf(CatalogRole role) => switch (role) {
 
 /// A member of the staff. The app keeps this type in `Identity.user`, and a handler reads it with `ctx.userAs`.
 final class StaffUser {
-  /// Makes the user [id] with the [catalogRole]. A user with no catalog role is not catalog staff.
-  const StaffUser(this.id, {this.catalogRole});
+  /// Makes the user [id] with the [catalogRole] and the [memberships] of shops.
+  ///
+  /// A user with no catalog role is not catalog staff. The authenticator loads the memberships with the identity,
+  /// one time for each request.
+  const StaffUser(this.id, {this.catalogRole, this.memberships = const {}});
 
   /// The id, for example `usr_1`. It is also the subject of the identity.
   final String id;
 
   /// The catalog role, or `null`.
   final CatalogRole? catalogRole;
+
+  /// The memberships of this user, by the id of the shop.
+  final Map<String, Membership> memberships;
+
+  /// Gives the membership in the shop [shopId].
+  ///
+  /// If the user is not a member, gives `Fail` with `NotFound` for the shop. Thus the response is `404`, and a
+  /// user who is not a member does not learn that the shop exists.
+  Checked<Membership> membershipIn(String shopId) => switch (memberships[shopId]) {
+    final membership? => Pass(membership),
+    null => Fail(Issues.single(NotFound('shop', shopId))),
+  };
 
   /// Whether the role of this user permits the [permission].
   bool can(CatalogPermission permission) =>
@@ -62,7 +78,7 @@ final class StaffUser {
 /// Finds the staff user of a bearer token in a fixed table.
 ///
 /// A request with no `Authorization` header is anonymous. A token that is not in the table gives `401`. A member of
-/// the catalog staff gets the scope `products:write`.
+/// the catalog staff gets the scope `products:write`. A member of a shop gets the scope `refunds:write`.
 ///
 /// Warning: Do not use this authenticator in production. The tokens are fixed texts. Use it only on a local machine.
 final class StaffAuthenticator implements Authenticator<ShopDeps> {
@@ -70,10 +86,29 @@ final class StaffAuthenticator implements Authenticator<ShopDeps> {
   const StaffAuthenticator(this.tokens);
 
   /// The authenticator of the local server, with one token for each catalog role, for example `local-editor`.
-  StaffAuthenticator.local()
-    : tokens = {
-        for (final role in CatalogRole.values) 'local-${role.name}': StaffUser('usr_${role.name}', catalogRole: role),
-      };
+  StaffAuthenticator.local() : tokens = localStaffTokens;
+
+  /// The tokens of the local server:
+  ///
+  /// - `local-<role>` for each catalog role, for example `local-editor`.
+  /// - `local-agent`, `local-supervisor` and `local-owner`: support staff of the shop `shp_1`.
+  /// - `local-customer`: a support agent of `shp_1` who also placed the order `ord_2`.
+  static final localStaffTokens = {
+    for (final role in CatalogRole.values) 'local-${role.name}': StaffUser('usr_${role.name}', catalogRole: role),
+    for (final (name, role) in [
+      ('agent', ShopRole.supportAgent),
+      ('supervisor', ShopRole.supportSupervisor),
+      ('owner', ShopRole.owner),
+      ('customer', ShopRole.supportAgent),
+    ])
+      'local-$name': StaffUser(
+        'usr_$name',
+        memberships: {
+          'shp_1': Membership(shopId: 'shp_1', role: role),
+          'shp_2': Membership(shopId: 'shp_2', role: role),
+        },
+      ),
+  };
 
   /// The staff user of each token.
   final Map<String, StaffUser> tokens;
@@ -89,7 +124,7 @@ final class StaffAuthenticator implements Authenticator<ShopDeps> {
         subject: user.id,
         issuer: 'shop-local',
         kind: CredentialKind.user,
-        scopes: {if (user.catalogRole != null) 'products:write'},
+        scopes: {if (user.catalogRole != null) 'products:write', if (user.memberships.isNotEmpty) 'refunds:write'},
         user: user,
       ),
     );

@@ -58,7 +58,7 @@ void main() {
 
     setUpAll(() async {
       container = await PostgresContainer.start();
-      root = (await postgresRoot(container.url)).valueOrNull!;
+      root = (await postgresRoot(container.url, clock: MkClock(DateTime.utc(2026, 12, 8)))).valueOrNull!;
       app = buildShopApp(
         root,
         auth: staffAuthenticator(),
@@ -70,8 +70,8 @@ void main() {
       await container.stop();
     });
     setUp(() async {
-      await pool().pool.execute('TRUNCATE products, cadence_idempotency, cadence_outbox');
-      expect(await migrateShop(pool(), seed: seedProducts), isPass());
+      await pool().pool.execute('TRUNCATE products, refunds, orders, cadence_idempotency, cadence_outbox');
+      expect(await migrateShop(pool(), seed: seedProducts, orders: seedOrders), isPass());
     });
 
     Future<MkResponse> send(MkRequest request) async {
@@ -175,6 +175,65 @@ void main() {
     });
 
     runCreateProductSuite('Postgres', () async => PgShopUnderTest(root));
+
+    group('CreateRefund', () {
+      const agent = StaffUser(
+        'usr_agent',
+        memberships: {'shp_1': Membership(shopId: 'shp_1', role: ShopRole.supportAgent)},
+      );
+
+      Future<MkResponse> refund(int quantity) async {
+        final app = buildShopApp(
+          root,
+          auth: MkAuthenticator<ShopDeps>.as(agent, scopes: {'refunds:write'}),
+          observability: Observability(logs: LogPolicy.json(write: (_) {})),
+        ).valueOrNull!;
+        final request = MkRequest.post(
+          '/shops/shp_1/orders/ord_1/refunds',
+          data: {
+            'scope': {
+              'type': 'lines',
+              'lines': [
+                {'lineId': 'lin_1', 'quantity': quantity},
+              ],
+            },
+            'reason': 'damaged',
+          },
+        ).idempotencyKey('4f9c2a3e-6b1d-4f0e-9d0a-2f5a7c1e8b11').header('if-match', '"ord_1.1"');
+        final handled = await app.handle(request.toRaw(codecs: app.codecs).valueOrNull!);
+        await handled.afterResponse?.call();
+        return MkResponse.read(handled, codecs: app.codecs);
+      }
+
+      test('a 201 commits the order, the refund and the event together', () async {
+        final res = await refund(1);
+        expect(res, allOf(hasStatus(201), hasHeader('location', ['/shops/shp_1/refunds/rfd_1'])));
+        expect(
+          await rows(
+            "SELECT version, refunded_minor, lines->0->'refunded_quantity' FROM orders WHERE order_id = 'ord_1'",
+          ),
+          [
+            [2, 5000, 1],
+          ],
+        );
+        expect(await rows('SELECT refund_id, total_minor, requested_by FROM refunds'), [
+          ['rfd_1', 5000, 'usr_agent'],
+        ]);
+        expect(await rows('SELECT type, status FROM cadence_outbox'), [
+          ['RefundRequested', 'pending'],
+        ]);
+      });
+
+      test('a 409 writes nothing', () async {
+        expect(await refund(4), hasStatus(409));
+        expect(await rows("SELECT version FROM orders WHERE order_id = 'ord_1'"), [
+          [1],
+        ]);
+        expect(await rows('SELECT count(*) FROM refunds'), [
+          [0],
+        ]);
+      });
+    });
 
     group('PgProductStore', () {
       Future<PgProductStore> store() async =>

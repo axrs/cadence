@@ -9,6 +9,8 @@ import 'memory_idempotency_store.dart';
 import 'memory_outbox_store.dart';
 import 'products/product.dart';
 import 'products/product_store.dart';
+import 'refunds/order.dart';
+import 'refunds/order_store.dart';
 
 /// The rows of one table, by id.
 typedef MemoryRows = Map<String, Map<String, Object?>>;
@@ -25,6 +27,10 @@ const _idempotency = 'idempotency';
 /// The table of the outbox.
 const _outbox = 'outbox';
 
+const _orders = 'orders';
+
+const _refunds = 'refunds';
+
 /// The committed rows of the shop, in memory.
 ///
 /// Each request reads and writes in a [MemoryTransaction]. The database keeps a stamp for each row. A commit adds
@@ -34,12 +40,17 @@ final class MemoryDatabase {
   ///
   /// Each commit waits for [commitDelay] before it applies the changes. Use a delay only to show a concurrent
   /// update: two requests that run at the same time then change the same row.
-  MemoryDatabase({Iterable<Product> products = const [], DateTime Function()? now, this.commitDelay = Duration.zero})
-    : now = now ?? DateTime.now {
+  MemoryDatabase({
+    Iterable<Product> products = const [],
+    Iterable<Order> orders = const [],
+    DateTime Function()? now,
+    this.commitDelay = Duration.zero,
+  }) : now = now ?? DateTime.now {
     MemoryProductStore.on(_tables[_products]!).putAll(products);
+    orders.forEach(this.orders.put);
   }
 
-  final Map<String, MemoryRows> _tables = {_products: {}, _idempotency: {}, _outbox: {}};
+  final Map<String, MemoryRows> _tables = {_products: {}, _idempotency: {}, _outbox: {}, _orders: {}, _refunds: {}};
   final Map<_RowId, int> _stamps = {};
   var _lastStamp = 0;
 
@@ -80,6 +91,9 @@ final class MemoryDatabase {
 
   /// The outbox on the committed rows, with no transaction. Use it to read the entries, or for a route with no work.
   MemoryOutboxStore get outbox => MemoryOutboxStore.on(_tables[_outbox]!, now: now);
+
+  /// A store of the orders and the refunds on the committed rows. Use it only with no work.
+  MemoryOrderStore get orders => MemoryOrderStore.on(_tables[_orders]!, _tables[_refunds]!);
 
   /// Applies the changes of [transaction], or gives `Conflict(reason: 'concurrent_update')` if an other commit
   /// changed one of the same rows. The method does not await, so no other commit can run between the check and
@@ -168,6 +182,15 @@ final class MemoryTransaction {
   /// A store of the products on the rows of this transaction. It calls `work.check()` before each call.
   ProductStore products(Work<Object?> work) =>
       MemoryProductStore.on(_tables[_products]!, now: _database.now, work: work, guard: _guardOf(_products));
+
+  /// A store of the orders and the refunds on the rows of this transaction. It calls `work.check()` before each call.
+  OrderStore orders(Work<Object?> work) => MemoryOrderStore.on(
+    _tables[_orders]!,
+    _tables[_refunds]!,
+    work: work,
+    guard: _guardOf(_orders),
+    refundGuard: _guardOf(_refunds),
+  );
 
   /// A store of the idempotency keys on the rows of this transaction.
   ///

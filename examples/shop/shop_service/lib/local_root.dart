@@ -6,6 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'events/event_bus.dart';
 import 'memory_database.dart';
 import 'products/product.dart';
+import 'refunds/order.dart';
 import 'shop_root.dart';
 
 /// Makes a root with a database in memory, and fills it with [seedProducts].
@@ -18,12 +19,37 @@ Future<Checked<ShopRoot>> localRoot({
   void Function(String line) log = _drop,
 }) async => Pass(
   ShopRoot(
-    database: MemoryDatabase(products: seedProducts, commitDelay: commitDelay),
+    database: MemoryDatabase(products: seedProducts, orders: seedOrders, commitDelay: commitDelay),
     events: LogEventBus(write: log),
   ),
 );
 
 void _drop(String line) {}
+
+/// The orders of a local root, each paid on 2026-12-01 in AUD:
+///
+/// - `ord_1` of the shop `shp_1`: three mugs of 50.00 (`lin_1`) and a lamp of 20.00 (`lin_2`).
+/// - `ord_2` of `shp_1`: placed by `usr_customer`, so this staff member cannot refund it.
+/// - `ord_3` of the shop `shp_2`, whose plan has no refunds.
+final seedOrders = [
+  _order('ord_1', 'shp_1', 'usr_buyer'),
+  _order('ord_2', 'shp_1', 'usr_customer'),
+  _order('ord_3', 'shp_2', 'usr_buyer'),
+];
+
+Order _order(String id, String shopId, String placedBy) => Order(
+  id: id,
+  shopId: shopId,
+  placedBy: placedBy,
+  status: OrderStatus.delivered,
+  paidAt: DateTime.utc(2026, 12, 1),
+  currency: 'AUD',
+  version: 1,
+  lines: const [
+    OrderLine(id: 'lin_1', quantity: 3, unitPrice: Money.minor(5000, 'AUD')),
+    OrderLine(id: 'lin_2', quantity: 1, unitPrice: Money.minor(2000, 'AUD')),
+  ],
+);
 
 /// The products of a local root:
 ///

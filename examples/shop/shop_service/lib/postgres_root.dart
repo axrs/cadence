@@ -10,21 +10,33 @@ import 'events/event_bus.dart';
 import 'local_root.dart';
 import 'products/pg_product_store.dart';
 import 'products/product.dart';
+import 'refunds/order.dart';
+import 'refunds/order_store.dart';
+import 'refunds/pg_order_store.dart';
 import 'shop_root.dart';
 
-/// The statements that make the tables of the shop: the products, the idempotency keys and the outbox.
+/// The statements that make the tables of the shop: the products, the orders and their refunds, the idempotency
+/// keys and the outbox.
 ///
 /// Each statement does nothing if its table is there. Thus [migrateShop] can run at each start.
-const shopSchema = [...PgProductStore.schema, ...PgIdempotencyStore.schema, ...PgOutboxStore.schema];
+const shopSchema = [
+  ...PgProductStore.schema,
+  ...PgOrderStore.schema,
+  ...PgIdempotencyStore.schema,
+  ...PgOutboxStore.schema,
+];
 
 /// Makes a root on the Postgres database at [url], for example `postgresql://shop:secret@localhost:5432/shop`.
 ///
-/// The function makes the tables, and adds the [seed] products that are not there. The default [seed] is the
-/// products of `localRoot`. The bus of the events gives each line to [log]. If the database is not available, the
+/// The function makes the tables, and adds the [seed] products and the [orders] that are not there. The defaults are
+/// the products and the orders of `localRoot`. The refund rules
+/// read the time from [clock]. The bus of the events gives each line to [log]. If the database is not available, the
 /// result is a `Fail` with `Unavailable`. The function does not throw.
 Future<Checked<ShopRoot>> postgresRoot(
   String url, {
   Iterable<Product>? seed,
+  Iterable<Order>? orders,
+  Clock clock = const Clock.system(),
   void Function(String line) log = _drop,
 }) async {
   final Pool<Object?> pool;
@@ -34,7 +46,7 @@ Future<Checked<ShopRoot>> postgresRoot(
     return Fail(Issues.single(Unexpected(error, stackTrace)));
   }
   final pg = PgPool(pool);
-  final migrated = await migrateShop(pg, seed: seed ?? seedProducts);
+  final migrated = await migrateShop(pg, seed: seed ?? seedProducts, orders: orders ?? seedOrders);
   if (migrated case Fail(:final issues)) {
     await pg.close();
     return Fail(issues);
@@ -43,14 +55,20 @@ Future<Checked<ShopRoot>> postgresRoot(
     ShopRoot.postgres(
       pool: pg,
       events: LogEventBus(write: log),
+      clock: clock,
     ),
   );
 }
 
-/// Makes the tables of [shopSchema] in one transaction, and adds the [seed] products that are not there.
+/// Makes the tables of [shopSchema] in one transaction, and adds the [seed] products and the [orders] that are not
+/// there.
 ///
 /// After the seed, the sequence of the ids continues after the largest id `prd_<n>`.
-Future<Checked<void>> migrateShop(PgPool pool, {Iterable<Product> seed = const []}) async {
+Future<Checked<void>> migrateShop(
+  PgPool pool, {
+  Iterable<Product> seed = const [],
+  Iterable<Order> orders = const [],
+}) async {
   final Checked<PgTx> begun = await pool.begin(const WorkOptions(), lazy: false);
   switch (begun) {
     case Fail(:final issues):
@@ -60,6 +78,7 @@ Future<Checked<void>> migrateShop(PgPool pool, {Iterable<Product> seed = const [
         for (final statement in shopSchema) (statement, null),
         for (final product in seed) (PgProductStore.insert, PgProductStore.parametersOf(product)),
         (PgProductStore.syncIds, null),
+        for (final order in orders) (PgOrderStore.insert, orderRow(order)),
       ];
       for (final (statement, parameters) in statements) {
         if (await tx.execute(statement, parameters: parameters) case Fail(:final issues)) {

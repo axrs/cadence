@@ -9,6 +9,7 @@ import 'products/export_products_handler.dart';
 import 'products/get_product_handler.dart';
 import 'products/search_products_handler.dart';
 import 'products/update_product_handler.dart';
+import 'refunds/create_refund_handler.dart';
 import 'shop_deps.dart';
 
 /// All routes of the shop service, in the sequence of the startup listing.
@@ -19,4 +20,5 @@ const shopRoutes = <Route<Object?, ShopDeps>>[
   DeleteProductHandler.route,
   SearchProductsHandler.route,
   ExportProductsHandler.route,
+  CreateRefundHandler.route,
 ];

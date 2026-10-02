@@ -1,11 +1,13 @@
 /// The root of the shop service.
 library;
 
+import 'package:cadence/cadence.dart';
 import 'package:cadence_sql/cadence_sql.dart';
 
 import 'events/event_bus.dart';
 import 'memory_database.dart';
 import 'products/supplier_store.dart';
+import 'refunds/shop_store.dart';
 
 /// The things that live for the whole process: the database, the bus of the events, and the suppliers.
 ///
@@ -19,6 +21,8 @@ final class ShopRoot {
     required MemoryDatabase this.database,
     required this.events,
     this.suppliers = const MemorySupplierStore.local(),
+    this.shops = const MemoryShopStore.local(),
+    this.clock = const Clock.system(),
   }) : pool = null;
 
   /// Makes a root with the [pool] of a Postgres database.
@@ -26,6 +30,8 @@ final class ShopRoot {
     required PgPool this.pool,
     required this.events,
     this.suppliers = const MemorySupplierStore.local(),
+    this.shops = const MemoryShopStore.local(),
+    this.clock = const Clock.system(),
   }) : database = null;
 
   /// The database in memory, or `null` for a root on Postgres. Each request uses one transaction of it.
@@ -39,4 +45,10 @@ final class ShopRoot {
 
   /// The suppliers. They do not change, so they are not in the database.
   final SupplierStore suppliers;
+
+  /// The shops and their plans. They do not change, so they are not in the database.
+  final ShopStore shops;
+
+  /// The clock of the refund rules. A test gives an `MkClock`.
+  final Clock clock;
 }

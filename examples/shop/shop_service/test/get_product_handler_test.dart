@@ -40,10 +40,18 @@ void main() {
     expect(await shopApp().send(MkRequest.get('/products/prd_1')), hasStatus(404));
   });
 
-  test('shopRoutes has each product endpoint', () {
+  test('shopRoutes has each product endpoint and CreateRefund', () {
     expect(
       [for (final route in shopRoutes) route.endpoint.name],
-      ['GetProduct', 'CreateProduct', 'UpdateProduct', 'DeleteProduct', 'SearchProducts', 'ExportProducts'],
+      [
+        'GetProduct',
+        'CreateProduct',
+        'UpdateProduct',
+        'DeleteProduct',
+        'SearchProducts',
+        'ExportProducts',
+        'CreateRefund',
+      ],
     );
   });
 }
