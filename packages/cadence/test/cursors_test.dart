@@ -190,13 +190,15 @@ void main() {
 
     test('the engine verifies the cursor with the endpoint, the version and the subject', () async {
       final app = build().valueOrNull!;
-      final anonymous = sign(cursors());
-      final forUser = sign(cursors(subject: 'usr_1'));
+      // The engine uses the clock of the system. Sign with it, so that the cursors are not expired.
+      const now = Clock.system();
+      final anonymous = sign(cursors(clock: now));
+      final forUser = sign(cursors(subject: 'usr_1', clock: now));
       final response = await send(app, anonymous);
       expect((response.status, response.headers.first('x-keys')), (200, '["2026-12-01","prd_9"]'));
       expect((await send(app, forUser, subject: 'usr_1')).status, 200);
       expect((await send(app, forUser, subject: 'usr_2')).status, 400);
-      expect((await send(app, sign(cursors(version: '2')))).status, 400);
+      expect((await send(app, sign(cursors(version: '2', clock: now)))).status, 400);
       expect((await send(app, 'forged.cursor')).status, 400);
     });
 
