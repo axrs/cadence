@@ -129,6 +129,32 @@ void main() {
       await small.close();
     });
 
+    test('a transaction that gets no connection in time gives Unavailable, and does not wait more', () async {
+      final small = PgPool.endpoint(
+        container.endpoint,
+        maxConnections: 1,
+        sslMode: SslMode.disable,
+        acquireTimeout: const Duration(milliseconds: 100),
+      );
+      final first = (await small.begin(const WorkOptions())).valueOrNull!;
+      await first.execute('SELECT 1');
+      final second = (await small.begin(const WorkOptions())).valueOrNull!;
+      final clock = Stopwatch()..start();
+      final waited = await second.execute('SELECT 1');
+      expect(
+        waited.issuesOrNull!.single.kind,
+        isA<Unavailable>().having((u) => u.retryAfter, 'retryAfter', PgPool.retryAfter),
+      );
+      expect((await second.commit()).issuesOrNull!.single.kind, isA<Unavailable>());
+      expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
+      expect((await first.rollback()).isPass, isTrue);
+      // The pool gives the connection to the next transaction.
+      final third = (await small.begin(const WorkOptions())).valueOrNull!;
+      expect((await third.execute('SELECT 1')).isPass, isTrue);
+      await third.rollback();
+      await small.close();
+    });
+
     test('a transaction that is not lazy takes its connection at begin', () async {
       final tx = (await pool.begin(const WorkOptions(), lazy: false)).valueOrNull!;
       expect(tx.begun, isTrue);

@@ -233,7 +233,16 @@ final class ReplyEncoder {
       showInternal: problems == ProblemExposure.internal,
     );
     final negotiation = codecs.negotiate(accept, problem: true).valueOrNull!;
-    final headers = const Headers.empty().add('vary', 'Accept');
+    var headers = const Headers.empty().add('vary', 'Accept');
+    // RFC 9110, section 10.2.3: a 503 response can tell the client when to try again.
+    final retryAfter = [
+      for (final issue in issues)
+        if (issue.kind case Unavailable(:final retryAfter?)) retryAfter,
+    ].firstOrNull;
+    if (resolved == 503 && retryAfter != null) {
+      final seconds = (retryAfter.inMilliseconds / 1000).ceil();
+      headers = headers.set('Retry-After', seconds < 1 ? 1 : seconds);
+    }
     return switch (negotiation.codec.encode(data)) {
       Pass(value: final body) => EncodedReply(
         RawResponse(

@@ -200,5 +200,22 @@ void main() {
       // The request that ran again counted the name of the other request.
       expect(names.map((name) => name.substring(1)).toList()..sort(), ['0', '1']);
     });
+
+    test('a request that gets no connection in time is 503 with Retry-After', () async {
+      final small = PgPool.endpoint(
+        container.endpoint,
+        maxConnections: 1,
+        sslMode: SslMode.disable,
+        acquireTimeout: const Duration(milliseconds: 100),
+      );
+      final held = (await small.begin(const WorkOptions())).valueOrNull!;
+      await held.execute('SELECT 1');
+      final handled = await appWith(Root(small)).handle(post('z'));
+      expect(handled.response.status, 503);
+      expect(handled.response.headers.first('Retry-After'), '1');
+      expect(handled.trace.attempts, 1);
+      await held.rollback();
+      await small.close();
+    });
   });
 }

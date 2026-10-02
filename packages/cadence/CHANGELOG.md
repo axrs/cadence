@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: answer 503 when no connection is free in time
+
 ## 0.3.0
 
 - feature: run the outbox relay as a built-in job

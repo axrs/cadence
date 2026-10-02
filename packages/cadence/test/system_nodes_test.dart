@@ -77,8 +77,18 @@ void main() {
     );
     final res = await app(system: system).send(MkRequest.get('/notes/n1'));
     expect(res, hasStatus(503));
+    expect(res, hasHeader('retry-after', ['30']));
     expect(res.trace, haltedAt(Node.isServiceAvailable));
     expect(res.trace, visited([Node.isServiceAvailable]));
+  });
+
+  test('is_service_available: Retry-After is in whole seconds, and only if the kind has a time', () async {
+    Future<MkResponse> unavailable(Duration? retryAfter) => app(
+      system: SystemPolicy(isServiceAvailable: () => Fail(Issues.single(Unavailable(retryAfter: retryAfter)))),
+    ).send(MkRequest.get('/notes/n1'));
+    expect(await unavailable(const Duration(milliseconds: 1500)), hasHeader('retry-after', ['2']));
+    expect(await unavailable(Duration.zero), hasHeader('retry-after', ['1']));
+    expect((await unavailable(null)).headers.contains('retry-after'), isFalse);
   });
 
   test('is_uri_too_long: a URI longer than the limit gives 414', () async {

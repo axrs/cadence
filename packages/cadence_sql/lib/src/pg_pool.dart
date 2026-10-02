@@ -17,7 +17,14 @@ final class PgPool {
   /// A statement or a commit that fails with an error code in [concurrentUpdates] gives a `Fail` with
   /// `Conflict(reason: 'concurrent_update')`. Then the engine runs the request again. The default codes are the
   /// serialization failure and the deadlock.
-  PgPool(this.pool, {this.concurrentUpdates = PgErrors.concurrentUpdates});
+  ///
+  /// If a transaction gets no connection in [acquireTimeout], its statement gives a `Fail` with `Unavailable`. The
+  /// response is then `503` with `Retry-After`.
+  PgPool(
+    this.pool, {
+    this.concurrentUpdates = PgErrors.concurrentUpdates,
+    this.acquireTimeout = const Duration(seconds: 5),
+  });
 
   /// Makes a pool of [maxConnections] connections at most to the database at [endpoint].
   ///
@@ -27,6 +34,7 @@ final class PgPool {
     int maxConnections = 10,
     SslMode sslMode = SslMode.require,
     this.concurrentUpdates = PgErrors.concurrentUpdates,
+    this.acquireTimeout = const Duration(seconds: 5),
   }) : pool = Pool<Object?>.withEndpoints([
          endpoint,
        ], settings: PoolSettings(maxConnectionCount: maxConnections, sslMode: sslMode));
@@ -37,13 +45,19 @@ final class PgPool {
   /// The error codes of Postgres that give `Conflict(reason: 'concurrent_update')`.
   final Set<String> concurrentUpdates;
 
+  /// The longest time that a transaction waits for a free connection.
+  final Duration acquireTimeout;
+
+  /// The time that the client waits before it tries again, if the pool has no free connection.
+  static const retryAfter = Duration(seconds: 1);
+
   /// Begins a transaction with the isolation, the read-only mode and the timeout of the [options].
   ///
   /// If [lazy] is `true`, the transaction does not take a connection before its first statement. Then a request
   /// that does not use the database costs nothing. If [lazy] is `false`, the transaction begins now. If it cannot
   /// begin, the result is a `Fail`. This method does not throw.
   Future<Checked<PgTx>> begin(WorkOptions options, {bool lazy = true}) async {
-    final transaction = PgTx._(pool, options, concurrentUpdates);
+    final transaction = PgTx._(this, options);
     if (lazy) return Pass(transaction);
     return switch (await transaction._connection()) {
       Fail(:final issues) => Fail(issues),
@@ -64,10 +78,9 @@ final class PgPool {
 /// [commit] or [rollback]. Statements that you run at the same time go one after the other on the connection, in
 /// the same transaction.
 final class PgTx {
-  PgTx._(this._pool, this.options, this._concurrentUpdates);
+  PgTx._(this._pool, this.options);
 
-  final Pool<Object?> _pool;
-  final Set<String> _concurrentUpdates;
+  final PgPool _pool;
 
   /// The options of the work: the isolation, the read-only mode and the timeout of each statement.
   final WorkOptions options;
@@ -116,22 +129,24 @@ final class PgTx {
     _closed = true;
     final opened = _opened;
     if (opened == null) return Checked.ok;
-    try {
-      switch (await opened) {
-        case Fail(:final issues):
-          // The transaction did not begin. A commit must not tell that the changes are permanent.
-          return commit ? Fail(issues) : Checked.ok;
-        case Pass(value: final connection):
+    switch (await opened) {
+      case Fail(:final issues):
+        // The transaction did not begin, and has no connection. Do not wait for the pool. A commit must not tell
+        // that the changes are permanent.
+        _release.complete();
+        return commit ? Fail(issues) : Checked.ok;
+      case Pass(value: final connection):
+        try {
           if (commit && connection.transactionStatus == TransactionStatus.error) {
             // Postgres does a rollback for a `COMMIT` after a failed statement, and does not give an error.
             await _run(connection, 'ROLLBACK');
             return Fail(Issues.single(Unexpected(StateError('A statement failed. The transaction rolled back.'))));
           }
           return await _run(connection, commit ? 'COMMIT' : 'ROLLBACK');
-      }
-    } finally {
-      _release.complete();
-      await _held;
+        } finally {
+          _release.complete();
+          await _held;
+        }
     }
   }
 
@@ -139,8 +154,13 @@ final class PgTx {
 
   Future<Checked<Connection>> _open() {
     final opened = Completer<Checked<Connection>>();
-    _held = _pool
+    final unavailable = Fail<Connection>(Issues.single(const Unavailable(retryAfter: PgPool.retryAfter)));
+    // If the pool gives no connection in time, do not wait more. The pool gives the connection back when it comes.
+    final timer = Timer(_pool.acquireTimeout, () => opened.complete(unavailable));
+    _held = _pool.pool
         .withConnection((connection) async {
+          timer.cancel();
+          if (opened.isCompleted) return;
           final begun = await _begin(connection);
           opened.complete(begun);
           // Keep the connection until the commit or the rollback. If the transaction did not begin, the pool closes
@@ -151,7 +171,8 @@ final class PgTx {
           (_) {},
           onError: (Object error, StackTrace stackTrace) {
             // The pool did not give a connection.
-            if (!opened.isCompleted) opened.complete(Fail(Issues.single(const Unavailable())));
+            timer.cancel();
+            if (!opened.isCompleted) opened.complete(unavailable);
           },
         );
     return opened.future;
@@ -176,7 +197,7 @@ final class PgTx {
 
   Fail<T> _fail<T>(Object error, StackTrace stackTrace) => Fail(
     Issues.single(switch (error) {
-      ServerException(:final code?) when _concurrentUpdates.contains(code) => concurrentUpdate,
+      ServerException(:final code?) when _pool.concurrentUpdates.contains(code) => concurrentUpdate,
       _ => Unexpected(error, stackTrace),
     }),
   );
