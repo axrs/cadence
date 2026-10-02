@@ -13,18 +13,29 @@ import 'package:postgres/postgres.dart';
 /// uses it.
 final class PgPool {
   /// Makes the pool from a [pool] of `package:postgres`.
-  PgPool(this.pool);
+  ///
+  /// A statement or a commit that fails with an error code in [concurrentUpdates] gives a `Fail` with
+  /// `Conflict(reason: 'concurrent_update')`. Then the engine runs the request again. The default codes are the
+  /// serialization failure and the deadlock.
+  PgPool(this.pool, {this.concurrentUpdates = PgErrors.concurrentUpdates});
 
   /// Makes a pool of [maxConnections] connections at most to the database at [endpoint].
   ///
   /// The [sslMode] is [SslMode.require] by default. Use [SslMode.disable] only for a database on the local machine.
-  PgPool.endpoint(Endpoint endpoint, {int maxConnections = 10, SslMode sslMode = SslMode.require})
-    : pool = Pool<Object?>.withEndpoints([
-        endpoint,
-      ], settings: PoolSettings(maxConnectionCount: maxConnections, sslMode: sslMode));
+  PgPool.endpoint(
+    Endpoint endpoint, {
+    int maxConnections = 10,
+    SslMode sslMode = SslMode.require,
+    this.concurrentUpdates = PgErrors.concurrentUpdates,
+  }) : pool = Pool<Object?>.withEndpoints([
+         endpoint,
+       ], settings: PoolSettings(maxConnectionCount: maxConnections, sslMode: sslMode));
 
   /// The pool of `package:postgres`.
   final Pool<Object?> pool;
+
+  /// The error codes of Postgres that give `Conflict(reason: 'concurrent_update')`.
+  final Set<String> concurrentUpdates;
 
   /// Begins a transaction with the isolation, the read-only mode and the timeout of the [options].
   ///
@@ -32,7 +43,7 @@ final class PgPool {
   /// that does not use the database costs nothing. If [lazy] is `false`, the transaction begins now. If it cannot
   /// begin, the result is a `Fail`. This method does not throw.
   Future<Checked<PgTx>> begin(WorkOptions options, {bool lazy = true}) async {
-    final transaction = PgTx._(pool, options);
+    final transaction = PgTx._(pool, options, concurrentUpdates);
     if (lazy) return Pass(transaction);
     return switch (await transaction._connection()) {
       Fail(:final issues) => Fail(issues),
@@ -53,9 +64,10 @@ final class PgPool {
 /// [commit] or [rollback]. Statements that you run at the same time go one after the other on the connection, in
 /// the same transaction.
 final class PgTx {
-  PgTx._(this._pool, this.options);
+  PgTx._(this._pool, this.options, this._concurrentUpdates);
 
   final Pool<Object?> _pool;
+  final Set<String> _concurrentUpdates;
 
   /// The options of the work: the isolation, the read-only mode and the timeout of each statement.
   final WorkOptions options;
@@ -84,7 +96,7 @@ final class PgTx {
         try {
           return Pass(await connection.execute(query, parameters: parameters));
         } on Object catch (error, stackTrace) {
-          return Fail(Issues.single(Unexpected(error, stackTrace)));
+          return _fail(error, stackTrace);
         }
     }
   }
@@ -153,14 +165,21 @@ final class PgTx {
     return (await _run(connection, timeoutStatement(timeout))).map((_) => connection);
   }
 
-  static Future<Checked<void>> _run(Connection connection, String statement) async {
+  Future<Checked<void>> _run(Connection connection, String statement) async {
     try {
       await connection.execute(statement, ignoreRows: true);
       return Checked.ok;
     } on Object catch (error, stackTrace) {
-      return Fail(Issues.single(Unexpected(error, stackTrace)));
+      return _fail(error, stackTrace);
     }
   }
+
+  Fail<T> _fail<T>(Object error, StackTrace stackTrace) => Fail(
+    Issues.single(switch (error) {
+      ServerException(:final code?) when _concurrentUpdates.contains(code) => concurrentUpdate,
+      _ => Unexpected(error, stackTrace),
+    }),
+  );
 
   static Checked<T> _closedFail<T>() =>
       Fail(Issues.single(Unexpected(StateError('The transaction is closed. It does not accept statements.'))));
@@ -168,6 +187,21 @@ final class PgTx {
   @override
   String toString() => 'PgTx(${_closed ? 'closed' : (begun ? 'begun' : 'lazy')})';
 }
+
+/// The error codes of Postgres that the unit of work uses.
+abstract final class PgErrors {
+  /// `40001`: the database cannot make the transaction serializable. Run the transaction again.
+  static const serializationFailure = '40001';
+
+  /// `40P01`: the transaction and another transaction wait for each other. The database stopped this transaction.
+  static const deadlockDetected = '40P01';
+
+  /// The codes for which the engine runs the request again: [serializationFailure] and [deadlockDetected].
+  static const concurrentUpdates = {serializationFailure, deadlockDetected};
+}
+
+/// The issue kind that makes the engine run the request again.
+const concurrentUpdate = Conflict(reason: 'concurrent_update');
 
 /// The `BEGIN` statement for the isolation and the read-only mode of the [options].
 String beginStatement(WorkOptions options) => [
