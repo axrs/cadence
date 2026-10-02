@@ -22,6 +22,7 @@ Commands:
   dev      Serve the app on localhost with the dev root. Set PORT to change the port from 8080.
            --clock-speed <n>   Make n seconds pass in each second for the jobs and the stores.
            --auth local        Use the authenticator of auth.local with the local issuer.
+           --with postgres     Start Postgres in a container, and give its URL in DATABASE_URL.
   routes   List the routes of the app.
            --json        Write the listing as JSON.
            --anonymous   List only the routes that an anonymous caller can call.
@@ -39,11 +40,15 @@ const _options = {
   'token': <String>{},
 };
 
+/// The services that `cadence dev --with` can start.
+const _services = {'postgres'};
+
 /// Runs the `cadence` command with the [arguments] in the [directory], and gives the exit code.
 ///
 /// The first argument is the command, and the other arguments are its options. If there is no command, writes
 /// [usage] to [out] and gives [exitOk]. If the command or an option is unknown, writes [usage] to [err] and gives
-/// [exitUsage]. Each option can occur one time only. The value of `--clock-speed` must be a number larger than 0.
+/// [exitUsage]. Each option can occur one time only. The value of `--clock-speed` must be a number larger than 0. The value of
+/// `--with` is a list of services with commas. The only service is `postgres`.
 ///
 /// The command reads `cadence.yaml` first. If the file has a problem, writes each issue to [err] and gives
 /// [exitConfig]. The [runner] runs the app in the package of the service. The default is a [DartAppRunner].
@@ -65,6 +70,7 @@ Future<int> runCli(
   var rest = arguments.skip(1).toList();
   num? clockSpeed;
   String? auth;
+  var withServices = const <String>{};
   TokenOptions? tokenOptions;
   var wrong = false;
   if (command == 'dev') {
@@ -76,6 +82,12 @@ Future<int> runCli(
     }
     (auth, rest) = _value(rest, '--auth');
     if (auth != null && auth != 'local') wrong = true;
+    final String? services;
+    (services, rest) = _value(rest, '--with');
+    if (services != null) {
+      withServices = services.split(',').map((name) => name.trim()).toSet();
+      if (!_services.containsAll(withServices)) wrong = true;
+    }
   } else if (command == 'token') {
     tokenOptions = TokenOptions.parse(rest);
     wrong = tokenOptions == null;
@@ -110,6 +122,7 @@ Future<int> runCli(
       err: errors,
       clockSpeed: clockSpeed,
       localAuth: auth == 'local',
+      services: withServices,
     ),
     'token' => token(tokenOptions!, directory: service, out: output, err: errors),
     'routes' => routes(

@@ -5,6 +5,7 @@ export 'src/app_runner.dart';
 export 'src/cadence_config.dart';
 export 'src/check_command.dart';
 export 'src/dev_command.dart';
+export 'src/dev_postgres.dart';
 export 'src/dev_server.dart';
 export 'src/exit_codes.dart';
 export 'src/local_issuer_seed.dart';

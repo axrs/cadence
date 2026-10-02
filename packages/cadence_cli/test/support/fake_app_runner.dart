@@ -19,17 +19,27 @@ final shopDirectory = Directory('../../examples/shop/shop_service');
 
 /// An [AppRunner] that gives the [result], and keeps the name and the source of each run.
 ///
-/// [serve] gives the [exitCode].
+/// [serve] keeps the environment of the runner in [environments], calls [onServe], and gives the [exitCode].
 final class FakeAppRunner implements AppRunner {
-  FakeAppRunner(this.result, {this.exitCode = 0});
+  FakeAppRunner(this.result, {this.exitCode = 0, this.onServe});
 
   final Checked<Map<String, Object?>> result;
   final int exitCode;
+  final Future<void> Function()? onServe;
   final runs = <(String, String)>[];
+  final environments = <Map<String, String>>[];
 
   @override
-  Future<int> serve(String name, String source, Directory directory) async {
+  Future<int> serve(
+    String name,
+    String source,
+    Directory directory, {
+    Map<String, String> environment = const {},
+    Future<void>? stop,
+  }) async {
     runs.add((name, source));
+    environments.add(environment);
+    await onServe?.call();
     return exitCode;
   }
 

@@ -34,6 +34,7 @@ final class DevServer {
     required this.dart,
     this.settle = const Duration(milliseconds: 200),
     this.port,
+    this.environment = const {},
     StringSink? out,
     StringSink? err,
   }) : _out = out ?? stdout,
@@ -53,6 +54,9 @@ final class DevServer {
 
   /// The port of the runner, or `null`. If it is not `null`, the runner gets it in the environment variable `PORT`.
   final int? port;
+
+  /// The variables that the runner gets in addition to the variables of this process.
+  final Map<String, String> environment;
 
   final StringSink _out;
   final StringSink _err;
@@ -121,7 +125,7 @@ final class DevServer {
       dart,
       ['run', '--enable-vm-service=0', '--no-serve-devtools', script.path],
       workingDirectory: directory.path,
-      environment: {if (port case final port?) 'PORT': '$port'},
+      environment: {...environment, if (port case final port?) 'PORT': '$port'},
     );
     _process = process;
     process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {

@@ -1,6 +1,7 @@
 /// The runner of the app: a Dart file that the command writes and runs in the package of the service.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -23,7 +24,16 @@ abstract interface class AppRunner {
   /// When a Dart file of the service changes, the runner reloads (see `DevServer`). The output of the runner goes to
   /// the standard output and the standard error of this process. Gives the exit code of the runner. If the runner
   /// does not start, writes the reason to the standard error, and gives 1. This method does not throw.
-  Future<int> serve(String name, String source, Directory directory);
+  ///
+  /// The runner gets the variables of this process and the [environment]. When [stop] completes, the runner stops,
+  /// and the method gives 0.
+  Future<int> serve(
+    String name,
+    String source,
+    Directory directory, {
+    Map<String, String> environment = const {},
+    Future<void>? stop,
+  });
 }
 
 /// An [AppRunner] that runs the file with `dart run` in the directory of the service.
@@ -63,7 +73,13 @@ final class DartAppRunner implements AppRunner {
   }
 
   @override
-  Future<int> serve(String name, String source, Directory directory) async {
+  Future<int> serve(
+    String name,
+    String source,
+    Directory directory, {
+    Map<String, String> environment = const {},
+    Future<void>? stop,
+  }) async {
     final service = directory.absolute;
     final script = File('${service.path}/.dart_tool/cadence/$name.dart');
     try {
@@ -73,7 +89,9 @@ final class DartAppRunner implements AppRunner {
       stderr.writeln('The runner was not written: $error');
       return 1;
     }
-    return DevServer(script, service, dart: _dart()).run();
+    final server = DevServer(script, service, dart: _dart(), environment: environment);
+    unawaited(stop?.then((_) => server.stop()));
+    return server.run();
   }
 
   /// Gives the `dart` executable. If the command runs on the Dart VM, it is the same executable. Else it is `dart`
