@@ -17,7 +17,7 @@ import 'pg_pool.dart';
 /// - [complete] writes the stored response in the same row. The commit of the request makes it visible.
 /// - [release] removes the row in the transaction. After a rollback, the row is not there, so a release does nothing.
 ///
-/// Make the table with [schema] before the first request.
+/// Make the table with [schema] before the first request. Delete the old rows with [deleteExpired].
 final class PgIdempotencyStore implements IdempotencyStore {
   /// Makes the store on the transaction [tx] of a work.
   ///
@@ -155,6 +155,25 @@ RETURNING 1''');
     if (tx.closed) return Checked.ok;
     return (await tx.execute(_release, parameters: _keyOf(key))).map((_) {});
   }
+
+  /// Deletes a maximum of [limit] rows whose lease or retention ended, and gives the number of deleted rows.
+  ///
+  /// Run it in a work of its own, for example in a scheduled job, and commit the work. Call it again while it gives
+  /// [limit], so that each transaction stays short. The method does not wait for a row that an open request locked.
+  Future<Checked<int>> deleteExpired({int limit = 1000}) async {
+    if (_work?.check() case Fail(:final issues)) return Fail(issues);
+    final deleted = await tx.execute(
+      _deleteExpired,
+      parameters: {'now': _clock.now().toUtc(), 'limit': limit},
+    );
+    return deleted.map((result) => result.affectedRows);
+  }
+
+  static final _deleteExpired = Sql.named('''
+DELETE FROM cadence_idempotency WHERE (subject, endpoint, key) IN (
+  SELECT subject, endpoint, key FROM cadence_idempotency WHERE expires_at <= @now
+  LIMIT @limit FOR UPDATE SKIP LOCKED
+)''');
 
   static Map<String, Object?> _keyOf(IdempotencyScopedKey key) => {
     'subject': key.subject,

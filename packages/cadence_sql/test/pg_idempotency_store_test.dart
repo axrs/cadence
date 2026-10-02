@@ -126,6 +126,43 @@ void main() {
       expect(await pool.pool.execute('SELECT * FROM cadence_idempotency'), isEmpty);
     });
 
+    test('deleteExpired deletes the ended rows in batches, and keeps the live rows', () async {
+      final clock = MkClock(DateTime.utc(2026, 12, 8));
+      final tx = (await pool.begin(const WorkOptions())).valueOrNull!;
+      open.add(tx);
+      final store = PgIdempotencyStore(tx, clock: clock);
+      for (var i = 0; i < 5; i++) {
+        final old = IdempotencyScopedKey(subject: 'usr_1', endpoint: 'CreateRefund', key: 'old-$i-0123456789abcdef');
+        await store.claim(old, 'f1', lease: lease);
+      }
+      await store.claim(key, 'f1', lease: lease);
+      await store.complete(key, response, retention: const Duration(hours: 24));
+      clock.advance(const Duration(hours: 1));
+      expect((await store.deleteExpired(limit: 3)).valueOrNull, 3);
+      expect((await store.deleteExpired(limit: 3)).valueOrNull, 2);
+      expect((await store.deleteExpired()).valueOrNull, 0);
+      expect((await store.claim(key, 'f1', lease: lease)).valueOrNull, isA<Replay>());
+      clock.advance(const Duration(hours: 24));
+      expect((await store.deleteExpired()).valueOrNull, 1);
+    });
+
+    test('deleteExpired does not wait for a row that an open request locked', () async {
+      final clock = MkClock(DateTime.utc(2026, 12, 8));
+      final setup = PgIdempotencyStore((await pool.begin(const WorkOptions())).valueOrNull!, clock: clock);
+      await setup.claim(key, 'f1', lease: lease);
+      await setup.tx.commit();
+      clock.advance(lease);
+      final request = await storeIn();
+      // The request claims the ended key again, and holds the lock of its row.
+      expect(
+        (await PgIdempotencyStore(request.tx, clock: clock).claim(key, 'f2', lease: lease)).valueOrNull,
+        isA<Fresh>(),
+      );
+      final cleanup = PgIdempotencyStore((await pool.begin(const WorkOptions())).valueOrNull!, clock: clock);
+      open.add(cleanup.tx);
+      expect((await cleanup.deleteExpired()).valueOrNull, 0);
+    });
+
     test('a completion with no live claim is NotFound, and a closed work refuses a claim', () async {
       final store = await storeIn();
       final missing = await store.complete(key, response, retention: const Duration(hours: 1));

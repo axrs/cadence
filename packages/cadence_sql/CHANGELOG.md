@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add idempotency retention cleanup
 - feature: add Postgres product store and devRoot
 - feature: add Postgres outbox store
 - feature: add Postgres idempotency store
