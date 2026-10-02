@@ -12,5 +12,7 @@ export 'products/outgoing_product.dart';
 export 'products/product_created.dart';
 export 'products/search_products.dart';
 export 'products/update_product.dart';
+export 'refunds/create_refund.dart';
+export 'refunds/outgoing_refund.dart';
 export 'rules/money_rules.dart';
 export 'rules/product_rules.dart';

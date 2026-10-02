@@ -18,6 +18,13 @@ final class ShopIssueMessages extends EnglishIssueMessages {
     UnknownSupplier(:final supplierId) => 'The supplier $supplierId does not exist',
     SupplierInactive(:final supplierId) => 'The supplier $supplierId is not active',
     PublishRequiresImage() => 'A published product must have one image or more',
+    SelfRefundForbidden() => 'A staff member cannot refund an order that they placed',
+    OrderNotRefundable(:final orderStatus) => 'An order that is $orderStatus cannot be refunded',
+    RefundWindowExpired(:final days) => 'The order was paid more than $days days ago',
+    UnknownOrderLine(:final lineId) => 'The order has no line $lineId',
+    RefundQuantityExceeded(:final refundable) => 'Only $refundable of this line can be refunded',
+    RefundAmountExceeded(:final refundable) => 'Only ${refundable.amount} ${refundable.currency} can be refunded',
+    CurrencyMismatch(:final expected) => 'The currency of the order is $expected',
     _ => super.message(issue),
   };
 }
