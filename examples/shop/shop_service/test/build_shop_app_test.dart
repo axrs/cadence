@@ -146,7 +146,7 @@ void main() {
     final res = await get(app, '/products/prd_1');
     expect(res, hasStatus(500));
     expect(res.trace, hasNote('work.options', containsPair('readOnly', true)));
-    final search = await root.database.products.search(const ProductSearch());
+    final search = await root.database!.products.search(const ProductSearch());
     expect([for (final product in search.valueOrNull!) product.sku.value], isNot(contains('DESK-09')));
   });
 
@@ -181,7 +181,7 @@ void main() {
       observability: Observability(logs: LogPolicy.json(write: (_) {})),
     ).valueOrNull!;
     expect(await send(app, MkRequest.post('/products', data: _desk)), hasStatus(409));
-    final search = await root.database.products.search(const ProductSearch());
+    final search = await root.database!.products.search(const ProductSearch());
     expect([for (final product in search.valueOrNull!) product.sku.value], isNot(contains('DESK-01')));
   });
 }

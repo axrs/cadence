@@ -3,6 +3,7 @@ library;
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_sql/cadence_sql.dart';
 
 import 'memory_database.dart';
 import 'routes.dart';
@@ -20,8 +21,8 @@ import 'shop_root.dart';
 ///
 /// Each request runs in a transaction of the database of the root. If the handler fails, the engine rolls back
 /// the transaction, and no write stays. If an other request changed the same rows first, the commit gives
-/// `Conflict(reason: 'concurrent_update')`. The engine then runs the request again. A later change adds the same unit of work
-/// on Postgres.
+/// `Conflict(reason: 'concurrent_update')`. The engine then runs the request again. A root on Postgres works the
+/// same, with `SqlUnitOfWork`.
 ///
 /// The engine keeps the idempotency keys in the same transaction, in the table `idempotency`. It also adds the
 /// outbox effects of [shopEffects] in the table `outbox`, and delivers the eager effects after the response. Run an
@@ -45,21 +46,51 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   messages: const ShopIssueMessages(),
 );
 
-/// The unit of work of the shop: one [MemoryTransaction] for each request.
+/// The unit of work of the shop: one transaction for each request, in memory or in Postgres.
 ///
-/// The transaction follows the `readOnly`, the `timeout` and the `isolation` of the `WorkOptions` of the route. The
-/// default isolation is `repeatableRead`. A `GET` route is
-/// read-only by default.
-final shopWork = TransactionUnitOfWork<ShopRoot, ShopDeps, MemoryTransaction>(
-  begin: (root, options) async => Pass(
-    root.database.begin(
-      readOnly: options.readOnly ?? false,
-      timeout: options.timeout,
-      isolation: options.isolation ?? Isolation.repeatableRead,
+/// The root decides: a root with a `database` in memory gets a `MemoryTransaction`, and a root with a `pool` gets a
+/// `PgTx`. The transaction follows the `readOnly`, the `timeout` and the `isolation` of the `WorkOptions` of the
+/// route. The default isolation is `repeatableRead`. A `GET` route is read-only by default.
+const UnitOfWork<ShopRoot, ShopDeps> shopWork = ShopUnitOfWork();
+
+/// The unit of work of [shopWork]. It gives each request to the unit of work of the database of the root.
+final class ShopUnitOfWork implements UnitOfWork<ShopRoot, ShopDeps> {
+  /// Makes the unit of work.
+  const ShopUnitOfWork();
+
+  static final _memory = TransactionUnitOfWork<ShopRoot, ShopDeps, MemoryTransaction>(
+    begin: (root, options) async => Pass(
+      root.database!.begin(
+        readOnly: options.readOnly ?? false,
+        timeout: options.timeout,
+        isolation: options.isolation ?? Isolation.repeatableRead,
+      ),
     ),
-  ),
-  bind: ShopDeps.bound,
-  commit: (transaction) => transaction.commit(),
-  rollback: (transaction) async => transaction.rollback(),
-  unbound: ShopDeps.unbound,
-);
+    bind: ShopDeps.bound,
+    commit: (transaction) => transaction.commit(),
+    rollback: (transaction) async => transaction.rollback(),
+    unbound: ShopDeps.unbound,
+  );
+
+  static final _postgres = SqlUnitOfWork<ShopRoot, ShopDeps, PgTx>(
+    begin: (root, options) => root.pool!.begin(options.over(const WorkOptions(isolation: Isolation.repeatableRead))),
+    bind: ShopDeps.boundPostgres,
+    commit: (tx) => tx.commit(),
+    rollback: (tx) => tx.rollback(),
+    unbound: ShopDeps.unbound,
+  );
+
+  @override
+  Future<Checked<Work<ShopDeps>>> begin(
+    ShopRoot root, {
+    required String requestId,
+    WorkOptions options = const WorkOptions(),
+  }) => (root.pool == null ? _memory : _postgres).begin(root, requestId: requestId, options: options);
+
+  /// The default policy: 3 attempts. The two databases give the same signal for a concurrent update.
+  @override
+  RetryPolicy get retry => const RetryPolicy();
+
+  @override
+  ShopDeps Function(ShopRoot root) get unbound => ShopDeps.unbound;
+}

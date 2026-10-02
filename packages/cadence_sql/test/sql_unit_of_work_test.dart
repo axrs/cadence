@@ -5,10 +5,9 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart' hide Endpoint;
 import 'package:cadence_sql/cadence_sql.dart';
 import 'package:cadence_sql/src/pg_pool.dart' show beginStatement, timeoutStatement;
+import 'package:cadence_sql/testing.dart';
 import 'package:postgres/postgres.dart';
 import 'package:test/test.dart';
-
-import 'support/postgres_container.dart';
 
 /// The request dependencies of the tests: one store of names on the transaction of the work.
 final class Names {

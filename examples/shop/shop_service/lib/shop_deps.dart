@@ -2,11 +2,14 @@
 library;
 
 import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_sql/cadence_sql.dart';
 
 import 'events/event_bus.dart';
 import 'memory_database.dart';
 import 'memory_idempotency_store.dart';
 import 'memory_outbox_store.dart';
+import 'products/pg_product_store.dart';
 import 'products/product_store.dart';
 import 'products/supplier_store.dart';
 import 'shop_root.dart';
@@ -49,14 +52,37 @@ final class ShopDeps {
     suppliers: root.suppliers,
   );
 
-  /// Makes the dependencies of a request with no transaction, from the committed rows of the [root].
-  factory ShopDeps.unbound(ShopRoot root) => ShopDeps(
-    products: root.database.products,
-    idempotency: root.database.idempotency,
-    outbox: root.database.outbox,
+  /// Makes the dependencies of a request in the Postgres transaction [tx]. Each store calls `work.check()` before
+  /// each call.
+  factory ShopDeps.boundPostgres(ShopRoot root, PgTx tx, Work<ShopDeps> work) => ShopDeps(
+    products: PgProductStore(tx, work: work),
+    idempotency: PgIdempotencyStore(tx, work: work),
+    outbox: PgOutboxStore(tx, work: work),
     events: root.events,
     suppliers: root.suppliers,
   );
+
+  /// Makes the dependencies of a request with no transaction.
+  ///
+  /// In memory, the stores use the committed rows of the [root]. On Postgres, each call of the products runs in a
+  /// short transaction of its own. A route with no transaction has no idempotency and no outbox, so on Postgres these
+  /// stores refuse each call.
+  factory ShopDeps.unbound(ShopRoot root) => switch ((root.database, root.pool)) {
+    (final database?, _) => ShopDeps(
+      products: database.products,
+      idempotency: database.idempotency,
+      outbox: database.outbox,
+      events: root.events,
+      suppliers: root.suppliers,
+    ),
+    (_, final pool) => ShopDeps(
+      products: PgProductStore.unbound(pool!),
+      idempotency: const _NoIdempotencyStore(),
+      outbox: const _NoOutboxStore(),
+      events: root.events,
+      suppliers: root.suppliers,
+    ),
+  };
 
   /// The products.
   final ProductStore products;
@@ -72,4 +98,56 @@ final class ShopDeps {
 
   /// The store of the suppliers.
   final SupplierStore suppliers;
+}
+
+/// The refusal of the stores of a route with no transaction.
+Fail<Never> _noWork(String store) =>
+    Fail(Issues.single(Unexpected(StateError('A route with no work has no $store. Use WorkScope.request.'))));
+
+/// The idempotency store of a route with no transaction on Postgres. `App.build` refuses idempotency on such a
+/// route, so the engine does not call it.
+final class _NoIdempotencyStore implements IdempotencyStore {
+  const _NoIdempotencyStore();
+
+  @override
+  Future<Checked<IdempotencyClaim>> claim(
+    IdempotencyScopedKey key,
+    String fingerprint, {
+    required Duration lease,
+  }) async => _noWork('idempotency store');
+
+  @override
+  Future<Checked<void>> complete(
+    IdempotencyScopedKey key,
+    StoredResponse response, {
+    required Duration retention,
+  }) async => _noWork('idempotency store');
+
+  @override
+  Future<Checked<void>> release(IdempotencyScopedKey key) async => Checked.ok;
+}
+
+/// The outbox of a route with no transaction on Postgres. Such a route records no outbox effects.
+final class _NoOutboxStore implements OutboxStore {
+  const _NoOutboxStore();
+
+  @override
+  Future<Checked<void>> append(List<EffectEnvelope> envelopes) async => _noWork('outbox');
+
+  @override
+  Future<Checked<List<OutboxEntry>>> claim({
+    required int limit,
+    required Duration lease,
+    required Duration eagerGrace,
+  }) async => _noWork('outbox');
+
+  @override
+  Future<Checked<void>> delivered(String effectId) async => _noWork('outbox');
+
+  @override
+  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) async =>
+      _noWork('outbox');
+
+  @override
+  Future<Checked<void>> dead(String effectId, {required Issues issues}) async => _noWork('outbox');
 }

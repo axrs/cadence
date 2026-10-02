@@ -1,3 +1,6 @@
+/// A throwaway Postgres database in a container, for tests.
+library;
+
 import 'dart:io';
 
 import 'package:postgres/postgres.dart';
@@ -33,6 +36,11 @@ final class PostgresContainer {
 
   /// The address of the database.
   final Endpoint endpoint;
+
+  /// The address of the database as a URL, with no SSL. Give it to `Pool.withUrl`, or to `DATABASE_URL`.
+  String get url =>
+      'postgresql://${endpoint.username}:${endpoint.password}@${endpoint.host}:${endpoint.port}/${endpoint.database}'
+      '?sslmode=disable';
 
   /// Starts a container, and waits until the database accepts connections.
   static Future<PostgresContainer> start() async {

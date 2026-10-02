@@ -57,7 +57,7 @@ void main() {
     return MkResponse.read(handled, codecs: app.codecs);
   }
 
-  List<(String, String)> entries() => [for (final e in root.database.outbox.entries) (e.type, e.status)];
+  List<(String, String)> entries() => [for (final e in root.database!.outbox.entries) (e.type, e.status)];
 
   test('a 201 adds ProductCreated to the outbox, and the engine publishes it after the response', () async {
     final res = await send(MkRequest.post('/products', data: _desk));
@@ -151,7 +151,7 @@ void main() {
       await outbox.dead('b1', issues: Issues.single(const NotFound('product')));
       expect(await claim(), ['a2']);
       await work.commit();
-      expect(root.database.outbox.entries.map((e) => e.status), ['delivered', 'dead', 'claimed']);
+      expect(root.database!.outbox.entries.map((e) => e.status), ['delivered', 'dead', 'claimed']);
     });
   });
 

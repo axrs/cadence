@@ -12,6 +12,8 @@ dependencies:
   cadence_auth: ^0.1.0
   cadence_contract: ^0.3.0
   cadence_shelf: ^0.3.0
+  cadence_sql: ^0.1.0-dev
+  postgres: ^3.5.0
   shop_contracts: any
 
 dev_dependencies:

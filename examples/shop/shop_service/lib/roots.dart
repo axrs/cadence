@@ -10,6 +10,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'events/event_bus.dart';
 import 'local_root.dart';
 import 'memory_database.dart';
+import 'postgres_root.dart';
 import 'shop_deps.dart';
 import 'shop_root.dart';
 import 'staff.dart';
@@ -23,8 +24,14 @@ ShopRoot toolingRoot() => ShopRoot(
   events: LogEventBus(write: _drop),
 );
 
-/// Makes the root of `cadence dev`: a `localRoot` that writes each published event to the standard output.
-Future<Checked<ShopRoot>> devRoot() => localRoot(log: stdout.writeln);
+/// Makes the root of `cadence dev`. The root writes each published event to the standard output.
+///
+/// If the environment variable `DATABASE_URL` has a value, the root is a `postgresRoot` on that database. Else the
+/// root is a `localRoot`, with a database in memory.
+Future<Checked<ShopRoot>> devRoot() => switch (Platform.environment['DATABASE_URL']) {
+  final url? when url.isNotEmpty => postgresRoot(url, log: stdout.writeln),
+  _ => localRoot(log: stdout.writeln),
+};
 
 /// Gives the authenticator of `cadence dev`: the local staff, with one token for each catalog role.
 ///

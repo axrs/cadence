@@ -8,10 +8,9 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart' hide Endpoint;
 import 'package:cadence_contract/cadence_contract.dart' as contract show Endpoint;
 import 'package:cadence_sql/cadence_sql.dart';
+import 'package:cadence_sql/testing.dart';
 import 'package:postgres/postgres.dart';
 import 'package:test/test.dart';
-
-import 'support/postgres_container.dart';
 
 /// The root of the app: the pool, and a barrier that makes the first attempts of two requests read before they
 /// write.
