@@ -1,6 +1,7 @@
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_xml/cadence_xml.dart';
 import 'package:shop_contracts/shop_contracts.dart';
 import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';
@@ -212,5 +213,48 @@ void main() {
     );
     expect(call.product.price, const Money.minor(34900, 'EUR'));
     expect(call.product.supplierId.value, supplierId);
+  });
+
+  group('CreateProduct in XML', () {
+    late MkApp<ShopDeps> app;
+
+    setUp(() {
+      final store = MemoryProductStore([aProduct()], () => DateTime.utc(2026, 12, 7, 10));
+      app = shopApp(
+        dependencies: ShopDeps.fake(products: store),
+        codecs: CodecRegistry(const [JsonCodec(), XmlCodec()], fallback: const JsonCodec()),
+      );
+    });
+
+    Future<MkResponse> create(Map<String, Object?> body) => app.send(
+      MkRequest.post('/products', data: body).contentType('application/xml').accept('application/xml'),
+    );
+
+    test('an XML body gives 201, and the engine reads its texts with Coercion.fromText', () async {
+      final res = await create(aBody(published));
+      expect(res, allOf(hasStatus(201), hasHeader('location', ['/products/prd_2'])));
+      expect(res.contentType?.toString(), 'application/xml');
+      expect(res, hasData(allOf(containsPair('sku', 'DESK-01'), containsPair('images', hasLength(1)))));
+    });
+
+    test('every problem of an XML body comes back in one application/problem+xml', () async {
+      final res = await create({
+        'sku': 'desk',
+        'price': {'amount': '349', 'currency': 'EUR'},
+        'supplierId': supplierId,
+        'status': 'discontinued',
+      });
+      expect(res, hasStatus(400));
+      expect(res.contentType?.toString(), 'application/problem+xml');
+      final codes = [
+        for (final issue in (res.data! as Map)['issues'] as List) ((issue as Map)['code'], issue['pointer']),
+      ];
+      expect(codes, [
+        ('cadence.invalid_format', '/body/sku'),
+        ('cadence.required', '/body/name'),
+        ('cadence.invalid_format', '/body/price/amount'),
+        ('cadence.not_one_of', '/body/status'),
+      ]);
+    });
   });
 }

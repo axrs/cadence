@@ -2,6 +2,7 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_cbor/cadence_cbor.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_xml/cadence_xml.dart';
 import 'package:shop_contracts/shop_contracts.dart';
 import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';
@@ -10,7 +11,7 @@ import 'support/a_product.dart';
 import 'support/mk_product_store.dart';
 import 'support/shop_app.dart';
 
-// The tests for GetProduct, and the parity of JSON and CBOR.
+// The tests for GetProduct, and the parity of JSON, CBOR and XML.
 void main() {
   group('GetProduct', () {
     late MkProductStore store;
@@ -122,22 +123,36 @@ void main() {
       app = shopApp(
         routes: const [GetProductHandler.route],
         dependencies: ShopDeps.fake(products: store),
-        codecs: CodecRegistry(const [JsonCodec(), CborCodec()], fallback: const JsonCodec()),
+        codecs: CodecRegistry(const [JsonCodec(), CborCodec(), XmlCodec()], fallback: const JsonCodec()),
       );
     });
 
     tearDown(() => expect(store.mk, allAnswersUsed));
 
-    /// The Data of the response after a parse with the public contract. Thus a text in JSON and a timestamp in
-    /// CBOR give the same Data.
-    Object? productData(MkResponse res) =>
-        res.as(OutgoingProduct.contract).andThen(OutgoingProduct.contract.encode).valueOrNull;
+    /// The Data of the response after a parse with the public contract. Thus a text in JSON, a timestamp in CBOR
+    /// and a text in XML give the same Data. XML has texts only, so its Data is parsed with `Coercion.fromText`.
+    Object? productData(MkResponse res) => OutgoingProduct.contract
+        .parse(
+          res.data,
+          context: ParseContext(
+            coercion: res.contentType?.toString() == 'application/xml' ? Coercion.fromText : Coercion.strict,
+          ),
+        )
+        .andThen(OutgoingProduct.contract.encode)
+        .valueOrNull;
 
-    forEachCodec(['application/json', 'application/cbor'], (accept) {
+    const problemTypes = {
+      'application/json': 'application/problem+json',
+      'application/cbor': 'application/problem+cbor',
+      'application/xml': 'application/problem+xml',
+    };
+
+    forEachCodec(['application/json', 'application/cbor', 'application/xml'], (accept) {
       test('200 with the public contract, in $accept', () async {
         store.mk.next(MkReply.pass(aProduct()));
         final res = await app.send(MkRequest.get('/products/prd_1').accept(accept));
-        expect(res, allOf(hasStatus(200), hasContract(OutgoingProduct.contract), hasHeader('vary', ['Accept'])));
+        expect(res, allOf(hasStatus(200), hasHeader('vary', ['Accept'])));
+        expect(productData(res), isNotNull);
         expect(res.contentType?.toString(), accept);
         expect(res, hasData(allOf(containsPair('id', 'prd_1'), containsPair('name', 'Desk lamp'))));
       });
@@ -146,26 +161,27 @@ void main() {
         store.mk.next(MkReply.pass(aProduct(status: ProductStatus.draft)));
         final res = await app.send(MkRequest.get('/products/prd_1').accept(accept));
         expect(res, allOf(hasStatus(404), hasIssue(code: 'cadence.not_found')));
-        expect(
-          res.contentType?.toString(),
-          accept == 'application/cbor' ? 'application/problem+cbor' : 'application/problem+json',
-        );
-        expect(res, hasData(containsPair('status', 404)));
+        expect(res.contentType?.toString(), problemTypes[accept]);
+        // XML gives the status as a text.
+        expect(res, hasData(containsPair('status', anyOf(404, '404'))));
       });
     });
 
-    test('JSON and CBOR give the same Data', () async {
+    test('JSON, CBOR and XML give the same Data', () async {
       final product = aProduct(
         images: [const ProductImage(url: 'https://cdn.example/lamp.webp', alt: 'Lamp')],
       );
       store.mk
+        ..next(MkReply.pass(product))
         ..next(MkReply.pass(product))
         ..next(MkReply.pass(product));
       final json = await app.send(MkRequest.get('/products/prd_1?include=images').accept('application/json'));
       final cbor = await app.send(MkRequest.get('/products/prd_1?include=images').accept('application/cbor'));
       expect(cbor.bytes.length, lessThan(json.bytes.length));
       expect(productData(json), isNotNull);
+      final xml = await app.send(MkRequest.get('/products/prd_1?include=images').accept('application/xml'));
       expect(Data.equals(productData(json), productData(cbor)), isTrue);
+      expect(Data.equals(productData(json), productData(xml)), isTrue);
     });
   });
 }
