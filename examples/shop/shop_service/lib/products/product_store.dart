@@ -7,6 +7,7 @@ import 'package:shop_contracts/shop_contracts.dart';
 
 import '../memory_guard.dart';
 import 'product.dart';
+import 'product_list.dart';
 
 /// The fields of a product that a client gives. The store adds the id, the version and the times.
 final class NewProduct {
@@ -106,6 +107,11 @@ abstract interface class ProductStore {
   ///
   /// If a row does not agree with the row contract, gives a `Fail` with one `ContractViolation`.
   Future<Checked<List<Product>>> search(ProductSearch search);
+
+  /// Gives the page of the published products that [request] asks for, with the [filter].
+  ///
+  /// If a row does not agree with the row contract, gives a `Fail` with one `ContractViolation`.
+  Future<Checked<Page<Product>>> list(PageRequest<ListSort> request, ProductFilter filter);
 
   /// Gives each product, also the drafts and the discontinued products, in the sequence of the ids.
   ///
@@ -327,6 +333,11 @@ final class MemoryProductStore implements ProductStore {
     });
     return Pass(found.take(search.limit).toList());
   }
+
+  /// Reads each row, the same as a scan of a table, and pages the products with `listInMemory`.
+  @override
+  Future<Checked<Page<Product>>> list(PageRequest<ListSort> request, ProductFilter filter) async =>
+      (await all()).andThen((products) => listInMemory(products, request, filter));
 
   /// Reads each row, the same as a scan of a table.
   @override

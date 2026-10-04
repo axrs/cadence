@@ -3,6 +3,7 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:shop_contracts/shop_contracts.dart';
 import 'package:shop_service/shop_service.dart';
 
 /// A call to a [ProductStore].
@@ -80,6 +81,21 @@ final class SearchProducts extends ProductStoreCall {
   String toString() => 'SearchProducts(${search.text})';
 }
 
+/// A call of `list`.
+final class ListProducts extends ProductStoreCall {
+  /// Makes the call for the [request] and the [filter].
+  ListProducts(this.request, this.filter);
+
+  /// The page that the request asks for.
+  final PageRequest<ListSort> request;
+
+  /// The filters.
+  final ProductFilter filter;
+
+  @override
+  String toString() => 'ListProducts(${request.limit})';
+}
+
 /// A call of `all`.
 final class AllProducts extends ProductStoreCall {
   @override
@@ -121,6 +137,16 @@ final class MkProductStore implements ProductStore {
 
   /// Gives the next answer of [mk]. A `Pass` with a product gives a list with that product. A `Pass` with `null`
   /// gives an empty list.
+  /// Gives the next answer of [mk]. A `Pass` with a product gives a page with that product. A `Pass` with `null`
+  /// gives an empty page.
+  @override
+  Future<Checked<Page<Product>>> list(PageRequest<ListSort> request, ProductFilter filter) async =>
+      switch (await mk.reply(ListProducts(request, filter))) {
+        Pass(value: final Product product) => Pass(Page(items: [product], request: request)),
+        Pass() => Pass(Page(items: const [], request: request)),
+        Fail(:final issues) => Fail(issues),
+      };
+
   @override
   Future<Checked<List<Product>>> search(ProductSearch search) async => switch (await mk.reply(SearchProducts(search))) {
     Pass(value: final Product product) => Pass([product]),

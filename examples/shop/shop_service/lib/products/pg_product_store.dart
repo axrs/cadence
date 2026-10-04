@@ -8,6 +8,7 @@ import 'package:postgres/postgres.dart';
 import 'package:shop_contracts/shop_contracts.dart';
 
 import 'product.dart';
+import 'product_list.dart';
 import 'product_store.dart';
 
 /// A [ProductStore] on the table `products` of a Postgres database.
@@ -216,6 +217,25 @@ LIMIT @limit''');
       },
     );
     return found.andThen(_readAll);
+  });
+
+  /// Gives a page of the published products, with `Keyset` and `SqlFilter`. The query reads one more row than the
+  /// limit, to know if there is a next page.
+  @override
+  Future<Checked<Page<Product>>> list(PageRequest<ListSort> request, ProductFilter filter) => _run((tx) async {
+    final parts = Keyset.of(request, columns: listColumns, tieBreaker: listTieBreaker).andThen(
+      (keyset) => SqlFilter.of(listFilters(filter), columns: listFilterColumns).map((where) => (keyset, where)),
+    );
+    return parts.flatMap((parts) async {
+      final (keyset, where) = parts;
+      final query = Sql.indexed(
+        "SELECT $_columns FROM products WHERE status = 'published' AND ${where.sql} AND ${keyset.boundary} "
+        'ORDER BY ${keyset.orderBy} LIMIT ${keyset.fetch}',
+        substitution: '?',
+      );
+      final found = await tx.execute(query, parameters: [...where.params, ...keyset.params]);
+      return found.andThen(_readAll).map(keyset.page);
+    });
   });
 
   @override

@@ -23,3 +23,23 @@ Product aProduct({
   createdAt: DateTime.utc(2026, 11, 1),
   updatedAt: DateTime.utc(2026, 12, 6, 9, 30),
 );
+
+/// Product [n]. The names repeat each 3 products and the times repeat each 4 products, so the tie-breaker must
+/// order them. Product 0 is a draft, so the list does not show it.
+Product aListedProduct(int n, {String currency = 'EUR'}) {
+  final base = aProduct(id: 'prd_$n', status: n == 0 ? ProductStatus.draft : ProductStatus.published);
+  return Product(
+    id: base.id,
+    sku: Sku('SKU-$n'),
+    name: ['Desk lamp', 'Chair', 'Table'][n % 3],
+    description: null,
+    price: Money.minor(1000 + n, currency),
+    costPrice: base.costPrice,
+    supplierId: base.supplierId,
+    status: base.status,
+    images: const [],
+    version: 1,
+    createdAt: base.createdAt,
+    updatedAt: base.updatedAt.add(Duration(minutes: n % 4)),
+  );
+}

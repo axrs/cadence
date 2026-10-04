@@ -114,6 +114,7 @@ void main() {
       'CreateRefundBody',
       'OutgoingRefund',
       'OutgoingProductExport',
+      'OutgoingProductPage',
       'OutgoingProductList',
       'UpdateProductBody',
       'Problem',

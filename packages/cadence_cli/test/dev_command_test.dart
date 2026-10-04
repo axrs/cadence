@@ -386,6 +386,7 @@ Checked<App<ShopRoot, ShopDeps>> buildJobsApp(
   jobStore: (_) => _store,
   authenticator: auth,
   security: security,
+  paging: MkApp.testPaging,
 );
 
 final class _Tick extends JobHandler<DateTime> {

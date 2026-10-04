@@ -1249,6 +1249,270 @@
       "304": {}
     }
   },
+  "ListProducts": {
+    "method": "GET",
+    "path": "/catalog",
+    "incoming": {
+      "name": "IncomingListProducts",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "query": {
+          "type": "object",
+          "children": {
+            "limit": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 1,
+                "maximum": 50,
+                "default": 20
+              }
+            },
+            "sort": {
+              "type": "string",
+              "constraints": {
+                "sorts": [
+                  "name",
+                  "updatedAt"
+                ],
+                "default": "-updatedAt",
+                "tieBreaker": "id"
+              }
+            },
+            "cursor": {
+              "type": "string"
+            },
+            "filter": {
+              "name": "ProductFilter",
+              "type": "filters",
+              "children": {
+                "currency": {
+                  "type": "string",
+                  "constraints": {
+                    "pattern": "^[A-Z]{3}$",
+                    "patternName": "currency",
+                    "ops": [
+                      "eq",
+                      "in"
+                    ]
+                  },
+                  "examples": [
+                    "EUR"
+                  ]
+                },
+                "name": {
+                  "type": "string",
+                  "constraints": {
+                    "trim": true,
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "ops": [
+                      "prefix"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "OutgoingProductPage",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "items",
+              "page"
+            ]
+          },
+          "children": {
+            "items": {
+              "type": "list",
+              "children": {
+                "item": {
+                  "type": "object",
+                  "constraints": {
+                    "required": [
+                      "id",
+                      "sku",
+                      "name",
+                      "description",
+                      "price",
+                      "images",
+                      "updatedAt"
+                    ]
+                  },
+                  "children": {
+                    "id": {
+                      "type": "string",
+                      "constraints": {
+                        "pattern": "^prd_[A-Za-z0-9]{1,32}$",
+                        "patternName": "product_id"
+                      },
+                      "examples": [
+                        "prd_1"
+                      ]
+                    },
+                    "sku": {
+                      "type": "string",
+                      "constraints": {
+                        "pattern": "^[A-Z0-9][A-Z0-9-]{1,31}$",
+                        "patternName": "sku"
+                      },
+                      "examples": [
+                        "LAMP-01"
+                      ]
+                    },
+                    "name": {
+                      "type": "string",
+                      "constraints": {
+                        "trim": true,
+                        "minLength": 1,
+                        "maxLength": 120
+                      }
+                    },
+                    "description": {
+                      "type": "string",
+                      "constraints": {
+                        "maxLength": 2000,
+                        "nullable": true
+                      }
+                    },
+                    "price": {
+                      "type": "object",
+                      "constraints": {
+                        "required": [
+                          "amount",
+                          "currency"
+                        ]
+                      },
+                      "children": {
+                        "amount": {
+                          "type": "string",
+                          "constraints": {
+                            "pattern": "^(0|[1-9][0-9]{0,9})\\.[0-9]{2}$",
+                            "patternName": "amount"
+                          },
+                          "examples": [
+                            "19.95"
+                          ]
+                        },
+                        "currency": {
+                          "type": "string",
+                          "constraints": {
+                            "pattern": "^[A-Z]{3}$",
+                            "patternName": "currency"
+                          },
+                          "examples": [
+                            "EUR"
+                          ]
+                        }
+                      }
+                    },
+                    "images": {
+                      "type": "list",
+                      "constraints": {
+                        "maxItems": 20,
+                        "nullable": true
+                      },
+                      "children": {
+                        "item": {
+                          "type": "object",
+                          "constraints": {
+                            "required": [
+                              "url",
+                              "alt"
+                            ]
+                          },
+                          "children": {
+                            "url": {
+                              "type": "string",
+                              "constraints": {
+                                "maxLength": 2048,
+                                "format": "uri",
+                                "schemes": [
+                                  "https"
+                                ]
+                              }
+                            },
+                            "alt": {
+                              "type": "string",
+                              "constraints": {
+                                "maxLength": 300,
+                                "nullable": true
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "constraints": {
+                        "format": "timestamp"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "page": {
+              "type": "object",
+              "constraints": {
+                "required": [
+                  "limit",
+                  "next",
+                  "prev"
+                ]
+              },
+              "children": {
+                "limit": {
+                  "type": "integer",
+                  "constraints": {
+                    "minimum": 1
+                  }
+                },
+                "next": {
+                  "type": "string",
+                  "constraints": {
+                    "nullable": true
+                  }
+                },
+                "prev": {
+                  "type": "string",
+                  "constraints": {
+                    "nullable": true
+                  }
+                },
+                "total": {
+                  "type": "integer",
+                  "constraints": {
+                    "minimum": 0,
+                    "nullable": true
+                  }
+                },
+                "offset": {
+                  "type": "integer",
+                  "constraints": {
+                    "minimum": 0,
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "headers": [
+          "link"
+        ]
+      }
+    }
+  },
   "SearchProducts": {
     "method": "GET",
     "path": "/products",

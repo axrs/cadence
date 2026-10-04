@@ -49,6 +49,7 @@ void main() {
         'UpdateProduct',
         'DeleteProduct',
         'SearchProducts',
+        'ListProducts',
         'ExportProducts',
         'CreateRefund',
       ],

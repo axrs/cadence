@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add a paged product list
 - feature: add cadence webhook send
 - feature: give security, servers and the problems of the engine in OpenAPI
 - feature: add cadence diff

@@ -1,6 +1,9 @@
 /// The app of the shop service, for each runtime.
 library;
 
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_sql/cadence_sql.dart';
@@ -19,6 +22,10 @@ import 'shop_root.dart';
 ///
 /// The default [security] is `SecurityPolicy.strict()`. `cadence dev` gives `SecurityPolicy.relaxed()`.
 ///
+/// The [paging] policy signs the cursors of `ListProducts`. The default has a random key for each process, so a
+/// cursor stops working when the process stops. Give a policy with fixed keys if more than one process serves the
+/// same clients.
+///
 /// Each request runs in a transaction of the database of the root. If the handler fails, the engine rolls back
 /// the transaction, and no write stays. If an other request changed the same rows first, the commit gives
 /// `Conflict(reason: 'concurrent_update')`. The engine then runs the request again. A root on Postgres works the
@@ -32,6 +39,7 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   required Authenticator<ShopDeps> auth,
   Observability observability = const Observability.stdout(),
   SecurityPolicy security = const SecurityPolicy.strict(),
+  PagingPolicy? paging,
 }) => App.build<ShopRoot, ShopDeps>(
   routes: shopRoutes,
   root: root,
@@ -44,7 +52,11 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   observability: observability,
   security: security,
   messages: const ShopIssueMessages(),
+  paging: paging ?? PagingPolicy(keys: [_randomKey]),
 );
+
+/// A random key of 32 bytes, one for each process.
+final _randomKey = base64Url.encode([for (var i = 0; i < 32; i++) Random.secure().nextInt(256)]);
 
 /// The unit of work of the shop: one transaction for each request, in memory or in Postgres.
 ///

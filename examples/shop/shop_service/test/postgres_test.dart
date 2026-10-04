@@ -11,6 +11,7 @@ import 'package:shop_contracts/shop_contracts.dart';
 import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';
 
+import 'support/a_product.dart';
 import 'support/create_product_suite.dart';
 import 'support/create_refund_suite.dart';
 import 'support/shop_app.dart';
@@ -195,6 +196,44 @@ void main() {
           'prd_old',
         ],
       );
+    });
+
+    test('ListProducts gives each product one time, while other requests insert products', () async {
+      Future<void> insert(Iterable<int> numbers) async {
+        for (final n in numbers) {
+          final product = aListedProduct(n);
+          await pool().pool.execute(PgProductStore.insert, parameters: PgProductStore.parametersOf(product));
+        }
+      }
+
+      await insert([for (var n = 10; n < 40; n++) n]);
+      // The seed has two published products: prd_1 and prd_2.
+      final before = {'prd_1', 'prd_2', for (var n = 10; n < 40; n++) 'prd_$n'};
+      for (final sort in ['name', '-updatedAt']) {
+        final seen = <String>[];
+        Future<void> readAll() async {
+          String? cursor;
+          do {
+            var request = MkRequest.get('/catalog').query('limit', 4).query('sort', sort);
+            if (cursor != null) request = request.query('cursor', cursor);
+            final res = await send(request);
+            expect(res, hasStatus(200));
+            final body = res.data! as Map<String, Object?>;
+            seen.addAll([
+              for (final item in body['items']! as List<Object?>) (item! as Map<String, Object?>)['id']! as String,
+            ]);
+            cursor = (body['page']! as Map<String, Object?>)['next'] as String?;
+          } while (cursor != null);
+        }
+
+        final first = sort == 'name' ? 100 : 200;
+        await Future.wait([
+          readAll(),
+          insert([for (var n = first; n < first + 20; n++) n]),
+        ]);
+        expect(seen.toSet(), hasLength(seen.length), reason: '$sort: no product comes two times');
+        expect(seen.toSet().containsAll(before), isTrue, reason: '$sort: each product from before is there');
+      }
     });
 
     runCreateProductSuite('Postgres', () async => PgShopUnderTest(root));

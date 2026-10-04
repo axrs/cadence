@@ -8,6 +8,7 @@ Status: the service has six endpoints, with a database in memory. Only `CreatePr
 |---|---|---|
 | `GetProduct` | `GET /products/:productId` | A `ResourceHandler`, `404` / `410`, `ETag` and `304` |
 | `SearchProducts` | `GET /products?q=…` | The parsing of the query string, and rules that use two parameters |
+| `ListProducts` | `GET /catalog` | Signed keyset cursors, declared sorts and filters, and the `Link` header; on Postgres with `Keyset` and `SqlFilter` |
 | `CreateProduct` | `POST /products` | A JSON body, `201` with `Location`, a domain issue (`409`), an optional `Idempotency-Key`, and the event `ProductCreated` through the outbox |
 | `UpdateProduct` | `PUT /products/:productId` | A required `If-Match`: `428` and `412` |
 | `DeleteProduct` | `DELETE /products/:productId` | A required `If-Match`, and `204` |
@@ -46,25 +47,26 @@ dart run bin/server.dart
 At startup the server prints its routes, the anonymous routes and how it finds the client IP. Then it listens:
 
 ```text
-METHOD  PATH                   ENDPOINT        AUTH      SCOPES          IDEMPOTENCY
-GET     /products/{productId}  GetProduct      none      -               -
-POST    /products              CreateProduct   required  products:write  optional
-PUT     /products/{productId}  UpdateProduct   none      -               -
-DELETE  /products/{productId}  DeleteProduct   none      -               -
-GET     /products              SearchProducts  none      -               -
-GET     /exports/products      ExportProducts  none      -               -
+METHOD  PATH                                      ENDPOINT        AUTH      SCOPES          IDEMPOTENCY
+GET     /products/{productId}                     GetProduct      none      -               -
+POST    /products                                 CreateProduct   required  products:write  optional
+PUT     /products/{productId}                     UpdateProduct   none      -               -
+DELETE  /products/{productId}                     DeleteProduct   none      -               -
+GET     /products                                 SearchProducts  none      -               -
+GET     /catalog                                  ListProducts    none      -               -
+GET     /exports/products                         ExportProducts  none      -               -
+POST    /shops/{shopId}/orders/{orderId}/refunds  CreateRefund    required  refunds:write   required
 
 Anonymous routes:
   GET /products/{productId} (none)
   PUT /products/{productId} (none)
   DELETE /products/{productId} (none)
   GET /products (none)
+  GET /catalog (none)
   GET /exports/products (none)
 
 Routes with no unit of work:
   GET /exports/products (work: none)
-
-Client IP: ClientIp.socket()
 Listening on http://localhost:8080
 ```
 
@@ -199,7 +201,34 @@ The parameters are checked in two steps.
    | `/query/maxPrice` | `price_needs_currency` | `maxPrice`, `currency` |
    | `/query/minPrice` | `min_not_above_max` | `minPrice`, `maxPrice` |
 
-A search has no pages yet. It gives at most `limit` products and no cursor. A later change adds cursors.
+A search has no pages. It gives at most `limit` products and no cursor. For pages, use [List products](#list-products).
+
+### List products
+
+`GET /catalog` gives the published products a page at a time, with this convention:
+
+| Parameter | Rule | Default |
+|---|---|---|
+| `limit` | A number from 1 to 50 | `20` |
+| `sort` | `name` or `updatedAt`, with `-` for the reverse order. The product id breaks a tie | `-updatedAt` |
+| `filter[currency]` | `eq` or `in`, for example `filter[currency][in]=EUR,USD` | none |
+| `filter[name][prefix]` | The start of the name. Upper and lower case are different | none |
+| `cursor` | The `next` or the `prev` cursor of a page | none |
+
+```sh
+curl -s -i 'localhost:8080/catalog?limit=1&sort=name'
+```
+
+```text
+HTTP/1.1 200 OK
+link: </catalog?limit=1&sort=name&cursor=eyJ2IjoxLCJl…>; rel="next"
+
+{"items":[{"id":"prd_1","sku":"LAMP-01","name":"Desk lamp",…}],"page":{"limit":1,"next":"eyJ2IjoxLCJl…","prev":null}}
+```
+
+Send the cursor with the same `sort` and filters to get the next page: the lamp is followed by the chair, and that page has a `prev` cursor and no `next`. The cursor is signed and bound to the query, so a cursor with an other sort is `400` with `cadence.cursor_mismatch`. Each process of the server signs with a random key, so a cursor stops working when the server stops.
+
+The store reads one row more than the limit to know if there is a next page. In memory, `listInMemory` pages the rows; on Postgres, `Keyset` writes the `ORDER BY` and the boundary after the cursor, and `SqlFilter` writes the filters, both with parameters. A product that an other request inserts while a client reads the pages does not move the boundary, so no product comes two times and no product is missed.
 
 ### Make a product
 
@@ -656,6 +685,9 @@ The other files:
 | [`lib/products/delete_product_handler.dart`](shop_service/lib/products/delete_product_handler.dart) | A `ResourceHandler` like `UpdateProduct`. `handleFound` calls `ProductStore.delete` and gives `204` |
 | [`shop_contracts/lib/products/search_products.dart`](shop_contracts/lib/products/search_products.dart) | The endpoint `SearchProducts`, the query parameters and their rules, and the result `OutgoingProductList` |
 | [`lib/products/search_products_handler.dart`](shop_service/lib/products/search_products_handler.dart) | An `ActionHandler`. `toProductSearch` checks the rules that use two parameters, then the store searches |
+| [`shop_contracts/lib/products/list_products.dart`](shop_contracts/lib/products/list_products.dart) | The endpoint `ListProducts`, its paging (`ListSort`, `-updatedAt`, tie-breaker `id`) and its filters (`ProductFilter`) |
+| [`lib/products/list_products_handler.dart`](shop_service/lib/products/list_products_handler.dart) | An `ActionHandler`: it calls `ProductStore.list` and gives `Reply.page`. The engine signs the cursors and writes `Link` |
+| [`lib/products/product_list.dart`](shop_service/lib/products/product_list.dart) | The `SortColumn`s and `FilterColumn`s of the list, and `listInMemory` for the memory store |
 | [`shop_contracts/lib/products/export_products.dart`](shop_contracts/lib/products/export_products.dart) | The endpoint `ExportProducts`, and the result `OutgoingProductExport` with the state and the version of each product |
 | [`lib/products/export_products_handler.dart`](shop_service/lib/products/export_products_handler.dart) | An `ActionHandler` on a route with `WorkScope.none`. It reads the committed rows |
 | [`lib/shop_issue_messages.dart`](shop_service/lib/shop_issue_messages.dart) | `ShopIssueMessages`: the messages of the domain kinds of the shop |
@@ -681,6 +713,7 @@ cd ../shop_service && dart test
 | `shop_service/test/delete_product_test.dart` | DeleteProduct through `MkApp`: `204`, `428`, `412` from the engine and from the store, `404`, `410` and `400` |
 | `shop_contracts/test/search_products_test.dart` | The query string: defaults, types, wire names, every bad parameter at once, and `toRequest` |
 | `shop_service/test/search_products_test.dart` | SearchProducts through `MkApp`: text, price, currency, sort, limit, include, and the rules of the handler |
+| `shop_service/test/list_products_test.dart` | ListProducts through `MkApp`: `expectPagination` with inserts between the pages, the filters, and an operator that a filter does not allow |
 | `shop_contracts/test/export_products_test.dart` | The ExportProducts endpoint, a round trip of the export, and a state that is not known |
 | `shop_service/test/export_products_test.dart` | ExportProducts: each seed product with its state, no work for the request, and only committed rows |
 | `shop_service/test/get_product_test.dart` | The endpoint through `MkApp`, with a scripted `MkProductStore`: `200`, `400`, `404`, `410`, `500` and `304` |
