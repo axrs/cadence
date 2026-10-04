@@ -59,3 +59,45 @@ void writeIssues(StringSink out, List<Map<String, Object?>> issues) {
     );
   }
 }
+
+/// The contract snapshots of an app and the media types of its codecs, from the runner of `exportRunnerSource`.
+typedef Export = ({Map<String, Map<String, Object?>> versions, List<String> mediaTypes});
+
+/// Runs the runner of `exportRunnerSource` for the [command], and gives the snapshots and the media types.
+///
+/// If the app does not build, writes each issue to [err], and gives [exitProblem] with no result. The other exit
+/// codes are as [runRunner] gives them. This method does not throw.
+Future<(Export?, int)> runExport(
+  String command,
+  CadenceConfig config, {
+  required Directory directory,
+  required AppRunner runner,
+  required StringSink err,
+}) async {
+  final (result, code) = await runRunner(
+    command,
+    exportRunnerSource(config),
+    config,
+    directory: directory,
+    runner: runner,
+    err: err,
+  );
+  if (result == null) return (null, code);
+  final issues = objectsOf(result['issues']);
+  if (issues.isNotEmpty) {
+    err.writeln('App.build found ${issues.length} issue(s), so there are no contracts:');
+    writeIssues(err, issues);
+    return (null, exitProblem);
+  }
+  final versions = <String, Map<String, Object?>>{
+    if (result['versions'] case final Map<String, Object?> versions)
+      for (final MapEntry(:key, :value) in versions.entries)
+        if (value case final Map<String, Object?> snapshot) key: snapshot,
+  };
+  final mediaTypes = [
+    if (result['mediaTypes'] case final List<Object?> types)
+      for (final type in types)
+        if (type case final String type) type,
+  ];
+  return ((versions: versions, mediaTypes: mediaTypes.isEmpty ? const ['application/json'] : mediaTypes), exitOk);
+}

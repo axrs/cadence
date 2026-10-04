@@ -8,8 +8,10 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'app_runner.dart';
 import 'cadence_config.dart';
 import 'check_command.dart';
+import 'contracts_command.dart';
 import 'dev_command.dart';
 import 'exit_codes.dart';
+import 'openapi_command.dart';
 import 'routes_command.dart';
 import 'token_command.dart';
 
@@ -19,10 +21,18 @@ Usage: cadence <command> [options]
 
 Commands:
   check    Build the app with the tooling root, and compare the contract snapshots with their files.
+  contracts [<name>]
+           List the contracts and the endpoints that use them. With a name, write the full contract: its uses, its
+           JSON Schema and its CDDL.
   dev      Serve the app on localhost with the dev root. Set PORT to change the port from 8080.
            --clock-speed <n>   Make n seconds pass in each second for the jobs and the stores.
            --auth local        Use the authenticator of auth.local with the local issuer.
            --with postgres     Start Postgres in a container, and give its URL in DATABASE_URL.
+  openapi  Write the OpenAPI 3.1 document of each version. With two or more versions, the JSON has each document by
+           its version.
+           --version <v>   Write the document of the version v only.
+           --out <file>    Write to the file. With two or more versions, each file has .v<version> before its
+                           extension.
   routes   List the routes of the app.
            --json        Write the listing as JSON.
            --anonymous   List only the routes that an anonymous caller can call.
@@ -35,7 +45,9 @@ Commands:
 /// The options of each command.
 const _options = {
   'check': <String>{},
+  'contracts': <String>{},
   'dev': <String>{},
+  'openapi': <String>{},
   'routes': {'--json', '--anonymous'},
   'token': <String>{},
 };
@@ -72,6 +84,9 @@ Future<int> runCli(
   String? auth;
   var withServices = const <String>{};
   TokenOptions? tokenOptions;
+  String? apiVersion;
+  String? outFile;
+  String? contractName;
   var wrong = false;
   if (command == 'dev') {
     final String? speed;
@@ -87,6 +102,15 @@ Future<int> runCli(
     if (services != null) {
       withServices = services.split(',').map((name) => name.trim()).toSet();
       if (!_services.containsAll(withServices)) wrong = true;
+    }
+  } else if (command == 'openapi') {
+    (apiVersion, rest) = _value(rest, '--version');
+    (outFile, rest) = _value(rest, '--out');
+    wrong = apiVersion == '' || outFile == '';
+  } else if (command == 'contracts') {
+    if (rest case [final name] when !name.startsWith('-')) {
+      contractName = name;
+      rest = const [];
     }
   } else if (command == 'token') {
     tokenOptions = TokenOptions.parse(rest);
@@ -124,6 +148,16 @@ Future<int> runCli(
       localAuth: auth == 'local',
       services: withServices,
     ),
+    'openapi' => openApi(
+      config,
+      directory: service,
+      runner: runner,
+      out: output,
+      err: errors,
+      version: apiVersion,
+      file: outFile,
+    ),
+    'contracts' => contracts(config, directory: service, runner: runner, out: output, err: errors, name: contractName),
     'token' => token(tokenOptions!, directory: service, out: output, err: errors),
     'routes' => routes(
       config,

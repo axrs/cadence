@@ -160,6 +160,27 @@ Map<String, Object?> _run(App<Object?, Object?> app) {
 ''',
 );
 
+/// Gives the source of the runner of `cadence openapi` and `cadence contracts` for the [config].
+///
+/// The runner builds the app as [runnerSource] tells. The result has `issues`, `mediaTypes` and `versions`. The
+/// `mediaTypes` are the media types of the codecs of the app. The `versions` have the contract snapshot of each
+/// known version, as Data, by the name of the version. The package of the service must have `cadence_test` as a
+/// dependency or as a dev dependency.
+String exportRunnerSource(CadenceConfig config) => runnerSource(
+  config,
+  imports: const ['package:cadence_test/cadence_test.dart'],
+  body: r'''
+Map<String, Object?> _run(App<Object?, Object?> app) => {
+  'issues': const <Object?>[],
+  'mediaTypes': [for (final codec in app.codecs.codecs) codec.mediaType.essence],
+  'versions': {
+    for (final version in app.versions.known)
+      '$version': jsonDecode(contractSnapshot(app.routes, version: version, effects: app.effects)),
+  },
+};
+''',
+);
+
 /// Gives the source of a runner for the [config]: the code that builds the app, and the [body] of the command.
 ///
 /// The runner calls the tooling root. The root can be a value, a `Checked`, or a `Future` of one of them. Then the
