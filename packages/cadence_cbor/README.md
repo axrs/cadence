@@ -22,3 +22,6 @@ final app = App.build(
 | `DataTimestamp` | tag 0 (RFC 3339 text). The codec also reads tag 1 (epoch). |
 | `DataDecimal` | tag 4 (decimal fraction) |
 | `List`, `Map<String, Object?>` | major 4, major 5 with text keys only |
+
+A problem is `application/problem+cbor`, with the members of RFC 9457, as in `application/problem+json`. Give
+`CborCodec(problemType: MediaType('application', 'cbor'))` for one media type for each body.

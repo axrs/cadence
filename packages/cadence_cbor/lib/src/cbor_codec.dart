@@ -20,9 +20,18 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// The [decode] method also reads tag 1 (a time in seconds from the epoch), floats of 16 and 32 bits, and
 /// indefinite lengths. It gives the content of an unknown tag. A map key must be a text, and each key must be
 /// unique.
+///
+/// A problem has the shape of RFC 9457, with the same members as `application/problem+json`. Thus a client
+/// can compare a problem in CBOR with a problem in JSON.
 final class CborCodec implements Codec {
-  /// Makes the codec.
-  const CborCodec();
+  /// Makes the codec. A problem response has the media type [problemType].
+  ///
+  /// The default is [problemCbor]. Give `application/cbor` if a client must see one media type for each body. The
+  /// problem keeps the shape of RFC 9457. This codec does not write the shape of RFC 9290.
+  const CborCodec({this.problemType = problemCbor});
+
+  /// `application/problem+cbor`, the default media type of a problem. IANA does not register it.
+  static const problemCbor = MediaType('application', 'problem+cbor');
 
   /// The maximum depth of arrays and maps that [decode] reads.
   static const maxDepth = 512;
@@ -37,9 +46,9 @@ final class CborCodec implements Codec {
 
   static final _accepts = Set<MediaType>.unmodifiable({_cbor, const MediaType('application', '*+cbor')});
 
-  /// `application/problem+cbor`, with the shape of RFC 9457.
+  /// The media type of a problem response. A problem has the shape of RFC 9457.
   @override
-  MediaType get problemType => const MediaType('application', 'problem+cbor');
+  final MediaType problemType;
 
   @override
   bool get canDecode => true;
