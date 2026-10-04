@@ -4,8 +4,10 @@
 /// - `PgPool` and `PgTx` give the transactions of a Postgres database, with `package:postgres`.
 /// - `PgIdempotencyStore` keeps the idempotency keys in the transaction of the request.
 /// - `PgOutboxStore` keeps the outbox entries in the transaction of the request.
+/// - `Keyset` gives the order, the boundary and the page of keyset paging.
 library;
 
+export 'src/keyset.dart';
 export 'src/pg_idempotency_store.dart';
 export 'src/pg_job_store.dart';
 export 'src/pg_outbox_store.dart';
