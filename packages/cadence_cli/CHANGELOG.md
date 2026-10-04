@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: export JSON Schema from schemas
 - feature: start Postgres for cadence dev --with postgres
 - feature: add cadence dev --auth local and cadence token
 - feature: add cadence dev --clock-speed

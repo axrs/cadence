@@ -1,0 +1,248 @@
+import 'package:cadence_cli/cadence_cli.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
+
+enum Colour { red, blue }
+
+final class Price {
+  const Price(this.amount, this.currency);
+  final DataDecimal amount;
+  final String currency;
+
+  static const contract = Contract<Price>(name: 'Price', schema: ObjectRule(_read), toData: _toData);
+
+  static Checked<Price> _read(ObjectReader f) {
+    final amount = f.required('amount', const DecimalRule(maxScale: 2));
+    final currency = f.required('currency', const TextRule(pattern: r'^[A-Z]{3}$', patternName: 'currency'));
+    return f.build(() => Price(amount(), currency()));
+  }
+
+  static Object? _toData(Price p) => {'amount': p.amount, 'currency': p.currency};
+}
+
+final class Item {
+  const Item(this.name, this.price, this.colour, this.parts, this.note, this.discount);
+  final String name;
+  final Price price;
+  final Colour colour;
+  final List<Item> parts;
+  final String? note;
+  final Price? discount;
+
+  static const contract = Contract<Item>(name: 'Item', schema: ObjectRule(_read), toData: _toData);
+
+  static Checked<Item> _read(ObjectReader f) {
+    final name = f.required('name', const TextRule(trim: true, minLength: 1, maxLength: 80));
+    final price = f.required('price', Price.contract.schema);
+    final colour = f.required('colour', const Choice(Colour.values));
+    final parts = f.withDefault<List<Item>>(
+      'parts',
+      Many(Lazy<Item>(() => Item.contract.schema, name: 'Item'), maxItems: 5),
+      const [],
+    );
+    final note = f.nullable('note', const TextRule());
+    final discount = f.optional('discount', Price.contract.schema);
+    return f.build(() => Item(name(), price(), colour(), parts(), note(), discount()));
+  }
+
+  static Object? _toData(Item i) => {'name': i.name};
+}
+
+Map<String, Object?> jsonSchema(SchemaDescription description) => JsonSchemaWriter().schema(description);
+
+void main() {
+  group('a scalar', () {
+    for (final (name, description, expected) in <(String, SchemaDescription, Map<String, Object?>)>[
+      (
+        'a text with its limits, and its pattern name in x-cadence',
+        const TextRule(minLength: 1, maxLength: 8, pattern: '^a', patternName: 'a_word').describe(),
+        {
+          'type': 'string',
+          'minLength': 1,
+          'maxLength': 8,
+          'pattern': '^a',
+          'x-cadence': {'patternName': 'a_word'},
+        },
+      ),
+      ('a timestamp', const Timestamp().describe(), {'type': 'string', 'format': 'date-time'}),
+      ('a uuid', const Uuid().describe(), {'type': 'string', 'format': 'uuid'}),
+      (
+        'an integer',
+        const Integer(min: 1, max: 9, multipleOf: 2).describe(),
+        {'type': 'integer', 'minimum': 1, 'maximum': 9, 'multipleOf': 2},
+      ),
+      ('a number', const Number(min: 0).describe(), {'type': 'number', 'minimum': 0}),
+      (
+        'a decimal is a text, with its scale in x-cadence',
+        const DecimalRule(maxScale: 2).describe(),
+        {
+          'type': 'string',
+          'format': 'decimal',
+          'x-cadence': {'maxScale': 2},
+        },
+      ),
+      ('a flag', const Flag().describe(), {'type': 'boolean'}),
+      (
+        'bytes are base64url',
+        const Bytes(maxLength: 16).describe(),
+        {
+          'type': 'string',
+          'contentEncoding': 'base64url',
+          'x-cadence': {'maxLength': 16},
+        },
+      ),
+      (
+        'a choice is an enum',
+        const Choice(Colour.values).describe(),
+        {
+          'type': 'string',
+          'enum': ['red', 'blue'],
+        },
+      ),
+      (
+        'a nullable text also accepts null',
+        const Nullable(TextRule()).describe(),
+        {
+          'type': ['string', 'null'],
+        },
+      ),
+      (
+        'a deprecated field',
+        const DeprecatedField(Integer(), since: '2026-01-01').describe(),
+        {
+          'type': 'integer',
+          'deprecated': true,
+          'x-cadence': {'deprecatedSince': '2026-01-01'},
+        },
+      ),
+      (
+        'an unknown type keeps its type in x-cadence',
+        const SchemaDescription('filters'),
+        {
+          'x-cadence': {'type': 'filters'},
+        },
+      ),
+    ]) {
+      test(name, () => expect(jsonSchema(description), expected));
+    }
+  });
+
+  test('a list and a map', () {
+    expect(jsonSchema(const Many(Integer(), minItems: 1, unique: true).describe()), {
+      'type': 'array',
+      'items': {'type': 'integer'},
+      'minItems': 1,
+      'uniqueItems': true,
+    });
+    expect(jsonSchema(const MapOf(Flag(), maxKeys: 3).describe()), {
+      'type': 'object',
+      'additionalProperties': {'type': 'boolean'},
+      'maxProperties': 3,
+    });
+  });
+
+  test('a contract is the root of its document, and a Lazy rule of its name is a \$ref to the root', () {
+    final document = JsonSchemaWriter().document(Item.contract.describe());
+    expect(document[r'$schema'], jsonSchemaDialect);
+    expect(document['title'], 'Item');
+    expect(document['type'], 'object');
+    expect(document['required'], ['name', 'price', 'colour', 'note']);
+    expect(document['additionalProperties'], false);
+    expect(document.containsKey(r'$defs'), isFalse);
+    final properties = document['properties']! as Map<String, Object?>;
+    final price = {
+      'type': 'object',
+      'properties': {
+        'amount': {
+          'type': 'string',
+          'format': 'decimal',
+          'x-cadence': {'maxScale': 2},
+        },
+        'currency': {
+          'type': 'string',
+          'pattern': r'^[A-Z]{3}$',
+          'x-cadence': {'patternName': 'currency'},
+        },
+      },
+      'required': ['amount', 'currency'],
+      'additionalProperties': false,
+    };
+    expect(properties['price'], price);
+    // An optional field also accepts null.
+    expect(properties['discount'], {
+      ...price,
+      'type': ['object', 'null'],
+    });
+    expect(properties['note'], {
+      'type': ['string', 'null'],
+    });
+    expect(properties['name'], {
+      'type': 'string',
+      'minLength': 1,
+      'maxLength': 80,
+      'x-cadence': {'trim': true},
+    });
+    expect(properties['parts'], {
+      'type': 'array',
+      'items': {
+        r'$ref': '#',
+        'x-cadence': {'maxDepth': 32},
+      },
+      'maxItems': 5,
+      'default': <Object?>[],
+    });
+  });
+
+  test('a description with a name in an other document is a definition, and each use is a \$ref', () {
+    final writer = JsonSchemaWriter();
+    final list = SchemaDescription('list', children: {'item': Price.contract.describe()});
+    final document = writer.document(
+      SchemaDescription('object', children: {'a': Price.contract.describe(), 'b': list}),
+    );
+    final properties = document['properties']! as Map<String, Object?>;
+    expect(properties['a'], {r'$ref': r'#/$defs/Price'});
+    expect((properties['b']! as Map)['items'], {r'$ref': r'#/$defs/Price'});
+    expect((document[r'$defs']! as Map).keys, ['Price']);
+  });
+
+  test('a union is a oneOf, and each variant has the discriminator as a const', () {
+    const union = Union<Object>('type', {'full': ObjectRule(_empty), 'amount': ObjectRule(_amount)});
+    expect(jsonSchema(union.describe()), {
+      'oneOf': [
+        {
+          'type': 'object',
+          'additionalProperties': false,
+          'title': 'full',
+          'properties': {
+            'type': {'const': 'full'},
+          },
+          'required': ['type'],
+        },
+        {
+          'type': 'object',
+          'properties': {
+            'type': {'const': 'amount'},
+            'value': {'type': 'integer'},
+          },
+          'required': ['type', 'value'],
+          'additionalProperties': false,
+          'title': 'amount',
+        },
+      ],
+      'x-cadence': {'discriminator': 'type'},
+    });
+  });
+
+  test('OpenAPI can give its own prefix for each \$ref', () {
+    final writer = JsonSchemaWriter(refPrefix: '#/components/schemas/');
+    expect(writer.schema(Price.contract.describe()), {r'$ref': '#/components/schemas/Price'});
+    expect(writer.definitions.keys, ['Price']);
+  });
+}
+
+Checked<Object> _empty(ObjectReader f) => f.build(Object.new);
+
+Checked<Object> _amount(ObjectReader f) {
+  final value = f.required('value', const Integer());
+  return f.build(() => value());
+}
