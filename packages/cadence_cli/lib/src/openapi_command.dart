@@ -14,7 +14,8 @@ import 'runner_result.dart';
 ///
 /// The command builds the app with the tooling root, and makes the OpenAPI 3.1 document of each known version from
 /// its contract snapshot (see `openApiDocument`). The title of a document is the package of the app. The bodies
-/// are in the media types of the codecs of the app.
+/// are in the media types of the codecs of the app. The security of each operation comes from its route. The
+/// [server] is the base URL of the API. The default is `/`.
 ///
 /// - If [version] is not `null`, the command makes the document of that version only.
 /// - If [file] is `null`, writes the JSON to [out]. If there are two or more documents, the JSON is an object with
@@ -38,6 +39,7 @@ Future<int> openApi(
   required StringSink err,
   String? version,
   String? file,
+  String? server,
 }) async {
   final (export, code) = await runExport('openapi', config, directory: directory, runner: runner, err: err);
   if (export == null) return code;
@@ -53,6 +55,8 @@ Future<int> openApi(
         title: config.app.package,
         version: name,
         mediaTypes: export.mediaTypes,
+        routes: export.routes,
+        servers: [server ?? '/'],
       ),
   };
   const encoder = JsonEncoder.withIndent('  ');

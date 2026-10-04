@@ -30,6 +30,15 @@ void main() {
     title: 'Shop',
     version: '1',
     mediaTypes: const ['application/json', 'application/cbor'],
+    routes: const {
+      'CreateProduct': {
+        'endpoint': 'CreateProduct',
+        'authentication': 'required',
+        'scopes': ['products:write'],
+      },
+      'GetProduct': {'endpoint': 'GetProduct', 'authentication': 'none', 'scopes': <Object?>[]},
+      'SearchProducts': {'endpoint': 'SearchProducts', 'authentication': 'optional', 'scopes': <Object?>[]},
+    },
   );
   final paths = document['paths']! as Map<String, Object?>;
   final schemas = (document['components']! as Map)['schemas'] as Map<String, Object?>;
@@ -41,6 +50,51 @@ void main() {
     expect(document['openapi'], '3.1.0');
     expect(document['info'], {'title': 'Shop', 'version': '1'});
     expect(document['jsonSchemaDialect'], jsonSchemaDialect);
+    expect(document['servers'], [
+      {'url': '/'},
+    ]);
+  });
+
+  test('the summary of an operation is the name of its endpoint in words', () {
+    expect(operation('/products/{productId}', 'get')['summary'], 'Get product');
+    expect(operation('/products', 'post')['summary'], 'Create product');
+  });
+
+  test('the security of an operation comes from its route', () {
+    expect((document['components']! as Map)['securitySchemes'], {
+      'bearer': {'type': 'http', 'scheme': 'bearer'},
+    });
+    expect(operation('/products', 'post')['security'], [
+      {
+        'bearer': ['products:write'],
+      },
+    ]);
+    expect(operation('/products/{productId}', 'get')['security'], isEmpty);
+    expect(operation('/products', 'get')['security'], [
+      <String, Object?>{},
+      {'bearer': <String>[]},
+    ]);
+    // An endpoint with no route has no security.
+    expect(operation('/products/{productId}', 'delete').containsKey('security'), isFalse);
+  });
+
+  test('each operation has the problems that the engine can give, and a default problem', () {
+    final create = operation('/products', 'post')['responses']! as Map<String, Object?>;
+    expect(create.keys, containsAll(['400', '401', '403', '415', 'default']));
+    // A documented response keeps its issue codes.
+    expect((create['400']! as Map)['x-cadence-issues'], ['shop.sku_taken', 'shop.supplier_inactive']);
+    expect((create['401']! as Map)['content'], {
+      'application/problem+json': {
+        'schema': {r'$ref': '#/components/schemas/Problem'},
+      },
+      'application/problem+cbor': {
+        'schema': {r'$ref': '#/components/schemas/Problem'},
+      },
+    });
+    final get = operation('/products/{productId}', 'get')['responses']! as Map<String, Object?>;
+    expect(get.keys, isNot(contains('401')));
+    expect(get.keys, isNot(contains('415')));
+    expect(get.keys, containsAll(['400', 'default']));
   });
 
   test('each endpoint is an operation on its path, with {name} for each path parameter', () {

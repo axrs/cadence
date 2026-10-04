@@ -37,6 +37,7 @@ Commands:
            --version <v>   Write the document of the version v only.
            --out <file>    Write to the file. With two or more versions, each file has .v<version> before its
                            extension.
+           --server <url>  The base URL of the API. The default is /.
   routes   List the routes of the app.
            --json        Write the listing as JSON.
            --anonymous   List only the routes that an anonymous caller can call.
@@ -93,6 +94,7 @@ Future<int> runCli(
   TokenOptions? tokenOptions;
   String? apiVersion;
   String? outFile;
+  String? server;
   String? contractName;
   String? ref;
   var wrong = false;
@@ -114,7 +116,8 @@ Future<int> runCli(
   } else if (command == 'openapi') {
     (apiVersion, rest) = _value(rest, '--version');
     (outFile, rest) = _value(rest, '--out');
-    wrong = apiVersion == '' || outFile == '';
+    (server, rest) = _value(rest, '--server');
+    wrong = apiVersion == '' || outFile == '' || server == '';
   } else if (command == 'diff') {
     if (rest case [final value] when !value.startsWith('-')) ref = value;
     wrong = ref == null;
@@ -168,6 +171,7 @@ Future<int> runCli(
       err: errors,
       version: apiVersion,
       file: outFile,
+      server: server,
     ),
     'contracts' => contracts(config, directory: service, runner: runner, out: output, err: errors, name: contractName),
     'diff' => diff(config, ref!, directory: service, runner: runner, out: output, err: errors, read: read),

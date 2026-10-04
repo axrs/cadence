@@ -28,6 +28,13 @@ void main() {
     Pass({
       'issues': const <Object?>[],
       'mediaTypes': const ['application/json', 'application/cbor'],
+      'routes': const [
+        {
+          'endpoint': 'CreateProduct',
+          'authentication': 'required',
+          'scopes': ['products:write'],
+        },
+      ],
       'versions': {for (final version in versions) version: shopSnapshot()},
     }),
   );
@@ -39,6 +46,7 @@ void main() {
     expect(name, 'openapi');
     expect(source, contains("import 'package:cadence_test/cadence_test.dart';"));
     expect(source, contains('codec.mediaType.essence'));
+    expect(source, contains("'routes': app.describe().toData()['routes']"));
     expect(source, contains('contractSnapshot(app.routes, version: version, effects: app.effects)'));
   });
 
@@ -48,6 +56,20 @@ void main() {
     expect(document['openapi'], '3.1.0');
     expect(document['info'], {'title': 'shop_service', 'version': '1'});
     expect(document.toString(), contains('application/problem+cbor'));
+  });
+
+  test('the security comes from the routes, and --server gives the base URL', () async {
+    expect(await cli(const ['openapi', '--server', 'https://shop.example'], export()), exitOk);
+    final document = jsonDecode(out.toString()) as Map<String, Object?>;
+    expect(document['servers'], [
+      {'url': 'https://shop.example'},
+    ]);
+    final create = ((document['paths']! as Map)['/products'] as Map)['post'] as Map;
+    expect(create['security'], [
+      {
+        'bearer': ['products:write'],
+      },
+    ]);
   });
 
   test('with two versions, writes an object with the document of each version', () async {
@@ -98,6 +120,7 @@ void main() {
     ['openapi', '--version'],
     ['openapi', '--json'],
     ['openapi', '--out', 'a', '--out', 'b'],
+    ['openapi', '--server'],
   ]) {
     test('${arguments.join(' ')} is a wrong use, and gives 64', () async {
       expect(await cli(arguments, export()), exitUsage);

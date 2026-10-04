@@ -162,8 +162,8 @@ Map<String, Object?> _run(App<Object?, Object?> app) {
 
 /// Gives the source of the runner of `cadence openapi` and `cadence contracts` for the [config].
 ///
-/// The runner builds the app as [runnerSource] tells. The result has `issues`, `mediaTypes` and `versions`. The
-/// `mediaTypes` are the media types of the codecs of the app. The `versions` have the contract snapshot of each
+/// The runner builds the app as [runnerSource] tells. The result has `issues`, `mediaTypes`, `routes` and `versions`.
+/// The `mediaTypes` are the media types of the codecs of the app. The `routes` are the entries of `App.describe`. The `versions` have the contract snapshot of each
 /// known version, as Data, by the name of the version. The package of the service must have `cadence_test` as a
 /// dependency or as a dev dependency.
 String exportRunnerSource(CadenceConfig config) => runnerSource(
@@ -173,6 +173,7 @@ String exportRunnerSource(CadenceConfig config) => runnerSource(
 Map<String, Object?> _run(App<Object?, Object?> app) => {
   'issues': const <Object?>[],
   'mediaTypes': [for (final codec in app.codecs.codecs) codec.mediaType.essence],
+  'routes': app.describe().toData()['routes'],
   'versions': {
     for (final version in app.versions.known)
       '$version': jsonDecode(contractSnapshot(app.routes, version: version, effects: app.effects)),

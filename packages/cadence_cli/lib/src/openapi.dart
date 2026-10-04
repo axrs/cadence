@@ -16,27 +16,45 @@ import 'json_schema.dart';
 /// * A body with a name, for example `OutgoingProduct`, is a schema in `components`, and each use of it is a `$ref`.
 /// * A problem response refers to the schema `Problem` in the problem types of the [mediaTypes]. The key
 ///   `x-cadence-issues` lists the documented issue codes, and the description of the response names them.
+/// * Each operation also has the problem responses that the engine can give. A request with parts can give 400, a
+///   body can give 415, authentication can give 401, and scopes can give 403. The response `default` is a problem.
+/// * The summary of an operation is the name of its endpoint in words, for example `Get product`.
+/// * The [servers] are the base URLs of the API. The default `/` is the host of the document.
+///
+/// The [routes] are the entries of `RouteListing.toData` by the name of the endpoint. If an endpoint has an entry,
+/// its operation has `security`. A route with `Authentication.none` has an empty list, and a route with
+/// `Authentication.optional` also accepts no authentication. The [securitySchemes] are the schemes of the app, and
+/// each operation with authentication uses each scheme. The default is one scheme `bearer`, a bearer token.
 Map<String, Object?> openApiDocument(
   Map<String, Object?> snapshot, {
   required String title,
   required String version,
   List<String> mediaTypes = const ['application/json'],
+  Map<String, Map<String, Object?>> routes = const {},
+  List<String> servers = const ['/'],
+  Map<String, Object?> securitySchemes = const {
+    'bearer': {'type': 'http', 'scheme': 'bearer'},
+  },
 }) {
   final writer = JsonSchemaWriter(refPrefix: '#/components/schemas/');
   final paths = <String, Map<String, Object?>>{};
   final names = [...snapshot.keys.where((name) => !name.startsWith('@'))]..sort();
   for (final name in names) {
     final endpoint = snapshot[name]! as Map<String, Object?>;
-    final (path, operation) = _operation(name, endpoint, writer, mediaTypes);
+    final (path, operation) = _operation(name, endpoint, writer, mediaTypes, routes[name], securitySchemes.keys);
     (paths[path] ??= {})[(endpoint['method']! as String).toLowerCase()] = operation;
   }
   return {
     'openapi': '3.1.0',
     'info': {'title': title, 'version': version},
     'jsonSchemaDialect': jsonSchemaDialect,
+    'servers': [
+      for (final url in servers) {'url': url},
+    ],
     'paths': paths,
     'components': {
       'schemas': {...writer.definitions, ..._problemSchemas},
+      if (routes.isNotEmpty && securitySchemes.isNotEmpty) 'securitySchemes': securitySchemes,
     },
   };
 }
@@ -46,6 +64,8 @@ Map<String, Object?> openApiDocument(
   Map<String, Object?> endpoint,
   JsonSchemaWriter writer,
   List<String> mediaTypes,
+  Map<String, Object?>? route,
+  Iterable<String> schemes,
 ) {
   final incoming = descriptionOf(endpoint['incoming']);
   final parameters = [
@@ -61,8 +81,30 @@ Map<String, Object?> openApiDocument(
           },
   ];
   final responses = endpoint['responses']! as Map<String, Object?>;
+  final authentication = route?['authentication'];
+  final scopes = [for (final scope in route?['scopes'] as List<Object?>? ?? const []) '$scope'];
+  final requirement = {for (final scheme in schemes) scheme: scopes};
+  final engine = {
+    if (incoming.children.isNotEmpty) 400,
+    if (authentication == 'required' || authentication == 'optional') 401,
+    if (scopes.isNotEmpty) 403,
+    if (incoming.children.containsKey('body')) 415,
+  };
+  final problem = {
+    for (final type in mediaTypes)
+      _problemType(type): {
+        'schema': {r'$ref': '#/components/schemas/Problem'},
+      },
+  };
   final operation = {
     'operationId': name,
+    'summary': _words(name),
+    if (route != null && schemes.isNotEmpty)
+      'security': switch (authentication) {
+        'required' => [requirement],
+        'optional' => [<String, Object?>{}, requirement],
+        _ => <Object?>[],
+      },
     if (parameters.isNotEmpty) 'parameters': parameters,
     if (incoming.children['body'] case final body?)
       'requestBody': {
@@ -74,6 +116,9 @@ Map<String, Object?> openApiDocument(
     'responses': {
       for (final MapEntry(:key, :value) in responses.entries)
         key: _response(int.parse(key), value! as Map<String, Object?>, writer, mediaTypes),
+      for (final status in engine)
+        if (!responses.containsKey('$status')) '$status': {'description': _reason(status), 'content': problem},
+      'default': {'description': 'A problem of the request or of the server', 'content': problem},
     },
   };
   final path = (endpoint['path']! as String).replaceAllMapped(RegExp(r':(\w+)'), (m) => '{${m[1]}}');
@@ -128,6 +173,16 @@ SchemaDescription descriptionOf(Object? data) {
     description: map['description'] as String?,
     examples: [...?map['examples'] as List<Object?>?],
   );
+}
+
+/// Gives the name of an endpoint in words, for example `Get product` for `GetProduct`.
+String _words(String name) {
+  final words = [for (final match in RegExp('[A-Z]+(?![a-z])|[A-Z]?[a-z0-9]+').allMatches(name)) match[0]!];
+  if (words.isEmpty) return name;
+  return [
+    words.first,
+    for (final word in words.skip(1)) word == word.toUpperCase() ? word : word.toLowerCase(),
+  ].join(' ');
 }
 
 List<Object?> _required(SchemaDescription part) => part.constraints['required'] as List<Object?>? ?? const [];

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give security, servers and the problems of the engine in OpenAPI
 - feature: add cadence diff
 - feature: add cadence openapi and cadence contracts
 - feature: export CDDL
