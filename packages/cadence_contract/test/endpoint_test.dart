@@ -337,6 +337,16 @@ void main() {
       expect(optional.usesKeys, isTrue);
     });
 
+    test('the key comes from the header by default, or from the source that the declaration gives', () {
+      const byHeader = Idempotency.required(header: 'X-Request-Key');
+      expect(byHeader.key, isA<HeaderKeySource>().having((source) => source.name, 'name', 'X-Request-Key'));
+      expect(byHeader.key.at.pointer, '/header/x-request-key');
+      const byBody = Idempotency.required(key: IdempotencyKeySource.body('id'), retention: Duration(days: 7));
+      expect(byBody.key.at.pointer, '/body/id');
+      expect(byBody.toString(), 'Idempotency.required(body id, 168:00:00.000000)');
+      expect(const Idempotency.required().toString(), contains('idempotency-key'));
+    });
+
     test('notApplicable keeps its reason, and uses no keys', () {
       const search = Idempotency.notApplicable(reason: 'a search');
       expect((search.mode, search.reason, search.usesKeys), (IdempotencyMode.notApplicable, 'a search', false));

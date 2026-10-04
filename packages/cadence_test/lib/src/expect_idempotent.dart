@@ -30,6 +30,9 @@ var _keys = 0;
 ///    [request] with the same key claims it again.
 /// 7. If the key is required, the [request] with no key gives `400` at `/header/<name>`.
 ///
+/// The function adds each key to a header. If the key of the endpoint comes from the body, the test fails: the
+/// request cannot get a new key. For a webhook, use `expectWebhookConvention` of `cadence_webhooks`.
+///
 /// If a step fails, the test fails, and the message names the step.
 ///
 /// ```dart
@@ -51,7 +54,13 @@ Future<void> expectIdempotent<D>(
   if (!declaration.usesKeys) {
     fail('${endpoint.name} does not use idempotency keys. Its declaration is $declaration.');
   }
-  final header = declaration.header;
+  final String header;
+  switch (declaration.key) {
+    case HeaderKeySource(:final name):
+      header = name.toLowerCase();
+    case final source:
+      fail('${endpoint.name} reads its idempotency key from the $source. expectIdempotent adds keys to a header.');
+  }
   MkRequest withKey(MkRequest request, String key) =>
       header == Idempotency.defaultHeader ? request.idempotencyKey(key) : request.header(header, key);
   String newKey() => 'expect-idempotent-${++_keys}'.padRight(24, '0');

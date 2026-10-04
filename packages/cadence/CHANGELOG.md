@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: deduplicate on provider event ids
 - feature: add WebhookAuthenticator with freshness checks
 - feature: render problems as XML
 - feature: visit the response nodes of the reply

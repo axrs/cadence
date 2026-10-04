@@ -1,6 +1,7 @@
 /// What an endpoint declares about idempotency keys.
 library;
 
+import 'issue_path.dart';
 import 'request/request_contract.dart';
 import 'rules/text_rule.dart';
 
@@ -17,6 +18,64 @@ abstract final class IdempotencyRules {
     patternName: 'idempotency_key',
     examples: ['8e03978e-40d5-43e8-bc93-6894a57f9324'],
   );
+
+  /// A key that a provider gives, for example the id of a webhook event: 1 to 255 printable ASCII characters.
+  ///
+  /// The provider makes the ids, and the scope of the subject keeps them apart from the keys of other callers. Thus
+  /// a short id is correct.
+  static const providerKey = TextRule(
+    minLength: 1,
+    maxLength: 255,
+    pattern: r'^[ -~]*$',
+    patternName: 'provider_key',
+    examples: ['evt_1NG8Du2eZvKYlo2CUI79vXWy'],
+  );
+}
+
+/// Where the engine reads the idempotency key of a request.
+sealed class IdempotencyKeySource {
+  const IdempotencyKeySource();
+
+  /// The key is the value of the header [name], a Structured Field string, with the rule `IdempotencyRules.key`.
+  const factory IdempotencyKeySource.header(String name) = HeaderKeySource;
+
+  /// The key is the text of the top-level [field] of the body, with the rule `IdempotencyRules.providerKey`.
+  ///
+  /// Use it for a webhook, where the key is the id of the event, for example `IdempotencyKeySource.body('id')`.
+  const factory IdempotencyKeySource.body(String field) = BodyKeySource;
+
+  /// The path of the key in an issue, for example `/header/idempotency-key` or `/body/id`.
+  IssuePath get at;
+}
+
+/// The key is in a header.
+final class HeaderKeySource extends IdempotencyKeySource {
+  /// Makes the source of the header [name].
+  const HeaderKeySource(this.name);
+
+  /// The name of the header.
+  final String name;
+
+  @override
+  IssuePath get at => IssuePath.header / name.toLowerCase();
+
+  @override
+  String toString() => 'header ${name.toLowerCase()}';
+}
+
+/// The key is a top-level field of the body.
+final class BodyKeySource extends IdempotencyKeySource {
+  /// Makes the source of the body [field].
+  const BodyKeySource(this.field);
+
+  /// The name of the field.
+  final String field;
+
+  @override
+  IssuePath get at => IssuePath.body / field;
+
+  @override
+  String toString() => 'body $field';
 }
 
 /// The kind of an [Idempotency] declaration.
@@ -74,37 +133,45 @@ final class IdempotencyScope {
 final class Idempotency {
   /// A request must have a key in the header [header]. The engine keeps the response for [retention].
   ///
-  /// The [scope] gives the subject part of the scope of each key. The default is the subject of the caller.
+  /// The [scope] gives the subject part of the scope of each key. The default is the subject of the caller. If you
+  /// give [key], the key comes from that source, and the engine does not read the header [header].
   const Idempotency.required({
     this.header = defaultHeader,
     this.retention = defaultRetention,
     this.scope = const IdempotencyScope.bySubject(),
+    IdempotencyKeySource? key,
   }) : mode = IdempotencyMode.required,
-       reason = null;
+       reason = null,
+       _key = key;
 
   /// A request can have a key in the header [header]. The engine keeps the response for [retention].
   ///
-  /// The [scope] gives the subject part of the scope of each key. The default is the subject of the caller.
+  /// The [scope] gives the subject part of the scope of each key. The default is the subject of the caller. If you
+  /// give [key], the key comes from that source, and the engine does not read the header [header].
   const Idempotency.optional({
     this.header = defaultHeader,
     this.retention = defaultRetention,
     this.scope = const IdempotencyScope.bySubject(),
+    IdempotencyKeySource? key,
   }) : mode = IdempotencyMode.optional,
-       reason = null;
+       reason = null,
+       _key = key;
 
   /// The endpoint does not use keys, for the [reason]. The reason is in OpenAPI and in reviews.
   const Idempotency.notApplicable({required String this.reason})
     : mode = IdempotencyMode.notApplicable,
       header = defaultHeader,
       retention = Duration.zero,
-      scope = const IdempotencyScope.bySubject();
+      scope = const IdempotencyScope.bySubject(),
+      _key = null;
 
   const Idempotency._none()
     : mode = IdempotencyMode.none,
       header = defaultHeader,
       retention = Duration.zero,
       scope = const IdempotencyScope.bySubject(),
-      reason = null;
+      reason = null,
+      _key = null;
 
   /// The endpoint does not accept a key. This is the default for `GET`, `HEAD`, `PUT` and `DELETE`.
   static const none = Idempotency._none();
@@ -118,8 +185,13 @@ final class Idempotency {
   /// The kind of the declaration.
   final IdempotencyMode mode;
 
-  /// The name of the header of the key, in lower case.
+  /// The name of the header of the key, in lower case. The engine reads it only if [key] is this header.
   final String header;
+
+  final IdempotencyKeySource? _key;
+
+  /// Where the engine reads the key. The default is the header [header].
+  IdempotencyKeySource get key => _key ?? HeaderKeySource(header);
 
   /// The time that the engine keeps a response. It is zero if the endpoint does not use keys.
   final Duration retention;
@@ -137,7 +209,13 @@ final class Idempotency {
   String toString() => switch (mode) {
     IdempotencyMode.none => 'Idempotency.none',
     IdempotencyMode.notApplicable => 'Idempotency.notApplicable($reason)',
-    _ when scope.usesCaller => 'Idempotency.${mode.name}($header, $retention)',
-    _ => 'Idempotency.${mode.name}($header, $retention, by ${scope.name})',
+    _ when scope.usesCaller => 'Idempotency.${mode.name}(${_source()}, $retention)',
+    _ => 'Idempotency.${mode.name}(${_source()}, $retention, by ${scope.name})',
+  };
+
+  /// Gives the name of the header for a header key, or the source for a body key.
+  String _source() => switch (key) {
+    HeaderKeySource(:final name) => name.toLowerCase(),
+    final source => '$source',
   };
 }

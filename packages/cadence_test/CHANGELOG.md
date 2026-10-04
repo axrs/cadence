@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: deduplicate on provider event ids
 - feature: add a job store conformance suite
 
 ## 0.3.0

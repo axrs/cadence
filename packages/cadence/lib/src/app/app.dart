@@ -1958,6 +1958,13 @@ final class App<R, D> {
       );
     }
     if (!declaration.usesKeys) return;
+    if (declaration.key is BodyKeySource && endpoint.incoming.body == BodyRule.none) {
+      startup.route(
+        name,
+        const Inconsistent(['incoming.body', 'idempotency.key'], 'body_key_needs_body'),
+        'the idempotency key comes from the body (${declaration.key}), but the endpoint takes no body',
+      );
+    }
     if (endpoint.method == HttpMethod.query) {
       startup.route(
         name,
@@ -2022,7 +2029,7 @@ final class App<R, D> {
     }
     final fingerprint = idempotencyFingerprint(endpoint, content.parts);
     final claim = await store.claim(scoped, fingerprint, lease: idempotencyPolicy.lease);
-    final at = IssuePath.header / endpoint.idempotency.header;
+    final at = endpoint.idempotency.key.at;
     switch (claim) {
       case Fail(:final issues):
         return (issues, null, null);
@@ -2249,6 +2256,18 @@ final class App<R, D> {
   static DateTime _wholeSeconds(DateTime time) =>
       DateTime.fromMillisecondsSinceEpoch(time.millisecondsSinceEpoch ~/ 1000 * 1000, isUtc: true);
 
+  /// Gives the [first] issues, and each issue of [second] with a code and a pointer that [first] does not have.
+  ///
+  /// A key in the body is also a field of the body contract. Thus a missing key gives one issue, not two.
+  static Issues _withNew(Issues first, Issues second) {
+    final known = {for (final issue in first) (issue.code, issue.at.pointer)};
+    final added = [
+      for (final issue in second)
+        if (!known.contains((issue.code, issue.at.pointer))) issue,
+    ];
+    return added.isEmpty ? first : first + Issues.of(added.first, added.skip(1));
+  }
+
   /// `true` if the request has the header [name] with a value that is not blank.
   static bool _has(RawRequest request, String name) => request.header(name)?.trim().isNotEmpty ?? false;
 
@@ -2356,13 +2375,9 @@ final class App<R, D> {
       parts,
       policy: contracts.withCursors(Cursors(paging, endpoint: endpoint.name, version: version, subject: subject)),
     );
-    final key = idempotencyKeyOf(
-      headers[endpoint.idempotency.header] ?? const [],
-      endpoint.idempotency,
-      acceptBareToken: idempotencyPolicy.acceptBareToken,
-    );
+    final key = idempotencyKeyFrom(parts, endpoint.idempotency, acceptBareToken: idempotencyPolicy.acceptBareToken);
     return switch ((parsed, key)) {
-      (Fail(issues: final first), Fail(issues: final second)) => Fail(first + second),
+      (Fail(issues: final first), Fail(issues: final second)) => Fail(_withNew(first, second)),
       (Fail(:final issues), _) || (_, Fail(:final issues)) => Fail(issues),
       (Pass(value: final incoming), Pass(value: final key)) => Pass((incoming: incoming, key: key, parts: parts)),
     };

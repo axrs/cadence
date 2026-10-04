@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: deduplicate on provider event ids
 - feature: add XmlCodec
 
 ## 0.3.0

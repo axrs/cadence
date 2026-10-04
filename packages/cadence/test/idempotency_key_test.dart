@@ -29,6 +29,17 @@ Checked<int> _amount(ObjectReader f) {
   return f.build(() => amount());
 }
 
+Checked<String> readEvent(RequestReader r) {
+  final body = r.body(const ObjectRule(_event));
+  return r.build(() => body());
+}
+
+Checked<String> _event(ObjectReader f) {
+  final id = f.required('id', const TextRule());
+  final amount = f.required('amount', const Integer(min: 1));
+  return f.build(() => '${id()}:${amount()}');
+}
+
 /// The scope of the keys of the test app. The endpoints have no authentication, so the scope gives one subject.
 const _byClient = IdempotencyScope.by(_client, name: 'client');
 
@@ -53,6 +64,18 @@ MkApp<String> app() => MkApp<String>(
         ),
         (deps) => FakeHandler(deps),
       ),
+    Route.of(
+      const Endpoint<String>(
+        name: 'PostEvent',
+        method: HttpMethod.post,
+        path: '/events',
+        incoming: RequestContract<String>(name: 'IncomingEvent', read: readEvent, body: BodyRule.required),
+        authentication: Authentication.none,
+        idempotency: Idempotency.required(key: IdempotencyKeySource.body('id'), scope: _byClient),
+        responses: {204: ResponseSpec.empty()},
+      ),
+      (deps) => FakeHandler(deps),
+    ),
   ],
   dependencies: 'deps',
 );
@@ -95,6 +118,125 @@ void main() {
     });
   });
 
+  group('idempotencyKeyFrom', () {
+    RequestParts parts({Object? body, Map<String, List<String>> headers = const {}}) => RequestParts(
+      path: const {},
+      query: const {},
+      headers: headers,
+      cookies: const {},
+      body: body == null ? null : DecodedBody(body),
+    );
+    const byBody = Idempotency.required(key: IdempotencyKeySource.body('id'));
+
+    test('a body key is the text of the field, and a short id of a provider is correct', () {
+      expect(idempotencyKeyFrom(parts(body: {'id': 'evt_1'}), byBody, acceptBareToken: true), isPass('evt_1'));
+    });
+
+    test('a body key that is missing, or not a text, has an issue at /body/<field>', () {
+      Checked<String?> from(Object? body, [Idempotency declaration = byBody]) =>
+          idempotencyKeyFrom(parts(body: body), declaration, acceptBareToken: true);
+      expect(issuesOf(from({'type': 'x'})), [('cadence.required', '/body/id')]);
+      expect(issuesOf(from(const ['evt_1'])), [('cadence.required', '/body/id')]);
+      expect(issuesOf(from({'id': 7})), [('cadence.type_mismatch', '/body/id')]);
+      expect(issuesOf(from({'id': ''})), [('cadence.too_small', '/body/id')]);
+      expect(from({'type': 'x'}, const Idempotency.optional(key: IdempotencyKeySource.body('id'))), isPass(isNull));
+    });
+
+    test('a header source reads that header', () {
+      const byHeader = Idempotency.required(key: IdempotencyKeySource.header('X-GitHub-Delivery'));
+      final read = idempotencyKeyFrom(
+        parts(
+          headers: {
+            'x-github-delivery': [key],
+          },
+        ),
+        byHeader,
+        acceptBareToken: true,
+      );
+      expect(read, isPass(key));
+      expect(issuesOf(idempotencyKeyFrom(parts(), byHeader, acceptBareToken: true)), [
+        ('cadence.required', '/header/x-github-delivery'),
+      ]);
+    });
+  });
+
+  group('a key in the body', () {
+    test('the same event two times runs the handler one time, and the second is a replay', () async {
+      final shop = app();
+      final first = await shop.send(MkRequest.post('/events', data: {'id': 'evt_1', 'amount': 5}));
+      expect(first, hasStatus(204));
+      final second = await shop.send(MkRequest.post('/events', data: {'amount': 5, 'id': 'evt_1'}));
+      expect(second, allOf(hasStatus(204), hasHeader('idempotent-replayed', ['true'])));
+      expect(second.trace, haltedAt(Node.checkIdempotency));
+    });
+
+    test('the same id with an other body is IdempotencyKeyReused at /body/id', () async {
+      final shop = app();
+      await shop.send(MkRequest.post('/events', data: {'id': 'evt_1', 'amount': 5}));
+      final reused = await shop.send(MkRequest.post('/events', data: {'id': 'evt_1', 'amount': 6}));
+      expect(reused, allOf(hasStatus(422), hasIssue(code: IdempotencyKeyReused.info.code, pointer: '/body/id')));
+    });
+
+    test('an event with no id is one issue at /body/id, with the other issues of the body', () async {
+      final res = await app().send(MkRequest.post('/events', data: {'amount': 0}));
+      expect(
+        res.issues,
+        hasOnlyIssues([
+          hasIssue(code: 'cadence.required', pointer: '/body/id'),
+          hasIssue(code: 'cadence.too_small', pointer: '/body/amount'),
+        ]),
+      );
+    });
+  });
+
+  test('App.build fails for a key in the body of an endpoint that takes no body', () {
+    final built = App.build<String, String>(
+      routes: [
+        Route.of(
+          const Endpoint<int>(
+            name: 'PostPing',
+            method: HttpMethod.post,
+            path: '/ping',
+            incoming: RequestContract<int>(name: 'IncomingPing', read: _ping),
+            authentication: Authentication.none,
+            idempotency: Idempotency.required(key: IdempotencyKeySource.body('id'), scope: _byClient),
+            responses: {204: ResponseSpec.empty()},
+          ),
+          (deps) => FakeHandler(deps),
+        ),
+      ],
+      root: 'root',
+      work: const UnitOfWork.none(reason: 'no store'),
+      observability: Observability(logs: LogPolicy.json(write: (_) {})),
+    );
+    expect(
+      built.issuesOrNull!.map((issue) => issue.kind),
+      contains(const Inconsistent(['incoming.body', 'idempotency.key'], 'body_key_needs_body')),
+    );
+  });
+
+  test('the fingerprint leaves out a header key, and keeps a body key as a part of the body', () {
+    RequestParts parts(String key, Object? body) => RequestParts(
+      path: const {},
+      query: const {},
+      headers: {
+        'idempotency-key': [key],
+      },
+      cookies: const {},
+      body: DecodedBody(body),
+    );
+    final byHeader = app().app.routes.firstWhere((route) => route.endpoint.name == 'Postrequired').endpoint;
+    expect(
+      idempotencyFingerprint(byHeader, parts('a' * 16, {'amount': 1})),
+      idempotencyFingerprint(byHeader, parts('b' * 16, {'amount': 1})),
+    );
+    final byBody = app().app.routes.firstWhere((route) => route.endpoint.name == 'PostEvent').endpoint;
+    expect(
+      idempotencyFingerprint(byBody, parts('a' * 16, {'id': 'evt_1'})),
+      isNot(idempotencyFingerprint(byBody, parts('a' * 16, {'id': 'evt_2'}))),
+    );
+  });
+
   group('the engine reads the key in from_content', () {
     test('a correct key passes', () async {
       final res = await app().send(
@@ -123,3 +265,5 @@ void main() {
     });
   });
 }
+
+Checked<int> _ping(RequestReader r) => r.build(() => 1);

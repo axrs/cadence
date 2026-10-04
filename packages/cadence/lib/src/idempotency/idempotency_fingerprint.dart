@@ -42,7 +42,11 @@ IdempotencyScopedKey? idempotencyScopedKeyOf(
 /// change the fingerprint. A header or a query parameter that the contract does not read also does not change it.
 String idempotencyFingerprint(Endpoint<Object?> endpoint, RequestParts parts, {String? version}) {
   final (:queries, :headers) = _readsOf(endpoint);
-  final key = endpoint.idempotency.header.toLowerCase();
+  // A header key is not part of the fingerprint. A body key is part of the body, so the body gives it.
+  final key = switch (endpoint.idempotency.key) {
+    HeaderKeySource(:final name) => name.toLowerCase(),
+    BodyKeySource() => null,
+  };
   final data = <String, Object?>{
     'method': endpoint.method.value,
     'endpoint': endpoint.name,

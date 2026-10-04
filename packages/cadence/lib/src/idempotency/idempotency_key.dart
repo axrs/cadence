@@ -32,6 +32,43 @@ final class IdempotencyPolicy {
   final bool requireDeclaration;
 }
 
+/// Reads the idempotency key of a request from its [parts], at the source of `declaration.key`.
+///
+/// For a header source, the result is as [idempotencyKeyOf] gives it. For a body source, the key is the text of
+/// the top-level field of the decoded body:
+///
+/// - `Pass(null)` if the endpoint does not use keys, or if the key is optional and the body has no such field.
+/// - `Fail` with `Required` at `/body/<field>` if the key is required and the body has no such field.
+/// - `Fail` with the issues of `IdempotencyRules.providerKey` if the value is not a correct key.
+///
+/// This function does not throw.
+Checked<String?> idempotencyKeyFrom(RequestParts parts, Idempotency declaration, {required bool acceptBareToken}) {
+  if (!declaration.usesKeys) return const Pass(null);
+  switch (declaration.key) {
+    case HeaderKeySource(:final name):
+      return idempotencyKeyOf(
+        parts.headers[name.toLowerCase()] ?? const [],
+        declaration,
+        acceptBareToken: acceptBareToken,
+      );
+    case final BodyKeySource source:
+      final at = source.at;
+      final value = switch (parts.body?.data) {
+        final Map<String, Object?> map => map[source.field],
+        _ => null,
+      };
+      if (value == null) {
+        return declaration.mode == IdempotencyMode.required
+            ? Fail(Issues.single(const Required(), at: at))
+            : const Pass(null);
+      }
+      return switch (IdempotencyRules.providerKey.parse(value)) {
+        Pass(:final value) => Pass(value),
+        Fail(:final issues) => Fail(issues.rehome(at)),
+      };
+  }
+}
+
 /// Reads the idempotency key of a request from the [values] of the header of [declaration].
 ///
 /// The result is:
@@ -46,7 +83,10 @@ final class IdempotencyPolicy {
 /// Each issue is at `/header/<name>`. This function does not throw.
 Checked<String?> idempotencyKeyOf(List<String> values, Idempotency declaration, {required bool acceptBareToken}) {
   if (!declaration.usesKeys) return const Pass(null);
-  final at = IssuePath.header / declaration.header;
+  final at = switch (declaration.key) {
+    final HeaderKeySource source => source.at,
+    BodyKeySource() => IssuePath.header / declaration.header,
+  };
   final present = [
     for (final value in values)
       if (value.trim().isNotEmpty) value.trim(),
