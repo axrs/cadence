@@ -17,5 +17,6 @@ dependencies:
   shop_contracts: any
 
 dev_dependencies:
+  cadence_cbor: ^0.1.0-dev
   cadence_test: ^0.3.0
   test: ^1.31.1

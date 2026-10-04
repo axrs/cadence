@@ -1,4 +1,5 @@
 import 'package:cadence/cadence.dart';
+import 'package:cadence_cbor/cadence_cbor.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:shop_contracts/shop_contracts.dart';
@@ -9,7 +10,7 @@ import 'support/a_product.dart';
 import 'support/mk_product_store.dart';
 import 'support/shop_app.dart';
 
-// The tests for GetProduct. A later change adds the CBOR case.
+// The tests for GetProduct, and the parity of JSON and CBOR.
 void main() {
   group('GetProduct', () {
     late MkProductStore store;
@@ -109,6 +110,62 @@ void main() {
         MkRequest.get('/products/${aProduct().id.value}').header('if-none-match', '"prd_1.3"'),
       );
       expect(res, allOf(hasStatus(200), hasHeader('etag', ['"prd_1.4"'])));
+    });
+  });
+
+  group('GetProduct in each codec', () {
+    late MkProductStore store;
+    late MkApp<ShopDeps> app;
+
+    setUp(() {
+      store = MkProductStore();
+      app = shopApp(
+        routes: const [GetProductHandler.route],
+        dependencies: ShopDeps.fake(products: store),
+        codecs: CodecRegistry(const [JsonCodec(), CborCodec()], fallback: const JsonCodec()),
+      );
+    });
+
+    tearDown(() => expect(store.mk, allAnswersUsed));
+
+    /// The Data of the response after a parse with the public contract. Thus a text in JSON and a timestamp in
+    /// CBOR give the same Data.
+    Object? productData(MkResponse res) =>
+        res.as(OutgoingProduct.contract).andThen(OutgoingProduct.contract.encode).valueOrNull;
+
+    forEachCodec(['application/json', 'application/cbor'], (accept) {
+      test('200 with the public contract, in $accept', () async {
+        store.mk.next(MkReply.pass(aProduct()));
+        final res = await app.send(MkRequest.get('/products/prd_1').accept(accept));
+        expect(res, allOf(hasStatus(200), hasContract(OutgoingProduct.contract), hasHeader('vary', ['Accept'])));
+        expect(res.contentType?.toString(), accept);
+        expect(res, hasData(allOf(containsPair('id', 'prd_1'), containsPair('name', 'Desk lamp'))));
+      });
+
+      test('a 404 has the same issues, in the problem type of $accept', () async {
+        store.mk.next(MkReply.pass(aProduct(status: ProductStatus.draft)));
+        final res = await app.send(MkRequest.get('/products/prd_1').accept(accept));
+        expect(res, allOf(hasStatus(404), hasIssue(code: 'cadence.not_found')));
+        expect(
+          res.contentType?.toString(),
+          accept == 'application/cbor' ? 'application/problem+cbor' : 'application/problem+json',
+        );
+        expect(res, hasData(containsPair('status', 404)));
+      });
+    });
+
+    test('JSON and CBOR give the same Data', () async {
+      final product = aProduct(
+        images: [const ProductImage(url: 'https://cdn.example/lamp.webp', alt: 'Lamp')],
+      );
+      store.mk
+        ..next(MkReply.pass(product))
+        ..next(MkReply.pass(product));
+      final json = await app.send(MkRequest.get('/products/prd_1?include=images').accept('application/json'));
+      final cbor = await app.send(MkRequest.get('/products/prd_1?include=images').accept('application/cbor'));
+      expect(cbor.bytes.length, lessThan(json.bytes.length));
+      expect(productData(json), isNotNull);
+      expect(Data.equals(productData(json), productData(cbor)), isTrue);
     });
   });
 }
