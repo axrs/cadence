@@ -119,6 +119,34 @@ final class Paged<T> extends Payload {
   String toString() => 'Paged(${item.name}, $page)';
 }
 
+/// A stream of items of the [item] contract. Use it on a `GET` route with `ResponseSpec.stream`.
+///
+/// The engine chooses the form from `Accept`: NDJSON (the default), the sequence of each other `SequenceCodec`,
+/// for example a CBOR sequence, or CSV. The engine checks each item with the [item] contract when it sends it.
+///
+/// If an item is a `Fail`, does not agree with the contract, or the stream gives an error, the engine sends one
+/// problem item, and the stream ends. The engine keeps the work of the request open until the stream ends.
+///
+/// ```dart
+/// Reply.ok(StreamedPayload(OutgoingOrder.contract, orders.stream(filter)));
+/// ```
+final class StreamedPayload<T> extends Payload {
+  /// Makes the payload of the [items], each one with the [item] contract.
+  const StreamedPayload(this.item, this.items);
+
+  /// Makes the payload of the [values]. Each value is correct.
+  StreamedPayload.values(this.item, Stream<T> values) : items = values.map(Pass.new);
+
+  /// The contract of each item.
+  final Contract<T> item;
+
+  /// The items. A `Fail` ends the stream with a problem item.
+  final Stream<Checked<T>> items;
+
+  @override
+  String toString() => 'StreamedPayload(${item.name})';
+}
+
 /// Makes a payload from a value of a contract.
 extension ContractPayload<T> on Contract<T> {
   /// Returns the payload of [value] with this contract.

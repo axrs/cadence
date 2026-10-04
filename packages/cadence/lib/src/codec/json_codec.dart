@@ -20,7 +20,7 @@ import 'codec.dart';
 /// * A `BigInt` becomes a number if it is in ±(2^53 − 1). If it is not, it becomes a text.
 ///
 /// For plain JSON values, the bytes are the same as the bytes of `jsonEncode`.
-final class JsonCodec implements Codec {
+final class JsonCodec implements SequenceCodec {
   /// Makes the codec.
   const JsonCodec();
 
@@ -74,6 +74,17 @@ final class JsonCodec implements Codec {
     }
     return Pass(EncodedBody.bytes(bytes, contentType: mediaType.toString(), fixesMediaType: true));
   }
+
+  /// NDJSON: one JSON value on each line.
+  @override
+  MediaType get sequenceType => const MediaType('application', 'x-ndjson');
+
+  @override
+  Checked<List<int>> encodeItem(Object? data) => encode(data).map((body) => [...body.bytes!, 0x0A]);
+
+  /// Writes the line `{"$problem": {…}}`.
+  @override
+  Checked<List<int>> encodeProblemItem(Object? data) => encodeItem({r'$problem': data});
 
   /// Changes [value] into a value that `jsonEncode` accepts. The [at] is the JSON pointer of [value].
   static Object? _json(Object? value, String at) => switch (value) {

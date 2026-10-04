@@ -13,11 +13,20 @@ import '../http/media_type.dart';
 import '../http/raw_response.dart';
 import 'payload.dart';
 import 'reply.dart';
+import 'stream_body.dart';
 
 /// The result of [ReplyEncoder.encode]: the [response], and the [issues] that the client does not see in full.
 final class EncodedReply {
   /// Makes the result.
-  const EncodedReply(this.response, {this.issues, this.negotiation, this.logged, this.data, this.contract});
+  const EncodedReply(
+    this.response, {
+    this.issues,
+    this.negotiation,
+    this.logged,
+    this.data,
+    this.contract,
+    this.streamed = false,
+  });
 
   /// The response to send.
   final RawResponse response;
@@ -42,6 +51,9 @@ final class EncodedReply {
 
   /// The name of the contract of [data], or `null` if the payload was not `Contracted`.
   final String? contract;
+
+  /// Whether the body is the stream of a `StreamedPayload`. The items are not read yet.
+  final bool streamed;
 }
 
 /// Changes a [Reply] into a [RawResponse]. It does not throw.
@@ -100,11 +112,12 @@ final class ReplyEncoder {
     AcceptHeader accept = AcceptHeader.any,
     String? requestId,
     IssueMessages? messages,
+    void Function(Issues issues)? streamFailed,
   }) {
     final using = messages ?? this.messages;
     try {
       return switch (reply) {
-        Respond() => _respond(reply, accept, requestId, using),
+        Respond() => _respond(reply, accept, requestId, using, streamFailed),
         Reject(:final issues, :final status) => _problem(issues, status, accept, requestId, using),
       };
     } on Object catch (error, stackTrace) {
@@ -115,7 +128,13 @@ final class ReplyEncoder {
     }
   }
 
-  EncodedReply _respond(Respond reply, AcceptHeader accept, String? requestId, IssueMessages messages) {
+  EncodedReply _respond(
+    Respond reply,
+    AcceptHeader accept,
+    String? requestId,
+    IssueMessages messages,
+    void Function(Issues issues)? streamFailed,
+  ) {
     final headers = reply.headers.reset('content-type').reset('content-encoding');
     switch (reply.payload) {
       case EmptyPayload():
@@ -124,6 +143,8 @@ final class ReplyEncoder {
         return EncodedReply(RawResponse(status: reply.status, headers: headers, body: body));
       case Rendered(:final renderers):
         return _render(reply.status, headers, renderers, accept, requestId, messages);
+      case final StreamedPayload<Object?> payload:
+        return _stream(reply.status, headers, payload, accept, requestId, messages, streamFailed);
       case Paged():
         // The engine signs the cursors of a page before it calls the encoder.
         final issue = Issues.single(const Internal(), hint: const Because('the cursors of the page are not signed'));
@@ -176,15 +197,7 @@ final class ReplyEncoder {
       final issues = Issues.single(const Required(), at: IssuePath.root / 'renderers');
       return _problem(issues, 500, accept, requestId, messages);
     }
-    MediaType? best;
-    var bestRank = (0.0, -1);
-    for (final type in renderers.keys) {
-      final rank = accept.qualityOf(type);
-      if (rank.$1 > 0 && (rank.$1 > bestRank.$1 || (rank.$1 == bestRank.$1 && rank.$2 > bestRank.$2))) {
-        bestRank = rank;
-        best = type;
-      }
-    }
+    final best = _choose(renderers.keys, accept);
     if (best == null && strictAccept) {
       final available = [for (final type in renderers.keys) type.essence];
       return _problem(Issues.single(NotAcceptable(accept.text, available)), null, accept, requestId, messages);
@@ -215,6 +228,69 @@ final class ReplyEncoder {
       ),
       Fail(:final issues) => _problem(issues, null, accept, requestId, messages),
     };
+  }
+
+  /// Chooses the media type of [types] for [accept]: the highest quality, then the most specific range, then the
+  /// order of [types]. Gives `null` if `Accept` agrees with no type.
+  static MediaType? _choose(Iterable<MediaType> types, AcceptHeader accept) {
+    MediaType? best;
+    var bestRank = (0.0, -1);
+    for (final type in types) {
+      final rank = accept.qualityOf(type);
+      if (rank.$1 > 0 && (rank.$1 > bestRank.$1 || (rank.$1 == bestRank.$1 && rank.$2 > bestRank.$2))) {
+        bestRank = rank;
+        best = type;
+      }
+    }
+    return best;
+  }
+
+  /// Chooses the form of the stream for [accept], and sends the items of [payload] as a stream body.
+  ///
+  /// The forms are the sequence of each `SequenceCodec`, in the order of the codecs, and then CSV. If `Accept`
+  /// agrees with no form, the first form is used. With [strictAccept], the response is a 406.
+  EncodedReply _stream(
+    int status,
+    Headers headers,
+    StreamedPayload<Object?> payload,
+    AcceptHeader accept,
+    String? requestId,
+    IssueMessages messages,
+    void Function(Issues issues)? streamFailed,
+  ) {
+    final writers = <MediaType, ItemWriter Function()>{
+      for (final codec in codecs.codecs)
+        if (codec case final SequenceCodec sequence when codec.canEncode)
+          sequence.sequenceType: () => SequenceWriter(sequence),
+      CsvWriter.type: CsvWriter.new,
+    };
+    final best = _choose(writers.keys, accept);
+    if (best == null && strictAccept) {
+      final available = [for (final type in writers.keys) type.essence];
+      return _problem(Issues.single(NotAcceptable(accept.text, available)), null, accept, requestId, messages);
+    }
+    final writer = writers[best ?? writers.keys.first]!();
+    final body = streamBody(
+      payload,
+      writer,
+      problem: (issues) => Problem.toData(
+        issues,
+        status: issues.status,
+        requestId: requestId,
+        messages: messages,
+        showInternal: problems == ProblemExposure.internal,
+      ),
+      requestId: requestId,
+      failed: streamFailed,
+    );
+    return EncodedReply(
+      RawResponse(
+        status: status,
+        headers: headers.add('vary', 'Accept'),
+        body: EncodedBody.stream(body, contentType: '${writer.mediaType}', fixesMediaType: true),
+      ),
+      streamed: true,
+    );
   }
 
   /// Whether [issues] tell that the Data of a payload does not parse with its contract.

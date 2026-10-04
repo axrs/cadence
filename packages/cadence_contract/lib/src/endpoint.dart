@@ -23,7 +23,8 @@ final class ResponseSpec {
   /// the name is the name of the endpoint and the status, for example `GetProduct200`.
   const ResponseSpec.of(Contract<Object?> this.contract, {this.headers = const {}, this.name})
     : issues = const {},
-      versions = const [];
+      versions = const [],
+      streams = false;
 
   /// A response with a body that has a different contract in each API version.
   ///
@@ -38,7 +39,8 @@ final class ResponseSpec {
   /// ```
   const ResponseSpec.byVersion(this.versions, {this.headers = const {}, this.name})
     : contract = null,
-      issues = const {};
+      issues = const {},
+      streams = false;
 
   /// A page of the [item] contract, with the `link` header: the body is `OutgoingPage.of(item)`.
   ///
@@ -46,11 +48,23 @@ final class ResponseSpec {
   factory ResponseSpec.page(Contract<Object?> item, {String? name}) =>
       ResponseSpec.of(OutgoingPage.of(item), headers: const {'link'}, name: name);
 
+  /// A stream of items of the [item] contract, for example NDJSON, a CBOR sequence or CSV.
+  ///
+  /// The handler gives a `StreamedPayload`. The engine checks each item with the [item] contract when it sends the
+  /// item. `App.build` fails if the endpoint is not a `GET`, or if its work is not read-only.
+  const ResponseSpec.stream(Contract<Object?> item, {this.name})
+    : contract = item,
+      headers = const {},
+      issues = const {},
+      versions = const [],
+      streams = true;
+
   /// A response with no body, for example `204` or `304`.
   const ResponseSpec.empty({this.headers = const {}, this.name})
     : contract = null,
       issues = const {},
-      versions = const [];
+      versions = const [],
+      streams = false;
 
   /// A problem for [issues] that the handler returns with this status, and not with the status of their kinds.
   ///
@@ -59,7 +73,8 @@ final class ResponseSpec {
     : contract = null,
       headers = const {},
       name = null,
-      versions = const [];
+      versions = const [],
+      streams = false;
 
   /// The contract of the body, or `null` for a response with no body, a problem, or a response by version.
   final Contract<Object?>? contract;
@@ -97,8 +112,12 @@ final class ResponseSpec {
   /// Whether the response is a problem.
   bool get isProblem => issues.isNotEmpty;
 
+  /// Whether the body is a stream of items. Then [contract] is the contract of each item.
+  final bool streams;
+
   @override
   String toString() => switch ((contract, isProblem)) {
+    (final contract?, _) when streams => 'ResponseSpec.stream(${contract.name})',
     (final contract?, _) => 'ResponseSpec.of(${contract.name})',
     _ when isByVersion =>
       'ResponseSpec.byVersion(${versions.map((entry) => '${entry.$1}: ${entry.$2.name}').join(', ')})',

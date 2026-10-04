@@ -162,4 +162,14 @@ void main() {
     final kind = (checked as Fail).issues.single.kind as Unexpected;
     expect('${kind.error}', allOf(contains('"/a/0"'), contains('Object')));
   });
+
+  test('a CBOR sequence has the items with no separator, and a problem is the map \$problem', () {
+    String hexOf(List<int> bytes) => bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    expect('${codec.sequenceType}', 'application/cbor-seq');
+    expect(hexOf(codec.encodeItem(1).valueOrNull!) + hexOf(codec.encodeItem('a').valueOrNull!), '016161');
+    final problem = codec.encodeProblemItem({'status': 404}).valueOrNull!;
+    expect(codec.decode(Uint8List.fromList(problem)).valueOrNull, {
+      r'$problem': {'status': 404},
+    });
+  });
 }

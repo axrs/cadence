@@ -131,6 +131,7 @@ Map<String, Object?> _response(ResponseSpec spec, ApiVersion version) => {
   if (spec.contractFor(version) case final contract?) 'body': contract.describe().toData(),
   if (spec.isProblem) 'problem': [for (final info in spec.issues) info.code]..sort(),
   if (spec.headers.isNotEmpty) 'headers': [...spec.headers]..sort(),
+  if (spec.streams) 'stream': true,
 };
 
 /// Changes the Data values that JSON does not have into texts, as `JsonCodec` does.

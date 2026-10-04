@@ -49,6 +49,24 @@ abstract interface class Codec {
   Checked<EncodedBody> encode(Object? data);
 }
 
+/// A codec that can also write a stream of items, for example NDJSON for JSON or a CBOR sequence for CBOR.
+///
+/// The engine uses it for a `StreamedPayload`. It writes each item alone, with no state between the items.
+abstract interface class SequenceCodec implements Codec {
+  /// The media type of the stream, for example `application/x-ndjson`.
+  MediaType get sequenceType;
+
+  /// Changes the Data of one item into its bytes in the stream, with its separator.
+  ///
+  /// If this codec cannot write the [data], returns a `Fail` with an internal issue (500).
+  Checked<List<int>> encodeItem(Object? data);
+
+  /// Changes the Data of the problem that ends a stream into its bytes in the stream.
+  ///
+  /// If this codec cannot write the [data], returns a `Fail` with an internal issue (500).
+  Checked<List<int>> encodeProblemItem(Object? data);
+}
+
 /// A codec that writes a problem in a different form from a body, for example XML with the root `<problem>`.
 ///
 /// The engine calls [encodeProblem] for a problem response if the codec of the response implements this interface.

@@ -1,0 +1,172 @@
+import 'dart:convert';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
+import 'package:test/test.dart';
+
+final class Row {
+  const Row(this.id, this.note, {this.amount = 1});
+
+  final String id;
+  final String note;
+  final int amount;
+
+  static const contract = Contract<Row>(name: 'OutgoingRow', schema: ObjectRule(_read), toData: _toData);
+
+  static Checked<Row> _read(ObjectReader r) {
+    final id = r.required('id', const TextRule());
+    final note = r.required('note', const TextRule());
+    final amount = r.required('amount', const Integer(min: 0));
+    return r.build(() => Row(id(), note(), amount: amount()));
+  }
+
+  static Object? _toData(Row row) => {'id': row.id, 'note': row.note, 'amount': row.amount};
+}
+
+final codecs = CodecRegistry([const JsonCodec()], fallback: const JsonCodec());
+final encoder = ReplyEncoder(codecs);
+final strictEncoder = ReplyEncoder(codecs, strictAccept: true);
+
+Future<(String, String)> encode(Stream<Checked<Row>> items, {String accept = '*/*', bool strict = false}) async {
+  final encoded = (strict ? strictEncoder : encoder).encode(
+    Reply.ok(StreamedPayload(Row.contract, items)),
+    accept: AcceptHeader.parse(accept),
+    requestId: 'req_1',
+  );
+  final body = encoded.response.body;
+  final bytes = body.bytes ?? [for (final chunk in await body.stream!.toList()) ...chunk];
+  return (body.contentType ?? '', utf8.decode(bytes));
+}
+
+Stream<Checked<Row>> rows(List<Checked<Row>> items) => Stream.fromIterable(items);
+
+void main() {
+  group('the encoder', () {
+    test('NDJSON is the default: one JSON value on each line', () async {
+      final (type, text) = await encode(rows([const Pass(Row('r1', 'a')), const Pass(Row('r2', 'b'))]));
+      expect(type, 'application/x-ndjson');
+      expect(text, '{"id":"r1","note":"a","amount":1}\n{"id":"r2","note":"b","amount":1}\n');
+    });
+
+    test('CSV has a header row, quotes a cell with a comma or a quote, and ends each row with CR LF', () async {
+      final (type, text) = await encode(
+        rows([const Pass(Row('r1', 'a, "b"')), const Pass(Row('r2', 'c', amount: 2))]),
+        accept: 'text/csv',
+      );
+      expect(type, 'text/csv');
+      expect(text, 'id,note,amount\r\nr1,"a, ""b""",1\r\nr2,c,2\r\n');
+    });
+
+    test('a Fail item ends the stream with one problem item', () async {
+      final (_, ndjson) = await encode(
+        rows([
+          const Pass(Row('r1', 'a')),
+          Fail(Issues.single(const NotFound('row', 'r2'))),
+          const Pass(Row('r3', 'c')),
+        ]),
+      );
+      final lines = const LineSplitter().convert(ndjson);
+      expect(lines, hasLength(2));
+      final problem = (jsonDecode(lines.last) as Map<String, Object?>)[r'$problem']! as Map<String, Object?>;
+      expect(problem['status'], 404);
+      expect(problem['requestId'], 'req_1');
+      final (_, csv) = await encode(rows([Fail(Issues.single(const NotFound('row', 'r1')))]), accept: 'text/csv');
+      expect(csv, '#error,cadence.not_found,req_1\r\n');
+    });
+
+    test('an item that breaks its contract, or an error of the stream, is a problem with no internal detail', () async {
+      final (_, broken) = await encode(rows([const Pass(Row('r1', 'a', amount: -1))]));
+      expect(broken, contains('"status":500'));
+      expect(broken, isNot(contains('amount')));
+      final (_, thrown) = await encode(Stream.error(StateError('the cursor closed')));
+      expect(thrown, contains('"status":500'));
+      expect(thrown, isNot(contains('cursor')));
+    });
+
+    test('with strictAccept, an Accept that agrees with no form is a 406', () async {
+      final encoded = strictEncoder.encode(
+        Reply.ok(StreamedPayload.values(Row.contract, const Stream<Row>.empty())),
+        accept: AcceptHeader.parse('image/png'),
+      );
+      expect(encoded.response.status, 406);
+    });
+  });
+
+  group('the engine', () {
+    Endpoint<String> stream({HttpMethod method = HttpMethod.get}) => Endpoint<String>(
+      name: 'StreamRows',
+      method: method,
+      path: '/rows',
+      incoming: const RequestContract<String>(name: 'IncomingNothing', read: _nothing),
+      authentication: Authentication.none,
+      idempotency: const Idempotency.notApplicable(reason: 'a read'),
+      responses: const {200: ResponseSpec.stream(Row.contract)},
+    );
+
+    test('keeps the work open while the client reads the stream, and commits it at the end', () async {
+      final unit = FakeUnitOfWork<String>();
+      Stream<Checked<Row>> items() async* {
+        for (final id in ['r1', 'r2']) {
+          unit.log.add('read $id in ${unit.works.single.state.name}');
+          yield Pass(Row(id, 'x'));
+        }
+      }
+
+      final app = MkApp<String>(
+        routes: [Route.of(stream(), (_) => _Handler(items))],
+        dependencies: 'deps',
+        work: unit,
+      );
+      final res = await app.send(MkRequest.get('/rows'));
+      expect(res, hasStatus(200));
+      expect(const LineSplitter().convert(utf8.decode(res.bytes)), hasLength(2));
+      expect(unit.log.first, startsWith('begin'));
+      expect(unit.log.sublist(1, 3), ['read r1 in open', 'read r2 in open']);
+      expect(unit.log.last, startsWith('commit'));
+      expect(unit.verify(), isPass());
+    });
+
+    test('App.build fails for a stream on a route that is not a GET, or with work that writes', () {
+      final built = App.build<String, String>(
+        routes: [
+          Route.of(stream(method: HttpMethod.post), (_) => const _Handler(Stream.empty)),
+          Route.of(
+            const Endpoint<String>(
+              name: 'StreamWrites',
+              method: HttpMethod.get,
+              path: '/writes',
+              incoming: RequestContract<String>(name: 'IncomingNothing', read: _nothing),
+              authentication: Authentication.none,
+              responses: {200: ResponseSpec.stream(Row.contract)},
+            ),
+            (_) => const _Handler(Stream.empty),
+            work: const WorkOptions(readOnly: false),
+            writesBecause: 'a test',
+          ),
+        ],
+        root: 'root',
+        work: FakeUnitOfWork<String>(),
+        observability: Observability(logs: LogPolicy.json(write: (_) {})),
+      );
+      expect(
+        built.issuesOrNull!.map((issue) => issue.kind),
+        containsAll([
+          const Inconsistent(['method', 'responses'], 'stream_needs_get'),
+          const Inconsistent(['work.readOnly', 'responses'], 'stream_needs_read_only'),
+        ]),
+      );
+    });
+  });
+}
+
+Checked<String> _nothing(RequestReader r) => r.build(() => '');
+
+final class _Handler extends ActionHandler<String> {
+  const _Handler(this.items);
+
+  final Stream<Checked<Row>> Function() items;
+
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async => Reply.ok(StreamedPayload(Row.contract, items()));
+}

@@ -23,7 +23,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 ///
 /// A problem has the shape of RFC 9457, with the same members as `application/problem+json`. Thus a client
 /// can compare a problem in CBOR with a problem in JSON.
-final class CborCodec implements Codec {
+final class CborCodec implements SequenceCodec {
   /// Makes the codec. A problem response has the media type [problemType].
   ///
   /// The default is [problemCbor]. Give `application/cbor` if a client must see one media type for each body. The
@@ -92,6 +92,17 @@ final class CborCodec implements Codec {
     }
     return Pass(EncodedBody.bytes(writer.bytes.takeBytes(), contentType: '$mediaType', fixesMediaType: true));
   }
+
+  /// A CBOR sequence (RFC 8742): the items one after the other, with no separator.
+  @override
+  MediaType get sequenceType => const MediaType('application', 'cbor-seq');
+
+  @override
+  Checked<List<int>> encodeItem(Object? data) => encode(data).map((body) => body.bytes!);
+
+  /// Writes the map `{"$problem": {…}}`, the same as the last line of NDJSON.
+  @override
+  Checked<List<int>> encodeProblemItem(Object? data) => encodeItem({r'$problem': data});
 }
 
 final _maxUint64 = (BigInt.one << 64) - BigInt.one;

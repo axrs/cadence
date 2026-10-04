@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add StreamedPayload for NDJSON, CBOR sequences and CSV
 - feature: deduplicate on provider event ids
 - feature: add WebhookAuthenticator with freshness checks
 - feature: render problems as XML

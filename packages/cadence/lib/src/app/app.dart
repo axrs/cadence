@@ -319,6 +319,7 @@ final class App<R, D> {
         }
       }
       _checkMethod(route, methods, workDefaults, startup, hasWork: hasWork);
+      _checkStream(route, workDefaults, startup);
       checkPaging(route.endpoint, paging, startup);
       _checkDeclaration(
         route.endpoint,
@@ -463,6 +464,28 @@ final class App<R, D> {
       'a ${method.value} route is safe, so MethodPolicy.strict keeps its work read-only, but $from sets '
       'readOnly: false. Remove it, or give Route.of(writesBecause:) a reason',
     );
+  }
+
+  /// Adds an issue to [startup] for each rule of a stream response that [route] breaks.
+  ///
+  /// A stream is a read: the route must be a `GET`, and its work must be read-only.
+  static void _checkStream(Route<Object?, Object?> route, WorkOptions defaults, StartupIssues startup) {
+    final endpoint = route.endpoint;
+    if (!endpoint.responses.values.any((spec) => spec.streams)) return;
+    if (endpoint.method != HttpMethod.get) {
+      startup.route(
+        endpoint.name,
+        const Inconsistent(['method', 'responses'], 'stream_needs_get'),
+        'a stream response is a read, so the route must be a GET, not a ${endpoint.method.value}',
+      );
+    }
+    if ((route.work ?? const WorkOptions()).over(defaults).readOnly == false) {
+      startup.route(
+        endpoint.name,
+        const Inconsistent(['work.readOnly', 'responses'], 'stream_needs_read_only'),
+        'a stream response keeps its work open while the client reads it, so the work must be read-only',
+      );
+    }
   }
 
   /// The scope of the work of [route]: the scope of the route, of the [defaults], or [WorkScope.request].
@@ -1277,7 +1300,37 @@ final class App<R, D> {
       discarded = _settled(records, committed: false);
       // After the deadline, the handler can still run. The work rolls back, so a later store call is refused.
       handled = processed ?? _timedOut(request, trace, accept, deadline);
-      if (processed != null && _commits(route, handled, context, trace)) {
+      // A `HEAD` response has no body, so the client does not read the stream. Then the work settles now.
+      final streams = processed != null && processed.streamed && request.method != HttpMethod.head && records.isEmpty;
+      if (processed != null && processed.streamed && records.isNotEmpty) {
+        final issues = Issues.single(Unexpected(StateError('A stream cannot record effects.')));
+        trace.visit(Node.settle, Answer.fail, issues: issues);
+        return (
+          _reject(request, trace, Node.settle, issues, accept: accept, status: 500).withEffects(discarded),
+          false,
+        );
+      }
+      if (streams) {
+        // The items read the stores while the client reads the body. Thus the work stays open until the stream
+        // ends, and then it settles.
+        committed = true;
+        trace
+          ..note('work.held', 'stream')
+          ..visit(Node.settle, Answer.yes);
+        final response = handled.response;
+        handled = Handled(
+          RawResponse(
+            status: response.status,
+            headers: response.headers,
+            body: EncodedBody.stream(
+              _heldFor(response.body.stream!, begun, request),
+              contentType: response.body.contentType,
+              fixesMediaType: response.body.fixesMediaType,
+            ),
+          ),
+          handled.trace,
+        );
+      } else if (processed != null && _commits(route, handled, context, trace)) {
         if (_unregistered(records) case final issues?) {
           // A failure in the settle step keeps nothing. The response becomes a 500.
           trace.visit(Node.settle, Answer.fail, issues: issues);
@@ -1369,6 +1422,27 @@ final class App<R, D> {
       ),
       !committed && _isConcurrentUpdate(_issuesOf(result)),
     );
+  }
+
+  /// Gives the bytes of [body], and settles the [work] when the stream ends.
+  ///
+  /// If the stream ends normally, the work commits. If the client stops the stream, or the stream gives an error,
+  /// the work rolls back. A failure of the settle step goes to the log, because the response is sent already.
+  Stream<List<int>> _heldFor(Stream<List<int>> body, Work<D> work, RawRequest request) async* {
+    var complete = false;
+    try {
+      yield* body;
+      complete = true;
+    } finally {
+      final settled = complete ? await work.commit() : await work.rollback();
+      if (settled case Fail(:final issues)) {
+        _logger.log(LogLevel.error, 'The work of a stream did not settle.', {
+          'requestId': request.meta.requestId,
+          'workId': work.id,
+          'issues': [for (final issue in issues) issue.code],
+        });
+      }
+    }
   }
 
   /// Releases the key of [claim] after a rollback or a failed commit. Then the client can send the same key again.
@@ -1833,6 +1907,7 @@ final class App<R, D> {
       accept: accept,
       requestId: request.meta.requestId,
       messages: _languageOf(request).$2,
+      streamFailed: (issues) => _logStreamFailed(issues, request, endpoint),
     );
 
     var response = encoded.response;
@@ -1855,6 +1930,7 @@ final class App<R, D> {
     return Handled(
       response,
       trace.finish(status: response.status, terminalNode: encoded.issues == null ? terminal : Node.toContent),
+      streamed: encoded.streamed,
     );
   }
 
@@ -2143,6 +2219,17 @@ final class App<R, D> {
   /// an error. The trace gets the note `contract.logged` with the name of the contract.
   ///
   /// The log has the codes and the pointers of the causes, but not the values.
+  /// Writes the [issues] of a stream that ended with a problem item to the log, as an error.
+  ///
+  /// The status of the response is sent already, so the log is the only record of the failure.
+  void _logStreamFailed(Issues issues, RawRequest request, Endpoint<Object?> endpoint) {
+    _logger.log(LogLevel.error, 'The stream ended with a problem item.', {
+      'requestId': request.meta.requestId,
+      'endpoint': endpoint.name,
+      'issues': [for (final issue in issues) '$issue'],
+    });
+  }
+
   void _logSent(Issues logged, RawRequest request, Endpoint<Object?> endpoint, TraceRecorder trace) {
     final violation = logged.first;
     final contract = (violation.kind as ContractViolation).contract;
@@ -2482,7 +2569,7 @@ final class App<R, D> {
 /// The response to a request, and the trace of the request.
 final class Handled {
   /// Makes the result of [App.handle].
-  const Handled(this.response, this.trace, {this.afterResponse, this.effects = const []});
+  const Handled(this.response, this.trace, {this.afterResponse, this.effects = const [], this.streamed = false});
 
   /// The response.
   final RawResponse response;
@@ -2500,6 +2587,11 @@ final class Handled {
   ///
   /// The work in [afterResponse] changes the state of an eager effect and of an `afterCommit` effect.
   final List<SettledEffect> effects;
+
+  /// Whether the body is the stream of a `StreamedPayload`, which the engine did not read yet.
+  ///
+  /// The engine keeps the work of the request open until the stream ends.
+  final bool streamed;
 
   /// This result with the header [name] added to the response.
   Handled withHeader(String name, String value) => Handled(
