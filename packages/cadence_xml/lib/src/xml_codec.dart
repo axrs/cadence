@@ -1,0 +1,204 @@
+/// The XML codec.
+library;
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:xml/xml.dart';
+
+/// The codec for `application/xml`.
+///
+/// Each body has the shape of RFC 9457 appendix B, in the root element `<data>`:
+///
+/// * A map gives one child element for each key, with the key as its name.
+/// * A list gives one `<i>` element for each item.
+/// * A `null` gives an element with `xsi:nil="true"`.
+/// * An empty text, an empty list and an empty map give an element with no content.
+/// * A `DataTimestamp` gives an RFC 3339 text, a `DataBytes` a base64url text, and a `DataDecimal` its text, as in
+///   JSON. A number and a `bool` give their text.
+///
+/// A key must be an XML name. It must not start with `xml`, and it must not be `i`. Else [encode] fails.
+///
+/// XML has no types. Thus [decode] gives texts, lists, maps and `null` only, and [textOnly] is `true`. The engine
+/// parses the Data with `Coercion.fromText`, so `"12"` can become a number, and an empty text an empty list.
+final class XmlCodec implements Codec {
+  /// Makes the codec.
+  const XmlCodec();
+
+  /// The maximum depth of elements that [decode] reads.
+  static const maxDepth = 512;
+
+  /// The namespace of the attribute `xsi:nil`.
+  static const xsiNamespace = 'http://www.w3.org/2001/XMLSchema-instance';
+
+  static const _xml = MediaType('application', 'xml');
+
+  @override
+  MediaType get mediaType => _xml;
+
+  @override
+  Set<MediaType> get accepts => _accepts;
+
+  static final _accepts = Set<MediaType>.unmodifiable({
+    _xml,
+    const MediaType('text', 'xml'),
+    const MediaType('application', '*+xml'),
+  });
+
+  /// `application/problem+xml` (RFC 9457).
+  @override
+  MediaType get problemType => const MediaType('application', 'problem+xml');
+
+  @override
+  bool get canDecode => true;
+
+  @override
+  bool get canEncode => true;
+
+  /// Always `true`. Each value in an XML body is a text.
+  @override
+  bool get textOnly => true;
+
+  @override
+  Checked<Object?> decode(Uint8List bytes, {String? charset, Map<String, String> parameters = const {}}) {
+    if (charset != null && !const {'utf-8', 'utf8'}.contains(charset.toLowerCase())) {
+      return Fail(Issues.single(const Malformed('xml')));
+    }
+    try {
+      final document = XmlDocument.parse(utf8.decode(bytes));
+      // A DTD can declare entities. Refuse it, so that no entity expands.
+      if (document.doctypeElement != null) throw const _Malformed();
+      return Pass(_value(document.rootElement, 0));
+    } on XmlParserException catch (error) {
+      return Fail(Issues.single(Malformed('xml', error.position)));
+    } on Object {
+      // Bytes that are not UTF-8, mixed content, or a structure that is too deep.
+      return Fail(Issues.single(const Malformed('xml')));
+    }
+  }
+
+  /// Gives the Data of [element], at the [depth].
+  static Object? _value(XmlElement element, int depth) {
+    if (depth > maxDepth) throw const _Malformed();
+    if (element.getAttribute('nil', namespace: xsiNamespace) == 'true') return null;
+    final children = element.childElements.toList();
+    if (children.isEmpty) return element.innerText;
+    // Mixed content: a text next to elements.
+    for (final node in element.children) {
+      if (node is XmlText && node.value.trim().isNotEmpty || node is XmlCDATA) throw const _Malformed();
+    }
+    if (children.every((child) => child.localName == 'i')) {
+      return [for (final child in children) _value(child, depth + 1)];
+    }
+    final map = <String, Object?>{};
+    for (final child in children) {
+      if (map.containsKey(child.localName)) throw const _Malformed();
+      map[child.localName] = _value(child, depth + 1);
+    }
+    return map;
+  }
+
+  @override
+  Checked<EncodedBody> encode(Object? data) => _encode(data, 'data');
+
+  /// Writes [data] in the root element [root], with the attributes [attributes] on the root.
+  Checked<EncodedBody> _encode(Object? data, String root, {Map<String, String> attributes = const {}}) {
+    final writer = _Writer();
+    try {
+      writer.element(root, data, '');
+    } on _NotXml catch (error) {
+      return Fail(Issues.single(Unexpected(ArgumentError(error.message))));
+    } on Object catch (error, stackTrace) {
+      return Fail(Issues.single(Unexpected(error, stackTrace)));
+    }
+    final rootAttributes = {
+      ...attributes,
+      if (writer.hasNil) 'xmlns:xsi': xsiNamespace,
+    };
+    final text = writer.text.toString();
+    final open = '<$root';
+    final head = [
+      open,
+      for (final MapEntry(:key, :value) in rootAttributes.entries) ' $key="${_escape(value, attribute: true)}"',
+    ].join();
+    final body = '<?xml version="1.0" encoding="UTF-8"?>$head${text.substring(open.length)}';
+    return Pass(EncodedBody.bytes(utf8.encode(body), contentType: '$mediaType', fixesMediaType: true));
+  }
+}
+
+final _name = RegExp(r'^[A-Za-z_][A-Za-z0-9._-]*$');
+
+// The characters that XML 1.0 does not allow: the control characters except tab, line feed and carriage return,
+// a surrogate that has no pair, and U+FFFE and U+FFFF.
+final _notXml = RegExp(
+  '[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]',
+);
+
+String _escape(String text, {bool attribute = false}) {
+  final escaped = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  return attribute ? escaped.replaceAll('"', '&quot;') : escaped.replaceAll('\r', '&#13;');
+}
+
+/// Writes Data as XML elements.
+final class _Writer {
+  final text = StringBuffer();
+  var hasNil = false;
+
+  /// Writes [value] in an element with the [name]. The [at] is the JSON pointer of [value], for an error.
+  void element(String name, Object? value, String at) {
+    switch (value) {
+      case null:
+        hasNil = true;
+        text.write('<$name xsi:nil="true"/>');
+      case List<Object?>() when value.isEmpty:
+        text.write('<$name/>');
+      case Map<String, Object?>() when value.isEmpty:
+        text.write('<$name/>');
+      case List<Object?>():
+        text.write('<$name>');
+        for (var i = 0; i < value.length; i++) {
+          element('i', value[i], '$at/$i');
+        }
+        text.write('</$name>');
+      case Map<String, Object?>():
+        text.write('<$name>');
+        for (final MapEntry(:key, :value) in value.entries) {
+          final pointer = '$at/${key.replaceAll('~', '~0').replaceAll('/', '~1')}';
+          if (!_name.hasMatch(key) || key.toLowerCase().startsWith('xml') || key == 'i') {
+            throw _NotXml('The key at "$pointer" is not an XML name, or it is reserved. XML cannot write it.');
+          }
+          element(key, value, pointer);
+        }
+        text.write('</$name>');
+      default:
+        final scalar = _scalar(value, at);
+        if (_notXml.hasMatch(scalar)) throw _NotXml('The text at "$at" has a character that XML 1.0 does not allow.');
+        text.write(scalar.isEmpty ? '<$name/>' : '<$name>${_escape(scalar)}</$name>');
+    }
+  }
+
+  static String _scalar(Object? value, String at) => switch (value) {
+    String() => value,
+    bool() || int() || BigInt() => '$value',
+    double(isFinite: true) => '$value',
+    double() => throw _NotXml('The number at "$at" is not finite. XML cannot write it.'),
+    DataTimestamp(:final value) => value.toIso8601String(),
+    DataBytes(:final bytes) => base64Url.encode(bytes),
+    DataDecimal(:final text) => text,
+    _ => throw _NotXml('The value at "$at" is a ${value.runtimeType}. XML cannot write it.'),
+  };
+}
+
+/// Bytes that are not a correct XML body.
+final class _Malformed implements Exception {
+  const _Malformed();
+}
+
+/// A value that XML cannot write. The message gives the location, but not the value.
+final class _NotXml implements Exception {
+  const _NotXml(this.message);
+
+  final String message;
+}

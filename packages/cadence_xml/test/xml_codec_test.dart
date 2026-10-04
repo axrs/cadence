@@ -1,0 +1,142 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_xml/cadence_xml.dart';
+import 'package:test/test.dart';
+
+const codec = XmlCodec();
+
+const _head = '<?xml version="1.0" encoding="UTF-8"?>';
+
+String encoded(Object? data) => utf8.decode(codec.encode(data).valueOrNull!.bytes!);
+
+Checked<Object?> decoded(String text) => codec.decode(Uint8List.fromList(utf8.encode(text)));
+
+const fromText = ParseContext(coercion: Coercion.fromText);
+
+void main() {
+  test('the media types are application/xml and application/problem+xml, and the Data is text only', () {
+    expect('${codec.mediaType}', 'application/xml');
+    expect('${codec.problemType}', 'application/problem+xml');
+    expect(codec.accepts.map((type) => '$type'), containsAll(['application/xml', 'text/xml', 'application/*+xml']));
+    expect((codec.canDecode, codec.canEncode, codec.textOnly), (true, true, true));
+  });
+
+  group('encode', () {
+    test('a map gives elements, a list gives <i> elements, in the root <data>', () {
+      expect(
+        encoded({
+          'id': 'prd_1',
+          'tags': ['a', 'b'],
+          'price': {'amount': '19.95', 'currency': 'AUD'},
+        }),
+        '$_head<data><id>prd_1</id><tags><i>a</i><i>b</i></tags>'
+        '<price><amount>19.95</amount><currency>AUD</currency></price></data>',
+      );
+    });
+
+    test('the values are texts, as in JSON', () {
+      expect(
+        encoded({
+          'count': 3,
+          'big': BigInt.parse('123456789012345678901234567890'),
+          'ratio': 0.5,
+          'on': true,
+          'at': DataTimestamp(DateTime.utc(2026, 12, 6, 1, 2, 3)),
+          'image': DataBytes([0, 255]),
+          'price': DataDecimal(BigInt.from(1990), 2),
+        }),
+        '$_head<data><count>3</count><big>123456789012345678901234567890</big><ratio>0.5</ratio><on>true</on>'
+        '<at>2026-12-06T01:02:03.000Z</at><image>AP8=</image><price>19.90</price></data>',
+      );
+    });
+
+    test('null has xsi:nil, and an empty text, list or map is an empty element', () {
+      expect(
+        encoded({'a': null, 'b': '', 'c': <Object?>[], 'd': <String, Object?>{}}),
+        '$_head<data xmlns:xsi="${XmlCodec.xsiNamespace}"><a xsi:nil="true"/><b/><c/><d/></data>',
+      );
+      expect(encoded(null), '$_head<data xmlns:xsi="${XmlCodec.xsiNamespace}" xsi:nil="true"/>');
+    });
+
+    test('the markup characters are escaped', () {
+      expect(encoded({'q': 'a < b & "c" >\r'}), '$_head<data><q>a &lt; b &amp; "c" &gt;&#13;</q></data>');
+    });
+
+    for (final (name, data, message) in [
+      ('a key that is not an XML name', {'1st': 1}, '"/1st"'),
+      ('a key that starts with xml', {'xmlKey': 1}, '"/xmlKey"'),
+      ('the key i', {'i': 1}, '"/i"'),
+      ('a character that XML 1.0 does not allow', {'a': 'x\u0000'}, '"/a"'),
+      ('a number that is not finite', [double.nan], '"/0"'),
+      ('a value that is not Data', {'a': Object()}, '"/a"'),
+    ]) {
+      test('$name fails with an internal issue at its pointer', () {
+        final kind = (codec.encode(data) as Fail).issues.single.kind as Unexpected;
+        expect('${kind.error}', contains(message));
+      });
+    }
+  });
+
+  group('decode', () {
+    test('gives texts, lists, maps and null', () {
+      final data = decoded(
+        '<?xml version="1.0"?><data xmlns:xsi="${XmlCodec.xsiNamespace}">\n'
+        '  <id>prd_1</id>\n  <tags><i>a</i><i><![CDATA[<b>]]></i></tags>\n'
+        '  <price><amount>19.95</amount></price>\n  <note xsi:nil="true"/>\n  <empty/>\n</data>',
+      ).valueOrNull;
+      expect(data, {
+        'id': 'prd_1',
+        'tags': ['a', '<b>'],
+        'price': {'amount': '19.95'},
+        'note': null,
+        'empty': '',
+      });
+    });
+
+    test('each Data value comes back after encode, decode and a parse with Coercion.fromText', () {
+      final value = {
+        'count': 3,
+        'ratio': 0.25,
+        'on': false,
+        'note': null,
+        'tags': <Object?>[],
+        'name': 'Mug & co <1>',
+      };
+      const rule = ObjectRule(_read);
+      final back = rule.parse(decoded(encoded(value)).valueOrNull, context: fromText);
+      expect(back.valueOrNull, value);
+    });
+
+    for (final (name, text) in [
+      ('a body that is not XML', '<data><a></data>'),
+      ('two root elements', '<data/><data/>'),
+      ('a DTD', '<!DOCTYPE data [<!ENTITY x "y">]><data>&x;</data>'),
+      ('mixed content', '<data>text<a>1</a></data>'),
+      ('a key two times', '<data><a>1</a><a>2</a></data>'),
+      ('elements deeper than maxDepth', '${'<a>' * (XmlCodec.maxDepth + 2)}${'</a>' * (XmlCodec.maxDepth + 2)}'),
+    ]) {
+      test('$name gives Malformed (400)', () {
+        final kind = (decoded(text) as Fail).issues.single.kind as Malformed;
+        expect(kind.format, 'xml');
+      });
+    }
+
+    test('a charset that is not UTF-8 gives Malformed', () {
+      expect(codec.decode(Uint8List.fromList(utf8.encode('<data/>')), charset: 'latin1'), isA<Fail<Object?>>());
+    });
+  });
+}
+
+Checked<Map<String, Object?>> _read(ObjectReader f) {
+  final count = f.required('count', const Integer());
+  final ratio = f.required('ratio', const Number());
+  final on = f.required('on', const Flag());
+  final note = f.nullable('note', const TextRule());
+  final tags = f.required('tags', const Many(TextRule()));
+  final name = f.required('name', const TextRule());
+  return f.build(
+    () => {'count': count(), 'ratio': ratio(), 'on': on(), 'note': note(), 'tags': tags(), 'name': name()},
+  );
+}

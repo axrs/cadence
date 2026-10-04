@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: add XmlCodec
+
 ## 0.3.0
 
 - feature: add FileUpload rules with content sniffing

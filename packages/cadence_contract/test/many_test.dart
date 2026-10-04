@@ -134,6 +134,7 @@ void main() {
       test('without csv, one text under fromText is a list with one item', () {
         const texts = Many(TextRule());
         expect(texts.parse('1,2', context: fromText).valueOrNull, ['1,2']);
+        expect(texts.parse('', context: fromText).valueOrNull, isEmpty);
       });
 
       test('with csv, each text of a repeated parameter is split', () {

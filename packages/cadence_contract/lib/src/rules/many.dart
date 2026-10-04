@@ -28,7 +28,7 @@ final class Many<T> extends Schema<List<T>> {
   /// * If [unique] is `true`, two items must not have the same parsed value.
   /// * If [uniqueBy] has a value, two items must not have the same value in the field [uniqueBy].
   /// * Under `Coercion.fromText`, one text is a list with one item. A query parameter that occurs one time is one
-  ///   text.
+  ///   text. An empty text is an empty list, for example an empty element of an XML body.
   /// * If [csv] is `true`, a text from the path, the query, a header or a cookie is a list with a comma between the
   ///   items. If the parameter occurs more than one time, the rule splits each text.
   const Many(
@@ -62,7 +62,7 @@ final class Many<T> extends Schema<List<T>> {
   /// Whether a text under `Coercion.fromText` is a list with a comma between the items.
   ///
   /// An empty text is an empty list. Under the other coercions, a text is a `TypeMismatch`. Without [csv], a text
-  /// under `Coercion.fromText` is a list with one item.
+  /// under `Coercion.fromText` is a list with one item, and an empty text is an empty list.
   final bool csv;
 
   /// A description for people, or `null`.
@@ -79,7 +79,7 @@ final class Many<T> extends Schema<List<T>> {
       case final List<Object?> list:
         elements = list;
       case final String text when context.coercion == Coercion.fromText:
-        elements = csv ? _split(text) : [text];
+        elements = csv || text.isEmpty ? _split(text) : [text];
       default:
         return mismatch(DataType.array, data);
     }
