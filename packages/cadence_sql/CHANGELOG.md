@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add SqlFilter
 - feature: add Keyset paging
 - feature: add Postgres job store
 - feature: add idempotency retention cleanup
