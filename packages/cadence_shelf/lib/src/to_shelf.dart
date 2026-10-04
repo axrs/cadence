@@ -41,6 +41,9 @@ shelf.Handler toShelf(
 /// - The `Content-Type` and the `Content-Encoding` of the body. If the headers also have a `Content-Type`, the
 ///   body decides the value with `EncodedBody.contentTypeFor`.
 /// - The bytes of the body, or its stream. If the length of a stream is known, the result has a `Content-Length`.
+///   Else the server sends the stream with chunked transfer encoding.
+/// - For a stream, no output buffer: the server sends each chunk when the stream gives it. A slow client makes the
+///   server wait, so the stream is read only as fast as the client reads it.
 ///
 /// This function does not read a stream body, and it does not throw.
 shelf.Response toShelfResponse(RawResponse response) {
@@ -53,5 +56,10 @@ shelf.Response toShelfResponse(RawResponse response) {
   if (type != null) headers['content-type'] = [type];
   if (body.contentEncoding case final encoding?) headers['content-encoding'] = [encoding];
   if (body.stream != null && body.length != null) headers['content-length'] = ['${body.length}'];
-  return shelf.Response(response.status, body: body.stream ?? body.bytes, headers: headers);
+  return shelf.Response(
+    response.status,
+    body: body.stream ?? body.bytes,
+    headers: headers,
+    context: body.stream == null ? const {} : const {'shelf.io.buffer_output': false},
+  );
 }

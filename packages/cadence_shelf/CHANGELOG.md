@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: stream responses with chunked encoding
 - feature: run the outbox relay in process
 
 ## 0.3.0
