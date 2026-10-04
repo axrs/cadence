@@ -1,0 +1,333 @@
+/// The CBOR codec.
+library;
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+
+/// The codec for `application/cbor` (RFC 8949).
+///
+/// The [encode] method writes the Data values in this form:
+///
+/// * A `DataTimestamp` becomes tag 0 with an RFC 3339 text in UTC.
+/// * A `DataBytes` becomes a byte string.
+/// * A `DataDecimal` becomes tag 4, a decimal fraction.
+/// * A `BigInt` becomes an integer if it is in the 64-bit range of CBOR. If it is not, it becomes tag 2 or tag 3.
+/// * A `double` becomes a float of 64 bits.
+///
+/// The [decode] method also reads tag 1 (a time in seconds from the epoch), floats of 16 and 32 bits, and
+/// indefinite lengths. It gives the content of an unknown tag. A map key must be a text, and each key must be
+/// unique.
+final class CborCodec implements Codec {
+  /// Makes the codec.
+  const CborCodec();
+
+  /// The maximum depth of arrays and maps that [decode] reads.
+  static const maxDepth = 512;
+
+  static const _cbor = MediaType('application', 'cbor');
+
+  @override
+  MediaType get mediaType => _cbor;
+
+  @override
+  Set<MediaType> get accepts => _accepts;
+
+  static final _accepts = Set<MediaType>.unmodifiable({_cbor, const MediaType('application', '*+cbor')});
+
+  /// `application/problem+cbor`, with the shape of RFC 9457.
+  @override
+  MediaType get problemType => const MediaType('application', 'problem+cbor');
+
+  @override
+  bool get canDecode => true;
+
+  @override
+  bool get canEncode => true;
+
+  /// Always `false`. CBOR has numbers and booleans.
+  @override
+  bool get textOnly => false;
+
+  @override
+  Checked<Object?> decode(Uint8List bytes, {String? charset, Map<String, String> parameters = const {}}) {
+    final reader = _Reader(bytes);
+    try {
+      final value = reader.item(0);
+      if (reader.offset != bytes.length) throw _Malformed(reader.offset);
+      return Pass(value);
+    } on _Malformed catch (error) {
+      return Fail(Issues.single(Malformed('cbor', error.offset)));
+    } on _Break catch (error) {
+      return Fail(Issues.single(Malformed('cbor', error.offset)));
+    } on FormatException {
+      // A text string with bytes that are not UTF-8.
+      return Fail(Issues.single(Malformed('cbor', reader.offset)));
+    } on Object {
+      // A value out of range, for example a date that `DateTime` cannot hold, is an error of the client.
+      return Fail(Issues.single(Malformed('cbor', reader.offset)));
+    }
+  }
+
+  @override
+  Checked<EncodedBody> encode(Object? data) {
+    final writer = _Writer();
+    try {
+      writer.value(data, '');
+    } on _NotCbor catch (error) {
+      return Fail(Issues.single(Unexpected(ArgumentError(error.message))));
+    } on Object catch (error, stackTrace) {
+      return Fail(Issues.single(Unexpected(error, stackTrace)));
+    }
+    return Pass(EncodedBody.bytes(writer.bytes.takeBytes(), contentType: '$mediaType', fixesMediaType: true));
+  }
+}
+
+final _maxUint64 = (BigInt.one << 64) - BigInt.one;
+final _maxInt = BigInt.from(0x7FFFFFFFFFFFFFFF);
+
+/// Writes Data as CBOR.
+final class _Writer {
+  final bytes = BytesBuilder(copy: false);
+
+  void head(int major, int argument) => headBig(major, BigInt.from(argument));
+
+  /// Writes the head of an item. The [argument] is from 0 to 2^64 − 1.
+  void headBig(int major, BigInt argument) {
+    final type = major << 5;
+    if (argument < BigInt.from(24)) return bytes.addByte(type | argument.toInt());
+    final (info, size) = switch (argument.bitLength) {
+      <= 8 => (24, 1),
+      <= 16 => (25, 2),
+      <= 32 => (26, 4),
+      _ => (27, 8),
+    };
+    bytes.addByte(type | info);
+    for (var i = size - 1; i >= 0; i--) {
+      bytes.addByte(((argument >> (8 * i)) & BigInt.from(0xFF)).toInt());
+    }
+  }
+
+  void integer(BigInt value) {
+    if (value >= BigInt.zero && value <= _maxUint64) return headBig(0, value);
+    final negative = -BigInt.one - value;
+    if (value.isNegative && negative <= _maxUint64) return headBig(1, negative);
+    head(6, value.isNegative ? 3 : 2);
+    final magnitude = value.isNegative ? negative : value;
+    final length = (magnitude.bitLength + 7) ~/ 8;
+    head(2, length);
+    for (var i = length - 1; i >= 0; i--) {
+      bytes.addByte(((magnitude >> (8 * i)) & BigInt.from(0xFF)).toInt());
+    }
+  }
+
+  void text(String value) {
+    final encoded = utf8.encode(value);
+    head(3, encoded.length);
+    bytes.add(encoded);
+  }
+
+  /// Writes [value]. The [at] is the JSON pointer of [value], for the message of an error.
+  void value(Object? value, String at) {
+    switch (value) {
+      case null:
+        bytes.addByte(0xF6);
+      case bool():
+        bytes.addByte(value ? 0xF5 : 0xF4);
+      case int():
+        integer(BigInt.from(value));
+      case BigInt():
+        integer(value);
+      case double():
+        bytes
+          ..addByte(0xFB)
+          ..add((ByteData(8)..setFloat64(0, value)).buffer.asUint8List());
+      case String():
+        text(value);
+      case DataTimestamp(:final value):
+        head(6, 0);
+        text(value.toIso8601String());
+      case DataBytes(:final bytes):
+        head(2, bytes.length);
+        this.bytes.add(bytes);
+      case DataDecimal(:final unscaled, :final scale):
+        head(6, 4);
+        head(4, 2);
+        integer(BigInt.from(-scale));
+        integer(unscaled);
+      case List<Object?>():
+        head(4, value.length);
+        for (var i = 0; i < value.length; i++) {
+          this.value(value[i], '$at/$i');
+        }
+      case Map<String, Object?>():
+        head(5, value.length);
+        for (final MapEntry(:key, :value) in value.entries) {
+          text(key);
+          this.value(value, '$at/${key.replaceAll('~', '~0').replaceAll('/', '~1')}');
+        }
+      default:
+        throw _NotCbor('The value at "$at" is a ${value.runtimeType}. CBOR cannot write it.');
+    }
+  }
+}
+
+/// Reads CBOR as Data.
+final class _Reader {
+  _Reader(this.bytes);
+
+  final Uint8List bytes;
+  var offset = 0;
+
+  int byte() {
+    if (offset >= bytes.length) throw _Malformed(offset);
+    return bytes[offset++];
+  }
+
+  /// Reads the argument of a head with the additional information [info]. A `null` is an indefinite length.
+  BigInt? argument(int info) {
+    if (info < 24) return BigInt.from(info);
+    if (info == 31) return null;
+    if (info > 27) throw _Malformed(offset - 1);
+    var value = BigInt.zero;
+    for (var i = 0; i < 1 << (info - 24); i++) {
+      value = (value << 8) | BigInt.from(byte());
+    }
+    return value;
+  }
+
+  /// Reads a length. A length that is longer than the remaining bytes is not correct.
+  int length(BigInt value) {
+    if (value > BigInt.from(bytes.length - offset)) throw _Malformed(offset);
+    return value.toInt();
+  }
+
+  Uint8List take(int count) => Uint8List.sublistView(bytes, offset, offset += count);
+
+  Object? item(int depth) {
+    if (depth > CborCodec.maxDepth) throw _Malformed(offset);
+    final start = offset;
+    final initial = byte();
+    final (major, info) = (initial >> 5, initial & 0x1F);
+    if (major == 7) return simple(info, start);
+    final arg = argument(info);
+    switch (major) {
+      case 0 || 1:
+        if (arg == null) throw _Malformed(start);
+        final value = major == 0 ? arg : -BigInt.one - arg;
+        return value.abs() <= _maxInt ? value.toInt() : value;
+      case 2:
+        return DataBytes(arg == null ? chunks(2, depth) : take(length(arg)));
+      case 3:
+        return utf8.decode(arg == null ? chunks(3, depth) : take(length(arg)));
+      case 4:
+        if (arg != null) return [for (var i = length(arg); i > 0; i--) item(depth + 1)];
+        return [for (Object? next; !identical(next = breakOr(depth), _breakMark);) next];
+      case 5:
+        final map = <String, Object?>{};
+        for (var i = arg == null ? -1 : length(arg); i != 0; i--) {
+          final keyAt = offset;
+          final key = arg == null ? breakOr(depth) : item(depth + 1);
+          if (identical(key, _breakMark)) break;
+          if (key is! String || map.containsKey(key)) throw _Malformed(keyAt);
+          map[key] = item(depth + 1);
+        }
+        return map;
+      default:
+        if (arg == null) throw _Malformed(start);
+        return tag(arg, item(depth + 1), start);
+    }
+  }
+
+  /// Reads an item of an indefinite array or map, or the break code.
+  Object? breakOr(int depth) {
+    if (offset < bytes.length && bytes[offset] == 0xFF) {
+      offset++;
+      return _breakMark;
+    }
+    return item(depth + 1);
+  }
+
+  /// Reads the chunks of an indefinite string of the [major] type, up to the break code.
+  Uint8List chunks(int major, int depth) {
+    final all = BytesBuilder(copy: false);
+    while (true) {
+      final at = offset;
+      final initial = byte();
+      if (initial == 0xFF) return all.takeBytes();
+      final arg = argument(initial & 0x1F);
+      if (initial >> 5 != major || arg == null) throw _Malformed(at);
+      all.add(take(length(arg)));
+    }
+  }
+
+  Object? simple(int info, int start) => switch (info) {
+    20 => false,
+    21 => true,
+    22 || 23 => null,
+    25 => half(take(length(BigInt.two))),
+    26 => ByteData.sublistView(take(length(BigInt.from(4)))).getFloat32(0),
+    27 => ByteData.sublistView(take(length(BigInt.from(8)))).getFloat64(0),
+    31 => throw _Break(start),
+    _ => throw _Malformed(start),
+  };
+
+  static double half(Uint8List two) {
+    final bits = two[0] << 8 | two[1];
+    final exponent = (bits >> 10) & 0x1F;
+    final mantissa = bits & 0x3FF;
+    final sign = bits & 0x8000 == 0 ? 1.0 : -1.0;
+    return switch (exponent) {
+      0 => sign * mantissa * 5.960464477539063e-8,
+      31 => mantissa == 0 ? sign * double.infinity : double.nan,
+      _ => sign * (1 + mantissa / 1024) * _pow2(exponent - 15),
+    };
+  }
+
+  static double _pow2(int n) => n >= 0 ? (1 << n).toDouble() : 1 / (1 << -n);
+
+  /// Gives the Data value of the tag [number] with the [content]. An unknown tag gives its content.
+  Object? tag(BigInt number, Object? content, int start) {
+    switch ((number.toInt(), content)) {
+      case (0, final String text):
+        return DataTimestamp(DateTime.tryParse(text) ?? (throw _Malformed(start)));
+      case (1, final num seconds) when seconds.isFinite:
+        return DataTimestamp(DateTime.fromMicrosecondsSinceEpoch((seconds * 1000000).round(), isUtc: true));
+      case (2 || 3, final DataBytes magnitude):
+        final value = magnitude.bytes.fold(BigInt.zero, (sum, byte) => (sum << 8) | BigInt.from(byte));
+        final result = number == BigInt.two ? value : -BigInt.one - value;
+        return result.abs() <= _maxInt ? result.toInt() : result;
+      case (4, [final int exponent, final Object mantissa]) when mantissa is int || mantissa is BigInt:
+        return DataDecimal(mantissa is int ? BigInt.from(mantissa) : mantissa as BigInt, -exponent);
+      case (0 || 1 || 2 || 3 || 4, _):
+        throw _Malformed(start);
+      default:
+        return content;
+    }
+  }
+}
+
+final _breakMark = Object();
+
+/// The break code outside an indefinite length.
+final class _Break implements Exception {
+  const _Break(this.offset);
+
+  final int offset;
+}
+
+/// Bytes that are not correct CBOR, at [offset].
+final class _Malformed implements Exception {
+  const _Malformed(this.offset);
+
+  final int offset;
+}
+
+/// A value that CBOR cannot write. The message gives the location, but not the value.
+final class _NotCbor implements Exception {
+  const _NotCbor(this.message);
+
+  final String message;
+}

@@ -1,0 +1,165 @@
+import 'dart:typed_data';
+
+import 'package:cadence_cbor/cadence_cbor.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
+
+const codec = CborCodec();
+
+Uint8List hex(String text) => Uint8List.fromList([
+  for (var i = 0; i < text.length; i += 2) int.parse(text.substring(i, i + 2), radix: 16),
+]);
+
+String encodeHex(Object? data) =>
+    codec.encode(data).valueOrNull!.bytes!.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+
+Object? decodeHex(String text) => codec.decode(hex(text)).valueOrNull;
+
+void main() {
+  test('the media types are application/cbor and application/problem+cbor', () {
+    expect('${codec.mediaType}', 'application/cbor');
+    expect('${codec.problemType}', 'application/problem+cbor');
+    expect(codec.accepts.map((type) => '$type'), containsAll(['application/cbor', 'application/*+cbor']));
+    expect((codec.canDecode, codec.canEncode, codec.textOnly), (true, true, false));
+    expect(codec.encode(1).valueOrNull!.contentType, 'application/cbor');
+  });
+
+  group('encode gives the bytes of RFC 8949 appendix A', () {
+    for (final (data, bytes) in <(Object?, String)>[
+      (0, '00'),
+      (23, '17'),
+      (24, '1818'),
+      (1000000, '1a000f4240'),
+      (-1, '20'),
+      (-1000, '3903e7'),
+      (BigInt.parse('18446744073709551615'), '1bffffffffffffffff'),
+      (BigInt.parse('18446744073709551616'), 'c249010000000000000000'),
+      (BigInt.parse('-18446744073709551617'), 'c349010000000000000000'),
+      (1.1, 'fb3ff199999999999a'),
+      (false, 'f4'),
+      (true, 'f5'),
+      (null, 'f6'),
+      ('', '60'),
+      ('ü', '62c3bc'),
+      (DataBytes([1, 2, 3, 4]), '4401020304'),
+      (DataDecimal(BigInt.from(27315), 2), 'c48221196ab3'),
+      (
+        [
+          1,
+          [2, 3],
+        ],
+        '8201820203',
+      ),
+      (
+        {'a': 1},
+        'a16161'
+            '01',
+      ),
+    ]) {
+      test('$data', () => expect(encodeHex(data), bytes));
+    }
+
+    test('a timestamp is tag 0 with an RFC 3339 text in UTC', () {
+      final time = DataTimestamp(DateTime.utc(2013, 3, 21, 20, 4));
+      expect(encodeHex(time), startsWith('c078'));
+      expect(decodeHex(encodeHex(time)), time);
+    });
+  });
+
+  group('decode reads RFC 8949 appendix A', () {
+    for (final (bytes, data) in <(String, Object?)>[
+      ('1bffffffffffffffff', BigInt.parse('18446744073709551615')),
+      ('3bffffffffffffffff', BigInt.parse('-18446744073709551616')),
+      ('c249010000000000000000', BigInt.parse('18446744073709551616')),
+      ('c24101', 1),
+      ('f93c00', 1.0),
+      ('f9c400', -4.0),
+      ('f90001', 5.960464477539063e-8),
+      ('f97c00', double.infinity),
+      ('fa47c35000', 100000.0),
+      ('f7', null),
+      ('c11a514b67b0', DataTimestamp(DateTime.utc(2013, 3, 21, 20, 4))),
+      ('c1fb41d452d9ec200000', DataTimestamp(DateTime.utc(2013, 3, 21, 20, 4, 0, 500))),
+      ('c074323031332d30332d32315432303a30343a30305a', DataTimestamp(DateTime.utc(2013, 3, 21, 20, 4))),
+      ('d82076687474703a2f2f7777772e6578616d706c652e636f6d', 'http://www.example.com'),
+      ('5f42010243030405ff', DataBytes([1, 2, 3, 4, 5])),
+      ('7f657374726561646d696e67ff', 'streaming'),
+      ('9fff', <Object?>[]),
+      (
+        '9f018202039f0405ffff',
+        [
+          1,
+          [2, 3],
+          [4, 5],
+        ],
+      ),
+      (
+        'bf61610161629f0203ffff',
+        {
+          'a': 1,
+          'b': [2, 3],
+        },
+      ),
+    ]) {
+      test(bytes, () => expect(Data.equals(decodeHex(bytes), data), isTrue, reason: '${decodeHex(bytes)}'));
+    }
+  });
+
+  test('each Data value comes back the same after encode and decode', () {
+    final data = {
+      'id': 'prd_1',
+      'count': 3,
+      'big': BigInt.parse('-123456789012345678901234567890'),
+      'price': DataDecimal(BigInt.from(1990), 2),
+      'ratio': 0.25,
+      'image': DataBytes([0, 255, 7]),
+      'updatedAt': DataTimestamp(DateTime.utc(2026, 12, 6, 1, 2, 3)),
+      'tags': ['a', null, true],
+      'nested': <String, Object?>{},
+    };
+    final back = decodeHex(encodeHex(data));
+    expect(Data.equals(back, data), isTrue, reason: '$back');
+    expect((back! as Map)['price'], isA<DataDecimal>().having((d) => d.text, 'text', '19.90'));
+  });
+
+  group('decode gives Malformed (400) with the offset, and does not throw', () {
+    for (final (name, bytes, offset) in [
+      ('no bytes', '', 0),
+      ('a byte after the item', '0001', 1),
+      ('a short argument', '1a0000', 3),
+      ('a length longer than the body', '5affffffff', 5),
+      ('a short float', 'fa4700', 1),
+      ('a key that is not a text', 'a10101', 1),
+      ('a key two times', 'a2616101616102', 4),
+      ('a break code alone', 'ff', 0),
+      ('a text that is not UTF-8', '62c328', 3),
+      ('a chunk of an other type', '5f6161ff', 1),
+      ('a reserved additional information', '1c', 0),
+      ('tag 0 on a number', 'c001', 0),
+      ('tag 4 with one item', 'c48101', 0),
+    ]) {
+      test(name, () {
+        final checked = codec.decode(hex(bytes));
+        expect(checked, isA<Fail<Object?>>());
+        final issue = (checked as Fail).issues.single;
+        expect((issue.kind as Malformed).format, 'cbor');
+        expect((issue.kind as Malformed).offset, offset);
+      });
+    }
+
+    test('arrays deeper than maxDepth', () {
+      final deep = Uint8List.fromList([...List.filled(CborCodec.maxDepth + 1, 0x81), 0]);
+      expect(codec.decode(deep), isA<Fail<Object?>>());
+      final ok = Uint8List.fromList([...List.filled(CborCodec.maxDepth, 0x81), 0]);
+      expect(codec.decode(ok), isA<Pass<Object?>>());
+    });
+  });
+
+  test('a value that CBOR cannot write gives an internal issue with its pointer, not its value', () {
+    final checked = codec.encode({
+      'a': [Object()],
+    });
+    final kind = (checked as Fail).issues.single.kind as Unexpected;
+    expect('${kind.error}', allOf(contains('"/a/0"'), contains('Object')));
+  });
+}
