@@ -26,3 +26,16 @@ Route.of(githubWebhook, (_) => const GitHubWebhookHandler(), authenticator: gith
 | A signed time out of the tolerance | `Refused(AuthenticationInvalid('timestamp'))`, 401 |
 | No secret gives the signature | `Refused(AuthenticationInvalid('signature'))`, 401 |
 | A correct signature | `Authenticated(Identity(subject: 'webhook:<provider>', kind: CredentialKind.webhook))` |
+
+## Stripe
+
+```dart
+final stripe = WebhookAuthenticator<ShopDeps>.stripe(secrets: (deps) => deps.secrets.stripeWebhook);
+
+switch (incoming.body) {                          // an IncomingStripeEvent
+  case PaymentIntentSucceeded(:final paymentIntent): ...
+  case ChargeRefunded(:final charge): ...
+  case UnknownStripeEvent(:final type): ...       // a type that the contract does not know: 202, ignore it
+  case UnreadableStripeEvent(:final issues): ...  // a known type that does not parse: 202, log an error
+}
+```

@@ -8,6 +8,8 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:crypto/crypto.dart';
 
+import 'stripe.dart';
+
 /// The signature of a webhook request, as the provider sent it.
 final class WebhookSignature {
   /// Makes the signature of the bytes [payload].
@@ -81,6 +83,14 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
     Clock clock,
     int maxBodyBytes,
   }) = _HmacWebhookAuthenticator<D>;
+
+  /// Makes the authenticator of Stripe webhooks. See [StripeWebhookAuthenticator].
+  factory WebhookAuthenticator.stripe({
+    required List<String> Function(D dependencies) secrets,
+    Duration? tolerance,
+    Clock clock,
+    int maxBodyBytes,
+  }) = StripeWebhookAuthenticator<D>;
 
   /// The default limit of the body: 512 KiB.
   static const defaultMaxBodyBytes = 512 * 1024;
