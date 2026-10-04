@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add cadence diff
 - feature: add cadence openapi and cadence contracts
 - feature: export CDDL
 - feature: export OpenAPI 3.1 per version

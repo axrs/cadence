@@ -181,6 +181,63 @@ Map<String, Object?> _run(App<Object?, Object?> app) => {
 ''',
 );
 
+/// Gives the source of the runner of `cadence diff` for the [config].
+///
+/// The runner builds the app as [runnerSource] tells. Then it compares the contract snapshot of each version with the
+/// file `v<version>.snapshot.json` in [folder], with `ContractDiff`. The [folder] is relative to the package of the
+/// service. The package of the service must have `cadence_test` as a dependency or as a dev dependency.
+///
+/// The result has `issues` and `versions`. For each version of the app or of the [folder], the result has
+/// `version`, `state` (`same`, `changed`, `added` or `removed`), and the `breaking` and `nonBreaking` changes. A
+/// removed version is a breaking change.
+String diffRunnerSource(CadenceConfig config, {required String folder}) => runnerSource(
+  config,
+  imports: const ['package:cadence_test/cadence_test.dart'],
+  body:
+      '''
+const _folder = ${jsonEncode(folder)};
+
+Map<String, Object?> _run(App<Object?, Object?> app) {
+  final before = <String, Object?>{};
+  final directory = Directory(_folder);
+  if (directory.existsSync()) {
+    for (final file in directory.listSync().whereType<File>()) {
+      final match = RegExp(r'v([^/\\\\]+)\\.snapshot\\.json\$').firstMatch(file.path);
+      if (match != null) before[match[1]!] = jsonDecode(file.readAsStringSync());
+    }
+  }
+  final after = {
+    for (final version in app.versions.known)
+      '\$version': jsonDecode(contractSnapshot(app.routes, version: version, effects: app.effects)),
+  };
+  return {
+    'issues': const <Object?>[],
+    'versions': [
+      for (final version in {...before.keys, ...after.keys}) _compare(version, before[version], after[version]),
+    ],
+  };
+}
+
+Map<String, Object?> _compare(String version, Object? before, Object? after) {
+  if (before == null) return {'version': version, 'state': 'added'};
+  if (after == null) {
+    return {
+      'version': version,
+      'state': 'removed',
+      'breaking': ['the version \$version was removed'],
+    };
+  }
+  final diff = ContractDiff.of(before, after);
+  return {
+    'version': version,
+    'state': diff.isEmpty ? 'same' : 'changed',
+    'breaking': [for (final change in diff.breaking) '\$change'],
+    'nonBreaking': [for (final change in diff.nonBreaking) '\$change'],
+  };
+}
+''',
+);
+
 /// Gives the source of a runner for the [config]: the code that builds the app, and the [body] of the command.
 ///
 /// The runner calls the tooling root. The root can be a value, a `Checked`, or a `Future` of one of them. Then the

@@ -9,6 +9,7 @@ export 'src/contracts_command.dart';
 export 'src/dev_command.dart';
 export 'src/dev_postgres.dart';
 export 'src/dev_server.dart';
+export 'src/diff_command.dart';
 export 'src/exit_codes.dart';
 export 'src/json_schema.dart';
 export 'src/local_issuer_seed.dart';

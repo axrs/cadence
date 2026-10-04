@@ -10,6 +10,7 @@ import 'cadence_config.dart';
 import 'check_command.dart';
 import 'contracts_command.dart';
 import 'dev_command.dart';
+import 'diff_command.dart';
 import 'exit_codes.dart';
 import 'openapi_command.dart';
 import 'routes_command.dart';
@@ -28,6 +29,9 @@ Commands:
            --clock-speed <n>   Make n seconds pass in each second for the jobs and the stores.
            --auth local        Use the authenticator of auth.local with the local issuer.
            --with postgres     Start Postgres in a container, and give its URL in DATABASE_URL.
+  diff <git-ref>
+           Compare the contract snapshot of each version with its file at the git reference, and mark each breaking
+           change. Gives 1 if a change is breaking.
   openapi  Write the OpenAPI 3.1 document of each version. With two or more versions, the JSON has each document by
            its version.
            --version <v>   Write the document of the version v only.
@@ -47,6 +51,7 @@ const _options = {
   'check': <String>{},
   'contracts': <String>{},
   'dev': <String>{},
+  'diff': <String>{},
   'openapi': <String>{},
   'routes': {'--json', '--anonymous'},
   'token': <String>{},
@@ -64,6 +69,7 @@ const _services = {'postgres'};
 ///
 /// The command reads `cadence.yaml` first. If the file has a problem, writes each issue to [err] and gives
 /// [exitConfig]. The [runner] runs the app in the package of the service. The default is a [DartAppRunner].
+/// The [read] function reads the contract snapshots at a git reference for `cadence diff`.
 /// This method does not throw.
 Future<int> runCli(
   List<String> arguments, {
@@ -71,6 +77,7 @@ Future<int> runCli(
   StringSink? out,
   StringSink? err,
   AppRunner runner = const DartAppRunner(),
+  SnapshotReader read = gitSnapshots,
 }) async {
   final output = out ?? stdout;
   final errors = err ?? stderr;
@@ -87,6 +94,7 @@ Future<int> runCli(
   String? apiVersion;
   String? outFile;
   String? contractName;
+  String? ref;
   var wrong = false;
   if (command == 'dev') {
     final String? speed;
@@ -107,6 +115,10 @@ Future<int> runCli(
     (apiVersion, rest) = _value(rest, '--version');
     (outFile, rest) = _value(rest, '--out');
     wrong = apiVersion == '' || outFile == '';
+  } else if (command == 'diff') {
+    if (rest case [final value] when !value.startsWith('-')) ref = value;
+    wrong = ref == null;
+    rest = const [];
   } else if (command == 'contracts') {
     if (rest case [final name] when !name.startsWith('-')) {
       contractName = name;
@@ -158,6 +170,7 @@ Future<int> runCli(
       file: outFile,
     ),
     'contracts' => contracts(config, directory: service, runner: runner, out: output, err: errors, name: contractName),
+    'diff' => diff(config, ref!, directory: service, runner: runner, out: output, err: errors, read: read),
     'token' => token(tokenOptions!, directory: service, out: output, err: errors),
     'routes' => routes(
       config,
