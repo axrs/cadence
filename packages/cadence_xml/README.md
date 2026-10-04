@@ -36,3 +36,5 @@ Each body has the shape of RFC 9457 appendix B:
 
 XML has no types. A decoded body has texts, lists, maps and `null` only, so the engine parses it with
 `Coercion.fromText`, as for a form. An empty element is an empty text, and a list rule reads it as an empty list.
+
+A problem is `application/problem+xml`, with the root `<problem xmlns="urn:ietf:rfc:7807">` of RFC 9457 appendix B.

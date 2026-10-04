@@ -4,6 +4,7 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../app/security_policy.dart';
+import '../codec/codec.dart';
 import '../codec/codec_registry.dart';
 import '../http/accept_header.dart';
 import '../http/encoded_body.dart';
@@ -243,7 +244,11 @@ final class ReplyEncoder {
       final seconds = (retryAfter.inMilliseconds / 1000).ceil();
       headers = headers.set('Retry-After', seconds < 1 ? 1 : seconds);
     }
-    return switch (negotiation.codec.encode(data)) {
+    final encoded = switch (negotiation.codec) {
+      final ProblemCodec codec => codec.encodeProblem(data),
+      final codec => codec.encode(data),
+    };
+    return switch (encoded) {
       Pass(value: final body) => EncodedReply(
         RawResponse(
           status: resolved,

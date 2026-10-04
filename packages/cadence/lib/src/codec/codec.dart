@@ -48,3 +48,14 @@ abstract interface class Codec {
   /// If this codec cannot write the [data], returns a `Fail` with an internal issue (500).
   Checked<EncodedBody> encode(Object? data);
 }
+
+/// A codec that writes a problem in a different form from a body, for example XML with the root `<problem>`.
+///
+/// The engine calls [encodeProblem] for a problem response if the codec of the response implements this interface.
+/// Else it calls `encode`.
+abstract interface class ProblemCodec implements Codec {
+  /// Changes the Data of a problem into bytes with the media type `problemType`.
+  ///
+  /// If this codec cannot write the [data], returns a `Fail` with an internal issue (500).
+  Checked<EncodedBody> encodeProblem(Object? data);
+}

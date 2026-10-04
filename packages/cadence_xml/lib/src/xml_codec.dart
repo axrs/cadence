@@ -23,12 +23,18 @@ import 'package:xml/xml.dart';
 ///
 /// XML has no types. Thus [decode] gives texts, lists, maps and `null` only, and [textOnly] is `true`. The engine
 /// parses the Data with `Coercion.fromText`, so `"12"` can become a number, and an empty text an empty list.
-final class XmlCodec implements Codec {
+///
+/// A problem has the root `<problem>` in the namespace [problemNamespace], as in RFC 9457 appendix B. Its `issues`
+/// are `<i>` elements.
+final class XmlCodec implements ProblemCodec {
   /// Makes the codec.
   const XmlCodec();
 
   /// The maximum depth of elements that [decode] reads.
   static const maxDepth = 512;
+
+  /// The namespace of the root `<problem>` (RFC 9457 appendix B).
+  static const problemNamespace = 'urn:ietf:rfc:7807';
 
   /// The namespace of the attribute `xsi:nil`.
   static const xsiNamespace = 'http://www.w3.org/2001/XMLSchema-instance';
@@ -102,6 +108,11 @@ final class XmlCodec implements Codec {
 
   @override
   Checked<EncodedBody> encode(Object? data) => _encode(data, 'data');
+
+  /// Writes the problem [data] in the root `<problem>`, in the namespace [problemNamespace].
+  @override
+  Checked<EncodedBody> encodeProblem(Object? data) =>
+      _encode(data, 'problem', attributes: const {'xmlns': problemNamespace});
 
   /// Writes [data] in the root element [root], with the attributes [attributes] on the root.
   Checked<EncodedBody> _encode(Object? data, String root, {Map<String, String> attributes = const {}}) {

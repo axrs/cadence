@@ -1,4 +1,5 @@
 import 'dart:convert' hide JsonCodec;
+import 'dart:typed_data';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
@@ -162,6 +163,52 @@ void main() {
     expect(encoded.response.body.length, 0);
     expect((encoded.issues!.single.kind as Unexpected).error, isA<StateError>());
   });
+
+  test('a ProblemCodec writes a problem with encodeProblem, and a body with encode', () {
+    final tagged = ReplyEncoder(CodecRegistry(const [_TaggedCodec()], fallback: const _TaggedCodec()));
+    String text(EncodedReply encoded) => utf8.decode(encoded.response.body.bytes!);
+    final problem = tagged.encode(Reply.fail(const NotFound('product')));
+    expect((problem.response.status, problem.response.body.contentType), (404, 'text/problem+tagged'));
+    expect(text(problem), startsWith('problem:'));
+    expect(text(tagged.encode(Reply.ok(Product.contract.of(product)))), startsWith('body:'));
+  });
+}
+
+/// A codec that writes `problem:` or `body:` before the JSON text.
+final class _TaggedCodec implements ProblemCodec {
+  const _TaggedCodec();
+
+  @override
+  MediaType get mediaType => const MediaType('text', 'tagged');
+
+  @override
+  Set<MediaType> get accepts => {mediaType};
+
+  @override
+  MediaType get problemType => const MediaType('text', 'problem+tagged');
+
+  @override
+  bool get canDecode => false;
+
+  @override
+  bool get canEncode => true;
+
+  @override
+  bool get textOnly => false;
+
+  @override
+  Checked<Object?> decode(Uint8List bytes, {String? charset, Map<String, String> parameters = const {}}) =>
+      Fail(Issues.single(const Malformed('tagged')));
+
+  @override
+  Checked<EncodedBody> encode(Object? data) => _write('body', data);
+
+  @override
+  Checked<EncodedBody> encodeProblem(Object? data) => _write('problem', data);
+
+  Checked<EncodedBody> _write(String tag, Object? data) => const JsonCodec()
+      .encode(data)
+      .map((body) => EncodedBody.bytes([...utf8.encode('$tag:'), ...body.bytes!], contentType: '$mediaType'));
 }
 
 final class _Throwing extends EnglishIssueMessages {
