@@ -10,6 +10,7 @@ export 'src/dev_server.dart';
 export 'src/exit_codes.dart';
 export 'src/json_schema.dart';
 export 'src/local_issuer_seed.dart';
+export 'src/openapi.dart';
 export 'src/routes_command.dart';
 export 'src/run_cli.dart';
 export 'src/token_command.dart';

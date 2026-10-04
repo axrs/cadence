@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: export OpenAPI 3.1 per version
 - feature: export JSON Schema from schemas
 - feature: start Postgres for cadence dev --with postgres
 - feature: add cadence dev --auth local and cadence token
