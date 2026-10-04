@@ -1,0 +1,164 @@
+/// The command `cadence webhook send`.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_webhooks/cadence_webhooks.dart';
+
+import 'exit_codes.dart';
+
+/// The options of `cadence webhook send <provider> <type>`.
+final class WebhookSendOptions {
+  /// Makes the options.
+  const WebhookSendOptions({required this.provider, required this.type, this.to, this.secret, this.id});
+
+  /// The provider, for example `stripe`.
+  final String provider;
+
+  /// The type of the event, for example `payment_intent.succeeded`.
+  final String type;
+
+  /// The path or the URL of the route, or `null` for `/webhooks/<provider>`.
+  final String? to;
+
+  /// The secret that signs the delivery, or `null` to read `CADENCE_WEBHOOK_SECRET`.
+  final String? secret;
+
+  /// The id of the event, or `null` for a new id.
+  final String? id;
+
+  /// Reads the options from the [arguments] after `webhook`.
+  ///
+  /// The arguments are `send <provider> <type>`, then the options `--to <path or URL>`, `--secret <secret>` and
+  /// `--id <event id>`. Each option can also have the form `--name=value`, and can occur one time only. If an
+  /// argument is not correct, gives `null`.
+  static WebhookSendOptions? parse(List<String> arguments) {
+    if (arguments case [
+      'send',
+      final provider,
+      final type,
+      ...final rest,
+    ] when !provider.startsWith('-') && !type.startsWith('-')) {
+      final values = <String, String>{};
+      for (var i = 0; i < rest.length; i++) {
+        final argument = rest[i];
+        final equals = argument.indexOf('=');
+        final name = equals < 0 ? argument : argument.substring(0, equals);
+        final String value;
+        if (equals >= 0) {
+          value = argument.substring(equals + 1);
+        } else if (i + 1 < rest.length) {
+          value = rest[++i];
+        } else {
+          return null;
+        }
+        if (value.isEmpty || !const {'--to', '--secret', '--id'}.contains(name) || values.containsKey(name)) {
+          return null;
+        }
+        values[name] = value;
+      }
+      return WebhookSendOptions(
+        provider: provider,
+        type: type,
+        to: values['--to'],
+        secret: values['--secret'],
+        id: values['--id'],
+      );
+    }
+    return null;
+  }
+}
+
+var _sends = 0;
+
+/// Sends the [body] with the [headers] to [url] as a `POST`, and gives the status and the body of the response.
+///
+/// If the request does not complete, gives `Fail` with `Unavailable`. A function of this type does not throw.
+typedef WebhookPost = Future<Checked<(int, String)>> Function(Uri url, Map<String, String> headers, List<int> body);
+
+/// A [WebhookPost] with the `HttpClient` of `dart:io`.
+Future<Checked<(int, String)>> httpPost(Uri url, Map<String, String> headers, List<int> body) async {
+  final client = HttpClient();
+  try {
+    final request = await client.postUrl(url);
+    headers.forEach(request.headers.set);
+    request.add(body);
+    final response = await request.close();
+    final text = await utf8.decodeStream(response);
+    return Pass((response.statusCode, text));
+  } on Object catch (error) {
+    return Fail(Issues.of(Issue(const Unavailable(), hint: Because('$error'))));
+  } finally {
+    client.close(force: true);
+  }
+}
+
+/// Runs `cadence webhook send` with the [options], and gives the exit code.
+///
+/// The command takes the example event of the [WebhookSendOptions.type] from the samples of the provider, gives it
+/// a new event id, and signs it as the provider does. Then it sends the event to the route. A path goes to
+/// `http://localhost:<port>`, where the port is the variable `PORT`, or 8080. The secret is the option `--secret`,
+/// or the variable `CADENCE_WEBHOOK_SECRET`. Give the secret that the dev root gives to the authenticator.
+///
+/// The exit code is:
+///
+/// - [exitOk] if the route gives a `2xx`.
+/// - [exitProblem] if the route gives an other status, or the request does not complete.
+/// - [exitUsage] if the provider, the type or the secret is not known.
+///
+/// This method does not throw.
+Future<int> webhookSend(
+  WebhookSendOptions options, {
+  required StringSink out,
+  required StringSink err,
+  Map<String, String>? environment,
+  WebhookPost post = httpPost,
+  DateTime? now,
+}) async {
+  final variables = environment ?? Platform.environment;
+  if (options.provider != 'stripe') {
+    err.writeln('cadence webhook send: the provider ${options.provider} has no samples. The providers are: stripe.');
+    return exitUsage;
+  }
+  // The clock of some systems gives the same time two times. Thus the id also has a count.
+  final id = options.id ?? 'evt_cli_${DateTime.now().microsecondsSinceEpoch}_${++_sends}';
+  final event = StripeSamples.of(options.type, id: id);
+  if (event == null) {
+    err.writeln(
+      'cadence webhook send: stripe has no sample of ${options.type}. The types are: '
+      '${StripeSamples.types.join(', ')}.',
+    );
+    return exitUsage;
+  }
+  final secret = options.secret ?? variables['CADENCE_WEBHOOK_SECRET'];
+  if (secret == null || secret.isEmpty) {
+    err.writeln('cadence webhook send: give the secret with --secret, or set CADENCE_WEBHOOK_SECRET.');
+    return exitUsage;
+  }
+  final to = options.to ?? '/webhooks/${options.provider}';
+  final port = int.tryParse(variables['PORT'] ?? '') ?? 8080;
+  final url = to.startsWith('/') ? Uri.parse('http://localhost:$port$to') : Uri.tryParse(to);
+  if (url == null || !url.hasScheme) {
+    err.writeln('cadence webhook send: --to must be a path that starts with / or a URL, not $to.');
+    return exitUsage;
+  }
+  final body = utf8.encode(jsonEncode(event));
+  final headers = {
+    'content-type': 'application/json',
+    'stripe-signature': StripeWebhookAuthenticator.signatureHeader(secret, body, now ?? DateTime.now().toUtc()),
+  };
+  switch (await post(url, headers, body)) {
+    case Fail(:final issues):
+      err.writeln('cadence webhook send: POST $url did not complete.');
+      for (final issue in issues) {
+        if (issue.hint case Because(:final reason)) err.writeln(reason);
+      }
+      return exitProblem;
+    case Pass(value: (final status, final text)):
+      out.writeln('POST $url ${options.type} $id: $status');
+      if (text.isNotEmpty) out.writeln(text);
+      return status >= 200 && status < 300 ? exitOk : exitProblem;
+  }
+}

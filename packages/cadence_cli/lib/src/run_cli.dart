@@ -15,6 +15,7 @@ import 'exit_codes.dart';
 import 'openapi_command.dart';
 import 'routes_command.dart';
 import 'token_command.dart';
+import 'webhook_command.dart';
 
 /// The text that tells how to use the command.
 const usage = '''
@@ -45,7 +46,12 @@ Commands:
            --sub <id>          The subject. Required.
            --scope <scope>     A scope. Give it one or more times.
            --tenant <id>       The tenant.
-           --expires-in <t>    The time until the token expires, for example 30m or 2h. The default is 1h.''';
+           --expires-in <t>    The time until the token expires, for example 30m or 2h. The default is 1h.
+  webhook send <provider> <type>
+           Send an example event of the provider, signed as the provider signs it. The providers are: stripe.
+           --to <path or URL>  The route. The default is /webhooks/<provider> on localhost:PORT (8080).
+           --secret <secret>   The secret of the dev root. The default is CADENCE_WEBHOOK_SECRET.
+           --id <event id>     The id of the event. The default is a new id.''';
 
 /// The options of each command.
 const _options = {
@@ -56,6 +62,7 @@ const _options = {
   'openapi': <String>{},
   'routes': {'--json', '--anonymous'},
   'token': <String>{},
+  'webhook': <String>{},
 };
 
 /// The services that `cadence dev --with` can start.
@@ -70,7 +77,8 @@ const _services = {'postgres'};
 ///
 /// The command reads `cadence.yaml` first. If the file has a problem, writes each issue to [err] and gives
 /// [exitConfig]. The [runner] runs the app in the package of the service. The default is a [DartAppRunner].
-/// The [read] function reads the contract snapshots at a git reference for `cadence diff`.
+/// The [read] function reads the contract snapshots at a git reference for `cadence diff`. The [post] function
+/// sends the request of `cadence webhook send`.
 /// This method does not throw.
 Future<int> runCli(
   List<String> arguments, {
@@ -79,6 +87,7 @@ Future<int> runCli(
   StringSink? err,
   AppRunner runner = const DartAppRunner(),
   SnapshotReader read = gitSnapshots,
+  WebhookPost post = httpPost,
 }) async {
   final output = out ?? stdout;
   final errors = err ?? stderr;
@@ -92,6 +101,7 @@ Future<int> runCli(
   String? auth;
   var withServices = const <String>{};
   TokenOptions? tokenOptions;
+  WebhookSendOptions? webhookOptions;
   String? apiVersion;
   String? outFile;
   String? server;
@@ -127,6 +137,10 @@ Future<int> runCli(
       contractName = name;
       rest = const [];
     }
+  } else if (command == 'webhook') {
+    webhookOptions = WebhookSendOptions.parse(rest);
+    wrong = webhookOptions == null;
+    rest = const [];
   } else if (command == 'token') {
     tokenOptions = TokenOptions.parse(rest);
     wrong = tokenOptions == null;
@@ -175,6 +189,7 @@ Future<int> runCli(
     ),
     'contracts' => contracts(config, directory: service, runner: runner, out: output, err: errors, name: contractName),
     'diff' => diff(config, ref!, directory: service, runner: runner, out: output, err: errors, read: read),
+    'webhook' => webhookSend(webhookOptions!, out: output, err: errors, post: post),
     'token' => token(tokenOptions!, directory: service, out: output, err: errors),
     'routes' => routes(
       config,
