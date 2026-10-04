@@ -60,8 +60,13 @@ final class _StreamBody implements RequestBody {
   @override
   final int? contentLength;
 
+  /// Reads the body one time, and keeps the result. Each call compares the bytes with its own [limit]. Thus a
+  /// first read with a larger limit, for example in an authenticator, does not remove the limit of a later read.
   @override
-  Future<Checked<Uint8List>> bytes({required int limit}) => _result ??= _collect(limit);
+  Future<Checked<Uint8List>> bytes({required int limit}) async => switch (await (_result ??= _collect(limit))) {
+    Pass(:final value) when value.length > limit => _tooLarge(limit),
+    final result => result,
+  };
 
   Future<Checked<Uint8List>> _collect(int limit) async {
     final declared = contentLength;

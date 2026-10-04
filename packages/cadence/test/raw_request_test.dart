@@ -82,6 +82,13 @@ void main() {
       expect(second.valueOrNull, same(first.valueOrNull));
     });
 
+    test('a second call with a smaller limit gives PayloadTooLarge, so a first read cannot remove a limit', () async {
+      final body = RequestBody.stream(Stream.value([1, 2, 3]));
+      expect((await body.bytes(limit: 10)).valueOrNull, [1, 2, 3]);
+      expect((await body.bytes(limit: 2)).issuesOrNull!.single.kind, isA<PayloadTooLarge>());
+      expect((await body.bytes(limit: 3)).valueOrNull, [1, 2, 3]);
+    });
+
     test('the bytes cannot be changed', () async {
       final bytes = (await RequestBody.bytes([1]).bytes(limit: 1)).valueOrNull!;
       expect(() => bytes[0] = 2, throwsUnsupportedError);

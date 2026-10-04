@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add WebhookAuthenticator with freshness checks
 - feature: render problems as XML
 - feature: visit the response nodes of the reply
 - feature: answer 503 when no connection is free in time
