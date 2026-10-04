@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:crypto/crypto.dart';
 
 import 'webhook_authenticator.dart';
 
@@ -33,6 +34,15 @@ final class StripeWebhookAuthenticator<D> extends WebhookAuthenticator<D> {
   /// The scope is the subject `webhook:stripe`. Thus the id of a Stripe event cannot be the key of an other caller.
   /// A delivery of the same event again gets the stored `202`, and the handler does not run again.
   static const idempotency = Idempotency.required(key: IdempotencyKeySource.body('id'), retention: Duration(days: 7));
+
+  /// Gives the value of the header `Stripe-Signature` for the [body], signed with the [secret] at the time [at].
+  ///
+  /// Stripe signs in the same way. Use it to send a test delivery, for example with `cadence webhook send`.
+  static String signatureHeader(String secret, List<int> body, DateTime at) {
+    final t = at.millisecondsSinceEpoch ~/ 1000;
+    final v1 = Hmac(sha256, utf8.encode(secret)).convert([...utf8.encode('$t.'), ...body]);
+    return 't=$t,v1=$v1';
+  }
 
   @override
   WebhookSignature? signatureOf(RawRequest request, Uint8List body) {

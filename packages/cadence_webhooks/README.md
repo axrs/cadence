@@ -39,3 +39,20 @@ switch (incoming.body) {                          // an IncomingStripeEvent
   case UnreadableStripeEvent(:final issues): ...  // a known type that does not parse: 202, log an error
 }
 ```
+
+## Tests
+
+```dart
+import 'package:cadence_webhooks/testing.dart';
+
+final stripe = MkWebhook.stripe(secret: 'whsec_test', clock: clock);
+final res = await app.send(stripe.sign(StripeSamples.paymentIntentSucceeded(orderId: 'ord_1')));
+
+test('the whole convention', () => expectWebhookConvention(
+  app,
+  stripeWebhook,
+  signer: stripe,
+  sample: StripeSamples.paymentIntentSucceeded(),
+  rotatedSecret: 'whsec_new',
+));
+```
