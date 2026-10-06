@@ -45,6 +45,8 @@ export 'src/job/job_store.dart';
 export 'src/job/outbox_relay_job.dart' hide outboxRelayJob;
 export 'src/paging/cursors.dart';
 export 'src/paging/paging_checks.dart' show EndpointPaging, PagingDeclaration;
+export 'src/rate_limit/in_memory_rate_limit_store.dart';
+export 'src/rate_limit/rate_limit_store.dart';
 export 'src/rate_limit/rate_limits.dart' show KeyHook, RateLimitHook, RateLimits, SizeHook;
 export 'src/reply/payload.dart';
 export 'src/reply/reply.dart';
