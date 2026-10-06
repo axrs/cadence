@@ -148,11 +148,95 @@ void main() {
     });
   });
 
+  group('LogFormat and LogOutput', () {
+    /// A logger with one output in each format at the level trace, and the lines of each output.
+    (Logger, Map<LogFormat, List<String>>) formats() {
+      final lines = {for (final format in LogFormat.values) format: <String>[]};
+      final logger = Logger.to(
+        [
+          for (final format in LogFormat.values)
+            LogOutput(write: lines[format]!.add, format: format, minLevel: LogLevel.trace),
+        ],
+        context: {'requestId': 'req_7', 'traceId': 'trace_7', 'method': 'GET', 'path': '/products/prd_1'},
+        clock: () => DateTime.utc(2026, 12, 8, 10, 15, 0, 123),
+      );
+      return (logger, lines);
+    }
+
+    test('the same record in each format', () {
+      final (logger, lines) = formats();
+      logger.info('product.read', {'productId': 'prd_1'});
+      expect(
+        lines[LogFormat.jsonl]!.single,
+        '{"time":"2026-12-08T10:15:00.123Z","level":"info","message":"product.read","requestId":"req_7",'
+        '"traceId":"trace_7","method":"GET","path":"/products/prd_1","productId":"prd_1"}',
+      );
+      expect(
+        lines[LogFormat.text]!.single,
+        '2026-12-08T10:15:00.123Z INFO  req_7 GET /products/prd_1 product.read productId=prd_1',
+      );
+      expect(
+        lines[LogFormat.logfmt]!.single,
+        'time=2026-12-08T10:15:00.123Z level=info message=product.read requestId=req_7 traceId=trace_7 method=GET '
+        'path=/products/prd_1 productId=prd_1',
+      );
+    });
+
+    test('text and logfmt put a value with a space, =, a quote or a backslash in quotes, and a list in JSON', () {
+      final (logger, lines) = formats();
+      logger.warn('a b', {
+        'q': 'x=1',
+        'quote': 'say "hi"',
+        'empty': '',
+        'list': [1, 'two'],
+        'none': null,
+        'ok': true,
+      });
+      const pairs = r'q="x=1" quote="say \"hi\"" empty="" list="[1,\"two\"]" none=null ok=true';
+      expect(lines[LogFormat.text]!.single, '2026-12-08T10:15:00.123Z WARN  req_7 GET /products/prd_1 a b $pairs');
+      expect(
+        lines[LogFormat.logfmt]!.single,
+        endsWith(
+          'message="a b" requestId=req_7 traceId=trace_7 method=GET '
+          'path=/products/prd_1 $pairs',
+        ),
+      );
+    });
+
+    test('each output writes only the levels at its minimum or higher, and a writer that throws stops only its '
+        'output', () {
+      final collector = <String>[];
+      final person = <String>[];
+      Logger.to([
+          LogOutput(write: collector.add),
+          LogOutput(write: person.add, format: LogFormat.text, minLevel: LogLevel.warn),
+          LogOutput(write: (_) => throw StateError('the disk is full'), minLevel: LogLevel.trace),
+        ], clock: () => _time)
+        ..debug('a')
+        ..info('b')
+        ..error('c');
+      expect(collector.map((line) => decode(line)['message']), ['b', 'c']);
+      expect(person, ['2026-12-07T09:30:00.000Z ERROR c']);
+    });
+
+    test('the redaction applies before each output gets the record: each text is bounded', () {
+      final (logger, lines) = formats();
+      logger.info('long', {'note': 'a' * 300});
+      for (final format in LogFormat.values) {
+        expect(lines[format]!.single, contains('(300 characters)'), reason: format.name);
+        expect(lines[format]!.single, isNot(contains('a' * 257)), reason: format.name);
+      }
+    });
+  });
+
   group('Observability', () {
-    test('stdout writes JSON logs with print', () {
-      const observability = Observability.stdout();
-      expect(observability.logs.write, same(print));
-      expect(const Observability().logs.write, same(print));
+    test('stdout writes JSON logs with print, at the level info and higher', () {
+      for (final policy in [const Observability.stdout().logs, const Observability().logs, const LogPolicy()]) {
+        final output = policy.outputs.single;
+        expect(output.write, same(print));
+        expect(output.format, LogFormat.jsonl);
+        expect(output.minLevel, LogLevel.info);
+      }
     });
 
     test('a log policy gives a logger with its writer and the context', () {

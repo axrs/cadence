@@ -68,14 +68,29 @@ final class RequestSummary {
 
 /// How the app writes its logs.
 final class LogPolicy {
-  /// Writes JSON logs, one object on each line, with [write]. The default writer is `print`.
+  /// Writes the logs to the [outputs], each output with its format and its minimum level.
   ///
-  /// If [summary] is `true`, the app writes one summary line for each request. If [logBadRequests] is `true`, the
-  /// summary line of a `400` has the level `warn`, not `info`.
-  const LogPolicy.json({this.write = print, this.summary = true, this.logBadRequests = false});
+  /// The default is one JSONL output at the level `info`, with `print`. If [summary] is `true`, the app writes one
+  /// summary line for each request. If [logBadRequests] is `true`, the summary line of a `400` has the level `warn`,
+  /// not `info`.
+  const LogPolicy({List<LogOutput> outputs = const [LogOutput()], this.summary = true, this.logBadRequests = false})
+    : _outputs = outputs,
+      _write = null;
 
-  /// Writes one line of the log.
-  final LineWriter write;
+  /// Writes JSON logs, one object on each line, with [write], at the level `info` and higher. The default writer is
+  /// `print`. The other parameters have the same meaning as in [LogPolicy.new].
+  const LogPolicy.json({LineWriter write = print, this.summary = true, this.logBadRequests = false})
+    : _outputs = const [],
+      _write = write;
+
+  final List<LogOutput> _outputs;
+  final LineWriter? _write;
+
+  /// The places that get the lines of the log.
+  List<LogOutput> get outputs => switch (_write) {
+    final write? => [LogOutput(write: write)],
+    null => _outputs,
+  };
 
   /// Whether the app writes one summary line for each request. The default is `true`.
   final bool summary;
@@ -89,7 +104,7 @@ final class LogPolicy {
     Map<String, Object?> context = const {},
     DateTime Function()? clock,
     Redaction redaction = const Redaction.standard(),
-  }) => Logger(write: write, context: context, clock: clock, redaction: redaction);
+  }) => Logger.to(outputs, context: context, clock: clock, redaction: redaction);
 }
 
 /// The telemetry of the app. For now, this is the [logs] and the [redaction]. Spans, metrics and trace stores come
