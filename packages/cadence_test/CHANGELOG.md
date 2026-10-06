@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add MkRateLimits and expectRateLimitHeaders
 - feature: add RateLimit policies and keys
 
 ## 0.4.0

@@ -31,6 +31,7 @@ export 'src/mk_clock.dart';
 export 'src/mk_file.dart';
 export 'src/mk_jobs.dart';
 export 'src/mk_queue.dart';
+export 'src/mk_rate_limits.dart';
 export 'src/mk_request.dart';
 export 'src/mk_response.dart';
 export 'src/response_matchers.dart';

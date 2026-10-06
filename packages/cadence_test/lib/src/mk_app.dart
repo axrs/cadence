@@ -11,6 +11,7 @@ import 'fake_outbox_store.dart';
 import 'fake_unit_of_work.dart';
 import 'mk_clock.dart';
 import 'mk_jobs.dart';
+import 'mk_rate_limits.dart';
 import 'mk_request.dart';
 import 'mk_response.dart';
 import 'strict_check.dart';
@@ -87,6 +88,7 @@ final class MkApp<D> {
     IssueMessages messages = const EnglishIssueMessages(),
     Observability? observability,
     List<Interceptor<D>> interceptors = const [],
+    MkRateLimits? rateLimits,
     AfterResponseMode afterResponse = AfterResponseMode.beforeSendReturns,
     bool strict = true,
   }) {
@@ -97,6 +99,7 @@ final class MkApp<D> {
     final usesOutbox = hasJobs || effects.routes.any((route) => route.delivery == EffectDelivery.outbox);
     final outboxStore = outbox ?? (usesOutbox ? FakeOutboxStore() : null);
     final time = clock ?? MkClock(DateTime.utc(2026));
+    final limits = rateLimits ?? MkRateLimits();
     final jobStore0 = jobStore ?? FakeJobStore(now: time.now);
     final built = App.build<D, D>(
       routes: routes,
@@ -119,6 +122,7 @@ final class MkApp<D> {
       messages: messages,
       observability: observability ?? Observability(logs: LogPolicy.json(write: logs.add)),
       interceptors: interceptors,
+      rateLimits: limits.withClock(time),
     );
     return switch (built) {
       Pass(:final value) => MkApp._(
@@ -127,6 +131,7 @@ final class MkApp<D> {
         store,
         outboxStore,
         MkJobs(value, store: jobStore0, clock: time),
+        limits,
         strict: strict,
         afterResponse: afterResponse,
       ),
@@ -139,7 +144,8 @@ final class MkApp<D> {
     this.logs,
     this.idempotency,
     this.outbox,
-    this.jobs, {
+    this.jobs,
+    this.rateLimits, {
     required this.strict,
     required this.afterResponse,
   });
@@ -159,8 +165,15 @@ final class MkApp<D> {
   /// The jobs of the app: the queue, the store and the runner, with the clock of the app.
   final MkJobs<D> jobs;
 
-  /// The clock of the jobs.
+  /// The clock of the jobs and of the rate limits.
   MkClock get clock => jobs.clock;
+
+  /// The rate limits of the app. Call `rateLimits.reset()` between tests that share the app.
+  final MkRateLimits rateLimits;
+
+  /// Each result that [send] got from the engine, in the sequence of the requests.
+  List<Handled> get sent => List.unmodifiable(_sent);
+  final _sent = <Handled>[];
 
   /// The log lines of the app, in order, if the test did not give an `observability`.
   final List<String> logs;
@@ -195,6 +208,7 @@ final class MkApp<D> {
       Fail(:final issues) => fail('$request does not encode:\n${_list(issues)}'),
     };
     final handled = await app.handle(raw);
+    _sent.add(handled);
     if (handled.afterResponse case final work?) {
       switch (afterResponse) {
         case AfterResponseMode.beforeSendReturns:
@@ -204,7 +218,7 @@ final class MkApp<D> {
       }
     }
     if (strict) {
-      final problems = strictProblems(handled, app.routes);
+      final problems = strictProblems(handled, app.routes, rateLimits: app.rateLimits);
       if (problems.isNotEmpty) {
         fail(
           'Strict mode: $request gave ${handled.response.status}, and ${problems.length} problem(s):\n'

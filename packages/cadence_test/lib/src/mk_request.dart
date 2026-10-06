@@ -62,7 +62,11 @@ final class MkRequest {
     this.bytes,
     this.principal,
     this.pendingVersion,
+    this.clientIp = defaultClientIp,
   });
+
+  /// The client address of each request, unless [from] changes it. It is an address for documents (RFC 5737).
+  static const defaultClientIp = '192.0.2.1';
 
   /// Makes the request of [endpoint] for the value [incoming], with the `toRequest` function of its contract.
   ///
@@ -118,6 +122,21 @@ final class MkRequest {
   ///
   /// `version` sets this value when it gets no source.
   final ApiVersion? pendingVersion;
+
+  /// The address of the client, which the adapter puts in `RequestMeta.clientIp`, or `null` for no address.
+  final String? clientIp;
+
+  /// Gives this request from the client address [ip]. Give `null` for a request with no address.
+  MkRequest from(String? ip) => MkRequest._(
+    method: method,
+    uri: uri,
+    headers: headers,
+    data: data,
+    bytes: bytes,
+    principal: principal,
+    pendingVersion: pendingVersion,
+    clientIp: ip,
+  );
 
   /// Gives this request with the header [name] added. A header with the same name stays.
   MkRequest header(String name, Object value) => _with(headers: headers.add(name, value));
@@ -175,6 +194,7 @@ final class MkRequest {
       data: data,
       bytes: bytes,
       principal: principal,
+      clientIp: clientIp,
     );
     return switch (via) {
       null => MkRequest._(
@@ -185,6 +205,7 @@ final class MkRequest {
         bytes: bytes,
         principal: principal,
         pendingVersion: version,
+        clientIp: clientIp,
       ),
       PathVersion(:final pattern) => base._with(
         uri: uri.replace(path: '${pattern.replaceAll('{version}', '$version')}${uri.path}'),
@@ -258,7 +279,7 @@ final class MkRequest {
         headers: headers,
         body: body,
         principal: principal,
-        meta: RequestMeta(requestId: requestId, source: 'mk'),
+        meta: RequestMeta(requestId: requestId, source: 'mk', clientIp: clientIp),
       ),
     );
   }
@@ -304,6 +325,7 @@ final class MkRequest {
     bytes: bytes ?? this.bytes,
     principal: principal ?? this.principal,
     pendingVersion: pendingVersion,
+    clientIp: clientIp,
   );
 
   @override

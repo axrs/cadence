@@ -4,17 +4,23 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
-/// Gives the problems that strict mode finds in [handled], or an empty list. [routes] are the routes of the app.
+/// Gives the problems that strict mode finds in [handled], or an empty list. [routes] are the routes of the app,
+/// and [rateLimits] are its rate limits.
 ///
 /// The checks are:
 ///
 /// - An issue of an internal kind is a fault: for example the safety net, an outgoing `ContractViolation` or an
 ///   `UnregisteredEffect`.
 /// - The status and each issue must be in the documents of the endpoint. The statuses `500` and `503` are always
-///   in the documents.
+///   in the documents. The `429` issues of the limits of the app are in the documents of each endpoint that they
+///   apply to.
 ///
 /// A request with no endpoint (the SYSTEM phase) and a response of an interceptor get only the first check.
-List<String> strictProblems(Handled handled, List<Route<Object?, Object?>> routes) {
+List<String> strictProblems(
+  Handled handled,
+  List<Route<Object?, Object?>> routes, {
+  RateLimits rateLimits = const RateLimits(),
+}) {
   final trace = handled.trace;
   final status = handled.response.status;
   final issues = _issuesOf(trace);
@@ -34,7 +40,12 @@ List<String> strictProblems(Handled handled, List<Route<Object?, Object?>> route
     }
     return problems;
   }
-  final codes = {for (final info in documented[status] ?? const <IssueInfo>{}) info.code};
+  final limits = rateLimits.of(endpoint);
+  final codes = {
+    for (final info in documented[status] ?? const <IssueInfo>{}) info.code,
+    if (status == 429 && limits.isNotEmpty) RateLimited.info.code,
+    if (status == 429 && limits.any((limit) => limit.kind == LimitKind.quota)) QuotaExceeded.info.code,
+  };
   for (final issue in issues) {
     if (issue.kind.visibility == Visibility.internal || codes.contains(issue.code)) continue;
     final type = '${issue.kind.runtimeType}.info';
