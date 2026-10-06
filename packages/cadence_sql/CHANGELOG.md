@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - feature: add SqlFilter
 - feature: add Keyset paging

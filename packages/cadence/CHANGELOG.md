@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - feature: add StreamedPayload for NDJSON, CBOR sequences and CSV
 - feature: deduplicate on provider event ids

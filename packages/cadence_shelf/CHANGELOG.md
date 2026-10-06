@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - feature: stream responses with chunked encoding
 - feature: run the outbox relay in process
