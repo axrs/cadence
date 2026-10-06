@@ -604,6 +604,9 @@ final class App<R, D> {
   /// The store of the rate limits.
   final RateLimitStore _rateStore;
 
+  /// The rate-limit headers of each request, by the trace of the request.
+  final Expando<_RateHeaders> _rates = Expando('rate limit headers');
+
   /// The store for `RateLimitFailure.local`, if [_rateStore] fails.
   final InMemoryRateLimitStore _localRates = InMemoryRateLimitStore();
 
@@ -1046,11 +1049,12 @@ final class App<R, D> {
           ..endpoint = route.endpoint.name
           ..routeTemplate = route.endpoint.path
           ..visit(Node.isMethodAllowed, Answer.yes);
+        final rates = _rates[trace] = _RateHeaders();
         final earlyLimits = rateLimits.of(route.endpoint).where(checksEarly).toList();
         final early = rateLimitChecks(earlyLimits, app: rateLimits, endpoint: route.endpoint, request: request);
         if (await _rateLimit(early, request, trace, declared: earlyLimits.isNotEmpty)
             case (final issues, final answer)?) {
-          return halt(Node.isRateLimited, answer, issues);
+          return rates.apply(halt(Node.isRateLimited, answer, issues));
         }
         Handled? processed;
         Future<RawResponse> engine(Exchange<R> exchange) async {
@@ -1070,16 +1074,20 @@ final class App<R, D> {
         switch (processed) {
           case null:
             trace.visit(Node.intercepted, Answer.yes);
-            return Handled(response, trace.finish(status: response.status, terminalNode: Node.intercepted));
+            return rates.apply(
+              Handled(response, trace.finish(status: response.status, terminalNode: Node.intercepted)),
+            );
           case final handled when identical(handled.response, response):
-            return handled;
+            return rates.apply(handled);
           case final handled:
             // An interceptor replaced the response. The work settled, so its after-response work stays.
-            return Handled(
-              response,
-              trace.finish(status: response.status, terminalNode: handled.trace.terminalNode),
-              afterResponse: handled.afterResponse,
-              effects: handled.effects,
+            return rates.apply(
+              Handled(
+                response,
+                trace.finish(status: response.status, terminalNode: handled.trace.terminalNode),
+                afterResponse: handled.afterResponse,
+                effects: handled.effects,
+              ),
             );
         }
       case RouteMethodNotAllowed() || RouteNotFound() || RouteNotInVersion():
@@ -2228,6 +2236,7 @@ final class App<R, D> {
       return null;
     }
     final now = rateLimits.clock.now();
+    final headers = _rates[trace];
     final list = [for (final (_, check) in checks) check];
     var decided = await _rateStore.consume(list, now: now);
     if (decided case Fail(:final issues)) {
@@ -2237,10 +2246,19 @@ final class App<R, D> {
         'requestId': request.meta.requestId,
         'issues': [for (final issue in issues) issue.code],
       });
-      if (modes.contains(RateLimitFailure.deny)) return (Issues.single(const Unavailable()), Answer.fail);
+      if (modes.contains(RateLimitFailure.deny)) {
+        // The client can try again after the shortest window.
+        final wait = list.map((check) => check.windowAt(now)).reduce((a, b) => a < b ? a : b);
+        headers?.retryAfter = wait;
+        return (Issues.single(Unavailable(retryAfter: wait)), Answer.fail);
+      }
       if (modes.contains(RateLimitFailure.local)) decided = await _localRates.consume(list, now: now);
     }
+    if (decided case Pass(:final value)) headers?.states.addAll(value.states);
     if (decided case Pass(value: Limited(:final policy, :final retryAfter))) {
+      headers
+        ?..refused = (policy, retryAfter)
+        ..retryAfter = retryAfter;
       final (limit, check) = checks.firstWhere((pair) => pair.$2.policy == policy);
       trace.note('rate_limit.policy', policy);
       final kind = limit.kind == LimitKind.quota
@@ -2682,6 +2700,7 @@ final class Handled {
     trace,
     afterResponse: afterResponse,
     effects: effects,
+    streamed: streamed,
   );
 
   /// This result with the [effects].
@@ -2755,4 +2774,47 @@ final class _KeyClaim {
     final response? => store.complete(key, response, retention: retention),
     null => store.release(key),
   };
+}
+
+/// The rate-limit headers of one request: the states of the policies, and the wait of a refused request.
+///
+/// The headers follow the IETF draft of the `RateLimit` header fields:
+///
+/// - `RateLimit-Policy` lists each policy that the engine checked, with its quota `q` and its window `w` in seconds.
+/// - `RateLimit` gives the policy with the fewest requests left, with the remaining count `r` and the seconds `t`
+///   until it resets. For a refused request, it gives the policy that refused it, with `r=0`.
+/// - `Retry-After` is on a `429` and on the `503` of a store that failed with `RateLimitFailure.deny`.
+final class _RateHeaders {
+  final List<PolicyState> states = [];
+  (String, Duration)? refused;
+  Duration? retryAfter;
+
+  Handled apply(Handled handled) {
+    var result = handled;
+    if (states.isNotEmpty) {
+      final policies = [
+        for (final state in states) '${_name(state.policy)};q=${state.limit};w=${wholeSeconds(state.window)}',
+      ];
+      final (policy, remaining, reset) = switch (refused) {
+        (final policy, final wait) => (policy, 0, wait),
+        null => switch (states.reduce(_tighter)) {
+          final state => (state.policy, state.remaining, state.resetIn),
+        },
+      };
+      result = result
+          .withHeader('ratelimit-policy', policies.join(', '))
+          .withHeader('ratelimit', '${_name(policy)};r=$remaining;t=${wholeSeconds(reset)}');
+    }
+    if (retryAfter case final wait? when result.response.status == 429 || result.response.status == 503) {
+      result = result.withHeader('retry-after', '${wholeSeconds(wait)}');
+    }
+    return result;
+  }
+
+  /// The state with fewer requests left. If both have the same count, the state with the longer wait.
+  static PolicyState _tighter(PolicyState a, PolicyState b) =>
+      b.remaining < a.remaining || (b.remaining == a.remaining && b.resetIn > a.resetIn) ? b : a;
+
+  /// The [name] as a Structured Field string.
+  static String _name(String name) => '"${name.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
 }

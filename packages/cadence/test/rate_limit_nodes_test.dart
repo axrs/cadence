@@ -132,6 +132,8 @@ final class Fixture {
 }
 
 void main() {
+  group('the headers', headerTests);
+
   late MkClock clock;
   setUp(() => clock = MkClock(t0));
 
@@ -341,5 +343,73 @@ void main() {
     expect(await off.statuses(3, () => MkRequest.get('/a')), [204, 204, 204]);
     final untraced = await off.send(MkRequest.get('/a'));
     expect(untraced.trace.steps.whereType<NodeVisited>().map((step) => step.node), isNot(contains(Node.isRateLimited)));
+  });
+}
+
+void headerTests() {
+  late MkClock clock;
+  setUp(() => clock = MkClock(t0));
+
+  test('each response lists the policies, and RateLimit gives the policy with the fewest requests left', () async {
+    final f = Fixture(
+      [
+        get(
+          '/a',
+          limits: const [RateLimit.perIp(2, per: Duration(seconds: 10), name: 'burst')],
+        ),
+        get('/free'),
+      ],
+      RateLimits(
+        clock: clock,
+        defaults: const [RateLimit.perIp(100, per: minute, name: 'per-ip', algorithm: RateLimitAlgorithm.fixedWindow)],
+      ),
+    );
+    final first = await f.send(MkRequest.get('/a'));
+    expect(first.headers.first('ratelimit-policy'), '"per-ip";q=100;w=60, "burst";q=2;w=10');
+    expect(first.headers.first('ratelimit'), '"burst";r=1;t=20');
+    expect(first.headers.first('retry-after'), isNull);
+    final free = await f.send(MkRequest.get('/free'));
+    expect(free.headers.first('ratelimit'), '"per-ip";r=98;t=60');
+  });
+
+  test('a 429 has Retry-After, and RateLimit names the policy that refused it with r=0', () async {
+    final f = Fixture([
+      get(
+        '/a',
+        limits: const [RateLimit.perIp(1, per: minute, name: 'per-ip', algorithm: RateLimitAlgorithm.fixedWindow)],
+      ),
+    ], RateLimits(clock: clock));
+    await f.send(MkRequest.get('/a'));
+    clock.advance(const Duration(seconds: 15, milliseconds: 500));
+    final refused = await f.send(MkRequest.get('/a'));
+    expect(refused, hasStatus(429));
+    expect(refused.headers.first('retry-after'), '45');
+    expect(refused.headers.first('ratelimit'), '"per-ip";r=0;t=45');
+    expect(refused.headers.first('ratelimit-policy'), '"per-ip";q=1;w=60');
+  });
+
+  test('a store that fails with deny gives 503 with Retry-After of the shortest window', () async {
+    final f = Fixture([
+      get(
+        '/a',
+        limits: const [RateLimit.perIp(1, per: Duration(seconds: 30), name: 'per-ip')],
+      ),
+    ], RateLimits(clock: clock, store: _BrokenStore(), onStoreFailure: RateLimitFailure.deny));
+    final refused = await f.send(MkRequest.get('/a'));
+    expect(refused, hasStatus(503));
+    expect(refused.headers.first('retry-after'), '30');
+    expect(refused.headers.first('ratelimit'), isNull);
+  });
+
+  test('an endpoint with no limits has no rate-limit headers, and its own limits are in its documented issues', () {
+    final limited = get(
+      '/a',
+      limits: const [
+        RateLimit.perTenant(1, every: CalendarWindow.month, name: 'monthly', kind: LimitKind.quota),
+      ],
+    );
+    expect(limited.documentedIssues[429], {RateLimited.info, QuotaExceeded.info});
+    expect(get('/b').documentedIssues[429], isNull);
+    expect(get('/c', limits: const [RateLimit.exempt(reason: 'x')]).documentedIssues[429], isNull);
   });
 }

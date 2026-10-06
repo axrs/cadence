@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: send 429, Retry-After and RateLimit headers
 - feature: add pre-auth and post-auth rate-limit nodes
 - feature: add InMemoryRateLimitStore
 - feature: add RateLimit policies and keys
