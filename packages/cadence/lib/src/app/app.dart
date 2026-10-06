@@ -36,6 +36,9 @@ import '../job/job_store.dart';
 import '../job/outbox_relay_job.dart';
 import '../paging/cursors.dart';
 import '../paging/paging_checks.dart';
+import '../rate_limit/in_memory_rate_limit_store.dart';
+import '../rate_limit/rate_limit_checks.dart';
+import '../rate_limit/rate_limit_store.dart';
 import '../rate_limit/rate_limits.dart';
 import '../reply/payload.dart';
 import '../reply/reply.dart';
@@ -93,6 +96,7 @@ final class App<R, D> {
     this.defaultLanguage,
     this.paging,
     this.rateLimits,
+    this._rateStore,
   ) : _logger = observability.logger();
 
   /// Makes the app, and does all startup checks.
@@ -408,6 +412,7 @@ final class App<R, D> {
         defaultLanguage,
         paging,
         rateLimits,
+        rateLimits.store ?? InMemoryRateLimitStore(),
       ),
     );
   }
@@ -595,6 +600,12 @@ final class App<R, D> {
 
   /// The rate limits of the app. `App.build(rateLimits:)` gives them.
   final RateLimits rateLimits;
+
+  /// The store of the rate limits.
+  final RateLimitStore _rateStore;
+
+  /// The store for `RateLimitFailure.local`, if [_rateStore] fails.
+  final InMemoryRateLimitStore _localRates = InMemoryRateLimitStore();
 
   /// The warnings of the startup checks. They did not stop the build. Show them in the start log.
   final List<Issue> warnings;
@@ -1035,6 +1046,12 @@ final class App<R, D> {
           ..endpoint = route.endpoint.name
           ..routeTemplate = route.endpoint.path
           ..visit(Node.isMethodAllowed, Answer.yes);
+        final earlyLimits = rateLimits.of(route.endpoint).where(checksEarly).toList();
+        final early = rateLimitChecks(earlyLimits, app: rateLimits, endpoint: route.endpoint, request: request);
+        if (await _rateLimit(early, request, trace, declared: earlyLimits.isNotEmpty)
+            case (final issues, final answer)?) {
+          return halt(Node.isRateLimited, answer, issues);
+        }
         Handled? processed;
         Future<RawResponse> engine(Exchange<R> exchange) async {
           final handled = await _process(exchange, route, accept);
@@ -1761,15 +1778,6 @@ final class App<R, D> {
     }
     _noteDeprecations(endpoint, content.parts, exchange.version, trace);
     final incoming = content.incoming;
-
-    if (endpoint.preconditions == Preconditions.none) {
-      trace.visit(Node.isPreconditionRequired, Answer.skipped);
-    } else if (_missingPrecondition(request, endpoint.preconditions) case final missing?) {
-      return halt(Node.isPreconditionRequired, Answer.yes, missing);
-    } else {
-      trace.visit(Node.isPreconditionRequired, Answer.no);
-    }
-
     final ctx = RequestContext(
       requestId: request.meta.requestId,
       endpoint: endpoint,
@@ -1779,6 +1787,27 @@ final class App<R, D> {
       version: exchange.version,
       trace: trace,
     );
+    final lateLimits = rateLimits.of(endpoint).where((limit) => !checksEarly(limit)).toList();
+    final late = rateLimitChecks(
+      lateLimits,
+      app: rateLimits,
+      endpoint: endpoint,
+      request: request,
+      parts: content.parts,
+      ctx: ctx,
+    );
+    if (await _rateLimit(late, request, trace, declared: lateLimits.isNotEmpty) case (final issues, final answer)?) {
+      return halt(Node.isRateLimited, answer, issues);
+    }
+
+    if (endpoint.preconditions == Preconditions.none) {
+      trace.visit(Node.isPreconditionRequired, Answer.skipped);
+    } else if (_missingPrecondition(request, endpoint.preconditions) case final missing?) {
+      return halt(Node.isPreconditionRequired, Answer.yes, missing);
+    } else {
+      trace.visit(Node.isPreconditionRequired, Answer.no);
+    }
+
     opened?.call(ctx);
     // The gates run in this sequence: a caller with no authorization does not learn the state of the
     // payment.
@@ -2178,6 +2207,49 @@ final class App<R, D> {
     }
     final response = RawResponse(status: stored.status, headers: headers, body: body);
     return Handled(response, trace.finish(status: response.status, terminalNode: Node.checkIdempotency));
+  }
+
+  /// The `is_rate_limited` node for the [checks]. Gives `null` if the request passes, or the issues and the answer
+  /// of a refused request.
+  ///
+  /// If the endpoint [declared] no limit for this node, the trace does not show the node. If it declared limits, but
+  /// the request has no value for their keys, the answer is `skipped`.
+  ///
+  /// If the store fails, the strictest `RateLimitFailure` of the limits applies: `deny` gives `503`, `local` counts
+  /// in the memory of this app, and `allow` lets the request through. A failed store gives a warning in the log.
+  Future<(Issues, Answer)?> _rateLimit(
+    List<(RateLimit, RateLimitCheck)> checks,
+    RawRequest request,
+    TraceRecorder trace, {
+    required bool declared,
+  }) async {
+    if (checks.isEmpty) {
+      if (declared) trace.visit(Node.isRateLimited, Answer.skipped);
+      return null;
+    }
+    final now = rateLimits.clock.now();
+    final list = [for (final (_, check) in checks) check];
+    var decided = await _rateStore.consume(list, now: now);
+    if (decided case Fail(:final issues)) {
+      final modes = {for (final (limit, _) in checks) limit.onStoreFailure ?? rateLimits.onStoreFailure};
+      trace.note('rate_limit.store_failed', issues.first.code);
+      _logger.log(LogLevel.warn, 'The rate limit store failed.', {
+        'requestId': request.meta.requestId,
+        'issues': [for (final issue in issues) issue.code],
+      });
+      if (modes.contains(RateLimitFailure.deny)) return (Issues.single(const Unavailable()), Answer.fail);
+      if (modes.contains(RateLimitFailure.local)) decided = await _localRates.consume(list, now: now);
+    }
+    if (decided case Pass(value: Limited(:final policy, :final retryAfter))) {
+      final (limit, check) = checks.firstWhere((pair) => pair.$2.policy == policy);
+      trace.note('rate_limit.policy', policy);
+      final kind = limit.kind == LimitKind.quota
+          ? QuotaExceeded(policy: policy, limit: check.limit, resetsAt: now.add(retryAfter))
+          : RateLimited(policy: policy, limit: check.limit, window: check.windowAt(now), retryAfter: retryAfter);
+      return (Issues.single(kind), Answer.yes);
+    }
+    trace.visit(Node.isRateLimited, Answer.no);
+    return null;
   }
 
   /// The `is_authorized` node. Gives a `Fail` with the issues for `401` or `403`, or a `Pass` with the identity of

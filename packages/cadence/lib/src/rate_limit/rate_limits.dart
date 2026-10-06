@@ -5,7 +5,10 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import '../app/startup_issues.dart';
 import '../handler/request_context.dart';
+import '../http/raw_request.dart';
 import '../route/route.dart';
+import '../support/clock.dart';
+import 'rate_limit_store.dart';
 
 /// The function of a `LimitHook` that the app gives.
 sealed class RateLimitHook {
@@ -52,15 +55,28 @@ final class SizeHook extends RateLimitHook {
 /// ```
 final class RateLimits {
   /// Makes the limits of the app.
-  const RateLimits({this.defaults = const [], this.hooks = const {}, this.onStoreFailure = RateLimitFailure.allow})
-    : offReason = null;
+  ///
+  /// If you do not give a [store], `App.build` uses an `InMemoryRateLimitStore`. The [clock] gives the time of each
+  /// count; give a `MkClock` in tests. The [apiKeyIdOf] function reads the id of the API key from a request, before
+  /// the authenticator verifies the key. A `RateLimit.perApiKeyId` needs it.
+  const RateLimits({
+    this.defaults = const [],
+    this.hooks = const {},
+    this.onStoreFailure = RateLimitFailure.allow,
+    this.store,
+    this.clock = const Clock.system(),
+    this.apiKeyIdOf,
+  }) : offReason = null;
 
   /// Turns off all limits, also the limits of each endpoint. Give the [reason], for example `'a test'`.
   const RateLimits.none({required String reason})
     : offReason = reason,
       defaults = const [],
       hooks = const {},
-      onStoreFailure = RateLimitFailure.allow;
+      onStoreFailure = RateLimitFailure.allow,
+      store = null,
+      clock = const Clock.system(),
+      apiKeyIdOf = null;
 
   /// The limits of each endpoint, before the limits of the endpoint.
   final List<RateLimit> defaults;
@@ -70,6 +86,15 @@ final class RateLimits {
 
   /// What the engine does if the store fails. A limit can replace it with `RateLimit(onStoreFailure:)`.
   final RateLimitFailure onStoreFailure;
+
+  /// The store that counts the requests, or `null` for an `InMemoryRateLimitStore`.
+  final RateLimitStore? store;
+
+  /// The clock that gives the time of each count.
+  final Clock clock;
+
+  /// Reads the id of the API key from a request, or gives `null` if the request has no key.
+  final String? Function(RawRequest request)? apiKeyIdOf;
 
   /// The reason that the limits are off, or `null` if the limits are on.
   final String? offReason;
@@ -108,6 +133,18 @@ void checkRateLimits(RateLimits limits, List<Route<Object?, Object?>> routes, St
       startup.setting('rateLimits', _invalid, problem);
     }
     _checkHooks(limit, limits.hooks, (kind, reason) => startup.setting('rateLimits', kind, reason));
+  }
+  final keyed = [
+    ...limits.defaults,
+    for (final route in routes) ...route.endpoint.rateLimits,
+  ].where((limit) => limit.key == RateLimitKey.apiKeyId);
+  if (keyed.isNotEmpty && limits.apiKeyIdOf == null) {
+    startup.setting(
+      'rateLimits',
+      const Required(),
+      'the limit ${keyed.first.name} counts by API key id, but the app cannot read the id. Give '
+          'RateLimits(apiKeyIdOf:)',
+    );
   }
   _checkNames(limits.defaults, (kind, reason) => startup.setting('rateLimits', kind, reason));
   for (final route in routes) {

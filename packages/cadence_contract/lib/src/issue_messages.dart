@@ -44,6 +44,9 @@ base class EnglishIssueMessages implements IssueMessages {
     Forbidden(:final permission?) => 'Requires the permission $permission',
     PaymentRequired(plan: null) => 'A payment is required',
     PaymentRequired(:final plan?) => 'Requires the $plan plan',
+    RateLimited(:final retryAfter) => 'Too many requests. Try again in ${_count(wholeSeconds(retryAfter), 'second')}',
+    QuotaExceeded(:final policy, :final resetsAt) =>
+      'The quota $policy is used. It starts again at ${resetsAt.toUtc().toIso8601String()}',
     Required() => 'Required',
     UnknownField() => 'Unknown field',
     TypeMismatch(:final expected) => 'Must be ${_typeNames[expected]}',

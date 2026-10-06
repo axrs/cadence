@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add pre-auth and post-auth rate-limit nodes
 - feature: add RateLimit policies and keys
 
 ## 0.4.0

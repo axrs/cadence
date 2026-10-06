@@ -36,7 +36,7 @@ const coverage = <Node, Coverage>{
   Node.resolveVersion: Covered('resolve_version_test.dart'),
   Node.isMethodImplemented: Covered('system_nodes_test.dart'),
   Node.routeMatched: Covered('system_nodes_test.dart'),
-  Node.isRateLimited: Pending('later'),
+  Node.isRateLimited: Covered('rate_limit_nodes_test.dart'),
   Node.isMethodAllowed: Covered('system_nodes_test.dart'),
   Node.isMethodOptions: Covered('system_nodes_test.dart'),
   Node.isMethodTrace: Covered('system_nodes_test.dart'),

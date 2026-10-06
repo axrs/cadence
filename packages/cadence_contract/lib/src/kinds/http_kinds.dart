@@ -283,3 +283,65 @@ final class PaymentRequired extends _AccessKind {
   @override
   Map<String, Object?> get params => {'feature': ?feature, 'plan': ?plan};
 }
+
+/// A caller that is over a rate limit with a short window. The caller can try again after [retryAfter].
+final class RateLimited extends _AccessKind {
+  /// Makes the kind for the policy [policy], with [limit] requests in each [window].
+  const RateLimited({required this.policy, required this.limit, required this.window, required this.retryAfter});
+
+  /// The public description of this kind.
+  static const info = IssueInfo<RateLimited>('cadence.rate_limited', status: 429);
+
+  /// The name of the policy.
+  final String policy;
+
+  /// The most requests in a window.
+  final int limit;
+
+  /// The length of the window.
+  final Duration window;
+
+  /// The time until the request can pass.
+  final Duration retryAfter;
+
+  @override
+  IssueInfo<RateLimited> get descriptor => info;
+
+  /// The `window` param is an ISO 8601 duration, for example `PT60S`. The `retryAfter` param is in whole seconds,
+  /// rounded up.
+  @override
+  Map<String, Object?> get params => {
+    'policy': policy,
+    'limit': limit,
+    'window': 'PT${window.inSeconds}S',
+    'retryAfter': wholeSeconds(retryAfter),
+  };
+}
+
+/// A caller that used all of a quota of its plan. The client must tell the user, and must not try again soon.
+final class QuotaExceeded extends _AccessKind {
+  /// Makes the kind for the quota [policy] with [limit] requests. The quota starts again at [resetsAt].
+  const QuotaExceeded({required this.policy, required this.limit, required this.resetsAt});
+
+  /// The public description of this kind.
+  static const info = IssueInfo<QuotaExceeded>('cadence.quota_exceeded', status: 429);
+
+  /// The name of the policy.
+  final String policy;
+
+  /// The most requests in the window of the quota.
+  final int limit;
+
+  /// The time at which the quota starts again.
+  final DateTime resetsAt;
+
+  @override
+  IssueInfo<QuotaExceeded> get descriptor => info;
+
+  /// The `resetsAt` param is an RFC 3339 time in UTC.
+  @override
+  Map<String, Object?> get params => {'policy': policy, 'limit': limit, 'resetsAt': resetsAt.toUtc().toIso8601String()};
+}
+
+/// The count of whole seconds in [duration], rounded up. A wait of 0.2 seconds is 1 second.
+int wholeSeconds(Duration duration) => (duration.inMicroseconds + 999999) ~/ 1000000;

@@ -1,0 +1,61 @@
+/// The checks of the rate limits for one request.
+library;
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import '../handler/request_context.dart';
+import '../http/raw_request.dart';
+import 'rate_limit_store.dart';
+import 'rate_limits.dart';
+
+/// Whether the engine checks [limit] in the first `is_rate_limited` node, before the interceptors and the
+/// authentication.
+///
+/// A limit by the client address or by the API key id, with no size hook, is early. The engine checks each other
+/// limit in the second node, after it parses the request. That node has the identity, the context and the body.
+bool checksEarly(RateLimit limit) =>
+    (limit.key == RateLimitKey.ip || limit.key == RateLimitKey.apiKeyId) && limit.sizedBy == null;
+
+/// Gives the check of each limit in [limits] for one request, with the limit.
+///
+/// The [parts] and the [ctx] are necessary for a limit that is not early. If a limit has no value for its key, for
+/// example a request with no client address, the limit does not count the request.
+///
+/// A default limit of [app] uses one counter for all endpoints. A limit of the endpoint uses a counter for the
+/// endpoint only. For an anonymous caller, a limit by subject counts by the client address.
+List<(RateLimit, RateLimitCheck)> rateLimitChecks(
+  Iterable<RateLimit> limits, {
+  required RateLimits app,
+  required Endpoint<Object?> endpoint,
+  required RawRequest request,
+  RequestParts? parts,
+  RequestContext? ctx,
+}) {
+  String? as(String prefix, String? value) => value == null ? null : '$prefix:$value';
+  final ip = as('ip', request.meta.clientIp);
+  return [
+    for (final limit in limits)
+      if (switch (limit.key!) {
+            RateLimitKey.ip => ip,
+            RateLimitKey.apiKeyId => as('key', app.apiKeyIdOf?.call(request)),
+            RateLimitKey.request => as('req', limit.read!(parts!)),
+            RateLimitKey.subject => as('sub', ctx!.identity?.subject) ?? ip,
+            RateLimitKey.tenant => as('tenant', ctx!.identity?.tenant),
+            RateLimitKey.context => as('ctx', (app.hooks[limit.hook!.name]! as KeyHook).read(ctx!)),
+          }
+          case final value?)
+        (
+          limit,
+          RateLimitCheck.of(
+            limit,
+            bucket: app.defaults.any((shared) => identical(shared, limit))
+                ? '${limit.name}|$value'
+                : '${endpoint.name}|${limit.name}|$value',
+            size: switch (limit.sizedBy) {
+              null => null,
+              final hook => (app.hooks[hook.name]! as SizeHook).read(ctx!),
+            },
+          ),
+        ),
+  ];
+}

@@ -109,11 +109,11 @@ final class Issues extends Iterable<Issue> {
 
   /// The position of the node of the decision diagram that gives [kind]. A lower node is earlier.
   ///
-  /// The order is `503`, `501` and `405`, the version kinds (`400` and `410`), `401`, `403` for the identity and the scopes, `413`, `415`, `400`, `428`, `403` and `404`
+  /// The order is `503`, `501`, `405` and `429`, the version kinds (`400` and `410`), `401`, `403` for the identity and the scopes, `413`, `415`, `400`, `428`, `403` and `404`
   /// for the tenant, `402`, `406`, the idempotency kinds, `410`, `412`, `409`, and then `502` and `504`.
   static int _node(IssueKind kind) => switch (kind) {
     Unavailable() => 0,
-    NotImplemented() || MethodNotAllowed() => 1,
+    NotImplemented() || MethodNotAllowed() || RateLimited() || QuotaExceeded() => 1,
     VersionRequired() || UnsupportedVersion() || VersionConflict() || VersionRetired() => 2,
     AuthenticationRequired() || AuthenticationInvalid() || InsufficientUserAuthentication() => 3,
     IdentityUnresolvable() || InsufficientScope() => 4,

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add pre-auth and post-auth rate-limit nodes
 - feature: add InMemoryRateLimitStore
 - feature: add RateLimit policies and keys
 
