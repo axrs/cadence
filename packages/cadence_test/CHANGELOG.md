@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: add RateLimit policies and keys
+
 ## 0.4.0
 
 - feature: add hasStreamProblem and streaming conformance cases

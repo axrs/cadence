@@ -36,6 +36,7 @@ import '../job/job_store.dart';
 import '../job/outbox_relay_job.dart';
 import '../paging/cursors.dart';
 import '../paging/paging_checks.dart';
+import '../rate_limit/rate_limits.dart';
 import '../reply/payload.dart';
 import '../reply/reply.dart';
 import '../reply/reply_encoder.dart';
@@ -91,6 +92,7 @@ final class App<R, D> {
     this.languages,
     this.defaultLanguage,
     this.paging,
+    this.rateLimits,
   ) : _logger = observability.logger();
 
   /// Makes the app, and does all startup checks.
@@ -137,6 +139,9 @@ final class App<R, D> {
   /// - [paging]: the keys that sign and verify the cursors of the list endpoints. The default has no key, so each
   ///   cursor is `InvalidCursor`. The build fails for a key with less than 32 bytes, and for a route with paging
   ///   if there is no key. The build also checks the sorts and the page response of each route with paging.
+  /// - [rateLimits]: the limits of each endpoint, the hooks of the limits, and what to do if the store fails. An
+  ///   endpoint adds its own limits, or removes the defaults with `RateLimit.exempt`. The build fails for a hook with
+  ///   no function, and for a limit by subject or tenant on an endpoint that does not authenticate the caller.
   /// - [idempotencyPolicy]: the settings of the idempotency keys, for example if a key with no quotes is correct.
   /// - [idempotency]: gives the idempotency store from the dependencies of a request. The engine calls it with the
   ///   bound dependencies, so the store can use the transaction of the request.
@@ -172,6 +177,7 @@ final class App<R, D> {
     VersionPolicy versions = const VersionPolicy.single(),
     MethodPolicy methods = const MethodPolicy(),
     PagingPolicy paging = const PagingPolicy.none(),
+    RateLimits rateLimits = const RateLimits(),
     IdempotencyPolicy idempotencyPolicy = const IdempotencyPolicy(),
     IdempotencyStore Function(D dependencies)? idempotency,
     OutboxStore Function(D dependencies)? outbox,
@@ -347,6 +353,7 @@ final class App<R, D> {
         );
       }
     }
+    checkRateLimits(rateLimits, routes, startup);
     _checkSecurity(security, startup);
     final registry = codecs ?? CodecRegistry(const [JsonCodec()], fallback: const JsonCodec());
     for (final route in routes) {
@@ -400,6 +407,7 @@ final class App<R, D> {
         Map.unmodifiable(languages),
         defaultLanguage,
         paging,
+        rateLimits,
       ),
     );
   }
@@ -584,6 +592,9 @@ final class App<R, D> {
 
   /// The keys and the expiry of the cursors. `App.build(paging:)` gives it.
   final PagingPolicy paging;
+
+  /// The rate limits of the app. `App.build(rateLimits:)` gives them.
+  final RateLimits rateLimits;
 
   /// The warnings of the startup checks. They did not stop the build. Show them in the start log.
   final List<Issue> warnings;

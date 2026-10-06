@@ -105,6 +105,26 @@ void main() {
     expect((body['body']! as Map)['name'], 'OutgoingNote');
   });
 
+  test('the snapshot keeps the rate limits of an endpoint, and has no key for an endpoint with no limits', () {
+    final limited = Route.of(
+      const Endpoint<String>(
+        name: 'LimitedNote',
+        method: HttpMethod.delete,
+        path: '/limited/:id',
+        incoming: RequestContract<String>(name: 'IncomingLimitedNote', read: readId),
+        authentication: Authentication.none,
+        responses: {204: ResponseSpec.empty()},
+        rateLimits: [RateLimit.perIp(10, per: Duration(minutes: 1), name: 'per-ip')],
+      ),
+      (_) => throw StateError('The snapshot does not call a handler.'),
+    );
+    final snapshot = jsonDecode(contractSnapshot([limited, archiveNote()])) as Map<String, Object?>;
+    expect((snapshot['LimitedNote']! as Map)['rateLimits'], [
+      {'name': 'per-ip', 'key': 'ip', 'limit': 10, 'per': 60, 'algorithm': 'slidingWindow', 'kind': 'rate'},
+    ]);
+    expect(snapshot['ArchiveNote']! as Map, isNot(contains('rateLimits')));
+  });
+
   test('with the effects, the snapshot keeps each outbox event in @events; an afterCommit route is not there', () {
     final archived = Contract<String>(
       name: 'NoteArchived',

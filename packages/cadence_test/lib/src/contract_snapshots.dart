@@ -125,6 +125,7 @@ Map<String, Object?> _describe(Endpoint<Object?> endpoint, ApiVersion version) =
   'responses': {
     for (final MapEntry(:key, :value) in endpoint.responses.entries) '$key': _response(value, version),
   },
+  if (endpoint.rateLimits.isNotEmpty) 'rateLimits': [for (final limit in endpoint.rateLimits) limit.toData()],
 };
 
 Map<String, Object?> _response(ResponseSpec spec, ApiVersion version) => {

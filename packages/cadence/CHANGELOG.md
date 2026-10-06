@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: add RateLimit policies and keys
+
 ## 0.4.0
 
 - feature: add StreamedPayload for NDJSON, CBOR sequences and CSV

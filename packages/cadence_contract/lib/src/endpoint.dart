@@ -9,6 +9,7 @@ import 'http_method.dart';
 import 'idempotency.dart';
 import 'issue_kind.dart';
 import 'outgoing_page.dart';
+import 'rate_limit.dart';
 import 'request/request_contract.dart';
 
 /// The response of an endpoint for one status: its contract and its headers.
@@ -165,6 +166,7 @@ final class Endpoint<I> {
     this.timeout,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
+    this.rateLimits = const [],
   });
 
   /// Makes the `GET` endpoint [name] for the [path]. Fetches a resource. A `GET` request has no body and
@@ -183,6 +185,7 @@ final class Endpoint<I> {
     this.timeout,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
+    this.rateLimits = const [],
   }) : method = HttpMethod.get,
        idempotency = Idempotency.none,
        maxBodyBytes = null,
@@ -204,6 +207,7 @@ final class Endpoint<I> {
     this.timeout,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
+    this.rateLimits = const [],
   }) : method = HttpMethod.head,
        idempotency = Idempotency.none,
        maxBodyBytes = null,
@@ -229,6 +233,7 @@ final class Endpoint<I> {
     this.timeout,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
+    this.rateLimits = const [],
   }) : method = HttpMethod.query,
        idempotency = Idempotency.none;
 
@@ -253,6 +258,7 @@ final class Endpoint<I> {
     this.timeout,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
+    this.rateLimits = const [],
   }) : method = HttpMethod.post;
 
   /// Makes the `PATCH` endpoint [name] for the [path]. Changes a part of a resource. The [idempotency] is required, as for `post`.
@@ -273,6 +279,7 @@ final class Endpoint<I> {
     this.timeout,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
+    this.rateLimits = const [],
   }) : method = HttpMethod.patch;
 
   /// Makes the `PUT` endpoint [name] for the [path]. Replaces a resource.
@@ -296,6 +303,7 @@ final class Endpoint<I> {
     this.timeout,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
+    this.rateLimits = const [],
   }) : method = HttpMethod.put;
 
   /// Makes the `DELETE` endpoint [name] for the [path]. Deletes a resource.
@@ -316,6 +324,7 @@ final class Endpoint<I> {
     this.timeout,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
+    this.rateLimits = const [],
   }) : method = HttpMethod.delete;
 
   /// The name of the endpoint, for example `GetProduct`. The name is unique in an app.
@@ -352,6 +361,11 @@ final class Endpoint<I> {
 
   /// The conditional headers that a request must have.
   final Preconditions preconditions;
+
+  /// The rate limits of the endpoint. The engine adds them to the limits of the app.
+  ///
+  /// If the list has `RateLimit.exempt`, the limits of the app do not apply to the endpoint.
+  final List<RateLimit> rateLimits;
 
   /// What the endpoint declares about idempotency keys.
   final Idempotency idempotency;
