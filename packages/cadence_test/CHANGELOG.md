@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add expectConventions
 - feature: add expectRedacted
 - feature: add MkRateLimits and expectRateLimitHeaders
 - feature: add RateLimit policies and keys

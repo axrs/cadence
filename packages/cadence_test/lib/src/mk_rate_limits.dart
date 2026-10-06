@@ -91,17 +91,23 @@ void expectRateLimitHeaders<D>(MkApp<D> app) {
     },
   );
   if (sent.isEmpty) fail('expectRateLimitHeaders: the app sent no response for an endpoint with rate limits.');
-  final problems = [
-    for (final response in sent) ...[
-      for (final name in ['ratelimit-policy', 'ratelimit'])
-        if (response.response.headers.first(name) == null) '${_label(response)} has no $name header',
-      if (response.response.status == 429 && response.response.headers.first('retry-after') == null)
-        '${_label(response)} is a 429 with no retry-after header',
-    ],
-  ];
+  final problems = rateLimitHeaderProblems(sent);
   if (problems.isNotEmpty) {
     fail('expectRateLimitHeaders found ${problems.length} problem(s):\n${problems.map((p) => '  - $p').join('\n')}');
   }
 }
+
+/// Gives each break of a rule of the rate-limit headers in the [results], or an empty list.
+///
+/// Each result must be for an endpoint with limits. It must have `RateLimit-Policy` and `RateLimit`, and a `429`
+/// must have `Retry-After`.
+List<String> rateLimitHeaderProblems(Iterable<Handled> results) => [
+  for (final response in results) ...[
+    for (final name in ['ratelimit-policy', 'ratelimit'])
+      if (response.response.headers.first(name) == null) '${_label(response)} has no $name header',
+    if (response.response.status == 429 && response.response.headers.first('retry-after') == null)
+      '${_label(response)} is a 429 with no retry-after header',
+  ],
+];
 
 String _label(Handled handled) => 'the response of ${handled.trace.endpoint} (${handled.response.status})';

@@ -45,7 +45,8 @@ const _refusedOrigin = 'https://not-allowed.invalid';
 /// - [SecureRule.headers]: for each route.
 /// - [SecureRule.noStore]: for each route, if you give [authenticate]. The function adds the credentials of a
 ///   caller to a request, for example `(request) => request.bearer(token)`. A route that answers `401` is not
-///   checked.
+///   checked. A route with `Authentication.none` is not checked, because the engine does not authenticate its
+///   caller.
 /// - [SecureRule.internalErrors]: for each route. The check makes a copy of the app with an interceptor that
 ///   throws.
 /// - [SecureRule.cors]: for each route, if the app has CORS.
@@ -91,6 +92,7 @@ Future<void> expectSecureDefaults<D>(
     versions: core.versions,
     security: core.security,
     messages: core.messages,
+    paging: core.paging,
     observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
     interceptors: [_Throws<D>()],
   );
@@ -107,7 +109,7 @@ Future<void> expectSecureDefaults<D>(
     final plain = await send(base);
     check(SecureRule.headers, name, _hasSecureHeaders(plain), 'the response has not got the security headers');
 
-    if (authenticate != null) {
+    if (authenticate != null && endpoint.authentication != Authentication.none) {
       final response = await send(authenticate(base));
       if (response.status != 401) {
         final success = (response.status >= 200 && response.status < 300) || response.status == 304;

@@ -39,6 +39,14 @@ const _saveNote = Endpoint<String>.post(
   responses: {200: ResponseSpec.of(_note)},
 );
 
+const _publicNote = Endpoint<String>.get(
+  '/public/:id',
+  name: 'GetPublicNote',
+  incoming: RequestContract<String>(name: 'IncomingGetPublicNote', read: _readId),
+  authentication: Authentication.none,
+  responses: {200: ResponseSpec.of(_note)},
+);
+
 /// Gives `200` with the incoming text. If [cache] is set, the reply has it as `Cache-Control`.
 final class _NoteHandler extends ActionHandler<String> {
   const _NoteHandler({this.cache});
@@ -142,6 +150,15 @@ void main() {
         SecureRule.internalErrors: {'*'},
       },
     );
+  });
+
+  test('a route with no authentication is not checked for no-store, because no caller is authenticated', () async {
+    final app = MkApp<String>(
+      routes: [Route<String, String>.of(_publicNote, (_) => const _NoteHandler())],
+      dependencies: 'deps',
+      authenticator: MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
+    );
+    await expectSecureDefaults(app, authenticate: _caller);
   });
 
   test('with no authenticate, a body route that requires authentication is not checked for limits', () async {
