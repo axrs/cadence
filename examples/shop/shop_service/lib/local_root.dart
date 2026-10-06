@@ -13,14 +13,17 @@ import 'shop_root.dart';
 ///
 /// Each commit of the database waits for [commitDelay]. The default is no delay. The bus of the events is a
 /// `LogEventBus` that gives each line to [log]. The default [log] drops the lines. The function does no I/O. The
-/// result is a `Future` and a `Checked`, the same as a root that opens a database.
+/// result is a `Future` and a `Checked`, the same as a root that opens a database. The [minimumClientVersion] is
+/// the oldest version of a client that the shop accepts, or `null` for no minimum.
 Future<Checked<ShopRoot>> localRoot({
   Duration commitDelay = Duration.zero,
   void Function(String line) log = _drop,
+  int? minimumClientVersion,
 }) async => Pass(
   ShopRoot(
     database: MemoryDatabase(products: seedProducts, orders: seedOrders, commitDelay: commitDelay),
     events: LogEventBus(write: log),
+    minimumClientVersion: minimumClientVersion,
   ),
 );
 

@@ -9,6 +9,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_sql/cadence_sql.dart';
 
 import 'memory_database.dart';
+import 'minimum_version_interceptor.dart';
 import 'routes.dart';
 import 'shop_deps.dart';
 import 'shop_effects.dart';
@@ -21,6 +22,9 @@ import 'shop_root.dart';
 /// not throw. If the build fails, the result is a `Fail` with all startup issues.
 ///
 /// The default [security] is `SecurityPolicy.strict()`. `cadence dev` gives `SecurityPolicy.relaxed()`.
+///
+/// The app has a `MinimumVersionInterceptor`. If the root has a `minimumClientVersion`, a request from an older
+/// client gets `400` with `ClientUpgradeRequired`. The default [codecs] give JSON only.
 ///
 /// The [paging] policy signs the cursors of `ListProducts`. The default has a random key for each process, so a
 /// cursor stops working when the process stops. Give a policy with fixed keys if more than one process serves the
@@ -40,6 +44,7 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   Observability observability = const Observability.stdout(),
   SecurityPolicy security = const SecurityPolicy.strict(),
   PagingPolicy? paging,
+  CodecRegistry? codecs,
 }) => App.build<ShopRoot, ShopDeps>(
   routes: shopRoutes,
   root: root,
@@ -53,7 +58,16 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   security: security,
   messages: const ShopIssueMessages(),
   paging: paging ?? PagingPolicy(keys: [_randomKey]),
+  codecs: codecs,
+  interceptors: [
+    MinimumVersionInterceptor<ShopRoot>(
+      minimumOf: (root) => root.minimumClientVersion,
+      encoder: ReplyEncoder(codecs ?? _json, messages: const ShopIssueMessages()),
+    ),
+  ],
 );
+
+final _json = CodecRegistry(const [JsonCodec()], fallback: const JsonCodec());
 
 /// A random key of 32 bytes, one for each process.
 final _randomKey = base64Url.encode([for (var i = 0; i < 32; i++) Random.secure().nextInt(256)]);

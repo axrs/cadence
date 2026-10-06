@@ -32,12 +32,14 @@ const shopSchema = [
 /// the products and the orders of `localRoot`. The refund rules
 /// read the time from [clock]. The bus of the events gives each line to [log]. If the database is not available, the
 /// result is a `Fail` with `Unavailable`. The function does not throw.
+/// The [minimumClientVersion] is the oldest version of a client that the shop accepts, or `null` for no minimum.
 Future<Checked<ShopRoot>> postgresRoot(
   String url, {
   Iterable<Product>? seed,
   Iterable<Order>? orders,
   Clock clock = const Clock.system(),
   void Function(String line) log = _drop,
+  int? minimumClientVersion,
 }) async {
   final Pool<Object?> pool;
   try {
@@ -56,6 +58,7 @@ Future<Checked<ShopRoot>> postgresRoot(
       pool: pg,
       events: LogEventBus(write: log),
       clock: clock,
+      minimumClientVersion: minimumClientVersion,
     ),
   );
 }

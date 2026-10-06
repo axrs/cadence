@@ -23,6 +23,7 @@ final class ShopRoot {
     this.suppliers = const MemorySupplierStore.local(),
     this.shops = const MemoryShopStore.local(),
     this.clock = const Clock.system(),
+    this.minimumClientVersion,
   }) : pool = null;
 
   /// Makes a root with the [pool] of a Postgres database.
@@ -32,6 +33,7 @@ final class ShopRoot {
     this.suppliers = const MemorySupplierStore.local(),
     this.shops = const MemoryShopStore.local(),
     this.clock = const Clock.system(),
+    this.minimumClientVersion,
   }) : database = null;
 
   /// The database in memory, or `null` for a root on Postgres. Each request uses one transaction of it.
@@ -51,4 +53,9 @@ final class ShopRoot {
 
   /// The clock of the refund rules. A test gives an `MkClock`.
   final Clock clock;
+
+  /// The oldest version of a client that the shop accepts, or `null` for no minimum.
+  ///
+  /// The `MinimumVersionInterceptor` compares it with the header `Api-Version` of each request.
+  final int? minimumClientVersion;
 }

@@ -3,6 +3,7 @@
 /// Do not import `shop_service` here.
 library;
 
+export 'client_version.dart';
 export 'products/create_product.dart';
 export 'products/delete_product.dart';
 export 'products/export_products.dart';

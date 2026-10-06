@@ -72,6 +72,7 @@ Listening on http://localhost:8080
 
 - **Port.** Set `PORT` to use another port: `PORT=9000 dart run bin/server.dart`. On PowerShell, use `$env:PORT = '9000'` first.
 - **Commit delay.** Set `SHOP_COMMIT_DELAY_MS` to make each commit wait. See [Two requests at the same time](#two-requests-at-the-same-time).
+- **Minimum client version.** Set `SHOP_MINIMUM_CLIENT_VERSION` to stop older clients. See [Stop old clients](#stop-old-clients).
 - **Stop.** Press Ctrl+C. The server finishes the open requests, then stops.
 - **Data.** Each start has fresh seed data (see [Seed data](#seed-data)). The products that you make are lost when the server stops.
 - **Logs.** Each request writes one line of JSON to stdout: the request id, the endpoint, the status, the node of the decision diagram that decided the status, and the duration.
@@ -626,6 +627,48 @@ curl -i -X PATCH localhost:8080/products/prd_1   # 405, with allow: GET, PUT, DE
 curl -i -X OPTIONS localhost:8080/products/prd_1 # 204, with allow: GET, PUT, DELETE, HEAD, OPTIONS
 ```
 
+### Stop old clients
+
+Sometimes a client must upgrade before it can use the service again, for example a mobile app with a bug. The shop does this with its own interceptor, [`MinimumVersionInterceptor`](shop_service/lib/minimum_version_interceptor.dart), with no change to the engine. It runs before the route, for each request with a route:
+
+```dart
+MinimumVersionInterceptor<ShopRoot>(
+  minimumOf: (root) => root.minimumClientVersion,
+  encoder: ReplyEncoder(codecs, messages: const ShopIssueMessages()),
+  allowMissing: false,   // true lets a client that is older than the header continue
+  skip: {},              // the names of the endpoints to leave out, for example a health check
+)
+```
+
+Start the server with a minimum:
+
+```sh
+SHOP_MINIMUM_CLIENT_VERSION=3 dart run bin/server.dart
+```
+
+A client that sends version `2`, or no `Api-Version`, gets `400` with the issue `shop.client_upgrade_required`:
+
+```sh
+curl -i -H 'Api-Version: 2' localhost:8080/products/prd_1
+```
+
+```http
+HTTP/1.1 400 Bad Request
+content-type: application/problem+json
+
+{"type":"about:blank","title":"The request is invalid","status":400,"requestId":"req_5c0e4f2a9b7d13e86a4f0c21","issues":[{"code":"shop.client_upgrade_required","source":"header","pointer":"/header/api-version","message":"Upgrade the app to version 3 or later","params":{"minimum":3,"version":2}}]}
+```
+
+A client at version `3` or later gets the product:
+
+```sh
+curl -i -H 'Api-Version: 3' localhost:8080/products/prd_1   # 200
+```
+
+The status is `400`, not `426 Upgrade Required`: RFC 9110 keeps `426` for a change of protocol, with an `Upgrade` header. A value that is not a whole number also gets `400`.
+
+This is not the same as removing a version from the `VersionPolicy` of the app. The policy ends one version of the API for all clients. The interceptor stops old builds of a client, and the API stays the same.
+
 ### Seed data
 
 `localRoot` in [`shop_service/lib/local_root.dart`](shop_service/lib/local_root.dart) fills the database at each start:
@@ -691,6 +734,8 @@ The other files:
 | [`shop_contracts/lib/products/export_products.dart`](shop_contracts/lib/products/export_products.dart) | The endpoint `ExportProducts`, and the result `OutgoingProductExport` with the state and the version of each product |
 | [`lib/products/export_products_handler.dart`](shop_service/lib/products/export_products_handler.dart) | An `ActionHandler` on a route with `WorkScope.none`. It reads the committed rows |
 | [`lib/shop_issue_messages.dart`](shop_service/lib/shop_issue_messages.dart) | `ShopIssueMessages`: the messages of the domain kinds of the shop |
+| [`lib/minimum_version_interceptor.dart`](shop_service/lib/minimum_version_interceptor.dart) | `MinimumVersionInterceptor`: a `400` with `ClientUpgradeRequired` for a client that is older than the minimum of the root |
+| [`shop_contracts/lib/client_version.dart`](shop_contracts/lib/client_version.dart) | The domain kind `ClientUpgradeRequired`, so a client can read its code |
 
 ## Tests
 

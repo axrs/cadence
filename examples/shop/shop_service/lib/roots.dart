@@ -28,10 +28,16 @@ ShopRoot toolingRoot() => ShopRoot(
 ///
 /// If the environment variable `DATABASE_URL` has a value, the root is a `postgresRoot` on that database. Else the
 /// root is a `localRoot`, with a database in memory.
-Future<Checked<ShopRoot>> devRoot() => switch (Platform.environment['DATABASE_URL']) {
-  final url? when url.isNotEmpty => postgresRoot(url, log: stdout.writeln),
-  _ => localRoot(log: stdout.writeln),
-};
+///
+/// If the environment variable `SHOP_MINIMUM_CLIENT_VERSION` is a whole number, the root has that minimum version
+/// of a client. Else the root has no minimum.
+Future<Checked<ShopRoot>> devRoot() {
+  final minimum = int.tryParse(Platform.environment['SHOP_MINIMUM_CLIENT_VERSION'] ?? '');
+  return switch (Platform.environment['DATABASE_URL']) {
+    final url? when url.isNotEmpty => postgresRoot(url, log: stdout.writeln, minimumClientVersion: minimum),
+    _ => localRoot(log: stdout.writeln, minimumClientVersion: minimum),
+  };
+}
 
 /// Gives the authenticator of `cadence dev`: the local staff, with one token for each catalog role.
 ///

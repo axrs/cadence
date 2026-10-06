@@ -25,6 +25,7 @@ final class ShopIssueMessages extends EnglishIssueMessages {
     RefundQuantityExceeded(:final refundable) => 'Only $refundable of this line can be refunded',
     RefundAmountExceeded(:final refundable) => 'Only ${refundable.amount} ${refundable.currency} can be refunded',
     CurrencyMismatch(:final expected) => 'The currency of the order is $expected',
+    ClientUpgradeRequired(:final minimum) => 'Upgrade the app to version $minimum or later',
     _ => super.message(issue),
   };
 }

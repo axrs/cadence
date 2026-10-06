@@ -8,6 +8,7 @@ export 'memory_database.dart';
 export 'memory_guard.dart';
 export 'memory_idempotency_store.dart';
 export 'memory_outbox_store.dart';
+export 'minimum_version_interceptor.dart';
 export 'postgres_root.dart';
 export 'products/create_product_handler.dart';
 export 'products/delete_product_handler.dart';
