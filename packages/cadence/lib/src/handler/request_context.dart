@@ -6,11 +6,12 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '../auth/identity.dart';
 import '../effect/effects.dart';
 import '../http/headers.dart';
+import '../telemetry/logger.dart';
 import '../trace/decision_trace.dart';
 
 /// The context of one request. The engine gives it to the gates and to `handle`, after the incoming value.
 ///
-/// A later feature adds its own fields, for example the clock and the logger.
+/// A later feature adds its own fields, for example the clock.
 final class RequestContext {
   /// Makes the context of the request [requestId] for the [endpoint].
   ///
@@ -25,8 +26,10 @@ final class RequestContext {
     this.version = const ApiVersion.major(1),
     Effects? effects,
     TraceRecorder? trace,
+    Logger? logger,
   }) : effects = effects ?? Effects(),
-       _trace = trace;
+       _trace = trace,
+       logger = logger ?? Logger.none();
 
   /// The id of the request.
   final String requestId;
@@ -50,6 +53,19 @@ final class RequestContext {
 
   /// The effects that the handler records.
   final Effects effects;
+
+  /// The logger of the request.
+  ///
+  /// Each record has the fields of the request: `requestId`, `traceId`, `method`, `path`, `routeTemplate`,
+  /// `endpoint` and `version`. A field of a record cannot replace one of them. Give a short event name as the
+  /// message, and give the values in the fields:
+  ///
+  /// ```dart
+  /// ctx.logger.info('product.read', {'productId': incoming.productId});
+  /// ```
+  ///
+  /// If you make a context with no logger, the logger drops each record.
+  final Logger logger;
 
   final TraceRecorder? _trace;
 

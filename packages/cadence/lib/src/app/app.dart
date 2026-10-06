@@ -45,7 +45,7 @@ import '../reply/reply.dart';
 import '../reply/reply_encoder.dart';
 import '../route/route.dart';
 import '../route/route_table.dart';
-import '../telemetry/json_logger.dart';
+import '../telemetry/logger.dart';
 import '../telemetry/request_summary.dart';
 import '../trace/decision_trace.dart';
 import '../trace/node.dart';
@@ -619,7 +619,7 @@ final class App<R, D> {
   /// The interceptors, in sequence. The first interceptor is the outer one: it runs first and gives the response.
   final List<Interceptor<R>> interceptors;
 
-  final JsonLogger _logger;
+  final Logger _logger;
 
   /// The delivery of each type of effect.
   final EffectRegistry<D> effects;
@@ -711,7 +711,9 @@ final class App<R, D> {
         result = handled;
       }
       final logs = observability.logs;
-      if (logs.summary) RequestSummary.of(result.trace).writeTo(_logger, logBadRequests: logs.logBadRequests);
+      if (logs.summary) {
+        RequestSummary.of(result.trace).writeTo(_requestLogger(request), logBadRequests: logs.logBadRequests);
+      }
       return result;
     });
   }
@@ -937,14 +939,37 @@ final class App<R, D> {
 
   /// Writes an exception to the log as an error. The redaction pass of the logger applies to the message.
   void _logThrown(RawRequest request, Object error, StackTrace stackTrace, {bool afterResponse = false}) {
-    _logger.log(LogLevel.error, 'The code threw an exception. Return failures as values.', {
-      'requestId': request.meta.requestId,
+    _requestLogger(request).log(LogLevel.error, 'The code threw an exception. Return failures as values.', {
       'handler.threw': true,
       if (afterResponse) 'afterResponse': true,
       'errorType': error.runtimeType.toString(),
       'error': _text(error),
       'stackHash': SafetyNet.hashOf(stackTrace),
       'stackTrace': _text(stackTrace),
+    });
+  }
+
+  /// The logger of [request]. Each record has the fields of the request.
+  ///
+  /// The fields are `requestId`, `traceId`, `method` and `path`. If you give the [endpoint], the fields also have
+  /// `routeTemplate` and `endpoint`. If you give the [version], the fields also have `version`. A field with no
+  /// value is not in the record. If the URI of the request throws, the record has no `path`. This method does not
+  /// throw.
+  Logger _requestLogger(RawRequest request, {Endpoint<Object?>? endpoint, ApiVersion? version}) {
+    String? path;
+    try {
+      path = request.uri.path;
+    } on Object {
+      path = null;
+    }
+    return _logger.child({
+      'requestId': request.meta.requestId,
+      'traceId': ?request.meta.traceId,
+      'method': request.method.value,
+      'path': ?path,
+      'routeTemplate': ?endpoint?.path,
+      'endpoint': ?endpoint?.name,
+      'version': ?version?.toString(),
     });
   }
 
@@ -1794,6 +1819,7 @@ final class App<R, D> {
       headers: request.headers,
       version: exchange.version,
       trace: trace,
+      logger: _requestLogger(request, endpoint: endpoint, version: exchange.version),
     );
     final lateLimits = rateLimits.of(endpoint).where((limit) => !checksEarly(limit)).toList();
     final late = rateLimitChecks(
@@ -2324,9 +2350,7 @@ final class App<R, D> {
   ///
   /// The status of the response is sent already, so the log is the only record of the failure.
   void _logStreamFailed(Issues issues, RawRequest request, Endpoint<Object?> endpoint) {
-    _logger.log(LogLevel.error, 'The stream ended with a problem item.', {
-      'requestId': request.meta.requestId,
-      'endpoint': endpoint.name,
+    _requestLogger(request, endpoint: endpoint).log(LogLevel.error, 'The stream ended with a problem item.', {
       'issues': [for (final issue in issues) '$issue'],
     });
   }
@@ -2335,9 +2359,10 @@ final class App<R, D> {
     final violation = logged.first;
     final contract = (violation.kind as ContractViolation).contract;
     trace.note('contract.logged', contract);
-    _logger.log(LogLevel.error, 'The response does not agree with its contract. The app sent it.', {
-      'requestId': request.meta.requestId,
-      'endpoint': endpoint.name,
+    _requestLogger(
+      request,
+      endpoint: endpoint,
+    ).log(LogLevel.error, 'The response does not agree with its contract. The app sent it.', {
       'contract': contract,
       'causes': [for (final cause in violation.causes ?? const <Issue>[]) '$cause'],
     });

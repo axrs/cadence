@@ -3,7 +3,7 @@ library;
 
 import '../trace/decision_trace.dart';
 import '../trace/node.dart';
-import 'json_logger.dart';
+import 'logger.dart';
 import 'redaction.dart';
 
 /// The facts about one request that the app logs for each request, with or without a kept trace.
@@ -54,10 +54,15 @@ final class RequestSummary {
   /// Writes the summary line to [logger].
   ///
   /// If the level is [LogLevel.error], the line also has the full trace in the field `trace`. The redaction of the
-  /// logger applies to the trace.
-  void writeTo(JsonLogger logger, {bool logBadRequests = false}) {
+  /// logger applies to the trace. If the context of the [logger] has a key of [toData], for example `requestId`,
+  /// the line has the value of the context only.
+  void writeTo(Logger logger, {bool logBadRequests = false}) {
     final level = this.level(logBadRequests: logBadRequests);
-    logger.log(level, message, {...toData(), if (level == LogLevel.error) 'trace': trace});
+    logger.log(level, message, {
+      for (final MapEntry(:key, :value) in toData().entries)
+        if (!logger.context.containsKey(key)) key: value,
+      if (level == LogLevel.error) 'trace': trace,
+    });
   }
 }
 
@@ -80,11 +85,11 @@ final class LogPolicy {
 
   /// Returns a logger that writes with this policy. Each record has the [context], and the [redaction] applies to
   /// each record.
-  JsonLogger logger({
+  Logger logger({
     Map<String, Object?> context = const {},
     DateTime Function()? clock,
     Redaction redaction = const Redaction.standard(),
-  }) => JsonLogger(write: write, context: context, clock: clock, redaction: redaction);
+  }) => Logger(write: write, context: context, clock: clock, redaction: redaction);
 }
 
 /// The telemetry of the app. For now, this is the [logs] and the [redaction]. Spans, metrics and trace stores come
@@ -103,6 +108,6 @@ final class Observability {
   final Redaction redaction;
 
   /// Returns a logger that writes with [logs] and applies [redaction]. Each record has the [context].
-  JsonLogger logger({Map<String, Object?> context = const {}, DateTime Function()? clock}) =>
+  Logger logger({Map<String, Object?> context = const {}, DateTime Function()? clock}) =>
       logs.logger(context: context, clock: clock, redaction: redaction);
 }

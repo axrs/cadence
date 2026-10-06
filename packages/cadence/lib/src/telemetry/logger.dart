@@ -1,4 +1,4 @@
-/// JSON logs: one object on each line.
+/// The logger of an app: one JSON object on each line.
 library;
 
 import 'dart:convert';
@@ -10,8 +10,11 @@ import 'redaction.dart';
 /// Writes one line of text. The default is `print`, which writes to the standard output.
 typedef LineWriter = void Function(String line);
 
-/// The level of a log record.
+/// The level of a log record: the six severities of the OpenTelemetry log model, from the lowest to the highest.
 enum LogLevel {
+  /// Very small steps, for example each call to a store.
+  trace,
+
   /// Details for a developer.
   debug,
 
@@ -23,22 +26,30 @@ enum LogLevel {
 
   /// A failure, for example a request with a `5xx` status.
   error,
+
+  /// A failure after which the app cannot continue.
+  fatal,
 }
 
 /// A logger that writes each record as one JSON object on one line.
 ///
 /// Each record has the keys `time`, `level` and `message`, then the [context] of the logger, then the fields of the
-/// record. A field of the record replaces a context value with the same key.
+/// record. The `time` is RFC 3339 in UTC, with milliseconds. A field cannot replace `time`, `level`, `message` or a
+/// key of the [context]. If a field has one of these names, the record has it as `fields.<name>`.
 ///
 /// Before the logger writes a record, the [redaction] pass applies to all of the record. A log line does not
-/// contain a secret, and each text in it is bounded. A value that is not Data shows as its debug form, so the
-/// logger does not throw.
-final class JsonLogger {
+/// contain a secret, and each text in it is bounded. A value that is not Data shows as its debug form. The logger
+/// never throws. If the writer throws, the logger drops the record.
+///
+/// ```dart
+/// ctx.logger.info('product.read', {'productId': id});
+/// ```
+final class Logger {
   /// Makes a logger that writes with [write].
   ///
   /// The [context] is in each record, for example `requestId` and `traceId`. The [clock] gives the time of each
   /// record. The default clock is the current UTC time. The [redaction] applies to each record.
-  JsonLogger({
+  Logger({
     LineWriter write = print,
     Map<String, Object?> context = const {},
     DateTime Function()? clock,
@@ -46,6 +57,11 @@ final class JsonLogger {
   }) : _write = write,
        context = Map.unmodifiable(context),
        _clock = clock ?? DateTime.now;
+
+  /// Makes a logger that drops each record, for example for a unit test of a handler.
+  Logger.none() : this(write: _drop);
+
+  static void _drop(String line) {}
 
   final LineWriter _write;
   final DateTime Function() _clock;
@@ -57,20 +73,31 @@ final class JsonLogger {
   final Redaction redaction;
 
   /// Returns a logger with the same writer, clock and redaction, and with [fields] added to the [context].
-  JsonLogger child(Map<String, Object?> fields) =>
-      JsonLogger(write: _write, context: {...context, ...fields}, clock: _clock, redaction: redaction);
+  ///
+  /// A key of [fields] replaces the value of the same key in the [context].
+  Logger child(Map<String, Object?> fields) =>
+      Logger(write: _write, context: {...context, ...fields}, clock: _clock, redaction: redaction);
 
   /// Writes a record at the [level], with the [message] and the [fields].
   void log(LogLevel level, String message, [Map<String, Object?> fields = const {}]) {
-    final record = <String, Object?>{
-      'time': _clock().toUtc().toIso8601String(),
-      'level': level.name,
-      'message': message,
-      ...context,
-      ...fields,
-    };
-    _write(jsonEncode(_json(redaction.apply(record))));
+    try {
+      final record = <String, Object?>{
+        'time': _rfc3339Millis(_clock()),
+        'level': level.name,
+        'message': message,
+        ...context,
+        for (final MapEntry(:key, :value) in fields.entries) _isFixed(key) ? 'fields.$key' : key: value,
+      };
+      _write(jsonEncode(_json(redaction.apply(record))));
+    } on Object {
+      // Drop the record. A log must not stop the request.
+    }
   }
+
+  bool _isFixed(String key) => key == 'time' || key == 'level' || key == 'message' || context.containsKey(key);
+
+  /// Writes a record at the level [LogLevel.trace].
+  void trace(String message, [Map<String, Object?> fields = const {}]) => log(LogLevel.trace, message, fields);
 
   /// Writes a record at the level [LogLevel.debug].
   void debug(String message, [Map<String, Object?> fields = const {}]) => log(LogLevel.debug, message, fields);
@@ -83,6 +110,9 @@ final class JsonLogger {
 
   /// Writes a record at the level [LogLevel.error].
   void error(String message, [Map<String, Object?> fields = const {}]) => log(LogLevel.error, message, fields);
+
+  /// Writes a record at the level [LogLevel.fatal].
+  void fatal(String message, [Map<String, Object?> fields = const {}]) => log(LogLevel.fatal, message, fields);
 
   /// Changes [value] into a value that `jsonEncode` accepts.
   ///
@@ -101,4 +131,18 @@ final class JsonLogger {
     Map<String, Object?>() => {for (final MapEntry(:key, :value) in value.entries) key: _json(value)},
     _ => Data.debug(value),
   };
+}
+
+/// Gives [time] in RFC 3339, in UTC, with milliseconds, for example `2026-12-08T10:15:00.123Z`.
+String _rfc3339Millis(DateTime time) {
+  final utc = time.toUtc();
+  return DateTime.utc(
+    utc.year,
+    utc.month,
+    utc.day,
+    utc.hour,
+    utc.minute,
+    utc.second,
+    utc.millisecond,
+  ).toIso8601String();
 }

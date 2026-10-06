@@ -7,9 +7,9 @@ import 'package:test/test.dart';
 final _time = DateTime.utc(2026, 12, 7, 9, 30);
 
 /// Returns a logger and the list of the lines that it writes.
-(JsonLogger, List<String>) capture({Map<String, Object?> context = const {}}) {
+(Logger, List<String>) capture({Map<String, Object?> context = const {}}) {
   final lines = <String>[];
-  return (JsonLogger(write: lines.add, context: context, clock: () => _time), lines);
+  return (Logger(write: lines.add, context: context, clock: () => _time), lines);
 }
 
 Map<String, Object?> decode(String line) => jsonDecode(line) as Map<String, Object?>;
@@ -21,7 +21,7 @@ DecisionTrace trace(int status, Node node, {Duration took = const Duration(micro
 }
 
 void main() {
-  group('JsonLogger', () {
+  group('Logger', () {
     test('writes one JSON object on one line, with the keys in a fixed sequence', () {
       final (logger, lines) = capture(context: {'requestId': 'req_1'});
       logger.info('hello', {'count': 2});
@@ -31,22 +31,42 @@ void main() {
       );
     });
 
-    test('each method writes its level', () {
+    test('each method writes its level: the six levels of OpenTelemetry', () {
       final (logger, lines) = capture();
       logger
-        ..debug('a')
-        ..info('b')
-        ..warn('c')
-        ..error('d');
-      expect(lines.map((l) => decode(l)['level']), ['debug', 'info', 'warn', 'error']);
+        ..trace('a')
+        ..debug('b')
+        ..info('c')
+        ..warn('d')
+        ..error('e')
+        ..fatal('f');
+      expect(lines.map((l) => decode(l)['level']), ['trace', 'debug', 'info', 'warn', 'error', 'fatal']);
+      expect(LogLevel.values.map((level) => level.name), ['trace', 'debug', 'info', 'warn', 'error', 'fatal']);
     });
 
-    test('a child adds to the context, and a field replaces a context value', () {
+    test('a child replaces a context value, and a field cannot replace one: it goes in as fields.<name>', () {
       final (logger, lines) = capture(context: {'requestId': 'req_1', 'endpoint': 'A'});
-      logger.child({'traceId': 'trace_1', 'endpoint': 'B'}).info('x', {'endpoint': 'C'});
-      expect(decode(lines.single), containsPair('traceId', 'trace_1'));
-      expect(decode(lines.single), containsPair('endpoint', 'C'));
+      logger.child({'traceId': 'trace_1', 'endpoint': 'B'}).info('x', {'endpoint': 'C', 'level': 'z', 'n': 1});
+      expect(decode(lines.single), {
+        'time': '2026-12-07T09:30:00.000Z',
+        'level': 'info',
+        'message': 'x',
+        'requestId': 'req_1',
+        'endpoint': 'B',
+        'traceId': 'trace_1',
+        'fields.endpoint': 'C',
+        'fields.level': 'z',
+        'n': 1,
+      });
       expect(logger.context, {'requestId': 'req_1', 'endpoint': 'A'});
+    });
+
+    test('the time is UTC with milliseconds, and a writer that throws does not stop the caller', () {
+      final lines = <String>[];
+      Logger(write: lines.add, clock: () => DateTime.utc(2026, 12, 8, 10, 15, 0, 123, 456)).info('x');
+      expect(decode(lines.single)['time'], '2026-12-08T10:15:00.123Z');
+      Logger(write: (_) => throw StateError('the disk is full')).error('x');
+      Logger.none().fatal('x');
     });
 
     test('writes the Data wrappers as JSON values', () {

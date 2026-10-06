@@ -13,9 +13,9 @@ Issue recorded(IssuePath at, Object? value) =>
 Object? receivedOf(Issue issue) => Problem.issueToData(standard.issue(issue))['received'];
 
 /// Returns a logger and the list of the lines that it writes.
-(JsonLogger, List<String>) capture({Redaction redaction = standard}) {
+(Logger, List<String>) capture({Redaction redaction = standard}) {
   final lines = <String>[];
-  return (JsonLogger(write: lines.add, clock: () => DateTime.utc(2026, 12, 7), redaction: redaction), lines);
+  return (Logger(write: lines.add, clock: () => DateTime.utc(2026, 12, 7), redaction: redaction), lines);
 }
 
 void main() {
