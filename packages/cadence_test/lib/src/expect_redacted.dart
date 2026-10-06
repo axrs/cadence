@@ -1,0 +1,110 @@
+/// The check that no sink gets a secret of a request.
+library;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:matcher/expect.dart' show fail;
+
+import 'mk_app.dart';
+import 'mk_request.dart';
+
+/// The start of each canary value that [expectRedacted] sends.
+const redactionCanary = 'cadence-canary-';
+
+/// Fails the test if a sink of [app] gets a secret of a request.
+///
+/// The function sends one request to each route, with a canary value in each place that the redaction of the app
+/// covers:
+///
+/// - each header of `Redaction.headers`, for example `authorization` and `x-api-key`;
+/// - a cookie;
+/// - each query parameter of `Redaction.queryParams`, for example `token`;
+/// - each `SensitiveField` of the body, at any depth.
+///
+/// If you give [authenticate], the function sends a second request to each route, with the credentials of
+/// [authenticate]. Then the request also goes past the authentication.
+///
+/// The sinks are the log lines of the app ([MkApp.logs]) and the Data of the trace of each request, after the
+/// redaction of the app. If a canary is in a sink, the test fails, and the message names the route, the sink and
+/// the canary. The function does not do the checks of strict mode, because most of the requests are not valid.
+///
+/// Warning: If you give `MkApp(observability:)`, [MkApp.logs] is empty, and the function checks only the traces.
+Future<void> expectRedacted<D>(MkApp<D> app, {MkRequest Function(MkRequest request)? authenticate}) async {
+  final redaction = app.app.observability.redaction;
+  final leaks = <String>[];
+  var count = 0;
+  for (final route in app.app.routes) {
+    final endpoint = route.endpoint;
+    final requests = [
+      _request(endpoint, redaction, credentials: true),
+      if (authenticate != null) authenticate(_request(endpoint, redaction, credentials: false)),
+    ];
+    for (final request in requests) {
+      final logs = app.logs.length;
+      final raw = switch (request.toRaw(
+        codecs: app.app.codecs,
+        versions: app.app.versions,
+        requestId: 'redacted_${++count}',
+      )) {
+        Pass(:final value) => value,
+        Fail(:final issues) => fail('expectRedacted: $request does not encode: $issues'),
+      };
+      final handled = await app.app.handle(raw);
+      await handled.afterResponse?.call();
+      if (handled.response.body.stream case final stream?) await stream.drain<void>();
+      final sinks = {
+        'the log': app.logs.skip(logs).join('\n'),
+        'the trace': '${handled.trace.toData(redaction: redaction)}',
+      };
+      for (final MapEntry(key: sink, value: text) in sinks.entries) {
+        for (final canary in RegExp('$redactionCanary[a-z0-9_./-]+').allMatches(text).map((m) => m[0]).toSet()) {
+          leaks.add('${endpoint.name}: $sink has $canary');
+        }
+      }
+    }
+  }
+  if (leaks.isNotEmpty) {
+    fail(
+      'expectRedacted found ${leaks.length} secret(s) in a sink:\n${leaks.map((leak) => '  - $leak').join('\n')}\n'
+      'Mark the field with SensitiveField, or add the name to Redaction(headers:, queryParams:).',
+    );
+  }
+}
+
+/// The request to [endpoint] with a canary in each place that [redaction] covers.
+///
+/// If [credentials] is `false`, the request has no `authorization` header, so a function can add real credentials.
+MkRequest _request(Endpoint<Object?> endpoint, Redaction redaction, {required bool credentials}) {
+  final path = endpoint.path.replaceAllMapped(RegExp(r':(\w+)'), (match) => 'x');
+  final query = [for (final name in redaction.queryParams) '$name=${redactionCanary}query-$name'].join('&');
+  final body = endpoint.incoming.body == BodyRule.none
+      ? null
+      : _sensitive(endpoint.incoming.describe().children['body']) ?? const <String, Object?>{};
+  var request = MkRequest(endpoint.method, query.isEmpty ? path : '$path?$query', data: body);
+  for (final name in redaction.headers) {
+    if (name == 'cookie' || (!credentials && name == 'authorization')) continue;
+    request = request.header(name, '${redactionCanary}header-$name');
+  }
+  return request.header('cookie', 'session=${redactionCanary}cookie');
+}
+
+/// The Data with a canary in each sensitive field of [description], or `null` if it has no sensitive field.
+Object? _sensitive(SchemaDescription? description, [String at = 'body']) {
+  if (description == null) return null;
+  if (description.constraints['sensitive'] == true) return '$redactionCanary$at';
+  switch (description.type) {
+    case 'object':
+      final fields = {
+        for (final MapEntry(:key, :value) in description.children.entries) key: ?_sensitive(value, '$at.$key'),
+      };
+      return fields.isEmpty ? null : fields;
+    case 'list':
+      final item = description.children.values.firstOrNull;
+      return switch (_sensitive(item, '$at.0')) {
+        null => null,
+        final found => [found],
+      };
+    default:
+      return null;
+  }
+}
