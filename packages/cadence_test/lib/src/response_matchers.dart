@@ -33,6 +33,23 @@ Matcher hasContract<T>(Contract<T> contract, [Object? valueMatcher]) => _Feature
   (res) => res.as(contract),
 );
 
+/// Matches an [MkResponse] whose stream ended with a problem item, with the issue [code] and the [status].
+///
+/// The stream is NDJSON or CSV. A CSV problem row has no status. Give only the [code] for CSV.
+///
+/// ```dart
+/// expect(res, hasStreamProblem(code: 'cadence.not_found', status: 404));
+/// ```
+Matcher hasStreamProblem({Object? code, Object? status}) => _Feature(
+  'a stream that ends with a problem item',
+  allOf([
+    isA<Map<String, Object?>>(),
+    if (status != null) containsPair('status', wrapMatcher(status)),
+    if (code != null) containsPair('issues', contains(containsPair('code', wrapMatcher(code)))),
+  ]),
+  (res) => res.streamProblem,
+);
+
 /// Matches an [MkResponse] whose values of the header [name] match [valuesMatcher].
 ///
 /// The values are a `List<String>`, in the order of the response. A header that is not there gives an empty list.

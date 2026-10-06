@@ -97,6 +97,9 @@ final List<ConformanceCase> conformanceCases = [
     ).header('origin', conformanceOrigin).header('access-control-request-method', 'POST'),
   ),
   ConformanceCase('a request from an allowed origin', MkRequest.get('/echo/plain').header('origin', conformanceOrigin)),
+  ConformanceCase('a stream of NDJSON items', MkRequest.get('/stream/ok')),
+  ConformanceCase('a stream of CSV rows', MkRequest.get('/stream/ok').header('accept', 'text/csv')),
+  ConformanceCase('a stream that ends with a problem item', MkRequest.get('/stream/fail')),
 ];
 
 /// The origin that the CORS settings of the echo app allow.
@@ -117,6 +120,9 @@ final _versions = VersionPolicy(
 /// The response has the method, the path, the query, the echoed request headers and the body of the request. The
 /// path `/echo/cookies` also gives two `Set-Cookie` headers.
 ///
+/// The route `GET /stream/:kind` gives a stream of 200 items. The path `/stream/fail` ends after 3 items with a
+/// problem item for `NotFound`.
+///
 /// The app has the API versions `1` and `2`. A request gives the version in the path, for example `/v2/echo/plain`,
 /// or in the header `api-version`. Each response gives the version in `api-version`, and has `Vary: api-version`.
 ///
@@ -124,6 +130,7 @@ final _versions = VersionPolicy(
 App<Object?, Object?> conformanceApp() => App.build<Object?, Object?>(
   routes: [
     for (final method in [HttpMethod.get, HttpMethod.post]) _echoRoute(method),
+    _streamRoute,
   ],
   root: null,
   work: const UnitOfWork.none(reason: 'the echo app of the conformance suite'),
@@ -256,13 +263,59 @@ Route<Object?, Object?> _echoRoute(HttpMethod method) => Route.of(
 
 Checked<Object?> _readNothing(RequestReader r) => r.build(() => null);
 
-/// Answers each request with what the app got.
+final _streamRoute = Route<String, Object?>.of(
+  const Endpoint<String>.get(
+    '/stream/:kind',
+    name: 'StreamItems',
+    incoming: RequestContract<String>(name: 'IncomingStreamItems', read: _readKind),
+    authentication: Authentication.none,
+    responses: {200: ResponseSpec.stream(_item)},
+  ),
+  (_) => const _StreamHandler(),
+);
+
+Checked<String> _readKind(RequestReader r) {
+  final kind = r.path('kind', const TextRule());
+  return r.build(() => kind());
+}
+
+/// The contract of an item of the stream: an object with the number `n` and a text.
+const _item = Contract<int>(name: 'OutgoingStreamItem', schema: ObjectRule(_readItem), toData: _itemData);
+
+Checked<int> _readItem(ObjectReader r) {
+  final n = r.required('n', const Integer(min: 0));
+  r.required('text', const TextRule());
+  return r.build(() => n());
+}
+
+Object? _itemData(int n) => {'n': n, 'text': 'item, "$n"'};
+
+/// Gives the items of the route `GET /stream/:kind`.
+final class _StreamHandler extends ActionHandler<String> {
+  const _StreamHandler();
+
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async => Reply.ok(StreamedPayload(_item, _items(incoming)));
+
+  static Stream<Checked<int>> _items(String kind) async* {
+    for (var n = 0; n < 200; n++) {
+      if (kind == 'fail' && n == 3) {
+        yield Fail(Issues.single(NotFound('item', '$n')));
+        return;
+      }
+      yield Pass(n);
+    }
+  }
+}
+
+/// Answers each request on `/echo` with what the app got. A request on `/stream` goes to its route.
 final class _Echo implements Interceptor<Object?> {
   const _Echo();
 
   @override
   Future<RawResponse> intercept(Exchange<Object?> exchange, Next<Object?> next) async {
     final request = exchange.request;
+    if (request.uri.path.contains('/stream/')) return next(exchange);
     final bytes = (await request.body.bytes(limit: 1 << 24)).valueOrNull ?? Uint8List(0);
     var headers = const Headers.empty()
         .add('x-echo-method', request.method.value)

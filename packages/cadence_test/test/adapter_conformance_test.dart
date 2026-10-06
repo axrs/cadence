@@ -139,6 +139,9 @@ void main() {
       'two API versions that do not agree (400)',
       'a CORS preflight',
       'a request from an allowed origin',
+      'a stream of NDJSON items',
+      'a stream of CSV rows',
+      'a stream that ends with a problem item',
     ]);
   });
 }

@@ -1,6 +1,7 @@
 /// The response that a test gets, with its decoded Data, its issues and its trace.
 library;
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cadence/cadence.dart';
@@ -77,6 +78,64 @@ final class MkResponse {
 
   /// Parses the Data of the body with the public [contract]. A body that does not decode gives a `Fail`.
   Checked<T> as<T>(Contract<T> contract) => decoded.andThen((data) => contract.parse(data));
+
+  /// The Data of each item of an NDJSON stream, in order, with the problem item last if there is one.
+  ///
+  /// A body that is not `application/x-ndjson`, or a line that is not JSON, gives a `Fail`.
+  Checked<List<Object?>> get streamData {
+    if (contentType?.essence != 'application/x-ndjson') {
+      return Fail(Issues.single(Unexpected(StateError('The body is not NDJSON: ${response.body.contentType}.'))));
+    }
+    final items = <Object?>[];
+    for (final line in const LineSplitter().convert(utf8.decode(bytes))) {
+      switch (const JsonCodec().decode(utf8.encode(line))) {
+        case Pass(:final value):
+          items.add(value);
+        case Fail(:final issues):
+          return Fail(issues);
+      }
+    }
+    return Pass(items);
+  }
+
+  /// Parses each item of an NDJSON stream with the public [contract]. The problem item is not an item.
+  ///
+  /// The result is a `Fail` with the issues of each item that does not parse, or of a body that is not NDJSON.
+  Checked<List<T>> items<T>(Contract<T> contract) => streamData.andThen((data) {
+    final values = <T>[];
+    final issues = <Issue>[];
+    for (final (index, item) in data.indexed) {
+      if (item case {r'$problem': _}) continue;
+      switch (contract.parse(item)) {
+        case Pass(:final value):
+          values.add(value);
+        case Fail(issues: final found):
+          issues.addAll(found.prefixed(ItemIndex(index)));
+      }
+    }
+    return issues.isEmpty ? Pass(values) : Fail(Issues.of(issues.first, issues.skip(1)));
+  });
+
+  /// The problem that ended a stream, or `Pass(null)` if the stream ended with no problem.
+  ///
+  /// For NDJSON, it is the Data of `$problem` in the last line. For CSV, it is `{"issues": [{"code": …}],
+  /// "requestId": …}` from the last row `#error,code,requestId`. Each other body gives a `Fail`.
+  Checked<Object?> get streamProblem {
+    if (contentType?.essence == 'text/csv') {
+      final rows = const LineSplitter().convert(utf8.decode(bytes));
+      final cells = rows.isEmpty ? const <String>[] : rows.last.split(',');
+      if (cells case ['#error', final code, final requestId]) {
+        return Pass({
+          'issues': [
+            {'code': code},
+          ],
+          'requestId': requestId,
+        });
+      }
+      return const Pass(null);
+    }
+    return streamData.map((data) => data.lastOrNull is Map<String, Object?> ? (data.last! as Map)[r'$problem'] : null);
+  }
 
   /// The issues of a problem response, in their public form, or `null` if the response is not a problem.
   ///

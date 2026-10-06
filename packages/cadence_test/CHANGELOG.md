@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add hasStreamProblem and streaming conformance cases
 - feature: add StreamedPayload for NDJSON, CBOR sequences and CSV
 - feature: deduplicate on provider event ids
 - feature: add a job store conformance suite
