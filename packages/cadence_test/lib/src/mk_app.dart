@@ -11,6 +11,7 @@ import 'fake_outbox_store.dart';
 import 'fake_unit_of_work.dart';
 import 'mk_clock.dart';
 import 'mk_jobs.dart';
+import 'mk_logger.dart';
 import 'mk_rate_limits.dart';
 import 'mk_request.dart';
 import 'mk_response.dart';
@@ -52,7 +53,7 @@ final class MkApp<D> {
   ///
   /// If the build fails, the test fails, and the message lists all startup issues. Each parameter has the same
   /// meaning as in `App.build`. [MkRequest.version] with no source uses the first source of [versions].
-  /// The default [observability] keeps the log lines in [logs], and does not print them.
+  /// The default [observability] keeps the log lines in [logs] at each level, and does not print them.
   /// If [strict] is `false`, `MkApp` does not do the checks of strict mode, and keeps the [outgoing] policy.
   ///
   /// If a route uses idempotency keys, the default [idempotency] store is a new `FakeIdempotencyStore`, and the
@@ -92,7 +93,7 @@ final class MkApp<D> {
     AfterResponseMode afterResponse = AfterResponseMode.beforeSendReturns,
     bool strict = true,
   }) {
-    final logs = <String>[];
+    final logs = MkLogger();
     final usesKeys = routes.any((route) => route.endpoint.idempotency.usesKeys);
     final store = idempotency ?? (usesKeys ? FakeIdempotencyStore() : null);
     final hasJobs = jobs.jobs.isNotEmpty;
@@ -120,14 +121,14 @@ final class MkApp<D> {
       security: security,
       outgoing: strict ? OutgoingPolicy.fail : outgoing,
       messages: messages,
-      observability: observability ?? Observability(logs: LogPolicy.json(write: logs.add)),
+      observability: observability ?? Observability(logs: LogPolicy(outputs: [logs.output])),
       interceptors: interceptors,
       rateLimits: limits.withClock(time),
     );
     return switch (built) {
       Pass(:final value) => MkApp._(
         value,
-        logs,
+        logs.records,
         store,
         outboxStore,
         MkJobs(value, store: jobStore0, clock: time),
@@ -175,8 +176,12 @@ final class MkApp<D> {
   List<Handled> get sent => List.unmodifiable(_sent);
   final _sent = <Handled>[];
 
-  /// The log lines of the app, in order, if the test did not give an `observability`.
-  final List<String> logs;
+  /// The log lines of the app as records, in order, at each level, if the test did not give an `observability`.
+  ///
+  /// ```dart
+  /// expect(app.logs, contains(hasLog(level: LogLevel.info, message: 'product.read')));
+  /// ```
+  final List<LogRecord> logs;
 
   /// Whether the checks of strict mode apply to each request.
   final bool strict;

@@ -143,7 +143,7 @@ void main() {
   test('the logs of the app go to logs, and are not printed', () async {
     final app = MkApp<Object?>(routes: [productRoute], dependencies: null);
     await app.send(MkRequest.get('/products/prd_404'));
-    expect(app.logs.single, contains('"status":404'));
+    expect(app.logs.single.line, contains('"status":404'));
   });
 
   test('the dependencies are the root, and the interceptors get them', () async {

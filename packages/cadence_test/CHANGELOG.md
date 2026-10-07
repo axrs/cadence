@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add hasLog and MkLogger
 - feature: add expectConventions
 - feature: add expectRedacted
 - feature: add MkRateLimits and expectRateLimitHeaders

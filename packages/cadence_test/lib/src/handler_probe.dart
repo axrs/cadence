@@ -6,6 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'mk_app.dart';
 import 'mk_authenticator.dart';
+import 'mk_logger.dart';
 import 'mk_request.dart';
 import 'mk_response.dart';
 
@@ -52,6 +53,9 @@ final class HandlerProbe<I> {
   /// The context of the last [run], or `null` before the first run. It has the effects that the handler recorded.
   RequestContext? lastContext;
 
+  /// The lines that the handler wrote with `ctx.logger` in each [run]. Each line has the `requestId` of its run.
+  final logs = MkLogger();
+
   /// Sends the [request] through the engine, as `MkApp.send` does.
   Future<MkResponse> send(MkRequest request) => app.send(request);
 
@@ -64,7 +68,14 @@ final class HandlerProbe<I> {
   /// The context has the [identity] and the [headers]. Its request id is `run_1`, `run_2` and so on. The context
   /// has no trace, and the probe keeps it in [lastContext].
   Future<Reply> run(I incoming, {Identity? identity, Headers headers = const Headers.empty()}) {
-    final ctx = RequestContext(requestId: 'run_${++_runs}', endpoint: endpoint, identity: identity, headers: headers);
+    final requestId = 'run_${++_runs}';
+    final ctx = RequestContext(
+      requestId: requestId,
+      endpoint: endpoint,
+      identity: identity,
+      headers: headers,
+      logger: logs.logger.child({'requestId': requestId, 'endpoint': endpoint.name}),
+    );
     lastContext = ctx;
     return switch (handler) {
       final ActionHandler<I> action => action.handle(incoming, ctx),

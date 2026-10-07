@@ -195,7 +195,10 @@ void main() {
       expect(await mk.send(MkRequest.post('/createproduct/prd_1')), hasStatus(204));
       expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'rollback#2']);
       expect(outbox.pending, hasLength(1));
-      expect(mk.logs.where((line) => line.contains('eager effect')).single, contains('cadence.unavailable'));
+      expect(
+        mk.logs.where((record) => record.line.contains('eager effect')).single.line,
+        contains('cadence.unavailable'),
+      );
     });
 
     test('if the outbox does not record the delivery, the work rolls back, and the entry stays pending', () async {
@@ -246,7 +249,7 @@ void main() {
       expect(work.log, ['begin#1', 'commit#1', 'begin failed']);
       expect(outbox.pending, hasLength(1));
       expect(_handled, ['purged /products/prd_1']);
-      expect(deferred.logs.where((line) => line.contains('eager effect')), hasLength(1));
+      expect(deferred.logs.where((record) => record.line.contains('eager effect')), hasLength(1));
     });
   });
 
