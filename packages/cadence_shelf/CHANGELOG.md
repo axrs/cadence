@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: add the stdout, stderr and file log outputs
+
 ## 0.4.0
 
 - feature: stream responses with chunked encoding
