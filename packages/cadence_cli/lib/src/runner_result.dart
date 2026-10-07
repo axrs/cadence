@@ -60,13 +60,15 @@ void writeIssues(StringSink out, List<Map<String, Object?>> issues) {
   }
 }
 
-/// The contract snapshots of an app, the media types of its codecs, and its routes by the name of the endpoint.
+/// The contract snapshots of an app, the media types of its codecs, its routes by the name of the endpoint, and
+/// its events: the outbox and analytics routes of its effects.
 ///
 /// The [Export] comes from the runner of `exportRunnerSource`.
 typedef Export = ({
   Map<String, Map<String, Object?>> versions,
   List<String> mediaTypes,
   Map<String, Map<String, Object?>> routes,
+  List<Map<String, Object?>> events,
 });
 
 /// Runs the runner of `exportRunnerSource` for the [command], and gives the snapshots and the media types.
@@ -110,7 +112,12 @@ Future<(Export?, int)> runExport(
       if (route['endpoint'] case final String endpoint) endpoint: route,
   };
   return (
-    (versions: versions, mediaTypes: mediaTypes.isEmpty ? const ['application/json'] : mediaTypes, routes: routes),
+    (
+      versions: versions,
+      mediaTypes: mediaTypes.isEmpty ? const ['application/json'] : mediaTypes,
+      routes: routes,
+      events: objectsOf(result['events']),
+    ),
     exitOk,
   );
 }

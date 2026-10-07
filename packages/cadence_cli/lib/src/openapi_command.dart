@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'app_runner.dart';
+import 'asyncapi.dart';
 import 'cadence_config.dart';
 import 'exit_codes.dart';
 import 'openapi.dart';
@@ -16,6 +17,10 @@ import 'runner_result.dart';
 /// its contract snapshot (see `openApiDocument`). The title of a document is the package of the app. The bodies
 /// are in the media types of the codecs of the app. The security of each operation comes from its route. The
 /// [server] is the base URL of the API. The default is `/`.
+///
+/// If [asyncApi] is `true`, the command makes the AsyncAPI 3.0 document of the events of the app instead (see
+/// `asyncApiDocument`): the outbox routes and the analytics routes of its effects. The events have no version, so
+/// there is one document. Its version is the [version], or the last known version of the app.
 ///
 /// - If [version] is not `null`, the command makes the document of that version only.
 /// - If [file] is `null`, writes the JSON to [out]. If there are two or more documents, the JSON is an object with
@@ -40,9 +45,19 @@ Future<int> openApi(
   String? version,
   String? file,
   String? server,
+  bool asyncApi = false,
 }) async {
   final (export, code) = await runExport('openapi', config, directory: directory, runner: runner, err: err);
   if (export == null) return code;
+  const encoder = JsonEncoder.withIndent('  ');
+  if (asyncApi) {
+    final document = asyncApiDocument(
+      export.events,
+      title: config.app.package,
+      version: version ?? export.versions.keys.lastOrNull ?? '1',
+    );
+    return _write(encoder.convert(document), file: file, out: out, err: err);
+  }
   final names = version == null ? export.versions.keys.toList() : [version];
   if (version != null && !export.versions.containsKey(version)) {
     err.writeln('The app has no version $version. The versions are: ${export.versions.keys.join(', ')}.');
@@ -59,7 +74,6 @@ Future<int> openApi(
         servers: [server ?? '/'],
       ),
   };
-  const encoder = JsonEncoder.withIndent('  ');
   if (file == null) {
     out.writeln(encoder.convert(documents.length == 1 ? documents.values.single : documents));
     return exitOk;
@@ -74,6 +88,22 @@ Future<int> openApi(
     }
     out.writeln('Wrote $path');
   }
+  return exitOk;
+}
+
+/// Writes the [text] to [out], or to the [file] if it is not `null`, and gives the exit code.
+Future<int> _write(String text, {required String? file, required StringSink out, required StringSink err}) async {
+  if (file == null) {
+    out.writeln(text);
+    return exitOk;
+  }
+  try {
+    await File(file).writeAsString('$text\n');
+  } on Object catch (error) {
+    err.writeln('cadence openapi did not write $file: $error');
+    return exitProblem;
+  }
+  out.writeln('Wrote $file');
   return exitOk;
 }
 

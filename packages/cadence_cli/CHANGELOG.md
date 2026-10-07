@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add AsyncAPI export
 - feature: give 422 to validation issues
 
 ## 0.1.0

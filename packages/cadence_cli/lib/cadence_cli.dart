@@ -2,6 +2,7 @@
 library;
 
 export 'src/app_runner.dart';
+export 'src/asyncapi.dart';
 export 'src/cadence_config.dart';
 export 'src/cddl.dart';
 export 'src/check_command.dart';

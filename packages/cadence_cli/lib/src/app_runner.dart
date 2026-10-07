@@ -162,9 +162,11 @@ Map<String, Object?> _run(App<Object?, Object?> app) {
 
 /// Gives the source of the runner of `cadence openapi` and `cadence contracts` for the [config].
 ///
-/// The runner builds the app as [runnerSource] tells. The result has `issues`, `mediaTypes`, `routes` and `versions`.
+/// The runner builds the app as [runnerSource] tells. The result has `issues`, `mediaTypes`, `routes`, `versions` and
+/// `events`.
 /// The `mediaTypes` are the media types of the codecs of the app. The `routes` are the entries of `App.describe`. The `versions` have the contract snapshot of each
-/// known version, as Data, by the name of the version. The package of the service must have `cadence_test` as a
+/// known version, as Data, by the name of the version. The `events` are the outbox and analytics routes of the
+/// effects, with their name, delivery and schema. The package of the service must have `cadence_test` as a
 /// dependency or as a dev dependency.
 String exportRunnerSource(CadenceConfig config) => runnerSource(
   config,
@@ -178,6 +180,16 @@ Map<String, Object?> _run(App<Object?, Object?> app) => {
     for (final version in app.versions.known)
       '$version': jsonDecode(contractSnapshot(app.routes, version: version, effects: app.effects)),
   },
+  'events': [
+    for (final route in app.effects.routes)
+      if (route.describe() ?? route.describeAnalytics() case final schema?)
+        {
+          'name': route.name,
+          'delivery': route.delivery.name,
+          'analytics': route.describeAnalytics() != null,
+          'schema': schema.toData(),
+        },
+  ],
 };
 ''',
 );

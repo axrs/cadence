@@ -39,6 +39,7 @@ Commands:
            --out <file>    Write to the file. With two or more versions, each file has .v<version> before its
                            extension.
            --server <url>  The base URL of the API. The default is /.
+           --asyncapi      Write the AsyncAPI 3.0 document of the outbox and analytics events instead.
   routes   List the routes of the app.
            --json        Write the listing as JSON.
            --anonymous   List only the routes that an anonymous caller can call.
@@ -59,7 +60,7 @@ const _options = {
   'contracts': <String>{},
   'dev': <String>{},
   'diff': <String>{},
-  'openapi': <String>{},
+  'openapi': {'--asyncapi'},
   'routes': {'--json', '--anonymous'},
   'token': <String>{},
   'webhook': <String>{},
@@ -186,6 +187,7 @@ Future<int> runCli(
       version: apiVersion,
       file: outFile,
       server: server,
+      asyncApi: options.contains('--asyncapi'),
     ),
     'contracts' => contracts(config, directory: service, runner: runner, out: output, err: errors, name: contractName),
     'diff' => diff(config, ref!, directory: service, runner: runner, out: output, err: errors, read: read),
