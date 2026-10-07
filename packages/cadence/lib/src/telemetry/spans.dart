@@ -1,0 +1,272 @@
+/// The spans of a request, in the model of OpenTelemetry, and the exports that get them.
+library;
+
+import 'dart:convert';
+import 'dart:math';
+
+import '../trace/decision_trace.dart';
+import '../trace/node.dart';
+import '../trace/trace_facts.dart';
+import 'logger.dart';
+
+/// The kind of a span, as in OpenTelemetry.
+enum SpanKind {
+  /// The work of the server for one request.
+  server,
+
+  /// A part of the work in the process.
+  internal,
+
+  /// A call to another system.
+  client,
+
+  /// A message that the app sends, for example an effect.
+  producer,
+
+  /// A message that the app gets, for example a job.
+  consumer,
+}
+
+/// A thing that occurred in a span, at a time. A node visit is an event on its phase span.
+final class SpanEvent {
+  /// Makes the event [name] at the time [at].
+  const SpanEvent(this.name, this.at, {this.attributes = const {}});
+
+  /// The name, for example `is_forbidden`.
+  final String name;
+
+  /// The time of the event.
+  final DateTime at;
+
+  /// The attributes, for example `{'cadence.answer': 'no'}`.
+  final Map<String, Object> attributes;
+
+  /// The event as Data. The time is in UTC, in RFC 3339.
+  Map<String, Object?> toData() => {
+    'name': name,
+    'time': at.toUtc().toIso8601String(),
+    if (attributes.isNotEmpty) 'attributes': attributes,
+  };
+}
+
+/// A link from a span to a span of another trace, for example from the delivery of an effect to its request.
+final class SpanLink {
+  /// Makes a link to the span [spanId] of the trace [traceId].
+  const SpanLink(this.traceId, this.spanId);
+
+  /// The trace id: 32 hexadecimal digits.
+  final String traceId;
+
+  /// The span id: 16 hexadecimal digits.
+  final String spanId;
+
+  /// The link as Data.
+  Map<String, Object?> toData() => {'traceId': traceId, 'spanId': spanId};
+}
+
+/// One span: a unit of work with a start, an end, attributes and events.
+///
+/// The attributes follow the HTTP semantic conventions of OpenTelemetry, with the cadence attributes.
+/// They never have a message, a value of the request or a secret: only codes, names and outcomes.
+final class Span {
+  /// Makes the span [name] of the trace [traceId].
+  const Span({
+    required this.name,
+    required this.kind,
+    required this.traceId,
+    required this.spanId,
+    required this.start,
+    required this.end,
+    this.parentSpanId,
+    this.attributes = const {},
+    this.events = const [],
+    this.links = const [],
+    this.error = false,
+  });
+
+  /// The name, for example `GET /products/:productId`.
+  final String name;
+
+  /// The kind.
+  final SpanKind kind;
+
+  /// The trace id: 32 hexadecimal digits.
+  final String traceId;
+
+  /// The span id: 16 hexadecimal digits.
+  final String spanId;
+
+  /// The span id of the parent, or `null` for a root span.
+  final String? parentSpanId;
+
+  /// The time when the span started.
+  final DateTime start;
+
+  /// The time when the span ended.
+  final DateTime end;
+
+  /// The attributes, for example `{'http.response.status_code': 200}`.
+  final Map<String, Object> attributes;
+
+  /// The events, in sequence.
+  final List<SpanEvent> events;
+
+  /// The links to the spans of other traces.
+  final List<SpanLink> links;
+
+  /// Whether the span has the status `error`. A server span has it for a `5xx` status.
+  final bool error;
+
+  /// The span as Data. The times are in UTC, in RFC 3339.
+  Map<String, Object?> toData() => {
+    'name': name,
+    'kind': kind.name,
+    'traceId': traceId,
+    'spanId': spanId,
+    'parentSpanId': ?parentSpanId,
+    'start': start.toUtc().toIso8601String(),
+    'end': end.toUtc().toIso8601String(),
+    if (attributes.isNotEmpty) 'attributes': attributes,
+    if (events.isNotEmpty) 'events': [for (final event in events) event.toData()],
+    if (links.isNotEmpty) 'links': [for (final link in links) link.toData()],
+    if (error) 'status': 'error',
+  };
+
+  @override
+  String toString() => 'Span($name ${kind.name} $spanId)';
+
+  /// Returns a new random span id: 16 hexadecimal digits.
+  static String newSpanId() => _hex(8);
+
+  /// Returns a new random trace id: 32 hexadecimal digits.
+  static String newTraceId() => _hex(16);
+
+  /// Returns [traceId] if it is a W3C trace id (32 hexadecimal digits, not all zero), or a new trace id.
+  static String traceIdOf(String? traceId) =>
+      traceId != null && RegExp(r'^[0-9a-f]{32}$').hasMatch(traceId) && traceId != '0' * 32 ? traceId : newTraceId();
+
+  static final _random = Random.secure();
+
+  static String _hex(int bytes) =>
+      [for (var i = 0; i < bytes; i++) _random.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+}
+
+/// A place that gets the spans of an app.
+///
+/// Implement this class to send the spans to a system of your choice, for example an OTLP collector. [record] must
+/// not throw.
+///
+/// - [SpanExport.none] drops each span. This is the default of `Observability.spans`.
+/// - [SpanExport.stdout] writes each span as one JSON object on one line.
+/// - [SpanExport.composite] gives each span to each of its exports.
+abstract class SpanExport {
+  /// Lets a subclass have a `const` constructor.
+  const SpanExport();
+
+  /// Drops each span.
+  const factory SpanExport.none() = _NoSpans;
+
+  /// Writes each span as one JSON object on one line, with [write]. The default writer is `print`.
+  const factory SpanExport.stdout({LineWriter write}) = _LineSpans;
+
+  /// Gives each span to each export in [exports], in sequence. An export that throws does not stop the next export.
+  const factory SpanExport.composite(List<SpanExport> exports) = _CompositeSpans;
+
+  /// Records the [span]. This method must not throw.
+  void record(Span span);
+}
+
+final class _NoSpans extends SpanExport {
+  const _NoSpans();
+
+  @override
+  void record(Span span) {}
+}
+
+final class _LineSpans extends SpanExport {
+  const _LineSpans({this.write = print});
+
+  final LineWriter write;
+
+  @override
+  void record(Span span) {
+    try {
+      write(jsonEncode(span.toData()));
+    } on Object {
+      // Drop the span. A span must not stop the request.
+    }
+  }
+}
+
+final class _CompositeSpans extends SpanExport {
+  const _CompositeSpans(this.exports);
+
+  final List<SpanExport> exports;
+
+  @override
+  void record(Span span) {
+    for (final export in exports) {
+      try {
+        export.record(span);
+      } on Object {
+        // Drop the span for this export only.
+      }
+    }
+  }
+}
+
+/// Returns the spans of one request, from its finished [trace]: the server span, then one span for each phase.
+///
+/// The [method] is the method of the request. The server span has the name `<method> <route template>`, or only
+/// the method if no route matched. Each phase span is a child of the server span, and has a node visit of its
+/// phase as an event.
+List<Span> requestSpans(DecisionTrace trace, String method) {
+  final traceId = Span.traceIdOf(trace.traceId);
+  final serverId = Span.newSpanId();
+  final start = trace.startedAt;
+  final issues = [for (final issue in trace.terminalIssues) issue.code];
+  final idempotency = trace.notesOf('idempotency').lastOrNull;
+  final server = Span(
+    name: trace.routeTemplate == null ? method : '$method ${trace.routeTemplate}',
+    kind: SpanKind.server,
+    traceId: traceId,
+    spanId: serverId,
+    start: start,
+    end: start.add(trace.duration),
+    error: trace.status >= 500,
+    attributes: {
+      'http.request.method': method,
+      'http.route': ?trace.routeTemplate,
+      'http.response.status_code': trace.status,
+      'cadence.request_id': trace.requestId,
+      'cadence.endpoint': ?trace.endpoint,
+      if (trace.endpoint != null) 'cadence.api_version': trace.apiVersion,
+      'cadence.version_source': ?trace.versionSource,
+      'cadence.terminal_node': trace.terminalNode.wireName,
+      if (issues.isNotEmpty) 'cadence.issue_codes': issues,
+      if (trace.endpoint != null) 'cadence.settle': trace.settleOutcome,
+      if (idempotency != null) 'cadence.idempotency': '$idempotency',
+    },
+  );
+  final visits = <Phase, List<NodeVisited>>{};
+  for (final step in trace.steps) {
+    if (step case NodeVisited(:final node)) (visits[node.phase] ??= []).add(step);
+  }
+  return [
+    server,
+    for (final MapEntry(key: phase, value: steps) in visits.entries)
+      Span(
+        name: 'cadence.phase ${phase.name.toUpperCase()}',
+        kind: SpanKind.internal,
+        traceId: traceId,
+        spanId: Span.newSpanId(),
+        parentSpanId: serverId,
+        start: start.add(steps.first.at),
+        end: start.add(steps.map((step) => step.at + step.took).reduce((a, b) => a > b ? a : b)),
+        events: [
+          for (final step in steps)
+            SpanEvent(step.node.wireName, start.add(step.at), attributes: {'cadence.answer': step.answer.name}),
+        ],
+      ),
+  ];
+}

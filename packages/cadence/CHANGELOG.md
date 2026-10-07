@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: record request and phase spans
 - feature: pseudonymise personal fields in analytics
 - feature: add analytics effects and sinks
 - feature: give 422 to validation issues

@@ -1,9 +1,8 @@
 /// The standard metrics that the app records for each request, with no code of the app.
 library;
 
-import 'package:cadence_contract/cadence_contract.dart';
-
 import '../trace/decision_trace.dart';
+import '../trace/trace_facts.dart';
 import 'metrics.dart';
 
 /// The names and the measurements of the standard metrics.
@@ -49,12 +48,8 @@ abstract final class StandardMetrics {
   /// The effects are not in the result. Use [effect] for each effect.
   static List<Metric> ofRequest(DecisionTrace trace, String method) {
     final endpoint = trace.endpoint;
-    final notes = trace.steps.whereType<NoteRecorded>().toList();
-    Iterable<Object?> valuesOf(String key) => notes.where((note) => note.key == key).map((note) => note.value);
-    final version = switch (valuesOf('version').lastOrNull) {
-      {'version': final String version} => version,
-      _ => '1',
-    };
+    Iterable<Object?> valuesOf(String key) => trace.notesOf(key);
+    final version = trace.apiVersion;
     final status = '${trace.status}';
     return [
       Metric(
@@ -64,12 +59,12 @@ abstract final class StandardMetrics {
         unit: 'ms',
         dimensions: {'method': method, 'route': trace.routeTemplate ?? unmatched, 'status': status, 'version': version},
       ),
-      for (final issue in _terminalIssues(trace))
+      for (final issue in trace.terminalIssues)
         _count(issues, {'code': issue.code, 'source': issue.source.name, 'status': status}),
       if (endpoint != null) ...[
         _count(versionUsed, {'endpoint': endpoint, 'version': version}),
         _count(settle, {
-          'outcome': _settleOutcome(trace),
+          'outcome': trace.settleOutcome,
           'policy': '${valuesOf('settle.policy').lastOrNull ?? 'none'}',
         }),
         if (valuesOf('work.retry').length case final retried when retried > 0)
@@ -99,18 +94,4 @@ abstract final class StandardMetrics {
 
   static Metric _count(String name, Map<String, String> dimensions, [int value = 1]) =>
       Metric(name, MetricKind.counter, value, dimensions: dimensions);
-
-  /// The issues of the last visit to the node that decided the status.
-  static Iterable<Issue> _terminalIssues(DecisionTrace trace) {
-    for (final step in trace.steps.reversed) {
-      if (step case NodeVisited(:final node, :final issues) when node == trace.terminalNode) return issues ?? const [];
-    }
-    return const [];
-  }
-
-  /// The result of the last unit of work: `commit`, `rollback`, or `none` if no work committed or rolled back.
-  static String _settleOutcome(DecisionTrace trace) {
-    final events = trace.steps.whereType<WorkEvent>().where((event) => event.kind != WorkEventKind.begin);
-    return events.lastOrNull?.kind.name ?? 'none';
-  }
 }

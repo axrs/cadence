@@ -49,6 +49,7 @@ import '../route/route_table.dart';
 import '../telemetry/logger.dart';
 import '../telemetry/metrics.dart';
 import '../telemetry/request_summary.dart';
+import '../telemetry/spans.dart';
 import '../telemetry/standard_metrics.dart';
 import '../trace/decision_trace.dart';
 import '../trace/node.dart';
@@ -733,7 +734,8 @@ final class App<R, D> {
     });
   }
 
-  /// Gives the standard metrics of [result] to `Observability.metrics`, and returns [result].
+  /// Gives the standard metrics of [result] to `Observability.metrics`, and its spans to `Observability.spans`.
+  /// Returns [result].
   ///
   /// If [result] has work after the response, the returned result measures each delivery of an effect after that
   /// work. This method does not throw. If the export throws, the app drops the measurement.
@@ -752,6 +754,14 @@ final class App<R, D> {
       final effect => '${effect.runtimeType}',
     };
     String modeOf(SettledEffect settled) => settled.eager ? 'eager' : settled.delivery?.name ?? 'none';
+    try {
+      final spans = observability.spans;
+      for (final span in requestSpans(result.trace, request.method.value)) {
+        spans.record(span);
+      }
+    } on Object {
+      // Drop the spans. A span must not change the response.
+    }
     try {
       StandardMetrics.ofRequest(result.trace, request.method.value).forEach(record);
       for (final settled in result.effects) {

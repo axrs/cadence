@@ -6,6 +6,7 @@ import '../trace/node.dart';
 import 'logger.dart';
 import 'metrics.dart';
 import 'redaction.dart';
+import 'spans.dart';
 
 /// The facts about one request that the app logs for each request, with or without a kept trace.
 ///
@@ -111,18 +112,20 @@ final class LogPolicy {
 /// The telemetry of the app. For now, this is the [logs] and the [redaction]. Spans, metrics and trace stores come
 /// later.
 final class Observability {
-  /// Makes the telemetry of the app with the [logs], the [redaction] and the [metrics].
+  /// Makes the telemetry of the app with the [logs], the [redaction], the [metrics] and the [spans].
   const Observability({
     this.logs = const LogPolicy.json(),
     this.redaction = const Redaction.standard(),
     this.metrics = const MetricExport.none(),
+    this.spans = const SpanExport.none(),
   });
 
   /// The default: JSON logs and summary lines on the standard output, the standard redaction, and no exporters.
   const Observability.stdout()
     : logs = const LogPolicy.json(),
       redaction = const Redaction.standard(),
-      metrics = const MetricExport.none();
+      metrics = const MetricExport.none(),
+      spans = const SpanExport.none();
 
   /// How the app writes its logs.
   final LogPolicy logs;
@@ -134,6 +137,10 @@ final class Observability {
   ///
   /// For the names and the dimensions, see `StandardMetrics`.
   final MetricExport metrics;
+
+  /// The export that gets the spans of each request: the server span and one span for each phase. The default drops
+  /// each span.
+  final SpanExport spans;
 
   /// Returns a logger that writes with [logs] and applies [redaction]. Each record has the [context].
   Logger logger({Map<String, Object?> context = const {}, DateTime Function()? clock}) =>
