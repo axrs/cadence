@@ -32,10 +32,10 @@ extension EndpointIssues on Endpoint<Object?> {
   ///
   /// The rules are:
   ///
-  /// - Each endpoint: the validation kinds of the incoming contract (`400`), `NotAcceptable` (`406`), `Internal`
-  ///   (`500`), `Unavailable` (`503`) and `DeadlineExceeded` (`504`).
+  /// - Each endpoint: the validation kinds of the incoming contract (`422`), `TooDeep` and `TooManyIssues` (`400`),
+  ///   `NotAcceptable` (`406`), `Internal` (`500`), `Unavailable` (`503`) and `DeadlineExceeded` (`504`).
   /// - A body: `Malformed` (`400`), `PayloadTooLarge` (`413`) and `UnsupportedMediaType` (`415`).
-  /// - A body that can be `multipart/form-data`: the kinds of `FileUpload` (`400`). These are `FileTypeNotAllowed`,
+  /// - A body that can be `multipart/form-data`: the kinds of `FileUpload` (`422`). These are `FileTypeNotAllowed`,
   ///   `FileTypeMismatch` and `InvalidImage`.
   /// - `Authentication.required` or `Authentication.optional`: `AuthenticationRequired` and `AuthenticationInvalid`
   ///   (`401`), and `IdentityUnresolvable` (`403`). If the access has scopes, also `InsufficientScope` (`403`).
@@ -43,7 +43,7 @@ extension EndpointIssues on Endpoint<Object?> {
   /// - Preconditions: `PreconditionFailed` (`412`) and `PreconditionRequired` (`428`).
   /// - Idempotency that is required or optional: `IdempotencyInProgress` (`409`) and `IdempotencyKeyReused`
   ///   (`422`).
-  /// - Cursor paging: `InvalidCursor`, `CursorMismatch` and `CursorExpired` (`400`).
+  /// - Cursor paging: `InvalidCursor`, `CursorMismatch` and `CursorExpired` (`422`).
   /// - A limit in `rateLimits`: `RateLimited` (`429`), and `QuotaExceeded` (`429`) for a quota. The limits of the app
   ///   are not in the endpoint, so they are not here.
   ///

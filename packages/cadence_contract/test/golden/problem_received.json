@@ -1,7 +1,7 @@
 {
   "type": "about:blank",
-  "title": "The request is invalid",
-  "status": 400,
+  "title": "The request cannot be processed",
+  "status": 422,
   "requestId": "req_4",
   "issues": [
     {

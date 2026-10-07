@@ -124,11 +124,11 @@ void main() {
       expect(res.trace, visited(until(requestNodes, Node.isContentTypeAccepted)));
     });
 
-    test('from_content: a body that does not agree with the contract gives 400', () async {
+    test('from_content: a body that does not agree with the contract gives 422', () async {
       final res = await app().send(
         MkRequest(HttpMethod.put, '/notes/n1', data: {'name': 'a note'}).header('if-match', '"v1"'),
       );
-      expect(res, hasStatus(400));
+      expect(res, hasStatus(422));
       expect(res.trace, haltedAt(Node.fromContent));
       expect(res.trace, visited(until(requestNodes, Node.fromContent)));
     });

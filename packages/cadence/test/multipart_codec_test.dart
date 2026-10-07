@@ -184,6 +184,6 @@ void main() {
         part(['Content-Disposition: form-data; name="count"'], 'zero'),
       ]),
     );
-    expect(bad.response.status, 400);
+    expect(bad.response.status, 422);
   });
 }

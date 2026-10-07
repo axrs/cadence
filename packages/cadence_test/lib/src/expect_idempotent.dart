@@ -16,7 +16,7 @@ var _keys = 0;
 /// Checks that the [endpoint] of the [app] keeps the idempotency contract. Each endpoint that uses keys must pass.
 ///
 /// Give the [request] and the [mutated] request with no idempotency key. The function adds a new key for each
-/// step. The [mutated] request must parse, because a `400` stops the request before the idempotency node. The
+/// step. The [mutated] request must parse, because a `422` stops the request before the idempotency node. The
 /// steps are:
 ///
 /// 1. The [request] gives a `2xx`.
@@ -28,7 +28,7 @@ var _keys = 0;
 ///    or `409` with `IdempotencyInProgress`. Thus the handler never runs two times for one key.
 /// 6. If you give a [failing] request, it gives a `4xx` with a new key. The engine then releases the key, and the
 ///    [request] with the same key claims it again.
-/// 7. If the key is required, the [request] with no key gives `400` at `/header/<name>`.
+/// 7. If the key is required, the [request] with no key gives `422` at `/header/<name>`.
 ///
 /// The function adds each key to a header. If the key of the endpoint comes from the body, the test fails: the
 /// request cannot get a new key. For a webhook, use `expectWebhookConvention` of `cadence_webhooks`.
@@ -122,8 +122,8 @@ Future<void> expectIdempotent<D>(
   if (declaration.mode == IdempotencyMode.required) {
     expect(
       await app.send(request),
-      allOf(hasStatus(400), hasIssue(code: const Required().code, pointer: '/header/$header')),
-      reason: 'step 7: a request with no key gives 400',
+      allOf(hasStatus(422), hasIssue(code: const Required().code, pointer: '/header/$header')),
+      reason: 'step 7: a request with no key gives 422',
     );
   }
 }

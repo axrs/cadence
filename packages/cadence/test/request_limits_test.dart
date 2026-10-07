@@ -99,9 +99,9 @@ void main() {
       expect(handled.response.status, 204);
     });
 
-    test('a query over the limit gives 400 with cadence.too_large on the query', () async {
+    test('a query over the limit gives 422 with cadence.too_large on the query', () async {
       final handled = await limited.handle(request(HttpMethod.get, '/notes?a=1&a=2&b=3&c=4'));
-      expect(handled.response.status, 400);
+      expect(handled.response.status, 422);
       final issue = issueOf(handled.response);
       expect(issue, containsPair('code', 'cadence.too_large'));
       expect(issue, containsPair('source', 'query'));

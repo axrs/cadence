@@ -36,7 +36,7 @@ void main() {
     test('the message shows the status and the issues of a problem', () {
       final message = mismatch(invalid, hasStatus(200));
       expect(message, contains('an MkResponse with status <200>'));
-      expect(message, contains('has status <400>'));
+      expect(message, contains('has status <422>'));
       expect(message, contains('[cadence.invalid_format at /path/id, cadence.too_large at /query/limit]'));
     });
 

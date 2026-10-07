@@ -30,9 +30,9 @@ void main() {
       expect(settled(handled.trace), (Answer.no, 'app'));
     });
 
-    test('a 400 of the parse rolls back', () async {
+    test('a 422 of the parse rolls back', () async {
       final handled = await appWith(root).handle(get('/notes/x1'));
-      expect((handled.response.status, root.log.last), (400, 'rollback#1'));
+      expect((handled.response.status, root.log.last), (422, 'rollback#1'));
     });
   });
 
@@ -48,7 +48,7 @@ void main() {
     await app.handle(get('/notes/n1'));
     await app.handle(get('/notes/nmissing'));
     await app.handle(get('/notes/x1'));
-    expect([for (final s in settlements) s.status], [204, 404, 400]);
+    expect([for (final s in settlements) s.status], [204, 404, 422]);
     expect([for (final s in settlements) s.endpoint.name], everyElement('GetNote'));
     expect(settlements[0].issues, isNull);
     expect(settlements[1].issues!.single.kind, isA<NotFound>());

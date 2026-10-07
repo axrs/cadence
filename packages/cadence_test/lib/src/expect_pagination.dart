@@ -23,9 +23,9 @@ import 'response_matchers.dart';
 ///    `prev` cursors from the last page give each item one time again.
 /// 3. If you give [insert], the function adds items after the first page. Each item from before the insert must
 ///    occur one time in all the pages. This step is only for cursor paging, because an insert moves an offset.
-/// 4. A changed cursor gives `400` with `InvalidCursor` at `/query/cursor`.
-/// 5. A cursor with a different sort gives `400` with `CursorMismatch`.
-/// 6. A `limit` over the maximum gives `400` with `TooLarge` at `/query/limit`.
+/// 4. A changed cursor gives `422` with `InvalidCursor` at `/query/cursor`.
+/// 5. A cursor with a different sort gives `422` with `CursorMismatch`.
+/// 6. A `limit` over the maximum gives `422` with `TooLarge` at `/query/limit`.
 ///
 /// The check does not examine `CursorExpired`, because the engine uses the time of the system. Each page has
 /// [limit] items. Give the [request] if the endpoint needs more than a `GET` of its path.

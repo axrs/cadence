@@ -245,9 +245,9 @@ void main() {
       expect(res, hasStatus(204));
     });
 
-    test('a missing key comes back in one 400 with the issues of the body', () async {
+    test('a missing key comes back in one 422 with the issues of the body', () async {
       final res = await app().send(MkRequest.post('/required', data: {'amount': 0}));
-      expect(res, hasStatus(400));
+      expect(res, hasStatus(422));
       expect(
         res.issues,
         hasOnlyIssues([

@@ -40,8 +40,8 @@ void main() {
   );
 
   group('golden', () {
-    test('a 400 with issues from the body and the path', () {
-      expectGolden(Problem.toData(invalid, requestId: 'req_1'), 'problem_400');
+    test('a 422 with issues from the body and the path', () {
+      expectGolden(Problem.toData(invalid, requestId: 'req_1'), 'problem_422');
     });
 
     test('a 403 without a pointer', () {
@@ -130,20 +130,20 @@ void main() {
     });
 
     test('takes the title from the messages unless the caller gives one', () {
-      expect(Problem.toData(invalid)['title'], 'The request is invalid');
-      expect(Problem.toData(invalid, status: 422)['title'], 'The request cannot be processed');
+      expect(Problem.toData(invalid)['title'], 'The request cannot be processed');
+      expect(Problem.toData(invalid, status: 400)['title'], 'The request is invalid');
       expect(Problem.toData(invalid, title: 'Bad')['title'], 'Bad');
     });
 
     test('uses the messages that the caller gives', () {
       final data = Problem.toData(invalid, messages: const _Shouting());
-      expect(data['title'], 'TITLE 400');
+      expect(data['title'], 'TITLE 422');
       expect((data['issues']! as List<Object?>).first, containsPair('message', 'CADENCE.TOO_SMALL'));
     });
 
     test('takes the status from the issues unless the caller gives one', () {
-      expect(Problem.toData(invalid)['status'], 400);
-      expect(Problem.toData(invalid, status: 422)['status'], 422);
+      expect(Problem.toData(invalid)['status'], 422);
+      expect(Problem.toData(invalid, status: 400)['status'], 400);
     });
 
     test('is Data', () {

@@ -56,14 +56,14 @@ void main() {
   test('Accept: application/cbor gives application/problem+cbor with the Data of the JSON problem', () async {
     final json = await get(cbor, 'application/json');
     final res = await get(cbor, 'application/cbor');
-    expect((res.status, res.body.contentType), (400, 'application/problem+cbor'));
+    expect((res.status, res.body.contentType), (422, 'application/problem+cbor'));
     final data = const CborCodec().decode(Uint8List.fromList(res.body.bytes!)).valueOrNull;
     expect(
       Data.equals(data, const JsonCodec().decode(Uint8List.fromList(json.body.bytes!)).valueOrNull),
       isTrue,
       reason: '$data',
     );
-    expect(data, containsPair('status', 400));
+    expect(data, containsPair('status', 422));
     expect(
       [for (final issue in (data! as Map)['issues'] as List) ((issue as Map)['code'], issue['pointer'])],
       [('cadence.required', '/body/name'), ('cadence.type_mismatch', '/body/count')],

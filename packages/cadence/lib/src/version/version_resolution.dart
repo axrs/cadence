@@ -30,7 +30,7 @@ extension VersionResolution on VersionPolicy {
   ///
   /// The engine does these steps:
   ///
-  /// 1. It reads each source. If a text is not a version, it gives `400` with `InvalidFormat` for each source.
+  /// 1. It reads each source. If a text is not a version, it gives `422` with `InvalidFormat` for each source.
   /// 2. If two sources give different versions, it gives `400` with `VersionConflict`.
   /// 3. If no source gives a version, it uses [VersionPolicy.whenMissing].
   /// 4. For the scheme `dated`, it uses the latest known version on or before the date. For the scheme `major`, the

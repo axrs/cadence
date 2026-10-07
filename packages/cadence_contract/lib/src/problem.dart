@@ -14,7 +14,7 @@ import 'issues.dart';
 /// key without a value is not in the map.
 ///
 /// ```json
-/// {"type": "about:blank", "title": "The request is invalid", "status": 400, "requestId": "req_1",
+/// {"type": "about:blank", "title": "The request cannot be processed", "status": 422, "requestId": "req_1",
 ///  "issues": [{"code": "cadence.required", "source": "body", "pointer": "/body/name", "message": "Required"}]}
 /// ```
 abstract final class Problem {

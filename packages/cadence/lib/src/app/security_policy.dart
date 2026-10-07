@@ -79,7 +79,8 @@ final class SecureHeaders {
 /// | [uriLength] | `414` |
 /// | [headerBytes] | `431` |
 /// | [bodyBytes] | `413`. `Endpoint.maxBodyBytes` replaces it for one endpoint. |
-/// | [queryParameters], [depth], [keysPerObject], [itemsPerList] | `400` |
+/// | [queryParameters], [keysPerObject], [itemsPerList] | `422` with `TooLarge` |
+/// | [depth] | `400` with `TooDeep` |
 /// | [issues] | The parse stops, and adds `cadence.too_many_issues`. |
 /// | [timeout] | `504`. `Endpoint.timeout` replaces it for one endpoint. |
 final class RequestLimits {

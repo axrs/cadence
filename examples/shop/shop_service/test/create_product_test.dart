@@ -86,14 +86,14 @@ void main() {
       expect((await store.findById(const ProductId('prd_2'))).valueOrNull, isNull);
     });
 
-    test('every problem of the body comes back in one 400', () async {
+    test('every problem of the body comes back in one 422', () async {
       final res = await create({
         'sku': 'desk',
         'price': {'amount': '349', 'currency': 'EUR'},
         'supplierId': supplierId,
         'status': 'discontinued',
       });
-      expect(res, hasStatus(400));
+      expect(res, hasStatus(422));
       expect(
         res.issues,
         hasOnlyIssues([
@@ -244,7 +244,7 @@ void main() {
         'supplierId': supplierId,
         'status': 'discontinued',
       });
-      expect(res, hasStatus(400));
+      expect(res, hasStatus(422));
       expect(res.contentType?.toString(), 'application/problem+xml');
       final codes = [
         for (final issue in (res.data! as Map)['issues'] as List) ((issue as Map)['code'], issue['pointer']),

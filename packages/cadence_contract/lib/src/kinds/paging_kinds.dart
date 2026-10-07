@@ -14,7 +14,7 @@ final class InvalidCursor extends _PagingKind {
   const InvalidCursor();
 
   /// The public description of this kind.
-  static const info = IssueInfo<InvalidCursor>('cadence.invalid_cursor', status: 400);
+  static const info = IssueInfo<InvalidCursor>('cadence.invalid_cursor', status: 422);
 
   @override
   IssueInfo<InvalidCursor> get descriptor => info;
@@ -29,7 +29,7 @@ final class CursorMismatch extends _PagingKind {
   const CursorMismatch(this.part);
 
   /// The public description of this kind.
-  static const info = IssueInfo<CursorMismatch>('cadence.cursor_mismatch', status: 400);
+  static const info = IssueInfo<CursorMismatch>('cadence.cursor_mismatch', status: 422);
 
   /// The part that is different: `endpoint`, `version` or `query`.
   final String part;
@@ -47,7 +47,7 @@ final class CursorExpired extends _PagingKind {
   const CursorExpired();
 
   /// The public description of this kind.
-  static const info = IssueInfo<CursorExpired>('cadence.cursor_expired', status: 400);
+  static const info = IssueInfo<CursorExpired>('cadence.cursor_expired', status: 422);
 
   @override
   IssueInfo<CursorExpired> get descriptor => info;

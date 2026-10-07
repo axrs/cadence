@@ -35,9 +35,9 @@ void main() {
     expect(res.as(Product.contract).isFail, isTrue);
   });
 
-  test('a 400 has every issue, and the issues agree with the problem body', () async {
+  test('a 422 has every issue, and the issues agree with the problem body', () async {
     final res = await send(MkRequest.get('/products/nope?limit=99'));
-    expect(res.status, 400);
+    expect(res.status, 422);
     expect([for (final issue in res.issues!) issue.pointer], ['/path/id', '/query/limit']);
     final body = [for (final issue in (res.data! as Map)['issues'] as List) (issue as Map)['code']];
     expect([for (final issue in res.issues!) issue.code], body);

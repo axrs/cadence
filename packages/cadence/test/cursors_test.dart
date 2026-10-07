@@ -197,9 +197,9 @@ void main() {
       final response = await send(app, anonymous);
       expect((response.status, response.headers.first('x-keys')), (200, '["2026-12-01","prd_9"]'));
       expect((await send(app, forUser, subject: 'usr_1')).status, 200);
-      expect((await send(app, forUser, subject: 'usr_2')).status, 400);
-      expect((await send(app, sign(cursors(version: '2', clock: now)))).status, 400);
-      expect((await send(app, 'forged.cursor')).status, 400);
+      expect((await send(app, forUser, subject: 'usr_2')).status, 422);
+      expect((await send(app, sign(cursors(version: '2', clock: now)))).status, 422);
+      expect((await send(app, 'forged.cursor')).status, 422);
     });
 
     test('with no keys, a route with paging is a startup issue', () {

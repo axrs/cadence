@@ -92,11 +92,11 @@ void main() {
     expect(parsed.single, (paymentId: 'pay_1', amount: 5, limit: 20, trace: 'abc', session: 's1'));
   });
 
-  test('the issues of the path, the query and the body come back together in one 400', () async {
+  test('the issues of the path, the query and the body come back together in one 422', () async {
     final handled = await app.handle(
       post('/payments/ord_1/refunds?limit=99', '{"amount": 0, "reason": "far too long"}'),
     );
-    expect(handled.response.status, 400);
+    expect(handled.response.status, 422);
     expect(issuesOf(handled.response), [
       '/path/paymentId cadence.invalid_format',
       '/query/limit cadence.too_large',

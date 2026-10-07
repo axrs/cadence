@@ -24,7 +24,7 @@ import 'codec.dart';
 /// | Limit | Issue |
 /// |---|---|
 /// | [maxBytes] for the whole body | `413` `PayloadTooLarge` |
-/// | [maxParts] | `400` `TooLarge` (items) |
+/// | [maxParts] | `422` `TooLarge` (items) |
 /// | [maxHeaderBytes] for the headers of one part | `400` `Malformed` |
 final class MultipartCodec implements Codec {
   /// Makes the codec with its limits.

@@ -4,7 +4,7 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
-/// The German messages of the test. Only the title of `400` and the message of `Required` are German.
+/// The German messages of the test. Only the title of `422` and the message of `Required` are German.
 final class GermanMessages extends EnglishIssueMessages {
   const GermanMessages();
 
@@ -12,7 +12,7 @@ final class GermanMessages extends EnglishIssueMessages {
   String message(Issue issue) => issue.kind is Required ? 'Erforderlich' : super.message(issue);
 
   @override
-  String title(int status) => status == 400 ? 'Die Anfrage ist ungültig' : super.title(status);
+  String title(int status) => status == 422 ? 'Die Anfrage kann nicht verarbeitet werden' : super.title(status);
 }
 
 Checked<String> readTitle(RequestReader r) {
@@ -101,8 +101,8 @@ void main() {
 
   test('a problem uses the messages of the language of Accept-Language, with Content-Language', () async {
     final handled = await send(language: 'de-CH, en;q=0.5');
-    expect(handled.response.status, 400);
-    expect(problem(handled)['title'], 'Die Anfrage ist ungültig');
+    expect(handled.response.status, 422);
+    expect(problem(handled)['title'], 'Die Anfrage kann nicht verarbeitet werden');
     expect(message(handled), 'Erforderlich');
     expect(handled.response.headers.first('content-language'), 'de');
     expect(handled.response.headers.values('vary'), contains('Accept-Language'));
@@ -110,7 +110,7 @@ void main() {
 
   test('a language that the app does not have gives the default messages, not a 406', () async {
     final handled = await send(language: 'fr');
-    expect((handled.response.status, message(handled)), (400, 'Required'));
+    expect((handled.response.status, message(handled)), (422, 'Required'));
     expect(handled.response.headers.first('content-language'), 'en');
   });
 

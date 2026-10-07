@@ -28,13 +28,13 @@ final class RequestSummary {
 
   /// The level of the summary line.
   ///
-  /// A `5xx` status gives [LogLevel.error]. A usual `4xx` status gives [LogLevel.info]: these are `401`, `403`,
-  /// `409` and `422`, and `400` if [logBadRequests] is `false`. Another `4xx` status gives [LogLevel.warn]. All other
+  /// A `5xx` status gives [LogLevel.error]. A usual `4xx` status gives [LogLevel.info]: these are `401`, `403` and
+  /// `409`, and `400` and `422` if [logBadRequests] is `false`. Another `4xx` status gives [LogLevel.warn]. All other
   /// statuses give [LogLevel.info].
   LogLevel level({bool logBadRequests = false}) => switch (status) {
     >= 500 => LogLevel.error,
-    401 || 403 || 409 || 422 => LogLevel.info,
-    400 when !logBadRequests => LogLevel.info,
+    401 || 403 || 409 => LogLevel.info,
+    400 || 422 when !logBadRequests => LogLevel.info,
     >= 400 => LogLevel.warn,
     _ => LogLevel.info,
   };
@@ -72,8 +72,8 @@ final class LogPolicy {
   /// Writes the logs to the [outputs], each output with its format and its minimum level.
   ///
   /// The default is one JSONL output at the level `info`, with `print`. If [summary] is `true`, the app writes one
-  /// summary line for each request. If [logBadRequests] is `true`, the summary line of a `400` has the level `warn`,
-  /// not `info`.
+  /// summary line for each request. If [logBadRequests] is `true`, the summary line of a `400` or a `422` has the level
+  /// `warn`, not `info`.
   const LogPolicy({List<LogOutput> outputs = const [LogOutput()], this.summary = true, this.logBadRequests = false})
     : _outputs = outputs,
       _write = null;
@@ -96,7 +96,7 @@ final class LogPolicy {
   /// Whether the app writes one summary line for each request. The default is `true`.
   final bool summary;
 
-  /// Whether the summary line of a `400` has the level `warn`. The default is `false`, so the level is `info`.
+  /// Whether the summary line of a `400` or a `422` has the level `warn`. The default is `false`, so the level is `info`.
   final bool logBadRequests;
 
   /// Returns a logger that writes with this policy. Each record has the [context], and the [redaction] applies to

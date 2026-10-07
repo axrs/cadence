@@ -118,14 +118,14 @@ void main() {
       expect(seen, isEmpty);
     });
 
-    test('that is not a version gets 400 with invalid_format for each source', () async {
+    test('that is not a version gets 422 with invalid_format for each source', () async {
       final policy = VersionPolicy(
         scheme: VersionScheme.major,
         versions: majors.versions,
         sources: const [VersionSource.header('api-version'), VersionSource.query('v')],
       );
       final handled = await send(policy, '/notes/n_1?v=two', headers: {'api-version': 'x'});
-      expect(handled.response.status, 400);
+      expect(handled.response.status, 422);
       expect(
         [for (final issue in issuesOf(handled)) (issue['code'], issue['pointer'])],
         [('cadence.invalid_format', '/header/api-version'), ('cadence.invalid_format', '/query/v')],

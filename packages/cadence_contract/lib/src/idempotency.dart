@@ -83,7 +83,7 @@ enum IdempotencyMode {
   /// The endpoint does not accept a key.
   none,
 
-  /// A request must have a key. A request without a key is `400`.
+  /// A request must have a key. A request without a key is `422`.
   required,
 
   /// A request can have a key. With a key, the engine protects the request. Without a key, the engine processes it

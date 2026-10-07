@@ -36,8 +36,8 @@ void main() {
     expect(found, hasLength(2));
   });
 
-  test('an operator that the filter does not allow is a 400 with the allowed operators', () async {
+  test('an operator that the filter does not allow is a 422 with the allowed operators', () async {
     final res = await app.send(MkRequest.get('/catalog').query('filter[currency][prefix]', 'E'));
-    expect(res, allOf(hasStatus(400), hasIssue(code: 'cadence.not_one_of', pointer: '/query/filter/currency/prefix')));
+    expect(res, allOf(hasStatus(422), hasIssue(code: 'cadence.not_one_of', pointer: '/query/filter/currency/prefix')));
   });
 }

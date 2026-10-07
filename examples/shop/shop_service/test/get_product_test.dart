@@ -46,10 +46,10 @@ void main() {
       expect(res, hasData(allOf(containsPair('id', 'prd_42'), containsPair('images', isEmpty))));
     });
 
-    test('every problem comes back in one 400', () async {
+    test('every problem comes back in one 422', () async {
       final res = await app.send(MkRequest.get('/products/nope?include=images,bogus'));
 
-      expect(res, hasStatus(400));
+      expect(res, hasStatus(422));
       expect(
         res.issues,
         hasOnlyIssues([

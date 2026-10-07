@@ -78,8 +78,8 @@ void main() {
     expect(jsonDecode(utf8.decode(response.body.bytes!)), {'q': 'milk'});
   });
 
-  test('a QUERY with a body that is not valid gives 400', () async {
-    expect((await send(HttpMethod.query, body: {'q': ''})).status, 400);
+  test('a QUERY with a body that is not valid gives 422', () async {
+    expect((await send(HttpMethod.query, body: {'q': ''})).status, 422);
   });
 
   test('a GET for a QUERY route gives 405, and Allow has QUERY', () async {

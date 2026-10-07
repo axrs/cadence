@@ -70,9 +70,9 @@ void main() {
       });
     });
 
-    test('a price with no currency, and a minimum above the maximum, give one 400 with each rule', () async {
+    test('a price with no currency, and a minimum above the maximum, give one 422 with each rule', () async {
       final res = await app.send(MkRequest.get('/products?minPrice=50.00&maxPrice=10.00'));
-      expect(res, hasStatus(400));
+      expect(res, hasStatus(422));
       expect(
         res.issues,
         hasOnlyIssues([

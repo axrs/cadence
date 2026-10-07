@@ -60,7 +60,7 @@ void main() {
       test('$code ${kind.params}', () {
         expect(kind.code, code);
         expect(kind.params, params);
-        expect(kind.status, 400);
+        expect(kind.status, kind is TooDeep || kind is TooManyIssues ? 400 : 422);
         expect(kind.defaultSource, IssueSource.body);
         expect(kind.visibility, Visibility.public);
       });

@@ -136,7 +136,7 @@ void main() {
         'allowed': ['image/jpeg', 'image/png', 'image/webp'],
       });
       expect(issues.elementAt(1).params, {'declared': 'image/png', 'sniffed': 'application/pdf'});
-      expect(issues.status, 400);
+      expect(issues.status, 422);
     });
 
     test('an empty file is too small, and has no other issue', () {

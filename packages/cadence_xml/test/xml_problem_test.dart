@@ -54,10 +54,10 @@ Future<RawResponse> get(String accept) async => (await app.handle(
 void main() {
   test('Accept: application/xml gives application/problem+xml in the namespace of RFC 9457', () async {
     final res = await get('application/xml');
-    expect((res.status, res.body.contentType), (400, 'application/problem+xml'));
+    expect((res.status, res.body.contentType), (422, 'application/problem+xml'));
     final text = utf8.decode(res.body.bytes!);
     expect(text, startsWith('<?xml version="1.0" encoding="UTF-8"?><problem xmlns="urn:ietf:rfc:7807">'));
-    expect(text, contains('<status>400</status>'));
+    expect(text, contains('<status>422</status>'));
     expect(text, contains('<issues><i><code>cadence.required</code>'));
   });
 

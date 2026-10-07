@@ -39,7 +39,7 @@ void main() {
     expect(product, allOf(containsPair('id', 'prd_1'), containsPair('name', 'Desk lamp')));
 
     final (badStatus, badType, problem) = await getJson(url.resolve('/products/lamp'));
-    expect((badStatus, badType), (400, 'application/problem+json'));
+    expect((badStatus, badType), (422, 'application/problem+json'));
     expect(((problem! as Map)['issues'] as List).single, containsPair('pointer', '/path/productId'));
   });
 }

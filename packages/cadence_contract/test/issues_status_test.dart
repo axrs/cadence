@@ -17,7 +17,7 @@ const conflict = Conflict(reason: 'sku_taken');
 void main() {
   group('one issue gives the status of its kind', () {
     final cases = <IssueKind, int>{
-      required: 400,
+      required: 422,
       const Malformed('json'): 400,
       const PayloadTooLarge(10): 413,
       const UnsupportedMediaType(null, []): 415,
@@ -53,7 +53,8 @@ void main() {
       '403 for the scope before 413': ([const PayloadTooLarge(10), noScope], 403),
       '413 before 415': ([const UnsupportedMediaType(null, []), const PayloadTooLarge(10)], 413),
       '415 before 400': ([required, const UnsupportedMediaType(null, [])], 415),
-      '400 before 428': ([const PreconditionRequired('If-Match'), tooSmall], 400),
+      '422 before 428': ([const PreconditionRequired('If-Match'), tooSmall], 422),
+      '400 before 428': ([const PreconditionRequired('If-Match'), const Malformed('json')], 400),
       '428 before 403': ([forbidden, const PreconditionRequired('If-Match')], 428),
       '403 before 402': ([unpaid, forbidden], 403),
       'a non-member gets 404, not 402': ([unpaid, notMember], 404),
@@ -127,16 +128,16 @@ void main() {
 
   group('the policy for validation', () {
     test('changes the status of the input validation kinds', () {
-      expect(issuesOf([tooSmall]).statusWith(validationStatus: 422), 422);
+      expect(issuesOf([tooSmall]).statusWith(validationStatus: 400), 400);
     });
 
-    test('does not change a malformed body or a domain 400', () {
-      expect(issuesOf([const Malformed('json')]).statusWith(validationStatus: 422), 400);
-      expect(issuesOf([const TestIssue('shop.bad', status: 400)]).statusWith(validationStatus: 422), 400);
+    test('does not change a malformed body or a domain 422', () {
+      expect(issuesOf([const Malformed('json')]).statusWith(validationStatus: 418), 400);
+      expect(issuesOf([const TestIssue('shop.bad', status: 422)]).statusWith(validationStatus: 400), 422);
     });
 
     test('does not change the order', () {
-      expect(issuesOf([tooSmall, unauthenticated]).statusWith(validationStatus: 422), 401);
+      expect(issuesOf([tooSmall, unauthenticated]).statusWith(validationStatus: 400), 401);
     });
   });
 }

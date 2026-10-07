@@ -198,14 +198,14 @@ void runCreateRefundSuite(String name, Future<RefundShopUnderTest> Function() bu
 
     test('the reason other needs a note', () async {
       final res = await refund(_full, reason: 'other');
-      expect(res, allOf(hasStatus(400), hasIssue(code: 'cadence.required', pointer: '/body/note')));
+      expect(res, allOf(hasStatus(422), hasIssue(code: 'cadence.required', pointer: '/body/note')));
       expect(await refund(_lines([('lin_1', 1)]), reason: 'other', note: 'Lost in the post'), hasStatus(201));
     });
 
-    test('If-Match is required (428), a stale ETag gives 412, and an Idempotency-Key is required (400)', () async {
+    test('If-Match is required (428), a stale ETag gives 412, and an Idempotency-Key is required (422)', () async {
       expect(await refund(_full, ifMatch: null), hasStatus(428));
       expect(await refund(_full, ifMatch: '"ord_1.7"'), hasStatus(412));
-      expect(await refund(_full, key: null), hasStatus(400));
+      expect(await refund(_full, key: null), hasStatus(422));
       await nothingWritten();
     });
 

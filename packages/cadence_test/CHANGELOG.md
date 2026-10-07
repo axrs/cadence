@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give 422 to validation issues
 - feature: add MkTelemetry and expectBoundedCardinality
 - feature: add hasLog and MkLogger
 - feature: add expectConventions

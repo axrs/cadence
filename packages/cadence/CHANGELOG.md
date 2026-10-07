@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give 422 to validation issues
 - feature: emit the standard metric set
 - feature: add a metrics sink and MetricsInterceptor
 - feature: add hasLog and MkLogger

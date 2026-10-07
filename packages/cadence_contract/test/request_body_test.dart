@@ -46,7 +46,7 @@ void main() {
       ('/body/amount', 'cadence.too_small'),
       ('/body/reasn', 'cadence.unknown_field'),
     ]);
-    expect(result.issuesOrNull!.status, 400);
+    expect(result.issuesOrNull!.status, 422);
   });
 
   test('a JSON body is strict: a text is not a number', () {

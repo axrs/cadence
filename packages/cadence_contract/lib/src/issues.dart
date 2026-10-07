@@ -86,8 +86,9 @@ final class Issues extends Iterable<Issue> {
   /// 3. The issue of the earliest node of the decision diagram wins. If two issues have the same node, the first
   ///    issue wins.
   ///
-  /// The input validation kinds give [validationStatus]. The default is 400.
-  int statusWith({int validationStatus = 400}) {
+  /// The input validation kinds give [validationStatus]. The default is 422: the request was well formed, but its
+  /// values failed validation. A request that cannot be read, for example `Malformed`, gives 400.
+  int statusWith({int validationStatus = 422}) {
     final internal = _items.where((issue) => issue.visibility == Visibility.internal).toList();
     if (internal.isNotEmpty) {
       return internal.every((issue) => issue.status == 502) ? 502 : 500;
@@ -109,7 +110,7 @@ final class Issues extends Iterable<Issue> {
 
   /// The position of the node of the decision diagram that gives [kind]. A lower node is earlier.
   ///
-  /// The order is `503`, `501`, `405` and `429`, the version kinds (`400` and `410`), `401`, `403` for the identity and the scopes, `413`, `415`, `400`, `428`, `403` and `404`
+  /// The order is `503`, `501`, `405` and `429`, the version kinds (`400` and `410`), `401`, `403` for the identity and the scopes, `413`, `415`, `400` and `422`, `428`, `403` and `404`
   /// for the tenant, `402`, `406`, the idempotency kinds, `410`, `412`, `409`, and then `502` and `504`.
   static int _node(IssueKind kind) => switch (kind) {
     Unavailable() => 0,

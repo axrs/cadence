@@ -95,14 +95,14 @@ void main() {
         [
           (409, 'info'),
           (404, 'warn'),
-          (400, 'info'),
+          (422, 'info'),
           (500, 'error'),
         ],
       );
       expect(summaries(lines).last['trace'], isA<Map<String, Object?>>());
     });
 
-    test('with logBadRequests, a 400 is a warning', () async {
+    test('with logBadRequests, a 422 is a warning', () async {
       final lines = <String>[];
       await app(lines, logBadRequests: true).call(request('/products/nope'));
       expect(summaries(lines).single['level'], 'warn');

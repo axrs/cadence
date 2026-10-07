@@ -144,7 +144,7 @@ final class Required extends _InputKind {
   const Required();
 
   /// The public description of this kind.
-  static const info = IssueInfo<Required>('cadence.required', status: 400);
+  static const info = IssueInfo<Required>('cadence.required', status: 422);
 
   @override
   IssueInfo<Required> get descriptor => info;
@@ -159,7 +159,7 @@ final class UnknownField extends _InputKind {
   const UnknownField(this.name);
 
   /// The public description of this kind.
-  static const info = IssueInfo<UnknownField>('cadence.unknown_field', status: 400);
+  static const info = IssueInfo<UnknownField>('cadence.unknown_field', status: 422);
 
   /// The name of the unknown field.
   final String name;
@@ -177,7 +177,7 @@ final class TypeMismatch extends _InputKind {
   const TypeMismatch({required this.expected, required this.received});
 
   /// The public description of this kind.
-  static const info = IssueInfo<TypeMismatch>('cadence.type_mismatch', status: 400);
+  static const info = IssueInfo<TypeMismatch>('cadence.type_mismatch', status: 422);
 
   /// The type that the schema needs.
   final DataType expected;
@@ -198,7 +198,7 @@ final class NullNotAllowed extends _InputKind {
   const NullNotAllowed();
 
   /// The public description of this kind.
-  static const info = IssueInfo<NullNotAllowed>('cadence.null_not_allowed', status: 400);
+  static const info = IssueInfo<NullNotAllowed>('cadence.null_not_allowed', status: 422);
 
   @override
   IssueInfo<NullNotAllowed> get descriptor => info;
@@ -213,7 +213,7 @@ final class TooSmall extends _InputKind {
   const TooSmall(this.bound);
 
   /// The public description of this kind.
-  static const info = IssueInfo<TooSmall>('cadence.too_small', status: 400);
+  static const info = IssueInfo<TooSmall>('cadence.too_small', status: 422);
 
   /// The lower limit.
   final Bound bound;
@@ -231,7 +231,7 @@ final class TooLarge extends _InputKind {
   const TooLarge(this.bound);
 
   /// The public description of this kind.
-  static const info = IssueInfo<TooLarge>('cadence.too_large', status: 400);
+  static const info = IssueInfo<TooLarge>('cadence.too_large', status: 422);
 
   /// The upper limit.
   final Bound bound;
@@ -249,7 +249,7 @@ final class NotMultipleOf extends _InputKind {
   const NotMultipleOf(this.step);
 
   /// The public description of this kind.
-  static const info = IssueInfo<NotMultipleOf>('cadence.not_multiple_of', status: 400);
+  static const info = IssueInfo<NotMultipleOf>('cadence.not_multiple_of', status: 422);
 
   /// The number that the value must be a multiple of.
   final num step;
@@ -267,7 +267,7 @@ final class InvalidFormat extends _InputKind {
   const InvalidFormat(this.format);
 
   /// The public description of this kind.
-  static const info = IssueInfo<InvalidFormat>('cadence.invalid_format', status: 400);
+  static const info = IssueInfo<InvalidFormat>('cadence.invalid_format', status: 422);
 
   /// The format that the schema needs.
   final Format format;
@@ -287,7 +287,7 @@ final class NotOneOf extends _InputKind {
   const NotOneOf(this.allowed);
 
   /// The public description of this kind.
-  static const info = IssueInfo<NotOneOf>('cadence.not_one_of', status: 400);
+  static const info = IssueInfo<NotOneOf>('cadence.not_one_of', status: 422);
 
   /// The correct values.
   final List<Object?> allowed;
@@ -307,7 +307,7 @@ final class NoVariantMatched extends _InputKind {
   const NoVariantMatched([this.discriminator]);
 
   /// The public description of this kind.
-  static const info = IssueInfo<NoVariantMatched>('cadence.no_variant_matched', status: 400);
+  static const info = IssueInfo<NoVariantMatched>('cadence.no_variant_matched', status: 422);
 
   /// The name of the discriminator field, or `null` if the union has no discriminator.
   final String? discriminator;
@@ -327,7 +327,7 @@ final class DuplicateItem extends _InputKind {
   const DuplicateItem(this.index, {this.by});
 
   /// The public description of this kind.
-  static const info = IssueInfo<DuplicateItem>('cadence.duplicate_item', status: 400);
+  static const info = IssueInfo<DuplicateItem>('cadence.duplicate_item', status: 422);
 
   /// The index of the first item with the same value.
   final int index;
@@ -348,7 +348,7 @@ final class Inconsistent extends _InputKind {
   const Inconsistent(this.fields, this.rule);
 
   /// The public description of this kind.
-  static const info = IssueInfo<Inconsistent>('cadence.inconsistent', status: 400);
+  static const info = IssueInfo<Inconsistent>('cadence.inconsistent', status: 422);
 
   /// The names of the fields that the rule reads.
   final List<String> fields;
@@ -371,7 +371,7 @@ final class FileTypeNotAllowed extends _InputKind {
   const FileTypeNotAllowed(this.received, this.allowed);
 
   /// The public description of this kind.
-  static const info = IssueInfo<FileTypeNotAllowed>('cadence.file_type_not_allowed', status: 400);
+  static const info = IssueInfo<FileTypeNotAllowed>('cadence.file_type_not_allowed', status: 422);
 
   /// The sniffed media type of the file.
   final String received;
@@ -392,7 +392,7 @@ final class FileTypeMismatch extends _InputKind {
   const FileTypeMismatch({required this.declared, required this.sniffed});
 
   /// The public description of this kind.
-  static const info = IssueInfo<FileTypeMismatch>('cadence.file_type_mismatch', status: 400);
+  static const info = IssueInfo<FileTypeMismatch>('cadence.file_type_mismatch', status: 422);
 
   /// The media type that the client declared.
   final String declared;
@@ -413,7 +413,7 @@ final class InvalidImage extends _InputKind {
   const InvalidImage();
 
   /// The public description of this kind.
-  static const info = IssueInfo<InvalidImage>('cadence.invalid_image', status: 400);
+  static const info = IssueInfo<InvalidImage>('cadence.invalid_image', status: 422);
 
   @override
   IssueInfo<InvalidImage> get descriptor => info;

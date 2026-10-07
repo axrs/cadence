@@ -96,9 +96,9 @@ void main() {
     expect(changed, allOf(hasStatus(422), hasIssue(code: IdempotencyKeyReused.info.code, pointer: '/body/id')));
   });
 
-  test('a delivery with no event id is 400 at /body/id', () async {
+  test('a delivery with no event id is 422 at /body/id', () async {
     final res = await app.send(delivery({...event('evt_1')}..remove('id')));
-    expect(res, allOf(hasStatus(400), hasIssue(code: 'cadence.required', pointer: '/body/id')));
+    expect(res, allOf(hasStatus(422), hasIssue(code: 'cadence.required', pointer: '/body/id')));
     expect(seen, isEmpty);
   });
 }

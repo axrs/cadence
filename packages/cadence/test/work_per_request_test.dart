@@ -29,7 +29,7 @@ void main() {
 
   test('a request that fails to parse also begins a work and rolls it back', () async {
     final handled = await appWith(root).handle(get('/notes/x1'));
-    expect(handled.response.status, 400);
+    expect(handled.response.status, 422);
     expect(root.log, ['intercept', 'begin#1', 'rollback#1']);
   });
 

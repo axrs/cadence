@@ -66,13 +66,15 @@ Map<int, Set<String>> codesByStatus(Endpoint<Object?> declared) => {
 
 void main() {
   test('each endpoint has the validation kinds, 406, 500, 503 and 504', () {
+    expect(Required.info.status, 422);
+    expect(TooManyIssues.info.status, 400);
     final implied = endpoint().impliedIssues;
     expect(implied, containsAll(<IssueInfo>[Required.info, TypeMismatch.info, UnknownField.info, TooManyIssues.info]));
     expect(
       implied,
       containsAll(<IssueInfo>[NotAcceptable.info, Internal.info, Unavailable.info, DeadlineExceeded.info]),
     );
-    expect({for (final info in implied) info.status}, {400, 406, 500, 503, 504});
+    expect({for (final info in implied) info.status}, {400, 406, 422, 500, 503, 504});
     expect(implied, hasLength(18));
   });
 
@@ -144,11 +146,11 @@ void main() {
       final codes = codesByStatus(createProduct);
       expect(codes.keys, [400, 401, 403, 406, 409, 413, 415, 422, 500, 503, 504]);
       expect(codes[400], containsAll(['shop.unknown_supplier', 'shop.publish_requires_image', 'cadence.malformed']));
-      expect(codes[400], contains('cadence.required'));
+      expect(codes[422], contains('cadence.required'));
       expect(codes[401], {'cadence.authentication_required', 'cadence.authentication_invalid'});
       expect(codes[403], {'cadence.forbidden', 'cadence.identity_unresolvable', 'cadence.insufficient_scope'});
       expect(codes[409], {'shop.sku_taken', 'shop.supplier_inactive', 'cadence.idempotency_in_progress'});
-      expect(codes[422], {'cadence.idempotency_key_reused'});
+      expect(codes[422], containsAll(['cadence.idempotency_key_reused', 'cadence.required']));
       expect(codes[406], {'cadence.not_acceptable'});
       expect(codes[413], {'cadence.payload_too_large'});
       expect(codes[415], {'cadence.unsupported_media_type'});
@@ -175,7 +177,7 @@ void main() {
         },
       );
       final documented = declared.documentedIssues;
-      expect(documented[422], {skuTaken});
+      expect(documented[422], contains(skuTaken));
       expect(documented[409], isNull);
       expect(documented[200], isNull);
     });

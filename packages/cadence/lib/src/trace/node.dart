@@ -42,7 +42,7 @@ enum Node {
   /// Are the headers too large? If yes, 431.
   areHeadersTooLarge(Phase.system, 'are_headers_too_large'),
 
-  /// Which version of the API does the request use? Not in the diagram. 400 or 410.
+  /// Which version of the API does the request use? Not in the diagram. 400, 410 or 422.
   resolveVersion(Phase.system, 'resolve_version'),
 
   /// Does the server know the method? If not, 501.
@@ -75,7 +75,7 @@ enum Node {
   /// Does the endpoint accept the media type of the body? If not, 415.
   isContentTypeAccepted(Phase.request, 'is_content_type_accepted'),
 
-  /// Can the request contract read the request? If not, 400.
+  /// Can the request contract read the request? If not, 400 or 422.
   fromContent(Phase.request, 'from_content'),
 
   /// Does the request have the precondition header that the endpoint needs? Not in the diagram. 428.

@@ -101,7 +101,7 @@ void main() {
     });
   });
 
-  test('the contract runs first: a request with a bad path and no If-Match gets 400', () async {
+  test('the contract runs first: a request with a bad path and no If-Match gets 422', () async {
     final strict = App.build<String, String>(
       routes: [
         Route.of(
@@ -120,7 +120,7 @@ void main() {
       root: 'root',
     ).valueOrNull!;
     final handled = await strict.handle(delete('/products/ord_1'));
-    expect((handled.response.status, handled.trace.terminalNode), (400, Node.fromContent));
+    expect((handled.response.status, handled.trace.terminalNode), (422, Node.fromContent));
   });
 }
 

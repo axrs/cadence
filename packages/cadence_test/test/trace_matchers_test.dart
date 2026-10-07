@@ -57,7 +57,7 @@ void main() {
     });
 
     test('the message shows the terminal node and the status', () {
-      expect(mismatch(invalid.trace, haltedAt(Node.handle)), contains('halted at from_content with status 400'));
+      expect(mismatch(invalid.trace, haltedAt(Node.handle)), contains('halted at from_content with status 422'));
     });
   });
 

@@ -160,7 +160,8 @@ Future<void> expectSecureDefaults<D>(
       check(SecureRule.limits, name, large.status == 413, 'a body of ${limit + 1} bytes gave ${large.status}');
       final depth = core.security.limits.depth;
       if (depth < limit ~/ 2) {
-        final nested = utf8.encode('${'[' * (depth + 1)}${']' * (depth + 1)}');
+        // Put a value in the last list. An empty list has no value at the depth of the limit.
+        final nested = utf8.encode('${'[' * (depth + 1)}0${']' * (depth + 1)}');
         final deep = await send(caller(base.raw(nested).contentType('application/json')));
         check(SecureRule.limits, name, deep.status == 400, 'a body ${depth + 1} levels deep gave ${deep.status}');
       }

@@ -158,7 +158,7 @@ void main() {
           )
           .issuesOrNull!;
       expect(issues.map((issue) => at(issue.kind, issue.pointer)), [at(const InvalidCursor(), '/query/cursor')]);
-      expect(issues.status, 400);
+      expect(issues.status, 422);
     });
   });
 

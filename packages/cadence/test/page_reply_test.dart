@@ -139,7 +139,7 @@ void main() {
     final next = Uri.parse(linksOf(await send(app, '/tags?filter[name][prefix]=a'))['next']!);
     final changed = next.replace(queryParameters: {...next.queryParameters, 'filter[name][prefix]': 'b'});
     final response = await send(app, '$changed');
-    expect(response.status, 400);
+    expect(response.status, 422);
     expect('${bodyOf(response)['issues']}', contains('cadence.cursor_mismatch'));
   });
 

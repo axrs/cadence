@@ -82,7 +82,7 @@ void main() {
         'image': MkFile.disguised(as: 'image/png', actually: 'application/pdf'),
       });
       final response = await appWith(log).send(request);
-      expect(response, hasStatus(400));
+      expect(response, hasStatus(422));
       expect(response, hasIssue(code: 'cadence.file_type_not_allowed', pointer: '/body/image'));
       expect(response, hasIssue(code: 'cadence.file_type_mismatch', pointer: '/body/image'));
       expect(response, hasIssue(code: 'cadence.invalid_image', pointer: '/body/image'));

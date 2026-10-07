@@ -185,7 +185,7 @@ curl -s 'localhost:8080/products?currency=EUR&minPrice=20.00&sort=-price&limit=5
 
 The parameters are checked in two steps.
 
-1. **The contract** (`IncomingSearchProducts` in `shop_contracts`) checks each parameter alone. A query string has only texts, so the contract also changes each text into its type: `limit` becomes an `int`, and `sort` becomes a `ProductSort`. A parameter that the contract does not know is an issue too (`rejectUnknownQuery`). All issues come back in one `400`, and the handler does not run:
+1. **The contract** (`IncomingSearchProducts` in `shop_contracts`) checks each parameter alone. A query string has only texts, so the contract also changes each text into its type: `limit` becomes an `int`, and `sort` becomes a `ProductSort`. A parameter that the contract does not know is an issue too (`rejectUnknownQuery`). All issues come back in one `422`, and the handler does not run:
 
    ```sh
    curl -s 'localhost:8080/products?q=&limit=500&sort=cheapest&colour=red'
@@ -235,7 +235,7 @@ link: </catalog?limit=1&sort=name&cursor=eyJ2IjoxLCJl…>; rel="next"
 {"items":[{"id":"prd_1","sku":"LAMP-01","name":"Desk lamp",…}],"page":{"limit":1,"next":"eyJ2IjoxLCJl…","prev":null}}
 ```
 
-Send the cursor with the same `sort` and filters to get the next page: the lamp is followed by the chair, and that page has a `prev` cursor and no `next`. The cursor is signed and bound to the query, so a cursor with an other sort is `400` with `cadence.cursor_mismatch`. Each process of the server signs with a random key, so a cursor stops working when the server stops.
+Send the cursor with the same `sort` and filters to get the next page: the lamp is followed by the chair, and that page has a `prev` cursor and no `next`. The cursor is signed and bound to the query, so a cursor with an other sort is `422` with `cadence.cursor_mismatch`. Each process of the server signs with a random key, so a cursor stops working when the server stops.
 
 The store reads one row more than the limit to know if there is a next page. In memory, `listInMemory` pages the rows; on Postgres, `Keyset` writes the `ORDER BY` and the boundary after the cursor, and `SqlFilter` writes the filters, both with parameters. A product that an other request inserts while a client reads the pages does not move the boundary, so no product comes two times and no product is missed.
 
@@ -289,7 +289,7 @@ content-type: application/problem+json
 {"type":"about:blank","title":"The request conflicts with the current state","status":409,"requestId":"req_425a4373e0bd247a15a8cd4f","issues":[{"code":"shop.sku_taken","source":"body","pointer":"/body/sku","message":"An other product has the SKU LAMP-01","params":{"sku":"LAMP-01"}}]}
 ```
 
-A bad body gives **all** its problems in one `400`, also a field that the contract does not know:
+A bad body gives **all** its problems in one `422`, also a field that the contract does not know:
 
 ```sh
 curl -i -X POST localhost:8080/products   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -d '{"sku":"desk","price":{"amount":"349","currency":"EUR"},"supplierId":"nope","status":"discontinued","colour":"red"}'
@@ -304,7 +304,7 @@ curl -i -X POST localhost:8080/products   -H 'Authorization: Bearer local-publis
 | `/body/status` | `cadence.not_one_of` | Must be one of: draft, published |
 | `/body/colour` | `cadence.unknown_field` | Unknown field |
 
-No body gives `400` with `cadence.required` at `/body`. A body that is not JSON, for example `Content-Type: text/plain`, gives `415`.
+No body gives `422` with `cadence.required` at `/body`. A body that is not JSON, for example `Content-Type: text/plain`, gives `415`.
 
 ### Retry with an idempotency key
 
@@ -350,7 +350,7 @@ Things to notice:
 - **The engine does the work.** `CreateProduct` declares `Idempotency.optional()`, and the handler has no code for keys. The engine fingerprints the request, claims the key, and stores the `201` in the same transaction as the product.
 - **A failure frees the key.** A `4xx` or `5xx` rolls back the transaction, and the claim goes with it. The client can try again with the same key.
 - **A concurrent retry gets `409`.** While the first request runs, the same key gives `409` with `cadence.idempotency_in_progress` and `Retry-After: 1`.
-- **A short key is a `400`.** A key must have 16 to 255 characters, for example a UUID. `Idempotency-Key: abc` gives `cadence.too_small` at `/header/idempotency-key`.
+- **A short key is a `422`.** A key must have 16 to 255 characters, for example a UUID. `Idempotency-Key: abc` gives `cadence.too_small` at `/header/idempotency-key`.
 - **Each caller has its own keys.** The scope of a key is the subject of the caller, so the same key from `local-editor` and `local-publisher` is two different keys.
 
 ### Change a product
@@ -617,10 +617,10 @@ curl -i 'localhost:8080/products/lamp?include=images,bogus'
 ```
 
 ```http
-HTTP/1.1 400 Bad Request
+HTTP/1.1 422 Unprocessable Content
 content-type: application/problem+json
 
-{"type":"about:blank","title":"The request is invalid","status":400,"requestId":"req_e134e20212ea45a002b332f9","issues":[
+{"type":"about:blank","title":"The request cannot be processed","status":422,"requestId":"req_e134e20212ea45a002b332f9","issues":[
   {"code":"cadence.invalid_format","source":"path","pointer":"/path/productId","message":"Must be a product id","params":{"format":"pattern","name":"product_id"},"received":"lamp"},
   {"code":"cadence.not_one_of","source":"query","pointer":"/query/include/1","message":"Must be one of: images, availability","params":{"allowed":["images","availability"]},"received":"bogus"}]}
 ```

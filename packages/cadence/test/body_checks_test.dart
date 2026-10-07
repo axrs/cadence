@@ -141,10 +141,10 @@ void main() {
     test('a request with no body, or an endpoint with no body, skips the check, and the contract decides', () async {
       final empty = await app().handle(post('/products', RequestBody.empty(), contentType: 'text/xml'));
       expect(bodyNodes(empty.trace), ['is_content_too_large:no', 'is_content_type_accepted:skipped']);
-      expect((empty.response.status, issueOf(empty.response)['code']), (400, 'cadence.required'));
+      expect((empty.response.status, issueOf(empty.response)['code']), (422, 'cadence.required'));
       final ping = await app().handle(post('/ping', bytes(2), contentType: 'text/xml'));
       expect(bodyNodes(ping.trace).last, 'is_content_type_accepted:skipped');
-      expect((ping.response.status, issueOf(ping.response)['code']), (400, 'cadence.unknown_field'));
+      expect((ping.response.status, issueOf(ping.response)['code']), (422, 'cadence.unknown_field'));
     });
   });
 

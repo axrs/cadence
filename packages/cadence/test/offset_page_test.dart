@@ -96,9 +96,9 @@ void main() {
     expect(linksOf(prev).keys, ['next']);
   });
 
-  test('an offset over maxOffset is 400 at /query/offset', () async {
+  test('an offset over maxOffset is 422 at /query/offset', () async {
     final response = await send('/names?offset=5');
-    expect(response.status, 400);
+    expect(response.status, 422);
     expect('${bodyOf(response)['issues']}', contains('/query/offset'));
   });
 

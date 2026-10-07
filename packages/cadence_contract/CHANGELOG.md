@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give 422 to validation issues
 - feature: add pre-auth and post-auth rate-limit nodes
 - feature: add RateLimit policies and keys
 

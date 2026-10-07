@@ -246,7 +246,7 @@ $marker
         expect(out.toString(), contains('/settings/security'));
         expect(await status('GET', '/products/prd_1'), 200);
         // The caller is a publisher, so the request gets to the body, and the empty body gives 400.
-        expect(await status('POST', '/products', token: 'local-publisher'), 400);
+        expect(await status('POST', '/products', token: 'local-publisher'), 422);
       },
       timeout: const Timeout(Duration(minutes: 2)),
     );
@@ -338,7 +338,7 @@ $marker
         expect(out.toString(), contains('Local issuer: http://localhost:8787, audience cadence-dev.'));
         expect(await create(), 401);
         // The caller is a publisher, so the request gets to the body, and the empty body gives 400.
-        expect(await create(token: await tokenFor('usr_publisher')), 400);
+        expect(await create(token: await tokenFor('usr_publisher')), 422);
         // The token is correct, but the subject is not a staff user.
         expect(await create(token: await tokenFor('usr_nobody')), 403);
         // The old fixed tokens of auth.dev are not correct JWTs.

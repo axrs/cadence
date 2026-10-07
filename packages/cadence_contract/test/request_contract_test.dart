@@ -61,7 +61,7 @@ void main() {
       expect(value.include, isEmpty);
     });
 
-    test('every problem comes back in one 400', () {
+    test('every problem comes back in one 422', () {
       final result = IncomingGetProduct.contract.parse(
         const RequestParts(
           path: {'productId': 'nope'},
@@ -74,7 +74,7 @@ void main() {
         ('/path/productId', 'cadence.invalid_format'),
         ('/query/include/1', 'cadence.not_one_of'),
       ]);
-      expect(result.issuesOrNull!.status, 400);
+      expect(result.issuesOrNull!.status, 422);
       expect(result.issuesOrNull!.map((issue) => issue.source), [IssueSource.path, IssueSource.query]);
     });
 
