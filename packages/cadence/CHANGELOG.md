@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add analytics effects and sinks
 - feature: give 422 to validation issues
 - feature: emit the standard metric set
 - feature: add a metrics sink and MetricsInterceptor

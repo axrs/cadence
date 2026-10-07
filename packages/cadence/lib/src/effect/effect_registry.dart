@@ -5,6 +5,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import '../support/retry_policy.dart';
 import '../telemetry/logger.dart';
+import 'analytics.dart';
 
 /// The facts that an effect handler gets about the effect.
 final class EffectContext {
@@ -173,6 +174,59 @@ final class EffectRoute<D> {
     },
     describe: describe,
   );
+
+  /// Registers the analytics events of the type [E], with their [contract], for the [sink].
+  ///
+  /// A handler records an event with `ctx.effects.analytics(event)`. The route gives the Data of the event and the
+  /// ids of its effect to the sink of the dependencies.
+  ///
+  /// - [delivery]: the default is `afterCommit`, which is best effort. Use `outbox` for an event that must not be
+  ///   lost, for example an event for billing. The relay then delivers it at least one time.
+  /// - [retry]: the attempts and the backoff of the relay for an outbox route.
+  /// - [name]: the default is the name of the [contract].
+  static EffectRoute<D> analytics<E extends Object, D>(
+    Contract<E> contract, {
+    required AnalyticsSink Function(D dependencies) sink,
+    EffectDelivery delivery = EffectDelivery.afterCommit,
+    RetryPolicy? retry,
+    String? name,
+  }) {
+    Future<Checked<void>> handle(Object effect, EffectContext ctx, D dependencies) async {
+      final event = (effect as Analytics).event as E;
+      return switch (contract.encode(event)) {
+        Fail(:final issues) => Fail(issues),
+        Pass(value: final data) => sink(dependencies).send(
+          AnalyticsEvent(
+            name: contract.name,
+            data: data,
+            effectId: ctx.effectId,
+            requestId: ctx.requestId,
+            traceId: ctx.traceId,
+            recordedAt: ctx.recordedAt,
+          ),
+        ),
+      };
+    }
+
+    final outbox = delivery == EffectDelivery.outbox;
+    return EffectRoute._(
+      name ?? contract.name,
+      delivery,
+      (effect) => effect is Analytics && effect.event is E,
+      handle,
+      retry: outbox ? retry : null,
+      encode: outbox ? (effect) => contract.encode((effect as Analytics).event as E) : null,
+      decode: outbox
+          ? (data) => switch (contract.parse(data)) {
+              Pass(:final value) => Pass(Analytics(value)),
+              Fail(:final issues) => Fail(
+                Issues.of(Issue(ContractViolation(contract.name, direction: Direction.row), causes: issues)),
+              ),
+            }
+          : null,
+      describe: outbox ? contract.describe : null,
+    );
+  }
 
   /// The name of the type of effect, for the logs and the `EffectContext`.
   final String name;

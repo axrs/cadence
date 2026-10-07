@@ -11,6 +11,7 @@ import '../auth/identity.dart';
 import '../codec/codec.dart';
 import '../codec/codec_registry.dart';
 import '../codec/json_codec.dart';
+import '../effect/analytics.dart';
 import '../effect/effect_registry.dart';
 import '../effect/effects.dart';
 import '../effect/outbox_store.dart';
@@ -734,7 +735,10 @@ final class App<R, D> {
       }
     }
 
-    String typeOf(SettledEffect settled) => '${settled.effect.runtimeType}';
+    String typeOf(SettledEffect settled) => switch (settled.effect) {
+      Analytics(:final event) => '${event.runtimeType}',
+      final effect => '${effect.runtimeType}',
+    };
     String modeOf(SettledEffect settled) => settled.eager ? 'eager' : settled.delivery?.name ?? 'none';
     try {
       StandardMetrics.ofRequest(result.trace, request.method.value).forEach(record);
