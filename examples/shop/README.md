@@ -72,13 +72,21 @@ Listening on http://localhost:8080
 
 - **Port.** Set `PORT` to use another port: `PORT=9000 dart run bin/server.dart`. On PowerShell, use `$env:PORT = '9000'` first.
 - **Commit delay.** Set `SHOP_COMMIT_DELAY_MS` to make each commit wait. See [Two requests at the same time](#two-requests-at-the-same-time).
+- **Log format.** Set `SHOP_LOG_FORMAT` to `text` or `logfmt`. The default is `jsonl`.
 - **Minimum client version.** Set `SHOP_MINIMUM_CLIENT_VERSION` to stop older clients. See [Stop old clients](#stop-old-clients).
 - **Stop.** Press Ctrl+C. The server finishes the open requests, then stops.
 - **Data.** Each start has fresh seed data (see [Seed data](#seed-data)). The products that you make are lost when the server stops.
-- **Logs.** Each request writes one line of JSON to stdout: the request id, the endpoint, the status, the node of the decision diagram that decided the status, and the duration.
+- **Logs.** Each request writes one summary line of JSON to stdout: the request id, the method, the path, the endpoint, the status, the node of the decision diagram that decided the status, and the duration. A handler writes its own lines with `ctx.logger`, and each of them has the same request fields. `GetProduct` writes `product.read`, and `CreateProduct` writes `product.created`:
 
 ```json
-{"time":"2026-12-07T12:39:36.091626Z","level":"info","message":"200 at to_content","requestId":"req_dbf458ecd6f367662cb917a5","endpoint":"GetProduct","routeTemplate":"/products/:productId","status":200,"terminalNode":"to_content","durationMs":0.889}
+{"time":"2026-12-08T10:15:00.123Z","level":"info","message":"product.read","requestId":"req_dbf458ecd6f367662cb917a5","method":"GET","path":"/products/prd_1","routeTemplate":"/products/:productId","endpoint":"GetProduct","version":"1","productId":"prd_1"}
+{"time":"2026-12-08T10:15:00.124Z","level":"info","message":"200 at to_content","requestId":"req_dbf458ecd6f367662cb917a5","method":"GET","path":"/products/prd_1","endpoint":"GetProduct","routeTemplate":"/products/:productId","status":200,"terminalNode":"to_content","durationMs":0.889}
+```
+
+  Set `SHOP_LOG_FORMAT=text` for lines that are easier for a person to read, or `SHOP_LOG_FORMAT=logfmt`:
+
+```text
+2026-12-08T10:15:00.123Z INFO  req_dbf458ecd6f367662cb917a5 GET /products/prd_1 product.read productId=prd_1
 ```
 
 ## Walkthrough

@@ -47,7 +47,10 @@ final class GetProductHandler extends ResourceHandler<IncomingGetProduct, Produc
   @override
   DateTime lastModified(Product resource) => resource.updatedAt;
 
+  /// Writes the line `product.read` to the log, and gives the product.
   @override
-  Future<Reply> handleFound(IncomingGetProduct incoming, Product resource, RequestContext ctx) async =>
-      Reply.ok(OutgoingProduct.contract.of(toOutgoingProduct(resource, include: incoming.include)));
+  Future<Reply> handleFound(IncomingGetProduct incoming, Product resource, RequestContext ctx) async {
+    ctx.logger.info('product.read', {'productId': resource.id.value});
+    return Reply.ok(OutgoingProduct.contract.of(toOutgoingProduct(resource, include: incoming.include)));
+  }
 }

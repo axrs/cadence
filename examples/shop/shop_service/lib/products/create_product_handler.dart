@@ -89,9 +89,11 @@ final class CreateProductHandler extends ActionHandler<IncomingCreateProduct> {
     };
   }
 
-  /// Records `ProductCreated`, and gives the `201` reply. The event goes out only if the request commits.
+  /// Records `ProductCreated`, writes the line `product.created` to the log, and gives the `201` reply. The event
+  /// goes out only if the request commits.
   static Reply _created(Product product, RequestContext ctx) {
     ctx.effects.record(toProductCreated(product));
+    ctx.logger.info('product.created', {'productId': product.id.value, 'status': product.status.name});
     return Reply.created(
       OutgoingProduct.contract.of(toOutgoingProduct(product, include: const {ProductInclude.images})),
       location: Uri.parse('/products/${product.id.value}'),
