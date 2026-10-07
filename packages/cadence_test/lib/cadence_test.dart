@@ -37,5 +37,6 @@ export 'src/mk_queue.dart';
 export 'src/mk_rate_limits.dart' hide rateLimitHeaderProblems;
 export 'src/mk_request.dart';
 export 'src/mk_response.dart';
+export 'src/mk_telemetry.dart';
 export 'src/response_matchers.dart';
 export 'src/trace_matchers.dart';

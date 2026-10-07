@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add MkTelemetry and expectBoundedCardinality
 - feature: add hasLog and MkLogger
 - feature: add expectConventions
 - feature: add expectRedacted
