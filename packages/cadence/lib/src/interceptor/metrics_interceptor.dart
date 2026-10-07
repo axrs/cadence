@@ -14,6 +14,9 @@ import 'interceptor.dart';
 /// - `status`: the status of the response, for example `200`.
 /// - `version`: the API version of the request, for example `1`.
 ///
+/// The app records this metric for each request to `Observability.metrics` also. Use the interceptor if you want
+/// the duration of a part of the interceptors, or another export.
+///
 /// The duration starts when the interceptor runs, and stops when the rest of the request gives its response. Put
 /// the interceptor first, so that the duration has the other interceptors.
 ///

@@ -46,7 +46,9 @@ import '../reply/reply_encoder.dart';
 import '../route/route.dart';
 import '../route/route_table.dart';
 import '../telemetry/logger.dart';
+import '../telemetry/metrics.dart';
 import '../telemetry/request_summary.dart';
+import '../telemetry/standard_metrics.dart';
 import '../trace/decision_trace.dart';
 import '../trace/node.dart';
 import '../version/deprecation.dart';
@@ -714,8 +716,51 @@ final class App<R, D> {
       if (logs.summary) {
         RequestSummary.of(result.trace).writeTo(_requestLogger(request), logBadRequests: logs.logBadRequests);
       }
-      return result;
+      return _measure(request, result);
     });
+  }
+
+  /// Gives the standard metrics of [result] to `Observability.metrics`, and returns [result].
+  ///
+  /// If [result] has work after the response, the returned result measures each delivery of an effect after that
+  /// work. This method does not throw. If the export throws, the app drops the measurement.
+  Handled _measure(RawRequest request, Handled result) {
+    final export = observability.metrics;
+    void record(Metric metric) {
+      try {
+        export.record(metric);
+      } on Object {
+        // Drop the measurement. A metric must not change the response.
+      }
+    }
+
+    String typeOf(SettledEffect settled) => '${settled.effect.runtimeType}';
+    String modeOf(SettledEffect settled) => settled.eager ? 'eager' : settled.delivery?.name ?? 'none';
+    try {
+      StandardMetrics.ofRequest(result.trace, request.method.value).forEach(record);
+      for (final settled in result.effects) {
+        final outcome = settled.status == EffectStatus.discarded ? 'dropped' : 'recorded';
+        record(StandardMetrics.effect(type: typeOf(settled), mode: modeOf(settled), outcome: outcome));
+      }
+    } on Object {
+      // Drop the measurements. A metric must not change the response.
+    }
+    final after = result.afterResponse;
+    if (after == null || result.effects.isEmpty) return result;
+    return Handled(
+      result.response,
+      result.trace,
+      effects: result.effects,
+      streamed: result.streamed,
+      afterResponse: () async {
+        await after();
+        for (final settled in result.effects) {
+          if (settled.status case EffectStatus.delivered || EffectStatus.failed) {
+            record(StandardMetrics.effect(type: typeOf(settled), mode: modeOf(settled), outcome: settled.status.name));
+          }
+        }
+      },
+    );
   }
 
   /// Gives [request] with the request id of its header `X-Request-Id`, if [SystemPolicy.trustRequestIdHeader] is

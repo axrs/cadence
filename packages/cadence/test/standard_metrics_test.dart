@@ -1,0 +1,168 @@
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
+
+import 'support/memory_work.dart' show get;
+
+final class Purged {
+  const Purged();
+}
+
+final class Broken {
+  const Broken();
+}
+
+Checked<String> _readId(RequestReader r) {
+  final id = r.path('id', const TextRule());
+  return r.build(() => id());
+}
+
+const _purge = Endpoint<String>.get(
+  '/purge/:id',
+  name: 'Purge',
+  incoming: RequestContract<String>(name: 'IncomingPurge', read: _readId),
+  authentication: Authentication.none,
+  responses: {204: ResponseSpec.empty()},
+);
+
+/// Records `Purged` and `Broken` for the id `both`, and no effect for another id.
+final class _Purge extends ActionHandler<String> {
+  const _Purge();
+
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async {
+    if (incoming == 'both') {
+      ctx.effects
+        ..record(const Purged())
+        ..record(const Broken());
+    }
+    return const Reply.noContent();
+  }
+}
+
+/// An export that keeps each measurement.
+final class _Keep extends MetricExport {
+  final metrics = <Metric>[];
+
+  @override
+  void record(Metric metric) => metrics.add(metric);
+
+  List<Map<String, String>> named(String name) => [
+    for (final metric in metrics)
+      if (metric.name == name) metric.dimensions,
+  ];
+}
+
+App<String, String> _app(MetricExport export) => App.build<String, String>(
+  routes: [Route<String, String>.of(_purge, (_) => const _Purge())],
+  root: 'root',
+  work: TransactionUnitOfWork<String, String, String>(
+    begin: (_, _) async => const Pass('tx'),
+    bind: (root, _, _) => root,
+    commit: (_) async => Checked.ok,
+    rollback: (_) async => Checked.ok,
+  ),
+  effects: EffectRegistry<String>([
+    EffectRoute.afterCommit<Purged, String>(handle: (_, _, _) async => Checked.ok),
+    EffectRoute.afterCommit<Broken, String>(handle: (_, _, _) async => Fail(Issues.single(const Unavailable()))),
+  ]),
+  observability: Observability(
+    logs: LogPolicy.json(write: (_) {}),
+    metrics: export,
+  ),
+).valueOrNull!;
+
+void main() {
+  test('the default of Observability.metrics drops each measurement', () {
+    expect(const Observability().metrics, isA<MetricExport>());
+    expect(const Observability.stdout().metrics, isA<MetricExport>());
+  });
+
+  test('a request with a route gives the duration, the version and the result of the work', () async {
+    final keep = _Keep();
+    final handled = await _app(keep).handle(get('/purge/none'));
+    expect(handled.response.status, 204);
+    final duration = keep.metrics.firstWhere((metric) => metric.name == StandardMetrics.duration);
+    expect(duration.kind, MetricKind.histogram);
+    expect(duration.unit, 'ms');
+    expect(duration.dimensions, {'method': 'GET', 'route': '/purge/:id', 'status': '204', 'version': '1'});
+    expect(keep.named(StandardMetrics.versionUsed), [
+      {'endpoint': 'Purge', 'version': '1'},
+    ]);
+    expect(keep.named(StandardMetrics.settle), [
+      {'outcome': 'commit', 'policy': 'app'},
+    ]);
+    expect(keep.named(StandardMetrics.issues), isEmpty);
+  });
+
+  test('a request with no route gives the duration with no raw path, and its issue', () async {
+    final keep = _Keep();
+    await _app(keep).handle(get('/orders/ord_1'));
+    expect(keep.named(StandardMetrics.duration).single['route'], StandardMetrics.unmatched);
+    expect(keep.named(StandardMetrics.issues), [
+      {'code': 'cadence.not_found', 'source': 'resource', 'status': '404'},
+    ]);
+    expect(keep.named(StandardMetrics.versionUsed), isEmpty);
+    expect(keep.named(StandardMetrics.settle), isEmpty);
+  });
+
+  test('each effect is recorded at the response, and delivered or failed after the response', () async {
+    final keep = _Keep();
+    final handled = await _app(keep).handle(get('/purge/both'));
+    expect(keep.named(StandardMetrics.effects), [
+      {'type': 'Purged', 'mode': 'afterCommit', 'outcome': 'recorded'},
+      {'type': 'Broken', 'mode': 'afterCommit', 'outcome': 'recorded'},
+    ]);
+    await handled.afterResponse!();
+    expect(keep.named(StandardMetrics.effects).skip(2), [
+      {'type': 'Purged', 'mode': 'afterCommit', 'outcome': 'delivered'},
+      {'type': 'Broken', 'mode': 'afterCommit', 'outcome': 'failed'},
+    ]);
+  });
+
+  test('an export that throws does not change the response', () async {
+    final app = _app(MetricExport.composite([MetricExport.stdout(write: (_) => throw StateError('closed'))]));
+    expect((await app.handle(get('/purge/none'))).response.status, 204);
+  });
+
+  test('the notes of the trace give the retries, the idempotency, the limits, the deprecations and the contracts', () {
+    final trace = DecisionTrace(
+      requestId: 'req_1',
+      startedAt: DateTime.utc(2026, 12, 8),
+      duration: const Duration(milliseconds: 3),
+      status: 429,
+      terminalNode: Node.isRateLimited,
+      endpoint: 'CreateRefund',
+      routeTemplate: '/refunds',
+      steps: const [
+        NoteRecorded(Duration.zero, 'version', {'version': '2', 'source': 'header'}),
+        NoteRecorded(Duration.zero, 'deprecated_used', {'endpoint': 'CreateRefund', 'field': 'reason'}),
+        NoteRecorded(Duration.zero, 'deprecated_used', {'endpoint': 'CreateRefund', 'version': '2'}),
+        NoteRecorded(Duration.zero, 'idempotency', 'replay'),
+        NoteRecorded(Duration.zero, 'rate_limit.policy', 'per-caller'),
+        WorkEvent(Duration.zero, WorkEventKind.begin),
+        NoteRecorded(Duration.zero, 'work.retry', 1),
+        WorkEvent(Duration.zero, WorkEventKind.rollback),
+        NoteRecorded(Duration.zero, 'settle.policy', 'route'),
+        NoteRecorded(Duration.zero, 'contract.logged', 'OutgoingRefund'),
+      ],
+    );
+    final metrics = StandardMetrics.ofRequest(trace, 'POST');
+    Map<String, String> one(String name) => metrics.singleWhere((metric) => metric.name == name).dimensions;
+    expect(one(StandardMetrics.duration), {'method': 'POST', 'route': '/refunds', 'status': '429', 'version': '2'});
+    expect(one(StandardMetrics.versionUsed), {'endpoint': 'CreateRefund', 'version': '2'});
+    expect(one(StandardMetrics.settle), {'outcome': 'rollback', 'policy': 'route'});
+    expect(one(StandardMetrics.retries), {'endpoint': 'CreateRefund'});
+    expect(one(StandardMetrics.idempotency), {'endpoint': 'CreateRefund', 'outcome': 'replay'});
+    expect(one(StandardMetrics.rateLimited), {'endpoint': 'CreateRefund', 'policy': 'per-caller'});
+    expect(one(StandardMetrics.contractViolations), {'contract': 'OutgoingRefund', 'direction': 'outgoing'});
+    expect(metrics.where((metric) => metric.name == StandardMetrics.deprecatedUsed).map((m) => m.dimensions), [
+      {'endpoint': 'CreateRefund', 'field': 'reason'},
+      {'endpoint': 'CreateRefund', 'version': '2'},
+    ]);
+    expect(
+      metrics.every((metric) => metric.kind == MetricKind.counter || metric.name == StandardMetrics.duration),
+      isTrue,
+    );
+  });
+}

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: emit the standard metric set
 - feature: add a metrics sink and MetricsInterceptor
 - feature: add hasLog and MkLogger
 - feature: add the logger to EffectContext and JobContext

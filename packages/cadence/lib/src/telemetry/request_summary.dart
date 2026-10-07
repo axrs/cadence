@@ -4,6 +4,7 @@ library;
 import '../trace/decision_trace.dart';
 import '../trace/node.dart';
 import 'logger.dart';
+import 'metrics.dart';
 import 'redaction.dart';
 
 /// The facts about one request that the app logs for each request, with or without a kept trace.
@@ -110,17 +111,29 @@ final class LogPolicy {
 /// The telemetry of the app. For now, this is the [logs] and the [redaction]. Spans, metrics and trace stores come
 /// later.
 final class Observability {
-  /// Makes the telemetry of the app with the [logs] and the [redaction].
-  const Observability({this.logs = const LogPolicy.json(), this.redaction = const Redaction.standard()});
+  /// Makes the telemetry of the app with the [logs], the [redaction] and the [metrics].
+  const Observability({
+    this.logs = const LogPolicy.json(),
+    this.redaction = const Redaction.standard(),
+    this.metrics = const MetricExport.none(),
+  });
 
   /// The default: JSON logs and summary lines on the standard output, the standard redaction, and no exporters.
-  const Observability.stdout() : logs = const LogPolicy.json(), redaction = const Redaction.standard();
+  const Observability.stdout()
+    : logs = const LogPolicy.json(),
+      redaction = const Redaction.standard(),
+      metrics = const MetricExport.none();
 
   /// How the app writes its logs.
   final LogPolicy logs;
 
   /// The rule that removes secrets from values before any sink gets them.
   final Redaction redaction;
+
+  /// The export that gets the standard metrics of each request. The default drops each measurement.
+  ///
+  /// For the names and the dimensions, see `StandardMetrics`.
+  final MetricExport metrics;
 
   /// Returns a logger that writes with [logs] and applies [redaction]. Each record has the [context].
   Logger logger({Map<String, Object?> context = const {}, DateTime Function()? clock}) =>
