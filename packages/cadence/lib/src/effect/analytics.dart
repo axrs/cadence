@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:crypto/crypto.dart';
 
 import '../telemetry/logger.dart';
 import 'effects.dart';
@@ -120,4 +121,85 @@ final class _NoSink extends AnalyticsSink {
 
   @override
   Future<Checked<void>> send(AnalyticsEvent event) async => Checked.ok;
+}
+
+/// What the analytics route does with a personal field (`PersonalField`) of an event, before a sink gets it.
+///
+/// - [AnalyticsPolicy.drop] removes the field. This is the default.
+/// - [AnalyticsPolicy.pseudonymize] changes the value into a pseudonym: an HMAC-SHA256 of the value with a key.
+///   The same value with the same key gives the same pseudonym, so a sink can count the events of one person.
+///
+/// The policy reads the description of the contract of the event. It goes into objects, lists, maps and the
+/// variants of a union. It does not go into a reference (`Lazy`), so do not put a personal field in a recursive
+/// shape.
+final class AnalyticsPolicy {
+  /// Removes each personal field.
+  const AnalyticsPolicy.drop() : _key = null;
+
+  /// Changes each personal value into a pseudonym with the HMAC [key].
+  ///
+  /// Keep the [key] secret. With the key, a person can test a value against a pseudonym.
+  const AnalyticsPolicy.pseudonymize(String key) : _key = key;
+
+  final String? _key;
+
+  /// Returns the [data] of an event with each personal field of its [description] removed or changed.
+  Object? apply(Object? data, SchemaDescription description) => switch (_apply(data, description)) {
+    _Dropped() => null,
+    final value => value,
+  };
+
+  Object? _apply(Object? data, SchemaDescription? description) {
+    if (description == null || data == null) return data;
+    if (description.constraints['personal'] == true) {
+      final key = _key;
+      if (key == null) return const _Dropped();
+      final digest = Hmac(sha256, utf8.encode(key)).convert(utf8.encode(jsonEncode(data)));
+      return 'p_${base64Url.encode(digest.bytes).replaceAll('=', '')}';
+    }
+    final children = description.children;
+    switch ((description.type, data)) {
+      case ('object', final Map<Object?, Object?> map):
+        return {
+          for (final MapEntry(:key, :value) in map.entries)
+            if (_apply(value, children['$key']) case final changed when changed is! _Dropped) key: changed,
+        };
+      case ('list', final List<Object?> list):
+        return [
+          for (final item in list)
+            if (_apply(item, children['item']) case final changed when changed is! _Dropped) changed,
+        ];
+      case ('map', final Map<Object?, Object?> map):
+        return {
+          for (final MapEntry(:key, :value) in map.entries)
+            if (_apply(value, children['value']) case final changed when changed is! _Dropped) key: changed,
+        };
+      case ('union', final Map<Object?, Object?> map):
+        final discriminator = description.constraints['discriminator'];
+        final variant = discriminator is String ? children['${map[discriminator]}'] : null;
+        if (variant != null) return _apply(map, variant);
+        // With no discriminator, apply each variant. A field that is personal in a variant is then not in the result.
+        Object? result = map;
+        for (final variant in children.values) {
+          result = _apply(result, variant);
+        }
+        return result;
+      default:
+        return data;
+    }
+  }
+
+  /// Returns the path of each sensitive field (`SensitiveField`) in the [description], for example `card.token`.
+  ///
+  /// An analytics event must not have a sensitive field. `App.build` fails for an analytics route with one.
+  static List<String> sensitivePaths(SchemaDescription description, [String at = '']) => [
+    if (description.constraints['sensitive'] == true) at.isEmpty ? '(the event)' : at,
+    for (final MapEntry(:key, :value) in description.children.entries)
+      ...sensitivePaths(value, at.isEmpty ? key : '$at.$key'),
+  ];
+}
+
+/// The marker of a removed value.
+final class _Dropped {
+  const _Dropped();
 }

@@ -76,6 +76,8 @@ Future<Handled> _send(App<List<String>, List<String>> app, String path) async {
 }
 
 void main() {
+  group('personal fields', personalTests);
+
   test('a request that commits sends its event to the sink after the response', () async {
     final lines = <String>[];
     final handled = await _send(_app(lines), '/products/prd_1');
@@ -179,4 +181,106 @@ final class _KeepMetrics extends MetricExport {
 
   @override
   void record(Metric metric) => metrics.add(metric);
+}
+
+/// An event with a personal actor, and personal emails in a list.
+final class Shared {
+  const Shared(this.actor, this.emails);
+  final String actor;
+  final List<String> emails;
+
+  static const contract = Contract<Shared>(name: 'Shared', schema: ObjectRule(_read), toData: _toData);
+
+  static Checked<Shared> _read(ObjectReader f) {
+    final actor = f.required('actor', const PersonalField(TextRule()));
+    final emails = f.required('emails', const Many(PersonalField(TextRule())));
+    return f.build(() => Shared(actor(), emails()));
+  }
+
+  static Object? _toData(Shared e) => {'actor': e.actor, 'emails': e.emails};
+}
+
+/// An event with a sensitive token. An analytics route must refuse it.
+final class Paid {
+  const Paid(this.token);
+  final String token;
+
+  static const contract = Contract<Paid>(name: 'Paid', schema: ObjectRule(_read), toData: _toData);
+
+  static Checked<Paid> _read(ObjectReader f) {
+    final token = f.required('token', const SensitiveField(TextRule()));
+    return f.build(() => Paid(token()));
+  }
+
+  static Object? _toData(Paid e) => {'token': e.token};
+}
+
+Future<AnalyticsEvent> _deliver(AnalyticsPolicy policy) async {
+  final sent = <AnalyticsEvent>[];
+  final route = EffectRoute.analytics<Shared, Object?>(Shared.contract, sink: (_) => _Keep(sent), policy: policy);
+  final ctx = EffectContext(effectId: 'eff_1', type: 'Shared', requestId: 'req_1', recordedAt: DateTime.utc(2026));
+  await route.handle(const Analytics(Shared('usr_1', ['a@example.com', 'b@example.com'])), ctx, null);
+  return sent.single;
+}
+
+void personalTests() {
+  test('the default policy drops each personal field', () async {
+    expect((await _deliver(const AnalyticsPolicy.drop())).data, {'emails': <Object?>[]});
+  });
+
+  test('pseudonymize gives the same pseudonym for the same value and key, and another for another key', () async {
+    final first = (await _deliver(const AnalyticsPolicy.pseudonymize('key-1'))).data! as Map;
+    final again = (await _deliver(const AnalyticsPolicy.pseudonymize('key-1'))).data! as Map;
+    final other = (await _deliver(const AnalyticsPolicy.pseudonymize('key-2'))).data! as Map;
+    expect(first, again);
+    expect(first['actor'], allOf(startsWith('p_'), isNot(contains('usr_1'))));
+    expect((first['emails'] as List).toSet(), hasLength(2));
+    expect(other['actor'], isNot(first['actor']));
+  });
+
+  test('a union with a discriminator applies its variant; with none, each variant', () {
+    const policy = AnalyticsPolicy.drop();
+    const description = SchemaDescription(
+      'union',
+      constraints: {'discriminator': 'type'},
+      children: {
+        'user': SchemaDescription(
+          'object',
+          children: {
+            'email': SchemaDescription('string', constraints: {'personal': true}),
+          },
+        ),
+        'bot': SchemaDescription('object', children: {'email': SchemaDescription('string')}),
+      },
+    );
+    expect(policy.apply({'type': 'user', 'email': 'a@example.com'}, description), {'type': 'user'});
+    expect(policy.apply({'type': 'bot', 'email': 'bot@example.com'}, description), {
+      'type': 'bot',
+      'email': 'bot@example.com',
+    });
+    const personal = SchemaDescription('string', constraints: {'personal': true});
+    const loose = SchemaDescription(
+      'union',
+      children: {
+        'user': SchemaDescription('object', children: {'email': personal}),
+        'team': SchemaDescription('object', children: {'name': SchemaDescription('string')}),
+      },
+    );
+    expect(policy.apply({'email': 'a@example.com', 'name': 'ops'}, loose), {'name': 'ops'});
+  });
+
+  test('App.build fails for an analytics event with a sensitive field', () {
+    final built = App.build<Object?, Object?>(
+      routes: const [],
+      root: null,
+      effects: EffectRegistry<Object?>([
+        EffectRoute.analytics<Paid, Object?>(Paid.contract, sink: (_) => const AnalyticsSink.none()),
+      ]),
+      observability: Observability(logs: LogPolicy.json(write: (_) {})),
+    );
+    final issue = built.issuesOrNull!.where((issue) => issue.code == 'cadence.inconsistent').single;
+    expect(issue.code, 'cadence.inconsistent');
+    expect((issue.kind as Inconsistent).fields, ['Paid', 'token']);
+    expect(AnalyticsPolicy.sensitivePaths(Paid.contract.describe()), ['token']);
+  });
 }

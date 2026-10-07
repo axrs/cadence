@@ -201,6 +201,18 @@ final class App<R, D> {
     final allEffects = jobs.jobs.isEmpty || jobStore == null
         ? effects
         : EffectRegistry<D>([...effects.routes, enqueueJobRoute(jobs, jobStore)]);
+    for (final route in allEffects.routes) {
+      final described = route.describeAnalytics();
+      if (described == null) continue;
+      for (final path in AnalyticsPolicy.sensitivePaths(described)) {
+        startup.setting(
+          'effects',
+          Inconsistent([route.name, path], 'analyticsWithoutSensitive'),
+          'the analytics event ${route.name} has the sensitive field $path. An analytics event must not have a '
+              'sensitive field. Remove the field from the event, or mark it PersonalField',
+        );
+      }
+    }
     if (outboxRelay != null &&
         jobs.jobs.isNotEmpty &&
         jobStore != null &&

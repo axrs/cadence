@@ -53,6 +53,7 @@ const rules = <String, List<Schema<Object?>>>{
   'Union': [
     Union<Object?>('type', {'count': ObjectRule(readCount)}),
   ],
+  'PersonalField': [PersonalField(TextRule())],
   'SensitiveField': [SensitiveField(TextRule())],
   'DeprecatedField': [DeprecatedField(TextRule()), DeprecatedField(Integer(), since: '2026-12', sunset: '2027-06-01')],
 };

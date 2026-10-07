@@ -93,10 +93,12 @@ final class EffectRoute<D> {
     Checked<Object> Function(Object? data)? decode,
     SchemaDescription Function()? describe,
     String? Function(Object effect)? orderingKey,
+    SchemaDescription Function()? analytics,
   }) : _encode = encode,
        _decode = decode,
        _describe = describe,
-       _orderingKey = orderingKey;
+       _orderingKey = orderingKey,
+       _analytics = analytics;
 
   /// Registers the effects of the type [E] for delivery after the commit, with [handle].
   ///
@@ -180,6 +182,8 @@ final class EffectRoute<D> {
   /// A handler records an event with `ctx.effects.analytics(event)`. The route gives the Data of the event and the
   /// ids of its effect to the sink of the dependencies.
   ///
+  /// - [policy]: what the route does with a personal field (`PersonalField`) before the sink gets the event. The
+  ///   default removes the field.
   /// - [delivery]: the default is `afterCommit`, which is best effort. Use `outbox` for an event that must not be
   ///   lost, for example an event for billing. The relay then delivers it at least one time.
   /// - [retry]: the attempts and the backoff of the relay for an outbox route.
@@ -187,18 +191,21 @@ final class EffectRoute<D> {
   static EffectRoute<D> analytics<E extends Object, D>(
     Contract<E> contract, {
     required AnalyticsSink Function(D dependencies) sink,
+    AnalyticsPolicy policy = const AnalyticsPolicy.drop(),
     EffectDelivery delivery = EffectDelivery.afterCommit,
     RetryPolicy? retry,
     String? name,
   }) {
+    SchemaDescription? described;
     Future<Checked<void>> handle(Object effect, EffectContext ctx, D dependencies) async {
       final event = (effect as Analytics).event as E;
+      final description = described ??= contract.describe();
       return switch (contract.encode(event)) {
         Fail(:final issues) => Fail(issues),
         Pass(value: final data) => sink(dependencies).send(
           AnalyticsEvent(
             name: contract.name,
-            data: data,
+            data: policy.apply(data, description),
             effectId: ctx.effectId,
             requestId: ctx.requestId,
             traceId: ctx.traceId,
@@ -225,6 +232,7 @@ final class EffectRoute<D> {
             }
           : null,
       describe: outbox ? contract.describe : null,
+      analytics: contract.describe,
     );
   }
 
@@ -246,6 +254,10 @@ final class EffectRoute<D> {
   final Checked<Object> Function(Object? data)? _decode;
   final SchemaDescription Function()? _describe;
   final String? Function(Object effect)? _orderingKey;
+  final SchemaDescription Function()? _analytics;
+
+  /// The description of the contract of the events of an analytics route, or `null` for another route.
+  SchemaDescription? describeAnalytics() => _analytics?.call();
 
   /// Whether this route is for [effect].
   bool accepts(Object effect) => _accepts(effect);

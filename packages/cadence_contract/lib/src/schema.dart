@@ -10,6 +10,7 @@ import 'issues.dart';
 import 'request/paging.dart';
 import 'rules/deprecated_field.dart';
 import 'rules/object_rule.dart';
+import 'rules/personal_field.dart';
 import 'rules/sensitive_field.dart';
 import 'rules/wrapped_rules.dart';
 
@@ -262,6 +263,11 @@ abstract base class Schema<T> {
   ///
   /// This method is the same as `SensitiveField(this)`. Use `SensitiveField` in a `const` rule.
   SensitiveField<T> sensitive() => SensitiveField(this);
+
+  /// Returns a rule that parses like this schema, and marks the field as personal data.
+  ///
+  /// This method is the same as `PersonalField(this)`. Use `PersonalField` in a `const` rule.
+  PersonalField<T> personal() => PersonalField(this);
 
   /// Returns a rule that parses like this schema, and marks the field as deprecated.
   ///
