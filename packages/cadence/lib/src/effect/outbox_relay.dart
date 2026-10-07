@@ -9,6 +9,7 @@ import '../app/app.dart';
 import '../app/startup_issues.dart';
 import '../support/clock.dart';
 import '../support/retry_policy.dart';
+import '../telemetry/logger.dart';
 import '../work/unit_of_work.dart';
 import 'effect_registry.dart';
 import 'outbox_store.dart';
@@ -80,7 +81,8 @@ final class OutboxRelay<R, D> {
     this.eagerGrace = const Duration(seconds: 30),
     this.retry = defaultRetry,
     this.clock = const Clock.system(),
-  });
+    Logger? logger,
+  }) : logger = logger ?? Logger.none();
 
   /// Makes a relay with the root, the work, the outbox and the effects of [app].
   ///
@@ -108,6 +110,7 @@ final class OutboxRelay<R, D> {
         eagerGrace: eagerGrace,
         retry: retry,
         clock: clock,
+        logger: app.observability.logger(),
       ),
     );
   }
@@ -144,6 +147,9 @@ final class OutboxRelay<R, D> {
 
   /// The clock for the due time of a retry and for the deadline of a handler.
   final Clock clock;
+
+  /// The logger of the relay. The logger of each effect has the fields of the request that recorded it.
+  final Logger logger;
 
   /// Claims one batch of entries and delivers each entry, one at a time, in the sequence of the claim.
   ///
@@ -262,6 +268,7 @@ final class OutboxRelay<R, D> {
       traceId: envelope.traceId,
       recordedAt: envelope.recordedAt,
       deadline: clock.now().add(lease),
+      logger: logger,
     );
     var thrown = false;
     final result = await _inWork(envelope.requestId, (deps) async {

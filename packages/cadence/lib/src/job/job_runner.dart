@@ -10,6 +10,7 @@ import '../effect/effect_registry.dart';
 import '../effect/effects.dart';
 import '../effect/outbox_store.dart';
 import '../support/clock.dart';
+import '../telemetry/logger.dart';
 import '../work/unit_of_work.dart';
 import '../work/work_options.dart';
 import 'job.dart';
@@ -85,7 +86,8 @@ final class JobRunner<R, D> {
     this.clock = const Clock.system(),
     this.maxEffects = defaultMaxEffects,
     this.lease = const Duration(minutes: 5),
-  });
+    Logger? logger,
+  }) : logger = logger ?? Logger.none();
 
   /// Makes a runner with the root, the work, the outbox, the effects, the jobs and the job store of [app].
   ///
@@ -105,6 +107,7 @@ final class JobRunner<R, D> {
     store: app.jobStore,
     clock: clock,
     maxEffects: maxEffects,
+    logger: app.observability.logger(),
     lease:
         lease ??
         app.jobs.jobs.fold<Duration>(Duration.zero, (longest, job) => job.timeout > longest ? job.timeout : longest) +
@@ -134,6 +137,9 @@ final class JobRunner<R, D> {
 
   /// The source of the current time.
   final Clock clock;
+
+  /// The logger of the runner. The logger of each attempt has the fields of the request that enqueued the job.
+  final Logger logger;
 
   /// The maximum number of effects of one attempt.
   final int maxEffects;
@@ -418,6 +424,7 @@ final class JobRunner<R, D> {
       effects: recorded,
       clock: clock,
       onNote: (key, value) => notes[key] = value,
+      logger: logger.child({'requestId': ?job.requestId, 'traceId': ?job.traceId}),
     );
     var committed = false;
     try {
@@ -557,6 +564,7 @@ final class JobRunner<R, D> {
             requestId: job.jobId,
             recordedAt: record.recordedAt,
             deadline: job.deadline,
+            logger: job.logger,
           ),
           make(root),
         );

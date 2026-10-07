@@ -6,6 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '../effect/effects.dart';
 import '../support/clock.dart';
 import '../support/retry_policy.dart';
+import '../telemetry/logger.dart';
 import '../work/work_options.dart';
 import 'schedule.dart';
 
@@ -102,8 +103,10 @@ final class JobContext {
     this.scheduledFor,
     void Function(String key, Object? value)? onNote,
     Future<void> Function(double fraction, String? message)? onProgress,
+    Logger? logger,
   }) : _onNote = onNote,
-       _onProgress = onProgress;
+       _onProgress = onProgress,
+       logger = (logger ?? Logger.none()).child({'job': name, 'jobId': jobId, 'attempt': attempt});
 
   /// The id of the job. It does not change across attempts. Use it as the idempotency key of calls to other
   /// systems.
@@ -131,6 +134,13 @@ final class JobContext {
 
   /// The source of the current time.
   final Clock clock;
+
+  /// The logger of this attempt.
+  ///
+  /// Each record has the fields of the logger that the runner gave: `requestId` and `traceId` of the request that
+  /// enqueued the job, if there is one. Each record also has `job` (the [name]), `jobId` and `attempt`. If the
+  /// context has no logger, the logger drops each record.
+  final Logger logger;
 
   final void Function(String key, Object? value)? _onNote;
   final Future<void> Function(double fraction, String? message)? _onProgress;

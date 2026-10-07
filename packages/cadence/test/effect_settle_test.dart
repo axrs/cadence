@@ -75,6 +75,7 @@ final registry = EffectRegistry<Shop>([
   EffectRoute.afterCommit<Purged, Shop>(
     handle: (effect, ctx, shop) async {
       shop.log.add('purge ${effect.path} (${ctx.type}, ${ctx.requestId})');
+      ctx.logger.info('page.purged', {'page': effect.path});
       return Checked.ok;
     },
   ),
@@ -194,7 +195,10 @@ void main() {
       final handled = await send(workApp(shop, logs: logs), '/purge/broken');
       expect(handled.response.status, 204);
       expect(shop.log, ['handle broken', 'commit', 'purge /c (Purged, req_1)']);
-      expect(logs.single, allOf(contains('"type":"Broken"'), contains('cadence.unavailable')));
+      expect(
+        logs.where((line) => line.contains('"level":"error"')).single,
+        allOf(contains('"type":"Broken"'), contains('cadence.unavailable')),
+      );
     });
   });
 

@@ -1632,6 +1632,7 @@ final class App<R, D> {
               traceId: request.meta.traceId,
               recordedAt: record.recordedAt,
               deadline: request.meta.deadline,
+              logger: _requestLogger(request),
             );
             final done = await Work.runIn(begun, () async {
               if (await route.handle(record.effect, ctx, begun.dependencies) case Fail(:final issues)) {
@@ -1693,6 +1694,7 @@ final class App<R, D> {
         traceId: request.meta.traceId,
         recordedAt: record.recordedAt,
         deadline: request.meta.deadline,
+        logger: _requestLogger(request),
       );
       Object failure;
       try {

@@ -4,6 +4,7 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../support/retry_policy.dart';
+import '../telemetry/logger.dart';
 
 /// The facts that an effect handler gets about the effect.
 final class EffectContext {
@@ -16,7 +17,8 @@ final class EffectContext {
     this.attempt = 1,
     this.traceId,
     this.deadline,
-  });
+    Logger? logger,
+  }) : _logger = logger;
 
   /// The id of the effect, a ULID. It does not change across retries. Use it as the idempotency key downstream.
   final String effectId;
@@ -38,6 +40,27 @@ final class EffectContext {
 
   /// The time when the runtime stops the work, or `null`. Use it for the time limits of calls to other systems.
   final DateTime? deadline;
+
+  final Logger? _logger;
+
+  static final _none = Logger.none();
+
+  /// The logger of this try.
+  ///
+  /// Each record has the fields of the logger that the engine gave, for example `method` and `path` of the request
+  /// that recorded the effect. Each record also has `requestId`, `traceId`, `effect` (the [type]), `effectId` and
+  /// `attempt`. If the logger of the engine has a `requestId` or a `traceId` already, the record keeps it. If the
+  /// context has no logger, the logger drops each record.
+  Logger get logger {
+    final base = _logger ?? _none;
+    return base.child({
+      if (!base.context.containsKey('requestId')) 'requestId': requestId,
+      if (!base.context.containsKey('traceId')) 'traceId': ?traceId,
+      'effect': type,
+      'effectId': effectId,
+      'attempt': attempt,
+    });
+  }
 }
 
 /// A function that does an effect of the type [E] with the dependencies [D].

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add the logger to EffectContext and JobContext
 - feature: add text and logfmt formats, and outputs with their own level
 - feature: add Logger with six levels and ctx.logger with request fields
 - feature: send 429, Retry-After and RateLimit headers
