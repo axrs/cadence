@@ -14,9 +14,16 @@ import 'package:analyzer/dart/element/type.dart';
 /// | an `enum` | `Choice`, with the `@WireName` of each value |
 /// | `List<T>`, `Set<T>` | `Many`. A `Set` has `unique: true` |
 /// | `Map<String, V>` | `MapOf` |
+/// | a class with a contract annotation | the `schema` of its `contract` |
 final class TypeRules {
   /// Makes the rules. The [wireNameOf] function gives the `@WireName` of an enum value, or `null`.
-  TypeRules(this.wireNameOf);
+  ///
+  /// The [isContract] function tells if a class has a contract annotation. The rule of such a class is the schema of
+  /// its `static const contract`.
+  TypeRules(this.wireNameOf, this.isContract);
+
+  /// Gives `true` if the class has a contract annotation, so the class has a `contract`.
+  final bool Function(ClassElement type) isContract;
 
   /// Gives the text of the `@WireName` of an enum value, or `null`.
   final String? Function(FieldElement value) wireNameOf;
@@ -34,6 +41,7 @@ final class TypeRules {
       final wire = _wireFunction(element);
       return wire == null ? 'Choice(${element.name}.values)' : 'Choice(${element.name}.values, wire: $wire)';
     }
+    if (element is ClassElement && isContract(element)) return '${element.name}.contract.schema';
     final core = element.library.isDartCore;
     final collection = switch (element.name) {
       'List' || 'Set' when core => element.name,
@@ -72,6 +80,7 @@ final class TypeRules {
       final wire = _wireFunction(element);
       return wire == null ? '$value.name' : '$wire($value)';
     }
+    if (element is ClassElement && isContract(element)) return '${element.name}.contract.toData($value)';
     final item = depth == 0 ? 'item' : 'item$depth';
     if (type.isDartCoreList || type.isDartCoreSet) {
       final data = dataOf(type.typeArguments.single, item, depth + 1);

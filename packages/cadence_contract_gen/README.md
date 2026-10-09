@@ -13,8 +13,30 @@ Status: **pre-release**. This version writes flat contracts. A field gets its ru
 | an `enum` | `Choice`, with the `@WireName` of each value | the wire name |
 | `List<T>`, `Set<T>` | `Many` (`unique: true` for a set, `csv: true` for `@Query(csv: true)`) | a list |
 | `Map<String, V>` | `MapOf` | a map |
+| a class with a contract annotation | the `schema` of its `contract` | the `toData` of its `contract` |
 
-Nested contract classes and unions come in a later change.
+A `sealed` class with `@UnionContract` becomes a `Union` rule. Mark each subclass with `@Variant('type')`. A variant
+reads its fields like an incoming body: it is strict, and a nullable field can be absent. A subclass with no
+`@Variant`, for example the value that `unknown` makes, needs a method `toData`.
+
+```dart
+@UnionContract(discriminator: 'type', unknown: IncomingPaymentMethod.other)
+sealed class IncomingPaymentMethod {
+  const IncomingPaymentMethod();
+
+  static const contract = _$IncomingPaymentMethodContract;
+
+  static IncomingPaymentMethod other(String type, Map<String, Object?> data) => OtherPayment(type, data);
+}
+
+@Variant('card')
+final class CardPayment extends IncomingPaymentMethod {
+  const CardPayment({required this.token});
+
+  @Sensitive()
+  final String token;
+}
+```
 
 ```dart
 import 'package:cadence_contract/cadence_contract.dart';

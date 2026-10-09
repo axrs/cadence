@@ -30,10 +30,17 @@ final class GeneratedContracts {
 GeneratedContracts generateContracts(LibraryElement library, {required String partOf}) {
   final errors = <String>[];
   final parts = <String>[];
-  final rules = TypeRules((value) => _annotationsOf(value)['WireName']?.$1.getField('name')?.toStringValue());
+  final rules = TypeRules(
+    (value) => _annotationsOf(value)['WireName']?.$1.getField('name')?.toStringValue(),
+    (type) => switch (_kindOf(type)) {
+      _Kind.incomingBody || _Kind.outgoing || _Kind.row || _Kind.union => true,
+      _ => false,
+    },
+  );
   for (final type in library.classes) {
     final kind = _kindOf(type);
-    if (kind == null) continue;
+    // The union writes the functions of each variant.
+    if (kind == null || kind == _Kind.variant) continue;
     final generated = _ClassWriter(type, kind, library.typeSystem, rules, errors).write();
     if (generated != null) parts.add(generated);
   }
@@ -59,7 +66,9 @@ enum _Kind {
   incomingRequest('IncomingRequest'),
   incomingBody('IncomingBody'),
   outgoing('OutgoingContract'),
-  row('RowContract')
+  row('RowContract'),
+  union('UnionContract'),
+  variant('Variant')
   ;
 
   const _Kind(this.annotation);
@@ -100,10 +109,43 @@ String _argument(String source) {
 }
 
 /// Adds `const` before a constructor call or a collection literal, so that the value in a function body is `const`.
+///
+/// The rule of a nested contract, for example `Many(IncomingLine.contract.schema)`, cannot be `const`.
 String _constant(String source) {
+  if (source.contains('.contract.')) return source;
   final constructor = RegExp(r'^([A-Za-z_$][\w$]*\.)?[A-Z][\w$]*(\.[A-Za-z_$][\w$]*)?(<.*>)?\(').hasMatch(source);
   final literal = RegExp(r'^(<.*>)?[\[{]').hasMatch(source);
   return constructor || literal ? 'const $source' : source;
+}
+
+/// Gives the named arguments of the arguments [source] of an annotation, by name.
+///
+/// The function splits the text at each comma that is not in brackets, parentheses, braces or a string.
+Map<String, String> _namedArguments(String source) {
+  final arguments = <String>[];
+  var depth = 0;
+  var start = 0;
+  String? quote;
+  for (var i = 0; i < source.length; i++) {
+    final char = source[i];
+    if (quote != null) {
+      if (char == quote && source[i - 1] != '\\') quote = null;
+    } else if (char == "'" || char == '"') {
+      quote = char;
+    } else if ('([{<'.contains(char)) {
+      depth++;
+    } else if (')]}'.contains(char) || (char == '>' && source[i - 1] != '=')) {
+      depth--;
+    } else if (char == ',' && depth == 0) {
+      arguments.add(source.substring(start, i));
+      start = i + 1;
+    }
+  }
+  arguments.add(source.substring(start));
+  return {
+    for (final argument in arguments.map((argument) => argument.trim()))
+      if (RegExp(r'^([A-Za-z_$][\w$]*)\s*:\s*([\s\S]*)$').firstMatch(argument) case final match?) match[1]!: match[2]!,
+  };
 }
 
 /// Writes the contract of one class.
@@ -144,12 +186,71 @@ final class _ClassWriter {
         '${parameter.isNamed ? '${parameter.name}: ' : ''}${parameter.name}()${_toSet(parameter.name)}',
     ];
     if (kind == _Kind.incomingRequest) _checkBody(fields);
-    final errorCount = errors.length;
+    if (reads.length != fields.length) return null;
     final contractName = _string(classAnnotations[kind.annotation]!.$1, 'name');
-    if (errors.length > errorCount || reads.length != fields.length) return null;
-    return kind == _Kind.incomingRequest
-        ? _request(contractName, reads, arguments, fields)
-        : _object(contractName, reads, arguments, fields);
+    final construct = arguments.isEmpty && constructor.isConst ? 'const $className()' : null;
+    return switch (kind) {
+      _Kind.incomingRequest => _request(contractName, reads, arguments, fields),
+      _Kind.union => _union(),
+      _ => _object(contractName, reads, arguments, fields, construct),
+    };
+  }
+
+  /// Writes the contract of a `sealed` class with `@UnionContract`, and the functions of each variant.
+  String? _union() {
+    if (!type.isSealed) {
+      _error('a class with `@UnionContract` must be `sealed`.');
+      return null;
+    }
+    final annotation = classAnnotations['UnionContract']!;
+    final discriminator = _string(annotation.$1, 'discriminator');
+    final subclasses = [
+      for (final subclass in type.library.classes)
+        if (subclass.supertype?.element == type) subclass,
+    ];
+    final variants = <String, ClassElement>{};
+    final parts = <String>[];
+    final cases = <String>[];
+    for (final subclass in subclasses) {
+      final variant = _annotationsOf(subclass)['Variant'];
+      final name = subclass.name ?? '';
+      if (variant == null) {
+        if (!subclass.methods.any((method) => method.name == 'toData') &&
+            !type.methods.any((method) => method.name == 'toData')) {
+          _error('the subclass `$name` has no `@Variant`, so it needs a method `toData`.');
+        }
+        cases.add('final $name variant => variant.toData(),');
+        continue;
+      }
+      final value = _string(variant.$1, 'type');
+      variants[value] = subclass;
+      final written = _ClassWriter(subclass, _Kind.variant, types, rules, errors).write();
+      if (written != null) parts.add(written);
+      cases.add("final $name variant => {'$discriminator': '$value', ..._\$${name}ToData(variant)},");
+    }
+    if (variants.isEmpty) _error('a union needs a subclass with `@Variant`.');
+    final options = [
+      for (final MapEntry(:key, :value) in _namedArguments(annotation.$2).entries)
+        if (key != 'discriminator') '$key: $value',
+    ];
+    final variantRules = [
+      for (final MapEntry(:key, :value) in variants.entries) "'$key': ObjectRule<$className>(_\$${value.name}Read),",
+    ];
+    return '''
+/// The contract of the union [$className].
+const _\$${className}Contract = Contract<$className>(
+  name: '$className',
+  schema: Union<$className>('$discriminator', {
+${variantRules.join('\n')}
+  }${options.map((option) => ', $option').join()}),
+  toData: _\$${className}ToData,
+);
+
+Object? _\$${className}ToData($className value) => switch (value) {
+${cases.join('\n')}
+};
+
+${parts.join('\n')}''';
   }
 
   String _string(DartObject value, String field) => value.getField(field)?.toStringValue() ?? '';
@@ -158,7 +259,13 @@ final class _ClassWriter {
   String _reader(List<FieldElement> fields, String name) =>
       fields.any((field) => field.name == name) ? '\$$name' : name;
 
-  String _object(String contractName, List<String> reads, List<String> arguments, List<FieldElement> fields) {
+  String _object(
+    String contractName,
+    List<String> reads,
+    List<String> arguments,
+    List<FieldElement> fields,
+    String? construct,
+  ) {
     final f = _reader(fields, 'f');
     final strict = switch (kind) {
       _Kind.incomingBody => classAnnotations[kind.annotation]!.$1.getField('strict')?.toBoolValue() ?? true,
@@ -168,16 +275,21 @@ final class _ClassWriter {
     final data = [
       for (final field in fields) "'${_key(field)}': ${_data(field)},",
     ];
-    return '''
+    final variant = kind == _Kind.variant;
+    final contract = variant
+        ? ''
+        : '''
 /// The contract `$contractName` of [$className].
 const _\$${className}Contract = Contract<$className>(name: '$contractName', schema: $schema, toData: _\$${className}ToData);
 
-Checked<$className> _\$${className}Read(ObjectReader $f) {
+''';
+    return '''
+$contract${variant ? '/// Reads the variant [$className] of a union.\n' : ''}Checked<$className> _\$${className}Read(ObjectReader $f) {
 ${reads.map((read) => '  ${read.replaceAll(r'$reader', f)}').join('\n')}
-  ${_build(f, arguments)}
+  ${_build(f, arguments, construct)}
 }
 
-Object? _\$${className}ToData($className value) => {
+${variant ? '/// Gives the Data of the variant [$className], with no discriminator.\nMap<String, Object?>' : 'Object?'} _\$${className}ToData($className value) => {
 ${data.join('\n')}
 };
 ''';
@@ -211,8 +323,8 @@ ${reads.map((read) => '  ${read.replaceAll(r'$reader', r)}').join('\n')}
   }
 
   /// Gives the call to `build`, with the rules across fields of the `@Check` annotations.
-  String _build(String reader, List<String> arguments) {
-    final construct = '$reader.build(() => $className(${arguments.join(', ')}))';
+  String _build(String reader, List<String> arguments, [String? value]) {
+    final construct = '$reader.build(() => ${value ?? '$className(${arguments.join(', ')})'})';
     final checks = [
       for (final annotation in type.metadata.annotations)
         if (_cadenceName(annotation.computeConstantValue()) == 'Check') _argument(annotation.toSource()),
@@ -278,7 +390,7 @@ ${reads.map((read) => '  ${read.replaceAll(r'$reader', r)}').join('\n')}
     rule = _constant(rule);
     final fallback = annotations['Default'];
     final present = annotations.containsKey('Present');
-    final incoming = kind == _Kind.incomingBody || kind == _Kind.incomingRequest;
+    final incoming = kind == _Kind.incomingBody || kind == _Kind.incomingRequest || kind == _Kind.variant;
     if (present && (!incoming || !nullable)) {
       _error('`@Present()` on `$name` needs an incoming field of a nullable type.');
     }
