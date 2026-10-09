@@ -28,3 +28,13 @@ List<int> expectedLines(String path, String rule) {
 List<int> foundLines(ResolvedUnitResult unit, Iterable<SyntacticEntity> found) => [
   for (final item in found) unit.lineInfo.getLocation(item.offset).lineNumber,
 ];
+
+/// Gives the resolved unit of each Dart file in the folder [path], relative to the package.
+Future<List<ResolvedUnitResult>> resolveFolder(String path) async {
+  final folder = p.normalize(p.absolute(path));
+  final context = AnalysisContextCollection(includedPaths: [folder]).contextFor(folder);
+  return [
+    for (final file in context.contextRoot.analyzedFiles().where((file) => file.endsWith('.dart')))
+      await context.currentSession.getResolvedUnit(file) as ResolvedUnitResult,
+  ];
+}

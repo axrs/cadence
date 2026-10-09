@@ -2,15 +2,16 @@
 
 The lint rules of cadence, as a plugin of the Dart analysis server. `dart analyze` and the IDE run them.
 
-Status: **pre-release**. The rules of the no-throw policy:
+Status: **pre-release**. The rules:
 
 | Rule | Finds |
 |---|---|
 | `avoid_throw_in_handler` | a `throw` or a `rethrow` in a handler (`ActionHandler`, `ResourceHandler`), or in a class with `@noThrow` |
 | `avoid_null_assertion_in_handler` | a `!` in an expression or a pattern, in a handler or in a class with `@noThrow` |
 | `prefer_checked_store` | a public method of a class `…Store` that gives a `Future<T>`, not a `Future<Checked<T>>` |
+| `rules_must_be_const` | a rule (a `Schema`) that is not `const`: a constructor, a class with no constructor, or a top-level or static variable. An annotation such as `@Rule(…)` accepts only a constant |
 
-Each rule is a warning, and is on when the plugin is on. Add the plugin to `analysis_options.yaml`:
+Each rule is on when the plugin is on. `rules_must_be_const` is an error, and the other rules are warnings. Add the plugin to `analysis_options.yaml`:
 
 ```yaml
 plugins:

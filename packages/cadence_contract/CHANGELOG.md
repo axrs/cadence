@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add rules_must_be_const
 - feature: add contract annotations for code generation
 - feature: pseudonymise personal fields in analytics
 - feature: give 422 to validation issues

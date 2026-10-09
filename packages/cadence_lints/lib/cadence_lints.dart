@@ -7,3 +7,4 @@ export 'src/avoid_null_assertion_in_handler.dart' show AvoidNullAssertionInHandl
 export 'src/avoid_throw_in_handler.dart' show AvoidThrowInHandler;
 export 'src/cadence_lints_plugin.dart' show CadenceLintsPlugin;
 export 'src/prefer_checked_store.dart' show PreferCheckedStore;
+export 'src/rules_must_be_const.dart' show RulesMustBeConst;

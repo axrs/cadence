@@ -12,18 +12,21 @@ import 'support/expected_lints.dart';
 
 const _handlers = 'test/fixtures/handlers.dart';
 const _stores = 'test/fixtures/stores.dart';
+const _rules = 'test/fixtures/rules.dart';
 
 void main() {
   late ResolvedUnitResult handlers;
   late ResolvedUnitResult stores;
+  late ResolvedUnitResult rules;
 
   setUpAll(() async {
     handlers = await resolveUnit(_handlers);
     stores = await resolveUnit(_stores);
+    rules = await resolveUnit(_rules);
   });
 
   test('the fixtures have no errors', () {
-    for (final unit in [handlers, stores]) {
+    for (final unit in [handlers, stores, rules]) {
       expect(unit.diagnostics.where((d) => d.severity == Severity.error), isEmpty, reason: unit.path);
     }
   });
@@ -51,13 +54,25 @@ void main() {
     expectFinds(stores, _stores, 'prefer_checked_store', PreferCheckedStore.find(stores.unit));
   });
 
+  test('rules_must_be_const finds a constructor, a class and a variable of a rule that are not const', () {
+    expectFinds(rules, _rules, 'rules_must_be_const', RulesMustBeConst.find(rules.unit));
+  });
+
+  test('each rule of cadence_contract is const', () async {
+    final units = await resolveFolder('../cadence_contract/lib');
+    expect(units.map((unit) => unit.path), contains(endsWith('text_rule.dart')));
+    for (final unit in units) {
+      expect(RulesMustBeConst.find(unit.unit), isEmpty, reason: unit.path);
+    }
+  });
+
   test('the rules of handlers do not examine stores, and the rule of stores does not examine handlers', () {
     expect(AvoidThrowInHandler.find(stores.unit), isEmpty);
     expect(AvoidNullAssertionInHandler.find(stores.unit), isEmpty);
     expect(PreferCheckedStore.find(handlers.unit), isEmpty);
   });
 
-  test('the plugin registers each rule as a warning rule', () {
+  test('the plugin registers each rule as a warning rule, with its severity', () {
     final registry = _FakeRegistry();
     entry.plugin.register(registry);
     expect(entry.plugin.name, 'cadence_lints');
@@ -65,11 +80,18 @@ void main() {
       'avoid_throw_in_handler',
       'avoid_null_assertion_in_handler',
       'prefer_checked_store',
+      'rules_must_be_const',
     ]);
     expect(registry.lints, isEmpty);
-    for (final rule in registry.warnings.cast<AnalysisRule>()) {
-      expect(rule.diagnosticCode.severity, DiagnosticSeverity.WARNING);
-    }
+    expect(
+      {for (final rule in registry.warnings.cast<AnalysisRule>()) rule.name: rule.diagnosticCode.severity},
+      {
+        'avoid_throw_in_handler': DiagnosticSeverity.WARNING,
+        'avoid_null_assertion_in_handler': DiagnosticSeverity.WARNING,
+        'prefer_checked_store': DiagnosticSeverity.WARNING,
+        'rules_must_be_const': DiagnosticSeverity.ERROR,
+      },
+    );
   });
 }
 
