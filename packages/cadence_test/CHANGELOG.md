@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add the optional OpenAPI viewer page and the production warning
 - feature: share the OpenAPI builder between the CLI and the runtime
 - feature: link relay and job spans to the request
 - feature: give 422 to validation issues

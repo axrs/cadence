@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
 
 Checked<String> _readNothing(RequestReader r) => r.build(() => '');
@@ -142,7 +143,70 @@ void main() {
     expect((await _get(app, '/docs/api.json')).status, 401);
   });
 
+  viewerTests();
+
   test('an app that does not add the routes serves no document', () async {
     expect((await _get(_app(_api), '/openapi.json')).status, 404);
+  });
+}
+
+const _redoc = 'https://cdn.example/redoc/v2.5.0/redoc.standalone.js';
+
+String _text(RawResponse response) => utf8.decode(response.body.bytes!);
+
+void viewerTests() {
+  test('the HTML policy keeps its fixed directives, and a route policy only adds sources', () {
+    expect(SecureHeaders.htmlPolicyWith(null), SecureHeaders.htmlPolicy);
+    expect(
+      SecureHeaders.htmlPolicyWith(
+        "script-src https://cdn.example; default-src 'none'; frame-ancestors *; img-src data:",
+      ),
+      "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; "
+      "script-src 'self' https://cdn.example; img-src 'self' data:",
+    );
+  });
+
+  test('with OpenApiUi.redoc, GET /openapi gives an HTML page that loads the script and reads openapi.json', () async {
+    final app = _app([..._api, ...openApiRoutes(_api, title: 'Shop <API>', ui: const OpenApiUi.redoc(_redoc))]);
+    final page = await _get(app, '/openapi', headers: {'accept': 'text/html'});
+    expect(page.status, 200);
+    expect(page.body.contentType, 'text/html; charset=utf-8');
+    final html = _text(page);
+    expect(html, contains('<title>Shop &lt;API&gt;</title>'));
+    expect(html, contains('<redoc spec-url="openapi.json"></redoc>'));
+    expect(html, contains('<script src="$_redoc"></script>'));
+    final policy = page.headers.first('content-security-policy')!;
+    expect(policy, startsWith("default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"));
+    expect(policy, contains("script-src 'self' https://cdn.example;"));
+    expect(policy, contains('worker-src'));
+    // The page of a version reads the document of that version.
+    expect(_text(await _get(app, '/v2/openapi')), contains('spec-url="openapi.json"'));
+    expect((await _get(app, '/v2/openapi.json')).status, 200);
+    // A JSON response keeps the API policy.
+    expect(
+      (await _get(app, '/openapi.json')).headers.first('content-security-policy'),
+      SecureHeaders.values['Content-Security-Policy'],
+    );
+  });
+
+  test('with OpenApiUi.swagger, the inline script has its hash in the policy', () async {
+    final routes = openApiRoutes(
+      _api,
+      title: 'shop',
+      path: '/docs',
+      ui: const OpenApiUi.swagger('https://cdn.example/swagger.js', 'https://styles.example/swagger.css'),
+    );
+    expect(routes.map((route) => (route.endpoint.name, route.endpoint.path, route.hidden)), [
+      ('GetOpenApiDocument', '/docs.json', true),
+      ('GetOpenApiViewer', '/docs', true),
+    ]);
+    final page = await _get(_app([..._api, ...routes]), '/docs');
+    final html = _text(page);
+    final init = RegExp('<script>(.*)</script>').firstMatch(html)![1]!;
+    expect(init, '''SwaggerUIBundle({url: "docs.json", dom_id: '#swagger-ui'});''');
+    final hash = base64.encode(sha256.convert(utf8.encode(init)).bytes);
+    expect(page.headers.first('content-security-policy'), contains("'sha256-$hash'"));
+    expect(page.headers.first('content-security-policy'), contains("style-src 'self' https://styles.example"));
+    expect(html, contains('<link rel="stylesheet" href="https://styles.example/swagger.css">'));
   });
 }

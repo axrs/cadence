@@ -975,9 +975,13 @@ final class App<R, D> {
     for (final name in SecureHeaders.removed) {
       headers = headers.reset(name);
     }
+    // An HTML page gets the HTML policy. The route can add sources to it, but it cannot remove a source.
+    final html = body.contentType?.toLowerCase().startsWith('text/html') ?? false;
+    final routePolicy = response.headers.first('content-security-policy');
     for (final MapEntry(key: name, :value) in SecureHeaders.values.entries) {
       headers = headers.set(name, value);
     }
+    if (html) headers = headers.set('Content-Security-Policy', SecureHeaders.htmlPolicyWith(routePolicy));
     if (secure.hstsFor(request.uri)) headers = headers.set('Strict-Transport-Security', secure.hstsValue);
     headers = _cacheControl(headers, response.status, handled.trace);
     headers = _versionHeaders(headers, handled.trace);

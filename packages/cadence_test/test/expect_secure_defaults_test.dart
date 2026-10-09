@@ -110,6 +110,8 @@ Future<String> _failure(Future<void> Function() check) async {
 }
 
 void main() {
+  publicDocsTests();
+
   test('an app with the strict policy passes', () async {
     await expectSecureDefaults(_app(), authenticate: _caller);
   });
@@ -163,5 +165,55 @@ void main() {
 
   test('with no authenticate, a body route that requires authentication is not checked for limits', () async {
     await expectSecureDefaults(_app());
+  });
+}
+
+MkApp<String> _docs({
+  SecurityPolicy security = const SecurityPolicy.strict(),
+  Authentication authentication = Authentication.none,
+}) {
+  final api = [Route<Object?, String>.of(_publicNote, (_) => const _NoteHandler())];
+  return MkApp<String>(
+    routes: [
+      ...api,
+      ...openApiRoutes(
+        api,
+        title: 'notes',
+        authentication: authentication,
+        ui: const OpenApiUi.redoc('https://cdn.example/redoc.js'),
+      ),
+    ],
+    dependencies: 'deps',
+    authenticator: MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
+    security: security,
+  );
+}
+
+void publicDocsTests() {
+  test(
+    'in production, a public OpenAPI document and its page fail publicDocs, and the HTML page keeps headers',
+    () async {
+      final message = await _failure(() => expectSecureDefaults(_docs()));
+      expect(message, contains('2 failure(s)'));
+      expect(message, contains('publicDocs at GetOpenApiDocument: each caller can read the OpenAPI document'));
+      expect(message, contains('publicDocs at GetOpenApiViewer'));
+      expect(message, isNot(contains('headers at')));
+    },
+  );
+
+  test('allow, an authentication, or a local environment passes publicDocs', () async {
+    await expectSecureDefaults(
+      _docs(),
+      allow: const {
+        SecureRule.publicDocs: {openApiDocumentEndpoint, openApiViewerEndpoint},
+      },
+    );
+    await expectSecureDefaults(_docs(authentication: Authentication.required), authenticate: _caller);
+    await expectSecureDefaults(
+      _docs(security: const SecurityPolicy.relaxed(environment: Environment.local)),
+      allow: const {
+        SecureRule.internalErrors: {'*'},
+      },
+    );
   });
 }

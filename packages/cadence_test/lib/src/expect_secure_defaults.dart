@@ -31,6 +31,10 @@ enum SecureRule {
 
   /// A URI, headers, a body and a depth that are too large give `414`, `431`, `413` and `400`.
   limits,
+
+  /// In production, the OpenAPI document and its page of `openApiRoutes` are not open to each caller. If the
+  /// document is public on purpose, allow the rule for `GetOpenApiDocument` and `GetOpenApiViewer`.
+  publicDocs,
 }
 
 /// The origin that [expectSecureDefaults] sends as an origin that is not allowed.
@@ -52,6 +56,10 @@ const _refusedOrigin = 'https://not-allowed.invalid';
 /// - [SecureRule.cors]: for each route, if the app has CORS.
 /// - [SecureRule.limits]: the URI and the headers on the first route. The body and the depth on each route that
 ///   can have a body. A route that requires authentication needs [authenticate] for the body checks.
+/// - [SecureRule.publicDocs]: for each route of `openApiRoutes`, if the environment of the app is production.
+///
+/// An HTML page passes [SecureRule.headers] with the policy of `SecureHeaders.htmlPolicyWith`: the fixed
+/// directives of the HTML policy must stay.
 ///
 /// If a team allows a failure on purpose, give the names of its routes for the rule in [allow]. The name `*`
 /// allows the rule on each route. The failure message names the rule and the route of each failure.
@@ -108,6 +116,17 @@ Future<void> expectSecureDefaults<D>(
 
     final plain = await send(base);
     check(SecureRule.headers, name, _hasSecureHeaders(plain), 'the response has not got the security headers');
+
+    if (route.hidden &&
+        (name == openApiDocumentEndpoint || name == openApiViewerEndpoint) &&
+        core.security.environment.resolve() == Environment.production) {
+      check(
+        SecureRule.publicDocs,
+        name,
+        endpoint.authentication != Authentication.none,
+        'each caller can read the OpenAPI document in production. Give the route an authentication',
+      );
+    }
 
     if (authenticate != null && endpoint.authentication != Authentication.none) {
       final response = await send(authenticate(base));
@@ -205,9 +224,22 @@ MkRequest _requestFor(Endpoint<Object?> endpoint, VersionPolicy versions) {
 }
 
 /// Whether [response] has each header of `SecureHeaders`, and no removed header.
-bool _hasSecureHeaders(RawResponse response) =>
-    SecureHeaders.values.entries.every((entry) => response.headers.first(entry.key) == entry.value) &&
-    SecureHeaders.removed.every((name) => response.headers.first(name) == null);
+///
+/// An HTML page has the HTML policy. It must keep each fixed directive of `SecureHeaders.htmlPolicy`.
+bool _hasSecureHeaders(RawResponse response) {
+  final html = response.body.contentType?.toLowerCase().startsWith('text/html') ?? false;
+  final policy = response.headers.first('content-security-policy') ?? '';
+  final fixed = [
+    for (final directive in SecureHeaders.htmlPolicy.split('; '))
+      if (SecureHeaders.fixedDirectives.contains(directive.split(' ').first)) directive,
+  ];
+  return SecureHeaders.values.entries.every(
+        (entry) => html && entry.key == 'Content-Security-Policy'
+            ? fixed.every(policy.split('; ').contains)
+            : response.headers.first(entry.key) == entry.value,
+      ) &&
+      SecureHeaders.removed.every((name) => response.headers.first(name) == null);
+}
 
 /// Whether [response] is a `500` whose problem has only issues with the code `cadence.internal`, and a request id.
 bool _onlyInternal(RawResponse response) {

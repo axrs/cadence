@@ -57,6 +57,39 @@ final class SecureHeaders {
   /// The headers that the engine removes from each response.
   static const removed = {'Server', 'X-Powered-By'};
 
+  /// The `Content-Security-Policy` of an HTML page. The page can load its own resources, and nothing else.
+  static const htmlPolicy = "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'";
+
+  /// The directives of [htmlPolicy] that a route cannot change.
+  static const fixedDirectives = {'frame-ancestors', 'base-uri', 'object-src'};
+
+  /// Gives the `Content-Security-Policy` of an HTML page: [htmlPolicy], extended with the [route] policy.
+  ///
+  /// The [route] policy can add sources to a directive. It cannot remove a source, and it cannot change the
+  /// [fixedDirectives]. A new fetch directive, for example `script-src`, also keeps the sources of `default-src`.
+  /// If [route] is `null` or empty, gives [htmlPolicy].
+  static String htmlPolicyWith(String? route) {
+    final directives = _directives(htmlPolicy);
+    for (final MapEntry(key: name, value: sources) in _directives(route ?? '').entries) {
+      if (fixedDirectives.contains(name)) continue;
+      final kept = directives[name] ?? (name.endsWith('-src') ? directives['default-src']! : const <String>[]);
+      directives[name] = [
+        ...kept.where((source) => source != "'none'"),
+        for (final source in sources)
+          if (!kept.contains(source) && source != "'none'") source,
+      ];
+    }
+    return [
+      for (final MapEntry(key: name, value: sources) in directives.entries) [name, ...sources].join(' '),
+    ].join('; ');
+  }
+
+  static Map<String, List<String>> _directives(String policy) => {
+    for (final part in policy.split(';'))
+      if (part.trim().split(RegExp(r'\s+')) case [final name, ...final sources] when name.isNotEmpty)
+        name.toLowerCase(): sources,
+  };
+
   /// The value of `Strict-Transport-Security`.
   String get hstsValue => 'max-age=${hstsMaxAge.inSeconds}; includeSubDomains';
 
