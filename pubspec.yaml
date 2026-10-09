@@ -3,7 +3,7 @@ description: Workspace root for the cadence packages. Not published.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 # Add a package to this list when you create it.
 workspace:
@@ -13,6 +13,7 @@ workspace:
   - packages/cadence_cli
   - packages/cadence_contract
   - packages/cadence_contract_gen
+  - packages/cadence_lints
   - packages/cadence_otel
   - packages/cadence_shelf
   - packages/cadence_sql

@@ -24,6 +24,7 @@ export 'src/effect/outbox_relay.dart';
 export 'src/effect/outbox_store.dart';
 export 'src/handler/api_handler.dart';
 export 'src/handler/lookup.dart';
+export 'src/handler/no_throw.dart';
 export 'src/handler/request_context.dart';
 export 'src/http/accept_header.dart';
 export 'src/http/accept_language.dart';
