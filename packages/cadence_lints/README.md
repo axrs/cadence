@@ -10,8 +10,9 @@ Status: **pre-release**. The rules:
 | `avoid_null_assertion_in_handler` | a `!` in an expression or a pattern, in a handler or in a class with `@noThrow` |
 | `prefer_checked_store` | a public method of a class `…Store` that gives a `Future<T>`, not a `Future<Checked<T>>` |
 | `rules_must_be_const` | a rule (a `Schema`) that is not `const`: a constructor, a class with no constructor, or a top-level or static variable. An annotation such as `@Rule(…)` accepts only a constant |
+| `unsafe_methods_declare_idempotency` | a `POST` or a `PATCH` `Endpoint` with no `idempotency`, or with `Idempotency.none`. `App.build` fails for it |
 
-Each rule is on when the plugin is on. `rules_must_be_const` is an error, and the other rules are warnings. Add the plugin to `analysis_options.yaml`:
+Each rule is on when the plugin is on. `rules_must_be_const` and `unsafe_methods_declare_idempotency` are errors, and the other rules are warnings. Add the plugin to `analysis_options.yaml`:
 
 ```yaml
 plugins:

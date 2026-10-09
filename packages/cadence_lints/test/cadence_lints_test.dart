@@ -13,20 +13,23 @@ import 'support/expected_lints.dart';
 const _handlers = 'test/fixtures/handlers.dart';
 const _stores = 'test/fixtures/stores.dart';
 const _rules = 'test/fixtures/rules.dart';
+const _endpoints = 'test/fixtures/endpoints.dart';
 
 void main() {
   late ResolvedUnitResult handlers;
   late ResolvedUnitResult stores;
   late ResolvedUnitResult rules;
+  late ResolvedUnitResult endpoints;
 
   setUpAll(() async {
     handlers = await resolveUnit(_handlers);
     stores = await resolveUnit(_stores);
     rules = await resolveUnit(_rules);
+    endpoints = await resolveUnit(_endpoints);
   });
 
   test('the fixtures have no errors', () {
-    for (final unit in [handlers, stores, rules]) {
+    for (final unit in [handlers, stores, rules, endpoints]) {
       expect(unit.diagnostics.where((d) => d.severity == Severity.error), isEmpty, reason: unit.path);
     }
   });
@@ -58,6 +61,23 @@ void main() {
     expectFinds(rules, _rules, 'rules_must_be_const', RulesMustBeConst.find(rules.unit));
   });
 
+  test('unsafe_methods_declare_idempotency finds a POST or a PATCH endpoint with no idempotency', () {
+    expectFinds(
+      endpoints,
+      _endpoints,
+      'unsafe_methods_declare_idempotency',
+      UnsafeMethodsDeclareIdempotency.find(endpoints.unit),
+    );
+  });
+
+  test('each POST and PATCH endpoint of the example shop declares its idempotency', () async {
+    final units = await resolveFolder('../../examples/shop/shop_contracts/lib');
+    expect(units.map((unit) => unit.path), contains(endsWith('create_product.dart')));
+    for (final unit in units) {
+      expect(UnsafeMethodsDeclareIdempotency.find(unit.unit), isEmpty, reason: unit.path);
+    }
+  });
+
   test('each rule of cadence_contract is const', () async {
     final units = await resolveFolder('../cadence_contract/lib');
     expect(units.map((unit) => unit.path), contains(endsWith('text_rule.dart')));
@@ -81,6 +101,7 @@ void main() {
       'avoid_null_assertion_in_handler',
       'prefer_checked_store',
       'rules_must_be_const',
+      'unsafe_methods_declare_idempotency',
     ]);
     expect(registry.lints, isEmpty);
     expect(
@@ -90,6 +111,7 @@ void main() {
         'avoid_null_assertion_in_handler': DiagnosticSeverity.WARNING,
         'prefer_checked_store': DiagnosticSeverity.WARNING,
         'rules_must_be_const': DiagnosticSeverity.ERROR,
+        'unsafe_methods_declare_idempotency': DiagnosticSeverity.ERROR,
       },
     );
   });
