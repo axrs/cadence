@@ -1,10 +1,15 @@
 /// The app of the to-do service.
 library;
 
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cqrs_contracts/cqrs_contracts.dart';
 
+import 'read/query_handlers.dart';
+import 'read/task_projector.dart';
 import 'tasks/task_handlers.dart';
 import 'todo_database.dart';
 import 'todo_deps.dart';
@@ -14,23 +19,21 @@ final todoRoutes = <Route<Object?, TodoDeps>>[
   CreateTaskHandler.route,
   UpdateTaskHandler.route,
   DeleteTaskHandler.route,
+  GetTaskHandler.route,
+  ListTasksHandler.route,
 ];
 
 /// How the service delivers each event that a command records.
 ///
 /// `TaskChanged` goes through the outbox. The engine adds it in the transaction of the command, and delivers it
 /// after the response. If that fails, the relay delivers it later. The events of one task go out in sequence.
+///
+/// The handler of the event is the `TaskProjector`, so each change updates the read model as a side effect.
+/// Thus the read model is behind the write model for a short time after each command.
 final todoEffects = EffectRegistry<TodoDeps>([
   EffectRoute.outbox<TaskChanged, TodoDeps>(
     TaskChanged.contract,
-    handle: (event, ctx, deps) async {
-      ctx.logger.info('task.event', {
-        'taskId': event.taskId,
-        'change': event.change.name,
-        'taskVersion': event.version,
-      });
-      return Checked.ok;
-    },
+    handle: (event, ctx, deps) => TaskProjector(deps.views).apply(event, ctx),
     eager: true,
     orderingKey: (event) => event.taskId,
   ),
@@ -49,13 +52,15 @@ TodoDeps _unbound(TodoDatabase database) => TodoDeps.on(database, now: database.
 
 /// Builds the app of the to-do service on the [database].
 ///
-/// The function does not throw. If the build fails, the result is a `Fail` with all startup issues.
+/// The function does not throw. If the build fails, the result is a `Fail` with all startup issues. The [paging]
+/// policy signs the cursors of `ListTasks`. The default has a random key for each process.
 ///
 /// Each request runs in a transaction. A command changes the write model and records `TaskChanged` in the same
 /// transaction, so the event is in the outbox only if the change commits.
 Checked<App<TodoDatabase, TodoDeps>> buildTodoApp(
   TodoDatabase database, {
   Observability observability = const Observability.stdout(),
+  PagingPolicy? paging,
 }) => App.build<TodoDatabase, TodoDeps>(
   routes: todoRoutes,
   root: database,
@@ -64,4 +69,8 @@ Checked<App<TodoDatabase, TodoDeps>> buildTodoApp(
   outbox: (deps) => deps.outbox,
   effects: todoEffects,
   observability: observability,
+  paging: paging ?? PagingPolicy(keys: [_randomKey]),
 );
+
+/// A random key of 32 bytes, one for each process. A cursor stops working when the process stops.
+final _randomKey = base64Url.encode([for (var i = 0; i < 32; i++) Random.secure().nextInt(256)]);

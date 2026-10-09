@@ -31,10 +31,11 @@ void main() {
     expect(app.warnings, isEmpty);
   });
 
-  test('a command commits the task and its event, and the engine delivers the event after the response', () async {
+  test('a command commits the task and its event, and the projection follows after the response', () async {
     expect(await send(MkRequest.post('/tasks', data: {'title': 'Buy milk'})), hasStatus(202));
     expect(database.read<Task>('tasks', 'tsk_1')?.title, 'Buy milk');
     expect(outbox(), [('TaskChanged', OutboxStatus.delivered)]);
+    expect(database.read<TaskView>('task_views', 'tsk_1')?.version, 1);
   });
 
   test('a rejected command adds no event to the outbox', () async {

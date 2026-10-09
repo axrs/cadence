@@ -6,4 +6,5 @@ library;
 export 'tasks/outgoing_change.dart';
 export 'tasks/task_changed.dart';
 export 'tasks/task_commands.dart';
+export 'tasks/task_queries.dart';
 export 'tasks/task_rules.dart';
