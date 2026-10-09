@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS cadence_jobs (
   dedupe_key text,
   request_id text,
   trace_id text,
+  traceparent text,
   scheduled_for timestamptz,
   enqueued_at timestamptz NOT NULL,
   due_at timestamptz NOT NULL,
@@ -56,6 +57,8 @@ CREATE TABLE IF NOT EXISTS cadence_jobs (
   issues jsonb,
   note text
 )''',
+    // A table of an earlier version has no `traceparent` column.
+    'ALTER TABLE cadence_jobs ADD COLUMN IF NOT EXISTS traceparent text',
     'CREATE UNIQUE INDEX IF NOT EXISTS cadence_jobs_slot ON cadence_jobs (name, scheduled_for) '
         'WHERE scheduled_for IS NOT NULL',
     'CREATE INDEX IF NOT EXISTS cadence_jobs_open ON cadence_jobs (queue, ready_at, job_id) '
@@ -66,10 +69,10 @@ CREATE TABLE IF NOT EXISTS cadence_jobs (
 
   // `ON CONFLICT DO NOTHING` with no target also covers the unique key of a slot.
   static final _enqueue = Sql.named('''
-INSERT INTO cadence_jobs (job_id, name, input, queue, dedupe_key, request_id, trace_id, scheduled_for, enqueued_at,
-  due_at, ready_at)
-SELECT @jobId, @name, @input:jsonb, @queue, @dedupeKey::text, @requestId, @traceId, @scheduledFor, @enqueuedAt,
-  @dueAt, @dueAt
+INSERT INTO cadence_jobs (job_id, name, input, queue, dedupe_key, request_id, trace_id, traceparent,
+  scheduled_for, enqueued_at, due_at, ready_at)
+SELECT @jobId, @name, @input:jsonb, @queue, @dedupeKey::text, @requestId, @traceId, @traceparent,
+  @scheduledFor, @enqueuedAt, @dueAt, @dueAt
 WHERE @dedupeKey::text IS NULL OR NOT EXISTS (
   SELECT 1 FROM cadence_jobs WHERE name = @name AND dedupe_key = @dedupeKey::text AND state = 'queued')
 ON CONFLICT DO NOTHING''');
@@ -86,7 +89,7 @@ WITH free AS (
 )
 UPDATE cadence_jobs j SET state = 'claimed', lease_until = @leaseUntil, attempts = j.attempts + 1
 FROM free WHERE j.job_id = free.job_id
-RETURNING j.job_id, j.name, j.input, j.queue, j.dedupe_key, j.request_id, j.trace_id, j.scheduled_for,
+RETURNING j.job_id, j.name, j.input, j.queue, j.dedupe_key, j.request_id, j.trace_id, j.traceparent, j.scheduled_for,
   j.enqueued_at, j.due_at, j.ready_at, j.attempts, j.issues''');
 
   static final _finish = Sql.named('''
@@ -134,6 +137,7 @@ LIMIT 1''');
         'dedupeKey': job.dedupeKey,
         'requestId': job.requestId,
         'traceId': job.traceId,
+        'traceparent': job.traceparent,
         'scheduledFor': job.scheduledFor?.toUtc(),
         'enqueuedAt': job.enqueuedAt.toUtc(),
         'dueAt': job.dueAt.toUtc(),
@@ -211,6 +215,7 @@ LIMIT 1''');
       dedupeKey,
       requestId,
       traceId,
+      traceparent,
       scheduledFor,
       enqueuedAt,
       dueAt,
@@ -228,6 +233,7 @@ LIMIT 1''');
       dedupeKey: dedupeKey as String?,
       requestId: requestId as String?,
       traceId: traceId as String?,
+      traceparent: traceparent as String?,
       scheduledFor: (scheduledFor as DateTime?)?.toUtc(),
     );
     return (ClaimedJob(job, attempt: attempts! as int, issues: StoredIssue.fromJson(issues)), readyAt! as DateTime);

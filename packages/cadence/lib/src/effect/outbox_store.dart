@@ -19,6 +19,7 @@ final class EffectEnvelope {
     required this.recordedAt,
     this.orderingKey,
     this.traceId,
+    this.traceparent,
     this.subject,
     this.version,
   });
@@ -49,6 +50,9 @@ final class EffectEnvelope {
 
   /// The id of the trace of the request, or `null`.
   final String? traceId;
+
+  /// The W3C `traceparent` of the server span of the request, or `null`. The span of the delivery links to it.
+  final String? traceparent;
 
   /// The subject of the caller that caused the effect, or `null` for an anonymous caller.
   final String? subject;

@@ -16,6 +16,7 @@ final class QueuedJob {
     this.dedupeKey,
     this.requestId,
     this.traceId,
+    this.traceparent,
     this.scheduledFor,
   });
 
@@ -46,6 +47,9 @@ final class QueuedJob {
   /// The id of the trace of the request that enqueued the job, or `null`.
   final String? traceId;
 
+  /// The W3C `traceparent` of the span that enqueued the job, or `null`. The span of the job links to it.
+  final String? traceparent;
+
   /// The slot of a scheduled job, or `null`.
   final DateTime? scheduledFor;
 
@@ -61,11 +65,23 @@ final class QueuedJob {
       other.dedupeKey == dedupeKey &&
       other.requestId == requestId &&
       other.traceId == traceId &&
+      other.traceparent == traceparent &&
       other.scheduledFor == scheduledFor;
 
   @override
-  int get hashCode =>
-      Object.hash(jobId, name, Data.hash(input), enqueuedAt, dueAt, queue, dedupeKey, requestId, traceId, scheduledFor);
+  int get hashCode => Object.hash(
+    jobId,
+    name,
+    Data.hash(input),
+    enqueuedAt,
+    dueAt,
+    queue,
+    dedupeKey,
+    requestId,
+    traceId,
+    traceparent,
+    scheduledFor,
+  );
 
   @override
   String toString() => 'QueuedJob($name, $jobId)';

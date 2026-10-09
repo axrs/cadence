@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: link relay and job spans to the request
+
 ## 0.1.0
 
 - feature: add SqlFilter

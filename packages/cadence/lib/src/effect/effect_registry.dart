@@ -17,6 +17,7 @@ final class EffectContext {
     required this.recordedAt,
     this.attempt = 1,
     this.traceId,
+    this.traceparent,
     this.deadline,
     Logger? logger,
   }) : _logger = logger;
@@ -35,6 +36,9 @@ final class EffectContext {
 
   /// The trace id of the request, or `null`.
   final String? traceId;
+
+  /// The W3C `traceparent` of the span that recorded the effect, or `null`. A job that the effect enqueues keeps it.
+  final String? traceparent;
 
   /// The time when the handler recorded the effect.
   final DateTime recordedAt;

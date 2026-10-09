@@ -69,6 +69,7 @@ export 'src/telemetry/spans.dart';
 export 'src/telemetry/standard_metrics.dart';
 export 'src/trace/decision_trace.dart';
 export 'src/trace/node.dart';
+export 'src/trace/span_context.dart';
 export 'src/trace/trace_facts.dart';
 export 'src/version/deprecation.dart';
 export 'src/version/version_policy.dart';

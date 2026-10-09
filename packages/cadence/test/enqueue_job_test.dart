@@ -135,6 +135,9 @@ void main() {
     expect((second.jobId, second.dedupeKey), (ids[1], 'thumbs:1'));
     expect(second.dueAt.difference(second.enqueuedAt), const Duration(minutes: 5));
     expect(first.requestId, 'req_test');
+    // Each job links to the server span of the request.
+    expect(first.traceparent, handled.trace.span.traceparent);
+    expect(outbox.records.first.envelope.traceparent, handled.trace.span.traceparent);
   });
 
   test('the relay gives each job that the engine did not give', () async {

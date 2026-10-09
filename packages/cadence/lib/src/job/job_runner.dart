@@ -11,6 +11,8 @@ import '../effect/effects.dart';
 import '../effect/outbox_store.dart';
 import '../support/clock.dart';
 import '../telemetry/logger.dart';
+import '../telemetry/spans.dart';
+import '../trace/span_context.dart';
 import '../work/unit_of_work.dart';
 import '../work/work_options.dart';
 import 'job.dart';
@@ -87,6 +89,7 @@ final class JobRunner<R, D> {
     this.maxEffects = defaultMaxEffects,
     this.lease = const Duration(minutes: 5),
     Logger? logger,
+    this.spans = const SpanExport.none(),
   }) : logger = logger ?? Logger.none();
 
   /// Makes a runner with the root, the work, the outbox, the effects, the jobs and the job store of [app].
@@ -108,6 +111,7 @@ final class JobRunner<R, D> {
     clock: clock,
     maxEffects: maxEffects,
     logger: app.observability.logger(),
+    spans: app.observability.spans,
     lease:
         lease ??
         app.jobs.jobs.fold<Duration>(Duration.zero, (longest, job) => job.timeout > longest ? job.timeout : longest) +
@@ -140,6 +144,9 @@ final class JobRunner<R, D> {
 
   /// The logger of the runner. The logger of each attempt has the fields of the request that enqueued the job.
   final Logger logger;
+
+  /// The export that gets the span of each attempt. The span links to the span that enqueued the job.
+  final SpanExport spans;
 
   /// The maximum number of effects of one attempt.
   final int maxEffects;
@@ -363,6 +370,44 @@ final class JobRunner<R, D> {
     int attempt,
     Future<Checked<void>> Function(D dependencies, JobOutcome outcome)? record,
   ) async {
+    final span = SpanContext.of(null);
+    final started = clock.now();
+    final result = await _attemptIn(job, attempt, record, span);
+    final link = SpanContext.parse(job.traceparent);
+    try {
+      spans.record(
+        Span(
+          name: 'cadence.job ${job.name}',
+          kind: SpanKind.consumer,
+          traceId: span.traceId,
+          spanId: span.spanId,
+          start: started,
+          end: clock.now(),
+          error: !result.passed,
+          attributes: {
+            'cadence.job': job.name,
+            'cadence.job_id': job.jobId,
+            'cadence.attempt': attempt,
+            'cadence.queue': job.queue,
+            'cadence.request_id': ?job.requestId,
+            if (result.issues case final issues?) 'cadence.issue_codes': [for (final issue in issues) issue.code],
+          },
+          links: [if (link != null) SpanLink(link.traceId, link.spanId)],
+        ),
+      );
+    } on Object {
+      // Drop the span. A span must not stop the job.
+    }
+    return result;
+  }
+
+  /// Runs one attempt in the span [span]. The effects of the attempt link to [span].
+  Future<JobAttempt> _attemptIn(
+    QueuedJob job,
+    int attempt,
+    Future<Checked<void>> Function(D dependencies, JobOutcome outcome)? record,
+    SpanContext span,
+  ) async {
     final notes = <String, Object?>{};
     JobAttempt failed(Issues issues, [List<RecordedEffect> effects = const []]) =>
         JobAttempt(job: job, attempt: attempt, issues: issues, effects: effects, notes: notes);
@@ -456,6 +501,7 @@ final class JobRunner<R, D> {
                 orderingKey: route.orderingKeyOf(record.effect),
                 requestId: job.jobId,
                 traceId: job.traceId,
+                traceparent: span.traceparent,
                 endpoint: job.name,
                 recordedAt: record.recordedAt,
               ),
@@ -494,7 +540,7 @@ final class JobRunner<R, D> {
         committed = true;
         if (await begun.commit() case Fail(:final issues)) return failed(issues, records);
       }
-      await _deliver(records, ctx);
+      await _deliver(records, ctx, span);
       return JobAttempt(job: job, attempt: attempt, outcome: outcome, effects: records, notes: notes);
     } on Object catch (error, stackTrace) {
       return failed(Issues.single(Unexpected(error, stackTrace)), recorded.records);
@@ -549,7 +595,7 @@ final class JobRunner<R, D> {
 
   /// Gives each `afterCommit` effect in [records] to its handler, with the dependencies outside the work. This is
   /// best effort: a failure drops the effect.
-  Future<void> _deliver(List<RecordedEffect> records, JobContext job) async {
+  Future<void> _deliver(List<RecordedEffect> records, JobContext job, SpanContext span) async {
     final make = unbound;
     if (make == null) return;
     for (final record in records) {
@@ -562,6 +608,7 @@ final class JobRunner<R, D> {
             effectId: record.effectId,
             type: route.name,
             requestId: job.jobId,
+            traceparent: span.traceparent,
             recordedAt: record.recordedAt,
             deadline: job.deadline,
             logger: job.logger,

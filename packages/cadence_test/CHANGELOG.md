@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: link relay and job spans to the request
 - feature: give 422 to validation issues
 - feature: add MkTelemetry and expectBoundedCardinality
 - feature: add hasLog and MkLogger

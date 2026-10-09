@@ -120,6 +120,7 @@ EffectRoute<D> enqueueJobRoute<D>(JobRegistry<D> jobs, JobStore Function(D depen
         dedupeKey: effect.dedupeKey,
         requestId: ctx.requestId,
         traceId: ctx.traceId,
+        traceparent: ctx.traceparent,
       ),
     ),
   );

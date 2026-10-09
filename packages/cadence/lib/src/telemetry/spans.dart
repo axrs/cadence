@@ -2,10 +2,10 @@
 library;
 
 import 'dart:convert';
-import 'dart:math';
 
 import '../trace/decision_trace.dart';
 import '../trace/node.dart';
+import '../trace/span_context.dart';
 import '../trace/trace_facts.dart';
 import 'logger.dart';
 
@@ -136,19 +136,13 @@ final class Span {
   String toString() => 'Span($name ${kind.name} $spanId)';
 
   /// Returns a new random span id: 16 hexadecimal digits.
-  static String newSpanId() => _hex(8);
+  static String newSpanId() => SpanContext.newSpanId();
 
   /// Returns a new random trace id: 32 hexadecimal digits.
-  static String newTraceId() => _hex(16);
+  static String newTraceId() => SpanContext.newTraceId();
 
-  /// Returns [traceId] if it is a W3C trace id (32 hexadecimal digits, not all zero), or a new trace id.
-  static String traceIdOf(String? traceId) =>
-      traceId != null && RegExp(r'^[0-9a-f]{32}$').hasMatch(traceId) && traceId != '0' * 32 ? traceId : newTraceId();
-
-  static final _random = Random.secure();
-
-  static String _hex(int bytes) =>
-      [for (var i = 0; i < bytes; i++) _random.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+  /// Returns the W3C trace id of [traceId]. See `SpanContext.traceIdOf`.
+  static String traceIdOf(String? traceId) => SpanContext.traceIdOf(traceId);
 }
 
 /// A place that gets the spans of an app.
@@ -221,8 +215,8 @@ final class _CompositeSpans extends SpanExport {
 /// the method if no route matched. Each phase span is a child of the server span, and has a node visit of its
 /// phase as an event.
 List<Span> requestSpans(DecisionTrace trace, String method) {
-  final traceId = Span.traceIdOf(trace.traceId);
-  final serverId = Span.newSpanId();
+  final traceId = trace.span.traceId;
+  final serverId = trace.span.spanId;
   final start = trace.startedAt;
   final issues = [for (final issue in trace.terminalIssues) issue.code];
   final idempotency = trace.notesOf('idempotency').lastOrNull;

@@ -23,6 +23,8 @@ EffectEnvelope envelope(String id, {Duration after = Duration.zero, bool eager =
       endpoint: 'CreateProduct',
       recordedAt: start.add(after),
       orderingKey: orderingKey,
+      traceId: 'trace_$id',
+      traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
       subject: 'usr_1',
       version: '1',
     );
@@ -37,6 +39,14 @@ void main() {
     setUpAll(() async {
       container = await PostgresContainer.start();
       pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: SslMode.disable);
+      // Make the table of an earlier version, with no `traceparent` column. The schema adds the column.
+      await pool.pool.execute(
+        'CREATE TABLE cadence_outbox (effect_id text PRIMARY KEY, type text NOT NULL, data jsonb, '
+        'eager boolean NOT NULL, request_id text NOT NULL, endpoint text NOT NULL, recorded_at timestamptz NOT NULL, '
+        'ordering_key text, trace_id text, subject text, version text, '
+        "status text NOT NULL DEFAULT 'pending', attempts integer NOT NULL DEFAULT 0, due_at timestamptz NOT NULL, "
+        'lease_until timestamptz, issues jsonb)',
+      );
       for (final statement in PgOutboxStore.schema) {
         await pool.pool.execute(statement);
       }
@@ -93,9 +103,10 @@ void main() {
       expect((first.attempt, first.issues), (1, null));
       expect(first.envelope.recordedAt, start.add(const Duration(seconds: 1)));
       expect(
-        (first.envelope.subject, first.envelope.version, first.envelope.endpoint),
-        ('usr_1', '1', 'CreateProduct'),
+        (first.envelope.subject, first.envelope.version, first.envelope.endpoint, first.envelope.traceId),
+        ('usr_1', '1', 'CreateProduct', 'trace_a'),
       );
+      expect(first.envelope.traceparent, '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01');
       // The store keeps the Data as JSON, so the timestamp and the decimal are text.
       expect(first.envelope.data, {'id': 'prd_a', 'at': '2026-12-08T09:00:00.000Z', 'price': '19.90'});
     });

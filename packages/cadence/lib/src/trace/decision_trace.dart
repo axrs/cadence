@@ -5,6 +5,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import '../telemetry/redaction.dart';
 import 'node.dart';
+import 'span_context.dart';
 
 /// One step of a [DecisionTrace].
 sealed class TraceStep {
@@ -198,13 +199,18 @@ final class DecisionTrace {
     this.routeTemplate,
     this.workId,
     this.droppedSteps = 0,
-  }) : steps = List.unmodifiable(steps);
+    SpanContext? span,
+  }) : steps = List.unmodifiable(steps),
+       span = span ?? SpanContext.of(traceId);
 
   /// The id of the request.
   final String requestId;
 
   /// The W3C or X-Ray trace id, or `null`.
   final String? traceId;
+
+  /// The ids of the server span of the request. The outbox and the job store keep them as `traceparent`.
+  final SpanContext span;
 
   /// The time when the request started.
   final DateTime startedAt;
@@ -287,6 +293,9 @@ final class TraceRecorder {
   /// The trace id, or `null`.
   final String? traceId;
 
+  /// The ids of the server span of the request, made when the request starts.
+  late final SpanContext span = SpanContext.of(traceId);
+
   /// The maximum number of steps to keep.
   final int maxSteps;
 
@@ -353,6 +362,7 @@ final class TraceRecorder {
     terminalNode: terminalNode,
     steps: _steps,
     droppedSteps: _dropped,
+    span: span,
   );
 }
 

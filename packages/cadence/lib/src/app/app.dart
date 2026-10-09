@@ -1273,7 +1273,7 @@ final class App<R, D> {
         return Handled(
           handled.response,
           trace.finish(status: result.status, terminalNode: result.terminalNode),
-          afterResponse: () => _deliver(settled, exchange.root, request),
+          afterResponse: () => _deliver(settled, exchange.root, request, trace.span.traceparent),
           effects: settled,
         );
       }
@@ -1472,7 +1472,7 @@ final class App<R, D> {
           );
         }
         // Add the outbox effects in the work, so that they commit with the data.
-        final appended = switch (_envelopes(records, request, route.endpoint, context)) {
+        final appended = switch (_envelopes(records, request, route.endpoint, context, trace.span.traceparent)) {
           Pass(value: final envelopes) when envelopes.isEmpty => Checked.ok,
           Pass(value: final envelopes) => await Work.runIn(begun, () async {
             trace.note('effects.appended', envelopes.length);
@@ -1547,8 +1547,8 @@ final class App<R, D> {
         afterResponse: eager.isEmpty && delivered.isEmpty
             ? null
             : () async {
-                await _dispatch(eager, unit, exchange.root, request);
-                if (delivered.isNotEmpty) await _deliver(delivered, exchange.root, request);
+                await _dispatch(eager, unit, exchange.root, request, trace.span.traceparent);
+                if (delivered.isNotEmpty) await _deliver(delivered, exchange.root, request, trace.span.traceparent);
               },
         effects: committed ? settled : discarded,
       ),
@@ -1644,6 +1644,7 @@ final class App<R, D> {
     RawRequest request,
     Endpoint<Object?> endpoint,
     RequestContext? context,
+    String traceparent,
   ) {
     final envelopes = <EffectEnvelope>[];
     final issues = <Issue>[];
@@ -1663,6 +1664,7 @@ final class App<R, D> {
               orderingKey: route.orderingKeyOf(record.effect),
               requestId: request.meta.requestId,
               traceId: request.meta.traceId,
+              traceparent: traceparent,
               subject: context?.identity?.subject,
               endpoint: endpoint.name,
               recordedAt: record.recordedAt,
@@ -1684,7 +1686,13 @@ final class App<R, D> {
   ///
   /// If a step fails or throws, the work rolls back and the app writes a warning to the log. The entry stays
   /// pending, and the relay delivers it later. This method does not throw.
-  Future<void> _dispatch(List<SettledEffect> settled, UnitOfWork<R, D> unit, R root, RawRequest request) async {
+  Future<void> _dispatch(
+    List<SettledEffect> settled,
+    UnitOfWork<R, D> unit,
+    R root,
+    RawRequest request,
+    String traceparent,
+  ) async {
     for (final effect in settled) {
       final record = effect.record;
       final route = effects.routeFor(record.effect)!;
@@ -1701,6 +1709,7 @@ final class App<R, D> {
               type: route.name,
               requestId: request.meta.requestId,
               traceId: request.meta.traceId,
+              traceparent: traceparent,
               recordedAt: record.recordedAt,
               deadline: request.meta.deadline,
               logger: _requestLogger(request),
@@ -1744,7 +1753,7 @@ final class App<R, D> {
   ///
   /// This is the after-response work of the request. It is best effort. If a handler gives a `Fail` or throws, the
   /// app writes an error to the log and drops the effect. This method does not throw.
-  Future<void> _deliver(List<SettledEffect> settled, R root, RawRequest request) async {
+  Future<void> _deliver(List<SettledEffect> settled, R root, RawRequest request, String traceparent) async {
     final D dependencies;
     try {
       dependencies = _effectDependencies!(root);
@@ -1763,6 +1772,7 @@ final class App<R, D> {
         type: route.name,
         requestId: request.meta.requestId,
         traceId: request.meta.traceId,
+        traceparent: traceparent,
         recordedAt: record.recordedAt,
         deadline: request.meta.deadline,
         logger: _requestLogger(request),

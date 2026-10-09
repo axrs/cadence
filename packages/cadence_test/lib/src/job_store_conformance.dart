@@ -99,6 +99,7 @@ void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() bu
         dedupeKey: 'ada',
         requestId: 'req_1',
         traceId: 'trace_1',
+        traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
         scheduledFor: slot,
       );
       await enqueue(queued);
@@ -111,6 +112,7 @@ void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() bu
         (got.jobId, got.name, got.queue, got.dedupeKey, got.requestId, got.traceId),
         ('job_1', 'SendEmail', 'standard', 'ada', 'req_1', 'trace_1'),
       );
+      expect(got.traceparent, queued.traceparent);
       expect(
         (got.enqueuedAt.isAtSameMomentAs(queued.enqueuedAt), got.dueAt.isAtSameMomentAs(queued.dueAt)),
         (

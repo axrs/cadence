@@ -10,6 +10,8 @@ import '../app/startup_issues.dart';
 import '../support/clock.dart';
 import '../support/retry_policy.dart';
 import '../telemetry/logger.dart';
+import '../telemetry/spans.dart';
+import '../trace/span_context.dart';
 import '../work/unit_of_work.dart';
 import 'effect_registry.dart';
 import 'outbox_store.dart';
@@ -82,6 +84,7 @@ final class OutboxRelay<R, D> {
     this.retry = defaultRetry,
     this.clock = const Clock.system(),
     Logger? logger,
+    this.spans = const SpanExport.none(),
   }) : logger = logger ?? Logger.none();
 
   /// Makes a relay with the root, the work, the outbox and the effects of [app].
@@ -111,6 +114,7 @@ final class OutboxRelay<R, D> {
         retry: retry,
         clock: clock,
         logger: app.observability.logger(),
+        spans: app.observability.spans,
       ),
     );
   }
@@ -150,6 +154,9 @@ final class OutboxRelay<R, D> {
 
   /// The logger of the relay. The logger of each effect has the fields of the request that recorded it.
   final Logger logger;
+
+  /// The export that gets the span of each delivery. The span links to the server span of the request.
+  final SpanExport spans;
 
   /// Claims one batch of entries and delivers each entry, one at a time, in the sequence of the claim.
   ///
@@ -260,12 +267,15 @@ final class OutboxRelay<R, D> {
       case Pass(:final value):
         effect = value;
     }
+    final started = clock.now();
+    final span = SpanContext.of(null);
     final ctx = EffectContext(
       effectId: envelope.effectId,
       type: route.name,
       attempt: entry.attempt,
       requestId: envelope.requestId,
       traceId: envelope.traceId,
+      traceparent: span.traceparent,
       recordedAt: envelope.recordedAt,
       deadline: clock.now().add(lease),
       logger: logger,
@@ -280,10 +290,38 @@ final class OutboxRelay<R, D> {
       }
       return outbox(deps).delivered(envelope.effectId);
     });
+    _recordSpan(span, envelope, entry.attempt, started, failed: result is Fail);
     return switch (result) {
       Pass() => null,
       Fail(:final issues) => (issues, thrown || issues.every(_retryable)),
     };
+  }
+
+  /// Records the span of one delivery of the [envelope] to [spans]. The span links to the span of the request.
+  void _recordSpan(SpanContext span, EffectEnvelope envelope, int attempt, DateTime started, {required bool failed}) {
+    final request = SpanContext.parse(envelope.traceparent);
+    try {
+      spans.record(
+        Span(
+          name: 'cadence.effect.deliver ${envelope.type}',
+          kind: SpanKind.producer,
+          traceId: span.traceId,
+          spanId: span.spanId,
+          start: started,
+          end: clock.now(),
+          error: failed,
+          attributes: {
+            'cadence.effect': envelope.type,
+            'cadence.effect_id': envelope.effectId,
+            'cadence.attempt': attempt,
+            'cadence.request_id': envelope.requestId,
+          },
+          links: [if (request != null) SpanLink(request.traceId, request.spanId)],
+        ),
+      );
+    } on Object {
+      // Drop the span. A span must not stop the delivery.
+    }
   }
 
   /// Whether a later attempt can pass after the [issue].

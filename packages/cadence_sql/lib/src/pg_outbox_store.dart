@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS cadence_outbox (
   recorded_at timestamptz NOT NULL,
   ordering_key text,
   trace_id text,
+  traceparent text,
   subject text,
   version text,
   status text NOT NULL DEFAULT 'pending',
@@ -52,6 +53,8 @@ CREATE TABLE IF NOT EXISTS cadence_outbox (
   lease_until timestamptz,
   issues jsonb
 )''',
+    // A table of an earlier version has no `traceparent` column.
+    'ALTER TABLE cadence_outbox ADD COLUMN IF NOT EXISTS traceparent text',
     'CREATE INDEX IF NOT EXISTS cadence_outbox_open ON cadence_outbox (recorded_at, effect_id) '
         "WHERE status IN ('pending', 'claimed')",
     'CREATE INDEX IF NOT EXISTS cadence_outbox_ordering_key ON cadence_outbox (ordering_key, recorded_at, effect_id) '
@@ -60,9 +63,9 @@ CREATE TABLE IF NOT EXISTS cadence_outbox (
 
   static final _append = Sql.named('''
 INSERT INTO cadence_outbox (effect_id, type, data, eager, request_id, endpoint, recorded_at, ordering_key,
-  trace_id, subject, version, due_at)
+  trace_id, traceparent, subject, version, due_at)
 VALUES (@effectId, @type, @data:jsonb, @eager, @requestId, @endpoint, @recordedAt, @orderingKey,
-  @traceId, @subject, @version, @recordedAt)
+  @traceId, @traceparent, @subject, @version, @recordedAt)
 ON CONFLICT (effect_id) DO NOTHING
 RETURNING 1''');
 
@@ -86,7 +89,7 @@ WITH free AS (
 UPDATE cadence_outbox c SET status = 'claimed', lease_until = @leaseUntil, attempts = c.attempts + 1
 FROM free WHERE c.effect_id = free.effect_id
 RETURNING c.effect_id, c.type, c.data, c.eager, c.request_id, c.endpoint, c.recorded_at, c.ordering_key,
-  c.trace_id, c.subject, c.version, c.attempts, c.issues''');
+  c.trace_id, c.traceparent, c.subject, c.version, c.attempts, c.issues''');
 
   static final _delivered = Sql.named(
     "UPDATE cadence_outbox SET status = 'delivered', lease_until = NULL WHERE effect_id = @effectId RETURNING 1",
@@ -128,6 +131,7 @@ WHERE effect_id = @effectId RETURNING 1''');
           'recordedAt': envelope.recordedAt.toUtc(),
           'orderingKey': envelope.orderingKey,
           'traceId': envelope.traceId,
+          'traceparent': envelope.traceparent,
           'subject': envelope.subject,
           'version': envelope.version,
         },
@@ -203,6 +207,7 @@ WHERE effect_id = @effectId RETURNING 1''');
       recordedAt,
       orderingKey,
       traceId,
+      traceparent,
       subject,
       version,
       attempts,
@@ -219,6 +224,7 @@ WHERE effect_id = @effectId RETURNING 1''');
         recordedAt: (recordedAt! as DateTime).toUtc(),
         orderingKey: orderingKey as String?,
         traceId: traceId as String?,
+        traceparent: traceparent as String?,
         subject: subject as String?,
         version: version as String?,
       ),
