@@ -1,0 +1,11 @@
+name: cqrs_contracts
+description: The public contracts of the example CQRS to-do service.
+publish_to: none
+
+environment:
+  sdk: ^3.10.7
+
+resolution: workspace
+
+dependencies:
+  cadence_contract: ^0.4.0
