@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add prefer_generated_contracts with a convert quick fix
 - feature: add unsafe_methods_declare_idempotency
 - feature: add rules_must_be_const
 - feature: add cadence_lints with no-throw rules

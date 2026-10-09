@@ -369,6 +369,7 @@ ${reads.map((read) => '  ${read.replaceAll(r'$reader', r)}').join('\n')}
     final String rule0;
     if (ruleAnnotation != null) {
       if (!_ruleFits(ruleAnnotation.$1, valueType, name)) return null;
+      if (TypeRules.isSet(valueType)) _sets.add(name);
       rule0 = ruleAnnotation.$2;
     } else {
       final csv = annotations['Query']?.$1.getField('csv')?.toBoolValue() ?? false;
@@ -442,6 +443,8 @@ ${reads.map((read) => '  ${read.replaceAll(r'$reader', r)}').join('\n')}
   }
 
   /// Gives `true` if the rule of [rule] gives a value of the type [valueType].
+  ///
+  /// A rule that gives a `List<E>` also fits a field of the type `Set<E>`, because the reader makes the set.
   bool _ruleFits(DartObject rule, DartType valueType, String name) {
     final ruleType = rule.getField('rule')?.type;
     final schema = ruleType is InterfaceType
@@ -451,7 +454,13 @@ ${reads.map((read) => '  ${read.replaceAll(r'$reader', r)}').join('\n')}
           ].where((type) => type.element.name == 'Schema').firstOrNull
         : null;
     final output = schema?.typeArguments.single;
-    if (output == null || !types.isAssignableTo(output, valueType)) {
+    final listForSet =
+        output is InterfaceType &&
+        output.isDartCoreList &&
+        valueType is InterfaceType &&
+        valueType.isDartCoreSet &&
+        types.isAssignableTo(output.typeArguments.single, valueType.typeArguments.single);
+    if (output == null || !(listForSet || types.isAssignableTo(output, valueType))) {
       _error('the `@Rule` of `$name` gives `$output`, but the field has the type `$valueType`.');
       return false;
     }

@@ -11,8 +11,9 @@ Status: **pre-release**. The rules:
 | `prefer_checked_store` | a public method of a class `…Store` that gives a `Future<T>`, not a `Future<Checked<T>>` |
 | `rules_must_be_const` | a rule (a `Schema`) that is not `const`: a constructor, a class with no constructor, or a top-level or static variable. An annotation such as `@Rule(…)` accepts only a constant |
 | `unsafe_methods_declare_idempotency` | a `POST` or a `PATCH` `Endpoint` with no `idempotency`, or with `Idempotency.none`. `App.build` fails for it |
+| `prefer_generated_contracts` | a hand-written `Contract`, `RequestContract`, or `ObjectRule` that is not in a contract. The quick fix converts a `RequestContract` into an annotated class |
 
-Each rule is on when the plugin is on. `rules_must_be_const` and `unsafe_methods_declare_idempotency` are errors, and the other rules are warnings. Add the plugin to `analysis_options.yaml`:
+Each rule is on when the plugin is on. `rules_must_be_const` and `unsafe_methods_declare_idempotency` are errors, `prefer_generated_contracts` is info, and the other rules are warnings. `cadence check` runs each rule except `prefer_generated_contracts`. Add the plugin to `analysis_options.yaml`:
 
 ```yaml
 plugins:

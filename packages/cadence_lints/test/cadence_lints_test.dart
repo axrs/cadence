@@ -102,8 +102,10 @@ void main() {
       'prefer_checked_store',
       'rules_must_be_const',
       'unsafe_methods_declare_idempotency',
+      'prefer_generated_contracts',
     ]);
     expect(registry.lints, isEmpty);
+    expect(registry.fixes, {'prefer_generated_contracts': isA<Function>()});
     expect(
       {for (final rule in registry.warnings.cast<AnalysisRule>()) rule.name: rule.diagnosticCode.severity},
       {
@@ -112,6 +114,7 @@ void main() {
         'prefer_checked_store': DiagnosticSeverity.WARNING,
         'rules_must_be_const': DiagnosticSeverity.ERROR,
         'unsafe_methods_declare_idempotency': DiagnosticSeverity.ERROR,
+        'prefer_generated_contracts': DiagnosticSeverity.INFO,
       },
     );
   });
@@ -124,8 +127,13 @@ final class _FakeRegistry implements PluginRegistry {
   @override
   void registerWarningRule(AbstractAnalysisRule rule) => warnings.add(rule);
 
+  final Map<String, Object> fixes = {};
+
   @override
   void registerLintRule(AbstractAnalysisRule rule) => lints.add(rule);
+
+  @override
+  void registerFixForRule(DiagnosticCode code, Object generator) => fixes[code.lowerCaseName] = generator;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

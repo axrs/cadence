@@ -38,3 +38,10 @@ Future<List<ResolvedUnitResult>> resolveFolder(String path) async {
       await context.currentSession.getResolvedUnit(file) as ResolvedUnitResult,
   ];
 }
+
+/// Gives the resolved unit of the file at [path], with a context for the file only.
+Future<ResolvedUnitResult> resolveFile(String path) async {
+  final file = p.normalize(p.absolute(path));
+  final context = AnalysisContextCollection(includedPaths: [file]).contextFor(file);
+  return await context.currentSession.getResolvedUnit(file) as ResolvedUnitResult;
+}
