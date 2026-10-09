@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the OpenAPI builder between the CLI and the runtime
 - feature: link relay and job spans to the request
 - feature: record request and phase spans
 - feature: pseudonymise personal fields in analytics

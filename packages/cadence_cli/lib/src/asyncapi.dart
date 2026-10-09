@@ -1,8 +1,7 @@
 /// The AsyncAPI 3.0 document of the events of an app.
 library;
 
-import 'json_schema.dart';
-import 'openapi.dart';
+import 'package:cadence/cadence.dart' show JsonSchemaWriter, descriptionOf;
 
 /// Gives the AsyncAPI 3.0 document of the [events] of an app, as JSON values.
 ///

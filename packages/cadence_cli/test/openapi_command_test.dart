@@ -5,8 +5,8 @@ import 'package:cadence_cli/cadence_cli.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
-import 'openapi_test.dart' show shopSnapshot;
 import 'support/fake_app_runner.dart';
+import 'support/shop_snapshot.dart';
 
 void main() {
   late Directory dir;

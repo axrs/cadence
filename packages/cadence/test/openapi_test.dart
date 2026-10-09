@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cadence_cli/cadence_cli.dart';
+import 'package:cadence/cadence.dart';
 import 'package:test/test.dart';
 
 /// The contract snapshot of version 1 of the example shop.

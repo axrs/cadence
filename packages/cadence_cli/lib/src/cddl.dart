@@ -3,9 +3,8 @@ library;
 
 import 'dart:convert';
 
+import 'package:cadence/cadence.dart' show descriptionOf;
 import 'package:cadence_contract/cadence_contract.dart';
-
-import 'openapi.dart';
 
 /// Changes the descriptions of schemas into CDDL rules, as `CborCodec` writes the Data.
 ///

@@ -1,6 +1,8 @@
 /// The cadence command line: the configuration of a service in `cadence.yaml`, and the commands.
 library;
 
+// The OpenAPI builder is in `cadence`, so that a running app can serve its document. The CLI gives it again.
+export 'package:cadence/cadence.dart' show JsonSchemaWriter, descriptionOf, jsonSchemaDialect, openApiDocument;
 export 'src/app_runner.dart';
 export 'src/asyncapi.dart';
 export 'src/cadence_config.dart';
@@ -12,9 +14,7 @@ export 'src/dev_postgres.dart';
 export 'src/dev_server.dart';
 export 'src/diff_command.dart';
 export 'src/exit_codes.dart';
-export 'src/json_schema.dart';
 export 'src/local_issuer_seed.dart';
-export 'src/openapi.dart';
 export 'src/openapi_command.dart';
 export 'src/routes_command.dart';
 export 'src/run_cli.dart';

@@ -4,14 +4,13 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cadence/cadence.dart' show JsonSchemaWriter, descriptionOf;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'app_runner.dart';
 import 'cadence_config.dart';
 import 'cddl.dart';
 import 'exit_codes.dart';
-import 'json_schema.dart';
-import 'openapi.dart';
 import 'runner_result.dart';
 
 /// A contract of a service: a schema description with a name, and each place that uses it.

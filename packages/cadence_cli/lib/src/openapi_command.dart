@@ -4,11 +4,12 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cadence/cadence.dart' show openApiDocument;
+
 import 'app_runner.dart';
 import 'asyncapi.dart';
 import 'cadence_config.dart';
 import 'exit_codes.dart';
-import 'openapi.dart';
 import 'runner_result.dart';
 
 /// Runs `cadence openapi` for the [config] of the service in [directory], and gives the exit code.
