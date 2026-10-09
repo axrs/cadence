@@ -26,6 +26,9 @@ import 'shop_root.dart';
 /// The app has a `MinimumVersionInterceptor`. If the root has a `minimumClientVersion`, a request from an older
 /// client gets `400` with `ClientUpgradeRequired`. The default [codecs] give JSON only.
 ///
+/// The app serves its OpenAPI document at `GET /openapi.json`, for each API version, to each caller. It is the same
+/// document as the output of `cadence openapi`.
+///
 /// The [paging] policy signs the cursors of `ListProducts`. The default has a random key for each process, so a
 /// cursor stops working when the process stops. Give a policy with fixed keys if more than one process serves the
 /// same clients.
@@ -46,7 +49,14 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   PagingPolicy? paging,
   CodecRegistry? codecs,
 }) => App.build<ShopRoot, ShopDeps>(
-  routes: shopRoutes,
+  routes: [
+    ...shopRoutes,
+    ...openApiRoutes(
+      shopRoutes,
+      title: 'shop_service',
+      mediaTypes: [for (final codec in (codecs ?? _json).codecs) codec.mediaType.essence],
+    ),
+  ],
   root: root,
   work: shopWork,
   unbound: ShopDeps.unbound,

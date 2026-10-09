@@ -48,6 +48,7 @@ export 'src/job/outbox_relay_job.dart' hide outboxRelayJob;
 export 'src/openapi/contract_snapshot.dart';
 export 'src/openapi/json_schema.dart';
 export 'src/openapi/openapi.dart';
+export 'src/openapi/openapi_routes.dart';
 export 'src/paging/cursors.dart';
 export 'src/paging/paging_checks.dart' show EndpointPaging, PagingDeclaration;
 export 'src/rate_limit/in_memory_rate_limit_store.dart';

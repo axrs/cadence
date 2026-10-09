@@ -41,5 +41,10 @@ void main() {
     final (badStatus, badType, problem) = await getJson(url.resolve('/products/lamp'));
     expect((badStatus, badType), (422, 'application/problem+json'));
     expect(((problem! as Map)['issues'] as List).single, containsPair('pointer', '/path/productId'));
+
+    final (docStatus, docType, document) = await getJson(url.resolve('/openapi.json'));
+    expect((docStatus, docType), (200, 'application/json'));
+    expect((document! as Map)['info'], {'title': 'shop_service', 'version': '1'});
+    expect((document as Map)['paths'], contains('/products/{productId}'));
   });
 }

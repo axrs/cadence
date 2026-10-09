@@ -85,8 +85,32 @@ void main() {
     final listing = (await localApp()).describe();
     expect(
       [for (final route in listing.anonymous) route.endpoint],
-      ['GetProduct', 'UpdateProduct', 'DeleteProduct', 'SearchProducts', 'ListProducts', 'ExportProducts'],
+      [
+        'GetProduct',
+        'UpdateProduct',
+        'DeleteProduct',
+        'SearchProducts',
+        'ListProducts',
+        'ExportProducts',
+        'GetOpenApiDocument',
+      ],
     );
+  });
+
+  test('GET /openapi.json gives the document that cadence openapi makes from the same app', () async {
+    final app = await localApp();
+    final routes = [for (final route in app.describe().routes) route.toData()];
+    final expected = openApiDocument(
+      contractSnapshotData(app.routes, effects: app.effects),
+      title: 'shop_service',
+      version: '1',
+      mediaTypes: [for (final codec in app.codecs.codecs) codec.mediaType.essence],
+      routes: {for (final route in routes) route['endpoint']! as String: route},
+    );
+    final response = await get(app, '/openapi.json');
+    expect(response, hasStatus(200));
+    expect(response.data, expected);
+    expect(response.headers.first('etag'), isNotNull);
   });
 
   test('a seed product is 200, and a bad id is a 400 problem', () async {

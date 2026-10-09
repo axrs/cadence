@@ -33,7 +33,17 @@ final class Route<I, D> {
   ///
   /// If the route has a safe method and its work must write, give the reason in [writesBecause].
   /// `MethodPolicy.strict` then accepts the route.
-  const Route.of(this.endpoint, this.create, {this.authenticator, this.commitWhen, this.work, this.writesBecause});
+  ///
+  /// If [hidden] is `true`, the contract snapshot and the OpenAPI document do not have the route.
+  const Route.of(
+    this.endpoint,
+    this.create, {
+    this.authenticator,
+    this.commitWhen,
+    this.work,
+    this.writesBecause,
+    this.hidden = false,
+  });
 
   /// The public description of the route.
   final Endpoint<I> endpoint;
@@ -55,6 +65,10 @@ final class Route<I, D> {
   ///
   /// `MethodPolicy.strict` fails for a route of a safe method whose work is not read-only, if this value is `null`.
   final String? writesBecause;
+
+  /// Whether the contract snapshot and the OpenAPI document leave out the route, for example the route that serves
+  /// the OpenAPI document.
+  final bool hidden;
 
   @override
   String toString() => 'Route(${endpoint.name}, ${endpoint.routeKey})';

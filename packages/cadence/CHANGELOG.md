@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add opt-in OpenApiRoutes serving the document per version
 - feature: share the OpenAPI builder between the CLI and the runtime
 - feature: link relay and job spans to the request
 - feature: record request and phase spans

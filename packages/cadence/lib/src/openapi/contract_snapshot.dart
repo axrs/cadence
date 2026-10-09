@@ -13,7 +13,8 @@ const contractEventsKey = '@events';
 
 /// Gives the contract snapshot of the [routes] and the [effects] in the [version], as JSON values.
 ///
-/// The snapshot keeps only the endpoints that serve the [version], in the sequence of their names. For each endpoint,
+/// The snapshot keeps only the endpoints that serve the [version], in the sequence of their names. It does not keep a
+/// hidden route. For each endpoint,
 /// it keeps the method, the path, the description of the incoming request, and the responses by status. If you give
 /// the [effects], the snapshot also keeps the contract of each outbox route, by its name, in [contractEventsKey].
 ///
@@ -26,7 +27,7 @@ Map<String, Object?> contractSnapshotData(
 }) {
   final endpoints = [
     for (final route in routes)
-      if (route.endpoint.versions.contains(version)) route.endpoint,
+      if (!route.hidden && route.endpoint.versions.contains(version)) route.endpoint,
   ]..sort((a, b) => a.name.compareTo(b.name));
   final events = [
     for (final route in effects?.routes ?? const <EffectRoute<Object?>>[])
