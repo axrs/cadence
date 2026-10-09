@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: give each effect the time of the clock of the app
 - feature: add cadence_lints with no-throw rules
 - feature: add the optional OpenAPI viewer page and the production warning
 - feature: add opt-in OpenApiRoutes serving the document per version

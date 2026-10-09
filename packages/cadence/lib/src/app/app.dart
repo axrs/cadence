@@ -46,6 +46,7 @@ import '../reply/reply.dart';
 import '../reply/reply_encoder.dart';
 import '../route/route.dart';
 import '../route/route_table.dart';
+import '../support/clock.dart';
 import '../telemetry/logger.dart';
 import '../telemetry/metrics.dart';
 import '../telemetry/request_summary.dart';
@@ -101,6 +102,7 @@ final class App<R, D> {
     this.paging,
     this.rateLimits,
     this._rateStore,
+    this.clock,
   ) : _logger = observability.logger();
 
   /// Makes the app, and does all startup checks.
@@ -168,6 +170,9 @@ final class App<R, D> {
   /// - [observability]: the logs of the app. The default writes JSON logs to the standard output.
   /// - [interceptors]: the code that runs around the engine for each request with a route. The first interceptor is
   ///   the outer one.
+  /// - [clock]: gives the time of each effect that a handler records. The outbox and the job store use this time.
+  ///   The default is the clock of the system. A test gives an `MkClock`, so the time of an effect agrees with the
+  ///   clock of the relay and of the jobs.
   static Checked<App<R, D>> build<R, D>({
     required List<Route<Object?, D>> routes,
     required R root,
@@ -196,6 +201,7 @@ final class App<R, D> {
     String defaultLanguage = 'en',
     Observability observability = const Observability.stdout(),
     List<Interceptor<R>> interceptors = const [],
+    Clock clock = const Clock.system(),
   }) {
     final startup = StartupIssues();
     final table = startup.take(RouteTable.build(routes));
@@ -429,6 +435,7 @@ final class App<R, D> {
         paging,
         rateLimits,
         rateLimits.store ?? InMemoryRateLimitStore(),
+        clock,
       ),
     );
   }
@@ -619,6 +626,9 @@ final class App<R, D> {
 
   /// The store of the rate limits.
   final RateLimitStore _rateStore;
+
+  /// The clock that gives the time of each recorded effect. `App.build(clock:)` gives it.
+  final Clock clock;
 
   /// The rate-limit headers of each request, by the trace of the request.
   final Expando<_RateHeaders> _rates = Expando('rate limit headers');
@@ -1905,6 +1915,7 @@ final class App<R, D> {
       deadline: request.meta.deadline,
       headers: request.headers,
       version: exchange.version,
+      effects: Effects(clock: clock.now),
       trace: trace,
       logger: _requestLogger(request, endpoint: endpoint, version: exchange.version),
     );

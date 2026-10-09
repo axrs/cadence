@@ -85,6 +85,7 @@ void main() {
       jobs: JobRegistry([thumbnails]),
       jobStore: (deps) => deps,
       observability: Observability(logs: LogPolicy.json(write: (_) {})),
+      clock: clock,
     ).valueOrNull!;
   });
 
@@ -138,6 +139,8 @@ void main() {
     // Each job links to the server span of the request.
     expect(first.traceparent, handled.trace.span.traceparent);
     expect(outbox.records.first.envelope.traceparent, handled.trace.span.traceparent);
+    // The engine gives each effect the time of the clock of the app.
+    expect(outbox.records.first.envelope.recordedAt, DateTime.utc(2026, 12, 8, 10));
   });
 
   test('the relay gives each job that the engine did not give', () async {

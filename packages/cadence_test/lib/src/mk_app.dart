@@ -67,6 +67,8 @@ final class MkApp<D> {
   /// If [jobs] is not empty, the app gets a new `FakeJobStore`, a new `FakeOutboxStore` and a new `FakeUnitOfWork`,
   /// if you do not give them. The jobs use the [clock]. The default clock starts at 2026-01-01T00:00:00Z. Run the
   /// jobs with [MkApp.jobs].
+  ///
+  /// The app gives each recorded effect the time of the [clock]. The default outbox store also uses the [clock].
   factory MkApp({
     required List<Route<Object?, D>> routes,
     required D dependencies,
@@ -98,8 +100,8 @@ final class MkApp<D> {
     final store = idempotency ?? (usesKeys ? FakeIdempotencyStore() : null);
     final hasJobs = jobs.jobs.isNotEmpty;
     final usesOutbox = hasJobs || effects.routes.any((route) => route.delivery == EffectDelivery.outbox);
-    final outboxStore = outbox ?? (usesOutbox ? FakeOutboxStore() : null);
     final time = clock ?? MkClock(DateTime.utc(2026));
+    final outboxStore = outbox ?? (usesOutbox ? FakeOutboxStore(clock: time) : null);
     final limits = rateLimits ?? MkRateLimits();
     final jobStore0 = jobStore ?? FakeJobStore(now: time.now);
     final built = App.build<D, D>(
@@ -124,6 +126,7 @@ final class MkApp<D> {
       observability: observability ?? Observability(logs: LogPolicy(outputs: [logs.output])),
       interceptors: interceptors,
       rateLimits: limits.withClock(time),
+      clock: time,
     );
     return switch (built) {
       Pass(:final value) => MkApp._(
