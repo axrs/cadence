@@ -107,7 +107,11 @@ void main() {
       await File('${dir.path}/test/contracts/notes.md').writeAsString('no');
       await git(['init', '-q']);
       await git(['add', '.']);
-      await git(['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', 'commit', '-q', '-m', 'one']);
+      // Do not sign the commit. The global configuration of git can sign with a key that asks the user.
+      await git([
+        ...['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false'],
+        ...['commit', '-q', '-m', 'one'],
+      ]);
       await File('${dir.path}/test/contracts/v1.snapshot.json').writeAsString('{"a": 9}');
       expect((await gitSnapshots('HEAD', dir) as Pass<Map<String, String>>).value, {'1': '{"a": 1}', '2': '{"b": 2}'});
       expect(await gitSnapshots('nothing', dir), isA<Fail<Map<String, String>>>());
