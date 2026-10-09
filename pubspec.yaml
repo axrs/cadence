@@ -12,6 +12,7 @@ workspace:
   - packages/cadence_cbor
   - packages/cadence_cli
   - packages/cadence_contract
+  - packages/cadence_contract_gen
   - packages/cadence_otel
   - packages/cadence_shelf
   - packages/cadence_sql

@@ -1,0 +1,35 @@
+# cadence_contract_gen
+
+The code generator for cadence contracts. It reads the annotations of `cadence_contract` and writes the contract of
+each annotated class with `build_runner`.
+
+Status: **pre-release**. This version writes flat contracts, where each field has a `@Rule` and a type whose value is
+also its Data (`String`, `int`, `double`, `num`, `bool`). Rules from the Dart types, nested classes and unions come
+in the next pieces of a later change.
+
+```dart
+import 'package:cadence_contract/cadence_contract.dart';
+
+part 'outgoing_price.g.dart';
+
+@OutgoingContract(name: 'OutgoingPrice')
+final class OutgoingPrice {
+  const OutgoingPrice({required this.amount, required this.currency});
+
+  static const contract = _$OutgoingPriceContract;
+
+  @Rule(MoneyRules.amount)
+  final String amount;
+
+  @WireKey('currency_code')
+  @Rule(MoneyRules.currency)
+  final String currency;
+}
+```
+
+Add `cadence_contract_gen` and `build_runner` to `dev_dependencies`, and run `dart run build_runner build`. The
+generated code uses only the public runtime API (`Contract`, `ObjectRule`, `RequestContract`), so you can write the
+same contract by hand. The tests of this package compare each generated contract with a hand-written twin.
+
+The generator collects each problem of each class, for example a field with no `@Rule`, or a `@Rule` that gives a
+different type than the field. It writes no file for a library with a problem.

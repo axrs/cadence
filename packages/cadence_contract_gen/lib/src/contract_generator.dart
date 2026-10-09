@@ -1,0 +1,314 @@
+/// Writes the contracts of the annotated classes of a library.
+library;
+
+import 'package:analyzer/dart/constant/value.dart';
+import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/nullability_suffix.dart';
+import 'package:analyzer/dart/element/type.dart';
+import 'package:analyzer/dart/element/type_system.dart';
+import 'package:dart_style/dart_style.dart';
+
+/// The result of the generator for one library.
+final class GeneratedContracts {
+  const GeneratedContracts._(this.source, this.errors);
+
+  /// The formatted source of the part file, or `null` if there is no source.
+  ///
+  /// The source is `null` if the library has no annotated class, or if [errors] is not empty.
+  final String? source;
+
+  /// Each problem in the annotated classes. The generator writes no source if there is a problem.
+  final List<String> errors;
+}
+
+/// Writes the part file with the contracts of the annotated classes in [library].
+///
+/// The part file is the file [partOf] names, for example `outgoing_product.dart` for `outgoing_product.g.dart`. This function collects
+/// each problem in each class, and does not throw.
+GeneratedContracts generateContracts(LibraryElement library, {required String partOf}) {
+  final errors = <String>[];
+  final parts = <String>[];
+  for (final type in library.classes) {
+    final kind = _kindOf(type);
+    if (kind == null) continue;
+    final generated = _ClassWriter(type, kind, library.typeSystem, errors).write();
+    if (generated != null) parts.add(generated);
+  }
+  if (errors.isNotEmpty || parts.isEmpty) return GeneratedContracts._(null, errors);
+  final source = [
+    '// GENERATED CODE. Do not change this file. Run build_runner to write it again.',
+    '',
+    "part of '$partOf';",
+    '',
+    ...parts,
+  ].join('\n');
+  final formatter = DartFormatter(
+    languageVersion: library.languageVersion.effective,
+    pageWidth: 120,
+    trailingCommas: TrailingCommas.preserve,
+  );
+  return GeneratedContracts._(formatter.format(source), errors);
+}
+
+/// The kinds of contract that the generator writes.
+enum _Kind {
+  incomingRequest('IncomingRequest'),
+  incomingBody('IncomingBody'),
+  outgoing('OutgoingContract'),
+  row('RowContract')
+  ;
+
+  const _Kind(this.annotation);
+
+  final String annotation;
+}
+
+_Kind? _kindOf(ClassElement type) {
+  for (final annotation in type.metadata.annotations) {
+    final name = _cadenceName(annotation.computeConstantValue());
+    for (final kind in _Kind.values) {
+      if (kind.annotation == name) return kind;
+    }
+  }
+  return null;
+}
+
+/// Gives the name of the class of [value], if the class is in `cadence_contract`.
+String? _cadenceName(DartObject? value) {
+  final element = value?.type?.element;
+  final library = element?.library?.uri.toString();
+  if (library == null || !library.startsWith('package:cadence_contract/')) return null;
+  return element?.name;
+}
+
+/// The annotations of `cadence_contract` on one element, by name, with the value and the source of each.
+Map<String, (DartObject, String)> _annotationsOf(Element element) => {
+  for (final annotation in element.metadata.annotations)
+    if (annotation.computeConstantValue() case final value?)
+      ?_cadenceName(value): (value, _argument(annotation.toSource())),
+};
+
+/// Gives the source of the arguments of the annotation [source], for example `ProductRules.name` of
+/// `@Rule(ProductRules.name)`.
+String _argument(String source) {
+  final start = source.indexOf('(');
+  return start < 0 ? '' : source.substring(start + 1, source.lastIndexOf(')')).trim();
+}
+
+/// Adds `const` before a constructor call or a collection literal, so that the value in a function body is `const`.
+String _constant(String source) {
+  final constructor = RegExp(r'^([A-Za-z_$][\w$]*\.)?[A-Z][\w$]*(\.[A-Za-z_$][\w$]*)?(<.*>)?\(').hasMatch(source);
+  final literal = RegExp(r'^(<.*>)?[\[{]').hasMatch(source);
+  return constructor || literal ? 'const $source' : source;
+}
+
+/// The Dart types whose value is also its Data.
+const _dataTypes = {'String', 'int', 'double', 'num', 'bool'};
+
+/// Writes the contract of one class.
+final class _ClassWriter {
+  _ClassWriter(this.type, this.kind, this.types, this.errors);
+
+  final ClassElement type;
+  final _Kind kind;
+  final TypeSystem types;
+  final List<String> errors;
+
+  late final String className = type.name ?? '';
+  late final Map<String, (DartObject, String)> classAnnotations = _annotationsOf(type);
+
+  void _error(String message) => errors.add('$className: $message');
+
+  String? write() {
+    final fields = [
+      for (final field in type.fields)
+        if (!field.isStatic && field.isOriginDeclaration) field,
+    ];
+    final constructor = type.unnamedConstructor;
+    if (constructor == null) {
+      _error('the class has no unnamed constructor.');
+      return null;
+    }
+    final names = {for (final field in fields) field.name};
+    for (final parameter in constructor.formalParameters) {
+      if (!names.contains(parameter.name)) _error('the constructor parameter `${parameter.name}` is not a field.');
+    }
+    final reads = [for (final field in fields) ?_read(field)];
+    final arguments = [
+      for (final parameter in constructor.formalParameters)
+        parameter.isNamed ? '${parameter.name}: ${parameter.name}()' : '${parameter.name}()',
+    ];
+    if (kind == _Kind.incomingRequest) _checkBody(fields);
+    final errorCount = errors.length;
+    final contractName = _string(classAnnotations[kind.annotation]!.$1, 'name');
+    if (errors.length > errorCount || reads.length != fields.length) return null;
+    return kind == _Kind.incomingRequest
+        ? _request(contractName, reads, arguments, fields)
+        : _object(contractName, reads, arguments, fields);
+  }
+
+  String _string(DartObject value, String field) => value.getField(field)?.toStringValue() ?? '';
+
+  /// The local name of the reader. It is `$f` or `$r` if a field has the name `f` or `r`.
+  String _reader(List<FieldElement> fields, String name) =>
+      fields.any((field) => field.name == name) ? '\$$name' : name;
+
+  String _object(String contractName, List<String> reads, List<String> arguments, List<FieldElement> fields) {
+    final f = _reader(fields, 'f');
+    final strict = switch (kind) {
+      _Kind.incomingBody => classAnnotations[kind.annotation]!.$1.getField('strict')?.toBoolValue() ?? true,
+      _ => kind != _Kind.row,
+    };
+    final schema = strict ? 'ObjectRule(_\$${className}Read)' : 'ObjectRule(_\$${className}Read, strict: false)';
+    final data = [
+      for (final field in fields) "'${_key(field)}': value.${field.name},",
+    ];
+    return '''
+/// The contract `$contractName` of [$className].
+const _\$${className}Contract = Contract<$className>(name: '$contractName', schema: $schema, toData: _\$${className}ToData);
+
+Checked<$className> _\$${className}Read(ObjectReader $f) {
+${reads.map((read) => '  ${read.replaceAll(r'$reader', f)}').join('\n')}
+  ${_build(f, arguments)}
+}
+
+Object? _\$${className}ToData($className value) => {
+${data.join('\n')}
+};
+''';
+  }
+
+  String _request(String contractName, List<String> reads, List<String> arguments, List<FieldElement> fields) {
+    final r = _reader(fields, 'r');
+    final body = _bodyRule;
+    final bodyArgument = body == 'none' ? '' : ', body: BodyRule.$body';
+    return '''
+/// The request contract `$contractName` of [$className].
+const _\$${className}Contract = RequestContract<$className>(name: '$contractName', read: _\$${className}Read$bodyArgument);
+
+Checked<$className> _\$${className}Read(RequestReader $r) {
+${reads.map((read) => '  ${read.replaceAll(r'$reader', r)}').join('\n')}
+  ${_build(r, arguments)}
+}
+''';
+  }
+
+  /// The name of the `BodyRule` of the request, for example `required`.
+  String get _bodyRule =>
+      classAnnotations[kind.annotation]!.$1.getField('body')?.getField('_name')?.toStringValue() ?? 'none';
+
+  /// Adds an error if the `BodyRule` of the request and its `@Body()` field do not agree.
+  void _checkBody(List<FieldElement> fields) {
+    final body = _bodyRule;
+    final hasBody = fields.any((field) => _annotationsOf(field).containsKey('Body'));
+    if (body == 'none' && hasBody) _error('a `@Body()` field needs `body: BodyRule.optional` or `BodyRule.required`.');
+    if (body != 'none' && !hasBody) _error('`body: BodyRule.$body` needs a field with `@Body()`.');
+  }
+
+  /// Gives the call to `build`, with the rules across fields of the `@Check` annotations.
+  String _build(String reader, List<String> arguments) {
+    final construct = '$reader.build(() => $className(${arguments.join(', ')}))';
+    final checks = [
+      for (final annotation in type.metadata.annotations)
+        if (_cadenceName(annotation.computeConstantValue()) == 'Check') _argument(annotation.toSource()),
+    ];
+    if (checks.isEmpty) return 'return $construct;';
+    final calls = checks.map((check) => '$check(value)').join(', ');
+    return 'return $construct.andThen((value) => Checked.every([$calls]).map((_) => value));';
+  }
+
+  String _key(FieldElement field) {
+    final wireKey = _annotationsOf(field)['WireKey'];
+    return wireKey == null ? field.name ?? '' : _string(wireKey.$1, 'key');
+  }
+
+  /// Gives the line that reads the [field], or `null` if the field has a problem. The text `$reader` is the reader.
+  String? _read(FieldElement field) {
+    final name = field.name ?? '';
+    if (field.metadata.annotations.any((annotation) => annotation.computeConstantValue() == null)) {
+      _error('an annotation of the field `$name` is not a valid constant.');
+      return null;
+    }
+    final annotations = _annotationsOf(field);
+    final ruleAnnotation = annotations['Rule'];
+    if (ruleAnnotation == null) {
+      _error('the field `$name` has no `@Rule`. The generator does not find a rule from the Dart type yet.');
+      return null;
+    }
+    final nullable = field.type.nullabilitySuffix == NullabilitySuffix.question;
+    final valueType = types.promoteToNonNull(field.type);
+    if (!_ruleFits(ruleAnnotation.$1, valueType, name)) return null;
+    if (kind != _Kind.incomingRequest && !_dataTypes.contains(valueType.getDisplayString())) {
+      _error('the field `$name` has the type `$valueType`. The generator does not make its Data yet.');
+      return null;
+    }
+    var rule = ruleAnnotation.$2;
+    if (annotations.containsKey('Sensitive')) rule = 'SensitiveField($rule)';
+    rule = _constant(rule);
+    final fallback = annotations['Default'];
+    final present = annotations.containsKey('Present');
+    final incoming = kind == _Kind.incomingBody || kind == _Kind.incomingRequest;
+    if (present && (!incoming || !nullable)) {
+      _error('`@Present()` on `$name` needs an incoming field of a nullable type.');
+    }
+    if (fallback != null && kind == _Kind.outgoing) _error('`@Default` on `$name`: an outgoing contract has each key.');
+    if (kind == _Kind.incomingRequest) return _requestRead(field, annotations, rule, nullable);
+    final key = _key(field);
+    final method = switch ((fallback, nullable)) {
+      (final fallback?, _) => "withDefault('$key', $rule, ${_constant(fallback.$2)})",
+      (null, false) => "required('$key', $rule)",
+      (null, true) when present || !incoming => "nullable('$key', $rule)",
+      (null, true) => "optional('$key', $rule)",
+    };
+    return 'final $name = \$reader.$method;';
+  }
+
+  /// Gives the line that reads a field of an incoming request from its part of the request.
+  String? _requestRead(FieldElement field, Map<String, (DartObject, String)> annotations, String rule, bool nullable) {
+    final name = field.name ?? '';
+    final sources = [
+      for (final source in const ['Path', 'Query', 'Header', 'CookieParam', 'Body'])
+        if (annotations[source] case final annotation?) (source, annotation),
+    ];
+    if (sources.length != 1) {
+      _error('the field `$name` needs one of `@Path`, `@Query`, `@Header`, `@CookieParam` or `@Body`.');
+      return null;
+    }
+    final (source, (value, _)) = sources.single;
+    final parameter = source == 'Body' ? '' : "'${_string(value, 'name')}', ";
+    final fallback = annotations['Default'];
+    final defaultValue = fallback == null ? '' : ', ${_constant(fallback.$2)}';
+    final method = switch ((source, fallback != null, nullable)) {
+      ('Path', false, false) => 'path',
+      ('Query', true, _) => 'queryOr',
+      ('Query', false, true) => 'query',
+      ('Header', false, true) => 'header',
+      ('CookieParam', false, true) => 'cookie',
+      ('Body', true, _) => 'bodyOr',
+      ('Body', false, false) => 'body',
+      _ => null,
+    };
+    if (method == null) {
+      _error('the field `$name` of `@$source` has a type or a `@Default` that the request reader does not accept.');
+      return null;
+    }
+    return 'final $name = \$reader.$method($parameter$rule$defaultValue);';
+  }
+
+  /// Gives `true` if the rule of [rule] gives a value of the type [valueType].
+  bool _ruleFits(DartObject rule, DartType valueType, String name) {
+    final ruleType = rule.getField('rule')?.type;
+    final schema = ruleType is InterfaceType
+        ? <InterfaceType>[
+            ruleType,
+            ...ruleType.allSupertypes,
+          ].where((type) => type.element.name == 'Schema').firstOrNull
+        : null;
+    final output = schema?.typeArguments.single;
+    if (output == null || !types.isAssignableTo(output, valueType)) {
+      _error('the `@Rule` of `$name` gives `$output`, but the field has the type `$valueType`.');
+      return false;
+    }
+    return true;
+  }
+}

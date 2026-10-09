@@ -1,0 +1,47 @@
+// Annotated classes with problems. The generator must report each problem. This file is not a fixture of
+// build_runner, so no part file is written for it.
+import 'package:cadence_contract/cadence_contract.dart';
+
+/// Each field has a problem.
+@OutgoingContract(name: 'OutgoingBroken')
+final class OutgoingBroken {
+  /// Makes the value.
+  const OutgoingBroken({required this.noRule, required this.wrongRule, required this.when, required this.present});
+
+  /// A field with no rule.
+  final String noRule;
+
+  /// A field whose rule gives a text.
+  @Rule(TextRule())
+  final int wrongRule;
+
+  /// A type with no Data form yet.
+  @Rule(Timestamp())
+  final DateTime when;
+
+  /// `@Present()` on an outgoing field.
+  @Present()
+  @Rule(TextRule())
+  final String? present;
+}
+
+/// A request with problems.
+@IncomingRequest(name: 'IncomingBroken')
+final class IncomingBroken {
+  /// Makes the request.
+  const IncomingBroken({required this.noSource, required this.page, required this.body});
+
+  /// A field with no part of the request.
+  @Rule(TextRule())
+  final String noSource;
+
+  /// A query field that is not nullable and has no default.
+  @Query('page')
+  @Rule(Integer())
+  final int page;
+
+  /// A body, but the contract has `BodyRule.none`.
+  @Body()
+  @Rule(TextRule())
+  final String body;
+}

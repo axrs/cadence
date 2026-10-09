@@ -1,0 +1,15 @@
+# The builder of the contracts, and the files of this package that it writes.
+builders:
+  contract:
+    import: package:cadence_contract_gen/builder.dart
+    builder_factories: [contractBuilder]
+    build_extensions: {.dart: [.g.dart]}
+    auto_apply: dependents
+    build_to: source
+
+targets:
+  $default:
+    builders:
+      cadence_contract_gen:contract:
+        generate_for:
+          - test/fixtures/**
