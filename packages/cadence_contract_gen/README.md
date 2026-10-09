@@ -3,9 +3,18 @@
 The code generator for cadence contracts. It reads the annotations of `cadence_contract` and writes the contract of
 each annotated class with `build_runner`.
 
-Status: **pre-release**. This version writes flat contracts, where each field has a `@Rule` and a type whose value is
-also its Data (`String`, `int`, `double`, `num`, `bool`). Rules from the Dart types, nested classes and unions come
-in the next pieces of a later change.
+Status: **pre-release**. This version writes flat contracts. A field gets its rule from its Dart type, or from its
+`@Rule`:
+
+| Dart type | Rule | Data |
+|---|---|---|
+| `String`, `int`, `double`, `num`, `bool` | `TextRule`, `Integer`, `Number`, `Number`, `Flag` | the value |
+| `DateTime`, `Uint8List` | `Timestamp`, `Bytes` | `DataTimestamp`, `DataBytes` |
+| an `enum` | `Choice`, with the `@WireName` of each value | the wire name |
+| `List<T>`, `Set<T>` | `Many` (`unique: true` for a set, `csv: true` for `@Query(csv: true)`) | a list |
+| `Map<String, V>` | `MapOf` | a map |
+
+Nested contract classes and unions come in a later change.
 
 ```dart
 import 'package:cadence_contract/cadence_contract.dart';

@@ -1,30 +1,19 @@
 import 'dart:io';
 
-import 'package:analyzer/dart/analysis/analysis_context_collection.dart';
-import 'package:analyzer/dart/analysis/results.dart';
-import 'package:analyzer/dart/element/element.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_contract_gen/builder.dart';
-import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import 'fixtures/flat_contracts.dart';
 import 'support/flat_twins.dart' as twin;
-
-final _collection = AnalysisContextCollection(includedPaths: [p.absolute('test')]);
-
-Future<LibraryElement> _library(String path) async {
-  final file = p.normalize(p.absolute(path));
-  final result = await _collection.contextFor(file).currentSession.getResolvedLibrary(file);
-  return (result as ResolvedLibraryResult).element;
-}
+import 'support/resolve.dart';
 
 Map<String, Object?> _snapshot(Contract<Object?> contract) => contract.describe().toData();
 
 void main() {
   test('the part file is the same as the output of the generator', () async {
     final generated = generateContracts(
-      await _library('test/fixtures/flat_contracts.dart'),
+      await resolveLibrary('test/fixtures/flat_contracts.dart'),
       partOf: 'flat_contracts.dart',
     );
     expect(generated.errors, isEmpty);
@@ -101,14 +90,14 @@ void main() {
 
   test('the generator reports each problem of each class, and writes no source', () async {
     final generated = generateContracts(
-      await _library('test/invalid/invalid_contracts.dart'),
+      await resolveLibrary('test/invalid/invalid_contracts.dart'),
       partOf: 'invalid_contracts.dart',
     );
     expect(generated.source, isNull);
     expect(generated.errors, [
-      'OutgoingBroken: the field `noRule` has no `@Rule`. The generator does not find a rule from the Dart type yet.',
+      'OutgoingBroken: the generator finds no rule for the type `Object` of `noRule`. Add a `@Rule`.',
       'OutgoingBroken: the `@Rule` of `wrongRule` gives `String`, but the field has the type `int`.',
-      'OutgoingBroken: the field `when` has the type `DateTime`. The generator does not make its Data yet.',
+      'OutgoingBroken: the field `when` has the type `Duration`. The generator cannot make its Data.',
       'OutgoingBroken: `@Present()` on `present` needs an incoming field of a nullable type.',
       'IncomingBroken: the field `noSource` needs one of `@Path`, `@Query`, `@Header`, `@CookieParam` or `@Body`.',
       'IncomingBroken: the field `page` of `@Query` has a type or a `@Default` that the request reader does not accept.',

@@ -8,6 +8,8 @@ import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/dart/element/type_system.dart';
 import 'package:dart_style/dart_style.dart';
 
+import 'type_rules.dart';
+
 /// The result of the generator for one library.
 final class GeneratedContracts {
   const GeneratedContracts._(this.source, this.errors);
@@ -23,17 +25,19 @@ final class GeneratedContracts {
 
 /// Writes the part file with the contracts of the annotated classes in [library].
 ///
-/// The part file is the file [partOf] names, for example `outgoing_product.dart` for `outgoing_product.g.dart`. This function collects
-/// each problem in each class, and does not throw.
+/// The part file is a part of the file [partOf], for example `outgoing_product.dart`. This function collects each
+/// problem in each class, and does not throw.
 GeneratedContracts generateContracts(LibraryElement library, {required String partOf}) {
   final errors = <String>[];
   final parts = <String>[];
+  final rules = TypeRules((value) => _annotationsOf(value)['WireName']?.$1.getField('name')?.toStringValue());
   for (final type in library.classes) {
     final kind = _kindOf(type);
     if (kind == null) continue;
-    final generated = _ClassWriter(type, kind, library.typeSystem, errors).write();
+    final generated = _ClassWriter(type, kind, library.typeSystem, rules, errors).write();
     if (generated != null) parts.add(generated);
   }
+  parts.addAll(rules.wireFunctions.values);
   if (errors.isNotEmpty || parts.isEmpty) return GeneratedContracts._(null, errors);
   final source = [
     '// GENERATED CODE. Do not change this file. Run build_runner to write it again.',
@@ -102,17 +106,18 @@ String _constant(String source) {
   return constructor || literal ? 'const $source' : source;
 }
 
-/// The Dart types whose value is also its Data.
-const _dataTypes = {'String', 'int', 'double', 'num', 'bool'};
-
 /// Writes the contract of one class.
 final class _ClassWriter {
-  _ClassWriter(this.type, this.kind, this.types, this.errors);
+  _ClassWriter(this.type, this.kind, this.types, this.rules, this.errors);
 
   final ClassElement type;
   final _Kind kind;
   final TypeSystem types;
+  final TypeRules rules;
   final List<String> errors;
+
+  /// The names of the fields of type `Set` whose rule the generator found. The rule gives a list.
+  final Set<String> _sets = {};
 
   late final String className = type.name ?? '';
   late final Map<String, (DartObject, String)> classAnnotations = _annotationsOf(type);
@@ -136,7 +141,7 @@ final class _ClassWriter {
     final reads = [for (final field in fields) ?_read(field)];
     final arguments = [
       for (final parameter in constructor.formalParameters)
-        parameter.isNamed ? '${parameter.name}: ${parameter.name}()' : '${parameter.name}()',
+        '${parameter.isNamed ? '${parameter.name}: ' : ''}${parameter.name}()${_toSet(parameter.name)}',
     ];
     if (kind == _Kind.incomingRequest) _checkBody(fields);
     final errorCount = errors.length;
@@ -161,7 +166,7 @@ final class _ClassWriter {
     };
     final schema = strict ? 'ObjectRule(_\$${className}Read)' : 'ObjectRule(_\$${className}Read, strict: false)';
     final data = [
-      for (final field in fields) "'${_key(field)}': value.${field.name},",
+      for (final field in fields) "'${_key(field)}': ${_data(field)},",
     ];
     return '''
 /// The contract `$contractName` of [$className].
@@ -217,6 +222,23 @@ ${reads.map((read) => '  ${read.replaceAll(r'$reader', r)}').join('\n')}
     return 'return $construct.andThen((value) => Checked.every([$calls]).map((_) => value));';
   }
 
+  /// Gives the text that makes a set of the list that the reader gives, if the field is in [_sets].
+  String _toSet(String? name) {
+    if (!_sets.contains(name)) return '';
+    final field = type.fields.firstWhere((field) => field.name == name);
+    return field.type.nullabilitySuffix == NullabilitySuffix.question ? '?.toSet()' : '.toSet()';
+  }
+
+  /// Gives the expression that makes the Data of the [field] of `value`.
+  String _data(FieldElement field) {
+    final valueType = types.promoteToNonNull(field.type);
+    final data = rules.dataOf(valueType, 'value.${field.name}');
+    final access = 'value.${field.name}';
+    if (field.type.nullabilitySuffix != NullabilitySuffix.question || data == access) return data!;
+    if (data!.startsWith('$access.')) return '$access?.${data.substring(access.length + 1)}';
+    return 'value.${field.name} == null ? null : ${rules.dataOf(valueType, 'value.${field.name}!')}';
+  }
+
   String _key(FieldElement field) {
     final wireKey = _annotationsOf(field)['WireKey'];
     return wireKey == null ? field.name ?? '' : _string(wireKey.$1, 'key');
@@ -231,18 +253,27 @@ ${reads.map((read) => '  ${read.replaceAll(r'$reader', r)}').join('\n')}
     }
     final annotations = _annotationsOf(field);
     final ruleAnnotation = annotations['Rule'];
-    if (ruleAnnotation == null) {
-      _error('the field `$name` has no `@Rule`. The generator does not find a rule from the Dart type yet.');
-      return null;
-    }
     final nullable = field.type.nullabilitySuffix == NullabilitySuffix.question;
     final valueType = types.promoteToNonNull(field.type);
-    if (!_ruleFits(ruleAnnotation.$1, valueType, name)) return null;
-    if (kind != _Kind.incomingRequest && !_dataTypes.contains(valueType.getDisplayString())) {
-      _error('the field `$name` has the type `$valueType`. The generator does not make its Data yet.');
+    final String rule0;
+    if (ruleAnnotation != null) {
+      if (!_ruleFits(ruleAnnotation.$1, valueType, name)) return null;
+      rule0 = ruleAnnotation.$2;
+    } else {
+      final csv = annotations['Query']?.$1.getField('csv')?.toBoolValue() ?? false;
+      final inferred = rules.ruleOf(valueType, csv: csv);
+      if (inferred == null) {
+        _error('the generator finds no rule for the type `$valueType` of `$name`. Add a `@Rule`.');
+        return null;
+      }
+      if (TypeRules.isSet(valueType)) _sets.add(name);
+      rule0 = inferred;
+    }
+    if (kind != _Kind.incomingRequest && rules.dataOf(valueType, 'value') == null) {
+      _error('the field `$name` has the type `$valueType`. The generator cannot make its Data.');
       return null;
     }
-    var rule = ruleAnnotation.$2;
+    var rule = rule0;
     if (annotations.containsKey('Sensitive')) rule = 'SensitiveField($rule)';
     rule = _constant(rule);
     final fallback = annotations['Default'];
@@ -255,13 +286,17 @@ ${reads.map((read) => '  ${read.replaceAll(r'$reader', r)}').join('\n')}
     if (kind == _Kind.incomingRequest) return _requestRead(field, annotations, rule, nullable);
     final key = _key(field);
     final method = switch ((fallback, nullable)) {
-      (final fallback?, _) => "withDefault('$key', $rule, ${_constant(fallback.$2)})",
+      (final fallback?, _) => "withDefault('$key', $rule, ${_fallback(name, fallback.$2)})",
       (null, false) => "required('$key', $rule)",
       (null, true) when present || !incoming => "nullable('$key', $rule)",
       (null, true) => "optional('$key', $rule)",
     };
     return 'final $name = \$reader.$method;';
   }
+
+  /// Gives the source of the `@Default` value of the field [name]. For a set, the value is a list.
+  String _fallback(String name, String source) =>
+      _sets.contains(name) ? '${_constant(source)}.toList()' : _constant(source);
 
   /// Gives the line that reads a field of an incoming request from its part of the request.
   String? _requestRead(FieldElement field, Map<String, (DartObject, String)> annotations, String rule, bool nullable) {
@@ -277,7 +312,7 @@ ${reads.map((read) => '  ${read.replaceAll(r'$reader', r)}').join('\n')}
     final (source, (value, _)) = sources.single;
     final parameter = source == 'Body' ? '' : "'${_string(value, 'name')}', ";
     final fallback = annotations['Default'];
-    final defaultValue = fallback == null ? '' : ', ${_constant(fallback.$2)}';
+    final defaultValue = fallback == null ? '' : ', ${_fallback(name, fallback.$2)}';
     final method = switch ((source, fallback != null, nullable)) {
       ('Path', false, false) => 'path',
       ('Query', true, _) => 'queryOr',

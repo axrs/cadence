@@ -8,16 +8,16 @@ final class OutgoingBroken {
   /// Makes the value.
   const OutgoingBroken({required this.noRule, required this.wrongRule, required this.when, required this.present});
 
-  /// A field with no rule.
-  final String noRule;
+  /// A field whose type has no rule.
+  final Object noRule;
 
   /// A field whose rule gives a text.
   @Rule(TextRule())
   final int wrongRule;
 
-  /// A type with no Data form yet.
-  @Rule(Timestamp())
-  final DateTime when;
+  /// A type with a rule, but with no Data.
+  @Rule(_DurationRule())
+  final Duration when;
 
   /// `@Present()` on an outgoing field.
   @Present()
@@ -44,4 +44,15 @@ final class IncomingBroken {
   @Body()
   @Rule(TextRule())
   final String body;
+}
+
+/// A rule for a `Duration`. The generator cannot make the Data of a `Duration`.
+final class _DurationRule extends Schema<Duration> {
+  const _DurationRule();
+
+  @override
+  Checked<Duration> check(Object? data, ParseContext context) => const Pass(Duration.zero);
+
+  @override
+  SchemaDescription describe() => const TextRule().describe();
 }

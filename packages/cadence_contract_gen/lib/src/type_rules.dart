@@ -1,0 +1,111 @@
+/// The rules and the Data that the generator finds from the Dart type of a field.
+library;
+
+import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/nullability_suffix.dart';
+import 'package:analyzer/dart/element/type.dart';
+
+/// Finds the rule of a Dart type, and the expression that makes the Data of a value of the type.
+///
+/// | Dart type | Rule |
+/// |---|---|
+/// | `String`, `int`, `double`, `num`, `bool` | `TextRule`, `Integer`, `Number`, `Number`, `Flag` |
+/// | `DateTime`, `Uint8List` | `Timestamp`, `Bytes` |
+/// | an `enum` | `Choice`, with the `@WireName` of each value |
+/// | `List<T>`, `Set<T>` | `Many`. A `Set` has `unique: true` |
+/// | `Map<String, V>` | `MapOf` |
+final class TypeRules {
+  /// Makes the rules. The [wireNameOf] function gives the `@WireName` of an enum value, or `null`.
+  TypeRules(this.wireNameOf);
+
+  /// Gives the text of the `@WireName` of an enum value, or `null`.
+  final String? Function(FieldElement value) wireNameOf;
+
+  /// The source of each function of wire names, by the name of the function.
+  final Map<String, String> wireFunctions = {};
+
+  /// Gives the source of the rule of [type], or `null` if the type has no rule.
+  ///
+  /// If [csv] is `true`, a list rule reads the items of one text with a comma between them.
+  String? ruleOf(DartType type, {bool csv = false}) {
+    if (type is! InterfaceType || type.nullabilitySuffix == NullabilitySuffix.question) return null;
+    final element = type.element;
+    if (element is EnumElement) {
+      final wire = _wireFunction(element);
+      return wire == null ? 'Choice(${element.name}.values)' : 'Choice(${element.name}.values, wire: $wire)';
+    }
+    final core = element.library.isDartCore;
+    final collection = switch (element.name) {
+      'List' || 'Set' when core => element.name,
+      _ => null,
+    };
+    if (collection != null) {
+      final item = ruleOf(type.typeArguments.single);
+      if (item == null) return null;
+      return 'Many($item${collection == 'Set' ? ', unique: true' : ''}${csv ? ', csv: true' : ''})';
+    }
+    if (core && element.name == 'Map' && type.typeArguments.first.isDartCoreString) {
+      final value = ruleOf(type.typeArguments.last);
+      return value == null ? null : 'MapOf($value)';
+    }
+    return switch ((element.name, core)) {
+      ('String', true) => 'TextRule()',
+      ('int', true) => 'Integer()',
+      ('double' || 'num', true) => 'Number()',
+      ('bool', true) => 'Flag()',
+      ('DateTime', true) => 'Timestamp()',
+      ('Uint8List', false) when element.library.uri.toString() == 'dart:typed_data' => 'Bytes()',
+      _ => null,
+    };
+  }
+
+  /// Gives `true` if [type] is a `Set`. The rule of a set gives a list, so the reader makes the set.
+  static bool isSet(DartType type) => type is InterfaceType && type.isDartCoreSet;
+
+  /// Gives the expression that makes the Data of the [value] of the type [type], or `null` if there is none.
+  ///
+  /// The [depth] makes the names of the parameters in nested functions different.
+  String? dataOf(DartType type, String value, [int depth = 0]) {
+    if (type is! InterfaceType || type.nullabilitySuffix == NullabilitySuffix.question) return null;
+    final element = type.element;
+    if (element is EnumElement) {
+      final wire = _wireFunction(element);
+      return wire == null ? '$value.name' : '$wire($value)';
+    }
+    final item = depth == 0 ? 'item' : 'item$depth';
+    if (type.isDartCoreList || type.isDartCoreSet) {
+      final data = dataOf(type.typeArguments.single, item, depth + 1);
+      if (data == null) return null;
+      if (data == item) return type.isDartCoreSet ? '$value.toList()' : value;
+      return '$value.map(($item) => $data).toList()';
+    }
+    if (type.isDartCoreMap && type.typeArguments.first.isDartCoreString) {
+      final data = dataOf(type.typeArguments.last, item, depth + 1);
+      if (data == null) return null;
+      return data == item ? value : '$value.map((key, $item) => MapEntry(key, $data))';
+    }
+    if (type.isDartCoreString || type.isDartCoreInt || type.isDartCoreDouble || type.isDartCoreNum) return value;
+    if (type.isDartCoreBool) return value;
+    if (element.library.isDartCore && element.name == 'DateTime') return 'DataTimestamp($value)';
+    if (element.name == 'Uint8List' && element.library.uri.toString() == 'dart:typed_data') return 'DataBytes($value)';
+    return null;
+  }
+
+  /// Gives the name of the function of the wire names of [element], or `null` if no value has a `@WireName`.
+  String? _wireFunction(EnumElement element) {
+    final values = [
+      for (final value in element.constants) (value.name ?? '', wireNameOf(value)),
+    ];
+    if (values.every((value) => value.$2 == null)) return null;
+    final enumName = element.name ?? '';
+    final name = '_\$${enumName}WireName';
+    wireFunctions[name] ??= [
+      '/// Gives the wire name of a value of [$enumName].',
+      'String $name($enumName value) => switch (value) {',
+      for (final (value, wire) in values) "  $enumName.$value => '${wire ?? value}',",
+      '};',
+      '',
+    ].join('\n');
+    return name;
+  }
+}
