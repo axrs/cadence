@@ -13,8 +13,7 @@ enum Environment {
 
   /// The environment that the runtime tells. Core cadence does not know the runtime, so it counts as [production]
   /// until an adapter tells [local].
-  fromRuntime
-  ;
+  fromRuntime;
 
   /// Returns this environment, or the environment of the [runtime] for [fromRuntime].
   ///

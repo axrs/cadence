@@ -21,8 +21,7 @@ enum RateLimitKey {
   tenant(afterAuthentication: true),
 
   /// A value that a named hook of the app reads from the `RequestContext`.
-  context(afterAuthentication: true)
-  ;
+  context(afterAuthentication: true);
 
   const RateLimitKey({required this.afterAuthentication});
 

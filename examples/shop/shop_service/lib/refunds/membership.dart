@@ -34,8 +34,7 @@ enum ShopPermission {
   refundsOutsideWindow('refunds.outside_window'),
 
   /// Refund an amount with no limit.
-  refundsUnlimited('refunds.unlimited')
-  ;
+  refundsUnlimited('refunds.unlimited');
 
   const ShopPermission(this.code);
 

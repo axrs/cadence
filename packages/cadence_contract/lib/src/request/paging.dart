@@ -40,8 +40,7 @@ enum FilterOp {
   prefix('prefix'),
 
   /// The field has a value (`true`) or has no value (`false`).
-  exists('exists')
-  ;
+  exists('exists');
 
   const FilterOp(this.wire);
 

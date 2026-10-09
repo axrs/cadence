@@ -151,8 +151,7 @@ enum Node {
   settle(Phase.settle, 'settle'),
 
   /// Something threw, and the safety net made a 500. Not in the diagram.
-  safetyNet(Phase.process, 'safety_net')
-  ;
+  safetyNet(Phase.process, 'safety_net');
 
   const Node(this.phase, this.wireName);
 

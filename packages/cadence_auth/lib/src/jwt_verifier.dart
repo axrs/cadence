@@ -42,8 +42,7 @@ enum JwtFailure {
   tokenType('token_type'),
 
   /// The token is older than the maximum age of the rules.
-  tooOld('too_old')
-  ;
+  tooOld('too_old');
 
   const JwtFailure(this.reason);
 

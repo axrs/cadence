@@ -21,8 +21,7 @@ enum OrderStatus {
   cancelled,
 
   /// All of the order is refunded.
-  refunded
-  ;
+  refunded;
 
   /// Whether a refund of the order is possible in this state.
   bool get isRefundable => this == paid || this == shipped || this == delivered;

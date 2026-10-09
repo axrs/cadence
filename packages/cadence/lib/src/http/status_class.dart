@@ -21,8 +21,7 @@ enum StatusClass {
   serverError,
 
   /// A status that is less than 100 or more than 599.
-  unknown
-  ;
+  unknown;
 
   /// Returns the class of [status].
   static StatusClass of(int status) => switch (status) {

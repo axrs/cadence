@@ -68,8 +68,7 @@ enum _Kind {
   outgoing('OutgoingContract'),
   row('RowContract'),
   union('UnionContract'),
-  variant('Variant')
-  ;
+  variant('Variant');
 
   const _Kind(this.annotation);
 

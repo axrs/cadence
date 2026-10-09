@@ -16,8 +16,7 @@ enum ProductSort {
   priceUp,
 
   /// By price, high to low. The query string value is `-price`.
-  priceDown
-  ;
+  priceDown;
 
   /// The value of this sort in the query string.
   String get wire => switch (this) {

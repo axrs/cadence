@@ -23,8 +23,7 @@ enum JwsAlgorithm {
   es256('ES256'),
 
   /// EdDSA with the Ed25519 curve.
-  edDsa('EdDSA')
-  ;
+  edDsa('EdDSA');
 
   const JwsAlgorithm(this.id);
 

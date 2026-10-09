@@ -34,8 +34,7 @@ enum IssueSource {
   upstream,
 
   /// The app itself.
-  internal
-  ;
+  internal;
 
   /// Whether this source is a part of the request.
   ///

@@ -24,8 +24,7 @@ enum DataType {
   bytes('bytes'),
 
   /// The value `null`.
-  nullValue('null')
-  ;
+  nullValue('null');
 
   const DataType(this.wireName);
 
