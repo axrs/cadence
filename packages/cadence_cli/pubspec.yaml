@@ -5,7 +5,7 @@ version: 0.1.0
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 
@@ -13,10 +13,13 @@ executables:
   cadence: cadence
 
 dependencies:
+  analyzer: ^13.0.0
   cadence: ^0.4.0
   cadence_auth: ^0.1.0
   cadence_contract: ^0.4.0
+  cadence_lints: ^0.1.0-dev
   cadence_webhooks: ^0.1.0
+  path: ^1.9.0
   vm_service: ^15.0.0
   yaml: ^3.1.3
 

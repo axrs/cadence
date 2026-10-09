@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: run lints in cadence check
 - feature: share the OpenAPI builder between the CLI and the runtime
 - feature: add AsyncAPI export
 - feature: give 422 to validation issues

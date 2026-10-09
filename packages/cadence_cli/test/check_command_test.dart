@@ -10,17 +10,30 @@ void main() {
   late Directory dir;
   late StringBuffer out;
   late StringBuffer err;
+  late Checked<List<LintFinding>> lintResult;
+  late List<List<String>> lintRuns;
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('cadence_cli_');
     await File('${dir.path}/cadence.yaml').writeAsString(shop);
     out = StringBuffer();
     err = StringBuffer();
+    lintResult = const Pass([]);
+    lintRuns = [];
   });
   tearDown(() => dir.delete(recursive: true));
 
-  Future<int> cli(List<String> arguments, Map<String, Object?> result) =>
-      runCli(arguments, directory: dir, out: out, err: err, runner: FakeAppRunner(Pass(result)));
+  Future<int> cli(List<String> arguments, Map<String, Object?> result) => runCli(
+    arguments,
+    directory: dir,
+    out: out,
+    err: err,
+    runner: FakeAppRunner(Pass(result)),
+    lints: (folders) async {
+      lintRuns.add(folders);
+      return lintResult;
+    },
+  );
 
   group('runCli', () {
     test('with no command, writes the usage, and gives 0', () async {
@@ -82,10 +95,38 @@ void main() {
         'App.build: the app builds.',
         'App.build gave 1 warning(s):',
         '  - cadence.required at /settings/work: work: no unit of work is set',
+        'cadence_lints: no findings.',
         'Contract snapshot v1: current (test/contracts/v1.snapshot.json).',
         'cadence check: no issues.',
         '',
       ]);
+    });
+
+    test('runs the lints on the lib folder of the service', () async {
+      await cli(const ['check'], const {'issues': [], 'snapshots': []});
+      expect(lintRuns.single.single, endsWith('${Platform.pathSeparator}lib'));
+    });
+
+    test('lists each finding of the lints, and gives 1', () async {
+      lintResult = Pass([
+        LintFinding(path: '${dir.path}/lib/a.dart', line: 3, column: 5, rule: 'avoid_throw_in_handler', message: 'm'),
+      ]);
+      final code = await cli(const ['check'], const {'issues': [], 'snapshots': []});
+      expect(code, exitProblem);
+      expect(out.toString().split('\n'), [
+        'App.build: the app builds.',
+        'cadence_lints found 1 problem(s):',
+        '  - ${dir.path}/lib/a.dart:3:5 avoid_throw_in_handler: m',
+        'cadence check: 0 build issue(s), 1 lint problem(s), 0 snapshot(s) not current.',
+        '',
+      ]);
+    });
+
+    test('if the lints cannot run, gives 1', () async {
+      lintResult = Fail(Issues.single(const Unexpected('analyzer')));
+      final code = await cli(const ['check'], const {'issues': [], 'snapshots': []});
+      expect(code, exitProblem);
+      expect(out.toString(), contains('cadence_lints could not run: cadence.unexpected.'));
     });
 
     test('lists every issue of the build, and gives 1', () async {
@@ -108,7 +149,8 @@ void main() {
         '  - cadence.authentication_required at /routes/CreateProduct: CreateProduct: a',
         '  - cadence.invalid_format at /settings/paging: paging: b',
         'The app does not build, so the check did not compare the contract snapshots.',
-        'cadence check: 2 build issue(s), 0 snapshot(s) not current.',
+        'cadence_lints: no findings.',
+        'cadence check: 2 build issue(s), 0 lint problem(s), 0 snapshot(s) not current.',
         '',
       ]);
     });
@@ -134,7 +176,10 @@ void main() {
       expect(out.toString(), contains('v1.snapshot.json is not current. Breaking changes: 1.'));
       expect(out.toString(), contains('  - breaking: removed /GetProduct/x\n  - added /GetProduct/y\n'));
       expect(out.toString(), contains('there is no test/contracts/v2.snapshot.json'));
-      expect(out.toString(), contains('cadence check: 0 build issue(s), 2 snapshot(s) not current.'));
+      expect(
+        out.toString(),
+        contains('cadence check: 0 build issue(s), 0 lint problem(s), 2 snapshot(s) not current.'),
+      );
     });
 
     test('if a function of the configuration does not agree with its contract, gives 78', () async {

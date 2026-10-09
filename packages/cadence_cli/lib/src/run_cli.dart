@@ -12,6 +12,7 @@ import 'contracts_command.dart';
 import 'dev_command.dart';
 import 'diff_command.dart';
 import 'exit_codes.dart';
+import 'lints.dart';
 import 'openapi_command.dart';
 import 'routes_command.dart';
 import 'token_command.dart';
@@ -79,7 +80,8 @@ const _services = {'postgres'};
 /// The command reads `cadence.yaml` first. If the file has a problem, writes each issue to [err] and gives
 /// [exitConfig]. The [runner] runs the app in the package of the service. The default is a [DartAppRunner].
 /// The [read] function reads the contract snapshots at a git reference for `cadence diff`. The [post] function
-/// sends the request of `cadence webhook send`.
+/// sends the request of `cadence webhook send`. The [lints] function runs the rules of `cadence_lints` for
+/// `cadence check`.
 /// This method does not throw.
 Future<int> runCli(
   List<String> arguments, {
@@ -89,6 +91,7 @@ Future<int> runCli(
   AppRunner runner = const DartAppRunner(),
   SnapshotReader read = gitSnapshots,
   WebhookPost post = httpPost,
+  LintRunner lints = runLints,
 }) async {
   final output = out ?? stdout;
   final errors = err ?? stderr;
@@ -202,7 +205,7 @@ Future<int> runCli(
       json: options.contains('--json'),
       anonymous: options.contains('--anonymous'),
     ),
-    _ => check(config, directory: service, runner: runner, out: output, err: errors),
+    _ => check(config, directory: service, runner: runner, out: output, err: errors, lints: lints),
   };
 }
 

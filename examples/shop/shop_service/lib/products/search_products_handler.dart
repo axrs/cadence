@@ -32,9 +32,14 @@ final class SearchProductsHandler extends ActionHandler<IncomingSearchProducts> 
 
   @override
   Future<Reply> handle(IncomingSearchProducts incoming, RequestContext ctx) async {
-    final Checked<ProductSearch> search = toProductSearch(incoming);
-    if (search case Fail(:final issues)) return Reply.reject(issues);
-    final found = await _products.search(search.valueOrNull!);
+    final ProductSearch search;
+    switch (toProductSearch(incoming)) {
+      case Fail(:final issues):
+        return Reply.reject(issues);
+      case Pass(:final value):
+        search = value;
+    }
+    final found = await _products.search(search);
     return Reply.from(
       found,
       (products) => Reply.ok(
