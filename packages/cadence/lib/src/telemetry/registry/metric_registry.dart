@@ -4,6 +4,8 @@ library;
 import 'dart:math' as math;
 
 import '../../support/clock.dart';
+import '../metrics.dart';
+import '../standard_metrics.dart';
 import 'decaying_reservoir.dart';
 import 'registry_metrics.dart';
 
@@ -15,12 +17,16 @@ import 'registry_metrics.dart';
 /// The meters and the histograms read the time from the [clock]. The `random` chooses the samples of each histogram.
 /// Give a fixed clock and a seeded `Random` in a test.
 ///
+/// The registry is also a [MetricExport]. Give it to `Observability(metrics:)`, and it records the standard metrics
+/// of each request. For how a measurement goes into the registry, see [record].
+///
 /// ```dart
 /// final registry = MetricRegistry();
 /// registry.meter('orders.created').mark();
 /// registry.gauge('outbox.pending', () => pending);
+/// App.build(observability: Observability(metrics: registry), ...);
 /// ```
-final class MetricRegistry {
+final class MetricRegistry extends MetricExport {
   /// Makes an empty registry.
   MetricRegistry({this.clock = const Clock.system(), math.Random? random}) : _random = random ?? math.Random();
 
@@ -36,6 +42,7 @@ final class MetricRegistry {
   final _meters = <String, Meter>{};
   final _histograms = <String, Histogram>{};
   final _timers = <String, MetricTimer>{};
+  final _recorded = <String, num>{};
 
   /// Gives the counter [name].
   Counter counter(String name) => _counters[name] ??= Counter();
@@ -54,6 +61,52 @@ final class MetricRegistry {
 
   /// Removes the gauge [name], so that a later call to [gauge] sets a new function.
   void removeGauge(String name) => _gauges.remove(name);
+
+  /// Gives the name of the entry for the metric [name] with the [dimensions].
+  ///
+  /// The dimensions go in braces after the name, with the keys in alphabetical order:
+  /// `http.server.request.duration{method=GET,route=/products/:productId,status=2xx}`. With no dimensions, the name
+  /// stays the same.
+  static String nameOf(String name, Map<String, String> dimensions) {
+    if (dimensions.isEmpty) return name;
+    final keys = dimensions.keys.toList()..sort();
+    return '$name{${keys.map((key) => '$key=${dimensions[key]}').join(',')}}';
+  }
+
+  /// Records the [metric] in the entry of its name and its dimensions. This method does not throw.
+  ///
+  /// - A counter marks a [Meter] with its value, so the entry has the count and the rates.
+  /// - A gauge sets a [Gauge] that gives the last value.
+  /// - A histogram with the unit `ms` updates a [MetricTimer]. Another histogram updates a [Histogram].
+  ///
+  /// For `http.server.request.duration`, the `status` dimension becomes its class, for example `2xx`. Thus the
+  /// registry has few timers for each route. The other exports keep the full status.
+  @override
+  void record(Metric metric) {
+    try {
+      final dimensions = switch (metric.dimensions) {
+        {'status': final status} when metric.name == StandardMetrics.duration && status.isNotEmpty => {
+          ...metric.dimensions,
+          'status': '${status[0]}xx',
+        },
+        final dimensions => dimensions,
+      };
+      final name = nameOf(metric.name, dimensions);
+      switch (metric.kind) {
+        case MetricKind.counter:
+          if (metric.value > 0) meter(name).mark(metric.value.round());
+        case MetricKind.gauge:
+          _recorded[name] = metric.value;
+          gauge(name, () => _recorded[name]);
+        case MetricKind.histogram when metric.unit == 'ms':
+          timer(name).updateMillis(metric.value);
+        case MetricKind.histogram:
+          histogram(name).update(metric.value);
+      }
+    } on Object {
+      // Drop the measurement. A metric must not stop the request.
+    }
+  }
 
   DecayingReservoir _reservoir() => DecayingReservoir(clock: clock, random: _random);
 
