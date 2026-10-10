@@ -6,6 +6,8 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '../rules/product_rules.dart';
 import 'outgoing_product.dart';
 
+part 'get_product.g.dart';
+
 /// The optional parts of a product that a client can ask for with `?include=`.
 enum ProductInclude {
   /// The images of the product.
@@ -16,38 +18,27 @@ enum ProductInclude {
 }
 
 /// A request for one product.
+@IncomingRequest(name: 'IncomingGetProduct')
 final class IncomingGetProduct {
   /// Makes the request.
   const IncomingGetProduct({required this.productId, this.include = const {}});
 
   /// The public id of the product. The service changes it into its own id type.
+  @Path('productId')
+  @Rule(ProductRules.id)
   final String productId;
 
   /// The optional parts to include in the response.
+  @Query('include')
+  @Rule(IncomingGetProduct.includeRule)
+  @Default(<ProductInclude>{})
   final Set<ProductInclude> include;
 
   /// The contract of the request. It has no body.
-  static const contract = RequestContract<IncomingGetProduct>(
-    name: 'IncomingGetProduct',
-    read: _read,
-    toRequest: _toRequest,
-  );
+  static const contract = _$IncomingGetProductContract;
 
   /// The rule of `?include=`: a list of names with a comma between them, each name one time only.
   static const includeRule = Many(Choice(ProductInclude.values), unique: true, csv: true);
-
-  static Checked<IncomingGetProduct> _read(RequestReader r) {
-    final productId = r.path('productId', ProductRules.id);
-    final include = r.queryOr('include', includeRule, const <ProductInclude>[]);
-    return r.build(() => IncomingGetProduct(productId: productId(), include: include().toSet()));
-  }
-
-  static ClientRequestParts _toRequest(IncomingGetProduct v) => ClientRequestParts(
-    path: {'productId': v.productId},
-    query: {
-      if (v.include.isNotEmpty) 'include': v.include.map((part) => part.name).join(','),
-    },
-  );
 
   @override
   bool operator ==(Object other) =>

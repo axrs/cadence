@@ -4,28 +4,15 @@ import 'package:test/test.dart';
 
 import 'fixtures/converted/get_product.dart' as converted;
 
-/// Removes each `description` from the Data of a snapshot.
-///
-/// The generator gives each field the text of its dartdoc comment. The hand-written GetProduct of the shop has no
-/// descriptions until a later change. Thus the test compares the snapshots without the descriptions.
-Object? _withoutDescriptions(Object? data) => switch (data) {
-  final Map<String, Object?> map => {
-    for (final MapEntry(:key, :value) in map.entries)
-      if (key != 'description') key: _withoutDescriptions(value),
-  },
-  final List<Object?> list => [for (final item in list) _withoutDescriptions(item)],
-  _ => data,
-};
-
 void main() {
-  test('the converted GetProduct gives the same snapshot as the hand-written GetProduct', () {
+  test('the converted GetProduct gives the same snapshot as the GetProduct of the shop', () {
     expect(
-      _withoutDescriptions(converted.IncomingGetProduct.contract.describe().toData()),
-      _withoutDescriptions(shop.IncomingGetProduct.contract.describe().toData()),
+      converted.IncomingGetProduct.contract.describe().toData(),
+      shop.IncomingGetProduct.contract.describe().toData(),
     );
   });
 
-  test('the converted GetProduct reads a request like the hand-written GetProduct', () {
+  test('the converted GetProduct reads a request like the GetProduct of the shop', () {
     for (final parts in const [
       RequestParts(path: {'productId': 'prd_1'}),
       RequestParts(
@@ -51,7 +38,7 @@ void main() {
     }
   });
 
-  test('the generated toRequest gives the parts of the hand-written toRequest', () {
+  test('the generated toRequest gives the parts of the toRequest of the shop', () {
     for (final include in const [
       <shop.ProductInclude>{},
       {shop.ProductInclude.images, shop.ProductInclude.availability},

@@ -6,21 +6,16 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '../rules/product_rules.dart';
 import 'outgoing_money.dart';
 
+part 'export_products.g.dart';
+
 /// The request of an export. It has no parameters.
+@IncomingRequest(name: 'IncomingExportProducts')
 final class IncomingExportProducts {
   /// Makes the request.
   const IncomingExportProducts();
 
   /// The contract of the request. It has no path parameters, no query and no body.
-  static const contract = RequestContract<IncomingExportProducts>(
-    name: 'IncomingExportProducts',
-    read: _read,
-    toRequest: _toRequest,
-  );
-
-  static Checked<IncomingExportProducts> _read(RequestReader r) => r.build(() => const IncomingExportProducts());
-
-  static ClientRequestParts _toRequest(IncomingExportProducts v) => const ClientRequestParts();
+  static const contract = _$IncomingExportProductsContract;
 
   @override
   bool operator ==(Object other) => other is IncomingExportProducts;
@@ -45,6 +40,7 @@ enum OutgoingProductStatus {
 }
 
 /// One product in an export. An export has all products, so it also has the state and the version.
+@OutgoingContract(name: 'OutgoingExportedProduct')
 final class OutgoingExportedProduct {
   /// Makes the product.
   const OutgoingExportedProduct({
@@ -58,12 +54,15 @@ final class OutgoingExportedProduct {
   });
 
   /// The public id, for example `prd_1`.
+  @Rule(ProductRules.id)
   final String id;
 
   /// The stock keeping unit.
+  @Rule(ProductRules.sku)
   final String sku;
 
   /// The name.
+  @Rule(ProductRules.name)
   final String name;
 
   /// The state.
@@ -73,48 +72,14 @@ final class OutgoingExportedProduct {
   final OutgoingMoney price;
 
   /// The version. Each change adds one.
+  @Rule(Integer(min: 1))
   final int version;
 
   /// The time of the last change.
   final DateTime updatedAt;
 
   /// The contract of a product in an export.
-  static const contract = Contract<OutgoingExportedProduct>(
-    name: 'OutgoingExportedProduct',
-    schema: ObjectRule(_read),
-    toData: _toData,
-  );
-
-  static Checked<OutgoingExportedProduct> _read(ObjectReader f) {
-    final id = f.required('id', ProductRules.id);
-    final sku = f.required('sku', ProductRules.sku);
-    final name = f.required('name', ProductRules.name);
-    final status = f.required('status', const Choice(OutgoingProductStatus.values));
-    final price = f.required('price', OutgoingMoney.contract.schema);
-    final version = f.required('version', const Integer(min: 1));
-    final updatedAt = f.required('updatedAt', const Timestamp());
-    return f.build(
-      () => OutgoingExportedProduct(
-        id: id(),
-        sku: sku(),
-        name: name(),
-        status: status(),
-        price: price(),
-        version: version(),
-        updatedAt: updatedAt(),
-      ),
-    );
-  }
-
-  static Object? _toData(OutgoingExportedProduct p) => {
-    'id': p.id,
-    'sku': p.sku,
-    'name': p.name,
-    'status': p.status.name,
-    'price': OutgoingMoney.contract.toData(p.price),
-    'version': p.version,
-    'updatedAt': DataTimestamp(p.updatedAt),
-  };
+  static const contract = _$OutgoingExportedProductContract;
 }
 
 /// The result of an export: each product, in the sequence of the ids.

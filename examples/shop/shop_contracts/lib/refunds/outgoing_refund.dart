@@ -6,6 +6,8 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '../products/outgoing_money.dart';
 import 'create_refund.dart' show RefundReason, RefundRules;
 
+part 'outgoing_refund.g.dart';
+
 /// The state of a refund in a response.
 enum OutgoingRefundStatus {
   /// The refund is approved, and the payment provider processes it.
@@ -118,66 +120,40 @@ final class OutgoingRefund {
 }
 
 /// A line of a refund in a response.
+@OutgoingContract(name: 'OutgoingRefundLine')
 final class OutgoingRefundLine {
   /// Makes the line.
   const OutgoingRefundLine({required this.lineId, required this.quantity, required this.amount});
 
   /// The id of the line of the order.
+  @Rule(RefundRules.lineId)
   final String lineId;
 
   /// The quantity that the refund includes.
+  @Rule(Integer(min: 1))
   final int quantity;
 
   /// The amount of the line in the refund.
   final OutgoingMoney amount;
 
   /// The contract of a line.
-  static const contract = Contract<OutgoingRefundLine>(
-    name: 'OutgoingRefundLine',
-    schema: ObjectRule(_read),
-    toData: _toData,
-  );
-
-  static Checked<OutgoingRefundLine> _read(ObjectReader f) {
-    final lineId = f.required('lineId', RefundRules.lineId);
-    final quantity = f.required('quantity', const Integer(min: 1));
-    final amount = f.required('amount', OutgoingMoney.contract.schema);
-    return f.build(() => OutgoingRefundLine(lineId: lineId(), quantity: quantity(), amount: amount()));
-  }
-
-  static Object? _toData(OutgoingRefundLine l) => {
-    'lineId': l.lineId,
-    'quantity': l.quantity,
-    'amount': OutgoingMoney.contract.toData(l.amount),
-  };
+  static const contract = _$OutgoingRefundLineContract;
 }
 
 /// Why a refund waits for an approval, and the permission that approves it.
+@OutgoingContract(name: 'OutgoingApproval')
 final class OutgoingApproval {
   /// Makes the approval.
   const OutgoingApproval({required this.reasons, required this.requiredPermission});
 
   /// The reasons, one or more.
+  @Rule(Many(Choice(OutgoingApprovalReason.values), minItems: 1, unique: true))
   final List<OutgoingApprovalReason> reasons;
 
   /// The permission that a supervisor needs to approve the refund, for example `refunds.approve`.
+  @Rule(TextRule(minLength: 1, maxLength: 100))
   final String requiredPermission;
 
   /// The contract of an approval.
-  static const contract = Contract<OutgoingApproval>(
-    name: 'OutgoingApproval',
-    schema: ObjectRule(_read),
-    toData: _toData,
-  );
-
-  static Checked<OutgoingApproval> _read(ObjectReader f) {
-    final reasons = f.required('reasons', const Many(Choice(OutgoingApprovalReason.values), minItems: 1, unique: true));
-    final requiredPermission = f.required('requiredPermission', const TextRule(minLength: 1, maxLength: 100));
-    return f.build(() => OutgoingApproval(reasons: reasons(), requiredPermission: requiredPermission()));
-  }
-
-  static Object? _toData(OutgoingApproval a) => {
-    'reasons': [for (final reason in a.reasons) reason.name],
-    'requiredPermission': a.requiredPermission,
-  };
+  static const contract = _$OutgoingApprovalContract;
 }

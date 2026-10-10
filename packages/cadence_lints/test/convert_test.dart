@@ -9,7 +9,8 @@ import 'package:test/test.dart';
 
 import 'support/expected_lints.dart';
 
-const _shop = '../../examples/shop/shop_contracts/lib/products/get_product.dart';
+/// The hand-written GetProduct, as the shop had it before the generated contracts.
+const _shop = 'test/fixtures/hand_written/get_product.dart';
 const _converted = 'test/fixtures/converted/get_product.dart';
 const _generated = 'test/fixtures/converted/get_product.g.dart';
 
@@ -34,16 +35,7 @@ void main() {
     final shop = await resolveFile(_shop);
     final changes = convertRequestContract(_requestContract(shop), content: shop.content, fileName: 'get_product.dart');
     expect(changes, isNotNull);
-    // The fixture is in another folder, so it imports the files of the shop by their package.
-    final converted = _formatter.format(
-      SourceChange.applyAll(shop.content, changes!)
-          .replaceAll('\r\n', '\n')
-          .replaceFirst(
-            "import '../rules/product_rules.dart';\nimport 'outgoing_product.dart';",
-            "import 'package:shop_contracts/products/outgoing_product.dart';\n"
-                "import 'package:shop_contracts/rules/product_rules.dart';",
-          ),
-    );
+    final converted = _formatter.format(SourceChange.applyAll(shop.content, changes!).replaceAll('\r\n', '\n'));
     if (_update) File(_converted).writeAsStringSync(converted);
     expect(converted, _read(_converted), reason: 'Run the tests with UPDATE_GOLDENS=1.');
   });

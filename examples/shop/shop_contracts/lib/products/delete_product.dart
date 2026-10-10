@@ -5,27 +5,21 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import '../rules/product_rules.dart';
 
+part 'delete_product.g.dart';
+
 /// A request to delete a product. It has no body.
+@IncomingRequest(name: 'IncomingDeleteProduct')
 final class IncomingDeleteProduct {
   /// Makes the request.
   const IncomingDeleteProduct({required this.productId});
 
   /// The public id of the product.
+  @Path('productId')
+  @Rule(ProductRules.id)
   final String productId;
 
   /// The contract of the request: the id in the path.
-  static const contract = RequestContract<IncomingDeleteProduct>(
-    name: 'IncomingDeleteProduct',
-    read: _read,
-    toRequest: _toRequest,
-  );
-
-  static Checked<IncomingDeleteProduct> _read(RequestReader r) {
-    final productId = r.path('productId', ProductRules.id);
-    return r.build(() => IncomingDeleteProduct(productId: productId()));
-  }
-
-  static ClientRequestParts _toRequest(IncomingDeleteProduct v) => ClientRequestParts(path: {'productId': v.productId});
+  static const contract = _$IncomingDeleteProductContract;
 }
 
 /// `DELETE /products/:productId`: deletes a product.

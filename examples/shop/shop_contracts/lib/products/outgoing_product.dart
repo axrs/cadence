@@ -6,6 +6,8 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '../rules/product_rules.dart';
 import 'outgoing_money.dart';
 
+part 'outgoing_product.g.dart';
+
 /// A product in a response.
 final class OutgoingProduct {
   /// Makes the product.
@@ -80,24 +82,19 @@ final class OutgoingProduct {
 }
 
 /// An image of a product in a response.
+@OutgoingContract(name: 'OutgoingImage')
 final class OutgoingImage {
   /// Makes the image.
   const OutgoingImage({required this.url, required this.alt});
 
   /// The HTTPS address of the image.
+  @Rule(TextRule.uri(schemes: {'https'}, maxLength: 2048))
   final String url;
 
   /// The text that describes the image, or `null`.
+  @Rule(TextRule(maxLength: 300))
   final String? alt;
 
   /// The contract of an image.
-  static const contract = Contract<OutgoingImage>(name: 'OutgoingImage', schema: ObjectRule(_read), toData: _toData);
-
-  static Checked<OutgoingImage> _read(ObjectReader f) {
-    final url = f.required('url', const TextRule.uri(schemes: {'https'}, maxLength: 2048));
-    final alt = f.nullable('alt', const TextRule(maxLength: 300));
-    return f.build(() => OutgoingImage(url: url(), alt: alt()));
-  }
-
-  static Object? _toData(OutgoingImage i) => {'url': i.url, 'alt': i.alt};
+  static const contract = _$OutgoingImageContract;
 }
