@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add health checks and opt-in admin routes
 - feature: record the standard metrics in the registry
 - feature: add the metric registry with meters, histograms and timers
 - fix: give each effect the time of the clock of the app
