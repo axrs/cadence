@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: keep traces requested by a signed debug header
 - feature: add trace sampling rules
 - feature: add TraceStore with in-memory and file stores
 - feature: add health checks and opt-in admin routes

@@ -37,6 +37,7 @@ final class Redaction {
     'x-hub-signature-256',
     'stripe-signature',
     'webhook-signature',
+    'cadence-debug',
   };
 
   /// The query parameters that the standard rule redacts.

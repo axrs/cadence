@@ -77,6 +77,7 @@ export 'src/telemetry/registry/registry_metrics.dart';
 export 'src/telemetry/request_summary.dart';
 export 'src/telemetry/spans.dart';
 export 'src/telemetry/standard_metrics.dart';
+export 'src/trace/debug_header.dart';
 export 'src/trace/decision_trace.dart';
 export 'src/trace/node.dart';
 export 'src/trace/span_context.dart';
