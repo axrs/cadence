@@ -54,6 +54,7 @@ const getProduct = Endpoint<IncomingProduct>.get(
   incoming: IncomingProduct.contract,
   authentication: Authentication.none,
   responses: {200: ResponseSpec.of(OutgoingProduct.contract), 202: ResponseSpec.empty()},
+  issues: {NotFound.info},
 );
 
 /// `PUT /products/:id`: 200 with the product.

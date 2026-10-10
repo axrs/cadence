@@ -56,6 +56,14 @@ In a handler, `ctx.timeouts()` ends a call before the deadline of the request:
 final rates = await api.get('/rates', timeouts: ctx.timeouts()).checked(service: 'rates');
 ```
 
+In a test, `package:cadence_treble/testing.dart` runs the client against the real handlers, or gives `MkWire`
+answers that the server can give:
+
+```dart
+final client = CadenceClient(api: treble.Api(base: Uri.parse('https://shop.test'), wire: mkApp.wire));
+wire.next(CadenceAnswer.problem(409, [Issue(SkuTaken('ABC-1'), at: IssuePath.body / 'sku')]));
+```
+
 An outbound call gives a `Checked`, with one issue for a failure:
 
 ```dart

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add the testing library with app.wire
 - feature: add ctx.timeouts
 - feature: add IssueCatalog and generated idempotency keys
 - feature: add a typed Endpoint client

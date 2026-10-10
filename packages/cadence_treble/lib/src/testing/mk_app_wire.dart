@@ -1,0 +1,79 @@
+/// A treble wire that sends each request to an `MkApp` in the same process.
+library;
+
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:cadence/cadence.dart' as cadence;
+import 'package:cadence_test/cadence_test.dart';
+import 'package:test_api/scaffolding.dart' show registerException;
+import 'package:treble/treble.dart' as treble;
+
+import '../converters.dart';
+
+/// Sends each treble request through the engine of an `MkApp`, with no HTTP.
+///
+/// The client code runs against the real handlers. The `MkApp` does the after-response work and the checks of
+/// strict mode for each request, as for `MkApp.send`.
+///
+/// treble changes an error of a wire into an `Err`, so a failure of the `MkApp` cannot stop the test there. Thus
+/// the wire reports the failure to the current test, and gives an `Err` with an `UnexpectedFailure`. The test fails
+/// also if the client code continues after the `Err`.
+final class MkAppWire implements treble.Wire {
+  /// Makes the wire for the [app].
+  const MkAppWire(this.app);
+
+  /// The app that answers.
+  final MkApp<Object?> app;
+
+  @override
+  Future<treble.Result<treble.Response>> send(treble.Request request) async {
+    if (request.cancelToken?.isCancelled ?? false) return const treble.Err(treble.CancelledFailure());
+    final treble.EncodedBody encoded;
+    switch (request.body.encode()) {
+      case treble.Ok(:final value):
+        encoded = value;
+      case treble.Err(:final failure):
+        return treble.Err(failure);
+    }
+    final bytes = encoded.bytes ?? [for (final chunk in await encoded.stream!.toList()) ...chunk];
+    var headers = request.headers.toCadence();
+    final header = headers.contains('content-type') ? headers.values('content-type').join(', ') : null;
+    final type = encoded.contentTypeFor(header);
+    if (type != null && type != header) headers = headers.set('content-type', type);
+    if (encoded.contentEncoding case final encoding? when !headers.contains('content-encoding')) {
+      headers = headers.set('content-encoding', encoding);
+    }
+    final uri = request.uri;
+    var mk = MkRequest(request.method.toCadence(), uri.hasQuery ? '${uri.path}?${uri.query}' : uri.path);
+    for (final entry in headers.entries) {
+      mk = mk.header(entry.key, entry.value);
+    }
+    if (bytes.isNotEmpty) mk = mk.raw(bytes);
+    try {
+      final response = await app.send(mk);
+      return treble.Ok(_response(response.response, response.bytes));
+    } on Object catch (error, stackTrace) {
+      registerException(error, stackTrace);
+      return treble.Err(treble.UnexpectedFailure('The MkApp failed the test: $error', cause: error));
+    }
+  }
+
+  static treble.Response _response(cadence.RawResponse raw, Uint8List bytes) {
+    var headers = raw.headers.toTreble();
+    final body = raw.body;
+    if (body.contentType case final type? when !headers.contains('content-type')) {
+      headers = headers.set('content-type', type);
+    }
+    if (body.contentEncoding case final encoding? when !headers.contains('content-encoding')) {
+      headers = headers.set('content-encoding', encoding);
+    }
+    return treble.DefaultResponse(status: raw.status, headers: headers, bytes: bytes);
+  }
+}
+
+/// Gives the treble wire of an `MkApp`.
+extension MkAppTreble on MkApp<Object?> {
+  /// A wire that sends each request to this app, in the same process. See [MkAppWire].
+  treble.Wire get wire => MkAppWire(this);
+}
