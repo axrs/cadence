@@ -15,6 +15,7 @@ export 'src/client_issues.dart';
 export 'src/client_retry.dart';
 export 'src/codec_body.dart';
 export 'src/converters.dart';
+export 'src/deadline_timeouts.dart';
 export 'src/endpoint_client.dart';
 export 'src/endpoint_response.dart';
 export 'src/issue_catalog.dart';

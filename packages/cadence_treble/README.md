@@ -50,6 +50,12 @@ final client = CadenceClient(
 );
 ```
 
+In a handler, `ctx.timeouts()` ends a call before the deadline of the request:
+
+```dart
+final rates = await api.get('/rates', timeouts: ctx.timeouts()).checked(service: 'rates');
+```
+
 An outbound call gives a `Checked`, with one issue for a failure:
 
 ```dart
