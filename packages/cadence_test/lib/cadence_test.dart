@@ -33,6 +33,7 @@ export 'src/mk_clock.dart';
 export 'src/mk_file.dart';
 export 'src/mk_jobs.dart';
 export 'src/mk_logger.dart';
+export 'src/mk_metrics.dart';
 export 'src/mk_queue.dart';
 export 'src/mk_rate_limits.dart' hide rateLimitHeaderProblems;
 export 'src/mk_request.dart';

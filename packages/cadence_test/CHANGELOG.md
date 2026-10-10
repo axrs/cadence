@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add MkMetrics and metric matchers
 - fix: give each effect the time of the clock of the app
 - feature: add the optional OpenAPI viewer page and the production warning
 - feature: share the OpenAPI builder between the CLI and the runtime
