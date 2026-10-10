@@ -5,40 +5,31 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'task_rules.dart';
 
+part 'task_queries.g.dart';
+
 /// A task, as the read model shows it.
+@OutgoingContract(name: 'OutgoingTask')
 final class OutgoingTask {
   /// Makes the task.
   const OutgoingTask({required this.taskId, required this.title, required this.done, required this.version});
 
   /// The public id.
+  @Rule(TaskRules.id)
   final String taskId;
 
   /// The title.
+  @Rule(TaskRules.title)
   final String title;
 
   /// Whether the task is done.
   final bool done;
 
   /// The version of the task that the read model has.
+  @Rule(TaskRules.version)
   final int version;
 
   /// The contract of the task.
-  static const contract = Contract<OutgoingTask>(name: 'OutgoingTask', schema: ObjectRule(_read), toData: _toData);
-
-  static Checked<OutgoingTask> _read(ObjectReader f) {
-    final taskId = f.required('taskId', TaskRules.id);
-    final title = f.required('title', TaskRules.title);
-    final done = f.required('done', const Flag());
-    final version = f.required('version', TaskRules.version);
-    return f.build(() => OutgoingTask(taskId: taskId(), title: title(), done: done(), version: version()));
-  }
-
-  static Object? _toData(OutgoingTask v) => {
-    'taskId': v.taskId,
-    'title': v.title,
-    'done': v.done,
-    'version': v.version,
-  };
+  static const contract = _$OutgoingTaskContract;
 
   @override
   bool operator ==(Object other) =>
@@ -56,24 +47,23 @@ final class OutgoingTask {
 }
 
 /// A request for one task of the read model.
+@IncomingRequest(name: 'IncomingGetTask')
 final class IncomingGetTask {
   /// Makes the request.
   const IncomingGetTask({required this.taskId, this.minVersion});
 
   /// The public id of the task.
+  @Path('taskId')
+  @Rule(TaskRules.id)
   final String taskId;
 
   /// The oldest version that the client accepts, or `null` for each version. A command gives this version.
+  @Query('minVersion')
+  @Rule(TaskRules.version)
   final int? minVersion;
 
   /// The contract of the request: the id in the path, and `minVersion` in the query.
-  static const contract = RequestContract<IncomingGetTask>(name: 'IncomingGetTask', read: _read);
-
-  static Checked<IncomingGetTask> _read(RequestReader r) {
-    final taskId = r.path('taskId', TaskRules.id);
-    final minVersion = r.query('minVersion', TaskRules.version);
-    return r.build(() => IncomingGetTask(taskId: taskId(), minVersion: minVersion()));
-  }
+  static const contract = _$IncomingGetTaskContract;
 }
 
 /// `GET /tasks/:taskId`: gives a task from the read model, with its `ETag`.

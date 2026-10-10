@@ -6,6 +6,8 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'outgoing_change.dart';
 import 'task_rules.dart';
 
+part 'task_commands.g.dart';
+
 /// The reason that the commands do not use idempotency keys.
 const _noKeys =
     'The example keeps the write side small. The shop example shows the keys. A retried CreateTask makes a second '
@@ -105,20 +107,18 @@ const updateTask = Endpoint<IncomingUpdateTask>.put(
 );
 
 /// A request to delete a task. It has no body.
+@IncomingRequest(name: 'IncomingDeleteTask')
 final class IncomingDeleteTask {
   /// Makes the request.
   const IncomingDeleteTask({required this.taskId});
 
   /// The public id of the task.
+  @Path('taskId')
+  @Rule(TaskRules.id)
   final String taskId;
 
   /// The contract of the request: the id in the path.
-  static const contract = RequestContract<IncomingDeleteTask>(name: 'IncomingDeleteTask', read: _read);
-
-  static Checked<IncomingDeleteTask> _read(RequestReader r) {
-    final taskId = r.path('taskId', TaskRules.id);
-    return r.build(() => IncomingDeleteTask(taskId: taskId()));
-  }
+  static const contract = _$IncomingDeleteTaskContract;
 }
 
 /// `DELETE /tasks/:taskId`: deletes a task.

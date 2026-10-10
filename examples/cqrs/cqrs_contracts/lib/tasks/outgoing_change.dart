@@ -5,30 +5,27 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'task_rules.dart';
 
+part 'outgoing_change.g.dart';
+
 /// The change that a command accepted: the task and its new version.
 ///
 /// The read model shows the change after the projector applies the event. A client that must read its own change
 /// waits until a query gives this [version] or a newer version.
+@OutgoingContract(name: 'OutgoingChange')
 final class OutgoingChange {
   /// Makes the body.
   const OutgoingChange({required this.taskId, required this.version});
 
   /// The public id of the task.
+  @Rule(TaskRules.id)
   final String taskId;
 
   /// The version of the task after the change. The event of the change has the same version.
+  @Rule(TaskRules.version)
   final int version;
 
   /// The contract of the body.
-  static const contract = Contract<OutgoingChange>(name: 'OutgoingChange', schema: ObjectRule(_read), toData: _toData);
-
-  static Checked<OutgoingChange> _read(ObjectReader f) {
-    final taskId = f.required('taskId', TaskRules.id);
-    final version = f.required('version', TaskRules.version);
-    return f.build(() => OutgoingChange(taskId: taskId(), version: version()));
-  }
-
-  static Object? _toData(OutgoingChange v) => {'taskId': v.taskId, 'version': v.version};
+  static const contract = _$OutgoingChangeContract;
 
   @override
   bool operator ==(Object other) => other is OutgoingChange && other.taskId == taskId && other.version == version;
