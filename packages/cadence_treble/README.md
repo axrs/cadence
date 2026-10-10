@@ -21,6 +21,23 @@ final Headers back = headers.toCadence();
 | `StatusClass` | `StatusClass` |
 | `EncodedBody` | `EncodedBody` (the same bytes or stream, not a copy) |
 
+A typed call sends an incoming value to an `Endpoint` and reads the response with its contracts:
+
+```dart
+final client = CadenceClient(api: treble.Api(base: Uri.parse('https://shop.example'), wire: wire));
+final result = await getProduct.call(client, IncomingGetProduct(productId: 'prd_1', include: const {}));
+switch (result) {
+  case treble.Ok(value: Answered(:final OutgoingProduct body)):
+    show(body);
+  case treble.Ok(value: ProblemResponse(:final issues)):
+    showIssues(issues);
+  case treble.Ok(value: NoBody()):
+    break;
+  case treble.Err(:final failure):
+    offline(failure);
+}
+```
+
 An outbound call gives a `Checked`, with one issue for a failure:
 
 ```dart

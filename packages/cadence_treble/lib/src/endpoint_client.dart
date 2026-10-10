@@ -1,0 +1,154 @@
+/// The typed call to an `Endpoint` through treble.
+library;
+
+import 'dart:typed_data';
+
+import 'package:cadence/cadence.dart' as cadence;
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:treble/treble.dart' as treble;
+
+import 'cadence_client.dart';
+import 'codec_body.dart';
+import 'converters.dart';
+import 'endpoint_response.dart';
+import 'problem_reader.dart';
+
+/// Calls an `Endpoint` with a value of its incoming contract.
+extension EndpointClient<I> on Endpoint<I> {
+  /// Sends [incoming] to the endpoint through the [client], and reads the response.
+  ///
+  /// The `toRequest` function of the incoming contract gives the path, the query, the headers and the body. The
+  /// body is encoded with [codec], or with the first codec of the client that can encode. The [ifMatch],
+  /// [ifNoneMatch] and [accept] values become headers.
+  ///
+  /// The result is one of these:
+  ///
+  /// * `Ok` with [Answered] or [NoBody] for a documented status of less than 400.
+  /// * `Ok` with [ProblemResponse] for each status of 400 or more.
+  /// * `Err` with the treble failure if no response arrived.
+  /// * `Err` with [UnexpectedResponse] if the status is not documented, or the body does not agree with the
+  ///   contract of the status.
+  ///
+  /// This method does not throw.
+  Future<treble.Result<EndpointResponse>> call(
+    CadenceClient client,
+    I incoming, {
+    String? ifMatch,
+    String? ifNoneMatch,
+    String? accept,
+    cadence.Codec? codec,
+  }) async {
+    final toRequest = this.incoming.toRequest;
+    if (toRequest == null) {
+      return treble.Err(treble.InvalidRequestFailure('The contract ${this.incoming.name} has no toRequest function.'));
+    }
+    final ClientRequestParts parts;
+    try {
+      parts = toRequest(incoming);
+    } on Object catch (error) {
+      return treble.Err(treble.UnexpectedFailure('The toRequest function of $name threw.', cause: error));
+    }
+    final path = _fill(parts.path);
+    if (path == null) {
+      return treble.Err(treble.InvalidRequestFailure('A parameter of the path $routeKey has no value.'));
+    }
+    var headers = treble.Headers.of(parts.headers).set('accept', accept ?? client.accept);
+    if (client.apiVersion case final version?) headers = headers.set('api-version', version);
+    if (ifMatch != null) headers = headers.set('if-match', ifMatch);
+    if (ifNoneMatch != null) headers = headers.set('if-none-match', ifNoneMatch);
+    final treble.RequestBody body;
+    if (parts.body == null) {
+      body = const treble.EmptyBody();
+    } else if (codec ?? client.bodyCodec case final encoder?) {
+      body = CodecBody(parts.body, encoder);
+    } else {
+      return const treble.Err(treble.InvalidRequestFailure('The client has no codec that can encode a body.'));
+    }
+    final request = client.api.request(
+      path,
+      method: method.toTreble(),
+      query: parts.query,
+      headers: headers,
+      body: body,
+    );
+    return switch (await request.fetch()) {
+      treble.Err(:final failure) => treble.Err(failure),
+      treble.Ok(value: final response) => _read(client, response, request.uri),
+    };
+  }
+
+  /// Puts the values of [values] into the parameters of the path, or gives `null` if a value is missing.
+  String? _fill(Map<String, String> values) {
+    final segments = <String>[];
+    for (final segment in path.split('/')) {
+      if (!segment.startsWith(':')) {
+        segments.add(segment);
+        continue;
+      }
+      final value = values[segment.substring(1)];
+      if (value == null) return null;
+      segments.add(Uri.encodeComponent(value));
+    }
+    return segments.join('/');
+  }
+
+  treble.Result<EndpointResponse> _read(CadenceClient client, treble.Response response, Uri uri) {
+    final status = response.status;
+    final contentType = response.headers.first('content-type');
+    final decoder = client.codecFor(contentType);
+    final data = decoder == null || response.bytes.isEmpty
+        ? null
+        : decoder.decode(Uint8List.fromList(response.bytes)).valueOrNull;
+    final meta = ResponseMeta.of(response, uri, problem: status >= 400 && data is Map<String, Object?> ? data : null);
+    if (meta.isDeprecated) client.onDeprecation?.call(name, meta);
+    if (status >= 400) {
+      final issues = issuesOfProblem(data, status);
+      return treble.Ok(
+        ProblemResponse(
+          status,
+          meta,
+          issues ?? unreadableProblem(status, contentType, response.bytes),
+          data: issues == null ? null : data as Map<String, Object?>,
+        ),
+      );
+    }
+    if (status == 304) return treble.Ok(NoBody(status, meta));
+    final spec = responses[status];
+    if (spec == null) {
+      return treble.Err(UnexpectedResponse('The status $status is not documented.', endpoint: name, status: status));
+    }
+    if (spec.streams) {
+      return treble.Err(
+        UnexpectedResponse('A streamed response needs a stream call.', endpoint: name, status: status),
+      );
+    }
+    final contract = spec.isByVersion ? _contractByVersion(spec, meta.apiVersion) : spec.contract;
+    if (contract == null) return treble.Ok(NoBody(status, meta));
+    if (decoder == null) {
+      return treble.Err(
+        UnexpectedResponse('No codec reads the content type $contentType.', endpoint: name, status: status),
+      );
+    }
+    final decoded = decoder.decode(Uint8List.fromList(response.bytes));
+    return switch (decoded.andThen(contract.parse)) {
+      Pass(:final value) => treble.Ok(Answered<Object?>(status, meta, value)),
+      Fail(:final issues) => treble.Err(
+        UnexpectedResponse(
+          'The body does not agree with the contract ${contract.name}.',
+          endpoint: name,
+          status: status,
+          cause: issues,
+        ),
+      ),
+    };
+  }
+
+  static Contract<Object?>? _contractByVersion(ResponseSpec spec, String? version) {
+    final scheme = spec.versions.firstOrNull?.$1.scheme;
+    final parsed = version == null || scheme == null ? null : ApiVersion.parse(version, scheme).valueOrNull;
+    if (parsed != null) {
+      if (spec.contractFor(parsed) case final contract?) return contract;
+    }
+    return spec.versions.lastOrNull?.$2;
+  }
+}

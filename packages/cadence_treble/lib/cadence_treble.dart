@@ -9,5 +9,10 @@
 /// ```
 library;
 
+export 'src/cadence_client.dart';
 export 'src/checked_result.dart';
+export 'src/codec_body.dart';
 export 'src/converters.dart';
+export 'src/endpoint_client.dart';
+export 'src/endpoint_response.dart';
+export 'src/problem_reader.dart' show pathOfPointer;
