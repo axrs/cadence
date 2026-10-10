@@ -84,6 +84,7 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
           redaction: observability.redaction,
           metrics: MetricExport.composite([observability.metrics, metrics]),
           spans: observability.spans,
+          traces: observability.traces,
         ),
   security: security,
   messages: const ShopIssueMessages(),

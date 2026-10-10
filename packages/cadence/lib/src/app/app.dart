@@ -54,6 +54,8 @@ import '../telemetry/spans.dart';
 import '../telemetry/standard_metrics.dart';
 import '../trace/decision_trace.dart';
 import '../trace/node.dart';
+import '../trace/trace_sampling.dart';
+import '../trace/trace_store.dart';
 import '../version/deprecation.dart';
 import '../version/version_policy.dart';
 import '../version/version_resolution.dart';
@@ -740,8 +742,39 @@ final class App<R, D> {
       if (logs.summary) {
         RequestSummary.of(result.trace).writeTo(_requestLogger(request), logBadRequests: logs.logBadRequests);
       }
-      return _measure(request, result);
+      return _keepTrace(request, _measure(request, result));
     });
+  }
+
+  /// Gives [result] with one more step after the response: the app keeps the trace in `Observability.traces`.
+  ///
+  /// If the policy has no store, or if its rules do not keep the trace, gives [result]. If the trace is not JSON or
+  /// the store fails, the app drops the trace. This method does not throw.
+  Handled _keepTrace(RawRequest request, Handled result) {
+    final TracePolicy(:store, :keep) = observability.traces;
+    if (store == null || keep == null) return result;
+    try {
+      if (!keep.keeps(result.trace, request)) return result;
+    } on Object {
+      return result;
+    }
+    final after = result.afterResponse;
+    return Handled(
+      result.response,
+      result.trace,
+      effects: result.effects,
+      streamed: result.streamed,
+      afterResponse: () async {
+        if (after != null) await after();
+        try {
+          if (StoredTrace.of(result.trace, redaction: observability.redaction) case Pass(:final value)) {
+            await store.put(value);
+          }
+        } on Object {
+          // Drop the trace. A trace store must not stop the work after the response.
+        }
+      },
+    );
   }
 
   /// Gives the standard metrics of [result] to `Observability.metrics`, and its spans to `Observability.spans`.

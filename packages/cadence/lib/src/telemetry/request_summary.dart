@@ -3,6 +3,7 @@ library;
 
 import '../trace/decision_trace.dart';
 import '../trace/node.dart';
+import '../trace/trace_sampling.dart';
 import 'logger.dart';
 import 'metrics.dart';
 import 'redaction.dart';
@@ -109,15 +110,15 @@ final class LogPolicy {
   }) => Logger.to(outputs, context: context, clock: clock, redaction: redaction);
 }
 
-/// The telemetry of the app. For now, this is the [logs] and the [redaction]. Spans, metrics and trace stores come
-/// later.
+/// The telemetry of the app: the [logs], the [redaction], the [metrics], the [spans] and the [traces].
 final class Observability {
-  /// Makes the telemetry of the app with the [logs], the [redaction], the [metrics] and the [spans].
+  /// Makes the telemetry of the app with the [logs], the [redaction], the [metrics], the [spans] and the [traces].
   const Observability({
     this.logs = const LogPolicy.json(),
     this.redaction = const Redaction.standard(),
     this.metrics = const MetricExport.none(),
     this.spans = const SpanExport.none(),
+    this.traces = const TracePolicy.none(),
   });
 
   /// The default: JSON logs and summary lines on the standard output, the standard redaction, and no exporters.
@@ -125,7 +126,8 @@ final class Observability {
     : logs = const LogPolicy.json(),
       redaction = const Redaction.standard(),
       metrics = const MetricExport.none(),
-      spans = const SpanExport.none();
+      spans = const SpanExport.none(),
+      traces = const TracePolicy.none();
 
   /// How the app writes its logs.
   final LogPolicy logs;
@@ -141,6 +143,11 @@ final class Observability {
   /// The export that gets the spans of each request: the server span and one span for each phase. The default drops
   /// each span.
   final SpanExport spans;
+
+  /// Where the app keeps the traces of its requests, and which traces it keeps. The default keeps no trace.
+  ///
+  /// The app gives each kept trace to the store after the response, with the [redaction].
+  final TracePolicy traces;
 
   /// Returns a logger that writes with [logs] and applies [redaction]. Each record has the [context].
   Logger logger({Map<String, Object?> context = const {}, DateTime Function()? clock}) =>
