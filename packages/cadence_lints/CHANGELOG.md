@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: generate equality and copyWith
 - feature: add prefer_generated_contracts with a convert quick fix
 - feature: add unsafe_methods_declare_idempotency
 - feature: add rules_must_be_const

@@ -1,4 +1,6 @@
 // GENERATED CODE. Do not change this file. Run build_runner to write it again.
+// A class that does not use its members mixin leaves the mixin unused.
+// ignore_for_file: unused_element
 
 part of 'typed_contracts.dart';
 
@@ -55,6 +57,78 @@ Object? _$OutgoingItemToData(OutgoingItem value) => {
   'states': value.states?.map((key, item) => MapEntry(key, _$AvailabilityWireName(item))),
 };
 
+/// The members of [OutgoingItem]: `==`, `hashCode`, `toString` and `copyWith`. Mix it in to use them.
+mixin _$OutgoingItemMembers {
+  /// The value as a [OutgoingItem]. Only [OutgoingItem] mixes in this mixin.
+  OutgoingItem get _$value => this as OutgoingItem;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OutgoingItem &&
+          other.name == _$value.name &&
+          other.count == _$value.count &&
+          other.ratio == _$value.ratio &&
+          other.live == _$value.live &&
+          other.updatedAt == _$value.updatedAt &&
+          ValueEquality.equals(other.image, _$value.image) &&
+          other.availability == _$value.availability &&
+          ValueEquality.equals(other.tags, _$value.tags) &&
+          ValueEquality.equals(other.includes, _$value.includes) &&
+          ValueEquality.equals(other.counts, _$value.counts) &&
+          ValueEquality.equals(other.times, _$value.times) &&
+          ValueEquality.equals(other.states, _$value.states);
+
+  @override
+  int get hashCode => Object.hashAll([
+    _$value.name,
+    _$value.count,
+    _$value.ratio,
+    _$value.live,
+    _$value.updatedAt,
+    ValueEquality.hash(_$value.image),
+    _$value.availability,
+    ValueEquality.hash(_$value.tags),
+    ValueEquality.hash(_$value.includes),
+    ValueEquality.hash(_$value.counts),
+    ValueEquality.hash(_$value.times),
+    ValueEquality.hash(_$value.states),
+  ]);
+
+  @override
+  String toString() =>
+      'OutgoingItem(name: ${_$value.name}, count: ${_$value.count}, ratio: ${_$value.ratio}, live: ${_$value.live}, updatedAt: ${_$value.updatedAt}, image: ${_$value.image}, availability: ${_$value.availability}, tags: ${_$value.tags}, includes: ${_$value.includes}, counts: ${_$value.counts}, times: ${_$value.times}, states: ${_$value.states})';
+
+  /// Gives a copy of the value. Each value that you give replaces the value of its field.
+  OutgoingItem copyWith({
+    String? name,
+    int? count,
+    Object? ratio = _$keep,
+    bool? live,
+    DateTime? updatedAt,
+    Object? image = _$keep,
+    Availability? availability,
+    List<String>? tags,
+    Set<ItemInclude>? includes,
+    Map<String, int>? counts,
+    List<DateTime>? times,
+    Object? states = _$keep,
+  }) => OutgoingItem(
+    name: name ?? _$value.name,
+    count: count ?? _$value.count,
+    ratio: identical(ratio, _$keep) ? _$value.ratio : ratio as double?,
+    live: live ?? _$value.live,
+    updatedAt: updatedAt ?? _$value.updatedAt,
+    image: identical(image, _$keep) ? _$value.image : image as Uint8List?,
+    availability: availability ?? _$value.availability,
+    tags: tags ?? _$value.tags,
+    includes: includes ?? _$value.includes,
+    counts: counts ?? _$value.counts,
+    times: times ?? _$value.times,
+    states: identical(states, _$keep) ? _$value.states : states as Map<String, Availability>?,
+  );
+}
+
 /// The contract `IncomingItem` of [IncomingItem].
 const _$IncomingItemContract = Contract<IncomingItem>(
   name: 'IncomingItem',
@@ -79,6 +153,37 @@ Object? _$IncomingItemToData(IncomingItem value) => {
   'when': value.when == null ? null : DataTimestamp(value.when!),
 };
 
+/// The members of [IncomingItem]: `==`, `hashCode`, `toString` and `copyWith`. Mix it in to use them.
+mixin _$IncomingItemMembers {
+  /// The value as a [IncomingItem]. Only [IncomingItem] mixes in this mixin.
+  IncomingItem get _$value => this as IncomingItem;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IncomingItem &&
+          other.code == _$value.code &&
+          ValueEquality.equals(other.include, _$value.include) &&
+          other.when == _$value.when;
+
+  @override
+  int get hashCode => Object.hashAll([_$value.code, ValueEquality.hash(_$value.include), _$value.when]);
+
+  @override
+  String toString() => 'IncomingItem(code: ${_$value.code}, include: ${_$value.include}, when: ${_$value.when})';
+
+  /// Gives a copy of the value. Each value that you give replaces the value of its field.
+  IncomingItem copyWith({
+    String? code,
+    Set<ItemInclude>? include,
+    Object? when = _$keep,
+  }) => IncomingItem(
+    code: code ?? _$value.code,
+    include: include ?? _$value.include,
+    when: identical(when, _$keep) ? _$value.when : when as DateTime?,
+  );
+}
+
 /// The request contract `IncomingListItems` of [IncomingListItems].
 const _$IncomingListItemsContract = RequestContract<IncomingListItems>(
   name: 'IncomingListItems',
@@ -96,8 +201,43 @@ Checked<IncomingListItems> _$IncomingListItemsRead(RequestReader r) {
   return r.build(() => IncomingListItems(storeId: storeId(), include: include().toSet(), since: since()));
 }
 
+/// The members of [IncomingListItems]: `==`, `hashCode`, `toString` and `copyWith`. Mix it in to use them.
+mixin _$IncomingListItemsMembers {
+  /// The value as a [IncomingListItems]. Only [IncomingListItems] mixes in this mixin.
+  IncomingListItems get _$value => this as IncomingListItems;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IncomingListItems &&
+          other.storeId == _$value.storeId &&
+          ValueEquality.equals(other.include, _$value.include) &&
+          other.since == _$value.since;
+
+  @override
+  int get hashCode => Object.hashAll([_$value.storeId, ValueEquality.hash(_$value.include), _$value.since]);
+
+  @override
+  String toString() =>
+      'IncomingListItems(storeId: ${_$value.storeId}, include: ${_$value.include}, since: ${_$value.since})';
+
+  /// Gives a copy of the value. Each value that you give replaces the value of its field.
+  IncomingListItems copyWith({
+    String? storeId,
+    Set<ItemInclude>? include,
+    Object? since = _$keep,
+  }) => IncomingListItems(
+    storeId: storeId ?? _$value.storeId,
+    include: include ?? _$value.include,
+    since: identical(since, _$keep) ? _$value.since : since as DateTime?,
+  );
+}
+
 /// Gives the wire name of a value of [Availability].
 String _$AvailabilityWireName(Availability value) => switch (value) {
   Availability.inStock => 'in_stock',
   Availability.sold => 'sold',
 };
+
+/// The default value of a nullable parameter of `copyWith`: keep the value of the field.
+const Object _$keep = Object();

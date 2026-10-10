@@ -27,7 +27,7 @@ enum ItemInclude {
 
 /// An item in a response, with each type that has a rule.
 @OutgoingContract(name: 'OutgoingItem')
-final class OutgoingItem {
+final class OutgoingItem with _$OutgoingItemMembers {
   /// Makes the item.
   const OutgoingItem({
     required this.name,

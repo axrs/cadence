@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: generate equality and copyWith
 - feature: add rules_must_be_const
 - feature: add contract annotations for code generation
 - feature: pseudonymise personal fields in analytics

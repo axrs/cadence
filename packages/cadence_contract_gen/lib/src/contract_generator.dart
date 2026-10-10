@@ -46,8 +46,16 @@ GeneratedContracts generateContracts(LibraryElement library, {required String pa
   }
   parts.addAll(rules.wireFunctions.values);
   if (errors.isNotEmpty || parts.isEmpty) return GeneratedContracts._(null, errors);
+  if (parts.any((part) => part.contains(_keep))) {
+    parts.add(
+      '/// The default value of a nullable parameter of `copyWith`: keep the value of the field.\n'
+      'const Object $_keep = Object();\n',
+    );
+  }
   final source = [
     '// GENERATED CODE. Do not change this file. Run build_runner to write it again.',
+    '// A class that does not use its members mixin leaves the mixin unused.',
+    '// ignore_for_file: unused_element',
     '',
     "part of '$partOf';",
     '',
@@ -60,6 +68,12 @@ GeneratedContracts generateContracts(LibraryElement library, {required String pa
   );
   return GeneratedContracts._(formatter.format(source), errors);
 }
+
+/// The name of the value that tells `copyWith` to keep a nullable field.
+const _keep = r'_$keep';
+
+/// The name of the getter of a members mixin that gives the value as its class.
+const _value = r'_$value';
 
 /// The kinds of contract that the generator writes.
 enum _Kind {
@@ -188,12 +202,84 @@ final class _ClassWriter {
     if (reads.length != fields.length) return null;
     final contractName = _string(classAnnotations[kind.annotation]!.$1, 'name');
     final construct = arguments.isEmpty && constructor.isConst ? 'const $className()' : null;
-    return switch (kind) {
+    final contract = switch (kind) {
       _Kind.incomingRequest => _request(contractName, reads, arguments, fields),
       _Kind.union => _union(),
       _ => _object(contractName, reads, arguments, fields, construct),
     };
+    if (contract == null || kind == _Kind.union) return contract;
+    return '$contract\n${_members(fields, constructor)}';
   }
+
+  /// Writes the mixin `_$<Name>Members` with `==`, `hashCode`, `toString` and `copyWith` of the class.
+  ///
+  /// The class uses the members if it mixes in the mixin. The `==` and the `hashCode` compare the items of a
+  /// collection with `ValueEquality`. The `toString` does not show the value of a field with `@Sensitive()`.
+  String _members(List<FieldElement> fields, ConstructorElement constructor) {
+    String typeOf(FieldElement field) => field.type.getDisplayString();
+    bool nullable(FieldElement field) => field.type.nullabilitySuffix == NullabilitySuffix.question;
+    bool collection(FieldElement field) => switch (types.promoteToNonNull(field.type)) {
+      // A `Uint8List` is a list too.
+      final InterfaceType type => [
+        type,
+        ...type.allSupertypes,
+      ].any((type) => type.isDartCoreList || type.isDartCoreSet || type.isDartCoreMap),
+      _ => false,
+    };
+    final byName = {for (final field in fields) field.name: field};
+    String own(FieldElement field) => '$_value.${field.name}';
+    final equal = [
+      'other is $className',
+      for (final field in fields)
+        collection(field)
+            ? 'ValueEquality.equals(other.${field.name}, ${own(field)})'
+            : 'other.${field.name} == ${own(field)}',
+    ];
+    final hashes = [
+      for (final field in fields) collection(field) ? 'ValueEquality.hash(${own(field)})' : own(field),
+    ];
+    final texts = [
+      for (final field in fields)
+        _annotationsOf(field).containsKey('Sensitive')
+            ? '${field.name}: <redacted>'
+            : '${field.name}: \${${own(field)}}',
+    ];
+    final parameters = [
+      for (final field in fields)
+        nullable(field) ? 'Object? ${field.name} = $_keep,' : '${typeOf(field)}? ${field.name},',
+    ];
+    final values = [
+      for (final parameter in constructor.formalParameters)
+        if (byName[parameter.name] case final field?)
+          '${parameter.isNamed ? '${parameter.name}: ' : ''}${_copied(field, typeOf(field), nullable(field))},',
+    ];
+    final hash = fields.isEmpty ? '($className).hashCode' : 'Object.hashAll([${hashes.join(', ')}])';
+    final named = parameters.isEmpty ? '' : '{${parameters.join(' ')}}';
+    return '''
+/// The members of [$className]: `==`, `hashCode`, `toString` and `copyWith`. Mix it in to use them.
+mixin _\$${className}Members {
+  /// The value as a [$className]. Only [$className] mixes in this mixin.
+  $className get $_value => this as $className;
+
+  @override
+  bool operator ==(Object other) => identical(this, other) || ${equal.join(' && ')};
+
+  @override
+  int get hashCode => $hash;
+
+  @override
+  String toString() => '$className(${texts.join(', ')})';
+
+  /// Gives a copy of the value. Each value that you give replaces the value of its field.
+  $className copyWith($named) => ${values.isEmpty && constructor.isConst ? 'const ' : ''}$className(${values.join(' ')});
+}
+''';
+  }
+
+  /// Gives the value of the [field] in `copyWith`: the parameter, or the value of the field.
+  String _copied(FieldElement field, String type, bool nullable) => nullable
+      ? 'identical(${field.name}, $_keep) ? $_value.${field.name} : ${field.name} as $type'
+      : '${field.name} ?? $_value.${field.name}';
 
   /// Writes the contract of a `sealed` class with `@UnionContract`, and the functions of each variant.
   String? _union() {

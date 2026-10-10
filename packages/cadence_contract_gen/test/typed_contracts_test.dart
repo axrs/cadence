@@ -74,4 +74,12 @@ void main() {
     expect((request.storeId, request.since), ('s_1', null));
     expect(request.include, {ItemInclude.images, ItemInclude.stock});
   });
+
+  test('the members compare the items of a list, a set and a map, and the bytes', () {
+    final parsed = OutgoingItem.contract.parse(OutgoingItem.contract.encode(item).valueOrNull).valueOrNull!;
+    expect(parsed, item);
+    expect(parsed.hashCode, item.hashCode);
+    expect(item.copyWith(includes: {ItemInclude.images}), isNot(item));
+    expect(item.copyWith(counts: {'a': 1}), item);
+  });
 }

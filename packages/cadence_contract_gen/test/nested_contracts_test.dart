@@ -94,4 +94,17 @@ void main() {
       'BrokenUnion: the subclass `Plain` has no `@Variant`, so it needs a method `toData`.',
     ]);
   });
+
+  test('the members compare the nested values and the lists, and redact a sensitive field', () {
+    final data = {..._order, 'shapes': null};
+    final first = IncomingCreateOrder.contract.parse(data).valueOrNull!;
+    final second = IncomingCreateOrder.contract.parse(data).valueOrNull!;
+    expect(first, second);
+    expect(first.hashCode, second.hashCode);
+    expect(first.copyWith(lines: const []), isNot(second));
+    const card = CardPayment(token: 'tok_1', last4: '4242');
+    expect(card.toString(), 'CardPayment(token: <redacted>, last4: 4242)');
+    expect(card.copyWith(last4: null), const CardPayment(token: 'tok_1', last4: null));
+    expect(const InvoicePayment().copyWith(), const InvoicePayment());
+  });
 }

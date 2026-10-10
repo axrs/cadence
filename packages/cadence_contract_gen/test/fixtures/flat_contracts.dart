@@ -12,7 +12,7 @@ abstract final class NoteRules {
 
 /// A price in a response, with a wire key and a nullable field.
 @OutgoingContract(name: 'OutgoingPrice')
-final class OutgoingPrice {
+final class OutgoingPrice with _$OutgoingPriceMembers {
   /// Makes the price.
   const OutgoingPrice({required this.amount, required this.currency, required this.note, required this.count});
 
@@ -40,7 +40,7 @@ final class OutgoingPrice {
 /// The body of a request, with each kind of incoming field and a rule across fields.
 @IncomingBody(name: 'IncomingNote')
 @Check(IncomingNote.quantityFitsTitle)
-final class IncomingNote {
+final class IncomingNote with _$IncomingNoteMembers {
   /// Makes the note.
   const IncomingNote(this.title, {required this.quantity, required this.parent, required this.comment, this.secret});
 
@@ -119,7 +119,7 @@ final class PriceRow {
 
 /// A request with each part.
 @IncomingRequest(name: 'IncomingUpdateNote', body: BodyRule.required)
-final class IncomingUpdateNote {
+final class IncomingUpdateNote with _$IncomingUpdateNoteMembers {
   /// Makes the request.
   const IncomingUpdateNote({
     required this.noteId,

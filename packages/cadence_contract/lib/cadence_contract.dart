@@ -38,3 +38,4 @@ export 'src/rules/union.dart';
 export 'src/rules/value_rules.dart';
 export 'src/rules/wrapped_rules.dart';
 export 'src/schema.dart';
+export 'src/value_equality.dart';

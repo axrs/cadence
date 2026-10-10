@@ -104,4 +104,43 @@ void main() {
       'IncomingBroken: a `@Body()` field needs `body: BodyRule.optional` or `BodyRule.required`.',
     ]);
   });
+
+  group('the generated members', () {
+    const price = OutgoingPrice(amount: '1.50', currency: 'NZD', note: 'a', count: 2);
+
+    test('== and hashCode compare each field', () {
+      expect(price, const OutgoingPrice(amount: '1.50', currency: 'NZD', note: 'a', count: 2));
+      expect(price.hashCode, const OutgoingPrice(amount: '1.50', currency: 'NZD', note: 'a', count: 2).hashCode);
+      expect(price, isNot(const OutgoingPrice(amount: '1.50', currency: 'NZD', note: 'a', count: 3)));
+    });
+
+    test('copyWith replaces the given fields, keeps the others, and can set a nullable field to null', () {
+      expect(price.copyWith(count: 5), const OutgoingPrice(amount: '1.50', currency: 'NZD', note: 'a', count: 5));
+      expect(price.copyWith(note: null).note, isNull);
+      expect(price.copyWith().note, 'a');
+    });
+
+    test('toString shows each field, and redacts a sensitive field', () {
+      expect(price.toString(), 'OutgoingPrice(amount: 1.50, currency: NZD, note: a, count: 2)');
+      const note = IncomingNote('Lamp', quantity: 1, parent: null, comment: null, secret: 's3cret');
+      expect(
+        note.toString(),
+        'IncomingNote(title: Lamp, quantity: 1, parent: null, comment: null, secret: <redacted>)',
+      );
+      expect(note.copyWith(title: 'Desk').title, 'Desk');
+    });
+
+    test('a map field compares its items', () {
+      const request = IncomingUpdateNote(
+        noteId: 'n',
+        limit: 20,
+        search: null,
+        ifMatch: null,
+        session: null,
+        body: {'a': 'b'},
+      );
+      expect(request.copyWith(body: {'a': 'b'}), request);
+      expect(request.copyWith(body: {'a': 'c'}), isNot(request));
+    });
+  });
 }

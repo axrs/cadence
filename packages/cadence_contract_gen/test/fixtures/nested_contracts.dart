@@ -6,7 +6,7 @@ part 'nested_contracts.g.dart';
 
 /// An address in a body.
 @IncomingBody(name: 'IncomingAddress')
-final class IncomingAddress {
+final class IncomingAddress with _$IncomingAddressMembers {
   /// Makes the address.
   const IncomingAddress({required this.line1, required this.postcode});
 
@@ -23,7 +23,7 @@ final class IncomingAddress {
 
 /// A line of an order.
 @IncomingBody(name: 'IncomingOrderLine')
-final class IncomingOrderLine {
+final class IncomingOrderLine with _$IncomingOrderLineMembers {
   /// Makes the line.
   const IncomingOrderLine({required this.sku, required this.quantity});
 
@@ -52,7 +52,7 @@ sealed class IncomingPaymentMethod {
 
 /// A payment by card.
 @Variant('card')
-final class CardPayment extends IncomingPaymentMethod {
+final class CardPayment extends IncomingPaymentMethod with _$CardPaymentMembers {
   /// Makes the payment.
   const CardPayment({required this.token, required this.last4});
 
@@ -66,7 +66,7 @@ final class CardPayment extends IncomingPaymentMethod {
 
 /// A payment by invoice. It has no field.
 @Variant('invoice')
-final class InvoicePayment extends IncomingPaymentMethod {
+final class InvoicePayment extends IncomingPaymentMethod with _$InvoicePaymentMembers {
   /// Makes the payment.
   const InvoicePayment();
 }
@@ -133,7 +133,7 @@ final class BrokenShape extends IncomingShape {
 
 /// An order, with nested objects, a list of objects, a union and a map of unions.
 @IncomingBody(name: 'IncomingCreateOrder')
-final class IncomingCreateOrder {
+final class IncomingCreateOrder with _$IncomingCreateOrderMembers {
   /// Makes the order.
   const IncomingCreateOrder({
     required this.shipping,
