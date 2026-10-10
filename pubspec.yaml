@@ -18,6 +18,7 @@ workspace:
   - packages/cadence_shelf
   - packages/cadence_sql
   - packages/cadence_test
+  - packages/cadence_treble
   - packages/cadence_webhooks
   - packages/cadence_xml
   - examples/cqrs/cqrs_contracts

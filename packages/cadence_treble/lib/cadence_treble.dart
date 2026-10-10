@@ -1,0 +1,12 @@
+/// The optional bridge between cadence and the treble HTTP client.
+///
+/// Import this library with a prefix for treble, because the two packages have types with the same names:
+///
+/// ```dart
+/// import 'package:cadence/cadence.dart';
+/// import 'package:cadence_treble/cadence_treble.dart';
+/// import 'package:treble/treble.dart' as treble;
+/// ```
+library;
+
+export 'src/converters.dart';
