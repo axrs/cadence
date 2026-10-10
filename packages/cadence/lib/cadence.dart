@@ -81,6 +81,7 @@ export 'src/trace/decision_trace.dart';
 export 'src/trace/node.dart';
 export 'src/trace/span_context.dart';
 export 'src/trace/trace_facts.dart';
+export 'src/trace/trace_store.dart';
 export 'src/version/deprecation.dart';
 export 'src/version/version_policy.dart';
 export 'src/version/version_resolution.dart';

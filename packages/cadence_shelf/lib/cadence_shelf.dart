@@ -3,6 +3,7 @@ library;
 
 export 'src/after_response_queue.dart';
 export 'src/client_ip.dart';
+export 'src/file_trace_store.dart';
 export 'src/from_shelf.dart';
 export 'src/handle_http_request.dart';
 export 'src/job_workers.dart';

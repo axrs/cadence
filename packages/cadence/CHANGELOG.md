@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add TraceStore with in-memory and file stores
 - feature: add health checks and opt-in admin routes
 - feature: record the standard metrics in the registry
 - feature: add the metric registry with meters, histograms and timers
