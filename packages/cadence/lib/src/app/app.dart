@@ -383,6 +383,17 @@ final class App<R, D> {
     }
     checkRateLimits(rateLimits, routes, startup);
     _checkSecurity(security, startup);
+    if (security.environment.resolve() == Environment.production) {
+      for (final route in routes) {
+        if (!route.devOnly) continue;
+        startup.route(
+          route.endpoint.name,
+          const Inconsistent(['devOnly', 'environment'], 'dev_route_in_production'),
+          'the route is dev-only, and the environment is production. Remove the dev routes, or give '
+          'Environment.local',
+        );
+      }
+    }
     final registry = codecs ?? CodecRegistry(const [JsonCodec()], fallback: const JsonCodec());
     for (final route in routes) {
       for (final type in route.endpoint.consumes ?? const <String>{}) {

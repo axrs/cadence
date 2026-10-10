@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add dev-only /_cadence routes and the production guard
 - feature: keep traces requested by a signed debug header
 - feature: add trace sampling rules
 - feature: add TraceStore with in-memory and file stores

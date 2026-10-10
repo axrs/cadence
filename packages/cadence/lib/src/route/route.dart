@@ -35,6 +35,9 @@ final class Route<I, D> {
   /// `MethodPolicy.strict` then accepts the route.
   ///
   /// If [hidden] is `true`, the contract snapshot and the OpenAPI document do not have the route.
+  ///
+  /// If [devOnly] is `true`, the route is for the computer of a developer only. `App.build` fails for such a route
+  /// when the environment is production.
   const Route.of(
     this.endpoint,
     this.create, {
@@ -43,6 +46,7 @@ final class Route<I, D> {
     this.work,
     this.writesBecause,
     this.hidden = false,
+    this.devOnly = false,
   });
 
   /// The public description of the route.
@@ -69,6 +73,9 @@ final class Route<I, D> {
   /// Whether the contract snapshot and the OpenAPI document leave out the route, for example the route that serves
   /// the OpenAPI document.
   final bool hidden;
+
+  /// Whether the route is for the computer of a developer only, for example a route of the trace explorer.
+  final bool devOnly;
 
   @override
   String toString() => 'Route(${endpoint.name}, ${endpoint.routeKey})';
