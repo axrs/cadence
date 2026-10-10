@@ -23,19 +23,38 @@ const defaultShutdownTimeout = Duration(seconds: 10);
 
 /// A running server of an app.
 final class ShelfServer {
-  ShelfServer._(this.server, this.afterResponse, shelf.Handler handler, {this.jobs, this.relay})
-    : url = Uri(scheme: 'http', host: server.address.host, port: server.port) {
-    server.listen((request) {
-      late final Future<void> answer;
-      answer = handleHttpRequest(request, handler).whenComplete(() => _open.remove(answer));
-      _open.add(answer);
-    });
+  ShelfServer._(
+    this.server,
+    this.afterResponse,
+    shelf.Handler handler, {
+    this.jobs,
+    this.relay,
+    this.adminServer,
+    shelf.Handler? adminHandler,
+  }) : url = _urlOf(server),
+       adminUrl = adminServer == null ? null : _urlOf(adminServer) {
+    _listen(server, handler);
+    if (adminServer case final admin?) _listen(admin, adminHandler!);
   }
+
+  static Uri _urlOf(HttpServer server) => Uri(scheme: 'http', host: server.address.host, port: server.port);
+
+  void _listen(HttpServer server, shelf.Handler handler) => server.listen((request) {
+    late final Future<void> answer;
+    answer = handleHttpRequest(request, handler).whenComplete(() => _open.remove(answer));
+    _open.add(answer);
+  });
 
   final Set<Future<void>> _open = {};
 
   /// The `dart:io` server.
   final HttpServer server;
+
+  /// The `dart:io` server of the admin routes, or `null` if the admin routes use the port of [server].
+  final HttpServer? adminServer;
+
+  /// The address of the admin server, for example `http://localhost:8081`, or `null` if there is no admin server.
+  final Uri? adminUrl;
 
   /// The queue of the after-response work of the requests.
   final AfterResponseQueue afterResponse;
@@ -59,6 +78,7 @@ final class ShelfServer {
     await jobs?.stop(timeout: Duration.zero);
     await relay?.stop(timeout: Duration.zero);
     await server.close(force: true);
+    await adminServer?.close(force: true);
   }
 
   /// Stops the server, and lets the work that started finish in [timeout] at most.
@@ -87,6 +107,7 @@ final class ShelfServer {
     }
 
     final closing = server.close();
+    final adminClosing = adminServer?.close();
     await wait(() async {
       while (_open.isNotEmpty) {
         await Future.wait([..._open]);
@@ -100,7 +121,9 @@ final class ShelfServer {
     ]);
     if (stopped.contains(false)) finished = false;
     await server.close(force: true);
+    await adminServer?.close(force: true);
     await closing.catchError((Object _) {});
+    await adminClosing?.catchError((Object _) {});
     return finished;
   }
 
@@ -123,6 +146,11 @@ final class ShelfServer {
 /// each batch with entries, and writes the issues of each failure to [err]. If the app has no outbox or no unit of
 /// work, the result is a `Fail`, and the port does not open. If [jobs] is `true` and the app has the built-in job
 /// `cadence.outbox_relay`, that job delivers the entries, and the server does not run a second relay.
+///
+/// If you give [adminPort], the server also listens on that port on the same [host]. The admin port serves only the
+/// paths that start with [adminPrefix], for example the routes of `adminRoutes`. The main port gives `404` for these
+/// paths. Thus a firewall can keep the admin port private. If the admin port does not open, the result is a `Fail`
+/// with `Unavailable`.
 Future<Checked<ShelfServer>> startShelf<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
@@ -130,6 +158,8 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
   ClientIp clientIp = const ClientIp.socket(),
   bool jobs = false,
   RelayOptions? relay,
+  int? adminPort,
+  String adminPrefix = '/_admin',
   StringSink? out,
   StringSink? err,
 }) async {
@@ -187,6 +217,16 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
     errors.writeln('The server did not open $host:$port: $error');
     return Fail(Issues.single(const Unavailable()));
   }
+  HttpServer? adminServer;
+  if (adminPort != null) {
+    try {
+      adminServer = await HttpServer.bind(host, adminPort);
+    } on Object catch (error) {
+      await server.close(force: true);
+      errors.writeln('The admin server did not open $host:$adminPort: $error');
+      return Fail(Issues.single(const Unavailable()));
+    }
+  }
   final queue = AfterResponseQueue();
   final workers = runJobs
       ? JobWorkers<R, D>(
@@ -199,12 +239,20 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
           },
         )
       : null;
+  final handler = toShelf(app, afterResponse: queue, clientIp: clientIp);
+  bool isAdmin(shelf.Request request) {
+    final path = request.requestedUri.path;
+    return path == adminPrefix || path.startsWith('$adminPrefix/');
+  }
+
   final running = ShelfServer._(
     server,
     queue,
-    toShelf(app, afterResponse: queue, clientIp: clientIp),
+    adminServer == null ? handler : (request) => isAdmin(request) ? shelf.Response.notFound(null) : handler(request),
     jobs: workers,
     relay: relayWorker,
+    adminServer: adminServer,
+    adminHandler: (request) => isAdmin(request) ? handler(request) : shelf.Response.notFound(null),
   );
   output.writeln('Client IP: $clientIp');
   if (workers != null) {
@@ -219,6 +267,7 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
   } else if (relay != null) {
     output.writeln('Outbox relay: the job ${RelayJobOptions.name}');
   }
+  if (running.adminUrl case final adminUrl?) output.writeln('Admin routes on ${adminUrl.resolve(adminPrefix)}');
   output.writeln('Listening on ${running.url}');
   return Pass(running);
 }
@@ -233,7 +282,8 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
 ///
 /// The [clientIp] strategy decides the address of each client. The default trusts no header. If [jobs] is `true`,
 /// the server also runs the workers and the scheduler of the jobs of the app. If you give [relay], the server also
-/// runs the outbox relay of the app with these options.
+/// runs the outbox relay of the app with these options. If you give [adminPort], the paths that start with
+/// [adminPrefix] are served only on that port. See `startShelf`.
 Future<void> serveShelf<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
@@ -241,10 +291,21 @@ Future<void> serveShelf<R, D>(
   ClientIp clientIp = const ClientIp.socket(),
   bool jobs = false,
   RelayOptions? relay,
+  int? adminPort,
+  String adminPrefix = '/_admin',
   Duration shutdownTimeout = defaultShutdownTimeout,
 }) async {
   final ShelfServer server;
-  switch (await startShelf(build, host: host, port: port, clientIp: clientIp, jobs: jobs, relay: relay)) {
+  switch (await startShelf(
+    build,
+    host: host,
+    port: port,
+    clientIp: clientIp,
+    jobs: jobs,
+    relay: relay,
+    adminPort: adminPort,
+    adminPrefix: adminPrefix,
+  )) {
     case Fail(:final issues) when issues.first.kind is Unavailable:
       exit(1);
     case Fail():

@@ -60,6 +60,45 @@ void main() {
       expect(started.issuesOrNull!.single.kind, isA<Unavailable>());
       expect(err.toString(), contains('The server did not open'));
     });
+
+    test('an admin port serves only the admin paths, and the main port refuses them', () async {
+      final out = StringBuffer();
+      final started = await startShelf(() => buildHello(admin: true), port: 0, adminPort: 0, out: out);
+      final server = started.valueOrNull!;
+      addTearDown(server.close);
+      final admin = server.adminUrl!;
+      expect(out.toString(), contains('Admin routes on ${admin.resolve('/_admin')}'));
+      expect(await statusOf(admin.resolve('/_admin/ping')), 200);
+      expect(await statusOf(admin.resolve('/hello')), 404);
+      expect(await statusOf(server.url.resolve('/_admin/ping')), 404);
+      expect(await statusOf(server.url.resolve('/hello')), 204);
+      expect(await server.stop(), isTrue);
+      expect(() => statusOf(admin.resolve('/_admin/ping')), throwsA(isA<SocketException>()));
+    });
+
+    test('with no admin port, the admin routes use the main port', () async {
+      final started = await startShelf(() => buildHello(admin: true), port: 0, out: StringBuffer());
+      final server = started.valueOrNull!;
+      addTearDown(server.close);
+      expect(server.adminUrl, isNull);
+      expect(await statusOf(server.url.resolve('/_admin/ping')), 200);
+    });
+
+    test('if the admin port does not open, gives a Fail with Unavailable, and the main port closes', () async {
+      final taken = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => taken.close(force: true));
+      final err = StringBuffer();
+      final started = await startShelf(
+        buildHello,
+        host: InternetAddress.loopbackIPv4,
+        port: 0,
+        adminPort: taken.port,
+        out: StringBuffer(),
+        err: err,
+      );
+      expect(started.issuesOrNull!.single.kind, isA<Unavailable>());
+      expect(err.toString(), contains('The admin server did not open'));
+    });
   });
 
   group('serveShelf in a process', () {

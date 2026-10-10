@@ -29,6 +29,11 @@ import 'shop_root.dart';
 /// The app serves its OpenAPI document at `GET /openapi.json`, for each API version, to each caller. It is the same
 /// document as the output of `cadence openapi`.
 ///
+/// If you give [metrics], the app records its standard metrics in the registry too, and serves the admin routes:
+/// `GET /_admin/ping`, `/_admin/health` (the checks of [shopHealthChecks]),
+/// `/_admin/metrics` and `/_admin/info`. Each caller can use them. Thus serve them on a private port, for example
+/// with `serveShelf(adminPort:)`.
+///
 /// The [paging] policy signs the cursors of `ListProducts`. The default has a random key for each process, so a
 /// cursor stops working when the process stops. Give a policy with fixed keys if more than one process serves the
 /// same clients.
@@ -48,6 +53,7 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   SecurityPolicy security = const SecurityPolicy.strict(),
   PagingPolicy? paging,
   CodecRegistry? codecs,
+  MetricRegistry? metrics,
 }) => App.build<ShopRoot, ShopDeps>(
   routes: [
     ...shopRoutes,
@@ -56,6 +62,13 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
       title: 'shop_service',
       mediaTypes: [for (final codec in (codecs ?? _json).codecs) codec.mediaType.essence],
     ),
+    if (metrics != null)
+      ...adminRoutes<ShopDeps>(
+        registry: metrics,
+        checks: shopHealthChecks(root),
+        info: const AppInfo(name: 'shop_service', apiVersions: ['1']),
+        open: AdminRoute.values.toSet(),
+      ),
   ],
   root: root,
   work: shopWork,
@@ -64,7 +77,14 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   outbox: (deps) => deps.outbox,
   effects: shopEffects,
   authenticator: auth,
-  observability: observability,
+  observability: metrics == null
+      ? observability
+      : Observability(
+          logs: observability.logs,
+          redaction: observability.redaction,
+          metrics: MetricExport.composite([observability.metrics, metrics]),
+          spans: observability.spans,
+        ),
   security: security,
   messages: const ShopIssueMessages(),
   paging: paging ?? PagingPolicy(keys: [_randomKey]),
@@ -76,6 +96,28 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
     ),
   ],
 );
+
+/// The health checks of the shop: the check `database`.
+///
+/// On Postgres, the check begins a transaction at once, runs `SELECT 1`, and rolls it back. A transaction of the
+/// shop opens its connection only at its first statement, so `HealthCheck.work` alone does not find a database that
+/// is down. In memory, the check is `HealthCheck.work`.
+List<HealthCheck> shopHealthChecks(ShopRoot root) => [
+  if (root.pool case final pool?)
+    HealthCheck('database', () async {
+      final begun = await pool.begin(const WorkOptions(readOnly: true), lazy: false);
+      if (begun case Fail(:final issues)) return Health.unhealthy('no transaction: ${issues.first.code}');
+      final tx = begun.valueOrNull!;
+      final selected = await tx.execute('SELECT 1');
+      await tx.rollback();
+      return switch (selected) {
+        Fail(:final issues) => Health.unhealthy('SELECT 1 failed: ${issues.first.code}'),
+        Pass() => const Health.healthy(),
+      };
+    })
+  else
+    HealthCheck.work(shopWork, root),
+];
 
 final _json = CodecRegistry(const [JsonCodec()], fallback: const JsonCodec());
 

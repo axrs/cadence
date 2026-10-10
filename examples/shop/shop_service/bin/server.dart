@@ -12,6 +12,9 @@
 /// Set `SHOP_MINIMUM_CLIENT_VERSION` to stop older clients, for example `3`. Then a request with no `Api-Version`, or
 /// with a version less than 3, gets `400`.
 ///
+/// The server serves the admin routes on `localhost:8081`: `/_admin/ping`, `/_admin/health`, `/_admin/metrics` and
+/// `/_admin/info`. Set `SHOP_ADMIN_PORT` to use a different port. The main port does not serve them.
+///
 /// The server writes each published event to the log. The server also runs the outbox relay. It delivers each outbox
 /// entry that the engine did not deliver after the response.
 library;
@@ -33,12 +36,14 @@ Future<void> main() => serveShelf<ShopRoot, ShopDeps>(
         (ShopRoot root) => buildShopApp(
           root,
           auth: StaffAuthenticator.local(),
+          metrics: MetricRegistry(),
           observability: Observability(
             logs: LogPolicy(outputs: [LogOutputs.stdout(format: _format(Platform.environment['SHOP_LOG_FORMAT']))]),
           ),
         ),
       ),
   port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080,
+  adminPort: int.tryParse(Platform.environment['SHOP_ADMIN_PORT'] ?? '') ?? 8081,
   // After a batch with no entries, the relay waits for 5 seconds.
   relay: const RelayOptions(idle: Duration(seconds: 5)),
 );

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: serve the admin routes on their own port in the shop
 - feature: add the stdout, stderr and file log outputs
 
 ## 0.4.0
