@@ -205,7 +205,7 @@ final class _ClassWriter {
     if (kind == _Kind.issue) return _issue(reads, arguments, fields, construct);
     final contractName = _string(classAnnotations[kind.annotation]!.$1, 'name');
     final contract = switch (kind) {
-      _Kind.incomingRequest => _request(contractName, reads, arguments, fields),
+      _Kind.incomingRequest => _request(contractName, reads, arguments, fields, construct),
       _Kind.union => _union(),
       _ => _object(contractName, reads, arguments, fields, construct),
     };
@@ -445,7 +445,13 @@ $params
     return data.contains(' ') ? '?($data)' : '?$data';
   }
 
-  String _request(String contractName, List<String> reads, List<String> arguments, List<FieldElement> fields) {
+  String _request(
+    String contractName,
+    List<String> reads,
+    List<String> arguments,
+    List<FieldElement> fields,
+    String? construct,
+  ) {
     final r = _reader(fields, 'r');
     final body = _bodyRule;
     final bodyArgument = body == 'none' ? '' : ', body: BodyRule.$body';
@@ -457,7 +463,7 @@ const _\$${className}Contract = RequestContract<$className>(name: '$contractName
 
 Checked<$className> _\$${className}Read(RequestReader $r) {
 ${reads.map((read) => '  ${read.replaceAll(r'$reader', r)}').join('\n')}
-  ${_build(r, arguments)}
+  ${_build(r, arguments, construct)}
 }
 ${toRequest ?? ''}''';
   }
@@ -503,7 +509,7 @@ ${toRequest ?? ''}''';
     return '''
 
 /// Gives the parts of a request for [value], for a client.
-ClientRequestParts _\$${className}ToRequest($className value) => ClientRequestParts(${parts.join(' ')});
+ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty ? 'const ' : ''}ClientRequestParts(${parts.join(' ')});
 ''';
   }
 

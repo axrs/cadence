@@ -323,5 +323,37 @@ mixin _$IncomingUpdateNoteMembers {
   );
 }
 
+/// The request contract `IncomingHealth` of [IncomingHealth].
+const _$IncomingHealthContract = RequestContract<IncomingHealth>(
+  name: 'IncomingHealth',
+  read: _$IncomingHealthRead,
+  toRequest: _$IncomingHealthToRequest,
+);
+
+Checked<IncomingHealth> _$IncomingHealthRead(RequestReader r) {
+  return r.build(() => const IncomingHealth());
+}
+
+/// Gives the parts of a request for [value], for a client.
+ClientRequestParts _$IncomingHealthToRequest(IncomingHealth value) => const ClientRequestParts();
+
+/// The members of [IncomingHealth]: `==`, `hashCode`, `toString` and `copyWith`. Mix it in to use them.
+mixin _$IncomingHealthMembers {
+  /// The value as a [IncomingHealth]. Only [IncomingHealth] mixes in this mixin.
+  IncomingHealth get _$value => this as IncomingHealth;
+
+  @override
+  bool operator ==(Object other) => identical(this, other) || other is IncomingHealth;
+
+  @override
+  int get hashCode => (IncomingHealth).hashCode;
+
+  @override
+  String toString() => 'IncomingHealth()';
+
+  /// Gives a copy of the value. Each value that you give replaces the value of its field.
+  IncomingHealth copyWith() => const IncomingHealth();
+}
+
 /// The default value of a nullable parameter of `copyWith`: keep the value of the field.
 const Object _$keep = Object();

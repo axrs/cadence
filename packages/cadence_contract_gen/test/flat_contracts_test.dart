@@ -33,6 +33,13 @@ void main() {
     expect(IncomingUpdateNote.contract.body, BodyRule.required);
   });
 
+  test('a request with no fields reads an empty request, and gives empty parts', () {
+    expect(IncomingHealth.contract.parse(const RequestParts()).valueOrNull, isA<IncomingHealth>());
+    final parts = IncomingHealth.contract.toRequest!(const IncomingHealth());
+    expect([...parts.path.keys, ...parts.query.keys, ...parts.headers.keys], isEmpty);
+    expect(parts.body, isNull);
+  });
+
   test('an outgoing contract has each key, with its wire key', () {
     const price = OutgoingPrice(amount: '1.50', currency: 'NZD', note: null, count: 2);
     final data = OutgoingPrice.contract.encode(price).valueOrNull;

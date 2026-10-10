@@ -164,3 +164,13 @@ final class IncomingUpdateNote with _$IncomingUpdateNoteMembers {
   @Rule(MapOf(TextRule()))
   final Map<String, String> body;
 }
+
+/// A request with no fields. The generated values are `const`.
+@IncomingRequest(name: 'IncomingHealth')
+final class IncomingHealth {
+  /// Makes the request.
+  const IncomingHealth();
+
+  /// The contract of the request.
+  static const contract = _$IncomingHealthContract;
+}

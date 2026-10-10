@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: write const for a request with no fields
 - feature: generate IssueCatalog entries
 - feature: generate client response types
 - feature: generate toRequest and describe
