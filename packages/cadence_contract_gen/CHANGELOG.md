@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: generate client response types
 - feature: generate toRequest and describe
 - feature: generate equality and copyWith
 - feature: add prefer_generated_contracts with a convert quick fix

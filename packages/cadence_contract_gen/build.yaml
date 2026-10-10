@@ -1,10 +1,17 @@
-# The builder of the contracts, and the files of this package that it writes.
+# The builders of the contracts and of the client results, and the files of this package that they write.
 builders:
   contract:
     import: package:cadence_contract_gen/builder.dart
     builder_factories: [contractBuilder]
     build_extensions: {.dart: [.g.dart]}
     auto_apply: dependents
+    build_to: source
+  # The typed client results of the endpoints. Turn it on in the package of the contracts.
+  client_responses:
+    import: package:cadence_contract_gen/builder.dart
+    builder_factories: [clientResponsesBuilder]
+    build_extensions: {.dart: [.responses.g.dart]}
+    auto_apply: none
     build_to: source
 
 targets:
@@ -13,3 +20,7 @@ targets:
       cadence_contract_gen:contract:
         generate_for:
           - test/fixtures/**
+      cadence_contract_gen:client_responses:
+        enabled: true
+        generate_for:
+          - test/fixtures/client_endpoints.dart

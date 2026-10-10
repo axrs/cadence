@@ -6,8 +6,10 @@ library;
 
 import 'package:build/build.dart';
 
+import 'src/client_responses.dart';
 import 'src/contract_generator.dart';
 
+export 'src/client_responses.dart' show GeneratedResponses, generateClientResponses;
 export 'src/contract_generator.dart' show GeneratedContracts, generateContracts;
 
 /// Makes the builder that writes `<file>.g.dart` for each library with an annotated class.
@@ -33,6 +35,46 @@ final class ContractBuilder implements Builder {
     }
     if (generated.source case final source?) {
       await buildStep.writeAsString(buildStep.inputId.changeExtension('.g.dart'), source);
+    }
+  }
+}
+
+/// Makes the builder that writes `<file>.responses.g.dart` for each library with a `const` endpoint.
+Builder clientResponsesBuilder(BuilderOptions options) => const ClientResponsesBuilder();
+
+/// Writes `<file>.responses.g.dart`, the typed client results of the `const` endpoints of `<file>.dart`.
+///
+/// The builder does not apply automatically. Turn it on in the `build.yaml` of the package of the contracts:
+///
+/// ```yaml
+/// targets:
+///   $default:
+///     builders:
+///       cadence_contract_gen:client_responses:
+///         enabled: true
+/// ```
+///
+/// The written library imports `cadence_treble`. Thus the package needs `cadence_treble` as a dependency.
+final class ClientResponsesBuilder implements Builder {
+  /// Makes the builder.
+  const ClientResponsesBuilder();
+
+  @override
+  Map<String, List<String>> get buildExtensions => const {
+    '.dart': ['.responses.g.dart'],
+  };
+
+  @override
+  Future<void> build(BuildStep buildStep) async {
+    if (buildStep.inputId.path.endsWith('.g.dart')) return;
+    if (!await buildStep.resolver.isLibrary(buildStep.inputId)) return;
+    final library = await buildStep.resolver.libraryFor(buildStep.inputId);
+    final generated = generateClientResponses(library, source: buildStep.inputId.pathSegments.last);
+    for (final error in generated.errors) {
+      log.severe('${buildStep.inputId.path}: $error');
+    }
+    if (generated.source case final source?) {
+      await buildStep.writeAsString(buildStep.inputId.changeExtension('.responses.g.dart'), source);
     }
   }
 }
