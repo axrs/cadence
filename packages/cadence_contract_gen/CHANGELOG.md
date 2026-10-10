@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: generate IssueCatalog entries
 - feature: generate client response types
 - feature: generate toRequest and describe
 - feature: generate equality and copyWith

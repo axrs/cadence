@@ -82,7 +82,8 @@ enum _Kind {
   outgoing('OutgoingContract'),
   row('RowContract'),
   union('UnionContract'),
-  variant('Variant');
+  variant('Variant'),
+  issue('IssueCode');
 
   const _Kind(this.annotation);
 
@@ -200,8 +201,9 @@ final class _ClassWriter {
     ];
     if (kind == _Kind.incomingRequest) _checkBody(fields);
     if (reads.length != fields.length) return null;
-    final contractName = _string(classAnnotations[kind.annotation]!.$1, 'name');
     final construct = arguments.isEmpty && constructor.isConst ? 'const $className()' : null;
+    if (kind == _Kind.issue) return _issue(reads, arguments, fields, construct);
+    final contractName = _string(classAnnotations[kind.annotation]!.$1, 'name');
     final contract = switch (kind) {
       _Kind.incomingRequest => _request(contractName, reads, arguments, fields),
       _Kind.union => _union(),
@@ -380,6 +382,69 @@ ${data.join('\n')}
 ''';
   }
 
+  /// Writes the `IssueInfo` of an issue kind, its `fromParams`, and the mixin `_$<Name>Issue` with `descriptor`
+  /// and `params`.
+  ///
+  /// The class must extend `DomainIssue`. The code must not have the prefix `cadence.`, and the status must be from
+  /// 400 to 599.
+  String? _issue(List<String> reads, List<String> arguments, List<FieldElement> fields, String? construct) {
+    final annotation = classAnnotations[kind.annotation]!.$1;
+    final code = _string(annotation, 'code');
+    final status = annotation.getField('status')?.toIntValue() ?? 0;
+    final domain = type.allSupertypes.any(
+      (supertype) =>
+          supertype.element.name == 'DomainIssue' &&
+          supertype.element.library.uri.toString().startsWith('package:cadence_contract/'),
+    );
+    if (!domain) _error('a class with `@IssueCode` must extend `DomainIssue`.');
+    if (code.isEmpty || code.startsWith('cadence.')) {
+      _error('the code "$code" is empty or has the prefix `cadence.` of the framework.');
+    }
+    if (status < 400 || status > 599) _error('the status $status of an issue kind must be from 400 to 599.');
+    if (!domain || code.isEmpty || code.startsWith('cadence.') || status < 400 || status > 599) return null;
+    final f = _reader(fields, 'f');
+    final params = fields.isEmpty
+        ? '  Map<String, Object?> get params => const {};'
+        : '''
+  Map<String, Object?> get params {
+    final value = this as $className;
+    return {
+${[for (final field in fields) "      '${_key(field)}': ${_param(field)},"].join('\n')}
+    };
+  }''';
+    return '''
+/// The description of the issue kind [$className]: its code, its status and its `fromParams`.
+const _\$${className}Info = IssueInfo<$className>(${_literal(code)}, status: $status, fromParams: _\$${className}FromParams);
+
+/// Makes a [$className] from the params of a problem. If a param is missing or not correct, gives a `Fail`.
+///
+/// A param that the kind does not know is not an issue, because a later version of the server can add params.
+Checked<$className> _\$${className}FromParams(Map<String, Object?> params) =>
+    const ObjectRule(_\$${className}Read, strict: false).parse(params);
+
+Checked<$className> _\$${className}Read(ObjectReader $f) {
+${reads.map((read) => '  ${read.replaceAll(r'$reader', f)}').join('\n')}
+  ${_build(f, arguments, construct)}
+}
+
+/// The members of the issue kind [$className]: `descriptor` and `params`. Only [$className] mixes in this mixin.
+base mixin _\$${className}Issue on DomainIssue {
+  @override
+  IssueInfo<$className> get descriptor => _\$${className}Info;
+
+  @override
+$params
+}
+''';
+  }
+
+  /// Gives the param of the [field] of `value`. A `null` value is absent from the params.
+  String _param(FieldElement field) {
+    final data = _data(field);
+    if (field.type.nullabilitySuffix != NullabilitySuffix.question) return data;
+    return data.contains(' ') ? '?($data)' : '?$data';
+  }
+
   String _request(String contractName, List<String> reads, List<String> arguments, List<FieldElement> fields) {
     final r = _reader(fields, 'r');
     final body = _bodyRule;
@@ -525,7 +590,8 @@ ClientRequestParts _\$${className}ToRequest($className value) => ClientRequestPa
     rule = _constant(rule);
     final fallback = annotations['Default'];
     final present = annotations.containsKey('Present');
-    final incoming = kind == _Kind.incomingBody || kind == _Kind.incomingRequest || kind == _Kind.variant;
+    final incoming =
+        kind == _Kind.incomingBody || kind == _Kind.incomingRequest || kind == _Kind.variant || kind == _Kind.issue;
     if (present && (!incoming || !nullable)) {
       _error('`@Present()` on `$name` needs an incoming field of a nullable type.');
     }
