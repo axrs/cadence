@@ -113,6 +113,7 @@ void main() {
       'schema': {
         'type': 'string',
         'pattern': r'^prd_[A-Za-z0-9]{1,32}$',
+        'description': 'The public id of the product. The service changes it into its own id type.',
         'examples': ['prd_1'],
         'x-cadence': {'patternName': 'product_id'},
       },
