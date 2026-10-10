@@ -9,4 +9,5 @@
 /// ```
 library;
 
+export 'src/checked_result.dart';
 export 'src/converters.dart';
