@@ -4,7 +4,9 @@ library;
 import 'package:cadence/cadence.dart' as cadence;
 import 'package:treble/treble.dart' as treble;
 
+import 'client_retry.dart';
 import 'endpoint_response.dart';
+import 'issue_catalog.dart';
 
 /// Holds what each typed call to an `Endpoint` needs: the treble [api], the [codecs] and the pinned [apiVersion].
 ///
@@ -18,12 +20,30 @@ final class CadenceClient {
   /// The first of the [codecs] that can encode encodes each request body. The codecs decode the bodies of the
   /// responses by their `content-type`. If [apiVersion] is not `null`, each request has the `api-version` header.
   /// The client calls [onDeprecation] for each response with a `deprecation` or a `sunset` header.
+  ///
+  /// The [issues] catalog gives the kind of each issue in a problem. The default is [IssueCatalog.standard]. The
+  /// [retry] policy sends a request again; see [ClientRetry]. After a 401, the client calls [onUnauthorized] one
+  /// time for each call. If it gives `true`, for example after a refresh of the token, the client sends the
+  /// request again.
   CadenceClient({
     required this.api,
     List<cadence.Codec> codecs = const [cadence.JsonCodec()],
+    IssueCatalog? issues,
+    this.retry = const ClientRetry.standard(),
     this.apiVersion,
     this.onDeprecation,
-  }) : codecs = List.unmodifiable(codecs);
+    this.onUnauthorized,
+  }) : codecs = List.unmodifiable(codecs),
+       issues = issues ?? IssueCatalog.standard();
+
+  /// The catalog that gives the kind of each issue in a problem.
+  final IssueCatalog issues;
+
+  /// When the client sends a request again.
+  final ClientRetry retry;
+
+  /// Refreshes the authentication after a 401. If it gives `true`, the client sends the request again.
+  final Future<bool> Function()? onUnauthorized;
 
   /// The treble API: the base address, the wire and the decorators.
   final treble.Api api;

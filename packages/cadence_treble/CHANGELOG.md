@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add IssueCatalog and generated idempotency keys
 - feature: add a typed Endpoint client
 - feature: add checked() for treble results
 - feature: convert between cadence and treble types

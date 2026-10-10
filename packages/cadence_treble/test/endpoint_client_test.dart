@@ -28,6 +28,7 @@ void main() {
     client = CadenceClient(
       api: treble.Api(base: Uri.parse('https://shop.test/v1'), wire: wire),
       apiVersion: '2',
+      retry: const ClientRetry.none(),
       onDeprecation: (endpoint, meta) => deprecated.add('$endpoint ${meta.sunset}'),
     );
   });

@@ -6,17 +6,18 @@ import 'dart:convert';
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'endpoint_response.dart';
+import 'issue_catalog.dart';
 
 /// Reads the issues of the problem [data] of a response with the [status].
 ///
-/// If [data] is not a problem with at least one issue, gives `null`. Each issue becomes an [UnknownIssue] with
-/// its code, params, source, pointer and severity.
-Issues? issuesOfProblem(Object? data, int status) {
+/// If [data] is not a problem with at least one issue, gives `null`. The [catalog] gives the kind of each issue.
+/// Each issue keeps its source, pointer and severity.
+Issues? issuesOfProblem(Object? data, int status, {IssueCatalog catalog = const IssueCatalog.empty()}) {
   if (data case {'issues': final List<Object?> items} when items.isNotEmpty) {
     final issues = <Issue>[];
     for (final item in items) {
       if (item case {'code': final String code} && final Map<String, Object?> map) {
-        issues.add(issueOfData(map, code, status));
+        issues.add(issueOfData(map, code, status, catalog: catalog));
       }
     }
     if (issues.isEmpty) return null;
@@ -26,14 +27,19 @@ Issues? issuesOfProblem(Object? data, int status) {
 }
 
 /// Makes the issue of one item of a problem, with the [code], for a response with the [status].
-Issue issueOfData(Map<String, Object?> item, String code, int status) {
+Issue issueOfData(
+  Map<String, Object?> item,
+  String code,
+  int status, {
+  IssueCatalog catalog = const IssueCatalog.empty(),
+}) {
   final params = switch (item['params']) {
     final Map<String, Object?> params => params,
     _ => const <String, Object?>{},
   };
   final source = IssueSource.values.asNameMap()[item['source']];
   return Issue(
-    UnknownIssue(code, params, status: status),
+    catalog.kindOf(code, params, status: status),
     source: source,
     at: pathOfPointer(item['pointer'] as String?, source),
     severity: Severity.values.asNameMap()[item['severity']] ?? Severity.error,

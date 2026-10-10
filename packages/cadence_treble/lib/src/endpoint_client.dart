@@ -8,6 +8,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:treble/treble.dart' as treble;
 
 import 'cadence_client.dart';
+import 'client_retry.dart';
 import 'codec_body.dart';
 import 'converters.dart';
 import 'endpoint_response.dart';
@@ -20,6 +21,10 @@ extension EndpointClient<I> on Endpoint<I> {
   /// The `toRequest` function of the incoming contract gives the path, the query, the headers and the body. The
   /// body is encoded with [codec], or with the first codec of the client that can encode. The [ifMatch],
   /// [ifNoneMatch] and [accept] values become headers.
+  ///
+  /// If the endpoint declares `Idempotency.required` or `Idempotency.optional` with a header, the request has
+  /// a key: the header of `toRequest`, or [idempotencyKey], or a new key. Each retry of the call has the same key.
+  /// The retry policy of the client decides the retries.
   ///
   /// The result is one of these:
   ///
@@ -37,6 +42,7 @@ extension EndpointClient<I> on Endpoint<I> {
     String? ifNoneMatch,
     String? accept,
     cadence.Codec? codec,
+    String? idempotencyKey,
   }) async {
     final toRequest = this.incoming.toRequest;
     if (toRequest == null) {
@@ -56,6 +62,17 @@ extension EndpointClient<I> on Endpoint<I> {
     if (client.apiVersion case final version?) headers = headers.set('api-version', version);
     if (ifMatch != null) headers = headers.set('if-match', ifMatch);
     if (ifNoneMatch != null) headers = headers.set('if-none-match', ifNoneMatch);
+    final keyHeader = switch (idempotency) {
+      Idempotency(mode: IdempotencyMode.required || IdempotencyMode.optional, key: HeaderKeySource(:final name)) =>
+        name,
+      _ => null,
+    };
+    if (keyHeader != null && !headers.contains(keyHeader)) {
+      headers = headers.set(keyHeader, idempotencyKey ?? IdempotencyKey.generate().value);
+    } else if (idempotencyKey != null && !headers.contains(Idempotency.defaultHeader)) {
+      headers = headers.set(keyHeader ?? Idempotency.defaultHeader, idempotencyKey);
+    }
+    final hasKey = headers.contains(keyHeader ?? Idempotency.defaultHeader);
     final treble.RequestBody body;
     if (parts.body == null) {
       body = const treble.EmptyBody();
@@ -71,10 +88,29 @@ extension EndpointClient<I> on Endpoint<I> {
       headers: headers,
       body: body,
     );
-    return switch (await request.fetch()) {
-      treble.Err(:final failure) => treble.Err(failure),
-      treble.Ok(value: final response) => _read(client, response, request.uri),
-    };
+    var refreshed = false;
+    for (var attempt = 1; ; attempt++) {
+      final result = switch (await request.fetch()) {
+        treble.Err(:final failure) => treble.Err<EndpointResponse>(failure),
+        treble.Ok(value: final response) => _read(client, response, request.uri),
+      };
+      if (result case treble.Ok(value: ProblemResponse(status: 401)) when !refreshed && client.onUnauthorized != null) {
+        refreshed = true;
+        if (await _refresh(client)) continue;
+        return result;
+      }
+      final wait = client.retry.retryAfter(result, attempt: attempt, method: method, hasKey: hasKey);
+      if (wait == null) return result;
+      await client.retry.pause(wait);
+    }
+  }
+
+  static Future<bool> _refresh(CadenceClient client) async {
+    try {
+      return await client.onUnauthorized!();
+    } on Object {
+      return false;
+    }
   }
 
   /// Puts the values of [values] into the parameters of the path, or gives `null` if a value is missing.
@@ -102,7 +138,7 @@ extension EndpointClient<I> on Endpoint<I> {
     final meta = ResponseMeta.of(response, uri, problem: status >= 400 && data is Map<String, Object?> ? data : null);
     if (meta.isDeprecated) client.onDeprecation?.call(name, meta);
     if (status >= 400) {
-      final issues = issuesOfProblem(data, status);
+      final issues = issuesOfProblem(data, status, catalog: client.issues);
       return treble.Ok(
         ProblemResponse(
           status,

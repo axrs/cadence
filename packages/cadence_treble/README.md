@@ -38,6 +38,18 @@ switch (result) {
 }
 ```
 
+The client gives each issue its typed kind, sends an idempotency key for each idempotent endpoint, and retries
+when a repeat is safe:
+
+```dart
+final client = CadenceClient(
+  api: api,
+  issues: IssueCatalog.standard().withDomain([SkuTaken.info]),
+  retry: const ClientRetry.standard(maxAttempts: 3),
+  onUnauthorized: () => auth.refresh(),
+);
+```
+
 An outbound call gives a `Checked`, with one issue for a failure:
 
 ```dart
