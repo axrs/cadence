@@ -384,14 +384,61 @@ ${data.join('\n')}
     final r = _reader(fields, 'r');
     final body = _bodyRule;
     final bodyArgument = body == 'none' ? '' : ', body: BodyRule.$body';
+    final toRequest = _toRequest(fields);
+    final toRequestArgument = toRequest == null ? '' : ', toRequest: _\$${className}ToRequest';
     return '''
 /// The request contract `$contractName` of [$className].
-const _\$${className}Contract = RequestContract<$className>(name: '$contractName', read: _\$${className}Read$bodyArgument);
+const _\$${className}Contract = RequestContract<$className>(name: '$contractName', read: _\$${className}Read$bodyArgument$toRequestArgument);
 
 Checked<$className> _\$${className}Read(RequestReader $r) {
 ${reads.map((read) => '  ${read.replaceAll(r'$reader', r)}').join('\n')}
   ${_build(r, arguments)}
 }
+${toRequest ?? ''}''';
+  }
+
+  /// Writes the function `toRequest` of the client, or gives `null` if a field has a type with no Data.
+  ///
+  /// The function puts each field in its part of the request with `RequestText`. A `null` value, and an empty list
+  /// in the query, are absent. The cookies go in the header `cookie`.
+  String? _toRequest(List<FieldElement> fields) {
+    final path = <String>[];
+    final query = <String>[];
+    final headers = <String>[];
+    final cookies = <String>[];
+    String? body;
+    for (final field in fields) {
+      if (rules.dataOf(types.promoteToNonNull(field.type), 'value') == null) return null;
+      final data = _data(field);
+      final annotations = _annotationsOf(field);
+      String nameOf(String source) => _string(annotations[source]!.$1, 'name');
+      if (annotations.containsKey('Path')) {
+        path.add("'${nameOf('Path')}': RequestText.of($data)!,");
+      } else if (annotations.containsKey('Query')) {
+        final rule = annotations['Rule']?.$1.getField('rule');
+        final csv =
+            (annotations['Query']!.$1.getField('csv')?.toBoolValue() ?? false) ||
+            (rule?.getField('csv')?.toBoolValue() ?? false);
+        query.add("'${nameOf('Query')}': ?RequestText.query($data${csv ? ', csv: true' : ''}),");
+      } else if (annotations.containsKey('Header')) {
+        headers.add("'${nameOf('Header')}': ?RequestText.of($data),");
+      } else if (annotations.containsKey('CookieParam')) {
+        cookies.add("'${nameOf('CookieParam')}': $data,");
+      } else {
+        body = data;
+      }
+    }
+    if (cookies.isNotEmpty) headers.add("'cookie': ?RequestText.cookies({${cookies.join(' ')}}),");
+    final parts = [
+      if (path.isNotEmpty) 'path: {${path.join(' ')}},',
+      if (query.isNotEmpty) 'query: {${query.join(' ')}},',
+      if (headers.isNotEmpty) 'headers: {${headers.join(' ')}},',
+      if (body != null) 'body: $body,',
+    ];
+    return '''
+
+/// Gives the parts of a request for [value], for a client.
+ClientRequestParts _\$${className}ToRequest($className value) => ClientRequestParts(${parts.join(' ')});
 ''';
   }
 
@@ -473,6 +520,8 @@ ${reads.map((read) => '  ${read.replaceAll(r'$reader', r)}').join('\n')}
     }
     var rule = rule0;
     if (annotations.containsKey('Sensitive')) rule = 'SensitiveField($rule)';
+    if (field.metadata.hasDeprecated) rule = 'DeprecatedField($rule)';
+    if (_documentation(field) case final text?) rule = 'Described($rule, ${_literal(text)})';
     rule = _constant(rule);
     final fallback = annotations['Default'];
     final present = annotations.containsKey('Present');
@@ -491,6 +540,22 @@ ${reads.map((read) => '  ${read.replaceAll(r'$reader', r)}').join('\n')}
     };
     return 'final $name = \$reader.$method;';
   }
+
+  /// Gives the text of the dartdoc comment of [field], or `null` if it has no comment.
+  ///
+  /// The lines of a paragraph join with a space, and the paragraphs join with an empty line.
+  static String? _documentation(FieldElement field) {
+    final comment = field.documentationComment;
+    if (comment == null) return null;
+    final lines = [for (final line in comment.split('\n')) line.trim().replaceFirst(RegExp(r'^///\s?'), '').trim()];
+    final paragraphs = lines.join('\n').split(RegExp(r'\n\s*\n'));
+    final text = paragraphs.map((paragraph) => paragraph.split('\n').join(' ').trim()).join('\n\n').trim();
+    return text.isEmpty ? null : text;
+  }
+
+  /// Gives a Dart string literal of [text].
+  static String _literal(String text) =>
+      "'${text.replaceAll(r'\', r'\\').replaceAll("'", r"\'").replaceAll(r'$', r'\$').replaceAll('\n', r'\n')}'";
 
   /// Gives the source of the `@Default` value of the field [name]. For a set, the value is a list.
   String _fallback(String name, String source) =>

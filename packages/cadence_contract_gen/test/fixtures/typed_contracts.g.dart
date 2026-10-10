@@ -12,18 +12,30 @@ const _$OutgoingItemContract = Contract<OutgoingItem>(
 );
 
 Checked<OutgoingItem> _$OutgoingItemRead(ObjectReader f) {
-  final name = f.required('name', const TextRule());
-  final count = f.required('count', const Integer());
-  final ratio = f.nullable('ratio', const Number());
-  final live = f.required('live', const Flag());
-  final updatedAt = f.required('updated_at', const Timestamp());
-  final image = f.nullable('image', const Bytes());
-  final availability = f.required('availability', const Choice(Availability.values, wire: _$AvailabilityWireName));
-  final tags = f.required('tags', const Many(TextRule()));
-  final includes = f.required('includes', const Many(Choice(ItemInclude.values), unique: true));
-  final counts = f.required('counts', const MapOf(Integer()));
-  final times = f.required('times', const Many(Timestamp()));
-  final states = f.nullable('states', const MapOf(Choice(Availability.values, wire: _$AvailabilityWireName)));
+  final name = f.required('name', const Described(TextRule(), 'The name.'));
+  final count = f.required('count', const Described(Integer(), 'The count.'));
+  final ratio = f.nullable('ratio', const Described(Number(), 'The ratio, or `null`.'));
+  final live = f.required('live', const Described(Flag(), 'Whether the item is live.'));
+  final updatedAt = f.required('updated_at', const Described(Timestamp(), 'The time of the last change.'));
+  final image = f.nullable('image', const Described(Bytes(), 'The image, or `null`.'));
+  final availability = f.required(
+    'availability',
+    const Described(Choice(Availability.values, wire: _$AvailabilityWireName), 'The stock.'),
+  );
+  final tags = f.required('tags', const Described(Many(TextRule()), 'The tags.'));
+  final includes = f.required(
+    'includes',
+    const Described(Many(Choice(ItemInclude.values), unique: true), 'The extra sections.'),
+  );
+  final counts = f.required('counts', const Described(MapOf(Integer()), 'A count for each key.'));
+  final times = f.required('times', const Described(Many(Timestamp()), 'The times of the changes.'));
+  final states = f.nullable(
+    'states',
+    const Described(
+      MapOf(Choice(Availability.values, wire: _$AvailabilityWireName)),
+      'The stock in each store, or `null`.',
+    ),
+  );
   return f.build(
     () => OutgoingItem(
       name: name(),
@@ -137,13 +149,13 @@ const _$IncomingItemContract = Contract<IncomingItem>(
 );
 
 Checked<IncomingItem> _$IncomingItemRead(ObjectReader f) {
-  final code = f.required('code', const TextRule(maxLength: 5));
+  final code = f.required('code', const Described(TextRule(maxLength: 5), 'The code.'));
   final include = f.withDefault(
     'include',
-    const Many(Choice(ItemInclude.values), unique: true),
+    const Described(Many(Choice(ItemInclude.values), unique: true), 'The extra sections. The default is no section.'),
     const <ItemInclude>{}.toList(),
   );
-  final when = f.optional('when', const Timestamp());
+  final when = f.optional('when', const Described(Timestamp(), 'A time, or `null`.'));
   return f.build(() => IncomingItem(code: code(), include: include().toSet(), when: when()));
 }
 
@@ -188,18 +200,33 @@ mixin _$IncomingItemMembers {
 const _$IncomingListItemsContract = RequestContract<IncomingListItems>(
   name: 'IncomingListItems',
   read: _$IncomingListItemsRead,
+  toRequest: _$IncomingListItemsToRequest,
 );
 
 Checked<IncomingListItems> _$IncomingListItemsRead(RequestReader r) {
-  final storeId = r.path('storeId', const TextRule());
+  final storeId = r.path('storeId', const Described(TextRule(), 'The store.'));
   final include = r.queryOr(
     'include',
-    const Many(Choice(ItemInclude.values), unique: true, csv: true),
+    const Described(
+      Many(Choice(ItemInclude.values), unique: true, csv: true),
+      'The extra sections, for example `?include=images,stock`.',
+    ),
     const <ItemInclude>{}.toList(),
   );
-  final since = r.query('since', const Timestamp());
+  final since = r.query('since', const Described(Timestamp(), 'The time of the oldest change, or `null`.'));
   return r.build(() => IncomingListItems(storeId: storeId(), include: include().toSet(), since: since()));
 }
+
+/// Gives the parts of a request for [value], for a client.
+ClientRequestParts _$IncomingListItemsToRequest(IncomingListItems value) => ClientRequestParts(
+  path: {
+    'storeId': RequestText.of(value.storeId)!,
+  },
+  query: {
+    'include': ?RequestText.query(value.include.map((item) => item.name).toList(), csv: true),
+    'since': ?RequestText.query(value.since == null ? null : DataTimestamp(value.since!)),
+  },
+);
 
 /// The members of [IncomingListItems]: `==`, `hashCode`, `toString` and `copyWith`. Mix it in to use them.
 mixin _$IncomingListItemsMembers {

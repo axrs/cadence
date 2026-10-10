@@ -12,8 +12,8 @@ const incomingAddress = Contract<IncomingAddress>(
 );
 
 Checked<IncomingAddress> _readAddress(ObjectReader f) {
-  final line1 = f.required('line1', const TextRule(minLength: 1, maxLength: 100));
-  final postcode = f.optional('postcode', const TextRule());
+  final line1 = f.required('line1', const Described(TextRule(minLength: 1, maxLength: 100), 'The first line.'));
+  final postcode = f.optional('postcode', const Described(TextRule(), 'The postcode, or `null`.'));
   return f.build(() => IncomingAddress(line1: line1(), postcode: postcode()));
 }
 
@@ -27,8 +27,8 @@ const incomingOrderLine = Contract<IncomingOrderLine>(
 );
 
 Checked<IncomingOrderLine> _readLine(ObjectReader f) {
-  final sku = f.required('sku', const TextRule());
-  final quantity = f.required('quantity', const Integer(min: 1));
+  final sku = f.required('sku', const Described(TextRule(), 'The stock keeping unit.'));
+  final quantity = f.required('quantity', const Described(Integer(min: 1), 'The quantity.'));
   return f.build(() => IncomingOrderLine(sku: sku(), quantity: quantity()));
 }
 
@@ -45,8 +45,8 @@ const incomingPaymentMethod = Contract<IncomingPaymentMethod>(
 );
 
 Checked<CardPayment> _readCard(ObjectReader f) {
-  final token = f.required('token', const TextRule().sensitive());
-  final last4 = f.optional('last4', const TextRule());
+  final token = f.required('token', const TextRule().sensitive().described('The token of the card.'));
+  final last4 = f.optional('last4', const Described(TextRule(), 'The last four digits, or `null`.'));
   return f.build(() => CardPayment(token: token(), last4: last4()));
 }
 
@@ -71,7 +71,7 @@ const incomingShape = Contract<IncomingShape>(
 );
 
 Checked<Circle> _readCircle(ObjectReader f) {
-  final radius = f.required('radius', const Number(min: 0));
+  final radius = f.required('radius', const Described(Number(min: 0), 'The radius.'));
   return f.build(() => Circle(radius: radius()));
 }
 
@@ -85,11 +85,14 @@ const incomingCreateOrder = Contract<IncomingCreateOrder>(
 );
 
 Checked<IncomingCreateOrder> _readOrder(ObjectReader f) {
-  final shipping = f.required('shipping', incomingAddress.schema);
-  final billing = f.nullable('billing', incomingAddress.schema);
-  final lines = f.required('lines', Many(incomingOrderLine.schema));
-  final payment = f.required('payment', incomingPaymentMethod.schema);
-  final shapes = f.optional('shapes', MapOf(incomingShape.schema));
+  final shipping = f.required('shipping', incomingAddress.schema.described('The address for the delivery.'));
+  final billing = f.nullable(
+    'billing',
+    incomingAddress.schema.described('The address for the invoice. An explicit `null` means the same as [shipping].'),
+  );
+  final lines = f.required('lines', Many(incomingOrderLine.schema).described('The lines.'));
+  final payment = f.required('payment', incomingPaymentMethod.schema.described('The payment.'));
+  final shapes = f.optional('shapes', MapOf(incomingShape.schema).described('The shapes, by name, or `null`.'));
   return f.build(
     () => IncomingCreateOrder(
       shipping: shipping(),
@@ -117,13 +120,13 @@ const outgoingReceipt = Contract<OutgoingReceipt>(
 );
 
 Checked<OutgoingReceipt> _readReceipt(ObjectReader f) {
-  final lines = f.required('lines', const Many(ObjectRule(_readReceiptLine)));
-  final payment = f.nullable('payment', incomingPaymentMethod.schema);
+  final lines = f.required('lines', const Described(Many(ObjectRule(_readReceiptLine)), 'The lines.'));
+  final payment = f.nullable('payment', incomingPaymentMethod.schema.described('The payment, or `null`.'));
   return f.build(() => OutgoingReceipt(lines: lines(), payment: payment()));
 }
 
 Checked<OutgoingReceiptLine> _readReceiptLine(ObjectReader f) {
-  final sku = f.required('sku', const TextRule());
+  final sku = f.required('sku', const Described(TextRule(), 'The stock keeping unit.'));
   return f.build(() => OutgoingReceiptLine(sku: sku()));
 }
 
@@ -142,7 +145,7 @@ const incomingCreateOrderRequest = RequestContract<IncomingCreateOrderRequest>(
 );
 
 Checked<IncomingCreateOrderRequest> _readRequest(RequestReader r) {
-  final shopId = r.path('shopId', const TextRule());
-  final body = r.body(incomingCreateOrder.schema);
+  final shopId = r.path('shopId', const Described(TextRule(), 'The shop.'));
+  final body = r.body(incomingCreateOrder.schema.described('The order.'));
   return r.build(() => IncomingCreateOrderRequest(shopId: shopId(), body: body()));
 }

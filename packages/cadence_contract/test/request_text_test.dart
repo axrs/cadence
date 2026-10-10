@@ -1,0 +1,29 @@
+import 'dart:typed_data';
+
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('of gives the text of one value of Data', () {
+    expect(RequestText.of('a'), 'a');
+    expect(RequestText.of(2), '2');
+    expect(RequestText.of(true), 'true');
+    expect(RequestText.of(DataTimestamp(DateTime.utc(2026, 12, 8))), '2026-12-08T00:00:00.000Z');
+    expect(RequestText.of(DataBytes(Uint8List.fromList([1, 2]))), 'AQI=');
+    expect(RequestText.of(null), isNull);
+    expect(RequestText.of(const ['a']), isNull);
+  });
+
+  test('query gives a text, a list of texts, or one text with commas', () {
+    expect(RequestText.query(3), '3');
+    expect(RequestText.query(const ['a', 'b']), ['a', 'b']);
+    expect(RequestText.query(const ['a', 'b'], csv: true), 'a,b');
+    expect(RequestText.query(const <Object?>[]), isNull);
+    expect(RequestText.query(null), isNull);
+  });
+
+  test('cookies gives one header value, with no cookie that has no value', () {
+    expect(RequestText.cookies({'a': '1', 'b': null, 'c': 2}), 'a=1; c=2');
+    expect(RequestText.cookies({'a': null}), isNull);
+  });
+}

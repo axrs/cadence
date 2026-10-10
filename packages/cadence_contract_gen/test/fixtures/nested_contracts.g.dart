@@ -12,8 +12,8 @@ const _$IncomingAddressContract = Contract<IncomingAddress>(
 );
 
 Checked<IncomingAddress> _$IncomingAddressRead(ObjectReader f) {
-  final line1 = f.required('line1', const TextRule(minLength: 1, maxLength: 100));
-  final postcode = f.optional('postcode', const TextRule());
+  final line1 = f.required('line1', const Described(TextRule(minLength: 1, maxLength: 100), 'The first line.'));
+  final postcode = f.optional('postcode', const Described(TextRule(), 'The postcode, or `null`.'));
   return f.build(() => IncomingAddress(line1: line1(), postcode: postcode()));
 }
 
@@ -56,8 +56,8 @@ const _$IncomingOrderLineContract = Contract<IncomingOrderLine>(
 );
 
 Checked<IncomingOrderLine> _$IncomingOrderLineRead(ObjectReader f) {
-  final sku = f.required('sku', const TextRule());
-  final quantity = f.required('quantity', const Integer(min: 1));
+  final sku = f.required('sku', const Described(TextRule(), 'The stock keeping unit.'));
+  final quantity = f.required('quantity', const Described(Integer(min: 1), 'The quantity.'));
   return f.build(() => IncomingOrderLine(sku: sku(), quantity: quantity()));
 }
 
@@ -110,8 +110,8 @@ Object? _$IncomingPaymentMethodToData(IncomingPaymentMethod value) => switch (va
 
 /// Reads the variant [CardPayment] of a union.
 Checked<CardPayment> _$CardPaymentRead(ObjectReader f) {
-  final token = f.required('token', const SensitiveField(TextRule()));
-  final last4 = f.optional('last4', const TextRule());
+  final token = f.required('token', const Described(SensitiveField(TextRule()), 'The token of the card.'));
+  final last4 = f.optional('last4', const Described(TextRule(), 'The last four digits, or `null`.'));
   return f.build(() => CardPayment(token: token(), last4: last4()));
 }
 
@@ -193,7 +193,7 @@ Object? _$IncomingShapeToData(IncomingShape value) => switch (value) {
 
 /// Reads the variant [Circle] of a union.
 Checked<Circle> _$CircleRead(ObjectReader f) {
-  final radius = f.required('radius', const Number(min: 0));
+  final radius = f.required('radius', const Described(Number(min: 0), 'The radius.'));
   return f.build(() => Circle(radius: radius()));
 }
 
@@ -232,11 +232,20 @@ const _$IncomingCreateOrderContract = Contract<IncomingCreateOrder>(
 );
 
 Checked<IncomingCreateOrder> _$IncomingCreateOrderRead(ObjectReader f) {
-  final shipping = f.required('shipping', IncomingAddress.contract.schema);
-  final billing = f.nullable('billing', IncomingAddress.contract.schema);
-  final lines = f.required('lines', Many(IncomingOrderLine.contract.schema));
-  final payment = f.required('payment', IncomingPaymentMethod.contract.schema);
-  final shapes = f.optional('shapes', MapOf(IncomingShape.contract.schema));
+  final shipping = f.required('shipping', Described(IncomingAddress.contract.schema, 'The address for the delivery.'));
+  final billing = f.nullable(
+    'billing',
+    Described(
+      IncomingAddress.contract.schema,
+      'The address for the invoice. An explicit `null` means the same as [shipping].',
+    ),
+  );
+  final lines = f.required('lines', Described(Many(IncomingOrderLine.contract.schema), 'The lines.'));
+  final payment = f.required('payment', Described(IncomingPaymentMethod.contract.schema, 'The payment.'));
+  final shapes = f.optional(
+    'shapes',
+    Described(MapOf(IncomingShape.contract.schema), 'The shapes, by name, or `null`.'),
+  );
   return f.build(
     () => IncomingCreateOrder(
       shipping: shipping(),
@@ -308,7 +317,7 @@ const _$OutgoingReceiptLineContract = Contract<OutgoingReceiptLine>(
 );
 
 Checked<OutgoingReceiptLine> _$OutgoingReceiptLineRead(ObjectReader f) {
-  final sku = f.required('sku', const TextRule());
+  final sku = f.required('sku', const Described(TextRule(), 'The stock keeping unit.'));
   return f.build(() => OutgoingReceiptLine(sku: sku()));
 }
 
@@ -346,8 +355,8 @@ const _$OutgoingReceiptContract = Contract<OutgoingReceipt>(
 );
 
 Checked<OutgoingReceipt> _$OutgoingReceiptRead(ObjectReader f) {
-  final lines = f.required('lines', Many(OutgoingReceiptLine.contract.schema));
-  final payment = f.nullable('payment', IncomingPaymentMethod.contract.schema);
+  final lines = f.required('lines', Described(Many(OutgoingReceiptLine.contract.schema), 'The lines.'));
+  final payment = f.nullable('payment', Described(IncomingPaymentMethod.contract.schema, 'The payment, or `null`.'));
   return f.build(() => OutgoingReceipt(lines: lines(), payment: payment()));
 }
 
@@ -387,13 +396,22 @@ const _$IncomingCreateOrderRequestContract = RequestContract<IncomingCreateOrder
   name: 'IncomingCreateOrderRequest',
   read: _$IncomingCreateOrderRequestRead,
   body: BodyRule.required,
+  toRequest: _$IncomingCreateOrderRequestToRequest,
 );
 
 Checked<IncomingCreateOrderRequest> _$IncomingCreateOrderRequestRead(RequestReader r) {
-  final shopId = r.path('shopId', const TextRule());
-  final body = r.body(IncomingCreateOrder.contract.schema);
+  final shopId = r.path('shopId', const Described(TextRule(), 'The shop.'));
+  final body = r.body(Described(IncomingCreateOrder.contract.schema, 'The order.'));
   return r.build(() => IncomingCreateOrderRequest(shopId: shopId(), body: body()));
 }
+
+/// Gives the parts of a request for [value], for a client.
+ClientRequestParts _$IncomingCreateOrderRequestToRequest(IncomingCreateOrderRequest value) => ClientRequestParts(
+  path: {
+    'shopId': RequestText.of(value.shopId)!,
+  },
+  body: IncomingCreateOrder.contract.toData(value.body),
+);
 
 /// The members of [IncomingCreateOrderRequest]: `==`, `hashCode`, `toString` and `copyWith`. Mix it in to use them.
 mixin _$IncomingCreateOrderRequestMembers {

@@ -12,10 +12,13 @@ const outgoingPrice = Contract<OutgoingPrice>(
 );
 
 Checked<OutgoingPrice> _readPrice(ObjectReader f) {
-  final amount = f.required('amount', const TextRule(pattern: r'^\d+\.\d{2}$', patternName: 'amount'));
-  final currency = f.required('currency_code', const TextRule(minLength: 3, maxLength: 3));
-  final note = f.nullable('note', NoteRules.title);
-  final count = f.required('count', const Integer(min: 0));
+  final amount = f.required(
+    'amount',
+    const Described(TextRule(pattern: r'^\d+\.\d{2}$', patternName: 'amount'), 'The amount.'),
+  );
+  final currency = f.required('currency_code', const Described(TextRule(minLength: 3, maxLength: 3), 'The currency.'));
+  final note = f.nullable('note', const Described(NoteRules.title, 'A note, or `null`.'));
+  final count = f.required('count', const Described(Integer(min: 0), 'The count.'));
   return f.build(() => OutgoingPrice(amount: amount(), currency: currency(), note: note(), count: count()));
 }
 
@@ -30,11 +33,18 @@ Object? _priceData(OutgoingPrice p) => {
 const incomingNote = Contract<IncomingNote>(name: 'IncomingNote', schema: ObjectRule(_readNote), toData: _noteData);
 
 Checked<IncomingNote> _readNote(ObjectReader f) {
-  final title = f.required('title', NoteRules.title);
-  final quantity = f.withDefault('quantity', const Integer(min: 1, max: 99), 1);
-  final parent = f.nullable('parent', const TextRule());
-  final comment = f.optional('comment', const TextRule(maxLength: 500));
-  final secret = f.optional('secret', const TextRule().sensitive());
+  final title = f.required('title', const Described(NoteRules.title, 'The title.'));
+  final quantity = f.withDefault(
+    'quantity',
+    const Described(Integer(min: 1, max: 99), 'The quantity. The default is 1.'),
+    1,
+  );
+  final parent = f.nullable(
+    'parent',
+    const Described(TextRule(), 'The parent. The key must be present, and the value can be `null`.'),
+  );
+  final comment = f.optional('comment', const Described(TextRule(maxLength: 500), 'A comment. The key can be absent.'));
+  final secret = f.optional('secret', const TextRule().sensitive().described('A secret value.'));
   final note = f.build(
     () => IncomingNote(title(), quantity: quantity(), parent: parent(), comment: comment(), secret: secret()),
   );
@@ -57,8 +67,8 @@ const incomingPing = Contract<IncomingPing>(
 );
 
 Checked<IncomingPing> _readPing(ObjectReader f) {
-  final id = f.required('id', const TextRule());
-  final live = f.required('live', const Flag());
+  final id = f.required('id', const Described(TextRule(), 'The id.'));
+  final live = f.required('live', const Described(Flag(), 'Whether the event is live.'));
   return f.build(() => IncomingPing(id: id(), live: live()));
 }
 
@@ -68,9 +78,9 @@ Object? _pingData(IncomingPing p) => {'id': p.id, 'live': p.live};
 const priceRow = Contract<PriceRow>(name: 'PriceRow', schema: ObjectRule(_readRow, strict: false), toData: _rowData);
 
 Checked<PriceRow> _readRow(ObjectReader f) {
-  final id = f.required('id', const TextRule());
-  final priceMinor = f.required('price_minor', const Integer(min: 0));
-  final ratio = f.nullable('ratio', const Number());
+  final id = f.required('id', const Described(TextRule(), 'The id.'));
+  final priceMinor = f.required('price_minor', const Described(Integer(min: 0), 'The price in minor units.'));
+  final ratio = f.nullable('ratio', const Described(Number(), 'The ratio, or `null`.'));
   return f.build(() => PriceRow(id: id(), priceMinor: priceMinor(), ratio: ratio()));
 }
 
@@ -84,12 +94,12 @@ const incomingUpdateNote = RequestContract<IncomingUpdateNote>(
 );
 
 Checked<IncomingUpdateNote> _readUpdate(RequestReader r) {
-  final noteId = r.path('noteId', const TextRule());
-  final limit = r.queryOr('limit', const Integer(min: 1, max: 100), 20);
-  final search = r.query('q', const TextRule());
-  final ifMatch = r.header('if-match', const TextRule());
-  final session = r.cookie('session', const TextRule());
-  final body = r.body(const MapOf(TextRule()));
+  final noteId = r.path('noteId', const Described(TextRule(), 'The note.'));
+  final limit = r.queryOr('limit', const Described(Integer(min: 1, max: 100), 'The limit. The default is 20.'), 20);
+  final search = r.query('q', const Described(TextRule(), 'A search text, or `null`.'));
+  final ifMatch = r.header('if-match', const Described(TextRule(), 'The value of `If-Match`, or `null`.'));
+  final session = r.cookie('session', const Described(TextRule(), 'The session cookie, or `null`.'));
+  final body = r.body(const Described(MapOf(TextRule()), 'The body.'));
   return r.build(
     () => IncomingUpdateNote(
       noteId: noteId(),

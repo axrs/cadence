@@ -55,7 +55,7 @@ const _sources = {
 ///
 /// The changes add `@IncomingRequest` to `C`, and to each field its source, its `@Rule` and its `@Default`. They make
 /// the value of the field `_$CContract`, remove the `read` and the `toRequest` methods, and add the `part` file. The
-/// generator does not write `toRequest` yet, so the converted contract has none.
+/// generator writes `toRequest` in the part file.
 List<SourceChange>? convertRequestContract(
   InstanceCreationExpression creation, {
   required String content,

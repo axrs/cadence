@@ -9,6 +9,7 @@ import 'issue_path.dart';
 import 'issues.dart';
 import 'request/paging.dart';
 import 'rules/deprecated_field.dart';
+import 'rules/described.dart';
 import 'rules/object_rule.dart';
 import 'rules/personal_field.dart';
 import 'rules/sensitive_field.dart';
@@ -274,6 +275,13 @@ abstract base class Schema<T> {
   /// The [since] and [sunset] dates are ISO 8601 texts, for example `2026-12` and `2027-06-01`. This method is the
   /// same as `DeprecatedField(this, since: since, sunset: sunset)`. Use `DeprecatedField` in a `const` rule.
   DeprecatedField<T> deprecated({String? since, String? sunset}) => DeprecatedField(this, since: since, sunset: sunset);
+
+  /// Returns a rule that parses like this schema, and gives the field a [description] for people.
+  ///
+  /// This method is the same as `Described(this, description, examples: examples)`. Use `Described` in a `const`
+  /// rule.
+  Described<T> described(String description, {List<Object?> examples = const []}) =>
+      Described(this, description, examples: examples);
 
   /// Returns a rule that parses like this schema, and also accepts `null`.
   ///

@@ -8,13 +8,31 @@ part of 'get_product.dart';
 const _$IncomingGetProductContract = RequestContract<IncomingGetProduct>(
   name: 'IncomingGetProduct',
   read: _$IncomingGetProductRead,
+  toRequest: _$IncomingGetProductToRequest,
 );
 
 Checked<IncomingGetProduct> _$IncomingGetProductRead(RequestReader r) {
-  final productId = r.path('productId', ProductRules.id);
-  final include = r.queryOr('include', IncomingGetProduct.includeRule, const <ProductInclude>{}.toList());
+  final productId = r.path(
+    'productId',
+    const Described(ProductRules.id, 'The public id of the product. The service changes it into its own id type.'),
+  );
+  final include = r.queryOr(
+    'include',
+    const Described(IncomingGetProduct.includeRule, 'The optional parts to include in the response.'),
+    const <ProductInclude>{}.toList(),
+  );
   return r.build(() => IncomingGetProduct(productId: productId(), include: include().toSet()));
 }
+
+/// Gives the parts of a request for [value], for a client.
+ClientRequestParts _$IncomingGetProductToRequest(IncomingGetProduct value) => ClientRequestParts(
+  path: {
+    'productId': RequestText.of(value.productId)!,
+  },
+  query: {
+    'include': ?RequestText.query(value.include.map((item) => item.name).toList(), csv: true),
+  },
+);
 
 /// The members of [IncomingGetProduct]: `==`, `hashCode`, `toString` and `copyWith`. Mix it in to use them.
 mixin _$IncomingGetProductMembers {

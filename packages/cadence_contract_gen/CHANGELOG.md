@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: generate toRequest and describe
 - feature: generate equality and copyWith
 - feature: add prefer_generated_contracts with a convert quick fix
 - feature: add cadence_lints with no-throw rules
