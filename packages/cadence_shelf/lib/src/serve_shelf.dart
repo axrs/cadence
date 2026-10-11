@@ -6,9 +6,9 @@ import 'dart:io';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_io/cadence_io.dart';
 import 'package:shelf/shelf.dart' as shelf;
 
-import 'client_ip.dart';
 import 'handle_http_request.dart';
 import 'to_shelf.dart';
 

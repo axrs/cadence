@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
-import 'package:cadence_shelf/cadence_shelf.dart';
+import 'package:cadence_io/cadence_io.dart';
 import 'package:test/test.dart';
 
 void main() {

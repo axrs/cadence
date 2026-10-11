@@ -17,6 +17,7 @@ const forbiddenImports = <String, List<String>>{
     'package:cadence',
   ],
   'cadence': ['dart:io', 'package:shelf', 'package:dart_frog', 'package:aws'],
+  'cadence_io': ['package:shelf', 'package:dart_frog'],
   'cadence_lambda': ['package:shelf'],
   'cadence_relic': ['package:shelf', 'package:dart_frog'],
 };

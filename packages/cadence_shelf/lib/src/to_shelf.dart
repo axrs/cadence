@@ -2,9 +2,9 @@
 library;
 
 import 'package:cadence/cadence.dart';
+import 'package:cadence_io/cadence_io.dart';
 import 'package:shelf/shelf.dart' as shelf;
 
-import 'client_ip.dart';
 import 'from_shelf.dart';
 
 /// Makes a shelf handler that sends each request to [app].
