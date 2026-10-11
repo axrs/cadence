@@ -16,6 +16,7 @@ workspace:
   - packages/cadence_dart_frog
   - packages/cadence_lints
   - packages/cadence_otel
+  - packages/cadence_relic
   - packages/cadence_shelf
   - packages/cadence_sql
   - packages/cadence_test

@@ -1,0 +1,158 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_relic/cadence_relic.dart';
+import 'package:relic/relic.dart' as relic;
+import 'package:test/test.dart';
+
+Checked<String> _readId(RequestReader r) {
+  final id = r.path('productId', const TextRule());
+  return r.build(() => id());
+}
+
+/// Answers the product as JSON, with two cookies.
+final class _GetProduct extends ActionHandler<String> {
+  const _GetProduct();
+
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async => Reply.ok(
+    RawPayload(EncodedBody.bytes(utf8.encode(jsonEncode({'id': incoming})), contentType: 'application/json')),
+    headers: const Headers.empty().add('set-cookie', 'a=1').add('set-cookie', 'b=2'),
+  );
+}
+
+App<Object?, Object?> _shop() => App.build<Object?, Object?>(
+  routes: [
+    Route<String, Object?>.of(
+      const Endpoint<String>.get(
+        '/products/:productId',
+        name: 'GetProduct',
+        incoming: RequestContract<String>(name: 'IncomingGetProduct', read: _readId),
+        authentication: Authentication.none,
+        responses: {},
+      ),
+      (_) => const _GetProduct(),
+    ),
+  ],
+  root: null,
+  work: const UnitOfWork.none(reason: 'a test of the relic adapter'),
+  observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
+).valueOrNull!;
+
+/// Serves [handler] with relic on a free port, and stops the server after the test.
+Future<Uri> _serve(relic.Handler handler) async {
+  final server = await (relic.RelicApp()..fallback = handler).serve(port: 0);
+  addTearDown(server.close);
+  return Uri.parse('http://localhost:${server.port}');
+}
+
+/// Sends a request, and gives the response and its text.
+Future<(HttpClientResponse, String)> _send(
+  String method,
+  Uri url, {
+  Map<String, List<String>> headers = const {},
+  String? body,
+}) async {
+  final client = HttpClient();
+  addTearDown(() => client.close(force: true));
+  final request = await client.openUrl(method, url);
+  for (final MapEntry(:key, :value) in headers.entries) {
+    for (final one in value) {
+      request.headers.add(key, one);
+    }
+  }
+  if (body != null) {
+    final bytes = utf8.encode(body);
+    request
+      ..contentLength = bytes.length
+      ..add(bytes);
+  }
+  final response = await request.close();
+  return (response, await utf8.decodeStream(response));
+}
+
+void main() {
+  test('relic serves GetProduct over real HTTP, with the content type and each cookie', () async {
+    final server = await _serve(cadenceHandler(_shop()));
+    final (response, text) = await _send('GET', server.resolve('/products/prd_1'));
+    expect(response.statusCode, 200);
+    expect(response.headers.contentType?.mimeType, 'application/json');
+    expect(response.headers['set-cookie'], ['a=1', 'b=2']);
+    expect(jsonDecode(text), {'id': 'prd_1'});
+
+    final (missing, problem) = await _send('GET', server.resolve('/nothing'));
+    expect(missing.statusCode, 404);
+    expect(missing.headers.contentType?.mimeType, 'application/problem+json');
+    expect(jsonDecode(problem), containsPair('status', 404));
+  });
+
+  test('fromRelic keeps the method, the URL, each header value and the body', () async {
+    final seen = Completer<(RawRequest, String)>();
+    final server = await _serve((request) async {
+      final raw = fromRelic(request);
+      final body = await utf8.decodeStream(raw.body.read());
+      seen.complete((raw, body));
+      return relic.Response(204);
+    });
+    await _send(
+      'POST',
+      server.resolve('/orders?page=2'),
+      headers: {
+        'x-tag': ['a', 'b'],
+        'content-type': ['application/json'],
+      },
+      body: '{"sku": "a"}',
+    );
+    final (raw, body) = await seen.future;
+    expect(raw.method, HttpMethod.post);
+    expect((raw.uri.path, raw.uri.query), ('/orders', 'page=2'));
+    expect(raw.headers.values('x-tag').join(','), contains('a'));
+    expect(raw.headers.values('x-tag').join(','), contains('b'));
+    expect(raw.headers.first('content-type'), 'application/json');
+    expect(body, '{"sku": "a"}');
+    expect(raw.body.contentLength, 12);
+    expect(raw.meta.source, relicSource);
+    expect(raw.meta.requestId, matches(RegExp(r'^req_[0-9a-f]{24}$')));
+    expect(raw.meta.clientIp, isNotNull);
+    expect(raw.meta.raw, isA<relic.Request>());
+  });
+
+  group('toRelicResponse', () {
+    test('gives the body type to relic, drops the content length, and keeps the content encoding', () async {
+      final response = toRelicResponse(
+        RawResponse(
+          status: 200,
+          headers: const Headers.empty().add('Content-Type', 'text/other').add('content-length', '99'),
+          body: const EncodedBody.bytes([1, 2, 3], contentType: 'text/plain; charset=utf-8', contentEncoding: 'gzip'),
+        ),
+      );
+      expect(response.statusCode, 200);
+      expect(response.body.bodyType?.toHeaderValue(), 'text/other; charset=utf-8');
+      expect(response.body.bytes, Uint8List.fromList([1, 2, 3]));
+      expect(response.headers.toMap(), {
+        'content-encoding': ['gzip'],
+      });
+    });
+
+    test('keeps a stream body and its length, and drops a content type that is not correct', () async {
+      final response = toRelicResponse(
+        RawResponse(
+          status: 200,
+          body: EncodedBody.stream(Stream.value(const [7, 8]), length: 2, contentType: 'not a type'),
+        ),
+      );
+      expect(response.body.contentLength, 2);
+      expect(response.body.bodyType, isNull);
+      expect(await response.body.read().expand((chunk) => chunk).toList(), [7, 8]);
+    });
+
+    test('gives an empty body to an empty response', () {
+      final response = toRelicResponse(const RawResponse(status: 204));
+      expect((response.statusCode, response.body.contentLength), (204, 0));
+    });
+  });
+}
