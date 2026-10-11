@@ -527,7 +527,7 @@ final _assets = <String, (String, List<int>)>{
 };
 
 /// The paths of the views of the explorer. Each view is the same page.
-const _pages = {'_cadence/routes', '_cadence/contracts', '_cadence/jobs', '_cadence/outbox'};
+const _pages = {'_cadence/routes', '_cadence/contracts', '_cadence/jobs', '_cadence/outbox', '_cadence/explain'};
 
 /// Gives the shelf handler of the [app], with the explorer at `/_cadence`.
 ///
@@ -569,7 +569,13 @@ FutureOr<shelf.Response> _explore(String path, shelf.Request request, shelf.Hand
 /// Builds the app of the dev routes of the [app]. If it does not build, each request of the explorer gets 500.
 shelf.Handler _explorerOf<R, D>(App<R, D> app) {
   final built = App.build<Object?, Object?>(
-    routes: devToolRoutes<Object?>(app.routes, traces: _traces, activity: _activity),
+    routes: devToolRoutes<Object?>(
+      app.routes,
+      traces: _traces,
+      activity: _activity,
+      explain: app.explain,
+      redaction: app.observability.redaction,
+    ),
     root: null,
     work: const UnitOfWork.none(reason: 'The explorer reads the records of the dev server only.'),
     security: const SecurityPolicy.strict(environment: Environment.local),

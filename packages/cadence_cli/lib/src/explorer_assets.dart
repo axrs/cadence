@@ -9,7 +9,7 @@ library;
 ///
 /// - `/_cadence`: the request list.
 /// - `/_cadence/traces/<requestId>`: one trace.
-/// - `/_cadence/routes`, `/_cadence/contracts`, `/_cadence/jobs` and `/_cadence/outbox`.
+/// - `/_cadence/routes`, `/_cadence/contracts`, `/_cadence/jobs`, `/_cadence/outbox` and `/_cadence/explain`.
 const explorerHtml = r'''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -21,7 +21,8 @@ const explorerHtml = r'''<!DOCTYPE html>
 <body>
 <header><a class="home" href="/_cadence">cadence explorer</a>
 <nav><a href="/_cadence">Requests</a><a href="/_cadence/routes">Routes</a><a href="/_cadence/contracts">Contracts</a>
-<a href="/_cadence/jobs">Jobs</a><a href="/_cadence/outbox">Outbox</a></nav></header>
+<a href="/_cadence/jobs">Jobs</a><a href="/_cadence/outbox">Outbox</a><a href="/_cadence/explain">Explain</a></nav>
+</header>
 <main id="main"><p>Loading…</p></main>
 <script src="/_cadence/explorer.js"></script>
 </body>
@@ -53,6 +54,9 @@ details { background: #fff; margin-bottom: 6px; padding: 6px 10px; }
 summary { cursor: pointer; }
 pre { font: 12px/1.4 ui-monospace, monospace; overflow-x: auto; }
 button { font: inherit; padding: 2px 10px; cursor: pointer; }
+form { background: #fff; padding: 10px 14px; margin-bottom: 16px; display: grid; gap: 8px; max-width: 720px; }
+input, select, textarea { font: 12px/1.4 ui-monospace, monospace; padding: 4px; }
+textarea { min-height: 70px; }
 ''';
 
 /// The script of the explorer.
@@ -209,13 +213,66 @@ const explorerScript = r'''"use strict";
     return section("Timeline", table(["At", "Step", ""], rows));
   }
 
-  async function trace(requestId) {
-    document.title = requestId + " · cadence explorer";
-    const data = await getJson("/_cadence/api/traces/" + encodeURIComponent(requestId));
+  function tracePanels(data) {
     const issues = issuesOf(data);
     const nodes = [why(data, issues), pathPanel(data), issuesPanel(issues), settlementPanel(data), timelinePanel(data)];
     if (data.droppedSteps) nodes.push(el("p", data.droppedSteps + " steps were dropped.", "muted"));
-    show(nodes);
+    return nodes;
+  }
+
+  async function trace(requestId) {
+    document.title = requestId + " · cadence explorer";
+    show(tracePanels(await getJson("/_cadence/api/traces/" + encodeURIComponent(requestId))));
+  }
+
+  function field(form, label, input) {
+    const wrapper = el("label", label);
+    wrapper.appendChild(el("br"));
+    wrapper.appendChild(input);
+    form.appendChild(wrapper);
+    return input;
+  }
+
+  function explain() {
+    document.title = "Explain · cadence explorer";
+    const form = el("form");
+    const method = field(form, "Method", el("select"));
+    ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"].forEach(function (name) { method.appendChild(el("option", name)); });
+    const target = field(form, "Path and query", el("input"));
+    target.value = "/";
+    const headers = field(form, "Headers, one on each line as name: value", el("textarea"));
+    const body = field(form, "Body", el("textarea"));
+    form.appendChild(el("button", "Explain"));
+    const result = el("div");
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      const lines = headers.value.split("\n").map(function (line) { return line.trim(); }).filter(Boolean);
+      const list = lines.map(function (line) {
+        const colon = line.indexOf(":");
+        return { name: line.slice(0, colon).trim(), value: line.slice(colon + 1).trim() };
+      }).filter(function (header) { return header.name.length > 0; });
+      if (body.value && !list.some(function (h) { return h.name.toLowerCase() === "content-type"; })) {
+        list.push({ name: "content-type", value: "application/json" });
+      }
+      const request = { method: method.value, target: target.value, headers: list };
+      if (body.value) request.body = body.value;
+      fetch("/_cadence/api/explain", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify(request),
+      }).then(function (response) {
+        if (!response.ok) throw new Error("The dry run gave " + response.status);
+        return response.json();
+      }).then(function (data) {
+        const reached = data.trace.terminalNode === "handle" && data.status === 204;
+        const nodes = [el("p", reached
+          ? "The request gets to the handler. The dry run did not call the handler, and the work rolled back."
+          : "A step stops the request before the handler.")];
+        result.replaceChildren.apply(result, nodes.concat(tracePanels(data.trace)));
+      }).catch(function (error) { result.replaceChildren(el("p", String(error))); });
+    });
+    show([section("Explain: a dry run", form), result]);
+    return Promise.resolve();
   }
 
   function cells(row, values) {
@@ -311,7 +368,7 @@ const explorerScript = r'''"use strict";
   }
 
   const views = { "/_cadence/routes": routes, "/_cadence/contracts": contracts, "/_cadence/jobs": jobs,
-    "/_cadence/outbox": outbox };
+    "/_cadence/outbox": outbox, "/_cadence/explain": explain };
   const path = location.pathname.replace(/\/$/, "");
   const match = path.match(/^\/_cadence\/traces\/(.+)$/);
   (match ? trace(decodeURIComponent(match[1])) : (views[path] || list)()).catch(function (error) {

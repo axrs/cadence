@@ -16,6 +16,7 @@ import 'lints.dart';
 import 'openapi_command.dart';
 import 'routes_command.dart';
 import 'token_command.dart';
+import 'trace_command.dart';
 import 'webhook_command.dart';
 
 /// The text that tells how to use the command.
@@ -31,6 +32,14 @@ Commands:
            --clock-speed <n>   Make n seconds pass in each second for the jobs and the stores.
            --auth local        Use the authenticator of auth.local with the local issuer.
            --with postgres     Start Postgres in a container, and give its URL in DATABASE_URL.
+  explain <method> <target>
+           Send a dry run of the request to cadence dev, and write its trace. The handler does not run, and the work
+           rolls back. Gives 1 if a step stops the request before the handler.
+           --body <file>       The body of the request. The default content type is application/json.
+           --token <token>     A bearer token.
+           --header <h: v>     A header. Give it one or more times.
+           --url <url>         The URL of cadence dev. The default is http://localhost:PORT (8080).
+           --json              Write the result as JSON.
   diff <git-ref>
            Compare the contract snapshot of each version with its file at the git reference, and mark each breaking
            change. Gives 1 if a change is breaking.
@@ -49,6 +58,10 @@ Commands:
            --scope <scope>     A scope. Give it one or more times.
            --tenant <id>       The tenant.
            --expires-in <t>    The time until the token expires, for example 30m or 2h. The default is 1h.
+  trace <requestId>
+           Write the trace of a request that cadence dev kept.
+           --url <url>         The URL of cadence dev. The default is http://localhost:PORT (8080).
+           --json              Write the trace as JSON.
   webhook send <provider> <type>
            Send an example event of the provider, signed as the provider signs it. The providers are: stripe.
            --to <path or URL>  The route. The default is /webhooks/<provider> on localhost:PORT (8080).
@@ -81,7 +94,8 @@ const _services = {'postgres'};
 /// [exitConfig]. The [runner] runs the app in the package of the service. The default is a [DartAppRunner].
 /// The [read] function reads the contract snapshots at a git reference for `cadence diff`. The [post] function
 /// sends the request of `cadence webhook send`. The [lints] function runs the rules of `cadence_lints` for
-/// `cadence check`.
+/// `cadence check`. The [api] function calls the explorer of `cadence dev` for `cadence explain` and `cadence trace`.
+/// These two commands do not read `cadence.yaml`.
 /// This method does not throw.
 Future<int> runCli(
   List<String> arguments, {
@@ -92,6 +106,7 @@ Future<int> runCli(
   SnapshotReader read = gitSnapshots,
   WebhookPost post = httpPost,
   LintRunner lints = runLints,
+  DevApi api = httpDevApi,
 }) async {
   final output = out ?? stdout;
   final errors = err ?? stderr;
@@ -101,6 +116,18 @@ Future<int> runCli(
     return exitOk;
   }
   var rest = arguments.skip(1).toList();
+  if (command == 'explain' || command == 'trace') {
+    final options = TraceOptions.parse(command, rest);
+    if (options == null) {
+      errors
+        ..writeln('cadence: unknown command or option: ${arguments.join(' ')}')
+        ..writeln(usage);
+      return exitUsage;
+    }
+    return command == 'explain'
+        ? explain(options, out: output, err: errors, api: api)
+        : trace(options, out: output, err: errors, api: api);
+  }
   num? clockSpeed;
   String? auth;
   var withServices = const <String>{};

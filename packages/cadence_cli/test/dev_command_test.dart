@@ -363,6 +363,22 @@ $marker
         expect((jsonDecode(jobs) as Map<String, Object?>).keys, containsAll(['jobs', 'runs']));
         final (_, outbox, _) = await get('/_cadence/api/outbox');
         expect((jsonDecode(outbox) as Map<String, Object?>).keys, ['entries']);
+        // cadence explain and cadence trace use the explorer of the dev server.
+        final url = 'http://localhost:$port';
+        final text = StringBuffer();
+        expect(await runCli(['explain', 'GET', '/products/prd_1', '--url', url], out: text, err: text), exitOk);
+        expect(text.toString(), contains('The request gets to the handler.'));
+        expect(text.toString(), contains('204 at handle · GetProduct'));
+        text.clear();
+        expect(await runCli(['explain', 'GET', '/products/prd_1?include=x', '--url', url], out: text, err: text), 1);
+        expect(text.toString(), contains('A step stops the request before the handler.'));
+        text.clear();
+        final id = '${summary['requestId']}';
+        expect(await runCli(['trace', id, '--url', url], out: text, err: text), exitOk);
+        expect(text.toString(), contains('404 at '));
+        expect(text.toString(), contains('request $id'));
+        final (explainPage, _, _) = await get('/_cadence/explain');
+        expect(explainPage, 200);
         // The explorer does not record its own requests.
         final (_, again, _) = await get('/_cadence/api/requests');
         expect((jsonDecode(again) as Map<String, Object?>)['requests'], hasLength(requests.length));

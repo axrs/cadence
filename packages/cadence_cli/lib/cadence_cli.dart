@@ -20,4 +20,5 @@ export 'src/openapi_command.dart';
 export 'src/routes_command.dart';
 export 'src/run_cli.dart';
 export 'src/token_command.dart';
+export 'src/trace_command.dart';
 export 'src/webhook_command.dart';

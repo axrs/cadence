@@ -1,0 +1,132 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cadence_cli/cadence_cli.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
+
+/// The Data of a trace that stopped at `from_content`.
+const _trace = {
+  'requestId': 'req_1',
+  'status': 422,
+  'terminalNode': 'from_content',
+  'endpoint': 'CreateProduct',
+  'duration': 2500,
+  'steps': [
+    {'type': 'node', 'phase': 'system', 'node': 'is_service_available', 'answer': 'yes'},
+    {
+      'type': 'node',
+      'phase': 'request',
+      'node': 'from_content',
+      'answer': 'fail',
+      'issues': [
+        {'code': 'cadence.required', 'pointer': '/body/sku'},
+      ],
+    },
+    {'type': 'work', 'kind': 'rollback', 'workId': 'wrk_1'},
+    {'type': 'note', 'key': 'explain', 'value': true},
+  ],
+};
+
+void main() {
+  late StringBuffer out;
+  late StringBuffer err;
+  late List<(Uri, String?)> calls;
+
+  setUp(() {
+    out = StringBuffer();
+    err = StringBuffer();
+    calls = [];
+  });
+
+  DevApi answer(int status, Object? data) => (url, {body}) async {
+    calls.add((url, body));
+    return Pass((status, jsonEncode(data)));
+  };
+
+  test('parse reads the options of explain and trace, and refuses wrong options', () {
+    final options = TraceOptions.parse('explain', [
+      'post',
+      '/products',
+      '--token',
+      't',
+      '--header',
+      'x-a: 1',
+      '--url',
+      'http://localhost:9000',
+    ], environment: const {})!;
+    expect((options.method, options.target, options.token), ('POST', '/products', 't'));
+    expect(options.headers, [('x-a', '1')]);
+    expect(options.server, Uri.parse('http://localhost:9000'));
+    final traced = TraceOptions.parse('trace', ['req_1', '--json'], environment: const {'PORT': '8181'})!;
+    expect((traced.requestId, traced.json, traced.server), ('req_1', true, Uri.parse('http://localhost:8181')));
+    for (final (command, arguments) in [
+      ('explain', ['GET']),
+      ('explain', ['GET', '/', '--other']),
+      ('explain', ['GET', '/', '--header', 'no colon']),
+      ('trace', ['req_1', '--token', 't']),
+      ('trace', <String>[]),
+    ]) {
+      expect(TraceOptions.parse(command, arguments, environment: const {}), isNull, reason: '$arguments');
+    }
+  });
+
+  test('explain sends the request to the dev server, and gives 1 if a step stops it', () async {
+    final options = TraceOptions.parse('explain', ['POST', '/products', '--token', 't'], environment: const {})!;
+    final code = await explain(options, out: out, err: err, api: answer(200, {'status': 422, 'trace': _trace}));
+    expect(code, exitProblem);
+    final (url, body) = calls.single;
+    expect(url, Uri.parse('http://localhost:8080/_cadence/api/explain'));
+    expect(jsonDecode(body!), {
+      'method': 'POST',
+      'target': '/products',
+      'headers': [
+        {'name': 'authorization', 'value': 'Bearer t'},
+      ],
+    });
+    expect(out.toString(), contains('A step stops the request before the handler.'));
+    expect(out.toString(), contains('422 at from_content · CreateProduct · 2.5 ms · request req_1'));
+    expect(out.toString(), contains('  cadence.required at /body/sku (from_content)'));
+    expect(out.toString(), contains('  work rollback wrk_1'));
+  });
+
+  test('explain gives 0 if the request gets to the handler, and sends the body file as JSON', () async {
+    final dir = await Directory.systemTemp.createTemp('cadence_explain_');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/body.json')..writeAsStringSync('{"sku": "a"}');
+    final options = TraceOptions.parse('explain', ['POST', '/products', '--body', file.path], environment: const {})!;
+    final reached = {..._trace, 'status': 204, 'terminalNode': 'handle'};
+    expect(await explain(options, out: out, err: err, api: answer(200, {'status': 204, 'trace': reached})), exitOk);
+    final sent = jsonDecode(calls.single.$2!) as Map<String, Object?>;
+    expect(sent['body'], '{"sku": "a"}');
+    expect(sent['headers'], [
+      {'name': 'content-type', 'value': 'application/json'},
+    ]);
+    expect(out.toString(), startsWith('The request gets to the handler.'));
+  });
+
+  test('trace writes the kept trace, and tells when the dev server has no trace or does not answer', () async {
+    final options = TraceOptions.parse('trace', ['req_1'], environment: const {})!;
+    expect(await trace(options, out: out, err: err, api: answer(200, _trace)), exitOk);
+    expect(calls.single.$1.path, '/_cadence/api/traces/req_1');
+    expect(out.toString(), contains('Path:\n  system       is_service_available'));
+
+    expect(await trace(options, out: out, err: err, api: answer(404, {'title': 'Not Found'})), exitProblem);
+    expect(err.toString(), contains('the dev server has no trace of the request req_1'));
+
+    Future<Checked<(int, String)>> down(Uri url, {String? body}) async =>
+        Fail(Issues.of(Issue(const Unavailable(), hint: const Because('refused'))));
+    expect(await trace(options, out: out, err: err, api: down), exitProblem);
+    expect(err.toString(), contains('did not answer. Start it with cadence dev. refused'));
+  });
+
+  test('runCli runs explain and trace without cadence.yaml, and a wrong option gives 64', () async {
+    final dir = await Directory.systemTemp.createTemp('cadence_trace_');
+    addTearDown(() => dir.delete(recursive: true));
+    expect(
+      await runCli(const ['trace', 'req_1'], directory: dir, out: out, err: err, api: answer(200, _trace)),
+      exitOk,
+    );
+    expect(await runCli(const ['explain', 'GET'], directory: dir, out: out, err: err), exitUsage);
+  });
+}
