@@ -1,0 +1,87 @@
+/// The middleware that builds a cadence app one time and provides it to the routes of dart_frog.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:dart_frog/dart_frog.dart';
+
+/// The app that [cadenceProvider] built, with no type arguments.
+///
+/// dart_frog finds a provided value by the name of its type. The adapters of this package do not know the root
+/// type and the dependency type of the app. Thus they read this holder.
+final class ProvidedApp {
+  /// Makes the holder of [app].
+  const ProvidedApp(this.app);
+
+  /// The built app.
+  final App<Object?, Object?> app;
+}
+
+/// Gives a middleware that builds the app with [build] one time, and provides it to each request.
+///
+/// ```dart
+/// // routes/_middleware.dart
+/// Handler middleware(Handler handler) => handler.use(cadenceProvider(() => buildShopApp(localRoot())));
+/// ```
+///
+/// The middleware calls [build] at the first request, and keeps the result. Each request reads the same app:
+///
+/// - `context.read<App<R, D>>()` gives the app with its types.
+/// - `context.read<ProvidedApp>()` gives the app with no type arguments.
+///
+/// If [build] gives a `Fail` or throws, the server does not stop. Each request gets `503` with a problem that
+/// shows no detail. The middleware calls [onFail] one time with the issues. The default [onFail] writes the issues
+/// to the standard error.
+Middleware cadenceProvider<R, D>(
+  FutureOr<Checked<App<R, D>>> Function() build, {
+  void Function(Issues issues)? onFail,
+}) {
+  Future<Checked<App<R, D>>>? built;
+  return (handler) => (context) async {
+    switch (await (built ??= _build(build, onFail ?? _writeIssues))) {
+      case Pass(value: final app):
+        return handler(context.provide<App<R, D>>(() => app).provide<ProvidedApp>(() => ProvidedApp(app)));
+      case Fail():
+        return _unavailable();
+    }
+  };
+}
+
+Future<Checked<App<R, D>>> _build<R, D>(
+  FutureOr<Checked<App<R, D>>> Function() build,
+  void Function(Issues issues) onFail,
+) async {
+  Checked<App<R, D>> result;
+  try {
+    result = await build();
+  } on Object catch (error, stackTrace) {
+    result = Fail(Issues.single(Unexpected(error, stackTrace)));
+  }
+  if (result case Fail(:final issues)) onFail(issues);
+  return result;
+}
+
+/// The `503` problem of a request when the app did not build. It shows no issue, because the issues can tell how
+/// the service is made.
+Response _unavailable() => Response(
+  statusCode: 503,
+  body: jsonEncode({'type': 'about:blank', 'title': 'Service Unavailable', 'status': 503}),
+  headers: {'content-type': 'application/problem+json'},
+);
+
+void _writeIssues(Issues issues) {
+  stderr.writeln('The cadence app did not build, so each request gets 503. Issues: ${issues.length}.');
+  for (final issue in issues) {
+    stderr.writeln(
+      [
+        '  - ${issue.code}',
+        if (issue.at.pointer.isNotEmpty) ' at ${issue.at.pointer}',
+        if (issue.hint case Because(:final reason)) ': $reason',
+      ].join(),
+    );
+  }
+}
