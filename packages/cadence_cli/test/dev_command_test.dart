@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cadence_cli/cadence_cli.dart';
@@ -289,6 +290,49 @@ $marker
         await until('so the runner starts again', from: mark);
         await until('Listening on', from: mark);
         expect(await status('GET', '/products/prd_1'), 200);
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+
+    test(
+      'records each request, prints a link to the trace of a failure, and serves the explorer',
+      () async {
+        Future<(int, String, HttpHeaders)> get(String path) async {
+          final request = await client.get('localhost', port, path);
+          final response = await request.close();
+          final body = await response.transform(utf8.decoder).join();
+          return (response.statusCode, body, response.headers);
+        }
+
+        await until('Listening on');
+        expect(out.toString(), contains('Explorer: http://localhost:$port/_cadence'));
+        final mark = out.length;
+        expect(await status('GET', '/products/prd_missing'), 404);
+        await until('GET /products/prd_missing 404: http://localhost:$port/_cadence/traces/', from: mark);
+
+        final (listed, body, _) = await get('/_cadence/api/requests');
+        expect(listed, 200);
+        final requests = (jsonDecode(body) as Map<String, Object?>)['requests']! as List<Object?>;
+        final summary = requests.first! as Map<String, Object?>;
+        expect((summary['endpoint'], summary['status']), ('GetProduct', 404));
+
+        final (traced, trace, _) = await get('/_cadence/api/traces/${summary['requestId']}');
+        expect(traced, 200);
+        expect((jsonDecode(trace) as Map<String, Object?>)['status'], 404);
+
+        for (final path in ['/_cadence', '/_cadence/', '/_cadence/traces/${summary['requestId']}']) {
+          final (code, page, headers) = await get(path);
+          expect(code, 200, reason: path);
+          expect(page, contains('cadence explorer'), reason: path);
+          expect(headers.contentType?.mimeType, 'text/html', reason: path);
+          expect(headers.value('content-security-policy'), isNotNull, reason: path);
+        }
+        final (script, _, scriptHeaders) = await get('/_cadence/explorer.js');
+        expect((script, scriptHeaders.contentType?.mimeType), (200, 'text/javascript'));
+        expect((await get('/_cadence/explorer.css')).$1, 200);
+        // The explorer does not record its own requests.
+        final (_, again, _) = await get('/_cadence/api/requests');
+        expect((jsonDecode(again) as Map<String, Object?>)['requests'], hasLength(requests.length));
       },
       timeout: const Timeout(Duration(minutes: 2)),
     );

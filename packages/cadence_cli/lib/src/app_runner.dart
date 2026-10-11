@@ -9,6 +9,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'cadence_config.dart';
 import 'dev_server.dart';
+import 'explorer_assets.dart';
 import 'local_issuer_seed.dart';
 
 /// Runs a generated Dart file in the package of a service, and gives the JSON result of the file.
@@ -398,6 +399,7 @@ final class _SpeedClock implements Clock {
 ''';
   return '''
 // The `cadence` command wrote this file. Do not change it. The command writes it again for each run.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 import 'dart:io';
@@ -405,6 +407,7 @@ import 'dart:io';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_shelf/cadence_shelf.dart';
+import 'package:shelf/shelf.dart' as shelf;
 import '${config.app.library}' as app_library;
 import '${dev.library}' as root_library;
 ${local == null ? '' : "import 'package:cadence_auth/cadence_auth.dart' as cadence_auth;\n"}${auth == null ? '' : "import '${auth.library}' as auth_library;\n"}
@@ -429,7 +432,7 @@ Future<void> _serve<R, D>(
     ..writeln(app.describe())
     ..writeln();
   final queue = AfterResponseQueue();
-  var handler = toShelf(app, afterResponse: queue);
+  var handler = _handlerOf(app, queue);
   var workers = _work(app);$clockLine$issuerLine
   final port = int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080;
   final HttpServer server;
@@ -439,6 +442,7 @@ Future<void> _serve<R, D>(
     stderr.writeln('The server did not open localhost:\$port: \$error');
     exit(1);
   }
+  _port = server.port;
   server.listen((request) => handleHttpRequest(request, (shelfRequest) => handler(shelfRequest)));
   registerExtension('$rebuildExtension', (method, parameters) async {
     switch (await _build(build, auth)) {
@@ -446,13 +450,15 @@ Future<void> _serve<R, D>(
         _writeIssues(issues);
         return ServiceExtensionResponse.result(jsonEncode({'built': false}));
       case Pass(:final value):
-        handler = toShelf(value, afterResponse: queue);
+        handler = _handlerOf(value, queue);
         await workers?.stop();
         workers = _work(value);
         return ServiceExtensionResponse.result(jsonEncode({'built': true}));
     }
   });
-  stdout.writeln('Listening on http://localhost:\${server.port}');
+  stdout
+    ..writeln('Listening on http://localhost:\${server.port}')
+    ..writeln('Explorer: http://localhost:\${server.port}/_cadence');
 }
 
 /// Starts the workers of the jobs of the [app], or gives `null` if the app has no jobs.
@@ -500,6 +506,74 @@ Future<Checked<App<R, D>>> _build<R, D>(
   } on Object catch (error, stackTrace) {
     stderr.writeln('cadence dev could not build the app with ${config.app} and $dev: \$error');
     return Fail(Issues.single(Unexpected(error, stackTrace)));
+  }
+}
+
+/// The traces of the last requests, for the explorer at `/_cadence`.
+final _traces = RingBufferTraceStore();
+
+/// The port of the server, for the links to the explorer.
+var _port = 0;
+
+/// The files of the explorer, with their content types.
+final _assets = <String, (String, List<int>)>{
+  '_cadence': ('text/html; charset=utf-8', base64Decode('${base64Encode(utf8.encode(explorerHtml))}')),
+  '_cadence/explorer.js': ('text/javascript; charset=utf-8', base64Decode('${base64Encode(utf8.encode(explorerScript))}')),
+  '_cadence/explorer.css': ('text/css; charset=utf-8', base64Decode('${base64Encode(utf8.encode(explorerStyle))}')),
+};
+
+/// Gives the shelf handler of the [app], with the explorer at `/_cadence`.
+///
+/// The handler keeps the trace of each request of the app, and writes a link to the trace of each response with a
+/// status of 400 or more.
+shelf.Handler _handlerOf<R, D>(App<R, D> app, AfterResponseQueue queue) {
+  final explorer = _explorerOf(app);
+  return (request) async {
+    final path = request.url.path;
+    if (path == '_cadence' || path.startsWith('_cadence/')) return _explore(path, request, explorer);
+    final handled = await app.handle(fromShelf(request));
+    if (handled.afterResponse case final work?) queue.schedule(work);
+    if (StoredTrace.of(handled.trace, redaction: app.observability.redaction) case Pass(:final value)) {
+      await _traces.put(value);
+    }
+    final status = handled.response.status;
+    if (status >= 400) {
+      final link = 'http://localhost:\$_port/_cadence/traces/\${Uri.encodeComponent(handled.trace.requestId)}';
+      stdout.writeln('\${request.method} /\$path \$status: \$link');
+    }
+    return toShelfResponse(handled.response);
+  };
+}
+
+FutureOr<shelf.Response> _explore(String path, shelf.Request request, shelf.Handler explorer) {
+  final asset = _assets[path.endsWith('/') ? path.substring(0, path.length - 1) : path] ??
+      (path.startsWith('_cadence/traces/') ? _assets['_cadence'] : null);
+  if (asset == null) return explorer(request);
+  return shelf.Response.ok(
+    asset.\$2,
+    headers: {
+      'content-type': asset.\$1,
+      'content-security-policy': SecureHeaders.htmlPolicy,
+      'cache-control': 'no-store',
+    },
+  );
+}
+
+/// Builds the app of the dev routes of the [app]. If it does not build, each request of the explorer gets 500.
+shelf.Handler _explorerOf<R, D>(App<R, D> app) {
+  final built = App.build<Object?, Object?>(
+    routes: devToolRoutes<Object?>(app.routes, traces: _traces),
+    root: null,
+    work: const UnitOfWork.none(reason: 'The explorer reads the trace store only.'),
+    security: const SecurityPolicy.strict(environment: Environment.local),
+    observability: Observability(logs: LogPolicy.json(write: (_) {})),
+  );
+  switch (built) {
+    case Pass(:final value):
+      return toShelf(value);
+    case Fail(:final issues):
+      _writeIssues(issues);
+      return (_) => shelf.Response.internalServerError(body: 'The explorer did not build.');
   }
 }
 

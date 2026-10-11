@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add explorer request list and trace views
 - feature: run lints in cadence check
 - feature: share the OpenAPI builder between the CLI and the runtime
 - feature: add AsyncAPI export
