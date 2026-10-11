@@ -431,6 +431,11 @@ Future<void> _serve<R, D>(
   stdout
     ..writeln(app.describe())
     ..writeln();
+  if (build is! _BuildWithLogs<R, D>) {
+    stdout
+      ..writeln('The logs of the app are in its own format. For text logs, give ${config.app.name} the argument LogPolicy? logs.')
+      ..writeln();
+  }
   final queue = AfterResponseQueue();
   var handler = _handlerOf(app, queue);
   var workers = _work(app);$clockLine$issuerLine
@@ -499,16 +504,27 @@ Future<Checked<App<R, D>>> _build<R, D>(
       stderr.writeln('$dev gave \${root.runtimeType}, not the root of ${config.app}.');
       return Fail(Issues.single(Unexpected(root.runtimeType, StackTrace.current)));
     }
-    return build(
-      root,
-      auth: auth?.call(root) ?? const _Anonymous(),
-      security: const SecurityPolicy.relaxed(environment: Environment.local),
-    );
+    const security = SecurityPolicy.relaxed(environment: Environment.local);
+    final authenticator = auth?.call(root) ?? const _Anonymous();
+    if (build is _BuildWithLogs<R, D>) return build(root, auth: authenticator, security: security, logs: _devLogs);
+    return build(root, auth: authenticator, security: security);
   } on Object catch (error, stackTrace) {
     stderr.writeln('cadence dev could not build the app with ${config.app} and $dev: \$error');
     return Fail(Issues.single(Unexpected(error, stackTrace)));
   }
 }
+
+/// An app function that also takes the log policy of `cadence dev`.
+typedef _BuildWithLogs<R, D> =
+    Checked<App<R, D>> Function(
+      R root, {
+      required Authenticator<D> auth,
+      required SecurityPolicy security,
+      LogPolicy? logs,
+    });
+
+/// The log policy of `cadence dev`: the text format on the standard output, from the level `debug`.
+final _devLogs = LogPolicy(outputs: [LogOutputs.stdout(format: LogFormat.text, minLevel: LogLevel.debug)]);
 
 /// The traces of the last requests, for the explorer at `/_cadence`.
 final _traces = RingBufferTraceStore();

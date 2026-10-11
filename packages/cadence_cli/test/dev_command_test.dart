@@ -30,8 +30,10 @@ void main() {
     expect(source, contains("import 'package:shop_service/roots.dart' as root_library;"));
     expect(source, contains('await root_library.devRoot()'));
     expect(source, contains('_serve(app_library.buildShopApp, auth: auth_library.devAuthenticator);'));
-    expect(source, contains('security: const SecurityPolicy.relaxed(environment: Environment.local)'));
+    expect(source, contains('const security = SecurityPolicy.relaxed(environment: Environment.local);'));
     expect(source, contains("registerExtension('ext.cadence.rebuild'"));
+    expect(source, contains('if (build is _BuildWithLogs<R, D>) return build('));
+    expect(source, contains('For text logs, give buildShopApp the argument LogPolicy? logs.'));
   });
 
   test('with no auth.dev, makes each caller anonymous', () async {
@@ -205,12 +207,13 @@ Checked<App<ShopRoot, ShopDeps>> buildDevTestApp(
   ShopRoot root, {
   required Authenticator<ShopDeps> auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
+  LogPolicy? logs,
 }) $body
 
 $marker
 ''');
 
-    const builds = '=> buildShopApp(root, auth: auth, security: security);';
+    const builds = '=> buildShopApp(root, auth: auth, security: security, logs: logs);';
 
     Future<void> until(String line, {int from = 0}) async {
       for (var wait = 0; !out.toString().substring(from).contains(line); wait++) {
@@ -268,6 +271,9 @@ $marker
         expect(await status('GET', '/products/prd_1'), 200);
         // The caller is a publisher, so the request gets to the body, and the empty body gives 400.
         expect(await status('POST', '/products', token: 'local-publisher'), 422);
+        // The app function takes the log policy of cadence dev, so the summary lines are text.
+        await until(' GET /products/prd_1 ');
+        expect(out.toString(), isNot(contains('For text logs')));
       },
       timeout: const Timeout(Duration(minutes: 2)),
     );
@@ -324,8 +330,8 @@ $marker
           return (response.statusCode, body, response.headers);
         }
 
-        await until('Listening on');
-        expect(out.toString(), contains('Explorer: http://localhost:$port/_cadence'));
+        // The two lines can come in two parts of the output, so wait for the second line.
+        await until('Explorer: http://localhost:$port/_cadence');
         final mark = out.length;
         expect(await status('GET', '/products/prd_missing'), 404);
         await until('GET /products/prd_missing 404: http://localhost:$port/_cadence/traces/', from: mark);

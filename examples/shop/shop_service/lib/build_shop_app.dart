@@ -34,6 +34,9 @@ import 'shop_root.dart';
 /// `/_admin/metrics` and `/_admin/info`. Each caller can use them. Thus serve them on a private port, for example
 /// with `serveShelf(adminPort:)`.
 ///
+/// If you give [logs], the app writes its logs with this policy, not with the policy of [observability]. `cadence dev`
+/// gives a policy that writes text to the standard output.
+///
 /// The [paging] policy signs the cursors of `ListProducts`. The default has a random key for each process, so a
 /// cursor stops working when the process stops. Give a policy with fixed keys if more than one process serves the
 /// same clients.
@@ -50,6 +53,7 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   ShopRoot root, {
   required Authenticator<ShopDeps> auth,
   Observability observability = const Observability.stdout(),
+  LogPolicy? logs,
   SecurityPolicy security = const SecurityPolicy.strict(),
   PagingPolicy? paging,
   CodecRegistry? codecs,
@@ -77,12 +81,12 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   outbox: (deps) => deps.outbox,
   effects: shopEffects,
   authenticator: auth,
-  observability: metrics == null
+  observability: metrics == null && logs == null
       ? observability
       : Observability(
-          logs: observability.logs,
+          logs: logs ?? observability.logs,
           redaction: observability.redaction,
-          metrics: MetricExport.composite([observability.metrics, metrics]),
+          metrics: metrics == null ? observability.metrics : MetricExport.composite([observability.metrics, metrics]),
           spans: observability.spans,
           traces: observability.traces,
         ),

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: pass a text log policy from cadence dev to the app
+
 ## 0.2.0
 
 - feature: add cadence explain and cadence trace for local traces

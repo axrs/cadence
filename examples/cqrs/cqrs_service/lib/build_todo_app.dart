@@ -55,6 +55,9 @@ TodoDeps _unbound(TodoDatabase database) => TodoDeps.on(database, now: database.
 /// The function does not throw. If the build fails, the result is a `Fail` with all startup issues. The [paging]
 /// policy signs the cursors of `ListTasks`. The default has a random key for each process.
 ///
+/// If you give [logs], the app writes its logs with this policy, not with the policy of [observability]. `cadence dev`
+/// gives a policy that writes text to the standard output.
+///
 /// The `cadence` command gives [auth] and [security]. Each route of the service has no authentication, so the app
 /// does not use the identity of a caller. `cadence dev` gives a relaxed [security] for a local machine.
 ///
@@ -63,6 +66,7 @@ TodoDeps _unbound(TodoDatabase database) => TodoDeps.on(database, now: database.
 Checked<App<TodoDatabase, TodoDeps>> buildTodoApp(
   TodoDatabase database, {
   Observability observability = const Observability.stdout(),
+  LogPolicy? logs,
   PagingPolicy? paging,
   Authenticator<TodoDeps>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
@@ -73,7 +77,15 @@ Checked<App<TodoDatabase, TodoDeps>> buildTodoApp(
   unbound: _unbound,
   outbox: (deps) => deps.outbox,
   effects: todoEffects,
-  observability: observability,
+  observability: logs == null
+      ? observability
+      : Observability(
+          logs: logs,
+          redaction: observability.redaction,
+          metrics: observability.metrics,
+          spans: observability.spans,
+          traces: observability.traces,
+        ),
   authenticator: auth,
   security: security,
   paging: paging ?? PagingPolicy(keys: [_randomKey]),
