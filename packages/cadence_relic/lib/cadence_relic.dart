@@ -2,4 +2,5 @@
 library;
 
 export 'src/from_relic.dart';
+export 'src/serve_relic.dart';
 export 'src/to_relic.dart';

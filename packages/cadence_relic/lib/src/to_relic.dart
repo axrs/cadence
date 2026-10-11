@@ -1,7 +1,6 @@
 /// The change of a `RawResponse` into a relic response, and the relic handler of an app.
 library;
 
-import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -15,16 +14,24 @@ import 'from_relic.dart';
 /// The handler changes the relic request with [fromRelic], calls `App.handle`, and changes the response with
 /// [toRelicResponse]. The app does not throw, thus the handler does not throw.
 ///
-/// If the request has after-response work, for example `afterCommit` effects, the handler starts it after the
-/// handler returned the relic response. The work does not delay the response.
+/// If the request has after-response work, for example `afterCommit` effects, the handler gives it to
+/// [afterResponse]. The work starts after the handler returned the relic response, and does not delay it. Give your
+/// own queue to wait for the work when the server stops. The default is a new queue for this handler.
 ///
-/// The [mountPath] is the path under which a `RelicApp` serves the app, or the empty text. Use `RelicApp.mountCadence` to
-/// give it.
-relic.Handler cadenceHandler(App<Object?, Object?> app, {String mountPath = ''}) => (request) async {
-  final handled = await app.handle(fromRelic(request, mountPath: mountPath));
-  if (handled.afterResponse case final work?) unawaited(Future(work));
-  return toRelicResponse(handled.response);
-};
+/// The [mountPath] is the path under which a `RelicApp` serves the app, or the empty text. Use
+/// `RelicApp.mountCadence` to give it.
+relic.Handler cadenceHandler(
+  App<Object?, Object?> app, {
+  String mountPath = '',
+  AfterResponseQueue? afterResponse,
+}) {
+  final queue = afterResponse ?? AfterResponseQueue();
+  return (request) async {
+    final handled = await app.handle(fromRelic(request, mountPath: mountPath));
+    if (handled.afterResponse case final work?) queue.schedule(work);
+    return toRelicResponse(handled.response);
+  };
+}
 
 /// The mount of a cadence app in a `RelicApp`.
 extension CadenceRelicApp on relic.RelicApp {
@@ -40,12 +47,14 @@ extension CadenceRelicApp on relic.RelicApp {
   /// The routes of [app] match the path without [path]. Thus `GET /api/products/p1` gets to the route
   /// `/products/:id`. The app gives its own `404` and `405` for each path under [path]. The logs of the app show the
   /// full path. A [path] of `/` or the empty text serves the app for each path.
-  void mountCadence(String path, App<Object?, Object?> app) {
+  ///
+  /// Give an [afterResponse] queue to wait for the after-response work of the app when the server stops.
+  void mountCadence(String path, App<Object?, Object?> app, {AfterResponseQueue? afterResponse}) {
     var mount = path.startsWith('/') ? path : '/$path';
     while (mount.endsWith('/')) {
       mount = mount.substring(0, mount.length - 1);
     }
-    final handler = cadenceHandler(app, mountPath: mount);
+    final handler = cadenceHandler(app, mountPath: mount, afterResponse: afterResponse);
     any(mount.isEmpty ? '/' : mount, handler);
     any('$mount/**', handler);
   }

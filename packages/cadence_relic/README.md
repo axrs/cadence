@@ -8,10 +8,17 @@ Status: **pre-release**.
 import 'package:cadence_relic/cadence_relic.dart';
 import 'package:relic/relic.dart' as relic;
 
-Future<void> main() async {
-  final app = (await buildShopApp(localRoot())).valueOrNull!;
-  await (relic.RelicApp()..fallback = cadenceHandler(app)).serve(port: 8080);
-}
+Future<void> main() => serveRelic(() async => buildShopApp(await localRoot()), port: 8080);
+```
+
+`serveRelic` writes the route listing, serves the app, and stops on `SIGINT` or `SIGTERM`. The stop lets the open
+requests and the after-response work finish, for `shutdownTimeout` at most. If the app does not build, the exit code
+is `78`; if the port does not open, it is `1`. `startRelic` does the same with no signals and no exit, for tests.
+
+To use your own `RelicApp`, give the app to `cadenceHandler`:
+
+```dart
+await (relic.RelicApp()..fallback = cadenceHandler(app)).serve(port: 8080);
 ```
 
 `cadenceHandler` changes each relic request with `fromRelic`, runs it on the app, and changes the response with
@@ -38,4 +45,4 @@ final server = await (relic.RelicApp()
     .serve(port: 8080);
 ```
 
-`serveRelic`, with the startup listing, a graceful stop and the workers, comes later.
+The client IP strategy, the job workers, the outbox relay and the admin port come later.
