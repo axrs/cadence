@@ -16,6 +16,7 @@ Status: the service has six endpoints, with a database in memory. Only `CreatePr
 
 - [Setup](#setup)
 - [Run it locally](#run-it-locally)
+- [Explore requests with cadence dev](#explore-requests-with-cadence-dev)
 - [Walkthrough](#walkthrough)
 - [How the code is laid out](#how-the-code-is-laid-out)
 - [Tests](#tests)
@@ -88,6 +89,56 @@ Listening on http://localhost:8080
 ```text
 2026-12-08T10:15:00.123Z INFO  req_dbf458ecd6f367662cb917a5 GET /products/prd_1 product.read productId=prd_1
 ```
+
+## Explore requests with cadence dev
+
+`cadence dev` serves the app with the dev root, reloads it when a Dart file changes, and serves the trace explorer:
+
+```sh
+cd examples/shop/shop_service
+dart run cadence_cli:cadence dev
+```
+
+The output ends with the two addresses:
+
+```text
+Listening on http://localhost:8080
+Explorer: http://localhost:8080/_cadence
+```
+
+Open the explorer in a browser. It shows the requests that the dev server handled since it started, the newest first. Click a request to see its trace: why it got its status, the path through the decision diagram, the issues, the unit of work and a timeline. The bar at the top has the other views:
+
+| View | Shows |
+|---|---|
+| Requests | The last requests: time, endpoint, status, duration and the node that decided the status |
+| Routes | Each route with its authentication, scopes and idempotency, as `cadence routes` shows them |
+| Contracts | The contract of each endpoint, expanded |
+| Jobs | The jobs of the app and the runs that the workers handled, with a "Run now" button for each scheduled job |
+| Outbox | The outbox entries that the relay handled |
+| Explain | A form for a dry run (below) |
+
+The shop has no jobs, so the Jobs and Outbox views are empty. The `cadence dev` callers use the tokens of the dev authenticator, for example `Authorization: Bearer local-publisher`.
+
+For each response with a status of 400 or more, the console prints a link to its trace:
+
+```text
+GET /products/prd_missing 404: http://localhost:8080/_cadence/traces/req_…
+```
+
+Two commands use the explorer from a second terminal. `cadence trace` writes a trace as text:
+
+```sh
+dart run cadence_cli:cadence trace <requestId>
+```
+
+`cadence explain` sends a dry run: the request goes through every step up to the handler, but the handler does not run, no idempotency key is claimed, and the unit of work rolls back. Nothing changes. Try it with a body that is not correct, and the trace shows each issue at its pointer.
+
+```sh
+echo '{"sku":""}' > body.json
+dart run cadence_cli:cadence explain POST /products --body body.json --token local-publisher
+```
+
+The command writes the trace, and its exit code is 1 if a step stops the request before the handler. Both commands use `http://localhost:8080`; set `PORT` or give `--url` for another address. The explorer and these commands exist only in `cadence dev`: an app with these routes does not build in production.
 
 ## Walkthrough
 

@@ -1,0 +1,5 @@
+# The configuration of the to-do service for the `cadence` command.
+app: package:cqrs_service/build_todo_app.dart#buildTodoApp
+roots:
+  tooling: package:cqrs_service/roots.dart#toolingRoot
+  dev: package:cqrs_service/roots.dart#devRoot
