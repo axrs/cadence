@@ -646,6 +646,9 @@ final class App<R, D> {
   /// The rate-limit headers of each request, by the trace of the request.
   final Expando<_RateHeaders> _rates = Expando('rate limit headers');
 
+  /// Whether the request of a trace is a dry run of [explain].
+  final Expando<bool> _explaining = Expando('explain');
+
   /// The store for `RateLimitFailure.local`, if [_rateStore] fails.
   final InMemoryRateLimitStore _localRates = InMemoryRateLimitStore();
 
@@ -717,10 +720,29 @@ final class App<R, D> {
   ///   `Server` and `X-Powered-By`. A response to an HTTPS request gets `Strict-Transport-Security`.
   /// - The response to an authenticated caller gets `Cache-Control: no-store`, so a shared cache does not keep it.
   /// - The response to `HEAD` has no body. It keeps the headers, the `Content-Type` and the `Content-Encoding`.
-  Future<Handled> handle(RawRequest received) {
+  Future<Handled> handle(RawRequest received) => _handle(received, explain: false);
+
+  /// Gives the response and the [DecisionTrace] of a dry run of [received]. This method does not throw.
+  ///
+  /// The dry run does the same steps as [handle] until the handler. Then it stops:
+  ///
+  /// - It does not claim an idempotency key, and it does not call the handler.
+  /// - The unit of work rolls back, so no data changes and no effect goes out.
+  /// - If the request gets to the handler, the response is `204`, and the trace ends at `handle` with the answer
+  ///   `skipped`. Else the response is the response of the step that stopped the request.
+  ///
+  /// The trace has the note `explain`. The dry run counts the request in the rate limits, the same as [handle],
+  /// because the rate limit store has no check that does not count. The interceptors run.
+  Future<Handled> explain(RawRequest received) => _handle(received, explain: true);
+
+  Future<Handled> _handle(RawRequest received, {required bool explain}) {
     final request = _withRequestId(received);
     final trace = TraceRecorder(requestId: request.meta.requestId, traceId: request.meta.traceId);
     if (!identical(request, received)) trace.note('request_id.adapter', received.meta.requestId);
+    if (explain) {
+      _explaining[trace] = true;
+      trace.note('explain', true);
+    }
     final done = Completer<Handled>();
     runZonedGuarded(
       () async {
@@ -1319,7 +1341,7 @@ final class App<R, D> {
       if (records.isEmpty) return handled;
       final discarded = _settled(records, committed: false);
       // With no unit of work, the policy still decides if the effects go out.
-      if (_commits(route, handled, context, trace)) {
+      if (!(_explaining[trace] ?? false) && _commits(route, handled, context, trace)) {
         final issues = _unregistered(records) ?? _outboxWithNoWork(records);
         if (issues != null) {
           trace.visit(Node.settle, Answer.fail, issues: issues);
@@ -1520,7 +1542,7 @@ final class App<R, D> {
           ),
           handled.trace,
         );
-      } else if (processed != null && _commits(route, handled, context, trace)) {
+      } else if (processed != null && !(_explaining[trace] ?? false) && _commits(route, handled, context, trace)) {
         if (_unregistered(records) case final issues?) {
           // A failure in the settle step keeps nothing. The response becomes a 500.
           trace.visit(Node.settle, Answer.fail, issues: issues);
@@ -2022,6 +2044,13 @@ final class App<R, D> {
       trace
         ..visit(Node.hasAcceptLanguage, Answer.yes)
         ..note('language', _languageOf(request).$1);
+    }
+
+    if (_explaining[trace] ?? false) {
+      // A dry run stops here. A claim of a key writes to the store, and the handler can change data.
+      if (endpoint.idempotency.usesKeys) trace.visit(Node.checkIdempotency, Answer.skipped);
+      trace.visit(Node.handle, Answer.skipped);
+      return Handled(const RawResponse(status: 204), trace.finish(status: 204, terminalNode: Node.handle));
     }
 
     final _KeyClaim? claim;

@@ -5,16 +5,21 @@ import 'dart:convert';
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../app/app.dart';
 import '../app/route_listing.dart';
 import '../handler/api_handler.dart';
 import '../handler/lookup.dart';
 import '../handler/request_context.dart';
 import '../http/encoded_body.dart';
+import '../http/headers.dart';
 import '../http/media_type.dart';
+import '../http/raw_request.dart';
+import '../http/request_body.dart';
 import '../openapi/contract_snapshot.dart';
 import '../reply/payload.dart';
 import '../reply/reply.dart';
 import '../route/route.dart';
+import '../telemetry/redaction.dart';
 import 'dev_activity.dart';
 import 'trace_store.dart';
 
@@ -32,6 +37,15 @@ import 'trace_store.dart';
 /// - `GET <path>/api/routes`: the routes of the app, as `cadence routes` shows them.
 /// - `GET <path>/api/contracts`: the contract snapshot of the API version of the request.
 ///
+/// If you give an [explain] function, there is one more route:
+///
+/// - `POST <path>/api/explain`: a dry run of the request in the body. The body has `method`, `target` (the path and
+///   the query), an optional `headers` list of `name` and `value` objects, and an optional `body` text. The response
+///   has the `status` of the dry run and its `trace`, as `StoredTrace.data` after the [redaction].
+///
+/// Give `app.explain` of the app as [explain]. If the routes are in the same app, give a function that calls the
+/// app after `App.build`.
+///
 /// If you give an [activity], there are three more routes:
 ///
 /// - `GET <path>/api/jobs`: the jobs of the observed runner, and the recorded jobs.
@@ -44,6 +58,8 @@ List<Route<Object?, D>> devToolRoutes<D>(
   Iterable<Route<Object?, D>> routes, {
   required TraceStore traces,
   DevActivity? activity,
+  Future<Handled> Function(RawRequest request)? explain,
+  Redaction redaction = const Redaction.standard(),
   String path = '/_cadence',
 }) {
   final listed = List<Route<Object?, D>>.unmodifiable(routes);
@@ -99,6 +115,23 @@ List<Route<Object?, D>> devToolRoutes<D>(
       ),
       _DataHandler((ctx) => contractSnapshotData(listed, version: ctx.version)),
     ),
+    if (explain != null)
+      route(
+        Endpoint<Object?>.post(
+          '$path/api/explain',
+          name: devExplainEndpoint,
+          incoming: const RequestContract<Object?>(
+            name: 'IncomingDevExplain',
+            read: _readExplain,
+            body: BodyRule.required,
+          ),
+          responses: const {200: ResponseSpec.empty()},
+          authentication: Authentication.none,
+          idempotency: const Idempotency.notApplicable(reason: 'a dry run changes no data'),
+          description: 'A dry run of a request. Dev-only.',
+        ),
+        _ExplainHandler(explain, redaction),
+      ),
     if (activity != null) ...[
       route(
         Endpoint<Object?>.get(
@@ -151,6 +184,9 @@ const devRoutesEndpoint = 'GetDevRoutes';
 /// The name of the endpoint that gives the contract snapshot.
 const devContractsEndpoint = 'GetDevContracts';
 
+/// The name of the endpoint that gives a dry run of a request.
+const devExplainEndpoint = 'ExplainDevRequest';
+
 /// The name of the endpoint that gives the jobs.
 const devJobsEndpoint = 'GetDevJobs';
 
@@ -178,6 +214,39 @@ Checked<Object?> _readRequestId(RequestReader r) {
 Checked<Object?> _readName(RequestReader r) {
   final name = r.path('name', const TextRule(minLength: 1, maxLength: 200));
   return r.build(name.call);
+}
+
+/// A request that the explain route runs as a dry run.
+final class _Explained {
+  const _Explained(this.method, this.target, this.headers, this.body);
+
+  final String method;
+  final String target;
+  final List<(String, String)> headers;
+  final String? body;
+}
+
+Checked<(String, String)> _readHeader(ObjectReader f) {
+  final name = f.required('name', const TextRule(minLength: 1, maxLength: 200));
+  final value = f.required('value', const TextRule(maxLength: 8000));
+  return f.build(() => (name(), value()));
+}
+
+Checked<_Explained> _readExplained(ObjectReader f) {
+  final method = f.required('method', const TextRule(minLength: 1, maxLength: 20));
+  final target = f.required('target', const TextRule(minLength: 1, maxLength: 8000));
+  final headers = f.withDefault(
+    'headers',
+    const Many(ObjectRule(_readHeader), maxItems: 100),
+    const <(String, String)>[],
+  );
+  final body = f.optional('body', const TextRule(maxLength: 1000000));
+  return f.build(() => _Explained(method(), target(), headers(), body()));
+}
+
+Checked<Object?> _readExplain(RequestReader r) {
+  final body = r.body(const ObjectRule(_readExplained));
+  return r.build(body.call);
 }
 
 Reply _json(Object? data) {
@@ -239,6 +308,38 @@ final class _RunHandler extends ActionHandler<Object?> {
         Pass(:final value) => _json(value),
         Fail(:final issues) => Reply.reject(issues),
       };
+}
+
+/// Gives the result of a dry run of the request in the body.
+final class _ExplainHandler extends ActionHandler<Object?> {
+  const _ExplainHandler(this.explain, this.redaction);
+
+  final Future<Handled> Function(RawRequest request) explain;
+  final Redaction redaction;
+
+  @override
+  Future<Reply> handle(Object? incoming, RequestContext ctx) async {
+    final explained = incoming! as _Explained;
+    final target = explained.target.startsWith('/') ? explained.target : '/${explained.target}';
+    var headers = const Headers.empty();
+    for (final (name, value) in explained.headers) {
+      headers = headers.add(name, value);
+    }
+    final body = explained.body;
+    final handled = await explain(
+      RawRequest(
+        method: HttpMethod(explained.method.toUpperCase()),
+        uri: Uri.parse('http://localhost$target'),
+        headers: headers,
+        body: body == null ? RequestBody.empty() : RequestBody.bytes(utf8.encode(body)),
+        meta: RequestMeta(requestId: 'explain_${ctx.requestId}', source: 'explain'),
+      ),
+    );
+    return switch (StoredTrace.of(handled.trace, redaction: redaction)) {
+      Pass(:final value) => _json({'status': handled.response.status, 'trace': value.data}),
+      Fail(:final issues) => Reply.reject(issues),
+    };
+  }
 }
 
 /// Gives the Data that [data] makes for the request.

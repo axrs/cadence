@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add explain dry runs
 - feature: add explorer routes, contracts, jobs and outbox views
 - feature: add dev-only /_cadence routes and the production guard
 - feature: keep traces requested by a signed debug header
