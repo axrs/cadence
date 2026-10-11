@@ -8,11 +8,8 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:shelf/shelf.dart' as shelf;
 
-import 'after_response_queue.dart';
 import 'client_ip.dart';
 import 'handle_http_request.dart';
-import 'job_workers.dart';
-import 'relay_worker.dart';
 import 'to_shelf.dart';
 
 /// The exit code for an error in the configuration: `EX_CONFIG` of `sysexits.h`.

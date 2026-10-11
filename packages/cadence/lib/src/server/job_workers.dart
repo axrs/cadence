@@ -3,8 +3,10 @@ library;
 
 import 'dart:async';
 
-import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+
+import '../job/job.dart';
+import '../job/job_runner.dart';
 
 /// Runs the jobs of an app in this process: workers for each queue, and a scheduler for the scheduled jobs.
 ///

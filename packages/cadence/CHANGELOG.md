@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: move AfterResponseQueue, JobWorkers and RelayWorker into cadence
+
 ## 0.5.0
 
 - feature: add explain dry runs

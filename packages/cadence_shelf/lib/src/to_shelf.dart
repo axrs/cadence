@@ -4,7 +4,6 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:shelf/shelf.dart' as shelf;
 
-import 'after_response_queue.dart';
 import 'client_ip.dart';
 import 'from_shelf.dart';
 

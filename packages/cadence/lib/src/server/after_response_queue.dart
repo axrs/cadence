@@ -1,11 +1,11 @@
-/// The after-response work of the requests that a shelf handler answered.
+/// The after-response work of the requests that a server adapter answered.
 library;
 
 import 'dart:async';
 
-/// Runs the after-response work of each request, after the handler returned the shelf response.
+/// Runs the after-response work of each request, after the adapter returned the response.
 ///
-/// The work runs in the same isolate, and nothing waits for it. Give the same queue to `toShelf` and to the code
+/// The work runs in the same isolate, and nothing waits for it. Give the same queue to the adapter, for example `toShelf`, and to the code
 /// that stops the server. Then the server can call [drain] before the process stops.
 final class AfterResponseQueue {
   final Set<Future<void>> _running = {};

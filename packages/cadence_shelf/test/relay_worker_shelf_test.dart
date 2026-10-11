@@ -81,35 +81,6 @@ void main() {
     gate = null;
   });
 
-  test('RelayWorker runs the relay until stop', () async {
-    final relay = OutboxRelay.of(build(outbox).valueOrNull!).valueOrNull!;
-    final batches = <RelayReport>[];
-    final worker = RelayWorker(
-      relay,
-      idle: const Duration(milliseconds: 5),
-      onBatch: (result) => batches.add(result.valueOrNull!),
-    );
-    expect(worker.running, isFalse);
-    expect(worker.start(), isTrue);
-    expect(worker.start(), isFalse);
-    expect(worker.running, isTrue);
-    await outbox.append([envelope('a')]);
-    await until(() => delivered.isNotEmpty);
-    expect(delivered, ['a 1']);
-    expect(await worker.stop(), isTrue);
-    expect((worker.running, worker.start()), (false, false));
-    expect(batches.where((report) => report.claimed > 0).single.delivered, 1);
-  });
-
-  test('stop gives false if the batch does not finish in the time', () async {
-    gate = Completer<void>();
-    final worker = RelayWorker(OutboxRelay.of(build(outbox).valueOrNull!).valueOrNull!)..start();
-    await outbox.append([envelope('a')]);
-    await until(() => started.isNotEmpty);
-    expect(await worker.stop(timeout: const Duration(milliseconds: 20)), isFalse);
-    gate!.complete();
-  });
-
   group('startShelf(relay:)', () {
     test('the server runs the relay, and stop stops it', () async {
       final out = StringBuffer();

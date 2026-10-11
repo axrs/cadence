@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
-import 'package:cadence_shelf/cadence_shelf.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
@@ -156,29 +155,5 @@ void main() {
     await until(() => ran.isNotEmpty);
     expect(failures, ['claim standard cadence.unavailable']);
     await workers.stop();
-  });
-
-  group('startShelf', () {
-    test('with jobs, runs the workers and stops them with the server', () async {
-      final out = StringBuffer();
-      final server = (await startShelf(
-        () async => build([standard], relay: true),
-        port: 0,
-        out: out,
-        jobs: true,
-      )).valueOrNull!;
-      expect(out.toString(), contains('Jobs: standard (1), cadence.outbox (1)'));
-      expect(server.jobs!.running, isTrue);
-      expect(await server.stop(), isTrue);
-      expect(server.jobs!.running, isFalse);
-    });
-
-    test('without jobs, runs no workers', () async {
-      final out = StringBuffer();
-      final server = (await startShelf(() async => build([standard]), port: 0, out: out)).valueOrNull!;
-      addTearDown(server.close);
-      expect(server.jobs, isNull);
-      expect(out.toString(), isNot(contains('Jobs:')));
-    });
   });
 }

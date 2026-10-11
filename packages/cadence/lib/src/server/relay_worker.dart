@@ -3,10 +3,12 @@ library;
 
 import 'dart:async';
 
-import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
-/// The options of the outbox relay that `startShelf` runs in the process of the server.
+import '../effect/outbox_relay.dart';
+import '../support/retry_policy.dart';
+
+/// The options of the outbox relay that a server, for example `startShelf`, runs in its process.
 final class RelayOptions {
   /// Makes the options.
   ///
