@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cadence/cadence.dart';
@@ -65,8 +66,17 @@ Uint8List _uint8(List<int> bytes) => bytes is Uint8List ? bytes : Uint8List.from
 relic.BodyType? _bodyType(String? contentType) {
   if (contentType == null) return null;
   try {
-    return relic.BodyType.fromContentType(relic.ContentTypeHeader.parse(contentType))..validate();
-  } on FormatException {
+    final header = relic.ContentTypeHeader.parse(contentType);
+    // Do not use `BodyType.fromContentType`. It adds `charset=utf-8` to a text type that has no charset.
+    return relic.BodyType(
+      mimeType: header.mimeType,
+      encoding: header.charset == null ? null : Encoding.getByName(header.charset),
+      parameters: {
+        for (final MapEntry(:key, :value) in header.parameters.entries)
+          if (key.toLowerCase() != 'charset') key: value,
+      },
+    )..validate();
+  } on Object {
     return null;
   }
 }

@@ -131,7 +131,7 @@ void main() {
         ),
       );
       expect(response.statusCode, 200);
-      expect(response.body.bodyType?.toHeaderValue(), 'text/other; charset=utf-8');
+      expect(response.body.bodyType?.toHeaderValue(), 'text/other');
       expect(response.body.bytes, Uint8List.fromList([1, 2, 3]));
       expect(response.headers.toMap(), {
         'content-encoding': ['gzip'],
@@ -148,6 +148,15 @@ void main() {
       expect(response.body.contentLength, 2);
       expect(response.body.bodyType, isNull);
       expect(await response.body.read().expand((chunk) => chunk).toList(), [7, 8]);
+    });
+
+    test('keeps the charset and the parameters that the content type has, and adds no charset', () {
+      String? typeOf(String contentType) => toRelicResponse(
+        RawResponse(status: 200, body: EncodedBody.bytes(const [1], contentType: contentType)),
+      ).body.bodyType?.toHeaderValue();
+      expect(typeOf('text/csv'), 'text/csv');
+      expect(typeOf('application/json; charset=utf-8'), 'application/json; charset=utf-8');
+      expect(typeOf('multipart/mixed; boundary=b1'), 'multipart/mixed; boundary=b1');
     });
 
     test('gives an empty body to an empty response', () {

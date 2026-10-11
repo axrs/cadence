@@ -22,6 +22,9 @@ relic writes the `Content-Type` and the `Content-Length` from the body of a resp
 content type of the cadence body to the relic body, so a `Content-Type` header of the handler does not go to relic
 as a header.
 
+relic writes the values of a repeated response header on one line, separated by commas, except `Set-Cookie`. HTTP
+treats the two forms as equal for a list header such as `Vary` (RFC 9110, section 5.3).
+
 `cadence` and `relic` both have `Headers`, `Request`, `Response`, `Body` and `Handler`. Import relic with a prefix:
 `import 'package:relic/relic.dart' as relic;`.
 
