@@ -121,6 +121,35 @@ void main() {
     expect(raw.meta.raw, isA<relic.Request>());
   });
 
+  test('mountCadence serves the app under /api beside a static file at /', () async {
+    final dir = await Directory.systemTemp.createTemp('cadence_relic_');
+    addTearDown(() => dir.delete(recursive: true));
+    final index = File('${dir.path}/index.html')..writeAsStringSync('<h1>shop</h1>');
+    final relicApp = relic.RelicApp()
+      ..mountCadence('/api/', _shop())
+      ..get('/', relic.StaticHandler.file(index, cacheControl: (_, _) => null).call);
+    final server = await relicApp.serve(port: 0);
+    addTearDown(server.close);
+    final url = Uri.parse('http://localhost:${server.port}');
+
+    final (product, body) = await _send('GET', url.resolve('/api/products/prd_1'));
+    expect(product.statusCode, 200);
+    expect(jsonDecode(body), {'id': 'prd_1'});
+    final (page, html) = await _send('GET', url.resolve('/'));
+    expect((page.statusCode, html), (200, '<h1>shop</h1>'));
+    // The app gives its own 404 and 405 under the mount.
+    final (missing, _) = await _send('GET', url.resolve('/api/nothing'));
+    expect(missing.headers.contentType?.mimeType, 'application/problem+json');
+    expect(missing.statusCode, 404);
+    final (refused, _) = await _send('DELETE', url.resolve('/api/products/prd_1'));
+    expect(refused.statusCode, 405);
+    expect(refused.headers.value('allow'), contains('GET'));
+    // A path outside the mount does not get to the app.
+    final (outside, _) = await _send('GET', url.resolve('/products/prd_1'));
+    expect(outside.statusCode, 404);
+    expect(outside.headers.contentType?.mimeType, isNot('application/problem+json'));
+  });
+
   group('toRelicResponse', () {
     test('gives the body type to relic, drops the content length, and keeps the content encoding', () async {
       final response = toRelicResponse(

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: mount a cadence app under a path in a RelicApp
 - feature: move AfterResponseQueue, JobWorkers and RelayWorker into cadence
 
 ## 0.5.0

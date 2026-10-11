@@ -17,11 +17,39 @@ import 'from_relic.dart';
 ///
 /// If the request has after-response work, for example `afterCommit` effects, the handler starts it after the
 /// handler returned the relic response. The work does not delay the response.
-relic.Handler cadenceHandler(App<Object?, Object?> app) => (request) async {
-  final handled = await app.handle(fromRelic(request));
+///
+/// The [mountPath] is the path under which a `RelicApp` serves the app, or the empty text. Use `RelicApp.mountCadence` to
+/// give it.
+relic.Handler cadenceHandler(App<Object?, Object?> app, {String mountPath = ''}) => (request) async {
+  final handled = await app.handle(fromRelic(request, mountPath: mountPath));
   if (handled.afterResponse case final work?) unawaited(Future(work));
   return toRelicResponse(handled.response);
 };
+
+/// The mount of a cadence app in a `RelicApp`.
+extension CadenceRelicApp on relic.RelicApp {
+  /// Serves [app] for each method and each path under [path], beside the other routes of this `RelicApp`.
+  ///
+  /// ```dart
+  /// final server = await (RelicApp()
+  ///       ..mountCadence('/api', app)
+  ///       ..get('/', serveIndexPage))
+  ///     .serve(port: 8080);
+  /// ```
+  ///
+  /// The routes of [app] match the path without [path]. Thus `GET /api/products/p1` gets to the route
+  /// `/products/:id`. The app gives its own `404` and `405` for each path under [path]. The logs of the app show the
+  /// full path. A [path] of `/` or the empty text serves the app for each path.
+  void mountCadence(String path, App<Object?, Object?> app) {
+    var mount = path.startsWith('/') ? path : '/$path';
+    while (mount.endsWith('/')) {
+      mount = mount.substring(0, mount.length - 1);
+    }
+    final handler = cadenceHandler(app, mountPath: mount);
+    any(mount.isEmpty ? '/' : mount, handler);
+    any('$mount/**', handler);
+  }
+}
 
 /// Changes [response] into a relic response.
 ///

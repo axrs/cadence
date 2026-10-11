@@ -16,6 +16,7 @@ final class RequestMeta {
     this.traceId,
     this.clientIp,
     this.raw,
+    this.mountPath = '',
   });
 
   /// The id of the request: the Lambda request id, or an id that the adapter made.
@@ -41,6 +42,13 @@ final class RequestMeta {
   /// Do not use it in a handler. It makes the handler depend on one runtime.
   final Object? raw;
 
+  /// The path under which a host serves the app, for example `/api`, or the empty text.
+  ///
+  /// The routes of the app match the path without this prefix ([RawRequest.routePath]). The URI of the request
+  /// keeps the full path, so the logs and the links of the app show the path that the client used. The value
+  /// starts with `/` and does not end with `/`.
+  final String mountPath;
+
   /// Gives these facts with the request id [requestId].
   RequestMeta withRequestId(String requestId) => RequestMeta(
     requestId: requestId,
@@ -49,6 +57,7 @@ final class RequestMeta {
     traceId: traceId,
     clientIp: clientIp,
     raw: raw,
+    mountPath: mountPath,
   );
 
   /// Gives these facts with the deadline [deadline].
@@ -59,6 +68,7 @@ final class RequestMeta {
     traceId: traceId,
     clientIp: clientIp,
     raw: raw,
+    mountPath: mountPath,
   );
 }
 
@@ -108,6 +118,18 @@ final class RawRequest {
 
   /// The facts of the request that do not come from the HTTP message.
   final RequestMeta meta;
+
+  /// The path that the routes of the app match: the path of the [uri] without the [RequestMeta.mountPath].
+  ///
+  /// If the path is the mount path, the result is `/`. If the path does not start with the mount path, the result
+  /// is the full path.
+  String get routePath {
+    final path = uri.path;
+    final mount = meta.mountPath;
+    if (mount.isEmpty) return path;
+    if (path == mount) return '/';
+    return path.startsWith('$mount/') ? path.substring(mount.length) : path;
+  }
 
   /// Returns the value of the header [name], or `null` if the request does not have it.
   ///

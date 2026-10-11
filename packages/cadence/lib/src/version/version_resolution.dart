@@ -39,7 +39,7 @@ extension VersionResolution on VersionPolicy {
   ///
   /// This method does not throw.
   Checked<ResolvedVersion> resolve(RawRequest request, {required DateTime now}) {
-    final path = request.uri.path;
+    final path = request.routePath;
     if (isSingle) return Pass(ResolvedVersion(const ApiVersion.major(1), path: path));
 
     final invalid = <Issue>[];
@@ -93,7 +93,7 @@ extension VersionResolution on VersionPolicy {
     }
 
     final rest = switch (source) {
-      final PathVersion path => path.split(request.uri.path)?.rest,
+      final PathVersion path => path.split(request.routePath)?.rest,
       _ => null,
     };
     return Pass(ResolvedVersion(version, path: rest ?? path, source: source, requested: requested));

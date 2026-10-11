@@ -22,9 +22,14 @@ final _random = Random.secure();
 /// - The [pathParameters] that the runtime found. If [pathParameters] is empty, the route table finds them.
 /// - A new request id of the form `req_` and 24 hexadecimal digits, and the source `relic`.
 /// - The address of the socket of the client, if relic knows it. This adapter trusts no header for the address.
+/// - The [mountPath], if a `RelicApp` serves the app under a path. The routes of the app match the path without it.
 ///
 /// The original relic request is in `meta.raw`. This function does not read the body, and it does not throw.
-RawRequest fromRelic(relic.Request request, {Map<String, String> pathParameters = const {}}) {
+RawRequest fromRelic(
+  relic.Request request, {
+  Map<String, String> pathParameters = const {},
+  String mountPath = '',
+}) {
   final headers = request.headers;
   final remote = request.connectionInfo.remote;
   return RawRequest(
@@ -38,6 +43,7 @@ RawRequest fromRelic(relic.Request request, {Map<String, String> pathParameters 
       source: relicSource,
       clientIp: remote.port == 0 ? null : '${remote.address}',
       raw: request,
+      mountPath: mountPath,
     ),
   );
 }

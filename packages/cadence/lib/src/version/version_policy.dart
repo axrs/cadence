@@ -59,7 +59,7 @@ final class PathVersion extends VersionSource {
   IssuePath get at => IssuePath.path;
 
   @override
-  String? read(RawRequest request) => split(request.uri.path)?.version;
+  String? read(RawRequest request) => split(request.routePath)?.version;
 
   /// Splits the [path] into the text of the version and the path that remains.
   ///

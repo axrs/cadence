@@ -28,4 +28,14 @@ treats the two forms as equal for a list header such as `Vary` (RFC 9110, sectio
 `cadence` and `relic` both have `Headers`, `Request`, `Response`, `Body` and `Handler`. Import relic with a prefix:
 `import 'package:relic/relic.dart' as relic;`.
 
+To serve the app beside other relic routes, mount it under a path. The routes of the app match the path
+without the mount, and the app gives its own `404` and `405` under it:
+
+```dart
+final server = await (relic.RelicApp()
+      ..mountCadence('/api', app)
+      ..get('/', serveIndexPage))
+    .serve(port: 8080);
+```
+
 `serveRelic`, with the startup listing, a graceful stop and the workers, comes later.
