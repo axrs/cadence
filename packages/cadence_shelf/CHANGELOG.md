@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - feature: add TraceStore with in-memory and file stores
 - feature: serve the admin routes on their own port in the shop

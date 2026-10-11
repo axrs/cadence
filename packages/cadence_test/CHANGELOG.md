@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - feature: add MkMetrics and metric matchers
 - fix: give each effect the time of the clock of the app

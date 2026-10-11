@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - feature: add cadence explain and cadence trace for local traces
 - feature: add explorer routes, contracts, jobs and outbox views

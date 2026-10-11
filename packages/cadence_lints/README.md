@@ -17,7 +17,7 @@ Each rule is on when the plugin is on. `rules_must_be_const` and `unsafe_methods
 
 ```yaml
 plugins:
-  cadence_lints: ^0.1.0-dev
+  cadence_lints: ^0.1.0
 ```
 
 To turn a rule off, give its name in `diagnostics`:

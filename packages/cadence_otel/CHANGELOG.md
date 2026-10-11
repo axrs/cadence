@@ -1,5 +1,5 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - feature: export spans over OTLP

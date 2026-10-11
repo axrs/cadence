@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - feature: add explain dry runs
 - feature: add explorer routes, contracts, jobs and outbox views

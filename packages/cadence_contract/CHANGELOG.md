@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - feature: generate toRequest and describe
 - feature: generate equality and copyWith

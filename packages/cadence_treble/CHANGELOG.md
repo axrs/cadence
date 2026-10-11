@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - feature: generate client response types
 - feature: add the testing library with app.wire

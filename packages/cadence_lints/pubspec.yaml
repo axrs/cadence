@@ -1,6 +1,6 @@
 name: cadence_lints
 description: The lint rules of cadence, as a plugin of the Dart analysis server. Finds code that throws in a handler.
-version: 0.1.0-dev
+version: 0.1.0
 # Do not publish until the package name is final.
 publish_to: none
 
@@ -15,9 +15,9 @@ dependencies:
   analyzer_plugin: 0.14.9
 
 dev_dependencies:
-  cadence: ^0.4.0
-  cadence_contract: ^0.4.0
-  cadence_contract_gen: ^0.1.0-dev
+  cadence: ^0.5.0
+  cadence_contract: ^0.5.0
+  cadence_contract_gen: ^0.1.0
   dart_style: ^3.1.9
   path: ^1.9.0
   shop_contracts: any
