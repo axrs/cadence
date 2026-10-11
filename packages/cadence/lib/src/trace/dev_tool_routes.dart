@@ -15,6 +15,7 @@ import '../openapi/contract_snapshot.dart';
 import '../reply/payload.dart';
 import '../reply/reply.dart';
 import '../route/route.dart';
+import 'dev_activity.dart';
 import 'trace_store.dart';
 
 /// Gives the dev-only routes of the trace explorer. Add them to the routes of the app on a computer of a developer.
@@ -31,11 +32,18 @@ import 'trace_store.dart';
 /// - `GET <path>/api/routes`: the routes of the app, as `cadence routes` shows them.
 /// - `GET <path>/api/contracts`: the contract snapshot of the API version of the request.
 ///
+/// If you give an [activity], there are three more routes:
+///
+/// - `GET <path>/api/jobs`: the jobs of the observed runner, and the recorded jobs.
+/// - `POST <path>/api/jobs/:name/run`: runs one attempt of the scheduled job `name` now. An unknown job gives `404`.
+/// - `GET <path>/api/outbox`: the recorded outbox entries.
+///
 /// Each route is hidden and dev-only. `App.build` fails if the app has a dev-only route and the environment is
 /// production, so the app never gives traces to a caller in production. The routes have no authentication.
 List<Route<Object?, D>> devToolRoutes<D>(
   Iterable<Route<Object?, D>> routes, {
   required TraceStore traces,
+  DevActivity? activity,
   String path = '/_cadence',
 }) {
   final listed = List<Route<Object?, D>>.unmodifiable(routes);
@@ -91,6 +99,43 @@ List<Route<Object?, D>> devToolRoutes<D>(
       ),
       _DataHandler((ctx) => contractSnapshotData(listed, version: ctx.version)),
     ),
+    if (activity != null) ...[
+      route(
+        Endpoint<Object?>.get(
+          '$path/api/jobs',
+          name: devJobsEndpoint,
+          incoming: const RequestContract<Object?>(name: 'IncomingDevJobs', read: _readNothing),
+          responses: const {200: ResponseSpec.empty()},
+          authentication: Authentication.none,
+          description: 'The jobs of the app, and the jobs that the workers changed. Dev-only.',
+        ),
+        _DataHandler((_) => {'jobs': activity.registry, 'runs': activity.jobs}),
+      ),
+      route(
+        Endpoint<Object?>.post(
+          '$path/api/jobs/:name/run',
+          name: devRunJobEndpoint,
+          incoming: const RequestContract<Object?>(name: 'IncomingDevRunJob', read: _readName),
+          responses: const {200: ResponseSpec.empty()},
+          authentication: Authentication.none,
+          idempotency: const Idempotency.notApplicable(reason: 'a dev tool that runs a job one more time'),
+          issues: {NotFound.info},
+          description: 'Runs one attempt of a scheduled job now. Dev-only.',
+        ),
+        _RunHandler(activity),
+      ),
+      route(
+        Endpoint<Object?>.get(
+          '$path/api/outbox',
+          name: devOutboxEndpoint,
+          incoming: const RequestContract<Object?>(name: 'IncomingDevOutbox', read: _readNothing),
+          responses: const {200: ResponseSpec.empty()},
+          authentication: Authentication.none,
+          description: 'The outbox entries that the relay changed. Dev-only.',
+        ),
+        _DataHandler((_) => {'entries': activity.outbox}),
+      ),
+    ],
   ];
 }
 
@@ -106,6 +151,15 @@ const devRoutesEndpoint = 'GetDevRoutes';
 /// The name of the endpoint that gives the contract snapshot.
 const devContractsEndpoint = 'GetDevContracts';
 
+/// The name of the endpoint that gives the jobs.
+const devJobsEndpoint = 'GetDevJobs';
+
+/// The name of the endpoint that runs a scheduled job now.
+const devRunJobEndpoint = 'RunDevJob';
+
+/// The name of the endpoint that gives the outbox entries.
+const devOutboxEndpoint = 'GetDevOutbox';
+
 /// The keys of `StoredTrace.data` that the summary of a request has.
 const _summaryKeys = ['requestId', 'startedAt', 'duration', 'endpoint', 'routeTemplate', 'status', 'terminalNode'];
 
@@ -119,6 +173,11 @@ Checked<Object?> _readLimit(RequestReader r) {
 Checked<Object?> _readRequestId(RequestReader r) {
   final requestId = r.path('requestId', const TextRule(minLength: 1, maxLength: 200));
   return r.build(requestId.call);
+}
+
+Checked<Object?> _readName(RequestReader r) {
+  final name = r.path('name', const TextRule(minLength: 1, maxLength: 200));
+  return r.build(name.call);
 }
 
 Reply _json(Object? data) {
@@ -166,6 +225,20 @@ final class _TraceHandler extends ResourceHandler<Object?, StoredTrace> {
 
   @override
   Future<Reply> handleFound(Object? incoming, StoredTrace resource, RequestContext ctx) async => _json(resource.data);
+}
+
+/// Runs one attempt of a scheduled job now.
+final class _RunHandler extends ActionHandler<Object?> {
+  const _RunHandler(this.activity);
+
+  final DevActivity activity;
+
+  @override
+  Future<Reply> handle(Object? incoming, RequestContext ctx) async =>
+      switch (await activity.runNow(incoming! as String)) {
+        Pass(:final value) => _json(value),
+        Fail(:final issues) => Reply.reject(issues),
+      };
 }
 
 /// Gives the Data that [data] makes for the request.

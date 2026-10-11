@@ -113,6 +113,26 @@ void main() {
         }
         expect(out.toString(), contains('Clock: 60 seconds pass in each second'));
         expect(out.toString(), contains('Jobs: '));
+
+        // The explorer shows the job, the runs of the workers, and a run of "Run now".
+        final client = HttpClient();
+        Future<Map<String, Object?>> json(String method, String path) async {
+          final response = await (await client.open(method, 'localhost', port, path)).close();
+          expect(response.statusCode, 200, reason: path);
+          return jsonDecode(await response.transform(utf8.decoder).join()) as Map<String, Object?>;
+        }
+
+        try {
+          final jobs = await json('GET', '/_cadence/api/jobs');
+          final names = [for (final job in jobs['jobs']! as List<Object?>) (job! as Map<String, Object?>)['name']];
+          expect(names, contains('tick'));
+          final runs = [for (final run in jobs['runs']! as List<Object?>) run! as Map<String, Object?>];
+          expect(runs.where((run) => run['name'] == 'tick' && run['state'] == 'done'), isNotEmpty);
+          final now = await json('POST', '/_cadence/api/jobs/tick/run');
+          expect((now['name'], now['state']), ('tick', 'done'));
+        } finally {
+          client.close(force: true);
+        }
       } finally {
         server.stop();
         await running;
@@ -320,7 +340,12 @@ $marker
         expect(traced, 200);
         expect((jsonDecode(trace) as Map<String, Object?>)['status'], 404);
 
-        for (final path in ['/_cadence', '/_cadence/', '/_cadence/traces/${summary['requestId']}']) {
+        for (final path in [
+          '/_cadence',
+          '/_cadence/',
+          '/_cadence/traces/${summary['requestId']}',
+          for (final view in ['routes', 'contracts', 'jobs', 'outbox']) '/_cadence/$view',
+        ]) {
           final (code, page, headers) = await get(path);
           expect(code, 200, reason: path);
           expect(page, contains('cadence explorer'), reason: path);
@@ -330,6 +355,14 @@ $marker
         final (script, _, scriptHeaders) = await get('/_cadence/explorer.js');
         expect((script, scriptHeaders.contentType?.mimeType), (200, 'text/javascript'));
         expect((await get('/_cadence/explorer.css')).$1, 200);
+        final (_, routes, _) = await get('/_cadence/api/routes');
+        expect(routes, contains('"endpoint":"GetProduct"'));
+        final (_, contracts, _) = await get('/_cadence/api/contracts');
+        expect((jsonDecode(contracts) as Map<String, Object?>).keys, contains('GetProduct'));
+        final (_, jobs, _) = await get('/_cadence/api/jobs');
+        expect((jsonDecode(jobs) as Map<String, Object?>).keys, containsAll(['jobs', 'runs']));
+        final (_, outbox, _) = await get('/_cadence/api/outbox');
+        expect((jsonDecode(outbox) as Map<String, Object?>).keys, ['entries']);
         // The explorer does not record its own requests.
         final (_, again, _) = await get('/_cadence/api/requests');
         expect((jsonDecode(again) as Map<String, Object?>)['requests'], hasLength(requests.length));

@@ -5,8 +5,11 @@
 /// run as a script.
 library;
 
-/// The HTML page of the explorer. The same page shows the request list at `/_cadence` and one trace at
-/// `/_cadence/traces/<requestId>`.
+/// The HTML page of the explorer. The same page shows each view:
+///
+/// - `/_cadence`: the request list.
+/// - `/_cadence/traces/<requestId>`: one trace.
+/// - `/_cadence/routes`, `/_cadence/contracts`, `/_cadence/jobs` and `/_cadence/outbox`.
 const explorerHtml = r'''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -16,7 +19,9 @@ const explorerHtml = r'''<!DOCTYPE html>
 <link rel="stylesheet" href="/_cadence/explorer.css">
 </head>
 <body>
-<header><a href="/_cadence">cadence explorer</a></header>
+<header><a class="home" href="/_cadence">cadence explorer</a>
+<nav><a href="/_cadence">Requests</a><a href="/_cadence/routes">Routes</a><a href="/_cadence/contracts">Contracts</a>
+<a href="/_cadence/jobs">Jobs</a><a href="/_cadence/outbox">Outbox</a></nav></header>
 <main id="main"><p>Loading…</p></main>
 <script src="/_cadence/explorer.js"></script>
 </body>
@@ -25,8 +30,10 @@ const explorerHtml = r'''<!DOCTYPE html>
 
 /// The stylesheet of the explorer.
 const explorerStyle = r'''body { font: 14px/1.4 system-ui, sans-serif; margin: 0; color: #1d2330; background: #f6f7f9; }
-header { padding: 10px 16px; background: #1d2330; }
-header a { color: #fff; font-weight: 600; text-decoration: none; }
+header { padding: 10px 16px; background: #1d2330; display: flex; gap: 24px; align-items: baseline; }
+header a { color: #c9d1e0; text-decoration: none; margin-right: 14px; }
+header a.home { color: #fff; font-weight: 600; }
+header a:hover { color: #fff; }
 main { padding: 16px; }
 table { border-collapse: collapse; width: 100%; background: #fff; }
 th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e3e6eb; vertical-align: top; }
@@ -42,6 +49,10 @@ code { font: 12px/1.4 ui-monospace, monospace; }
 .terminal { font-weight: 600; }
 .bar { background: #2b5fb4; height: 8px; min-width: 2px; }
 .muted { color: #5a6272; }
+details { background: #fff; margin-bottom: 6px; padding: 6px 10px; }
+summary { cursor: pointer; }
+pre { font: 12px/1.4 ui-monospace, monospace; overflow-x: auto; }
+button { font: inherit; padding: 2px 10px; cursor: pointer; }
 ''';
 
 /// The script of the explorer.
@@ -207,8 +218,103 @@ const explorerScript = r'''"use strict";
     show(nodes);
   }
 
-  const match = location.pathname.match(/^\/_cadence\/traces\/(.+)$/);
-  (match ? trace(decodeURIComponent(match[1])) : list()).catch(function (error) {
+  function cells(row, values) {
+    values.forEach(function (value) { row.appendChild(el("td", value === undefined || value === null ? "" : value)); });
+    return row;
+  }
+
+  function issueCodes(issues) { return (issues || []).join(", "); }
+
+  function time(iso) { return iso ? new Date(iso).toLocaleTimeString() : ""; }
+
+  async function routes() {
+    document.title = "Routes · cadence explorer";
+    const data = await getJson("/_cadence/api/routes");
+    const rows = data.routes.map(function (r) {
+      return cells(el("tr"), [r.method, r.path, r.endpoint, r.authentication, (r.scopes || []).join(" "),
+        r.idempotency + (r.idempotencyReason ? ": " + r.idempotencyReason : ""), r.work || ""]);
+    });
+    show([section("Routes", table(["Method", "Path", "Endpoint", "Authentication", "Scopes", "Idempotency", "Work"],
+      rows))]);
+  }
+
+  async function contracts() {
+    document.title = "Contracts · cadence explorer";
+    const data = await getJson("/_cadence/api/contracts");
+    const nodes = Object.keys(data).map(function (name) {
+      const entry = data[name];
+      const details = el("details");
+      details.appendChild(el("summary", entry.method ? name + " · " + entry.method + " " + entry.path : name));
+      details.appendChild(el("pre", JSON.stringify(entry, null, 2)));
+      return details;
+    });
+    show([el("h2", "Contracts")].concat(nodes.length > 0 ? nodes : [el("p", "No contracts.", "muted")]));
+  }
+
+  async function runNow(name, button) {
+    button.disabled = true;
+    const response = await fetch("/_cadence/api/jobs/" + encodeURIComponent(name) + "/run", { method: "POST" });
+    if (!response.ok) throw new Error("The run of " + name + " gave " + response.status);
+    await jobs();
+  }
+
+  async function jobs() {
+    document.title = "Jobs · cadence explorer";
+    const data = await getJson("/_cadence/api/jobs");
+    const registry = data.jobs.map(function (job) {
+      const row = cells(el("tr"), [job.name, job.queue, job.schedule || "", time(job.next), job.maxAttempts,
+        ms(job.timeout)]);
+      const cell = el("td");
+      if (job.schedule) {
+        const button = el("button", "Run now");
+        button.addEventListener("click", function () {
+          runNow(job.name, button).catch(function (error) { show([el("p", String(error))]); });
+        });
+        cell.appendChild(button);
+      }
+      row.appendChild(cell);
+      return row;
+    });
+    const runs = data.runs.map(function (run) {
+      return cells(el("tr"), [time(run.changedAt), run.name, run.state, run.attempt, issueCodes(run.issues),
+        run.note, run.requestId, run.jobId]);
+    });
+    show([
+      section("Jobs", registry.length > 0
+        ? table(["Name", "Queue", "Schedule", "Next slot", "Max attempts", "Timeout", ""], registry)
+        : el("p", "The app has no jobs.", "muted")),
+      section("Runs", runs.length > 0
+        ? table(["Changed", "Name", "State", "Attempt", "Issues", "Note", "Request id", "Job id"], runs)
+        : el("p", "The workers did not change a job yet.", "muted")),
+    ]);
+  }
+
+  async function outbox() {
+    document.title = "Outbox · cadence explorer";
+    const data = await getJson("/_cadence/api/outbox");
+    const rows = data.entries.map(function (entry) {
+      const row = cells(el("tr"), [time(entry.changedAt), entry.type, entry.state, entry.attempt,
+        issueCodes(entry.issues), entry.endpoint]);
+      const cell = el("td");
+      if (entry.requestId) {
+        const link = el("a", entry.requestId);
+        link.href = "/_cadence/traces/" + encodeURIComponent(entry.requestId);
+        cell.appendChild(link);
+      }
+      row.appendChild(cell);
+      row.appendChild(el("td", entry.effectId, "muted"));
+      return row;
+    });
+    show([section("Outbox", rows.length > 0
+      ? table(["Changed", "Type", "State", "Attempt", "Issues", "Endpoint", "Request id", "Effect id"], rows)
+      : el("p", "The relay did not change an entry yet. An entry shows here when the relay claims it.", "muted"))]);
+  }
+
+  const views = { "/_cadence/routes": routes, "/_cadence/contracts": contracts, "/_cadence/jobs": jobs,
+    "/_cadence/outbox": outbox };
+  const path = location.pathname.replace(/\/$/, "");
+  const match = path.match(/^\/_cadence\/traces\/(.+)$/);
+  (match ? trace(decodeURIComponent(match[1])) : (views[path] || list)()).catch(function (error) {
     show([el("p", String(error))]);
   });
 })();

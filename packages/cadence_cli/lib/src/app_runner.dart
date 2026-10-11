@@ -463,9 +463,10 @@ Future<void> _serve<R, D>(
 
 /// Starts the workers of the jobs of the [app], or gives `null` if the app has no jobs.
 JobWorkers<R, D>? _work<R, D>(App<R, D> app) {
+  final runner = _activity.observe(JobRunner.of(app, clock: _clock));
   if (app.jobs.jobs.isEmpty) return null;
   final workers = JobWorkers<R, D>(
-    JobRunner.of(app, clock: _clock),$maxSleepLine
+    runner,$maxSleepLine
     onFail: (where, issues) {
       stderr.writeln('A job \$where failed. Issues: \${issues.length}.');
       for (final issue in issues) {
@@ -512,6 +513,9 @@ Future<Checked<App<R, D>>> _build<R, D>(
 /// The traces of the last requests, for the explorer at `/_cadence`.
 final _traces = RingBufferTraceStore();
 
+/// What the workers did with the jobs and the outbox, for the explorer.
+final _activity = DevActivity(clock: _clock);
+
 /// The port of the server, for the links to the explorer.
 var _port = 0;
 
@@ -521,6 +525,9 @@ final _assets = <String, (String, List<int>)>{
   '_cadence/explorer.js': ('text/javascript; charset=utf-8', base64Decode('${base64Encode(utf8.encode(explorerScript))}')),
   '_cadence/explorer.css': ('text/css; charset=utf-8', base64Decode('${base64Encode(utf8.encode(explorerStyle))}')),
 };
+
+/// The paths of the views of the explorer. Each view is the same page.
+const _pages = {'_cadence/routes', '_cadence/contracts', '_cadence/jobs', '_cadence/outbox'};
 
 /// Gives the shelf handler of the [app], with the explorer at `/_cadence`.
 ///
@@ -546,8 +553,8 @@ shelf.Handler _handlerOf<R, D>(App<R, D> app, AfterResponseQueue queue) {
 }
 
 FutureOr<shelf.Response> _explore(String path, shelf.Request request, shelf.Handler explorer) {
-  final asset = _assets[path.endsWith('/') ? path.substring(0, path.length - 1) : path] ??
-      (path.startsWith('_cadence/traces/') ? _assets['_cadence'] : null);
+  final page = path.endsWith('/') ? path.substring(0, path.length - 1) : path;
+  final asset = _assets[page] ?? (_pages.contains(page) || page.startsWith('_cadence/traces/') ? _assets['_cadence'] : null);
   if (asset == null) return explorer(request);
   return shelf.Response.ok(
     asset.\$2,
@@ -562,9 +569,9 @@ FutureOr<shelf.Response> _explore(String path, shelf.Request request, shelf.Hand
 /// Builds the app of the dev routes of the [app]. If it does not build, each request of the explorer gets 500.
 shelf.Handler _explorerOf<R, D>(App<R, D> app) {
   final built = App.build<Object?, Object?>(
-    routes: devToolRoutes<Object?>(app.routes, traces: _traces),
+    routes: devToolRoutes<Object?>(app.routes, traces: _traces, activity: _activity),
     root: null,
-    work: const UnitOfWork.none(reason: 'The explorer reads the trace store only.'),
+    work: const UnitOfWork.none(reason: 'The explorer reads the records of the dev server only.'),
     security: const SecurityPolicy.strict(environment: Environment.local),
     observability: Observability(logs: LogPolicy.json(write: (_) {})),
   );
