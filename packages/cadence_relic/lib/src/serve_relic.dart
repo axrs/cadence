@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_io/cadence_io.dart';
 import 'package:relic/relic.dart' as relic;
 
 import 'to_relic.dart';
@@ -79,11 +80,15 @@ final class RelicCadenceServer {
 /// error), opens no port, and gives the `Fail`. If the port does not open, it gives a `Fail` with `Unavailable`.
 ///
 /// The [host] is `localhost`, an `InternetAddress`, or a name or an address as text. Give the port `0` to use a
-/// free port. This function does not throw.
+/// free port.
+///
+/// The [clientIp] strategy decides the address of the client and whether the client used HTTPS. The default trusts
+/// no header. Behind a load balancer, use `ClientIp.fromForwarded(trustedHops: 1)`. This function does not throw.
 Future<Checked<RelicCadenceServer>> startRelic<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
   int port = 8080,
+  ClientIp clientIp = const ClientIp.socket(),
   StringSink? out,
   StringSink? err,
 }) async {
@@ -120,8 +125,10 @@ Future<Checked<RelicCadenceServer>> startRelic<R, D>(
   }
   final url = Uri(scheme: 'http', host: host is InternetAddress ? host.address : '$host', port: server.port);
   final running = RelicCadenceServer._(relicApp, url, queue);
-  relicApp.fallback = running._counted(cadenceHandler(app, afterResponse: queue));
-  output.writeln('Listening on $url');
+  relicApp.fallback = running._counted(cadenceHandler(app, afterResponse: queue, clientIp: clientIp));
+  output
+    ..writeln('Client IP: $clientIp')
+    ..writeln('Listening on $url');
   return Pass(running);
 }
 
@@ -143,10 +150,11 @@ Future<void> serveRelic<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
   int port = 8080,
+  ClientIp clientIp = const ClientIp.socket(),
   Duration shutdownTimeout = const Duration(seconds: 10),
 }) async {
   final RelicCadenceServer server;
-  switch (await startRelic(build, host: host, port: port)) {
+  switch (await startRelic(build, host: host, port: port, clientIp: clientIp)) {
     case Fail(:final issues) when issues.first.kind is Unavailable:
       exit(1);
     case Fail():

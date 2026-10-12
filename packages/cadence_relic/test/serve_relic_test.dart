@@ -22,7 +22,14 @@ void main() {
       final out = StringBuffer();
       final server = (await startRelic(buildHello, port: 0, out: out)).valueOrNull!;
       addTearDown(server.close);
-      expect(out.toString(), allOf(contains('GET     /hello  Hello'), contains('Listening on ${server.url}')));
+      expect(
+        out.toString(),
+        allOf(
+          contains('GET     /hello  Hello'),
+          contains('Client IP: ClientIp.socket()'),
+          contains('Listening on ${server.url}'),
+        ),
+      );
       expect(await statusOf(server.url.resolve('/hello')), 204);
       expect(await statusOf(server.url.resolve('/missing')), 404);
     });

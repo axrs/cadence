@@ -45,4 +45,7 @@ final server = await (relic.RelicApp()
     .serve(port: 8080);
 ```
 
-The client IP strategy, the job workers, the outbox relay and the admin port come later.
+Behind a load balancer, give the strategy for the client address: `serveRelic(build, clientIp:
+const ClientIp.fromForwarded(trustedHops: 1))`. The default, `ClientIp.socket()`, trusts no header.
+
+The job workers, the outbox relay and the admin port come later.

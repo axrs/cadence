@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cadence/cadence.dart';
+import 'package:cadence_io/cadence_io.dart';
 import 'package:relic/relic.dart' as relic;
 
 import 'from_relic.dart';
@@ -20,14 +21,17 @@ import 'from_relic.dart';
 ///
 /// The [mountPath] is the path under which a `RelicApp` serves the app, or the empty text. Use
 /// `RelicApp.mountCadence` to give it.
+///
+/// The [clientIp] strategy decides `RequestMeta.clientIp` and the scheme of the URI. The default trusts no header.
 relic.Handler cadenceHandler(
   App<Object?, Object?> app, {
   String mountPath = '',
   AfterResponseQueue? afterResponse,
+  ClientIp clientIp = const ClientIp.socket(),
 }) {
   final queue = afterResponse ?? AfterResponseQueue();
   return (request) async {
-    final handled = await app.handle(fromRelic(request, mountPath: mountPath));
+    final handled = await app.handle(fromRelic(request, mountPath: mountPath, clientIp: clientIp));
     if (handled.afterResponse case final work?) queue.schedule(work);
     return toRelicResponse(handled.response);
   };
@@ -48,13 +52,19 @@ extension CadenceRelicApp on relic.RelicApp {
   /// `/products/:id`. The app gives its own `404` and `405` for each path under [path]. The logs of the app show the
   /// full path. A [path] of `/` or the empty text serves the app for each path.
   ///
-  /// Give an [afterResponse] queue to wait for the after-response work of the app when the server stops.
-  void mountCadence(String path, App<Object?, Object?> app, {AfterResponseQueue? afterResponse}) {
+  /// Give an [afterResponse] queue to wait for the after-response work of the app when the server stops. The
+  /// [clientIp] strategy decides the address of the client. The default trusts no header.
+  void mountCadence(
+    String path,
+    App<Object?, Object?> app, {
+    AfterResponseQueue? afterResponse,
+    ClientIp clientIp = const ClientIp.socket(),
+  }) {
     var mount = path.startsWith('/') ? path : '/$path';
     while (mount.endsWith('/')) {
       mount = mount.substring(0, mount.length - 1);
     }
-    final handler = cadenceHandler(app, mountPath: mount, afterResponse: afterResponse);
+    final handler = cadenceHandler(app, mountPath: mount, afterResponse: afterResponse, clientIp: clientIp);
     any(mount.isEmpty ? '/' : mount, handler);
     any('$mount/**', handler);
   }

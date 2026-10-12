@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_io/cadence_io.dart';
 import 'package:cadence_relic/cadence_relic.dart';
 import 'package:relic/relic.dart' as relic;
 import 'package:test/test.dart';
@@ -148,6 +149,39 @@ void main() {
     final (outside, _) = await _send('GET', url.resolve('/products/prd_1'));
     expect(outside.statusCode, 404);
     expect(outside.headers.contentType?.mimeType, isNot('application/problem+json'));
+  });
+
+  test('ClientIp decides the client address and HTTPS, and the default trusts no header', () async {
+    final seen = <RawRequest>[];
+    Future<Uri> serveWith(ClientIp clientIp) => _serve((request) {
+      seen.add(fromRelic(request, clientIp: clientIp));
+      return relic.Response(204);
+    });
+    const proxied = {
+      'x-forwarded-for': ['203.0.113.7'],
+      'x-forwarded-proto': ['https'],
+      'x-forwarded-host': ['evil.example'],
+    };
+    await _send('GET', (await serveWith(const ClientIp.fromForwarded(trustedHops: 1))).resolve('/a'), headers: proxied);
+    await _send('GET', (await serveWith(const ClientIp.socket())).resolve('/a'), headers: proxied);
+    final [trusted, socket] = seen;
+    expect((trusted.meta.clientIp, trusted.uri.scheme), ('203.0.113.7', 'https'));
+    expect(socket.meta.clientIp, isNot('203.0.113.7'));
+    expect((socket.uri.scheme, socket.uri.host), ('http', 'localhost'));
+    expect(trusted.uri.host, 'localhost');
+  });
+
+  test('a response gets HSTS behind a trusted proxy that ends TLS, and not with ClientIp.socket', () async {
+    const proxied = {
+      'x-forwarded-proto': ['https'],
+      'host': ['shop.example'],
+    };
+    final trusted = await _serve(cadenceHandler(_shop(), clientIp: const ClientIp.fromForwarded(trustedHops: 1)));
+    final (secure, _) = await _send('GET', trusted.resolve('/products/prd_1'), headers: proxied);
+    expect(secure.headers.value('strict-transport-security'), 'max-age=31536000; includeSubDomains');
+    final plain = await _serve(cadenceHandler(_shop()));
+    final (open, _) = await _send('GET', plain.resolve('/products/prd_1'), headers: proxied);
+    expect(open.headers.value('strict-transport-security'), isNull);
   });
 
   group('toRelicResponse', () {
