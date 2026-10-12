@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add cadenceFrog for the file routes of dart_frog
 - feature: mount a cadence app under a path in a RelicApp
 - feature: move AfterResponseQueue, JobWorkers and RelayWorker into cadence
 

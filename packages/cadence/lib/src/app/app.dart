@@ -682,6 +682,66 @@ final class App<R, D> {
   /// The routes of the app, in the sequence that [build] got them.
   List<Route<Object?, D>> get routes => _table.routes;
 
+  /// Gives an app that has the settings of this app, and only the [routes].
+  ///
+  /// An adapter uses it when the runtime does the routing, for example a file route of dart_frog. The engine then
+  /// gives `404`, and `405` with `Allow`, from the [routes] only, and picks a route by the version of the request.
+  ///
+  /// The app finds each route by its endpoint name, and uses its own route with that name. If the app has no route
+  /// with the name, the result is a `Fail` with `NotFound` at `/routes/<endpoint name>`. The result shares the
+  /// dependencies, the stores and the observability of this app. This method does no I/O and does not throw.
+  Checked<App<R, D>> only(Iterable<Route<Object?, Object?>> routes) {
+    final startup = StartupIssues();
+    final chosen = <Route<Object?, D>>[];
+    for (final route in routes) {
+      final name = route.endpoint.name;
+      switch (_table.byName(name)) {
+        case null:
+          startup.route(name, const NotFound('route'), 'the app has no route with this name');
+        case final own when !chosen.contains(own):
+          chosen.add(own);
+        case _:
+          break;
+      }
+    }
+    if (startup.hasErrors) return startup.finish(() => this);
+    final table = startup.take(RouteTable.build(chosen));
+    return startup.finish(
+      () => App._(
+        root,
+        work,
+        workDefaults,
+        commitWhen,
+        _unbound,
+        effects,
+        jobs,
+        _jobStore,
+        _effectDependencies,
+        table!,
+        authenticator,
+        codecs,
+        system,
+        versions,
+        idempotencyPolicy,
+        _idempotency,
+        _outbox,
+        security,
+        contracts,
+        warnings,
+        _encoder,
+        observability,
+        interceptors,
+        messages,
+        languages,
+        defaultLanguage,
+        paging,
+        rateLimits,
+        _rateStore,
+        clock,
+      ),
+    );
+  }
+
   /// Gives the listing of the routes and the startup warnings. Write it to the start log, so a person can see what
   /// the app has.
   RouteListing describe() => RouteListing([

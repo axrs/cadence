@@ -26,13 +26,26 @@ const dartFrogSource = 'dart_frog';
 ///
 /// Do not call this function from a route that `cadenceProvider` does not wrap. Then dart_frog has no
 /// `ProvidedApp`, and `context.read` throws. The app itself does not throw.
-Future<Response> cadenceApp(RequestContext context) async {
+Future<Response> cadenceApp(RequestContext context) {
   final provided = context.read<ProvidedApp>();
+  return serveWith(context, provided, provided.app);
+}
+
+/// Sends the request of [context] to [app], with the settings of [provided] and the [pathParameters].
+///
+/// The request has the source `dart_frog`, and the dart_frog request in `meta.raw`. The after-response work goes
+/// to `ProvidedApp.afterResponse`. This function does not throw.
+Future<Response> serveWith(
+  RequestContext context,
+  ProvidedApp provided,
+  App<Object?, Object?> app, {
+  Map<String, String> pathParameters = const {},
+}) async {
   final frogRequest = context.request;
   return await fromShelfHandler((request) async {
-    final raw = fromShelf(request, clientIp: provided.clientIp);
+    final raw = fromShelf(request, clientIp: provided.clientIp, pathParameters: pathParameters);
     final meta = raw.meta;
-    final handled = await provided.app.handle(
+    final handled = await app.handle(
       raw.copyWith(
         meta: RequestMeta(
           requestId: meta.requestId,
