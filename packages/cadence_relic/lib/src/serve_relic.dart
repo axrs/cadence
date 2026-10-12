@@ -16,29 +16,56 @@ const _exitConfig = 78;
 
 /// A cadence app that relic serves. [startRelic] makes it.
 final class RelicCadenceServer {
-  RelicCadenceServer._(this._relicApp, this.url, this.afterResponse);
+  RelicCadenceServer._(
+    this._relicApp,
+    this.url,
+    this.afterResponse, {
+    relic.RelicApp? adminApp,
+    this.adminUrl,
+    this.jobs,
+    this.relay,
+  }) : _adminApp = adminApp;
 
   final relic.RelicApp _relicApp;
+
+  final relic.RelicApp? _adminApp;
 
   final Set<Future<void>> _open = {};
 
   /// The address of the server, for example `http://127.0.0.1:8080`.
   final Uri url;
 
+  /// The address of the admin server, for example `http://127.0.0.1:8081`, or `null` if there is no admin server.
+  final Uri? adminUrl;
+
   /// The queue of the after-response work of the requests.
   final AfterResponseQueue afterResponse;
+
+  /// The workers and the scheduler of the jobs, or `null` if the server does not run the jobs.
+  final JobWorkers<Object?, Object?>? jobs;
+
+  /// The outbox relay, or `null` if the server does not run the relay.
+  final RelayWorker<Object?, Object?>? relay;
 
   /// The number of requests that started and did not get their response.
   int get openRequests => _open.length;
 
-  /// Stops the server at once. Open requests and after-response work do not finish.
-  Future<void> close() => _relicApp.close(force: true);
+  /// Stops the server, the [jobs] and the [relay] at once. Open requests and after-response work do not finish.
+  ///
+  /// An outbox entry that the relay did not deliver keeps its lease. A relay claims it again after the lease.
+  Future<void> close() async {
+    await jobs?.stop(timeout: Duration.zero);
+    await relay?.stop(timeout: Duration.zero);
+    await _relicApp.close(force: true);
+    await _adminApp?.close(force: true);
+  }
 
   /// Stops the server, and lets the open work finish:
   ///
   /// 1. The server stops to accept connections.
   /// 2. The open requests get their responses.
   /// 3. The after-response work of the requests finishes.
+  /// 4. The [jobs] and the [relay] stop, and the attempts and the batch that started finish.
   ///
   /// The steps share the [timeout]. If the work does not finish in the time, the server stops it and the result is
   /// `false`. Else the result is `true`. This method does not throw.
@@ -47,7 +74,10 @@ final class RelicCadenceServer {
     Duration left() => timeout - watch.elapsed < Duration.zero ? Duration.zero : timeout - watch.elapsed;
     var finished = true;
     try {
-      await _relicApp.close(grace: left());
+      await Future.wait([
+        _relicApp.close(grace: left()),
+        if (_adminApp case final admin?) admin.close(grace: left()),
+      ]);
     } on Object {
       finished = false;
     }
@@ -57,6 +87,11 @@ final class RelicCadenceServer {
     } on Object {
       finished = false;
     }
+    final stopped = await Future.wait([
+      if (jobs case final workers?) workers.stop(timeout: left()),
+      if (relay case final relay?) relay.stop(timeout: left()),
+    ]);
+    if (stopped.contains(false)) finished = false;
     return finished;
   }
 
@@ -83,12 +118,27 @@ final class RelicCadenceServer {
 /// free port.
 ///
 /// The [clientIp] strategy decides the address of the client and whether the client used HTTPS. The default trusts
-/// no header. Behind a load balancer, use `ClientIp.fromForwarded(trustedHops: 1)`. This function does not throw.
+/// no header. Behind a load balancer, use `ClientIp.fromForwarded(trustedHops: 1)`.
+///
+/// If [jobs] is `true`, the server also runs the jobs of the app with `JobWorkers`, and [out] gets a line with the
+/// queues. The workers write the issues of each failure to [err].
+///
+/// If you give [relay], the server also runs an `OutboxRelay` with these options. If the app has no outbox, the
+/// result is a `Fail`, and the port does not open. If [jobs] is `true` and the app has the built-in job
+/// `cadence.outbox_relay`, that job delivers the entries, and the server does not run a second relay.
+///
+/// If you give [adminPort], the server also listens on that port on the same [host]. The admin port serves only the
+/// paths that start with [adminPrefix]. The main port gives `404` for these paths. If the admin port does not open,
+/// the result is a `Fail` with `Unavailable`. This function does not throw.
 Future<Checked<RelicCadenceServer>> startRelic<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
   int port = 8080,
   ClientIp clientIp = const ClientIp.socket(),
+  bool jobs = false,
+  RelayOptions? relay,
+  int? adminPort,
+  String adminPrefix = '/_admin',
   StringSink? out,
   StringSink? err,
 }) async {
@@ -111,24 +161,105 @@ Future<Checked<RelicCadenceServer>> startRelic<R, D>(
     case Pass(:final value):
       app = value;
   }
+  final runJobs = jobs && app.jobs.jobs.isNotEmpty;
+  final relayJob = runJobs && app.jobs.jobs.any((job) => job.name == RelayJobOptions.name);
+  RelayWorker<R, D>? relayWorker;
+  if (relay != null && !relayJob) {
+    switch (OutboxRelay.of(
+      app,
+      batch: relay.batch,
+      lease: relay.lease,
+      eagerGrace: relay.eagerGrace,
+      retry: relay.retry,
+    )) {
+      case Fail(:final issues):
+        errors.writeln('The outbox relay did not start. Issues: ${issues.length}.');
+        for (final issue in issues) {
+          errors.writeln(_line(issue));
+        }
+        return Fail(issues);
+      case Pass(:final value):
+        relayWorker = RelayWorker<R, D>(
+          value,
+          idle: relay.idle,
+          onBatch: (result) => _writeBatch(result, output, errors),
+        );
+    }
+  }
   output
     ..writeln(app.describe())
     ..writeln();
   final queue = AfterResponseQueue();
+  final address = await _addressOf(host);
   final relicApp = relic.RelicApp();
   final relic.RelicServer server;
   try {
-    server = await relicApp.serve(address: await _addressOf(host), port: port);
+    server = await relicApp.serve(address: address, port: port);
   } on Object catch (error) {
     errors.writeln('The server did not open $host:$port: $error');
     return Fail(Issues.single(const Unavailable()));
   }
-  final url = Uri(scheme: 'http', host: host is InternetAddress ? host.address : '$host', port: server.port);
-  final running = RelicCadenceServer._(relicApp, url, queue);
-  relicApp.fallback = running._counted(cadenceHandler(app, afterResponse: queue, clientIp: clientIp));
-  output
-    ..writeln('Client IP: $clientIp')
-    ..writeln('Listening on $url');
+  relic.RelicApp? adminApp;
+  relic.RelicServer? adminServer;
+  if (adminPort != null) {
+    adminApp = relic.RelicApp();
+    try {
+      adminServer = await adminApp.serve(address: address, port: adminPort);
+    } on Object catch (error) {
+      await relicApp.close(force: true);
+      errors.writeln('The admin server did not open $host:$adminPort: $error');
+      return Fail(Issues.single(const Unavailable()));
+    }
+  }
+  final workers = runJobs
+      ? JobWorkers<R, D>(
+          JobRunner.of(app),
+          onFail: (where, issues) {
+            errors.writeln('A job $where failed. Issues: ${issues.length}.');
+            for (final issue in issues) {
+              errors.writeln(_line(issue));
+            }
+          },
+        )
+      : null;
+  final name = host is InternetAddress ? host.address : '$host';
+  final url = Uri(scheme: 'http', host: name, port: server.port);
+  final running = RelicCadenceServer._(
+    relicApp,
+    url,
+    queue,
+    adminApp: adminApp,
+    adminUrl: adminServer == null ? null : Uri(scheme: 'http', host: name, port: adminServer.port),
+    jobs: workers,
+    relay: relayWorker,
+  );
+  final handler = cadenceHandler(app, afterResponse: queue, clientIp: clientIp);
+  bool isAdmin(relic.Request request) {
+    final path = request.url.path;
+    return path == adminPrefix || path.startsWith('$adminPrefix/');
+  }
+
+  relicApp.fallback = running._counted(
+    adminApp == null ? handler : (request) => isAdmin(request) ? relic.Response.notFound() : handler(request),
+  );
+  adminApp?.fallback = running._counted(
+    (request) => isAdmin(request) ? handler(request) : relic.Response.notFound(),
+  );
+  output.writeln('Client IP: $clientIp');
+  if (workers != null) {
+    workers.start();
+    output.writeln(
+      'Jobs: ${[for (final MapEntry(:key, :value) in workers.queues.entries) '${key.name} ($value)'].join(', ')}',
+    );
+  }
+  if (relayWorker != null) {
+    relayWorker.start();
+    output.writeln('Outbox relay: batch ${relayWorker.relay.batch}, idle ${relay!.idle.inMilliseconds} ms');
+  } else if (relay != null) {
+    output.writeln('Outbox relay: the job ${RelayJobOptions.name}');
+  }
+  if (running.adminUrl case final adminUrl?) output.writeln('Admin routes on ${adminUrl.resolve(adminPrefix)}');
+  output.writeln('Listening on $url');
   return Pass(running);
 }
 
@@ -138,8 +269,9 @@ Future<Checked<RelicCadenceServer>> startRelic<R, D>(
 /// Future<void> main() => serveRelic(() async => buildShopApp(await localRoot()), port: 8080);
 /// ```
 ///
-/// The function starts the server with [startRelic]. On a stop signal, it stops the server with
-/// `RelicCadenceServer.stop`, and lets the open work finish for [shutdownTimeout] at most. Then the process exits.
+/// The function starts the server with [startRelic], with the [clientIp], the [jobs], the [relay], the [adminPort]
+/// and the [adminPrefix]. On a stop signal, it stops the server with `RelicCadenceServer.stop`, and lets the open
+/// work finish for [shutdownTimeout] at most. Then the process exits.
 ///
 /// The exit code is:
 ///
@@ -151,10 +283,23 @@ Future<void> serveRelic<R, D>(
   Object host = 'localhost',
   int port = 8080,
   ClientIp clientIp = const ClientIp.socket(),
+  bool jobs = false,
+  RelayOptions? relay,
+  int? adminPort,
+  String adminPrefix = '/_admin',
   Duration shutdownTimeout = const Duration(seconds: 10),
 }) async {
   final RelicCadenceServer server;
-  switch (await startRelic(build, host: host, port: port, clientIp: clientIp)) {
+  switch (await startRelic(
+    build,
+    host: host,
+    port: port,
+    clientIp: clientIp,
+    jobs: jobs,
+    relay: relay,
+    adminPort: adminPort,
+    adminPrefix: adminPrefix,
+  )) {
     case Fail(:final issues) when issues.first.kind is Unavailable:
       exit(1);
     case Fail():
@@ -201,3 +346,24 @@ String _line(Issue issue) => [
   ' at ${issue.at.pointer}',
   if (issue.hint case Because(:final reason)) ': $reason',
 ].join();
+
+/// Writes a line to [out] for a batch with entries. Writes the issues of a failed claim or delivery to [err].
+void _writeBatch(Checked<RelayReport> result, StringSink out, StringSink err) {
+  switch (result) {
+    case Fail(:final issues):
+      err.writeln('The outbox relay did not claim a batch. Issues: ${issues.length}.');
+      for (final issue in issues) {
+        err.writeln(_line(issue));
+      }
+    case Pass(value: final report) when report.claimed > 0:
+      out.writeln('Outbox relay: $report');
+      for (final MapEntry(key: id, value: issues) in report.failures.entries) {
+        err.writeln('The outbox relay did not deliver $id. Issues: ${issues.length}.');
+        for (final issue in issues) {
+          err.writeln(_line(issue));
+        }
+      }
+    case Pass():
+      break;
+  }
+}
