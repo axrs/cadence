@@ -7,18 +7,28 @@ import 'dart:io';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_io/cadence_io.dart';
 import 'package:dart_frog/dart_frog.dart';
 
-/// The app that [cadenceProvider] built, with no type arguments.
+/// The app that [cadenceProvider] built, with no type arguments, and the settings of the adapters.
 ///
 /// dart_frog finds a provided value by the name of its type. The adapters of this package do not know the root
 /// type and the dependency type of the app. Thus they read this holder.
 final class ProvidedApp {
   /// Makes the holder of [app].
-  const ProvidedApp(this.app);
+  ///
+  /// If you do not give [afterResponse], the holder makes a new queue.
+  ProvidedApp(this.app, {AfterResponseQueue? afterResponse, this.clientIp = const ClientIp.socket()})
+    : afterResponse = afterResponse ?? AfterResponseQueue();
 
   /// The built app.
   final App<Object?, Object?> app;
+
+  /// The queue of the after-response work of the requests, for example the `afterCommit` effects.
+  final AfterResponseQueue afterResponse;
+
+  /// The strategy that decides the address of the client and whether the client used HTTPS.
+  final ClientIp clientIp;
 }
 
 /// Gives a middleware that builds the app with [build] one time, and provides it to each request.
@@ -33,18 +43,27 @@ final class ProvidedApp {
 /// - `context.read<App<R, D>>()` gives the app with its types.
 /// - `context.read<ProvidedApp>()` gives the app with no type arguments.
 ///
+/// The adapters give the after-response work of each request to [afterResponse]. Give your own queue to wait for
+/// the work when the server stops. The default is a new queue for this middleware. The [clientIp] strategy decides
+/// the address of each client. The default trusts no header.
+///
 /// If [build] gives a `Fail` or throws, the server does not stop. Each request gets `503` with a problem that
 /// shows no detail. The middleware calls [onFail] one time with the issues. The default [onFail] writes the issues
 /// to the standard error.
 Middleware cadenceProvider<R, D>(
   FutureOr<Checked<App<R, D>>> Function() build, {
   void Function(Issues issues)? onFail,
+  AfterResponseQueue? afterResponse,
+  ClientIp clientIp = const ClientIp.socket(),
 }) {
+  final queue = afterResponse ?? AfterResponseQueue();
   Future<Checked<App<R, D>>>? built;
+  ProvidedApp? provided;
   return (handler) => (context) async {
     switch (await (built ??= _build(build, onFail ?? _writeIssues))) {
       case Pass(value: final app):
-        return handler(context.provide<App<R, D>>(() => app).provide<ProvidedApp>(() => ProvidedApp(app)));
+        final holder = provided ??= ProvidedApp(app, afterResponse: queue, clientIp: clientIp);
+        return handler(context.provide<App<R, D>>(() => app).provide<ProvidedApp>(() => holder));
       case Fail():
         return _unavailable();
     }
