@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:cadence/cadence.dart';
 import 'package:cadence_shelf/cadence_shelf.dart';
 import 'package:shelf/shelf.dart' as shelf;
+import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:test/test.dart';
 
 /// The connection of a request from a peer with an address.
@@ -157,5 +159,40 @@ void main() {
     shelf.Request request() => from(proxy, {'x-forwarded-for': '$spoofed, $client'});
     expect(fromShelf(request()).meta.clientIp, proxy);
     expect(fromShelf(request(), clientIp: const ClientIp.fromForwarded(trustedHops: 1)).meta.clientIp, client);
+  });
+
+  test('over shelf_io, a client cannot give the scheme or the host with a forwarded header', () async {
+    final seen = <RawRequest>[];
+    Future<Uri> serveWith(ClientIp clientIp) async {
+      final server = await shelf_io.serve(
+        (request) {
+          seen.add(fromShelf(request, clientIp: clientIp));
+          return shelf.Response(204);
+        },
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      addTearDown(() => server.close(force: true));
+      return Uri.parse('http://127.0.0.1:${server.port}/a');
+    }
+
+    Future<void> send(Uri url) async {
+      final client = HttpClient();
+      try {
+        final request = await client.getUrl(url);
+        request.headers
+          ..set('x-forwarded-proto', 'https')
+          ..set('x-forwarded-host', 'evil.example');
+        await (await request.close()).drain<void>();
+      } finally {
+        client.close(force: true);
+      }
+    }
+
+    await send(await serveWith(const ClientIp.socket()));
+    await send(await serveWith(const ClientIp.fromForwarded(trustedHops: 1)));
+    final [socket, trusted] = seen;
+    expect((socket.uri.scheme, socket.uri.host), ('http', '127.0.0.1'));
+    expect((trusted.uri.scheme, trusted.uri.host), ('https', '127.0.0.1'));
   });
 }

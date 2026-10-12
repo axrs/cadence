@@ -58,6 +58,26 @@ sealed class ClientIp {
   }
 }
 
+/// Gives the URI of a request that a `dart:io` server got, with no part from a forwarded header.
+///
+/// `HttpRequest.requestedUri` of `dart:io` takes the scheme from `X-Forwarded-Proto` and the host from
+/// `X-Forwarded-Host`, if the request has them. A client can send these headers. Thus:
+///
+/// - If [headers] has `X-Forwarded-Proto`, the scheme comes from [secure], which tells if the connection uses TLS.
+/// - If [headers] has `X-Forwarded-Host`, the host and the port come from the `Host` header.
+///
+/// Otherwise the part of [requestedUri] stays. Then only a hop that [ClientIp] trusts can change the scheme.
+Uri connectionUri(Uri requestedUri, Map<String, List<String>> headers, {bool secure = false}) {
+  var uri = requestedUri;
+  if (headers.containsKey('x-forwarded-proto')) uri = uri.replace(scheme: secure ? 'https' : 'http');
+  if (headers.containsKey('x-forwarded-host')) {
+    final host = headers['host']?.firstOrNull?.trim();
+    final parsed = host == null || host.isEmpty ? null : Uri.tryParse('${uri.scheme}://$host');
+    if (parsed != null && parsed.host.isNotEmpty) uri = uri.replace(host: parsed.host, port: parsed.port);
+  }
+  return uri;
+}
+
 /// What [ClientIp] reads of a request. Each adapter makes it from the request of its server.
 final class ConnectionView {
   /// Makes the view of a request.

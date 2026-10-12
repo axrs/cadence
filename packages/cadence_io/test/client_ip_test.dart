@@ -25,4 +25,17 @@ void main() {
     expect(strategy.uriFrom(request), Uri.parse('https://shop.example:443/products'));
     expect(const ClientIp.fromForwarded(trustedHops: 2).addressOf(request), '198.51.100.9');
   });
+
+  test('connectionUri takes no scheme and no host from a forwarded header', () {
+    final spoofed = Uri.parse('https://evil.example/a?b=1');
+    final headers = {
+      'host': ['shop.example:8080'],
+      'x-forwarded-proto': ['https'],
+      'x-forwarded-host': ['evil.example'],
+    };
+    expect(connectionUri(spoofed, headers), Uri.parse('http://shop.example:8080/a?b=1'));
+    expect(connectionUri(spoofed, headers, secure: true).scheme, 'https');
+    final direct = Uri.parse('https://shop.example/a');
+    expect(connectionUri(direct, const {}), direct);
+  });
 }
