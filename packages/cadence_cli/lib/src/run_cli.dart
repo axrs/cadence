@@ -21,6 +21,7 @@ import 'routes_command.dart';
 import 'suggest_issues.dart';
 import 'token_command.dart';
 import 'trace_command.dart';
+import 'upgrade_command.dart';
 import 'webhook_command.dart';
 
 /// The text that tells how to use the command.
@@ -79,6 +80,8 @@ Commands:
            Write the trace of a request that cadence dev kept.
            --url <url>         The URL of cadence dev. The default is http://localhost:PORT (8080).
            --json              Write the trace as JSON.
+  upgrade  Run dart pub upgrade for the cadence packages, run the codemods of the new versions, then cadence check.
+           --offline     Give --offline to dart pub upgrade.
   webhook send <provider> <type>
            Send an example event of the provider, signed as the provider signs it. The providers are: stripe.
            --to <path or URL>  The route. The default is /webhooks/<provider> on localhost:PORT (8080).
@@ -95,6 +98,7 @@ const _options = {
   'openapi': {'--asyncapi'},
   'routes': {'--json', '--anonymous', '--indexes'},
   'token': <String>{},
+  'upgrade': {'--offline'},
   'webhook': <String>{},
 };
 
@@ -274,6 +278,16 @@ Future<int> runCli(
     ),
     'contracts' => contracts(config, directory: service, runner: runner, out: output, err: errors, name: contractName),
     'diff' => diff(config, ref!, directory: service, runner: runner, out: output, err: errors, read: read),
+    'upgrade' => upgrade(
+      config,
+      directory: service,
+      runner: runner,
+      out: output,
+      err: errors,
+      offline: options.contains('--offline'),
+      lints: lints,
+      finder: finder,
+    ),
     'webhook' => webhookSend(webhookOptions!, out: output, err: errors, post: post),
     'token' => token(tokenOptions!, directory: service, out: output, err: errors),
     'jobs' => jobs(

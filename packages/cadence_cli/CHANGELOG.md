@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add cadence upgrade with a codemod runner
 - feature: add cadence check --suggest-issues
 - feature: add routes --uses and --indexes, and cadence jobs
 - feature: add cadence add job and add webhook

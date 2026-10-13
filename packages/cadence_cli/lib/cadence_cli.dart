@@ -27,4 +27,5 @@ export 'src/templates/project_template.dart';
 export 'src/templates/shelf_template.g.dart';
 export 'src/token_command.dart';
 export 'src/trace_command.dart';
+export 'src/upgrade_command.dart';
 export 'src/webhook_command.dart';
