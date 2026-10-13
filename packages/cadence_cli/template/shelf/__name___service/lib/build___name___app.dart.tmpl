@@ -1,0 +1,29 @@
+/// The app of the __name__ service.
+library;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+
+import '__name___deps.dart';
+import 'routes.dart';
+
+/// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
+///
+/// The function does no I/O. If the configuration has an error, the result is a `Fail` with all issues.
+///
+/// - [auth]: the authenticator. The routes of the template need none.
+/// - [security]: the security policy. The default is strict.
+/// - [logs]: the log policy. `cadence dev` gives a text log.
+Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
+  __Name__Deps root, {
+  Authenticator<__Name__Deps>? auth,
+  SecurityPolicy security = const SecurityPolicy.strict(),
+  LogPolicy? logs,
+}) => App.build<__Name__Deps, __Name__Deps>(
+  routes: [...serviceRoutes, ...openApiRoutes(serviceRoutes, title: '__name___service')],
+  root: root,
+  work: const UnitOfWork.none(reason: 'the stores of the template are in memory'),
+  authenticator: auth,
+  security: security,
+  observability: logs == null ? const Observability.stdout() : Observability(logs: logs),
+);

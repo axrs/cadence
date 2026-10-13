@@ -1,0 +1,25 @@
+/// The store of the notes.
+library;
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import 'note.dart';
+
+/// Keeps the notes.
+abstract interface class NoteStore {
+  /// Gives the note with the [id], or `null` if there is no note with the id.
+  ///
+  /// If the store fails, the result is a `Fail`. This method does not throw.
+  Future<Checked<Note?>> findById(String id);
+}
+
+/// A [NoteStore] in memory.
+final class MemoryNoteStore implements NoteStore {
+  /// Makes the store with the [notes].
+  MemoryNoteStore([Iterable<Note> notes = const []]) : _notes = {for (final note in notes) note.id: note};
+
+  final Map<String, Note> _notes;
+
+  @override
+  Future<Checked<Note?>> findById(String id) async => Pass(_notes[id]);
+}

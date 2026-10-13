@@ -1,0 +1,15 @@
+/// The test fixture of the __name__ service.
+library;
+
+import 'package:__name___service/__name___service.dart';
+import 'package:cadence/cadence.dart';
+import 'package:cadence_test/cadence_test.dart';
+
+/// Makes an `MkApp` of the service, with all parts connected.
+///
+/// Each test starts with one call, for example `__nameCamel__App(dependencies: __Name__Deps.fake(notes: store))`.
+///
+/// - [routes]: the default is all routes, `serviceRoutes`. Give fewer routes to test one route alone.
+/// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
+MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) =>
+    MkApp(routes: routes ?? serviceRoutes, dependencies: dependencies ?? __Name__Deps.fake());

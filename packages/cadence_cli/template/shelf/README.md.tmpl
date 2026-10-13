@@ -1,0 +1,24 @@
+# __name__
+
+A cadence service, made with `cadence create`.
+
+- `__name___contracts`: the public contracts. A client can use this package.
+- `__name___service`: the handlers, the stores and the app.
+
+## Run it
+
+```sh
+dart pub get
+cd __name___service
+dart run bin/server.dart       # serves on http://localhost:8080
+curl http://localhost:8080/notes/nte_1
+```
+
+## Check it
+
+```sh
+cadence check                  # in __name___service: all startup issues, the lints and the snapshots
+dart test                      # in __name___service
+```
+
+The files are yours. `cadence create` wrote them one time, and no command writes them again.

@@ -1,0 +1,19 @@
+/// The dependencies of the handlers of the __name__ service.
+library;
+
+import 'notes/note_store.dart';
+
+/// The dependencies that the route factories get.
+///
+/// The service has no unit of work yet. Thus the root of the app is also the dependencies of each request. When
+/// you add a database, give `App.build` a unit of work that binds the dependencies to each transaction.
+final class __Name__Deps {
+  /// Makes the dependencies.
+  const __Name__Deps({required this.notes});
+
+  /// Makes the dependencies of a test. Each store that you do not give is an empty store in memory.
+  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? MemoryNoteStore());
+
+  /// The store of the notes.
+  final NoteStore notes;
+}

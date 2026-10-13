@@ -1,0 +1,15 @@
+/// Serves the __name__ service on a local machine.
+///
+/// Run `dart run bin/server.dart`. The server listens on `localhost:8080`. Set the environment variable `PORT` to
+/// use a different port. Press Ctrl+C to stop the server.
+library;
+
+import 'dart:io';
+
+import 'package:__name___service/__name___service.dart';
+import 'package:cadence_shelf/cadence_shelf.dart';
+
+Future<void> main() => serveShelf(
+  () async => build__Name__App(devRoot()),
+  port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080,
+);

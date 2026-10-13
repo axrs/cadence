@@ -1,0 +1,28 @@
+/// The incoming contract and the endpoint of `GetNote`.
+library;
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import 'note_rules.dart';
+import 'outgoing_note.dart';
+
+/// A request for one note: the public id of the note.
+const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _read);
+
+Checked<String> _read(RequestReader r) {
+  final noteId = r.path('noteId', NoteRules.id);
+  return r.build(() => noteId());
+}
+
+/// `GET /notes/:noteId`: gets one note.
+///
+/// The handler gives `404` if there is no note with the id.
+const getNote = Endpoint<String>.get(
+  '/notes/:noteId',
+  name: 'GetNote',
+  incoming: incomingGetNote,
+  authentication: Authentication.none,
+  description: 'Fetch one note.',
+  responses: {200: ResponseSpec.of(OutgoingNote.contract)},
+  issues: {NotFound.info},
+);

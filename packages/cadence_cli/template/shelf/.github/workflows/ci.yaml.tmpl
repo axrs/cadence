@@ -1,0 +1,21 @@
+# Runs the checks of the __name__ service on each push and pull request.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub get
+      - run: dart analyze
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: dart pub global activate cadence_cli
+      - run: cadence check
+        working-directory: __name___service
+      - run: dart test
+        working-directory: __name___service

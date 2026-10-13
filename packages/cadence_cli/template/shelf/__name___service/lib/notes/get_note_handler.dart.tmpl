@@ -1,0 +1,34 @@
+/// The handler of `GetNote`.
+library;
+
+import 'package:__name___contracts/__name___contracts.dart';
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+
+import '../__name___deps.dart';
+import 'note_store.dart';
+
+/// Gives one note.
+///
+/// If the store fails, the reply has the issues of the store. If there is no note with the id, the reply is `404`.
+/// The handler does not throw.
+final class GetNoteHandler extends ActionHandler<String> {
+  /// Makes the handler with the store of the notes.
+  GetNoteHandler(this._notes);
+
+  final NoteStore _notes;
+
+  /// The route of `GetNote`.
+  static const route = Route<String, __Name__Deps>.of(getNote, _create);
+
+  static GetNoteHandler _create(__Name__Deps deps) => GetNoteHandler(deps.notes);
+
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async => switch (await _notes.findById(incoming)) {
+    Fail(:final issues) => Reply.reject(issues),
+    Pass(value: null) => Reply.fail(NotFound('note', incoming)),
+    Pass(value: final note?) => Reply.ok(
+      OutgoingNote.contract.of(OutgoingNote(id: note.id, title: note.title, text: note.text)),
+    ),
+  };
+}
