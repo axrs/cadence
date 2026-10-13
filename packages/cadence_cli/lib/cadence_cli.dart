@@ -9,6 +9,7 @@ export 'src/cadence_config.dart';
 export 'src/cddl.dart';
 export 'src/check_command.dart';
 export 'src/contracts_command.dart';
+export 'src/create_command.dart';
 export 'src/dev_command.dart';
 export 'src/dev_postgres.dart';
 export 'src/dev_server.dart';

@@ -9,6 +9,7 @@ import 'app_runner.dart';
 import 'cadence_config.dart';
 import 'check_command.dart';
 import 'contracts_command.dart';
+import 'create_command.dart';
 import 'dev_command.dart';
 import 'diff_command.dart';
 import 'exit_codes.dart';
@@ -25,6 +26,9 @@ Usage: cadence <command> [options]
 
 Commands:
   check    Build the app with the tooling root, and compare the contract snapshots with their files.
+  create <name>
+           Write a new service from a template to the folder <name>, then run dart pub get and dart format.
+           --runtime <name>    The runtime. The default and only runtime is shelf.
   contracts [<name>]
            List the contracts and the endpoints that use them. With a name, write the full contract: its uses, its
            JSON Schema and its CDDL.
@@ -95,7 +99,7 @@ const _services = {'postgres'};
 /// The [read] function reads the contract snapshots at a git reference for `cadence diff`. The [post] function
 /// sends the request of `cadence webhook send`. The [lints] function runs the rules of `cadence_lints` for
 /// `cadence check`. The [api] function calls the explorer of `cadence dev` for `cadence explain` and `cadence trace`.
-/// These two commands do not read `cadence.yaml`.
+/// These two commands and `cadence create` do not read `cadence.yaml`.
 /// This method does not throw.
 Future<int> runCli(
   List<String> arguments, {
@@ -116,6 +120,16 @@ Future<int> runCli(
     return exitOk;
   }
   var rest = arguments.skip(1).toList();
+  if (command == 'create') {
+    final options = CreateOptions.parse(rest);
+    if (options == null) {
+      errors
+        ..writeln('cadence: unknown command or option: ${arguments.join(' ')}')
+        ..writeln(usage);
+      return exitUsage;
+    }
+    return create(options, directory: directory ?? Directory.current, out: output, err: errors);
+  }
   if (command == 'explain' || command == 'trace') {
     final options = TraceOptions.parse(command, rest);
     if (options == null) {

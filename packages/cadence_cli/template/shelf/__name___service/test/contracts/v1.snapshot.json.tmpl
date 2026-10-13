@@ -1,0 +1,84 @@
+{
+  "GetNote": {
+    "method": "GET",
+    "path": "/notes/:noteId",
+    "incoming": {
+      "name": "IncomingGetNote",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "noteId"
+            ]
+          },
+          "children": {
+            "noteId": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^nte_[a-z0-9]{1,32}$",
+                "patternName": "note id"
+              },
+              "examples": [
+                "nte_1"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "OutgoingNote",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "title",
+              "text"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^nte_[a-z0-9]{1,32}$",
+                "patternName": "note id"
+              },
+              "description": "The public id of the note.",
+              "examples": [
+                "nte_1"
+              ]
+            },
+            "title": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "description": "The title of the note.",
+              "examples": [
+                "Shopping"
+              ]
+            },
+            "text": {
+              "type": "string",
+              "constraints": {
+                "maxLength": 10000
+              },
+              "description": "The text of the note.",
+              "examples": [
+                "Milk, bread and tea."
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

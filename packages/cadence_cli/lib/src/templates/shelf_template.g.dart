@@ -385,6 +385,103 @@ dev_dependencies:
   cadence_test: ^0.5.0
   test: ^1.31.1
 ''',
+  '__name___service/test/contracts/v1.snapshot.json': r'''
+{
+  "GetNote": {
+    "method": "GET",
+    "path": "/notes/:noteId",
+    "incoming": {
+      "name": "IncomingGetNote",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "noteId"
+            ]
+          },
+          "children": {
+            "noteId": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^nte_[a-z0-9]{1,32}$",
+                "patternName": "note id"
+              },
+              "examples": [
+                "nte_1"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "OutgoingNote",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "title",
+              "text"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^nte_[a-z0-9]{1,32}$",
+                "patternName": "note id"
+              },
+              "description": "The public id of the note.",
+              "examples": [
+                "nte_1"
+              ]
+            },
+            "title": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "description": "The title of the note.",
+              "examples": [
+                "Shopping"
+              ]
+            },
+            "text": {
+              "type": "string",
+              "constraints": {
+                "maxLength": 10000
+              },
+              "description": "The text of the note.",
+              "examples": [
+                "Milk, bread and tea."
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
+''',
+  '__name___service/test/contracts_test.dart': r'''
+import 'package:__name___service/__name___service.dart';
+import 'package:cadence_test/cadence_test.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('the contracts of the service agree with the snapshot in test/contracts', () {
+    expectContractSnapshots(serviceRoutes);
+  });
+}
+''',
   '__name___service/test/get_note_test.dart': r'''
 import 'package:__name___contracts/__name___contracts.dart';
 import 'package:__name___service/__name___service.dart';
