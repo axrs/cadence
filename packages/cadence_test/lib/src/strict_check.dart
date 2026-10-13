@@ -23,7 +23,7 @@ List<String> strictProblems(
 }) {
   final trace = handled.trace;
   final status = handled.response.status;
-  final issues = _issuesOf(trace);
+  final issues = terminalIssues(trace);
   final problems = <String>[
     for (final issue in issues)
       if (issue.kind.visibility == Visibility.internal)
@@ -60,7 +60,7 @@ List<String> strictProblems(
 }
 
 /// The issues of the node that decided the status of [trace].
-List<Issue> _issuesOf(DecisionTrace trace) {
+List<Issue> terminalIssues(DecisionTrace trace) {
   for (final step in trace.steps.reversed) {
     if (step case NodeVisited(:final node, :final issues) when node == trace.terminalNode) {
       return [...?issues];

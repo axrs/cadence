@@ -9,6 +9,7 @@ import 'fake_idempotency_store.dart';
 import 'fake_job_store.dart';
 import 'fake_outbox_store.dart';
 import 'fake_unit_of_work.dart';
+import 'issue_coverage.dart';
 import 'mk_clock.dart';
 import 'mk_jobs.dart';
 import 'mk_logger.dart';
@@ -46,6 +47,8 @@ enum AfterResponseMode {
 /// - The status or an issue of the response is not in the documents of the endpoint (`documentedIssues` and
 ///   `responses`). The message gives the line to add.
 ///
+/// Strict mode also records the domain issues of each response in [coverage].
+///
 /// Warning: Use `MkApp` only in a test. If `App.build` fails, or if a request does not encode, `MkApp` fails the
 /// test.
 final class MkApp<D> {
@@ -55,6 +58,9 @@ final class MkApp<D> {
   /// meaning as in `App.build`. [MkRequest.version] with no source uses the first source of [versions].
   /// The default [observability] keeps the log lines in [logs] at each level, and does not print them.
   /// If [strict] is `false`, `MkApp` does not do the checks of strict mode, and keeps the [outgoing] policy.
+  ///
+  /// In strict mode, [coverage] records the domain issues of each response. The default is `IssueCoverage.shared`,
+  /// which writes the records for `cadence check --issues`. Strict mode off records nothing.
   ///
   /// If a route uses idempotency keys, the default [idempotency] store is a new `FakeIdempotencyStore`, and the
   /// default [work] is a new `FakeUnitOfWork`. Read the store with [idempotency].
@@ -94,6 +100,7 @@ final class MkApp<D> {
     MkRateLimits? rateLimits,
     AfterResponseMode afterResponse = AfterResponseMode.beforeSendReturns,
     bool strict = true,
+    IssueCoverage? coverage,
   }) {
     final logs = MkLogger();
     final usesKeys = routes.any((route) => route.endpoint.idempotency.usesKeys);
@@ -138,6 +145,7 @@ final class MkApp<D> {
         limits,
         strict: strict,
         afterResponse: afterResponse,
+        coverage: strict ? coverage ?? IssueCoverage.shared : null,
       ),
       Fail(:final issues) => fail('App.build failed with ${issues.length} issue(s):\n${_list(issues)}'),
     };
@@ -152,6 +160,7 @@ final class MkApp<D> {
     this.rateLimits, {
     required this.strict,
     required this.afterResponse,
+    required this.coverage,
   });
 
   /// The paging policy of a test: one fixed key. Do not use this key in production.
@@ -188,6 +197,9 @@ final class MkApp<D> {
 
   /// Whether the checks of strict mode apply to each request.
   final bool strict;
+
+  /// The record of the domain issues that the endpoints gave, or `null` if strict mode is off.
+  final IssueCoverage? coverage;
 
   /// When `send` runs the after-response work of a request.
   final AfterResponseMode afterResponse;
@@ -226,6 +238,7 @@ final class MkApp<D> {
       }
     }
     if (strict) {
+      coverage?.record(handled, app.routes);
       final problems = strictProblems(handled, app.routes, rateLimits: app.rateLimits);
       if (problems.isNotEmpty) {
         fail(

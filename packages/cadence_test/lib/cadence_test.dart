@@ -24,6 +24,7 @@ export 'src/handler_probe.dart';
 export 'src/idempotency_store_conformance.dart';
 export 'src/in_memory_adapter.dart';
 export 'src/in_memory_keyset.dart';
+export 'src/issue_coverage.dart';
 export 'src/issue_matchers.dart';
 export 'src/job_matchers.dart';
 export 'src/job_store_conformance.dart';

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: record issue coverage in strict MkApp, with untested
+
 ## 0.5.0
 
 - feature: add MkMetrics and metric matchers

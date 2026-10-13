@@ -155,6 +155,7 @@ final class Endpoint<I> {
     required this.incoming,
     required this.responses,
     this.issues = const {},
+    this.untested = const {},
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.none,
@@ -177,6 +178,7 @@ final class Endpoint<I> {
     required this.incoming,
     required this.responses,
     this.issues = const {},
+    this.untested = const {},
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.none,
@@ -199,6 +201,7 @@ final class Endpoint<I> {
     required this.incoming,
     required this.responses,
     this.issues = const {},
+    this.untested = const {},
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.none,
@@ -223,6 +226,7 @@ final class Endpoint<I> {
     required this.incoming,
     required this.responses,
     this.issues = const {},
+    this.untested = const {},
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.none,
@@ -247,6 +251,7 @@ final class Endpoint<I> {
     required this.incoming,
     required this.responses,
     this.issues = const {},
+    this.untested = const {},
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.none,
@@ -268,6 +273,7 @@ final class Endpoint<I> {
     required this.incoming,
     required this.responses,
     this.issues = const {},
+    this.untested = const {},
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.none,
@@ -292,6 +298,7 @@ final class Endpoint<I> {
     required this.incoming,
     required this.responses,
     this.issues = const {},
+    this.untested = const {},
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.ifMatchRequired,
@@ -313,6 +320,7 @@ final class Endpoint<I> {
     required this.incoming,
     required this.responses,
     this.issues = const {},
+    this.untested = const {},
     required this.authentication,
     this.access = Access.none,
     this.preconditions = Preconditions.none,
@@ -352,6 +360,18 @@ final class Endpoint<I> {
   /// issues: {SkuTaken.info, UnknownSupplier.info, Forbidden.info},
   /// ```
   final Set<IssueInfo> issues;
+
+  /// The kinds of [issues] that no test of the app gives, each with the reason.
+  ///
+  /// The strict `MkApp` records the issue kinds that the tests give. `cadence check --issues` reports each kind in
+  /// [issues] that no test gives. Add a kind here only if a test cannot give it, and write the reason.
+  ///
+  /// ```dart
+  /// untested: {SupplierTimeout.info: 'The fake supplier does not time out.'},
+  /// ```
+  ///
+  /// This field is not in the OpenAPI document or in the contract snapshot.
+  final Map<IssueInfo, String> untested;
 
   /// Whether the caller must be authenticated. There is no default.
   final Authentication authentication;
