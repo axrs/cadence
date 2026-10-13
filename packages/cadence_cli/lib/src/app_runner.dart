@@ -195,6 +195,86 @@ Map<String, Object?> _run(App<Object?, Object?> app) => {
 ''',
 );
 
+/// Gives the source of the runner of `cadence jobs` for the [config].
+///
+/// The runner builds the app as [runnerSource] tells. The result has `issues`, `now`, `queues` and `jobs`:
+///
+/// - `now` is the time of the run, in UTC.
+/// - Each queue has its `name` and its `concurrency`.
+/// - Each job has its `name`, `queue`, `timeout` (in milliseconds) and `maxAttempts`.
+/// - A scheduled job also has `schedule`, `zone`, `overlap`, `catchUp` and `next`. The `next` list has the next
+///   [count] slots. Each slot has the time in UTC and the time in the zone of the schedule.
+String jobsRunnerSource(CadenceConfig config, {int count = 3}) => runnerSource(
+  config,
+  imports: const ['package:timezone/data/latest_all.dart as tz_data', 'package:timezone/timezone.dart as tz'],
+  body:
+      '''
+const _count = $count;
+
+Map<String, Object?> _run(App<Object?, Object?> app) {
+  tz_data.initializeTimeZones();
+  final now = DateTime.now().toUtc();
+  final registry = app.jobs;
+  final queues = <String, int>{
+    for (final job in registry.jobs) job.queue.name: registry.optionsOf(job.queue).concurrency,
+    for (final MapEntry(:key, :value) in registry.queues.entries) key.name: value.concurrency,
+  };
+  return {
+    'issues': const <Object?>[],
+    'now': now.toIso8601String(),
+    'queues': [
+      for (final MapEntry(:key, :value) in queues.entries) {'name': key, 'concurrency': value},
+    ],
+    'jobs': [for (final job in registry.jobs) _job(job, now)],
+  };
+}
+
+Map<String, Object?> _job(Job<Object?, Object?> job, DateTime now) => {
+  'name': job.name,
+  'queue': job.queue.name,
+  'timeout': job.timeout.inMilliseconds,
+  'maxAttempts': job.retry.maxAttempts,
+  if (job is ScheduledJob<Object?>) ..._scheduled(job, now),
+};
+
+Map<String, Object?> _scheduled(ScheduledJob<Object?> job, DateTime now) {
+  final zone = switch (job.schedule) {
+    CronSchedule(:final zone) || AtSchedule(:final zone) => zone,
+    _ => 'UTC',
+  };
+  final next = <Map<String, Object?>>[];
+  var after = now;
+  while (next.length < _count) {
+    final slot = job.schedule.next(after);
+    if (slot == null) break;
+    next.add({'utc': slot.toIso8601String(), 'local': _local(slot, zone)});
+    after = slot;
+  }
+  return {
+    'schedule': '\${job.schedule}',
+    'zone': zone,
+    'overlap': job.overlap.name,
+    'catchUp': job.catchUp.name,
+    'next': next,
+  };
+}
+
+String _local(DateTime slot, String zone) {
+  try {
+    final local = tz.TZDateTime.from(slot, zone == 'UTC' ? tz.UTC : tz.getLocation(zone));
+    final offset = local.timeZoneOffset;
+    final sign = offset.isNegative ? '-' : '+';
+    final minutes = offset.inMinutes.abs();
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '\${local.year}-\${two(local.month)}-\${two(local.day)} \${two(local.hour)}:\${two(local.minute)} '
+        '\$sign\${two(minutes ~/ 60)}:\${two(minutes % 60)}';
+  } on Object {
+    return slot.toIso8601String();
+  }
+}
+''',
+);
+
 /// Gives the source of the runner of `cadence diff` for the [config].
 ///
 /// The runner builds the app as [runnerSource] tells. Then it compares the contract snapshot of each version with the
@@ -257,7 +337,8 @@ Map<String, Object?> _compare(String version, Object? before, Object? after) {
 /// The runner calls the tooling root. The root can be a value, a `Checked`, or a `Future` of one of them. Then the
 /// runner builds the app with an authenticator that makes each caller anonymous. Thus a route that requires
 /// authentication builds with no provider. The [body] must declare
-/// `Map<String, Object?> _run(App<Object?, Object?> app)`, and can import the libraries of [imports].
+/// `Map<String, Object?> _run(App<Object?, Object?> app)`, and can import the libraries of [imports]. An entry of
+/// [imports] is the URI of a library. It can have a prefix after ` as `, for example `package:a/a.dart as a`.
 ///
 /// The runner writes a JSON object to the file of its first argument. If the root or the build fails, the object has
 /// the `issues`. Each issue has `code`, `pointer` and `reason`. If a function of the configuration does not agree
@@ -270,7 +351,7 @@ import 'dart:io';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
-${[for (final library in imports) "import '$library';\n"].join()}import '${config.app.library}' as app_library;
+${[for (final library in imports) _import(library)].join()}import '${config.app.library}' as app_library;
 import '${config.tooling.library}' as root_library;
 
 Future<void> main(List<String> arguments) async {
@@ -624,4 +705,10 @@ final class _Anonymous implements Authenticator<Never> {
   Future<AuthOutcome> authenticate(RawRequest request, Never dependencies) async => const Anonymous();
 }
 $speedClock''';
+}
+
+/// Gives the import line of the [library]: a URI, with a prefix after ` as ` if there is one.
+String _import(String library) {
+  final [uri, ...prefix] = library.split(' as ');
+  return "import '$uri'${prefix.isEmpty ? '' : ' as ${prefix.single}'};\n";
 }

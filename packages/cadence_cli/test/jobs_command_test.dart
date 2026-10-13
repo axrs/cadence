@@ -1,0 +1,173 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cadence_cli/cadence_cli.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:test/test.dart';
+
+import 'support/fake_app_runner.dart';
+
+const _result = {
+  'issues': <Object?>[],
+  'now': '2026-12-09T10:00:00.000Z',
+  'queues': [
+    {'name': 'standard', 'concurrency': 1},
+    {'name': 'mail', 'concurrency': 4},
+  ],
+  'jobs': [
+    {'name': 'SendReminder', 'queue': 'mail', 'timeout': 60000, 'maxAttempts': 5},
+    {
+      'name': 'NightlyReport',
+      'queue': 'standard',
+      'timeout': 7200000,
+      'maxAttempts': 3,
+      'schedule': 'Schedule.cron(0 3 * * *, Australia/Brisbane)',
+      'zone': 'Australia/Brisbane',
+      'overlap': 'skip',
+      'catchUp': 'latestOnly',
+      'next': [
+        {'utc': '2026-12-09T17:00:00.000Z', 'local': '2026-12-10 03:00 +10:00'},
+      ],
+    },
+  ],
+};
+
+void main() {
+  late Directory dir;
+  late StringBuffer out;
+  late StringBuffer err;
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('cadence_cli_');
+    await File('${dir.path}/cadence.yaml').writeAsString(shop);
+    out = StringBuffer();
+    err = StringBuffer();
+  });
+  tearDown(() => dir.delete(recursive: true));
+
+  Future<int> cli(List<String> arguments, FakeAppRunner runner) =>
+      runCli(arguments, directory: dir, out: out, err: err, runner: runner);
+
+  test('runs the jobs runner, and writes the queues, the jobs and the next slots', () async {
+    final runner = FakeAppRunner(const Pass(_result));
+    expect(await cli(const ['jobs'], runner), exitOk);
+    final (name, source) = runner.runs.single;
+    expect(name, 'jobs');
+    expect(source, contains("import 'package:timezone/timezone.dart' as tz;"));
+    expect(out.toString().split('\n'), [
+      'Queues:',
+      '  standard  concurrency 1',
+      '  mail  concurrency 4',
+      'Jobs:',
+      '  SendReminder   queue mail  timeout 1m  attempts 5',
+      '  NightlyReport  queue standard  timeout 2h  attempts 3',
+      '    Schedule.cron(0 3 * * *, Australia/Brisbane), overlap skip, catch up latestOnly',
+      '    next 2026-12-10 03:00 +10:00 Australia/Brisbane (2026-12-09T17:00:00.000Z)',
+      '',
+    ]);
+  });
+
+  test('with --json, writes the time, the queues and the jobs as JSON', () async {
+    expect(await cli(const ['jobs', '--json'], FakeAppRunner(const Pass(_result))), exitOk);
+    expect(jsonDecode(out.toString()), {'now': _result['now'], 'queues': _result['queues'], 'jobs': _result['jobs']});
+  });
+
+  test('says so if the app has no jobs', () async {
+    final runner = FakeAppRunner(const Pass({'issues': [], 'now': '', 'queues': [], 'jobs': []}));
+    expect(await cli(const ['jobs'], runner), exitOk);
+    expect(out.toString(), 'The app has no jobs.\n');
+  });
+
+  test('if the app does not build, lists every issue, and gives 1', () async {
+    final runner = FakeAppRunner(
+      const Pass({
+        'issues': [
+          {'code': 'cadence.invalid_format', 'pointer': '/jobs/NightlyReport', 'reason': 'the zone Mars/Base'},
+        ],
+      }),
+    );
+    expect(await cli(const ['jobs'], runner), exitProblem);
+    expect(err.toString(), contains('App.build found 1 issue(s), so there is no listing of the jobs:'));
+    expect(err.toString(), contains('  - cadence.invalid_format at /jobs/NightlyReport: the zone Mars/Base'));
+  });
+
+  test('refuses an unknown option', () async {
+    expect(await cli(const ['jobs', '--all'], FakeAppRunner(const Pass(_result))), exitUsage);
+  });
+
+  test(
+    'lists a cron job of the example shop with its next slots in its zone and in UTC',
+    () async {
+      final service = shopDirectory.absolute;
+      final appFile = File('${service.path}/lib/cadence_jobs_test_app.dart');
+      await appFile.writeAsString(_jobsApp);
+      addTearDown(() async {
+        if (appFile.existsSync()) await appFile.delete();
+      });
+      const library = 'package:shop_service/cadence_jobs_test_app.dart';
+      final config = CadenceConfig(
+        app: FunctionRef(Uri.parse(library), 'buildJobsApp'),
+        tooling: FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'toolingRoot'),
+      );
+      final code = await jobs(config, directory: service, runner: const DartAppRunner(), out: out, err: err);
+      expect(err.toString(), isEmpty);
+      expect(code, exitOk);
+      final lines = out.toString().split('\n');
+      expect(lines, contains(matches(RegExp(r'^  Nightly +queue reports  timeout 1m  attempts 5$'))));
+      expect(lines, contains('  reports  concurrency 2'));
+      expect(lines, contains('    Schedule.cron(0 3 * * *, Australia/Brisbane), overlap skip, catch up latestOnly'));
+      final next = [
+        for (final line in lines) RegExp(r'^    next (.+) \+10:00 Australia/Brisbane \((.+)\)$').firstMatch(line),
+      ];
+      final slots = [for (final match in next.nonNulls) (match[1]!, DateTime.parse(match[2]!))];
+      expect(slots, hasLength(3));
+      for (final (local, utc) in slots) {
+        expect(local, endsWith(' 03:00'));
+        expect(utc.isUtc && utc.hour == 17 && utc.minute == 0, isTrue, reason: '$utc');
+      }
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+}
+
+/// An app of the shop with a job each night in Brisbane. Only the last test imports the file.
+const _jobsApp = r'''
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
+import 'package:shop_service/shop_service.dart';
+
+final _store = FakeJobStore();
+
+Checked<App<ShopRoot, ShopDeps>> buildJobsApp(ShopRoot root, {required Authenticator<ShopDeps> auth}) =>
+    App.build<ShopRoot, ShopDeps>(
+      routes: shopRoutes,
+      root: root,
+      work: shopWork,
+      unbound: ShopDeps.unbound,
+      idempotency: (deps) => deps.idempotency,
+      outbox: (deps) => deps.outbox,
+      effects: shopEffects,
+      jobs: JobRegistry(
+        [
+          ScheduledJob<ShopDeps>(
+            name: 'Nightly',
+            schedule: const Schedule.cron('0 3 * * *', zone: 'Australia/Brisbane'),
+            queue: const JobQueue('reports'),
+            create: (_) => const _Nightly(),
+          ),
+        ],
+        queues: {const JobQueue('reports'): const QueueOptions(concurrency: 2)},
+      ),
+      jobStore: (_) => _store,
+      authenticator: auth,
+      paging: MkApp.testPaging,
+    );
+
+final class _Nightly extends JobHandler<DateTime> {
+  const _Nightly();
+
+  @override
+  Future<Checked<JobOutcome>> run(DateTime slot, JobContext ctx) async => const Pass(JobOutcome.done());
+}
+''';

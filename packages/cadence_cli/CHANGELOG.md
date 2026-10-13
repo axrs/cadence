@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add routes --uses and --indexes, and cadence jobs
 - feature: add cadence add job and add webhook
 - feature: add cadence create
 - feature: add the shelf project template

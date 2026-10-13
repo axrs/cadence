@@ -6,6 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
 import 'support/fake_app_runner.dart';
+import 'support/shop_snapshot.dart';
 
 const _listing = {
   'routes': [
@@ -89,6 +90,119 @@ void main() {
     expect(await cli(const ['routes'], FakeAppRunner(const Pass({'error': 'NoSuchMethodError'}))), exitConfig);
     expect(err.toString(), contains('cadence routes could not build the app with package:shop_service'));
   });
+
+  FakeAppRunner export() => FakeAppRunner(
+    Pass({
+      'issues': const <Object?>[],
+      'routes': const [
+        {'method': 'GET', 'path': '/products/{productId}', 'endpoint': 'GetProduct'},
+        {'method': 'POST', 'path': '/products', 'endpoint': 'CreateProduct'},
+        {'method': 'GET', 'path': '/products', 'endpoint': 'ListProducts'},
+      ],
+      'versions': {'1': shopSnapshot(), '2': shopSnapshot()},
+    }),
+  );
+
+  test('with --uses, lists each endpoint that the contract gets to, with the versions and the parts', () async {
+    final runner = export();
+    expect(await cli(const ['routes', '--uses', 'OutgoingProduct'], runner), exitOk);
+    expect(runner.runs.single.$2, contains('contractSnapshot('));
+    final lines = out.toString().trim().split('\n');
+    expect(lines.first, startsWith('OutgoingProduct gets to '));
+    expect(lines[1], matches(RegExp(r'^METHOD +PATH +ENDPOINT +USES$')));
+    expect(lines, contains(matches(RegExp(r'^GET +/products/\{productId\} +GetProduct +v1 200, v2 200$'))));
+    expect(lines, contains(matches(RegExp(r'^POST +/products +CreateProduct +v1 201, v2 201$'))));
+  });
+
+  test('with --uses, lists an event that uses the contract', () async {
+    expect(await cli(const ['routes', '--uses', 'ProductCreated'], export()), exitOk);
+    expect(out.toString(), contains(RegExp(r'\nEVENT +v1, v2\n')));
+  });
+
+  test('with --uses and an unknown contract, gives 1', () async {
+    expect(await cli(const ['routes', '--uses', 'Nothing'], export()), exitProblem);
+    expect(err.toString(), 'There is no contract Nothing. Run cadence contracts to list the contracts.\n');
+  });
+
+  test('with --indexes, lists the index of each sort field and the tie breaker', () async {
+    expect(await cli(const ['routes', '--indexes'], export()), exitOk);
+    expect(out.toString().split('\n'), [
+      'ENDPOINT      PATH       VERSIONS  INDEX',
+      'ListProducts  /products  v1, v2    (name, id)',
+      'ListProducts  /products  v1, v2    (updatedAt, id)',
+      '',
+      'The names are fields of the contracts. Use the column of each field in the index.',
+      '',
+    ]);
+  });
+
+  test('sortIndexes gives only the field if the field is the tie breaker', () {
+    const snapshot = <String, Object?>{
+      'ListThings': {
+        'incoming': {
+          'type': 'request',
+          'children': {
+            'query': {
+              'type': 'object',
+              'children': {
+                'sort': {
+                  'type': 'string',
+                  'constraints': {
+                    'sorts': ['id', 'createdAt'],
+                    'tieBreaker': 'id',
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    expect(
+      [
+        for (final index in sortIndexes({'1': snapshot})) '${index.endpoint} ${index.columns} ${index.versions}',
+      ],
+      [
+        'ListThings [id] [1]',
+        'ListThings [createdAt, id] [1]',
+      ],
+    );
+  });
+
+  test('with --indexes and no sort, says so', () async {
+    final runner = FakeAppRunner(
+      const Pass({
+        'issues': <Object?>[],
+        'routes': <Object?>[],
+        'versions': {'1': <String, Object?>{}},
+      }),
+    );
+    expect(await cli(const ['routes', '--indexes'], runner), exitOk);
+    expect(out.toString(), 'No endpoint declares a sort, so the app needs no index for a sort.\n');
+  });
+
+  test('--uses and --indexes take no other option', () async {
+    for (final arguments in const [
+      ['routes', '--uses'],
+      ['routes', '--uses', 'A', '--json'],
+      ['routes', '--indexes', '--anonymous'],
+      ['routes', '--uses', 'A', '--indexes'],
+      ['routes', '--indexes', '--indexes'],
+    ]) {
+      expect(await cli(arguments, export()), exitUsage, reason: arguments.join(' '));
+    }
+  });
+
+  test(
+    'cadence routes --indexes lists the indexes of ListProducts of the example shop',
+    () async {
+      final code = await runCli(const ['routes', '--indexes'], directory: shopDirectory, out: out, err: err);
+      expect(err.toString(), isEmpty);
+      expect(code, exitOk);
+      expect(out.toString(), contains(RegExp(r'ListProducts +\S+ +v1 +\(updatedAt, id\)')));
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 
   test(
     'cadence routes --anonymous --json lists the anonymous routes of the example shop',

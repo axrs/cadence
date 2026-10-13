@@ -14,6 +14,7 @@ import 'create_command.dart';
 import 'dev_command.dart';
 import 'diff_command.dart';
 import 'exit_codes.dart';
+import 'jobs_command.dart';
 import 'lints.dart';
 import 'openapi_command.dart';
 import 'routes_command.dart';
@@ -52,6 +53,8 @@ Commands:
   diff <git-ref>
            Compare the contract snapshot of each version with its file at the git reference, and mark each breaking
            change. Gives 1 if a change is breaking.
+  jobs     List the jobs, their queues and the next slots of each schedule, in the zone of the schedule and in UTC.
+           --json        Write the listing as JSON.
   openapi  Write the OpenAPI 3.1 document of each version. With two or more versions, the JSON has each document by
            its version.
            --version <v>   Write the document of the version v only.
@@ -62,6 +65,8 @@ Commands:
   routes   List the routes of the app.
            --json        Write the listing as JSON.
            --anonymous   List only the routes that an anonymous caller can call.
+           --uses <name> List each endpoint that the contract gets to, also as a nested contract.
+           --indexes     List the index that each sort of an endpoint needs: the sort field and the tie breaker.
   token    Write a token of the local issuer of dev --auth local.
            --sub <id>          The subject. Required.
            --scope <scope>     A scope. Give it one or more times.
@@ -82,9 +87,10 @@ const _options = {
   'check': <String>{},
   'contracts': <String>{},
   'dev': <String>{},
+  'jobs': {'--json'},
   'diff': <String>{},
   'openapi': {'--asyncapi'},
-  'routes': {'--json', '--anonymous'},
+  'routes': {'--json', '--anonymous', '--indexes'},
   'token': <String>{},
   'webhook': <String>{},
 };
@@ -174,6 +180,7 @@ Future<int> runCli(
   String? server;
   String? contractName;
   String? ref;
+  String? uses;
   var wrong = false;
   if (command == 'dev') {
     final String? speed;
@@ -195,6 +202,11 @@ Future<int> runCli(
     (outFile, rest) = _value(rest, '--out');
     (server, rest) = _value(rest, '--server');
     wrong = apiVersion == '' || outFile == '' || server == '';
+  } else if (command == 'routes') {
+    (uses, rest) = _value(rest, '--uses');
+    final indexes = rest.contains('--indexes');
+    // The options --uses and --indexes take no other option.
+    wrong = uses == '' || (uses != null || indexes) && rest.length != (indexes ? 1 : 0) || uses != null && indexes;
   } else if (command == 'diff') {
     if (rest case [final value] when !value.startsWith('-')) ref = value;
     wrong = ref == null;
@@ -259,6 +271,22 @@ Future<int> runCli(
     'diff' => diff(config, ref!, directory: service, runner: runner, out: output, err: errors, read: read),
     'webhook' => webhookSend(webhookOptions!, out: output, err: errors, post: post),
     'token' => token(tokenOptions!, directory: service, out: output, err: errors),
+    'jobs' => jobs(
+      config,
+      directory: service,
+      runner: runner,
+      out: output,
+      err: errors,
+      json: options.contains('--json'),
+    ),
+    'routes' when uses != null => routeUses(config, uses, directory: service, runner: runner, out: output, err: errors),
+    'routes' when options.contains('--indexes') => routeIndexes(
+      config,
+      directory: service,
+      runner: runner,
+      out: output,
+      err: errors,
+    ),
     'routes' => routes(
       config,
       directory: service,
