@@ -18,6 +18,7 @@ import 'jobs_command.dart';
 import 'lints.dart';
 import 'openapi_command.dart';
 import 'routes_command.dart';
+import 'suggest_issues.dart';
 import 'token_command.dart';
 import 'trace_command.dart';
 import 'webhook_command.dart';
@@ -32,6 +33,8 @@ Commands:
   add webhook <provider>
            Write a webhook endpoint and its test to lib/webhooks and test/webhooks. The providers are: stripe.
   check    Build the app with the tooling root, and compare the contract snapshots with their files.
+           --suggest-issues  Find the issue kinds that each handler can give, and write each kind that its
+                             endpoint does not document, with the line to add.
   create <name>
            Write a new service from a template to the folder <name>, then run dart pub get and dart format.
            --runtime <name>    The runtime. The default and only runtime is shelf.
@@ -84,7 +87,7 @@ Commands:
 
 /// The options of each command.
 const _options = {
-  'check': <String>{},
+  'check': {'--suggest-issues'},
   'contracts': <String>{},
   'dev': <String>{},
   'jobs': {'--json'},
@@ -109,7 +112,8 @@ const _services = {'postgres'};
 /// [exitConfig]. The [runner] runs the app in the package of the service. The default is a [DartAppRunner].
 /// The [read] function reads the contract snapshots at a git reference for `cadence diff`. The [post] function
 /// sends the request of `cadence webhook send`. The [lints] function runs the rules of `cadence_lints` for
-/// `cadence check`. The [api] function calls the explorer of `cadence dev` for `cadence explain` and `cadence trace`.
+/// `cadence check`. The [finder] function finds the issue kinds of the handlers for `cadence check --suggest-issues`.
+/// The [api] function calls the explorer of `cadence dev` for `cadence explain` and `cadence trace`.
 /// These two commands, `cadence create` and `cadence add` do not read `cadence.yaml`. `cadence add` reads the name
 /// of the package from `pubspec.yaml`.
 /// This method does not throw.
@@ -122,6 +126,7 @@ Future<int> runCli(
   SnapshotReader read = gitSnapshots,
   WebhookPost post = httpPost,
   LintRunner lints = runLints,
+  IssueFinder finder = findIssues,
   DevApi api = httpDevApi,
 }) async {
   final output = out ?? stdout;
@@ -296,7 +301,16 @@ Future<int> runCli(
       json: options.contains('--json'),
       anonymous: options.contains('--anonymous'),
     ),
-    _ => check(config, directory: service, runner: runner, out: output, err: errors, lints: lints),
+    _ => check(
+      config,
+      directory: service,
+      runner: runner,
+      out: output,
+      err: errors,
+      lints: lints,
+      suggestIssues: options.contains('--suggest-issues'),
+      finder: finder,
+    ),
   };
 }
 

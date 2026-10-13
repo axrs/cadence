@@ -4,12 +4,14 @@ library;
 import 'dart:io';
 
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:path/path.dart' as p;
 
 import 'app_runner.dart';
 import 'cadence_config.dart';
 import 'exit_codes.dart';
 import 'lints.dart';
 import 'runner_result.dart';
+import 'suggest_issues.dart';
 
 /// Runs `cadence check` for the [config] of the service in [directory], and gives the exit code.
 ///
@@ -18,7 +20,11 @@ import 'runner_result.dart';
 /// 1. It builds the app with the tooling root.
 /// 2. It runs the rules of `cadence_lints` on the code of the app (see `lintFolders`) with [lints].
 /// 3. It compares the contract snapshots with their files.
+/// 4. If [suggestIssues] is `true`, it finds the issue kinds that the handler of each endpoint can give, with
+///    [finder]. Then it writes each kind that the endpoint does not document, and the line to add to `issues`.
 ///
+/// The suggestions of step 4 do not change the exit code, because the analysis can find a kind that the handler
+/// never gives. The developer decides each line.
 /// It writes every issue of the build, every finding of the rules and every changed snapshot to [out]. The check does
 /// not change a snapshot.
 ///
@@ -37,6 +43,8 @@ Future<int> check(
   required StringSink out,
   required StringSink err,
   LintRunner lints = runLints,
+  bool suggestIssues = false,
+  IssueFinder finder = findIssues,
 }) async {
   final (result, code) = await runRunner(
     'check',
@@ -106,6 +114,10 @@ Future<int> check(
     }
   }
 
+  if (suggestIssues && issues.isEmpty) {
+    await _suggest(directory, result['documented'], finder, out);
+  }
+
   if (issues.isEmpty && lintProblems == 0 && stale == 0) {
     out.writeln('cadence check: no issues.');
     return exitOk;
@@ -121,3 +133,33 @@ List<String> _texts(Object? value) => [
   if (value is List<Object?>)
     for (final item in value) '$item',
 ];
+
+/// Writes each kind that a handler can give and that its endpoint does not document, from the [documented] codes.
+Future<void> _suggest(Directory directory, Object? documented, IssueFinder finder, StringSink out) async {
+  final codes = <String, Set<String>>{
+    if (documented is Map<String, Object?>)
+      for (final MapEntry(:key, :value) in documented.entries)
+        key: {if (value is List<Object?>) ...value.whereType<String>()},
+  };
+  switch (await finder(lintFolders(directory))) {
+    case Fail(:final issues):
+      out.writeln('--suggest-issues could not run: ${issues.first.kind.code}.');
+    case Pass(value: final found):
+      final missing = <String, FoundIssue>{
+        for (final issue in found)
+          if (codes[issue.endpoint] case final known? when !known.contains(issue.code))
+            '${issue.endpoint} ${issue.code}': issue,
+      };
+      if (missing.isEmpty) {
+        out.writeln('--suggest-issues: each endpoint documents the kinds that its handler can give.');
+        return;
+      }
+      out.writeln('--suggest-issues found ${missing.length} kind(s) that an endpoint does not document:');
+      for (final issue in missing.values) {
+        final path = p.relative(issue.path, from: p.absolute(directory.path));
+        out.writeln(
+          '  - add ${issue.kind}.info to ${issue.endpoint}.issues (${issue.code}, made at $path:${issue.line})',
+        );
+      }
+  }
+}

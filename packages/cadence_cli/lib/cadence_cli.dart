@@ -22,6 +22,7 @@ export 'src/local_issuer_seed.dart';
 export 'src/openapi_command.dart';
 export 'src/routes_command.dart';
 export 'src/run_cli.dart';
+export 'src/suggest_issues.dart';
 export 'src/templates/project_template.dart';
 export 'src/templates/shelf_template.g.dart';
 export 'src/token_command.dart';

@@ -113,8 +113,9 @@ final class DartAppRunner implements AppRunner {
 /// file in `test/contracts`. The package of the service must have `cadence_test` as a dependency or as a dev
 /// dependency.
 ///
-/// The result has `issues`, `warnings` and `snapshots`. For each version, a snapshot has `version`, `file`, `state`
-/// (`current`, `missing` or `changed`), and the `breaking` and `nonBreaking` changes.
+/// The result has `issues`, `warnings`, `snapshots` and `documented`. For each version, a snapshot has `version`,
+/// `file`, `state` (`current`, `missing` or `changed`), and the `breaking` and `nonBreaking` changes. The
+/// `documented` map has the codes of the `documentedIssues` of each endpoint, by the name of the endpoint.
 String checkRunnerSource(CadenceConfig config) => runnerSource(
   config,
   imports: const ['package:cadence_test/cadence_test.dart'],
@@ -123,6 +124,13 @@ Map<String, Object?> _run(App<Object?, Object?> app) => {
   'issues': const <Object?>[],
   'warnings': _issues(app.warnings),
   'snapshots': [for (final version in app.versions.known) _snapshot(app, version)],
+  'documented': {
+    for (final route in app.routes)
+      route.endpoint.name: [
+        for (final infos in route.endpoint.documentedIssues.values)
+          for (final info in infos) info.code,
+      ],
+  },
 };
 
 Map<String, Object?> _snapshot(App<Object?, Object?> app, ApiVersion version) {
