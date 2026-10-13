@@ -28,26 +28,32 @@ Future<Checked<(int, String)>> dartStep(List<String> arguments, String directory
 /// The options of `cadence create`.
 final class CreateOptions {
   /// Makes the options.
-  const CreateOptions({required this.name, this.runtime = 'shelf'});
+  const CreateOptions({required this.name, this.runtime = 'shelf', this.db});
 
-  /// Reads the options from [arguments]: `<name> [--runtime shelf]`. Gives `null` if they are not correct.
+  /// Reads the options from [arguments]: `<name> [--runtime shelf] [--db postgres]`. Gives `null` if they are not
+  /// correct.
   static CreateOptions? parse(List<String> arguments) {
     String? name;
     String? runtime;
+    String? db;
     for (var i = 0; i < arguments.length; i++) {
       final argument = arguments[i];
       if (argument == '--runtime' && runtime == null && i + 1 < arguments.length) {
         runtime = arguments[++i];
       } else if (argument.startsWith('--runtime=') && runtime == null) {
         runtime = argument.substring('--runtime='.length);
+      } else if (argument == '--db' && db == null && i + 1 < arguments.length) {
+        db = arguments[++i];
+      } else if (argument.startsWith('--db=') && db == null) {
+        db = argument.substring('--db='.length);
       } else if (!argument.startsWith('-') && name == null) {
         name = argument;
       } else {
         return null;
       }
     }
-    if (name == null || runtime == '') return null;
-    return CreateOptions(name: name, runtime: runtime ?? 'shelf');
+    if (name == null || runtime == '' || db == '') return null;
+    return CreateOptions(name: name, runtime: runtime ?? 'shelf', db: db);
   }
 
   /// The name of the service in snake case, for example `my_notes`. It is also the name of the folder.
@@ -55,10 +61,16 @@ final class CreateOptions {
 
   /// The runtime of the template, for example `shelf`.
   final String runtime;
+
+  /// The database of the template, for example `postgres`, or `null` for stores in memory only.
+  final String? db;
 }
 
-/// The templates of `cadence create`, by their runtime.
-const _templates = {'shelf': shelfTemplate};
+/// The templates of `cadence create`, by their runtime and their database.
+const _templates = {
+  ('shelf', null): shelfTemplate,
+  ('shelf', 'postgres'): shelfPostgresTemplate,
+};
 
 /// Runs `cadence create`, and gives the exit code.
 ///
@@ -83,10 +95,12 @@ Future<int> create(
   Map<String, String> overrides = const {},
   bool offline = false,
 }) async {
-  final template = _templates[options.runtime];
+  final template = _templates[(options.runtime, options.db)];
   if (template == null) {
+    final known = [for (final (runtime, db) in _templates.keys) db == null ? runtime : '$runtime with --db $db'];
     err.writeln(
-      'cadence create: no template for the runtime ${options.runtime}. The runtimes are: ${_templates.keys.join(', ')}.',
+      'cadence create: no template for the runtime ${options.runtime}${options.db == null ? '' : ' with --db '
+                '${options.db}'}. The templates are: ${known.join(', ')}.',
     );
     return exitUsage;
   }

@@ -29,12 +29,17 @@ void main() {
     expect((options.name, options.runtime), ('my_notes', 'shelf'));
     expect(CreateOptions.parse(['my_notes'])!.runtime, 'shelf');
     expect(CreateOptions.parse(['--runtime=lambda', 'x'])!.runtime, 'lambda');
+    expect(CreateOptions.parse(['x', '--db', 'postgres'])!.db, 'postgres');
+    expect(CreateOptions.parse(['x', '--db=postgres'])!.db, 'postgres');
+    expect(CreateOptions.parse(['x'])!.db, isNull);
     for (final arguments in [
       <String>[],
       ['a', 'b'],
       ['a', '--db'],
       ['a', '--runtime'],
       ['a', '--runtime='],
+      ['a', '--db='],
+      ['a', '--db', 'postgres', '--db', 'postgres'],
     ]) {
       expect(CreateOptions.parse(arguments), isNull, reason: '$arguments');
     }
@@ -46,7 +51,9 @@ void main() {
     expect(await run(['MyNotes']), exitUsage);
     expect('$err', contains('the name MyNotes is not snake case'));
     expect(await run(['notes', '--runtime', 'lambda']), exitUsage);
-    expect('$err', contains('no template for the runtime lambda. The runtimes are: shelf.'));
+    expect('$err', contains('no template for the runtime lambda. The templates are: shelf, shelf with --db postgres.'));
+    expect(await run(['notes', '--db', 'mysql']), exitUsage);
+    expect('$err', contains('no template for the runtime shelf with --db mysql.'));
     expect(await run(['notes', '--color']), exitUsage);
     expect(directory.listSync(), isEmpty);
   });
@@ -84,34 +91,37 @@ void main() {
     expect('$err', contains('dart pub get gave 65.\nno network'));
   });
 
-  test(
-    'a new shelf project passes cadence check and dart test on the first run',
-    () async {
-      final code = await create(
-        const CreateOptions(name: 'my_notes'),
-        directory: directory,
-        out: out,
-        err: err,
-        overrides: _workspacePackages(),
-        offline: true,
-      );
-      expect(code, exitOk, reason: '$err');
-      expect('$out', allOf(contains('Ran dart pub get --offline.'), contains('cd my_notes/my_notes_service')));
-      final service = Directory('${directory.path}/my_notes/my_notes_service');
+  for (final db in [null, 'postgres']) {
+    test(
+      'a new shelf project${db == null ? '' : ' with --db $db'} passes cadence check and dart test on the first run',
+      () async {
+        final code = await create(
+          CreateOptions(name: 'my_notes', db: db),
+          directory: directory,
+          out: out,
+          err: err,
+          overrides: _workspacePackages(),
+          offline: true,
+        );
+        expect(code, exitOk, reason: '$err');
+        expect('$out', allOf(contains('Ran dart pub get --offline.'), contains('cd my_notes/my_notes_service')));
+        final service = Directory('${directory.path}/my_notes/my_notes_service');
 
-      final checkOut = StringBuffer();
-      final checkErr = StringBuffer();
-      expect(
-        await runCli(['check'], directory: service, out: checkOut, err: checkErr),
-        exitOk,
-        reason: '$checkOut$checkErr',
-      );
+        final checkOut = StringBuffer();
+        final checkErr = StringBuffer();
+        expect(
+          await runCli(['check'], directory: service, out: checkOut, err: checkErr),
+          exitOk,
+          reason: '$checkOut$checkErr',
+        );
 
-      final analyzed = await dartStep(['analyze', '--fatal-infos'], '${directory.path}/my_notes');
-      expect(analyzed.valueOrNull?.$1, 0, reason: '${analyzed.valueOrNull?.$2}');
-      final tested = await dartStep(['test'], service.path);
-      expect(tested.valueOrNull?.$1, 0, reason: '${tested.valueOrNull?.$2}');
-    },
-    timeout: const Timeout(Duration(minutes: 5)),
-  );
+        final analyzed = await dartStep(['analyze', '--fatal-infos'], '${directory.path}/my_notes');
+        expect(analyzed.valueOrNull?.$1, 0, reason: '${analyzed.valueOrNull?.$2}');
+        final tested = await dartStep(['test'], service.path);
+        expect(tested.valueOrNull?.$1, 0, reason: '${tested.valueOrNull?.$2}');
+        if (db != null) expect(File('${service.path}/lib/notes/pg_note_store.dart').existsSync(), isTrue);
+      },
+      timeout: const Timeout(Duration(minutes: 5)),
+    );
+  }
 }

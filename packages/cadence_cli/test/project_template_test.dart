@@ -10,7 +10,7 @@ void main() {
   test('the bundle of the shelf template is current. Run tool/bundle_templates.dart to write it again', () {
     expect(
       File(bundlePath).readAsStringSync().replaceAll('\r\n', '\n'),
-      bundleTemplate(Directory('template/shelf'), Directory('..')),
+      bundleTemplate(Directory('template'), Directory('..')),
     );
   });
 

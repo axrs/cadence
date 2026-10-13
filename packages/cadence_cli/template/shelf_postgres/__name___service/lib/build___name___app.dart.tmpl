@@ -1,0 +1,67 @@
+/// The app of the __name__ service.
+library;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_sql/cadence_sql.dart';
+
+import '__name___deps.dart';
+import 'routes.dart';
+
+/// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
+///
+/// The function does no I/O. If the configuration has an error, the result is a `Fail` with all issues.
+///
+/// - [auth]: the authenticator. The routes of the template need none.
+/// - [security]: the security policy. The default is strict.
+/// - [logs]: the log policy. `cadence dev` gives a text log.
+Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
+  __Name__Deps root, {
+  Authenticator<__Name__Deps>? auth,
+  SecurityPolicy security = const SecurityPolicy.strict(),
+  LogPolicy? logs,
+}) => App.build<__Name__Deps, __Name__Deps>(
+  routes: [...serviceRoutes, ...openApiRoutes(serviceRoutes, title: '__name___service')],
+  root: root,
+  work: const __Name__UnitOfWork(),
+  authenticator: auth,
+  security: security,
+  observability: logs == null ? const Observability.stdout() : Observability(logs: logs),
+);
+
+/// The unit of work of the service: one Postgres transaction for each request.
+///
+/// If the root has no pool, the stores are in memory, and the work of each request uses the root.
+final class __Name__UnitOfWork implements UnitOfWork<__Name__Deps, __Name__Deps> {
+  /// Makes the unit of work.
+  const __Name__UnitOfWork();
+
+  static final _memory = TransactionUnitOfWork<__Name__Deps, __Name__Deps, __Name__Deps>(
+    begin: (root, options) async => Pass(root),
+    bind: (root, transaction, work) => root,
+    commit: (transaction) async => const Pass(null),
+    rollback: (transaction) async => const Pass(null),
+    unbound: (root) => root,
+  );
+
+  static final _postgres = SqlUnitOfWork<__Name__Deps, __Name__Deps, PgTx>(
+    begin: (root, options) => root.pool!.begin(options),
+    bind: __Name__Deps.bound,
+    commit: (tx) => tx.commit(),
+    rollback: (tx) => tx.rollback(),
+    unbound: (root) => root,
+  );
+
+  @override
+  Future<Checked<Work<__Name__Deps>>> begin(
+    __Name__Deps root, {
+    required String requestId,
+    WorkOptions options = const WorkOptions(),
+  }) => (root.pool == null ? _memory : _postgres).begin(root, requestId: requestId, options: options);
+
+  @override
+  RetryPolicy get retry => const RetryPolicy();
+
+  @override
+  __Name__Deps Function(__Name__Deps root) get unbound => (root) => root;
+}

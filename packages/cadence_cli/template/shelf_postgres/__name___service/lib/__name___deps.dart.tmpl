@@ -1,0 +1,34 @@
+/// The dependencies of the handlers of the __name__ service.
+library;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_sql/cadence_sql.dart';
+
+import 'notes/note_store.dart';
+import 'notes/pg_note_store.dart';
+
+/// The dependencies that the route factories get. They are also the root of the app.
+///
+/// A root with a [pool] uses Postgres. The unit of work of the app begins a transaction for each request, and
+/// [__Name__Deps.bound] gives the stores of that transaction. A root with no [pool] has its stores in memory, and
+/// each request uses the root.
+final class __Name__Deps {
+  /// Makes the dependencies.
+  const __Name__Deps({required this.notes, this.pool});
+
+  /// Makes the dependencies of a test. Each store that you do not give is an empty store in memory.
+  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? MemoryNoteStore());
+
+  /// Makes the root on the Postgres [pool]. A request with no transaction uses its stores.
+  factory __Name__Deps.postgres(PgPool pool) => __Name__Deps(notes: PgNoteStore.unbound(pool), pool: pool);
+
+  /// Makes the dependencies of a request in the transaction [tx] of the [root].
+  factory __Name__Deps.bound(__Name__Deps root, PgTx tx, Work<__Name__Deps> work) =>
+      __Name__Deps(notes: PgNoteStore(tx, work: work), pool: root.pool);
+
+  /// The store of the notes.
+  final NoteStore notes;
+
+  /// The pool of Postgres connections, or `null` if the stores are in memory.
+  final PgPool? pool;
+}

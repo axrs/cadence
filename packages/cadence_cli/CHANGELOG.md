@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add --db postgres to the shelf template
 - feature: add cadence upgrade with a codemod runner
 - feature: add cadence check --suggest-issues
 - feature: add routes --uses and --indexes, and cadence jobs

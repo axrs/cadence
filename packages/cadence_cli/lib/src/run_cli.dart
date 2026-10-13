@@ -39,6 +39,7 @@ Commands:
   create <name>
            Write a new service from a template to the folder <name>, then run dart pub get and dart format.
            --runtime <name>    The runtime. The default and only runtime is shelf.
+           --db postgres       Keep the notes in Postgres, with DATABASE_URL. The tests use a store in memory.
   contracts [<name>]
            List the contracts and the endpoints that use them. With a name, write the full contract: its uses, its
            JSON Schema and its CDDL.

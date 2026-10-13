@@ -1,0 +1,82 @@
+/// The store of the notes on Postgres.
+library;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_sql/cadence_sql.dart';
+import 'package:postgres/postgres.dart' show ResultRow, Sql;
+
+import 'note.dart';
+import 'note_store.dart';
+
+/// A [NoteStore] in the table `notes` of a Postgres database.
+final class PgNoteStore implements NoteStore {
+  /// Makes a store in the transaction [tx] of a request.
+  ///
+  /// If you give [work], the store calls `work.check()` before each call.
+  PgNoteStore(PgTx this.tx, {Work<Object?>? work}) : _pool = null, _work = work;
+
+  /// Makes a store with no transaction. Each call runs in a short transaction of its own, from the [pool].
+  PgNoteStore.unbound(PgPool pool) : tx = null, _pool = pool, _work = null;
+
+  /// The transaction of the request, or `null` for a store with no transaction.
+  final PgTx? tx;
+
+  final PgPool? _pool;
+  final Work<Object?>? _work;
+
+  /// The statements that make the table `notes`, if it is not there.
+  static const schema = ['CREATE TABLE IF NOT EXISTS notes (note_id text PRIMARY KEY, title text NOT NULL, body text NOT NULL)'];
+
+  /// The statement that adds a note, if there is no note with its id.
+  static final insert = Sql.named(
+    'INSERT INTO notes (note_id, title, body) VALUES (@id, @title, @text) ON CONFLICT (note_id) DO NOTHING',
+  );
+
+  static final _findById = Sql.named('SELECT note_id, title, body FROM notes WHERE note_id = @id');
+
+  @override
+  Future<Checked<Note?>> findById(String id) => _run(
+    (tx) async => (await tx.execute(_findById, parameters: {'id': id})).map(
+      (rows) => rows.isEmpty ? null : _read(rows.single),
+    ),
+  );
+
+  Note _read(ResultRow row) => Note(id: row[0]! as String, title: row[1]! as String, text: row[2]! as String);
+
+  Future<Checked<T>> _run<T>(Future<Checked<T>> Function(PgTx tx) body) async {
+    if (_work?.check() case Fail(:final issues)) return Fail(issues);
+    if (tx case final tx?) return body(tx);
+    switch (await _pool!.begin(const WorkOptions(readOnly: true))) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(value: final own):
+        final result = await body(own);
+        await own.rollback();
+        return result;
+    }
+  }
+}
+
+/// Makes the table of the notes in one transaction, and adds each note of [seed] that is not there.
+///
+/// Each statement does nothing if its table or its note is there. Thus the function can run at each start. If the
+/// database is not available, the result is a `Fail`. This function does not throw.
+Future<Checked<void>> migrate__Name__(PgPool pool, {Iterable<Note> seed = const []}) async {
+  switch (await pool.begin(const WorkOptions(), lazy: false)) {
+    case Fail(:final issues):
+      return Fail(issues);
+    case Pass(value: final tx):
+      final statements = <(Object, Map<String, Object?>?)>[
+        for (final statement in PgNoteStore.schema) (statement, null),
+        for (final note in seed) (PgNoteStore.insert, {'id': note.id, 'title': note.title, 'text': note.text}),
+      ];
+      for (final (statement, parameters) in statements) {
+        if (await tx.execute(statement, parameters: parameters) case Fail(:final issues)) {
+          await tx.rollback();
+          return Fail(issues);
+        }
+      }
+      return tx.commit();
+  }
+}
