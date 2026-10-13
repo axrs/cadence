@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add cadence add job and add webhook
 - feature: add cadence create
 - feature: add the shelf project template
 - feature: pass a text log policy from cadence dev to the app

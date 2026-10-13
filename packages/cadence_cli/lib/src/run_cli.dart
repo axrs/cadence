@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'add_command.dart';
 import 'app_runner.dart';
 import 'cadence_config.dart';
 import 'check_command.dart';
@@ -25,6 +26,10 @@ const usage = '''
 Usage: cadence <command> [options]
 
 Commands:
+  add job <Name>
+           Write a job and its test to lib/jobs and test/jobs, and write the lines to add to the app.
+  add webhook <provider>
+           Write a webhook endpoint and its test to lib/webhooks and test/webhooks. The providers are: stripe.
   check    Build the app with the tooling root, and compare the contract snapshots with their files.
   create <name>
            Write a new service from a template to the folder <name>, then run dart pub get and dart format.
@@ -99,7 +104,8 @@ const _services = {'postgres'};
 /// The [read] function reads the contract snapshots at a git reference for `cadence diff`. The [post] function
 /// sends the request of `cadence webhook send`. The [lints] function runs the rules of `cadence_lints` for
 /// `cadence check`. The [api] function calls the explorer of `cadence dev` for `cadence explain` and `cadence trace`.
-/// These two commands and `cadence create` do not read `cadence.yaml`.
+/// These two commands, `cadence create` and `cadence add` do not read `cadence.yaml`. `cadence add` reads the name
+/// of the package from `pubspec.yaml`.
 /// This method does not throw.
 Future<int> runCli(
   List<String> arguments, {
@@ -120,6 +126,22 @@ Future<int> runCli(
     return exitOk;
   }
   var rest = arguments.skip(1).toList();
+  if (command == 'add') {
+    final options = AddOptions.parse(rest);
+    if (options == null) {
+      errors
+        ..writeln('cadence: unknown command or option: ${arguments.join(' ')}')
+        ..writeln(usage);
+      return exitUsage;
+    }
+    final service = directory ?? Directory.current;
+    final package = _packageName(service);
+    if (package == null) {
+      errors.writeln('cadence add: there is no pubspec.yaml with a name in ${service.path}.');
+      return exitConfig;
+    }
+    return add(options, directory: service, package: package, out: output, err: errors);
+  }
   if (command == 'create') {
     final options = CreateOptions.parse(rest);
     if (options == null) {
@@ -248,6 +270,18 @@ Future<int> runCli(
     ),
     _ => check(config, directory: service, runner: runner, out: output, err: errors, lints: lints),
   };
+}
+
+/// Gives the name of the package in the `pubspec.yaml` of [directory], or `null`.
+String? _packageName(Directory directory) {
+  try {
+    for (final line in File('${directory.path}/pubspec.yaml').readAsLinesSync()) {
+      if (line.startsWith('name:')) return line.substring('name:'.length).trim();
+    }
+  } on Object {
+    return null;
+  }
+  return null;
 }
 
 /// Gives one line for the [issue]: the code, the path, and the reason, if there is one.
