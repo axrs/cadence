@@ -1,0 +1,31 @@
+# __name__
+
+A cadence service on dart_frog, made with `cadence create --runtime dart_frog`.
+
+- `__name___contracts`: the public contracts. A client can use this package.
+- `__name___service`: the handlers, the stores and the app, with the routes of dart_frog in `routes/`.
+
+dart_frog finds the route files. `routes/notes/[noteId].dart` gives each method to its cadence route with
+`cadenceFrog`, and `routes/[...path].dart` gives each other request to the app with `cadenceApp`.
+`routes/_middleware.dart` and `main.dart` use the `host` of `lib/host.dart`, so the app builds before the server
+opens.
+
+## Run it
+
+```sh
+dart pub get
+dart pub global activate dart_frog_cli
+cd __name___service
+dart_frog dev                  # serves on http://localhost:8080
+curl http://localhost:8080/notes/nte_1
+```
+
+## Check it
+
+```sh
+cadence check                  # in __name___service: all startup issues, the lints and the snapshots
+dart test                      # in __name___service
+cadence dev                    # in __name___service: the app on shelf, with the trace explorer at /_cadence
+```
+
+The files are yours. `cadence create` wrote them one time, and no command writes them again.

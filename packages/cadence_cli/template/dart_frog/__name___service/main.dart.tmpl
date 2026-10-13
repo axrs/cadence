@@ -1,0 +1,8 @@
+// The entry point of dart_frog. It builds the app, and starts the workers, before the server opens.
+
+import 'dart:io';
+
+import 'package:__name___service/__name___service.dart';
+import 'package:dart_frog/dart_frog.dart';
+
+Future<HttpServer> run(Handler handler, InternetAddress ip, int port) => host.run(handler, ip, port);

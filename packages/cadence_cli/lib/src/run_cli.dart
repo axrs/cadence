@@ -38,7 +38,7 @@ Commands:
                              endpoint does not document, with the line to add.
   create <name>
            Write a new service from a template to the folder <name>, then run dart pub get and dart format.
-           --runtime <name>    The runtime. The default and only runtime is shelf.
+           --runtime <name>    The runtime: shelf (the default) or dart_frog.
            --db postgres       Keep the notes in Postgres, with DATABASE_URL. The tests use a store in memory.
   contracts [<name>]
            List the contracts and the endpoints that use them. With a name, write the full contract: its uses, its

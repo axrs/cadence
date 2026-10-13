@@ -1,0 +1,21 @@
+name: __name___service
+description: The handlers, the stores and the app of the __name__ service.
+publish_to: none
+
+environment:
+  sdk: ^3.10.7
+
+resolution: workspace
+
+dependencies:
+  cadence: ^{{cadence}}
+  cadence_contract: ^{{cadence_contract}}
+  cadence_dart_frog: ^{{cadence_dart_frog}}
+  __name___contracts: any
+  dart_frog: ^1.2.8
+
+dev_dependencies:
+  # cadence dev serves the app on shelf, with the trace explorer.
+  cadence_shelf: ^{{cadence_shelf}}
+  cadence_test: ^{{cadence_test}}
+  test: ^1.31.1

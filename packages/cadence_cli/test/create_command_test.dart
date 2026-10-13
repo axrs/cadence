@@ -51,7 +51,10 @@ void main() {
     expect(await run(['MyNotes']), exitUsage);
     expect('$err', contains('the name MyNotes is not snake case'));
     expect(await run(['notes', '--runtime', 'lambda']), exitUsage);
-    expect('$err', contains('no template for the runtime lambda. The templates are: shelf, shelf with --db postgres.'));
+    expect(
+      '$err',
+      contains('no template for the runtime lambda. The templates are: shelf, shelf with --db postgres, dart_frog.'),
+    );
     expect(await run(['notes', '--db', 'mysql']), exitUsage);
     expect('$err', contains('no template for the runtime shelf with --db mysql.'));
     expect(await run(['notes', '--color']), exitUsage);
@@ -91,12 +94,12 @@ void main() {
     expect('$err', contains('dart pub get gave 65.\nno network'));
   });
 
-  for (final db in [null, 'postgres']) {
+  for (final (runtime, db) in [('shelf', null), ('shelf', 'postgres'), ('dart_frog', null)]) {
     test(
-      'a new shelf project${db == null ? '' : ' with --db $db'} passes cadence check and dart test on the first run',
+      'a new $runtime project${db == null ? '' : ' with --db $db'} passes cadence check and dart test on the first run',
       () async {
         final code = await create(
-          CreateOptions(name: 'my_notes', db: db),
+          CreateOptions(name: 'my_notes', runtime: runtime, db: db),
           directory: directory,
           out: out,
           err: err,
@@ -120,6 +123,10 @@ void main() {
         final tested = await dartStep(['test'], service.path);
         expect(tested.valueOrNull?.$1, 0, reason: '${tested.valueOrNull?.$2}');
         if (db != null) expect(File('${service.path}/lib/notes/pg_note_store.dart').existsSync(), isTrue);
+        if (runtime == 'dart_frog') {
+          expect(File('${service.path}/routes/notes/[noteId].dart').existsSync(), isTrue);
+          expect(File('${service.path}/bin/server.dart').existsSync(), isFalse);
+        }
       },
       timeout: const Timeout(Duration(minutes: 5)),
     );

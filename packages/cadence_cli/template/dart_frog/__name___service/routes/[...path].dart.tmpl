@@ -1,0 +1,7 @@
+// Gives each other request to the cadence app, for example /openapi.json. A path with no route gets the 404 of
+// cadence.
+
+import 'package:cadence_dart_frog/cadence_dart_frog.dart';
+import 'package:dart_frog/dart_frog.dart';
+
+Future<Response> onRequest(RequestContext context) => cadenceApp(context);

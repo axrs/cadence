@@ -1,0 +1,6 @@
+// Gives the cadence app to each request. If the app does not build, each request gets 503.
+
+import 'package:__name___service/__name___service.dart';
+import 'package:dart_frog/dart_frog.dart';
+
+Handler middleware(Handler handler) => handler.use(host.provider);

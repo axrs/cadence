@@ -1,0 +1,56 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dart_frog/dart_frog.dart';
+import 'package:test/test.dart';
+
+import '../routes/[...path].dart' as other_route;
+import '../routes/_middleware.dart';
+import '../routes/notes/[noteId].dart' as note_route;
+
+/// Serves the routes of the service on dart_frog, as `dart_frog dev` routes them: `/notes/<id>` goes to the file
+/// of the note, and each other path goes to the catch-all file.
+void main() {
+  late HttpServer server;
+  late HttpClient client;
+
+  setUp(() async {
+    Future<Response> route(RequestContext context) {
+      final segments = context.request.uri.pathSegments;
+      return segments.length == 2 && segments.first == 'notes'
+          ? note_route.onRequest(context, segments.last)
+          : other_route.onRequest(context);
+    }
+
+    server = await serve(middleware(route), InternetAddress.loopbackIPv4, 0);
+    client = HttpClient();
+  });
+
+  tearDown(() async {
+    client.close(force: true);
+    await server.close(force: true);
+  });
+
+  Future<(int, Object?)> send(String method, String path) async {
+    final response = await (await client.open(method, '127.0.0.1', server.port, path)).close();
+    final text = await utf8.decodeStream(response);
+    return (response.statusCode, text.isEmpty ? null : jsonDecode(text));
+  }
+
+  test('GET /notes/nte_1 gives the note of devRoot', () async {
+    final (status, body) = await send('GET', '/notes/nte_1');
+    expect(status, 200);
+    expect(body, containsPair('title', 'Welcome'));
+  });
+
+  test('a method that the file does not serve gives 405', () async {
+    expect((await send('DELETE', '/notes/nte_1')).$1, 405);
+  });
+
+  test('the catch-all route serves the OpenAPI document and the 404 of cadence', () async {
+    final (status, document) = await send('GET', '/openapi.json');
+    expect(status, 200);
+    expect((document! as Map<String, Object?>)['paths'], contains('/notes/{noteId}'));
+    expect((await send('GET', '/nothing')).$1, 404);
+  });
+}

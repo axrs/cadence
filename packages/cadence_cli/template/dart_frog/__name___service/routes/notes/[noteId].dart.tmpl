@@ -1,0 +1,14 @@
+// The route of /notes/:noteId. dart_frog finds the file, and cadence serves the routes of each method. A method
+// that is not in the map gets 405 with Allow.
+
+import 'package:__name___service/__name___service.dart';
+import 'package:cadence_dart_frog/cadence_dart_frog.dart';
+import 'package:dart_frog/dart_frog.dart';
+
+Future<Response> onRequest(RequestContext context, String noteId) => cadenceFrog(
+  context,
+  routes: {
+    HttpMethod.get: [GetNoteHandler.route],
+  },
+  pathParameters: {'noteId': noteId},
+);

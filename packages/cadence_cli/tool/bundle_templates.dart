@@ -1,4 +1,4 @@
-/// Writes `lib/src/templates/shelf_template.g.dart` from the files in `template/shelf` and `template/shelf_postgres`.
+/// Writes `lib/src/templates/shelf_template.g.dart` from the files in the folder `template`.
 ///
 /// The name of each file of the template ends with `.tmpl`, so that the tools of this workspace do not read the
 /// files as code or as packages. The script removes the `.tmpl`.
@@ -7,8 +7,9 @@
 /// CLI cannot read the folder `template` after `dart pub global activate`, so it keeps the texts in code. The
 /// script also puts the current version of each cadence package in place of `{{package}}`.
 ///
-/// The folder `template/shelf_postgres` has only the files that `cadence create --db postgres` adds or changes. The
-/// Postgres template is the shelf template with these files.
+/// The folders `template/shelf_postgres` and `template/dart_frog` have only the files that their template adds or
+/// changes. Each one is the shelf template with these files. The file `remove.txt` of a folder lists the files of
+/// the shelf template that the template does not have, one path on each line.
 library;
 
 import 'dart:io';
@@ -26,7 +27,8 @@ void main() {
 /// The version of a package `{{name}}` comes from `name/pubspec.yaml` in [packages].
 String bundleTemplate(Directory templates, Directory packages) {
   final shelf = _filesOf(Directory('${templates.path}/shelf'), packages);
-  final postgres = {...shelf, ..._filesOf(Directory('${templates.path}/shelf_postgres'), packages)};
+  final postgres = _overlay(shelf, Directory('${templates.path}/shelf_postgres'), packages);
+  final dartFrog = _overlay(shelf, Directory('${templates.path}/dart_frog'), packages);
   final out = StringBuffer()
     ..writeln('// GENERATED CODE. Do not change this file. Run tool/bundle_templates.dart to write it again.')
     ..writeln()
@@ -41,8 +43,28 @@ String bundleTemplate(Directory templates, Directory packages) {
     ..writeln('/// The template of a service on shelf with Postgres, for `cadence create --db postgres`.')
     ..writeln("const shelfPostgresTemplate = ProjectTemplate('shelf', {");
   _writeFiles(out, postgres);
+  out
+    ..writeln('});')
+    ..writeln()
+    ..writeln('/// The template of a service on dart_frog, for `cadence create --runtime dart_frog`.')
+    ..writeln("const dartFrogTemplate = ProjectTemplate('dart_frog', {");
+  _writeFiles(out, dartFrog);
   out.writeln('});');
   return out.toString();
+}
+
+/// Gives the [base] files without the files of `remove.txt` in [folder], and with the files of [folder].
+Map<String, String> _overlay(Map<String, String> base, Directory folder, Directory packages) {
+  final remove = File('${folder.path}/remove.txt');
+  final removed = remove.existsSync()
+      ? remove.readAsLinesSync().where((line) => line.trim().isNotEmpty).toSet()
+      : <String>{};
+  final files = _filesOf(folder, packages)..remove('remove.txt');
+  return {
+    for (final MapEntry(:key, :value) in base.entries)
+      if (!removed.contains(key)) key: value,
+    ...files,
+  };
 }
 
 /// Gives the text of each file of the [template], by its path, with the versions of the [packages].

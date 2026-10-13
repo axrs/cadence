@@ -1,0 +1,14 @@
+/// The host of the __name__ app on dart_frog.
+library;
+
+import 'package:cadence_dart_frog/cadence_dart_frog.dart';
+
+import '__name___deps.dart';
+import 'build___name___app.dart';
+import 'roots.dart';
+
+/// The app of the service on dart_frog, with the root of `devRoot`.
+///
+/// `routes/_middleware.dart` gives the app to each request with `host.provider`. `main.dart` builds the app before
+/// the server opens with `host.run`. Give `jobs: true` when the app has jobs.
+final host = CadenceHost<__Name__Deps, __Name__Deps>(() => build__Name__App(devRoot()));
