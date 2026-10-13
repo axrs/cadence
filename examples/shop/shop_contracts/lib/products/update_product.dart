@@ -100,5 +100,6 @@ const updateProduct = Endpoint<IncomingUpdateProduct>.put(
   responses: {
     200: ResponseSpec.of(OutgoingProduct.contract, headers: {'etag', 'last-modified'}),
   },
-  issues: {NotFound.info, Gone.info, PreconditionFailed.info},
+  // The SKU of the change can belong to an other product: the store gives SkuTaken.
+  issues: {NotFound.info, Gone.info, PreconditionFailed.info, SkuTaken.info},
 );

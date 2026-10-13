@@ -123,15 +123,17 @@ void main() {
     );
 
     test(
-      'cadence check --suggest-issues on the example shop names the kinds that the shop does not document',
+      'cadence check --suggest-issues finds no kind that the example shop does not document',
       () async {
         final out = StringBuffer();
         final err = StringBuffer();
         final code = await runCli(const ['check', '--suggest-issues'], directory: shopDirectory, out: out, err: err);
         expect(err.toString(), isEmpty);
         expect(code, exitOk);
-        expect(out.toString(), contains('  - add SkuTaken.info to UpdateProduct.issues (shop.sku_taken, made at '));
-        expect(out.toString(), isNot(contains('to CreateProduct.issues')));
+        expect(
+          out.toString(),
+          contains('--suggest-issues: each endpoint documents the kinds that its handler can give.'),
+        );
       },
       timeout: const Timeout(Duration(minutes: 3)),
     );

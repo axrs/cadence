@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: declare the issues that --suggest-issues finds in the shop
 - feature: add --db postgres to the shelf template
 - feature: add cadence upgrade with a codemod runner
 - feature: add cadence check --suggest-issues

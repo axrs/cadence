@@ -363,6 +363,8 @@ const createRefund = Endpoint<IncomingCreateRefund>.post(
     400: ResponseSpec.problem(issues: {RefundQuantityExceeded.info}),
   },
   issues: {
+    // A staff user who is not a member of the shop gets 404, so that the user does not learn that the shop exists.
+    NotFound.info,
     UnknownOrderLine.info,
     CurrencyMismatch.info,
     Forbidden.info,

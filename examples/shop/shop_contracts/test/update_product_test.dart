@@ -37,6 +37,6 @@ void main() {
   test('updateProduct is PUT /products/:productId, and it requires If-Match', () {
     expect((updateProduct.method, updateProduct.path), (HttpMethod.put, '/products/:productId'));
     expect(updateProduct.preconditions, Preconditions.ifMatchRequired);
-    expect(updateProduct.issues, {NotFound.info, Gone.info, PreconditionFailed.info});
+    expect(updateProduct.issues, {NotFound.info, Gone.info, PreconditionFailed.info, SkuTaken.info});
   });
 }
