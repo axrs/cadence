@@ -1,0 +1,139 @@
+/// The formats of the Lambda events that carry an HTTP request.
+library;
+
+import 'dart:convert';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+
+import 'api_gateway_v2_format.dart';
+import 'invocation.dart';
+
+/// Changes a Lambda event into a `RawRequest`, and a `RawResponse` into the response of the event.
+///
+/// This is not a content codec. Each format knows the JSON of one integration, for example API Gateway v2.
+abstract interface class EventFormat {
+  /// The name of the format. The request gives it as its source, for example `lambda:apigw-v2`.
+  String get name;
+
+  /// Whether the [event] has the shape of this format.
+  bool recognises(Map<String, Object?> event);
+
+  /// Changes the [event] of the [invocation] into a request of the core.
+  ///
+  /// If the event is not correct, gives a `Fail`. The runtime then sends the issues to `/invocation/{id}/error`.
+  Checked<RawRequest> decode(Map<String, Object?> event, Invocation invocation);
+
+  /// Changes the [response] into the response of the event.
+  ///
+  /// A response with a stream body is read into memory. If the stream fails, gives a `Fail`.
+  Future<Checked<Map<String, Object?>>> encode(RawResponse response);
+}
+
+/// The event formats that a function accepts, in the sequence that the runtime tries them.
+final class EventFormats {
+  /// Makes the list of [formats].
+  const EventFormats(this.formats);
+
+  /// The formats that cadence knows: API Gateway v2, which also covers Function URLs.
+  factory EventFormats.auto() => const EventFormats([ApiGatewayV2Format()]);
+
+  /// The formats, in the sequence that the runtime tries them.
+  final List<EventFormat> formats;
+
+  /// The first format that recognises the [event], or `null` if no format recognises it.
+  EventFormat? of(Map<String, Object?> event) {
+    for (final format in formats) {
+      if (format.recognises(event)) return format;
+    }
+    return null;
+  }
+}
+
+/// Gives the bytes of the body of an event.
+///
+/// If [base64] is `true`, the [body] is base64. Otherwise the body is UTF-8 text. If the body is not a text, or if
+/// the base64 is not correct, gives a `Fail`.
+Checked<RequestBody> eventBody(Object? body, {required bool base64}) {
+  if (body == null) return Pass(RequestBody.empty());
+  if (body is! String) {
+    return Fail(Issues.single(const Malformed('event'), hint: const Because('The body is not a text.')));
+  }
+  if (!base64) return Pass(RequestBody.bytes(utf8.encode(body)));
+  try {
+    return Pass(RequestBody.bytes(base64Decode(body)));
+  } on FormatException catch (error) {
+    return Fail(
+      Issues.single(const Malformed('base64'), hint: Because('The body is not correct base64: ${error.message}')),
+    );
+  }
+}
+
+/// The body of a response of an event: the text, and whether the text is base64.
+typedef EncodedEventBody = ({String body, bool isBase64Encoded});
+
+/// Reads the body of the [response], and gives it as text or as base64.
+///
+/// A body that is text, with no content encoding, stays text. Each other body becomes base64, for example CBOR,
+/// an image or a gzip body. If the stream of the body fails, gives a `Fail`.
+Future<Checked<EncodedEventBody>> encodeEventBody(RawResponse response, String? contentType) async {
+  final body = response.body;
+  final List<int> bytes;
+  if (body.stream case final stream?) {
+    try {
+      bytes = await stream.fold<List<int>>([], (all, chunk) => all..addAll(chunk));
+    } on Object catch (error) {
+      return Fail(Issues.single(const Unavailable(), hint: Because('The body of the response failed: $error')));
+    }
+  } else {
+    bytes = body.bytes ?? const [];
+  }
+  if (bytes.isEmpty) return const Pass((body: '', isBase64Encoded: false));
+  if (body.contentEncoding == null && isTextType(contentType)) {
+    try {
+      return Pass((body: utf8.decode(bytes), isBase64Encoded: false));
+    } on FormatException {
+      // The bytes are not UTF-8. Send them as base64.
+    }
+  }
+  return Pass((body: base64Encode(bytes), isBase64Encoded: true));
+}
+
+/// Whether the media type of [contentType] is text, for example `text/plain`, `application/json` or
+/// `application/problem+xml`. If [contentType] is `null`, gives `false`.
+bool isTextType(String? contentType) {
+  if (contentType == null) return false;
+  final type = contentType.split(';').first.trim().toLowerCase();
+  return type.startsWith('text/') ||
+      type.endsWith('+json') ||
+      type.endsWith('+xml') ||
+      const {
+        'application/json',
+        'application/xml',
+        'application/javascript',
+        'application/x-www-form-urlencoded',
+        'application/graphql',
+      }.contains(type);
+}
+
+/// Gives the headers of the [response] by lower-case name, with the content type and the content encoding of the
+/// body.
+Map<String, List<String>> responseHeaders(RawResponse response) {
+  final headers = response.headers.toMap();
+  final type = response.body.contentTypeFor(headers.remove('content-type')?.join(', '));
+  if (type != null) headers['content-type'] = [type];
+  if (response.body.contentEncoding case final encoding?) headers['content-encoding'] = [encoding];
+  return headers;
+}
+
+/// Gives the text at [key] in [map], or `null` if the value is not a text.
+String? textAt(Map<String, Object?>? map, String key) => switch (map?[key]) {
+  final String text => text,
+  _ => null,
+};
+
+/// Gives the object at [key] in [map], or `null` if the value is not an object.
+Map<String, Object?>? objectAt(Map<String, Object?>? map, String key) => switch (map?[key]) {
+  final Map<String, Object?> object => object,
+  _ => null,
+};

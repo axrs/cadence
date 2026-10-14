@@ -1,6 +1,8 @@
 /// The AWS Lambda runtime of cadence.
 library;
 
+export 'src/api_gateway_v2_format.dart';
+export 'src/event_format.dart';
 export 'src/invocation.dart';
 export 'src/lambda_error.dart';
 export 'src/lambda_runtime.dart';

@@ -4,7 +4,10 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+
+import 'event_format.dart';
 
 import 'invocation.dart';
 import 'lambda_error.dart';
@@ -75,6 +78,53 @@ final class LambdaRuntime {
   /// the process.
   static String? traceId([Map<String, String>? environment]) =>
       current?.traceId ?? (environment ?? Platform.environment)['_X_AMZN_TRACE_ID'];
+
+  /// Serves the HTTP events of Lambda with the `App` that [init] makes.
+  ///
+  /// The runtime calls [init] one time. For each invocation, the first format of [formats] that recognises the
+  /// event changes it into a request. The app handles the request, and the format changes the response into the
+  /// response of the event. The default [formats] is `EventFormats.auto()`.
+  ///
+  /// An HTTP failure is a response, for example `404` or `500`. Only an event that the runtime cannot decode goes to
+  /// `/invocation/{id}/error`: an event that is not an object, that no format recognises, or that is not correct.
+  /// See [serveInvocations] for the loop. This method does not throw.
+  Future<Checked<void>> serve<R, D>({required LambdaInit<App<R, D>> init, EventFormats? formats}) {
+    final known = formats ?? EventFormats.auto();
+    return serveInvocations<App<R, D>>(init: init, handle: (app, invocation) => answer(app, known, invocation));
+  }
+
+  /// Answers one [invocation] with the [app]: decodes the event with [formats], handles the request and encodes
+  /// the response.
+  ///
+  /// If the event is not an object, if no format recognises it, or if the format cannot decode it, gives a `Fail`.
+  static Future<Checked<LambdaReply>> answer(
+    App<Object?, Object?> app,
+    EventFormats formats,
+    Invocation invocation,
+  ) async {
+    final event = invocation.event;
+    if (event == null) {
+      return Fail(Issues.single(const Malformed('event'), hint: const Because('The event is not a JSON object.')));
+    }
+    final format = formats.of(event);
+    if (format == null) {
+      return Fail(
+        Issues.single(const Malformed('event'), hint: const Because('No event format recognises the event.')),
+      );
+    }
+    final RawRequest request;
+    switch (format.decode(event, invocation)) {
+      case Pass(:final value):
+        request = value;
+      case Fail(:final issues):
+        return Fail(issues);
+    }
+    final handled = await app.handle(request);
+    return switch (await format.encode(handled.response)) {
+      Pass(:final value) => Pass(LambdaReply(value, afterResponse: handled.afterResponse)),
+      Fail(:final issues) => Fail(issues),
+    };
+  }
 
   /// Runs the loop. It does these steps:
   ///
