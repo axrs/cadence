@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: generate call types from an interface
 - feature: record issue coverage in strict MkApp, with untested
 
 ## 0.5.0

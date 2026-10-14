@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: generate call types from an interface
 - feature: warn on undeclared issues at runtime
 - feature: add cadence check --issues
 - feature: add the dart_frog project template

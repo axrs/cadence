@@ -28,6 +28,7 @@ export 'src/issue_coverage.dart';
 export 'src/issue_matchers.dart';
 export 'src/job_matchers.dart';
 export 'src/job_store_conformance.dart';
+export 'src/mk_annotation.dart';
 export 'src/mk_app.dart';
 export 'src/mk_authenticator.dart';
 export 'src/mk_clock.dart';

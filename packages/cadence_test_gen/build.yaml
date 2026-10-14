@@ -1,0 +1,15 @@
+# The builder of the test classes, and the files of this package that it writes.
+builders:
+  mk:
+    import: package:cadence_test_gen/builder.dart
+    builder_factories: [mkBuilder]
+    build_extensions: {.dart: [.mk.g.dart]}
+    auto_apply: dependents
+    build_to: source
+
+targets:
+  $default:
+    builders:
+      cadence_test_gen:mk:
+        generate_for:
+          - test/fixtures/**
