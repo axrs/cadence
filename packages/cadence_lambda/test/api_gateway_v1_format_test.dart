@@ -175,7 +175,7 @@ void main() {
         }),
         body: EncodedBody.bytes(utf8.encode('{"a":1}'), contentType: 'application/json'),
       );
-      final encoded = (await format.encode(response) as Pass<Map<String, Object?>>).value;
+      final encoded = (await format.encode(response, const {}) as Pass<Map<String, Object?>>).value;
       expect(encoded, {
         'statusCode': 201,
         'multiValueHeaders': {
@@ -192,7 +192,7 @@ void main() {
         status: 200,
         body: EncodedBody.bytes([0xa1, 0x01], contentType: 'application/cbor'),
       );
-      final encoded = (await format.encode(response) as Pass<Map<String, Object?>>).value;
+      final encoded = (await format.encode(response, const {}) as Pass<Map<String, Object?>>).value;
       expect(encoded['isBase64Encoded'], isTrue);
       expect(base64Decode(encoded['body']! as String), [0xa1, 0x01]);
     });

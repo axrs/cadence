@@ -82,7 +82,7 @@ final class ApiGatewayV2Format implements EventFormat {
   }
 
   @override
-  Future<Checked<Map<String, Object?>>> encode(RawResponse response) async {
+  Future<Checked<Map<String, Object?>>> encode(RawResponse response, Map<String, Object?> event) async {
     final headers = responseHeaders(response);
     final cookies = headers.remove('set-cookie') ?? const [];
     final body = await encodeEventBody(response, headers['content-type']?.first);

@@ -120,7 +120,7 @@ final class LambdaRuntime {
         return Fail(issues);
     }
     final handled = await app.handle(request);
-    return switch (await format.encode(handled.response)) {
+    return switch (await format.encode(handled.response, event)) {
       Pass(:final value) => Pass(LambdaReply(value, afterResponse: handled.afterResponse)),
       Fail(:final issues) => Fail(issues),
     };

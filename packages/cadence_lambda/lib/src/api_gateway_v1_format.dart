@@ -69,7 +69,7 @@ final class ApiGatewayV1Format implements EventFormat {
       RawRequest(
         method: HttpMethod(method.toUpperCase()),
         uri: uri,
-        headers: _headers(event),
+        headers: multiValueHeadersOf(event),
         body: bytes,
         pathParameters: textsOf(objectAt(event, 'pathParameters')),
         principal: _principal(context),
@@ -79,7 +79,7 @@ final class ApiGatewayV1Format implements EventFormat {
   }
 
   @override
-  Future<Checked<Map<String, Object?>>> encode(RawResponse response) async {
+  Future<Checked<Map<String, Object?>>> encode(RawResponse response, Map<String, Object?> event) async {
     final headers = responseHeaders(response);
     final body = await encodeEventBody(response, headers['content-type']?.first);
     return switch (body) {
@@ -104,18 +104,6 @@ final class ApiGatewayV1Format implements EventFormat {
     return {
       for (final MapEntry(:key, :value) in textsOf(objectAt(event, 'queryStringParameters')).entries) key: [value],
     };
-  }
-
-  static Headers _headers(Map<String, Object?> event) {
-    final values = <String, Object>{
-      for (final MapEntry(:key, :value) in textsOf(objectAt(event, 'headers')).entries) key.toLowerCase(): value,
-    };
-    if (objectAt(event, 'multiValueHeaders') case final many?) {
-      for (final MapEntry(:key, :value) in many.entries) {
-        if (value is List<Object?>) values[key.toLowerCase()] = [for (final item in value) '$item'];
-      }
-    }
-    return Headers.of(values);
   }
 
   static Principal? _principal(Map<String, Object?>? context) {

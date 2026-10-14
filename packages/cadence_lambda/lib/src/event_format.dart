@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'alb_format.dart';
 import 'api_gateway_v1_format.dart';
 import 'api_gateway_v2_format.dart';
 import 'invocation.dart';
@@ -25,10 +26,12 @@ abstract interface class EventFormat {
   /// If the event is not correct, gives a `Fail`. The runtime then sends the issues to `/invocation/{id}/error`.
   Checked<RawRequest> decode(Map<String, Object?> event, Invocation invocation);
 
-  /// Changes the [response] into the response of the event.
+  /// Changes the [response] into the response of the [event].
   ///
-  /// A response with a stream body is read into memory. If the stream fails, gives a `Fail`.
-  Future<Checked<Map<String, Object?>>> encode(RawResponse response);
+  /// Some formats need the [event] to choose the shape of the response. For example, a load balancer with
+  /// multi-value headers needs `multiValueHeaders` in the response. A response with a stream body is read into
+  /// memory. If the stream fails, gives a `Fail`.
+  Future<Checked<Map<String, Object?>>> encode(RawResponse response, Map<String, Object?> event);
 }
 
 /// The event formats that a function accepts, in the sequence that the runtime tries them.
@@ -40,7 +43,8 @@ final class EventFormats {
   ///
   /// - API Gateway v2, which also covers Function URLs.
   /// - API Gateway v1.
-  factory EventFormats.auto() => const EventFormats([ApiGatewayV2Format(), ApiGatewayV1Format()]);
+  /// - Application Load Balancer.
+  factory EventFormats.auto() => const EventFormats([ApiGatewayV2Format(), ApiGatewayV1Format(), AlbFormat()]);
 
   /// The formats, in the sequence that the runtime tries them.
   final List<EventFormat> formats;
@@ -141,6 +145,22 @@ Map<String, Object?>? objectAt(Map<String, Object?>? map, String key) => switch 
   final Map<String, Object?> object => object,
   _ => null,
 };
+
+/// Gives the headers of an event of payload 1.0, for example of API Gateway v1 or of a load balancer.
+///
+/// The `multiValueHeaders` of the [event] replace the `headers` with the same name. Thus a repeated header keeps
+/// each value.
+Headers multiValueHeadersOf(Map<String, Object?> event) {
+  final values = <String, Object>{
+    for (final MapEntry(:key, :value) in textsOf(objectAt(event, 'headers')).entries) key.toLowerCase(): value,
+  };
+  if (objectAt(event, 'multiValueHeaders') case final many?) {
+    for (final MapEntry(:key, :value) in many.entries) {
+      if (value is List<Object?>) values[key.toLowerCase()] = [for (final item in value) '$item'];
+    }
+  }
+  return Headers.of(values);
+}
 
 /// Gives each value of [map] that is not `null` as a text, for example the path parameters of an event.
 Map<String, String> textsOf(Map<String, Object?>? map) => {

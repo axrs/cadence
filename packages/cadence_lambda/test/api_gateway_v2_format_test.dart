@@ -199,7 +199,7 @@ void main() {
         }),
         body: EncodedBody.bytes(utf8.encode('{"a":1}'), contentType: 'application/json'),
       );
-      final encoded = (await format.encode(response) as Pass<Map<String, Object?>>).value;
+      final encoded = (await format.encode(response, const {}) as Pass<Map<String, Object?>>).value;
       expect(encoded, {
         'statusCode': 200,
         'headers': {'x-many': '1,2', 'content-type': 'application/json'},
@@ -211,7 +211,7 @@ void main() {
 
     test('gives a binary, a compressed or a stream body as base64', () async {
       Future<Map<String, Object?>> encode(EncodedBody body) async =>
-          (await format.encode(RawResponse(status: 200, body: body)) as Pass<Map<String, Object?>>).value;
+          (await format.encode(RawResponse(status: 200, body: body), const {}) as Pass<Map<String, Object?>>).value;
       final cbor = await encode(const EncodedBody.bytes([0xa1, 0x01], contentType: 'application/cbor'));
       expect(cbor['isBase64Encoded'], isTrue);
       expect(base64Decode(cbor['body']! as String), [0xa1, 0x01]);
@@ -228,7 +228,7 @@ void main() {
 
     test('a stream that fails gives a Fail', () async {
       final body = EncodedBody.stream(Stream<List<int>>.error(StateError('gone')), contentType: 'text/plain');
-      expect(await format.encode(RawResponse(status: 200, body: body)), isA<Fail<Map<String, Object?>>>());
+      expect(await format.encode(RawResponse(status: 200, body: body), const {}), isA<Fail<Map<String, Object?>>>());
     });
   });
 
