@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - feature: record issue coverage in strict MkApp, with untested
 

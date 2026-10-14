@@ -10,8 +10,8 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.5.0
-  cadence_contract: ^0.5.0
+  cadence: ^0.6.0
+  cadence_contract: ^0.6.0
   xml: ^6.6.1
 
 dev_dependencies:

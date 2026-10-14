@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - feature: run the jobs, the outbox relay and the admin port on relic
 - feature: detect the client IP and HTTPS on relic

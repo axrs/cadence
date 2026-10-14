@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - feature: generate Mk and Fake implementations
 - feature: generate call types from an interface

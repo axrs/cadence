@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - feature: warn on undeclared issues at runtime
 - feature: add cadenceFrog for the file routes of dart_frog
