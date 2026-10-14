@@ -1,6 +1,8 @@
 /// One invocation that the Runtime API gives.
 library;
 
+import 'package:cadence/cadence.dart';
+
 /// One invocation of the function: the event and the headers of `GET /runtime/invocation/next`.
 final class Invocation {
   /// Makes the invocation.
@@ -32,6 +34,21 @@ final class Invocation {
     final Map<String, Object?> map => map,
     _ => null,
   };
+
+  /// Gives the facts of the request for the core: the [requestId], the [deadline] and the [traceId].
+  ///
+  /// The engine stops the request at the [deadline], or earlier if the endpoint has a shorter timeout. The trace of
+  /// the request uses the X-Ray trace id of [traceId]. The [source] names the event format, for example
+  /// `lambda:apigw-v2`.
+  RequestMeta meta({required String source, String? clientIp, Object? raw, String mountPath = ''}) => RequestMeta(
+    requestId: requestId,
+    source: source,
+    deadline: deadline,
+    traceId: traceId,
+    clientIp: clientIp,
+    raw: raw ?? payload,
+    mountPath: mountPath,
+  );
 
   @override
   String toString() => 'Invocation($requestId, deadline ${deadline.toIso8601String()})';

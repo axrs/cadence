@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_lambda/cadence_lambda.dart';
 import 'package:test/test.dart';
@@ -5,9 +8,16 @@ import 'package:test/test.dart';
 /// A client that gives the [events] one at a time, and records each step in [log]. After the last event, `next`
 /// gives a `Fail`, so the loop stops.
 final class ScriptedClient implements LambdaRuntimeClient {
-  ScriptedClient(this.events);
+  ScriptedClient(this.events, {this.deadline, this.traceId});
 
   final List<Object?> events;
+
+  /// The deadline of each invocation. The default is one hour after `next`.
+  final DateTime? deadline;
+
+  /// The X-Ray trace header of each invocation.
+  final String? traceId;
+
   final log = <String>[];
   final errors = <LambdaError>[];
   var _count = 0;
@@ -23,9 +33,10 @@ final class ScriptedClient implements LambdaRuntimeClient {
     return Pass(
       Invocation(
         requestId: id,
-        deadline: DateTime.utc(2026, 12, 9, 10),
+        deadline: deadline ?? DateTime.now().toUtc().add(const Duration(hours: 1)),
         functionArn: 'arn:test',
         payload: events[_count - 1],
+        traceId: traceId,
       ),
     );
   }
@@ -155,5 +166,70 @@ void main() {
     );
     expect('${(result as Fail).issues.single.hint}', contains('AWS_LAMBDA_RUNTIME_API'));
     expect(LambdaRuntime.fromEnvironment(const {'AWS_LAMBDA_RUNTIME_API': '127.0.0.1:9001'}).client, isNotNull);
+  });
+  group('deadline and trace', () {
+    const xray = 'Root=1-5759e988-bd862e3fe1be46a994272793;Parent=53995c3f42cd8ad8;Sampled=1';
+
+    test('Invocation.meta gives the deadline and the X-Ray id to the request of the core', () {
+      final deadline = DateTime.utc(2030);
+      final invocation = Invocation(
+        requestId: 'inv_1',
+        deadline: deadline,
+        functionArn: 'arn:test',
+        payload: const {'a': 1},
+        traceId: xray,
+      );
+      final meta = invocation.meta(source: 'lambda:apigw-v2', clientIp: '10.0.0.1');
+      expect(meta.requestId, 'inv_1');
+      expect(meta.deadline, deadline);
+      expect(meta.traceId, xray);
+      expect(meta.source, 'lambda:apigw-v2');
+      expect(meta.clientIp, '10.0.0.1');
+      expect(meta.raw, {'a': 1});
+      expect(SpanContext.traceIdOf(meta.traceId), '5759e988bd862e3fe1be46a994272793');
+    });
+
+    test('handle and the work after the response see the invocation and its trace id', () async {
+      final client = ScriptedClient([{}], traceId: xray);
+      final seen = <String?>[];
+      await LambdaRuntime(client).serveInvocations<void>(
+        init: () => Checked.ok,
+        handle: (_, invocation) async {
+          seen.add(LambdaRuntime.current?.requestId);
+          await Future<void>.delayed(Duration.zero);
+          seen.add(LambdaRuntime.traceId(const {}));
+          return Pass(LambdaReply(null, afterResponse: () async => seen.add(LambdaRuntime.traceId(const {}))));
+        },
+      );
+      expect(seen, ['inv_1', xray, xray]);
+      expect(LambdaRuntime.current, isNull);
+      expect(LambdaRuntime.traceId(const {'_X_AMZN_TRACE_ID': 'Root=1-x'}), 'Root=1-x');
+      expect(LambdaRuntime.traceId(const {}), isNull);
+    });
+
+    test('the loop stops to wait for the work after the response at the margin before the deadline', () async {
+      final near = DateTime.now().toUtc().add(LambdaRuntime.afterResponseMargin + const Duration(milliseconds: 100));
+      final client = ScriptedClient([{}, {}], deadline: near);
+      final never = Completer<void>();
+      final watch = Stopwatch()..start();
+      final result = await LambdaRuntime(client).serveInvocations<void>(
+        init: () => Checked.ok,
+        handle: (_, _) async => Pass(LambdaReply(null, afterResponse: () => never.future)),
+      );
+      expect(result, isA<Fail<void>>());
+      expect(client.log, ['next: inv_1', 'respond: inv_1 null', 'next: inv_2', 'respond: inv_2 null', 'next: none']);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    });
+
+    test('a work after the response that throws does not stop the loop', () async {
+      final client = ScriptedClient([{}, {}]);
+      final result = await LambdaRuntime(client).serveInvocations<void>(
+        init: () => Checked.ok,
+        handle: (_, _) async => Pass(LambdaReply(null, afterResponse: () async => throw StateError('late'))),
+      );
+      expect(result, isA<Fail<void>>());
+      expect(client.log.last, 'next: none');
+      expect(client.log.where((line) => line.startsWith('respond')), hasLength(2));
+    });
   });
 }

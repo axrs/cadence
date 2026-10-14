@@ -50,13 +50,43 @@ final class LambdaRuntime {
   /// The client of the Runtime API, or `null` if `AWS_LAMBDA_RUNTIME_API` is not set.
   final LambdaRuntimeClient? client;
 
+  /// The time before the deadline at which the runtime stops to wait for the work after the response.
+  ///
+  /// The runtime then gets the next invocation. Lambda freezes the execution environment, so the work that did not
+  /// complete continues in the next invocation. The outbox relay delivers the eager entries that the work did not
+  /// deliver.
+  static const afterResponseMargin = Duration(milliseconds: 250);
+
+  static final _invocationKey = Object();
+
+  /// The invocation that the current code answers, or `null` outside of [serveInvocations].
+  ///
+  /// The runtime calls the handle and the work after the response in a zone with the invocation.
+  static Invocation? get current => switch (Zone.current[_invocationKey]) {
+    final Invocation invocation => invocation,
+    _ => null,
+  };
+
+  /// The X-Ray trace header of the current invocation.
+  ///
+  /// Other runtimes set the variable `_X_AMZN_TRACE_ID` for each invocation. Dart cannot change the environment
+  /// of its process, so the runtime keeps the header in the zone of the invocation. Outside of an invocation, this
+  /// gives `_X_AMZN_TRACE_ID` of the [environment], or `null`. The default [environment] is the environment of
+  /// the process.
+  static String? traceId([Map<String, String>? environment]) =>
+      current?.traceId ?? (environment ?? Platform.environment)['_X_AMZN_TRACE_ID'];
+
   /// Runs the loop. It does these steps:
   ///
   /// 1. It calls [init] one time. If [init] gives a `Fail` or throws, it reports every issue to `/init/error`, and
   ///    gives a `Fail`. Then Lambda stops the execution environment.
   /// 2. For each invocation, it calls [handle] and sends the payload of the reply to `/invocation/{id}/response`.
   ///    If [handle] gives a `Fail` or throws, it sends the error to `/invocation/{id}/error`.
-  /// 3. After the response, it runs the work after the response of the reply. Then it gets the next invocation.
+  /// 3. After the response, it runs the work after the response of the reply. It waits until the work completes,
+  ///    or until [afterResponseMargin] before the deadline. Then it gets the next invocation.
+  ///
+  /// The runtime calls [handle] and the work after the response in a zone with the invocation. Use [current] and
+  /// [traceId] to read it. `Invocation.meta` gives the deadline and the trace id to the request of the core.
   ///
   /// The loop stops only if the Runtime API fails. Then the method gives a `Fail` with the issues of the client.
   /// The bootstrap must then stop with an exit code that is not zero. This method does not throw.
@@ -91,7 +121,7 @@ final class LambdaRuntime {
       }
       final LambdaReply reply;
       try {
-        switch (await handle(state, invocation)) {
+        switch (await _within(invocation, () => handle(state, invocation))) {
           case Pass(:final value):
             reply = value;
           case Fail(:final issues):
@@ -105,14 +135,25 @@ final class LambdaRuntime {
         continue;
       }
       if (await client.respond(invocation.requestId, reply.payload) case Fail(:final issues)) return Fail(issues);
-      if (reply.afterResponse case final work?) {
-        try {
-          await work();
-        } on Object {
-          // The client has its response. Work after the response must not stop the loop.
-        }
-      }
+      if (reply.afterResponse case final work?) await _after(invocation, work);
     }
+  }
+
+  static Future<T> _within<T>(Invocation invocation, Future<T> Function() run) =>
+      runZoned(run, zoneValues: {_invocationKey: invocation});
+
+  /// Runs the [work] after the response of [invocation], until it completes or until the margin before the
+  /// deadline. The client has its response, so an exception of the work does not stop the loop.
+  static Future<void> _after(Invocation invocation, Future<void> Function() work) async {
+    final Future<void> done;
+    try {
+      done = _within(invocation, work).catchError((Object _) {});
+    } on Object {
+      return;
+    }
+    final left = invocation.deadline.subtract(afterResponseMargin).difference(DateTime.now().toUtc());
+    if (left <= Duration.zero) return;
+    await done.timeout(left, onTimeout: () {});
   }
 
   static Future<Checked<void>> _failInit(LambdaRuntimeClient client, LambdaError failure, Issues issues) async {
