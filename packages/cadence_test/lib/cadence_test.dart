@@ -18,6 +18,7 @@ export 'src/expect_secure_defaults.dart';
 export 'src/fake_idempotency_store.dart';
 export 'src/fake_job_store.dart';
 export 'src/fake_outbox_store.dart';
+export 'src/fake_runtime_api.dart';
 export 'src/fake_unit_of_work.dart';
 export 'src/for_each_version.dart';
 export 'src/handler_probe.dart';

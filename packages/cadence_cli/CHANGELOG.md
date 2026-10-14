@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: add FakeRuntimeApi
+
 ## 0.3.0
 
 - feature: generate Mk and Fake implementations
