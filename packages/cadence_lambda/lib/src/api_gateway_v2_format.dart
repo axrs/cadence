@@ -70,7 +70,7 @@ final class ApiGatewayV2Format implements EventFormat {
         uri: uri,
         headers: _headers(event),
         body: bytes,
-        pathParameters: _texts(objectAt(event, 'pathParameters')),
+        pathParameters: textsOf(objectAt(event, 'pathParameters')),
         principal: _principal(context),
         meta: invocation.meta(
           source: domain.contains('.lambda-url.') ? functionUrl : name,
@@ -100,7 +100,7 @@ final class ApiGatewayV2Format implements EventFormat {
 
   static Headers _headers(Map<String, Object?> event) {
     final values = <String, Object>{
-      for (final MapEntry(:key, :value) in _texts(objectAt(event, 'headers')).entries) key: value,
+      for (final MapEntry(:key, :value) in textsOf(objectAt(event, 'headers')).entries) key: value,
     };
     if (event['cookies'] case final List<Object?> cookies when cookies.isNotEmpty) {
       values.removeWhere((key, _) => key.toLowerCase() == 'cookie');
@@ -114,10 +114,4 @@ final class ApiGatewayV2Format implements EventFormat {
     if (claims == null) return null;
     return Principal(subject: textAt(claims, 'sub'), claims: Map.unmodifiable(claims));
   }
-
-  static Map<String, String> _texts(Map<String, Object?>? map) => {
-    if (map != null)
-      for (final MapEntry(:key, :value) in map.entries)
-        if (value != null) key: '$value',
-  };
 }

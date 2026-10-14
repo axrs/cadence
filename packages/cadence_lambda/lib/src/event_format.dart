@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'api_gateway_v1_format.dart';
 import 'api_gateway_v2_format.dart';
 import 'invocation.dart';
 
@@ -35,8 +36,11 @@ final class EventFormats {
   /// Makes the list of [formats].
   const EventFormats(this.formats);
 
-  /// The formats that cadence knows: API Gateway v2, which also covers Function URLs.
-  factory EventFormats.auto() => const EventFormats([ApiGatewayV2Format()]);
+  /// The formats that cadence knows:
+  ///
+  /// - API Gateway v2, which also covers Function URLs.
+  /// - API Gateway v1.
+  factory EventFormats.auto() => const EventFormats([ApiGatewayV2Format(), ApiGatewayV1Format()]);
 
   /// The formats, in the sequence that the runtime tries them.
   final List<EventFormat> formats;
@@ -136,4 +140,11 @@ String? textAt(Map<String, Object?>? map, String key) => switch (map?[key]) {
 Map<String, Object?>? objectAt(Map<String, Object?>? map, String key) => switch (map?[key]) {
   final Map<String, Object?> object => object,
   _ => null,
+};
+
+/// Gives each value of [map] that is not `null` as a text, for example the path parameters of an event.
+Map<String, String> textsOf(Map<String, Object?>? map) => {
+  if (map != null)
+    for (final MapEntry(:key, :value) in map.entries)
+      if (value != null) key: '$value',
 };
