@@ -3,6 +3,7 @@ library;
 
 import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:dart_style/dart_style.dart';
 
@@ -38,7 +39,10 @@ GeneratedMk generateMk(LibraryElement library, {required String partOf}) {
       }
       calls[method.callName] = interface.name;
     }
-    parts.add(interface.writeCalls());
+    parts
+      ..add(interface.writeCalls())
+      ..add(interface.writeMk())
+      ..add(interface.writeFake());
   }
   if (errors.isNotEmpty) return GeneratedMk._(null, errors);
   final source = [
@@ -129,6 +133,111 @@ final class _Interface {
     }
     return out.toString();
   }
+
+  /// The recording mock: one `MkQueue` for each answer type.
+  String writeMk() {
+    final queues = <String, String>{};
+    final names = <String>{};
+    for (final method in methods) {
+      final answer = method.answer;
+      if (queues.containsKey(answer.text)) continue;
+      var queue = _queueName(answer.type);
+      for (var i = 2; names.contains(queue); i++) {
+        queue = '${_queueName(answer.type)}$i';
+      }
+      names.add(queue);
+      queues[answer.text] = queue;
+    }
+    if (queues.length == 1) queues[queues.keys.single] = 'mk';
+    final out = StringBuffer()
+      ..writeln('/// A [$name] that gives the answers of its queues, and records each call.')
+      ..writeln('final class Mk$name implements $name {');
+    for (final MapEntry(key: answer, value: queue) in queues.entries) {
+      final users = [
+        for (final method in methods)
+          if (method.answer.text == answer) '`${method.name}`',
+      ];
+      final label = queues.length == 1 ? name : '$name.$queue';
+      out
+        ..writeln('  /// The answers and the calls of the methods that give `$answer`: ${users.join(', ')}.')
+        ..writeln("  final $queue = MkQueue<${name}Call, $answer>(name: '$label');")
+        ..writeln();
+    }
+    out
+      ..writeln('  /// The number of answers of all queues that no call used.')
+      ..writeln('  int get unused => ${queues.values.map((queue) => '$queue.unused').join(' + ')};')
+      ..writeln()
+      ..writeln('  /// The report of all queues: each answer and each call.')
+      ..writeln("  String describe() => [${queues.values.map((queue) => '$queue.describe()').join(', ')}].join('\\n');")
+      ..writeln();
+    for (final method in methods) {
+      out
+        ..writeln('  @override')
+        ..writeln(
+          '  Future<${method.answer.text}> ${method.name}(${method.signature}) => '
+          '${queues[method.answer.text]}.reply(${method.newCall});',
+        )
+        ..writeln();
+    }
+    out.writeln('}');
+    return out.toString();
+  }
+
+  /// The fake that gives each call to a function, and records nothing.
+  String writeFake() {
+    final out = StringBuffer()
+      ..writeln('/// A [$name] that gives each call to the function [answer], and records nothing.')
+      ..writeln('final class Fake$name implements $name {')
+      ..writeln('  /// Makes the fake. The [answer] function gives the answer of each call. The answer must have the')
+      ..writeln('  /// type that the method gives in its `Future`.')
+      ..writeln('  Fake$name.handler(this.answer);')
+      ..writeln()
+      ..writeln('  /// Gives the answer of each call.')
+      ..writeln('  final Future<Object?> Function(${name}Call call) answer;')
+      ..writeln();
+    for (final method in methods) {
+      final answer = method.answer.text;
+      out
+        ..writeln('  @override')
+        ..writeln(
+          answer == 'void'
+              ? '  Future<void> ${method.name}(${method.signature}) async {\n    await answer(${method.newCall});\n  }'
+              : '  Future<$answer> ${method.name}(${method.signature}) async => '
+                    '(await answer(${method.newCall})) as $answer;',
+        )
+        ..writeln();
+    }
+    out.writeln('}');
+    return out.toString();
+  }
+}
+
+/// The name of the queue of the answer [type]: `Checked<Note?>` gives `mkNoteOrNull`.
+String _queueName(DartType type) {
+  final inner = switch (type) {
+    InterfaceType(:final element, :final typeArguments)
+        when element.name == 'Checked' &&
+            (element.library.uri.toString().startsWith('package:cadence_contract/')) &&
+            typeArguments.length == 1 =>
+      typeArguments.single,
+    _ => type,
+  };
+  return 'mk${_words(inner)}';
+}
+
+/// The words of the name of [type]: `List<Note>` gives `ListOfNote`.
+String _words(DartType type) {
+  if (type is VoidType) return 'Void';
+  final suffix = type.nullabilitySuffix == NullabilitySuffix.question ? 'OrNull' : '';
+  final String base;
+  if (type is InterfaceType) {
+    final name = type.element.name ?? 'Type';
+    final arguments = type.typeArguments.map(_words).join('And');
+    base = arguments.isEmpty ? name : '${name}Of$arguments';
+  } else {
+    base = type.getDisplayString().replaceAll(RegExp('[^A-Za-z0-9]'), '');
+  }
+  return '${base[0].toUpperCase()}${base.substring(1)}$suffix';
 }
 
 /// A method of an interface.
@@ -143,6 +252,51 @@ final class _Method {
   String get callName => '${name[0].toUpperCase()}${name.substring(1)}Call';
 
   List<FormalParameterElement> get parameters => element.formalParameters;
+
+  /// The type in the `Future` of the method, and its source.
+  ({DartType type, String text}) get answer {
+    final future = element.returnType as InterfaceType;
+    final type = future.typeArguments.isEmpty ? future : future.typeArguments.single;
+    return (type: type, text: type.getDisplayString());
+  }
+
+  /// The parameters of the method as source, with their default values.
+  String get signature {
+    String one(FormalParameterElement parameter) {
+      final value = parameter.defaultValueCode;
+      return [
+        if (parameter.isRequiredNamed) 'required ',
+        '${parameter.type.getDisplayString()} ${parameter.name}',
+        if (value != null) ' = $value',
+      ].join();
+    }
+
+    final required = [
+      for (final parameter in parameters)
+        if (parameter.isRequiredPositional) one(parameter),
+    ];
+    final optional = [
+      for (final parameter in parameters)
+        if (parameter.isOptionalPositional) one(parameter),
+    ];
+    final named = [
+      for (final parameter in parameters)
+        if (parameter.isNamed) one(parameter),
+    ];
+    return [
+      ...required,
+      if (optional.isNotEmpty) '[${optional.join(', ')}]',
+      if (named.isNotEmpty) '{${named.join(', ')}}',
+    ].join(', ');
+  }
+
+  /// The source that makes the call of this method from its parameters.
+  String get newCall {
+    final arguments = [
+      for (final parameter in parameters) parameter.isNamed ? '${parameter.name}: ${parameter.name}' : parameter.name,
+    ];
+    return '$callName(${arguments.join(', ')})';
+  }
 
   /// The call class, with one field for each parameter.
   String writeCall(String interface) {

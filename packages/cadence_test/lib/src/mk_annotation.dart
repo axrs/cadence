@@ -18,6 +18,9 @@ library;
 /// The generator writes these classes for each interface:
 ///
 /// - A sealed class `<Interface>Call`, and a call class `<Method>Call` for each method.
+/// - `Mk<Interface>`, with one `MkQueue` for each answer type. If all methods give one type, the queue is `mk`.
+///   Else the name of each queue comes from its type: `Checked<Note?>` gives `mkNoteOrNull`.
+/// - `Fake<Interface>.handler`, which gives each call to a function and records nothing.
 final class Mk {
   /// Makes the annotation for the [interfaces].
   const Mk(this.interfaces);

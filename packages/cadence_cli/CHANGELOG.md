@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: generate Mk and Fake implementations
 - feature: generate call types from an interface
 - feature: warn on undeclared issues at runtime
 - feature: add cadence check --issues

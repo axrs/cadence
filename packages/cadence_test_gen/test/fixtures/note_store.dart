@@ -21,8 +21,8 @@ abstract interface class NoteStore {
   /// Gives the note [id], or `null`.
   Future<Checked<Note?>> findById(String id);
 
-  /// Gives the notes, from [offset], and at most [limit] notes.
-  Future<Checked<List<Note>>> list(int offset, {required int limit, String? title});
+  /// Gives the notes, from [offset], and at most [limit] notes. If [archived] is `true`, gives the archived notes.
+  Future<Checked<List<Note>>> list(int offset, {required int limit, String? title, bool archived = false});
 
   /// Keeps the [note].
   Future<Checked<Note>> save(Note note);

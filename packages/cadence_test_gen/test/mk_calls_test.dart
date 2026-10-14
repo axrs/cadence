@@ -45,14 +45,14 @@ void main() {
     const note = Note('nte_1', 'Milk');
     final calls = <NoteStoreCall>[
       FindByIdCall('nte_1'),
-      ListCall(0, limit: 10, title: null),
+      ListCall(0, limit: 10, title: null, archived: false),
       SaveCall(note),
       DeleteCall('nte_1'),
       CountCall(),
     ];
     expect(calls.map((call) => '$call'), [
       'FindByIdCall(id: nte_1)',
-      'ListCall(offset: 0, limit: 10, title: null)',
+      'ListCall(offset: 0, limit: 10, title: null, archived: false)',
       'SaveCall(note: Note(nte_1))',
       'DeleteCall(id: nte_1)',
       'CountCall()',

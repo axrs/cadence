@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: generate Mk and Fake implementations
 - feature: generate call types from an interface
 - feature: record issue coverage in strict MkApp, with untested
 
