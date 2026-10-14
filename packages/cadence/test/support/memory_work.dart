@@ -125,6 +125,7 @@ App<Root, Deps> appWith(
         incoming: RequestContract<String>(name: 'IncomingGetNote', read: readId),
         authentication: Authentication.none,
         responses: {},
+        issues: {NotFound.info},
       ),
       NoteHandler.new,
       commitWhen: routeCommitWhen,

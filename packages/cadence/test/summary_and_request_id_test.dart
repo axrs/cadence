@@ -35,6 +35,7 @@ App<Object?, Object?> app(
         incoming: RequestContract<String>(name: 'IncomingGetProduct', read: readId),
         authentication: Authentication.none,
         responses: {},
+        issues: {NotFound.info, Conflict.info},
       ),
       (deps) => ProductHandler(),
     ),

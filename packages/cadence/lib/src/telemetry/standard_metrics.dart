@@ -37,6 +37,12 @@ abstract final class StandardMetrics {
   /// The uses of a deprecated field or version, a counter.
   static const deprecatedUsed = 'cadence.deprecated_used';
 
+  /// The issues that an endpoint gives and does not declare, a counter.
+  static const undeclaredIssues = 'cadence.issues.undeclared';
+
+  /// The key of the trace note for an issue that the endpoint does not declare. The value is the code.
+  static const undeclaredNote = 'issues.undeclared';
+
   /// The responses that do not agree with their contract, a counter.
   static const contractViolations = 'cadence.contract_violations';
 
@@ -73,6 +79,7 @@ abstract final class StandardMetrics {
           _count(idempotency, {'endpoint': endpoint, 'outcome': '$outcome'}),
         for (final policy in valuesOf('rate_limit.policy'))
           _count(rateLimited, {'endpoint': endpoint, 'policy': '$policy'}),
+        for (final code in valuesOf(undeclaredNote)) _count(undeclaredIssues, {'endpoint': endpoint, 'code': '$code'}),
       ],
       for (final use in valuesOf('deprecated_used'))
         if (use case {'endpoint': final Object name})

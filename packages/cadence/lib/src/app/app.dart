@@ -44,6 +44,7 @@ import '../rate_limit/rate_limits.dart';
 import '../reply/payload.dart';
 import '../reply/reply.dart';
 import '../reply/reply_encoder.dart';
+import '../route/endpoint_issues.dart';
 import '../route/route.dart';
 import '../route/route_table.dart';
 import '../support/clock.dart';
@@ -54,6 +55,7 @@ import '../telemetry/spans.dart';
 import '../telemetry/standard_metrics.dart';
 import '../trace/decision_trace.dart';
 import '../trace/node.dart';
+import '../trace/trace_facts.dart';
 import '../trace/trace_sampling.dart';
 import '../trace/trace_store.dart';
 import '../version/deprecation.dart';
@@ -649,6 +651,18 @@ final class App<R, D> {
   /// Whether the request of a trace is a dry run of [explain].
   final Expando<bool> _explaining = Expando('explain');
 
+  /// The codes of the documented issues of each endpoint, by the name of the endpoint.
+  late final Map<String, Set<String>> _documentedCodes = {
+    for (final route in routes)
+      route.endpoint.name: {
+        for (final infos in route.endpoint.documentedIssues.values)
+          for (final info in infos) info.code,
+      },
+  };
+
+  /// Each endpoint and code that has a warning for an undeclared issue in the log.
+  final _undeclaredWarned = <String>{};
+
   /// The store for `RateLimitFailure.local`, if [_rateStore] fails.
   final InMemoryRateLimitStore _localRates = InMemoryRateLimitStore();
 
@@ -826,7 +840,7 @@ final class App<R, D> {
     return done.future.then((handled) {
       Handled result;
       try {
-        result = _post(request, handled);
+        result = _undeclared(request, _post(request, handled));
       } on Object {
         // If a post step throws, send the response without the post steps. `handle` does not throw.
         result = handled;
@@ -1135,6 +1149,62 @@ final class App<R, D> {
       handled.trace,
       afterResponse: handled.afterResponse,
       effects: handled.effects,
+    );
+  }
+
+  /// Compares the issues of a problem response with the issues that its endpoint documents.
+  ///
+  /// For each code that the endpoint does not document, the trace gets the note `issues.undeclared`, and the
+  /// metric `cadence.issues.undeclared` counts it. The app writes one `warn` log for each endpoint and code. The
+  /// response does not change. The internal issues, the `429` issues of the limits of the app, and the responses
+  /// `500` and `503` and of an interceptor are not compared.
+  Handled _undeclared(RawRequest request, Handled handled) {
+    final trace = handled.trace;
+    final name = trace.endpoint;
+    final status = trace.status;
+    if (name == null || status < 400 || status == 500 || status == 503) return handled;
+    if (trace.terminalNode == Node.intercepted) return handled;
+    final documented = _documentedCodes[name];
+    if (documented == null) return handled;
+    final limits = {RateLimited.info.code, QuotaExceeded.info.code};
+    final codes = {
+      for (final issue in trace.terminalIssues)
+        if (issue.kind.visibility != Visibility.internal &&
+            !documented.contains(issue.code) &&
+            !limits.contains(issue.code))
+          issue.code,
+    };
+    if (codes.isEmpty) return handled;
+    for (final code in codes) {
+      if (!_undeclaredWarned.add('$name $code')) continue;
+      _logger.log(LogLevel.warn, 'An endpoint gave an issue that it does not declare. Add the kind to its issues.', {
+        'requestId': request.meta.requestId,
+        'endpoint': name,
+        'code': code,
+      });
+    }
+    return Handled(
+      handled.response,
+      DecisionTrace(
+        requestId: trace.requestId,
+        traceId: trace.traceId,
+        span: trace.span,
+        startedAt: trace.startedAt,
+        duration: trace.duration,
+        status: status,
+        terminalNode: trace.terminalNode,
+        endpoint: name,
+        routeTemplate: trace.routeTemplate,
+        workId: trace.workId,
+        droppedSteps: trace.droppedSteps,
+        steps: [
+          ...trace.steps,
+          for (final code in codes) NoteRecorded(trace.duration, StandardMetrics.undeclaredNote, code),
+        ],
+      ),
+      afterResponse: handled.afterResponse,
+      effects: handled.effects,
+      streamed: handled.streamed,
     );
   }
 

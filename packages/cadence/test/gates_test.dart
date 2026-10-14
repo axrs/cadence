@@ -75,6 +75,7 @@ final app = App.build<Shop, Shop>(
         authentication: Authentication.required,
         idempotency: Idempotency.notApplicable(reason: 'test'),
         responses: {},
+        issues: {NotFound.info},
       ),
       RefundHandler.new,
     ),
