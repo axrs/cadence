@@ -16,6 +16,7 @@ export 'src/dev_postgres.dart';
 export 'src/dev_server.dart';
 export 'src/diff_command.dart';
 export 'src/exit_codes.dart';
+export 'src/issue_report.dart';
 export 'src/jobs_command.dart';
 export 'src/lints.dart';
 export 'src/local_issuer_seed.dart';

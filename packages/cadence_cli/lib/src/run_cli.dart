@@ -36,6 +36,9 @@ Commands:
   check    Build the app with the tooling root, and compare the contract snapshots with their files.
            --suggest-issues  Find the issue kinds that each handler can give, and write each kind that its
                              endpoint does not document, with the line to add.
+           --issues          Compare the issues of each endpoint with the issue coverage of the tests and with
+                             the kinds of --suggest-issues. Run dart test first.
+           --fail            With --issues, give 1 if there is a finding.
   create <name>
            Write a new service from a template to the folder <name>, then run dart pub get and dart format.
            --runtime <name>    The runtime: shelf (the default) or dart_frog.
@@ -91,7 +94,7 @@ Commands:
 
 /// The options of each command.
 const _options = {
-  'check': {'--suggest-issues'},
+  'check': {'--suggest-issues', '--issues', '--fail'},
   'contracts': <String>{},
   'dev': <String>{},
   'jobs': {'--json'},
@@ -324,6 +327,8 @@ Future<int> runCli(
       err: errors,
       lints: lints,
       suggestIssues: options.contains('--suggest-issues'),
+      checkIssues: options.contains('--issues'),
+      failOnIssues: options.contains('--fail'),
       finder: finder,
     ),
   };

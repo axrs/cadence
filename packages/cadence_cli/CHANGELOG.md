@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add cadence check --issues
 - feature: add the dart_frog project template
 - fix: declare the issues that --suggest-issues finds in the shop
 - feature: add --db postgres to the shelf template

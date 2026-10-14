@@ -115,7 +115,9 @@ final class DartAppRunner implements AppRunner {
 ///
 /// The result has `issues`, `warnings`, `snapshots` and `documented`. For each version, a snapshot has `version`,
 /// `file`, `state` (`current`, `missing` or `changed`), and the `breaking` and `nonBreaking` changes. The
-/// `documented` map has the codes of the `documentedIssues` of each endpoint, by the name of the endpoint.
+/// `documented` map has the codes of the `documentedIssues` of each endpoint, by the name of the endpoint. The
+/// `declared` map has the domain kinds of `issues` less the implied kinds, with the class name of each kind by its
+/// code. The `untested` map has the reason of each kind in `untested`, by its code.
 String checkRunnerSource(CadenceConfig config) => runnerSource(
   config,
   imports: const ['package:cadence_test/cadence_test.dart'],
@@ -131,7 +133,26 @@ Map<String, Object?> _run(App<Object?, Object?> app) => {
           for (final info in infos) info.code,
       ],
   },
+  'declared': {
+    for (final route in app.routes)
+      route.endpoint.name: {
+        for (final info in route.endpoint.issues.difference(route.endpoint.impliedIssues))
+          info.code: _kindName(info),
+      },
+  },
+  'untested': {
+    for (final route in app.routes)
+      route.endpoint.name: {
+        for (final MapEntry(:key, :value) in route.endpoint.untested.entries) key.code: value,
+      },
+  },
 };
+
+String _kindName(IssueInfo<IssueKind> info) {
+  final type = '${info.runtimeType}';
+  final start = type.indexOf('<');
+  return start < 0 ? type : type.substring(start + 1, type.length - 1);
+}
 
 Map<String, Object?> _snapshot(App<Object?, Object?> app, ApiVersion version) {
   final path = 'test/contracts/v$version.snapshot.json';

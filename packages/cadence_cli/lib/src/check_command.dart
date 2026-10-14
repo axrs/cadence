@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'app_runner.dart';
 import 'cadence_config.dart';
 import 'exit_codes.dart';
+import 'issue_report.dart';
 import 'lints.dart';
 import 'runner_result.dart';
 import 'suggest_issues.dart';
@@ -22,6 +23,9 @@ import 'suggest_issues.dart';
 /// 3. It compares the contract snapshots with their files.
 /// 4. If [suggestIssues] is `true`, it finds the issue kinds that the handler of each endpoint can give, with
 ///    [finder]. Then it writes each kind that the endpoint does not document, and the line to add to `issues`.
+/// 5. If [checkIssues] is `true`, it compares the `issues` and the `untested` of each endpoint with the issue
+///    coverage of the tests and with the kinds of step 4. Run `dart test` first: the strict `MkApp` writes the
+///    coverage. Then it writes each finding. With [checkIssues], step 4 writes no separate lines.
 ///
 /// The suggestions of step 4 do not change the exit code, because the analysis can find a kind that the handler
 /// never gives. The developer decides each line.
@@ -32,7 +36,8 @@ import 'suggest_issues.dart';
 ///
 /// - [exitOk] if the app builds, no rule finds a problem, and each snapshot is current.
 /// - [exitProblem] if the build has issues, a rule finds a problem, the rules cannot run, a snapshot is missing or
-///   changed, or the runner gives no result.
+///   changed, or the runner gives no result. With [checkIssues] and [failOnIssues], also if step 5 has a finding,
+///   or if there is no coverage.
 /// - [exitConfig] if a function of the configuration does not agree with its contract.
 ///
 /// This method does not throw.
@@ -44,6 +49,8 @@ Future<int> check(
   required StringSink err,
   LintRunner lints = runLints,
   bool suggestIssues = false,
+  bool checkIssues = false,
+  bool failOnIssues = false,
   IssueFinder finder = findIssues,
 }) async {
   final (result, code) = await runRunner(
@@ -114,17 +121,22 @@ Future<int> check(
     }
   }
 
-  if (suggestIssues && issues.isEmpty) {
+  var issueFindings = 0;
+  if (checkIssues && issues.isEmpty) {
+    issueFindings = await _issues(directory, result, finder, out);
+    if (!failOnIssues) issueFindings = 0;
+  } else if (suggestIssues && issues.isEmpty) {
     await _suggest(directory, result['documented'], finder, out);
   }
 
-  if (issues.isEmpty && lintProblems == 0 && stale == 0) {
+  if (issues.isEmpty && lintProblems == 0 && stale == 0 && issueFindings == 0) {
     out.writeln('cadence check: no issues.');
     return exitOk;
   }
   out.writeln(
     'cadence check: ${issues.length} build issue(s), $lintProblems lint problem(s), '
-    '$stale snapshot(s) not current.',
+    '$stale snapshot(s) not current'
+    '${issueFindings == 0 ? '' : ', $issueFindings issue finding(s)'}.',
   );
   return exitProblem;
 }
@@ -163,3 +175,65 @@ Future<void> _suggest(Directory directory, Object? documented, IssueFinder finde
       }
   }
 }
+
+/// Writes the report of `--issues` from the [result] of the runner, and gives the number of findings.
+///
+/// If there is no coverage, it tells the developer to run `dart test`, and gives 1.
+Future<int> _issues(Directory directory, Map<String, Object?> result, IssueFinder finder, StringSink out) async {
+  final coverage = readCoverage(directory);
+  if (coverage == null) {
+    out.writeln('--issues: there are no records of issue coverage in $coverageFolder. Run dart test first.');
+    return 1;
+  }
+  final documented = _codes(result['documented']);
+  final declared = _names(result['declared']);
+  final untested = _names(result['untested']);
+  final endpoints = {
+    for (final MapEntry(:key, :value) in documented.entries)
+      key: DeclaredIssues(declared: declared[key] ?? const {}, documented: value, untested: untested[key] ?? const {}),
+  };
+  final base = p.absolute(directory.path);
+  final found = <FoundIssue>[];
+  switch (await finder(lintFolders(directory))) {
+    case Fail(:final issues):
+      out.writeln('--issues: the analysis of the handlers could not run: ${issues.first.kind.code}.');
+    case Pass(:final value):
+      for (final issue in value) {
+        found.add(
+          FoundIssue(
+            endpoint: issue.endpoint,
+            kind: issue.kind,
+            code: issue.code,
+            path: p.relative(issue.path, from: base),
+            line: issue.line,
+          ),
+        );
+      }
+  }
+  final lines = issueReport(endpoints, coverage, found);
+  if (lines.isEmpty) {
+    out.writeln('--issues: the issues of each endpoint agree with the tests and the handlers.');
+    return 0;
+  }
+  out.writeln('--issues found ${lines.length} problem(s) in the issues of the endpoints:');
+  for (final line in lines) {
+    out.writeln('  - $line');
+  }
+  return lines.length;
+}
+
+Map<String, Set<String>> _codes(Object? value) => {
+  if (value is Map<String, Object?>)
+    for (final MapEntry(:key, value: codes) in value.entries)
+      key: {if (codes is List<Object?>) ...codes.whereType<String>()},
+};
+
+Map<String, Map<String, String>> _names(Object? value) => {
+  if (value is Map<String, Object?>)
+    for (final MapEntry(:key, value: names) in value.entries)
+      key: {
+        if (names is Map<String, Object?>)
+          for (final MapEntry(key: code, value: name) in names.entries)
+            if (name is String) code: name,
+      },
+};
