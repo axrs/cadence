@@ -42,6 +42,8 @@ void main() {
       observability: Observability(logs: LogPolicy.json(write: (_) {})),
     ).valueOrNull!;
     final handled = await app.handle(request.toRaw(codecs: app.codecs).valueOrNull!);
+    // These tests call `App.handle`, so record the issue coverage as the strict `MkApp` does.
+    IssueCoverage.shared.record(handled, app.routes);
     await handled.afterResponse?.call();
     return MkResponse.read(handled, codecs: app.codecs);
   }
@@ -126,5 +128,37 @@ void main() {
       hasOnlyIssues([hasIssue(code: 'shop.refund_quantity_exceeded', pointer: '/body/scope/lines/0/quantity')]),
     );
     expect((await order('ord_1')).version, 1);
+  });
+
+  test('an order that is cancelled gives 409 at the order, and changes nothing', () async {
+    final placed = seedOrders.first;
+    root = ShopRoot(
+      database: MemoryDatabase(
+        products: seedProducts,
+        orders: [
+          Order(
+            id: placed.id,
+            shopId: placed.shopId,
+            placedBy: placed.placedBy,
+            status: OrderStatus.cancelled,
+            paidAt: placed.paidAt,
+            currency: placed.currency,
+            version: placed.version,
+            lines: placed.lines,
+          ),
+        ],
+      ),
+      events: LogEventBus(write: (_) {}),
+      clock: MkClock(DateTime.utc(2026, 12, 8)),
+    );
+    final res = await send(refund(lines(1)));
+    expect(res, allOf(hasStatus(409), hasNoEffects));
+    expect(
+      res.issues,
+      hasOnlyIssues([
+        hasIssue(code: 'shop.order_not_refundable', params: {'status': 'cancelled'}),
+      ]),
+    );
+    expect((await order('ord_1')).status, OrderStatus.cancelled);
   });
 }

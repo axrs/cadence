@@ -100,6 +100,11 @@ const updateProduct = Endpoint<IncomingUpdateProduct>.put(
   responses: {
     200: ResponseSpec.of(OutgoingProduct.contract, headers: {'etag', 'last-modified'}),
   },
-  // The SKU of the change can belong to an other product: the store gives SkuTaken.
+  // The update of the store can give SkuTaken, so the endpoint declares it.
   issues: {NotFound.info, Gone.info, PreconditionFailed.info, SkuTaken.info},
+  untested: {
+    SkuTaken.info:
+        'The incoming contract has no SKU, so an update keeps the SKU of the product. No test can make the store '
+        'give SkuTaken for this endpoint.',
+  },
 );

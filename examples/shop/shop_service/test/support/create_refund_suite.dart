@@ -59,6 +59,8 @@ void runCreateRefundSuite(String name, Future<RefundShopUnderTest> Function() bu
         observability: Observability(logs: LogPolicy.json(write: (_) {})),
       ).valueOrNull!;
       final handled = await app.handle(request.toRaw(codecs: app.codecs).valueOrNull!);
+      // These tests call `App.handle`, so record the issue coverage as the strict `MkApp` does.
+      IssueCoverage.shared.record(handled, app.routes);
       await handled.afterResponse?.call();
       return MkResponse.read(handled, codecs: app.codecs);
     }
