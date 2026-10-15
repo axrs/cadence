@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'dispatch.dart';
 import 'event_format.dart';
 
 import 'invocation.dart';
@@ -85,23 +86,45 @@ final class LambdaRuntime {
   /// event changes it into a request. The app handles the request, and the format changes the response into the
   /// response of the event. The default [formats] is `EventFormats.auto()`.
   ///
+  /// The [dispatch] chooses the routes that serve each event. The default is `Dispatch.byRouteKeyOrPath()`. If the
+  /// dispatch cannot prepare the app, for example because `Dispatch.byEnv` names no route, the runtime reports the
+  /// issues to `/init/error`.
+  ///
   /// An HTTP failure is a response, for example `404` or `500`. Only an event that the runtime cannot decode goes to
   /// `/invocation/{id}/error`: an event that is not an object, that no format recognises, or that is not correct.
   /// See [serveInvocations] for the loop. This method does not throw.
-  Future<Checked<void>> serve<R, D>({required LambdaInit<App<R, D>> init, EventFormats? formats}) {
+  Future<Checked<void>> serve<R, D>({
+    required LambdaInit<App<R, D>> init,
+    EventFormats? formats,
+    Dispatch? dispatch,
+  }) {
     final known = formats ?? EventFormats.auto();
-    return serveInvocations<App<R, D>>(init: init, handle: (app, invocation) => answer(app, known, invocation));
+    final chosen = dispatch ?? Dispatch.byRouteKeyOrPath();
+    return serveInvocations<(App<R, D>, Dispatcher)>(
+      init: () async => switch (await init()) {
+        Pass(value: final app) => switch (chosen.prepare(app)) {
+          Pass(value: final dispatcher) => Pass((app, dispatcher)),
+          Fail(:final issues) => Fail(issues),
+        },
+        Fail(:final issues) => Fail(issues),
+      },
+      handle: (state, invocation) => answer(state.$1, known, invocation, dispatcher: state.$2),
+    );
   }
 
   /// Answers one [invocation] with the [app]: decodes the event with [formats], handles the request and encodes
   /// the response.
   ///
-  /// If the event is not an object, if no format recognises it, or if the format cannot decode it, gives a `Fail`.
+  /// If you give a [dispatcher], it chooses the app that answers the request. Otherwise [app] answers it.
+  ///
+  /// If the event is not an object, if no format recognises it, if the format cannot decode it, or if the
+  /// [dispatcher] gives a `Fail`, gives a `Fail`.
   static Future<Checked<LambdaReply>> answer(
     App<Object?, Object?> app,
     EventFormats formats,
-    Invocation invocation,
-  ) async {
+    Invocation invocation, {
+    Dispatcher? dispatcher,
+  }) async {
     final event = invocation.event;
     if (event == null) {
       return Fail(Issues.single(const Malformed('event'), hint: const Because('The event is not a JSON object.')));
@@ -119,7 +142,14 @@ final class LambdaRuntime {
       case Fail(:final issues):
         return Fail(issues);
     }
-    final handled = await app.handle(request);
+    final App<Object?, Object?> served;
+    switch (dispatcher?.call(event, request) ?? Pass(app)) {
+      case Pass(:final value):
+        served = value;
+      case Fail(:final issues):
+        return Fail(issues);
+    }
+    final handled = await served.handle(request);
     return switch (await format.encode(handled.response, event)) {
       Pass(:final value) => Pass(LambdaReply(value, afterResponse: handled.afterResponse)),
       Fail(:final issues) => Fail(issues),

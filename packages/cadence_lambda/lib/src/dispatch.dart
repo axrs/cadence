@@ -1,0 +1,124 @@
+/// The ways that a Lambda function chooses the routes that serve an event.
+library;
+
+import 'dart:io';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+
+import 'event_format.dart';
+
+/// Gives the app that answers the [request] of the [event].
+///
+/// The app can be the full app, or an app with only some routes. If the event names a route that the app does not
+/// have, gives a `Fail`. The runtime then sends the issues to `/invocation/{id}/error`.
+typedef Dispatcher = Checked<App<Object?, Object?>> Function(Map<String, Object?> event, RawRequest request);
+
+/// Chooses the routes that serve each event of a Lambda function.
+///
+/// A deployment chooses a layout of functions:
+///
+/// - One function for all routes, or for each group of routes: use [Dispatch.byRouteKeyOrPath].
+/// - One function for each route: use [Dispatch.byEnv], or [Dispatch.byName].
+///
+/// In each layout, the engine of the app does the remaining steps. For example, it gives `405` with `Allow`.
+final class Dispatch {
+  /// Makes a dispatch that calls [prepare] one time, with the app that `init` made.
+  ///
+  /// If [prepare] gives a `Fail`, the runtime sends the issues to `/init/error`.
+  const Dispatch(this.prepare);
+
+  /// Uses the route key of the event, or else the path of the request.
+  ///
+  /// - API Gateway v2 gives `routeKey`, for example `GET /products/{productId}`.
+  /// - API Gateway v1 gives `httpMethod` and `resource`.
+  ///
+  /// If a route of the app has the route key of the event, only that route serves the event. API Gateway did the
+  /// routing, so the app does not match the path to a different route. Otherwise, for example for `$default`,
+  /// `{proxy+}` or a load balancer, the app finds the route by the method and the path.
+  factory Dispatch.byRouteKeyOrPath() => Dispatch((app) {
+    final only = _Only(app);
+    return Pass((event, request) {
+      final key = routeKeyOf(event);
+      if (key == null) return Pass(app);
+      final route = app.routes.where((route) => route.endpoint.routeKey == key).firstOrNull;
+      return route == null ? Pass(app) : only(route.endpoint.name);
+    });
+  });
+
+  /// Uses the endpoint name in the request header [header], for example `x-api-handler-name`.
+  ///
+  /// If the request has no [header], the app finds the route by the method and the path. If the header names no
+  /// route of the app, gives a `Fail` with `NotFound`.
+  ///
+  /// Let only the gateway set the [header]. Remove the header of the client in the integration. If a client sets
+  /// the header, the client can choose a route that the gateway does not send to this function.
+  factory Dispatch.byName(String header) => Dispatch((app) {
+    final only = _Only(app);
+    return Pass((event, request) {
+      final name = request.header(header);
+      return name == null ? Pass(app) : only(name);
+    });
+  });
+
+  /// Uses the endpoint name in the environment variable [variable], for example `CADENCE_ROUTE`.
+  ///
+  /// The function serves only that route. If the variable is not set, or if it names no route of the app, the
+  /// runtime reports a `Fail` to `/init/error`. The default [environment] is the environment of the process.
+  factory Dispatch.byEnv(String variable, {Map<String, String>? environment}) => Dispatch((app) {
+    final name = (environment ?? Platform.environment)[variable];
+    if (name == null || name.isEmpty) {
+      return Fail(
+        Issues.single(
+          const Required(),
+          at: IssuePath.root / 'environment' / variable,
+          hint: const Because('Set the variable to the name of an endpoint.'),
+        ),
+      );
+    }
+    final served = _Only(app)(name);
+    return switch (served) {
+      Pass(:final value) => Pass((event, request) => Pass(value)),
+      Fail(:final issues) => Fail(issues),
+    };
+  });
+
+  /// Gives the [Dispatcher] for the app that `init` made. The runtime calls it one time.
+  final Checked<Dispatcher> Function(App<Object?, Object?> app) prepare;
+}
+
+/// Gives the route key of an API Gateway [event], for example `GET /products/{productId}`.
+///
+/// If the event has no route key, gives `null`. A load balancer gives no route key, and the key `$default` of
+/// API Gateway v2 is not a route key of a route.
+String? routeKeyOf(Map<String, Object?> event) {
+  if (textAt(event, 'routeKey') case final key? when key != r'$default') return key;
+  if ((textAt(event, 'httpMethod'), textAt(event, 'resource')) case (final method?, final resource?)) {
+    return '$method $resource';
+  }
+  return null;
+}
+
+/// Makes the app with only one route, and keeps it for the next events with the same route.
+final class _Only {
+  _Only(this.app);
+
+  final App<Object?, Object?> app;
+  final Map<String, Checked<App<Object?, Object?>>> _apps = {};
+
+  Checked<App<Object?, Object?>> call(String name) => _apps[name] ??= _make(name);
+
+  Checked<App<Object?, Object?>> _make(String name) {
+    final route = app.routes.where((route) => route.endpoint.name == name).firstOrNull;
+    if (route == null) {
+      return Fail(
+        Issues.single(
+          const NotFound('route'),
+          at: IssuePath.root / 'routes' / name,
+          hint: const Because('The app has no route with this endpoint name.'),
+        ),
+      );
+    }
+    return app.only([route]);
+  }
+}

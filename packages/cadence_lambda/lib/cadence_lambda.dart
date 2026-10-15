@@ -4,6 +4,7 @@ library;
 export 'src/alb_format.dart';
 export 'src/api_gateway_v1_format.dart';
 export 'src/api_gateway_v2_format.dart';
+export 'src/dispatch.dart';
 export 'src/event_format.dart';
 export 'src/invocation.dart';
 export 'src/lambda_error.dart';
