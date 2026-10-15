@@ -82,14 +82,27 @@ abstract final class MkEvents {
     }
     final method = request.method.value;
     final uri = request.uri;
+    final ip = request.meta.clientIp ?? MkRequest.defaultClientIp;
     return switch (kind) {
-      MkEventKind.apiGatewayV1 => _v1(method, uri, headers, body, claims, routeKey ?? '/{proxy+}'),
-      MkEventKind.apiGatewayV2 => _v2(method, uri, headers, body, claims, routeKey ?? r'$default', _apiDomain),
-      MkEventKind.functionUrl => _v2(method, uri, headers, body, null, r'$default', _urlDomain),
-      MkEventKind.alb => _alb(method, uri, headers, body, many: true),
-      MkEventKind.albSingleValue => _alb(method, uri, headers, body, many: false),
+      MkEventKind.apiGatewayV1 => _v1(method, uri, headers, body, claims, routeKey ?? '/{proxy+}', ip),
+      MkEventKind.apiGatewayV2 => _v2(method, uri, headers, body, claims, routeKey ?? r'$default', _apiDomain, ip),
+      MkEventKind.functionUrl => _v2(method, uri, headers, body, null, r'$default', _urlDomain, ip),
+      MkEventKind.alb => _alb(method, uri, _forwarded(headers, ip), body, many: true),
+      MkEventKind.albSingleValue => _alb(method, uri, _forwarded(headers, ip), body, many: false),
     };
   }
+
+  /// Gives the [headers] with the headers that a load balancer adds: `Host`, `X-Forwarded-Proto` (HTTPS) and the
+  /// client at the end of `X-Forwarded-For`.
+  static Map<String, List<String>> _forwarded(Map<String, List<String>> headers, String clientIp) => {
+    'host': ['lambda-alb-123578498.us-east-1.elb.amazonaws.com'],
+    ...headers,
+    'x-forwarded-proto': ['https'],
+    'x-forwarded-for': [
+      ...?headers['x-forwarded-for'],
+      clientIp,
+    ],
+  };
 
   static const _apiDomain = 'abcdefghij.execute-api.us-east-1.amazonaws.com';
   static const _urlDomain = 'abcdefghij.lambda-url.us-east-1.on.aws';
@@ -113,6 +126,7 @@ abstract final class MkEvents {
     ({String? text, bool base64}) body,
     Map<String, Object?>? claims,
     String resource,
+    String ip,
   ) {
     final path = Uri.decodeFull(uri.path);
     final query = uri.queryParametersAll;
@@ -134,7 +148,7 @@ abstract final class MkEvents {
         if (claims != null) 'authorizer': {'claims': claims},
         'domainName': _apiDomain,
         'httpMethod': method,
-        'identity': {'sourceIp': MkRequest.defaultClientIp, 'userAgent': headers['user-agent']?.last},
+        'identity': {'sourceIp': ip, 'userAgent': headers['user-agent']?.last},
         'path': path,
         'protocol': 'HTTP/1.1',
         'requestId': 'c6af9ac6-7b61-11e6-9a41-93e8deadbeef',
@@ -154,6 +168,7 @@ abstract final class MkEvents {
     Map<String, Object?>? claims,
     String routeKey,
     String domain,
+    String ip,
   ) {
     final cookies = [
       for (final line in headers['cookie'] ?? const <String>[])
@@ -186,7 +201,7 @@ abstract final class MkEvents {
           'method': method,
           'path': uri.path,
           'protocol': 'HTTP/1.1',
-          'sourceIp': MkRequest.defaultClientIp,
+          'sourceIp': ip,
           'userAgent': headers['user-agent']?.last ?? 'agent',
         },
         'requestId': 'JKJaXmPLvHcESHA=',

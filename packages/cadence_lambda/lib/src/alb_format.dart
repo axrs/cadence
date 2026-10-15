@@ -14,6 +14,8 @@ import 'invocation.dart';
 ///   `multiValueQueryStringParameters`, or else from `queryStringParameters`, as encoded text.
 /// - The `multiValueHeaders` of the event replace the `headers` with the same name.
 /// - If `isBase64Encoded` is `true`, the body is base64.
+/// - The load balancer sets `X-Forwarded-Proto` and adds the client to the end of `X-Forwarded-For`. The request
+///   takes the scheme and the client IP from the last value of these headers, and the host from `Host`.
 /// - The load balancer does no routing and no authentication. Thus the request has no path parameters, no
 ///   principal and no mount path.
 ///
@@ -58,13 +60,15 @@ final class AlbFormat implements EventFormat {
       case Fail(:final issues):
         return Fail(issues);
     }
+    final headers = multiValueHeadersOf(event);
+    final scheme = _last(headers.values('x-forwarded-proto'))?.toLowerCase() == 'https' ? 'https' : 'http';
     return Pass(
       RawRequest(
         method: HttpMethod(method.toUpperCase()),
-        uri: uri,
-        headers: multiValueHeadersOf(event),
+        uri: absoluteUri(uri, scheme: scheme, host: headers.first('host')),
+        headers: headers,
         body: bytes,
-        meta: invocation.meta(source: name, raw: event),
+        meta: invocation.meta(source: name, clientIp: _last(headers.values('x-forwarded-for')), raw: event),
       ),
     );
   }
@@ -86,6 +90,17 @@ final class AlbFormat implements EventFormat {
       }),
       Fail(:final issues) => Fail(issues),
     };
+  }
+
+  /// Gives the last value of a list header, for example the address that the load balancer added to
+  /// `X-Forwarded-For`, or `null` if there is no value.
+  static String? _last(List<String> values) {
+    final items = [
+      for (final value in values)
+        for (final item in value.split(','))
+          if (item.trim().isNotEmpty) item.trim(),
+    ];
+    return items.isEmpty ? null : items.last;
   }
 
   /// Gives the query of the [event] as text. The keys and the values stay as the client encoded them.

@@ -121,6 +121,20 @@ void main() {
       expect(decode(v1).principal?.subject, 'user-1');
     });
 
+    test('each event gives the client IP of the request, and an HTTPS request', () async {
+      final r = MkRequest.get('/x').from('203.0.113.5');
+      for (final event in [
+        await MkEvents.apiGatewayV1(r),
+        await MkEvents.apiGatewayV2(r),
+        await MkEvents.functionUrl(r),
+        await MkEvents.alb(r),
+      ]) {
+        final request = decode(event);
+        expect(request.meta.clientIp, '203.0.113.5');
+        expect(request.uri.scheme, 'https');
+      }
+    });
+
     test('a binary body is base64, and a text body stays text', () async {
       final binary = await MkEvents.apiGatewayV2(
         MkRequest(HttpMethod.post, '/x').contentType('application/cbor').raw([0, 255]),

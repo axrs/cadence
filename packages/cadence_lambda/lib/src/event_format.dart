@@ -162,6 +162,13 @@ Headers multiValueHeadersOf(Map<String, Object?> event) {
   return Headers.of(values);
 }
 
+/// Gives the absolute URI of a request of an event, with the [scheme] and the [host].
+///
+/// The core sends `Strict-Transport-Security` only for an `https` URI with a host. If [host] is `null` or empty,
+/// gives [uri].
+Uri absoluteUri(Uri uri, {required String scheme, required String? host}) =>
+    host == null || host.isEmpty ? uri : uri.replace(scheme: scheme, host: host);
+
 /// Gives each value of [map] that is not `null` as a text, for example the path parameters of an event.
 Map<String, String> textsOf(Map<String, Object?>? map) => {
   if (map != null)

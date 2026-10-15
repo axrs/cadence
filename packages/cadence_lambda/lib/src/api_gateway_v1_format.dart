@@ -19,6 +19,9 @@ import 'invocation.dart';
 ///   become the principal of the request.
 /// - If `requestContext.path` has a prefix before the `path` of the event, for example the stage, the prefix is the
 ///   mount path of the request.
+/// - The request is HTTPS, because API Gateway accepts only HTTPS. The host is the `domainName` of the request
+///   context.
+/// - The client IP is `requestContext.identity.sourceIp`. API Gateway sets it, so a client cannot change it.
 ///
 /// The response gives each header in `multiValueHeaders`, with a list of values. A body that is not text is base64.
 /// A REST API must list the binary media types in `binaryMediaTypes`, for example `application/cbor`.
@@ -73,15 +76,21 @@ final class ApiGatewayV1Format implements EventFormat {
       case Fail(:final issues):
         return Fail(issues);
     }
+    final headers = multiValueHeadersOf(event);
     return Pass(
       RawRequest(
         method: HttpMethod(method.toUpperCase()),
-        uri: uri,
-        headers: multiValueHeadersOf(event),
+        uri: absoluteUri(uri, scheme: 'https', host: textAt(context, 'domainName')),
+        headers: headers,
         body: bytes,
         pathParameters: textsOf(objectAt(event, 'pathParameters')),
         principal: _principal(context),
-        meta: invocation.meta(source: name, raw: event, mountPath: mountPath),
+        meta: invocation.meta(
+          source: name,
+          clientIp: textAt(objectAt(context, 'identity'), 'sourceIp'),
+          raw: event,
+          mountPath: mountPath,
+        ),
       ),
     );
   }

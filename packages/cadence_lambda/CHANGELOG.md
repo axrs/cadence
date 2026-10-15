@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: take client IP and HTTPS from requestContext
 - feature: add GatewayClaimsAuthenticator
 - feature: add MkEvents and Lambda conformance adapters
 - feature: add Dispatch strategies

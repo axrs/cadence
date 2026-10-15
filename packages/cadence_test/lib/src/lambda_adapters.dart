@@ -20,6 +20,9 @@ import 'mk_events.dart';
 /// 2. It puts the event in a [FakeRuntimeApi], and runs `LambdaRuntime.serve` with `EventFormats.auto()`.
 /// 3. It reads the response of the event, and changes it into a `RawResponse`.
 ///
+/// The integrations are HTTPS, so the response has `Strict-Transport-Security`. The adapter puts it in
+/// [transportHeaders].
+///
 /// The response headers in [listHeaders] can come as one line with commas. The adapter splits them again. For a list
 /// header, HTTP makes the two forms equal (RFC 9110, section 5.3).
 base class LambdaEventAdapter implements AdapterUnderTest {
@@ -36,7 +39,7 @@ base class LambdaEventAdapter implements AdapterUnderTest {
   var _count = 0;
 
   @override
-  Set<String> get transportHeaders => const {};
+  Set<String> get transportHeaders => const {'strict-transport-security'};
 
   @override
   Future<void> start(App<Object?, Object?> app) async => _app = app;

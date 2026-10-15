@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: take client IP and HTTPS from requestContext
 - feature: run after-response work within the invocation deadline
 - feature: add MkEvents and Lambda conformance adapters
 - feature: add FakeRuntimeApi

@@ -17,6 +17,9 @@ import 'invocation.dart';
 /// - The `pathParameters` of the event become the path parameters of the request.
 /// - The claims of a JWT authorizer become the principal of the request.
 /// - If the stage is not `$default`, the path of the stage is the mount path of the request.
+/// - The request is HTTPS, because API Gateway and Function URLs accept only HTTPS. The host is the
+///   `domainName` of the request context.
+/// - The client IP is `requestContext.http.sourceIp`. API Gateway sets it, so a client cannot change it.
 ///
 /// The response puts each `Set-Cookie` header in `cookies`, and joins the values of each other header with commas.
 /// A body that is not text is base64.
@@ -67,13 +70,14 @@ final class ApiGatewayV2Format implements EventFormat {
     return Pass(
       RawRequest(
         method: HttpMethod(method.toUpperCase()),
-        uri: uri,
+        uri: absoluteUri(uri, scheme: 'https', host: domain),
         headers: _headers(event),
         body: bytes,
         pathParameters: textsOf(objectAt(event, 'pathParameters')),
         principal: _principal(context),
         meta: invocation.meta(
           source: domain.contains('.lambda-url.') ? functionUrl : name,
+          clientIp: textAt(objectAt(context, 'http'), 'sourceIp'),
           raw: event,
           mountPath: stage != null && stage != r'$default' && path.startsWith('/$stage') ? '/$stage' : '',
         ),
