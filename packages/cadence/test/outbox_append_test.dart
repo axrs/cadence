@@ -56,8 +56,22 @@ final class _Create extends ActionHandler<String> {
   }
 }
 
-Endpoint<String> _endpoint({String name = 'CreateProduct'}) => Endpoint<String>(
+/// Records two `ProductCreated` effects: the id and `prd_2`.
+final class _CreateTwo extends ActionHandler<String> {
+  const _CreateTwo();
+
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async {
+    ctx.effects
+      ..record(ProductCreated(incoming))
+      ..record(const ProductCreated('prd_2'));
+    return const Reply.noContent();
+  }
+}
+
+Endpoint<String> _endpoint({String name = 'CreateProduct', Duration? timeout}) => Endpoint<String>(
   name: name,
+  timeout: timeout,
   method: HttpMethod.post,
   path: '/${name.toLowerCase()}/:id',
   incoming: const RequestContract<String>(name: 'IncomingCreate', read: _readId),
@@ -198,6 +212,38 @@ void main() {
       expect(
         mk.logs.where((record) => record.line.contains('eager effect')).single.line,
         contains('cadence.unavailable'),
+      );
+    });
+
+    test('after the deadline of the request, the next eager effect does not start and stays pending', () async {
+      final slow = EffectRegistry<String>([
+        EffectRoute.outbox<ProductCreated, String>(
+          ProductCreated.contract,
+          handle: (e, ctx, _) async {
+            if (e.productId == 'prd_1') await Future<void>.delayed(const Duration(milliseconds: 150));
+            _handled.add('created ${e.productId}');
+            return Checked.ok;
+          },
+          eager: true,
+        ),
+      ]);
+      final mk = MkApp<String>(
+        routes: [
+          Route<String, String>.of(_endpoint(timeout: const Duration(milliseconds: 100)), (_) => const _CreateTwo()),
+        ],
+        dependencies: 'deps',
+        work: work,
+        outbox: outbox,
+        effects: slow,
+        strict: false,
+      );
+      final res = await mk.send(MkRequest.post('/createproduct/prd_1'));
+      expect(res, hasStatus(204));
+      expect(_handled, ['created prd_1']);
+      expect(outbox.pending.single.envelope.data, {'productId': 'prd_2'});
+      expect(
+        mk.logs.where((record) => record.line.contains('deadline passed')).single.line,
+        contains(outbox.pending.single.envelope.effectId),
       );
     });
 

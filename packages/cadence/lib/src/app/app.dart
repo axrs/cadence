@@ -1895,7 +1895,11 @@ final class App<R, D> {
   /// 3. If the handler gives `Pass`, records the entry as delivered in the outbox, and commits the work.
   ///
   /// If a step fails or throws, the work rolls back and the app writes a warning to the log. The entry stays
-  /// pending, and the relay delivers it later. This method does not throw.
+  /// pending, and the relay delivers it later.
+  ///
+  /// If the deadline of the request passed, this method does not start the next effect. The remaining entries stay
+  /// pending for the relay. For example, a Lambda runtime stops to wait before the deadline, and the work can then
+  /// continue in a later invocation. This method does not throw.
   Future<void> _dispatch(
     List<SettledEffect> settled,
     UnitOfWork<R, D> unit,
@@ -1903,7 +1907,22 @@ final class App<R, D> {
     RawRequest request,
     String traceparent,
   ) async {
-    for (final effect in settled) {
+    for (final (index, effect) in settled.indexed) {
+      if (request.meta.deadline case final deadline? when !DateTime.now().toUtc().isBefore(deadline)) {
+        final left = settled.skip(index).toList();
+        for (final skipped in left) {
+          skipped._status = EffectStatus.failed;
+        }
+        _logger.log(
+          LogLevel.warn,
+          'The deadline passed before the eager effects were delivered. The relay delivers them.',
+          {
+            'requestId': request.meta.requestId,
+            'effectIds': [for (final skipped in left) skipped.record.effectId],
+          },
+        );
+        return;
+      }
       final record = effect.record;
       final route = effects.routeFor(record.effect)!;
       Work<D>? open;

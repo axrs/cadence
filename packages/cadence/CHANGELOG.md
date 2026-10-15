@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: run after-response work within the invocation deadline
+
 ## 0.6.0
 
 - feature: warn on undeclared issues at runtime
