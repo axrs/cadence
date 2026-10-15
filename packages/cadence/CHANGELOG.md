@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: refuse a gateway authenticator on a runtime with no gateway
 - feature: run after-response work within the invocation deadline
 
 ## 0.6.0

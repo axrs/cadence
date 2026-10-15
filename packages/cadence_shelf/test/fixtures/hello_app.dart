@@ -26,28 +26,40 @@ const helloRoute = Route<Object?, Object?>.of(
   HelloHandler.new,
 );
 
+/// An authenticator that trusts the claims of a gateway, as `GatewayClaimsAuthenticator` of Lambda does.
+final class TrustingAuthenticator implements Authenticator<Object?>, TrustsGateway {
+  const TrustingAuthenticator();
+
+  @override
+  Future<AuthOutcome> authenticate(RawRequest request, Object? dependencies) async => const Anonymous();
+}
+
 /// Builds the hello app. If [broken], the build fails with three issues. If [admin], the app has the open admin
-/// route `GET /_admin/ping`.
-Future<Checked<App<Object?, Object?>>> buildHello({bool broken = false, bool admin = false}) async =>
-    App.build<Object?, Object?>(
-      routes: [
-        helloRoute,
-        if (admin) ...adminRoutes<Object?>(open: {AdminRoute.ping}),
-        if (broken) helloRoute,
-        if (broken)
-          const Route<Object?, Object?>.of(
-            Endpoint<Object?>(
-              name: 'Secret',
-              method: HttpMethod.get,
-              path: '/secret',
-              incoming: RequestContract<Object?>(name: 'IncomingSecret', read: readNothing),
-              authentication: Authentication.required,
-              responses: {},
-            ),
-            HelloHandler.new,
-          ),
-      ],
-      root: null,
-      work: const UnitOfWork.none(reason: 'a test app'),
-      observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
-    );
+/// route `GET /_admin/ping`. If [gateway], the app has a [TrustingAuthenticator].
+Future<Checked<App<Object?, Object?>>> buildHello({
+  bool broken = false,
+  bool admin = false,
+  bool gateway = false,
+}) async => App.build<Object?, Object?>(
+  routes: [
+    helloRoute,
+    if (admin) ...adminRoutes<Object?>(open: {AdminRoute.ping}),
+    if (broken) helloRoute,
+    if (broken)
+      const Route<Object?, Object?>.of(
+        Endpoint<Object?>(
+          name: 'Secret',
+          method: HttpMethod.get,
+          path: '/secret',
+          incoming: RequestContract<Object?>(name: 'IncomingSecret', read: readNothing),
+          authentication: Authentication.required,
+          responses: {},
+        ),
+        HelloHandler.new,
+      ),
+  ],
+  root: null,
+  work: const UnitOfWork.none(reason: 'a test app'),
+  authenticator: gateway ? const TrustingAuthenticator() : const NoAuthenticator<Object?>(),
+  observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
+);

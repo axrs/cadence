@@ -13,7 +13,8 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// - API Gateway v2: `requestContext.authorizer.jwt.claims`.
 ///
 /// This authenticator does not verify the token again. Thus use it only on Lambda behind an authorizer. If the
-/// request does not come from a Lambda event, or if it has no claims, the caller is [Anonymous].
+/// request does not come from a Lambda event, or if it has no claims, the caller is [Anonymous]. The adapters of
+/// shelf, relic and dart_frog refuse it at startup ([TrustsGateway]).
 ///
 /// API Gateway gives each claim as a text. A list claim can be a text with spaces, or a text in the form `[a b]`.
 /// The authenticator reads all of these forms, so v1 and v2 claims give the same identity.
@@ -28,7 +29,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// | `authenticatedAt` | the `auth_time` claim, in seconds |
 /// | `claims` | all the claims |
 /// | `user` | [resolveUser], if you give one |
-final class GatewayClaimsAuthenticator<D> implements Authenticator<D> {
+final class GatewayClaimsAuthenticator<D> implements Authenticator<D>, TrustsGateway {
   /// Makes the authenticator.
   const GatewayClaimsAuthenticator({
     this.resolveUser,

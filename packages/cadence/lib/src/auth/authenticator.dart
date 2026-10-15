@@ -74,3 +74,30 @@ final class NoAuthenticator<D> implements Authenticator<D> {
   @override
   String toString() => 'NoAuthenticator';
 }
+
+/// An authenticator that trusts the claims that a gateway verified before the app, for example an API Gateway
+/// authorizer.
+///
+/// The authenticator does not verify a token. Thus it is safe only on a runtime with a gateway, for example AWS
+/// Lambda behind API Gateway. On a runtime with no gateway, the adapter refuses the app at startup with
+/// [refuseGatewayTrust].
+abstract interface class TrustsGateway {}
+
+/// Gives a `Fail` if the [authenticator] trusts the claims of a gateway ([TrustsGateway]).
+///
+/// An adapter with no gateway calls this method at startup, for example shelf, relic or dart_frog. The [runtime]
+/// is the name of the adapter. The issue is `Inconsistent` at `/settings/authenticator`. This method does not
+/// throw.
+Checked<void> refuseGatewayTrust(Authenticator<Object?> authenticator, {required String runtime}) {
+  if (authenticator is! TrustsGateway) return Checked.ok;
+  return Fail(
+    Issues.single(
+      const Inconsistent(['authenticator', 'runtime'], 'gateway_claims_need_gateway'),
+      at: const IssuePath.from(IssueSource.internal) / 'settings' / 'authenticator',
+      hint: Because(
+        'authenticator: $authenticator trusts claims that a gateway verified, but $runtime has no gateway. '
+        'Verify the token in the app, for example with BearerJwtAuthenticator.',
+      ),
+    ),
+  );
+}

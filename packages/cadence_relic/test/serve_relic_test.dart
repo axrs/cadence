@@ -34,6 +34,15 @@ void main() {
       expect(await statusOf(server.url.resolve('/missing')), 404);
     });
 
+    test('an authenticator that trusts a gateway fails at startup', () async {
+      final err = StringBuffer();
+      final started = await startRelic(() => buildHello(gateway: true), port: 0, out: StringBuffer(), err: err);
+      final issue = started.issuesOrNull!.single;
+      expect(issue.kind, isA<Inconsistent>());
+      expect(issue.pointer, '/settings/authenticator');
+      expect(err.toString(), contains('has no gateway'));
+    });
+
     test('if the build fails, writes each issue and does not open the port', () async {
       final out = StringBuffer();
       final err = StringBuffer();

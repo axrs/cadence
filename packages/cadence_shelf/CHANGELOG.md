@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: refuse a gateway authenticator on a runtime with no gateway
+
 ## 0.6.0
 
 - fix: ignore forwarded scheme and host headers unless a hop is trusted

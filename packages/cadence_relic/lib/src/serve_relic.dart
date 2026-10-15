@@ -150,6 +150,12 @@ Future<Checked<RelicCadenceServer>> startRelic<R, D>(
   } on Object catch (error, stackTrace) {
     built = Fail(Issues.single(Unexpected(error, stackTrace)));
   }
+  // Refuse an authenticator that trusts a gateway. relic has no gateway that verifies the claims.
+  if (built case Pass(value: final app)) {
+    if (refuseGatewayTrust(app.authenticator, runtime: 'relic') case Fail(:final issues)) {
+      built = Fail<App<R, D>>(issues);
+    }
+  }
   final App<R, D> app;
   switch (built) {
     case Fail(:final issues):

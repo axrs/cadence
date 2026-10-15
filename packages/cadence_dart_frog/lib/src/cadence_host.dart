@@ -96,6 +96,12 @@ final class CadenceHost<R, D> {
     } on Object catch (error, stackTrace) {
       built = Fail(Issues.single(Unexpected(error, stackTrace)));
     }
+    // Refuse an authenticator that trusts a gateway. dart_frog has no gateway that verifies the claims.
+    if (built case Pass(value: final app)) {
+      if (refuseGatewayTrust(app.authenticator, runtime: 'dart_frog') case Fail(:final issues)) {
+        built = Fail<App<R, D>>(issues);
+      }
+    }
     if (built case Fail(:final issues)) {
       _errors.writeln('The cadence app did not build, so each request gets 503. Issues: ${issues.length}.');
       _writeIssues(issues);
