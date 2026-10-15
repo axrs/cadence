@@ -1,0 +1,21 @@
+{
+  "version": "2.0",
+  "routeKey": "$default",
+  "rawPath": "/products",
+  "rawQueryString": "",
+  "headers": {"content-type": "application/json", "host": "abcdefg.lambda-url.us-east-1.on.aws"},
+  "requestContext": {
+    "accountId": "anonymous",
+    "apiId": "abcdefg",
+    "domainName": "abcdefg.lambda-url.us-east-1.on.aws",
+    "domainPrefix": "abcdefg",
+    "http": {"method": "POST", "path": "/products", "protocol": "HTTP/1.1", "sourceIp": "192.0.2.1", "userAgent": "agent"},
+    "requestId": "id",
+    "routeKey": "$default",
+    "stage": "$default",
+    "time": "12/Mar/2020:19:03:58 +0000",
+    "timeEpoch": 1583348638390
+  },
+  "body": "eyJuYW1lIjoiTGFtcCJ9",
+  "isBase64Encoded": true
+}

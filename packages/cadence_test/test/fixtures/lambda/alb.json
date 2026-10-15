@@ -1,0 +1,18 @@
+{
+  "requestContext": {
+    "elb": {"targetGroupArn": "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/lambda-279XGJDqGZ5rsrHC2Fjr/49e9d65c45c6791a"}
+  },
+  "httpMethod": "GET",
+  "path": "/lambda",
+  "queryStringParameters": {"query": "1234ABCD"},
+  "headers": {
+    "accept": "text/html,application/xhtml+xml",
+    "cookie": "cookie-name=cookie-value",
+    "host": "lambda-alb-123578498.us-east-1.elb.amazonaws.com",
+    "x-forwarded-for": "72.12.164.125",
+    "x-forwarded-port": "80",
+    "x-forwarded-proto": "http"
+  },
+  "body": "",
+  "isBase64Encoded": false
+}

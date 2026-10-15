@@ -1,0 +1,38 @@
+{
+  "resource": "/products/{productId}",
+  "path": "/products/p-1",
+  "httpMethod": "GET",
+  "headers": {
+    "Accept": "application/json",
+    "Host": "1234567890.execute-api.us-east-1.amazonaws.com",
+    "X-Forwarded-For": "192.0.2.1",
+    "X-Forwarded-Proto": "https"
+  },
+  "multiValueHeaders": {
+    "Accept": ["application/json"],
+    "Host": ["1234567890.execute-api.us-east-1.amazonaws.com"],
+    "X-Forwarded-For": ["192.0.2.1"],
+    "X-Forwarded-Proto": ["https"]
+  },
+  "queryStringParameters": {"fields": "name"},
+  "multiValueQueryStringParameters": {"fields": ["name", "price"]},
+  "pathParameters": {"productId": "p-1"},
+  "stageVariables": null,
+  "requestContext": {
+    "accountId": "123456789012",
+    "apiId": "1234567890",
+    "authorizer": {"claims": {"sub": "user-1", "cognito:username": "ann"}},
+    "domainName": "1234567890.execute-api.us-east-1.amazonaws.com",
+    "httpMethod": "GET",
+    "identity": {"sourceIp": "192.0.2.1", "userAgent": "Custom User Agent String"},
+    "path": "/prod/products/p-1",
+    "protocol": "HTTP/1.1",
+    "requestId": "c6af9ac6-7b61-11e6-9a41-93e8deadbeef",
+    "requestTimeEpoch": 1428582896000,
+    "resourceId": "123456",
+    "resourcePath": "/products/{productId}",
+    "stage": "prod"
+  },
+  "body": null,
+  "isBase64Encoded": false
+}

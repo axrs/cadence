@@ -1,0 +1,137 @@
+/// The conformance adapters of AWS Lambda: API Gateway v1 and v2, Function URLs and load balancers.
+library;
+
+import 'dart:convert';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_lambda/cadence_lambda.dart';
+import 'package:matcher/expect.dart';
+
+import 'adapter_conformance.dart';
+import 'fake_runtime_api.dart';
+import 'mk_events.dart';
+
+/// Sends each request as a Lambda event through the invocation loop, and changes the response of the event back.
+///
+/// For each request, the adapter does these steps:
+///
+/// 1. It makes the event of the integration with `MkEvents.eventOf`, and encodes it as JSON.
+/// 2. It puts the event in a [FakeRuntimeApi], and runs `LambdaRuntime.serve` with `EventFormats.auto()`.
+/// 3. It reads the response of the event, and changes it into a `RawResponse`.
+///
+/// The response headers in [listHeaders] can come as one line with commas. The adapter splits them again. For a list
+/// header, HTTP makes the two forms equal (RFC 9110, section 5.3).
+base class LambdaEventAdapter implements AdapterUnderTest {
+  /// Makes the adapter for the integration [kind].
+  LambdaEventAdapter(this.kind, {this.listHeaders = conformanceListHeaders});
+
+  /// The integration that sends the events.
+  final MkEventKind kind;
+
+  /// The response headers that the adapter splits at commas.
+  final Set<String> listHeaders;
+
+  App<Object?, Object?>? _app;
+  var _count = 0;
+
+  @override
+  Set<String> get transportHeaders => const {};
+
+  @override
+  Future<void> start(App<Object?, Object?> app) async => _app = app;
+
+  @override
+  Future<RawResponse> send(RawRequest request) async {
+    final app = _app!;
+    final event = jsonDecode(jsonEncode(await MkEvents.eventOf(request, kind))) as Map<String, Object?>;
+    final api = FakeRuntimeApi()..enqueue(event, requestId: 'lambda_${++_count}');
+    await LambdaRuntime(api).serve(init: () => Pass(app));
+    return switch (api.takeResponse()) {
+      Pass(:final value) => responseOf(value, listHeaders: listHeaders),
+      Fail(:final issues) => fail('$kind gave no response: ${issues.map((issue) => issue.code).toList()}'),
+    };
+  }
+
+  @override
+  Future<void> stop() async => _app = null;
+}
+
+/// The conformance adapter of API Gateway REST APIs (payload 1.0).
+final class LambdaV1Adapter extends LambdaEventAdapter {
+  /// Makes the adapter.
+  LambdaV1Adapter() : super(MkEventKind.apiGatewayV1);
+}
+
+/// The conformance adapter of API Gateway HTTP APIs (payload 2.0).
+final class LambdaV2Adapter extends LambdaEventAdapter {
+  /// Makes the adapter.
+  LambdaV2Adapter() : super(MkEventKind.apiGatewayV2);
+}
+
+/// The conformance adapter of Lambda Function URLs.
+final class FunctionUrlAdapter extends LambdaEventAdapter {
+  /// Makes the adapter.
+  FunctionUrlAdapter() : super(MkEventKind.functionUrl);
+}
+
+/// The conformance adapter of an Application Load Balancer. The default target group has multi-value headers.
+///
+/// Without multi-value headers, the load balancer keeps only the last value of a repeated query parameter or
+/// request header, and the response can set only one cookie. Thus that form does not pass the conformance suite.
+final class AlbAdapter extends LambdaEventAdapter {
+  /// Makes the adapter. If [multiValueHeaders] is `false`, the target group has no multi-value headers.
+  AlbAdapter({bool multiValueHeaders = true}) : super(multiValueHeaders ? MkEventKind.alb : MkEventKind.albSingleValue);
+}
+
+/// The response headers that the conformance app sends more than one time, apart from `Set-Cookie`.
+const conformanceListHeaders = {'vary', 'x-echo-x-repeat'};
+
+/// Changes the response of a Lambda event into a `RawResponse`.
+///
+/// The response can give the headers in `multiValueHeaders`, in `headers` and in `cookies`. If `isBase64Encoded`
+/// is `true`, the body is base64. The headers in [listHeaders] are split at commas.
+RawResponse responseOf(Map<String, Object?> payload, {Set<String> listHeaders = const {}}) {
+  var headers = const Headers.empty();
+  String? contentType;
+  String? contentEncoding;
+  void add(String name, String value) {
+    switch (name.toLowerCase()) {
+      case 'content-type':
+        contentType = value;
+      case 'content-encoding':
+        contentEncoding = value;
+      case final lower when listHeaders.contains(lower):
+        for (final part in value.split(',')) {
+          headers = headers.add(lower, part.trim());
+        }
+      case final lower:
+        headers = headers.add(lower, value);
+    }
+  }
+
+  if (payload['multiValueHeaders'] case final Map<String, Object?> many) {
+    for (final MapEntry(:key, :value) in many.entries) {
+      for (final item in value! as List<Object?>) {
+        add(key, '$item');
+      }
+    }
+  }
+  if (payload['headers'] case final Map<String, Object?> single) {
+    for (final MapEntry(:key, :value) in single.entries) {
+      add(key, '$value');
+    }
+  }
+  if (payload['cookies'] case final List<Object?> cookies) {
+    for (final cookie in cookies) {
+      headers = headers.add('set-cookie', '$cookie');
+    }
+  }
+  final text = payload['body'] as String? ?? '';
+  final bytes = payload['isBase64Encoded'] == true ? base64Decode(text) : utf8.encode(text);
+  return RawResponse(
+    status: payload['statusCode']! as int,
+    headers: headers,
+    body: EncodedBody.bytes(bytes, contentType: contentType, contentEncoding: contentEncoding),
+  );
+}

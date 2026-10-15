@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add MkEvents and Lambda conformance adapters
 - feature: add FakeRuntimeApi
 
 ## 0.6.0

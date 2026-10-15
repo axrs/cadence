@@ -53,7 +53,15 @@ final class ApiGatewayV1Format implements EventFormat {
     try {
       final parsed = Uri.parse('$mountPath$path');
       final query = _query(event);
-      uri = query.isEmpty ? parsed : parsed.replace(queryParameters: query);
+      // Write the query text here. `Uri.replace` writes an empty value as `key`, not as `key=`.
+      uri = query.isEmpty
+          ? parsed
+          : parsed.replace(
+              query: [
+                for (final MapEntry(:key, :value) in query.entries)
+                  for (final item in value) '${Uri.encodeComponent(key)}=${Uri.encodeComponent(item)}',
+              ].join('&'),
+            );
     } on FormatException catch (error) {
       return Fail(Issues.single(const Malformed('event'), hint: Because('The path is not correct: ${error.message}')));
     }

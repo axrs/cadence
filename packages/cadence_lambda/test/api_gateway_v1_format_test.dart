@@ -118,6 +118,15 @@ void main() {
       expect(request.uri.queryParametersAll['q'], ['1']);
       expect(request.header('x-tag'), 'blue');
       expect(decoded(v1Event(query: null, multiQuery: null)).uri.hasQuery, isFalse);
+      final empty = decoded(
+        v1Event(
+          multiQuery: {
+            'empty': [''],
+            'q': ['a b'],
+          },
+        ),
+      );
+      expect(empty.uri.query, 'empty=&q=a%20b');
     });
 
     test('gives the source and the invocation to the meta', () {
