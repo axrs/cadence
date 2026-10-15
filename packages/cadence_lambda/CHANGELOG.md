@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add GatewayClaimsAuthenticator
 - feature: add MkEvents and Lambda conformance adapters
 - feature: add Dispatch strategies
 - feature: add the ALB format
