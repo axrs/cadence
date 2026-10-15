@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add serveJobs for SQS batches
 - feature: refuse a gateway authenticator on a runtime with no gateway
 - feature: take client IP and HTTPS from requestContext
 - feature: add GatewayClaimsAuthenticator

@@ -52,6 +52,36 @@ abstract final class MkEvents {
   static Future<Map<String, Object?>> alb(MkRequest r, {bool multiValueHeaders = true}) =>
       _of(r, multiValueHeaders ? MkEventKind.alb : MkEventKind.albSingleValue);
 
+  /// Makes the SQS batch event with one message for each of the [jobs]. Each body is `SqsJobMessage.encode`.
+  ///
+  /// [receiveCount] is the `ApproximateReceiveCount` of each message, the number of the attempt.
+  static Map<String, Object?> sqs(List<QueuedJob> jobs, {int receiveCount = 1}) =>
+      sqsMessages([for (final job in jobs) SqsJobMessage.encode(job)], receiveCount: receiveCount);
+
+  /// Makes the SQS batch event with one message for each of the [bodies]. The id of each message is `msg-N`, from
+  /// 1.
+  static Map<String, Object?> sqsMessages(List<String> bodies, {int receiveCount = 1}) => {
+    'Records': [
+      for (final (index, body) in bodies.indexed)
+        {
+          'messageId': 'msg-${index + 1}',
+          'receiptHandle': 'AQEBwJnKyrHigUMZj6rYigCgxlaS3SLy0a',
+          'body': body,
+          'attributes': {
+            'ApproximateReceiveCount': '$receiveCount',
+            'SentTimestamp': '1545082649183',
+            'SenderId': 'AIDAIENQZJOLO23YVJ4VO',
+            'ApproximateFirstReceiveTimestamp': '1545082649185',
+          },
+          'messageAttributes': <String, Object?>{},
+          'md5OfBody': '098f6bcd4621d373cade4e832627b4f6',
+          'eventSource': 'aws:sqs',
+          'eventSourceARN': 'arn:aws:sqs:us-east-1:123456789012:jobs',
+          'awsRegion': 'us-east-1',
+        },
+    ],
+  };
+
   static Future<Map<String, Object?>> _of(
     MkRequest r,
     MkEventKind kind, {
