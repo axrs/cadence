@@ -8,6 +8,7 @@ void main() {
     const Malformed('json', 12): ('cadence.malformed', 400, IssueSource.body, {'format': 'json', 'offset': 12}),
     const Malformed('cbor'): ('cadence.malformed', 400, IssueSource.body, {'format': 'cbor'}),
     const PayloadTooLarge(1024): ('cadence.payload_too_large', 413, IssueSource.body, {'limit': 1024}),
+    const ResponseTooLarge(6291456): ('cadence.response_too_large', 413, IssueSource.internal, {'limit': 6291456}),
     const UnsupportedMediaType('text/plain', ['application/json']): (
       'cadence.unsupported_media_type',
       415,
@@ -146,6 +147,7 @@ void main() {
       Inconsistent.info,
       Malformed.info,
       PayloadTooLarge.info,
+      ResponseTooLarge.info,
       UnsupportedMediaType.info,
       NotAcceptable.info,
       NotImplemented.info,

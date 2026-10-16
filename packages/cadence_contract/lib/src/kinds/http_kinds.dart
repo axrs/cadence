@@ -45,6 +45,30 @@ final class PayloadTooLarge extends IssueKind {
   Map<String, Object?> get params => {'limit': limit};
 }
 
+/// A response that is larger than the [limit] of the runtime, for example a buffered Lambda integration.
+///
+/// The runtime gives this kind before it sends a byte of the response. Use a streaming integration or an export job
+/// for a larger response.
+final class ResponseTooLarge extends IssueKind {
+  /// Makes the kind for the limit [limit] in bytes.
+  const ResponseTooLarge(this.limit);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<ResponseTooLarge>('cadence.response_too_large', status: 413);
+
+  /// The maximum number of bytes in the response.
+  final int limit;
+
+  @override
+  IssueInfo<ResponseTooLarge> get descriptor => info;
+
+  @override
+  IssueSource get defaultSource => IssueSource.internal;
+
+  @override
+  Map<String, Object?> get params => {'limit': limit};
+}
+
 /// A body with a media type that the endpoint does not accept.
 final class UnsupportedMediaType extends IssueKind {
   /// Makes the kind for the media type [received] and the media types that the endpoint accepts.

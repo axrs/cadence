@@ -21,6 +21,7 @@ void main() {
       const Malformed('json', 12): 'The json is not well formed at byte 12',
       const Malformed('cbor'): 'The cbor is not well formed',
       const PayloadTooLarge(1): 'Must be at most 1 byte',
+      const ResponseTooLarge(2): 'The response is larger than 2 bytes',
       const UnsupportedMediaType(null, []): 'A media type is required',
       const UnsupportedMediaType('text/xml', ['application/json']): 'The media type text/xml is not supported',
       const NotAcceptable('text/xml', ['application/json']): 'No media type in the Accept header is available',

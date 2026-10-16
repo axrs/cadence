@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: answer 413 for streams on buffered integrations
+
 ## 0.6.0
 
 - feature: record issue coverage in strict MkApp, with untested

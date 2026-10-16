@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: answer 413 for streams on buffered integrations
 - feature: stream responses on streaming integrations
 - feature: add serveScheduled as a relay shortcut
 - feature: handle EventBridge Scheduler events

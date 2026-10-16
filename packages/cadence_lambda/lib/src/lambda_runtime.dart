@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cadence/cadence.dart';
@@ -74,6 +75,9 @@ final class LambdaRuntime {
   /// deliver.
   static const afterResponseMargin = Duration(milliseconds: 250);
 
+  /// The largest response, as JSON bytes, that a buffered integration carries: 6 MB.
+  static const bufferedPayloadLimit = 6 * 1024 * 1024;
+
   static final _invocationKey = Object();
 
   /// The invocation that the current code answers, or `null` outside of [serveInvocations].
@@ -136,6 +140,10 @@ final class LambdaRuntime {
   ///
   /// With `InvokeMode.responseStream`, the reply has a streamed body, made by `httpIntegrationStream`.
   ///
+  /// With `InvokeMode.buffered`, the runtime reads the full response into memory. If its JSON is larger than
+  /// [bufferedPayloadLimit], the reply is a `413` problem with `ResponseTooLarge`. The client gets no part of the
+  /// large response.
+  ///
   /// If the event is not an object, if no format recognises it, if the format cannot decode it, or if the
   /// [dispatcher] gives a `Fail`, gives a `Fail`.
   static Future<Checked<LambdaReply>> answer(
@@ -179,10 +187,34 @@ final class LambdaRuntime {
         ),
       );
     }
-    return switch (await format.encode(handled.response, event)) {
+    var encoded = await format.encode(handled.response, event);
+    if (encoded case Pass(:final value) when utf8.encode(jsonEncode(value)).length > bufferedPayloadLimit) {
+      encoded = await format.encode(_tooLarge(request), event);
+    }
+    return switch (encoded) {
       Pass(:final value) => Pass(LambdaReply(value, afterResponse: handled.afterResponse)),
       Fail(:final issues) => Fail(issues),
     };
+  }
+
+  /// The `413` problem for a response that a buffered integration cannot carry.
+  static RawResponse _tooLarge(RawRequest request) {
+    final requestId = request.meta.requestId;
+    final issue = Issue(
+      const ResponseTooLarge(bufferedPayloadLimit),
+      hint: const Because(
+        'A buffered Lambda integration carries at most 6 MB. Use a streaming integration with '
+        'InvokeMode.responseStream, or an export job.',
+      ),
+    );
+    return RawResponse(
+      status: 413,
+      headers: Headers.of({'x-request-id': requestId}),
+      body: EncodedBody.bytes(
+        utf8.encode(jsonEncode(Problem.toData(Issues.of(issue), requestId: requestId))),
+        contentType: 'application/problem+json',
+      ),
+    );
   }
 
   /// Runs the loop. It does these steps:

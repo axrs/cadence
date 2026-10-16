@@ -118,7 +118,7 @@ final class Issues extends Iterable<Issue> {
     VersionRequired() || UnsupportedVersion() || VersionConflict() || VersionRetired() => 2,
     AuthenticationRequired() || AuthenticationInvalid() || InsufficientUserAuthentication() => 3,
     IdentityUnresolvable() || InsufficientScope() => 4,
-    PayloadTooLarge() => 5,
+    PayloadTooLarge() || ResponseTooLarge() => 5,
     UnsupportedMediaType() => 6,
     Malformed() => 7,
     _ when _isValidation(kind) => 7,
