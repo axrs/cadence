@@ -24,6 +24,7 @@ workspace:
   - packages/cadence_test
   - packages/cadence_test_gen
   - packages/cadence_treble
+  - packages/cadence_uploads
   - packages/cadence_webhooks
   - packages/cadence_xml
   - examples/cqrs/cqrs_contracts

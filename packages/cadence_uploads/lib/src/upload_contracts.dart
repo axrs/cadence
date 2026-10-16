@@ -1,0 +1,158 @@
+/// The contracts and the endpoints of the ticket flow.
+library;
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import 'upload.dart';
+import 'upload_issues.dart';
+
+/// The body of `POST /uploads`: what the client sends, and for what.
+final class IncomingUploadRequest {
+  /// Makes the request.
+  const IncomingUploadRequest({required this.purpose, required this.contentType, required this.size, this.sha256});
+
+  /// The name of the purpose, for example `product-image`.
+  final String purpose;
+
+  /// The media type of the bytes.
+  final String contentType;
+
+  /// The exact number of bytes.
+  final int size;
+
+  /// The SHA-256 of the bytes as 64 lower-case hexadecimal digits, or `null`.
+  final String? sha256;
+
+  /// The contract of the request.
+  static const contract = RequestContract<IncomingUploadRequest>(
+    name: 'IncomingUploadRequest',
+    read: _read,
+    body: BodyRule.required,
+  );
+
+  static const _body = ObjectRule<IncomingUploadRequest>(_readBody);
+
+  static Checked<IncomingUploadRequest> _read(RequestReader r) {
+    final body = r.body(_body);
+    return r.build(() => body());
+  }
+
+  static Checked<IncomingUploadRequest> _readBody(ObjectReader f) {
+    final purpose = f.required('purpose', const TextRule(minLength: 1, maxLength: 100));
+    final contentType = f.required('contentType', const TextRule(minLength: 3, maxLength: 255));
+    final size = f.required('size', const Integer(min: 1));
+    final sha256 = f.optional('sha256', const TextRule(pattern: r'^[0-9a-f]{64}$', patternName: 'sha256'));
+    return f.build(
+      () => IncomingUploadRequest(purpose: purpose(), contentType: contentType(), size: size(), sha256: sha256()),
+    );
+  }
+}
+
+/// The contract of the path `/uploads/{uploadId}`: the id of the upload.
+const uploadIdContract = RequestContract<String>(name: 'IncomingUploadId', read: _readUploadId);
+
+Checked<String> _readUploadId(RequestReader r) {
+  final id = r.path('uploadId', const TextRule(minLength: 1, maxLength: 100));
+  return r.build(() => id());
+}
+
+/// The outgoing contract of a ticket.
+const outgoingUploadTicket = Contract<UploadTicket>(
+  name: 'OutgoingUploadTicket',
+  schema: ObjectRule(_readTicket),
+  toData: _ticketData,
+);
+
+Object? _ticketData(UploadTicket ticket) => ticket.toData();
+
+Checked<UploadTicket> _readTicket(ObjectReader f) {
+  final id = f.required('uploadId', const TextRule());
+  final url = f.required('url', const TextRule.uri());
+  final method = f.required('method', const TextRule());
+  final headers = f.required('headers', const MapOf(TextRule()));
+  final expiresAt = f.required('expiresAt', const Timestamp());
+  final maxBytes = f.required('maxBytes', const Integer(min: 0));
+  return f.build(
+    () => UploadTicket(
+      uploadId: id(),
+      url: Uri.parse(url()),
+      method: method(),
+      headers: headers(),
+      expiresAt: expiresAt(),
+      maxBytes: maxBytes(),
+    ),
+  );
+}
+
+/// The outgoing contract of an upload.
+const outgoingUpload = Contract<Upload>(name: 'OutgoingUpload', schema: ObjectRule(_readUpload), toData: _uploadData);
+
+Object? _uploadData(Upload upload) => upload.toData();
+
+Checked<Upload> _readUpload(ObjectReader f) {
+  final id = f.required('uploadId', const TextRule());
+  final purpose = f.required('purpose', const TextRule());
+  final state = f.required('state', const Choice(UploadState.values));
+  final contentType = f.required('contentType', const TextRule());
+  final size = f.required('size', const Integer(min: 0));
+  final expiresAt = f.required('expiresAt', const Timestamp());
+  final reason = f.optional('reason', const TextRule());
+  // The wire form has no subject and no time of the ticket. A client does not need them.
+  return f.build(
+    () => Upload(
+      id: id(),
+      purpose: purpose(),
+      subject: '',
+      contentType: contentType(),
+      size: size(),
+      createdAt: expiresAt(),
+      expiresAt: expiresAt(),
+      state: state(),
+      reason: reason(),
+    ),
+  );
+}
+
+/// `POST /uploads`: gives a ticket for a purpose.
+const requestUpload = Endpoint<IncomingUploadRequest>.post(
+  '/uploads',
+  name: 'RequestUpload',
+  incoming: IncomingUploadRequest.contract,
+  authentication: Authentication.required,
+  idempotency: Idempotency.notApplicable(reason: 'a second call gives a second ticket, and an unused ticket expires'),
+  description: 'Give a ticket to upload the bytes of a file for a purpose.',
+  responses: {
+    201: ResponseSpec.of(outgoingUploadTicket, headers: {'location'}),
+  },
+  // The check of a purpose can give more kinds, for example `Forbidden`.
+  issues: {FileTypeNotAllowed.info, Forbidden.info},
+);
+
+/// `GET /uploads/{uploadId}`: gives the state of an upload of the caller.
+const getUpload = Endpoint<String>.get(
+  '/uploads/:uploadId',
+  name: 'GetUpload',
+  incoming: uploadIdContract,
+  authentication: Authentication.required,
+  description: 'Give the state of an upload.',
+  responses: {
+    200: ResponseSpec.of(outgoingUpload),
+    404: ResponseSpec.problem(issues: {UploadNotFound.info}),
+  },
+  issues: {UploadNotFound.info},
+);
+
+/// `POST /uploads/{uploadId}/complete`: tells that the bytes are in the store.
+const completeUpload = Endpoint<String>.post(
+  '/uploads/:uploadId/complete',
+  name: 'CompleteUpload',
+  incoming: uploadIdContract,
+  authentication: Authentication.required,
+  idempotency: Idempotency.notApplicable(reason: 'a second call gives the same state'),
+  description: 'Tell that the bytes of an upload are in the store.',
+  responses: {
+    200: ResponseSpec.of(outgoingUpload),
+    404: ResponseSpec.problem(issues: {UploadNotFound.info}),
+  },
+  issues: {UploadNotFound.info, UploadNotReady.info},
+);
