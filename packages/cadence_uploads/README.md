@@ -46,3 +46,15 @@ App.build(routes: [...shopRoutes, ...uploads.routes, store.route()], interceptor
 
 Only the user of the process can open the data of the store. On POSIX, its directories have the mode `0700` and
 its files `0600`. On Windows, its directories give full control to that user only, with no inherited rule.
+
+## Clients and tests
+
+cadence has no upload client. The ticket flow is plain HTTP, so each app gives its own client:
+
+1. `POST /uploads` with the purpose, the content type and the size. The answer is a ticket.
+2. Send the bytes to the `url` of the ticket, with its `method` and its `headers`.
+3. `POST /uploads/{uploadId}/complete`, then `GET /uploads/{uploadId}` until the state is `ready` or `rejected`.
+4. Send the `uploadId` in the request that claims the upload.
+
+For a test of a handler, use `MkUploadStore` from `package:cadence_uploads/testing.dart`. A test drives the state
+of each upload with `complete`, `markReady` and `reject`.

@@ -1,39 +1,8 @@
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:cadence_uploads/cadence_uploads.dart';
+import 'package:cadence_uploads/testing.dart';
 import 'package:test/test.dart';
-
-/// A store in memory. A test sets [complete] to tell that the bytes of an upload came.
-final class MemoryStore implements UploadStore {
-  final uploads = <String, Upload>{};
-  final complete = <String>{};
-
-  @override
-  Future<Checked<UploadTicket>> open(Upload upload, {required DateTime expiresAt}) async {
-    uploads[upload.id] = upload;
-    return Pass(
-      UploadTicket(
-        uploadId: upload.id,
-        url: Uri.parse('https://store.test/${upload.id}'),
-        headers: {'content-type': upload.contentType},
-        expiresAt: expiresAt,
-        maxBytes: upload.size,
-      ),
-    );
-  }
-
-  @override
-  Future<Checked<Upload?>> find(String uploadId) async => Pass(uploads[uploadId]);
-
-  @override
-  Future<Checked<bool>> received(String uploadId) async => Pass(complete.contains(uploadId));
-
-  @override
-  Future<Checked<void>> save(Upload upload) async {
-    uploads[upload.id] = upload;
-    return Checked.ok;
-  }
-}
 
 final purposes = UploadPurposes({
   'product-image': const UploadPurpose(types: {'image/png', 'image/jpeg'}, maxBytes: 1000),
@@ -46,12 +15,12 @@ final purposes = UploadPurposes({
 });
 
 void main() {
-  late MemoryStore store;
+  late MkUploadStore store;
   late MkClock clock;
-  late Uploads<MemoryStore> uploads;
+  late Uploads<MkUploadStore> uploads;
 
-  MkApp<MemoryStore> appFor(String subject) =>
-      MkApp<MemoryStore>(routes: uploads.routes, dependencies: store, authenticator: MkAuthenticator.as(subject));
+  MkApp<MkUploadStore> appFor(String subject) =>
+      MkApp<MkUploadStore>(routes: uploads.routes, dependencies: store, authenticator: MkAuthenticator.as(subject));
 
   Future<String> ticket({String subject = 'ann', String purpose = 'product-image'}) async {
     final res = await appFor(subject).send(
@@ -62,9 +31,9 @@ void main() {
   }
 
   setUp(() {
-    store = MemoryStore();
+    store = MkUploadStore();
     clock = MkClock(DateTime.utc(2026, 12, 9, 10));
-    uploads = Uploads<MemoryStore>(store: (deps) => deps, purposes: purposes, clock: clock.now);
+    uploads = Uploads<MkUploadStore>(store: (deps) => deps, purposes: purposes, clock: clock.now);
   });
 
   group('POST /uploads', () {
@@ -132,7 +101,7 @@ void main() {
       final early = await appFor('ann').send(MkRequest.post('/uploads/$id/complete'));
       expect(early, hasStatus(409));
       expect(early, hasIssue(code: 'cadence.upload_not_ready'));
-      store.complete.add(id);
+      store.complete(id);
       expect(
         await appFor('ann').send(MkRequest.post('/uploads/$id/complete')),
         hasData(containsPair('state', 'ready')),
@@ -141,7 +110,7 @@ void main() {
 
     test('a held upload stays pending until the app accepts or rejects it', () async {
       final held = await ticket(purpose: 'evidence');
-      store.complete.add(held);
+      store.complete(held);
       final res = await appFor('ann').send(MkRequest.post('/uploads/$held/complete'));
       expect(res, hasData(containsPair('state', 'pending')));
       expect(await uploads.accept(store, held), isPass());
@@ -157,7 +126,7 @@ void main() {
   group('claim', () {
     Future<String> ready({String purpose = 'product-image'}) async {
       final id = await ticket(purpose: purpose);
-      store.uploads[id] = store.uploads[id]!.withState(UploadState.ready);
+      store.markReady(id);
       return id;
     }
 

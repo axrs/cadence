@@ -1,0 +1,83 @@
+/// An upload store in memory, for tests.
+library;
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import '../upload.dart';
+import '../upload_store.dart';
+
+/// An `UploadStore` in memory. A test drives the state of each upload.
+///
+/// - [complete] tells that the bytes of an upload came. Then `POST /uploads/{uploadId}/complete` makes it ready.
+/// - [markReady] makes an upload ready at once, for a test of a claim.
+/// - [reject] makes an upload rejected, as the check of the app does.
+///
+/// ```dart
+/// final store = MkUploadStore();
+/// store.add(Upload(…), state: UploadState.ready);
+/// expect(await uploads.claim(deps, 'upl_1', purpose: 'image', subject: 'ann'), isPass());
+/// ```
+final class MkUploadStore implements UploadStore {
+  /// Makes an empty store. The URL of each ticket starts with [baseUrl].
+  MkUploadStore({Uri? baseUrl}) : baseUrl = baseUrl ?? Uri.parse('https://uploads.mk.test');
+
+  /// The start of the URL of each ticket.
+  final Uri baseUrl;
+
+  final _uploads = <String, Upload>{};
+  final _received = <String>{};
+
+  /// Each upload by its id.
+  Map<String, Upload> get uploads => Map.unmodifiable(_uploads);
+
+  /// The upload with the [uploadId], or `null`.
+  Upload? operator [](String uploadId) => _uploads[uploadId];
+
+  /// Adds the [upload] with the [state]. If [received] is `true`, the store has its bytes.
+  void add(Upload upload, {UploadState? state, bool received = false}) {
+    _uploads[upload.id] = state == null ? upload : upload.withState(state);
+    if (received) _received.add(upload.id);
+  }
+
+  /// Tells that the bytes of the upload [uploadId] came.
+  void complete(String uploadId) => _received.add(uploadId);
+
+  /// Makes the upload [uploadId] ready, with its bytes. If there is no such upload, does nothing.
+  void markReady(String uploadId) => _set(uploadId, UploadState.ready);
+
+  /// Makes the upload [uploadId] rejected with the [reason]. If there is no such upload, does nothing.
+  void reject(String uploadId, String reason) => _set(uploadId, UploadState.rejected, reason: reason);
+
+  void _set(String uploadId, UploadState state, {String? reason}) {
+    final upload = _uploads[uploadId];
+    if (upload == null) return;
+    _uploads[uploadId] = upload.withState(state, reason: reason);
+    _received.add(uploadId);
+  }
+
+  @override
+  Future<Checked<UploadTicket>> open(Upload upload, {required DateTime expiresAt}) async {
+    _uploads[upload.id] = upload;
+    return Pass(
+      UploadTicket(
+        uploadId: upload.id,
+        url: baseUrl.replace(path: '/pending/${upload.id}'),
+        headers: {'content-type': upload.contentType},
+        expiresAt: expiresAt,
+        maxBytes: upload.size,
+      ),
+    );
+  }
+
+  @override
+  Future<Checked<Upload?>> find(String uploadId) async => Pass(_uploads[uploadId]);
+
+  @override
+  Future<Checked<bool>> received(String uploadId) async => Pass(_received.contains(uploadId));
+
+  @override
+  Future<Checked<void>> save(Upload upload) async {
+    _uploads[upload.id] = upload;
+    return Checked.ok;
+  }
+}
