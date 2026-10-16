@@ -1,0 +1,49 @@
+/// The response streaming of AWS Lambda.
+library;
+
+import 'dart:convert';
+
+import 'package:cadence/cadence.dart';
+
+import 'event_format.dart';
+
+/// How the integration calls the function. The function cannot see it in the event, so the app tells the runtime.
+enum InvokeMode {
+  /// The integration waits for the full response, as JSON of at most 6 MB. This is the default of Lambda.
+  buffered,
+
+  /// The integration reads the response as a stream of at most 200 MB.
+  ///
+  /// Use it for a Function URL with the invoke mode `RESPONSE_STREAM`, and for an API Gateway integration with the
+  /// response transfer mode `STREAM`. A load balancer cannot stream.
+  responseStream,
+}
+
+/// The content type of a streamed HTTP response: a JSON prelude, 8 null bytes, and the body.
+const httpIntegrationResponseType = 'application/vnd.awslambda.http-integration-response';
+
+/// The bytes between the prelude and the body. API Gateway must find them in the first 16 KB.
+const _delimiter = [0, 0, 0, 0, 0, 0, 0, 0];
+
+/// Changes the [response] into the stream of an HTTP integration with response streaming.
+///
+/// The stream starts with the prelude: the status, the headers and the cookies, as JSON. Then come 8 null bytes,
+/// and then the body. A stream body is not read into memory: each chunk goes on when the body gives it.
+Stream<List<int>> httpIntegrationStream(RawResponse response) async* {
+  final headers = responseHeaders(response);
+  final cookies = headers.remove('set-cookie') ?? const [];
+  yield utf8.encode(
+    jsonEncode({
+      'statusCode': response.status,
+      'headers': {for (final MapEntry(:key, :value) in headers.entries) key: value.join(',')},
+      if (cookies.isNotEmpty) 'cookies': cookies,
+    }),
+  );
+  yield _delimiter;
+  final body = response.body;
+  if (body.stream case final stream?) {
+    yield* stream;
+  } else if (body.bytes case final bytes? when bytes.isNotEmpty) {
+    yield bytes;
+  }
+}

@@ -20,6 +20,7 @@ final class ScriptedClient implements LambdaRuntimeClient {
 
   final log = <String>[];
   final errors = <LambdaError>[];
+  final streamed = <List<int>>[];
   var _count = 0;
 
   @override
@@ -44,6 +45,14 @@ final class ScriptedClient implements LambdaRuntimeClient {
   @override
   Future<Checked<void>> respond(String requestId, Object? payload) async {
     log.add('respond: $requestId $payload');
+    return Checked.ok;
+  }
+
+  @override
+  Future<Checked<void>> stream(String requestId, Stream<List<int>> body, {required String contentType}) async {
+    final bytes = await body.fold<List<int>>([], (all, chunk) => all..addAll(chunk));
+    log.add('stream: $requestId $contentType ${bytes.length}');
+    streamed.add(bytes);
     return Checked.ok;
   }
 

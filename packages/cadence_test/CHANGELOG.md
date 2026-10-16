@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: stream responses on streaming integrations
 - feature: add MkRuntimeApiServer
 - feature: add serveScheduled as a relay shortcut
 - feature: handle EventBridge Scheduler events

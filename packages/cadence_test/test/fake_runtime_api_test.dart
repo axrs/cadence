@@ -128,5 +128,30 @@ void main() {
       expect(api.takeError(), isA<Fail<LambdaError>>());
       expect(api.takeInitError(), isA<Fail<LambdaError>>());
     });
+
+    test('a streamed response keeps its content type and every byte, and a failed body gives a Fail', () async {
+      final api = FakeRuntimeApi();
+      await api.stream(
+        'request-1',
+        Stream.fromIterable([
+          const [1, 2],
+          const [3],
+        ]),
+        contentType: 'text/plain',
+      );
+      expect(api.log, ['POST /invocation/request-1/response']);
+      final (:requestId, :contentType, :bytes) = (api.takeStream() as Pass<StreamedResponse>).value;
+      expect(
+        [requestId, contentType, bytes],
+        [
+          'request-1',
+          'text/plain',
+          [1, 2, 3],
+        ],
+      );
+      expect(api.takeStream(), isA<Fail<StreamedResponse>>());
+      final failed = await api.stream('request-2', Stream.error(StateError('broken')), contentType: 'text/plain');
+      expect((failed as Fail<void>).issues.single.kind, isA<Unavailable>());
+    });
   });
 }

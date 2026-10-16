@@ -20,6 +20,12 @@ abstract interface class LambdaRuntimeClient {
   /// Sends the [payload] as the response of the invocation [requestId]. The client encodes the payload as JSON.
   Future<Checked<void>> respond(String requestId, Object? payload);
 
+  /// Sends the [body] as a streamed response of the invocation [requestId], with the [contentType].
+  ///
+  /// The response goes in chunks, with the response mode `streaming`. If the [body] fails, the client stops the
+  /// request and gives a `Fail`. The Runtime API then gets no complete response.
+  Future<Checked<void>> stream(String requestId, Stream<List<int>> body, {required String contentType});
+
   /// Reports the [error] of the invocation [requestId]. Use it only if the runtime cannot make a response.
   Future<Checked<void>> error(String requestId, LambdaError error);
 
@@ -83,6 +89,38 @@ final class HttpLambdaRuntimeClient implements LambdaRuntimeClient {
   @override
   Future<Checked<void>> respond(String requestId, Object? payload) =>
       _post('invocation/${Uri.encodeComponent(requestId)}/response', payload);
+
+  @override
+  Future<Checked<void>> stream(String requestId, Stream<List<int>> body, {required String contentType}) async {
+    final path = 'invocation/${Uri.encodeComponent(requestId)}/response';
+    final HttpClientRequest request;
+    try {
+      request = await _client.postUrl(_uri(path));
+      request.headers
+        ..chunkedTransferEncoding = true
+        ..set('lambda-runtime-function-response-mode', 'streaming')
+        ..set(HttpHeaders.contentTypeHeader, contentType);
+      request.bufferOutput = false;
+    } on Object catch (error) {
+      return _unavailable('POST $path failed: $error');
+    }
+    try {
+      await request.addStream(body);
+    } on Object catch (error) {
+      request.abort(error);
+      return _unavailable('POST $path: the body failed: $error');
+    }
+    try {
+      final response = await request.close();
+      final text = await utf8.decodeStream(response);
+      if (response.statusCode != HttpStatus.accepted) {
+        return _unavailable('POST $path gave ${response.statusCode}: $text');
+      }
+      return Checked.ok;
+    } on Object catch (error) {
+      return _unavailable('POST $path failed: $error');
+    }
+  }
 
   @override
   Future<Checked<void>> error(String requestId, LambdaError error) =>

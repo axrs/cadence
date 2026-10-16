@@ -11,7 +11,7 @@ import 'package:cadence_lambda/cadence_lambda.dart';
 ///
 /// 1. Put each event in the queue with [enqueue].
 /// 2. Give the fake to `LambdaRuntime`, and call `serveInvocations`.
-/// 3. Read the answers with [takeResponse], [takeError] and [takeInitError].
+/// 3. Read the answers with [takeResponse], [takeStream], [takeError] and [takeInitError].
 ///
 /// If the queue is empty, `next` gives a `Fail` with `Unavailable`. Thus the loop stops after the last event, and
 /// `serveInvocations` gives that `Fail`. [log] keeps each call to the Runtime API in sequence, as the path of the
@@ -25,6 +25,7 @@ final class FakeRuntimeApi implements LambdaRuntimeClient {
 
   final _queue = Queue<_Pending>();
   final _responses = Queue<(String, Object?)>();
+  final _streams = Queue<StreamedResponse>();
   final _errors = Queue<(String, LambdaError)>();
   final _initErrors = Queue<LambdaError>();
   final _log = <String>[];
@@ -84,6 +85,19 @@ final class FakeRuntimeApi implements LambdaRuntimeClient {
   }
 
   @override
+  Future<Checked<void>> stream(String requestId, Stream<List<int>> body, {required String contentType}) async {
+    _log.add('POST /invocation/$requestId/response');
+    final List<int> bytes;
+    try {
+      bytes = await body.fold<List<int>>([], (all, chunk) => all..addAll(chunk));
+    } on Object catch (error) {
+      return Fail(Issues.single(const Unavailable(), hint: Because('The body of the stream failed: $error')));
+    }
+    _streams.add((requestId: requestId, contentType: contentType, bytes: List.unmodifiable(bytes)));
+    return Checked.ok;
+  }
+
+  @override
   Future<Checked<void>> error(String requestId, LambdaError error) async {
     _log.add('POST /invocation/$requestId/error');
     _errors.add((requestId, _copyError(error)));
@@ -115,6 +129,12 @@ final class FakeRuntimeApi implements LambdaRuntimeClient {
     return Pass(_responses.removeFirst().$2);
   }
 
+  /// Takes the oldest streamed response that the fake did not give yet. If there is none, gives a `Fail`.
+  Checked<StreamedResponse> takeStream() {
+    if (_streams.isEmpty) return Fail(Issues.single(const NotFound('streamed response')));
+    return Pass(_streams.removeFirst());
+  }
+
   /// Takes the oldest error of an invocation that the fake did not give yet. If there is none, gives a `Fail`.
   Checked<LambdaError> takeError() {
     if (_errors.isEmpty) return Fail(Issues.single(const NotFound('invocation error')));
@@ -132,5 +152,8 @@ final class FakeRuntimeApi implements LambdaRuntimeClient {
   static LambdaError _copyError(LambdaError error) =>
       LambdaError(error.type, error.message, stackTrace: List.unmodifiable(error.stackTrace));
 }
+
+/// A streamed response that `FakeRuntimeApi` got: the id of the invocation, the content type and every byte.
+typedef StreamedResponse = ({String requestId, String contentType, List<int> bytes});
 
 typedef _Pending = ({String requestId, Duration timeout, Object? payload, String? traceId});

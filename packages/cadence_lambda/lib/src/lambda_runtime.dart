@@ -12,15 +12,28 @@ import 'event_format.dart';
 
 import 'invocation.dart';
 import 'lambda_error.dart';
+import 'response_stream.dart';
 import 'runtime_client.dart';
 
-/// The answer of one invocation: the [payload] of the response, and the work after the response.
+/// The answer of one invocation: the [payload] or the streamed [body] of the response, and the work after the
+/// response.
 final class LambdaReply {
   /// Makes the answer with the [payload]. The runtime runs [afterResponse] after it sends the payload.
-  const LambdaReply(this.payload, {this.afterResponse});
+  const LambdaReply(this.payload, {this.afterResponse}) : body = null, contentType = null;
 
-  /// The response of the invocation. The client encodes it as JSON.
+  /// Makes the answer with a streamed [body] of the [contentType]. The runtime runs [afterResponse] after the last
+  /// chunk.
+  const LambdaReply.streamed(Stream<List<int>> this.body, {required String this.contentType, this.afterResponse})
+    : payload = null;
+
+  /// The response of the invocation. The client encodes it as JSON. It is `null` for a streamed reply.
   final Object? payload;
+
+  /// The bytes of a streamed response, or `null` if the reply has a [payload].
+  final Stream<List<int>>? body;
+
+  /// The content type of the streamed [body], or `null` if the reply has a [payload].
+  final String? contentType;
 
   /// The work after the response, for example the `afterCommit` effects, or `null`.
   final Future<void> Function()? afterResponse;
@@ -90,6 +103,9 @@ final class LambdaRuntime {
   /// dispatch cannot prepare the app, for example because `Dispatch.byEnv` names no route, the runtime reports the
   /// issues to `/init/error`.
   ///
+  /// The [invokeMode] tells how the integration calls the function. With `InvokeMode.responseStream`, the runtime
+  /// streams each response as `httpIntegrationResponseType`. The default is `InvokeMode.buffered`.
+  ///
   /// An HTTP failure is a response, for example `404` or `500`. Only an event that the runtime cannot decode goes to
   /// `/invocation/{id}/error`: an event that is not an object, that no format recognises, or that is not correct.
   /// See [serveInvocations] for the loop. This method does not throw.
@@ -97,6 +113,7 @@ final class LambdaRuntime {
     required LambdaInit<App<R, D>> init,
     EventFormats? formats,
     Dispatch? dispatch,
+    InvokeMode invokeMode = InvokeMode.buffered,
   }) {
     final known = formats ?? EventFormats.auto();
     final chosen = dispatch ?? Dispatch.byRouteKeyOrPath();
@@ -108,7 +125,7 @@ final class LambdaRuntime {
         },
         Fail(:final issues) => Fail(issues),
       },
-      handle: (state, invocation) => answer(state.$1, known, invocation, dispatcher: state.$2),
+      handle: (state, invocation) => answer(state.$1, known, invocation, dispatcher: state.$2, invokeMode: invokeMode),
     );
   }
 
@@ -117,6 +134,8 @@ final class LambdaRuntime {
   ///
   /// If you give a [dispatcher], it chooses the app that answers the request. Otherwise [app] answers it.
   ///
+  /// With `InvokeMode.responseStream`, the reply has a streamed body, made by `httpIntegrationStream`.
+  ///
   /// If the event is not an object, if no format recognises it, if the format cannot decode it, or if the
   /// [dispatcher] gives a `Fail`, gives a `Fail`.
   static Future<Checked<LambdaReply>> answer(
@@ -124,6 +143,7 @@ final class LambdaRuntime {
     EventFormats formats,
     Invocation invocation, {
     Dispatcher? dispatcher,
+    InvokeMode invokeMode = InvokeMode.buffered,
   }) async {
     final event = invocation.event;
     if (event == null) {
@@ -150,6 +170,15 @@ final class LambdaRuntime {
         return Fail(issues);
     }
     final handled = await served.handle(request);
+    if (invokeMode == InvokeMode.responseStream) {
+      return Pass(
+        LambdaReply.streamed(
+          httpIntegrationStream(handled.response),
+          contentType: httpIntegrationResponseType,
+          afterResponse: handled.afterResponse,
+        ),
+      );
+    }
     return switch (await format.encode(handled.response, event)) {
       Pass(:final value) => Pass(LambdaReply(value, afterResponse: handled.afterResponse)),
       Fail(:final issues) => Fail(issues),
@@ -161,6 +190,7 @@ final class LambdaRuntime {
   /// 1. It calls [init] one time. If [init] gives a `Fail` or throws, it reports every issue to `/init/error`, and
   ///    gives a `Fail`. Then Lambda stops the execution environment.
   /// 2. For each invocation, it calls [handle] and sends the payload of the reply to `/invocation/{id}/response`.
+  ///    If the reply has a streamed body, it streams the body to the same path.
   ///    If [handle] gives a `Fail` or throws, it sends the error to `/invocation/{id}/error`.
   /// 3. After the response, it runs the work after the response of the reply. It waits until the work completes,
   ///    or until [afterResponseMargin] before the deadline. Then it gets the next invocation.
@@ -214,7 +244,15 @@ final class LambdaRuntime {
         if (await client.error(invocation.requestId, failure) case Fail(:final issues)) return Fail(issues);
         continue;
       }
-      if (await client.respond(invocation.requestId, reply.payload) case Fail(:final issues)) return Fail(issues);
+      final sent = switch (reply) {
+        LambdaReply(:final body?, :final contentType?) => client.stream(
+          invocation.requestId,
+          body,
+          contentType: contentType,
+        ),
+        _ => client.respond(invocation.requestId, reply.payload),
+      };
+      if (await sent case Fail(:final issues)) return Fail(issues);
       if (reply.afterResponse case final work?) await _after(invocation, work);
     }
   }

@@ -10,6 +10,7 @@ export 'src/gateway_claims_authenticator.dart';
 export 'src/invocation.dart';
 export 'src/lambda_error.dart';
 export 'src/lambda_runtime.dart';
+export 'src/response_stream.dart';
 export 'src/runtime_client.dart';
 export 'src/scheduler_jobs.dart';
 export 'src/serve_scheduled.dart';

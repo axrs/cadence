@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: stream responses on streaming integrations
 - feature: add serveScheduled as a relay shortcut
 - feature: handle EventBridge Scheduler events
 - feature: add serveJobs for SQS batches
