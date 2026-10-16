@@ -2,9 +2,10 @@
 ///
 /// - `Uploads` gives the routes of the ticket flow, and claims an upload.
 /// - `UploadPurpose` and `UploadPurposes` tell what an upload can be for.
-/// - `UploadStore` keeps the uploads and makes the tickets.
+/// - `UploadStore` keeps the uploads and makes the tickets. `LocalDiskUploadStore` is the store for development.
 library;
 
+export 'src/local_disk_upload_store.dart';
 export 'src/upload.dart';
 export 'src/upload_contracts.dart';
 export 'src/upload_issues.dart';

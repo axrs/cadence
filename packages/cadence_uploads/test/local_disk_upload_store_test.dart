@@ -1,0 +1,160 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_uploads/cadence_uploads.dart';
+import 'package:crypto/crypto.dart';
+import 'package:test/test.dart';
+
+/// The dependencies of the test app: the store only.
+typedef Deps = LocalDiskUploadStore;
+
+final secret = List.generate(32, (i) => i);
+final png = [0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4];
+
+/// The permission bits of the file or the directory at [path] on POSIX, for example `0x1c0` for `0700`.
+int modeOf(String path) => FileStat.statSync(path).mode & 0x1ff;
+
+/// The access rules of [path] on Windows, as `icacls` writes them.
+String rulesOf(String path) => '${Process.runSync('icacls', [path]).stdout}';
+
+void main() {
+  late Directory temporary;
+  late MkClock clock;
+  late LocalDiskUploadStore store;
+  late Uploads<Deps> uploads;
+  late MkApp<Deps> app;
+
+  setUp(() async {
+    temporary = await Directory.systemTemp.createTemp('cadence_uploads_');
+    clock = MkClock(DateTime.utc(2026, 12, 9, 10));
+    final created = await LocalDiskUploadStore.create(
+      directory: '${temporary.path}/operator/uploads',
+      secret: secret,
+      baseUrl: Uri.parse('http://localhost:8080'),
+      clock: clock.now,
+    );
+    store = (created as Pass<LocalDiskUploadStore>).value;
+    uploads = Uploads<Deps>(
+      store: (deps) => deps,
+      purposes: const UploadPurposes({
+        'image': UploadPurpose(types: {'image/png'}, maxBytes: 100),
+      }),
+      clock: clock.now,
+    );
+    app = MkApp<Deps>(
+      routes: [...uploads.routes, store.route<Deps>()],
+      dependencies: store,
+      authenticator: MkAuthenticator.as('ann'),
+      interceptors: [store.interceptor<Deps>()],
+      // The route of the local store is for development only.
+      security: const SecurityPolicy.strict(environment: Environment.local),
+    );
+  });
+
+  tearDown(() => temporary.delete(recursive: true));
+
+  Future<Uri> ticket({String? sha}) async {
+    final res = await app.send(
+      MkRequest.post(
+        '/uploads',
+        data: {'purpose': 'image', 'contentType': 'image/png', 'size': png.length, 'sha256': ?sha},
+      ),
+    );
+    return Uri.parse((res.data! as Map<String, Object?>)['url']! as String);
+  }
+
+  Future<MkResponse> put(Uri url, {String type = 'image/png', List<int>? bytes}) => app.send(
+    MkRequest(HttpMethod.put, '${url.path}?${url.query}').contentType(type).raw(bytes ?? png),
+  );
+
+  test('the operator chooses the directory, and only the user of the process can open the store', () async {
+    final root = '${temporary.path}/operator/uploads';
+    for (final name in ['records', 'objects', 'tmp']) {
+      final path = '$root/$name';
+      expect(Directory(path).existsSync(), isTrue);
+      if (Platform.isWindows) {
+        final rules = rulesOf(path);
+        expect(rules, contains(Platform.environment['USERNAME']));
+        expect(rules, isNot(contains(RegExp('Everyone|BUILTIN\\\\Users|Authenticated Users'))));
+      } else {
+        expect(modeOf(path), 0x1c0, reason: '$path must be 0700');
+      }
+    }
+  });
+
+  test('a short secret gives a Fail and makes nothing', () async {
+    final created = await LocalDiskUploadStore.create(
+      directory: '${temporary.path}/other',
+      secret: const [1, 2, 3],
+      baseUrl: Uri.parse('http://localhost:8080'),
+    );
+    expect(created, isFail(hasIssue(code: 'cadence.too_small')));
+    expect(Directory('${temporary.path}/other').existsSync(), isFalse);
+  });
+
+  test('the ticket flow works end to end, and each file is for the user of the process only', () async {
+    final url = await ticket(sha: '${sha256.convert(png)}');
+    expect(url.path, startsWith('/_uploads/upl_'));
+    final id = url.pathSegments.last;
+    expect(await put(url), hasStatus(200));
+    expect(await app.send(MkRequest.post('/uploads/$id/complete')), hasData(containsPair('state', 'ready')));
+    expect(await uploads.claim(store, id, purpose: 'image', subject: 'ann'), isPass());
+
+    final object = File('${store.directory.path}/objects/$id');
+    final record = File('${store.directory.path}/records/$id.json');
+    expect(object.readAsBytesSync(), png);
+    expect(jsonDecode(record.readAsStringSync()), containsPair('state', 'claimed'));
+    if (Platform.isWindows) {
+      expect(rulesOf(object.path), isNot(contains(RegExp('Everyone|BUILTIN\\\\Users|Authenticated Users'))));
+    } else {
+      expect(modeOf(object.path), 0x180, reason: 'the bytes must be 0600');
+      expect(modeOf(record.path), 0x180, reason: 'the record must be 0600');
+    }
+    expect(Directory('${store.directory.path}/tmp').listSync(), isEmpty);
+  });
+
+  test('a changed signature, an expired URL and a second PUT are refused', () async {
+    final url = await ticket();
+    final changed = url.replace(queryParameters: {...url.queryParameters, 'signature': '0' * 64});
+    expect(
+      await put(changed),
+      hasProblem(status: 401, issues: contains(hasIssue(code: 'cadence.authentication_invalid'))),
+    );
+    final other = url.replace(path: '/_uploads/upl_other');
+    expect(await put(other), hasStatus(401));
+
+    expect(await put(url), hasStatus(200));
+    expect(await put(url), hasStatus(404));
+
+    final late = await ticket();
+    clock.advance(const Duration(minutes: 16));
+    expect(
+      await put(late),
+      hasProblem(status: 401, issues: contains(hasIssue(code: 'cadence.authentication_invalid'))),
+    );
+  });
+
+  test('bytes that do not agree with the ticket are refused, and the store keeps nothing', () async {
+    final url = await ticket(sha: '${sha256.convert(png)}');
+    final id = url.pathSegments.last;
+    expect(await put(url, type: 'image/jpeg'), hasStatus(415));
+    expect(await put(url, bytes: [...png, 9]), hasStatus(413));
+    expect(await put(url, bytes: png.sublist(1)), hasProblem(issues: contains(hasIssue(code: 'cadence.inconsistent'))));
+    expect(
+      await put(url, bytes: List.filled(png.length, 0)),
+      hasProblem(
+        issues: contains(hasIssue(code: 'cadence.inconsistent', params: containsPair('rule', 'ticket_sha256'))),
+      ),
+    );
+    expect(File('${store.directory.path}/objects/$id').existsSync(), isFalse);
+    expect(await store.received(id), isPass(false));
+  });
+
+  test('the route is for development only, and an unsafe id finds nothing', () async {
+    expect(store.route<Deps>().devOnly, isTrue);
+    expect(await store.find('../records/x'), isPass(isNull));
+  });
+}
