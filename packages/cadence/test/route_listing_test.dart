@@ -9,6 +9,8 @@ Checked<String> readNothing(RequestReader r) => r.build(() => '');
 
 const incoming = RequestContract<String>(name: 'Incoming', read: readNothing);
 
+Object? nameToData(String name) => name;
+
 Route<Object?, String> route(
   String name,
   HttpMethod method,
@@ -106,6 +108,35 @@ Warnings:
     expect(listing.toData()['warnings'], [
       {'code': 'cadence.required', 'at': '/settings/work', 'reason': 'work: no unit of work is set'},
     ]);
+  });
+
+  group('streaming routes', () {
+    final streamed = RouteEntry.of(
+      const Endpoint<String>(
+        name: 'StreamNames',
+        method: HttpMethod.get,
+        path: '/names',
+        incoming: incoming,
+        authentication: Authentication.none,
+        responses: {
+          200: ResponseSpec.stream(Contract<String>(name: 'OutgoingName', schema: TextRule(), toData: nameToData)),
+        },
+      ),
+    );
+
+    test('an endpoint with a stream response gives a streaming entry', () {
+      expect(streamed.streams, isTrue);
+      expect(RouteEntry.of(shop.routes.first.endpoint).streams, isFalse);
+      expect(streamed.toData(), containsPair('stream', true));
+    });
+
+    test('the listing shows the streaming routes before the warnings, and a runtime adds its warnings', () {
+      final listing = RouteListing([streamed]).withWarnings([
+        Issue(const Inconsistent(['responses'], 'stream_buffered'), severity: Severity.warning),
+      ]);
+      expect(listing.streaming.map((route) => route.endpoint), ['StreamNames']);
+      expect(listing.toString(), contains('Streaming routes:\n  GET /names\n\nWarnings:\n  cadence.inconsistent'));
+    });
   });
 
   test('an app with no routes gives only the header', () {

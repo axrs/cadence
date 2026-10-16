@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: list the streaming routes that a buffered integration buffers
 - feature: refuse a gateway authenticator on a runtime with no gateway
 - feature: run after-response work within the invocation deadline
 

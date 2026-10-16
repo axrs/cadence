@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 
 import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
 
 import 'event_format.dart';
 
@@ -46,4 +47,30 @@ Stream<List<int>> httpIntegrationStream(RawResponse response) async* {
   } else if (body.bytes case final bytes? when bytes.isNotEmpty) {
     yield bytes;
   }
+}
+
+/// Gives a warning for each streaming route of [listing]. A buffered integration reads each of these streams into
+/// memory, up to 6 MB.
+///
+/// Each warning is `Inconsistent` with the rule `stream_buffered`, at the route of the endpoint.
+List<Issue> bufferedStreamWarnings(RouteListing listing) {
+  final startup = StartupIssues();
+  for (final route in listing.streaming) {
+    startup.route(
+      route.endpoint,
+      const Inconsistent(['responses'], 'stream_buffered'),
+      '${route.method.value} ${route.path} streams, but a buffered integration reads the full response into memory, '
+      'up to 6 MB. Use InvokeMode.responseStream on a streaming integration, or an export job.',
+      severity: Severity.warning,
+    );
+  }
+  return startup.warnings;
+}
+
+/// Gives the listing of the routes of [app] on Lambda with the [invokeMode].
+///
+/// With `InvokeMode.buffered`, the listing has a warning for each streaming route, from [bufferedStreamWarnings].
+RouteListing describeOnLambda(App<Object?, Object?> app, {InvokeMode invokeMode = InvokeMode.buffered}) {
+  final listing = app.describe();
+  return invokeMode == InvokeMode.buffered ? listing.withWarnings(bufferedStreamWarnings(listing)) : listing;
 }

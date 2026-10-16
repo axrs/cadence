@@ -15,6 +15,7 @@ final class RouteEntry {
     this.idempotency = IdempotencyMode.none,
     this.idempotencyReason,
     this.noWork = false,
+    this.streams = false,
   });
 
   /// Makes the entry from the declaration of [endpoint].
@@ -29,6 +30,7 @@ final class RouteEntry {
     idempotency: endpoint.idempotency.mode,
     idempotencyReason: endpoint.idempotency.reason,
     noWork: noWork,
+    streams: endpoint.responses.values.any((spec) => spec.streams),
   );
 
   /// The method of the route.
@@ -55,6 +57,9 @@ final class RouteEntry {
   /// Whether the route runs with no unit of work (`WorkScope.none`).
   final bool noWork;
 
+  /// Whether a response of the route is a stream, for example NDJSON or CSV.
+  final bool streams;
+
   /// Whether an anonymous caller can call the route.
   bool get anonymous => authentication != Authentication.required;
 
@@ -68,6 +73,7 @@ final class RouteEntry {
     'idempotency': idempotency.name,
     'idempotencyReason': ?idempotencyReason,
     if (noWork) 'work': 'none',
+    if (streams) 'stream': true,
   };
 
   /// The cells of the entry in the table of [RouteListing.toString].
@@ -127,8 +133,20 @@ final class RouteListing {
       if (route.noWork) route,
   ];
 
-  /// The listing as text: a table of the routes, then the anonymous routes, the routes with no work, and the
-  /// warnings.
+  /// The routes with a streamed response. A runtime that buffers each response, for example a buffered Lambda
+  /// integration, reads such a stream into memory.
+  List<RouteEntry> get streaming => [
+    for (final route in routes)
+      if (route.streams) route,
+  ];
+
+  /// Gives a copy of this listing with the [more] warnings after the warnings of this listing.
+  ///
+  /// A runtime uses it to add its own warnings, for example for the streaming routes that it buffers.
+  RouteListing withWarnings(List<Issue> more) => RouteListing(routes, warnings: [...warnings, ...more]);
+
+  /// The listing as text: a table of the routes, then the anonymous routes, the routes with no work, the
+  /// streaming routes, and the warnings.
   @override
   String toString() {
     final rows = [
@@ -158,6 +176,13 @@ final class RouteListing {
         ..add('')
         ..add('Routes with no unit of work:')
         ..addAll([for (final route in unbound) '  ${route.method.value} ${route.path} (work: none)']);
+    }
+    final streamed = streaming;
+    if (streamed.isNotEmpty) {
+      lines
+        ..add('')
+        ..add('Streaming routes:')
+        ..addAll([for (final route in streamed) '  ${route.method.value} ${route.path}']);
     }
     if (warnings.isNotEmpty) {
       lines

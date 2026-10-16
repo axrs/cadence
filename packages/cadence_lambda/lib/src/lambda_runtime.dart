@@ -108,7 +108,8 @@ final class LambdaRuntime {
   /// issues to `/init/error`.
   ///
   /// The [invokeMode] tells how the integration calls the function. With `InvokeMode.responseStream`, the runtime
-  /// streams each response as `httpIntegrationResponseType`. The default is `InvokeMode.buffered`.
+  /// streams each response as `httpIntegrationResponseType`. The default is `InvokeMode.buffered`. In that mode,
+  /// the runtime writes a warning to `stderr` for each streaming route after [init], from `bufferedStreamWarnings`.
   ///
   /// An HTTP failure is a response, for example `404` or `500`. Only an event that the runtime cannot decode goes to
   /// `/invocation/{id}/error`: an event that is not an object, that no format recognises, or that is not correct.
@@ -124,13 +125,29 @@ final class LambdaRuntime {
     return serveInvocations<(App<R, D>, Dispatcher)>(
       init: () async => switch (await init()) {
         Pass(value: final app) => switch (chosen.prepare(app)) {
-          Pass(value: final dispatcher) => Pass((app, dispatcher)),
+          Pass(value: final dispatcher) => Pass(_warned((app, dispatcher), invokeMode)),
           Fail(:final issues) => Fail(issues),
         },
         Fail(:final issues) => Fail(issues),
       },
       handle: (state, invocation) => answer(state.$1, known, invocation, dispatcher: state.$2, invokeMode: invokeMode),
     );
+  }
+
+  /// Writes the warnings of the buffered streaming routes of the app of [state] to `stderr`, and gives [state].
+  ///
+  /// Lambda sends `stderr` to the log of the function. With `InvokeMode.responseStream`, there is no warning.
+  static T _warned<T extends (App<Object?, Object?>, Dispatcher)>(T state, InvokeMode invokeMode) {
+    if (invokeMode == InvokeMode.buffered) {
+      for (final warning in bufferedStreamWarnings(state.$1.describe())) {
+        final reason = switch (warning.hint) {
+          Because(:final reason) => ': $reason',
+          _ => '',
+        };
+        stderr.writeln('cadence warning ${warning.code} ${warning.at.pointer}$reason');
+      }
+    }
+    return state;
   }
 
   /// Answers one [invocation] with the [app]: decodes the event with [formats], handles the request and encodes
