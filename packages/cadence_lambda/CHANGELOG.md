@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add serveScheduled as a relay shortcut
 - feature: handle EventBridge Scheduler events
 - feature: add serveJobs for SQS batches
 - feature: refuse a gateway authenticator on a runtime with no gateway

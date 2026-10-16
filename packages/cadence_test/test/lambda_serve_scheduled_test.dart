@@ -1,0 +1,124 @@
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_lambda/cadence_lambda.dart';
+import 'package:cadence_test/cadence_test.dart';
+import 'package:test/test.dart';
+
+/// An event that goes through the outbox, with no eager delivery.
+final class Created {
+  const Created(this.id);
+  final String id;
+
+  static const contract = Contract<Created>(name: 'Created', schema: ObjectRule(_read), toData: _toData);
+
+  static Checked<Created> _read(ObjectReader f) {
+    final id = f.required('id', const TextRule(minLength: 1));
+    return f.build(() => Created(id()));
+  }
+
+  static Object? _toData(Created e) => {'id': e.id};
+}
+
+Checked<String> _readId(RequestReader r) {
+  final id = r.path('id', const TextRule());
+  return r.build(() => id());
+}
+
+final class _Create extends ActionHandler<String> {
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async {
+    ctx.effects.record(Created(incoming));
+    return const Reply.noContent();
+  }
+}
+
+/// An EventBridge rule event that runs each minute, as in the AWS documentation.
+const _everyMinute = {
+  'version': '0',
+  'id': '53dc4d37-cffa-4f76-80c9-8b7d4a4d2eaa',
+  'detail-type': 'Scheduled Event',
+  'source': 'aws.events',
+  'account': '123456789012',
+  'time': '2026-12-09T03:00:00Z',
+  'region': 'us-east-1',
+  'resources': ['arn:aws:events:us-east-1:123456789012:rule/outbox-relay'],
+  'detail': <String, Object?>{},
+};
+
+void main() {
+  test('the relay-only Lambda of 14 delivers the pending entries and answers with the report', () async {
+    final published = <String>[];
+    final outbox = FakeOutboxStore();
+    final mk = MkApp<String>(
+      routes: [
+        Route<String, String>.of(
+          const Endpoint<String>(
+            name: 'Create',
+            method: HttpMethod.post,
+            path: '/create/:id',
+            incoming: RequestContract<String>(name: 'IncomingCreate', read: _readId),
+            authentication: Authentication.none,
+            idempotency: Idempotency.notApplicable(reason: 'a test'),
+            responses: {204: ResponseSpec.empty()},
+          ),
+          (_) => _Create(),
+        ),
+      ],
+      dependencies: 'deps',
+      work: FakeUnitOfWork<String>(),
+      outbox: outbox,
+      effects: EffectRegistry<String>([
+        EffectRoute.outbox<Created, String>(
+          Created.contract,
+          handle: (e, ctx, _) async {
+            published.add(e.id);
+            return Checked.ok;
+          },
+        ),
+      ]),
+      strict: false,
+    );
+    // The HTTP Lambda committed two entries. The relay Lambda delivers them.
+    expect(await mk.send(MkRequest(HttpMethod.post, '/create/a')), hasStatus(204));
+    expect(await mk.send(MkRequest(HttpMethod.post, '/create/b')), hasStatus(204));
+    expect(outbox.pending, hasLength(2));
+
+    final api = FakeRuntimeApi()
+      ..enqueue(_everyMinute)
+      ..enqueue(_everyMinute);
+    await LambdaRuntime(api).serveScheduled(
+      init: () => OutboxRelay.of(mk.app),
+      run: (relay, _) => relay.runOnce(),
+    );
+    expect((api.takeResponse() as Pass<Map<String, Object?>>).value, {
+      'claimed': 2,
+      'delivered': 2,
+      'failed': 0,
+      'dead': <Object?>[],
+    });
+    expect((api.takeResponse() as Pass<Map<String, Object?>>).value['claimed'], 0);
+    expect(published, ['a', 'b']);
+    expect(outbox.pending, isEmpty);
+  });
+
+  test('a relay that cannot start goes to /init/error, and a Fail of run goes to /invocation/error', () async {
+    final noOutbox = App.build<String, String>(
+      routes: const [],
+      root: 'deps',
+      work: const UnitOfWork.none(reason: 'a test'),
+    ).valueOrNull!;
+    final api = FakeRuntimeApi()..enqueue(_everyMinute);
+    expect(
+      await LambdaRuntime(api).serveScheduled(init: () => OutboxRelay.of(noOutbox), run: (relay, _) => relay.runOnce()),
+      isA<Fail<void>>(),
+    );
+    expect(api.takeInitError(), isA<Pass<LambdaError>>());
+
+    final failing = FakeRuntimeApi()..enqueue(_everyMinute);
+    await LambdaRuntime(failing).serveScheduled<String>(
+      init: () => const Pass('state'),
+      run: (_, _) async => Fail(Issues.single(const Unavailable())),
+    );
+    expect((failing.takeError() as Pass<LambdaError>).value.message, contains('cadence.unavailable'));
+  });
+}

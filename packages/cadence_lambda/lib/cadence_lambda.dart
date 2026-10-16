@@ -12,4 +12,5 @@ export 'src/lambda_error.dart';
 export 'src/lambda_runtime.dart';
 export 'src/runtime_client.dart';
 export 'src/scheduler_jobs.dart';
+export 'src/serve_scheduled.dart';
 export 'src/sqs_jobs.dart';
