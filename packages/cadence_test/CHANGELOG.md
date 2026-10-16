@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: handle EventBridge Scheduler events
 - feature: add serveJobs for SQS batches
 - feature: take client IP and HTTPS from requestContext
 - feature: run after-response work within the invocation deadline

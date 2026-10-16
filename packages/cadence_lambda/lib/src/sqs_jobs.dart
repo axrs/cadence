@@ -9,6 +9,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'event_format.dart';
 import 'invocation.dart';
 import 'lambda_runtime.dart';
+import 'scheduler_jobs.dart';
 
 /// Keeps a job that cannot run again, for example in a dead-letter queue or a table.
 ///
@@ -167,16 +168,28 @@ Future<Checked<void>> _keep(DeadLetter deadLetter, QueuedJob job, Issues issues)
 
 /// Answers one [invocation] of `serveJobs` with the [runner].
 ///
-/// If the event is not an SQS batch, gives a `Fail`. The runtime then sends the issues to `/invocation/{id}/error`.
+/// - An SQS batch: see [answerSqsBatch].
+/// - The event of a slot of EventBridge Scheduler ([SchedulerEvent]): see [answerSchedulerEvent].
+///
+/// If the event is not one of these, gives a `Fail`. The runtime then sends the issues to `/invocation/{id}/error`.
 Future<Checked<LambdaReply>> answerJobs<R, D>(
   JobRunner<R, D> runner,
   Invocation invocation, {
   DeadLetter? deadLetter,
 }) async {
   final event = invocation.event;
+  if (event != null && SchedulerEvent.recognises(event)) {
+    return switch (await answerSchedulerEvent(runner, event, deadLetter: deadLetter)) {
+      Pass(:final value) => Pass(LambdaReply(value)),
+      Fail(:final issues) => Fail(issues),
+    };
+  }
   if (event == null || !isSqsBatch(event)) {
     return Fail(
-      Issues.single(const Malformed('event'), hint: const Because('The event is not an SQS batch of jobs.')),
+      Issues.single(
+        const Malformed('event'),
+        hint: const Because('The event is not an SQS batch of jobs or a scheduler event.'),
+      ),
     );
   }
   return Pass(
@@ -184,9 +197,9 @@ Future<Checked<LambdaReply>> answerJobs<R, D>(
   );
 }
 
-/// Serves the background jobs of the app that `init` makes, from SQS batches.
+/// Serves the background jobs of the app that `init` makes, from SQS batches and EventBridge Scheduler.
 extension ServeJobs on LambdaRuntime {
-  /// Runs the jobs of each SQS batch with a `JobRunner` of the app. See [answerSqsBatch] for each message.
+  /// Runs the jobs of each SQS batch and each scheduler event with a `JobRunner` of the app. See [answerJobs].
   ///
   /// The runtime calls [init] one time. If the app has no jobs, the runtime reports a `Fail` to `/init/error`.
   /// [deadLetter] keeps a dead job. See [serveInvocations] for the loop. This method does not throw.

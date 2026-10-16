@@ -52,6 +52,13 @@ abstract final class MkEvents {
   static Future<Map<String, Object?>> alb(MkRequest r, {bool multiValueHeaders = true}) =>
       _of(r, multiValueHeaders ? MkEventKind.alb : MkEventKind.albSingleValue);
 
+  /// Makes the event that EventBridge Scheduler sends for the [slot] of the scheduled job [job]
+  /// (`SchedulerEvent.input`, with the time in place of the context attribute).
+  static Map<String, Object?> scheduler(String job, DateTime slot) => {
+    ...SchedulerEvent.input(job),
+    'scheduledFor': '${slot.toUtc().toIso8601String().split('.').first}Z',
+  };
+
   /// Makes the SQS batch event with one message for each of the [jobs]. Each body is `SqsJobMessage.encode`.
   ///
   /// [receiveCount] is the `ApproximateReceiveCount` of each message, the number of the attempt.
