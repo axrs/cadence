@@ -22,6 +22,49 @@ void main() {
     expect([for (final link in linksOf(text)) '${link.line} ${link.target}'], ['1 a.md', '1 b c.md', '6 e.md#top']);
   });
 
+  test('regionOf gives the region with no marks of other regions and no common indent', () {
+    const source =
+        'a\n  // #docregion one\n  void f() {\n    // #docregion two\n    g();\n    // #enddocregion two\n  }\n\n  // #enddocregion one\n';
+    expect(regionOf(source, 'one'), 'void f() {\n  g();\n}');
+    expect(regionOf(source, 'two'), 'g();');
+    expect(regionOf(source, 'three'), isNull);
+  });
+
+  group('sampleProblems', () {
+    late Directory samples;
+
+    setUp(() async {
+      samples = await Directory.systemTemp.createTemp('samples_');
+      File('${samples.path}/a.dart').writeAsStringSync('// #docregion r\nint x = 1;\n// #enddocregion r\n');
+    });
+    tearDown(() => samples.delete(recursive: true));
+
+    List<String> problems(String text) => [
+      for (final (:line, :message) in sampleProblems(text, samples)) '$line $message',
+    ];
+
+    test('a block equal to its region has no problem', () {
+      expect(problems('<!-- sample: a.dart#r -->\n\n```dart\nint x = 1;\n```\n'), isEmpty);
+    });
+
+    test('a sample that drifted, a missing file, a missing region and a missing block each give the line', () {
+      expect(
+        problems(
+          '<!-- sample: a.dart#r -->\n```dart\nint x = 2;\n```\n'
+          '<!-- sample: b.dart#r -->\n```\n```\n'
+          '<!-- sample: a.dart#s -->\n```\n```\n'
+          '<!-- sample: a.dart#r -->\ntext\n',
+        ),
+        [
+          '2 the sample a.dart#r is not equal to its source',
+          '5 the sample b.dart#r names no file in documentation/samples',
+          '8 the sample a.dart#s names no region of the file',
+          '11 the sample a.dart#r has no code block after it',
+        ],
+      );
+    });
+  });
+
   group('checkDocs', () {
     late Directory root;
 

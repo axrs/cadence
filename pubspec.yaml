@@ -32,6 +32,7 @@ workspace:
   - examples/cqrs/cqrs_service
   - examples/shop/shop_contracts
   - examples/shop/shop_service
+  - documentation/samples
 
 dev_dependencies:
   lints: ^6.0.0

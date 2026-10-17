@@ -100,6 +100,8 @@ String slugOf(String heading) {
 ///
 /// - A relative link must name a file or a folder that exists.
 /// - An anchor must be a heading or an `<a id>` of its file.
+/// - A block after `<!-- sample: <file>#<region> -->` must be equal to the region of the file in
+///   `documentation/samples` (see [sampleProblems]).
 /// - Each page in `documentation/` must be in an index: the `README.md` of its folder links to it. The `README.md`
 ///   of a folder must be in the `README.md` of the folder above. `documentation/README.md` is the home page.
 List<DocProblem> checkDocs(Directory root) {
@@ -139,6 +141,13 @@ List<DocProblem> checkDocs(Directory root) {
       }
     }
   }
+  final samples = Directory('${root.path}/documentation/samples');
+  for (final file in files) {
+    final path = _relative(root, file);
+    for (final (:line, :message) in sampleProblems(file.readAsStringSync(), samples)) {
+      problems.add(DocProblem(path, line, message));
+    }
+  }
   final home = _normal(File('${root.path}/documentation/README.md').absolute.path);
   for (final file in _markdownIn(Directory('${root.path}/documentation'))) {
     final page = _normal(file.absolute.path);
@@ -162,6 +171,75 @@ List<DocProblem> checkDocs(Directory root) {
     }
   }
   return problems;
+}
+
+final _sampleMark = RegExp(r'^\s*<!--\s*sample:\s*(\S+?)#(\S+)\s*-->\s*$');
+
+/// Gives the problems of the samples of the Markdown [text]. The [samples] folder holds the source files.
+///
+/// A sample is a fenced code block after the line `<!-- sample: <file>#<region> -->`, with only blank lines
+/// between. The file is relative to [samples]. In the file, the region starts after `// #docregion <region>` and
+/// stops before `// #enddocregion <region>`. The check removes the lines of other regions, and the indent that
+/// each line of the region has. The block must be equal to the region.
+List<({int line, String message})> sampleProblems(String text, Directory samples) {
+  final problems = <({int line, String message})>[];
+  final lines = text.split('\n');
+  for (var i = 0; i < lines.length; i++) {
+    final mark = _sampleMark.firstMatch(lines[i]);
+    if (mark == null) continue;
+    final (file, region) = (mark[1]!, mark[2]!);
+    var start = i + 1;
+    while (start < lines.length && lines[start].trim().isEmpty) {
+      start++;
+    }
+    if (start >= lines.length || !lines[start].trimLeft().startsWith('```')) {
+      problems.add((line: i + 1, message: 'the sample $file#$region has no code block after it'));
+      continue;
+    }
+    var end = start + 1;
+    while (end < lines.length && !lines[end].trimLeft().startsWith('```')) {
+      end++;
+    }
+    final block = lines.sublist(start + 1, end).join('\n').trimRight();
+    final source = File('${samples.path}/$file');
+    if (!source.existsSync()) {
+      problems.add((line: i + 1, message: 'the sample $file#$region names no file in documentation/samples'));
+      continue;
+    }
+    final expected = regionOf(source.readAsStringSync(), region);
+    if (expected == null) {
+      problems.add((line: i + 1, message: 'the sample $file#$region names no region of the file'));
+    } else if (expected != block) {
+      problems.add((line: start + 1, message: 'the sample $file#$region is not equal to its source'));
+    }
+  }
+  return problems;
+}
+
+/// Gives the text of the region [name] of the [source], or `null` if the source has no such region.
+///
+/// The text has no lines of region marks, no indent that each line has, and no blank lines at the end.
+String? regionOf(String source, String name) {
+  final mark = RegExp(r'^\s*//\s*#(end)?docregion\s+(\S+)\s*$');
+  final lines = source.split('\n');
+  bool isMark(String line, {required bool end}) {
+    final found = mark.firstMatch(line);
+    return found != null && (found[1] != null) == end && found[2] == name;
+  }
+
+  final start = lines.indexWhere((line) => isMark(line, end: false));
+  if (start < 0) return null;
+  final end = lines.indexWhere((line) => isMark(line, end: true), start);
+  if (end < 0) return null;
+  final body = [
+    for (final line in lines.sublist(start + 1, end))
+      if (!mark.hasMatch(line)) line.trimRight(),
+  ];
+  final indent = body
+      .where((line) => line.isNotEmpty)
+      .map((line) => line.length - line.trimLeft().length)
+      .fold<int?>(null, (least, n) => least == null || n < least ? n : least);
+  return [for (final line in body) line.isEmpty ? line : line.substring(indent ?? 0)].join('\n').trimRight();
 }
 
 List<File> _markdownIn(Directory directory) => directory.existsSync()
