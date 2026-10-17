@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: warn about body limits above the Lambda payload
 - feature: list the streaming routes that a buffered integration buffers
 - feature: answer 413 for streams on buffered integrations
 - feature: stream responses on streaming integrations

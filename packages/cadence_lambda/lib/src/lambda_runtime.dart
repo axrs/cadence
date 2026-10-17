@@ -13,6 +13,7 @@ import 'event_format.dart';
 
 import 'invocation.dart';
 import 'lambda_error.dart';
+import 'payload_limits.dart';
 import 'response_stream.dart';
 import 'runtime_client.dart';
 
@@ -110,6 +111,8 @@ final class LambdaRuntime {
   /// The [invokeMode] tells how the integration calls the function. With `InvokeMode.responseStream`, the runtime
   /// streams each response as `httpIntegrationResponseType`. The default is `InvokeMode.buffered`. In that mode,
   /// the runtime writes a warning to `stderr` for each streaming route after [init], from `bufferedStreamWarnings`.
+  /// In each mode, the runtime also writes a warning for each body limit above the Lambda payload, from
+  /// `bodyLimitWarnings`.
   ///
   /// An HTTP failure is a response, for example `404` or `500`. Only an event that the runtime cannot decode goes to
   /// `/invocation/{id}/error`: an event that is not an object, that no format recognises, or that is not correct.
@@ -134,18 +137,23 @@ final class LambdaRuntime {
     );
   }
 
-  /// Writes the warnings of the buffered streaming routes of the app of [state] to `stderr`, and gives [state].
+  /// Writes the warnings of the app of [state] to `stderr`, and gives [state].
   ///
-  /// Lambda sends `stderr` to the log of the function. With `InvokeMode.responseStream`, there is no warning.
+  /// Lambda sends `stderr` to the log of the function. The warnings are:
+  ///
+  /// - One for each body limit above the Lambda payload, in each mode.
+  /// - One for each streaming route, with `InvokeMode.buffered` only.
   static T _warned<T extends (App<Object?, Object?>, Dispatcher)>(T state, InvokeMode invokeMode) {
-    if (invokeMode == InvokeMode.buffered) {
-      for (final warning in bufferedStreamWarnings(state.$1.describe())) {
-        final reason = switch (warning.hint) {
-          Because(:final reason) => ': $reason',
-          _ => '',
-        };
-        stderr.writeln('cadence warning ${warning.code} ${warning.at.pointer}$reason');
-      }
+    final warnings = [
+      ...bodyLimitWarnings(state.$1),
+      if (invokeMode == InvokeMode.buffered) ...bufferedStreamWarnings(state.$1.describe()),
+    ];
+    for (final warning in warnings) {
+      final reason = switch (warning.hint) {
+        Because(:final reason) => ': $reason',
+        _ => '',
+      };
+      stderr.writeln('cadence warning ${warning.code} ${warning.at.pointer}$reason');
     }
     return state;
   }

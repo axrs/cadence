@@ -7,6 +7,7 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'event_format.dart';
+import 'payload_limits.dart';
 
 /// How the integration calls the function. The function cannot see it in the event, so the app tells the runtime.
 enum InvokeMode {
@@ -69,8 +70,12 @@ List<Issue> bufferedStreamWarnings(RouteListing listing) {
 
 /// Gives the listing of the routes of [app] on Lambda with the [invokeMode].
 ///
-/// With `InvokeMode.buffered`, the listing has a warning for each streaming route, from [bufferedStreamWarnings].
+/// The listing has a warning for each body limit above the Lambda payload, from `bodyLimitWarnings`. With
+/// `InvokeMode.buffered`, it also has a warning for each streaming route, from [bufferedStreamWarnings].
 RouteListing describeOnLambda(App<Object?, Object?> app, {InvokeMode invokeMode = InvokeMode.buffered}) {
   final listing = app.describe();
-  return invokeMode == InvokeMode.buffered ? listing.withWarnings(bufferedStreamWarnings(listing)) : listing;
+  return listing.withWarnings([
+    ...bodyLimitWarnings(app),
+    if (invokeMode == InvokeMode.buffered) ...bufferedStreamWarnings(listing),
+  ]);
 }
