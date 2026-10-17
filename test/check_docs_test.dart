@@ -1,0 +1,70 @@
+import 'dart:io';
+
+import 'package:test/test.dart';
+
+import '../tool/src/docs_rules.dart';
+
+void main() {
+  group('slugOf and anchorsOf', () {
+    test('a heading becomes lower case, with no punctuation, and with - for each space', () {
+      expect(slugOf('The `docs` tree, and its checks!'), 'the-docs-tree-and-its-checks');
+      expect(slugOf('[Links](x.md) <b>bold</b> under_score'), 'links-bold-under_score');
+    });
+
+    test('a second heading with the same text gets -1, and an <a id> is an anchor', () {
+      const text = '# Pages\n\n## Pages\n\n<a id="custom"></a>\n\n```\n# Not a heading\n```\n';
+      expect(anchorsOf(text), {'pages', 'pages-1', 'custom'});
+    });
+  });
+
+  test('linksOf finds inline and reference links, but not links in code', () {
+    const text = '[a](a.md) and [b](<b c.md> "title")\n`[c](c.md)`\n```\n[d](d.md)\n```\n[e]: e.md#top\n';
+    expect([for (final link in linksOf(text)) '${link.line} ${link.target}'], ['1 a.md', '1 b c.md', '6 e.md#top']);
+  });
+
+  group('checkDocs', () {
+    late Directory root;
+
+    setUp(() async => root = await Directory.systemTemp.createTemp('check_docs_'));
+    tearDown(() => root.delete(recursive: true));
+
+    void write(String path, String text) => File('${root.path}/$path')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(text);
+
+    List<String> problems() => [for (final problem in checkDocs(root)) '$problem'];
+
+    test('a tree with each page in an index and each link correct has no problem', () {
+      write('documentation/README.md', '# Home\n\n[Guides](guides/README.md)\n');
+      write('documentation/guides/README.md', '# Guides\n\n[CORS](cors.md#setup) and [home](../README.md#home)\n');
+      write('documentation/guides/cors.md', '# CORS\n\n## Setup\n\n[back](README.md) [web](https://example.com)\n');
+      write('packages/a/README.md', '# a\n\n[docs](../../documentation/guides/cors.md)\n');
+      expect(problems(), isEmpty);
+    });
+
+    test('a broken link, a broken anchor and a page in no index each give the file and the line', () {
+      write('documentation/README.md', '# Home\n\n[Guides](guides/README.md)\n');
+      write('documentation/guides/README.md', '# Guides\n\n[CORS](cors.md#nothing)\n');
+      write('documentation/guides/cors.md', '# CORS\n');
+      write('documentation/guides/lost.md', '# Lost\n');
+      write('documentation/orphan/README.md', '# Orphan\n');
+      write('packages/a/README.md', '# a\n\nline\n[gone](gone.md)\n');
+      expect(problems(), [
+        'documentation/guides/README.md:3: the link cors.md#nothing names no heading of documentation/guides/cors.md',
+        'packages/a/README.md:4: the link gone.md names no file',
+        'documentation/guides/lost.md:1: the page is in no index: link it from documentation/guides/README.md',
+        'documentation/orphan/README.md:1: the page is in no index: link it from documentation/README.md',
+      ]);
+    });
+
+    test('an index can link to the folder of a section, not to its README.md', () {
+      write('documentation/README.md', '# Home\n\n[Guides](guides/)\n');
+      write('documentation/guides/README.md', '# Guides\n');
+      expect(problems(), isEmpty);
+    });
+  });
+
+  test('the documentation of this repository agrees with the rules', () {
+    expect([for (final problem in checkDocs(Directory('.'))) '$problem'], isEmpty);
+  });
+}
