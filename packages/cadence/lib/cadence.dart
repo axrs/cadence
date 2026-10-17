@@ -55,6 +55,7 @@ export 'src/openapi/openapi_routes.dart';
 export 'src/paging/cursors.dart';
 export 'src/paging/paging_checks.dart' show EndpointPaging, PagingDeclaration;
 export 'src/rate_limit/in_memory_rate_limit_store.dart';
+export 'src/rate_limit/rate_limit_counting.dart';
 export 'src/rate_limit/rate_limit_store.dart';
 export 'src/rate_limit/rate_limits.dart' show KeyHook, RateLimitHook, RateLimits, SizeHook;
 export 'src/reply/payload.dart';

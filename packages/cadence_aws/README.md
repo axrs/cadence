@@ -71,3 +71,16 @@ final relayStore = DynamoOutboxStore(client: root.dynamo, table: 'cadence_outbox
 
 Make the table with `DynamoOutboxStore.tableDefinition('cadence_outbox')`. Its index `open` holds only the
 pending and claimed entries.
+
+## Rate limits
+
+```dart
+// In the root, one store for the process:
+final rateLimitStore = DynamoRateLimitStore(client: dynamo, table: 'cadence_rate_limits');
+
+App.build(…, rateLimits: RateLimits(store: (root) => root.rateLimitStore, defaults: […]));
+```
+
+Make the table with `DynamoRateLimitStore.tableDefinition('cadence_rate_limits')`, and turn on the TTL of DynamoDB
+for the attribute `ttl`. All instances of the app share the counts. The store counts the same as
+`InMemoryRateLimitStore`.

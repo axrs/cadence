@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add DynamoDB rate-limit store
 - feature: add DynamoDB outbox store
 - feature: add DynamoDB idempotency store
 - feature: add BatchedUnitOfWork
