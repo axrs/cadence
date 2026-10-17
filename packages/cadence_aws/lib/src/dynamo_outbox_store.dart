@@ -10,6 +10,57 @@ import 'batched_unit_of_work.dart';
 import 'dynamo_db_client.dart';
 import 'stored_issue.dart';
 
+/// One entry of the outbox, as [DynamoOutboxStore.inspect] gives it to an operator.
+final class OutboxRecord {
+  /// Makes the record.
+  const OutboxRecord({
+    required this.effectId,
+    required this.type,
+    required this.endpoint,
+    required this.status,
+    required this.attempts,
+    required this.recordedAt,
+    required this.due,
+    this.issues = const [],
+  });
+
+  /// The id of the effect.
+  final String effectId;
+
+  /// The type of the effect, for example `cadence.enqueue_job`.
+  final String type;
+
+  /// The endpoint of the request that recorded the effect.
+  final String endpoint;
+
+  /// `pending`, `claimed`, `delivered` or `dead`.
+  final String status;
+
+  /// The number of attempts to deliver the effect.
+  final int attempts;
+
+  /// The time of the record.
+  final DateTime recordedAt;
+
+  /// The time of the next attempt.
+  final DateTime due;
+
+  /// The codes of the issues of the last failed attempt.
+  final List<String> issues;
+
+  /// Gives the record as Data.
+  Map<String, Object?> toData() => {
+    'effectId': effectId,
+    'type': type,
+    'endpoint': endpoint,
+    'status': status,
+    'attempts': attempts,
+    'recordedAt': recordedAt.toUtc().toIso8601String(),
+    'due': due.toUtc().toIso8601String(),
+    'issues': issues,
+  };
+}
+
 /// Keeps the outbox of an app in a DynamoDB table.
 ///
 /// - [append] adds a conditional `Put` for each envelope to the batch of the work. The effects thus commit with
@@ -214,6 +265,62 @@ final class DynamoOutboxStore implements OutboxStore {
       Fail(:final issues) when _conditionFailed(issues) => Fail(Issues.single(NotFound('outbox entry', effectId))),
       _ => _done(result),
     };
+  }
+
+  /// Reads at most [limit] entries for an operator, for example for `cadence outbox`.
+  ///
+  /// - If [failed] is `false`, gives the open entries (pending or claimed), oldest first, from the index `open`.
+  /// - If [failed] is `true`, gives the dead entries. The table has no index of them, so this reads the full table.
+  ///
+  /// This method only reads. It is not a part of `OutboxStore`, and a relay does not use it.
+  Future<Checked<List<OutboxRecord>>> inspect({bool failed = false, int limit = 50}) async {
+    final records = <OutboxRecord>[];
+    Object? start;
+    do {
+      final page = await client.call(failed ? 'Scan' : 'Query', {
+        'TableName': table,
+        if (failed) ...{
+          'FilterExpression': '#status = :dead',
+          'ExpressionAttributeNames': {'#status': 'status'},
+          'ExpressionAttributeValues': {':dead': _s('dead')},
+        } else ...{
+          'IndexName': 'open',
+          'KeyConditionExpression': '#open = :open',
+          'ExpressionAttributeNames': {'#open': 'open'},
+          'ExpressionAttributeValues': {':open': _s('open')},
+          'Limit': limit,
+        },
+        'ExclusiveStartKey': ?start,
+      });
+      switch (page) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(:final value):
+          for (final item in (value['Items']! as List<Object?>).cast<Map<String, Object?>>()) {
+            if (records.length >= limit) return Pass(records);
+            records.add(_recordOf(item));
+          }
+          start = value['LastEvaluatedKey'];
+      }
+    } while (start != null && records.length < limit);
+    return Pass(records);
+  }
+
+  static OutboxRecord _recordOf(Map<String, Object?> item) {
+    final envelope = _envelopeOf(item);
+    return OutboxRecord(
+      effectId: envelope.effectId,
+      type: envelope.type,
+      endpoint: envelope.endpoint,
+      status: _str(item, 'status') ?? 'pending',
+      attempts: _int(item, 'attempts'),
+      recordedAt: envelope.recordedAt,
+      due: DateTime.fromMillisecondsSinceEpoch(_int(item, 'due'), isUtc: true),
+      issues: [
+        for (final issue in (_json(item, 'issues') as List<Object?>?) ?? const [])
+          if (issue case {'code': final String code}) code,
+      ],
+    );
   }
 
   static Map<String, Object?> _itemOf(EffectEnvelope envelope) {

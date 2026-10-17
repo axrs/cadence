@@ -84,6 +84,19 @@ void main() {
       setUp(() async => underTest = await DynamoOutboxStoreUnderTest.create());
       tearDown(() => underTest.close());
 
+      test('inspect gives the open entries oldest first, or the dead entries with their issue codes', () async {
+        expect(await underTest.appendInWork([envelope('a'), envelope('b'), envelope('c')], commit: true), isPass());
+        await underTest.store.claim(limit: 1, lease: lease, eagerGrace: grace);
+        expect(await underTest.store.dead('a', issues: Issues.single(Unexpected(StateError('no route')))), isPass());
+        final open = (await underTest.store.inspect()).valueOrNull!;
+        expect([for (final record in open) record.effectId], unorderedEquals(['b', 'c']));
+        expect(open.first.toData(), containsPair('endpoint', 'CreateProduct'));
+        expect((await underTest.store.inspect(limit: 1)).valueOrNull, hasLength(1));
+        final dead = (await underTest.store.inspect(failed: true)).valueOrNull!.single;
+        expect((dead.effectId, dead.status, dead.attempts), ('a', 'dead', 1));
+        expect(dead.issues, ['cadence.unexpected']);
+      });
+
       test('a dead entry keeps its issues, and leaves the index of the open entries', () async {
         expect(await underTest.appendInWork([envelope('b')], commit: true), isPass());
         await underTest.store.claim(limit: 10, lease: lease, eagerGrace: grace);

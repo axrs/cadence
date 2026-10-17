@@ -23,6 +23,7 @@ import 'job_env_command.dart';
 import 'jobs_command.dart';
 import 'lints.dart';
 import 'openapi_command.dart';
+import 'outbox_env_command.dart';
 import 'routes_command.dart';
 import 'suggest_issues.dart';
 import 'token_command.dart';
@@ -98,6 +99,12 @@ Commands:
                            extension.
            --server <url>  The base URL of the API. The default is /.
            --asyncapi      Write the AsyncAPI 3.0 document of the outbox and analytics events instead.
+  outbox --env <name>
+           Write the open entries of the outbox of the environment in cadence.yaml, oldest first, and the lag. The
+           environment needs outbox: the name of the DynamoDB table. The AWS variables give the credentials.
+           --failed            Write the dead entries and the codes of their issues.
+           --limit <n>         The most entries to write. The default is 50.
+           --json              Write the entries as JSON.
   routes   List the routes of the app.
            --json        Write the listing as JSON.
            --anonymous   List only the routes that an anonymous caller can call.
@@ -246,6 +253,40 @@ Future<int> runCli(
             json: options.json,
           )
         : explorerFromEnvironment(traces, name: options.environment, out: output, err: errors, port: options.port);
+  }
+  if (command == 'outbox') {
+    final options = OutboxOptions.parse(rest);
+    if (options == null) {
+      errors
+        ..writeln('cadence: unknown command or option: ${arguments.join(' ')}')
+        ..writeln(usage);
+      return exitUsage;
+    }
+    final CadenceConfig config;
+    switch (await CadenceConfig.load(directory)) {
+      case Fail(:final issues):
+        errors.writeln('${CadenceConfig.fileName} has problems. Issues: ${issues.length}.');
+        for (final issue in issues) {
+          errors.writeln(issueLine(issue));
+        }
+        return exitConfig;
+      case Pass(:final value):
+        config = value;
+    }
+    switch (environmentOutbox(config, options.environment, environment)) {
+      case Fail(:final issues):
+        errors.writeln('cadence outbox: the environment ${options.environment} has no outbox that it can read.');
+        for (final issue in issues) {
+          errors.writeln(issueLine(issue));
+        }
+        return exitConfig;
+      case Pass(value: final store):
+        try {
+          return await showOutbox(options, store, out: output, err: errors);
+        } finally {
+          store.client.close();
+        }
+    }
   }
   if (command == 'job') {
     final options = JobEnvOptions.parse(rest);
