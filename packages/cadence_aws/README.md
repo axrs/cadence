@@ -58,3 +58,16 @@ bind: (root, batch, work) => ShopDeps.bound(
 Make the table with `DynamoIdempotencyStore.tableDefinition('cadence_idempotency')`, and turn on the TTL of
 DynamoDB for the attribute `ttl`. A claim holds the key for its lease, so a crashed request does not hold it for
 longer. The response commits with the data of the request.
+
+## The outbox
+
+```dart
+// In a request: the entries go in the batch, and commit with the data.
+outbox: DynamoOutboxStore(client: root.dynamo, table: 'cadence_outbox', batch: batch),
+
+// In the relay: no batch.
+final relayStore = DynamoOutboxStore(client: root.dynamo, table: 'cadence_outbox');
+```
+
+Make the table with `DynamoOutboxStore.tableDefinition('cadence_outbox')`. Its index `open` holds only the
+pending and claimed entries.

@@ -21,6 +21,9 @@ final class TransactWrite {
   final Work<Object?> _work;
   final _items = <Map<String, Object?>>[];
 
+  /// Checks that a store can use the work of this batch now. See `Work.check`.
+  Checked<void> check() => _work.check();
+
   /// The items in the order that the stores added them.
   List<Map<String, Object?>> get items => List.unmodifiable(_items);
 
