@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math';
 
 import 'package:cadence/cadence.dart';
@@ -7,22 +6,16 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
-/// The address of DynamoDB Local. If it is not set, the tests are skipped.
-final dynamoUrl = Platform.environment['CADENCE_DYNAMODB_URL'];
+import 'support/aws_emulator.dart';
 
-const keys = AwsCredentials(accessKeyId: 'AKIDLOCAL', secretAccessKey: 'local');
-
-/// A store on a new table of DynamoDB Local. [complete] runs in a work, and the work commits.
+/// A store on a new table in the AWS Emulator. [complete] runs in a work, and the work commits.
 final class DynamoIdempotencyStoreUnderTest implements IdempotencyStoreUnderTest, IdempotencyStore {
   DynamoIdempotencyStoreUnderTest._(this.client, this.table);
 
   static Future<DynamoIdempotencyStoreUnderTest> create() async {
-    final client = DynamoDbClient(
-      signer: const SigV4(keys, region: 'us-east-1', service: 'dynamodb'),
-      endpoint: Uri.parse(dynamoUrl!),
-    );
+    final client = emulatorDynamo();
     final table = 'cadence_idempotency_${Random().nextInt(1 << 30)}';
-    expect(await client.call('CreateTable', DynamoIdempotencyStore.tableDefinition(table)), isPass());
+    expect(await createTable(client, DynamoIdempotencyStore.tableDefinition(table)), isPass());
     return DynamoIdempotencyStoreUnderTest._(client, table);
   }
 
@@ -73,7 +66,7 @@ final class DynamoIdempotencyStoreUnderTest implements IdempotencyStoreUnderTest
 }
 
 void main() {
-  final skip = dynamoUrl == null ? 'set CADENCE_DYNAMODB_URL to run' : null;
+  final skip = noEmulator;
 
   group('DynamoIdempotencyStore', skip: skip, () {
     runIdempotencyStoreConformance('DynamoIdempotencyStore', DynamoIdempotencyStoreUnderTest.create);

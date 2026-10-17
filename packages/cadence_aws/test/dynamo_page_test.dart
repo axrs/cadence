@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:cadence_aws/cadence_aws.dart';
@@ -7,10 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
-/// The address of DynamoDB Local. If it is not set, the tests that need DynamoDB are skipped.
-final dynamoUrl = Platform.environment['CADENCE_DYNAMODB_URL'];
-
-const keys = AwsCredentials(accessKeyId: 'AKIDLOCAL', secretAccessKey: 'local');
+import 'support/aws_emulator.dart';
 
 enum NoteSort { position, name }
 
@@ -69,18 +65,15 @@ void main() {
     });
   });
 
-  group('on DynamoDB Local', skip: dynamoUrl == null ? 'set CADENCE_DYNAMODB_URL to run' : null, () {
+  group('on the AWS Emulator', skip: noEmulator, () {
     late DynamoDbClient client;
     late String table;
 
     setUp(() async {
-      client = DynamoDbClient(
-        signer: const SigV4(keys, region: 'us-east-1', service: 'dynamodb'),
-        endpoint: Uri.parse(dynamoUrl!),
-      );
+      client = emulatorDynamo();
       table = 'cadence_notes_${Random().nextInt(1 << 30)}';
       expect(
-        await client.call('CreateTable', {
+        await createTable(client, {
           'TableName': table,
           'AttributeDefinitions': [
             {'AttributeName': 'pk', 'AttributeType': 'S'},

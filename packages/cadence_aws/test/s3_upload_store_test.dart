@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math';
 
 import 'package:cadence_aws/cadence_aws.dart';
@@ -7,18 +6,9 @@ import 'package:cadence_uploads/cadence_uploads.dart';
 import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
 
-/// The address of a local S3 server, for example SeaweedFS at `http://localhost:8333`. If it is not set, the tests
-/// are skipped. The server must know the key `AKIDLOCAL` with the secret `localsecretkey`.
-final s3Url = Platform.environment['CADENCE_S3_URL'];
+import 'support/aws_emulator.dart';
 
 const keys = AwsCredentials(accessKeyId: 'AKIDLOCAL', secretAccessKey: 'localsecretkey');
-
-S3Client clientWith(AwsCredentials credentials, {DateTime Function()? clock}) => S3Client(
-  signer: SigV4(credentials, region: 'us-east-1', service: 's3'),
-  endpoint: Uri.parse(s3Url!),
-  pathStyle: true,
-  clock: clock,
-);
 
 final bytes = List.generate(300, (i) => i % 256);
 
@@ -35,7 +25,7 @@ Upload upload(String id, {String? sha256, int? size}) => Upload(
 
 /// Sends [body] to the URL of the [ticket], as a client of the app does. Gives the status.
 Future<int> put(UploadTicket ticket, List<int> body, {Map<String, String> headers = const {}}) async {
-  final http = HttpClient();
+  final http = emulatorHttp();
   try {
     final request = await http.openUrl(ticket.method, ticket.url);
     for (final MapEntry(:key, :value) in {...ticket.headers, ...headers}.entries) {
@@ -66,13 +56,13 @@ void main() {
     expect('${local.objectUrl('shop', 'pending/upl_1')}', 'http://localhost:8333/shop/pending/upl_1');
   });
 
-  group('S3UploadStore', skip: s3Url == null ? 'set CADENCE_S3_URL to run' : null, () {
+  group('S3UploadStore', skip: noEmulator, () {
     late S3Client client;
     late String bucket;
     late S3UploadStore store;
 
     setUp(() async {
-      client = clientWith(keys);
+      client = emulatorS3();
       bucket = 'cadence-${Random().nextInt(1 << 30)}';
       expect(await client.send('PUT', bucket, ''), isPass());
       store = S3UploadStore(client: client, bucket: bucket, prefix: 'shop/');
@@ -117,7 +107,9 @@ void main() {
 
     test('a wrong secret is refused', () async {
       final wrong = S3UploadStore(
-        client: clientWith(const AwsCredentials(accessKeyId: 'AKIDLOCAL', secretAccessKey: 'wrong')),
+        client: emulatorS3(
+          keys: AwsCredentials(accessKeyId: emulatorKeys.accessKeyId, secretAccessKey: 'wrong'),
+        ),
         bucket: bucket,
       );
       expect(await wrong.save(upload('upl_4')), isFail(hasIssue(code: 'cadence.upstream_failed')));

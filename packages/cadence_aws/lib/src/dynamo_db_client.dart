@@ -8,6 +8,7 @@ import 'dart:math';
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'aws_credentials.dart';
+import 'aws_endpoint.dart';
 import 'sig_v4.dart';
 
 /// Calls the operations of the DynamoDB API over HTTP. The client does not use an AWS SDK.
@@ -24,26 +25,26 @@ final class DynamoDbClient {
 
   /// Makes a client from the credentials and the region in the [environment].
   ///
-  /// The endpoint is `AWS_ENDPOINT_URL_DYNAMODB`, else `https://dynamodb.<region>.amazonaws.com/`. Thus a test can
-  /// use DynamoDB Local. If a variable is missing, the result is a `Fail` with each missing variable.
+  /// The endpoint is `AWS_ENDPOINT_URL_DYNAMODB` or `AWS_ENDPOINT_URL`, else
+  /// `https://dynamodb.<region>.amazonaws.com/`. Thus a test can use the AWS Emulator. The client also trusts the
+  /// certificates of `AWS_CA_BUNDLE` (see [AwsEndpoint]). If a variable is missing or the bundle cannot be read, the
+  /// result is a `Fail` with each issue.
   static Checked<DynamoDbClient> fromEnvironment([Map<String, String>? environment]) {
     final values = environment ?? Platform.environment;
     final credentials = AwsCredentials.fromEnvironment(values);
     final region = AwsCredentials.regionFromEnvironment(values);
-    switch ((credentials, region)) {
-      case (Pass(value: final keys), Pass(value: final name)):
-        final endpoint = switch (values['AWS_ENDPOINT_URL_DYNAMODB']) {
-          final url? when url.isNotEmpty => Uri.parse(url),
-          _ => Uri.parse('https://dynamodb.$name.amazonaws.com/'),
-        };
+    final http = AwsEndpoint.httpClient(values);
+    switch ((credentials, region, http)) {
+      case (Pass(value: final keys), Pass(value: final name), Pass(value: final client)):
         return Pass(
           DynamoDbClient(
             signer: SigV4(keys, region: name, service: 'dynamodb'),
-            endpoint: endpoint,
+            endpoint: AwsEndpoint.of('DYNAMODB', values) ?? Uri.parse('https://dynamodb.$name.amazonaws.com/'),
+            http: client,
           ),
         );
       case _:
-        final issues = [...?credentials.issuesOrNull, ...?region.issuesOrNull];
+        final issues = [...?credentials.issuesOrNull, ...?region.issuesOrNull, ...?http.issuesOrNull];
         return Fail(Issues.of(issues.first, issues.skip(1)));
     }
   }

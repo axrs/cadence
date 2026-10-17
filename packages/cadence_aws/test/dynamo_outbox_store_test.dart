@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math';
 
 import 'package:cadence/cadence.dart';
@@ -7,10 +6,8 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
-/// The address of DynamoDB Local. If it is not set, the tests are skipped.
-final dynamoUrl = Platform.environment['CADENCE_DYNAMODB_URL'];
+import 'support/aws_emulator.dart';
 
-const keys = AwsCredentials(accessKeyId: 'AKIDLOCAL', secretAccessKey: 'local');
 final start = DateTime.utc(2026, 12, 8, 9);
 const lease = Duration(minutes: 2);
 const grace = Duration(seconds: 30);
@@ -25,17 +22,14 @@ EffectEnvelope envelope(String id) => EffectEnvelope(
   recordedAt: start,
 );
 
-/// A store on a new table of DynamoDB Local. The relay has no work. An append of a request runs in a work.
+/// A store on a new table in the AWS Emulator. The relay has no work. An append of a request runs in a work.
 final class DynamoOutboxStoreUnderTest implements OutboxStoreUnderTest {
   DynamoOutboxStoreUnderTest._(this.client, this.table);
 
   static Future<DynamoOutboxStoreUnderTest> create() async {
-    final client = DynamoDbClient(
-      signer: const SigV4(keys, region: 'us-east-1', service: 'dynamodb'),
-      endpoint: Uri.parse(dynamoUrl!),
-    );
+    final client = emulatorDynamo();
     final table = 'cadence_outbox_${Random().nextInt(1 << 30)}';
-    expect(await client.call('CreateTable', DynamoOutboxStore.tableDefinition(table)), isPass());
+    expect(await createTable(client, DynamoOutboxStore.tableDefinition(table)), isPass());
     return DynamoOutboxStoreUnderTest._(client, table);
   }
 
@@ -81,7 +75,7 @@ final class DynamoOutboxStoreUnderTest implements OutboxStoreUnderTest {
 }
 
 void main() {
-  group('DynamoOutboxStore', skip: dynamoUrl == null ? 'set CADENCE_DYNAMODB_URL to run' : null, () {
+  group('DynamoOutboxStore', skip: noEmulator, () {
     runOutboxStoreConformance('DynamoOutboxStore', DynamoOutboxStoreUnderTest.create);
 
     group('store', () {

@@ -36,14 +36,25 @@ The stores of a request add their writes to `batch`, a `TransactWrite`. The comm
 `TransactWriteItems` call, so all of them happen, or none of them. Reads go to DynamoDB at once and see the data
 before the commit.
 
-## Tests on DynamoDB Local
+## Tests on the AWS Emulator
+
+The tests of the DynamoDB and S3 stores run on the [AWS Emulator](https://docs.aws.amazon.com/emulator/), a local
+emulator of the AWS APIs from AWS. It needs no AWS account, and it checks each SigV4 signature. AWS publishes no
+image, so build one from the Dockerfile of its guide (`docker build -t aws-emulator .`). Then:
 
 ```sh
-docker run -d -p 8000:8000 amazon/dynamodb-local -jar DynamoDBLocal.jar -inMemory
-CADENCE_DYNAMODB_URL=http://localhost:8000/ dart test
+mkdir -p ~/.aws/emulator
+docker run -d --rm --memory=2g --memory-swap=2g -p 127.0.0.1:9297:9297   -v "$HOME/.aws/emulator:/home/emulator/.aws/emulator" aws-emulator -p 9297 -t off
+CADENCE_AWS_EMULATOR=$HOME/.aws/emulator/9297 dart test
 ```
 
-If `CADENCE_DYNAMODB_URL` is not set, the tests that need DynamoDB are skipped.
+At each start, the emulator writes its endpoint, new credentials and its certificate authority to
+`~/.aws/emulator/9297`. The tests read them from there. If `CADENCE_AWS_EMULATOR` is not set, the tests that need
+AWS are skipped.
+
+An app uses the emulator through the variables of the AWS SDKs: `AWS_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`,
+`AWS_SECRET_ACCESS_KEY`, `AWS_REGION` and `AWS_CA_BUNDLE`. `DynamoDbClient.fromEnvironment` and
+`S3Client.fromEnvironment` read each of them (see `AwsEndpoint`).
 
 ## Idempotency keys
 
@@ -108,16 +119,3 @@ final uploads = Uploads<ShopDeps>(store: (deps) => deps.uploads, purposes: purpo
 
 The client of the app sends the bytes straight to S3 with the presigned URL of the ticket. The URL signs the
 content type, the length and the SHA-256 checksum, so S3 refuses other bytes.
-
-## Tests on SeaweedFS
-
-```sh
-docker run -d -p 8333:8333 -v "$PWD/s3:/config" chrislusf/seaweedfs server -s3 -s3.port=8333 -s3.config=/config/s3.json
-CADENCE_S3_URL=http://localhost:8333 dart test
-```
-
-`s3.json` gives the key `AKIDLOCAL` with the secret `localsecretkey`, so SeaweedFS checks each signature:
-
-```json
-{"identities":[{"name":"cadence","credentials":[{"accessKey":"AKIDLOCAL","secretKey":"localsecretkey"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
-```

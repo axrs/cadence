@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'aws_credentials.dart';
+import 'aws_endpoint.dart';
 import 'sig_v4.dart';
 
 /// The answer of S3 to one call.
@@ -43,21 +44,23 @@ final class S3Client {
 
   /// Makes a client from the credentials and the region in the [environment].
   ///
-  /// The endpoint is `AWS_ENDPOINT_URL_S3`, with path-style URLs, else `https://s3.<region>.amazonaws.com`. If a
-  /// variable is missing, the result is a `Fail` with each missing variable.
+  /// The endpoint is `AWS_ENDPOINT_URL_S3` or `AWS_ENDPOINT_URL`, with path-style URLs, else
+  /// `https://s3.<region>.amazonaws.com`. The client also trusts the certificates of `AWS_CA_BUNDLE` (see
+  /// [AwsEndpoint]). If a variable is missing or the bundle cannot be read, the result is a `Fail` with each issue.
   static Checked<S3Client> fromEnvironment([Map<String, String>? environment]) {
     final values = environment ?? Platform.environment;
     final credentials = AwsCredentials.fromEnvironment(values);
     final region = AwsCredentials.regionFromEnvironment(values);
-    switch ((credentials, region)) {
-      case (Pass(value: final keys), Pass(value: final name)):
+    final http = AwsEndpoint.httpClient(values);
+    switch ((credentials, region, http)) {
+      case (Pass(value: final keys), Pass(value: final name), Pass(value: final client)):
         final signer = SigV4(keys, region: name, service: 's3');
-        return switch (values['AWS_ENDPOINT_URL_S3']) {
-          final url? when url.isNotEmpty => Pass(S3Client(signer: signer, endpoint: Uri.parse(url), pathStyle: true)),
-          _ => Pass(S3Client(signer: signer, endpoint: Uri.parse('https://s3.$name.amazonaws.com'))),
+        return switch (AwsEndpoint.of('S3', values)) {
+          final url? => Pass(S3Client(signer: signer, endpoint: url, pathStyle: true, http: client)),
+          _ => Pass(S3Client(signer: signer, endpoint: Uri.parse('https://s3.$name.amazonaws.com'), http: client)),
         };
       case _:
-        final issues = [...?credentials.issuesOrNull, ...?region.issuesOrNull];
+        final issues = [...?credentials.issuesOrNull, ...?region.issuesOrNull, ...?http.issuesOrNull];
         return Fail(Issues.of(issues.first, issues.skip(1)));
     }
   }

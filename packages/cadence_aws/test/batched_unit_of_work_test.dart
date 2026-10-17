@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math';
 
 import 'package:cadence/cadence.dart';
@@ -7,9 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
-/// The address of DynamoDB Local, for example `http://localhost:8000/`. If it is not set, the tests that need
-/// DynamoDB are skipped. Start it with `docker run -p 8000:8000 amazon/dynamodb-local -jar DynamoDBLocal.jar -inMemory`.
-final dynamoUrl = Platform.environment['CADENCE_DYNAMODB_URL'];
+import 'support/aws_emulator.dart';
 
 /// The request dependencies of the tests: the batch of the work only.
 typedef Deps = TransactWrite;
@@ -98,7 +95,7 @@ void main() {
       expect(of('ThrottlingException'), isA<UpstreamFailed>().having((k) => k.upstreamStatus, 'upstreamStatus', 400));
     });
 
-    test('fromEnvironment reads the endpoint for DynamoDB Local', () {
+    test('fromEnvironment reads the endpoint of the service, then AWS_ENDPOINT_URL, then the endpoint of AWS', () {
       final client = DynamoDbClient.fromEnvironment(const {
         'AWS_ACCESS_KEY_ID': 'a',
         'AWS_SECRET_ACCESS_KEY': 'b',
@@ -113,17 +110,46 @@ void main() {
       });
       expect(aws.valueOrNull?.endpoint, Uri.parse('https://dynamodb.eu-west-1.amazonaws.com/'));
       expect(DynamoDbClient.fromEnvironment(const {}), isFail(hasIssue(code: 'cadence.required')));
+      final shared = DynamoDbClient.fromEnvironment(const {
+        'AWS_ACCESS_KEY_ID': 'a',
+        'AWS_SECRET_ACCESS_KEY': 'b',
+        'AWS_REGION': 'us-east-1',
+        'AWS_ENDPOINT_URL': 'https://127.0.0.1:9297',
+      });
+      expect(shared.valueOrNull?.endpoint, Uri.parse('https://127.0.0.1:9297'));
+      final s3 = S3Client.fromEnvironment(const {
+        'AWS_ACCESS_KEY_ID': 'a',
+        'AWS_SECRET_ACCESS_KEY': 'b',
+        'AWS_REGION': 'us-east-1',
+        'AWS_ENDPOINT_URL': 'https://127.0.0.1:9297',
+      }).valueOrNull!;
+      expect((s3.endpoint, s3.pathStyle), (Uri.parse('https://127.0.0.1:9297'), true));
+    });
+
+    test('a CA bundle that cannot be read gives a Fail at its variable', () {
+      const environment = {
+        'AWS_ACCESS_KEY_ID': 'a',
+        'AWS_SECRET_ACCESS_KEY': 'b',
+        'AWS_REGION': 'us-east-1',
+        'AWS_CA_BUNDLE': 'no/such/ca.pem',
+      };
+      expect(
+        DynamoDbClient.fromEnvironment(environment),
+        isFail(hasIssue(code: 'cadence.unavailable', pointer: '/body/environment/AWS_CA_BUNDLE')),
+      );
+      expect(S3Client.fromEnvironment(environment), isFail(hasIssue(code: 'cadence.unavailable')));
+      expect(AwsEndpoint.httpClient(const {}), isPass());
     });
   });
 
-  group('on DynamoDB Local', skip: dynamoUrl == null ? 'set CADENCE_DYNAMODB_URL to run' : null, () {
+  group('on the AWS Emulator', skip: noEmulator, () {
     late DynamoDbClient client;
     late String table;
 
     setUp(() async {
-      client = clientFor(dynamoUrl!);
+      client = emulatorDynamo();
       table = 'cadence_${Random().nextInt(1 << 30)}';
-      final created = await client.call('CreateTable', {
+      final created = await createTable(client, {
         'TableName': table,
         'AttributeDefinitions': [
           {'AttributeName': 'pk', 'AttributeType': 'S'},

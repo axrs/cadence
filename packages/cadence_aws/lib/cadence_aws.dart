@@ -15,6 +15,7 @@
 library;
 
 export 'src/aws_credentials.dart';
+export 'src/aws_endpoint.dart';
 export 'src/batched_unit_of_work.dart';
 export 'src/dynamo_db_client.dart';
 export 'src/dynamo_idempotency_store.dart';

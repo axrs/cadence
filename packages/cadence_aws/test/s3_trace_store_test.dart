@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math';
 
 import 'package:cadence/cadence.dart';
@@ -6,8 +5,7 @@ import 'package:cadence_aws/cadence_aws.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
-/// The address of a local S3 server. If it is not set, the tests are skipped. See `s3_upload_store_test.dart`.
-final s3Url = Platform.environment['CADENCE_S3_URL'];
+import 'support/aws_emulator.dart';
 
 StoredTrace stored(String requestId, {int status = 200}) => StoredTrace.of(
   DecisionTrace(
@@ -23,22 +21,14 @@ StoredTrace stored(String requestId, {int status = 200}) => StoredTrace.of(
 List<String> ids(List<StoredTrace> traces) => [for (final trace in traces) trace.requestId];
 
 void main() {
-  group('S3TraceStore', skip: s3Url == null ? 'set CADENCE_S3_URL to run' : null, () {
+  group('S3TraceStore', skip: noEmulator, () {
     late S3Client client;
     late String bucket;
     late DateTime now;
     late S3TraceStore store;
 
     setUp(() async {
-      client = S3Client(
-        signer: const SigV4(
-          AwsCredentials(accessKeyId: 'AKIDLOCAL', secretAccessKey: 'localsecretkey'),
-          region: 'us-east-1',
-          service: 's3',
-        ),
-        endpoint: Uri.parse(s3Url!),
-        pathStyle: true,
-      );
+      client = emulatorS3();
       bucket = 'cadence-${Random().nextInt(1 << 30)}';
       expect(await client.send('PUT', bucket, ''), isPass());
       now = DateTime.utc(2026, 12, 9, 12);
@@ -82,7 +72,7 @@ void main() {
     test('a bucket that is not there gives a Fail', () async {
       final missing = S3TraceStore(client: client, bucket: 'cadence-missing-${Random().nextInt(1 << 30)}');
       expect(await missing.recent(), isFail(hasIssue(code: 'cadence.upstream_failed')));
-      // Do not test `put` here. SeaweedFS makes a missing bucket at the first `PUT` of an object, but S3 does not.
+      expect(await missing.put(stored('req_1')), isFail(hasIssue(code: 'cadence.upstream_failed')));
     });
   });
 }

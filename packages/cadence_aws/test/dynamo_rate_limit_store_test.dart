@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math';
 
 import 'package:cadence/cadence.dart';
@@ -6,8 +5,7 @@ import 'package:cadence_aws/cadence_aws.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
-/// The address of DynamoDB Local. If it is not set, the tests are skipped.
-final dynamoUrl = Platform.environment['CADENCE_DYNAMODB_URL'];
+import 'support/aws_emulator.dart';
 
 const keys = AwsCredentials(accessKeyId: 'AKIDLOCAL', secretAccessKey: 'local');
 
@@ -16,16 +14,16 @@ DynamoDbClient clientAt(String url) => DynamoDbClient(
   endpoint: Uri.parse(url),
 );
 
-/// A store on a new table of DynamoDB Local. The store tries 100 times, so that a burst at the same time gets
+/// A store on a new table in the AWS Emulator. The store tries 100 times, so that a burst at the same time gets
 /// decisions.
 final class DynamoRateLimitStoreUnderTest implements RateLimitStoreUnderTest {
   DynamoRateLimitStoreUnderTest._(this.client, this.table)
     : store = DynamoRateLimitStore(client: client, table: table, attempts: 100);
 
   static Future<DynamoRateLimitStoreUnderTest> create() async {
-    final client = clientAt(dynamoUrl!);
+    final client = emulatorDynamo();
     final table = 'cadence_rate_${Random().nextInt(1 << 30)}';
-    expect(await client.call('CreateTable', DynamoRateLimitStore.tableDefinition(table)), isPass());
+    expect(await createTable(client, DynamoRateLimitStore.tableDefinition(table)), isPass());
     return DynamoRateLimitStoreUnderTest._(client, table);
   }
 
@@ -43,7 +41,7 @@ final class DynamoRateLimitStoreUnderTest implements RateLimitStoreUnderTest {
 }
 
 void main() {
-  group('DynamoRateLimitStore', skip: dynamoUrl == null ? 'set CADENCE_DYNAMODB_URL to run' : null, () {
+  group('DynamoRateLimitStore', skip: noEmulator, () {
     runRateLimitStoreConformance('DynamoRateLimitStore', DynamoRateLimitStoreUnderTest.create);
 
     test('no checks are allowed with no call', () async {
