@@ -135,7 +135,7 @@ void main() {
       };
       expect(
         DynamoDbClient.fromEnvironment(environment),
-        isFail(hasIssue(code: 'cadence.unavailable', pointer: '/body/environment/AWS_CA_BUNDLE')),
+        isFail(hasIssue(code: 'cadence.unavailable', pointer: '/environment/AWS_CA_BUNDLE')),
       );
       expect(S3Client.fromEnvironment(environment), isFail(hasIssue(code: 'cadence.unavailable')));
       expect(AwsEndpoint.httpClient(const {}), isPass());
