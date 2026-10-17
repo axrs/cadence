@@ -3,6 +3,7 @@ library;
 
 // The OpenAPI builder is in `cadence`, so that a running app can serve its document. The CLI gives it again.
 export 'package:cadence/cadence.dart' show JsonSchemaWriter, descriptionOf, jsonSchemaDialect, openApiDocument;
+
 export 'src/add_command.dart';
 export 'src/app_runner.dart';
 export 'src/asyncapi.dart';
@@ -11,7 +12,9 @@ export 'src/cddl.dart';
 export 'src/check_command.dart';
 export 'src/contracts_command.dart';
 export 'src/create_command.dart';
+export 'src/dev_aws.dart';
 export 'src/dev_command.dart';
+export 'src/dev_container.dart';
 export 'src/dev_postgres.dart';
 export 'src/dev_server.dart';
 export 'src/diff_command.dart';

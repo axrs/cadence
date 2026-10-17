@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add cadence dev --with aws
 - feature: add the Lambda project template
 - feature: add CDK and Terraform infra templates
 - feature: add cadence infra export as JSON

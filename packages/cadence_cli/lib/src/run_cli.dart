@@ -52,7 +52,8 @@ Commands:
   dev      Serve the app on localhost with the dev root. Set PORT to change the port from 8080.
            --clock-speed <n>   Make n seconds pass in each second for the jobs and the stores.
            --auth local        Use the authenticator of auth.local with the local issuer.
-           --with postgres     Start Postgres in a container, and give its URL in DATABASE_URL.
+           --with <services>   Start services in containers, with commas: postgres gives DATABASE_URL, and aws
+                             gives the AWS Emulator in AWS_ENDPOINT_URL (build its image aws-emulator first).
   explain <method> <target>
            Send a dry run of the request to cadence dev, and write its trace. The handler does not run, and the work
            rolls back. Gives 1 if a step stops the request before the handler.
@@ -122,14 +123,14 @@ const _options = {
 };
 
 /// The services that `cadence dev --with` can start.
-const _services = {'postgres'};
+const _services = {'postgres', 'aws'};
 
 /// Runs the `cadence` command with the [arguments] in the [directory], and gives the exit code.
 ///
 /// The first argument is the command, and the other arguments are its options. If there is no command, writes
 /// [usage] to [out] and gives [exitOk]. If the command or an option is unknown, writes [usage] to [err] and gives
 /// [exitUsage]. Each option can occur one time only. The value of `--clock-speed` must be a number larger than 0. The value of
-/// `--with` is a list of services with commas. The only service is `postgres`.
+/// `--with` is a list of services with commas: `postgres` and `aws`.
 ///
 /// The command reads `cadence.yaml` first. If the file has a problem, writes each issue to [err] and gives
 /// [exitConfig]. The [runner] runs the app in the package of the service. The default is a [DartAppRunner].

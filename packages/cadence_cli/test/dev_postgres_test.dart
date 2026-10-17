@@ -34,10 +34,11 @@ void main() {
   });
   tearDown(() => dir.delete(recursive: true));
 
-  test('--with takes only postgres, and needs a value', () async {
+  test('--with takes only postgres and aws, and needs a value', () async {
     for (final arguments in [
       ['dev', '--with', 'mysql'],
       ['dev', '--with', 'postgres,localstack'],
+      ['dev', '--with', 'aws,s3'],
       ['dev', '--with'],
       ['dev', '--with', 'postgres', '--with', 'postgres'],
     ]) {
@@ -64,7 +65,7 @@ void main() {
     );
     expect(code, exitProblem);
     expect(runner.runs, isEmpty);
-    expect(err.toString(), allOf(contains('did not start Postgres'), contains('no runtime')));
+    expect(err.toString(), allOf(contains('did not start postgres'), contains('no runtime')));
   });
 
   test('without --with, the runner gets no DATABASE_URL', () async {
@@ -103,7 +104,7 @@ void main() {
       );
       expect(running, hasLength(1));
       expect(await devContainers(), isEmpty);
-      expect(err.toString(), contains('the Postgres container is removed'));
+      expect(err.toString(), contains('the container of Postgres is removed'));
     },
   );
 }
