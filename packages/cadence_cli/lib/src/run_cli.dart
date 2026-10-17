@@ -63,10 +63,12 @@ Commands:
   diff <git-ref>
            Compare the contract snapshot of each version with its file at the git reference, and mark each breaking
            change. Gives 1 if a change is breaking.
-  infra export --format json
+  infra export --format json|cdk|terraform
            Write what the infrastructure needs as JSON: the Lambda functions of lambda.functions with their route
            keys, authorizer scopes, streams and rate limits; the job queues; and the schedules of EventBridge
-           Scheduler.
+           Scheduler. With cdk or terraform, also write the template that reads the JSON.
+           --out <dir>     The folder of the files. The default for cdk and terraform is infra. Without it,
+                           json writes to the standard output.
   invoke <event.json>
            Give the Lambda event of the file to the app through the Lambda adapter, and write the payload of the
            answer. The formats are API Gateway v1 and v2, Function URL, ALB, SQS jobs and EventBridge
@@ -207,6 +209,8 @@ Future<int> runCli(
   String? ref;
   String? uses;
   String? eventFile;
+  InfraFormat? infraFormat;
+  String? infraOut;
   var wrong = false;
   if (command == 'dev') {
     final String? speed;
@@ -238,7 +242,15 @@ Future<int> runCli(
     wrong = ref == null;
     rest = const [];
   } else if (command == 'infra') {
-    wrong = rest.length != 3 || rest[0] != 'export' || rest[1] != '--format' || rest[2] != 'json';
+    String? format;
+    if (rest case ['export', ...final more]) {
+      (format, rest) = _value(more, '--format');
+      (infraOut, rest) = _value(rest, '--out');
+      infraFormat = InfraFormat.values.where((value) => value.name == format).firstOrNull;
+      wrong = infraFormat == null || infraOut == '' || rest.isNotEmpty;
+    } else {
+      wrong = true;
+    }
     rest = const [];
   } else if (command == 'invoke') {
     if (rest case [final value] when !value.startsWith('-')) eventFile = value;
@@ -322,7 +334,15 @@ Future<int> runCli(
       err: errors,
       json: options.contains('--json'),
     ),
-    'infra' => infraExport(config, directory: service, runner: runner, out: output, err: errors),
+    'infra' => infraExport(
+      config,
+      directory: service,
+      runner: runner,
+      out: output,
+      err: errors,
+      format: infraFormat!,
+      outDirectory: infraOut,
+    ),
     'invoke' => invoke(config, eventFile!, directory: service, runner: runner, out: output, err: errors),
     'routes' when uses != null => routeUses(config, uses, directory: service, runner: runner, out: output, err: errors),
     'routes' when options.contains('--indexes') => routeIndexes(

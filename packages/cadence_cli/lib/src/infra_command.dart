@@ -8,6 +8,7 @@ import 'app_runner.dart';
 import 'cadence_config.dart';
 import 'exit_codes.dart';
 import 'runner_result.dart';
+import 'templates/infra_templates.dart';
 
 /// Gives the source of the runner of `cadence infra export` for the [config].
 ///
@@ -119,10 +120,28 @@ const _days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 String _weekdays(String field) =>
     field.replaceAllMapped(RegExp(r'(?<![/\d])([0-7])(?!\d)'), (match) => _days[int.parse(match[1]!)]);
 
-/// Runs `cadence infra export --format json` for the [config] of the service in [directory], and gives the exit
+/// The formats of `cadence infra export`.
+enum InfraFormat {
+  /// The JSON export only.
+  json,
+
+  /// The JSON export and the CDK construct `cadence_infra.ts`.
+  cdk,
+
+  /// The JSON export and the Terraform module `cadence_infra.tf`.
+  terraform,
+}
+
+/// Runs `cadence infra export --format <format>` for the [config] of the service in [directory], and gives the exit
 /// code.
 ///
-/// The command builds the app with the tooling root, and writes what the infrastructure needs as JSON to [out]:
+/// The command builds the app with the tooling root, and makes the export: what the infrastructure needs as JSON.
+///
+/// - With [InfraFormat.json] and no [outDirectory], the command writes the export to [out].
+/// - Else the command writes [infraJsonFile] to [outDirectory], and with [InfraFormat.cdk] or
+///   [InfraFormat.terraform] also the template that reads it. The default [outDirectory] is `infra` in [directory].
+///
+/// The export has:
 ///
 /// - `functions`: the Lambda layout of `lambda.functions`. Each function has its `routes`. Each route
 ///   has the `routeKey`, the `authentication` and the `scopes` of the authorizer, `streams`, and the `rateLimits`.
@@ -133,7 +152,8 @@ String _weekdays(String field) =>
 /// The exit code is:
 ///
 /// - [exitOk] if the command wrote the export.
-/// - [exitProblem] if the build has issues, the runner gives no result, or the layout does not agree with the routes.
+/// - [exitProblem] if the build has issues, the runner gives no result, the layout does not agree with the routes,
+///   a template cannot express a schedule, or a file cannot be written.
 /// - [exitConfig] if a function of the configuration does not agree with its contract.
 ///
 /// This method does not throw.
@@ -143,6 +163,8 @@ Future<int> infraExport(
   required AppRunner runner,
   required StringSink out,
   required StringSink err,
+  InfraFormat format = InfraFormat.json,
+  String? outDirectory,
 }) async {
   final (result, code) = await runRunner(
     'infra',
@@ -170,40 +192,69 @@ Future<int> infraExport(
     return exitProblem;
   }
   final jobs = objectsOf(result['jobs']);
-  out.writeln(
-    const JsonEncoder.withIndent('  ').convert({
-      'functions': [
-        for (final MapEntry(:key, :value) in functions.entries)
+  final export = {
+    'functions': [
+      for (final MapEntry(:key, :value) in functions.entries)
+        {
+          'name': key,
+          'routes': [
+            for (final route in routes)
+              if (value.contains(route['endpoint'])) route,
+          ],
+        },
+    ],
+    'queues': [
+      for (final queue in objectsOf(result['queues']))
+        {
+          'name': queue['name'],
+          'concurrency': queue['concurrency'],
+          'visibilityTimeoutSeconds': _most(jobs, queue['name'], 'timeoutSeconds'),
+          'maxReceiveCount': _most(jobs, queue['name'], 'maxAttempts'),
+        },
+    ],
+    'schedules': [
+      for (final job in jobs)
+        if (job['schedule'] case final Map<String, Object?> schedule)
           {
-            'name': key,
-            'routes': [
-              for (final route in routes)
-                if (value.contains(route['endpoint'])) route,
-            ],
+            'job': job['name'],
+            'queue': job['queue'],
+            'zone': schedule['zone'],
+            'expressions': schedulerExpressions(schedule),
+            'declared': schedule,
           },
-      ],
-      'queues': [
-        for (final queue in objectsOf(result['queues']))
-          {
-            'name': queue['name'],
-            'concurrency': queue['concurrency'],
-            'visibilityTimeoutSeconds': _most(jobs, queue['name'], 'timeoutSeconds'),
-            'maxReceiveCount': _most(jobs, queue['name'], 'maxAttempts'),
-          },
-      ],
-      'schedules': [
-        for (final job in jobs)
-          if (job['schedule'] case final Map<String, Object?> schedule)
-            {
-              'job': job['name'],
-              'queue': job['queue'],
-              'zone': schedule['zone'],
-              'expressions': schedulerExpressions(schedule),
-              'declared': schedule,
-            },
-      ],
-    }),
-  );
+    ],
+  };
+  final text = const JsonEncoder.withIndent('  ').convert(export);
+  if (format == InfraFormat.json && outDirectory == null) {
+    out.writeln(text);
+    return exitOk;
+  }
+  if (format != InfraFormat.json) {
+    final unexpressed = [
+      for (final schedule in objectsOf(export['schedules']))
+        if (schedule['expressions'] == null) schedule['job'],
+    ];
+    if (unexpressed.isNotEmpty) {
+      err.writeln('EventBridge Scheduler cannot express the schedules of these jobs: ${unexpressed.join(', ')}.');
+      return exitProblem;
+    }
+  }
+  final folder = Directory(outDirectory ?? '${directory.path}${Platform.pathSeparator}infra');
+  final files = {
+    infraJsonFile: '$text\n',
+    if (format == InfraFormat.cdk) 'cadence_infra.ts': cdkTemplate.trimLeft(),
+    if (format == InfraFormat.terraform) 'cadence_infra.tf': terraformTemplate.trimLeft(),
+  };
+  try {
+    await folder.create(recursive: true);
+    for (final MapEntry(:key, :value) in files.entries) {
+      await File('${folder.path}${Platform.pathSeparator}$key').writeAsString(value);
+      out.writeln('Wrote ${folder.path}${Platform.pathSeparator}$key.');
+    }
+  } on Object catch (error) {
+    err.writeln('The export was not written to ${folder.path}: $error');
+    return exitProblem;
+  }
   return exitOk;
 }
 

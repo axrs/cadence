@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add CDK and Terraform infra templates
 - feature: add cadence infra export as JSON
 - feature: add cadence invoke
 - feature: add FakeRuntimeApi

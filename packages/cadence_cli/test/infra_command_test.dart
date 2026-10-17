@@ -19,7 +19,7 @@ Map<String, Object?> _route(String endpoint, String routeKey, {String authentica
   'rateLimits': <Object?>[],
 };
 
-final _result = {
+final infraResult = {
   'issues': <Object?>[],
   'routes': [
     _route('GetProduct', 'GET /products/{productId}', authentication: 'none'),
@@ -162,7 +162,7 @@ void main() {
 
     Future<int> cli(String yaml, List<String> arguments) async {
       await File('${dir.path}/cadence.yaml').writeAsString(yaml);
-      return runCli(arguments, directory: dir, out: out, err: err, runner: FakeAppRunner(Pass(_result)));
+      return runCli(arguments, directory: dir, out: out, err: err, runner: FakeAppRunner(Pass(infraResult)));
     }
 
     test('writes the functions, the queues and the schedules', () async {
@@ -199,9 +199,10 @@ void main() {
       expect(err.toString(), contains('the endpoint CreateProduct is in no function'));
     });
 
-    test('needs export --format json', () async {
+    test('needs export and a known --format', () async {
       expect(await cli(shop, const ['infra']), exitUsage);
-      expect(await cli(shop, const ['infra', 'export', '--format', 'cdk']), exitUsage);
+      expect(await cli(shop, const ['infra', 'export', '--format', 'pulumi']), exitUsage);
+      expect(await cli(shop, const ['infra', 'export', '--format', 'json', 'more']), exitUsage);
     });
 
     test('exports the routes of the example shop', () async {
