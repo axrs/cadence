@@ -44,3 +44,17 @@ CADENCE_DYNAMODB_URL=http://localhost:8000/ dart test
 ```
 
 If `CADENCE_DYNAMODB_URL` is not set, the tests that need DynamoDB are skipped.
+
+## Idempotency keys
+
+```dart
+bind: (root, batch, work) => ShopDeps.bound(
+  root,
+  batch,
+  idempotency: DynamoIdempotencyStore(client: root.dynamo, batch: batch, table: 'cadence_idempotency'),
+),
+```
+
+Make the table with `DynamoIdempotencyStore.tableDefinition('cadence_idempotency')`, and turn on the TTL of
+DynamoDB for the attribute `ttl`. A claim holds the key for its lease, so a crashed request does not hold it for
+longer. The response commits with the data of the request.
