@@ -31,3 +31,13 @@ Each path names its feature. The routes under `/nodes/` reach the terminal nodes
 Each route also reaches the nodes of the system phase: an unknown path (404), a method that the route does not
 have (405), `OPTIONS` (204), `TRACE` (405), a method that the server does not know (501), an `Accept` that no codec
 makes (406), a long URI (414) and large headers (431).
+
+## The formats
+
+| Route | Feature |
+|---|---|
+| `GET /formats/version` | Versions: `/v1/…`, `/v2/…`, or `API-Version: 2`. A request with no version gets version 1, and an unknown version gives 400 |
+| `GET /formats/codecs` | JSON, or CBOR with `Accept: application/cbor` |
+| `GET /formats/compressed` | gzip with `Accept-Encoding: gzip`, for a body of 1,024 bytes or more |
+
+CORS applies to each route: the origin `https://app.example` can call the showcase from a browser.

@@ -3,5 +3,6 @@
 /// Do not import `showcase_service` here.
 library;
 
+export 'src/format_endpoints.dart';
 export 'src/messages.dart';
 export 'src/node_endpoints.dart';

@@ -1,25 +1,9 @@
 import 'dart:convert';
 
 import 'package:cadence/cadence.dart';
-import 'package:showcase_service/showcase_service.dart';
 import 'package:test/test.dart';
 
-final app = buildShowcaseApp(
-  const ShowcaseRoot(),
-  observability: Observability(logs: LogPolicy.json(write: (_) {})),
-).valueOrNull!;
-
-/// Sends the request to the app, with no server.
-Future<RawResponse> send(HttpMethod method, String path, {Map<String, String> headers = const {}, String? body}) =>
-    app.call(
-      RawRequest(
-        method: method,
-        uri: Uri.parse(path),
-        headers: Headers.of({'accept': 'application/json', ...headers}),
-        body: body == null ? RequestBody.empty() : RequestBody.bytes(utf8.encode(body)),
-        meta: const RequestMeta(requestId: 'req_1', source: 'test'),
-      ),
-    );
+import 'support/send.dart';
 
 const json = {'content-type': 'application/json'};
 

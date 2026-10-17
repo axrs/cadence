@@ -1,10 +1,14 @@
 /// The app of the showcase. Each runtime uses this function.
 library;
 
+import 'dart:io';
+
 import 'package:cadence/cadence.dart';
+import 'package:cadence_cbor/cadence_cbor.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:showcase_contracts/showcase_contracts.dart';
 
+import 'format_handlers.dart';
 import 'node_handlers.dart';
 import 'showcase_authenticator.dart';
 
@@ -33,6 +37,26 @@ final nodeRoutes = <Route<Object?, ShowcaseRoot>>[
   Route.of(getTimeout, (_) => const SlowHandler()),
 ];
 
+/// The routes of the formats.
+final formatRoutes = <Route<Object?, ShowcaseRoot>>[
+  Route.of(getVersionV1, (_) => const MessageHandler('version 1')),
+  Route.of(getVersion, (_) => const MessageHandler('version 2')),
+  Route.of(getCodecs, (_) => const MessageHandler('the same message in each format')),
+  Route.of(getCompressed, (_) => MessageHandler(largeMessage)),
+];
+
+/// The API versions of the showcase. A request without a version gets version 1.
+final showcaseVersions = VersionPolicy(
+  scheme: VersionScheme.major,
+  versions: [
+    VersionInfo(v1, released: DateTime.utc(2026)),
+    VersionInfo(v2, released: DateTime.utc(2026, 6)),
+  ],
+);
+
+/// The origin that can call the showcase from a browser.
+const showcaseCors = Cors.allow(origins: {'https://app.example'});
+
 /// Builds the app of the showcase from the [root]. Each runtime uses this function, so each runtime gives the same
 /// responses.
 ///
@@ -42,7 +66,13 @@ Checked<App<ShowcaseRoot, ShowcaseRoot>> buildShowcaseApp(
   ShowcaseRoot root, {
   Observability observability = const Observability.stdout(),
 }) => App.build<ShowcaseRoot, ShowcaseRoot>(
-  routes: nodeRoutes,
+  routes: [...nodeRoutes, ...formatRoutes],
+  codecs: CodecRegistry([const JsonCodec(), const CborCodec()], fallback: const JsonCodec()),
+  versions: showcaseVersions,
+  security: const SecurityPolicy.strict(cors: showcaseCors),
+  interceptors: [
+    CompressionInterceptor<ShowcaseRoot>([Compressor('gzip', gzip.encode)]),
+  ],
   root: root,
   authenticator: const ShowcaseAuthenticator<ShowcaseRoot>(),
   work: const UnitOfWork.none(reason: 'the showcase has no stores yet'),
