@@ -21,6 +21,7 @@ dev_dependencies:
   build_runner: ^2.15.1
   cadence_cbor: ^0.2.0
   cadence_dart_frog: ^0.1.0
+  cadence_lambda: ^0.1.0-dev
   cadence_test: ^0.6.0
   cadence_test_gen: ^0.1.0
   cadence_xml: ^0.2.0

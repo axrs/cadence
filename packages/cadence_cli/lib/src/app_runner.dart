@@ -366,7 +366,8 @@ Map<String, Object?> _compare(String version, Object? before, Object? after) {
 /// The runner calls the tooling root. The root can be a value, a `Checked`, or a `Future` of one of them. Then the
 /// runner builds the app with an authenticator that makes each caller anonymous. Thus a route that requires
 /// authentication builds with no provider. The [body] must declare
-/// `Map<String, Object?> _run(App<Object?, Object?> app)`, and can import the libraries of [imports]. An entry of
+/// `Map<String, Object?> _run(App<Object?, Object?> app)`, or a `_run` that gives a `Future` of the map. The [body]
+/// can import the libraries of [imports]. An entry of
 /// [imports] is the URI of a library. It can have a prefix after ` as `, for example `package:a/a.dart as a`.
 ///
 /// The runner writes a JSON object to the file of its first argument. If the root or the build fails, the object has
@@ -387,7 +388,7 @@ Future<void> main(List<String> arguments) async {
   Map<String, Object?> result;
   try {
     final built = await _build();
-    result = built is App<Object?, Object?> ? _run(built) : built as Map<String, Object?>;
+    result = built is App<Object?, Object?> ? await _run(built) : built as Map<String, Object?>;
   } on Object catch (error) {
     result = {'error': '\$error'};
   }

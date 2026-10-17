@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add cadence invoke
 - feature: add FakeRuntimeApi
 
 ## 0.3.0

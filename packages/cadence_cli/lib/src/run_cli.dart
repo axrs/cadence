@@ -14,6 +14,7 @@ import 'create_command.dart';
 import 'dev_command.dart';
 import 'diff_command.dart';
 import 'exit_codes.dart';
+import 'invoke_command.dart';
 import 'jobs_command.dart';
 import 'lints.dart';
 import 'openapi_command.dart';
@@ -61,6 +62,10 @@ Commands:
   diff <git-ref>
            Compare the contract snapshot of each version with its file at the git reference, and mark each breaking
            change. Gives 1 if a change is breaking.
+  invoke <event.json>
+           Give the Lambda event of the file to the app through the Lambda adapter, and write the payload of the
+           answer. The formats are API Gateway v1 and v2, Function URL, ALB, SQS jobs and EventBridge
+           Scheduler. Each caller is anonymous.
   jobs     List the jobs, their queues and the next slots of each schedule, in the zone of the schedule and in UTC.
            --json        Write the listing as JSON.
   openapi  Write the OpenAPI 3.1 document of each version. With two or more versions, the JSON has each document by
@@ -97,6 +102,7 @@ const _options = {
   'check': {'--suggest-issues', '--issues', '--fail'},
   'contracts': <String>{},
   'dev': <String>{},
+  'invoke': <String>{},
   'jobs': {'--json'},
   'diff': <String>{},
   'openapi': {'--asyncapi'},
@@ -194,6 +200,7 @@ Future<int> runCli(
   String? contractName;
   String? ref;
   String? uses;
+  String? eventFile;
   var wrong = false;
   if (command == 'dev') {
     final String? speed;
@@ -223,6 +230,10 @@ Future<int> runCli(
   } else if (command == 'diff') {
     if (rest case [final value] when !value.startsWith('-')) ref = value;
     wrong = ref == null;
+    rest = const [];
+  } else if (command == 'invoke') {
+    if (rest case [final value] when !value.startsWith('-')) eventFile = value;
+    wrong = eventFile == null;
     rest = const [];
   } else if (command == 'contracts') {
     if (rest case [final name] when !name.startsWith('-')) {
@@ -302,6 +313,7 @@ Future<int> runCli(
       err: errors,
       json: options.contains('--json'),
     ),
+    'invoke' => invoke(config, eventFile!, directory: service, runner: runner, out: output, err: errors),
     'routes' when uses != null => routeUses(config, uses, directory: service, runner: runner, out: output, err: errors),
     'routes' when options.contains('--indexes') => routeIndexes(
       config,
