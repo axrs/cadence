@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add the CloudWatch EMF metric export
 - feature: add S3UploadStore
 - feature: add DynamoPage
 - feature: add DynamoDB rate-limit store
