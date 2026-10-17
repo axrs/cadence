@@ -33,6 +33,8 @@ workspace:
   - examples/shop/shop_contracts
   - examples/shop/shop_service
   - documentation/samples
+  - examples/showcase/showcase_contracts
+  - examples/showcase/showcase_service
 
 dev_dependencies:
   lints: ^6.0.0

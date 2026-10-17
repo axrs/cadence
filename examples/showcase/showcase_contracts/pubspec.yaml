@@ -1,0 +1,11 @@
+name: showcase_contracts
+description: The public contracts of the cadence showcase. One endpoint for each feature.
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+resolution: workspace
+
+dependencies:
+  cadence_contract: ^0.7.0
