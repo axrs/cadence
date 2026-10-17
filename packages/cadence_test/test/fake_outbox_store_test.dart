@@ -21,6 +21,8 @@ EffectEnvelope _envelope(String id, {Duration after = Duration.zero, bool eager 
     );
 
 void main() {
+  runOutboxStoreConformance('FakeOutboxStore', () async => FakeOutboxStoreUnderTest());
+
   late MkClock clock;
   late FakeOutboxStore outbox;
 
@@ -55,22 +57,6 @@ void main() {
     expect(await claim(), [('c', 1)], reason: 'a claimed entry is not claimed again during its lease');
     expect(await claim(), isEmpty);
     expect(outbox.withStatus(FakeOutboxStatus.claimed), hasLength(3));
-  });
-
-  test('when the lease ends, an other relay claims the entry again, with the next attempt', () async {
-    await outbox.append([_envelope('a')]);
-    expect(await claim(), [('a', 1)]);
-    clock.advance(_lease);
-    expect(await claim(), [('a', 2)]);
-  });
-
-  test('an eager entry waits for eagerGrace before the first claim; an other entry does not wait', () async {
-    await outbox.append([_envelope('eager', eager: true), _envelope('plain')]);
-    expect(await claim(), [('plain', 1)]);
-    clock.advance(_grace - const Duration(seconds: 1));
-    expect(await claim(), isEmpty);
-    clock.advance(const Duration(seconds: 1));
-    expect(await claim(), [('eager', 1)]);
   });
 
   test('claim gives one entry of a key at a time, until the earlier entry is delivered or dead', () async {
@@ -113,18 +99,6 @@ void main() {
     expect(outbox.withStatus(FakeOutboxStatus.delivered).single.envelope.effectId, 'a');
     expect(outbox.withStatus(FakeOutboxStatus.dead).single.issues, isNotNull);
     expect(outbox.log.skip(2), ['claim 2', 'delivered a', 'dead b', 'claim 0']);
-  });
-
-  test('delivered, retryLater and dead give NotFound for an effect id that is not there', () async {
-    expect(await outbox.delivered('x'), isFail(hasIssue(code: 'cadence.not_found')));
-    expect(
-      await outbox.retryLater('x', at: _start, issues: Issues.single(const Unavailable())),
-      isFail(hasIssue(code: 'cadence.not_found')),
-    );
-    expect(
-      await outbox.dead('x', issues: Issues.single(const Unavailable())),
-      isFail(hasIssue(code: 'cadence.not_found')),
-    );
   });
 
   test('failNext makes the next call fail, and the call does not change the store', () async {

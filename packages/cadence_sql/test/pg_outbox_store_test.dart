@@ -13,28 +13,92 @@ final start = DateTime.utc(2026, 12, 8, 9);
 const lease = Duration(minutes: 2);
 const grace = Duration(seconds: 30);
 
-EffectEnvelope envelope(String id, {Duration after = Duration.zero, bool eager = false, String? orderingKey}) =>
-    EffectEnvelope(
-      effectId: id,
-      type: 'ProductCreated',
-      data: {'id': 'prd_$id', 'at': DataTimestamp(start), 'price': DataDecimal.parse('19.90').valueOrNull},
-      eager: eager,
-      requestId: 'req_$id',
-      endpoint: 'CreateProduct',
-      recordedAt: start.add(after),
-      orderingKey: orderingKey,
-      traceId: 'trace_$id',
-      traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
-      subject: 'usr_1',
-      version: '1',
-    );
+EffectEnvelope envelope(String id) => EffectEnvelope(
+  effectId: id,
+  type: 'ProductCreated',
+  data: {'id': 'prd_$id'},
+  eager: false,
+  requestId: 'req_$id',
+  endpoint: 'CreateProduct',
+  recordedAt: start,
+);
+
+/// A [PgOutboxStore] on a pool. Each call of [store] runs in its own transaction, and the transaction commits.
+final class PgOutboxStoreUnderTest implements OutboxStoreUnderTest, OutboxStore {
+  PgOutboxStoreUnderTest(this._pool);
+
+  final PgPool _pool;
+  final _clock = MkClock(start);
+  final _open = <PgTx>[];
+
+  Future<PgOutboxStore> _begin() async {
+    final tx = (await _pool.begin(const WorkOptions())).valueOrNull!;
+    _open.add(tx);
+    return PgOutboxStore(tx, clock: _clock);
+  }
+
+  /// Runs [body] in a new transaction. If [body] passes and [commit] is true, commits the transaction.
+  Future<Checked<T>> _in<T>(Future<Checked<T>> Function(PgOutboxStore store) body, {bool commit = true}) async {
+    final store = await _begin();
+    final result = await body(store);
+    if (commit && result is Pass<T>) {
+      if (await store.tx.commit() case Fail(:final issues)) return Fail(issues);
+    } else {
+      await store.tx.rollback();
+    }
+    return result;
+  }
+
+  @override
+  OutboxStore get store => this;
+
+  @override
+  DateTime get now => _clock.now();
+
+  @override
+  void advance(Duration duration) => _clock.advance(duration);
+
+  @override
+  Future<Checked<void>> appendInWork(List<EffectEnvelope> envelopes, {required bool commit}) =>
+      _in((store) => store.append(envelopes), commit: commit);
+
+  @override
+  Future<OutboxStore> relay() => _begin();
+
+  // Roll back each transaction that a test left open. Else the next `TRUNCATE` waits for its locks.
+  @override
+  Future<void> close() async {
+    for (final tx in _open) {
+      if (!tx.closed) await tx.rollback();
+    }
+  }
+
+  @override
+  Future<Checked<void>> append(List<EffectEnvelope> envelopes) => _in((store) => store.append(envelopes));
+
+  @override
+  Future<Checked<List<OutboxEntry>>> claim({
+    required int limit,
+    required Duration lease,
+    required Duration eagerGrace,
+  }) => _in((store) => store.claim(limit: limit, lease: lease, eagerGrace: eagerGrace));
+
+  @override
+  Future<Checked<void>> delivered(String effectId) => _in((store) => store.delivered(effectId));
+
+  @override
+  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) =>
+      _in((store) => store.retryLater(effectId, at: at, issues: issues));
+
+  @override
+  Future<Checked<void>> dead(String effectId, {required Issues issues}) =>
+      _in((store) => store.dead(effectId, issues: issues));
+}
 
 void main() {
   group('on Postgres', skip: skipWithoutRuntime, () {
     late PostgresContainer container;
     late PgPool pool;
-    late MkClock clock;
-    final open = <PgTx>[];
 
     setUpAll(() async {
       container = await PostgresContainer.start();
@@ -55,168 +119,25 @@ void main() {
       await pool.close();
       await container.stop();
     });
-    setUp(() async {
-      clock = MkClock(start);
-      await pool.pool.execute('TRUNCATE cadence_outbox');
-    });
-    // Roll back each transaction that a test left open. Else the next `TRUNCATE` waits for its locks.
-    tearDown(() async {
-      for (final tx in open) {
-        if (!tx.closed) await tx.rollback();
-      }
-      open.clear();
-    });
+    setUp(() => pool.pool.execute('TRUNCATE cadence_outbox'));
 
-    Future<PgOutboxStore> storeIn() async {
-      final tx = (await pool.begin(const WorkOptions())).valueOrNull!;
-      open.add(tx);
-      return PgOutboxStore(tx, clock: clock);
-    }
+    // The suite reads the `traceparent` of each entry. Thus it also checks the column that the schema added.
+    runOutboxStoreConformance('PgOutboxStore', () async => PgOutboxStoreUnderTest(pool));
 
-    /// Runs [body] in a new transaction, and commits it.
-    Future<T> committed<T>(Future<T> Function(PgOutboxStore store) body) async {
-      final store = await storeIn();
-      final result = await body(store);
-      expect((await store.tx.commit()).isPass, isTrue);
-      return result;
-    }
-
-    Future<List<String>> claimIds({int limit = 10}) => committed((store) async {
-      final claimed = await store.claim(limit: limit, lease: lease, eagerGrace: grace);
-      return [for (final entry in claimed.valueOrNull!) '${entry.envelope.effectId}#${entry.attempt}'];
-    });
-
-    Future<void> append(List<EffectEnvelope> envelopes) =>
-        committed((store) async => expect((await store.append(envelopes)).issuesOrNull, isNull));
-
-    test('a claim gives the entries in the sequence of their record time, with their envelope', () async {
-      await append([
-        envelope('b', after: const Duration(seconds: 2)),
-        envelope('a', after: const Duration(seconds: 1)),
-      ]);
-      clock.advance(const Duration(seconds: 5));
-      final entries = await committed(
-        (store) async => (await store.claim(limit: 10, lease: lease, eagerGrace: grace)).valueOrNull!,
-      );
-      expect([for (final entry in entries) entry.envelope.effectId], ['a', 'b']);
-      final first = entries.first;
-      expect((first.attempt, first.issues), (1, null));
-      expect(first.envelope.recordedAt, start.add(const Duration(seconds: 1)));
-      expect(
-        (first.envelope.subject, first.envelope.version, first.envelope.endpoint, first.envelope.traceId),
-        ('usr_1', '1', 'CreateProduct', 'trace_a'),
-      );
-      expect(first.envelope.traceparent, '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01');
-      // The store keeps the Data as JSON, so the timestamp and the decimal are text.
-      expect(first.envelope.data, {'id': 'prd_a', 'at': '2026-12-08T09:00:00.000Z', 'price': '19.90'});
-    });
-
-    test('a claimed entry waits for the end of its lease, and the next claim adds an attempt', () async {
-      await append([envelope('a')]);
-      expect(await claimIds(), ['a#1']);
-      expect(await claimIds(), isEmpty);
-      clock.advance(lease);
-      expect(await claimIds(), ['a#2']);
-    });
-
-    test('the limit and the time of a due entry hold', () async {
-      clock.advance(const Duration(seconds: 5));
-      await append([envelope('a'), envelope('b', after: const Duration(seconds: 1)), envelope('c', after: lease)]);
-      expect(await claimIds(limit: 1), ['a#1']);
-      expect(await claimIds(), ['b#1']);
-      clock.advance(lease);
-      expect(await claimIds(), ['a#2', 'b#2', 'c#1']);
-    });
-
-    test('an eager entry waits for its grace before the first claim', () async {
-      await append([envelope('a', eager: true)]);
-      clock.advance(grace - const Duration(seconds: 1));
-      expect(await claimIds(), isEmpty);
-      clock.advance(const Duration(seconds: 1));
-      expect(await claimIds(), ['a#1']);
-    });
-
-    test('an ordering key keeps its sequence until the earlier entry is delivered or dead', () async {
-      await append([
-        envelope('a1', orderingKey: 'prd_1'),
-        envelope('a2', after: const Duration(seconds: 1), orderingKey: 'prd_1'),
-        envelope('a3', after: const Duration(seconds: 2), orderingKey: 'prd_1'),
-        envelope('b1', after: const Duration(seconds: 3), orderingKey: 'prd_2'),
-      ]);
-      clock.advance(const Duration(seconds: 5));
-      expect(await claimIds(), ['a1#1', 'b1#1']);
-      await committed((store) => store.delivered('a1'));
-      expect(await claimIds(), ['a2#1']);
-      await committed((store) => store.dead('a2', issues: Issues.single(const UpstreamFailed('payments'))));
-      expect(await claimIds(), ['a3#1']);
-    });
-
-    test('retryLater makes the entry due later, with the issues of the attempt', () async {
-      await append([envelope('a')]);
-      await claimIds();
+    test('a dead entry and an entry to retry keep their issues as stored issues', () async {
+      final underTest = PgOutboxStoreUnderTest(pool);
+      addTearDown(underTest.close);
+      expect(await underTest.append([envelope('a'), envelope('b')]), isPass());
+      await underTest.claim(limit: 10, lease: lease, eagerGrace: grace);
       final issues = Issues.single(const NotFound('product', 'prd_a'));
-      final later = start.add(const Duration(minutes: 5));
-      expect((await committed((store) => store.retryLater('a', at: later, issues: issues))).isPass, isTrue);
-      clock.advance(const Duration(minutes: 4));
-      expect(await claimIds(), isEmpty);
-      clock.advance(const Duration(minutes: 1));
-      final entry = (await committed(
-        (store) async => (await store.claim(limit: 10, lease: lease, eagerGrace: grace)).valueOrNull!,
-      )).single;
-      expect(entry.attempt, 2);
-      final stored = entry.issues!.single;
-      expect((stored.code, stored.kind.status), ('cadence.not_found', 404));
-      expect(stored.params, issues.single.params);
-      expect(stored.kind, isA<StoredIssue>());
-    });
-
-    test('a delivered entry and a dead entry are not claimed again, and the dead entry keeps its issues', () async {
-      await append([envelope('a'), envelope('b')]);
-      await claimIds();
-      await committed((store) => store.delivered('a'));
-      await committed((store) => store.dead('b', issues: Issues.single(Unexpected(StateError('no route')))));
-      clock.advance(lease);
-      expect(await claimIds(), isEmpty);
+      expect(await underTest.retryLater('a', at: start, issues: issues), isPass());
+      expect(await underTest.dead('b', issues: Issues.single(Unexpected(StateError('no route')))), isPass());
+      final entry = (await underTest.claim(limit: 10, lease: lease, eagerGrace: grace)).valueOrNull!.single;
+      expect(entry.issues!.single.kind, isA<StoredIssue>());
       final rows = await pool.pool.execute("SELECT status, issues FROM cadence_outbox WHERE effect_id = 'b'");
       final [status, json] = rows.single;
       expect(status, 'dead');
       expect(StoredIssue.fromJson(json)!.single.visibility, Visibility.internal);
-    });
-
-    test('an unknown entry is NotFound', () async {
-      final store = await storeIn();
-      expect((await store.delivered('none')).issuesOrNull!.single.kind, isA<NotFound>());
-      final issues = Issues.single(const UpstreamFailed('payments'));
-      expect((await store.retryLater('none', at: start, issues: issues)).issuesOrNull!.single.kind, isA<NotFound>());
-      expect((await store.dead('none', issues: issues)).issuesOrNull!.single.kind, isA<NotFound>());
-    });
-
-    test('a second entry with the same effect id is a Conflict', () async {
-      await append([envelope('a')]);
-      final store = await storeIn();
-      final again = await store.append([envelope('a')]);
-      expect(again.issuesOrNull!.single.kind, isA<Conflict>().having((c) => c.reason, 'reason', 'duplicate_effect'));
-      final twice = await (await storeIn()).append([envelope('b'), envelope('b')]);
-      expect(twice.issuesOrNull!.single.kind, isA<Conflict>());
-    });
-
-    test('a rollback of the request removes its entries', () async {
-      final store = await storeIn();
-      await store.append([envelope('a')]);
-      await store.tx.rollback();
-      expect(await claimIds(), isEmpty);
-    });
-
-    test('two relays at the same time claim different entries, and do not wait for each other', () async {
-      await append([
-        for (final id in ['a', 'b', 'c', 'd']) envelope(id),
-      ]);
-      final first = await storeIn();
-      final second = await storeIn();
-      final mine = (await first.claim(limit: 2, lease: lease, eagerGrace: grace)).valueOrNull!;
-      final theirs = (await second.claim(limit: 10, lease: lease, eagerGrace: grace)).valueOrNull!;
-      expect([for (final entry in mine) entry.envelope.effectId], ['a', 'b']);
-      expect([for (final entry in theirs) entry.envelope.effectId], ['c', 'd']);
     });
 
     test('a closed work refuses each call', () async {
