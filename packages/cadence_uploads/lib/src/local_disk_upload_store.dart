@@ -123,7 +123,10 @@ final class LocalDiskUploadStore implements UploadStore {
     try {
       final file = _record(uploadId);
       if (!await file.exists()) return const Pass(null);
-      return Pass(_uploadOf(jsonDecode(await file.readAsString()) as Map<String, Object?>));
+      return switch (Upload.fromRecord(jsonDecode(await file.readAsString()) as Map<String, Object?>)) {
+        Pass(:final value) => Pass(value),
+        Fail(:final issues) => Fail(issues),
+      };
     } on Object catch (error) {
       return Fail(Issues.single(const Unavailable(), hint: Because('The record of $uploadId was not read: $error')));
     }
@@ -140,7 +143,7 @@ final class LocalDiskUploadStore implements UploadStore {
   }
 
   @override
-  Future<Checked<void>> save(Upload upload) => _write(_record(upload.id), utf8.encode(jsonEncode(_dataOf(upload))));
+  Future<Checked<void>> save(Upload upload) => _write(_record(upload.id), utf8.encode(jsonEncode(upload.toRecord())));
 
   /// Gives the pending upload of the URL of a ticket: the path [uploadId] and the [url] with its expiry time and
   /// its signature.
@@ -219,26 +222,6 @@ final class LocalDiskUploadStore implements UploadStore {
     }
     return difference == 0;
   }
-
-  static Map<String, Object?> _dataOf(Upload upload) => {
-    ...upload.toData(),
-    'subject': upload.subject,
-    'createdAt': upload.createdAt.toUtc().toIso8601String(),
-    'sha256': ?upload.sha256,
-  };
-
-  static Upload _uploadOf(Map<String, Object?> data) => Upload(
-    id: data['uploadId']! as String,
-    purpose: data['purpose']! as String,
-    subject: data['subject']! as String,
-    contentType: data['contentType']! as String,
-    size: data['size']! as int,
-    sha256: data['sha256'] as String?,
-    createdAt: DateTime.parse(data['createdAt']! as String),
-    expiresAt: DateTime.parse(data['expiresAt']! as String),
-    state: UploadState.values.byName(data['state']! as String),
-    reason: data['reason'] as String?,
-  );
 }
 
 /// The handler of `PutLocalUpload`. The interceptor answers the request, so this handler does not run.

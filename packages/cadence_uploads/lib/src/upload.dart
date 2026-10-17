@@ -1,6 +1,8 @@
 /// An upload and its ticket.
 library;
 
+import 'package:cadence_contract/cadence_contract.dart';
+
 /// The state of an upload.
 enum UploadState {
   /// The ticket is open, or the app did not accept the bytes yet. A pending upload cannot be claimed.
@@ -86,6 +88,39 @@ final class Upload {
     'expiresAt': expiresAt.toUtc().toIso8601String(),
     'reason': ?reason,
   };
+
+  /// Gives the record of a store: the [toData] of the upload, with the subject, the time of creation and the
+  /// SHA-256. [fromRecord] reads it again.
+  Map<String, Object?> toRecord() => {
+    ...toData(),
+    'subject': subject,
+    'createdAt': createdAt.toUtc().toIso8601String(),
+    'sha256': ?sha256,
+  };
+
+  /// Reads a record that [toRecord] gave.
+  ///
+  /// If the record has a different shape, gives a `Fail` with `Unexpected`. This method does not throw.
+  static Checked<Upload> fromRecord(Map<String, Object?> data) {
+    try {
+      return Pass(_read(data));
+    } on Object catch (error, stackTrace) {
+      return Fail(Issues.single(Unexpected(error, stackTrace)));
+    }
+  }
+
+  static Upload _read(Map<String, Object?> data) => Upload(
+    id: data['uploadId']! as String,
+    purpose: data['purpose']! as String,
+    subject: data['subject']! as String,
+    contentType: data['contentType']! as String,
+    size: data['size']! as int,
+    sha256: data['sha256'] as String?,
+    createdAt: DateTime.parse(data['createdAt']! as String),
+    expiresAt: DateTime.parse(data['expiresAt']! as String),
+    state: UploadState.values.byName(data['state']! as String),
+    reason: data['reason'] as String?,
+  );
 }
 
 /// What the client needs to send the bytes of an upload: a URL, a method and the headers.

@@ -97,3 +97,27 @@ return paging.page(output, items); // the items made from output['Items'], in th
 
 The cursor holds the key of DynamoDB, and the engine signs it, so the wire shape is the same as for SQL. A filter of
 DynamoDB applies after the read, so a page can have fewer items than the limit and still have a `next`.
+
+## Uploads on S3
+
+```dart
+final s3 = S3Client.fromEnvironment().valueOrNull!; // one client in the root
+final store = S3UploadStore(client: s3, bucket: 'shop-uploads', prefix: 'shop/');
+final uploads = Uploads<ShopDeps>(store: (deps) => deps.uploads, purposes: purposes);
+```
+
+The client of the app sends the bytes straight to S3 with the presigned URL of the ticket. The URL signs the
+content type, the length and the SHA-256 checksum, so S3 refuses other bytes.
+
+## Tests on SeaweedFS
+
+```sh
+docker run -d -p 8333:8333 -v "$PWD/s3:/config" chrislusf/seaweedfs server -s3 -s3.port=8333 -s3.config=/config/s3.json
+CADENCE_S3_URL=http://localhost:8333 dart test
+```
+
+`s3.json` gives the key `AKIDLOCAL` with the secret `localsecretkey`, so SeaweedFS checks each signature:
+
+```json
+{"identities":[{"name":"cadence","credentials":[{"accessKey":"AKIDLOCAL","secretKey":"localsecretkey"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
+```

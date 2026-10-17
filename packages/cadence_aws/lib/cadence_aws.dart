@@ -9,6 +9,7 @@
 /// - `DynamoOutboxStore` keeps the outbox.
 /// - `DynamoRateLimitStore` counts the requests of the rate limits.
 /// - `DynamoPage` pages a `Query` with the signed cursors of cadence.
+/// - `S3Client` calls S3, and `S3UploadStore` keeps the uploads in a bucket.
 /// - `BatchedUnitOfWork` commits the writes of a request in one `TransactWriteItems` call.
 library;
 
@@ -19,4 +20,6 @@ export 'src/dynamo_idempotency_store.dart';
 export 'src/dynamo_outbox_store.dart';
 export 'src/dynamo_page.dart';
 export 'src/dynamo_rate_limit_store.dart';
+export 'src/s3_client.dart';
+export 'src/s3_upload_store.dart';
 export 'src/sig_v4.dart';

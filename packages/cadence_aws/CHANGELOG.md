@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add S3UploadStore
 - feature: add DynamoPage
 - feature: add DynamoDB rate-limit store
 - feature: add DynamoDB outbox store
