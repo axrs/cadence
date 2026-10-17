@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - feature: refuse a gateway authenticator on a runtime with no gateway
 

@@ -16,7 +16,7 @@ dependencies:
 
 dev_dependencies:
   build_runner: ^2.15.1
-  cadence_contract: ^0.6.0
+  cadence_contract: ^0.7.0
   cadence_treble: ^0.1.0
   path: ^1.9.0
   test: ^1.31.1

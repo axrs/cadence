@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - feature: add DynamoDB rate-limit store
 - feature: list the streaming routes that a buffered integration buffers

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - feature: add cadence outbox for deployed environments
 - feature: add SqsClient

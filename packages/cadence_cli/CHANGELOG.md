@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - feature: write the SQL of the sort indexes to a file
 - feature: add cadence outbox for deployed environments

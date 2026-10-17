@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - feature: warn about body limits above the Lambda payload
 - feature: list the streaming routes that a buffered integration buffers

@@ -10,9 +10,9 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.6.0
-  cadence_contract: ^0.6.0
-  cadence_test: ^0.6.0
+  cadence: ^0.7.0
+  cadence_contract: ^0.7.0
+  cadence_test: ^0.7.0
   matcher: ^0.12.20
   test_api: ^0.7.12
   treble: ^1.0.0
