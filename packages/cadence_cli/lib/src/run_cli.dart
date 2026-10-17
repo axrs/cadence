@@ -3,6 +3,7 @@ library;
 
 import 'dart:io';
 
+import 'package:cadence/cadence.dart' show TraceStore;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'add_command.dart';
@@ -13,6 +14,7 @@ import 'contracts_command.dart';
 import 'create_command.dart';
 import 'dev_command.dart';
 import 'diff_command.dart';
+import 'env_command.dart';
 import 'exit_codes.dart';
 import 'infra_command.dart';
 import 'invoke_command.dart';
@@ -54,6 +56,10 @@ Commands:
            --auth local        Use the authenticator of auth.local with the local issuer.
            --with <services>   Start services in containers, with commas: postgres gives DATABASE_URL, and aws
                              gives the AWS Emulator in AWS_ENDPOINT_URL (build its image aws-emulator first).
+  explorer --env <name>
+           Serve the explorer on localhost with the requests and the traces of the trace store of the environment
+           in cadence.yaml. The AWS variables give the credentials. Press Ctrl+C to stop.
+           --port <port>       The port. The default is 8080.
   explain <method> <target>
            Send a dry run of the request to cadence dev, and write its trace. The handler does not run, and the work
            rolls back. Gives 1 if a step stops the request before the handler.
@@ -97,6 +103,8 @@ Commands:
   trace <requestId>
            Write the trace of a request that cadence dev kept.
            --url <url>         The URL of cadence dev. The default is http://localhost:PORT (8080).
+           --env <name>        Read the trace from the trace store of the environment in cadence.yaml, not from
+                               cadence dev. The AWS variables give the credentials.
            --json              Write the trace as JSON.
   upgrade  Run dart pub upgrade for the cadence packages, run the codemods of the new versions, then cadence check.
            --offline     Give --offline to dart pub upgrade.
@@ -138,7 +146,9 @@ const _services = {'postgres', 'aws'};
 /// sends the request of `cadence webhook send`. The [lints] function runs the rules of `cadence_lints` for
 /// `cadence check`. The [finder] function finds the issue kinds of the handlers for `cadence check --suggest-issues`.
 /// The [api] function calls the explorer of `cadence dev` for `cadence explain` and `cadence trace`.
-/// These two commands, `cadence create` and `cadence add` do not read `cadence.yaml`. `cadence add` reads the name
+/// These two commands, `cadence create` and `cadence add` do not read `cadence.yaml`. With `--env`, `cadence trace`
+/// and `cadence explorer` read the environment from `cadence.yaml`, and the AWS variables from [environment] (the
+/// default is the environment of the process). `cadence add` reads the name
 /// of the package from `pubspec.yaml`.
 /// This method does not throw.
 Future<int> runCli(
@@ -152,6 +162,7 @@ Future<int> runCli(
   LintRunner lints = runLints,
   IssueFinder finder = findIssues,
   DevApi api = httpDevApi,
+  Map<String, String>? environment,
 }) async {
   final output = out ?? stdout;
   final errors = err ?? stderr;
@@ -186,6 +197,47 @@ Future<int> runCli(
       return exitUsage;
     }
     return create(options, directory: directory ?? Directory.current, out: output, err: errors);
+  }
+  if (command == 'explorer' || (command == 'trace' && rest.contains('--env'))) {
+    final options = EnvOptions.parse(command, rest);
+    if (options == null) {
+      errors
+        ..writeln('cadence: unknown command or option: ${arguments.join(' ')}')
+        ..writeln(usage);
+      return exitUsage;
+    }
+    final CadenceConfig config;
+    switch (await CadenceConfig.load(directory)) {
+      case Fail(:final issues):
+        errors.writeln('${CadenceConfig.fileName} has problems. Issues: ${issues.length}.');
+        for (final issue in issues) {
+          errors.writeln(issueLine(issue));
+        }
+        return exitConfig;
+      case Pass(:final value):
+        config = value;
+    }
+    final TraceStore traces;
+    switch (environmentTraces(config, options.environment, environment)) {
+      case Fail(:final issues):
+        errors.writeln('cadence $command: the environment ${options.environment} has no trace store that it can read.');
+        for (final issue in issues) {
+          errors.writeln(issueLine(issue));
+        }
+        return exitConfig;
+      case Pass(:final value):
+        traces = value;
+    }
+    return command == 'trace'
+        ? traceFromEnvironment(
+            traces,
+            options.requestId!,
+            name: options.environment,
+            out: output,
+            err: errors,
+            json: options.json,
+          )
+        : explorerFromEnvironment(traces, name: options.environment, out: output, err: errors, port: options.port);
   }
   if (command == 'explain' || command == 'trace') {
     final options = TraceOptions.parse(command, rest);

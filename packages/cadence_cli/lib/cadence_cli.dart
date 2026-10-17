@@ -18,6 +18,7 @@ export 'src/dev_container.dart';
 export 'src/dev_postgres.dart';
 export 'src/dev_server.dart';
 export 'src/diff_command.dart';
+export 'src/env_command.dart';
 export 'src/exit_codes.dart';
 export 'src/infra_command.dart';
 export 'src/invoke_command.dart';
