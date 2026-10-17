@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/expect.dart';
-import 'package:test_api/scaffolding.dart';
+import 'package:test_api/scaffolding.dart' show group, test, setUp, tearDown;
 
 import 'fake_outbox_store.dart';
 import 'mk_clock.dart';

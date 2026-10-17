@@ -7,7 +7,7 @@ import 'dart:typed_data';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/expect.dart';
-import 'package:test_api/scaffolding.dart';
+import 'package:test_api/scaffolding.dart' show group, test, setUpAll, tearDownAll;
 
 import 'mk_request.dart';
 

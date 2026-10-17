@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: import only the used names of test_api in the conformance suites
+
 ## 0.7.0
 
 - feature: stream responses on streaming integrations
