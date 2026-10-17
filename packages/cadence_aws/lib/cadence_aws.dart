@@ -4,7 +4,11 @@
 ///
 /// - `AwsCredentials` reads the keys from the environment.
 /// - `SigV4` signs a request with headers, or presigns a URL.
+/// - `DynamoDbClient` calls the DynamoDB API.
+/// - `BatchedUnitOfWork` commits the writes of a request in one `TransactWriteItems` call.
 library;
 
 export 'src/aws_credentials.dart';
+export 'src/batched_unit_of_work.dart';
+export 'src/dynamo_db_client.dart';
 export 'src/sig_v4.dart';

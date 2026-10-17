@@ -1,0 +1,119 @@
+/// A small client of the DynamoDB API, signed with `SigV4`.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import 'aws_credentials.dart';
+import 'sig_v4.dart';
+
+/// Calls the operations of the DynamoDB API over HTTP. The client does not use an AWS SDK.
+///
+/// Keep one client in the root of the app. It holds a pool of connections. Do not put it in the request
+/// dependencies: a store of a request writes through the batch of its work.
+final class DynamoDbClient {
+  /// Makes a client that signs each call with the [signer] and sends it to the [endpoint].
+  ///
+  /// The service of the [signer] must be `dynamodb`. The default [clock] is the clock of the system.
+  DynamoDbClient({required this.signer, required this.endpoint, DateTime Function()? clock, HttpClient? http})
+    : _clock = clock ?? DateTime.now,
+      _http = http ?? HttpClient();
+
+  /// Makes a client from the credentials and the region in the [environment].
+  ///
+  /// The endpoint is `AWS_ENDPOINT_URL_DYNAMODB`, else `https://dynamodb.<region>.amazonaws.com/`. Thus a test can
+  /// use DynamoDB Local. If a variable is missing, the result is a `Fail` with each missing variable.
+  static Checked<DynamoDbClient> fromEnvironment([Map<String, String>? environment]) {
+    final values = environment ?? Platform.environment;
+    final credentials = AwsCredentials.fromEnvironment(values);
+    final region = AwsCredentials.regionFromEnvironment(values);
+    switch ((credentials, region)) {
+      case (Pass(value: final keys), Pass(value: final name)):
+        final endpoint = switch (values['AWS_ENDPOINT_URL_DYNAMODB']) {
+          final url? when url.isNotEmpty => Uri.parse(url),
+          _ => Uri.parse('https://dynamodb.$name.amazonaws.com/'),
+        };
+        return Pass(
+          DynamoDbClient(
+            signer: SigV4(keys, region: name, service: 'dynamodb'),
+            endpoint: endpoint,
+          ),
+        );
+      case _:
+        final issues = [...?credentials.issuesOrNull, ...?region.issuesOrNull];
+        return Fail(Issues.of(issues.first, issues.skip(1)));
+    }
+  }
+
+  /// The signer of each call.
+  final SigV4 signer;
+
+  /// The address of the API, for example `https://dynamodb.eu-west-1.amazonaws.com/`.
+  final Uri endpoint;
+
+  final DateTime Function() _clock;
+  final HttpClient _http;
+
+  /// Calls the [operation], for example `PutItem`, with the [input], and gives the output.
+  ///
+  /// The result is a `Fail` for each error of DynamoDB. This method does not throw.
+  ///
+  /// - A transaction conflict gives `Conflict(reason: 'concurrent_update')`. Then the engine runs the request again.
+  /// - A failed condition gives `Conflict(reason: 'condition_failed')`.
+  /// - Each other error gives `UpstreamFailed('dynamodb')` with the type and the message of the error.
+  Future<Checked<Map<String, Object?>>> call(String operation, Map<String, Object?> input) async {
+    final body = utf8.encode(jsonEncode(input));
+    final headers = {
+      'content-type': 'application/x-amz-json-1.0',
+      'x-amz-target': 'DynamoDB_20120810.$operation',
+    };
+    final signed = signer.signHeaders(method: 'POST', url: endpoint, at: _clock(), headers: headers, body: body);
+    try {
+      final request = await _http.postUrl(endpoint);
+      for (final MapEntry(:key, :value) in {...headers, ...signed}.entries) {
+        request.headers.set(key, value, preserveHeaderCase: true);
+      }
+      request.contentLength = body.length;
+      request.add(body);
+      final response = await request.close();
+      final text = await utf8.decodeStream(response);
+      final data = text.isEmpty ? const <String, Object?>{} : jsonDecode(text) as Map<String, Object?>;
+      if (response.statusCode == 200) return Pass(data);
+      return Fail(Issues.single(errorOf(data, response.statusCode)));
+    } on Object catch (error) {
+      return Fail(Issues.single(UpstreamFailed('dynamodb', cause: error)));
+    }
+  }
+
+  /// Closes the connections of the client. Do not call [call] after this method.
+  void close() => _http.close(force: true);
+
+  /// Gives the issue kind of the error [data] that DynamoDB sent with the [status].
+  static IssueKind errorOf(Map<String, Object?> data, int status) {
+    final type = '${data['__type'] ?? ''}'.split('#').last;
+    final reasons = [
+      for (final reason in (data['CancellationReasons'] as List<Object?>?) ?? const [])
+        '${(reason as Map<String, Object?>?)?['Code']}',
+    ];
+    if (type == 'TransactionConflictException' ||
+        type == 'TransactionInProgressException' ||
+        reasons.contains('TransactionConflict')) {
+      return const Conflict(reason: 'concurrent_update');
+    }
+    if (type == 'ConditionalCheckFailedException' || reasons.contains('ConditionalCheckFailed')) {
+      return const Conflict(reason: 'condition_failed');
+    }
+    return UpstreamFailed(
+      'dynamodb',
+      cause: '$type: ${data['message'] ?? data['Message'] ?? ''}',
+      upstreamStatus: status,
+    );
+  }
+}
+
+/// Makes a token for `ClientRequestToken`: 32 random hex digits.
+String requestToken(Random random) =>
+    List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();

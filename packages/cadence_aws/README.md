@@ -21,3 +21,26 @@ final url = s3.presign(method: 'PUT', url: objectUrl, at: DateTime.now(), expire
 
 The signer does no I/O and does not read the clock. The tests check it against the worked examples of the AWS
 documentation.
+
+## The unit of work of DynamoDB
+
+```dart
+final work = BatchedUnitOfWork<ShopRoot, ShopDeps>(
+  client: (root) => root.dynamo, // one DynamoDbClient in the root
+  bind: (root, batch, work) => ShopDeps.bound(root, batch, work),
+  unbound: ShopDeps.unbound,
+);
+```
+
+The stores of a request add their writes to `batch`, a `TransactWrite`. The commit sends all of them in one
+`TransactWriteItems` call, so all of them happen, or none of them. Reads go to DynamoDB at once and see the data
+before the commit.
+
+## Tests on DynamoDB Local
+
+```sh
+docker run -d -p 8000:8000 amazon/dynamodb-local -jar DynamoDBLocal.jar -inMemory
+CADENCE_DYNAMODB_URL=http://localhost:8000/ dart test
+```
+
+If `CADENCE_DYNAMODB_URL` is not set, the tests that need DynamoDB are skipped.
