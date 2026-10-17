@@ -6,4 +6,7 @@ For: A user who wants to understand. This section describes cadence 0.1, a pre-r
 
 ## Pages
 
-There are no pages yet.
+| Page | What it has |
+|---|---|
+| [The architecture](architecture.md) | The packages and their rules, the transport-neutral core, `App.build`, and the dependencies `R` and `D` |
+
