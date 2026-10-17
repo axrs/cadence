@@ -18,6 +18,7 @@ import 'env_command.dart';
 import 'exit_codes.dart';
 import 'infra_command.dart';
 import 'invoke_command.dart';
+import 'job_enqueue_command.dart';
 import 'job_env_command.dart';
 import 'jobs_command.dart';
 import 'lints.dart';
@@ -82,10 +83,12 @@ Commands:
            Give the Lambda event of the file to the app through the Lambda adapter, and write the payload of the
            answer. The formats are API Gateway v1 and v2, Function URL, ALB, SQS jobs and EventBridge
            Scheduler. Each caller is anonymous.
+  job enqueue <Job> --json <input> --env <name>
   job retry <jobId> --env <name>
   job discard <jobId> --reason <text> --env <name>
-           Send a dead job of the environment in cadence.yaml to its queue again, or delete it. The environment
-           needs queues: the prefix of the queue names. The AWS variables give the credentials.
+           Send a job to its queue in the environment in cadence.yaml, after the contract of the job checks the
+           input. Or send a dead job to its queue again, or delete it. The environment needs queues: the prefix of
+           the queue names. The AWS variables give the credentials.
   jobs     List the jobs, their queues and the next slots of each schedule, in the zone of the schedule and in UTC.
            --json        Write the listing as JSON.
   openapi  Write the OpenAPI 3.1 document of each version. With two or more versions, the JSON has each document by
@@ -272,6 +275,20 @@ Future<int> runCli(
         return exitConfig;
       case Pass(value: (final client, final prefix)):
         try {
+          if (options.action == 'enqueue') {
+            return await enqueueJob(
+              config,
+              job: options.jobId,
+              input: options.json!,
+              environment: options.environment,
+              client: client,
+              prefix: prefix,
+              directory: directory ?? Directory.current,
+              runner: runner,
+              out: output,
+              err: errors,
+            );
+          }
           return await moveDeadJob(options, client, prefix, out: output, err: errors);
         } finally {
           client.close();

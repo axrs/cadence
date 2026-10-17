@@ -1,0 +1,138 @@
+/// The command `cadence job enqueue --env`. It sends a job to a queue of a deployed environment.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_aws/cadence_aws.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_lambda/cadence_lambda.dart' show SqsJobMessage;
+
+import 'app_runner.dart';
+import 'cadence_config.dart';
+import 'exit_codes.dart';
+import 'runner_result.dart';
+
+/// Gives the source of the runner that checks the [input] of the job [name] with its contract.
+///
+/// The runner builds the app with the tooling root. Its result has `job`, with the `name`, the `queue` and the
+/// `input` as the contract encodes it, or `refused`, with the issues.
+String enqueueRunnerSource(CadenceConfig config, String name, String input) => runnerSource(
+  config,
+  body:
+      '''
+Map<String, Object?> _run(App<Object?, Object?> app) {
+  const name = ${_literal(name)};
+  final job = [for (final job in app.jobs.jobs) if (job.name == name) job].firstOrNull;
+  if (job == null || job is ScheduledJob<Object?>) {
+    final names = [for (final job in app.jobs.jobs) if (job is! ScheduledJob<Object?>) job.name];
+    return _refused('cadence.required', '/job', job == null
+        ? 'The app has no job \$name. Its queued jobs are: \${names.isEmpty ? 'none' : names.join(', ')}.'
+        : 'The job \$name runs at the slots of its schedule. It is not enqueued.');
+  }
+  final Object? data;
+  try {
+    data = jsonDecode(${_literal(input)});
+  } on FormatException catch (error) {
+    return _refused('cadence.malformed', '/json', 'The input is not JSON: \${error.message}');
+  }
+  final checked = job.incoming.parse(data).andThen((value) => job.incoming.encode(value, direction: Direction.effect));
+  return switch (checked) {
+    Pass(:final value) => {
+      'issues': const <Object?>[],
+      'job': {'name': job.name, 'queue': job.queue.name, 'input': value},
+    },
+    Fail(:final issues) => {'issues': const <Object?>[], 'refused': _issues(issues)},
+  };
+}
+
+Map<String, Object?> _refused(String code, String pointer, String reason) => {
+  'issues': const <Object?>[],
+  'refused': [
+    {'code': code, 'pointer': pointer, 'reason': reason},
+  ],
+};
+''',
+);
+
+/// Gives a Dart string literal of [text].
+String _literal(String text) => jsonEncode(text).replaceAll(r'$', r'\$');
+
+/// Runs `cadence job enqueue <Job> --json <input> --env <name>`, and gives the exit code.
+///
+/// A runner builds the app with the tooling root and checks the input with the contract of the job, as an
+/// `EnqueueJob` effect does. Then the command sends the job to the queue `<prefix>-<queue>` of the environment, with
+/// a new job id, and writes the id to [out]. The command does not use the outbox: it changes no data of the app, so
+/// there is no transaction to join.
+///
+/// The exit code is [exitOk] if the queue has the job, [exitProblem] if the contract or the queue refused it, and
+/// [exitConfig] if the app does not build. This method does not throw.
+Future<int> enqueueJob(
+  CadenceConfig config, {
+  required String job,
+  required String input,
+  required String environment,
+  required SqsClient client,
+  required String prefix,
+  required Directory directory,
+  required AppRunner runner,
+  required StringSink out,
+  required StringSink err,
+  DateTime Function() now = DateTime.now,
+  Random? random,
+}) async {
+  final (result, code) = await runRunner(
+    'job',
+    enqueueRunnerSource(config, job, input),
+    config,
+    directory: directory,
+    runner: runner,
+    err: err,
+  );
+  if (result == null) return code;
+  final issues = objectsOf(result['issues']);
+  if (issues.isNotEmpty) {
+    err.writeln('App.build found ${issues.length} issue(s), so the job was not enqueued:');
+    writeIssues(err, issues);
+    return exitProblem;
+  }
+  if (result['refused'] case final List<Object?> refused) {
+    err.writeln('cadence job: the job $job was not enqueued:');
+    writeIssues(err, objectsOf(refused));
+    return exitProblem;
+  }
+  final checked = result['job']! as Map<String, Object?>;
+  final queue = '$prefix-${checked['queue']}';
+  final at = now().toUtc();
+  final bits = random ?? Random.secure();
+  final jobId = 'job_cli_${List.generate(8, (_) => bits.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
+  final body = SqsJobMessage.encode(
+    QueuedJob(
+      jobId: jobId,
+      name: job,
+      input: checked['input'],
+      enqueuedAt: at,
+      dueAt: at,
+      queue: '${checked['queue']}',
+    ),
+  );
+  final sent = await client
+      .queueUrl(queue)
+      .then(
+        (url) async => switch (url) {
+          Pass(:final value) => client.send(value, body),
+          Fail(:final issues) => Fail<String>(issues),
+        },
+      );
+  if (sent case Fail(:final issues)) {
+    err.writeln('cadence job: the queue $queue of $environment did not take the job $job.');
+    for (final issue in issues) {
+      if (issue.kind case UpstreamFailed(:final cause?)) err.writeln('  - ${issue.code}: $cause');
+    }
+    return exitProblem;
+  }
+  out.writeln('cadence job: the job $job is in the queue $queue with the id $jobId.');
+  return exitOk;
+}

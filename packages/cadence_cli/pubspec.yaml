@@ -18,6 +18,7 @@ dependencies:
   cadence_auth: ^0.1.0
   cadence_aws: ^0.1.0-dev
   cadence_contract: ^0.6.0
+  cadence_lambda: ^0.1.0-dev
   cadence_lints: ^0.1.0
   cadence_shelf: ^0.6.0
   cadence_webhooks: ^0.2.0

@@ -10,21 +10,24 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'cadence_config.dart';
 import 'exit_codes.dart';
 
-/// The options of `cadence job retry` and `cadence job discard`.
+/// The options of `cadence job enqueue`, `cadence job retry` and `cadence job discard`.
 final class JobEnvOptions {
   /// Makes the options.
-  const JobEnvOptions({required this.action, required this.jobId, required this.environment, this.reason});
+  const JobEnvOptions({required this.action, required this.jobId, required this.environment, this.reason, this.json});
 
   /// Reads the options from [arguments], after `job`, or gives `null` if they are not correct.
   ///
+  /// - `enqueue <Job> --json <input> --env <name>`
   /// - `retry <jobId> --env <name>`
   /// - `discard <jobId> --reason <text> --env <name>`
   ///
-  /// The `--env` option is necessary. There is no default environment. A discard needs a reason.
+  /// The `--env` option is necessary. There is no default environment. A discard needs a reason, and an enqueue
+  /// needs the input.
   static JobEnvOptions? parse(List<String> arguments) {
     final positional = <String>[];
     String? environment;
     String? reason;
+    String? json;
     for (var i = 0; i < arguments.length; i++) {
       final argument = arguments[i];
       String? next() => i + 1 < arguments.length ? arguments[++i] : null;
@@ -32,6 +35,9 @@ final class JobEnvOptions {
         case '--env' when environment == null:
           environment = next();
           if (environment == null || environment.isEmpty) return null;
+        case '--json' when json == null:
+          json = next();
+          if (json == null) return null;
         case '--reason' when reason == null:
           reason = next();
           if (reason == null || reason.trim().isEmpty) return null;
@@ -43,6 +49,13 @@ final class JobEnvOptions {
     }
     if (environment == null) return null;
     return switch (positional) {
+      ['enqueue', final job] when json != null && reason == null => JobEnvOptions(
+        action: 'enqueue',
+        jobId: job,
+        environment: environment,
+        json: json,
+      ),
+      _ when json != null => null,
       ['retry', final jobId] when reason == null => JobEnvOptions(
         action: 'retry',
         jobId: jobId,
@@ -58,10 +71,10 @@ final class JobEnvOptions {
     };
   }
 
-  /// `retry` or `discard`.
+  /// `enqueue`, `retry` or `discard`.
   final String action;
 
-  /// The id of the dead job.
+  /// The id of the dead job, or the name of the job to enqueue.
   final String jobId;
 
   /// The name of the environment in `cadence.yaml`.
@@ -69,6 +82,9 @@ final class JobEnvOptions {
 
   /// The reason of a discard.
   final String? reason;
+
+  /// The input of an enqueue, as JSON text.
+  final String? json;
 }
 
 /// Gives the SQS client and the queue prefix of the environment [name] in the [config].

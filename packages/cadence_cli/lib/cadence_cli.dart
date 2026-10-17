@@ -23,6 +23,7 @@ export 'src/exit_codes.dart';
 export 'src/infra_command.dart';
 export 'src/invoke_command.dart';
 export 'src/issue_report.dart';
+export 'src/job_enqueue_command.dart';
 export 'src/job_env_command.dart';
 export 'src/jobs_command.dart';
 export 'src/lints.dart';
