@@ -9,6 +9,7 @@ environment:
 workspace:
   - packages/cadence
   - packages/cadence_auth
+  - packages/cadence_aws
   - packages/cadence_cbor
   - packages/cadence_cli
   - packages/cadence_contract
