@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: add cadence create --cadence-path
+
 ## 0.4.0
 
 - feature: write the SQL of the sort indexes to a file

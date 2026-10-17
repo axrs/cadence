@@ -31,15 +31,17 @@ Future<Checked<(int, String)>> dartStep(List<String> arguments, String directory
 /// The options of `cadence create`.
 final class CreateOptions {
   /// Makes the options.
-  const CreateOptions({required this.name, this.runtime = 'shelf', this.db, this.infra});
+  const CreateOptions({required this.name, this.runtime = 'shelf', this.db, this.infra, this.cadencePath});
 
-  /// Reads the options from [arguments]: `<name> [--runtime shelf] [--db postgres] [--infra cdk|terraform]`. Gives
+  /// Reads the options from [arguments]:
+  /// `<name> [--runtime shelf] [--db postgres] [--infra cdk|terraform] [--cadence-path <checkout>]`. Gives
   /// `null` if they are not correct. Only the runtime `lambda` takes `--infra`.
   static CreateOptions? parse(List<String> arguments) {
     String? name;
     String? runtime;
     String? db;
     String? infra;
+    String? cadencePath;
     for (var i = 0; i < arguments.length; i++) {
       final argument = arguments[i];
       if (argument == '--runtime' && runtime == null && i + 1 < arguments.length) {
@@ -52,15 +54,19 @@ final class CreateOptions {
         db = argument.substring('--db='.length);
       } else if (argument == '--infra' && infra == null && i + 1 < arguments.length) {
         infra = arguments[++i];
+      } else if (argument == '--cadence-path' && cadencePath == null && i + 1 < arguments.length) {
+        cadencePath = arguments[++i];
+      } else if (argument.startsWith('--cadence-path=') && cadencePath == null) {
+        cadencePath = argument.substring('--cadence-path='.length);
       } else if (!argument.startsWith('-') && name == null) {
         name = argument;
       } else {
         return null;
       }
     }
-    if (name == null || runtime == '' || db == '') return null;
+    if (name == null || runtime == '' || db == '' || cadencePath == '') return null;
     if (infra != null && (runtime != 'lambda' || !const {'cdk', 'terraform'}.contains(infra))) return null;
-    return CreateOptions(name: name, runtime: runtime ?? 'shelf', db: db, infra: infra);
+    return CreateOptions(name: name, runtime: runtime ?? 'shelf', db: db, infra: infra, cadencePath: cadencePath);
   }
 
   /// The name of the service in snake case, for example `my_notes`. It is also the name of the folder.
@@ -75,6 +81,44 @@ final class CreateOptions {
   /// The format of the infrastructure that the command writes to `infra/` of the service: `cdk`, `terraform` or
   /// `null` for none.
   final String? infra;
+
+  /// The folder of a checkout of the cadence repository, or `null` for the packages of pub.dev.
+  ///
+  /// If it is not `null`, the project uses the packages in `packages/` of the checkout.
+  final String? cadencePath;
+}
+
+/// Gives the path of each package in `packages/` of the cadence checkout in [folder], by the name of the package.
+///
+/// If the folder has no `packages/cadence/pubspec.yaml`, gives a `Fail` with `NotFound` at `/cadence-path`. The
+/// paths are absolute, with `/`. This function does not throw.
+Checked<Map<String, String>> checkoutPackages(String folder) {
+  final at = IssuePath.root / 'cadence-path';
+  try {
+    final packages = Directory('${Directory(folder).absolute.path}${Platform.pathSeparator}packages');
+    if (!File('${packages.path}/cadence/pubspec.yaml').existsSync()) {
+      return Fail(
+        Issues.of(
+          Issue(
+            const NotFound('checkout'),
+            at: at,
+            hint: Because('the folder $folder is not a checkout of cadence: it has no packages/cadence/pubspec.yaml'),
+          ),
+        ),
+      );
+    }
+    final found = <String, String>{};
+    for (final entry in packages.listSync()..sort((a, b) => a.path.compareTo(b.path))) {
+      if (entry is! Directory) continue;
+      final pubspec = File('${entry.path}/pubspec.yaml');
+      if (!pubspec.existsSync()) continue;
+      final name = RegExp(r'^name:\s*(\S+)', multiLine: true).firstMatch(pubspec.readAsStringSync())?[1];
+      if (name != null) found[name] = entry.absolute.path.replaceAll(r'\', '/');
+    }
+    return Pass(found);
+  } on Object catch (error) {
+    return Fail(Issues.of(Issue(const Unavailable(), at: at, hint: Because('$error'))));
+  }
 }
 
 /// The templates of `cadence create`, by their runtime and their database.
@@ -98,6 +142,9 @@ const _templates = {
 /// - [exitUsage] if the name is not snake case, or the runtime has no template.
 /// - [exitProblem] if the folder is not empty, a file cannot be written, or a step fails.
 ///
+/// If the options have `cadencePath`, the workspace gets a path for each package of the checkout. If the
+/// checkout has no packages, the exit code is [exitUsage].
+///
 /// If you give [overrides], the workspace gets a path for each package. Give [offline] to run `pub get` with
 /// `--offline`. A test uses both, because the cadence packages are not on pub.dev. This method does not throw.
 Future<int> create(
@@ -119,8 +166,19 @@ Future<int> create(
     );
     return exitUsage;
   }
+  var paths = overrides;
+  if (options.cadencePath case final checkout?) {
+    switch (checkoutPackages(checkout)) {
+      case Fail(:final issues):
+        final hint = issues.first.hint;
+        err.writeln('cadence create: ${hint is Because ? hint.reason : issues.first.code}.');
+        return exitUsage;
+      case Pass(:final value):
+        paths = {...value, ...overrides};
+    }
+  }
   final Map<String, String> files;
-  switch (renderTemplate(template, options.name, overrides: overrides)) {
+  switch (renderTemplate(template, options.name, overrides: paths)) {
     case Fail(:final issues):
       final hint = issues.first.hint;
       err.writeln('cadence create: ${hint is Because ? hint.reason : issues.first.code}.');

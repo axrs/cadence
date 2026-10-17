@@ -34,6 +34,9 @@ void main() {
     expect(CreateOptions.parse(['x', '--db=postgres'])!.db, 'postgres');
     expect(CreateOptions.parse(['x'])!.db, isNull);
     expect(CreateOptions.parse(['x', '--runtime', 'lambda', '--infra', 'cdk'])!.infra, 'cdk');
+    expect(CreateOptions.parse(['x', '--cadence-path', '../cadence'])!.cadencePath, '../cadence');
+    expect(CreateOptions.parse(['x', '--cadence-path=c'])!.cadencePath, 'c');
+    expect(CreateOptions.parse(['x'])!.cadencePath, isNull);
     for (final arguments in [
       <String>[],
       ['a', 'b'],
@@ -44,6 +47,8 @@ void main() {
       ['a', '--db', 'postgres', '--db', 'postgres'],
       ['a', '--infra', 'cdk'],
       ['a', '--runtime', 'lambda', '--infra', 'pulumi'],
+      ['a', '--cadence-path'],
+      ['a', '--cadence-path='],
     ]) {
       expect(CreateOptions.parse(arguments), isNull, reason: '$arguments');
     }
@@ -64,8 +69,37 @@ void main() {
     expect(await run(['notes', '--db', 'mysql']), exitUsage);
     expect('$err', contains('no template for the runtime shelf with --db mysql.'));
     expect(await run(['notes', '--color']), exitUsage);
+    expect(await run(['notes', '--cadence-path', directory.path]), exitUsage);
+    expect('$err', contains('is not a checkout of cadence: it has no packages/cadence/pubspec.yaml.'));
     expect(directory.listSync(), isEmpty);
   });
+
+  test('checkoutPackages gives the absolute path of each package of the checkout, by its name', () {
+    final packages = checkoutPackages('../..').valueOrNull!;
+    expect(packages.keys, containsAll(['cadence', 'cadence_contract', 'cadence_shelf', 'cadence_test']));
+    expect(packages['cadence'], endsWith('/packages/cadence'));
+    expect(packages['cadence'], isNot(contains(r'\')));
+    expect(Directory(packages['cadence']!).isAbsolute, isTrue);
+  });
+
+  test(
+    'cadence create --cadence-path writes a project on the packages of the checkout, and its tests pass',
+    () async {
+      final code = await runCli(
+        ['create', 'my_notes', '--cadence-path', Directory('../..').absolute.path],
+        directory: directory,
+        out: out,
+        err: err,
+      );
+      expect(code, exitOk, reason: '$err');
+      final workspace = File('${directory.path}/my_notes/pubspec.yaml').readAsStringSync();
+      expect(workspace, contains('dependency_overrides:'));
+      expect(workspace, contains(RegExp(r'cadence_shelf:\n    path: .*/packages/cadence_shelf')));
+      final tested = await dartStep(['test'], '${directory.path}/my_notes/my_notes_service');
+      expect(tested.valueOrNull?.$1, 0, reason: '${tested.valueOrNull?.$2}');
+    },
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
 
   test('a folder that is not empty, or a step that fails, gives 1', () async {
     File('${directory.path}/notes/keep.txt').createSync(recursive: true);
