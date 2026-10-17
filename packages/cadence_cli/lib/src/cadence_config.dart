@@ -69,6 +69,10 @@ final class FunctionRef {
 ///   local: package:shop_service/roots.dart#localAuthenticator  # the authenticator of dev --auth local
 /// environments:
 ///   staging: { traces: s3://shop-traces/staging, region: ap-southeast-2 }
+/// lambda:
+///   functions:                                             # the Lambda layout of cadence infra export
+///     public: [GetProduct, ListProducts]
+///     api: '*'                                             # each other route
 /// ```
 final class CadenceConfig {
   /// Makes the configuration.
@@ -79,12 +83,13 @@ final class CadenceConfig {
     this.devAuth,
     this.localAuth,
     this.environments = const {},
+    this.lambdaFunctions = const {},
   });
 
   /// The name of the file.
   static const fileName = 'cadence.yaml';
 
-  static const _keys = ['app', 'roots', 'auth', 'environments'];
+  static const _keys = ['app', 'roots', 'auth', 'environments', 'lambda'];
   static const _auth = ['dev', 'local'];
   static const _roots = ['tooling', 'dev'];
 
@@ -109,6 +114,12 @@ final class CadenceConfig {
 
   /// The settings of each environment, by its name. Each setting is a text.
   final Map<String, Map<String, String>> environments;
+
+  /// The Lambda layout of `lambda.functions`: the endpoint names of each function, by the name of the
+  /// function. The list `['*']` means each route that no other function has.
+  ///
+  /// If it is empty, one function serves each route.
+  final Map<String, List<String>> lambdaFunctions;
 
   /// Reads `cadence.yaml` in [directory]. The default is the current directory.
   ///
@@ -255,6 +266,8 @@ final class CadenceConfig {
         );
     }
 
+    final lambdaFunctions = _functions(document['lambda'], issues);
+
     if (issues.isNotEmpty) return Fail(Issues.of(issues.first, issues.skip(1)));
     return Pass(
       CadenceConfig(
@@ -264,8 +277,71 @@ final class CadenceConfig {
         devAuth: devAuth,
         localAuth: localAuth,
         environments: environments,
+        lambdaFunctions: lambdaFunctions,
       ),
     );
+  }
+
+  /// Reads `lambda: {functions: {<name>: [<endpoint>, …] or '*'}}`, and adds an issue for each problem.
+  static Map<String, List<String>> _functions(Object? lambda, List<Issue> issues) {
+    final at = IssuePath.root / 'lambda';
+    if (lambda == null) return const {};
+    if (lambda is! Map) {
+      issues.add(
+        Issue(
+          TypeMismatch(expected: DataType.object, received: _typeOf(lambda)),
+          at: at,
+        ),
+      );
+      return const {};
+    }
+    for (final key in lambda.keys) {
+      if (key != 'functions') issues.add(Issue(UnknownField('$key'), at: at / '$key', atKey: true));
+    }
+    final found = lambda['functions'];
+    if (found == null) return const {};
+    if (found is! Map) {
+      issues.add(
+        Issue(
+          TypeMismatch(expected: DataType.object, received: _typeOf(found)),
+          at: at / 'functions',
+        ),
+      );
+      return const {};
+    }
+    final functions = <String, List<String>>{};
+    final rest = <String>[];
+    for (final MapEntry(:key, :value) in found.entries) {
+      final named = at / 'functions' / '$key';
+      if (!RegExp(r'^[A-Za-z][A-Za-z0-9_-]{0,63}$').hasMatch('$key')) {
+        issues.add(Issue(const InvalidFormat(Format.pattern('function name')), at: named, atKey: true));
+      }
+      switch (value) {
+        case '*':
+          rest.add('$key');
+          functions['$key'] = const ['*'];
+        case final List<Object?> names when names.isNotEmpty && names.every((name) => name is String && name != '*'):
+          functions['$key'] = [for (final name in names) name! as String];
+        default:
+          issues.add(
+            Issue(
+              const TypeMismatch(expected: DataType.array, received: DataType.object),
+              at: named,
+              hint: const Because("Give a list of endpoint names, or '*' for each other route."),
+            ),
+          );
+      }
+    }
+    if (rest.length > 1) {
+      issues.add(
+        Issue(
+          Inconsistent(rest, 'one_rest_function'),
+          at: at / 'functions',
+          hint: const Because("Only one function can be '*'."),
+        ),
+      );
+    }
+    return functions;
   }
 
   /// Adds a `TypeMismatch` for a setting that is not a text, and gives no entry.

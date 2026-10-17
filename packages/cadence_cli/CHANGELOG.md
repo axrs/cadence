@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add cadence infra export as JSON
 - feature: add cadence invoke
 - feature: add FakeRuntimeApi
 

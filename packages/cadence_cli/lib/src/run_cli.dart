@@ -14,6 +14,7 @@ import 'create_command.dart';
 import 'dev_command.dart';
 import 'diff_command.dart';
 import 'exit_codes.dart';
+import 'infra_command.dart';
 import 'invoke_command.dart';
 import 'jobs_command.dart';
 import 'lints.dart';
@@ -62,6 +63,10 @@ Commands:
   diff <git-ref>
            Compare the contract snapshot of each version with its file at the git reference, and mark each breaking
            change. Gives 1 if a change is breaking.
+  infra export --format json
+           Write what the infrastructure needs as JSON: the Lambda functions of lambda.functions with their route
+           keys, authorizer scopes, streams and rate limits; the job queues; and the schedules of EventBridge
+           Scheduler.
   invoke <event.json>
            Give the Lambda event of the file to the app through the Lambda adapter, and write the payload of the
            answer. The formats are API Gateway v1 and v2, Function URL, ALB, SQS jobs and EventBridge
@@ -102,6 +107,7 @@ const _options = {
   'check': {'--suggest-issues', '--issues', '--fail'},
   'contracts': <String>{},
   'dev': <String>{},
+  'infra': <String>{},
   'invoke': <String>{},
   'jobs': {'--json'},
   'diff': <String>{},
@@ -231,6 +237,9 @@ Future<int> runCli(
     if (rest case [final value] when !value.startsWith('-')) ref = value;
     wrong = ref == null;
     rest = const [];
+  } else if (command == 'infra') {
+    wrong = rest.length != 3 || rest[0] != 'export' || rest[1] != '--format' || rest[2] != 'json';
+    rest = const [];
   } else if (command == 'invoke') {
     if (rest case [final value] when !value.startsWith('-')) eventFile = value;
     wrong = eventFile == null;
@@ -313,6 +322,7 @@ Future<int> runCli(
       err: errors,
       json: options.contains('--json'),
     ),
+    'infra' => infraExport(config, directory: service, runner: runner, out: output, err: errors),
     'invoke' => invoke(config, eventFile!, directory: service, runner: runner, out: output, err: errors),
     'routes' when uses != null => routeUses(config, uses, directory: service, runner: runner, out: output, err: errors),
     'routes' when options.contains('--indexes') => routeIndexes(
