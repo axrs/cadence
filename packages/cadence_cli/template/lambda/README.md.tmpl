@@ -1,0 +1,37 @@
+# __name__
+
+A cadence service on AWS Lambda, made with `cadence create --runtime lambda`.
+
+- `__name___contracts`: the public contracts. A client can use this package.
+- `__name___service`: the handlers, the stores, the app and `bin/bootstrap.dart`, the Lambda bootstrap.
+
+## Run it on this machine
+
+```sh
+dart pub get
+cd __name___service
+cadence dev                    # serves on http://localhost:8080
+cadence invoke event.json      # gives one Lambda event to the app through the Lambda adapter
+```
+
+## Check it
+
+```sh
+cadence check                  # in __name___service: all startup issues, the lints and the snapshots
+dart test                      # in __name___service
+```
+
+## Deploy it
+
+```sh
+mkdir -p build
+dart compile exe bin/bootstrap.dart -o build/bootstrap --target-os linux --target-arch arm64
+cd build && zip function.zip bootstrap && cd ..
+cadence infra export --format cdk        # or --format terraform: writes infra/
+```
+
+`infra/` has `cadence.infra.json` and a CDK construct or a Terraform module that reads it. Run the export again
+after a change to the routes, the jobs or `lambda.functions` in `cadence.yaml`. The app keeps its notes in memory:
+change `devRoot` in `lib/roots.dart` to a real store before you deploy it.
+
+The files are yours. `cadence create` wrote them one time, and no command writes them again.

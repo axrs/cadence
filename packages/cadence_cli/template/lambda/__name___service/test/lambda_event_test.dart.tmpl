@@ -1,0 +1,33 @@
+import 'package:__name___service/__name___service.dart';
+import 'package:cadence_lambda/cadence_lambda.dart';
+import 'package:test/test.dart';
+
+/// An event of an HTTP API of API Gateway (payload 2.0) for `GET <path>`.
+Map<String, Object?> event(String path) => {
+  'version': '2.0',
+  'routeKey': r'$default',
+  'rawPath': path,
+  'rawQueryString': '',
+  'headers': {'accept': 'application/json', 'host': 'api.example.com'},
+  'requestContext': {
+    'http': {'method': 'GET', 'path': path, 'protocol': 'HTTP/1.1', 'sourceIp': '203.0.113.7'},
+    'requestId': 'req-1',
+    'routeKey': r'$default',
+    'stage': r'$default',
+  },
+  'isBase64Encoded': false,
+};
+
+void main() {
+  test('the Lambda adapter answers an API Gateway event', () async {
+    final app = build__Name__App(devRoot()).valueOrNull!;
+    final invocation = Invocation(
+      requestId: 'test-1',
+      deadline: DateTime.now().toUtc().add(const Duration(seconds: 30)),
+      functionArn: 'arn:aws:lambda:ap-southeast-2:123456789012:function:__name__',
+      payload: event('/notes/nte_1'),
+    );
+    final reply = (await LambdaRuntime.answer(app, EventFormats.auto(), invocation)).valueOrNull!;
+    expect(reply.payload, isA<Map<String, Object?>>().having((payload) => payload['statusCode'], 'statusCode', 200));
+  });
+}

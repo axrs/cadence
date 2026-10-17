@@ -5,7 +5,10 @@ import 'dart:io';
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'app_runner.dart';
+import 'cadence_config.dart';
 import 'exit_codes.dart';
+import 'infra_command.dart';
 import 'templates/project_template.dart';
 import 'templates/shelf_template.g.dart';
 
@@ -28,14 +31,15 @@ Future<Checked<(int, String)>> dartStep(List<String> arguments, String directory
 /// The options of `cadence create`.
 final class CreateOptions {
   /// Makes the options.
-  const CreateOptions({required this.name, this.runtime = 'shelf', this.db});
+  const CreateOptions({required this.name, this.runtime = 'shelf', this.db, this.infra});
 
-  /// Reads the options from [arguments]: `<name> [--runtime shelf] [--db postgres]`. Gives `null` if they are not
-  /// correct.
+  /// Reads the options from [arguments]: `<name> [--runtime shelf] [--db postgres] [--infra cdk|terraform]`. Gives
+  /// `null` if they are not correct. Only the runtime `lambda` takes `--infra`.
   static CreateOptions? parse(List<String> arguments) {
     String? name;
     String? runtime;
     String? db;
+    String? infra;
     for (var i = 0; i < arguments.length; i++) {
       final argument = arguments[i];
       if (argument == '--runtime' && runtime == null && i + 1 < arguments.length) {
@@ -46,6 +50,8 @@ final class CreateOptions {
         db = arguments[++i];
       } else if (argument.startsWith('--db=') && db == null) {
         db = argument.substring('--db='.length);
+      } else if (argument == '--infra' && infra == null && i + 1 < arguments.length) {
+        infra = arguments[++i];
       } else if (!argument.startsWith('-') && name == null) {
         name = argument;
       } else {
@@ -53,17 +59,22 @@ final class CreateOptions {
       }
     }
     if (name == null || runtime == '' || db == '') return null;
-    return CreateOptions(name: name, runtime: runtime ?? 'shelf', db: db);
+    if (infra != null && (runtime != 'lambda' || !const {'cdk', 'terraform'}.contains(infra))) return null;
+    return CreateOptions(name: name, runtime: runtime ?? 'shelf', db: db, infra: infra);
   }
 
   /// The name of the service in snake case, for example `my_notes`. It is also the name of the folder.
   final String name;
 
-  /// The runtime of the template: `shelf` or `dart_frog`.
+  /// The runtime of the template: `shelf`, `dart_frog` or `lambda`.
   final String runtime;
 
   /// The database of the template, for example `postgres`, or `null` for stores in memory only.
   final String? db;
+
+  /// The format of the infrastructure that the command writes to `infra/` of the service: `cdk`, `terraform` or
+  /// `null` for none.
+  final String? infra;
 }
 
 /// The templates of `cadence create`, by their runtime and their database.
@@ -71,13 +82,15 @@ const _templates = {
   ('shelf', null): shelfTemplate,
   ('shelf', 'postgres'): shelfPostgresTemplate,
   ('dart_frog', null): dartFrogTemplate,
+  ('lambda', null): lambdaTemplate,
 };
 
 /// Runs `cadence create`, and gives the exit code.
 ///
 /// The command writes the template of the runtime to a new folder with the name of the service in [directory]. Then
 /// it runs `dart pub get` and `dart format .` in the folder with [step]. The files are the team's files: no command
-/// writes them again.
+/// writes them again. If the options have `infra`, the command then runs `cadence infra export` in the service with
+/// [runner], and writes the export and its template to `infra/` of the service.
 ///
 /// The exit code is:
 ///
@@ -95,6 +108,7 @@ Future<int> create(
   CreateStep step = dartStep,
   Map<String, String> overrides = const {},
   bool offline = false,
+  AppRunner runner = const DartAppRunner(),
 }) async {
   final template = _templates[(options.runtime, options.db)];
   if (template == null) {
@@ -147,6 +161,25 @@ Future<int> create(
         return exitProblem;
       case Pass():
         out.writeln('Ran $command.');
+    }
+  }
+  final service = Directory('${root.path}${Platform.pathSeparator}${options.name}_service');
+  if (options.infra case final infra?) {
+    final format = InfraFormat.values.byName(infra);
+    final exported = switch (await CadenceConfig.load(service)) {
+      Pass(value: final config) => await infraExport(
+        config,
+        directory: service,
+        runner: runner,
+        out: out,
+        err: err,
+        format: format,
+      ),
+      Fail() => exitConfig,
+    };
+    if (exported != exitOk) {
+      err.writeln('cadence create: cadence infra export --format $infra gave $exported.');
+      return exitProblem;
     }
   }
   out

@@ -1,0 +1,19 @@
+name: __name___service
+description: The handlers, the stores and the app of the __name__ service, on AWS Lambda.
+publish_to: none
+
+environment:
+  sdk: ^3.10.7
+
+resolution: workspace
+
+dependencies:
+  cadence: ^{{cadence}}
+  cadence_contract: ^{{cadence_contract}}
+  cadence_lambda: ^{{cadence_lambda}}
+  __name___contracts: any
+
+dev_dependencies:
+  cadence_shelf: ^{{cadence_shelf}}
+  cadence_test: ^{{cadence_test}}
+  test: ^1.31.1

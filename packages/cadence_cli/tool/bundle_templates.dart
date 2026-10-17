@@ -29,6 +29,7 @@ String bundleTemplate(Directory templates, Directory packages) {
   final shelf = _filesOf(Directory('${templates.path}/shelf'), packages);
   final postgres = _overlay(shelf, Directory('${templates.path}/shelf_postgres'), packages);
   final dartFrog = _overlay(shelf, Directory('${templates.path}/dart_frog'), packages);
+  final lambda = _overlay(shelf, Directory('${templates.path}/lambda'), packages);
   final out = StringBuffer()
     ..writeln('// GENERATED CODE. Do not change this file. Run tool/bundle_templates.dart to write it again.')
     ..writeln()
@@ -49,6 +50,12 @@ String bundleTemplate(Directory templates, Directory packages) {
     ..writeln('/// The template of a service on dart_frog, for `cadence create --runtime dart_frog`.')
     ..writeln("const dartFrogTemplate = ProjectTemplate('dart_frog', {");
   _writeFiles(out, dartFrog);
+  out
+    ..writeln('});')
+    ..writeln()
+    ..writeln('/// The template of a service on AWS Lambda, for `cadence create --runtime lambda`.')
+    ..writeln("const lambdaTemplate = ProjectTemplate('lambda', {");
+  _writeFiles(out, lambda);
   out.writeln('});');
   return out.toString();
 }
