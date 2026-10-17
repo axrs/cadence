@@ -1,6 +1,7 @@
 /// A small client of the S3 API, signed with `SigV4`.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -81,18 +82,20 @@ final class S3Client {
         : endpoint.replace(host: '$bucket.${endpoint.host}', pathSegments: segments);
   }
 
-  /// Sends the [method] to the object [key] in the [bucket], with the [headers] and the [body].
+  /// Sends the [method] to the object [key] in the [bucket], with the [headers], the [query] and the [body].
   ///
-  /// The result is a `Pass` for a status below 300 and for `404`. Each other status gives a `Fail` with
-  /// `UpstreamFailed('s3')`, and a failed connection too. This method does not throw.
+  /// The result is a `Pass` for a status below 300. It is also a `Pass` for `404` to a `GET`, a `HEAD` or a
+  /// `DELETE`. Each other status gives a `Fail` with `UpstreamFailed('s3')`, and a failed connection too. This method does not throw.
   Future<Checked<S3Response>> send(
     String method,
     String bucket,
     String key, {
     Map<String, String> headers = const {},
+    Map<String, String> query = const {},
     List<int>? body,
   }) async {
-    final url = objectUrl(bucket, key);
+    final object = objectUrl(bucket, key);
+    final url = query.isEmpty ? object : object.replace(queryParameters: query);
     final signed = signer.signHeaders(method: method, url: url, at: _clock(), headers: headers, body: body ?? const []);
     try {
       final request = await _http.openUrl(method, url);
@@ -108,7 +111,8 @@ final class S3Client {
       final answer = <String, String>{};
       response.headers.forEach((name, values) => answer[name.toLowerCase()] = values.join(','));
       final result = S3Response(response.statusCode, answer, bytes);
-      if (result.status < 300 || result.status == 404) return Pass(result);
+      final absent = result.status == 404 && const {'GET', 'HEAD', 'DELETE'}.contains(method);
+      if (result.status < 300 || absent) return Pass(result);
       return Fail(
         Issues.single(
           UpstreamFailed('s3', cause: String.fromCharCodes(bytes.take(500)), upstreamStatus: result.status),
@@ -118,6 +122,35 @@ final class S3Client {
       return Fail(Issues.single(UpstreamFailed('s3', cause: error)));
     }
   }
+
+  /// Gives the keys in the [bucket] that start with [prefix], in the order of their UTF-8 bytes.
+  ///
+  /// The result has a maximum of [limit] keys, and at most 1000. This method does not throw.
+  Future<Checked<List<String>>> list(String bucket, {String prefix = '', int limit = 1000}) async {
+    final answer = await send(
+      'GET',
+      bucket,
+      '',
+      query: {'list-type': '2', 'prefix': prefix, 'max-keys': '${limit.clamp(0, 1000)}'},
+    );
+    return switch (answer) {
+      Fail(:final issues) => Fail(issues),
+      Pass(value: S3Response(status: 404)) => Fail(
+        Issues.single(UpstreamFailed('s3', cause: 'no bucket $bucket', upstreamStatus: 404)),
+      ),
+      Pass(value: final response) => Pass([
+        for (final match in RegExp('<Key>([^<]*)</Key>').allMatches(utf8.decode(response.bytes)))
+          _unescape(match.group(1)!),
+      ]),
+    };
+  }
+
+  static String _unescape(String xml) => xml
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&apos;', "'")
+      .replaceAll('&amp;', '&');
 
   /// Gives a presigned URL for the [method] on the object [key] in the [bucket], for [expires] from now.
   ///

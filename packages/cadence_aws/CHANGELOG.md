@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add S3 trace store
 - feature: add the CloudWatch EMF metric export
 - feature: add S3UploadStore
 - feature: add DynamoPage
