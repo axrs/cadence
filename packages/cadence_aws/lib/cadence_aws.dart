@@ -27,3 +27,4 @@ export 'src/s3_client.dart';
 export 'src/s3_trace_store.dart';
 export 'src/s3_upload_store.dart';
 export 'src/sig_v4.dart';
+export 'src/sqs_client.dart';

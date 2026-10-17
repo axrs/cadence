@@ -53,6 +53,13 @@ S3Client emulatorS3({DateTime Function()? clock, AwsCredentials? keys}) => S3Cli
   http: AwsEndpoint.httpClient(emulator!).valueOrNull,
 );
 
+/// Gives an SQS client of the [emulator].
+SqsClient emulatorSqs() => SqsClient(
+  signer: SigV4(emulatorKeys, region: 'us-east-1', service: 'sqs'),
+  endpoint: AwsEndpoint.of('SQS', emulator!)!,
+  http: AwsEndpoint.httpClient(emulator!).valueOrNull,
+);
+
 /// Gives an HTTP client that trusts the certificate authority of the [emulator], for a presigned URL.
 HttpClient emulatorHttp() => AwsEndpoint.httpClient(emulator!).valueOrNull!;
 

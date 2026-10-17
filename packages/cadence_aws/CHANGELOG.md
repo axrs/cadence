@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add SqsClient
 - feature: run the AWS store tests on the AWS Emulator
 - feature: add S3 trace store
 - feature: add the CloudWatch EMF metric export
