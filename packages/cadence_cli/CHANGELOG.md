@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add the dead job commands
 - feature: add trace and explorer for deployed environments
 - feature: add cadence dev --with aws
 - feature: add the Lambda project template

@@ -38,6 +38,8 @@ export interface CadenceInfraProps {
   readonly environment?: Record<string, string>;
   /** The path of the export. The default is cadence.infra.json next to this file. */
   readonly exportFile?: string;
+  /** The prefix of the queue names, for example `shop-prod`. `cadence job --env` finds the queues by it. */
+  readonly name?: string;
 }
 
 interface Route { endpoint: string; method: string; path: string; routeKey: string; authentication: string; scopes: string[]; }
@@ -76,8 +78,12 @@ export class CadenceInfra extends Construct {
       });
     }
     for (const queue of infra.queues) {
-      const dead = new sqs.Queue(this, `${queue.name}-dead`, { retentionPeriod: Duration.days(14) });
+      const dead = new sqs.Queue(this, `${queue.name}-dead`, {
+        queueName: props.name ? `${props.name}-${queue.name}-dead` : undefined,
+        retentionPeriod: Duration.days(14),
+      });
       const made = new sqs.Queue(this, `${queue.name}-queue`, {
+        queueName: props.name ? `${props.name}-${queue.name}` : undefined,
         visibilityTimeout: Duration.seconds(Math.max(jobsTimeout, queue.visibilityTimeoutSeconds ?? 0)),
         deadLetterQueue: { queue: dead, maxReceiveCount: queue.maxReceiveCount ?? 3 },
       });

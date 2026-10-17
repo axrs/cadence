@@ -18,6 +18,7 @@ import 'env_command.dart';
 import 'exit_codes.dart';
 import 'infra_command.dart';
 import 'invoke_command.dart';
+import 'job_env_command.dart';
 import 'jobs_command.dart';
 import 'lints.dart';
 import 'openapi_command.dart';
@@ -81,6 +82,10 @@ Commands:
            Give the Lambda event of the file to the app through the Lambda adapter, and write the payload of the
            answer. The formats are API Gateway v1 and v2, Function URL, ALB, SQS jobs and EventBridge
            Scheduler. Each caller is anonymous.
+  job retry <jobId> --env <name>
+  job discard <jobId> --reason <text> --env <name>
+           Send a dead job of the environment in cadence.yaml to its queue again, or delete it. The environment
+           needs queues: the prefix of the queue names. The AWS variables give the credentials.
   jobs     List the jobs, their queues and the next slots of each schedule, in the zone of the schedule and in UTC.
            --json        Write the listing as JSON.
   openapi  Write the OpenAPI 3.1 document of each version. With two or more versions, the JSON has each document by
@@ -238,6 +243,40 @@ Future<int> runCli(
             json: options.json,
           )
         : explorerFromEnvironment(traces, name: options.environment, out: output, err: errors, port: options.port);
+  }
+  if (command == 'job') {
+    final options = JobEnvOptions.parse(rest);
+    if (options == null) {
+      errors
+        ..writeln('cadence: unknown command or option: ${arguments.join(' ')}')
+        ..writeln(usage);
+      return exitUsage;
+    }
+    final CadenceConfig config;
+    switch (await CadenceConfig.load(directory)) {
+      case Fail(:final issues):
+        errors.writeln('${CadenceConfig.fileName} has problems. Issues: ${issues.length}.');
+        for (final issue in issues) {
+          errors.writeln(issueLine(issue));
+        }
+        return exitConfig;
+      case Pass(:final value):
+        config = value;
+    }
+    switch (environmentQueues(config, options.environment, environment)) {
+      case Fail(:final issues):
+        errors.writeln('cadence job: the environment ${options.environment} has no queues that it can read.');
+        for (final issue in issues) {
+          errors.writeln(issueLine(issue));
+        }
+        return exitConfig;
+      case Pass(value: (final client, final prefix)):
+        try {
+          return await moveDeadJob(options, client, prefix, out: output, err: errors);
+        } finally {
+          client.close();
+        }
+    }
   }
   if (command == 'explain' || command == 'trace') {
     final options = TraceOptions.parse(command, rest);
