@@ -84,3 +84,16 @@ App.build(…, rateLimits: RateLimits(store: (root) => root.rateLimitStore, defa
 Make the table with `DynamoRateLimitStore.tableDefinition('cadence_rate_limits')`, and turn on the TTL of DynamoDB
 for the attribute `ttl`. All instances of the app share the counts. The store counts the same as
 `InMemoryRateLimitStore`.
+
+## Paging
+
+```dart
+final paging = DynamoPage.of(page, sorts: {
+  ProductSort.createdAt: DynamoSort(index: 'byCreatedAt', keys: ['pk', 'sk', 'createdAt']),
+}, defaultSort: DynamoSort(keys: ['pk', 'sk']));
+final output = await dynamo.call('Query', paging.query({'TableName': 'products', …}));
+return paging.page(output, items); // the items made from output['Items'], in the same order
+```
+
+The cursor holds the key of DynamoDB, and the engine signs it, so the wire shape is the same as for SQL. A filter of
+DynamoDB applies after the read, so a page can have fewer items than the limit and still have a `next`.
