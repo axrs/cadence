@@ -110,6 +110,8 @@ Commands:
            --anonymous   List only the routes that an anonymous caller can call.
            --uses <name> List each endpoint that the contract gets to, also as a nested contract.
            --indexes     List the index that each sort of an endpoint needs: the sort field and the tie breaker.
+           --sql <file>  With --indexes: write a create index statement for each index to the file, with the
+                         tables and the columns of indexes in cadence.yaml.
   token    Write a token of the local issuer of dev --auth local.
            --sub <id>          The subject. Required.
            --scope <scope>     A scope. Give it one or more times.
@@ -362,6 +364,7 @@ Future<int> runCli(
   String? eventFile;
   InfraFormat? infraFormat;
   String? infraOut;
+  String? sqlFile;
   var wrong = false;
   if (command == 'dev') {
     final String? speed;
@@ -385,9 +388,15 @@ Future<int> runCli(
     wrong = apiVersion == '' || outFile == '' || server == '';
   } else if (command == 'routes') {
     (uses, rest) = _value(rest, '--uses');
+    (sqlFile, rest) = _value(rest, '--sql');
     final indexes = rest.contains('--indexes');
-    // The options --uses and --indexes take no other option.
-    wrong = uses == '' || (uses != null || indexes) && rest.length != (indexes ? 1 : 0) || uses != null && indexes;
+    // The options --uses and --indexes take no other option. --sql goes only with --indexes.
+    wrong =
+        uses == '' ||
+        sqlFile == '' ||
+        (sqlFile != null && !indexes) ||
+        (uses != null || indexes) && rest.length != (indexes ? 1 : 0) ||
+        uses != null && indexes;
   } else if (command == 'diff') {
     if (rest case [final value] when !value.startsWith('-')) ref = value;
     wrong = ref == null;
@@ -502,6 +511,7 @@ Future<int> runCli(
       runner: runner,
       out: output,
       err: errors,
+      sqlFile: sqlFile,
     ),
     'routes' => routes(
       config,

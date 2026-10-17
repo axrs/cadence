@@ -136,6 +136,48 @@ void main() {
     ]);
   });
 
+  test('with --indexes --sql, writes a create index statement for each index of a known table', () async {
+    await File('${dir.path}/cadence.yaml').writeAsString(
+      '$shop\nindexes:\n  ListProducts: { table: shop.products, columns: { id: product_id } }\n',
+    );
+    final path = '${dir.path}/db/indexes.sql';
+    expect(await cli(['routes', '--indexes', '--sql', path], export()), exitOk, reason: '$err');
+    expect(out.toString(), 'cadence routes: 2 index statement(s) are in $path.\n');
+    expect(File(path).readAsLinesSync(), [
+      '-- The indexes of the sorts of the endpoints. cadence routes --indexes --sql wrote this file.',
+      '-- Add the statements to a migration of the database. cadence does not connect to the database.',
+      '',
+      '-- ListProducts /products',
+      'create index if not exists shop_products_name_product_id_idx on shop.products (name, product_id);',
+      '',
+      '-- ListProducts /products',
+      'create index if not exists shop_products_updated_at_product_id_idx on shop.products (updated_at, product_id);',
+    ]);
+  });
+
+  test('with --indexes --sql, an endpoint with no table gets a comment and the exit code 1', () async {
+    final path = '${dir.path}/indexes.sql';
+    expect(await cli(['routes', '--indexes', '--sql', path], export()), exitProblem);
+    expect(File(path).readAsStringSync(), contains('-- ListProducts: no statement. Add indexes.ListProducts.table'));
+    expect(err.toString(), contains('these endpoints have no table in indexes of cadence.yaml: ListProducts.'));
+  });
+
+  test('indexes in cadence.yaml needs a table, and SQL names', () {
+    final parsed = CadenceConfig.parse(
+      '$shop\nindexes:\n  A: { columns: { id: x } }\n  B: { table: "bad name", other: 1 }\n  C: { table: t, columns: { id: "x y" } }\n',
+    );
+    expect(
+      [for (final issue in parsed.issuesOrNull!) '${issue.code} ${issue.at.pointer}'],
+      unorderedEquals([
+        'cadence.required /indexes/A/table',
+        'cadence.unknown_field /indexes/B/other',
+        'cadence.invalid_format /indexes/B/table',
+        'cadence.invalid_format /indexes/C/columns/id',
+      ]),
+    );
+    expect(const IndexTable(table: 't').columnOf('updatedAt'), 'updated_at');
+  });
+
   test('sortIndexes gives only the field if the field is the tie breaker', () {
     const snapshot = <String, Object?>{
       'ListThings': {
@@ -188,6 +230,8 @@ void main() {
       ['routes', '--indexes', '--anonymous'],
       ['routes', '--uses', 'A', '--indexes'],
       ['routes', '--indexes', '--indexes'],
+      ['routes', '--sql', 'a.sql'],
+      ['routes', '--indexes', '--sql'],
     ]) {
       expect(await cli(arguments, export()), exitUsage, reason: arguments.join(' '));
     }
@@ -200,6 +244,21 @@ void main() {
       expect(err.toString(), isEmpty);
       expect(code, exitOk);
       expect(out.toString(), contains(RegExp(r'ListProducts +\S+ +v1 +\(updatedAt, id\)')));
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'cadence routes --indexes --sql writes the indexes of the example shop on its products table',
+    () async {
+      final path = '${dir.path}/indexes.sql';
+      final code = await runCli(['routes', '--indexes', '--sql', path], directory: shopDirectory, out: out, err: err);
+      expect(err.toString(), isEmpty);
+      expect(code, exitOk);
+      expect(
+        File(path).readAsStringSync(),
+        contains('create index if not exists products_updated_at_product_id_idx on products (updated_at, product_id);'),
+      );
     },
     timeout: const Timeout(Duration(minutes: 2)),
   );

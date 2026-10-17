@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: write the SQL of the sort indexes to a file
 - feature: add cadence outbox for deployed environments
 - feature: add cadence job enqueue for deployed environments
 - feature: add the dead job commands

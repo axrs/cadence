@@ -84,12 +84,13 @@ final class CadenceConfig {
     this.localAuth,
     this.environments = const {},
     this.lambdaFunctions = const {},
+    this.indexes = const {},
   });
 
   /// The name of the file.
   static const fileName = 'cadence.yaml';
 
-  static const _keys = ['app', 'roots', 'auth', 'environments', 'lambda'];
+  static const _keys = ['app', 'roots', 'auth', 'environments', 'lambda', 'indexes'];
   static const _auth = ['dev', 'local'];
   static const _roots = ['tooling', 'dev'];
 
@@ -120,6 +121,16 @@ final class CadenceConfig {
   ///
   /// If it is empty, one function serves each route.
   final Map<String, List<String>> lambdaFunctions;
+
+  /// The tables and the columns of the sorts of `cadence routes --indexes --sql`, by the endpoint name.
+  ///
+  /// ```yaml
+  /// indexes:
+  ///   ListProducts: { table: products, columns: { updatedAt: updated_at, id: product_id } }
+  /// ```
+  ///
+  /// A sort field with no column uses its name in snake case, for example `createdAt` gives `created_at`.
+  final Map<String, IndexTable> indexes;
 
   /// Reads `cadence.yaml` in [directory]. The default is the current directory.
   ///
@@ -267,6 +278,7 @@ final class CadenceConfig {
     }
 
     final lambdaFunctions = _functions(document['lambda'], issues);
+    final indexes = _indexes(document['indexes'], issues);
 
     if (issues.isNotEmpty) return Fail(Issues.of(issues.first, issues.skip(1)));
     return Pass(
@@ -278,8 +290,76 @@ final class CadenceConfig {
         localAuth: localAuth,
         environments: environments,
         lambdaFunctions: lambdaFunctions,
+        indexes: indexes,
       ),
     );
+  }
+
+  /// Reads `indexes: {<endpoint>: {table: <name>, columns: {<field>: <column>}}}`, and adds an issue for each
+  /// problem.
+  static Map<String, IndexTable> _indexes(Object? found, List<Issue> issues) {
+    final at = IssuePath.root / 'indexes';
+    if (found == null) return const {};
+    if (found is! Map) {
+      issues.add(
+        Issue(
+          TypeMismatch(expected: DataType.object, received: _typeOf(found)),
+          at: at,
+        ),
+      );
+      return const {};
+    }
+    final name = RegExp(r'^[A-Za-z_][A-Za-z0-9_.]*$');
+    final tables = <String, IndexTable>{};
+    for (final MapEntry(:key, :value) in found.entries) {
+      final endpointAt = at / '$key';
+      if (value is! Map) {
+        issues.add(
+          Issue(
+            TypeMismatch(expected: DataType.object, received: _typeOf(value)),
+            at: endpointAt,
+          ),
+        );
+        continue;
+      }
+      for (final extra in value.keys.where((field) => field != 'table' && field != 'columns')) {
+        issues.add(Issue(UnknownField('$extra'), at: endpointAt / '$extra', atKey: true));
+      }
+      final table = value['table'];
+      if (table is! String || !name.hasMatch(table)) {
+        issues.add(
+          Issue(
+            table == null ? const Required() : const InvalidFormat(Format.pattern('SQL name')),
+            at: endpointAt / 'table',
+            hint: const Because('Give the name of the table, for example products or shop.products.'),
+          ),
+        );
+      }
+      final columns = <String, String>{};
+      switch (value['columns']) {
+        case null:
+          break;
+        case final Map<Object?, Object?> map:
+          for (final MapEntry(key: field, value: column) in map.entries) {
+            if (column is String && name.hasMatch(column) && !column.contains('.')) {
+              columns['$field'] = column;
+            } else {
+              issues.add(
+                Issue(const InvalidFormat(Format.pattern('SQL name')), at: endpointAt / 'columns' / '$field'),
+              );
+            }
+          }
+        case final other:
+          issues.add(
+            Issue(
+              TypeMismatch(expected: DataType.object, received: _typeOf(other)),
+              at: endpointAt / 'columns',
+            ),
+          );
+      }
+      if (table is String) tables['$key'] = IndexTable(table: table, columns: columns);
+    }
+    return tables;
   }
 
   /// Reads `lambda: {functions: {<name>: [<endpoint>, …] or '*'}}`, and adds an issue for each problem.
@@ -367,4 +447,20 @@ final class CadenceConfig {
 
   @override
   String toString() => 'CadenceConfig($app, tooling: $tooling${dev == null ? '' : ', dev: $dev'})';
+}
+
+/// The table of the sorts of one endpoint, and the column of each sort field.
+final class IndexTable {
+  /// Makes the table.
+  const IndexTable({required this.table, this.columns = const {}});
+
+  /// The name of the table, for example `products`.
+  final String table;
+
+  /// The column of each sort field, by the name of the field in the contract.
+  final Map<String, String> columns;
+
+  /// Gives the column of the [field]: the column in [columns], else the name of the field in snake case.
+  String columnOf(String field) =>
+      columns[field] ?? field.replaceAllMapped(RegExp('[A-Z]'), (match) => '_${match[0]!.toLowerCase()}');
 }

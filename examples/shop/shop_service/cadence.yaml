@@ -6,3 +6,6 @@ roots:
 auth:
   dev: package:shop_service/roots.dart#devAuthenticator
   local: package:shop_service/roots.dart#localAuthenticator
+# The table and the columns of each sort, for cadence routes --indexes --sql.
+indexes:
+  ListProducts: { table: products, columns: { id: product_id } }

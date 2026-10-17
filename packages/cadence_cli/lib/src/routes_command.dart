@@ -134,6 +134,7 @@ Future<int> routeIndexes(
   required AppRunner runner,
   required StringSink out,
   required StringSink err,
+  String? sqlFile,
 }) async {
   final (export, code) = await runExport('routes', config, directory: directory, runner: runner, err: err);
   if (export == null) return code;
@@ -142,6 +143,7 @@ Future<int> routeIndexes(
     out.writeln('No endpoint declares a sort, so the app needs no index for a sort.');
     return exitOk;
   }
+  if (sqlFile != null) return _writeIndexSql(config, found, export.routes, sqlFile, out: out, err: err);
   final rows = [
     for (final (:endpoint, :columns, :versions) in found)
       [
@@ -156,6 +158,68 @@ Future<int> routeIndexes(
     ..writeln()
     ..writeln('The names are fields of the contracts. Use the column of each field in the index.');
   return exitOk;
+}
+
+/// Writes the statements of the [found] indexes to the file [path], with the tables and the columns of
+/// `indexes` in the [config]. The command does not connect to the database.
+///
+/// Two endpoints that need the same index on the same table get one statement. If an endpoint has no table in the
+/// configuration, the file has a comment in place of its statements, and the exit code is [exitProblem].
+Future<int> _writeIndexSql(
+  CadenceConfig config,
+  List<({String endpoint, List<String> columns, List<String> versions})> found,
+  Map<String, Map<String, Object?>> routes,
+  String path, {
+  required StringSink out,
+  required StringSink err,
+}) async {
+  final statements = <String, ({List<String> endpoints, String sql})>{};
+  final missing = <String>{};
+  for (final (:endpoint, :columns, versions: _) in found) {
+    final table = config.indexes[endpoint];
+    if (table == null) {
+      missing.add(endpoint);
+      continue;
+    }
+    final names = [for (final field in columns) table.columnOf(field)];
+    final key = '${table.table}(${names.join(',')})';
+    final index = '${table.table.replaceAll('.', '_')}_${names.join('_')}_idx';
+    final shortened = index.length > 63 ? index.substring(0, 63) : index;
+    final (:endpoints, sql: _) = statements[key] ??= (
+      endpoints: <String>[],
+      sql: 'create index if not exists $shortened on ${table.table} (${names.join(', ')});',
+    );
+    if (!endpoints.contains(endpoint)) endpoints.add(endpoint);
+  }
+  final text = StringBuffer()
+    ..writeln('-- The indexes of the sorts of the endpoints. cadence routes --indexes --sql wrote this file.')
+    ..writeln('-- Add the statements to a migration of the database. cadence does not connect to the database.');
+  for (final (:endpoints, :sql) in statements.values) {
+    final where = [for (final endpoint in endpoints) '$endpoint ${routes[endpoint]?['path'] ?? ''}'.trim()];
+    text
+      ..writeln()
+      ..writeln('-- ${where.join(', ')}')
+      ..writeln(sql);
+  }
+  for (final endpoint in missing) {
+    text
+      ..writeln()
+      ..writeln('-- $endpoint: no statement. Add indexes.$endpoint.table to ${CadenceConfig.fileName}.');
+  }
+  try {
+    final file = File(path);
+    await file.parent.create(recursive: true);
+    await file.writeAsString(text.toString());
+  } on Object catch (error) {
+    err.writeln('cadence routes: the file $path cannot be written: $error');
+    return exitProblem;
+  }
+  out.writeln('cadence routes: ${statements.length} index statement(s) are in $path.');
+  if (missing.isEmpty) return exitOk;
+  err.writeln(
+    'cadence routes: these endpoints have no table in indexes of ${CadenceConfig.fileName}: ${missing.join(', ')}.',
+  );
+  return exitProblem;
 }
 
 /// Gives the index that each sort field of an endpoint needs, with the versions that declare it.
