@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -88,5 +89,65 @@ void main() {
   test('gives the connection to the shelf request, so ClientIp.socket finds the peer', () async {
     final (_, body) = await fetch((request) => shelf.Response.ok('${const ClientIp.socket().resolve(request)}'));
     expect(body, '127.0.0.1');
+  });
+
+  group('a body that the handler does not read to the end', () {
+    late HttpServer server;
+    late HttpClient client;
+
+    Future<void> serve(shelf.Handler handler, {int unreadLimit = 1 << 20}) async {
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) => handleHttpRequest(request, handler, unreadLimit: unreadLimit));
+      client = HttpClient();
+    }
+
+    tearDown(() async {
+      client.close(force: true);
+      await server.close(force: true);
+    });
+
+    /// Sends `POST /` with [size] bytes. If [chunked] is `true`, the request has no `Content-Length`.
+    Future<int> post(int size, {bool chunked = false}) async {
+      final request = await client.postUrl(Uri.parse('http://${server.address.host}:${server.port}/'));
+      if (!chunked) request.contentLength = size;
+      request.add(List.filled(size, 120));
+      final response = await request.close();
+      await response.drain<void>();
+      return response.statusCode;
+    }
+
+    test('gives the response, if the handler does not read the body', () async {
+      await serve((_) => shelf.Response(413));
+      for (final size in [80, 4000, 200000]) {
+        expect(await post(size), 413, reason: '$size bytes');
+        expect(await post(size, chunked: true), 413, reason: '$size bytes in chunks');
+      }
+    });
+
+    test('gives the response, if the handler cancels its subscription after the first chunk', () async {
+      await serve((request) async {
+        final first = Completer<void>();
+        late final StreamSubscription<List<int>> subscription;
+        subscription = request.read().listen((_) {
+          if (!first.isCompleted) first.complete();
+        });
+        await first.future;
+        await subscription.cancel();
+        return shelf.Response(413);
+      });
+      for (var i = 0; i < 3; i++) {
+        expect(await post(200000, chunked: true), 413);
+      }
+    });
+
+    test('closes the connection, if the rest of the body is larger than unreadLimit', () async {
+      await serve((_) => shelf.Response(413), unreadLimit: 1000);
+      Future<Object> attempt() => post(200000).then<Object>((status) => status, onError: (Object error) => error);
+      // The client possibly does not see the response. But each request ends, and the server stays open.
+      for (var i = 0; i < 2; i++) {
+        expect(await attempt().timeout(const Duration(seconds: 5)), anyOf(413, isA<Exception>()));
+      }
+      expect(await post(10), 413);
+    });
   });
 }

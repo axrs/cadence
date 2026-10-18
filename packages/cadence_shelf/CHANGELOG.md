@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: give the response when the handler stops to read the body
+
 ## 0.7.0
 
 - feature: refuse a gateway authenticator on a runtime with no gateway
