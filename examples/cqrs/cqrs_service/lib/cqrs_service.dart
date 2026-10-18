@@ -15,7 +15,7 @@
 ///
 /// | File | Contents |
 /// |---|---|
-/// | `build_todo_app.dart` | `buildTodoApp`: the routes, the unit of work, the outbox and the effects together. Start here |
+/// | `build_todo_app.dart` | `buildTodoApp`: the routes, the unit of work, the outbox and the effects. Start here |
 /// | `todo_deps.dart` | `TodoDeps`: the stores that a handler gets for each unit of work |
 /// | `tasks/task_handlers.dart` | The command handlers of the write side |
 /// | `tasks/task_store.dart` | The write model: `Task` and `TaskStore` |
