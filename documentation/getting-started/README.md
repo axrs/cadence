@@ -6,4 +6,10 @@ For: A new user, in the first hour. This section describes cadence 0.1, a pre-re
 
 ## Pages
 
-There are no pages yet.
+Read them in this order:
+
+| Page | What it has |
+|---|---|
+| [Installation](installation.md) | The Dart SDK, the `cadence` command from a checkout, and a check that it works |
+| [The first service](first-service.md) | `cadence create`, `cadence check`, `cadence dev`, a request, a problem response and the trace in the explorer |
+
