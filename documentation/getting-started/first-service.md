@@ -26,7 +26,7 @@ The service my_notes is ready. Next:
 
 `--cadence-path` makes the project use the packages of your checkout. When the packages are on pub.dev, leave it
 out. The project has two packages: `my_notes_contracts`, with the public contracts, and `my_notes_service`, with
-the handlers and the app.
+the handlers and the app. [The project layout](project-layout.md) describes each file.
 
 ## Check it
 
@@ -213,5 +213,6 @@ answer. The request for `nte_9` went through the system checks, read the path at
 
 ## Next
 
+- [The project layout](project-layout.md): the files of the project and the dev loop.
 - [The tutorial](../tutorial/README.md): build a complete service, one step at a time.
 - [Concepts](../concepts/README.md): the ideas behind the code on this page.

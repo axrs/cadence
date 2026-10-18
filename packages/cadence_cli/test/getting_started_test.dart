@@ -4,8 +4,11 @@ import 'dart:io';
 import 'package:cadence_cli/cadence_cli.dart';
 import 'package:test/test.dart';
 
-/// The page of the documentation that this test checks.
+/// The first-service page of the documentation.
 final _page = File('../../documentation/getting-started/first-service.md');
+
+/// The project-layout page of the documentation.
+final _layout = File('../../documentation/getting-started/project-layout.md');
 
 /// Gives each block of [text] after the mark `<!-- kind: label -->`, as the label and the text of the block.
 List<(String, String)> _marked(String text, String kind) => [
@@ -46,14 +49,24 @@ void main() {
       final outputs = Map.fromEntries([for (final (label, block) in _marked(text, 'output')) MapEntry(label, block)]);
       expect('$out', contains(outputs['cadence create']!.trimRight()));
 
-      // Each Dart block of the page is in the file that cadence create wrote.
+      // Each code block of the pages is in the file that cadence create wrote.
       final project = '${directory.path}/my_notes';
-      final templates = _marked(text, 'template');
-      expect(templates, hasLength(3));
+      final layout = _layout.readAsStringSync().replaceAll('\r\n', '\n');
+      final templates = [..._marked(text, 'template'), ..._marked(layout, 'template')];
+      expect(templates, hasLength(8));
       for (final (path, block) in templates) {
         final file = File('$project/$path').readAsStringSync().replaceAll('\r\n', '\n');
         expect(file, contains(block.trimRight()), reason: path);
       }
+
+      // The table of the layout page has each file that cadence create wrote, and no other file.
+      final table = layout.substring(layout.indexOf('<!-- files: my_notes -->')).split('\n\n')[0];
+      final listed = {for (final match in RegExp(r'^\| `([^`]+)` \|', multiLine: true).allMatches(table)) match[1]!};
+      final written = {
+        for (final entity in Directory(project).listSync(recursive: true))
+          if (entity is File) entity.path.substring(project.length + 1).replaceAll(r'\', '/'),
+      }..removeWhere((path) => path.contains('.dart_tool/') || path == 'pubspec.lock');
+      expect(listed, written);
 
       // cd my_notes/my_notes_service; cadence check; dart test
       final service = Directory('$project/my_notes_service');
@@ -63,6 +76,10 @@ void main() {
         exitOk,
         reason: '$checkOut',
       );
+      final routesOut = StringBuffer();
+      expect(await runCli(['routes'], directory: service, out: routesOut, err: routesOut), exitOk);
+      final routesBlock = {for (final (label, block) in _marked(layout, 'output')) label: block}['cadence routes'];
+      expect('$routesOut', contains(routesBlock!.trimRight()));
       final tested = await dartStep(['test'], service.path);
       expect(tested.valueOrNull?.$1, 0, reason: '${tested.valueOrNull?.$2}');
 
