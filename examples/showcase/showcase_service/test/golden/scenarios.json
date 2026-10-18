@@ -1,0 +1,2248 @@
+{
+  "to_content 200": [
+    {
+      "status": 200,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": null,
+      "body": {
+        "message": "ok"
+      }
+    }
+  ],
+  "create 201": [
+    {
+      "status": 201,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "location": [
+          "/nodes/resources/here"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": null,
+      "contentEncoding": null,
+      "body": null
+    }
+  ],
+  "no content 204": [
+    {
+      "status": 204,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": null,
+      "contentEncoding": null,
+      "body": null
+    }
+  ],
+  "is_done 202": [
+    {
+      "status": 202,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "location": [
+          "/nodes/resources/here"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": null,
+      "contentEncoding": null,
+      "body": null
+    }
+  ],
+  "see_other 303": [
+    {
+      "status": 303,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "location": [
+          "/nodes/resources/here"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": null,
+      "contentEncoding": null,
+      "body": null
+    }
+  ],
+  "has_multiple_choices 300": [
+    {
+      "status": 300,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": null,
+      "contentEncoding": null,
+      "body": null
+    }
+  ],
+  "resource found 200": [
+    {
+      "status": 200,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "etag": [
+          "\"here.1\""
+        ],
+        "last-modified": [
+          "Tue, 01 Dec 2026 09:00:00 GMT"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": null,
+      "body": {
+        "message": "the resource here"
+      }
+    }
+  ],
+  "missing 404": [
+    {
+      "status": 404,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "The resource was not found",
+        "status": 404,
+        "requestId": "mem_8",
+        "issues": [
+          {
+            "code": "cadence.not_found",
+            "source": "resource",
+            "message": "The resource does not exist",
+            "params": {
+              "resource": "resource",
+              "id": "nothing"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "gone_permanently 410": [
+    {
+      "status": 410,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "The resource is gone",
+        "status": 410,
+        "requestId": "mem_9",
+        "issues": [
+          {
+            "code": "cadence.gone",
+            "source": "resource",
+            "message": "The resource no longer exists",
+            "params": {
+              "resource": "resource",
+              "id": "gone"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "moved_permanently 301": [
+    {
+      "status": 301,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "location": [
+          "/nodes/resources/here"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": null,
+      "contentEncoding": null,
+      "body": null
+    }
+  ],
+  "moved_temporarily 307": [
+    {
+      "status": 307,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "location": [
+          "/nodes/resources/here"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": null,
+      "contentEncoding": null,
+      "body": null
+    }
+  ],
+  "if_none_match 304": [
+    {
+      "status": 304,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "etag": [
+          "\"here.1\""
+        ],
+        "last-modified": [
+          "Tue, 01 Dec 2026 09:00:00 GMT"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": null,
+      "contentEncoding": null,
+      "body": null
+    }
+  ],
+  "if_match 412": [
+    {
+      "status": 412,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "A precondition failed",
+        "status": 412,
+        "requestId": "mem_13",
+        "issues": [
+          {
+            "code": "cadence.precondition_failed",
+            "source": "header",
+            "pointer": "/header/if-match",
+            "message": "The If-Match condition failed",
+            "params": {
+              "header": "If-Match"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "precondition required 428": [
+    {
+      "status": 428,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "A precondition is required",
+        "status": 428,
+        "requestId": "mem_14",
+        "issues": [
+          {
+            "code": "cadence.precondition_required",
+            "source": "header",
+            "pointer": "/header/if-match",
+            "message": "The If-Match header is required",
+            "params": {
+              "header": "If-Match"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "if_match 204": [
+    {
+      "status": 204,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": null,
+      "contentEncoding": null,
+      "body": null
+    }
+  ],
+  "is_authorized 401": [
+    {
+      "status": 401,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "Authentication is required",
+        "status": 401,
+        "requestId": "mem_16",
+        "issues": [
+          {
+            "code": "cadence.authentication_required",
+            "source": "auth",
+            "message": "Authentication is required"
+          }
+        ]
+      }
+    }
+  ],
+  "is_authorized wrong token 401": [
+    {
+      "status": 401,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "www-authenticate": [
+          "Bearer"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "Authentication is required",
+        "status": 401,
+        "requestId": "mem_17",
+        "issues": [
+          {
+            "code": "cadence.authentication_invalid",
+            "source": "auth",
+            "message": "The credentials are not valid"
+          }
+        ]
+      }
+    }
+  ],
+  "signed in 200": [
+    {
+      "status": 200,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "cache-control": [
+          "no-store"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": null,
+      "body": {
+        "message": "signed in as usr_1"
+      }
+    }
+  ],
+  "body 200": [
+    {
+      "status": 200,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": null,
+      "body": {
+        "message": "the title is a note"
+      }
+    }
+  ],
+  "is_content_too_large 413": [
+    {
+      "status": 413,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "The content is too large",
+        "status": 413,
+        "requestId": "mem_20",
+        "issues": [
+          {
+            "code": "cadence.payload_too_large",
+            "source": "body",
+            "pointer": "/body",
+            "message": "Must be at most 64 bytes",
+            "params": {
+              "limit": 64
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "is_content_type_accepted 415": [
+    {
+      "status": 415,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "The media type is not supported",
+        "status": 415,
+        "requestId": "mem_21",
+        "issues": [
+          {
+            "code": "cadence.unsupported_media_type",
+            "source": "header",
+            "pointer": "/header",
+            "message": "The media type text/plain is not supported",
+            "params": {
+              "received": "text/plain",
+              "supported": [
+                "application/json",
+                "application/*+json",
+                "application/cbor",
+                "application/*+cbor"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "from_content 400": [
+    {
+      "status": 400,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "The request is invalid",
+        "status": 400,
+        "requestId": "mem_22",
+        "issues": [
+          {
+            "code": "cadence.malformed",
+            "source": "body",
+            "pointer": "/body",
+            "message": "The json is not well formed at byte 1",
+            "params": {
+              "format": "json",
+              "offset": 1
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "from_content 422": [
+    {
+      "status": 422,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "The request cannot be processed",
+        "status": 422,
+        "requestId": "mem_23",
+        "issues": [
+          {
+            "code": "cadence.too_large",
+            "source": "body",
+            "pointer": "/body/title",
+            "message": "Must be at most 40 characters",
+            "params": {
+              "measure": "length",
+              "limit": 40,
+              "inclusive": true
+            },
+            "received": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        ]
+      }
+    }
+  ],
+  "is_forbidden 403": [
+    {
+      "status": 403,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "The request is forbidden",
+        "status": 403,
+        "requestId": "mem_24",
+        "issues": [
+          {
+            "code": "cadence.forbidden",
+            "source": "auth",
+            "message": "You do not have permission"
+          }
+        ]
+      }
+    }
+  ],
+  "is_paid 402": [
+    {
+      "status": 402,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "A payment is required",
+        "status": 402,
+        "requestId": "mem_25",
+        "issues": [
+          {
+            "code": "cadence.payment_required",
+            "source": "auth",
+            "message": "Requires the pro plan",
+            "params": {
+              "plan": "pro"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "conflict 409": [
+    {
+      "status": 409,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "The request conflicts with the current state",
+        "status": 409,
+        "requestId": "mem_26",
+        "issues": [
+          {
+            "code": "cadence.conflict",
+            "source": "resource",
+            "message": "Conflicts with the current state"
+          }
+        ]
+      }
+    }
+  ],
+  "safety net 500": [
+    {
+      "status": 500,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "An internal error occurred",
+        "status": 500,
+        "requestId": "mem_27",
+        "issues": [
+          {
+            "code": "cadence.internal",
+            "source": "internal",
+            "message": "An internal error occurred"
+          }
+        ]
+      }
+    }
+  ],
+  "deadline 504": [
+    {
+      "status": 504,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "An upstream service timed out",
+        "status": 504,
+        "requestId": "mem_28",
+        "issues": [
+          {
+            "code": "cadence.deadline_exceeded",
+            "source": "internal",
+            "message": "The request took too long"
+          }
+        ]
+      }
+    }
+  ],
+  "route_matched 404": [
+    {
+      "status": 404,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "The resource was not found",
+        "status": 404,
+        "requestId": "mem_29",
+        "issues": [
+          {
+            "code": "cadence.not_found",
+            "source": "resource",
+            "message": "The route does not exist",
+            "params": {
+              "resource": "route"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "is_method_allowed 405": [
+    {
+      "status": 405,
+      "headers": {
+        "allow": [
+          "GET, HEAD, OPTIONS"
+        ],
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "The method is not allowed",
+        "status": 405,
+        "requestId": "mem_30",
+        "issues": [
+          {
+            "code": "cadence.method_not_allowed",
+            "source": "resource",
+            "message": "The method PATCH is not allowed. Use GET, HEAD, OPTIONS",
+            "params": {
+              "method": "PATCH",
+              "allowed": [
+                "GET",
+                "HEAD",
+                "OPTIONS"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "is_method_options 204": [
+    {
+      "status": 204,
+      "headers": {
+        "allow": [
+          "GET, HEAD, OPTIONS"
+        ],
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": null,
+      "contentEncoding": null,
+      "body": null
+    }
+  ],
+  "accept_matches 406": [
+    {
+      "status": 406,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "No acceptable media type is available",
+        "status": 406,
+        "requestId": "mem_32",
+        "issues": [
+          {
+            "code": "cadence.not_acceptable",
+            "source": "header",
+            "pointer": "/header",
+            "message": "No media type in the Accept header is available",
+            "params": {
+              "accept": "text/csv",
+              "available": [
+                "application/json",
+                "application/cbor"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "version default": [
+    {
+      "status": 200,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": null,
+      "body": {
+        "message": "version 1"
+      }
+    }
+  ],
+  "version path v2": [
+    {
+      "status": 200,
+      "headers": {
+        "api-version": [
+          "2"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": null,
+      "body": {
+        "message": "version 2"
+      }
+    }
+  ],
+  "version header 2": [
+    {
+      "status": 200,
+      "headers": {
+        "api-version": [
+          "2"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": null,
+      "body": {
+        "message": "version 2"
+      }
+    }
+  ],
+  "version unknown 400": [
+    {
+      "status": 400,
+      "headers": {
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "The request is invalid",
+        "status": 400,
+        "requestId": "mem_36",
+        "issues": [
+          {
+            "code": "cadence.unsupported_version",
+            "source": "header",
+            "pointer": "/header",
+            "message": "The API version 9 is not supported. Use 1, 2",
+            "params": {
+              "requested": "9",
+              "supported": [
+                "1",
+                "2"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "codec cbor": [
+    {
+      "status": 200,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/cbor",
+      "contentEncoding": null,
+      "body": {
+        "cbor": "{message: the same message in each format}"
+      }
+    }
+  ],
+  "cors preflight": [
+    {
+      "status": 204,
+      "headers": {
+        "access-control-allow-headers": [
+          "accept-language, api-version, authorization, content-type, idempotency-key, if-match, if-modified-since, if-none-match, if-unmodified-since, x-request-id"
+        ],
+        "access-control-allow-methods": [
+          "GET, HEAD, OPTIONS"
+        ],
+        "access-control-allow-origin": [
+          "https://app.example"
+        ],
+        "access-control-max-age": [
+          "3600"
+        ],
+        "allow": [
+          "GET, HEAD, OPTIONS"
+        ],
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Origin",
+          "Access-Control-Request-Method",
+          "Access-Control-Request-Headers",
+          "api-version"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": null,
+      "contentEncoding": null,
+      "body": null
+    }
+  ],
+  "cors other origin": [
+    {
+      "status": 200,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": null,
+      "body": {
+        "message": "ok"
+      }
+    }
+  ],
+  "compression gzip": [
+    {
+      "status": 200,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": "gzip",
+      "body": {
+        "message": "cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence cadence "
+      }
+    }
+  ],
+  "idempotency replay": [
+    {
+      "status": 201,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "cache-control": [
+          "no-store"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "location": [
+          "/conventions/orders/ord_1"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": null,
+      "body": {
+        "message": "order ord_1 for tea"
+      }
+    },
+    {
+      "status": 201,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "cache-control": [
+          "no-store"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "idempotent-replayed": [
+          "true"
+        ],
+        "location": [
+          "/conventions/orders/ord_1"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": null,
+      "body": {
+        "message": "order ord_1 for tea"
+      }
+    }
+  ],
+  "idempotency key reused 422": [
+    {
+      "status": 201,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "cache-control": [
+          "no-store"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "location": [
+          "/conventions/orders/ord_2"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": null,
+      "body": {
+        "message": "order ord_2 for a"
+      }
+    },
+    {
+      "status": 422,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "cache-control": [
+          "no-store"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "The request cannot be processed",
+        "status": 422,
+        "requestId": "mem_44",
+        "issues": [
+          {
+            "code": "cadence.idempotency_key_reused",
+            "source": "header",
+            "pointer": "/header/idempotency-key",
+            "message": "The idempotency key was used for a different request"
+          }
+        ]
+      }
+    }
+  ],
+  "page first": [
+    {
+      "status": 200,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "link": [
+          "</conventions/colours?cursor=<cursor>>; rel=\"next\""
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": null,
+      "body": {
+        "items": [
+          "amber",
+          "black",
+          "blue"
+        ],
+        "page": {
+          "limit": 3,
+          "next": "<cursor>",
+          "prev": null
+        }
+      }
+    }
+  ],
+  "page invalid cursor 422": [
+    {
+      "status": 422,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "The request cannot be processed",
+        "status": 422,
+        "requestId": "mem_46",
+        "issues": [
+          {
+            "code": "cadence.invalid_cursor",
+            "source": "query",
+            "pointer": "/query/cursor",
+            "message": "The cursor is not valid. Start again from the first page"
+          }
+        ]
+      }
+    }
+  ],
+  "stream ndjson": [
+    {
+      "status": 200,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/x-ndjson",
+      "contentEncoding": null,
+      "body": [
+        "amber",
+        "black",
+        "blue",
+        "cyan",
+        "green",
+        "red",
+        "white"
+      ]
+    }
+  ],
+  "stream csv": [
+    {
+      "status": 200,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "text/csv",
+      "contentEncoding": null,
+      "body": "value\r\namber\r\nblack\r\nblue\r\ncyan\r\ngreen\r\nred\r\nwhite\r\n"
+    }
+  ],
+  "outbox effect": [
+    {
+      "status": 202,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": null,
+      "contentEncoding": null,
+      "body": null
+    },
+    {
+      "status": 200,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": null,
+      "body": {
+        "message": "delivered: tea"
+      }
+    }
+  ],
+  "job enqueued": [
+    {
+      "status": 202,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": null,
+      "contentEncoding": null,
+      "body": null
+    },
+    {
+      "status": 200,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": null,
+      "body": {
+        "message": "queued: 1"
+      }
+    }
+  ],
+  "upload ticket": [
+    {
+      "status": 201,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "cache-control": [
+          "no-store"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "location": [
+          "/uploads/<upload>"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": null,
+      "body": {
+        "uploadId": "<upload>",
+        "url": "https://uploads.mk.test/pending/<upload>",
+        "method": "PUT",
+        "headers": {
+          "content-type": "image/png"
+        },
+        "expiresAt": "<time>",
+        "maxBytes": 1024
+      }
+    }
+  ]
+}

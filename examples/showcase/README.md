@@ -64,3 +64,15 @@ CORS applies to each route: the origin `https://app.example` can call the showca
 The showcase has no database. Its stores are in memory: `FakeIdempotencyStore`, `FakeOutboxStore`, `FakeJobStore`
 and `InMemoryKeyset` of `cadence_test`, `MkUploadStore` of `cadence_uploads`, and the default store of `RateLimits`.
 The fake stores keep a log of each call, so do not run the showcase for a long time. A unit of work with an empty transaction joins them.
+
+## The scenarios
+
+`test/support/scenarios.dart` lists the scenarios: sequences of requests that each runtime must answer in the same
+way. `test/golden/scenarios.json` holds the golden responses. The runner ignores the request id and the date, and
+changes each cursor, upload id and time to a fixed mark.
+
+If you change a route, write the golden responses again, and read the change before you commit it:
+
+```sh
+SHOWCASE_UPDATE_GOLDENS=1 dart test test/scenarios_in_memory_test.dart
+```
