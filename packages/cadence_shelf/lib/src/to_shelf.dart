@@ -6,6 +6,7 @@ import 'package:cadence_io/cadence_io.dart';
 import 'package:shelf/shelf.dart' as shelf;
 
 import 'from_shelf.dart';
+import 'guarded_body.dart';
 
 /// Makes a shelf handler that sends each request to [app].
 ///
@@ -16,6 +17,9 @@ import 'from_shelf.dart';
 /// [afterResponse]. The work starts after the handler returned the shelf response. Give your own queue to wait for
 /// the work when the server stops. The default is a new queue for this handler.
 ///
+/// The handler reads the body of the request to the end before it returns the response, with `GuardedBody`. Thus the
+/// client sees a `413`, also if the engine stops to read a chunked body at the limit.
+///
 /// The [clientIp] strategy decides `RequestMeta.clientIp`. The default trusts no header.
 shelf.Handler toShelf(
   App<Object?, Object?> app, {
@@ -24,7 +28,9 @@ shelf.Handler toShelf(
 }) {
   final queue = afterResponse ?? AfterResponseQueue();
   return (request) async {
-    final handled = await app.handle(fromShelf(request, clientIp: clientIp));
+    final body = GuardedBody(request.read());
+    final handled = await app.handle(fromShelf(request.change(body: body), clientIp: clientIp));
+    await body.finish();
     if (handled.afterResponse case final work?) queue.schedule(work);
     return toShelfResponse(handled.response);
   };

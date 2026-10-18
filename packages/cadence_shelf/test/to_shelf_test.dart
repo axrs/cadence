@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_shelf/cadence_shelf.dart';
 import 'package:shelf/shelf.dart' as shelf;
+import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:test/test.dart';
 
 /// Answers each request with its request id and source.
@@ -42,6 +44,47 @@ App<Object?, Object?> echoApp() => App.build<Object?, Object?>(
 ).valueOrNull!;
 
 shelf.Request request(String method, String path) => shelf.Request(method, Uri.parse('http://localhost:8080$path'));
+
+Checked<String> _readNothing(RequestReader r) => r.build(() => '');
+
+/// Answers `204` for each note.
+final class _SaveNote extends ActionHandler<String> {
+  const _SaveNote();
+
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async => const Reply.noContent();
+}
+
+/// An app with `POST /notes`, with a body of 64 bytes or less.
+App<Object?, Object?> _notesApp() => App.build<Object?, Object?>(
+  routes: [
+    Route<String, Object?>.of(
+      const Endpoint<String>.post(
+        '/notes',
+        name: 'SaveNote',
+        incoming: RequestContract<String>(name: 'IncomingNote', read: _readNothing, body: BodyRule.required),
+        authentication: Authentication.none,
+        idempotency: Idempotency.notApplicable(reason: 'a test'),
+        maxBodyBytes: 64,
+        responses: {204: ResponseSpec.empty()},
+      ),
+      (_) => const _SaveNote(),
+    ),
+  ],
+  root: null,
+  work: const UnitOfWork.none(reason: 'a test of the limit of the body'),
+  observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
+).valueOrNull!;
+
+/// Sends `POST /notes` with a JSON text of [size] bytes in chunks, with no `Content-Length`, and gives the status.
+Future<int> _postChunked(HttpClient client, int port, int size) async {
+  final request = await client.post('127.0.0.1', port, '/notes');
+  request.headers.contentType = ContentType.json;
+  request.add(utf8.encode('"${'x' * (size - 2)}"'));
+  final response = await request.close();
+  await response.drain<void>();
+  return response.statusCode;
+}
 
 void main() {
   test('a response gets HSTS behind a trusted proxy that ends TLS, and not with ClientIp.socket', () async {
@@ -131,5 +174,18 @@ void main() {
       final response = await handler(request('GET', '/missing'));
       expect((response.statusCode, response.mimeType), (404, 'application/problem+json'));
     });
+  });
+
+  test('with shelf_io, the client sees the 413 of a chunked body over the limit', () async {
+    final server = await shelf_io.serve(toShelf(_notesApp()), InternetAddress.loopbackIPv4, 0);
+    final client = HttpClient();
+    addTearDown(() async {
+      client.close(force: true);
+      await server.close(force: true);
+    });
+    for (var i = 0; i < 3; i++) {
+      expect(await _postChunked(client, server.port, 200000), 413);
+    }
+    expect(await _postChunked(client, server.port, 10), 204);
   });
 }

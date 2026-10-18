@@ -6,6 +6,7 @@ export 'package:cadence_io/cadence_io.dart';
 
 export 'src/client_ip.dart';
 export 'src/from_shelf.dart';
+export 'src/guarded_body.dart';
 export 'src/handle_http_request.dart';
 export 'src/serve_shelf.dart';
 export 'src/to_shelf.dart';

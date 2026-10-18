@@ -43,7 +43,14 @@ Future<Response> serveWith(
 }) async {
   final frogRequest = context.request;
   return await fromShelfHandler((request) async {
-    final raw = fromShelf(request, clientIp: provided.clientIp, pathParameters: pathParameters);
+    // Read the body to the end before the response. Else, if the engine stops at the limit of the body, the server
+    // closes the connection, and the client does not see the `413`.
+    final body = GuardedBody(request.read());
+    final raw = fromShelf(
+      request.change(body: body),
+      clientIp: provided.clientIp,
+      pathParameters: pathParameters,
+    );
     final meta = raw.meta;
     final handled = await app.handle(
       raw.copyWith(
@@ -58,6 +65,7 @@ Future<Response> serveWith(
         ),
       ),
     );
+    await body.finish();
     if (handled.afterResponse case final work?) provided.afterResponse.schedule(work);
     return toShelfResponse(handled.response);
   })(context);

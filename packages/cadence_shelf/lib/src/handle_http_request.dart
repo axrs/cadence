@@ -1,10 +1,11 @@
 /// The answer to a `dart:io` request with a shelf handler, with no change to the headers.
 library;
 
-import 'dart:async';
 import 'dart:io';
 
 import 'package:shelf/shelf.dart' as shelf;
+
+import 'guarded_body.dart';
 
 /// Answers the `dart:io` [request] with [handler], and writes the response.
 ///
@@ -31,7 +32,7 @@ Future<void> handleHttpRequest(HttpRequest request, shelf.Handler handler, {int 
   final headers = <String, List<String>>{};
   request.headers.forEach((name, values) => headers[name] = values);
   headers.remove(HttpHeaders.transferEncodingHeader);
-  final body = _Body(request);
+  final body = GuardedBody(request);
   shelf.Response response;
   try {
     response = await handler(
@@ -47,134 +48,8 @@ Future<void> handleHttpRequest(HttpRequest request, shelf.Handler handler, {int 
   } on Object {
     response = shelf.Response.internalServerError();
   }
-  if (!await body.finish(unreadLimit)) request.response.persistentConnection = false;
+  if (!await body.finish(limit: unreadLimit)) request.response.persistentConnection = false;
   await _write(response, request.response);
-}
-
-/// The body of a request. If the handler cancels its subscription, the body does not cancel the subscription to
-/// the connection. It discards the data that remains, and [finish] waits for the end.
-final class _Body extends Stream<List<int>> {
-  _Body(this._source);
-
-  final Stream<List<int>> _source;
-  // The function [finish] or [_abandon] reads this subscription to the end, or cancels it.
-  // ignore: cancel_subscriptions
-  StreamSubscription<List<int>>? _subscription;
-  Completer<bool>? _rest;
-  var _ended = false;
-  var _discarded = 0;
-  var _limit = 0;
-
-  @override
-  StreamSubscription<List<int>> listen(
-    void Function(List<int> event)? onData, {
-    Function? onError,
-    void Function()? onDone,
-    bool? cancelOnError,
-  }) {
-    // ignore: cancel_subscriptions
-    final subscription = _subscription = _source.listen(null);
-    final guarded = _Guarded(this, subscription)
-      ..onData(onData)
-      ..onError(onError)
-      ..onDone(onDone);
-    if (cancelOnError ?? false) guarded._cancelOnError = true;
-    return guarded;
-  }
-
-  /// Discards the data that remains after a cancel of the handler.
-  void _abandon() {
-    final subscription = _subscription!;
-    final rest = _rest = Completer<bool>();
-    if (_ended) return rest.complete(true);
-    subscription
-      ..onData((chunk) {
-        _discarded += chunk.length;
-        if (_discarded > _limit && !rest.isCompleted) {
-          rest.complete(false);
-          unawaited(subscription.cancel());
-        }
-      })
-      ..onError((Object _) {
-        if (!rest.isCompleted) rest.complete(false);
-      })
-      ..onDone(() {
-        if (!rest.isCompleted) rest.complete(true);
-      });
-    if (subscription.isPaused) subscription.resume();
-  }
-
-  /// Waits until the client sent the whole body, and discards the data that the handler did not read.
-  ///
-  /// Gives `false` if more than [limit] bytes remain, or the connection gives an error. If the handler still reads
-  /// the body, gives `true` and does not wait.
-  Future<bool> finish(int limit) async {
-    _limit = limit;
-    if (_subscription == null) {
-      listen(null).cancel().ignore();
-    }
-    return _rest?.future ?? Future.value(true);
-  }
-}
-
-/// The subscription that the handler gets. A cancel discards the rest of the body, and does not close the
-/// connection.
-final class _Guarded implements StreamSubscription<List<int>> {
-  _Guarded(this._body, this._inner);
-
-  final _Body _body;
-  final StreamSubscription<List<int>> _inner;
-  var _cancelOnError = false;
-  var _cancelled = false;
-
-  @override
-  Future<void> cancel() {
-    if (!_cancelled) {
-      _cancelled = true;
-      _body._abandon();
-    }
-    return Future.value();
-  }
-
-  @override
-  void onData(void Function(List<int> data)? handleData) => _inner.onData(handleData);
-
-  @override
-  void onError(Function? handleError) => _inner.onError((Object error, StackTrace stackTrace) {
-    _body._ended = true;
-    if (_cancelOnError) _cancelled = true;
-    switch (handleError) {
-      case final void Function(Object, StackTrace) both:
-        both(error, stackTrace);
-      case final void Function(Object) one:
-        one(error);
-      default:
-        Zone.current.handleUncaughtError(error, stackTrace);
-    }
-  });
-
-  @override
-  void onDone(void Function()? handleDone) => _inner.onDone(() {
-    _body._ended = true;
-    handleDone?.call();
-  });
-
-  @override
-  void pause([Future<void>? resumeSignal]) => _inner.pause(resumeSignal);
-
-  @override
-  void resume() => _inner.resume();
-
-  @override
-  bool get isPaused => _inner.isPaused;
-
-  @override
-  Future<E> asFuture<E>([E? futureValue]) {
-    final result = Completer<E>();
-    onDone(() => result.complete(futureValue as E));
-    onError((Object error, StackTrace stackTrace) => result.completeError(error, stackTrace));
-    return result.future;
-  }
 }
 
 Future<void> _write(shelf.Response response, HttpResponse out) async {

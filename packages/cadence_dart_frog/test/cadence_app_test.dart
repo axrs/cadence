@@ -55,6 +55,47 @@ Checked<cadence.App<Object?, Object?>> _shop(_Spy spy) => cadence.App.build<Obje
   observability: cadence.Observability(logs: cadence.LogPolicy.json(write: (_) {}, summary: false)),
 );
 
+Checked<String> _readNothing(RequestReader r) => r.build(() => '');
+
+/// Answers `204` for each note.
+final class _SaveNote extends cadence.ActionHandler<String> {
+  const _SaveNote();
+
+  @override
+  Future<cadence.Reply> handle(String incoming, cadence.RequestContext ctx) async => const cadence.Reply.noContent();
+}
+
+/// An app with `POST /notes`, with a body of 64 bytes or less.
+cadence.App<Object?, Object?> _notesApp() => cadence.App.build<Object?, Object?>(
+  routes: [
+    cadence.Route<String, Object?>.of(
+      const Endpoint<String>.post(
+        '/notes',
+        name: 'SaveNote',
+        incoming: RequestContract<String>(name: 'IncomingNote', read: _readNothing, body: BodyRule.required),
+        authentication: Authentication.none,
+        idempotency: Idempotency.notApplicable(reason: 'a test'),
+        maxBodyBytes: 64,
+        responses: {204: ResponseSpec.empty()},
+      ),
+      (_) => const _SaveNote(),
+    ),
+  ],
+  root: null,
+  work: const cadence.UnitOfWork.none(reason: 'a test of the limit of the body'),
+  observability: cadence.Observability(logs: cadence.LogPolicy.json(write: (_) {}, summary: false)),
+).valueOrNull!;
+
+/// Sends `POST /notes` with a JSON text of [size] bytes in chunks, with no `Content-Length`, and gives the status.
+Future<int> _postChunked(HttpClient client, int port, int size) async {
+  final request = await client.post('127.0.0.1', port, '/notes');
+  request.headers.contentType = ContentType.json;
+  request.add(utf8.encode('"${'x' * (size - 2)}"'));
+  final response = await request.close();
+  await response.drain<void>();
+  return response.statusCode;
+}
+
 void main() {
   late HttpServer server;
   late HttpClient client;
@@ -104,5 +145,18 @@ void main() {
     expect(wrong.statusCode, 405);
     expect(wrong.headers.value('allow'), contains('GET'));
     expect(spy.metas, isEmpty);
+  });
+
+  test('the client sees the 413 of a chunked body over the limit', () async {
+    final notes = await serve(
+      cadenceApp.use(cadenceProvider(() => Pass(_notesApp()))),
+      InternetAddress.loopbackIPv4,
+      0,
+    );
+    addTearDown(() => notes.close(force: true));
+    for (var i = 0; i < 3; i++) {
+      expect(await _postChunked(client, notes.port, 200000), 413);
+    }
+    expect(await _postChunked(client, notes.port, 10), 204);
   });
 }
