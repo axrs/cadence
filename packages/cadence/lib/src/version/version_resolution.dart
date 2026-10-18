@@ -37,6 +37,8 @@ extension VersionResolution on VersionPolicy {
   ///    version must be known. Otherwise it gives `400` with `UnsupportedVersion`.
   /// 5. If the version is retired at [now], it gives `410` with `VersionRetired`.
   ///
+  /// The issue of step 4 or 5 has the source and the pointer of the source that gave the version.
+  ///
   /// This method does not throw.
   Checked<ResolvedVersion> resolve(RawRequest request, {required DateTime now}) {
     final path = request.routePath;
@@ -87,9 +89,13 @@ extension VersionResolution on VersionPolicy {
       VersionScheme.major => known.contains(requested) ? requested : null,
       VersionScheme.dated => known.where((candidate) => !(requested < candidate)).lastOrNull,
     };
-    if (version == null) return Fail(Issues.single(UnsupportedVersion(requested, known)));
+    // Put the issue at the source that gave the version. A version of `whenMissing` has no source.
+    final at = source?.at ?? IssuePath.root;
+    if (version == null) {
+      return Fail(Issues.single(UnsupportedVersion(requested, known), source: at.source, at: at));
+    }
     if (infoOf(version) case VersionInfo(:final sunset?) when !now.isBefore(sunset)) {
-      return Fail(Issues.single(VersionRetired(version, sunset)));
+      return Fail(Issues.single(VersionRetired(version, sunset), source: at.source, at: at));
     }
 
     final rest = switch (source) {

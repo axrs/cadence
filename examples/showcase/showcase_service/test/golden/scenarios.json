@@ -1545,7 +1545,7 @@
           {
             "code": "cadence.unsupported_version",
             "source": "header",
-            "pointer": "/header",
+            "pointer": "/header/api-version",
             "message": "The API version 9 is not supported. Use 1, 2",
             "params": {
               "requested": "9",

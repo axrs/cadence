@@ -144,6 +144,23 @@ void main() {
       expect(issuesOf(handled).single, containsPair('code', 'cadence.unsupported_version'));
     });
 
+    test('that the app does not know, or that is retired, gets the issue at its source', () async {
+      Map<String, Object?> issue(Handled handled) => issuesOf(handled).single;
+      final path = await send(majors, '/v9/notes/n_1');
+      expect((issue(path)['source'], issue(path)['pointer']), ('path', '/path'));
+      final header = await send(majors, '/notes/n_1', headers: {'api-version': '9'});
+      expect((issue(header)['source'], issue(header)['pointer']), ('header', '/header/api-version'));
+      final retired = VersionPolicy(
+        scheme: VersionScheme.major,
+        versions: [
+          VersionInfo(v1, released: DateTime.utc(2020), sunset: DateTime.utc(2021)),
+          VersionInfo(v2, released: DateTime.utc(2021)),
+        ],
+      );
+      final gone = await send(retired, '/notes/n_1', headers: {'api-version': '1'});
+      expect((issue(gone)['code'], issue(gone)['pointer']), ('cadence.version_retired', '/header/api-version'));
+    });
+
     test('that is retired gets 410 with version_retired', () async {
       final policy = VersionPolicy(
         scheme: VersionScheme.major,
