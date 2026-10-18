@@ -71,6 +71,13 @@ The fake stores keep a log of each call, so do not run the showcase for a long t
 way. `test/golden/scenarios.json` holds the golden responses. The runner ignores the request id and the date, and
 changes each cursor, upload id and time to a fixed mark.
 
+| Test | Runtime |
+|---|---|
+| `scenarios_in_memory_test.dart` | `InMemoryAdapter` of `cadence_test`: the app with no transport |
+| `scenarios_shelf_test.dart` | shelf on a local port, with a real HTTP connection |
+
+The headers that a transport adds, for example the `Date` of `dart:io`, are not compared.
+
 If you change a route, write the golden responses again, and read the change before you commit it:
 
 ```sh

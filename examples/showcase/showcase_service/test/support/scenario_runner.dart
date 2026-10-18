@@ -51,7 +51,7 @@ void runShowcaseScenarios(String runtime, AdapterUnderTest Function() makeAdapte
         if (!update && expected == null) fail('The scenario has no golden response. Set $updateVariable=1.');
         final snapshots = <Object?>[];
         for (final (index, step) in scenario.steps.indexed) {
-          final want = expected?[index];
+          final want = expected == null ? null : _without(expected[index], adapter.transportHeaders);
           var got = await _snapshot(adapter, step);
           if (update && step.eventually) {
             await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -66,7 +66,9 @@ void runShowcaseScenarios(String runtime, AdapterUnderTest Function() makeAdapte
         if (update) {
           goldens[scenario.name] = snapshots;
         } else {
-          expect(snapshots, expected, reason: '$runtime: ${scenario.name}');
+          expect(snapshots, [
+            for (final step in expected!) _without(step, adapter.transportHeaders),
+          ], reason: '$runtime: ${scenario.name}');
         }
       });
     }
@@ -119,8 +121,23 @@ Object? _bodyOf(List<int> bytes, String? contentType) {
   return jsonDecode(_normal(jsonEncode(data)));
 }
 
-/// Changes each value in [text] that differs between two runs: a signed cursor, the id of an upload, and a time.
+/// Changes each value in [text] that differs between two runs or two runtimes: a signed cursor, the id of a
+/// request, the id of an upload, and a time.
 String _normal(String text) => text
     .replaceAll(RegExp(r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+'), '<cursor>')
+    .replaceAll(RegExp(r'"requestId":"[^"]*"'), '"requestId":"<request>"')
     .replaceAll(RegExp(r'upl_[A-Za-z0-9]+'), '<upload>')
     .replaceAll(RegExp(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z'), '<time>');
+
+/// Gives the golden [step] without the response headers in [names]. The transport of a runtime adds these headers,
+/// so the snapshot of that runtime does not have them.
+Object? _without(Object? step, Set<String> names) => switch (step) {
+  {'headers': final Map<String, Object?> headers} => {
+    ...step as Map<String, Object?>,
+    'headers': {
+      for (final MapEntry(:key, :value) in headers.entries)
+        if (!names.contains(key)) key: value,
+    },
+  },
+  _ => step,
+};
