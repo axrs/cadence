@@ -1,4 +1,7 @@
 /// The handler of `DeleteProduct`.
+///
+/// The endpoint and its contract are in `shop_contracts/lib/products/delete_product.dart`. It is a resource handler:
+/// the engine calls `load`, checks `If-Match` against `etag`, and only then calls `handleFound`.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -23,11 +26,13 @@ final class DeleteProductHandler extends ResourceHandler<IncomingDeleteProduct, 
   /// Makes the handler with the store of the products.
   DeleteProductHandler(this._products);
 
+  /// The products, in the transaction of the request.
   final ProductStore _products;
 
   /// The route of `DeleteProduct`.
   static const route = Route<IncomingDeleteProduct, ShopDeps>.of(deleteProduct, _create);
 
+  /// Makes the handler for each request, with the dependencies of its unit of work.
   static DeleteProductHandler _create(ShopDeps deps) => DeleteProductHandler(deps.products);
 
   @override

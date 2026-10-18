@@ -1,4 +1,7 @@
 /// The store of the orders and their refunds in Postgres.
+///
+/// `ShopDeps.boundPostgres` makes this store on the transaction of each request. It has the same behavior as
+/// `MemoryOrderStore` in `order_store.dart`.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -18,6 +21,7 @@ final class PgOrderStore implements OrderStore {
   /// The transaction of the work.
   final PgTx tx;
 
+  /// The work of the request. If it is not `null`, the store calls `work.check()` before each call.
   final Work<Object?>? _work;
 
   /// The statements that make the tables and the sequence of the refund ids, if they are not there.
@@ -52,6 +56,7 @@ CREATE TABLE IF NOT EXISTS refunds (
 )''',
   ];
 
+  /// The columns of an order that each read gives.
   static const _columns =
       'order_id, shop_id, placed_by, status, paid_at, currency, version, refunded_minor, chargeback, lines';
 
@@ -62,12 +67,19 @@ VALUES (@order_id, @shop_id, @placed_by, @status, @paid_at, @currency, @version,
   @lines:jsonb)
 ON CONFLICT DO NOTHING''');
 
+  /// Gives the order `@orderId` of the shop `@shopId`.
   static final _find = Sql.named('SELECT $_columns FROM orders WHERE order_id = @orderId AND shop_id = @shopId');
+
+  /// Gives the next id of a refund, for example `rfd_3`.
   static final _next = Sql.named("SELECT 'rfd_' || nextval('refund_ids')");
+
+  /// Replaces an order, only if its version is still `@version`.
   static final _update = Sql.named('''
 UPDATE orders SET version = version + 1, refunded_minor = @refunded_minor, lines = @lines:jsonb
 WHERE order_id = @order_id AND version = @version
 RETURNING 1''');
+
+  /// Adds a refund.
   static final _insertRefund = Sql.named('''
 INSERT INTO refunds (refund_id, order_id, total_minor, currency, lines, reason, note, restock, requested_by,
   approval_reasons, created_at)

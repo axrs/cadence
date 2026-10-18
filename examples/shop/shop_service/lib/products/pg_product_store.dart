@@ -1,4 +1,7 @@
 /// The store of the products in Postgres.
+///
+/// `ShopDeps.boundPostgres` makes this store on the transaction of each request. It has the same behavior as
+/// `MemoryProductStore` in `product_store.dart`, so the handlers and their tests do not change.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -37,8 +40,13 @@ final class PgProductStore implements ProductStore {
   /// The transaction of the work, or `null` for a store with no work.
   final PgTx? tx;
 
+  /// The pool of a store with no transaction, or `null`.
   final PgPool? _pool;
+
+  /// The work of the request. If it is not `null`, the store calls `work.check()` before each call.
   final Work<Object?>? _work;
+
+  /// The clock of the times of a change.
   final DateTime Function() _now;
 
   /// The statements that make the sequence of the ids and the table `products`, if they are not there.
@@ -76,21 +84,35 @@ RETURNING product_id''');
 SELECT setval('product_ids', coalesce(max(substring(product_id FROM '^prd_([0-9]+)\$')::bigint), 0) + 1, false)
 FROM products''';
 
+  /// The columns of a product that each read gives. The rule `MemoryProductStore.row` reads them by name.
   static const _columns =
       'product_id, sku, name, description, price_minor, cost_minor, currency, supplier_id, status, version, '
       'created_at, updated_at, images';
 
+  /// Gives the product with the id `@id`.
   static final _findById = Sql.named('SELECT $_columns FROM products WHERE product_id = @id');
+
+  /// Gives the id of the product with the SKU `@sku`.
   static final _findIdBySku = Sql.named('SELECT product_id FROM products WHERE sku = @sku');
+
+  /// Gives one row if the product `@id` exists.
   static final _exists = Sql.named('SELECT 1 FROM products WHERE product_id = @id');
+
+  /// Gives the next id of a product, for example `prd_5`.
   static final _nextId = Sql.named("SELECT 'prd_' || nextval('product_ids')");
+
+  /// Replaces the fields of a product, only if its version is still `@version`.
   static final _update = Sql.named('''
 UPDATE products SET sku = @sku, name = @name, description = @description, price_minor = @price_minor,
   cost_minor = @cost_minor, currency = @currency, supplier_id = @supplier_id, status = @status,
   version = version + 1, updated_at = @updated_at, images = @images:jsonb
 WHERE product_id = @product_id AND version = @version
 RETURNING $_columns''');
+
+  /// Deletes a product, only if its version is still `@version`.
   static final _delete = Sql.named('DELETE FROM products WHERE product_id = @product_id AND version = @version');
+
+  /// Gives each product, in the sequence of the ids.
   static final _all = Sql.named('SELECT $_columns FROM products ORDER BY product_id');
 
   /// The parameters of the [product], in the names of the columns.
@@ -270,6 +292,7 @@ LIMIT @limit''');
         Pass() => Fail(Issues.single(const PreconditionFailed('If-Match'))),
       };
 
+  /// Gives `NotFound` for the product [id].
   static Checked<Never> _missing(ProductId id) => Fail(Issues.single(NotFound('product', id.value)));
 
   /// Gives `SkuTaken` if the [issues] are a violation of the unique SKU, else `null`.

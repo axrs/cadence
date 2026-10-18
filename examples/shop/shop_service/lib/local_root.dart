@@ -1,4 +1,7 @@
 /// The root of the shop service for a local machine.
+///
+/// `bin/server.dart` and `cadence dev` use this root when `DATABASE_URL` has no value. The walkthrough of the README
+/// uses the seed data of this file.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -27,6 +30,7 @@ Future<Checked<ShopRoot>> localRoot({
   ),
 );
 
+/// Drops a line of the event bus. It is the default `log`.
 void _drop(String line) {}
 
 /// The orders of a local root, each paid on 2026-12-01 in AUD:
@@ -40,6 +44,7 @@ final seedOrders = [
   _order('ord_3', 'shp_2', 'usr_buyer'),
 ];
 
+/// Makes an order of the seed: two lines, paid on 2026-12-01 in AUD, and delivered.
 Order _order(String id, String shopId, String placedBy) => Order(
   id: id,
   shopId: shopId,
@@ -67,6 +72,9 @@ final seedProducts = [
   _product('prd_old', 'STOOL-01', 'Stool', null, 4500, ProductStatus.discontinued),
 ];
 
+/// Makes a product of the seed, from the supplier of the local root, with no images.
+///
+/// The [price] is in cents of EUR. The cost price is half of the price.
 Product _product(String id, String sku, String name, String? description, int price, ProductStatus status) => Product(
   id: ProductId(id),
   sku: Sku(sku),

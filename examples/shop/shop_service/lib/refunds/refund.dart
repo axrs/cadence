@@ -1,4 +1,7 @@
 /// The internal model of a refund, and its responses and events.
+///
+/// `CreateRefundHandler` gives a `RefundDraft` to the `OrderStore`, and gets a `Refund` back. The functions of this
+/// file change a refund into its response and its events.
 library;
 
 import 'package:shop_contracts/shop_contracts.dart';
@@ -118,6 +121,7 @@ final class RefundDraft {
   );
 }
 
+/// Gives the public form of an amount of [money].
 OutgoingMoney _money(Money money) => OutgoingMoney(amount: money.toDecimalString(), currency: money.currency);
 
 /// Gives the response of the [refund].

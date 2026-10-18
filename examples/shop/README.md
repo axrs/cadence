@@ -743,6 +743,11 @@ Each seed product has version `1` and was last changed at `2026-12-01T00:00:00Z`
 
 ## How the code is laid out
 
+To read the code, start with the comment at the top of
+[`shop_service.dart`](shop_service/lib/shop_service.dart). It follows one request through the service, and names
+the file of each step. [`shop_contracts.dart`](shop_contracts/lib/shop_contracts.dart) does the same for the
+contracts. Each file starts with a comment that tells where it fits.
+
 The service is split into two packages:
 
 | Package | What is in it | Who uses it |

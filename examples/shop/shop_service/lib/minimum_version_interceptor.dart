@@ -1,4 +1,7 @@
 /// The interceptor that stops clients that are older than a minimum version.
+///
+/// An interceptor runs around the route of each request. `buildShopApp` adds this one. It is an example of an
+/// interceptor that refuses a request before the handler runs.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -57,6 +60,7 @@ final class MinimumVersionInterceptor<R> implements Interceptor<R> {
   /// The names of the endpoints that the interceptor does not check.
   final Set<String> skip;
 
+  /// A whole number with no sign, for example `3`. The value of `Api-Version` must agree with it.
   static final _wholeNumber = RegExp(r'^[0-9]+$');
 
   @override

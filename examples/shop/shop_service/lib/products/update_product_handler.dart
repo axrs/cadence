@@ -1,4 +1,7 @@
 /// The handler of `UpdateProduct`.
+///
+/// The endpoint and its contract are in `shop_contracts/lib/products/update_product.dart`. It is a resource handler:
+/// the engine calls `load`, checks `If-Match` against `etag`, and only then calls `handleFound`.
 library;
 
 import 'dart:io' show HttpDate;
@@ -29,11 +32,13 @@ final class UpdateProductHandler extends ResourceHandler<IncomingUpdateProduct, 
   /// Makes the handler with the store of the products.
   UpdateProductHandler(this._products);
 
+  /// The products, in the transaction of the request.
   final ProductStore _products;
 
   /// The route of `UpdateProduct`.
   static const route = Route<IncomingUpdateProduct, ShopDeps>.of(updateProduct, _create);
 
+  /// Makes the handler for each request, with the dependencies of its unit of work.
   static UpdateProductHandler _create(ShopDeps deps) => UpdateProductHandler(deps.products);
 
   @override

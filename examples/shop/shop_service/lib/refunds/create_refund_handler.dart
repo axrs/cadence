@@ -1,4 +1,8 @@
 /// The handler of `CreateRefund`.
+///
+/// The endpoint and its contract are in `shop_contracts/lib/refunds/create_refund.dart`. It is the most complete
+/// handler of the shop: it checks the membership of the caller, the plan of the shop, and the pure rules of
+/// `refund_rules.dart`. Then it records the refund and one event.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -32,13 +36,19 @@ final class CreateRefundHandler extends ResourceHandler<IncomingCreateRefund, Or
   /// Makes the handler.
   CreateRefundHandler(this._orders, this._shops, this._clock);
 
+  /// The orders and their refunds, in the transaction of the request.
   final OrderStore _orders;
+
+  /// The shops and their plans.
   final ShopStore _shops;
+
+  /// The clock of the refund rules. A test gives a fixed clock.
   final Clock _clock;
 
   /// The route of `CreateRefund`.
   static const route = Route<IncomingCreateRefund, ShopDeps>.of(createRefund, _create);
 
+  /// Makes the handler for each request, with the dependencies of its unit of work.
   static CreateRefundHandler _create(ShopDeps deps) => CreateRefundHandler(deps.orders, deps.shops, deps.clock);
 
   @override
@@ -116,6 +126,10 @@ final class CreateRefundHandler extends ResourceHandler<IncomingCreateRefund, Or
     return Reply.from(await _orders.recordRefund(draft), (refund) => _reply(refund, ctx));
   }
 
+  /// Gives the reply of the recorded [refund], and records its event.
+  ///
+  /// A refund that waits for an approval gives `202` and `RefundApprovalRequested`. Else the reply is `201` with
+  /// `RefundRequested`.
   static Reply _reply(Refund refund, RequestContext ctx) {
     final location = Uri.parse('/shops/${refund.shopId}/refunds/${refund.id}');
     final payload = OutgoingRefund.contract.of(toOutgoingRefund(refund));

@@ -1,4 +1,7 @@
 /// The root of the shop service on a Postgres database.
+///
+/// `bin/server.dart` and `cadence dev` use this root when `DATABASE_URL` has a value. The handlers are the same as
+/// in memory. Only the stores and the unit of work change.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -93,4 +96,5 @@ Future<Checked<void>> migrateShop(
   }
 }
 
+/// Drops a line of the event bus. It is the default `log`.
 void _drop(String line) {}

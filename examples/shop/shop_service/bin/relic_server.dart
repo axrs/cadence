@@ -12,6 +12,7 @@ import 'package:shop_service/shop_service.dart';
 
 import 'server.dart';
 
+/// Opens the root, builds the app, and serves it with relic until the process stops.
 Future<void> main() => serveRelic<ShopRoot, ShopDeps>(
   buildLocalShop,
   port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080,

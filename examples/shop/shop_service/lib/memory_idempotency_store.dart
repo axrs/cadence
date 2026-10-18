@@ -1,4 +1,7 @@
 /// The idempotency keys of the shop, in memory.
+///
+/// The engine claims a key before the handler runs, and keeps the response with the key in the same transaction. A
+/// retry with the same key gets that response again. The handlers do not use this store.
 library;
 
 import 'dart:convert';
@@ -37,10 +40,19 @@ final class MemoryIdempotencyStore implements IdempotencyStore {
        _guard = guard,
        _locks = locks;
 
+  /// The rows of the table, by id. They are the rows of a transaction, or the committed rows.
   final Map<String, Map<String, Object?>> _rows;
+
+  /// The clock of the times of a change.
   final DateTime Function() _now;
+
+  /// The work of the request. If it is not `null`, the store calls `work.check()` before each call.
   final Work<Object?>? _work;
+
+  /// The guard of the transaction: the time limit, the read-only state and the isolation.
   final MemoryGuard? _guard;
+
+  /// The locks of the keys of the database. A claim locks its key until the commit.
   final MemoryKeyLocks? _locks;
 
   @override
@@ -162,7 +174,10 @@ final class MemoryKeyLocks {
   /// Makes the view of the locks of a database for the transaction `owner`.
   const MemoryKeyLocks(this._locks, this._owner);
 
+  /// The lock of each key, by the id of the key.
   final Map<String, MemoryKeyLock> _locks;
+
+  /// The transaction that sees the locks.
   final Object _owner;
 
   /// Gives the lock of an other transaction on [id], or `null` if the key has no such lock at [now].

@@ -1,4 +1,7 @@
 /// The roots that `cadence.yaml` names for the `cadence` command.
+///
+/// A root is the value that the app starts from. The `cadence` command calls these functions, and then calls
+/// `buildShopApp` with the result. The server calls `localRoot` or `postgresRoot` directly.
 library;
 
 import 'dart:io';
@@ -55,8 +58,10 @@ Authenticator<ShopDeps> localAuthenticator(ShopRoot root, LocalIssuer issuer) =>
   resolveUser: (dependencies, subject) async => Pass(_localStaff[subject]),
 );
 
+/// The staff user of each subject of a local token: `usr_<role>` for each `CatalogRole`.
 final _localStaff = {
   for (final role in CatalogRole.values) 'usr_${role.name}': StaffUser('usr_${role.name}', catalogRole: role),
 };
 
+/// Drops a line of the event bus. It is the default `log`.
 void _drop(String line) {}

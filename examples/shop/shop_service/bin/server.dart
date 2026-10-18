@@ -26,6 +26,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_shelf/cadence_shelf.dart';
 import 'package:shop_service/shop_service.dart';
 
+/// Opens the root, builds the app, and serves it until the process stops.
 Future<void> main() => serveShelf<ShopRoot, ShopDeps>(
   buildLocalShop,
   port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080,

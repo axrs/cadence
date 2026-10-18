@@ -1,4 +1,7 @@
 /// The roles and the permissions of the staff of a shop.
+///
+/// A `StaffUser` has a membership in each of its shops. `CreateRefundHandler` reads the membership of the caller in
+/// the shop of the order.
 library;
 
 /// The role of a staff member in a shop.
@@ -36,6 +39,7 @@ enum ShopPermission {
   /// Refund an amount with no limit.
   refundsUnlimited('refunds.unlimited');
 
+  /// Makes the permission with its name in `Endpoint.access`.
   const ShopPermission(this.code);
 
   /// The name of the permission in `Endpoint.access`.

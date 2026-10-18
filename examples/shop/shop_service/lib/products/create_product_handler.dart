@@ -1,4 +1,7 @@
 /// The handler of `CreateProduct`.
+///
+/// The endpoint and its contract are in `shop_contracts/lib/products/create_product.dart`. The handler checks the
+/// rules of `product_draft_rules.dart`, adds the product with the `ProductStore`, and records `ProductCreated`.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -29,12 +32,16 @@ final class CreateProductHandler extends ActionHandler<IncomingCreateProduct> {
   /// Makes the handler with the stores of the products and the suppliers.
   CreateProductHandler(this._products, this._suppliers);
 
+  /// The products, in the transaction of the request.
   final ProductStore _products;
+
+  /// The suppliers. They do not change, so they need no transaction.
   final SupplierStore _suppliers;
 
   /// The route of `CreateProduct`.
   static const route = Route<IncomingCreateProduct, ShopDeps>.of(createProduct, _create);
 
+  /// Makes the handler for each request, with the dependencies of its unit of work.
   static CreateProductHandler _create(ShopDeps deps) => CreateProductHandler(deps.products, deps.suppliers);
 
   @override

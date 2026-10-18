@@ -1,4 +1,6 @@
 /// The internal model of an order, for refunds.
+///
+/// The rules of `refund_rules.dart` read an order. The order keeps the quantity of each line that a refund took.
 library;
 
 import '../products/product.dart' show Money;

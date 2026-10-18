@@ -1,4 +1,7 @@
 /// A database in memory with transactions, for a local machine with no database server.
+///
+/// Each table is a map of rows. A `MemoryTransaction` gives the stores of the `*_store.dart` files on its own copy of
+/// the rows. A root on Postgres uses `PgPool` in its place, and the handlers do not change.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -27,8 +30,10 @@ const _idempotency = 'idempotency';
 /// The table of the outbox.
 const _outbox = 'outbox';
 
+/// The table of the orders.
 const _orders = 'orders';
 
+/// The table of the refunds.
 const _refunds = 'refunds';
 
 /// The committed rows of the shop, in memory.
@@ -50,7 +55,10 @@ final class MemoryDatabase {
     orders.forEach(this.orders.put);
   }
 
+  /// The committed rows of each table.
   final Map<String, MemoryRows> _tables = {_products: {}, _idempotency: {}, _outbox: {}, _orders: {}, _refunds: {}};
+
+  /// The stamp of each committed row. A commit compares the stamps to find a concurrent change.
   final Map<_RowId, int> _stamps = {};
   var _lastStamp = 0;
 
@@ -139,6 +147,7 @@ final class MemoryDatabase {
 /// The writes change only the rows of the transaction. [commit] applies them, and [rollback] drops them. The
 /// [isolation] tells what the reads see.
 final class MemoryTransaction {
+  /// Makes the transaction. Only [MemoryDatabase.begin] calls it.
   MemoryTransaction._(
     this._database,
     this._tables,
@@ -168,9 +177,16 @@ final class MemoryTransaction {
   /// The end of the time limit, or `null` if the transaction has no limit.
   final DateTime? deadline;
 
+  /// The database that [commit] writes to.
   final MemoryDatabase _database;
+
+  /// The stamps of the rows at the begin.
   final Map<_RowId, int> _stamps;
+
+  /// The rows at the begin. The commit compares them for `Isolation.serializable`.
   final Map<String, MemoryRows> _start;
+
+  /// A copy of the rows. The writes of the transaction change only this copy.
   final Map<String, MemoryRows> _tables;
 
   /// The rows that one call read, by table and id.

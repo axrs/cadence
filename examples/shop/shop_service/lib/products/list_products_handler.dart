@@ -1,4 +1,7 @@
 /// The handler of `ListProducts`.
+///
+/// The endpoint and its contract are in `shop_contracts/lib/products/list_products.dart`. The store gives one page,
+/// and the engine signs the cursor of the next page.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -16,11 +19,13 @@ final class ListProductsHandler extends ActionHandler<IncomingListProducts> {
   /// Makes the handler with the store of the products.
   ListProductsHandler(this._products);
 
+  /// The products, in the transaction of the request.
   final ProductStore _products;
 
   /// The route of `ListProducts`.
   static final route = Route<IncomingListProducts, ShopDeps>.of(listProducts, _create);
 
+  /// Makes the handler for each request, with the dependencies of its unit of work.
   static ListProductsHandler _create(ShopDeps deps) => ListProductsHandler(deps.products);
 
   @override

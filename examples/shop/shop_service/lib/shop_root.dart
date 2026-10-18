@@ -1,4 +1,7 @@
 /// The root of the shop service.
+///
+/// The engine gives the root to `shopWork`, which makes the `ShopDeps` of each request. A handler never sees the
+/// root.
 library;
 
 import 'package:cadence/cadence.dart';

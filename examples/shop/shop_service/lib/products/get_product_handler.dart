@@ -1,4 +1,8 @@
 /// The handler of `GetProduct`.
+///
+/// The endpoint and its contract are in `shop_contracts/lib/products/get_product.dart`. It is a resource handler:
+/// the engine calls `load`, gives `304` if the client has the current `ETag`, and only then calls `handleFound`.
+/// Read this handler first.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -24,11 +28,13 @@ final class GetProductHandler extends ResourceHandler<IncomingGetProduct, Produc
   /// Makes the handler with the store of the products.
   GetProductHandler(this._products);
 
+  /// The products, in the transaction of the request.
   final ProductStore _products;
 
   /// The route of `GetProduct`.
   static const route = Route<IncomingGetProduct, ShopDeps>.of(getProduct, _create);
 
+  /// Makes the handler for each request, with the dependencies of its unit of work.
   static GetProductHandler _create(ShopDeps deps) => GetProductHandler(deps.products);
 
   @override

@@ -1,4 +1,7 @@
 /// The store of the orders and their refunds.
+///
+/// `CreateRefundHandler` reads an order and records a refund on it. `PgOrderStore` in `pg_order_store.dart` is the
+/// same store on Postgres.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -117,8 +120,13 @@ final class MemoryOrderStore implements OrderStore {
   /// The rows of the refunds, by id.
   final MemoryRows refunds;
 
+  /// The work of the request. If it is not `null`, the store calls `work.check()` before each call.
   final Work<Object?>? _work;
+
+  /// The guard of the table of the orders.
   final MemoryGuard? _guard;
+
+  /// The guard of the table of the refunds.
   final MemoryGuard? _refundGuard;
 
   /// Adds the [order] or replaces it.
@@ -127,6 +135,7 @@ final class MemoryOrderStore implements OrderStore {
   /// The refunds, as the id and the row.
   Map<String, Map<String, Object?>> get refundRows => Map.unmodifiable(refunds);
 
+  /// Calls `work.check()` and the [guard] (or the guard of the orders). Gives the first `Fail`, or `Checked.ok`.
   Checked<void> _check({required bool write, String? row, MemoryGuard? guard}) {
     for (final check in [_work?.check(), (guard ?? _guard)?.call(write: write, row: row)]) {
       if (check case Fail(:final issues)) return Fail(issues);

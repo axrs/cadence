@@ -1,4 +1,7 @@
 /// The catalog staff of the shop, their roles, and the authenticator of the local server.
+///
+/// `StaffAuthenticator` puts a `StaffUser` in the identity of a request. A handler reads it with
+/// `ctx.userAs<StaffUser>()`.
 library;
 
 import 'package:cadence/cadence.dart';

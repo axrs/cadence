@@ -1,4 +1,7 @@
 /// The check of a transaction before each call of a store.
+///
+/// Each store in memory calls its guard before each call. Thus the stores follow the time limit, the read-only state
+/// and the isolation of their transaction, the same as a database server.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';

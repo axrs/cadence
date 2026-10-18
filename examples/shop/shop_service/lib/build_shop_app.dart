@@ -1,4 +1,7 @@
 /// The app of the shop service, for each runtime.
+///
+/// Each runtime builds the app here: `bin/server.dart` (shelf), `bin/relic_server.dart` (relic), the tests and the
+/// `cadence` command. Thus each one runs the same routes, policies and transactions.
 library;
 
 import 'dart:convert';
@@ -124,6 +127,7 @@ List<HealthCheck> shopHealthChecks(ShopRoot root) => [
     HealthCheck.work(shopWork, root),
 ];
 
+/// The default codecs: JSON only. A request that accepts no JSON gets JSON too.
 final _json = CodecRegistry(const [JsonCodec()], fallback: const JsonCodec());
 
 /// A random key of 32 bytes, one for each process.
@@ -141,6 +145,7 @@ final class ShopUnitOfWork implements UnitOfWork<ShopRoot, ShopDeps> {
   /// Makes the unit of work.
   const ShopUnitOfWork();
 
+  /// The unit of work of a root with a database in memory.
   static final _memory = TransactionUnitOfWork<ShopRoot, ShopDeps, MemoryTransaction>(
     begin: (root, options) async => Pass(
       root.database!.begin(
@@ -155,6 +160,7 @@ final class ShopUnitOfWork implements UnitOfWork<ShopRoot, ShopDeps> {
     unbound: ShopDeps.unbound,
   );
 
+  /// The unit of work of a root with a pool of Postgres connections.
   static final _postgres = SqlUnitOfWork<ShopRoot, ShopDeps, PgTx>(
     begin: (root, options) => root.pool!.begin(options.over(const WorkOptions(isolation: Isolation.repeatableRead))),
     bind: ShopDeps.boundPostgres,

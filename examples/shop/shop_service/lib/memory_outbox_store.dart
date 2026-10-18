@@ -1,4 +1,7 @@
 /// The outbox of the shop, in memory.
+///
+/// The engine adds the events of `shopEffects` to the outbox in the transaction of the request. The relay of
+/// `bin/server.dart` claims each entry that the engine did not deliver after the response.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -35,9 +38,16 @@ final class MemoryOutboxStore implements OutboxStore {
        _work = work,
        _guard = guard;
 
+  /// The rows of the table, by id. They are the rows of a transaction, or the committed rows.
   final Map<String, Map<String, Object?>> _rows;
+
+  /// The clock of the times of a change.
   final DateTime Function() _now;
+
+  /// The work of the request. If it is not `null`, the store calls `work.check()` before each call.
   final Work<Object?>? _work;
+
+  /// The guard of the transaction: the time limit, the read-only state and the isolation.
   final MemoryGuard? _guard;
 
   /// Each entry, in the sequence of the record times.
@@ -154,6 +164,7 @@ final class MemoryOutboxStore implements OutboxStore {
     _ => false,
   };
 
+  /// Gives the envelope of the effect [id] from its [row].
   static EffectEnvelope _envelopeOf(String id, Map<String, Object?> row) => EffectEnvelope(
     effectId: id,
     type: row['type']! as String,

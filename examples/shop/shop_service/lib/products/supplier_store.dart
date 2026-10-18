@@ -1,4 +1,6 @@
 /// The store of the suppliers.
+///
+/// `CreateProductHandler` reads the supplier of a new product, and refuses a supplier that is not active.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';

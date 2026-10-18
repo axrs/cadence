@@ -1,4 +1,6 @@
 /// The change of a product into its public form.
+///
+/// Each handler of the products calls these functions. The internal model never goes into a response directly.
 library;
 
 import 'package:shop_contracts/shop_contracts.dart';

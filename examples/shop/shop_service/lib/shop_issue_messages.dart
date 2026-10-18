@@ -1,4 +1,7 @@
 /// The messages of the issues of the shop service.
+///
+/// `buildShopApp` gives these messages to the `ReplyEncoder`. Thus each problem response has an English message for
+/// each domain issue of the shop.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';

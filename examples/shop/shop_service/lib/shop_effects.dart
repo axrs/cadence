@@ -1,4 +1,7 @@
 /// The effects of the shop service.
+///
+/// A handler records an event with `ctx.effects.record`. This registry tells the engine how to deliver each type
+/// of event.
 library;
 
 import 'package:cadence/cadence.dart';

@@ -1,4 +1,7 @@
 /// The routes of the shop service.
+///
+/// To add an endpoint, declare it in `shop_contracts`, write its handler with a static `route`, and add the route to
+/// this list.
 library;
 
 import 'package:cadence/cadence.dart';

@@ -1,4 +1,7 @@
 /// The handler of `ExportProducts`.
+///
+/// The endpoint and its contract are in `shop_contracts/lib/products/export_products.dart`. The route has no
+/// transaction (`WorkScope.none`), so the handler reads the committed rows.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -18,6 +21,7 @@ final class ExportProductsHandler extends ActionHandler<IncomingExportProducts> 
   /// Makes the handler with the store of the products.
   ExportProductsHandler(this._products);
 
+  /// The products, with no transaction. The store reads the committed rows.
   final ProductStore _products;
 
   /// The route of `ExportProducts`, with no work for the request.
@@ -27,6 +31,7 @@ final class ExportProductsHandler extends ActionHandler<IncomingExportProducts> 
     work: WorkOptions(scope: WorkScope.none),
   );
 
+  /// Makes the handler for each request, with the dependencies of its unit of work.
   static ExportProductsHandler _create(ShopDeps deps) => ExportProductsHandler(deps.products);
 
   @override

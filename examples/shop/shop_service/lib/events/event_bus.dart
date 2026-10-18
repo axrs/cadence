@@ -1,4 +1,7 @@
 /// The bus that the shop publishes its events on.
+///
+/// Only the effect handlers of `shop_effects.dart` publish on the bus. A request handler records an event, and does
+/// not publish it. Thus an event goes out only after its transaction commits.
 library;
 
 import 'dart:convert';

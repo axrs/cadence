@@ -1,4 +1,7 @@
 /// The dependencies of the shop service.
+///
+/// The engine makes one `ShopDeps` for each request with `shopWork`. Thus each store uses the transaction of that
+/// request. A handler takes only the stores that it needs, in the static function `_create` of its route.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -142,6 +145,7 @@ Fail<Never> _noWork(String store) =>
 /// The idempotency store of a route with no transaction on Postgres. `App.build` refuses idempotency on such a
 /// route, so the engine does not call it.
 final class _NoIdempotencyStore implements IdempotencyStore {
+  /// Makes the store.
   const _NoIdempotencyStore();
 
   @override
@@ -162,8 +166,9 @@ final class _NoIdempotencyStore implements IdempotencyStore {
   Future<Checked<void>> release(IdempotencyScopedKey key) async => Checked.ok;
 }
 
-/// The outbox of a route with no transaction on Postgres. Such a route records no outbox effects.
+/// The order store of a route with no transaction on Postgres. No such route reads or writes the orders.
 final class _NoOrderStore implements OrderStore {
+  /// Makes the store.
   const _NoOrderStore();
 
   @override
@@ -173,7 +178,9 @@ final class _NoOrderStore implements OrderStore {
   Future<Checked<Refund>> recordRefund(RefundDraft draft) async => _noWork('order store');
 }
 
+/// The outbox of a route with no transaction on Postgres. Such a route records no outbox effects.
 final class _NoOutboxStore implements OutboxStore {
+  /// Makes the store.
   const _NoOutboxStore();
 
   @override

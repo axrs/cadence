@@ -1,4 +1,7 @@
 /// The handler of `SearchProducts`.
+///
+/// The endpoint and its contract are in `shop_contracts/lib/products/search_products.dart`. The contract checks each
+/// parameter alone. The handler checks the rules that use two parameters.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -23,11 +26,13 @@ final class SearchProductsHandler extends ActionHandler<IncomingSearchProducts> 
   /// Makes the handler with the store of the products.
   SearchProductsHandler(this._products);
 
+  /// The products, in the transaction of the request.
   final ProductStore _products;
 
   /// The route of `SearchProducts`.
   static const route = Route<IncomingSearchProducts, ShopDeps>.of(searchProducts, _create);
 
+  /// Makes the handler for each request, with the dependencies of its unit of work.
   static SearchProductsHandler _create(ShopDeps deps) => SearchProductsHandler(deps.products);
 
   @override

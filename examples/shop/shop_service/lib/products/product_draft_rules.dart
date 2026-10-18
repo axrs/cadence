@@ -1,4 +1,6 @@
 /// The domain rules of a new product. They use no HTTP and no I/O.
+///
+/// `CreateProductHandler` calls them. A test can call them directly, with no app.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -71,6 +73,7 @@ abstract final class ProductDraftRules {
     );
   }
 
+  /// Gives the issue of the supplier [id], or `null` if the [supplier] exists and is active.
   static Issue? _supplier(String id, Supplier? supplier) => switch (supplier) {
     null => Issue(UnknownSupplier(id), at: IssuePath.body / 'supplierId'),
     Supplier(active: false) => Issue(SupplierInactive(id), at: IssuePath.body / 'supplierId'),

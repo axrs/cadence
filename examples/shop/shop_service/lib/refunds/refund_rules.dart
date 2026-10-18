@@ -1,4 +1,6 @@
 /// The pure rules of a refund: what it includes, and whether it needs an approval.
+///
+/// The rules use no I/O. `CreateRefundHandler` calls them, and `refund_rules_test.dart` tests them with no app.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -46,7 +48,10 @@ abstract final class RefundPlanner {
   /// The time after the payment in which a refund is possible.
   static const hardWindow = Duration(days: 365);
 
+  /// The pointer of an issue of the order: the resource, not the request.
   static const _order = IssuePath.from(IssueSource.resource);
+
+  /// The pointer of the scope in the body.
   static final _scope = IssuePath.body / 'scope';
 
   /// Plans the refund of the [body] on the [order], at the time [now].
@@ -73,6 +78,7 @@ abstract final class RefundPlanner {
     };
   }
 
+  /// Plans a refund of each quantity that is still refundable.
   static RefundPlan _full(Order order) => RefundPlan(
     lines: [
       for (final line in order.lines)
@@ -81,6 +87,7 @@ abstract final class RefundPlanner {
     total: order.refundableTotal,
   );
 
+  /// Plans a refund of the [lines]. Gives an issue for each bad line, all together.
   static Checked<RefundPlan> _lines(Order order, List<IncomingRefundLine> lines) {
     final planned = <RefundLinePlan>[];
     final issues = <Issue>[];
@@ -99,6 +106,7 @@ abstract final class RefundPlanner {
     return Pass(RefundPlan.ofLines(planned, order.currency));
   }
 
+  /// Plans a refund of a fixed [amount] in the currency of the order.
   static Checked<RefundPlan> _amount(Order order, IncomingMoney amount) {
     final at = _scope / 'amount';
     if (amount.currency != order.currency) {
@@ -116,6 +124,7 @@ abstract final class RefundPlanner {
 
 /// The decision of the [RefundApprovalPolicy].
 sealed class Approval {
+  /// Makes the decision. Only the variants of this file call it.
   const Approval();
 }
 

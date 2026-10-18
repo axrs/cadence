@@ -1,4 +1,6 @@
 /// The shops of the marketplace and their plans.
+///
+/// `CreateRefundHandler` checks that the plan of the shop includes refunds. If it does not, the response is `402`.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';

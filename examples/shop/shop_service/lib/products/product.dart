@@ -1,4 +1,7 @@
 /// The internal model of a product.
+///
+/// The handlers and the stores use this model. It has internal fields, for example `costPrice`, that no response
+/// shows. `product_responses.dart` changes it into the public form.
 library;
 
 /// The id of a product, for example `prd_1`.

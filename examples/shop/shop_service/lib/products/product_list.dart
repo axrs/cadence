@@ -1,4 +1,7 @@
 /// The columns of the product list, and the product list in memory.
+///
+/// `MemoryProductStore` and `PgProductStore` use the same columns. Thus a cursor gives the same next page on each
+/// database.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -57,6 +60,7 @@ Checked<Page<Product>> listInMemory(List<Product> products, PageRequest<ListSort
       return keyset.page(rows.take(keyset.fetch).toList());
     });
 
+/// Whether the product [p] agrees with each condition of the [filter].
 bool _matches(Product p, ProductFilter filter) {
   for (final condition in [...?filter.currency?.conditions]) {
     if (!condition.values.contains(p.price.currency)) return false;

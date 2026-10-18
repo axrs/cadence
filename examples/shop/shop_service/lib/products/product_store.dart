@@ -1,4 +1,7 @@
 /// The store of the products.
+///
+/// The handlers see only the interface `ProductStore`. `MemoryProductStore` keeps the rows in memory, and
+/// `PgProductStore` in `pg_product_store.dart` keeps them in Postgres.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -148,9 +151,16 @@ final class MemoryProductStore implements ProductStore {
        _work = work,
        _guard = guard;
 
+  /// The rows of the table, by id. They are the rows of a transaction, or the committed rows.
   final Map<String, Map<String, Object?>> _rows;
+
+  /// The clock of the times of a change.
   final DateTime Function() _now;
+
+  /// The work of the request. If it is not `null`, the store calls `work.check()` before each call.
   final Work<Object?>? _work;
+
+  /// The guard of the transaction: the time limit, the read-only state and the isolation.
   final MemoryGuard? _guard;
 
   /// Gives the `Fail` of the checks of the work and the guard, or `null` if the store can continue.
@@ -166,6 +176,7 @@ final class MemoryProductStore implements ProductStore {
   /// The rule of a row of the table `products`. A row can have more columns, so the rule is not strict.
   static const row = ObjectRule<Product>(_read, strict: false);
 
+  /// Reads a product from a row. A bad row gives a `ContractViolation`.
   static Checked<Product> _read(ObjectReader f) {
     final id = f.required('product_id', const Mapped(ProductRules.id, ProductId.new));
     final sku = f.required('sku', const Mapped(ProductRules.sku, Sku.new));
@@ -201,6 +212,7 @@ final class MemoryProductStore implements ProductStore {
   /// The rule of an image in a row.
   static const _image = ObjectRule<ProductImage>(_readImage);
 
+  /// Reads an image from a row.
   static Checked<ProductImage> _readImage(ObjectReader f) {
     final url = f.required('url', const TextRule.uri(schemes: {'https'}));
     final alt = f.nullable('alt', const TextRule());
@@ -355,6 +367,7 @@ final class MemoryProductStore implements ProductStore {
     return Pass(found..sort((a, b) => a.id.value.compareTo(b.id.value)));
   }
 
+  /// Whether the [product] is published and agrees with each field of the [search].
   static bool _matches(Product product, ProductSearch search) {
     if (product.status != ProductStatus.published) return false;
     if (search.currency case final currency? when product.price.currency != currency) return false;
