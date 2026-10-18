@@ -1,4 +1,6 @@
 /// The events of a refund.
+///
+/// `CreateRefundHandler` records one of these events. The engine delivers it after the commit.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -9,6 +11,7 @@ import 'outgoing_refund.dart' show OutgoingApprovalReason;
 
 part 'refund_events.g.dart';
 
+/// The rule of a refund id, for example `rfd_1`.
 const _refundId = TextRule(pattern: r'^rfd_[A-Za-z0-9]{1,40}$', patternName: 'refund_id');
 
 /// A refund was approved. The payment provider must pay it.

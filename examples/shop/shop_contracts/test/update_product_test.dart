@@ -1,3 +1,6 @@
+/// Tests the contract and the endpoint of `UpdateProduct` with no server.
+library;
+
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:shop_contracts/shop_contracts.dart';
 import 'package:test/test.dart';

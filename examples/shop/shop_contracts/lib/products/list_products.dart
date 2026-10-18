@@ -1,4 +1,7 @@
 /// The incoming contract and the endpoint of `ListProducts`.
+///
+/// `ListProducts` shows pages with a cursor, sorts and filters. Compare it with `SearchProducts`, which gives one
+/// result with no cursor. The handler is `ListProductsHandler` in `shop_service`.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -30,6 +33,7 @@ final class ProductFilter {
   /// The filter set of the list.
   static const set = FilterSet<ProductFilter>('ProductFilter', _read);
 
+  /// Reads the filters of the query. Each filter permits only the operators in its `ops`.
   static Checked<ProductFilter> _read(FilterReader f) {
     final currency = f.field('currency', MoneyRules.currency, ops: const {FilterOp.eq, FilterOp.in_});
     final name = f.field('name', ProductRules.name, ops: const {FilterOp.prefix});
@@ -59,6 +63,7 @@ final class IncomingListProducts {
   /// The contract of the request.
   static const contract = RequestContract<IncomingListProducts>(name: 'IncomingListProducts', read: _read);
 
+  /// Reads the page, the sort and the filters of the query.
   static Checked<IncomingListProducts> _read(RequestReader r) {
     final page = r.page(paging);
     final filter = r.filters(ProductFilter.set);

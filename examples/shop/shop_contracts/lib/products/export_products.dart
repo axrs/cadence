@@ -1,4 +1,7 @@
 /// The contracts and the endpoint of `ExportProducts`.
+///
+/// The export shows a route with no transaction: it reads the committed rows only. The handler is
+/// `ExportProductsHandler` in `shop_service`.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -97,11 +100,13 @@ final class OutgoingProductExport {
     toData: _toData,
   );
 
+  /// Reads the export from its Data, for example in a client or a test.
   static Checked<OutgoingProductExport> _read(ObjectReader f) {
     final items = f.required('items', Many(OutgoingExportedProduct.contract.schema, maxItems: 10000));
     return f.build(() => OutgoingProductExport(items: items()));
   }
 
+  /// Gives the Data of the export. The codec of the response encodes it.
   static Object? _toData(OutgoingProductExport e) => {
     'items': e.items.map(OutgoingExportedProduct.contract.toData).toList(),
   };

@@ -1,3 +1,9 @@
+/// Tests the contract and the issues of `CreateRefund` with no server.
+///
+/// The tests parse the path and the body directly, for each variant of the scope, and check the pointer of each
+/// issue.
+library;
+
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:shop_contracts/shop_contracts.dart';
 import 'package:test/test.dart';

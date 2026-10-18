@@ -1,4 +1,8 @@
 /// The incoming contract, the endpoint and the issues of `CreateProduct`.
+///
+/// `CreateProduct` shows the most features of the shop in one endpoint: a body with nested objects, domain issues,
+/// permissions for each role, an optional idempotency key, and an event after the commit. The handler is
+/// `CreateProductHandler` in `shop_service/lib/products/create_product_handler.dart`.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -30,6 +34,7 @@ final class IncomingMoney {
   /// The rule of an amount of money.
   static const rule = ObjectRule<IncomingMoney>(_read);
 
+  /// Reads the object from its Data. Each field that is not valid gives an issue at its pointer.
   static Checked<IncomingMoney> _read(ObjectReader f) {
     final amount = f.required('amount', MoneyRules.amount);
     final currency = f.required('currency', MoneyRules.currency);
@@ -57,6 +62,7 @@ final class IncomingImage {
   /// The rule of the images of a product: ten or fewer, and each URL one time only.
   static const many = Many(rule, maxItems: 10, uniqueBy: 'url');
 
+  /// Reads the object from its Data. Each field that is not valid gives an issue at its pointer.
   static Checked<IncomingImage> _read(ObjectReader f) {
     final url = f.required('url', const TextRule.uri(schemes: {'https'}, maxLength: 2048));
     final alt = f.required('alt', const TextRule(minLength: 1, maxLength: 200));
@@ -109,13 +115,16 @@ final class IncomingCreateProduct {
     body: BodyRule.required,
   );
 
+  /// The rule of the body: a JSON object with the fields of a product.
   static const _body = ObjectRule<IncomingCreateProduct>(_readBody);
 
+  /// Reads the request. If the body is not valid, `build` gives each issue of the body.
   static Checked<IncomingCreateProduct> _read(RequestReader r) {
     final body = r.body(_body);
     return r.build(() => body());
   }
 
+  /// Reads the fields of the body. An issue of a field has its pointer, for example `/body/price/amount`.
   static Checked<IncomingCreateProduct> _readBody(ObjectReader f) {
     final sku = f.required('sku', ProductRules.sku);
     final name = f.required('name', ProductRules.name);
@@ -137,6 +146,7 @@ final class IncomingCreateProduct {
     );
   }
 
+  /// Gives the parts of the request that a client sends for [v]. The test of the contract parses them again.
   static ClientRequestParts _toRequest(IncomingCreateProduct v) => ClientRequestParts(
     body: {
       'sku': v.sku,

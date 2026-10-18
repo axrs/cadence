@@ -1,3 +1,8 @@
+/// Tests the contract and the endpoint of `CreateProduct` with no server.
+///
+/// The tests parse request parts directly, check the domain issues, and check the declaration of the endpoint.
+library;
+
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:shop_contracts/shop_contracts.dart';
 import 'package:test/test.dart';

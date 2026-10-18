@@ -1,4 +1,7 @@
 /// The issue of a client that is older than the minimum version of the shop.
+///
+/// The interceptor `MinimumVersionInterceptor` of the service gives this issue. The issue is public, so a client
+/// can show a message that asks the user to upgrade.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';

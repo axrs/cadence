@@ -1,4 +1,6 @@
 /// The rules of the fields of an amount of money.
+///
+/// A rule is a `const` value. The incoming and the outgoing contracts use the same rules, so the limits agree.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';

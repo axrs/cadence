@@ -1,4 +1,6 @@
 /// The outgoing contract of an amount of money.
+///
+/// The amount is a decimal text, for example `"19.95"`, so that no client changes it into a binary fraction.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';

@@ -1,4 +1,7 @@
 /// The event `ProductCreated`.
+///
+/// `CreateProductHandler` records the event. The engine keeps it in the outbox until the commit, and then the shop
+/// publishes it on its event bus. Other services can read the event with [ProductCreated.contract].
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';

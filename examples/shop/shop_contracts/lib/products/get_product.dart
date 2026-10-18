@@ -1,4 +1,8 @@
 /// The incoming contract and the endpoint of `GetProduct`.
+///
+/// `GetProduct` is the first endpoint of the shop, and the simplest one to read first. It shows a path parameter, a
+/// query parameter with a list, and the `ETag` and `Last-Modified` of a resource. The handler is `GetProductHandler`
+/// in `shop_service`.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';

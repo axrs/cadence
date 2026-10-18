@@ -1,4 +1,6 @@
 /// The incoming contract and the endpoint of `DeleteProduct`.
+///
+/// The endpoint shows a required `If-Match`. The handler is `DeleteProductHandler` in `shop_service`.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';

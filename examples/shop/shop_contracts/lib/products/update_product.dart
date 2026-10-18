@@ -1,4 +1,7 @@
 /// The incoming contract and the endpoint of `UpdateProduct`.
+///
+/// The endpoint shows a required `If-Match` and a full replacement of the fields. The handler is
+/// `UpdateProductHandler` in `shop_service`.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -53,8 +56,10 @@ final class IncomingUpdateProduct {
     body: BodyRule.required,
   );
 
+  /// The rule of the body: a JSON object with the fields that a client can change.
   static const _body = ObjectRule<_Fields>(_readBody);
 
+  /// Reads the request: the product id of the path and the body. `build` gives each issue of the two parts together.
   static Checked<IncomingUpdateProduct> _read(RequestReader r) {
     final productId = r.path('productId', ProductRules.id);
     final body = r.body(_body);
@@ -70,6 +75,7 @@ final class IncomingUpdateProduct {
     });
   }
 
+  /// Reads the fields of the body. An issue of a field has its pointer, for example `/body/status`.
   static Checked<_Fields> _readBody(ObjectReader f) {
     final name = f.required('name', ProductRules.name);
     final description = f.optional('description', ProductRules.description);
@@ -78,12 +84,14 @@ final class IncomingUpdateProduct {
     return f.build(() => (name: name(), description: description(), price: price(), status: status()));
   }
 
+  /// Gives the parts of the request that a client sends for [v]. The test of the contract parses them again.
   static ClientRequestParts _toRequest(IncomingUpdateProduct v) => ClientRequestParts(
     path: {'productId': v.productId},
     body: {'name': v.name, 'description': ?v.description, 'price': v.price.toData(), 'status': v.status.name},
   );
 }
 
+/// The fields of the body of `UpdateProduct`, before the request adds the id of the path.
 typedef _Fields = ({String name, String? description, IncomingMoney price, IncomingUpdateStatus status});
 
 /// `PUT /products/:productId`: replaces the fields of a product.

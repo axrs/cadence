@@ -1,4 +1,6 @@
 /// The outgoing contract of a refund.
+///
+/// A refund is approved at once, or it waits for an approval. The field `approval` tells why it waits.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -78,6 +80,7 @@ final class OutgoingRefund {
   /// The contract of a refund.
   static const contract = Contract<OutgoingRefund>(name: 'OutgoingRefund', schema: ObjectRule(_read), toData: _toData);
 
+  /// Reads the refund from its Data, for example in a client or a test.
   static Checked<OutgoingRefund> _read(ObjectReader f) {
     final id = f.required('id', const TextRule(pattern: r'^rfd_[A-Za-z0-9]{1,40}$', patternName: 'refund_id'));
     final orderId = f.required('orderId', RefundRules.orderId);
@@ -105,6 +108,7 @@ final class OutgoingRefund {
     );
   }
 
+  /// Gives the Data of the refund. The codec of the response encodes it.
   static Object? _toData(OutgoingRefund r) => {
     'id': r.id,
     'orderId': r.orderId,

@@ -1,3 +1,8 @@
+/// Tests the query parameters of `SearchProducts` with no server.
+///
+/// The tests show the defaults, the change of each text into its type, and one result with each bad parameter.
+library;
+
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:shop_contracts/shop_contracts.dart';
 import 'package:test/test.dart';

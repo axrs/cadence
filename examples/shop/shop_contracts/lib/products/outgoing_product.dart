@@ -1,4 +1,8 @@
 /// The outgoing contract of a product (v1).
+///
+/// The responses of `GetProduct`, `CreateProduct`, `UpdateProduct` and `ListProducts` use it, and each item of a
+/// `SearchProducts` result.
+/// The service changes its internal `Product` into this form in `shop_service/lib/products/product_responses.dart`.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -49,6 +53,7 @@ final class OutgoingProduct {
     toData: _toData,
   );
 
+  /// Reads the product from its Data, for example in a client or a test.
   static Checked<OutgoingProduct> _read(ObjectReader f) {
     final id = f.required('id', ProductRules.id);
     final sku = f.required('sku', ProductRules.sku);
@@ -70,6 +75,7 @@ final class OutgoingProduct {
     );
   }
 
+  /// Gives the Data of the product. The codec of the response encodes it.
   static Object? _toData(OutgoingProduct p) => {
     'id': p.id,
     'sku': p.sku,

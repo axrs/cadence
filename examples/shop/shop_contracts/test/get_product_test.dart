@@ -1,3 +1,9 @@
+/// Tests the contract of `GetProduct` and the outgoing contract of a product with no server.
+///
+/// The tests show that the contract collects each issue of a request, and that a value goes through its Data and
+/// back with no change.
+library;
+
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:shop_contracts/shop_contracts.dart';
 import 'package:test/test.dart';
@@ -11,6 +17,7 @@ List<(String, String?)> issuesOf(Checked<Object?> result) => [
   for (final issue in result.issuesOrNull!) (issue.code, issue.pointer),
 ];
 
+/// A published product with each optional field.
 final lamp = OutgoingProduct(
   id: 'prd_1',
   sku: 'LAMP-01',

@@ -1,3 +1,6 @@
+/// Tests the Data of the event `ProductCreated`, as the outbox keeps it.
+library;
+
 import 'package:shop_contracts/shop_contracts.dart';
 import 'package:test/test.dart';
 

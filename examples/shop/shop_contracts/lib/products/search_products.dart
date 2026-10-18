@@ -1,4 +1,7 @@
 /// The incoming contract, the outgoing contract and the endpoint of `SearchProducts`.
+///
+/// The search shows the validation of query parameters: each parameter has a rule, and one `400` lists each bad
+/// parameter. The handler is `SearchProductsHandler` in `shop_service`.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -76,8 +79,10 @@ final class IncomingSearchProducts {
   /// The rule of `?sort=`.
   static const sortRule = Choice(ProductSort.values, wire: _wire);
 
+  /// Gives the name of the [sort] on the wire, for example `-price`.
   static String _wire(ProductSort sort) => sort.wire;
 
+  /// Reads each parameter of the query. `build` gives each issue of all the parameters together.
   static Checked<IncomingSearchProducts> _read(RequestReader r) {
     final text = r.query('q', textRule);
     final minPrice = r.query('minPrice', MoneyRules.amount);
@@ -100,6 +105,7 @@ final class IncomingSearchProducts {
     );
   }
 
+  /// Gives the parts of the request that a client sends for [v]. The test of the contract parses them again.
   static ClientRequestParts _toRequest(IncomingSearchProducts v) => ClientRequestParts(
     query: {
       'q': ?v.text,
@@ -128,11 +134,13 @@ final class OutgoingProductList {
     toData: _toData,
   );
 
+  /// Reads the result from its Data, for example in a client or a test.
   static Checked<OutgoingProductList> _read(ObjectReader f) {
     final items = f.required('items', Many(OutgoingProduct.contract.schema, maxItems: 50));
     return f.build(() => OutgoingProductList(items: items()));
   }
 
+  /// Gives the Data of the result. The codec of the response encodes it.
   static Object? _toData(OutgoingProductList l) => {'items': l.items.map(OutgoingProduct.contract.toData).toList()};
 }
 

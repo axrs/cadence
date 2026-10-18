@@ -1,4 +1,8 @@
 /// The incoming contract, the endpoint and the issues of `CreateRefund`.
+///
+/// `CreateRefund` shows a body with variants (a sealed class and a `Union` rule), the rules of the domain, and an
+/// approval that depends on the limit of the staff member. The handler is `CreateRefundHandler` in `shop_service`,
+/// and the pure rules are in `shop_service/lib/refunds/refund_rules.dart`.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -44,6 +48,7 @@ enum RefundReason {
 
 /// What the refund includes. The field `type` tells the variant.
 sealed class RefundScope {
+  /// Makes the scope. Only the variants of this file call it.
   const RefundScope();
 
   /// The rule of the scope: `full`, `lines` or `amount`.
@@ -53,13 +58,16 @@ sealed class RefundScope {
     'amount': ObjectRule<RefundScope>(_amount),
   });
 
+  /// Reads the variant `full`. It has no other fields.
   static Checked<RefundScope> _full(ObjectReader f) => f.build(() => const FullRefund());
 
+  /// Reads the variant `lines`: 1 to 100 lines, each with a line id and a quantity.
   static Checked<RefundScope> _lines(ObjectReader f) {
     final lines = f.required('lines', const Many(IncomingRefundLine.rule, minItems: 1, maxItems: 100));
     return f.build(() => LinesRefund(lines()));
   }
 
+  /// Reads the variant `amount`: one amount of money.
   static Checked<RefundScope> _amount(ObjectReader f) {
     final amount = f.required('amount', IncomingMoney.rule);
     return f.build(() => AmountRefund(amount()));
@@ -119,6 +127,7 @@ final class IncomingRefundLine {
   /// The rule of a line.
   static const rule = ObjectRule<IncomingRefundLine>(_read);
 
+  /// Reads the object from its Data. Each field that is not valid gives an issue at its pointer.
   static Checked<IncomingRefundLine> _read(ObjectReader f) {
     final lineId = f.required('lineId', RefundRules.lineId);
     final quantity = f.required('quantity', const Integer(min: 1));
@@ -149,6 +158,7 @@ final class IncomingRefundBody {
   /// The rule of the body.
   static const rule = ObjectRule<IncomingRefundBody>(_read);
 
+  /// Reads the body. If the reason is `other` and the body has no note, gives an issue at `/body/note`.
   static Checked<IncomingRefundBody> _read(ObjectReader f) {
     final scope = f.required('scope', RefundScope.rule);
     final reason = f.required('reason', const Choice(RefundReason.values));
@@ -200,6 +210,7 @@ final class IncomingCreateRefund {
     body: BodyRule.required,
   );
 
+  /// Reads the request: the ids of the path and the body. `build` gives each issue of the two parts together.
   static Checked<IncomingCreateRefund> _read(RequestReader r) {
     final shopId = r.path('shopId', RefundRules.shopId);
     final orderId = r.path('orderId', RefundRules.orderId);
@@ -207,6 +218,7 @@ final class IncomingCreateRefund {
     return r.build(() => IncomingCreateRefund(shopId: shopId(), orderId: orderId(), body: body()));
   }
 
+  /// Gives the parts of the request that a client sends for [v]. The test of the contract parses them again.
   static ClientRequestParts _toRequest(IncomingCreateRefund v) => ClientRequestParts(
     path: {'shopId': v.shopId, 'orderId': v.orderId},
     body: v.body.toData(),
