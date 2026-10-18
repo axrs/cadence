@@ -35,6 +35,7 @@ workspace:
   - documentation/samples
   - examples/showcase/showcase_contracts
   - examples/showcase/showcase_service
+  - examples/tutorial/step_01
 
 dev_dependencies:
   lints: ^6.0.0

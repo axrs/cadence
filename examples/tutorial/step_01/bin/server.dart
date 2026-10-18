@@ -1,0 +1,15 @@
+/// Serves the shop service on a local machine.
+///
+/// Run `dart run bin/server.dart`. The server listens on `localhost:8080`. Set the environment variable `PORT` to
+/// use a different port. Press Ctrl+C to stop the server.
+library;
+
+import 'dart:io';
+
+import 'package:cadence_shelf/cadence_shelf.dart';
+import 'package:tutorial_step_01/service/app.dart';
+
+Future<void> main() => serveShelf(
+  () async => buildShopApp(devRoot()),
+  port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080,
+);

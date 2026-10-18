@@ -6,4 +6,7 @@ For: A new user, in the first day. This section describes cadence 0.1, a pre-rel
 
 ## Pages
 
-There are no pages yet.
+| Step | What it adds |
+|---|---|
+| [Step 1: A first endpoint and its test](step-01.md) | `GET /products/:productId`: the contract, the store, the handler, the app and the tests |
+

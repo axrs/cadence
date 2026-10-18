@@ -1,0 +1,81 @@
+{
+  "GetProduct": {
+    "method": "GET",
+    "path": "/products/:productId",
+    "incoming": {
+      "name": "IncomingGetProduct",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "productId"
+            ]
+          },
+          "children": {
+            "productId": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^prd_[a-z0-9]{1,32}$",
+                "patternName": "product id"
+              },
+              "examples": [
+                "prd_1"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "OutgoingProduct",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "name",
+              "priceCents"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^prd_[a-z0-9]{1,32}$",
+                "patternName": "product id"
+              },
+              "examples": [
+                "prd_1"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "examples": [
+                "Desk lamp"
+              ]
+            },
+            "priceCents": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 0
+              },
+              "examples": [
+                4500
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

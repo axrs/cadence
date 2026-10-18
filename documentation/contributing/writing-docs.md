@@ -91,7 +91,12 @@ One feature for each page, in `guides/`, `testing/`, `operations/` or `clients/`
 ### A tutorial step
 
 One step for each page, in `tutorial/`. The code of each step is a folder in `examples/tutorial`, and the page
-takes its samples from it.
+takes its samples from it, with a sample mark such as
+`<!-- sample: ../../examples/tutorial/step_02/lib/x.dart#name -->`.
+
+After the line `<!-- files: step_NN -->`, a table gives each file that changed from the step before, with the
+change `New`, `Changed` or `Removed`. The test `documentation/samples/test/tutorial_test.dart` compares the table
+with the real difference between the folders. The name of the package of a step does not count as a change.
 
 ```markdown
 # Step <n>: <what the step adds>
