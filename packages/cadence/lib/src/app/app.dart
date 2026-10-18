@@ -998,10 +998,26 @@ final class App<R, D> {
 
   /// The deprecated uses of a request: its version, if the version is deprecated, and each deprecated field in the
   /// notes `deprecated_used` of the [trace].
+  ///
+  /// A retired version is also a use. Thus its `410` has the `Sunset` and the `Link` to the migration guide.
   List<DeprecatedUse> _deprecatedUses(DecisionTrace trace) {
     final uses = <DeprecatedUse>[];
     for (final step in trace.steps) {
       switch (step) {
+        case NodeVisited(node: Node.resolveVersion, :final issues?):
+          for (final issue in issues) {
+            if (issue.kind case VersionRetired(:final version) when versions.infoOf(version) != null) {
+              final info = versions.infoOf(version)!;
+              uses.add(
+                DeprecatedUse(
+                  version: version,
+                  since: info.deprecated ?? info.sunset,
+                  sunset: info.sunset,
+                  link: info.migrationGuide,
+                ),
+              );
+            }
+          }
         case NoteRecorded(key: 'version', value: {'version': final String text}):
           for (final info in versions.versions) {
             if ('${info.version}' == text && info.deprecated != null) {
@@ -1137,7 +1153,7 @@ final class App<R, D> {
     headers = _cacheControl(headers, response.status, handled.trace);
     headers = _versionHeaders(headers, handled.trace);
     if (!_isPreflight(request)) headers = _corsHeaders(request, headers);
-    headers = deprecationHeaders(headers, _deprecatedUses(handled.trace), now: DateTime.now().toUtc());
+    headers = deprecationHeaders(headers, _deprecatedUses(handled.trace), now: clock.now());
     if (languages.isNotEmpty) headers = _addVary(headers, 'Accept-Language');
     return Handled(
       RawResponse(

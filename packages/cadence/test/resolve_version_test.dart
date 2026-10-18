@@ -190,6 +190,28 @@ void main() {
       expect(issuesOf(after).single, containsPair('code', 'cadence.version_retired'));
     });
 
+    test('a retired version gets 410 with the Sunset and the Link to its migration guide', () async {
+      final policy = VersionPolicy(
+        scheme: VersionScheme.major,
+        versions: [
+          VersionInfo(
+            v1,
+            released: DateTime.utc(2020),
+            deprecated: DateTime.utc(2020, 6),
+            sunset: DateTime.utc(2021),
+            migrationGuide: Uri.parse('https://example.com/migrate-v2'),
+          ),
+          VersionInfo(v2, released: DateTime.utc(2021)),
+        ],
+      );
+      final handled = await send(policy, '/v1/notes/n_1');
+      expect(handled.response.status, 410);
+      expect(handled.response.headers.first('link'), '<https://example.com/migrate-v2>; rel="deprecation"');
+      expect(handled.response.headers.first('sunset'), 'Fri, 01 Jan 2021 00:00:00 GMT');
+      expect(handled.response.headers.first('deprecation'), '@${DateTime.utc(2020, 6).millisecondsSinceEpoch ~/ 1000}');
+      expect(handled.response.headers.first('api-version'), isNull);
+    });
+
     test('a path that only starts with v is not a version', () async {
       expect((await send(majors, '/videos/n_1')).response.status, 404);
     });

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: give a retired version its migration link
 - fix: give the version issues the pointer of their source
 - fix: resolve the API version with the clock of the app
 - fix: accept the stream forms at accept_matches with strictAccept
