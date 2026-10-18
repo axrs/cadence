@@ -14,4 +14,5 @@ For: A user who wants to understand. This section describes cadence 0.1, a pre-r
 | [Contracts, rules and schemas](contracts.md) | Rules and Data, objects, request contracts, coercion by source, nested objects and unions, the outgoing check, descriptions and snapshots |
 | [Endpoints, routes and handlers](handlers.md) | `Endpoint`, `ActionHandler` and `ResourceHandler`, `RequestContext`, `Reply`, and route factories |
 | [Units of work, transactions and effects](units-of-work.md) | One transaction for each request, the options of the work, retries, effects and their delivery, the settle step and the work after the response |
+| [Codecs and content negotiation](negotiation.md) | Payloads, the codecs, `Accept` and 406, `Rendered`, languages and compression |
 
