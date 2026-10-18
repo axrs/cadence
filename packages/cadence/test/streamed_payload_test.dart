@@ -127,6 +127,23 @@ void main() {
       expect(unit.verify(), isPass());
     });
 
+    test('with strictAccept, a stream form passes accept_matches, and an other type gives 406', () async {
+      Stream<Checked<Row>> items() => Stream.value(const Pass(Row('r1', 'x')));
+      final app = MkApp<String>(
+        routes: [Route.of(stream(), (_) => _Handler(items))],
+        dependencies: 'deps',
+        system: const SystemPolicy(strictAccept: true),
+      );
+      for (final type in ['application/x-ndjson', 'text/csv']) {
+        final res = await app.send(MkRequest.get('/rows').accept(type));
+        expect(res, hasStatus(200), reason: type);
+        expect(res.contentType?.essence, type);
+      }
+      final refused = await app.send(MkRequest.get('/rows').accept('image/png'));
+      expect(refused, hasStatus(406));
+      expect(refused.trace, haltedAt(Node.acceptMatches));
+    });
+
     test('App.build fails for a stream on a route that is not a GET, or with work that writes', () {
       final built = App.build<String, String>(
         routes: [

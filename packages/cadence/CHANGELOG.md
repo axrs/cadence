@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: accept the stream forms at accept_matches with strictAccept
+
 ## 0.7.0
 
 - feature: add DynamoDB rate-limit store

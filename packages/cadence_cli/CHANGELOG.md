@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: accept the stream forms at accept_matches with strictAccept
 - feature: add cadence create --cadence-path
 
 ## 0.4.0

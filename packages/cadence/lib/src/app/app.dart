@@ -44,6 +44,7 @@ import '../rate_limit/rate_limits.dart';
 import '../reply/payload.dart';
 import '../reply/reply.dart';
 import '../reply/reply_encoder.dart';
+import '../reply/stream_body.dart';
 import '../route/endpoint_issues.dart';
 import '../route/route.dart';
 import '../route/route_table.dart';
@@ -2175,6 +2176,9 @@ final class App<R, D> {
     } else {
       trace.visit(Node.hasAccept, Answer.yes);
       switch (codecs.negotiate(accept, strict: system.strictAccept)) {
+        // A stream response has its own forms. The encoder chooses one of them.
+        case Fail() when _acceptsStream(endpoint, codecs, accept):
+          trace.visit(Node.acceptMatches, Answer.yes);
         case Fail(:final issues):
           return halt(Node.acceptMatches, Answer.no, issues);
         case Pass(:final value) when value.matched:
@@ -3163,3 +3167,15 @@ final class _RateHeaders {
   /// The [name] as a Structured Field string.
   static String _name(String name) => '"${name.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
 }
+
+/// Whether the [endpoint] has a stream response, and [accept] agrees with a form of the stream.
+///
+/// The forms are the sequence of each `SequenceCodec` of [codecs], for example NDJSON, and CSV. The encoder of the
+/// response chooses the form.
+bool _acceptsStream(Endpoint<Object?> endpoint, CodecRegistry codecs, AcceptHeader accept) =>
+    endpoint.responses.values.any((spec) => spec.streams) &&
+    [
+      for (final codec in codecs.codecs)
+        if (codec case final SequenceCodec sequence when codec.canEncode) sequence.sequenceType,
+      CsvWriter.type,
+    ].any((type) => accept.qualityOf(type).$1 > 0);
