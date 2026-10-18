@@ -50,5 +50,17 @@ CORS applies to each route: the origin `https://app.example` can call the showca
 | `GET /conventions/colours` | Pages: three colours on each page, sorted by name, with a signed cursor in `page.next` and a `Link` header |
 | `GET /conventions/limited` | Rate limits: two requests in each minute for each IP address, then 429 with `Retry-After` |
 
-The showcase has no database. Its stores are in memory: `FakeIdempotencyStore` and `InMemoryKeyset` of
-`cadence_test`, and the default store of `RateLimits`. A unit of work with an empty transaction joins them.
+## The work around a request
+
+| Route | Feature |
+|---|---|
+| `GET /pipeline/stream` | A stream: one item at a time, as NDJSON, a CBOR sequence or CSV |
+| `POST /pipeline/events` | An effect through the outbox. The engine delivers `NoteSaved` after the response |
+| `GET /pipeline/events` | The titles of the delivered events |
+| `POST /pipeline/jobs` | A job: the engine puts `CountLetters` in the queue after the commit |
+| `GET /pipeline/jobs` | The number of jobs in the queue. No worker runs them in the showcase |
+| `POST /uploads`, `GET /uploads/:uploadId`, `POST /uploads/:uploadId/complete` | The upload tickets of `cadence_uploads`, for the purpose `note-image` |
+
+The showcase has no database. Its stores are in memory: `FakeIdempotencyStore`, `FakeOutboxStore`, `FakeJobStore`
+and `InMemoryKeyset` of `cadence_test`, `MkUploadStore` of `cadence_uploads`, and the default store of `RateLimits`.
+The fake stores keep a log of each call, so do not run the showcase for a long time. A unit of work with an empty transaction joins them.

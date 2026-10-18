@@ -7,3 +7,4 @@ export 'src/convention_endpoints.dart';
 export 'src/format_endpoints.dart';
 export 'src/messages.dart';
 export 'src/node_endpoints.dart';
+export 'src/pipeline_endpoints.dart';

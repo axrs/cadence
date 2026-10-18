@@ -7,11 +7,14 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_cbor/cadence_cbor.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_uploads/cadence_uploads.dart';
+import 'package:cadence_uploads/testing.dart';
 import 'package:showcase_contracts/showcase_contracts.dart';
 
 import 'convention_handlers.dart';
 import 'format_handlers.dart';
 import 'node_handlers.dart';
+import 'pipeline_handlers.dart';
 import 'showcase_authenticator.dart';
 
 /// The root of the showcase: the stores, in memory.
@@ -20,10 +23,29 @@ import 'showcase_authenticator.dart';
 /// stores. A real app uses a store of `cadence_sql` or `cadence_aws`.
 final class ShowcaseRoot {
   /// Makes the root with empty stores.
-  ShowcaseRoot() : idempotency = FakeIdempotencyStore();
+  ShowcaseRoot()
+    : idempotency = FakeIdempotencyStore(),
+      outbox = FakeOutboxStore(),
+      jobs = FakeJobStore(),
+      uploads = MkUploadStore();
 
   /// The store of the idempotency keys.
   final IdempotencyStore idempotency;
+
+  /// The outbox. The engine adds each outbox effect in the transaction of the request.
+  final FakeOutboxStore outbox;
+
+  /// The queue of the jobs.
+  final FakeJobStore jobs;
+
+  /// The store of the uploads. The upload URLs of its tickets go to `https://uploads.mk.test`.
+  final MkUploadStore uploads;
+
+  /// The title of each delivered `NoteSaved` event, in sequence.
+  final List<String> events = [];
+
+  /// The result of each run of the job `CountLetters`.
+  final List<String> letterCounts = [];
 
   /// The title of each order, in sequence.
   final List<String> orders = [];
@@ -63,6 +85,40 @@ final conventionRoutes = <Route<Object?, ShowcaseRoot>>[
   Route.of(getLimited, (_) => const MessageHandler('not limited yet')),
 ];
 
+/// The job `CountLetters` of the showcase.
+final countLettersJob = countLetters<ShowcaseRoot>((root) => root.letterCounts);
+
+/// The upload routes, with one purpose: an image of a note, 5 MB or less.
+final showcaseUploads = Uploads<ShowcaseRoot>(
+  store: (root) => root.uploads,
+  purposes: const UploadPurposes({
+    'note-image': UploadPurpose(types: {'image/png', 'image/jpeg'}, maxBytes: 5 << 20),
+  }),
+);
+
+/// The routes of the streams, the effects, the jobs and the uploads.
+final pipelineRoutes = <Route<Object?, ShowcaseRoot>>[
+  Route.of(getStream, (_) => const StreamHandler()),
+  Route.of(postEvent, (_) => const EventHandler()),
+  Route.of(getEvents, (root) => ReportHandler(() => 'delivered: ${root.events.join(', ')}')),
+  Route.of(postJob, (_) => JobEnqueueHandler<ShowcaseRoot>(countLettersJob)),
+  Route.of(getJobs, (root) => ReportHandler(() => 'queued: ${root.jobs.queued.length}')),
+  ...showcaseUploads.routes,
+];
+
+/// How the engine delivers each effect. `NoteSaved` goes through the outbox, and the engine delivers it after the
+/// response.
+final showcaseEffects = EffectRegistry<ShowcaseRoot>([
+  EffectRoute.outbox<NoteSaved, ShowcaseRoot>(
+    NoteSaved.contract,
+    handle: (event, ctx, root) async {
+      root.events.add(event.title);
+      return Checked.ok;
+    },
+    eager: true,
+  ),
+]);
+
 /// The unit of work of the showcase. The stores are in memory, so a transaction has nothing to commit or roll back.
 ///
 /// A real app uses the transactions of its database, for example `SqlUnitOfWork` of `cadence_sql`.
@@ -98,7 +154,11 @@ Checked<App<ShowcaseRoot, ShowcaseRoot>> buildShowcaseApp(
   ShowcaseRoot root, {
   Observability observability = const Observability.stdout(),
 }) => App.build<ShowcaseRoot, ShowcaseRoot>(
-  routes: [...nodeRoutes, ...formatRoutes, ...conventionRoutes],
+  routes: [...nodeRoutes, ...formatRoutes, ...conventionRoutes, ...pipelineRoutes],
+  outbox: (root) => root.outbox,
+  effects: showcaseEffects,
+  jobs: JobRegistry([countLettersJob]),
+  jobStore: (root) => root.jobs,
   idempotency: (root) => root.idempotency,
   paging: const PagingPolicy(keys: [showcaseCursorKey]),
   rateLimits: const RateLimits(),
