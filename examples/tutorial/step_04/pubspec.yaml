@@ -1,0 +1,19 @@
+name: tutorial_step_04
+description: Step 4 of the cadence tutorial. Postgres and one transaction for each request.
+publish_to: none
+
+environment:
+  sdk: ^3.10.7
+
+resolution: workspace
+
+dependencies:
+  cadence: ^0.7.0
+  cadence_contract: ^0.7.0
+  cadence_shelf: ^0.7.0
+  cadence_sql: ^0.2.0
+  postgres: ^3.5.0
+
+dev_dependencies:
+  cadence_test: ^0.7.0
+  test: ^1.31.1

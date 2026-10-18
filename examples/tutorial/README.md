@@ -9,6 +9,7 @@ from the folder before.
 | `step_01` | [A first endpoint and its test](../../documentation/tutorial/step-01.md) |
 | `step_02` | [Validation and problem responses](../../documentation/tutorial/step-02.md) |
 | `step_03` | [Create a resource](../../documentation/tutorial/step-03.md) |
+| `step_04` | [Postgres and one transaction](../../documentation/tutorial/step-04.md) |
 
 To run a step:
 

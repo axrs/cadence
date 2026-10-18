@@ -239,4 +239,4 @@ cadence check
 dart test
 ```
 
-Next: step 4 keeps the products in Postgres.
+Next: [Step 4: Postgres and one transaction](step-04.md).

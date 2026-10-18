@@ -11,4 +11,5 @@ For: A new user, in the first day. This section describes cadence 0.1, a pre-rel
 | [Step 1: A first endpoint and its test](step-01.md) | `GET /products/:productId`: the contract, the store, the handler, the app and the tests |
 | [Step 2: Validation and problem responses](step-02.md) | `GET /products?q=`: rules for each query parameter, a check of two parameters, and the problem response with every issue |
 | [Step 3: Create a resource](step-03.md) | `POST /products`: a JSON body, `201` with `Location`, and a domain issue with 409 |
+| [Step 4: Postgres and one transaction](step-04.md) | A store on Postgres, a unit of work with one transaction for each request, and tests on a real database |
 
