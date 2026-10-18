@@ -1293,7 +1293,7 @@ final class App<R, D> {
     trace.visit(Node.areHeadersTooLarge, Answer.no);
 
     final ResolvedVersion resolved;
-    switch (versions.resolve(request, now: DateTime.now().toUtc())) {
+    switch (versions.resolve(request, now: clock.now())) {
       case Fail(:final issues):
         return halt(Node.resolveVersion, Answer.fail, issues, status: issues.status);
       case Pass(:final value):

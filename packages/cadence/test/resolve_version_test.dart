@@ -35,36 +35,42 @@ final majors = VersionPolicy(
 
 late List<ApiVersion> seen;
 
-Checked<App<String, String>> build(VersionPolicy versions) => App.build<String, String>(
-  routes: [
-    Route.of(
-      const Endpoint<String>(
-        name: 'GetNote',
-        method: HttpMethod.get,
-        path: '/notes/:id',
-        incoming: RequestContract<String>(name: 'IncomingGetNote', read: readId),
-        authentication: Authentication.none,
-        responses: {204: ResponseSpec.empty()},
-      ),
-      (_) => VersionHandler(seen),
-    ),
-  ],
-  root: 'root',
-  work: const UnitOfWork.none(reason: 'no store'),
-  versions: versions,
-  observability: Observability(logs: LogPolicy.json(write: (_) {})),
-);
-
-Future<Handled> send(VersionPolicy versions, String target, {Map<String, Object> headers = const {}}) =>
-    build(versions).valueOrNull!.handle(
-      RawRequest(
-        method: HttpMethod.get,
-        uri: Uri.parse(target),
-        headers: Headers.of(headers),
-        body: RequestBody.empty(),
-        meta: const RequestMeta(requestId: 'req_1', source: 'test'),
-      ),
+Checked<App<String, String>> build(VersionPolicy versions, {Clock clock = const Clock.system()}) =>
+    App.build<String, String>(
+      routes: [
+        Route.of(
+          const Endpoint<String>(
+            name: 'GetNote',
+            method: HttpMethod.get,
+            path: '/notes/:id',
+            incoming: RequestContract<String>(name: 'IncomingGetNote', read: readId),
+            authentication: Authentication.none,
+            responses: {204: ResponseSpec.empty()},
+          ),
+          (_) => VersionHandler(seen),
+        ),
+      ],
+      root: 'root',
+      work: const UnitOfWork.none(reason: 'no store'),
+      versions: versions,
+      observability: Observability(logs: LogPolicy.json(write: (_) {})),
+      clock: clock,
     );
+
+Future<Handled> send(
+  VersionPolicy versions,
+  String target, {
+  Map<String, Object> headers = const {},
+  Clock clock = const Clock.system(),
+}) => build(versions, clock: clock).valueOrNull!.handle(
+  RawRequest(
+    method: HttpMethod.get,
+    uri: Uri.parse(target),
+    headers: Headers.of(headers),
+    body: RequestBody.empty(),
+    meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+  ),
+);
 
 Map<String, Object?> problemOf(Handled handled) =>
     jsonDecode(utf8.decode(handled.response.body.bytes!)) as Map<String, Object?>;
@@ -150,6 +156,21 @@ void main() {
       expect(handled.response.status, 410);
       expect(issuesOf(handled).single, containsPair('code', 'cadence.version_retired'));
       expect((await send(policy, '/v2/notes/n_1')).response.status, 204);
+    });
+
+    test('the clock of the app decides if a version is retired', () async {
+      final policy = VersionPolicy(
+        scheme: VersionScheme.major,
+        versions: [
+          VersionInfo(v1, released: DateTime.utc(2026), sunset: DateTime.utc(2027, 4)),
+          VersionInfo(v2, released: DateTime.utc(2026, 10)),
+        ],
+      );
+      final before = await send(policy, '/v1/notes/n_1', clock: _At(DateTime.utc(2027, 3, 31)));
+      expect(before.response.status, 204);
+      final after = await send(policy, '/v1/notes/n_1', clock: _At(DateTime.utc(2027, 4)));
+      expect(after.response.status, 410);
+      expect(issuesOf(after).single, containsPair('code', 'cadence.version_retired'));
     });
 
     test('a path that only starts with v is not a version', () async {
@@ -251,4 +272,14 @@ void main() {
       ],
     );
   });
+}
+
+/// A clock at a fixed time.
+final class _At implements Clock {
+  const _At(this.time);
+
+  final DateTime time;
+
+  @override
+  DateTime now() => time;
 }

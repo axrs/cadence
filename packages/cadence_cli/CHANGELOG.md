@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: resolve the API version with the clock of the app
 - fix: give the response when the engine stops to read the body on dart_frog
 - fix: give the response when the handler stops to read the body
 - fix: accept the stream forms at accept_matches with strictAccept
