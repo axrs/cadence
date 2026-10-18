@@ -77,6 +77,7 @@ changes each cursor, upload id and time to a fixed mark.
 | `scenarios_shelf_test.dart` | shelf on a local port, with a real HTTP connection |
 | `scenarios_lambda_test.dart` | The Lambda events of API Gateway v1 and v2, Function URLs and a load balancer, through `LambdaRuntime` |
 | `scenarios_compiled_bootstrap_test.dart` | A compiled bootstrap against `MkRuntimeApiServer`. Set `CADENCE_BOOTSTRAP` to `host`, or to `linux-arm64` with Docker |
+| `scenarios_dart_frog_test.dart` | dart_frog mode A (a file route for each path, with `cadenceFrog`) and mode B (`cadenceApp`) |
 
 The headers that a transport adds, for example the `Date` of `dart:io`, are not compared.
 

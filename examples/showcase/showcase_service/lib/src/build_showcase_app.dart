@@ -106,6 +106,9 @@ final pipelineRoutes = <Route<Object?, ShowcaseRoot>>[
   ...showcaseUploads.routes,
 ];
 
+/// Each route of the showcase. Mode A of dart_frog gives each file route its part of this list.
+final showcaseRoutes = [...nodeRoutes, ...formatRoutes, ...conventionRoutes, ...pipelineRoutes];
+
 /// How the engine delivers each effect. `NoteSaved` goes through the outbox, and the engine delivers it after the
 /// response.
 final showcaseEffects = EffectRegistry<ShowcaseRoot>([
@@ -154,7 +157,7 @@ Checked<App<ShowcaseRoot, ShowcaseRoot>> buildShowcaseApp(
   ShowcaseRoot root, {
   Observability observability = const Observability.stdout(),
 }) => App.build<ShowcaseRoot, ShowcaseRoot>(
-  routes: [...nodeRoutes, ...formatRoutes, ...conventionRoutes, ...pipelineRoutes],
+  routes: showcaseRoutes,
   outbox: (root) => root.outbox,
   effects: showcaseEffects,
   jobs: JobRegistry([countLettersJob]),
