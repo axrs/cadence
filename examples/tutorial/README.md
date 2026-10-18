@@ -7,6 +7,7 @@ from the folder before.
 | Folder | Step |
 |---|---|
 | `step_01` | [A first endpoint and its test](../../documentation/tutorial/step-01.md) |
+| `step_02` | [Validation and problem responses](../../documentation/tutorial/step-02.md) |
 
 To run a step:
 

@@ -307,4 +307,4 @@ cadence check
 dart test
 ```
 
-Next: step 2 adds validation and problem responses.
+Next: [Step 2: Validation and problem responses](step-02.md).
