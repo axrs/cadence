@@ -12,4 +12,5 @@ For: A user who wants to understand. This section describes cadence 0.1, a pre-r
 | [The request flow](request-flow.md) | The phases and nodes of the decision diagram, the trace, interceptors, the settle step and the safety net |
 | [Checked, issues and problems](checked-and-issues.md) | `Checked`, every issue at once, kinds and domain issues, pointers, the status, the problem document and visibility |
 | [Contracts, rules and schemas](contracts.md) | Rules and Data, objects, request contracts, coercion by source, nested objects and unions, the outgoing check, descriptions and snapshots |
+| [Endpoints, routes and handlers](handlers.md) | `Endpoint`, `ActionHandler` and `ResourceHandler`, `RequestContext`, `Reply`, and route factories |
 
