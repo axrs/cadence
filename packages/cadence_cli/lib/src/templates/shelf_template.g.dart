@@ -505,7 +505,7 @@ void main() {
     expect(await app.send(MkRequest.get('/notes/nte_2')), hasProblem(status: 404));
   });
 
-  test('400 if the id is not a note id', () async {
+  test('422 if the id is not a note id', () async {
     expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: 'cadence.invalid_format', pointer: '/path/noteId'));
   });
 }
@@ -1230,7 +1230,7 @@ void main() {
     expect(await app.send(MkRequest.get('/notes/nte_2')), hasProblem(status: 404));
   });
 
-  test('400 if the id is not a note id', () async {
+  test('422 if the id is not a note id', () async {
     expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: 'cadence.invalid_format', pointer: '/path/noteId'));
   });
 }
@@ -1865,7 +1865,7 @@ void main() {
     expect(await app.send(MkRequest.get('/notes/nte_2')), hasProblem(status: 404));
   });
 
-  test('400 if the id is not a note id', () async {
+  test('422 if the id is not a note id', () async {
     expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: 'cadence.invalid_format', pointer: '/path/noteId'));
   });
 }
@@ -2512,7 +2512,7 @@ void main() {
     expect(await app.send(MkRequest.get('/notes/nte_2')), hasProblem(status: 404));
   });
 
-  test('400 if the id is not a note id', () async {
+  test('422 if the id is not a note id', () async {
     expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: 'cadence.invalid_format', pointer: '/path/noteId'));
   });
 }

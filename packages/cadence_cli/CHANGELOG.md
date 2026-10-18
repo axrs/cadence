@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: name the status of the template test for a bad note id
 - fix: give a retired version its migration link
 - fix: give the version issues the pointer of their source
 - fix: resolve the API version with the clock of the app
