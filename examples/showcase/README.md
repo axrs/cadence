@@ -41,3 +41,14 @@ makes (406), a long URI (414) and large headers (431).
 | `GET /formats/compressed` | gzip with `Accept-Encoding: gzip`, for a body of 1,024 bytes or more |
 
 CORS applies to each route: the origin `https://app.example` can call the showcase from a browser.
+
+## The conventions
+
+| Route | Feature |
+|---|---|
+| `POST /conventions/orders` | Idempotency: send `Idempotency-Key` (16 characters or more) and `Authorization: Bearer usr_1`. The same key and body give the stored response with `Idempotent-Replayed: true`; the same key with an other body gives 422 |
+| `GET /conventions/colours` | Pages: three colours on each page, sorted by name, with a signed cursor in `page.next` and a `Link` header |
+| `GET /conventions/limited` | Rate limits: two requests in each minute for each IP address, then 429 with `Retry-After` |
+
+The showcase has no database. Its stores are in memory: `FakeIdempotencyStore` and `InMemoryKeyset` of
+`cadence_test`, and the default store of `RateLimits`. A unit of work with an empty transaction joins them.
