@@ -1,12 +1,18 @@
+/// Tests the pure rules of a new product, `ProductDraftRules`, with no app.
+library;
+
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:shop_contracts/shop_contracts.dart';
 import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';
 
+/// The id of the supplier of each request.
 const supplierId = '4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c';
 
+/// An active supplier with the id [supplierId].
 const supplier = Supplier(SupplierId(supplierId));
 
+/// A request of a desk with the [status] and the [images].
 IncomingCreateProduct request({
   IncomingProductStatus status = IncomingProductStatus.draft,
   List<IncomingImage> images = const [],
@@ -19,6 +25,7 @@ IncomingCreateProduct request({
   images: images,
 );
 
+/// An image of the desk.
 const image = IncomingImage(url: 'https://cdn.example/desk.jpg', alt: 'The desk');
 
 /// The code and the pointer of each issue of [checked].

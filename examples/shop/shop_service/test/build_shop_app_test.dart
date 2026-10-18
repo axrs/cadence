@@ -1,3 +1,10 @@
+/// Tests `buildShopApp` with a local root: the startup checks, the route listing, the OpenAPI document and the
+/// transactions.
+///
+/// The tests use the real app and the database in memory. Two handlers of this file write in a wrong way, to show
+/// that the transaction refuses or drops the write.
+library;
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
@@ -45,6 +52,7 @@ final class _WriteThenFail extends ActionHandler<IncomingCreateProduct> {
   }
 }
 
+/// A valid body of `CreateProduct`: a published desk with one image.
 const _desk = {
   'sku': 'DESK-01',
   'name': 'Standing desk',
@@ -66,11 +74,13 @@ Future<App<ShopRoot, ShopDeps>> localApp({Duration commitDelay = Duration.zero})
   ).valueOrNull!;
 }
 
+/// Sends the [request] to the [app], and reads the response.
 Future<MkResponse> send(App<ShopRoot, ShopDeps> app, MkRequest request) async {
   final handled = await app.handle(request.toRaw(codecs: app.codecs).valueOrNull!);
   return MkResponse.read(handled, codecs: app.codecs);
 }
 
+/// Sends a `GET` of [path] to the [app].
 Future<MkResponse> get(App<ShopRoot, ShopDeps> app, String path) => send(app, MkRequest.get(path));
 
 void main() {

@@ -1,3 +1,4 @@
+/// Starts each server script of `bin` in its own process, and tests it over HTTP.
 @TestOn('vm')
 library;
 

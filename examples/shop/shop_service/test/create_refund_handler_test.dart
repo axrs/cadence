@@ -1,9 +1,15 @@
+/// Tests `CreateRefundHandler` through the real app on the seed of a local root.
+///
+/// The tests show each result of a refund: `201`, `202` for an approval, and the refusals of each step.
+library;
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:shop_contracts/shop_contracts.dart';
 import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';
 
+/// A staff member who can refund in the shop `shp_1`.
 const agent = StaffUser(
   'usr_agent',
   memberships: {
@@ -12,8 +18,10 @@ const agent = StaffUser(
   },
 );
 
+/// The idempotency key of each refund request.
 const key = '4f9c2a3e-6b1d-4f0e-9d0a-2f5a7c1e8b11';
 
+/// The scope of a refund of [quantity] units of the line `lin_1`.
 Map<String, Object?> lines(int quantity) => {
   'scope': {
     'type': 'lines',
@@ -35,6 +43,7 @@ void main() {
     );
   });
 
+  /// Sends the [request] to the app of the root, as the staff member [as].
   Future<MkResponse> send(MkRequest request, {StaffUser as = agent}) async {
     final app = buildShopApp(
       root,
@@ -48,11 +57,13 @@ void main() {
     return MkResponse.read(handled, codecs: app.codecs);
   }
 
+  /// A refund request on the [order] of the [shop], with an `If-Match` of version 1 by default.
   MkRequest refund(Map<String, Object?> body, {String order = 'ord_1', String shop = 'shp_1', String? ifMatch}) {
     final request = MkRequest.post('/shops/$shop/orders/$order/refunds', data: body).idempotencyKey(key);
     return request.header('if-match', ifMatch ?? '"$order.1"');
   }
 
+  /// The order [id] of the shop `shp_1`, as the committed rows have it.
   Future<Order> order(String id) async => (await root.database!.orders.findInShop('shp_1', id)).valueOrNull!;
 
   test('a refund to the limit gives 201, records RefundRequested, and changes the order', () async {

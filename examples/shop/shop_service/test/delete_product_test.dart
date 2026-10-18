@@ -1,3 +1,6 @@
+/// Tests the route of `DeleteProduct` with a store in memory: the delete, and the checks of `If-Match`.
+library;
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';

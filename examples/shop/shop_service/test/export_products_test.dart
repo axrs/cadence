@@ -1,3 +1,6 @@
+/// Tests the route of `ExportProducts`. The route has no transaction, so the export reads only the committed rows.
+library;
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
@@ -20,6 +23,7 @@ Future<(App<ShopRoot, ShopDeps>, ShopRoot)> _localApp() async {
   return (app, root);
 }
 
+/// A draft desk that a test adds to the store.
 const _desk = NewProduct(
   sku: Sku('DESK-01'),
   name: 'Standing desk',
@@ -29,6 +33,7 @@ const _desk = NewProduct(
   status: ProductStatus.draft,
 );
 
+/// Sends the [request] to the [app], and reads the response.
 Future<MkResponse> _send(App<ShopRoot, ShopDeps> app, MkRequest request) async {
   final handled = await app.handle(request.toRaw(codecs: app.codecs).valueOrNull!);
   return MkResponse.read(handled, codecs: app.codecs);

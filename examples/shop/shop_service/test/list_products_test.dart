@@ -1,3 +1,6 @@
+/// Tests the route of `ListProducts`: the paging contract, the filters and the refused operators.
+library;
+
 import 'package:cadence_test/cadence_test.dart';
 import 'package:shop_contracts/shop_contracts.dart';
 import 'package:shop_service/shop_service.dart';
@@ -10,6 +13,8 @@ void main() {
   final rows = <String, Map<String, Object?>>{};
   final store = MemoryProductStore.on(rows);
   final app = shopApp(dependencies: ShopDeps.fake(products: store));
+
+  /// Replaces the products of the store with the [products].
   void seed(Iterable<Product> products) {
     rows.clear();
     products.forEach(store.put);

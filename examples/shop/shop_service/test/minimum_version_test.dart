@@ -1,3 +1,7 @@
+/// Tests `MinimumVersionInterceptor` in the app of a local root: the versions that continue, and the `400` of an old
+/// client.
+library;
+
 import 'dart:convert';
 
 import 'package:cadence/cadence.dart';
@@ -9,6 +13,7 @@ import 'package:test/test.dart';
 
 import 'support/shop_app.dart';
 
+/// The codecs of the app: JSON and XML.
 final _codecs = CodecRegistry(const [JsonCodec(), XmlCodec()], fallback: const JsonCodec());
 
 /// The app of a local root with the minimum version 3, or with no minimum if [minimum] is `null`.
@@ -22,6 +27,7 @@ Future<App<ShopRoot, ShopDeps>> _app({int? minimum = 3}) async {
   ).valueOrNull!;
 }
 
+/// Sends the [request] to the [app], and reads the response.
 Future<MkResponse> _send(App<ShopRoot, ShopDeps> app, MkRequest request) async {
   final handled = await app.handle(request.toRaw(codecs: app.codecs).valueOrNull!);
   return MkResponse.read(handled, codecs: app.codecs);
@@ -31,6 +37,7 @@ Future<MkResponse> _send(App<ShopRoot, ShopDeps> app, MkRequest request) async {
 Map<Object?, Object?> _issue(MkResponse response) =>
     ((response.data! as Map)['issues'] as List).single as Map<Object?, Object?>;
 
+/// A `GET` of `prd_1`, with the header `Api-Version` if [version] is not `null`.
 MkRequest _get({String? version}) {
   final request = MkRequest.get('/products/prd_1');
   return version == null ? request : request.header('api-version', version);

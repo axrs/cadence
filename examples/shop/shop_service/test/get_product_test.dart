@@ -1,3 +1,6 @@
+/// Tests the route of `GetProduct` with a store in memory: the public contract, the path parameter and the problems.
+library;
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_cbor/cadence_cbor.dart';
 import 'package:cadence_contract/cadence_contract.dart';

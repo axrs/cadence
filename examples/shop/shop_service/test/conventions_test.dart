@@ -1,3 +1,6 @@
+/// Tests that the shop follows the conventions of cadence, for example the names of the paths and the problems.
+library;
+
 import 'package:cadence_test/cadence_test.dart';
 import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';

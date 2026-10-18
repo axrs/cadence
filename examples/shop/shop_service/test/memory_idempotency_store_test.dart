@@ -1,3 +1,7 @@
+/// Tests `MemoryIdempotencyStore` in the transactions of a `MemoryDatabase`: the locks of the keys, the commit and the
+/// rollback.
+library;
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:shop_service/shop_service.dart';
@@ -21,8 +25,13 @@ final class _MemoryUnderTest implements IdempotencyStoreUnderTest {
   Future<void> close() async {}
 }
 
+/// The key of each claim.
 const _key = IdempotencyScopedKey(subject: 'cli_1', endpoint: 'CreateProduct', key: 'k1-0123456789abcdef');
+
+/// The lease of each claim.
 const _lease = Duration(minutes: 1);
+
+/// A product that a transaction adds with its claim.
 const _desk = NewProduct(
   sku: Sku('DESK-01'),
   name: 'Standing desk',
@@ -31,6 +40,8 @@ const _desk = NewProduct(
   supplierId: SupplierId('4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c'),
   status: ProductStatus.published,
 );
+
+/// The response that a completion keeps with the key.
 const _response = StoredResponse(status: 201, data: {'id': 'prd_4'}, contract: 'OutgoingProduct');
 
 void main() {

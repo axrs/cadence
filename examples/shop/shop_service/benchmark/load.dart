@@ -20,6 +20,7 @@ import 'dart:io';
 import 'package:cadence/cadence.dart';
 import 'package:shop_service/shop_service.dart';
 
+/// Runs the steps of the benchmark, and stops the server at the end.
 Future<void> main(List<String> arguments) async {
   final options = _Options.parse(arguments);
   final server = await _startServer(options.port);
@@ -38,9 +39,12 @@ Future<void> main(List<String> arguments) async {
   }
 }
 
+/// The options of the command line.
 final class _Options {
+  /// Makes the options.
   _Options(this.seconds, this.warmup, this.concurrency, this.port);
 
+  /// Reads the options from the [arguments]. A missing option gets its default.
   factory _Options.parse(List<String> arguments) {
     int value(String name, int fallback) {
       final index = arguments.indexOf('--$name');
@@ -50,9 +54,16 @@ final class _Options {
     return _Options(value('seconds', 10), value('warmup', 3), value('concurrency', 32), value('port', 8181));
   }
 
+  /// The time of the load, in seconds.
   final int seconds;
+
+  /// The time of the warm-up, in seconds.
   final int warmup;
+
+  /// The number of clients at the same time.
   final int concurrency;
+
+  /// The port of the server.
   final int port;
 }
 
@@ -89,10 +100,13 @@ final class _Load {
   /// The number of requests that did not give `200`.
   final int errors;
 
+  /// The time of the load.
   final Duration elapsed;
 
+  /// The number of requests in each second.
   double get perSecond => latencies.length / (elapsed.inMicroseconds / Duration.microsecondsPerSecond);
 
+  /// The latency at the [fraction] of the sorted latencies, for example `0.99`.
   int percentile(double fraction) => latencies[((latencies.length - 1) * fraction).round()];
 }
 
@@ -126,19 +140,29 @@ Future<_Load> _load(Uri url, int concurrency, Duration duration) async {
 final class _MemorySampler {
   _MemorySampler(this.pid);
 
+  /// The process of the server.
   final int pid;
+
+  /// The largest resident memory, in bytes.
   int peakBytes = 0;
+
+  /// The timer of the samples, or `null` before [start].
   Timer? _timer;
+
+  /// The last sample. [stop] waits for it.
   Future<void> _last = Future.value();
 
+  /// Starts to read the memory each 500 milliseconds.
   void start() => _timer = Timer.periodic(const Duration(milliseconds: 500), (_) => _last = _sample());
 
+  /// Stops the timer, and reads the memory one more time.
   Future<void> stop() async {
     _timer?.cancel();
     await _last;
     await _sample();
   }
 
+  /// Reads the memory of the server, and keeps the largest value.
   Future<void> _sample() async {
     final bytes = await _residentBytes(pid);
     if (bytes != null && bytes > peakBytes) peakBytes = bytes;
@@ -278,6 +302,7 @@ DecisionTrace _replay(DecisionTrace trace) {
   return recorder.finish(status: trace.status, terminalNode: trace.terminalNode, endpoint: trace.endpoint);
 }
 
+/// Writes the results as a Markdown table to the standard output.
 void _report(_Options options, _Load load, _MemorySampler memory, _TraceCost trace) {
   final p50 = load.percentile(0.5);
   String ms(int microseconds) => (microseconds / 1000).toStringAsFixed(2);

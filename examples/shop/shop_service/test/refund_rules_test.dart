@@ -1,9 +1,15 @@
+/// Tests the pure rules of a refund, `RefundPlanner` and `RefundApprovalPolicy`, with no app.
+library;
+
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:shop_contracts/shop_contracts.dart';
 import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';
 
+/// The payment time of the order.
 final paidAt = DateTime.utc(2026, 11, 1);
+
+/// The time of each plan: 37 days after the payment.
 final now = DateTime.utc(2026, 12, 8);
 
 /// An order of two lines: three mugs of 50.00 AUD, and one lamp of 20.00 AUD that is refunded.
@@ -28,6 +34,7 @@ Order anOrder({
   ],
 );
 
+/// A refund body with the [scope], for a damaged item.
 IncomingRefundBody body(RefundScope scope) => IncomingRefundBody(scope: scope, reason: RefundReason.damaged);
 
 /// The code and the pointer of each issue of [checked].

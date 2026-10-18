@@ -1,5 +1,7 @@
-// The test classes of `ProductStore`, from the generator of `cadence_test_gen`. The tests compare the generated
-// `MkProductStore` with the hand-written one in `mk_product_store.dart`.
+/// The test classes of `ProductStore`, from the generator of `cadence_test_gen`.
+///
+/// The tests compare the generated `MkProductStore` with the hand-written one in `mk_product_store.dart`. Run
+/// `dart run build_runner build` to make the part file again.
 @Mk([ProductStore])
 library;
 

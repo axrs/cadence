@@ -1,3 +1,7 @@
+/// Tests the shop on a real Postgres database: the migration, the seed, and the suites of CreateProduct and
+/// CreateRefund.
+///
+/// The tests start Postgres in a container. If the machine has no container runtime, the tests are skipped.
 @Timeout(Duration(minutes: 3))
 library;
 
@@ -16,8 +20,10 @@ import 'support/create_product_suite.dart';
 import 'support/create_refund_suite.dart';
 import 'support/shop_app.dart';
 
+/// The id of the active supplier of the seed.
 const supplierId = '4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c';
 
+/// A valid body of `CreateProduct`: a draft desk with the [sku].
 Map<String, Object?> desk([String sku = 'DESK-01']) => {
   'sku': sku,
   'name': 'Standing desk',
@@ -28,6 +34,7 @@ Map<String, Object?> desk([String sku = 'DESK-01']) => {
 
 /// The shop on the Postgres database of the test.
 final class PgShopUnderTest implements ShopUnderTest {
+  /// Makes the shop on the pool of the [root].
   PgShopUnderTest(this.root);
 
   @override
@@ -52,6 +59,7 @@ final class PgShopUnderTest implements ShopUnderTest {
 
 /// The shop on the Postgres database of the test, with a clock of its own.
 final class PgRefundShopUnderTest extends PgShopUnderTest implements RefundShopUnderTest {
+  /// Makes the shop on the pool of the [root], with the [clock].
   PgRefundShopUnderTest(ShopRoot root, this.clock)
     : super(ShopRoot.postgres(pool: root.pool!, events: root.events, clock: clock));
 

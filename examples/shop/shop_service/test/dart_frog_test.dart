@@ -1,3 +1,4 @@
+/// Tests the shop on dart_frog in mode B: a real HTTP server that gives each request to the app.
 @TestOn('vm')
 library;
 
@@ -37,6 +38,7 @@ void main() {
     await server.close(force: true);
   });
 
+  /// Sends a request to the server. Gives the status, the `Content-Type` and the decoded JSON body.
   Future<(int, String?, Object?)> send(String method, String path, {String? token, Object? body}) async {
     final request = await client.open(method, '127.0.0.1', server.port, path);
     if (token != null) request.headers.set('authorization', 'Bearer $token');

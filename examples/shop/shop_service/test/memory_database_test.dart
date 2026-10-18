@@ -1,3 +1,6 @@
+/// Tests the transactions of `MemoryDatabase`: the commit, the rollback, the isolation and the concurrent updates.
+library;
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
@@ -6,8 +9,10 @@ import 'package:test/test.dart';
 
 import 'support/a_product.dart';
 
+/// The id of the product of the database at the start of each test.
 const _lamp = ProductId('prd_1');
 
+/// A new published desk with the [sku].
 NewProduct _desk({String sku = 'DESK-01'}) => NewProduct(
   sku: Sku(sku),
   name: 'Standing desk',

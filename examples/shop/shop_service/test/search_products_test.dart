@@ -1,3 +1,7 @@
+/// Tests the route of `SearchProducts` on the seed in memory: the text search, the price range, the sort and the
+/// limit.
+library;
+
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:shop_contracts/shop_contracts.dart';
@@ -7,6 +11,7 @@ import 'package:test/test.dart';
 import 'support/mk_product_store.dart';
 import 'support/shop_app.dart';
 
+/// The supplier of each product of the seed.
 const supplier = SupplierId('4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c');
 
 void main() {

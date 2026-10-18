@@ -1,3 +1,8 @@
+/// Tests that the contracts and the events of the shop agree with the snapshot in `test/contracts`.
+///
+/// If a test fails, a contract changed. A change that removes an outgoing field is breaking.
+library;
+
 import 'dart:convert';
 
 import 'package:cadence_test/cadence_test.dart';
@@ -29,5 +34,6 @@ void main() {
   });
 }
 
+/// Gives the map in [data] at the path of [keys].
 Map<String, Object?> _at(Map<String, Object?> data, List<String> keys) =>
     keys.fold(data, (map, key) => map[key]! as Map<String, Object?>);

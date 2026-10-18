@@ -1,3 +1,8 @@
+/// Tests `GetProductHandler` in an `MkApp` with a `FakeUnitOfWork`, and the list of the routes.
+///
+/// Read this file first: it shows the simplest test of a handler.
+library;
+
 import 'package:cadence_test/cadence_test.dart';
 import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';

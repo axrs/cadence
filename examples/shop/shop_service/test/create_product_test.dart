@@ -1,3 +1,8 @@
+/// Tests the route of `CreateProduct` with a store in memory, through `shopApp`.
+///
+/// The file also gives `aBody`, a valid request body that other tests use.
+library;
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
@@ -10,6 +15,7 @@ import 'support/a_product.dart';
 import 'support/mk_product_store.dart';
 import 'support/shop_app.dart';
 
+/// The id of the active supplier of the local root.
 const supplierId = '4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c';
 
 /// The fields of a published product with one image.

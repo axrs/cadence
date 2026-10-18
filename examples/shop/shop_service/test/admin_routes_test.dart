@@ -1,3 +1,8 @@
+/// Tests the admin routes of the shop: the metrics and the health check.
+///
+/// The tests call `App.handle` with a raw request, the same as a runtime.
+library;
+
 import 'dart:convert';
 
 import 'package:cadence/cadence.dart';
@@ -6,6 +11,7 @@ import 'package:postgres/postgres.dart' as pg;
 import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';
 
+/// Sends a `GET` of [target] to the [app], and gives the raw response.
 Future<RawResponse> _get(App<ShopRoot, ShopDeps> app, String target) async => (await app.handle(
   RawRequest(
     method: HttpMethod.get,
@@ -16,9 +22,11 @@ Future<RawResponse> _get(App<ShopRoot, ShopDeps> app, String target) async => (a
   ),
 )).response;
 
+/// Decodes the JSON body of the [response].
 Map<String, Object?> _json(RawResponse response) =>
     jsonDecode(utf8.decode(response.body.bytes!)) as Map<String, Object?>;
 
+/// Builds the app of the [root] with the [metrics], the local staff and no log output.
 App<ShopRoot, ShopDeps> _app(ShopRoot root, MetricRegistry metrics) => buildShopApp(
   root,
   auth: StaffAuthenticator.local(),

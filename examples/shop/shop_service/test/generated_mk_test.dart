@@ -1,4 +1,6 @@
-// The generated `MkProductStore` of `cadence_test_gen` gives the same responses as the hand-written one.
+/// Tests that the generated `MkProductStore` of `cadence_test_gen` gives the same responses as the hand-written one.
+library;
+
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:shop_service/shop_service.dart';

@@ -30,8 +30,10 @@ StaffUser staffIn(String shopId, ShopRole role, {bool suspended = false, String 
   memberships: {shopId: Membership(shopId: shopId, role: role, suspended: suspended)},
 );
 
+/// The idempotency key of each refund request.
 const _key = '4f9c2a3e-6b1d-4f0e-9d0a-2f5a7c1e8b11';
 
+/// The scope of a refund of the [lines], each as the id of the line and a quantity.
 Map<String, Object?> _lines(List<(String, int)> lines) => {
   'type': 'lines',
   'lines': [
@@ -39,6 +41,7 @@ Map<String, Object?> _lines(List<(String, int)> lines) => {
   ],
 };
 
+/// The scope of a full refund.
 const _full = {'type': 'full'};
 
 /// Runs the CreateRefund suite on the shop that [build] makes. The suite calls [build] one time for each

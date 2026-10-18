@@ -1,3 +1,8 @@
+/// Runs the CreateRefund suite of `support/create_refund_suite.dart` on the database in memory, with the seed orders.
+///
+/// `postgres_test.dart` runs the same suite on Postgres.
+library;
+
 import 'package:cadence_test/cadence_test.dart';
 import 'package:shop_service/shop_service.dart';
 
@@ -5,6 +10,7 @@ import 'support/create_refund_suite.dart';
 
 /// The shop on a database in memory, with the seed orders.
 final class MemoryRefundShopUnderTest implements RefundShopUnderTest {
+  /// Makes the shop with the seed orders, and a clock at [start].
   MemoryRefundShopUnderTest() : clock = MkClock(start) {
     root = ShopRoot(
       database: MemoryDatabase(products: seedProducts, orders: seedOrders),

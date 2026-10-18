@@ -1,3 +1,6 @@
+/// Tests the model of a product and `MemoryProductStore`, with no app.
+library;
+
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:shop_contracts/shop_contracts.dart';
 import 'package:shop_service/shop_service.dart';

@@ -1,3 +1,8 @@
+/// Tests the outbox of the shop: an event goes out only after a commit, one time, also after a failed publish.
+///
+/// The bus of this file fails a number of publishes, to show the relay.
+library;
+
 import 'dart:convert';
 
 import 'package:cadence/cadence.dart';
@@ -9,6 +14,7 @@ import 'package:test/test.dart';
 
 import 'support/shop_app.dart';
 
+/// A valid body of `CreateProduct`.
 const _desk = {
   'sku': 'DESK-01',
   'name': 'Standing desk',
@@ -18,7 +24,10 @@ const _desk = {
 
 /// A bus that fails the first [failures] publishes, and then writes each event to [published].
 final class _FlakyBus implements EventBus {
+  /// The number of publishes that fail before the next one passes.
   int failures = 0;
+
+  /// The topic and the JSON data of each published event.
   final published = <String>[];
 
   @override
@@ -57,6 +66,7 @@ void main() {
     return MkResponse.read(handled, codecs: app.codecs);
   }
 
+  /// The type and the status of each entry of the outbox.
   List<(String, String)> entries() => [for (final e in root.database!.outbox.entries) (e.type, e.status)];
 
   test('a 201 adds ProductCreated to the outbox, and the engine publishes it after the response', () async {

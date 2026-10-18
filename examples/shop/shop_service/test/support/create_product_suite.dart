@@ -21,10 +21,16 @@ abstract interface class ShopUnderTest {
   Future<int> productsWithSku(String sku);
 }
 
+/// An active supplier.
 const _active = '4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c';
+
+/// A supplier that is not active.
 const _inactive = '9b8e7d6c-5a4f-4e3d-8c2b-1a0f9e8d7c6b';
+
+/// A supplier that does not exist.
 const _unknown = '0d6c2b1a-3e4f-4a5b-8c7d-9e0f1a2b3c4d';
 
+/// A valid image.
 const _image = {'url': 'https://cdn.example/mug.webp', 'alt': 'Black mug'};
 
 /// A body that the contract accepts.
@@ -43,7 +49,10 @@ Map<String, Object?> _body({
   'images': images,
 };
 
+/// A member of the catalog staff who can only read.
 const _viewer = StaffUser('usr_viewer', catalogRole: CatalogRole.viewer);
+
+/// A member of the catalog staff who can add drafts, but cannot publish.
 const _editor = StaffUser('usr_editor', catalogRole: CatalogRole.editor);
 
 /// Runs the CreateProduct suite on the shop that [build] makes. The suite calls [build] one time for each

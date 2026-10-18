@@ -1,3 +1,6 @@
+/// Tests the log lines of the shop: the events of the handlers and the line of each request.
+library;
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:shop_service/shop_service.dart';

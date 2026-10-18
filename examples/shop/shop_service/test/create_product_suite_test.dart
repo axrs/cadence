@@ -1,9 +1,15 @@
+/// Runs the CreateProduct suite of `support/create_product_suite.dart` on the database in memory.
+///
+/// `postgres_test.dart` runs the same suite on Postgres.
+library;
+
 import 'package:shop_service/shop_service.dart';
 
 import 'support/create_product_suite.dart';
 
 /// The shop on a database in memory.
 final class MemoryShopUnderTest implements ShopUnderTest {
+  /// Makes the shop on the database of the [root].
   MemoryShopUnderTest(this.root);
 
   @override
