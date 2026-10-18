@@ -281,4 +281,4 @@ cadence check
 dart test
 ```
 
-Next: step 3 creates a product.
+Next: [Step 3: Create a resource](step-03.md).
