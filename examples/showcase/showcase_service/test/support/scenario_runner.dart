@@ -27,24 +27,24 @@ void runShowcaseScenarios(String runtime, AdapterUnderTest Function() makeAdapte
   final update = Platform.environment[updateVariable] == '1';
   final goldens = <String, Object?>{};
   late AdapterUnderTest adapter;
-  setUpAll(() async {
-    adapter = makeAdapter();
-    final app = buildShowcaseApp(
-      ShowcaseRoot(),
-      observability: Observability(logs: LogPolicy.json(write: (_) {})),
-    );
-    await adapter.start(app.valueOrNull!);
-    if (!update) goldens.addAll((jsonDecode(File(goldenPath).readAsStringSync()) as Map).cast<String, Object?>());
-  });
-  tearDownAll(() async {
-    await adapter.stop();
-    if (update) {
-      final sorted = {for (final scenario in showcaseScenarios) scenario.name: goldens[scenario.name]};
-      File(goldenPath).writeAsStringSync('${const JsonEncoder.withIndent('  ').convert(sorted)}\n');
-    }
-  });
-
   group('the showcase scenarios on $runtime', () {
+    setUpAll(() async {
+      adapter = makeAdapter();
+      final app = buildShowcaseApp(
+        ShowcaseRoot(),
+        observability: Observability(logs: LogPolicy.json(write: (_) {})),
+      );
+      await adapter.start(app.valueOrNull!);
+      if (!update) goldens.addAll((jsonDecode(File(goldenPath).readAsStringSync()) as Map).cast<String, Object?>());
+    });
+    tearDownAll(() async {
+      await adapter.stop();
+      if (update) {
+        final sorted = {for (final scenario in showcaseScenarios) scenario.name: goldens[scenario.name]};
+        File(goldenPath).writeAsStringSync('${const JsonEncoder.withIndent('  ').convert(sorted)}\n');
+      }
+    });
+
     for (final scenario in showcaseScenarios) {
       test(scenario.name, () async {
         final expected = update ? null : (goldens[scenario.name] as List?);
