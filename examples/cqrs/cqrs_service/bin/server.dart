@@ -13,6 +13,7 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_shelf/cadence_shelf.dart';
 import 'package:cqrs_service/cqrs_service.dart';
 
+/// Builds the app on a new, empty database, and serves it until the process stops.
 Future<void> main() => serveShelf<TodoDatabase, TodoDeps>(
   () async => buildTodoApp(
     TodoDatabase(),

@@ -1,4 +1,8 @@
 /// The queries of the read side: `GetTask` and `ListTasks`.
+///
+/// A query reads only the read model. For a short time after a command, a query can give the old version of a
+/// task. A client that must see its own change sends `minVersion` with `GetTask`. The handlers of these endpoints
+/// are in `cqrs_service/lib/read/query_handlers.dart`.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -112,6 +116,7 @@ final class IncomingListTasks {
   /// The contract of the request: the paging parameters in the query.
   static const contract = RequestContract<IncomingListTasks>(name: 'IncomingListTasks', read: _read);
 
+  /// Reads the paging parameters of the query: the sort, the limit and the cursor.
   static Checked<IncomingListTasks> _read(RequestReader r) {
     final page = r.page(paging);
     return r.build(() => IncomingListTasks(page: page()));

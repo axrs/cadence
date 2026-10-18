@@ -247,6 +247,11 @@ cqrs_service/lib/
 cqrs_service/bin/server.dart
 ```
 
+To read the code, start with the comment at the top of [cqrs_service.dart](cqrs_service/lib/cqrs_service.dart). It
+follows one command from the request to the query, and names the file of each step. Each file starts with a
+comment that tells where it fits, and [cqrs_contracts.dart](cqrs_contracts/lib/cqrs_contracts.dart) does the same
+for the contracts.
+
 ## Tests
 
 ```sh

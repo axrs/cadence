@@ -1,4 +1,7 @@
 /// The event `TaskChanged`.
+///
+/// Each command records one `TaskChanged`. The outbox keeps its Data, and the projector of the service reads it
+/// back with [TaskChanged.contract]. The event is public, so other services can also read it.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -43,6 +46,7 @@ final class TaskChanged {
   /// The contract of the event.
   static const contract = Contract<TaskChanged>(name: 'TaskChanged', schema: ObjectRule(_read), toData: _toData);
 
+  /// Reads the event from its Data, for example from the outbox. Each field that is not valid gives an issue.
   static Checked<TaskChanged> _read(ObjectReader f) {
     final taskId = f.required('taskId', TaskRules.id);
     final change = f.required('change', const Choice(TaskChange.values));
@@ -54,6 +58,7 @@ final class TaskChanged {
     );
   }
 
+  /// Gives the Data of the event. The outbox keeps this Data until the delivery.
   static Object? _toData(TaskChanged e) => {
     'taskId': e.taskId,
     'change': e.change.name,

@@ -1,4 +1,8 @@
 /// The outbox of the to-do service, in memory.
+///
+/// The engine adds each event of a command to the outbox, in the transaction of the command. After the response,
+/// the engine delivers the event. If that delivery fails, the relay of `bin/server.dart` claims the entry and
+/// tries again. Thus the projector gets each event at least one time.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -51,6 +55,7 @@ final class OutboxRow {
   /// The issues of the last failed delivery, or `null`.
   final Issues? issues;
 
+  /// Gives a copy of the row with the [status] and the other values that are not `null`.
   OutboxRow _with({required OutboxStatus status, int? attempts, DateTime? dueAt, DateTime? lease, Issues? issues}) =>
       OutboxRow(
         envelope,
@@ -74,7 +79,10 @@ final class TodoOutboxStore implements OutboxStore {
   /// The name of the table.
   static const table = 'outbox';
 
+  /// The rows of the transaction or of the database.
   final TodoTables _tables;
+
+  /// The clock of the leases and the due times.
   final DateTime Function() _now;
 
   /// Each row, in the sequence of the record times.
@@ -134,6 +142,7 @@ final class TodoOutboxStore implements OutboxStore {
   Future<Checked<void>> dead(String effectId, {required Issues issues}) async =>
       _change(effectId, (row) => row._with(status: OutboxStatus.dead, issues: issues));
 
+  /// Puts the result of [change] in place of the row [effectId]. If there is no row, gives `NotFound`.
   Checked<void> _change(String effectId, OutboxRow Function(OutboxRow row) change) {
     final row = _tables.read<OutboxRow>(table, effectId);
     if (row == null) return Fail(Issues.single(NotFound('outbox entry', effectId)));

@@ -1,4 +1,7 @@
 /// The body of the response to a command.
+///
+/// The body gives the version of the change. A client can send this version as `minVersion` of `GetTask`, and
+/// then see its own change.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';

@@ -1,3 +1,6 @@
+/// Tests that the app builds on each root of `cadence.yaml`, as the `cadence` command builds it.
+library;
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:cqrs_service/cqrs_service.dart';

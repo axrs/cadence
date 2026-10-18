@@ -1,4 +1,7 @@
 /// The query handlers of the read side. They read only the read model.
+///
+/// The projector writes the read model after the response to a command. Thus, for a short time, a query can give
+/// the old version of a task. `GetTask` lets a client wait for its own change with `minVersion`.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -20,11 +23,13 @@ final class GetTaskHandler extends ResourceHandler<IncomingGetTask, TaskView> {
   /// Makes the handler with the store of the read model.
   GetTaskHandler(this._views);
 
+  /// The read model, in the transaction of the request.
   final TaskViewStore _views;
 
   /// The route of `GetTask`.
   static const route = Route<IncomingGetTask, TodoDeps>.of(getTask, _create);
 
+  /// Makes the handler for each request, with the dependencies of its unit of work.
   static GetTaskHandler _create(TodoDeps deps) => GetTaskHandler(deps.views);
 
   @override
@@ -62,11 +67,13 @@ final class ListTasksHandler extends ActionHandler<IncomingListTasks> {
   /// Makes the handler with the store of the read model.
   ListTasksHandler(this._views);
 
+  /// The read model, in the transaction of the request.
   final TaskViewStore _views;
 
   /// The route of `ListTasks`.
   static final route = Route<IncomingListTasks, TodoDeps>.of(listTasks, _create);
 
+  /// Makes the handler for each request, with the dependencies of its unit of work.
   static ListTasksHandler _create(TodoDeps deps) => ListTasksHandler(deps.views);
 
   @override

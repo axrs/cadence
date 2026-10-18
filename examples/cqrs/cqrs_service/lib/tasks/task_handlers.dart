@@ -1,4 +1,11 @@
 /// The command handlers of the write side.
+///
+/// Each handler changes the write model and records the event `TaskChanged` with [accepted]. A handler does not
+/// read or write the read model. The projector changes the read model later, from the event.
+///
+/// A handler gets its store from `TodoDeps` in the static function `_create` of its route. `UpdateTask` and
+/// `DeleteTask` are resource handlers: the engine calls `load`, checks `If-Match` against `etag`, and only then
+/// calls `handleFound`.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -15,11 +22,13 @@ final class CreateTaskHandler extends ActionHandler<IncomingCreateTask> {
   /// Makes the handler with the store of the write model.
   CreateTaskHandler(this._tasks);
 
+  /// The write model, in the transaction of the request.
   final TaskStore _tasks;
 
   /// The route of `CreateTask`.
   static const route = Route<IncomingCreateTask, TodoDeps>.of(createTask, _create);
 
+  /// Makes the handler for each request, with the dependencies of its unit of work.
   static CreateTaskHandler _create(TodoDeps deps) => CreateTaskHandler(deps.tasks);
 
   @override
@@ -49,11 +58,13 @@ final class UpdateTaskHandler extends ResourceHandler<IncomingUpdateTask, Task> 
   /// Makes the handler with the store of the write model.
   UpdateTaskHandler(this._tasks);
 
+  /// The write model, in the transaction of the request.
   final TaskStore _tasks;
 
   /// The route of `UpdateTask`.
   static const route = Route<IncomingUpdateTask, TodoDeps>.of(updateTask, _create);
 
+  /// Makes the handler for each request, with the dependencies of its unit of work.
   static UpdateTaskHandler _create(TodoDeps deps) => UpdateTaskHandler(deps.tasks);
 
   @override
@@ -87,11 +98,13 @@ final class DeleteTaskHandler extends ResourceHandler<IncomingDeleteTask, Task> 
   /// Makes the handler with the store of the write model.
   DeleteTaskHandler(this._tasks);
 
+  /// The write model, in the transaction of the request.
   final TaskStore _tasks;
 
   /// The route of `DeleteTask`.
   static const route = Route<IncomingDeleteTask, TodoDeps>.of(deleteTask, _create);
 
+  /// Makes the handler for each request, with the dependencies of its unit of work.
   static DeleteTaskHandler _create(TodoDeps deps) => DeleteTaskHandler(deps.tasks);
 
   @override

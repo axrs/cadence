@@ -1,4 +1,6 @@
 /// The read model of the to-do service: the views of the tasks and their store.
+///
+/// The projector writes the views, and the query handlers read them. A view keeps only what a query shows.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -45,9 +47,13 @@ final class TaskViewStore {
   /// Makes the store on the tables of a transaction or a database.
   const TaskViewStore(this._tables);
 
+  /// The table of the views.
   static const _views = 'task_views';
+
+  /// The table of the effect ids that the projector applied.
   static const _projected = 'projected';
 
+  /// The rows of the transaction of the request or of the delivery.
   final TodoTables _tables;
 
   /// Gives the view of the task [id], or `null` if the projector did not apply an event of the task. A deleted task

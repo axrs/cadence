@@ -1,4 +1,8 @@
 /// The commands of the write side: `CreateTask`, `UpdateTask` and `DeleteTask`.
+///
+/// A command changes a task. Its response is `202 Accepted`, because the read model shows the change only after
+/// the projector applies the event `TaskChanged`. The handlers of these endpoints are in
+/// `cqrs_service/lib/tasks/task_handlers.dart`.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -28,13 +32,16 @@ final class IncomingCreateTask {
     body: BodyRule.required,
   );
 
+  /// The rule of the body: a JSON object with the field `title`.
   static const _body = ObjectRule<String>(_readBody);
 
+  /// Reads the request. If the body is not valid, `build` gives each issue of the body.
   static Checked<IncomingCreateTask> _read(RequestReader r) {
     final title = r.body(_body);
     return r.build(() => IncomingCreateTask(title: title()));
   }
 
+  /// Reads the fields of the body. An issue of a field has its pointer, for example `/body/title`.
   static Checked<String> _readBody(ObjectReader f) {
     final title = f.required('title', TaskRules.title);
     return f.build(title.call);
@@ -76,14 +83,17 @@ final class IncomingUpdateTask {
     body: BodyRule.required,
   );
 
+  /// The rule of the body: a JSON object with the fields `title` and `done`.
   static const _body = ObjectRule<({String title, bool done})>(_readBody);
 
+  /// Reads the request: the task id of the path and the body. `build` gives each issue of the two parts together.
   static Checked<IncomingUpdateTask> _read(RequestReader r) {
     final taskId = r.path('taskId', TaskRules.id);
     final body = r.body(_body);
     return r.build(() => IncomingUpdateTask(taskId: taskId(), title: body().title, done: body().done));
   }
 
+  /// Reads the fields of the body. An issue of a field has its pointer, for example `/body/done`.
   static Checked<({String title, bool done})> _readBody(ObjectReader f) {
     final title = f.required('title', TaskRules.title);
     final done = f.required('done', const Flag());

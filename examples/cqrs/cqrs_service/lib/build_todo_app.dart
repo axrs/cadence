@@ -1,4 +1,7 @@
 /// The app of the to-do service.
+///
+/// This file joins the parts of the service: the routes, the unit of work, the outbox and the effects.
+/// `bin/server.dart`, the tests and the `cadence` command all call [buildTodoApp], so each one runs the same app.
 library;
 
 import 'dart:convert';
@@ -48,6 +51,9 @@ final todoWork = TransactionUnitOfWork<TodoDatabase, TodoDeps, TodoTransaction>(
   unbound: _unbound,
 );
 
+/// Gives the dependencies with no transaction. They read the committed rows of the [database].
+///
+/// The engine uses them outside a unit of work, for example when the relay claims the entries of the outbox.
 TodoDeps _unbound(TodoDatabase database) => TodoDeps.on(database, now: database.now);
 
 /// Builds the app of the to-do service on the [database].

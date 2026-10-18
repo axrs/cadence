@@ -1,4 +1,7 @@
 /// The roots that `cadence.yaml` names for the `cadence` command.
+///
+/// A root is the value that the app starts from: here, a `TodoDatabase`. The `cadence` command calls these
+/// functions, and then calls `buildTodoApp` with the result. The server does not use this file.
 library;
 
 import 'todo_database.dart';

@@ -1,4 +1,6 @@
 /// The rules of the fields of a task.
+///
+/// The commands, the queries and the event use the same rules. Thus a field has the same limits in each place.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';

@@ -1,4 +1,7 @@
 /// The write model of the to-do service: the tasks and their store.
+///
+/// Only the command handlers use the write model. The query handlers read the views of `read/task_views.dart`
+/// in its place.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -50,9 +53,13 @@ final class TaskStore {
   /// Makes the store on the tables of a transaction or a database.
   const TaskStore(this._tables);
 
+  /// The table of the tasks.
   static const _table = 'tasks';
+
+  /// The table of the counters. Its row `tasks` keeps the number of the last task.
   static const _sequence = 'sequence';
 
+  /// The rows of the transaction of the request.
   final TodoTables _tables;
 
   /// Gives the task [id], or `null` if there is no task.

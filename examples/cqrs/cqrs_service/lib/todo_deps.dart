@@ -1,4 +1,8 @@
 /// The dependencies of the to-do service.
+///
+/// The engine makes one `TodoDeps` for each unit of work, with `todoWork` in `build_todo_app.dart`. Thus each
+/// store of a request reads and writes the transaction of that request. A handler gets only the stores that it
+/// needs, from the static function `_create` of its route.
 library;
 
 import 'package:cadence/cadence.dart';

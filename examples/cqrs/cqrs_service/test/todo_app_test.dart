@@ -1,3 +1,8 @@
+/// Tests the whole app as `buildTodoApp` makes it: the transactions, the outbox and the work after the response.
+///
+/// The tests call `App.handle` and then the work after the response, in the same sequence as the server.
+library;
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
@@ -5,7 +10,10 @@ import 'package:cqrs_service/cqrs_service.dart';
 import 'package:test/test.dart';
 
 void main() {
+  /// A new database for each test.
   late TodoDatabase database;
+
+  /// The app of `buildTodoApp` on [database].
   late App<TodoDatabase, TodoDeps> app;
 
   setUp(() {
@@ -23,6 +31,7 @@ void main() {
     return MkResponse.read(handled, codecs: app.codecs);
   }
 
+  /// Gives the type and the state of each entry of the outbox, in the sequence of the record times.
   List<(String, OutboxStatus)> outbox() => [
     for (final row in TodoOutboxStore(database, now: database.now).rows) (row.envelope.type, row.status),
   ];

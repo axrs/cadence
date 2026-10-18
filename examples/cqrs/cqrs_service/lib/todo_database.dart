@@ -1,4 +1,8 @@
 /// A database in memory with transactions, for a local machine with no database server.
+///
+/// The write model, the read model and the outbox are tables of one database. Thus a command, its event and its
+/// entry in the outbox commit together. A real service uses a database server. Then only the stores change. The
+/// handlers and the projector stay the same.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -32,8 +36,13 @@ final class TodoDatabase implements TodoTables {
   /// The clock of the stores.
   final DateTime Function() now;
 
+  /// The committed rows: the name of the table, then the key of the row.
   final Map<String, Map<String, Object>> _tables = {};
+
+  /// The stamp of each committed row. A commit compares the stamps to find a concurrent change.
   final Map<RowId, int> _stamps = {};
+
+  /// The last stamp that a write gave.
   var _lastStamp = 0;
 
   /// Begins a transaction. The transaction sees the rows as they are now.
@@ -78,11 +87,19 @@ final class TodoDatabase implements TodoTables {
 ///
 /// The writes change only the rows of the transaction. [commit] applies them, and [rollback] drops them.
 final class TodoTransaction implements TodoTables {
+  /// Makes the transaction. Only [TodoDatabase.begin] calls it.
   TodoTransaction._(this._database, this._tables, this._stamps);
 
+  /// The database that [commit] writes to.
   final TodoDatabase _database;
+
+  /// A copy of the rows at the begin. The writes of the transaction change only this copy.
   final Map<String, Map<String, Object>> _tables;
+
+  /// The stamps of the rows at the begin.
   final Map<RowId, int> _stamps;
+
+  /// The rows that the transaction wrote.
   final Set<RowId> _changed = {};
 
   @override

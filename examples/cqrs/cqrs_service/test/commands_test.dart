@@ -1,3 +1,9 @@
+/// Tests the command handlers of the write side with `MkApp`.
+///
+/// Each test sends a command, and checks the reply, the write model and the event `TaskChanged`. `MkApp` delivers
+/// the events after the response, as the engine does.
+library;
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:cqrs_contracts/cqrs_contracts.dart';
@@ -5,7 +11,10 @@ import 'package:cqrs_service/cqrs_service.dart';
 import 'package:test/test.dart';
 
 void main() {
+  /// A new database for each test.
   late TodoDatabase database;
+
+  /// The routes and the effects of the service on [database], with no unit of work.
   late MkApp<TodoDeps> app;
 
   setUp(() {
@@ -17,13 +26,17 @@ void main() {
     );
   });
 
+  /// Sends `CreateTask` with the [title].
   Future<MkResponse> create(String title) => app.send(MkRequest.post('/tasks', data: {'title': title}));
 
+  /// Sends `UpdateTask`. The default `If-Match: *` matches each version.
   Future<MkResponse> update(String id, {required String title, required bool done, String ifMatch = '*'}) =>
       app.send(MkRequest(HttpMethod.put, '/tasks/$id', data: {'title': title, 'done': done}).ifMatch(ifMatch));
 
+  /// Sends `DeleteTask` with no `If-Match`.
   Future<MkResponse> delete(String id) => app.send(MkRequest(HttpMethod.delete, '/tasks/$id'));
 
+  /// Gives the task [id] from the write model, or `null`.
   Future<Task?> task(String id) async => (await TaskStore(database).find(id)).valueOrNull;
 
   /// Matches the event `TaskChanged` that the engine delivered after the response.

@@ -1,4 +1,7 @@
 /// The projector: the only code that writes the read model.
+///
+/// `todoEffects` in `build_todo_app.dart` sends each `TaskChanged` to [TaskProjector.apply]. The engine calls it
+/// after the response, and the relay calls it again if a delivery fails.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -22,6 +25,7 @@ final class TaskProjector {
   /// Makes the projector with the store of the read model.
   const TaskProjector(this._views);
 
+  /// The read model, in the unit of work of the delivery.
   final TaskViewStore _views;
 
   /// Applies the [event] that the engine delivers with the context [ctx].

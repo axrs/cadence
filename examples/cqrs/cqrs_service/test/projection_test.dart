@@ -1,3 +1,9 @@
+/// Tests the read side: the projector, `GetTask` and `ListTasks`.
+///
+/// The work after the response waits for `settle`. Thus a test can read the read model before the projection, and
+/// then after it.
+library;
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:cqrs_contracts/cqrs_contracts.dart';
@@ -5,7 +11,10 @@ import 'package:cqrs_service/cqrs_service.dart';
 import 'package:test/test.dart';
 
 void main() {
+  /// A new database for each test.
   late TodoDatabase database;
+
+  /// The routes and the effects of the service on [database]. The deliveries wait for `settle`.
   late MkApp<TodoDeps> app;
 
   setUp(() {
@@ -19,8 +28,10 @@ void main() {
     );
   });
 
+  /// Sends `CreateTask` with the [title].
   Future<MkResponse> create(String title) => app.send(MkRequest.post('/tasks', data: {'title': title}));
 
+  /// Sends `GetTask`, with `minVersion` and `If-None-Match` if they are not `null`.
   Future<MkResponse> get(String id, {int? minVersion, String? ifNoneMatch}) {
     var request = MkRequest.get('/tasks/$id');
     if (minVersion != null) request = request.query('minVersion', minVersion);
@@ -28,6 +39,7 @@ void main() {
     return app.send(request);
   }
 
+  /// Matches a `200` with the task `tsk_1` at [version], and its `ETag`.
   Matcher task(String title, int version, {bool done = false}) => allOf(
     hasStatus(200),
     hasHeader('etag', ['"tsk_1.$version"']),
