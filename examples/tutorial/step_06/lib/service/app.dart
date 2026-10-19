@@ -1,0 +1,150 @@
+/// The app of the shop service: its dependencies, its routes and its roots.
+library;
+
+import 'dart:io';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_sql/cadence_sql.dart';
+import 'package:postgres/postgres.dart' show Pool;
+
+import 'handlers.dart';
+import 'pg_product_store.dart';
+import 'product_store.dart';
+
+// #docregion deps
+/// The dependencies that the route factories get. They are also the root of the app.
+///
+/// A root with a [pool] uses Postgres. The unit of work begins a transaction for each request, and [ShopDeps.bound]
+/// gives the stores of that transaction. A root with no [pool] has its stores in memory.
+final class ShopDeps {
+  /// Makes the dependencies.
+  const ShopDeps({required this.products, this.pool});
+
+  /// Makes the dependencies of a test. Each store that you do not give is an empty store in memory.
+  factory ShopDeps.fake({ProductStore? products}) => ShopDeps(products: products ?? MemoryProductStore());
+
+  /// Makes the root on the Postgres [pool].
+  factory ShopDeps.postgres(PgPool pool) => ShopDeps(products: PgProductStore.unbound(pool), pool: pool);
+
+  /// Makes the dependencies of one request, in the transaction [tx] of the request.
+  factory ShopDeps.bound(ShopDeps root, PgTx tx, Work<ShopDeps> work) => ShopDeps(
+    products: PgProductStore(tx, work: work),
+    pool: root.pool,
+  );
+
+  /// The store of the products.
+  final ProductStore products;
+
+  /// The pool of Postgres connections, or `null` if the stores are in memory.
+  final PgPool? pool;
+}
+// #enddocregion deps
+
+// #docregion routes
+/// All routes of the service. Add the route of each new handler here.
+const serviceRoutes = <Route<Object?, ShopDeps>>[
+  GetProductHandler.route,
+  SearchProductsHandler.route,
+  CreateProductHandler.route,
+  UpdateProductHandler.route,
+  DeleteProductHandler.route,
+];
+// #enddocregion routes
+
+// #docregion build
+/// Builds the app from the [root]. The runtimes, the tests and the `cadence` command use this function.
+///
+/// The function does no I/O. If the configuration has an error, the result is a `Fail` with all issues.
+///
+/// - [auth]: the authenticator. The routes of this step need none.
+/// - [security]: the security policy. The default is strict. `cadence dev` gives a relaxed policy.
+/// - [logs]: the log policy. `cadence dev` gives a text log.
+Checked<App<ShopDeps, ShopDeps>> buildShopApp(
+  ShopDeps root, {
+  Authenticator<ShopDeps>? auth,
+  SecurityPolicy security = const SecurityPolicy.strict(),
+  LogPolicy? logs,
+}) => App.build<ShopDeps, ShopDeps>(
+  routes: serviceRoutes,
+  root: root,
+  work: const ShopUnitOfWork(),
+  authenticator: auth,
+  security: security,
+  observability: logs == null ? const Observability.stdout() : Observability(logs: logs),
+);
+// #enddocregion build
+
+// #docregion work
+/// The unit of work of the service: one Postgres transaction for each request.
+///
+/// If the root has no pool, the stores are in memory, and each request uses the root.
+final class ShopUnitOfWork implements UnitOfWork<ShopDeps, ShopDeps> {
+  /// Makes the unit of work.
+  const ShopUnitOfWork();
+
+  static final _postgres = SqlUnitOfWork<ShopDeps, ShopDeps, PgTx>(
+    begin: (root, options) => root.pool!.begin(options),
+    bind: ShopDeps.bound,
+    commit: (tx) => tx.commit(),
+    rollback: (tx) => tx.rollback(),
+    unbound: (root) => root,
+  );
+
+  static final _memory = TransactionUnitOfWork<ShopDeps, ShopDeps, ShopDeps>(
+    begin: (root, options) async => Pass(root),
+    bind: (root, transaction, work) => root,
+    commit: (transaction) async => const Pass(null),
+    rollback: (transaction) async => const Pass(null),
+    unbound: (root) => root,
+  );
+
+  @override
+  Future<Checked<Work<ShopDeps>>> begin(
+    ShopDeps root, {
+    required String requestId,
+    WorkOptions options = const WorkOptions(),
+  }) => (root.pool == null ? _memory : _postgres).begin(root, requestId: requestId, options: options);
+
+  @override
+  RetryPolicy get retry => const RetryPolicy();
+
+  @override
+  ShopDeps Function(ShopDeps root) get unbound =>
+      (root) => root;
+}
+// #enddocregion work
+
+// #docregion roots
+/// Makes the root of the tooling commands, for example `cadence check`. It does no I/O.
+ShopDeps toolingRoot() => ShopDeps.fake();
+
+/// The products of the dev root.
+const _seed = [
+  Product(id: 'prd_1', name: 'Desk lamp', priceCents: 4500),
+  Product(id: 'prd_2', name: 'Floor lamp', priceCents: 12900),
+  Product(id: 'prd_3', name: 'Desk chair', priceCents: 15900),
+];
+
+/// Makes the root of `cadence dev` and of `bin/server.dart`, with three products.
+///
+/// If the environment variable `DATABASE_URL` has a value, the root uses that Postgres database. It makes the table
+/// and adds the products that are not there. Run `cadence dev --with postgres` to start a database in a container.
+/// If `DATABASE_URL` has no value, the store is in memory.
+///
+/// If the database is not available, the result is a `Fail`. This function does not throw.
+Future<Checked<ShopDeps>> devRoot() async {
+  final url = Platform.environment['DATABASE_URL'];
+  if (url == null || url.isEmpty) return Pass(ShopDeps(products: MemoryProductStore(_seed)));
+  final PgPool pool;
+  try {
+    pool = PgPool(Pool<Object?>.withUrl(url));
+  } on Object catch (error, stackTrace) {
+    return Fail(Issues.single(Unexpected(error, stackTrace)));
+  }
+  return switch (await migrateShop(pool, seed: _seed)) {
+    Fail(:final issues) => Fail(issues),
+    Pass() => Pass(ShopDeps.postgres(pool)),
+  };
+}
+// #enddocregion roots

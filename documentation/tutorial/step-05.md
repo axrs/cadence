@@ -319,4 +319,4 @@ dart test
 [Endpoints, routes and handlers](../concepts/handlers.md) describes the other answers of `load`, such as
 `Lookup.gone` for 410 and `Lookup.moved` for a redirect.
 
-Next: step 6 adds authentication and permissions.
+Next: [Step 6: Authentication and permissions](step-06.md).
