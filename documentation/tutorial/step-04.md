@@ -245,4 +245,4 @@ dart test
 DATABASE_URL='postgresql://postgres:<password>@127.0.0.1:<port>/postgres?sslmode=disable' dart test
 ```
 
-Next: step 5 updates and deletes a product, with ETags.
+Next: [Step 5: Update and delete with ETags](step-05.md).

@@ -10,6 +10,7 @@ from the folder before.
 | `step_02` | [Validation and problem responses](../../documentation/tutorial/step-02.md) |
 | `step_03` | [Create a resource](../../documentation/tutorial/step-03.md) |
 | `step_04` | [Postgres and one transaction](../../documentation/tutorial/step-04.md) |
+| `step_05` | [Update and delete with ETags](../../documentation/tutorial/step-05.md) |
 
 To run a step:
 

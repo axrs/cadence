@@ -1,0 +1,5 @@
+# The configuration of the shop service for the `cadence` command.
+app: package:tutorial_step_05/service/app.dart#buildShopApp
+roots:
+  tooling: package:tutorial_step_05/service/app.dart#toolingRoot
+  dev: package:tutorial_step_05/service/app.dart#devRoot

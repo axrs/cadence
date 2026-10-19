@@ -39,6 +39,7 @@ workspace:
   - examples/tutorial/step_02
   - examples/tutorial/step_03
   - examples/tutorial/step_04
+  - examples/tutorial/step_05
 
 dev_dependencies:
   lints: ^6.0.0
