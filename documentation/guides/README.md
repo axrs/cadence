@@ -6,4 +6,7 @@ For: A user with a task. This section describes cadence 0.1, a pre-release. Back
 
 ## Pages
 
-There are no pages yet.
+| Page | The task |
+|---|---|
+| [Dependencies, roots and configuration](dependencies.md) | Give the handlers their stores, read the configuration, and make a root for each runtime |
+
