@@ -13,6 +13,7 @@ from the folder before.
 | `step_05` | [Update and delete with ETags](../../documentation/tutorial/step-05.md) |
 | `step_06` | [Authentication and permissions](../../documentation/tutorial/step-06.md) |
 | `step_07` | [Idempotency keys and effects](../../documentation/tutorial/step-07.md) |
+| `step_08` | [Pagination and a container](../../documentation/tutorial/step-08.md) |
 
 To run a step:
 

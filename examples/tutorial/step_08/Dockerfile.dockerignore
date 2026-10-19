@@ -1,0 +1,6 @@
+# The files that the build of the container does not need.
+**/.dart_tool
+**/build
+.git
+.idea
+docs

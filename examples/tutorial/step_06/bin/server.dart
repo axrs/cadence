@@ -9,11 +9,12 @@ import 'dart:io';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_shelf/cadence_shelf.dart';
 import 'package:tutorial_step_06/service/app.dart';
+import 'package:tutorial_step_06/service/staff.dart';
 
 Future<void> main() => serveShelf(
   () async => switch (await devRoot()) {
     Fail(:final issues) => Fail(issues),
-    Pass(:final value) => buildShopApp(value),
+    Pass(:final value) => buildShopApp(value, auth: const StaffAuthenticator()),
   },
   port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080,
 );

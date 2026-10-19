@@ -1,0 +1,597 @@
+{
+  "CreateProduct": {
+    "method": "POST",
+    "path": "/products",
+    "incoming": {
+      "name": "IncomingCreateProduct",
+      "type": "request",
+      "constraints": {
+        "body": "required"
+      },
+      "children": {
+        "body": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "name",
+              "priceCents"
+            ]
+          },
+          "children": {
+            "name": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "examples": [
+                "Desk lamp"
+              ]
+            },
+            "priceCents": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 0
+              },
+              "examples": [
+                4500
+              ]
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "201": {
+        "body": {
+          "name": "OutgoingProduct",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "name",
+              "priceCents"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^prd_[a-z0-9]{1,32}$",
+                "patternName": "product id"
+              },
+              "examples": [
+                "prd_1"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "examples": [
+                "Desk lamp"
+              ]
+            },
+            "priceCents": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 0
+              },
+              "examples": [
+                4500
+              ]
+            }
+          }
+        },
+        "headers": [
+          "location"
+        ]
+      }
+    }
+  },
+  "DeleteProduct": {
+    "method": "DELETE",
+    "path": "/products/:productId",
+    "incoming": {
+      "name": "IncomingDeleteProduct",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "productId"
+            ]
+          },
+          "children": {
+            "productId": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^prd_[a-z0-9]{1,32}$",
+                "patternName": "product id"
+              },
+              "examples": [
+                "prd_1"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "204": {}
+    }
+  },
+  "GetProduct": {
+    "method": "GET",
+    "path": "/products/:productId",
+    "incoming": {
+      "name": "IncomingGetProduct",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "productId"
+            ]
+          },
+          "children": {
+            "productId": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^prd_[a-z0-9]{1,32}$",
+                "patternName": "product id"
+              },
+              "examples": [
+                "prd_1"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "OutgoingProduct",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "name",
+              "priceCents"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^prd_[a-z0-9]{1,32}$",
+                "patternName": "product id"
+              },
+              "examples": [
+                "prd_1"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "examples": [
+                "Desk lamp"
+              ]
+            },
+            "priceCents": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 0
+              },
+              "examples": [
+                4500
+              ]
+            }
+          }
+        },
+        "headers": [
+          "etag"
+        ]
+      },
+      "304": {
+        "headers": [
+          "etag"
+        ]
+      }
+    }
+  },
+  "ListProducts": {
+    "method": "GET",
+    "path": "/catalog",
+    "incoming": {
+      "name": "IncomingListProducts",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "query": {
+          "type": "object",
+          "children": {
+            "limit": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 1,
+                "maximum": 50,
+                "default": 20
+              }
+            },
+            "sort": {
+              "type": "string",
+              "constraints": {
+                "sorts": [
+                  "name"
+                ],
+                "default": "name",
+                "tieBreaker": "id",
+                "prev": false
+              }
+            },
+            "cursor": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "OutgoingProductPage",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "items",
+              "page"
+            ]
+          },
+          "children": {
+            "items": {
+              "type": "list",
+              "children": {
+                "item": {
+                  "type": "object",
+                  "constraints": {
+                    "required": [
+                      "id",
+                      "name",
+                      "priceCents"
+                    ]
+                  },
+                  "children": {
+                    "id": {
+                      "type": "string",
+                      "constraints": {
+                        "pattern": "^prd_[a-z0-9]{1,32}$",
+                        "patternName": "product id"
+                      },
+                      "examples": [
+                        "prd_1"
+                      ]
+                    },
+                    "name": {
+                      "type": "string",
+                      "constraints": {
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "examples": [
+                        "Desk lamp"
+                      ]
+                    },
+                    "priceCents": {
+                      "type": "integer",
+                      "constraints": {
+                        "minimum": 0
+                      },
+                      "examples": [
+                        4500
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "page": {
+              "type": "object",
+              "constraints": {
+                "required": [
+                  "limit",
+                  "next",
+                  "prev"
+                ]
+              },
+              "children": {
+                "limit": {
+                  "type": "integer",
+                  "constraints": {
+                    "minimum": 1
+                  }
+                },
+                "next": {
+                  "type": "string",
+                  "constraints": {
+                    "nullable": true
+                  }
+                },
+                "prev": {
+                  "type": "string",
+                  "constraints": {
+                    "nullable": true
+                  }
+                },
+                "total": {
+                  "type": "integer",
+                  "constraints": {
+                    "minimum": 0,
+                    "nullable": true
+                  }
+                },
+                "offset": {
+                  "type": "integer",
+                  "constraints": {
+                    "minimum": 0,
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "headers": [
+          "link"
+        ]
+      }
+    }
+  },
+  "SearchProducts": {
+    "method": "GET",
+    "path": "/products",
+    "incoming": {
+      "name": "IncomingSearchProducts",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "query": {
+          "type": "object",
+          "constraints": {
+            "strict": true
+          },
+          "children": {
+            "q": {
+              "type": "string",
+              "constraints": {
+                "trim": true,
+                "minLength": 2,
+                "maxLength": 100
+              }
+            },
+            "minPriceCents": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 0
+              },
+              "examples": [
+                4500
+              ]
+            },
+            "maxPriceCents": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 0
+              },
+              "examples": [
+                4500
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 1,
+                "maximum": 50,
+                "default": 20
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "OutgoingProductList",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "items"
+            ]
+          },
+          "children": {
+            "items": {
+              "type": "list",
+              "constraints": {
+                "maxItems": 50
+              },
+              "children": {
+                "item": {
+                  "type": "object",
+                  "constraints": {
+                    "required": [
+                      "id",
+                      "name",
+                      "priceCents"
+                    ]
+                  },
+                  "children": {
+                    "id": {
+                      "type": "string",
+                      "constraints": {
+                        "pattern": "^prd_[a-z0-9]{1,32}$",
+                        "patternName": "product id"
+                      },
+                      "examples": [
+                        "prd_1"
+                      ]
+                    },
+                    "name": {
+                      "type": "string",
+                      "constraints": {
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "examples": [
+                        "Desk lamp"
+                      ]
+                    },
+                    "priceCents": {
+                      "type": "integer",
+                      "constraints": {
+                        "minimum": 0
+                      },
+                      "examples": [
+                        4500
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "UpdateProduct": {
+    "method": "PUT",
+    "path": "/products/:productId",
+    "incoming": {
+      "name": "IncomingUpdateProduct",
+      "type": "request",
+      "constraints": {
+        "body": "required"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "productId"
+            ]
+          },
+          "children": {
+            "productId": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^prd_[a-z0-9]{1,32}$",
+                "patternName": "product id"
+              },
+              "examples": [
+                "prd_1"
+              ]
+            }
+          }
+        },
+        "body": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "name",
+              "priceCents"
+            ]
+          },
+          "children": {
+            "name": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "examples": [
+                "Desk lamp"
+              ]
+            },
+            "priceCents": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 0
+              },
+              "examples": [
+                4500
+              ]
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "OutgoingProduct",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "name",
+              "priceCents"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^prd_[a-z0-9]{1,32}$",
+                "patternName": "product id"
+              },
+              "examples": [
+                "prd_1"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "examples": [
+                "Desk lamp"
+              ]
+            },
+            "priceCents": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 0
+              },
+              "examples": [
+                4500
+              ]
+            }
+          }
+        },
+        "headers": [
+          "etag"
+        ]
+      }
+    }
+  }
+}

@@ -15,4 +15,4 @@ For: A new user, in the first day. This section describes cadence 0.1, a pre-rel
 | [Step 5: Update and delete with ETags](step-05.md) | `PUT` and `DELETE` with `If-Match`, resource handlers, 304, 412 and 428 |
 | [Step 6: Authentication and permissions](step-06.md) | An authenticator, a scope for each write, a permission in the handler, 401 and 403 |
 | [Step 7: Idempotency keys and effects](step-07.md) | `Idempotency-Key` for `POST`, a key store in the transaction, and an effect after the commit |
-
+| [Step 8: Pagination and a container](step-08.md) | Cursor pages with a keyset, a signed cursor, and a native program in a container |

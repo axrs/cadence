@@ -155,4 +155,4 @@ cadence check
 dart test
 ```
 
-Next: step 8 adds a paged list and a container.
+Next: [Step 8: Pagination and a container](step-08.md).

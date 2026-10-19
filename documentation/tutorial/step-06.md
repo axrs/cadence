@@ -17,6 +17,7 @@ the scope `products:write`, and a delete also needs the role `admin`.
 | `lib/service/staff.dart` | New | `StaffUser`, `StaffAuthenticator` and `devAuthenticator` |
 | `lib/service/handlers.dart` | Changed | `DeleteProductHandler` refuses a user who is not an admin |
 | `lib/service/app.dart` | Changed | The comment of `auth` in `buildShopApp` |
+| `bin/server.dart` | Changed | The local server uses `StaffAuthenticator` |
 | `test/staff_test.dart` | New | The tests of 401 and 403 |
 | `test/products_test.dart` | Changed | The authenticator in `MkApp` |
 | `test/search_products_test.dart` | Changed | The authenticator in `MkApp` |
