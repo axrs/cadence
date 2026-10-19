@@ -9,4 +9,5 @@ For: A user with a task. This section describes cadence 0.1, a pre-release. Back
 | Page | The task |
 |---|---|
 | [Dependencies, roots and configuration](dependencies.md) | Give the handlers their stores, read the configuration, and make a root for each runtime |
+| [Authentication and identities](authentication.md) | Verify a token or a key, check the scopes, and give the handler the user |
 
