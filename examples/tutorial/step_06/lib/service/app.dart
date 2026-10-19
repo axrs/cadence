@@ -57,7 +57,7 @@ const serviceRoutes = <Route<Object?, ShopDeps>>[
 ///
 /// The function does no I/O. If the configuration has an error, the result is a `Fail` with all issues.
 ///
-/// - [auth]: the authenticator. The routes of this step need none.
+/// - [auth]: the authenticator. The writes need a caller. `cadence dev` gives the authenticator of `auth.dev`.
 /// - [security]: the security policy. The default is strict. `cadence dev` gives a relaxed policy.
 /// - [logs]: the log policy. `cadence dev` gives a text log.
 Checked<App<ShopDeps, ShopDeps>> buildShopApp(

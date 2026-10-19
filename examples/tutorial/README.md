@@ -12,6 +12,7 @@ from the folder before.
 | `step_04` | [Postgres and one transaction](../../documentation/tutorial/step-04.md) |
 | `step_05` | [Update and delete with ETags](../../documentation/tutorial/step-05.md) |
 | `step_06` | [Authentication and permissions](../../documentation/tutorial/step-06.md) |
+| `step_07` | [Idempotency keys and effects](../../documentation/tutorial/step-07.md) |
 
 To run a step:
 

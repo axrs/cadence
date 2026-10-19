@@ -16,6 +16,7 @@ the scope `products:write`, and a delete also needs the role `admin`.
 | `lib/contracts/products.dart` | Changed | The authentication, the scope and the permission of each write |
 | `lib/service/staff.dart` | New | `StaffUser`, `StaffAuthenticator` and `devAuthenticator` |
 | `lib/service/handlers.dart` | Changed | `DeleteProductHandler` refuses a user who is not an admin |
+| `lib/service/app.dart` | Changed | The comment of `auth` in `buildShopApp` |
 | `test/staff_test.dart` | New | The tests of 401 and 403 |
 | `test/products_test.dart` | Changed | The authenticator in `MkApp` |
 | `test/search_products_test.dart` | Changed | The authenticator in `MkApp` |
@@ -210,4 +211,4 @@ dart test
 Authentication presets in the design describes JWT, OIDC, API keys
 and HTTP Basic.
 
-Next: step 7 adds idempotency keys and effects.
+Next: [Step 7: Idempotency keys and effects](step-07.md).
