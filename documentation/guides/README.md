@@ -11,4 +11,5 @@ For: A user with a task. This section describes cadence 0.1, a pre-release. Back
 | [Dependencies, roots and configuration](dependencies.md) | Give the handlers their stores, read the configuration, and make a root for each runtime |
 | [Authentication and identities](authentication.md) | Verify a token or a key, check the scopes, and give the handler the user |
 | [Permissions, also for each field](permissions.md) | Check the rules of the app in the gates, refuse one field, hide a resource or a field |
+| [Preconditions, ETags and caching](preconditions.md) | Give validators and cache rules, answer 304, and refuse a lost update with 412 |
 
