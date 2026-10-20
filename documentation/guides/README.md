@@ -17,4 +17,5 @@ For: A user with a task. This section describes cadence 0.1, a pre-release. Back
 | [CBOR, XML, forms and compression](codecs.md) | Accept and send more formats than JSON, and compress large responses |
 | [Pagination, filters and sorts](pagination.md) | Give a list one page at a time, with filters and sorts that a client chooses |
 | [Rate limits and quotas](rate-limits.md) | Limit the requests of an address, an account, a caller or a tenant |
+| [Uploads and upload tickets](uploads.md) | Take a large file with a ticket, and claim it in a request of the app |
 
