@@ -1,0 +1,184 @@
+# Security defaults, CORS and limits
+
+Run with safe settings from the first request: security headers on each response, limits on each request, no
+detail of an internal error in a response, and CORS only for the sites that you name. This page describes
+cadence 0.1, a pre-release.
+
+## When to use it
+
+Always: an app with no `security` gets `SecurityPolicy.strict()`. Read this page to know what the defaults do, to
+allow a browser app with CORS, to change a limit, and to run with relaxed settings on a local machine.
+
+## Setup
+
+Start from the strict policy and change only what you need. Each change has a name, so a review can see it:
+
+<!-- sample: ../samples/lib/guides/security.dart#policy -->
+```dart
+/// The security policy of the server: the strict defaults, CORS for the web app, and a smaller limit of the
+/// query.
+const serverSecurity = SecurityPolicy.strict(
+  cors: Cors.allow(origins: {'https://notes.example', 'https://*.notes.example'}),
+  limits: RequestLimits.standard(queryParameters: 20),
+);
+```
+
+An endpoint can have its own body limit and time limit:
+
+<!-- sample: ../samples/lib/guides/security.dart#endpoint -->
+```dart
+/// `POST /notes`. A note is short, so the body limit of this endpoint is 4 KB, and the time limit is 5 seconds.
+const addNote = Endpoint<IncomingAddNote>.post(
+  '/notes',
+  name: 'AddNote',
+  incoming: IncomingAddNote.contract,
+  authentication: Authentication.none,
+  idempotency: Idempotency.notApplicable(reason: 'a second note is harmless'),
+  maxBodyBytes: 4 * 1024,
+  timeout: Duration(seconds: 5),
+  responses: {200: ResponseSpec.of(Note.contract)},
+);
+```
+
+`cadence dev` gives the build function `SecurityPolicy.relaxed(environment: Environment.local)`. The relaxed
+policy shows the causes of an internal error in the problem document, and sends no `Strict-Transport-Security`.
+`App.build` fails if the relaxed policy runs in production.
+
+## Response headers
+
+The engine sets these headers on each response, also on a problem and a 304, and replaces a value that the handler
+set:
+
+| Header | Value |
+|---|---|
+| `X-Content-Type-Options` | `nosniff` |
+| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'; base-uri 'none'` |
+| `Referrer-Policy` | `no-referrer` |
+| `Cross-Origin-Resource-Policy` | `same-origin` |
+| `Cross-Origin-Opener-Policy` | `same-origin` |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains`, only for HTTPS, never for `localhost` |
+| `Cache-Control` | `no-store` for an authenticated caller, unless the endpoint has a [cache policy](preconditions.md) |
+
+It removes `Server` and `X-Powered-By`. An HTML page gets a `Content-Security-Policy` that allows its own
+resources.
+
+## CORS
+
+CORS is off by default: an API for mobile apps and servers does not need it. `Cors.allow` names the sites:
+
+| Rule | Result |
+|---|---|
+| `origins: {'https://*.notes.example'}` | Each subdomain, with the same scheme and port. Not `https://notes.example` itself |
+| `origins: {'*'}` with `credentials: true` | `App.build` fails |
+| The origin `null` | Never allowed |
+| An allowed origin | `Access-Control-Allow-Origin` is that origin, never `*` with credentials |
+| A preflight `OPTIONS` | The engine answers it with the real methods of the route, before rate limits |
+
+`exposeHeaders` defaults to the headers that cadence sends, so a script can read `ETag`, `Location`, the rate
+limits and the deprecation headers. `maxAge` defaults to one hour.
+
+## Request limits
+
+The engine refuses a request over a limit before the handler runs:
+
+| Limit | `RequestLimits` field | Default | Response |
+|---|---|---|---|
+| The length of the URI | `uriLength` | 8 KB | 414 |
+| All the headers | `headerBytes` | 16 KB | 431 |
+| The body | `bodyBytes`, or `Endpoint.maxBodyBytes` | 1 MB | 413 |
+| The depth of the body | `depth` | 32 | 400 `cadence.too_deep` |
+| Keys in one object | `keysPerObject` | 256 | 422 `cadence.too_large` |
+| Items in one list | `itemsPerList` | 10 000 | 422 `cadence.too_large` |
+| Query parameters | `queryParameters` | 100 | 422 `cadence.too_large` at `/query` |
+| Issues in one response | `issues` | 100 | The parse stops, and adds `cadence.too_many_issues` |
+| The time of a request | `timeout`, or `Endpoint.timeout` | 30 seconds | 504 `cadence.deadline_exceeded`, and the work rolls back |
+
+On AWS Lambda the deadline of the invocation comes first if it is earlier.
+
+## Options
+
+| Option | Default | What it does |
+|---|---|---|
+| `headers` | `SecureHeaders.api()` | The headers above. `hsts` and `hstsMaxAge` change HSTS |
+| `limits` | `RequestLimits.standard()` | The limits above |
+| `problems` | `ProblemExposure.public` | A problem shows `cadence.internal` and the request id only |
+| `environment` | `Environment.fromRuntime` | The adapter tells the environment. Unknown counts as production |
+| `cors` | `null` | No CORS |
+
+## Issues and statuses
+
+| Issue or status | When |
+|---|---|
+| 400 `cadence.too_deep` | The body is nested deeper than `depth` |
+| 413 | The body is larger than its limit |
+| 414, 431 | The URI or the headers are too large |
+| 422 `cadence.too_large` | Too many query parameters, keys or items |
+| 500 `cadence.internal` | An internal error. The causes are only in the trace and the logs |
+| 504 `cadence.deadline_exceeded` | The request took longer than its timeout |
+
+`App.build` fails for `origins: {'*'}` with credentials, for `CachePolicy.public` on an endpoint that requires
+authentication, and for the relaxed policy or `ProblemExposure.internal` in production.
+
+## Tests
+
+`expectSecureDefaults` sends a request to each route and checks the headers, `no-store`, internal errors, CORS and
+the limits:
+
+<!-- sample: ../samples/test/security_test.dart#test -->
+```dart
+void main() {
+  final app = MkApp<NotesDeps>(
+    routes: securedRoutes,
+    dependencies: (notes: NoteStore({'nte_1': const Note('Buy milk')})),
+    work: const UnitOfWork.none(reason: 'the notes are in memory'),
+    security: serverSecurity,
+  );
+
+  test('each route keeps the secure defaults', () => expectSecureDefaults(app));
+
+  test('each response has the security headers', () async {
+    final res = await app.send(MkRequest.get('/notes/nte_1'));
+    expect(res, hasHeader('x-content-type-options', ['nosniff']));
+    expect(res, hasHeader('content-security-policy', [contains("default-src 'none'")]));
+  });
+
+  test('the web app can call the API, and another site cannot', () async {
+    final allowed = await app.send(MkRequest.get('/notes/nte_1').header('origin', 'https://admin.notes.example'));
+    expect(allowed, hasHeader('access-control-allow-origin', ['https://admin.notes.example']));
+    final other = await app.send(MkRequest.get('/notes/nte_1').header('origin', 'https://evil.example'));
+    expect(other.headers.first('access-control-allow-origin'), isNull);
+  });
+
+  test('a body over the limit of the endpoint gets 413, before the handler runs', () async {
+    final res = await app.send(MkRequest.post('/notes', data: {'text': 'x' * 5000}));
+    expect(res, hasProblem(status: 413));
+  });
+
+  test('a query with more than 20 parameters is refused', () async {
+    var request = MkRequest.get('/notes/nte_1');
+    for (var i = 0; i < 21; i++) {
+      request = request.query('p$i', 'x');
+    }
+    final res = await app.send(request);
+    expect(res, hasIssue(code: 'cadence.too_large', pointer: '/query'));
+    expect(res, hasProblem(status: 422));
+  });
+
+  test('App.build refuses a policy that is not safe', () {
+    final root = (notes: NoteStore({}));
+    const any = SecurityPolicy.strict(cors: Cors.allow(origins: {'*'}, credentials: true));
+    expect(buildSecuredApp(root, security: any), isA<Fail<Object?>>());
+    const relaxed = SecurityPolicy.relaxed(environment: Environment.production);
+    expect(buildSecuredApp(root, security: relaxed), isA<Fail<Object?>>());
+  });
+}
+```
+
+If a route breaks a rule on purpose, give its name in `allow`, for example
+`allow: {SecureRule.publicDocs: {'GetOpenApiDocument'}}`.
+
+## Limits
+
+- cadence does not end TLS. The runtime or a proxy in front of it does.
+- The limits protect the parse. A handler that reads a large file from a store has no limit from cadence.
+
