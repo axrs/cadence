@@ -12,4 +12,5 @@ For: A user with a task. This section describes cadence 0.1, a pre-release. Back
 | [Authentication and identities](authentication.md) | Verify a token or a key, check the scopes, and give the handler the user |
 | [Permissions, also for each field](permissions.md) | Check the rules of the app in the gates, refuse one field, hide a resource or a field |
 | [Preconditions, ETags and caching](preconditions.md) | Give validators and cache rules, answer 304, and refuse a lost update with 412 |
+| [Idempotency keys](idempotency.md) | Let a client send a `POST` again, and do the operation one time |
 
