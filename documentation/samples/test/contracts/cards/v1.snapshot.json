@@ -1,0 +1,44 @@
+{
+  "AddCard": {
+    "method": "POST",
+    "path": "/cards",
+    "incoming": {
+      "name": "IncomingAddCard",
+      "type": "request",
+      "constraints": {
+        "body": "required"
+      },
+      "children": {
+        "body": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "cardToken",
+              "label"
+            ]
+          },
+          "children": {
+            "cardToken": {
+              "type": "string",
+              "constraints": {
+                "minLength": 16,
+                "maxLength": 64,
+                "sensitive": true
+              }
+            },
+            "label": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "maxLength": 40
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "204": {}
+    }
+  }
+}
