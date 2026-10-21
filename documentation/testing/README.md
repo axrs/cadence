@@ -6,4 +6,7 @@ For: A user who writes tests. This section describes cadence 0.1, a pre-release.
 
 ## Pages
 
-There are no pages yet.
+| Page | What it is for |
+|---|---|
+| [Testing handlers with MkApp](handlers.md) | Send requests through the engine in memory, with mocks of the dependencies |
+
