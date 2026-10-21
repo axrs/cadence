@@ -20,4 +20,5 @@ For: A user with a task. This section describes cadence 0.1, a pre-release. Back
 | [Uploads and upload tickets](uploads.md) | Take a large file with a ticket, and claim it in a request of the app |
 | [Streamed responses and exports](streaming.md) | Send a large read as NDJSON, a CBOR sequence or CSV |
 | [Incoming webhooks](webhooks.md) | Verify, deduplicate and record the events of a provider, and process them in a job |
+| [Background jobs and schedules](jobs.md) | Do slow work after the response, with retries, and run work at fixed times |
 
