@@ -233,7 +233,7 @@ test('a probe runs one handler with no routes, and with no request', () async {
 | `authenticator` | None | The authenticator of the app |
 | `work` | `FakeUnitOfWork` if the app needs one | The unit of work |
 | `clock` | An `MkClock` at 2026-01-01 | The clock of the app, the jobs and the limits |
-| `afterResponse` | `beforeSendReturns` | When the effects after the response run. `deferred` keeps them until `app.settle()` |
+| `afterResponse` | `beforeSendReturns` | When the effects after the response run. See [testing effects and jobs](effects-and-jobs.md) |
 | `rateLimits` | None | `MkRateLimits`. See [rate limits](../guides/rate-limits.md) |
 
 Each other option has the same meaning as in `App.build`.

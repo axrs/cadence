@@ -9,4 +9,5 @@ For: A user who writes tests. This section describes cadence 0.1, a pre-release.
 | Page | What it is for |
 |---|---|
 | [Testing handlers with MkApp](handlers.md) | Send requests through the engine in memory, with mocks of the dependencies |
+| [Testing effects, jobs and webhooks](effects-and-jobs.md) | Check the recorded effects, the outbox and its relay, the jobs and the deliveries of a provider |
 
