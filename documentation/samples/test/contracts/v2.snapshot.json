@@ -1,0 +1,63 @@
+{
+  "GetNote": {
+    "method": "GET",
+    "path": "/notes/:noteId",
+    "incoming": {
+      "name": "IncomingGetNote",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "noteId"
+            ]
+          },
+          "children": {
+            "noteId": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "OutgoingNote",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "text",
+              "tags"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "description": "The id of the note, for example `nte_1`."
+            },
+            "text": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1
+              }
+            },
+            "tags": {
+              "type": "list",
+              "children": {
+                "item": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

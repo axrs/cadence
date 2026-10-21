@@ -1,0 +1,46 @@
+{
+  "GetNote": {
+    "method": "GET",
+    "path": "/notes/:noteId",
+    "incoming": {
+      "name": "IncomingGetNote",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "noteId"
+            ]
+          },
+          "children": {
+            "noteId": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "Note",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "text"
+            ]
+          },
+          "children": {
+            "text": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
