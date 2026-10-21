@@ -6,4 +6,7 @@ For: A user who runs a service. This section describes cadence 0.1, a pre-releas
 
 ## Pages
 
-There are no pages yet.
+| Page | What it is for |
+|---|---|
+| [Logs, the request logger and redaction](logs.md) | Structured lines from handlers, the summary line, the outputs, and no secrets in the logs |
+
