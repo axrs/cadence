@@ -9,4 +9,5 @@ For: A user who runs a service. This section describes cadence 0.1, a pre-releas
 | Page | What it is for |
 |---|---|
 | [Logs, the request logger and redaction](logs.md) | Structured lines from handlers, the summary line, the outputs, and no secrets in the logs |
+| [Metrics, health checks and admin routes](metrics-and-health.md) | The standard metrics, the exports, the registry, the health checks and the admin routes |
 
