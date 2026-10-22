@@ -10,4 +10,5 @@ For: A user who deploys. This section describes cadence 0.1, a pre-release. Back
 |---|---|
 | [Running on shelf](shelf.md) | `serveShelf` and its options, the shutdown, the admin port, the address of the client behind a proxy, and `toShelf` |
 | [Containers and Cloud Run](containers.md) | A native program in a small image, the health checks of an orchestrator, the grace period, Cloud Run and Postgres |
+| [Running on AWS Lambda](lambda.md) | The runtime loop, the event formats, and the layouts of functions |
 
