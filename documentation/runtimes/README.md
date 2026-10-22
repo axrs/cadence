@@ -6,4 +6,7 @@ For: A user who deploys. This section describes cadence 0.1, a pre-release. Back
 
 ## Pages
 
-There are no pages yet.
+| Page | What it covers |
+|---|---|
+| [Running on shelf](shelf.md) | `serveShelf` and its options, the shutdown, the admin port, the address of the client behind a proxy, and `toShelf` |
+
