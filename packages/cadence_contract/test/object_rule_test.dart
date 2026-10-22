@@ -204,6 +204,15 @@ void main() {
         expect(issues[1].hint, isNull);
       });
 
+      test('a context that ignores unknown fields reads the known keys, also in a nested object', () {
+        final data = anOrder()..['notes'] = 'x';
+        (data['shipping']! as Map<String, Object?>)['region'] = 'NSW';
+        const context = ParseContext(ignoreUnknownFields: true);
+        expect(order.parse(data, context: context).isPass, isTrue);
+        expect(order.parse(data, context: context.deeper()).isPass, isTrue);
+        expect(order.parse(data).isPass, isFalse, reason: 'the default context is strict');
+      });
+
       test('a typo in a nested object is caught at its own path', () {
         final data = anOrder();
         (data['shipping']! as Map<String, Object?>)['postcdoe'] = '2000';

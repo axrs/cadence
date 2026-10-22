@@ -96,7 +96,7 @@ final class ObjectRule<T> extends Schema<T> {
     if (data.length > backstop) {
       return Fail(Issues.single(TooLarge(Bound(measure: Measure.items, limit: backstop))));
     }
-    return builder(_Reader(data, context, strict: strict));
+    return builder(_Reader(data, context, strict: strict && !context.ignoreUnknownFields));
   }
 
   /// Returns the description of an object, with a child for each field, in the sequence of the reads.

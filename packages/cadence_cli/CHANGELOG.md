@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: ignore the unknown fields of a response in the client
 - fix: document the 304 of the OpenAPI document
 - fix: join the trace of the caller from traceparent
 - fix: name the status of the template test for a bad note id

@@ -68,6 +68,13 @@ void main() {
     expect(headers.first('accept'), 'application/json, application/problem+json');
   });
 
+  test('a field that the contract does not read is ignored, so a newer server does not break the client', () async {
+    wire.next(MkAnswer.json(200, {'id': 'prd_1', 'name': 'Lamp', 'colour': 'red'}));
+    final result = await getProduct.call(client, const IncomingProduct('prd_1'));
+    final answered = (result as treble.Ok<EndpointResponse>).value as Answered<Object?>;
+    expect((answered.body! as OutgoingProduct).name, 'Lamp');
+  });
+
   test('a body is encoded with the codec of the client', () async {
     wire.next(MkAnswer.json(200, {'id': 'prd_1', 'name': 'Desk'}));
     await putProduct.call(client, const IncomingProduct('prd_1', name: 'Desk'), ifMatch: '"v3"');

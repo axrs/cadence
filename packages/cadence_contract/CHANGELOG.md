@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: ignore the unknown fields of a response in the client
+
 ## 0.7.0
 
 - feature: answer 413 for streams on buffered integrations

@@ -14,6 +14,9 @@ import 'converters.dart';
 import 'endpoint_response.dart';
 import 'problem_reader.dart';
 
+/// The context of each response body: a newer server can add fields, so the client ignores them.
+const _response = ParseContext(ignoreUnknownFields: true);
+
 /// Calls an `Endpoint` with a value of its incoming contract.
 extension EndpointClient<I> on Endpoint<I> {
   /// Sends [incoming] to the endpoint through the [client], and reads the response.
@@ -166,7 +169,9 @@ extension EndpointClient<I> on Endpoint<I> {
       );
     }
     final decoded = decoder.decode(Uint8List.fromList(response.bytes));
-    return switch (decoded.andThen(contract.parse)) {
+    // Ignore the fields that the contract does not read. A newer server can add fields, and a new field does not
+    // break a client.
+    return switch (decoded.andThen((data) => contract.parse(data, context: _response))) {
       Pass(:final value) => treble.Ok(Answered<Object?>(status, meta, value)),
       Fail(:final issues) => treble.Err(
         UnexpectedResponse(

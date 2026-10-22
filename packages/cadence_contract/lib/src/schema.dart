@@ -99,8 +99,15 @@ final class ContractPolicy {
 /// The facts that a parse needs about the value.
 final class ParseContext {
   /// Makes a context with the [coercion] and the [policy]. The default coercion is [Coercion.strict].
-  const ParseContext({this.coercion = Coercion.strict, this.policy = const ContractPolicy(), this.depth = 0})
-    : row = null;
+  ///
+  /// If [ignoreUnknownFields] is `true`, a strict `ObjectRule` does not report the keys that it does not read. A
+  /// client uses this to read a response of a newer server, which can have more fields.
+  const ParseContext({
+    this.coercion = Coercion.strict,
+    this.policy = const ContractPolicy(),
+    this.depth = 0,
+    this.ignoreUnknownFields = false,
+  }) : row = null;
 
   /// Makes the context for a row of the store table [table]. The coercion is [Coercion.store].
   ///
@@ -110,6 +117,7 @@ final class ParseContext {
   const ParseContext.row(String table, {this.policy = const ContractPolicy()})
     : coercion = Coercion.store,
       depth = 0,
+      ignoreUnknownFields = false,
       row = table;
 
   /// Makes the context for a value of the request from the [source], with the coercion of `Coercion.forSource`.
@@ -125,7 +133,7 @@ final class ParseContext {
     policy: policy,
   );
 
-  const ParseContext._(this.coercion, this.policy, this.depth, this.row);
+  const ParseContext._(this.coercion, this.policy, this.depth, this.row, this.ignoreUnknownFields);
 
   /// How a schema reads a value of the wrong type.
   final Coercion coercion;
@@ -139,8 +147,11 @@ final class ParseContext {
   /// The store table of a row, or `null` if the value is not a row.
   final String? row;
 
+  /// Whether a strict `ObjectRule` ignores the keys that it does not read. The default is `false`.
+  final bool ignoreUnknownFields;
+
   /// Returns this context with one more recursive level.
-  ParseContext deeper() => ParseContext._(coercion, policy, depth + 1, row);
+  ParseContext deeper() => ParseContext._(coercion, policy, depth + 1, row, ignoreUnknownFields);
 }
 
 /// A structural description of a schema.
@@ -239,7 +250,7 @@ abstract base class Schema<T> {
   /// If the context is for a row, a `Fail` has one `ContractViolation` with the issues of the row as its causes.
   Checked<T> parse(Object? data, {ParseContext context = const ParseContext()}) {
     if (context.row case final table?) {
-      final inner = ParseContext._(context.coercion, context.policy, context.depth, null);
+      final inner = ParseContext._(context.coercion, context.policy, context.depth, null, context.ignoreUnknownFields);
       return parse(data, context: inner).mapIssues(
         (issues) => Issues.of(Issue(ContractViolation(table, direction: Direction.row), causes: issues)),
       );

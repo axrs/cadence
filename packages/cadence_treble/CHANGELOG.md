@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: ignore the unknown fields of a response in the client
+
 ## 0.1.0
 
 - feature: generate client response types
