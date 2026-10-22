@@ -63,11 +63,13 @@ The engine records these metrics after each request, with no code of the app:
 | `cadence.issues` | Counter | issue code, source, status |
 | `cadence.settle` | Counter | outcome, policy |
 | `cadence.work.retries` | Counter | endpoint |
-| `cadence.effects` | Counter | type, delivery, outcome |
+| `cadence.effects` | Counter | type, mode, outcome |
 | `cadence.idempotency` | Counter | endpoint, outcome |
 | `cadence.rate_limited` | Counter | endpoint, policy |
 | `cadence.version_used` | Counter | endpoint, version |
 | `cadence.deprecated_used` | Counter | endpoint, field or version |
+| `cadence.issues.undeclared` | Counter | endpoint, issue code |
+| `cadence.contract_violations` | Counter | contract, direction |
 
 A dimension never has a raw path, an id, a subject or a tenant: only a route template, an endpoint name, an issue
 code, a version or an outcome. `expectBoundedCardinality` checks your own metrics against the same rule. The
