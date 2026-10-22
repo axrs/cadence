@@ -30,7 +30,7 @@ Future<Checked<void>> serveNotes(LambdaRuntime runtime) => runtime.serve(
 ```
 
 The variable `CADENCE_SERVE` of the template chooses the loop: `http` (the default) for the HTTP events, or `jobs`
-for SQS and EventBridge Scheduler.
+for SQS and EventBridge Scheduler. To build and deploy, see [deploying to AWS Lambda](lambda-deploy.md).
 
 ## The loop
 
