@@ -9,4 +9,5 @@ For: The authors of clients. This section describes cadence 0.1, a pre-release. 
 | Page | What it covers |
 |---|---|
 | [OpenAPI, JSON Schema and CDDL](openapi.md) | The document of each version, the routes that serve it, the schema of each contract, and AsyncAPI for the events |
+| [The Dart client through cadence_treble](dart-client.md) | `CadenceClient`, the three outcomes, typed responses, issues on the client, retries and keys, and tests |
 
