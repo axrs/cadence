@@ -86,7 +86,10 @@ List<Route<Object?, D>> openApiRoutes<D>(
         '$path.json',
         name: openApiDocumentEndpoint,
         incoming: const RequestContract<Object?>(name: 'IncomingOpenApiDocument', read: _readNothing),
-        responses: const {200: ResponseSpec.empty()},
+        responses: const {
+          200: ResponseSpec.empty(headers: {'etag'}),
+          304: ResponseSpec.empty(headers: {'etag'}),
+        },
         authentication: authentication,
         access: access,
         cache: cache,

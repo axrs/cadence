@@ -129,6 +129,20 @@ void main() {
     expect(cached.status, 304);
   });
 
+  test('the document route documents its 304, so a strict MkApp accepts it', () async {
+    final app = MkApp<String>(
+      routes: [
+        ..._api,
+        ...openApiRoutes(_api, title: 'shop'),
+      ],
+      dependencies: 'deps',
+      authenticator: MkAuthenticator.anonymous(),
+      work: const UnitOfWork.none(reason: 'the test has no store'),
+    );
+    final etag = (await app.send(MkRequest.get('/openapi.json'))).headers.first('etag')!;
+    expect(await app.send(MkRequest.get('/openapi.json').header('if-none-match', etag)), hasStatus(304));
+  });
+
   test('the path, the access and the authenticator of the routes come from the app', () async {
     final [route] = openApiRoutes(
       _api,

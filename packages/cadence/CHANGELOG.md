@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: document the 304 of the OpenAPI document
 - fix: join the trace of the caller from traceparent
 - fix: give a retired version its migration link
 - fix: give the version issues the pointer of their source
