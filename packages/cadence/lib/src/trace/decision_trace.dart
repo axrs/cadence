@@ -199,6 +199,7 @@ final class DecisionTrace {
     this.routeTemplate,
     this.workId,
     this.droppedSteps = 0,
+    this.parentSpanId,
     SpanContext? span,
   }) : steps = List.unmodifiable(steps),
        span = span ?? SpanContext.of(traceId);
@@ -211,6 +212,10 @@ final class DecisionTrace {
 
   /// The ids of the server span of the request. The outbox and the job store keep them as `traceparent`.
   final SpanContext span;
+
+  /// The span id of the caller from the `traceparent` header of the request, or `null`. The server span is its
+  /// child.
+  final String? parentSpanId;
 
   /// The time when the request started.
   final DateTime startedAt;
@@ -281,6 +286,7 @@ final class TraceRecorder {
   TraceRecorder({
     required this.requestId,
     this.traceId,
+    this.parentSpanId,
     this.maxSteps = 500,
     DateTime? startedAt,
     Duration Function()? clock,
@@ -292,6 +298,9 @@ final class TraceRecorder {
 
   /// The trace id, or `null`.
   final String? traceId;
+
+  /// The span id of the caller, or `null`.
+  final String? parentSpanId;
 
   /// The ids of the server span of the request, made when the request starts.
   late final SpanContext span = SpanContext.of(traceId);
@@ -362,6 +371,7 @@ final class TraceRecorder {
     terminalNode: terminalNode,
     steps: _steps,
     droppedSteps: _dropped,
+    parentSpanId: parentSpanId,
     span: span,
   );
 }

@@ -32,10 +32,10 @@ final class _Keep extends SpanExport {
   void record(Span span) => spans.add(span);
 }
 
-RawRequest _get(String path, {String? traceId}) => RawRequest(
+RawRequest _get(String path, {String? traceId, String? traceparent}) => RawRequest(
   method: HttpMethod.get,
   uri: Uri.parse(path),
-  headers: const Headers.empty(),
+  headers: traceparent == null ? const Headers.empty() : Headers.of({'traceparent': traceparent}),
   body: RequestBody.empty(),
   meta: RequestMeta(requestId: 'req_1', source: 'test', traceId: traceId),
 );
@@ -73,6 +73,25 @@ void main() {
       'cadence.terminal_node': server.attributes['cadence.terminal_node']!,
       'cadence.settle': 'none',
     });
+  });
+
+  test('a traceparent header puts the server span in the trace of the caller, as its child', () async {
+    final keep = _Keep();
+    const caller = '00f067aa0ba902b7';
+    final handled = await _app(keep).handle(
+      _get('/products/prd_1', traceId: 'Root=1-5759e988-bd862e3fe1be46a994272793', traceparent: '00-$_w3c-$caller-01'),
+    );
+    final server = keep.spans.first;
+    expect((server.traceId, server.parentSpanId), (_w3c, caller));
+    expect(handled.trace.span.traceId, _w3c);
+    expect(handled.trace.span.traceparent, isNot(contains(caller)));
+  });
+
+  test('a traceparent header that is not correct keeps the trace id of the adapter, with no parent', () async {
+    final keep = _Keep();
+    await _app(keep).handle(_get('/products/prd_1', traceId: _w3c, traceparent: '00-${'0' * 32}-00f067aa0ba902b7-01'));
+    final server = keep.spans.first;
+    expect((server.traceId, server.parentSpanId), (_w3c, null));
   });
 
   test('each phase is a child span, and each node visit is an event of its phase', () async {

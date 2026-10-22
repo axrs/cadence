@@ -60,6 +60,17 @@ final class RequestMeta {
     mountPath: mountPath,
   );
 
+  /// Gives these facts with the trace id [traceId].
+  RequestMeta withTraceId(String traceId) => RequestMeta(
+    requestId: requestId,
+    source: source,
+    deadline: deadline,
+    traceId: traceId,
+    clientIp: clientIp,
+    raw: raw,
+    mountPath: mountPath,
+  );
+
   /// Gives these facts with the deadline [deadline].
   RequestMeta withDeadline(DateTime deadline) => RequestMeta(
     requestId: requestId,

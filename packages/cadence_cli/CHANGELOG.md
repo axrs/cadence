@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: join the trace of the caller from traceparent
 - fix: name the status of the template test for a bad note id
 - fix: give a retired version its migration link
 - fix: give the version issues the pointer of their source

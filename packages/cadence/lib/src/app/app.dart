@@ -56,6 +56,7 @@ import '../telemetry/spans.dart';
 import '../telemetry/standard_metrics.dart';
 import '../trace/decision_trace.dart';
 import '../trace/node.dart';
+import '../trace/span_context.dart';
 import '../trace/trace_facts.dart';
 import '../trace/trace_sampling.dart';
 import '../trace/trace_store.dart';
@@ -811,8 +812,16 @@ final class App<R, D> {
   Future<Handled> explain(RawRequest received) => _handle(received, explain: true);
 
   Future<Handled> _handle(RawRequest received, {required bool explain}) {
-    final request = _withRequestId(received);
-    final trace = TraceRecorder(requestId: request.meta.requestId, traceId: request.meta.traceId);
+    final parent = _parentSpan(received);
+    final identified = _withRequestId(received);
+    final request = parent == null
+        ? identified
+        : identified.copyWith(meta: identified.meta.withTraceId(parent.traceId));
+    final trace = TraceRecorder(
+      requestId: request.meta.requestId,
+      traceId: request.meta.traceId,
+      parentSpanId: parent?.spanId,
+    );
     if (!identical(request, received)) trace.note('request_id.adapter', received.meta.requestId);
     if (explain) {
       _explaining[trace] = true;
@@ -942,6 +951,19 @@ final class App<R, D> {
 
   /// Gives [request] with the request id of its header `X-Request-Id`, if [SystemPolicy.trustRequestIdHeader] is
   /// `true` and the id agrees with [SystemPolicy.requestIdPattern]. Otherwise gives [request].
+  /// Reads the span of the caller from the W3C `traceparent` header of [request], or gives `null`.
+  ///
+  /// The header wins over the trace id of the adapter, for example the X-Ray id on AWS Lambda. Thus the server span
+  /// joins the trace of the caller. A header that is not correct gives `null`.
+  SpanContext? _parentSpan(RawRequest request) {
+    try {
+      return SpanContext.parse(request.header('traceparent'));
+    } on Object {
+      // The safety net cannot see this step. Use the trace id of the adapter.
+      return null;
+    }
+  }
+
   RawRequest _withRequestId(RawRequest request) {
     if (!system.trustRequestIdHeader) return request;
     try {
@@ -1205,6 +1227,7 @@ final class App<R, D> {
       DecisionTrace(
         requestId: trace.requestId,
         traceId: trace.traceId,
+        parentSpanId: trace.parentSpanId,
         span: trace.span,
         startedAt: trace.startedAt,
         duration: trace.duration,

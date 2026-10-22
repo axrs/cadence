@@ -225,6 +225,7 @@ List<Span> requestSpans(DecisionTrace trace, String method) {
     kind: SpanKind.server,
     traceId: traceId,
     spanId: serverId,
+    parentSpanId: trace.parentSpanId,
     start: start,
     end: start.add(trace.duration),
     error: trace.status >= 500,

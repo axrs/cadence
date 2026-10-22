@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: join the trace of the caller from traceparent
 - fix: give a retired version its migration link
 - fix: give the version issues the pointer of their source
 - fix: resolve the API version with the clock of the app
