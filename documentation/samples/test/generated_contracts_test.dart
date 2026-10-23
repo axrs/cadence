@@ -1,0 +1,82 @@
+/// Tests of the samples of the guide to generated contracts.
+library;
+
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_doc_samples/guides/generated_contracts.dart';
+import 'package:cadence_doc_samples/guides/hand_written_contracts.dart';
+import 'package:test/test.dart';
+
+void main() {
+  final createdAt = DateTime.utc(2026, 12, 9, 10);
+
+  // #docregion test
+  test('the generated contract and the hand-written twin give the same Data and the same description', () {
+    final generated = OutgoingNote(id: 'n_1', title: 'Milk', colour: NoteColour.yellow, createdAt: createdAt);
+    final twin = HandWrittenNote(id: 'n_1', title: 'Milk', colour: NoteColour.yellow, createdAt: createdAt);
+    expect(OutgoingNote.contract.toData(generated), HandWrittenNote.contract.toData(twin));
+    expect(OutgoingNote.contract.schema.describe(), HandWrittenNote.contract.schema.describe());
+  });
+  // #enddocregion test
+
+  test('the outgoing contract writes the wire key and the wire name', () {
+    final data = OutgoingNote.contract.toData(
+      OutgoingNote(id: 'n_1', title: 'Milk', colour: NoteColour.yellow, createdAt: createdAt),
+    );
+    expect(data, containsPair('colour', 'light_yellow'));
+    expect(data, containsPair('created_at', DataTimestamp(createdAt)));
+  });
+
+  test('the request contract reads the path, the query and the body, with the defaults', () {
+    final parsed = IncomingCreateNote.contract.parse(
+      const RequestParts(path: {'boardId': 'b1'}, body: DecodedBody({'title': '  Milk '})),
+    );
+    expect(
+      parsed.valueOrNull,
+      const IncomingCreateNote(
+        boardId: 'b1',
+        dryRun: false,
+        body: IncomingCreateNoteBody(title: 'Milk'),
+      ),
+    );
+  });
+
+  test('the request contract gives each issue at once', () {
+    final parsed = IncomingCreateNote.contract.parse(
+      const RequestParts(
+        path: {'boardId': 'b1'},
+        query: {
+          'dry_run': ['maybe'],
+        },
+        body: DecodedBody({'title': '', 'colour': 'red', 'extra': 1}),
+      ),
+    );
+    expect(
+      [for (final issue in parsed.issuesOrNull ?? const <Issue>[]) '${issue.code} ${issue.pointer}'],
+      unorderedEquals([
+        'cadence.type_mismatch /query/dry_run',
+        'cadence.too_small /body/title',
+        'cadence.not_one_of /body/colour',
+        'cadence.unknown_field /body/extra',
+      ]),
+    );
+  });
+
+  test('the generated members give a copy and equality', () {
+    const body = IncomingCreateNoteBody(title: 'Milk');
+    expect(body.copyWith(pinned: true), const IncomingCreateNoteBody(title: 'Milk', pinned: true));
+    expect(body.toString(), contains('Milk'));
+  });
+
+  test('toRequest gives the parts that a client sends', () {
+    final client = IncomingCreateNote.contract.toRequest!(
+      const IncomingCreateNote(
+        boardId: 'b1',
+        dryRun: true,
+        body: IncomingCreateNoteBody(title: 'Milk'),
+      ),
+    );
+    expect(client.path, {'boardId': 'b1'});
+    expect(client.query, {'dry_run': 'true'});
+    expect(client.body, {'title': 'Milk', 'colour': 'light_yellow', 'pinned': null});
+  });
+}
