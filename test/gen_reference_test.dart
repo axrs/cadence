@@ -26,7 +26,22 @@ void main() {
     expect(row('cadence.too_large').params, ['measure', 'limit', 'inclusive']);
   });
 
-  test('the page of the issue kinds is equal to the code', () {
+  test('each node comes from the enum, in its order, with its phase and wire name', () {
+    final nodes = nodesIn(Directory('.'));
+    expect(nodes.first, (
+      name: 'isServiceAvailable',
+      phase: 'system',
+      wireName: 'is_service_available',
+      summary: 'Is the service available? If not, 503.',
+    ));
+    expect(nodes.map((node) => node.wireName), containsAll(['handle', 'settle', 'safety_net']));
+    expect([
+      for (final node in nodes)
+        if (!nodeHooks.containsKey(node.wireName)) node.wireName,
+    ], isEmpty);
+  });
+
+  test('the pages of the issue kinds and the nodes are equal to the code', () {
     expect(referenceProblems(Directory('.')), isEmpty);
   });
 }

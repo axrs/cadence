@@ -18,7 +18,10 @@ void main(List<String> args) {
     exitCode = problems.isEmpty ? 0 : 1;
     return;
   }
-  final rows = issueKindsIn(root);
-  File('${root.path}/$issuesPagePath').writeAsStringSync(issuesPage(rows));
-  stdout.writeln('Wrote $issuesPagePath: ${rows.length} issue kinds.');
+  final kinds = issueKindsIn(root);
+  File('${root.path}/$issuesPagePath').writeAsStringSync(issuesPage(kinds));
+  stdout.writeln('Wrote $issuesPagePath: ${kinds.length} issue kinds.');
+  final nodes = nodesIn(root);
+  File('${root.path}/$nodesPagePath').writeAsStringSync(nodesPage(nodes));
+  stdout.writeln('Wrote $nodesPagePath: ${nodes.length} nodes.');
 }

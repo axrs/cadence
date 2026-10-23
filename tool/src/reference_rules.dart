@@ -189,12 +189,135 @@ String issuesPage(List<IssueKindRow> rows) {
   return out.toString();
 }
 
+/// One node of the decision diagram, as the enum `Node` declares it.
+typedef NodeRow = ({String name, String phase, String wireName, String summary});
+
+/// The path of the page of the decision nodes, relative to the root of the repository.
+const nodesPagePath = 'documentation/reference/nodes.md';
+
+/// The path of the enum `Node`, relative to the root of the repository.
+const _nodeSource = 'packages/cadence/lib/src/trace/node.dart';
+
+/// The declaration of the app that controls each node, by its wire name. The enum does not hold it, so this map
+/// does. A node that is not in the map makes a problem in [referenceProblems].
+const nodeHooks = {
+  'is_service_available': '`SystemPolicy.isServiceAvailable`, and the `begin` of the unit of work',
+  'is_uri_too_long': '`RequestLimits.uriLength`',
+  'are_headers_too_large': '`RequestLimits.headerBytes`',
+  'resolve_version': '`VersionPolicy`',
+  'is_method_implemented': '`SystemPolicy.knownMethods`',
+  'route_matched': 'The routes of `App.build`',
+  'is_rate_limited': '`RateLimits` and `Endpoint.rateLimits`',
+  'is_method_allowed': 'The routes of the path',
+  'is_method_options': 'The engine, and `SecurityPolicy.cors`',
+  'is_method_trace': '`SystemPolicy.allowTrace`',
+  'intercepted': 'An `Interceptor` that does not call `next`',
+  'is_authorized': '`Endpoint.authentication`, `Endpoint.access` and the `Authenticator`',
+  'is_content_too_large': '`Endpoint.maxBodyBytes`, else `RequestLimits.bodyBytes`',
+  'is_content_type_accepted': '`Endpoint.consumes` and the codecs',
+  'from_content': '`RequestContract.read` and the codec',
+  'is_precondition_required': '`Endpoint.preconditions`',
+  'is_forbidden': '`ensureAuthorized` of the handler',
+  'is_paid': '`ensurePaid` of the handler',
+  'has_accept': 'The codecs, and `SystemPolicy.strictAccept`',
+  'accept_matches': 'The codecs, and `SystemPolicy.strictAccept`',
+  'check_idempotency': '`Endpoint.idempotency` and the `IdempotencyStore`',
+  'has_accept_language': 'The locale of `IssueMessages`',
+  'has_accept_encoding': '`CompressionInterceptor`',
+  'missing': '`ResourceHandler.load`',
+  'moved_permanently': '`ResourceHandler.load`',
+  'moved_temporarily': '`ResourceHandler.load`',
+  'gone_permanently': '`ResourceHandler.load`',
+  'has_if_match': 'The `etag` of the resource',
+  'has_if_unmodified_since': 'The `lastModified` of the resource',
+  'has_if_none_match': 'The `etag` of the resource',
+  'has_if_modified_since': 'The `lastModified` of the resource',
+  'handle': '`ActionHandler.handle`',
+  'handle_missing': '`ResourceHandler.handleMissing`',
+  'handle_found': '`ResourceHandler.handleFound`',
+  'is_done': '`Reply.accepted`',
+  'see_other': '`Reply.seeOther`',
+  'has_multiple_choices': '`Reply.multipleChoices`',
+  'to_content': 'The negotiated codec and the response contract',
+  'settle': '`App.build(work:, commitWhen:)` and the `OutboxStore`',
+  'safety_net': 'The engine. It catches each exception',
+};
+
+final _node = RegExp(r"^\s*(\w+)\(Phase\.(\w+), '(\w+)'\)[,;]", multiLine: true);
+
+/// Gives each node of the enum `Node` in [root], in the order of the enum.
+List<NodeRow> nodesIn(Directory root) {
+  final source = File('${root.path}/$_nodeSource').readAsStringSync();
+  return [
+    for (final match in _node.allMatches(source))
+      (
+        name: match.group(1)!,
+        phase: match.group(2)!,
+        wireName: match.group(3)!,
+        summary: _commentBefore(source, match.start),
+      ),
+  ];
+}
+
+/// Gives the doc comment that ends just before [offset] in [source], on one line.
+String _commentBefore(String source, int offset) {
+  final comment = <String>[];
+  for (final line in source.substring(0, offset).trimRight().split('\n').reversed) {
+    final trimmed = line.trim();
+    if (!trimmed.startsWith('///')) break;
+    comment.insert(0, trimmed.substring(3).trim());
+  }
+  return comment.join(' ').replaceAll('|', r'\|').replaceAllMapped(_reference, (match) => '`${match.group(1)}`');
+}
+
+/// Gives the Markdown of the page of the decision nodes.
+String nodesPage(List<NodeRow> rows) {
+  final out = StringBuffer()
+    ..writeln('# Decision nodes')
+    ..writeln()
+    ..writeln(
+      'Each node of the decision diagram, and each step that cadence adds to it, in the order of the engine. '
+      '`tool/gen_reference.dart` writes this page from the code. Do not change it. This page describes cadence '
+      '0.1, a pre-release.',
+    )
+    ..writeln()
+    ..writeln(
+      'The wire name is the name in traces, logs and metrics, for example the `terminalNode` of a summary line. '
+      'The hook is the declaration of the app that controls the node. See '
+      '[the request flow](../concepts/request-flow.md).',
+    );
+  for (final phase in {for (final row in rows) row.phase}) {
+    out
+      ..writeln()
+      ..writeln('## `Phase.$phase`')
+      ..writeln()
+      ..writeln('| Wire name | `Node` | What it asks, and its status | Hook |')
+      ..writeln('|---|---|---|---|');
+    for (final row in rows.where((row) => row.phase == phase)) {
+      out.writeln(
+        '| `${row.wireName}` | `${row.name}` | ${row.summary} | ${nodeHooks[row.wireName] ?? 'None'} |',
+      );
+    }
+  }
+  return out.toString();
+}
+
 /// Gives a problem for each page of [root] that is not equal to the page that the code makes.
 List<String> referenceProblems(Directory root) {
-  final page = File('${root.path}/$issuesPagePath');
-  final expected = issuesPage(issueKindsIn(root));
-  if (!page.existsSync() || page.readAsStringSync().replaceAll('\r\n', '\n') != expected) {
-    return ['$issuesPagePath is not equal to the code. Run `dart run tool/gen_reference.dart`.'];
+  final nodes = nodesIn(root);
+  final problems = [
+    for (final node in nodes)
+      if (!nodeHooks.containsKey(node.wireName))
+        'The node ${node.wireName} has no hook in `nodeHooks` of tool/src/reference_rules.dart.',
+  ];
+  for (final (path, expected) in [
+    (issuesPagePath, issuesPage(issueKindsIn(root))),
+    (nodesPagePath, nodesPage(nodes)),
+  ]) {
+    final page = File('${root.path}/$path');
+    if (!page.existsSync() || page.readAsStringSync().replaceAll('\r\n', '\n') != expected) {
+      problems.add('$path is not equal to the code. Run `dart run tool/gen_reference.dart`.');
+    }
   }
-  return const [];
+  return problems;
 }

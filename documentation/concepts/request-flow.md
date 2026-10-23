@@ -55,6 +55,8 @@ Some nodes are not in the original diagram, for example `resolve_version`, `is_r
 `check_idempotency`. They have names in the same style. A node that the app does not configure is not in the trace:
 an app with no rate limits has no `is_rate_limited`.
 
+The [reference of the decision nodes](../reference/nodes.md) lists each node with its status and its hook.
+
 Two orders matter:
 
 - `is_forbidden` comes before `is_paid`. A caller who is not a member of a shop gets `404` or `403`, and does not
