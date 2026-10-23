@@ -673,6 +673,107 @@ String runtimePage(Map<String, List<PolicySetting>> policies, List<MetricRow> me
   return out.toString();
 }
 
+/// One rule of `cadence_lints`, as its `LintCode` declares it.
+typedef LintRow = ({String name, String severity, String problem, String fix, String finds, String? quickFix});
+
+/// The path of the page of the lint rules, relative to the root of the repository.
+const lintsPagePath = 'documentation/reference/lints.md';
+
+/// Gives each rule of `cadence_lints` in [root], in the order of the names.
+///
+/// A rule is a class with `static const code = LintCode(...)`. The severity is `info` when the code gives none, as
+/// for `LintCode`. A quick fix comes from `registerFixForRule` in the plugin.
+List<LintRow> lintsIn(Directory root) {
+  final folder = Directory('${root.path}/packages/cadence_lints/lib/src');
+  final files = [
+    for (final entity in folder.listSync())
+      if (entity is File) entity.readAsStringSync(),
+  ];
+  final fixes = <String, String>{
+    for (final source in files)
+      for (final match in RegExp(r'registerFixForRule\((\w+)\.code, (\w+)\.new\)').allMatches(source))
+        match.group(1)!: match.group(2)!,
+  };
+  final rows = <LintRow>[];
+  for (final source in files) {
+    for (final (name, body) in _classesOf(source)) {
+      final start = body.indexOf('static const code = LintCode(');
+      if (start < 0) continue;
+      final open = body.indexOf('(', start);
+      final declaration = body.substring(open + 1, _closing(body, open));
+      final parts = _splitTopLevel(declaration).map((part) => part.trim()).toList();
+      String text(String part) =>
+          [for (final literal in RegExp(r"'((?:[^'\\]|\\.)*)'").allMatches(part)) literal.group(1)!].join();
+      String? named(String key) => [
+        for (final part in parts)
+          if (part.startsWith('$key:')) part.substring(key.length + 1),
+      ].firstOrNull;
+      rows.add((
+        name: text(parts[0]),
+        severity: (RegExp(r'DiagnosticSeverity\.(\w+)').firstMatch(named('severity') ?? '')?.group(1) ?? 'INFO')
+            .toLowerCase(),
+        problem: text(parts[1]),
+        fix: text(named('correctionMessage') ?? ''),
+        finds: _paragraphBefore(source, source.indexOf(body)),
+        quickFix: fixes[name],
+      ));
+    }
+  }
+  rows.sort((a, b) => a.name.compareTo(b.name));
+  return rows;
+}
+
+/// Gives the doc comment that ends just before [offset] in [source], with no first paragraph, as Markdown.
+String _paragraphBefore(String source, int offset) {
+  final comment = <String>[];
+  for (final line in source.substring(0, offset).trimRight().split('\n').reversed) {
+    final trimmed = line.trim();
+    if (!trimmed.startsWith('///')) break;
+    comment.insert(0, trimmed.length > 3 ? trimmed.substring(4) : '');
+  }
+  return comment.skipWhile((line) => line.isNotEmpty).join('\n').trim();
+}
+
+/// Gives the [text] with `<` and `>` as entities, so that Markdown does not read a tag.
+String _escaped(String text) => text.replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('|', r'\|');
+
+/// Gives the Markdown of the page of the lint rules.
+String lintsPage(List<LintRow> rows) {
+  final out = StringBuffer()
+    ..writeln('# Lint rules')
+    ..writeln()
+    ..writeln(
+      'Each rule of `cadence_lints`, with its severity and its fix. `tool/gen_reference.dart` writes this page '
+      'from the code. Do not change it. This page describes cadence 0.1, a pre-release.',
+    )
+    ..writeln()
+    ..writeln(
+      'Each rule is on when the plugin is on. To turn a rule off, set it to `false` in the `diagnostics` of the '
+      'plugin in `analysis_options.yaml`. See the [`cadence_lints` README](../../packages/cadence_lints/README.md).',
+    )
+    ..writeln()
+    ..writeln('| Rule | Severity | Message | Fix |')
+    ..writeln('|---|---|---|---|');
+  for (final row in rows) {
+    out.writeln(
+      '| [`${row.name}`](#${row.name}) | ${row.severity} | ${_escaped(row.problem)} | ${_escaped(row.fix)} |',
+    );
+  }
+  for (final row in rows) {
+    out
+      ..writeln()
+      ..writeln('## ${row.name}')
+      ..writeln()
+      ..writeln(row.finds);
+    if (row.quickFix case final fix? when !row.finds.contains('`$fix`')) {
+      out
+        ..writeln()
+        ..writeln('The quick fix `$fix` makes the change in the IDE.');
+    }
+  }
+  return out.toString();
+}
+
 /// Gives a problem for each page of [root] that is not equal to the page that the code makes.
 List<String> referenceProblems(Directory root) {
   final nodes = nodesIn(root);
@@ -697,6 +798,7 @@ List<String> referenceProblems(Directory root) {
     (nodesPagePath, nodesPage(nodes)),
     (cliPagePath, cliPage(commandsIn(root))),
     (runtimePagePath, runtimePage(policiesIn(root), metricsIn(root))),
+    (lintsPagePath, lintsPage(lintsIn(root))),
   ]) {
     final page = File('${root.path}/$path');
     if (!page.existsSync() || page.readAsStringSync().replaceAll('\r\n', '\n') != expected) {

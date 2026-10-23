@@ -70,6 +70,14 @@ void main() {
     expect(headersIn(Directory('.')), containsAll(['accept', 'etag', 'authorization']));
   });
 
+  test('each lint rule has its severity, its message, its fix and its quick fix', () {
+    final lints = {for (final row in lintsIn(Directory('.'))) row.name: row};
+    expect(lints['rules_must_be_const']!.severity, 'error');
+    expect(lints['prefer_generated_contracts']!.severity, 'info');
+    expect(lints['prefer_generated_contracts']!.quickFix, 'ConvertToAnnotations');
+    expect(lints['avoid_throw_in_handler']!.fix, startsWith('Give the failure as a value'));
+  });
+
   test('each generated page is equal to the code', () {
     expect(referenceProblems(Directory('.')), isEmpty);
   });

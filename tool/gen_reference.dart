@@ -29,4 +29,7 @@ void main(List<String> args) {
   stdout.writeln('Wrote $cliPagePath: ${commands.length} commands.');
   File('${root.path}/$runtimePagePath').writeAsStringSync(runtimePage(policiesIn(root), metricsIn(root)));
   stdout.writeln('Wrote $runtimePagePath.');
+  final lints = lintsIn(root);
+  File('${root.path}/$lintsPagePath').writeAsStringSync(lintsPage(lints));
+  stdout.writeln('Wrote $lintsPagePath: ${lints.length} rules.');
 }
