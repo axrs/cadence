@@ -13,4 +13,5 @@ For: A user who deploys. This section describes cadence 0.1, a pre-release. Back
 | [Running on AWS Lambda](lambda.md) | The runtime loop, the event formats, and the layouts of functions |
 | [Deploying to AWS Lambda](lambda-deploy.md) | The bootstrap zip, the layout in `cadence.yaml`, and `cadence infra export` for CDK and Terraform |
 | [DynamoDB, S3 and EMF](aws.md) | The unit of work of DynamoDB, the tables of the stores, uploads and traces on S3, and metrics in EMF |
+| [Operating on AWS Lambda](lambda-operate.md) | `cadence invoke`, the logs in CloudWatch, response streaming, the payload limit, and deadlines |
 
