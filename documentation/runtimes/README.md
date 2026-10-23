@@ -15,4 +15,5 @@ For: A user who deploys. This section describes cadence 0.1, a pre-release. Back
 | [DynamoDB, S3 and EMF](aws.md) | The unit of work of DynamoDB, the tables of the stores, uploads and traces on S3, and metrics in EMF |
 | [Operating on AWS Lambda](lambda-operate.md) | `cadence invoke`, the logs in CloudWatch, response streaming, the payload limit, and deadlines |
 | [Running on dart_frog](dart-frog.md) | `CadenceHost`, mode A with file routes, mode B with a catch-all, and the differences of `shelf_io` |
+| [Running on relic](relic.md) | `serveRelic`, `startRelic` in tests, a cadence app inside a `RelicApp`, and the differences from shelf |
 

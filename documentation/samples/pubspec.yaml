@@ -17,12 +17,14 @@ dependencies:
   cadence_io: ^0.1.0
   cadence_lambda: ^0.1.0
   cadence_otel: ^0.1.0
+  cadence_relic: ^0.2.0
   cadence_shelf: ^0.7.0
   cadence_treble: ^0.1.0
   cadence_uploads: ^0.1.0
   cadence_webhooks: ^0.2.0
   cadence_xml: ^0.2.0
   dart_frog: ^1.2.8
+  relic: ^2.0.1
   shelf: ^1.4.2
   treble: ^1.0.0
 
