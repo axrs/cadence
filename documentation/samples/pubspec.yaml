@@ -13,6 +13,7 @@ dependencies:
   cadence_aws: ^0.1.0
   cadence_cbor: ^0.2.0
   cadence_contract: ^0.7.0
+  cadence_dart_frog: ^0.2.0
   cadence_io: ^0.1.0
   cadence_lambda: ^0.1.0
   cadence_otel: ^0.1.0
@@ -21,6 +22,7 @@ dependencies:
   cadence_uploads: ^0.1.0
   cadence_webhooks: ^0.2.0
   cadence_xml: ^0.2.0
+  dart_frog: ^1.2.8
   shelf: ^1.4.2
   treble: ^1.0.0
 
