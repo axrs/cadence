@@ -27,4 +27,6 @@ void main(List<String> args) {
   final commands = commandsIn(root);
   File('${root.path}/$cliPagePath').writeAsStringSync(cliPage(commands));
   stdout.writeln('Wrote $cliPagePath: ${commands.length} commands.');
+  File('${root.path}/$runtimePagePath').writeAsStringSync(runtimePage(policiesIn(root), metricsIn(root)));
+  stdout.writeln('Wrote $runtimePagePath.');
 }

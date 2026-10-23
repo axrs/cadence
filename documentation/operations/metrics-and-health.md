@@ -55,6 +55,9 @@ them private. The main port then gives `404` for the paths under `/_admin`.
 
 ## The standard metrics
 
+The [reference](../reference/policies-headers-metrics.md#standard-metrics) lists each standard metric with its
+dimensions, from the code.
+
 The engine records these metrics after each request, with no code of the app:
 
 | Metric | Type | Dimensions |

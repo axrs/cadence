@@ -419,10 +419,275 @@ String cliPage(List<CommandRow> rows) {
   return out.toString();
 }
 
+/// The path of the page of the policies, the headers and the metrics, relative to the root of the repository.
+const runtimePagePath = 'documentation/reference/policies-headers-metrics.md';
+
+/// The policy classes of the page, by the path of their library, relative to `packages/`.
+const _policies = {
+  'SystemPolicy': 'cadence/lib/src/app/system_policy.dart',
+  'SecurityPolicy': 'cadence/lib/src/app/security_policy.dart',
+  'RequestLimits': 'cadence/lib/src/app/security_policy.dart',
+  'Cors': 'cadence/lib/src/app/cors.dart',
+  'VersionPolicy': 'cadence/lib/src/version/version_policy.dart',
+  'PagingPolicy': 'cadence/lib/src/paging/cursors.dart',
+  'IdempotencyPolicy': 'cadence/lib/src/idempotency/idempotency_key.dart',
+  'RetryPolicy': 'cadence/lib/src/support/retry_policy.dart',
+  'WorkOptions': 'cadence/lib/src/work/work_options.dart',
+  'RelayOptions': 'cadence/lib/src/server/relay_worker.dart',
+  'LogPolicy': 'cadence/lib/src/telemetry/request_summary.dart',
+  'Observability': 'cadence/lib/src/telemetry/request_summary.dart',
+  'TracePolicy': 'cadence/lib/src/trace/trace_sampling.dart',
+};
+
+/// One setting of a policy: its name, its default, and the first sentence of the doc comment of its field.
+typedef PolicySetting = ({String name, String? defaultValue, String summary});
+
+/// Gives the settings of each policy of [_policies] in [root], from the parameters of its first constructor.
+Map<String, List<PolicySetting>> policiesIn(Directory root) => {
+  for (final MapEntry(key: name, value: path) in _policies.entries)
+    name: _settingsOf(File('${root.path}/packages/$path').readAsStringSync(), name),
+};
+
+List<PolicySetting> _settingsOf(String source, String name) {
+  final body = _classesOf(source).firstWhere((entry) => entry.$1 == name).$2;
+  final open = body.indexOf(
+    RegExp(
+      '(?:const )?$name'
+      r'(?:\.\w+)?\(\{',
+    ),
+  );
+  if (open < 0) return const [];
+  final start = body.indexOf('{', open);
+  final parameters = body.substring(start + 1, _closing(body, start));
+  final settings = <PolicySetting>[];
+  for (final parameter in _splitTopLevel(parameters)) {
+    final match = RegExp(
+      r'^(?:required\s+)?(?:[\w<>?]+\s+)?(?:this\.)?(\w+)(?:\s*=\s*([\s\S]+))?$',
+    ).firstMatch(parameter.trim());
+    if (match == null) continue;
+    final field = match.group(1)!;
+    final initial =
+        match.group(2) ??
+        RegExp(
+          '$field = $field '
+          r'\?\? ([^,;{]+)',
+        ).firstMatch(body)?.group(1);
+    final declaration =
+        RegExp('final [^;=]+ $field;').firstMatch(body) ??
+        RegExp(
+          r'[\w<>?]+ get '
+          '$field'
+          r'\b',
+        ).firstMatch(body);
+    settings.add((
+      name: field,
+      defaultValue: initial?.replaceAll(RegExp(r'\s+'), ' ').replaceFirst(RegExp(r'^const '), ''),
+      summary: declaration == null ? '' : _summaryBefore(body, declaration.start),
+    ));
+  }
+  return settings;
+}
+
+/// Gives the index of the bracket that closes the bracket at [open] in [text].
+int _closing(String text, int open) {
+  var depth = 0;
+  for (var i = open; i < text.length; i++) {
+    final char = text[i];
+    if ('([{'.contains(char)) depth++;
+    if (')]}'.contains(char) && --depth == 0) return i;
+  }
+  return text.length;
+}
+
+/// Splits [text] at each comma that is not in brackets or in a string.
+List<String> _splitTopLevel(String text) {
+  final parts = <String>[];
+  var depth = 0;
+  String? quote;
+  var start = 0;
+  for (var i = 0; i < text.length; i++) {
+    final char = text[i];
+    if (quote != null) {
+      if (char == quote) quote = null;
+    } else if (char == "'" || char == '"') {
+      quote = char;
+    } else if ('([{'.contains(char)) {
+      depth++;
+    } else if (')]}'.contains(char)) {
+      depth--;
+    } else if (char == ',' && depth == 0) {
+      parts.add(text.substring(start, i));
+      start = i + 1;
+    }
+  }
+  if (text.substring(start).trim().isNotEmpty) parts.add(text.substring(start));
+  return parts;
+}
+
+/// One standard metric: its name, its kind, its dimensions and the first sentence of its doc comment.
+typedef MetricRow = ({String field, String name, List<String> dimensions, String summary});
+
+const _metricsSource = 'packages/cadence/lib/src/telemetry/standard_metrics.dart';
+
+/// Gives each standard metric of `StandardMetrics` in [root]: each constant whose doc comment names its kind.
+List<MetricRow> metricsIn(Directory root) {
+  final source = File('${root.path}/$_metricsSource').readAsStringSync();
+  final rows = <MetricRow>[];
+  for (final match in RegExp(r"static const (\w+) = '([^']+)';").allMatches(source)) {
+    final summary = _summaryBefore(source, match.start);
+    if (!RegExp(r'a (counter|histogram)').hasMatch(summary)) continue;
+    final field = match.group(1)!;
+    final dimensions = <String>[];
+    for (final use in RegExp('(?:_count\\(|Metric\\(\\s*)$field,').allMatches(source)) {
+      final open = source.indexOf('{', use.end);
+      for (final key in _key.allMatches(source.substring(open, _closing(source, open)))) {
+        if (!dimensions.contains(key.group(1))) dimensions.add(key.group(1)!);
+      }
+    }
+    rows.add((field: field, name: match.group(2)!, dimensions: dimensions, summary: summary));
+  }
+  return rows;
+}
+
+/// What each header does. The keys are in lower case. A header that the code uses and that is not here makes a
+/// problem in [referenceProblems]. A key that is not in the code also makes a problem.
+const headerNotes = {
+  'accept': ('Request', 'Chooses the codec of the response. `406` only with `SystemPolicy.strictAccept`'),
+  'accept-encoding': ('Request', 'Chooses the compression of `CompressionInterceptor`'),
+  'accept-language': ('Request', 'Chooses the language of the messages of the issues'),
+  'access-control-allow-credentials': ('Response', 'CORS: `Cors.allow(credentials: true)`'),
+  'access-control-allow-headers': ('Response', 'CORS: the answer to a preflight, from `Cors.allowHeaders`'),
+  'access-control-allow-methods': ('Response', 'CORS: the answer to a preflight, the methods of the path'),
+  'access-control-allow-origin': ('Response', 'CORS: the origin, when `Cors.origins` allows it'),
+  'access-control-expose-headers': ('Response', 'CORS: the headers that a script can read, from `Cors.exposeHeaders`'),
+  'access-control-max-age': ('Response', 'CORS: how long a browser keeps a preflight, from `Cors.maxAge`'),
+  'access-control-request-method': ('Request', 'CORS: the method of a preflight'),
+  'allow': ('Response', 'The methods of the path, with `405` and with `OPTIONS`'),
+  'api-version': ('Both', 'The API version of the request, and the version of the response. See `VersionPolicy`'),
+  'authorization': ('Request', 'The credentials for the `Authenticator`'),
+  'cache-control': ('Response', 'From the `CachePolicy` of the endpoint. `no-store` for an authenticated response'),
+  'cadence-debug': ('Request', 'A signed value that keeps the trace of the request. See `DebugHeader`'),
+  'content-encoding': ('Response', 'The compression of `CompressionInterceptor`'),
+  'content-language': ('Response', 'The language of the messages of a problem'),
+  'content-security-policy': ('Response', 'From `SecurityPolicy`'),
+  'content-type': ('Both', 'The codec of the body'),
+  'cookie': ('Request', 'The cookies of the request. The redaction removes it from the logs'),
+  'cross-origin-opener-policy': ('Response', 'From `SecurityPolicy`'),
+  'cross-origin-resource-policy': ('Response', 'From `SecurityPolicy`'),
+  'deprecation': ('Response', 'The endpoint, a field or the version is deprecated'),
+  'etag': ('Response', 'The entity tag of a resource'),
+  'idempotency-key': ('Request', 'The key of `Endpoint.idempotency`. `IdempotencyPolicy` can change the name'),
+  'idempotent-replayed': ('Response', 'The response is a replay of an earlier response'),
+  'if-match': ('Request', 'A precondition on the entity tag. `412` if it does not agree'),
+  'if-modified-since': ('Request', 'A condition on the last change. `304` if no change'),
+  'if-none-match': ('Request', 'A condition on the entity tag. `304` or `412` if it agrees'),
+  'if-unmodified-since': ('Request', 'A precondition on the last change. `412` after a later change'),
+  'last-modified': ('Response', 'The time of the last change of a resource'),
+  'link': ('Response', 'The links of a page of a list, for example `rel="next"`'),
+  'location': ('Response', 'The URL of a new resource, or of a redirect'),
+  'origin': ('Request', 'CORS: the origin of a browser request'),
+  'ratelimit': ('Response', 'The remaining requests of the rate limit'),
+  'ratelimit-policy': ('Response', 'The policies of the rate limits of the endpoint'),
+  'referrer-policy': ('Response', 'From `SecurityPolicy`'),
+  'retry-after': ('Response', 'When to try again, with `429` or `503`'),
+  'strict-transport-security': ('Response', 'HSTS, for an HTTPS request to a host that is not local'),
+  'sunset': ('Response', 'The date after which the version or the field stops'),
+  'traceparent': ('Request', 'The W3C trace of the caller. The spans of the request join it'),
+  'vary': ('Response', 'The request headers that changed the response'),
+  'www-authenticate': ('Response', 'The scheme of the authentication, with `401`'),
+  'x-content-type-options': ('Response', 'From `SecurityPolicy`'),
+  'x-request-id': ('Both', 'The id of the request. The engine takes it only with `trustRequestIdHeader`'),
+};
+
+final _headerUse = RegExp(r"\.(?:first|values|contains|add|set|reset|withHeader|header)\(\s*'([A-Za-z][A-Za-z0-9-]*)'");
+
+/// Gives each header that `cadence` and `cadence_contract` read or write with the API of the headers, or that the
+/// CORS defaults name, in lower case.
+Set<String> headersIn(Directory root) {
+  final names = <String>{};
+  for (final package in ['cadence', 'cadence_contract']) {
+    for (final entity in Directory('${root.path}/packages/$package/lib').listSync(recursive: true)) {
+      if (entity is! File || !entity.path.endsWith('.dart')) continue;
+      final source = entity.readAsStringSync();
+      names.addAll([for (final match in _headerUse.allMatches(source)) match.group(1)!.toLowerCase()]);
+      if (entity.path.replaceAll(r'\', '/').endsWith('/app/cors.dart')) {
+        for (final set in RegExp(r'static const default\w+Headers = \{([^}]*)\}').allMatches(source)) {
+          names.addAll([for (final name in RegExp(r"'([a-z0-9-]+)'").allMatches(set.group(1)!)) name.group(1)!]);
+        }
+      }
+    }
+  }
+  return names;
+}
+
+/// Gives the Markdown of the page of the policies, the headers and the metrics.
+String runtimePage(Map<String, List<PolicySetting>> policies, List<MetricRow> metrics) {
+  final out = StringBuffer()
+    ..writeln('# Policies, headers and metrics')
+    ..writeln()
+    ..writeln(
+      'The defaults of each policy, each header that cadence reads or writes, and each standard metric. '
+      '`tool/gen_reference.dart` writes this page from the code. Do not change it. This page describes cadence '
+      '0.1, a pre-release.',
+    )
+    ..writeln()
+    ..writeln('## Policies')
+    ..writeln()
+    ..writeln('Each setting is a parameter of the constructor. A setting with no default is required, or `null`.');
+  for (final MapEntry(key: name, value: settings) in policies.entries) {
+    out
+      ..writeln()
+      ..writeln('### `$name`')
+      ..writeln()
+      ..writeln('| Setting | Default | What it is |')
+      ..writeln('|---|---|---|');
+    for (final setting in settings) {
+      final value = setting.defaultValue == null ? 'None' : '`${setting.defaultValue!.replaceAll('|', r'\|')}`';
+      out.writeln('| `${setting.name}` | $value | ${setting.summary} |');
+    }
+  }
+  out
+    ..writeln()
+    ..writeln('## Headers')
+    ..writeln()
+    ..writeln('| Header | Direction | What it does |')
+    ..writeln('|---|---|---|');
+  for (final MapEntry(key: name, value: (direction, text)) in headerNotes.entries) {
+    out.writeln('| `$name` | $direction | $text |');
+  }
+  out
+    ..writeln()
+    ..writeln('## Standard metrics')
+    ..writeln()
+    ..writeln(
+      'Give a `MetricExport` to `Observability(metrics:)`, and the app records these metrics for each request. See '
+      '[metrics and health](../operations/metrics-and-health.md).',
+    )
+    ..writeln()
+    ..writeln('| Metric | Dimensions | What it measures | `StandardMetrics` |')
+    ..writeln('|---|---|---|---|');
+  for (final row in metrics) {
+    final dimensions = row.dimensions.map((name) => '`$name`').join(', ');
+    out.writeln('| `${row.name}` | $dimensions | ${row.summary} | `${row.field}` |');
+  }
+  return out.toString();
+}
+
 /// Gives a problem for each page of [root] that is not equal to the page that the code makes.
 List<String> referenceProblems(Directory root) {
   final nodes = nodesIn(root);
+  final used = headersIn(root);
+  final everything = [
+    for (final entity in Directory('${root.path}/packages').listSync(recursive: true))
+      if (entity is File && entity.path.endsWith('.dart') && entity.path.replaceAll(r'\', '/').contains('/lib/'))
+        entity.readAsStringSync().toLowerCase(),
+  ].join('\n');
   final problems = [
+    for (final header in used)
+      if (!headerNotes.containsKey(header))
+        'The header $header has no note in `headerNotes` of tool/src/reference_rules.dart.',
+    for (final header in headerNotes.keys)
+      if (!everything.contains("'$header'")) 'The header $header of `headerNotes` is not in the code.',
     for (final node in nodes)
       if (!nodeHooks.containsKey(node.wireName))
         'The node ${node.wireName} has no hook in `nodeHooks` of tool/src/reference_rules.dart.',
@@ -431,6 +696,7 @@ List<String> referenceProblems(Directory root) {
     (issuesPagePath, issuesPage(issueKindsIn(root))),
     (nodesPagePath, nodesPage(nodes)),
     (cliPagePath, cliPage(commandsIn(root))),
+    (runtimePagePath, runtimePage(policiesIn(root), metricsIn(root))),
   ]) {
     final page = File('${root.path}/$path');
     if (!page.existsSync() || page.readAsStringSync().replaceAll('\r\n', '\n') != expected) {

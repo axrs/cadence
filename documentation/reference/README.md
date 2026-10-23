@@ -12,6 +12,7 @@ For: Everyone, to look a fact up. This section describes cadence 0.1, a pre-rele
 | [Decision nodes](nodes.md) | Each node of the decision diagram: its wire name, its phase, its status and the declaration that controls it |
 | [The `cadence` command](cli.md) | Each command of the command line and its options |
 | [`cadence.yaml`](cadence-yaml.md) | The keys of the configuration of a service for the command line |
+| [Policies, headers and metrics](policies-headers-metrics.md) | The defaults of each policy, each header that cadence reads or writes, and each standard metric with its dimensions |
 
 `tool/gen_reference.dart` writes the pages that the code makes, and `tool/check_docs.dart` fails when one of them
 is not equal to the code.

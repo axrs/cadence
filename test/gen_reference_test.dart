@@ -51,6 +51,25 @@ void main() {
     expect(job.options, isEmpty);
   });
 
+  test('each policy gives its settings and defaults from its constructor', () {
+    final policies = policiesIn(Directory('.'));
+    final limits = {for (final setting in policies['RequestLimits']!) setting.name: setting.defaultValue};
+    expect(limits['timeout'], 'Duration(seconds: 30)');
+    final trace = {for (final setting in policies['TracePolicy']!) setting.name: setting.defaultValue};
+    expect(trace, {'store': null, 'keep': 'TraceSampling.standard()'});
+  });
+
+  test('each standard metric has its name and its dimensions', () {
+    final duration = metricsIn(Directory('.')).firstWhere((row) => row.field == 'duration');
+    expect(duration.name, 'http.server.request.duration');
+    expect(duration.dimensions, ['method', 'route', 'status', 'version']);
+  });
+
+  test('each header that the code uses has a note, and each note is in the code', () {
+    expect(headersIn(Directory('.')).difference(headerNotes.keys.toSet()), isEmpty);
+    expect(headersIn(Directory('.')), containsAll(['accept', 'etag', 'authorization']));
+  });
+
   test('each generated page is equal to the code', () {
     expect(referenceProblems(Directory('.')), isEmpty);
   });
