@@ -302,6 +302,123 @@ String nodesPage(List<NodeRow> rows) {
   return out.toString();
 }
 
+/// One command of the `cadence` command line, as its usage text gives it.
+typedef CommandRow = ({List<String> forms, String description, List<(String, String)> options});
+
+/// The path of the page of the commands, relative to the root of the repository.
+const cliPagePath = 'documentation/reference/cli.md';
+
+/// The path of the usage text of the command line, relative to the root of the repository.
+const _usageSource = 'packages/cadence_cli/lib/src/run_cli.dart';
+
+/// Gives each command of the usage text of `cadence` in [root], in the order of the text.
+///
+/// The text has one line for each form of a command, with two spaces before it. The description and the options
+/// follow with more spaces. A line that starts with `--` starts an option. A line with more spaces continues the
+/// line before it.
+List<CommandRow> commandsIn(Directory root) {
+  final source = File('${root.path}/$_usageSource').readAsStringSync();
+  final start = source.indexOf("const usage = '''");
+  final text = source.substring(start, source.indexOf("''';", start));
+  final lines = text.split('\n').skipWhile((line) => line.trim() != 'Commands:').skip(1);
+  final rows = <CommandRow>[];
+  List<String>? forms;
+  var description = StringBuffer();
+  var options = <(String, String)>[];
+  void flush() {
+    if (forms != null && (description.isNotEmpty || options.isNotEmpty)) {
+      rows.add((forms: forms!, description: description.toString().trim(), options: options));
+      forms = null;
+      description = StringBuffer();
+      options = [];
+    }
+  }
+
+  for (final line in lines) {
+    if (line.trim().isEmpty) continue;
+    final indent = line.length - line.trimLeft().length;
+    final trimmed = line.trim();
+    if (indent == 2) {
+      flush();
+      final parts = trimmed.split(RegExp(r'\s{2,}'));
+      (forms ??= []).add(parts.first);
+      if (parts.length > 1) description.write('${parts.skip(1).join(' ')} ');
+    } else if (trimmed.startsWith('--')) {
+      final parts = trimmed.split(RegExp(r'\s{2,}'));
+      options.add((parts.first, parts.skip(1).join(' ')));
+    } else if (options.isNotEmpty) {
+      final (name, text) = options.removeLast();
+      options.add((name, '$text $trimmed'.trim()));
+    } else {
+      description.write('$trimmed ');
+    }
+  }
+  flush();
+  return rows;
+}
+
+/// Gives the [text] of the usage on one line, with each placeholder such as `<name>` in a code span.
+String _prose(String text) =>
+    text.replaceAll(RegExp(r'\s+'), ' ').replaceAllMapped(RegExp(r'<[^<>\s]+>'), (match) => '`${match.group(0)}`');
+
+/// Gives the form of a command with one form, or else the words that each form of the command starts with.
+String _heading(List<String> forms) {
+  if (forms.length == 1) return forms.single;
+  final words = forms.first.split(' ');
+  var common = words.length;
+  for (final form in forms.skip(1)) {
+    final other = form.split(' ');
+    var same = 0;
+    while (same < common && same < other.length && other[same] == words[same]) {
+      same++;
+    }
+    common = same;
+  }
+  return words.take(common).join(' ');
+}
+
+/// Gives the Markdown of the page of the commands.
+String cliPage(List<CommandRow> rows) {
+  final out = StringBuffer()
+    ..writeln('# The `cadence` command')
+    ..writeln()
+    ..writeln(
+      'Each command of `cadence` and its options. `tool/gen_reference.dart` writes this page from the usage text '
+      'of `cadence_cli`, which `cadence` writes with no command. Do not change it. This page describes cadence '
+      '0.1, a pre-release.',
+    )
+    ..writeln()
+    ..writeln(
+      'Run each command in the folder of the service. Most commands read [`cadence.yaml`](cadence-yaml.md). The '
+      'exit code is 0 for success, 1 for a problem, 64 for a wrong command or option, and 78 for a problem in '
+      '`cadence.yaml`.',
+    );
+  for (final row in rows) {
+    out
+      ..writeln()
+      ..writeln('## `cadence ${_heading(row.forms)}`')
+      ..writeln();
+    if (row.forms.length > 1) {
+      out
+        ..writeln('```sh')
+        ..writeAll([for (final form in row.forms) 'cadence $form\n'])
+        ..writeln('```')
+        ..writeln();
+    }
+    out.writeln(_prose(row.description));
+    if (row.options.isNotEmpty) {
+      out
+        ..writeln()
+        ..writeln('| Option | What it does |')
+        ..writeln('|---|---|');
+      for (final (name, text) in row.options) {
+        out.writeln('| `$name` | ${_prose(text).replaceAll('|', r'\|')} |');
+      }
+    }
+  }
+  return out.toString();
+}
+
 /// Gives a problem for each page of [root] that is not equal to the page that the code makes.
 List<String> referenceProblems(Directory root) {
   final nodes = nodesIn(root);
@@ -313,6 +430,7 @@ List<String> referenceProblems(Directory root) {
   for (final (path, expected) in [
     (issuesPagePath, issuesPage(issueKindsIn(root))),
     (nodesPagePath, nodesPage(nodes)),
+    (cliPagePath, cliPage(commandsIn(root))),
   ]) {
     final page = File('${root.path}/$path');
     if (!page.existsSync() || page.readAsStringSync().replaceAll('\r\n', '\n') != expected) {

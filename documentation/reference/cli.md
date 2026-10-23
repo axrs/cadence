@@ -1,0 +1,174 @@
+# The `cadence` command
+
+Each command of `cadence` and its options. `tool/gen_reference.dart` writes this page from the usage text of `cadence_cli`, which `cadence` writes with no command. Do not change it. This page describes cadence 0.1, a pre-release.
+
+Run each command in the folder of the service. Most commands read [`cadence.yaml`](cadence-yaml.md). The exit code is 0 for success, 1 for a problem, 64 for a wrong command or option, and 78 for a problem in `cadence.yaml`.
+
+## `cadence add job <Name>`
+
+Write a job and its test to lib/jobs and test/jobs, and write the lines to add to the app.
+
+## `cadence add webhook <provider>`
+
+Write a webhook endpoint and its test to lib/webhooks and test/webhooks. The providers are: stripe.
+
+## `cadence check`
+
+Build the app with the tooling root, and compare the contract snapshots with their files.
+
+| Option | What it does |
+|---|---|
+| `--suggest-issues` | Find the issue kinds that each handler can give, and write each kind that its endpoint does not document, with the line to add. |
+| `--issues` | Compare the issues of each endpoint with the issue coverage of the tests and with the kinds of --suggest-issues. Run dart test first. |
+| `--fail` | With --issues, give 1 if there is a finding. |
+
+## `cadence create <name>`
+
+Write a new service from a template to the folder `<name>`, then run dart pub get and dart format.
+
+| Option | What it does |
+|---|---|
+| `--runtime <name>` | The runtime: shelf (the default), dart_frog or lambda. |
+| `--infra <format>` | With lambda: write the infrastructure to infra/ as cdk or terraform. |
+| `--db postgres` | Keep the notes in Postgres, with DATABASE_URL. The tests use a store in memory. |
+| `--cadence-path <dir>` | Use the packages of a checkout of cadence in `<dir>`, not the packages of pub.dev. |
+
+## `cadence contracts [<name>]`
+
+List the contracts and the endpoints that use them. With a name, write the full contract: its uses, its JSON Schema and its CDDL.
+
+## `cadence dev`
+
+Serve the app on localhost with the dev root. Set PORT to change the port from 8080.
+
+| Option | What it does |
+|---|---|
+| `--clock-speed <n>` | Make n seconds pass in each second for the jobs and the stores. |
+| `--auth local` | Use the authenticator of auth.local with the local issuer. |
+| `--with <services>` | Start services in containers, with commas: postgres gives DATABASE_URL, and aws gives the AWS Emulator in AWS_ENDPOINT_URL (build its image aws-emulator first). |
+
+## `cadence explorer --env <name>`
+
+Serve the explorer on localhost with the requests and the traces of the trace store of the environment in cadence.yaml. The AWS variables give the credentials. Press Ctrl+C to stop.
+
+| Option | What it does |
+|---|---|
+| `--port <port>` | The port. The default is 8080. |
+
+## `cadence explain <method> <target>`
+
+Send a dry run of the request to cadence dev, and write its trace. The handler does not run, and the work rolls back. Gives 1 if a step stops the request before the handler.
+
+| Option | What it does |
+|---|---|
+| `--body <file>` | The body of the request. The default content type is application/json. |
+| `--token <token>` | A bearer token. |
+| `--header <h: v>` | A header. Give it one or more times. |
+| `--url <url>` | The URL of cadence dev. The default is http://localhost:PORT (8080). |
+| `--json` | Write the result as JSON. |
+
+## `cadence diff <git-ref>`
+
+Compare the contract snapshot of each version with its file at the git reference, and mark each breaking change. Gives 1 if a change is breaking.
+
+## `cadence infra export --format json|cdk|terraform`
+
+Write what the infrastructure needs as JSON: the Lambda functions of lambda.functions with their route keys, authorizer scopes, streams and rate limits; the job queues; and the schedules of EventBridge Scheduler. With cdk or terraform, also write the template that reads the JSON.
+
+| Option | What it does |
+|---|---|
+| `--out <dir>` | The folder of the files. The default for cdk and terraform is infra. Without it, json writes to the standard output. |
+
+## `cadence invoke <event.json>`
+
+Give the Lambda event of the file to the app through the Lambda adapter, and write the payload of the answer. The formats are API Gateway v1 and v2, Function URL, ALB, SQS jobs and EventBridge Scheduler. Each caller is anonymous.
+
+## `cadence job`
+
+```sh
+cadence job enqueue <Job> --json <input> --env <name>
+cadence job retry <jobId> --env <name>
+cadence job discard <jobId> --reason <text> --env <name>
+```
+
+Send a job to its queue in the environment in cadence.yaml, after the contract of the job checks the input. Or send a dead job to its queue again, or delete it. The environment needs queues: the prefix of the queue names. The AWS variables give the credentials.
+
+## `cadence jobs`
+
+List the jobs, their queues and the next slots of each schedule, in the zone of the schedule and in UTC.
+
+| Option | What it does |
+|---|---|
+| `--json` | Write the listing as JSON. |
+
+## `cadence openapi`
+
+Write the OpenAPI 3.1 document of each version. With two or more versions, the JSON has each document by its version.
+
+| Option | What it does |
+|---|---|
+| `--version <v>` | Write the document of the version v only. |
+| `--out <file>` | Write to the file. With two or more versions, each file has .v`<version>` before its extension. |
+| `--server <url>` | The base URL of the API. The default is /. |
+| `--asyncapi` | Write the AsyncAPI 3.0 document of the outbox and analytics events instead. |
+
+## `cadence outbox --env <name>`
+
+Write the open entries of the outbox of the environment in cadence.yaml, oldest first, and the lag. The environment needs outbox: the name of the DynamoDB table. The AWS variables give the credentials.
+
+| Option | What it does |
+|---|---|
+| `--failed` | Write the dead entries and the codes of their issues. |
+| `--limit <n>` | The most entries to write. The default is 50. |
+| `--json` | Write the entries as JSON. |
+
+## `cadence routes`
+
+List the routes of the app.
+
+| Option | What it does |
+|---|---|
+| `--json` | Write the listing as JSON. |
+| `--anonymous` | List only the routes that an anonymous caller can call. |
+| `--uses <name> List each endpoint that the contract gets to, also as a nested contract.` |  |
+| `--indexes` | List the index that each sort of an endpoint needs: the sort field and the tie breaker. |
+| `--sql <file>` | With --indexes: write a create index statement for each index to the file, with the tables and the columns of indexes in cadence.yaml. |
+
+## `cadence token`
+
+Write a token of the local issuer of dev --auth local.
+
+| Option | What it does |
+|---|---|
+| `--sub <id>` | The subject. Required. |
+| `--scope <scope>` | A scope. Give it one or more times. |
+| `--tenant <id>` | The tenant. |
+| `--expires-in <t>` | The time until the token expires, for example 30m or 2h. The default is 1h. |
+
+## `cadence trace <requestId>`
+
+Write the trace of a request that cadence dev kept.
+
+| Option | What it does |
+|---|---|
+| `--url <url>` | The URL of cadence dev. The default is http://localhost:PORT (8080). |
+| `--env <name>` | Read the trace from the trace store of the environment in cadence.yaml, not from cadence dev. The AWS variables give the credentials. |
+| `--json` | Write the trace as JSON. |
+
+## `cadence upgrade`
+
+Run dart pub upgrade for the cadence packages, run the codemods of the new versions, then cadence check.
+
+| Option | What it does |
+|---|---|
+| `--offline` | Give --offline to dart pub upgrade. |
+
+## `cadence webhook send <provider> <type>`
+
+Send an example event of the provider, signed as the provider signs it. The providers are: stripe.
+
+| Option | What it does |
+|---|---|
+| `--to <path or URL>` | The route. The default is /webhooks/`<provider>` on localhost:PORT (8080). |
+| `--secret <secret>` | The secret of the dev root. The default is CADENCE_WEBHOOK_SECRET. |
+| `--id <event id>` | The id of the event. The default is a new id. |

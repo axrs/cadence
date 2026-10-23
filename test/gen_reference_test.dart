@@ -41,7 +41,17 @@ void main() {
     ], isEmpty);
   });
 
-  test('the pages of the issue kinds and the nodes are equal to the code', () {
+  test('each command comes from the usage text, with its forms and options', () {
+    final commands = commandsIn(Directory('.'));
+    final check = commands.singleWhere((command) => command.forms.first == 'check');
+    expect(check.description, startsWith('Build the app with the tooling root'));
+    expect([for (final (name, _) in check.options) name], ['--suggest-issues', '--issues', '--fail']);
+    final job = commands.singleWhere((command) => command.forms.first.startsWith('job '));
+    expect(job.forms, hasLength(3));
+    expect(job.options, isEmpty);
+  });
+
+  test('each generated page is equal to the code', () {
     expect(referenceProblems(Directory('.')), isEmpty);
   });
 }

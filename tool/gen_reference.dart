@@ -24,4 +24,7 @@ void main(List<String> args) {
   final nodes = nodesIn(root);
   File('${root.path}/$nodesPagePath').writeAsStringSync(nodesPage(nodes));
   stdout.writeln('Wrote $nodesPagePath: ${nodes.length} nodes.');
+  final commands = commandsIn(root);
+  File('${root.path}/$cliPagePath').writeAsStringSync(cliPage(commands));
+  stdout.writeln('Wrote $cliPagePath: ${commands.length} commands.');
 }
