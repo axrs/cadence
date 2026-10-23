@@ -181,7 +181,7 @@ and its test, then the page. A `doc` piece changes no code.
 Run these at the root of the repository before you stop:
 
 ```sh
-dart run tool/check_docs.dart   # links, anchors, indexes and samples
+dart run tool/check_docs.dart   # links, anchors, indexes, samples and the generated pages
 dart analyze                    # builds each sample
 dart test documentation/samples # tests each sample
 ```
@@ -193,3 +193,7 @@ and example. It fails, with the file and the line, when:
 - a `#anchor` names no heading or `<a id>` of its file;
 - a page is in no index;
 - a sample is not equal to its region.
+
+It also fails when a page that the code makes is not equal to the code, for example
+[the issue kinds](../reference/issues.md). Do not change such a page. After a change to the code, run
+`dart run tool/gen_reference.dart` to write the pages again.
