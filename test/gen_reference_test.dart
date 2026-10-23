@@ -78,6 +78,13 @@ void main() {
     expect(lints['avoid_throw_in_handler']!.fix, startsWith('Give the failure as a value'));
   });
 
+  test('each package has its description and its cadence dependencies', () {
+    final packages = {for (final row in packagesIn(Directory('.'))) row.name: row};
+    expect(packages['cadence_contract']!.uses, isEmpty);
+    expect(packages['cadence']!.uses, ['cadence_contract']);
+    expect(packages['cadence_shelf']!.description, isNotEmpty);
+  });
+
   test('each generated page is equal to the code', () {
     expect(referenceProblems(Directory('.')), isEmpty);
   });

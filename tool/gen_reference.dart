@@ -32,4 +32,7 @@ void main(List<String> args) {
   final lints = lintsIn(root);
   File('${root.path}/$lintsPagePath').writeAsStringSync(lintsPage(lints));
   stdout.writeln('Wrote $lintsPagePath: ${lints.length} rules.');
+  final packages = packagesIn(root);
+  File('${root.path}/$packagesPagePath').writeAsStringSync(packagesPage(packages));
+  stdout.writeln('Wrote $packagesPagePath: ${packages.length} packages.');
 }

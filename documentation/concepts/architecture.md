@@ -45,7 +45,8 @@ Optional packages add one feature each, and the core does not depend on them:
 | `cadence_lints` | Lint rules, for example code that throws in a handler |
 | `cadence_treble` | A bridge to the [treble](https://github.com/axrs/treble) HTTP client |
 
-`tool/check_imports.dart` checks the rules of the imports column on each change.
+`tool/check_imports.dart` checks the rules of the imports column on each change. [The packages](../reference/packages.md)
+lists each package with its dependencies and the imports that it must not use.
 
 ## Contracts
 

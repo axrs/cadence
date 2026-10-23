@@ -3,6 +3,8 @@ library;
 
 import 'dart:io';
 
+import 'import_rules.dart';
+
 /// One issue kind, as its source declares it.
 final class IssueKindRow {
   /// Makes the row.
@@ -774,6 +776,72 @@ String lintsPage(List<LintRow> rows) {
   return out.toString();
 }
 
+/// One package of the workspace, as its `pubspec.yaml` gives it.
+typedef PackageRow = ({String name, String description, List<String> uses});
+
+/// The path of the map of the packages, relative to the root of the repository.
+const packagesPagePath = 'documentation/reference/packages.md';
+
+/// Gives each package in `packages/` of [root], in the order of the names, with the cadence packages that it
+/// depends on.
+List<PackageRow> packagesIn(Directory root) {
+  final rows = <PackageRow>[];
+  for (final folder in Directory('${root.path}/packages').listSync().whereType<Directory>()) {
+    final pubspec = File('${folder.path}/pubspec.yaml');
+    if (!pubspec.existsSync()) continue;
+    final lines = pubspec.readAsLinesSync();
+    String field(String key) =>
+        lines.firstWhere((line) => line.startsWith('$key:'), orElse: () => '$key: ').substring(key.length + 1).trim();
+    final dependencies = lines
+        .skipWhile((line) => line != 'dependencies:')
+        .skip(1)
+        .takeWhile((line) => line.startsWith('  ') || line.trim().isEmpty);
+    rows.add((
+      name: field('name'),
+      description: field('description'),
+      uses: [
+        for (final line in dependencies)
+          if (RegExp(r'^  (cadence\w*):').firstMatch(line) case final match?) match.group(1)!,
+      ],
+    ));
+  }
+  rows.sort((a, b) => a.name.compareTo(b.name));
+  return rows;
+}
+
+/// Gives the Markdown of the map of the packages.
+String packagesPage(List<PackageRow> rows) {
+  final out = StringBuffer()
+    ..writeln('# The packages')
+    ..writeln()
+    ..writeln(
+      'Each package of cadence, the cadence packages that it depends on, and the imports that it must not use. '
+      '`tool/gen_reference.dart` writes this page from each `pubspec.yaml` and from the rules of '
+      '`tool/check_imports.dart`. Do not change it. This page describes cadence 0.1, a pre-release.',
+    )
+    ..writeln()
+    ..writeln(
+      'The rules keep the core free of a runtime: `cadence_contract` runs in a browser or in Flutter, and `cadence` '
+      'runs on each runtime. See [the architecture](../concepts/architecture.md#the-packages).',
+    )
+    ..writeln()
+    ..writeln('| Package | What it has | Depends on | Must not import |')
+    ..writeln('|---|---|---|---|');
+  for (final row in rows) {
+    final uses = row.uses.isEmpty ? 'None' : row.uses.map((name) => '`$name`').join(', ');
+    final forbidden = forbiddenFor(row.name);
+    final banned = forbidden.isEmpty ? 'None' : forbidden.map((uri) => '`$uri`').join(', ');
+    out.writeln('| `${row.name}` | ${_escaped(row.description)} | $uses | $banned |');
+  }
+  out
+    ..writeln()
+    ..writeln(
+      'An app that shares its contracts has two packages. Its `_contracts` package must not import its `_service` '
+      'package, so that a client can use the contracts with no server code.',
+    );
+  return out.toString();
+}
+
 /// Gives a problem for each page of [root] that is not equal to the page that the code makes.
 List<String> referenceProblems(Directory root) {
   final nodes = nodesIn(root);
@@ -799,6 +867,7 @@ List<String> referenceProblems(Directory root) {
     (cliPagePath, cliPage(commandsIn(root))),
     (runtimePagePath, runtimePage(policiesIn(root), metricsIn(root))),
     (lintsPagePath, lintsPage(lintsIn(root))),
+    (packagesPagePath, packagesPage(packagesIn(root))),
   ]) {
     final page = File('${root.path}/$path');
     if (!page.existsSync() || page.readAsStringSync().replaceAll('\r\n', '\n') != expected) {
