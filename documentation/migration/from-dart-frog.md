@@ -10,7 +10,7 @@ page describes cadence 0.1, a pre-release.
 |---|---|
 | A dart_frog project that you want to keep | Move each route file to `cadenceFrog` (mode A). This page |
 | A dart_frog project that you want to leave | Give each request to cadence with `cadenceApp` (mode B), then move to [shelf](../runtimes/shelf.md) |
-| A new service | `cadence create --runtime dart_frog`. See the [`cadence_dart_frog` README](../../packages/cadence_dart_frog/README.md) |
+| A new service | `cadence create --runtime dart_frog`. See [running on dart_frog](../runtimes/dart-frog.md) |
 
 ## Before
 
@@ -110,7 +110,7 @@ of them, for example `import 'package:cadence/cadence.dart' hide RequestContext,
 
 `cadenceProvider` builds the app at the first request. To build it before the server opens, and to run the job
 workers and the outbox relay in the process, use a `CadenceHost` in `lib/host.dart`, `host.provider` in the
-middleware, and `host.run` in `main.dart`. `cadence create --runtime dart_frog` makes these files.
+middleware, and `host.run` in `main.dart`. See [running on dart_frog](../runtimes/dart-frog.md#setup).
 
 ## Tests
 
