@@ -45,6 +45,7 @@ workspace:
   - examples/tutorial/step_08
   - examples/cookbook/list_with_cursors
   - examples/cookbook/upload_with_ticket
+  - examples/cookbook/webhook_to_job
 
 dev_dependencies:
   lints: ^6.0.0

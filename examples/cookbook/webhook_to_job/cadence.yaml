@@ -1,0 +1,4 @@
+# The configuration of the recipe for the `cadence` command.
+app: package:cookbook_webhook_to_job/app.dart#buildPaymentsApp
+roots:
+  tooling: package:cookbook_webhook_to_job/app.dart#toolingRoot

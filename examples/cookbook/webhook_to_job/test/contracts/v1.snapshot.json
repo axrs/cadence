@@ -1,0 +1,214 @@
+{
+  "StripeWebhook": {
+    "method": "POST",
+    "path": "/webhooks/stripe",
+    "incoming": {
+      "name": "IncomingStripeWebhook",
+      "type": "request",
+      "constraints": {
+        "body": "required"
+      },
+      "children": {
+        "body": {
+          "type": "union",
+          "constraints": {
+            "discriminator": "type",
+            "acceptsUnknown": true,
+            "keepsFailures": true
+          },
+          "children": {
+            "payment_intent.succeeded": {
+              "type": "object",
+              "constraints": {
+                "required": [
+                  "id",
+                  "created",
+                  "data"
+                ],
+                "strict": false
+              },
+              "children": {
+                "id": {
+                  "type": "string",
+                  "constraints": {
+                    "pattern": "^evt_\\S+$",
+                    "patternName": "stripe_event_id"
+                  },
+                  "examples": [
+                    "evt_1"
+                  ]
+                },
+                "created": {
+                  "type": "integer",
+                  "constraints": {
+                    "minimum": 0
+                  }
+                },
+                "data": {
+                  "type": "object",
+                  "constraints": {
+                    "required": [
+                      "object"
+                    ],
+                    "strict": false
+                  },
+                  "children": {
+                    "object": {
+                      "type": "object",
+                      "constraints": {
+                        "required": [
+                          "id",
+                          "amount",
+                          "currency"
+                        ],
+                        "strict": false
+                      },
+                      "children": {
+                        "id": {
+                          "type": "string",
+                          "constraints": {
+                            "minLength": 1
+                          }
+                        },
+                        "amount": {
+                          "type": "integer",
+                          "constraints": {
+                            "minimum": 0
+                          }
+                        },
+                        "currency": {
+                          "type": "string",
+                          "constraints": {
+                            "minLength": 3,
+                            "maxLength": 3
+                          }
+                        },
+                        "metadata": {
+                          "type": "map",
+                          "constraints": {
+                            "default": {}
+                          },
+                          "children": {
+                            "value": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "charge.refunded": {
+              "type": "object",
+              "constraints": {
+                "required": [
+                  "id",
+                  "created",
+                  "data"
+                ],
+                "strict": false
+              },
+              "children": {
+                "id": {
+                  "type": "string",
+                  "constraints": {
+                    "pattern": "^evt_\\S+$",
+                    "patternName": "stripe_event_id"
+                  },
+                  "examples": [
+                    "evt_1"
+                  ]
+                },
+                "created": {
+                  "type": "integer",
+                  "constraints": {
+                    "minimum": 0
+                  }
+                },
+                "data": {
+                  "type": "object",
+                  "constraints": {
+                    "required": [
+                      "object"
+                    ],
+                    "strict": false
+                  },
+                  "children": {
+                    "object": {
+                      "type": "object",
+                      "constraints": {
+                        "required": [
+                          "id",
+                          "amount_refunded"
+                        ],
+                        "strict": false
+                      },
+                      "children": {
+                        "id": {
+                          "type": "string",
+                          "constraints": {
+                            "minLength": 1
+                          }
+                        },
+                        "amount_refunded": {
+                          "type": "integer",
+                          "constraints": {
+                            "minimum": 0
+                          }
+                        },
+                        "refunds": {
+                          "type": "object",
+                          "constraints": {
+                            "strict": false,
+                            "default": []
+                          },
+                          "children": {
+                            "data": {
+                              "type": "list",
+                              "constraints": {
+                                "default": []
+                              },
+                              "children": {
+                                "item": {
+                                  "type": "object",
+                                  "constraints": {
+                                    "required": [
+                                      "id"
+                                    ],
+                                    "strict": false
+                                  },
+                                  "children": {
+                                    "id": {
+                                      "type": "string",
+                                      "constraints": {
+                                        "minLength": 1
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "202": {}
+    },
+    "rateLimits": [
+      {
+        "exempt": "signed by Stripe, which limits its own retries"
+      }
+    ]
+  }
+}
