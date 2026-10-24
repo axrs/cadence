@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add the port-per-worker mode
 - feature: share one port through the supervisor
 - feature: forward signals and stop the workers in time
 - feature: start and restart worker processes

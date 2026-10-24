@@ -15,5 +15,13 @@ Future<Checked<App<ShopRoot, ShopDeps>>> buildShop() async => buildShopApp(
   observability: Observability(logs: LogPolicy.json(write: (_) {})),
 );
 
-Future<void> main() =>
-    serveCadence<ShopRoot, ShopDeps>(buildShop, host: InternetAddress.loopbackIPv4, port: 0, workers: 2);
+/// Serves the shop on the port of `PORT`, or on a free port. With `--per-worker`, the worker `n` listens on the
+/// port + `n`.
+Future<void> main(List<String> args) => serveCadence<ShopRoot, ShopDeps>(
+  buildShop,
+  host: InternetAddress.loopbackIPv4,
+  port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 0,
+  workers: 2,
+  portMode: args.contains('--per-worker') ? PortMode.perWorker : PortMode.shared,
+  args: args,
+);

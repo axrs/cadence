@@ -22,7 +22,8 @@ framework around it. This package is part of cadence 0.1, a pre-release.
   `SIGTERM`, so there the supervisor stops each worker at once.
 
 - **One port.** The supervisor listens on the public port, and copies each connection to a worker in turn, with
-  the address of the client. Thus `ClientIp` in a worker sees the real client.
+  the address of the client. Thus `ClientIp` in a worker sees the real client. With `PortMode.perWorker`, the
+  worker `n` listens on `port + n` instead, for a load balancer in front.
 
 ## Install
 

@@ -17,6 +17,16 @@ import 'supervisor_proxy.dart';
 /// The environment variable that tells a process that it is a worker, and its index.
 const workerVariable = 'CADENCE_WORKER';
 
+/// How the workers of `serveCadence` get their connections.
+enum PortMode {
+  /// The supervisor listens on the one port, and copies each connection to a worker. This is the default.
+  shared,
+
+  /// The worker `n` listens on the port + `n`. Put a load balancer in front, for example nginx or the container
+  /// platform. The bytes do not go through the supervisor.
+  perWorker,
+}
+
 /// The exit code for an error in the configuration: `EX_CONFIG` of `sysexits.h`.
 const _exitConfig = 78;
 
@@ -35,6 +45,9 @@ const _exitConfig = 78;
 /// supervisor gives each worker the address of the client, so the [clientIp] strategy sees the real client. See
 /// [SupervisorProxy].
 ///
+/// With the [portMode] [PortMode.perWorker], the supervisor opens no port. The worker `n` listens on [port] + `n`
+/// on [host], and the [clientIp] strategy sees the load balancer in front, or the client.
+///
 /// If the app does not build in the worker 0, the worker writes the issues to the standard error, and the
 /// supervisor exits with the code 78. If a worker exits later, the supervisor starts it again with a
 /// [RestartBackoff]. See [Supervisor].
@@ -52,6 +65,7 @@ Future<void> serveCadence<R, D>(
   int port = 8080,
   int? workers,
   ClientIp clientIp = const ClientIp.socket(),
+  PortMode portMode = PortMode.shared,
   Duration shutdownTimeout = serverShutdownTimeout,
   List<String> args = const [],
 }) async {
@@ -82,28 +96,33 @@ Future<void> serveCadence<R, D>(
     exit(0);
   }
   final secret = _secret();
-  late final SupervisorProxy proxy;
+  final shared = portMode == PortMode.shared;
+  SupervisorProxy? proxy;
   final supervisor = Supervisor(
     workers: workers ?? Platform.numberOfProcessors,
     spawn: (index) => Process.start(
       Platform.resolvedExecutable,
       [...workerArguments(), ...args],
-      environment: {workerVariable: '$index', workerSecretVariable: secret},
+      environment: {workerVariable: '$index', if (shared) workerSecretVariable: secret},
     ),
-    onReady: () => stdout.writeln('Listening on ${proxy.url}'),
+    onReady: () {
+      if (proxy case final proxy?) stdout.writeln('Listening on ${proxy.url}');
+    },
   );
-  switch (await SupervisorProxy.bind(supervisor, secret: secret, host: host, port: port)) {
-    case Fail(:final issues):
-      stderr.writeln(_line(issues.first));
-      exit(1);
-    case Pass(:final value):
-      proxy = value..start();
+  if (shared) {
+    switch (await SupervisorProxy.bind(supervisor, secret: secret, host: host, port: port)) {
+      case Fail(:final issues):
+        stderr.writeln(_line(issues.first));
+        exit(1);
+      case Pass(:final value):
+        proxy = value..start();
+    }
   }
   final code = await Future.any([
     supervisor.run(),
     stopSignals().first.then((signal) async {
       stdout.writeln('Stopping on $signal: ${supervisor.running.length} workers.');
-      await proxy.close();
+      await proxy?.close();
       if (!await supervisor.stop(timeout: shutdownTimeout)) {
         stderr.writeln('The supervisor killed the workers that did not stop in $shutdownTimeout.');
       }

@@ -122,6 +122,30 @@ void main() {
     skip: Platform.isWindows ? 'Windows has no SIGTERM' : false,
   );
 
+  test(
+    'with PortMode.perWorker, the worker n listens on the port + n, and the supervisor opens no port',
+    timeout: const Timeout(Duration(minutes: 3)),
+    () async {
+      final free = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final port = free.port;
+      await free.close();
+      final started = Started(
+        await Process.start(
+          Platform.resolvedExecutable,
+          ['test/fixtures/serve_shop.dart', '--per-worker'],
+          environment: {'PORT': '$port'},
+        ),
+      );
+      addTearDown(started.kill);
+      for (final index in [0, 1]) {
+        final url = Uri.parse((await started.next(_listening(index)))[1]!);
+        expect(url.port, port + index);
+        expect(await statusOf(url.resolve('/products/prd_1')), 200);
+      }
+      expect(started._lines.where((line) => line.startsWith('Listening on ')), isEmpty);
+    },
+  );
+
   test('if the app does not build, the supervisor exits with 78 and writes the issues one time', () async {
     final started = Started(await Process.start(Platform.resolvedExecutable, ['test/fixtures/serve_broken.dart']));
     addTearDown(started.kill);

@@ -1,6 +1,7 @@
 /// The cadence HTTP server: serve a cadence app straight from `dart:io`, with no web framework.
 ///
-/// - [serveCadence]: serves an app in worker processes under one supervisor.
+/// - [serveCadence] and [PortMode]: serve an app in worker processes under one supervisor, on one port or on one
+///   port for each worker.
 /// - [Supervisor] and [RestartBackoff]: start the worker processes, and start a worker again when it exits.
 /// - [SupervisorProxy] and [ProxiedServerSocket]: the one public port of the supervisor, and the connections that it
 ///   copies to the workers with the address of the client.
