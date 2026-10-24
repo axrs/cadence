@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.1
 
 - fix: give the response when the engine stops to read the body on dart_frog
 - fix: give the response when the handler stops to read the body

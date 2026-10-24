@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - fix: give the response when the engine stops to read the body on dart_frog
 

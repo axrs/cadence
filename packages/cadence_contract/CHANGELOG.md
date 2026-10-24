@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.1
 
 - fix: ignore the unknown fields of a response in the client
 

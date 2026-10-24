@@ -165,7 +165,7 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence_contract: ^0.7.0
+  cadence_contract: ^0.7.1
 ''',
   '__name___service/bin/server.dart': r'''
 /// Serves the __name__ service on a local machine.
@@ -376,13 +376,13 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.7.0
-  cadence_contract: ^0.7.0
-  cadence_shelf: ^0.7.0
+  cadence: ^0.7.1
+  cadence_contract: ^0.7.1
+  cadence_shelf: ^0.7.1
   __name___contracts: any
 
 dev_dependencies:
-  cadence_test: ^0.7.0
+  cadence_test: ^0.7.1
   test: ^1.31.1
 ''',
   '__name___service/test/contracts/v1.snapshot.json': r'''
@@ -719,7 +719,7 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence_contract: ^0.7.0
+  cadence_contract: ^0.7.1
 ''',
   '__name___service/bin/server.dart': r'''
 /// Serves the __name__ service on a local machine.
@@ -1099,15 +1099,15 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.7.0
-  cadence_contract: ^0.7.0
-  cadence_shelf: ^0.7.0
+  cadence: ^0.7.1
+  cadence_contract: ^0.7.1
+  cadence_shelf: ^0.7.1
   cadence_sql: ^0.2.0
   __name___contracts: any
   postgres: ^3.5.0
 
 dev_dependencies:
-  cadence_test: ^0.7.0
+  cadence_test: ^0.7.1
   test: ^1.31.1
 ''',
   '__name___service/test/contracts/v1.snapshot.json': r'''
@@ -1479,7 +1479,7 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence_contract: ^0.7.0
+  cadence_contract: ^0.7.1
 ''',
   '__name___service/cadence.yaml': r'''
 # The configuration of the __name__ service for the `cadence` command.
@@ -1700,16 +1700,16 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.7.0
-  cadence_contract: ^0.7.0
-  cadence_dart_frog: ^0.2.0
+  cadence: ^0.7.1
+  cadence_contract: ^0.7.1
+  cadence_dart_frog: ^0.2.1
   __name___contracts: any
   dart_frog: ^1.2.8
 
 dev_dependencies:
   # cadence dev serves the app on shelf, with the trace explorer.
-  cadence_shelf: ^0.7.0
-  cadence_test: ^0.7.0
+  cadence_shelf: ^0.7.1
+  cadence_test: ^0.7.1
   test: ^1.31.1
 ''',
   '__name___service/routes/[...path].dart': r'''
@@ -2151,7 +2151,7 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence_contract: ^0.7.0
+  cadence_contract: ^0.7.1
 ''',
   '__name___service/bin/bootstrap.dart': r'''
 /// The bootstrap of the __name__ service on AWS Lambda, with the custom runtime `provided.al2023`.
@@ -2382,14 +2382,14 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.7.0
-  cadence_contract: ^0.7.0
+  cadence: ^0.7.1
+  cadence_contract: ^0.7.1
   cadence_lambda: ^0.1.0
   __name___contracts: any
 
 dev_dependencies:
-  cadence_shelf: ^0.7.0
-  cadence_test: ^0.7.0
+  cadence_shelf: ^0.7.1
+  cadence_test: ^0.7.1
   test: ^1.31.1
 ''',
   '__name___service/test/contracts/v1.snapshot.json': r'''

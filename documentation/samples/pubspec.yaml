@@ -13,7 +13,7 @@ dependencies:
   cadence_aws: ^0.1.0
   cadence_cbor: ^0.2.0
   cadence_contract: ^0.7.0
-  cadence_dart_frog: ^0.2.0
+  cadence_dart_frog: ^0.2.1
   cadence_io: ^0.1.0
   cadence_lambda: ^0.1.0
   cadence_otel: ^0.1.0
@@ -30,7 +30,7 @@ dependencies:
 
 dev_dependencies:
   build_runner: ^2.15.1
-  cadence_cli: ^0.4.0
+  cadence_cli: ^0.5.0
   cadence_contract_gen: ^0.1.0
   cadence_test: ^0.7.0
   test: ^1.31.1

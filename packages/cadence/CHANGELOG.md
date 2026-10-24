@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.1
 
 - fix: document the 304 of the OpenAPI document
 - fix: join the trace of the caller from traceparent

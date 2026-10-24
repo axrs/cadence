@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - fix: run the jobs that a job enqueues in runUntilSettled
 - fix: ignore the unknown fields of a response in the client
