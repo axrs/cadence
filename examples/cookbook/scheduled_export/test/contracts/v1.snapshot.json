@@ -1,0 +1,159 @@
+{
+  "DownloadExport": {
+    "method": "GET",
+    "path": "/exports/:exportId/rows",
+    "incoming": {
+      "name": "IncomingDownloadExport",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "exportId"
+            ]
+          },
+          "children": {
+            "exportId": {
+              "type": "string",
+              "constraints": {
+                "maxLength": 40
+              },
+              "description": "The id of the export."
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "SaleRow",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "sku",
+              "quantity",
+              "amount_cents",
+              "sold_at"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "description": "The public id of the sale."
+            },
+            "sku": {
+              "type": "string",
+              "description": "The SKU of the item."
+            },
+            "quantity": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 1
+              },
+              "description": "The number of items."
+            },
+            "amount_cents": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 0
+              },
+              "description": "The price, in cents."
+            },
+            "sold_at": {
+              "type": "string",
+              "constraints": {
+                "format": "timestamp"
+              },
+              "description": "The time of the sale, in UTC."
+            }
+          }
+        },
+        "stream": true
+      }
+    }
+  },
+  "GetExport": {
+    "method": "GET",
+    "path": "/exports/:exportId",
+    "incoming": {
+      "name": "IncomingGetExport",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "exportId"
+            ]
+          },
+          "children": {
+            "exportId": {
+              "type": "string",
+              "constraints": {
+                "maxLength": 40
+              },
+              "description": "The id of the export."
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "SalesExport",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "day",
+              "row_count",
+              "rows",
+              "made_at"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "description": "The id of the export."
+            },
+            "day": {
+              "type": "string",
+              "constraints": {
+                "format": "timestamp"
+              },
+              "description": "The day of the sales, at 00:00 UTC."
+            },
+            "row_count": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 0
+              },
+              "description": "The number of rows."
+            },
+            "rows": {
+              "type": "string",
+              "description": "The path of the rows, as NDJSON or CSV."
+            },
+            "made_at": {
+              "type": "string",
+              "constraints": {
+                "format": "timestamp"
+              },
+              "description": "The time when the job made the export."
+            }
+          }
+        }
+      }
+    }
+  }
+}

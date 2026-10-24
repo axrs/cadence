@@ -47,6 +47,7 @@ workspace:
   - examples/cookbook/upload_with_ticket
   - examples/cookbook/webhook_to_job
   - examples/cookbook/saga
+  - examples/cookbook/scheduled_export
 
 dev_dependencies:
   lints: ^6.0.0

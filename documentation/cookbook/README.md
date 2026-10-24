@@ -12,4 +12,5 @@ For: A user with a known problem. This section describes cadence 0.1, a pre-rele
 | [A file upload with a ticket](upload-with-ticket.md) | Take a file with a ticket, and claim it one time in a request of the app |
 | [A webhook that starts a job](webhook-to-job.md) | Verify the events of a provider, answer at once, and do the work one time in a job |
 | [A saga across two effects](saga.md) | Call two other systems in steps, retry each step, and undo the first step if the second fails for good |
+| [A scheduled export to download](scheduled-export.md) | Make an export each night with a scheduled job, and stream its rows as CSV or NDJSON |
 

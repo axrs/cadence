@@ -9,6 +9,7 @@ The code of the [cookbook](../../documentation/cookbook/README.md). Each folder 
 | `upload_with_ticket` | [A file upload with a ticket](../../documentation/cookbook/upload-with-ticket.md) |
 | `webhook_to_job` | [A webhook that starts a job](../../documentation/cookbook/webhook-to-job.md) |
 | `saga` | [A saga across two effects](../../documentation/cookbook/saga.md) |
+| `scheduled_export` | [A scheduled export to download](../../documentation/cookbook/scheduled-export.md) |
 
 To run a recipe:
 
