@@ -1,0 +1,120 @@
+{
+  "ExportReport": {
+    "method": "GET",
+    "path": "/reports/:reportId/export",
+    "incoming": {
+      "name": "IncomingExportReport",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "reportId"
+            ]
+          },
+          "children": {
+            "reportId": {
+              "type": "string",
+              "constraints": {
+                "maxLength": 40
+              },
+              "description": "The id of the report."
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "Report",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "title"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "description": "The public id of the report."
+            },
+            "title": {
+              "type": "string",
+              "description": "The title of the report."
+            }
+          }
+        }
+      }
+    },
+    "rateLimits": [
+      {
+        "name": "exports",
+        "key": "tenant",
+        "limit": 3,
+        "per": 3600,
+        "algorithm": "slidingWindow",
+        "kind": "rate"
+      }
+    ]
+  },
+  "GetReport": {
+    "method": "GET",
+    "path": "/reports/:reportId",
+    "incoming": {
+      "name": "IncomingGetReport",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "reportId"
+            ]
+          },
+          "children": {
+            "reportId": {
+              "type": "string",
+              "constraints": {
+                "maxLength": 40
+              },
+              "description": "The id of the report."
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "Report",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "title"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "description": "The public id of the report."
+            },
+            "title": {
+              "type": "string",
+              "description": "The title of the report."
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -10,6 +10,7 @@ The code of the [cookbook](../../documentation/cookbook/README.md). Each folder 
 | `webhook_to_job` | [A webhook that starts a job](../../documentation/cookbook/webhook-to-job.md) |
 | `saga` | [A saga across two effects](../../documentation/cookbook/saga.md) |
 | `scheduled_export` | [A scheduled export to download](../../documentation/cookbook/scheduled-export.md) |
+| `tenant_rate_limits` | [Rate limits for each tenant](../../documentation/cookbook/tenant-rate-limits.md) |
 
 To run a recipe:
 

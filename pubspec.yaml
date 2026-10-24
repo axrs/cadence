@@ -48,6 +48,7 @@ workspace:
   - examples/cookbook/webhook_to_job
   - examples/cookbook/saga
   - examples/cookbook/scheduled_export
+  - examples/cookbook/tenant_rate_limits
 
 dev_dependencies:
   lints: ^6.0.0

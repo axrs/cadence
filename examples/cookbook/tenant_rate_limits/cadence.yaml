@@ -1,0 +1,4 @@
+# The configuration of the recipe for the `cadence` command.
+app: package:cookbook_tenant_rate_limits/app.dart#buildReportsApp
+roots:
+  tooling: package:cookbook_tenant_rate_limits/app.dart#toolingRoot

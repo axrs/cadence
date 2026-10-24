@@ -1,0 +1,17 @@
+name: cookbook_tenant_rate_limits
+description: A recipe of the cadence cookbook. Rate limits and quotas for each tenant, with sizes from the plan.
+publish_to: none
+
+environment:
+  sdk: ^3.10.7
+
+resolution: workspace
+
+dependencies:
+  cadence: ^0.7.0
+  cadence_contract: ^0.7.0
+  cadence_shelf: ^0.7.0
+
+dev_dependencies:
+  cadence_test: ^0.7.0
+  test: ^1.31.1
