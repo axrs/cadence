@@ -15,7 +15,10 @@ framework around it. This package is part of cadence 0.1, a pre-release.
 - **No default headers.** The server sends no default header of `dart:io`. The `SecurityPolicy` of the app decides
   the security headers.
 
-More than one worker process, the supervisor and a shared port come in later versions.
+- **Worker processes.** `serveCadence` runs the app in one process for each processor, under a supervisor that
+  starts a worker again when it exits.
+
+A shared port and the stop of the workers on a signal come in later versions.
 
 ## Install
 

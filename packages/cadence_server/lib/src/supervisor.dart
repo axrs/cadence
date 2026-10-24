@@ -1,0 +1,144 @@
+/// The supervisor of the worker processes, and the backoff of a restart.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+/// The time to wait before the supervisor starts a worker again.
+///
+/// The first wait is [first]. Each next wait is two times the wait before it, to a maximum of [most]. If the worker
+/// stayed up for [healthy] or more, the wait goes back to [first].
+final class RestartBackoff {
+  /// Makes a backoff. The defaults are 100 ms, 30 seconds and one minute.
+  RestartBackoff({
+    this.first = const Duration(milliseconds: 100),
+    this.most = const Duration(seconds: 30),
+    this.healthy = const Duration(minutes: 1),
+  }) : _next = first;
+
+  /// The first wait.
+  final Duration first;
+
+  /// The longest wait.
+  final Duration most;
+
+  /// The time up after which the wait goes back to [first].
+  final Duration healthy;
+
+  Duration _next;
+
+  /// Gives the wait before the next start of a worker that stayed up for [upTime].
+  Duration next(Duration upTime) {
+    if (upTime >= healthy) _next = first;
+    final wait = _next;
+    _next = Duration(microseconds: min(_next.inMicroseconds * 2, most.inMicroseconds));
+    return wait;
+  }
+}
+
+/// Starts the worker with the [index], for example with `Process.start`.
+typedef SpawnWorker = Future<Process> Function(int index);
+
+/// Starts the worker processes, sends their output to this process, and starts a worker again when it exits.
+///
+/// The supervisor starts the worker 0 first. If it exits before it writes the line `Worker 0 listening on …`, the
+/// app did not build or the port did not open. Then [run] gives the exit code of the worker, and the supervisor
+/// starts no other worker. Thus the issues of the build show one time, and the supervisor does not start a worker
+/// again in a loop.
+///
+/// After the worker 0 is ready, the supervisor starts the other workers. When a worker exits, the supervisor writes
+/// its exit code to the error output, waits for the time of its [RestartBackoff], and starts it again. The other workers
+/// continue to serve.
+final class Supervisor {
+  /// Makes a supervisor of [workers] processes, which [spawn] starts.
+  ///
+  /// The supervisor writes its own lines and the standard output of each worker to [out], and the standard error of
+  /// each worker to [err]. The defaults are the standard output and the standard error of this process.
+  Supervisor({required this.workers, required this.spawn, StringSink? out, StringSink? err})
+    : _out = out ?? stdout,
+      _err = err ?? stderr;
+
+  /// The number of worker processes.
+  final int workers;
+
+  /// Starts one worker process.
+  final SpawnWorker spawn;
+
+  final StringSink _out;
+  final StringSink _err;
+  final Map<int, Process> _running = {};
+  final Completer<int> _done = Completer();
+  var _stopping = false;
+
+  /// The processes that run now, by the index of the worker.
+  Map<int, Process> get running => Map.unmodifiable(_running);
+
+  /// Starts the workers, and gives an exit code when the supervisor stops.
+  ///
+  /// If the worker 0 does not get ready, gives its exit code, or 1 if the code is 0. This method does not throw.
+  Future<int> run() async {
+    final ready = Completer<bool>();
+    await _start(0, ready: ready);
+    if (!await ready.future) return _done.future;
+    for (var index = 1; index < workers; index++) {
+      await _start(index);
+    }
+    return _done.future;
+  }
+
+  Future<void> _start(int index, {Completer<bool>? ready, RestartBackoff? backoff}) async {
+    final restarts = backoff ?? RestartBackoff();
+    final Process process;
+    try {
+      process = await spawn(index);
+    } on Object catch (error) {
+      _err.writeln('The supervisor did not start the worker $index: $error');
+      if (ready != null) _finish(1, ready);
+      return _again(index, restarts, Duration.zero);
+    }
+    _running[index] = process;
+    final up = Stopwatch()..start();
+    _out.writeln('Worker $index started with the pid ${process.pid}.');
+    final output = process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {
+      _out.writeln(line);
+      if (ready != null && !ready.isCompleted && line.startsWith('Worker $index listening on ')) ready.complete(true);
+    }).asFuture<void>();
+    final errors = process.stderr
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen(_err.writeln)
+        .asFuture<void>();
+    unawaited(
+      process.exitCode.then((code) async {
+        // Write all output of the worker before the supervisor continues. A process that the worker started can
+        // keep the pipes open, so wait for a short time only.
+        await Future.wait([
+          output,
+          errors,
+        ]).timeout(const Duration(seconds: 5), onTimeout: () => []).catchError((Object _) => <void>[]);
+        if (_running[index] == process) _running.remove(index);
+        if (ready != null && !ready.isCompleted) return _finish(code == 0 ? 1 : code, ready);
+        if (_stopping) return;
+        _err.writeln('The worker $index (pid ${process.pid}) exited with the code $code.');
+        _again(index, restarts, up.elapsed);
+      }),
+    );
+  }
+
+  void _again(int index, RestartBackoff backoff, Duration upTime) {
+    if (_stopping) return;
+    final wait = backoff.next(upTime);
+    _out.writeln('The supervisor starts the worker $index again in ${wait.inMilliseconds} ms.');
+    Timer(wait, () {
+      if (!_stopping) unawaited(_start(index, backoff: backoff));
+    });
+  }
+
+  void _finish(int code, Completer<bool> ready) {
+    _stopping = true;
+    ready.complete(false);
+    if (!_done.isCompleted) _done.complete(code);
+  }
+}
