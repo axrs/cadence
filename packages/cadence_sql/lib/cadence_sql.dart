@@ -1,12 +1,30 @@
-/// SQL units of work for cadence.
+/// SQL units of work and stores for cadence, on Postgres with `package:postgres`.
 ///
-/// - `SqlUnitOfWork` begins one transaction for each request.
-/// - `PgPool` and `PgTx` give the transactions of a Postgres database, with `package:postgres`.
-/// - `PgIdempotencyStore` keeps the idempotency keys in the transaction of the request.
-/// - `PgOutboxStore` keeps the outbox entries in the transaction of the request.
-/// - `Keyset` gives the order, the boundary and the page of keyset paging.
-/// - `SqlFilter` gives the condition of the filters of a list endpoint.
+/// Each request runs in one transaction. The stores of the conventions write in the same transaction, so the data
+/// of a request and its effects commit together, or not at all.
+///
+/// ## Transactions
+///
+/// - [SqlUnitOfWork]: begins one transaction for each request, and commits or rolls it back after the reply.
+/// - [PgPool] and [PgTx]: the pool of connections, and one transaction. A statement gives a `Checked` result.
+/// - [PgErrors]: the error codes of Postgres that give a `Conflict` that a retry can fix.
+///
+/// ## Stores in the transaction
+///
+/// - [PgIdempotencyStore]: the idempotency keys and the responses that the engine keeps.
+/// - [PgOutboxStore]: the outbox of the effects.
+/// - [PgJobStore]: the queue of the background jobs.
+///
+/// ## Lists
+///
+/// - [Keyset] and [SortColumn]: the order, the boundary and the page of keyset paging.
+/// - [SqlFilter] and [FilterColumn]: the condition of the filters of a list endpoint.
+///
+/// The library `testing.dart` starts a Postgres database in a container for the tests.
 library;
+
+// The library imports itself, so that the references in the comment above can name the exported types.
+import 'cadence_sql.dart';
 
 export 'src/keyset.dart';
 export 'src/pg_idempotency_store.dart';

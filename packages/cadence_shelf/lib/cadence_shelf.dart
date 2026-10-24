@@ -1,5 +1,24 @@
 /// The shelf adapter for cadence. Use it to serve a cadence app from a local server or a container.
+///
+/// ## Serve an app
+///
+/// - [serveShelf]: builds the app, serves it, and stops on `SIGINT` or `SIGTERM` after the open requests. With
+///   `jobs: true`, it also runs the job workers and the scheduler. With `relay:`, it also runs the outbox relay.
+/// - [startShelf] and [ShelfServer]: a running server, with its URL and [ShelfServer.stop]. Use them in a test or
+///   in a process that controls its own signals.
+/// - [ClientIp]: where the address of the client comes from, for example the header of a proxy.
+/// - [LogOutputs] and [FileTraceStore]: where the logs and the traces go.
+///
+/// ## Use shelf yourself
+///
+/// - [toShelf]: the app as a shelf `Handler`, to mount in a pipeline that you have.
+/// - [fromShelf]: a shelf request as a cadence `RawRequest`.
+/// - [handleHttpRequest]: answers one `HttpRequest` of `dart:io` with a shelf `Handler`. Use it in place of
+///   `shelf_io.handleRequest`, which changes some headers.
 library;
+
+// The library imports itself, so that the references in the comment above can name the exported types.
+import 'cadence_shelf.dart';
 
 export 'package:cadence/cadence.dart' show AfterResponseQueue, JobWorkers, RelayOptions, RelayWorker;
 export 'package:cadence_io/cadence_io.dart';
