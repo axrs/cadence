@@ -1,18 +1,49 @@
 # cadence_treble
 
-The optional bridge between cadence and the [treble](https://pub.dev/packages/treble) HTTP client. No other cadence
-package depends on treble.
+The optional bridge between cadence and the [treble](https://pub.dev/packages/treble) HTTP client. A Dart or Flutter
+client calls a cadence API with the contracts of the API, and reads each problem back as its issue kinds. No other
+cadence package depends on treble. This package is part of cadence 0.1, a pre-release.
 
-Status: **pre-release**.
+## What it does
 
-```dart
-import 'package:cadence/cadence.dart';
-import 'package:cadence_treble/cadence_treble.dart';
-import 'package:treble/treble.dart' as treble;
+- **`CadenceClient`.** Calls the endpoints of an API through treble: `endpoint.call(client, incoming)` makes the
+  request from the contract, and reads each problem back as the issue kinds of the server.
+- **Conversions.** The headers, the methods and the bodies of cadence and treble, in both directions.
+- **Tests.** `MkApp.wire` sends the requests of a client to an app in memory, so a test runs the client against the
+  real handlers.
 
-final treble.Headers headers = request.headers.toTreble();
-final Headers back = headers.toCadence();
+## Install
+
+The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
+(see [Installation](../../documentation/getting-started/installation.md)):
+
+```yaml
+dependencies:
+  cadence_treble:
+    path: ../cadence/packages/cadence_treble
 ```
+
+When the package is on pub.dev, use `dart pub add cadence_treble`.
+
+## Example
+
+Make a client of an API with the issue kinds that it reads back:
+
+<!-- sample: ../../documentation/samples/lib/clients/notes_client.dart#client -->
+```dart
+/// The kinds of the issues that the client reads back: the kinds of cadence and the kinds of the notes.
+final notesIssues = IssueCatalog.standard().withDomain([TextTaken.info]);
+
+/// The client of the notes API at [base]. The [wire] sends the requests, for example a wire of treble.
+CadenceClient notesClient(Uri base, treble.Wire wire) => CadenceClient(
+  api: treble.Api(base: base, wire: wire),
+  issues: notesIssues,
+);
+```
+
+[example/README.md](example/README.md) has one more example.
+
+## The conversions
 
 | cadence | treble |
 |---|---|
@@ -78,3 +109,16 @@ final Checked<Product> product = await api.get('/products/$id').json(readProduct
 | `StatusFailure` | `UpstreamFailed` with the upstream status | 502 |
 | `DecodeFailure` | `ContractViolation`, direction `upstream` | 502 |
 | any other | `Unexpected` | 500 |
+
+## Its place in the packages
+
+- It depends on `cadence`, `cadence_contract`, `cadence_test`, `matcher`, `test_api` and `treble`.
+- It is the only cadence package that imports `treble`.
+
+`dart run tool/check_imports.dart` checks the rules of the packages. See
+[Packages](../../documentation/reference/packages.md).
+
+## Documentation
+
+- [The Dart client](../../documentation/clients/dart-client.md) and [Shared contracts](../../documentation/clients/shared-contracts.md)
+- [Flutter](../../documentation/clients/flutter.md)

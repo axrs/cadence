@@ -1,7 +1,35 @@
 # cadence_cli
 
-The cadence command line. It reads `cadence.yaml` at the root of a service, and runs its commands
-(`check`, `routes`, `dev`) against the app.
+The `cadence` command. It reads `cadence.yaml` at the root of a service, and runs its commands against the app: the
+checks, a local server, the tooling of contracts and clients, jobs, traces and deployment. This package is part of
+cadence 0.1, a pre-release.
+
+## What it does
+
+- **Check and serve.** `cadence check` lists each issue of `App.build`, the lints and the contract snapshots.
+  `cadence dev` serves the app on a local machine, and reloads it when the code changes.
+- **Make.** `cadence create` makes a project, and `cadence add job` and `cadence add webhook` add code to it.
+- **Contracts and clients.** `cadence routes`, `cadence contracts`, `cadence openapi` and `cadence diff`.
+- **Requests.** `cadence explain` shows the path of a request through the diagram, `cadence trace` and
+  `cadence explorer` show the traces, and `cadence token` writes a token for a local server.
+- **Jobs, the outbox and webhooks.** `cadence job`, `cadence jobs`, `cadence outbox` and `cadence webhook send`.
+- **Deployment.** `cadence infra export` writes the CDK or Terraform code of the functions, and `cadence invoke`
+  runs a Lambda event through the app on a local machine. `cadence upgrade` changes the code of a service for a new version of cadence.
+
+## Install
+
+The package is not on pub.dev yet. Until it is, activate the command from a checkout of the cadence repository
+(see [Installation](../../documentation/getting-started/installation.md)):
+
+```sh
+dart pub global activate --source path packages/cadence_cli
+```
+
+When the package is on pub.dev, use `dart pub global activate cadence_cli`.
+
+## Example
+
+`cadence.yaml` names the app function and the roots of the service:
 
 ```yaml
 # cadence.yaml
@@ -13,6 +41,10 @@ auth:
   dev: package:shop_service/roots.dart#devAuthenticator
   local: package:shop_service/roots.dart#localAuthenticator
 ```
+
+[example/README.md](example/README.md) has one more example.
+
+## Details
 
 The app function has the shape `(R root, {required Authenticator<D> auth, SecurityPolicy security})`.
 
@@ -35,7 +67,19 @@ starts again.
 Add `--auth local` to use the authenticator of `auth.local` with a local token issuer. Then
 `dart run cadence_cli:cadence token --sub usr_publisher --scope products:write` writes a token for it.
 
-If the app has jobs, `cadence dev` runs them in the same process. Add `--clock-speed 60` to make a minute pass in each
+If the app has jobs, `cadence dev` runs them in the same process. Add `--clock-speed 60` to make a minute pass in
+each
 second. Then the runner calls the dev root as `devRoot(clock: clock)`, so the stores use the same clock.
 
-Status: **pre-release**.
+## Its place in the packages
+
+- It depends on most cadence packages, because its commands use them, and on `analyzer` and `vm_service`.
+- A service does not import it. Activate it as a command, or run it with `dart run cadence_cli:cadence`.
+
+`dart run tool/check_imports.dart` checks the rules of the packages. See
+[Packages](../../documentation/reference/packages.md).
+
+## Documentation
+
+- [The CLI reference](../../documentation/reference/cli.md) and [cadence.yaml](../../documentation/reference/cadence-yaml.md)
+- [Getting started](../../documentation/getting-started/README.md)

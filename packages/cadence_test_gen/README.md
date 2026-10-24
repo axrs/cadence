@@ -1,9 +1,31 @@
 # cadence_test_gen
 
-The optional code generator of `cadence_test`. It reads `@Mk` and writes the test classes of an interface with
-`build_runner`, in the hand-written fake pattern of `cadence_test`.
+The optional code generator of `cadence_test`. It reads `@Mk`, and writes the test classes of an interface with
+`build_runner`, in the hand-written fake pattern of `cadence_test`. This package is part of cadence 0.1, a
+pre-release.
 
-Status: **pre-release**.
+## What it does
+
+- **Call classes.** A sealed class of the calls, and one call class for each method.
+- **The mock.** `Mk<Interface>`, with one `MkQueue` for each answer type of the methods.
+- **The fake.** `Fake<Interface>.handler(answer)`, which gives each call to a function.
+
+## Install
+
+The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
+(see [Installation](../../documentation/getting-started/installation.md)):
+
+```yaml
+dev_dependencies:
+  cadence_test_gen:
+    path: ../cadence/packages/cadence_test_gen
+```
+
+When the package is on pub.dev, use `dart pub add dev:cadence_test_gen dev:build_runner`.
+
+## Example
+
+Annotate a library of the tests:
 
 ```dart
 // test/support/mk_product_store.dart
@@ -15,6 +37,10 @@ import 'package:shop_service/shop_service.dart';
 
 part 'mk_product_store.mk.g.dart';
 ```
+
+[example/README.md](example/README.md) has one more example.
+
+## What it writes
 
 Add `cadence_test_gen` and `build_runner` to `dev_dependencies`, and run `dart run build_runner build`. The part
 file has:
@@ -36,3 +62,16 @@ interfaces of one library have a method with the same name, put them in two libr
 
 The library of the annotation must import the libraries of the types that the methods use, because the part file
 uses its imports.
+
+## Its place in the packages
+
+- It depends on `analyzer`, `build` and `dart_style`. The generated code uses `cadence_test`.
+- It is optional: a hand-written mock in the same pattern needs no generator.
+
+`dart run tool/check_imports.dart` checks the rules of the packages. See
+[Packages](../../documentation/reference/packages.md).
+
+## Documentation
+
+- [Testing handlers](../../documentation/testing/handlers.md)
+- [`cadence_test`](../cadence_test/README.md): the hand-written fake pattern

@@ -1,10 +1,60 @@
 # cadence_contract_gen
 
-The code generator for cadence contracts. It reads the annotations of `cadence_contract` and writes the contract of
-each annotated class with `build_runner`.
+The code generator for cadence contracts. It reads the annotations of `cadence_contract`, and writes the contract of
+each annotated class with `build_runner`. This package is part of cadence 0.1, a pre-release.
 
-Status: **pre-release**. This version writes flat contracts. A field gets its rule from its Dart type, or from its
-`@Rule`:
+## What it does
+
+- **Contracts from classes.** `@IncomingBody`, `@IncomingRequest`, `@OutgoingContract`, `@RowContract` and
+  `@UnionContract` give the contract of a class.
+- **Rules from types.** A field gets its rule from its Dart type, or from its `@Rule`.
+- **Members.** The generated mixin gives `==`, `hashCode`, `copyWith`, `toString` and `describe`.
+- **Clients.** A request contract also gets `toRequest`, so a client makes the request from it.
+
+## Install
+
+The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
+(see [Installation](../../documentation/getting-started/installation.md)):
+
+```yaml
+dev_dependencies:
+  cadence_contract_gen:
+    path: ../cadence/packages/cadence_contract_gen
+```
+
+When the package is on pub.dev, use `dart pub add dev:cadence_contract_gen dev:build_runner`.
+
+## Example
+
+An annotated body. `build_runner` writes its contract in the part file:
+
+<!-- sample: ../../documentation/samples/lib/guides/generated_contracts.dart#body -->
+```dart
+/// The body of a request that makes a note.
+@IncomingBody(name: 'IncomingCreateNoteBody')
+final class IncomingCreateNoteBody with _$IncomingCreateNoteBodyMembers {
+  /// Makes the body.
+  const IncomingCreateNoteBody({required this.title, this.colour = NoteColour.yellow, this.pinned});
+
+  /// The title of the note.
+  @Rule(NoteRules.title)
+  final String title;
+
+  /// The colour of the note. If the key is not there, the note is yellow.
+  @Default(NoteColour.yellow)
+  final NoteColour colour;
+
+  /// Whether the note stays at the top. The key can be absent.
+  final bool? pinned;
+
+  /// The contract of the body.
+  static const contract = _$IncomingCreateNoteBodyContract;
+}
+```
+
+[example/README.md](example/README.md) has one more example.
+
+## The rules of the fields
 
 | Dart type | Rule | Data |
 |---|---|---|
@@ -64,3 +114,17 @@ same contract by hand. The tests of this package compare each generated contract
 
 The generator collects each problem of each class, for example a field with no `@Rule`, or a `@Rule` that gives a
 different type than the field. It writes no file for a library with a problem.
+
+## Its place in the packages
+
+- It depends on `analyzer`, `build` and `dart_style`.
+- The generated code imports only `cadence_contract`. Thus a `<app>_contracts` package can use it, and a client can
+  share the contracts.
+
+`dart run tool/check_imports.dart` checks the rules of the packages. See
+[Packages](../../documentation/reference/packages.md).
+
+## Documentation
+
+- [Generated contracts](../../documentation/guides/generated-contracts.md)
+- [Moving to generated contracts](../../documentation/migration/to-generated-contracts.md)

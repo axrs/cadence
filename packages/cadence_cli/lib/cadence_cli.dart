@@ -1,5 +1,11 @@
 /// The cadence command line: the configuration of a service in `cadence.yaml`, and the commands.
+///
+/// The command `cadence` calls [runCli]. The `documentation/reference/cli.md` page of the cadence repository lists
+/// each command and its options.
 library;
+
+// The library imports itself, so that the references in the comment above can name the exported types.
+import 'cadence_cli.dart';
 
 // The OpenAPI builder is in `cadence`, so that a running app can serve its document. The CLI gives it again.
 export 'package:cadence/cadence.dart' show JsonSchemaWriter, descriptionOf, jsonSchemaDialect, openApiDocument;
