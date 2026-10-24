@@ -1,18 +1,28 @@
-/// AWS stores for cadence: DynamoDB, S3 and CloudWatch.
+/// AWS stores for cadence: DynamoDB, S3, SQS and CloudWatch.
 ///
 /// The package signs its requests with its own Signature Version 4 code, and uses no AWS SDK.
 ///
-/// - `AwsCredentials` reads the keys from the environment.
-/// - `SigV4` signs a request with headers, or presigns a URL.
-/// - `DynamoDbClient` calls the DynamoDB API.
-/// - `DynamoIdempotencyStore` keeps the idempotency keys, with a leased claim.
-/// - `DynamoOutboxStore` keeps the outbox.
-/// - `DynamoRateLimitStore` counts the requests of the rate limits.
-/// - `DynamoPage` pages a `Query` with the signed cursors of cadence.
-/// - `S3Client` calls S3. `S3UploadStore` keeps the uploads in a bucket, and `S3TraceStore` keeps the traces.
-/// - `EmfMetricExport` writes the metrics for CloudWatch as log lines.
-/// - `BatchedUnitOfWork` commits the writes of a request in one `TransactWriteItems` call.
+/// ## DynamoDB
+///
+/// - [DynamoDbClient]: calls the DynamoDB API.
+/// - [BatchedUnitOfWork] and [TransactWrite]: the writes of a request in one `TransactWriteItems` call.
+/// - [DynamoIdempotencyStore], [DynamoOutboxStore] and [DynamoRateLimitStore]: the stores of the conventions.
+/// - [DynamoPage] and [DynamoSort]: page a `Query` with the signed cursors of cadence.
+///
+/// ## S3 and SQS
+///
+/// - [S3Client]: calls S3. [S3UploadStore] keeps the uploads in a bucket, and [S3TraceStore] keeps the traces.
+/// - [SqsClient]: the operations of SQS that cadence uses.
+///
+/// ## CloudWatch, credentials and signatures
+///
+/// - [EmfMetricExport]: writes the metrics for CloudWatch as log lines.
+/// - [AwsCredentials]: reads the keys and the region from the environment.
+/// - [SigV4]: signs a request with headers, or presigns a URL.
 library;
+
+// The library imports itself, so that the references in the comment above can name the exported types.
+import 'cadence_aws.dart';
 
 export 'src/aws_credentials.dart';
 export 'src/aws_endpoint.dart';

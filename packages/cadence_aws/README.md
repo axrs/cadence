@@ -1,7 +1,59 @@
 # cadence_aws
 
-AWS stores for cadence: DynamoDB, S3 and CloudWatch. The package signs its requests with its own Signature
-Version 4 code, and uses no AWS SDK.
+AWS stores for cadence: DynamoDB, S3, SQS and CloudWatch. The package signs its requests with its own Signature
+Version 4 code, and uses no AWS SDK. This package is part of cadence 0.1, a pre-release.
+
+## What it does
+
+- **DynamoDB.** `DynamoDbClient`, `BatchedUnitOfWork` (the writes of a request in one `TransactWriteItems`),
+  `DynamoIdempotencyStore`, `DynamoOutboxStore`, `DynamoRateLimitStore` and `DynamoPage`.
+- **S3.** `S3Client`, `S3UploadStore` for upload tickets, and `S3TraceStore`.
+- **SQS.** `SqsClient`: the operations of SQS that cadence uses, to send, receive, delete and release messages.
+- **CloudWatch.** `EmfMetricExport` writes the metrics as log lines in the embedded metric format.
+- **Credentials and signatures.** `AwsCredentials` reads the keys from the environment, and `SigV4` signs a
+  request or presigns a URL.
+
+## Install
+
+The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
+(see [Installation](../../documentation/getting-started/installation.md)):
+
+```yaml
+dependencies:
+  cadence_aws:
+    path: ../cadence/packages/cadence_aws
+```
+
+When the package is on pub.dev, use `dart pub add cadence_aws`.
+
+## Example
+
+Make the clients one time, from the variables that Lambda sets:
+
+<!-- sample: ../../documentation/samples/lib/runtimes/aws.dart#root -->
+```dart
+/// The root of the notes on AWS: one client for each service, for the life of the process.
+final class AwsNotesRoot {
+  /// Makes the root with the [dynamo] and [s3] clients.
+  const AwsNotesRoot({required this.dynamo, required this.s3});
+
+  /// The client of DynamoDB.
+  final DynamoDbClient dynamo;
+
+  /// The client of S3.
+  final S3Client s3;
+}
+
+/// Makes the root from the variables of the AWS SDKs. Lambda sets the credentials and the region.
+///
+/// If a variable is missing, gives a `Fail` with each issue of the two clients.
+Checked<AwsNotesRoot> awsRoot([Map<String, String>? environment]) => Checked.both(
+  DynamoDbClient.fromEnvironment(environment),
+  S3Client.fromEnvironment(environment),
+).map((clients) => AwsNotesRoot(dynamo: clients.$1, s3: clients.$2));
+```
+
+[example/README.md](example/README.md) has one more example. 
 
 ## Credentials
 
@@ -119,3 +171,16 @@ final uploads = Uploads<ShopDeps>(store: (deps) => deps.uploads, purposes: purpo
 
 The client of the app sends the bytes straight to S3 with the presigned URL of the ticket. The URL signs the
 content type, the length and the SHA-256 checksum, so S3 refuses other bytes.
+
+## Its place in the packages
+
+- It depends on `cadence`, `cadence_contract`, `cadence_uploads` and `crypto`. It uses no AWS SDK.
+- `cadence_lambda` serves an app on Lambda, and this package gives the stores of the app.
+
+`dart run tool/check_imports.dart` checks the rules of the packages. See
+[Packages](../../documentation/reference/packages.md).
+
+## Documentation
+
+- [DynamoDB, S3 and EMF](../../documentation/runtimes/aws.md)
+- [Running on AWS Lambda](../../documentation/runtimes/lambda.md)

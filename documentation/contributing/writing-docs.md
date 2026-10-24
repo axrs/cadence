@@ -186,8 +186,8 @@ dart analyze                    # builds each sample
 dart test documentation/samples # tests each sample
 ```
 
-`tool/check_docs.dart` reads each page in `documentation/`, the root `README.md` and the `README.md` of each package
-and example. It fails, with the file and the line, when:
+`tool/check_docs.dart` reads each page in `documentation/`, the root `README.md`, the `README.md` of each package
+and example, and the `example/README.md` of each package, which pub.dev shows in its Example tab. It fails, with the file and the line, when:
 
 - a relative link names no file or folder;
 - a `#anchor` names no heading or `<a id>` of its file;

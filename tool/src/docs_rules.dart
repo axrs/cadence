@@ -250,7 +250,11 @@ List<File> _markdownIn(Directory directory) => directory.existsSync()
 List<File> _readmesIn(Directory directory) => directory.existsSync()
     ? [
         for (final entry in directory.listSync()..sort((a, b) => a.path.compareTo(b.path)))
-          if (entry is Directory) File('${entry.path}/README.md'),
+          if (entry is Directory) ...[
+            File('${entry.path}/README.md'),
+            // The example page of a package, which pub.dev shows in its Example tab.
+            if (File('${entry.path}/example/README.md').existsSync()) File('${entry.path}/example/README.md'),
+          ],
       ]
     : const [];
 

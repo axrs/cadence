@@ -100,6 +100,13 @@ void main() {
       ]);
     });
 
+    test('the example page of a package is checked too', () {
+      write('documentation/README.md', '# Home\n');
+      write('packages/a/README.md', '# a\n\n[example](example/README.md)\n');
+      write('packages/a/example/README.md', '# Example\n\n[home](../../../documentation/README.md) [gone](gone.md)\n');
+      expect(problems(), ['packages/a/example/README.md:3: the link gone.md names no file']);
+    });
+
     test('an index can link to the folder of a section, not to its README.md', () {
       write('documentation/README.md', '# Home\n\n[Guides](guides/)\n');
       write('documentation/guides/README.md', '# Guides\n');
