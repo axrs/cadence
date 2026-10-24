@@ -10,6 +10,8 @@ framework around it. This package is part of cadence 0.1, a pre-release.
 - **The mapping.** `fromHttpRequest` and `writeRawResponse` follow the rules of the shelf adapter: each value of a
   repeated header stays, the body is a stream, the request id is `req_` and 24 hexadecimal digits, the source is
   `server`, and the client IP and HTTPS come from `ClientIp`.
+- **A graceful stop.** `ServerWorker.stop` lets the open requests finish and drains the after-response work, in a
+  time limit.
 - **No default headers.** The server sends no default header of `dart:io`. The `SecurityPolicy` of the app decides
   the security headers.
 

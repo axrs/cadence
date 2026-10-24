@@ -11,6 +11,9 @@ import 'package:cadence_io/cadence_io.dart';
 import 'from_http_request.dart';
 import 'write_raw_response.dart';
 
+/// The default limit of the time to stop: [ServerWorker.stop] waits this long at most.
+const serverShutdownTimeout = Duration(seconds: 10);
+
 /// Answers the `dart:io` [request] with [app], and writes the response.
 ///
 /// The steps are:
@@ -54,6 +57,8 @@ Future<void> answerHttpRequest(
 /// ```
 ///
 /// The server sends no default header of `dart:io`. The `SecurityPolicy` of the app decides the security headers.
+///
+/// Use [stop] to stop the worker and let the open work finish. Use [close] to stop it at once.
 final class ServerWorker {
   ServerWorker._(this.server, this.app, this.afterResponse, this.clientIp, this.unreadLimit)
     : url = Uri(scheme: 'http', host: server.address.host, port: server.port) {
@@ -120,6 +125,42 @@ final class ServerWorker {
 
   /// Stops the server at once, and closes each connection. The requests that are open do not finish.
   Future<void> close() => server.close(force: true);
+
+  /// Stops the server, and lets the work that started finish in [timeout] at most.
+  ///
+  /// The steps are:
+  ///
+  /// 1. Stop the new connections.
+  /// 2. Wait for the requests that are open.
+  /// 3. Wait for the after-response work, also the work of the requests in step 2.
+  /// 4. Close all connections.
+  ///
+  /// Gives `true` if all work finished before the limit. Gives `false` if the worker stopped work that did not
+  /// finish. This method does not throw.
+  Future<bool> stop({Duration timeout = serverShutdownTimeout}) async {
+    final watch = Stopwatch()..start();
+    Duration left() => timeout - watch.elapsed < Duration.zero ? Duration.zero : timeout - watch.elapsed;
+    var finished = true;
+    Future<void> wait(Future<void> Function() step) async {
+      if (!finished) return;
+      try {
+        await step().timeout(left());
+      } on Object {
+        finished = false;
+      }
+    }
+
+    final closing = server.close();
+    await wait(() async {
+      while (_open.isNotEmpty) {
+        await Future.wait([..._open]);
+      }
+    });
+    await wait(afterResponse.drain);
+    await server.close(force: true);
+    await closing.catchError((Object _) {});
+    return finished;
+  }
 
   @override
   String toString() => 'ServerWorker($url)';
