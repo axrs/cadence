@@ -1,5 +1,38 @@
 /// The shared part of cadence: data, schemas, issues, contracts and endpoints. Server and client code can use it.
+///
+/// This library imports no `dart:io`, no `dart:html` and no `shelf`. A Flutter app can use it.
+///
+/// ## Results and issues
+///
+/// - [Checked], [Pass] and [Fail]: the result of each operation that can fail. A public API does not throw.
+/// - [Issue] and [Issues]: one problem, and a list of problems. Each issue has a code, a pointer and params.
+/// - [IssueKind], [IssueInfo] and [DomainIssue]: the kinds of the issues. [NotFound], [Conflict] and [Required]
+///   are examples. [Problem] is the problem JSON of RFC 9457.
+///
+/// ## Data and schemas
+///
+/// - [Data], [DataTimestamp], [DataBytes] and [Date]: the values that a codec reads and writes.
+/// - [Schema]: a rule that parses data and describes itself. Each rule is `const`.
+/// - [ObjectRule] with [ObjectReader]: an object, with each issue of each field.
+/// - [TextRule], [Integer], [Number], [Choice], [Many], [MapOf], [Union], [Timestamp], [Email] and [Uuid]: the
+///   rules of the values.
+/// - [Described], [DeprecatedField], [PersonalField] and [SensitiveField]: a rule with more information.
+///
+/// ## Contracts and endpoints
+///
+/// - [Contract]: the rule and the encoder of a value that the server sends.
+/// - [RequestContract] with [RequestReader]: reads the path, the query, the headers and the body of a request.
+/// - [Endpoint] and [ResponseSpec]: a method, a path, the contracts and the possible responses.
+/// - [Authentication], [Idempotency], [RateLimit], [CachePolicy] and [Preconditions]: what the endpoint declares.
+/// - [Paging], [PageRequest], [Cursor] and [OutgoingPage]: lists, one page at a time.
+/// - [ApiVersion] and [Versions]: the versions of an API.
+/// - [IncomingRequest], [IncomingBody] and [OutgoingContract]: the annotations of `cadence_contract_gen`.
+///
+/// The `documentation` folder of the cadence repository has the concepts and the guides.
 library;
+
+// The library imports itself, so that the references in the comment above can name the exported types.
+import 'cadence_contract.dart';
 
 export 'src/access.dart';
 export 'src/annotations.dart';

@@ -55,18 +55,22 @@ Future<List<String>> dartdocProblemsIn(Directory packages, {int parallel = 4}) a
       if (entity is Directory && File('${entity.path}/pubspec.yaml').existsSync()) entity,
   ];
   final results = List<List<String>>.filled(folders.length, const []);
+  // A dry run makes an empty output folder. Put it in a temporary folder, not in the package.
+  final output = await Directory.systemTemp.createTemp('dartdoc_');
   var next = 0;
   Future<void> worker() async {
     while (next < folders.length) {
       final index = next++;
       final folder = folders[index];
-      final run = await Process.run(Platform.resolvedExecutable, ['doc', '--dry-run', folder.path]);
+      final out = '${output.path}/$index';
+      final run = await Process.run(Platform.resolvedExecutable, ['doc', '--dry-run', '--output', out, folder.path]);
       final name = folder.uri.pathSegments.where((segment) => segment.isNotEmpty).last;
       results[index] = dartdocProblems(name, '${run.stdout}\n${run.stderr}', run.exitCode);
     }
   }
 
   await Future.wait([for (var i = 0; i < parallel; i++) worker()]);
+  await output.delete(recursive: true);
   return [for (final problems in results) ...problems];
 }
 
