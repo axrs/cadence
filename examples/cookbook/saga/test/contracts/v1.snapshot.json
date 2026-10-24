@@ -1,0 +1,166 @@
+{
+  "GetOrder": {
+    "method": "GET",
+    "path": "/orders/:orderId",
+    "incoming": {
+      "name": "IncomingGetOrder",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "orderId"
+            ]
+          },
+          "children": {
+            "orderId": {
+              "type": "string",
+              "constraints": {
+                "maxLength": 40
+              },
+              "description": "The id of the order."
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "Order",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "sku",
+              "quantity",
+              "state"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "description": "The public id of the order."
+            },
+            "sku": {
+              "type": "string",
+              "description": "The SKU of the item."
+            },
+            "quantity": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 1
+              },
+              "description": "The number of items."
+            },
+            "state": {
+              "type": "string",
+              "constraints": {
+                "enum": [
+                  "pending",
+                  "charged",
+                  "confirmed",
+                  "rejected",
+                  "refunding",
+                  "cancelled"
+                ]
+              },
+              "description": "The state of the saga."
+            }
+          }
+        }
+      }
+    }
+  },
+  "PlaceOrder": {
+    "method": "POST",
+    "path": "/orders",
+    "incoming": {
+      "name": "IncomingPlaceOrder",
+      "type": "request",
+      "constraints": {
+        "body": "required"
+      },
+      "children": {
+        "body": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "sku",
+              "quantity"
+            ]
+          },
+          "children": {
+            "sku": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "description": "The SKU of the item."
+            },
+            "quantity": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 1,
+                "maximum": 100
+              },
+              "description": "The number of items."
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "202": {
+        "body": {
+          "name": "Order",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "sku",
+              "quantity",
+              "state"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "description": "The public id of the order."
+            },
+            "sku": {
+              "type": "string",
+              "description": "The SKU of the item."
+            },
+            "quantity": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 1
+              },
+              "description": "The number of items."
+            },
+            "state": {
+              "type": "string",
+              "constraints": {
+                "enum": [
+                  "pending",
+                  "charged",
+                  "confirmed",
+                  "rejected",
+                  "refunding",
+                  "cancelled"
+                ]
+              },
+              "description": "The state of the saga."
+            }
+          }
+        }
+      }
+    }
+  }
+}
