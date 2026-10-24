@@ -15,5 +15,6 @@ dependencies:
   cadence_io: ^0.1.0
 
 dev_dependencies:
+  cadence_test: ^0.7.1
   shop_service: any
   test: ^1.31.1
