@@ -1,11 +1,55 @@
 # cadence_test
 
-Test tools for cadence. Mocks, fakes, matchers and conformance suites.
+Test tools for cadence: an app in memory, mocks, fakes, matchers, the checks of the conventions and the
+conformance suites. Use this package only in tests. This package is part of cadence 0.1, a pre-release. The
+vocabulary follows the mocks of [treble](https://github.com/axrs/treble).
 
-Use this package only in tests.
-Do not import `treble` in this package.
+## What it does
 
-Status: **pre-release**. The API can change. The vocabulary follows the mocks of [treble](https://github.com/axrs/treble).
+- **`MkApp`.** Sends requests to an app in memory, with no server. Each response has its trace, and the app has
+  its logs, metrics and jobs, with a clock that the test moves.
+- **Mocks and fakes.** `MkQueue` records each call and gives the next answer. `Fake*` stores keep their data in
+  memory.
+- **Matchers.** `hasStatus`, `hasProblem`, `hasIssue`, `visited` and more, with messages that name the issue.
+- **Checks of an app.** `expectContractSnapshots`, `expectConventions` and `expectSecureDefaults` find a change that
+  breaks a client, or an endpoint that does not keep a convention.
+- **Conformance suites.** An adapter or a store runs the same suite as the engine.
+
+## Install
+
+The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
+(see [Installation](../../documentation/getting-started/installation.md)):
+
+```yaml
+dev_dependencies:
+  cadence_test:
+    path: ../cadence/packages/cadence_test
+  test: ^1.31.1
+```
+
+When the package is on pub.dev, use `dart pub add dev:cadence_test`.
+
+## Example
+
+Make an app in memory with mocks for its dependencies:
+
+<!-- sample: ../../documentation/samples/test/testing_handlers_test.dart#setup -->
+```dart
+late MkNoteRepo notes;
+late MkApp<NoteRepoDeps> app;
+
+setUp(() {
+  notes = MkNoteRepo();
+  app = MkApp(
+    routes: noteRepoRoutes,
+    dependencies: (notes: notes, ids: MkIds(['nte_1', 'nte_2'])),
+    authenticator: MkAuthenticator.as('usr_ana'),
+    work: const UnitOfWork.none(reason: 'the store is a mock'),
+  );
+});
+```
+
+[example/example.dart](example/example.dart) tests a full app, and runs with `dart test example/example.dart`.
 
 ## The recording mock: `MkQueue`
 
@@ -168,3 +212,17 @@ Rules:
 - `allAnswersUsed` finds answers that the code does not need. Use it at the end of each test that uses an `Mk*`.
 
 An optional `@mk` generator, which makes the call classes and the `Mk*` and `Fake*` classes from an interface, comes later.
+
+## Its place in the packages
+
+- It depends on `cadence`, `cadence_contract` and `cadence_lambda` (for the conformance of the Lambda events), and
+  on `matcher`, `test_api` and `glados`.
+- It does not import `treble`. Only `cadence_treble` does.
+- Put it in `dev_dependencies`. An app uses it only in its tests, except for stores in memory in a local example.
+
+`dart run tool/check_imports.dart` checks these rules. See [Packages](../../documentation/reference/packages.md).
+
+## Documentation
+
+- [Testing](../../documentation/testing/README.md): handlers, effects, contracts, conventions and conformance
+- [The tutorial](../../documentation/tutorial/README.md) tests each step

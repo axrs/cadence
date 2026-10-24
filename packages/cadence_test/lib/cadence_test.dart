@@ -1,5 +1,43 @@
 /// Test tools for cadence: mocks, fakes, matchers and the conformance suites.
+///
+/// Use this library only in tests. The names follow a convention: `Mk*` is a mock or a test value that the test
+/// controls, and `Fake*` is a working copy of a store in memory.
+///
+/// ## The app in a test
+///
+/// - [MkApp]: an app in memory, with a clock, logs, metrics and jobs that the test controls.
+/// - [MkRequest] and [MkResponse]: a request to send, and the response with its trace.
+/// - [MkAuthenticator], [MkClock], [MkIds], [MkRateLimits] and [MkJobs]: the parts of the app that a test changes.
+/// - [HandlerProbe]: one handler with no app.
+///
+/// ## Mocks and fakes
+///
+/// - [MkQueue] and [MkReply]: a recording mock of any dependency. Each call takes the next answer.
+/// - [FakeUnitOfWork], [FakeIdempotencyStore], [FakeOutboxStore] and [FakeJobStore]: stores in memory.
+/// - [MkLogger], [MkMetrics] and [MkTelemetry]: the logs, the metrics and the spans of a test.
+///
+/// ## Matchers
+///
+/// - [hasStatus], [hasData], [hasHeader] and [hasContract]: the parts of a response.
+/// - [hasProblem], [hasIssue], [hasOnlyIssues], [isPass] and [isFail]: problems, issues and `Checked` results.
+/// - [visited] and [haltedAt]: the path of a request through the decision diagram.
+/// - [hasLog], [hasCounter] and [isJob]: logs, metrics and jobs.
+///
+/// ## Checks of an app
+///
+/// - [expectContractSnapshots]: a contract change that can break a client fails the test.
+/// - [expectConventions], [expectIdempotent], [expectPagination] and [expectSecureDefaults]: the conventions of
+///   each endpoint.
+///
+/// ## Conformance suites
+///
+/// - [runAdapterConformance]: an adapter gives the same responses as the engine.
+/// - [runIdempotencyStoreConformance], [runOutboxStoreConformance], [runJobStoreConformance] and
+///   [runRateLimitStoreConformance]: a store keeps the rules of its interface.
 library;
+
+// The library imports itself, so that the references in the comment above can name the exported types.
+import 'cadence_test.dart';
 
 export 'package:glados/glados.dart' show ExploreConfig, Generator, Glados, Glados2, Glados3, Shrinkable;
 
