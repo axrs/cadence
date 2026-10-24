@@ -30,6 +30,7 @@ dependencies:
 
 dev_dependencies:
   build_runner: ^2.15.1
+  cadence_cli: ^0.4.0
   cadence_contract_gen: ^0.1.0
   cadence_test: ^0.7.0
   test: ^1.31.1
