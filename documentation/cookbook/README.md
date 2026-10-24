@@ -6,4 +6,7 @@ For: A user with a known problem. This section describes cadence 0.1, a pre-rele
 
 ## Pages
 
-There are no pages yet.
+| Page | The problem |
+|---|---|
+| [A list with filters and cursors](list-with-cursors.md) | Give a long list one page at a time, with filters, sorts and signed cursors |
+

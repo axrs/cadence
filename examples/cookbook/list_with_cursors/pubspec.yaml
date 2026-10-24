@@ -1,0 +1,18 @@
+name: cookbook_list_with_cursors
+description: A recipe of the cadence cookbook. A list with filters, sorts and cursors.
+publish_to: none
+
+environment:
+  sdk: ^3.10.7
+
+resolution: workspace
+
+dependencies:
+  cadence: ^0.7.0
+  cadence_contract: ^0.7.0
+  cadence_shelf: ^0.7.0
+  # The store in memory uses `InMemoryKeyset`. A store of SQL uses `Keyset` of `cadence_sql`.
+  cadence_test: ^0.7.0
+
+dev_dependencies:
+  test: ^1.31.1

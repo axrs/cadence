@@ -43,6 +43,7 @@ workspace:
   - examples/tutorial/step_06
   - examples/tutorial/step_07
   - examples/tutorial/step_08
+  - examples/cookbook/list_with_cursors
 
 dev_dependencies:
   lints: ^6.0.0

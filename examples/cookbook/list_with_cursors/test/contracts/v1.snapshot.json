@@ -1,0 +1,189 @@
+{
+  "ListTasks": {
+    "method": "GET",
+    "path": "/tasks",
+    "incoming": {
+      "name": "IncomingListTasks",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "query": {
+          "type": "object",
+          "children": {
+            "limit": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 1,
+                "maximum": 100,
+                "default": 20
+              }
+            },
+            "sort": {
+              "type": "string",
+              "constraints": {
+                "sorts": [
+                  "title",
+                  "priority"
+                ],
+                "default": "priority",
+                "tieBreaker": "id"
+              }
+            },
+            "cursor": {
+              "type": "string"
+            },
+            "filter": {
+              "name": "TaskFilter",
+              "type": "filters",
+              "children": {
+                "status": {
+                  "type": "string",
+                  "constraints": {
+                    "enum": [
+                      "open",
+                      "done"
+                    ],
+                    "ops": [
+                      "eq",
+                      "in"
+                    ]
+                  }
+                },
+                "priority": {
+                  "type": "integer",
+                  "constraints": {
+                    "minimum": 1,
+                    "maximum": 5,
+                    "ops": [
+                      "gte",
+                      "lte"
+                    ]
+                  }
+                },
+                "title": {
+                  "type": "string",
+                  "constraints": {
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "ops": [
+                      "prefix"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "TaskPage",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "items",
+              "page"
+            ]
+          },
+          "children": {
+            "items": {
+              "type": "list",
+              "children": {
+                "item": {
+                  "type": "object",
+                  "constraints": {
+                    "required": [
+                      "id",
+                      "title",
+                      "status",
+                      "priority"
+                    ]
+                  },
+                  "children": {
+                    "id": {
+                      "type": "string",
+                      "description": "The public id of the task."
+                    },
+                    "title": {
+                      "type": "string",
+                      "description": "The title of the task."
+                    },
+                    "status": {
+                      "type": "string",
+                      "constraints": {
+                        "enum": [
+                          "open",
+                          "done"
+                        ]
+                      },
+                      "description": "The state of the task."
+                    },
+                    "priority": {
+                      "type": "integer",
+                      "constraints": {
+                        "minimum": 1,
+                        "maximum": 5
+                      },
+                      "description": "The priority, 1 is high."
+                    }
+                  }
+                }
+              }
+            },
+            "page": {
+              "type": "object",
+              "constraints": {
+                "required": [
+                  "limit",
+                  "next",
+                  "prev"
+                ]
+              },
+              "children": {
+                "limit": {
+                  "type": "integer",
+                  "constraints": {
+                    "minimum": 1
+                  }
+                },
+                "next": {
+                  "type": "string",
+                  "constraints": {
+                    "nullable": true
+                  }
+                },
+                "prev": {
+                  "type": "string",
+                  "constraints": {
+                    "nullable": true
+                  }
+                },
+                "total": {
+                  "type": "integer",
+                  "constraints": {
+                    "minimum": 0,
+                    "nullable": true
+                  }
+                },
+                "offset": {
+                  "type": "integer",
+                  "constraints": {
+                    "minimum": 0,
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "headers": [
+          "link"
+        ]
+      }
+    }
+  }
+}

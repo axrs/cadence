@@ -1,0 +1,5 @@
+# The configuration of the recipe for the `cadence` command.
+app: package:cookbook_list_with_cursors/app.dart#buildTasksApp
+roots:
+  tooling: package:cookbook_list_with_cursors/app.dart#toolingRoot
+  dev: package:cookbook_list_with_cursors/app.dart#devRoot

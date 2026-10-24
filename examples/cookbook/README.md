@@ -1,0 +1,17 @@
+# Example: the cookbook
+
+The code of the [cookbook](../../documentation/cookbook/README.md). Each folder is a package that passes
+`cadence check` and `dart test`, and has the code of one recipe.
+
+| Folder | Recipe |
+|---|---|
+| `list_with_cursors` | [A list with filters and cursors](../../documentation/cookbook/list-with-cursors.md) |
+
+To run a recipe:
+
+```sh
+cd examples/cookbook/list_with_cursors
+cadence check
+dart test
+cadence dev
+```
