@@ -1,5 +1,42 @@
 /// The core of cadence: the decision engine, routes, codecs, units of work and effects. It does not use a transport.
+///
+/// An adapter, for example `cadence_shelf`, changes each request of a server into a [RawRequest], and calls the
+/// [App]. This library imports no `dart:io`, no `shelf`, no `dart_frog` and no AWS SDK.
+///
+/// ## The app
+///
+/// - [App]: `App.build` checks the routes, the policies and the stores, and does no I/O. If a check fails, the
+///   `Fail` lists each issue. [App.call] and [App.handle] give the response of a request.
+/// - [Route], [ActionHandler], [ResourceHandler] and [RequestContext]: the handler of each endpoint.
+/// - [Reply], [Payload] and [StreamedPayload]: what a handler returns.
+/// - [Authenticator], [Identity] and [AuthOutcome]: who the caller is.
+/// - [SecurityPolicy], [SystemPolicy], [Cors] and [VersionPolicy]: the policies of the app.
+///
+/// ## Units of work and effects
+///
+/// - [UnitOfWork], [TransactionUnitOfWork] and [Work]: the transaction of each request.
+/// - [Effects], [EffectRegistry], [OutboxStore] and [OutboxRelay]: the effects that a handler records, and their
+///   delivery after the commit.
+/// - [Job], [ScheduledJob], [JobRegistry], [JobRunner] and [JobWorkers]: background jobs and schedules.
+/// - [IdempotencyStore] and [RateLimits]: the stores of the conventions.
+///
+/// ## Requests and responses
+///
+/// - [RawRequest], [RawResponse], [Headers], [RequestBody] and [EncodedBody]: the types that an adapter uses.
+/// - [Codec], [CodecRegistry] and [JsonCodec]: the media types of the bodies.
+/// - [Interceptor]: code that runs around each request, for example [CompressionInterceptor].
+///
+/// ## Operations
+///
+/// - [Logger], [MetricRegistry] and [DecisionTrace]: logs, metrics and the path of each request.
+/// - [HealthCheck] and [AdminRoute]: the health and the admin endpoints.
+/// - [Clock], [RetryPolicy] and [Backoff]: time and retries.
+///
+/// The types of the contracts, for example `Endpoint` and `Checked`, are in `cadence_contract`.
 library;
+
+// The library imports itself, so that the references in the comment above can name the exported types.
+import 'cadence.dart';
 
 // `HttpMethod` is in `cadence_contract`, because an `Endpoint` names its method. Export it here too.
 export 'package:cadence_contract/cadence_contract.dart' show HttpMethod;
