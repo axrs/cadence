@@ -102,6 +102,32 @@ void main() {
   );
 
   test(
+    'if the supervisor is killed, each worker stops',
+    timeout: const Timeout(Duration(minutes: 3)),
+    () async {
+      final started = Started(await Process.start(Platform.resolvedExecutable, ['test/fixtures/serve_shop.dart']));
+      addTearDown(started.kill);
+      final workers = [
+        for (final index in [0, 1]) Uri.parse((await started.next(_listening(index)))[1]!),
+      ];
+      started.process.kill(ProcessSignal.sigkill);
+      await started.process.exitCode;
+      for (final worker in workers) {
+        final deadline = DateTime.now().add(const Duration(seconds: 30));
+        while (true) {
+          try {
+            (await Socket.connect(worker.host, worker.port)).destroy();
+          } on SocketException {
+            break;
+          }
+          if (DateTime.now().isAfter(deadline)) fail('The worker at $worker did not stop.');
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+      }
+    },
+  );
+
+  test(
     'serveCadence stops each worker on SIGTERM, and exits with 0',
     timeout: const Timeout(Duration(minutes: 3)),
     () async {

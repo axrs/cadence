@@ -57,6 +57,9 @@ const _exitConfig = 78;
 /// After [shutdownTimeout], the supervisor kills each worker that still runs, and exits with the code 0. Windows has
 /// no `SIGTERM`, so there the supervisor stops each worker at once.
 ///
+/// A worker also stops when its standard input ends. The supervisor holds that input, so a worker stops when the
+/// supervisor ends for any reason, also after a kill.
+///
 /// The default [workers] is the number of processors. The [clientIp] strategy decides the address of each client.
 /// Give the [args] of `main` to give them to each worker.
 Future<void> serveCadence<R, D>(
@@ -86,7 +89,12 @@ Future<void> serveCadence<R, D>(
       case Pass(:final value):
         worker = value;
     }
-    await stopSignals().first;
+    // Stop on a signal, or when the supervisor ends. The supervisor holds the standard input of the worker, so the
+    // end of the standard input tells that the supervisor stopped, also after a kill that it cannot see.
+    await Future.any([
+      stopSignals().first,
+      stdin.drain<void>().catchError((Object _) {}),
+    ]);
     final open = worker.openRequests;
     if (!await worker.stop(timeout: shutdownTimeout)) {
       stderr.writeln('The worker $index stopped work that did not finish in $shutdownTimeout.');
