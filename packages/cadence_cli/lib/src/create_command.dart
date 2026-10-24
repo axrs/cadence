@@ -72,7 +72,7 @@ final class CreateOptions {
   /// The name of the service in snake case, for example `my_notes`. It is also the name of the folder.
   final String name;
 
-  /// The runtime of the template: `shelf`, `dart_frog` or `lambda`.
+  /// The runtime of the template: `shelf`, `dart_frog`, `lambda` or `server`.
   final String runtime;
 
   /// The database of the template, for example `postgres`, or `null` for stores in memory only.
@@ -127,6 +127,7 @@ const _templates = {
   ('shelf', 'postgres'): shelfPostgresTemplate,
   ('dart_frog', null): dartFrogTemplate,
   ('lambda', null): lambdaTemplate,
+  ('server', null): serverTemplate,
 };
 
 /// Runs `cadence create`, and gives the exit code.

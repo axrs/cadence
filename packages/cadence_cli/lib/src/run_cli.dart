@@ -48,7 +48,7 @@ Commands:
            --fail            With --issues, give 1 if there is a finding.
   create <name>
            Write a new service from a template to the folder <name>, then run dart pub get and dart format.
-           --runtime <name>    The runtime: shelf (the default), dart_frog or lambda.
+           --runtime <name>    The runtime: shelf (the default), dart_frog, lambda or server.
            --infra <format>    With lambda: write the infrastructure to infra/ as cdk or terraform.
            --db postgres       Keep the notes in Postgres, with DATABASE_URL. The tests use a store in memory.
            --cadence-path <dir>  Use the packages of a checkout of cadence in <dir>, not the packages of

@@ -28,7 +28,7 @@ Write a new service from a template to the folder `<name>`, then run dart pub ge
 
 | Option | What it does |
 |---|---|
-| `--runtime <name>` | The runtime: shelf (the default), dart_frog or lambda. |
+| `--runtime <name>` | The runtime: shelf (the default), dart_frog, lambda or server. |
 | `--infra <format>` | With lambda: write the infrastructure to infra/ as cdk or terraform. |
 | `--db postgres` | Keep the notes in Postgres, with DATABASE_URL. The tests use a store in memory. |
 | `--cadence-path <dir>` | Use the packages of a checkout of cadence in `<dir>`, not the packages of pub.dev. |

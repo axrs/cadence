@@ -1,0 +1,18 @@
+/// Serves the __name__ service with the cadence HTTP server.
+///
+/// Run `dart run bin/server.dart`. The server listens on `localhost:8080`, and runs one worker process for each
+/// processor. Set the environment variable `PORT` to use a different port, and `WORKERS` to use a different number
+/// of workers. Press Ctrl+C to stop the server.
+library;
+
+import 'dart:io';
+
+import 'package:__name___service/__name___service.dart';
+import 'package:cadence_server/cadence_server.dart';
+
+Future<void> main(List<String> args) => serveCadence(
+  () async => build__Name__App(devRoot()),
+  port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080,
+  workers: int.tryParse(Platform.environment['WORKERS'] ?? ''),
+  args: args,
+);

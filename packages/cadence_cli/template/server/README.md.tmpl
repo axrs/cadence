@@ -1,0 +1,37 @@
+# __name__
+
+A cadence service on the cadence HTTP server, made with `cadence create --runtime server`.
+
+- `__name___contracts`: the public contracts. A client can use this package.
+- `__name___service`: the handlers, the stores, the app and `bin/server.dart`.
+
+## Run it
+
+```sh
+dart pub get
+cd __name___service
+dart run bin/server.dart       # serves on http://localhost:8080, with one worker process for each processor
+curl http://localhost:8080/notes/nte_1
+```
+
+Set `PORT` for a different port, and `WORKERS` for a different number of worker processes. Each worker builds
+its own app, so a store in memory is not shared between the workers. Change `devRoot` in `lib/roots.dart` to a real
+store before you use more than one worker. Press Ctrl+C to stop the server: each worker lets its open requests
+finish.
+
+## Deploy it
+
+```sh
+dart compile exe bin/server.dart -o build/server
+```
+
+The compiled program starts its workers from itself. Put a proxy or the platform in front of it for TLS.
+
+## Check it
+
+```sh
+cadence check                  # in __name___service: all startup issues, the lints and the snapshots
+dart test                      # in __name___service
+```
+
+The files are yours. `cadence create` wrote them one time, and no command writes them again.

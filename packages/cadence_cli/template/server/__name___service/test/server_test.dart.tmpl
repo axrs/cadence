@@ -1,0 +1,18 @@
+import 'dart:io';
+
+import 'package:__name___service/__name___service.dart';
+import 'package:cadence_server/cadence_server.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('one worker serves GET /notes/nte_1 over HTTP', () async {
+    final app = build__Name__App(devRoot()).valueOrNull!;
+    final worker = (await ServerWorker.start(app, host: InternetAddress.loopbackIPv4, port: 0)).valueOrNull!;
+    addTearDown(worker.stop);
+    final client = HttpClient();
+    addTearDown(client.close);
+    final response = await (await client.getUrl(worker.url.resolve('/notes/nte_1'))).close();
+    await response.drain<void>();
+    expect(response.statusCode, 200);
+  });
+}

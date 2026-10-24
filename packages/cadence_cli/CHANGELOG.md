@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: add the server project template
+
 ## 0.5.0
 
 - fix: run the jobs that a job enqueues in runUntilSettled
