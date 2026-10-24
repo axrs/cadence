@@ -56,7 +56,9 @@ final class Supervisor {
   ///
   /// The supervisor writes its own lines and the standard output of each worker to [out], and the standard error of
   /// each worker to [err]. The defaults are the standard output and the standard error of this process.
-  Supervisor({required this.workers, required this.spawn, StringSink? out, StringSink? err})
+  ///
+  /// The supervisor calls [onReady] one time, when the worker 0 is ready.
+  Supervisor({required this.workers, required this.spawn, this.onReady, StringSink? out, StringSink? err})
     : _out = out ?? stdout,
       _err = err ?? stderr;
 
@@ -65,6 +67,9 @@ final class Supervisor {
 
   /// Starts one worker process.
   final SpawnWorker spawn;
+
+  /// The function that the supervisor calls when the worker 0 is ready, or `null`.
+  final void Function()? onReady;
 
   final StringSink _out;
   final StringSink _err;
@@ -75,6 +80,12 @@ final class Supervisor {
   /// The processes that run now, by the index of the worker.
   Map<int, Process> get running => Map.unmodifiable(_running);
 
+  final Map<int, Uri> _urls = {};
+
+  /// The address of each worker that is ready, by the index of the worker. A worker is ready after it writes the
+  /// line `Worker <n> listening on <url>`, and until it exits.
+  Map<int, Uri> get urls => Map.unmodifiable(_urls);
+
   /// Starts the workers, and gives an exit code when the supervisor stops.
   ///
   /// If the worker 0 does not get ready, gives its exit code, or 1 if the code is 0. This method does not throw.
@@ -82,6 +93,7 @@ final class Supervisor {
     final ready = Completer<bool>();
     await _start(0, ready: ready);
     if (!await ready.future) return _done.future;
+    onReady?.call();
     for (var index = 1; index < workers; index++) {
       await _start(index);
     }
@@ -107,7 +119,11 @@ final class Supervisor {
     _out.writeln('Worker $index started with the pid ${process.pid}.');
     final output = process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {
       _out.writeln(line);
-      if (ready != null && !ready.isCompleted && line.startsWith('Worker $index listening on ')) ready.complete(true);
+      final prefix = 'Worker $index listening on ';
+      if (line.startsWith(prefix)) {
+        if (Uri.tryParse(line.substring(prefix.length)) case final url?) _urls[index] = url;
+        if (ready != null && !ready.isCompleted) ready.complete(true);
+      }
     }).asFuture<void>();
     final errors = process.stderr
         .transform(utf8.decoder)
@@ -122,7 +138,10 @@ final class Supervisor {
           output,
           errors,
         ]).timeout(const Duration(seconds: 5), onTimeout: () => []).catchError((Object _) => <void>[]);
-        if (_running[index] == process) _running.remove(index);
+        if (_running[index] == process) {
+          _running.remove(index);
+          _urls.remove(index);
+        }
         if (ready != null && !ready.isCompleted) return _finish(code == 0 ? 1 : code, ready);
         if (_stopping) return;
         _err.writeln('The worker $index (pid ${process.pid}) exited with the code $code.');

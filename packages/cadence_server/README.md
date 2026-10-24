@@ -21,7 +21,8 @@ framework around it. This package is part of cadence 0.1, a pre-release.
 - **A stop on a signal.** On `SIGINT` or `SIGTERM`, each worker stops gracefully in a time limit. Windows has no
   `SIGTERM`, so there the supervisor stops each worker at once.
 
-A shared port comes in a later version. Until then, the worker `n` listens on `port + n`.
+- **One port.** The supervisor listens on the public port, and copies each connection to a worker in turn, with
+  the address of the client. Thus `ClientIp` in a worker sees the real client.
 
 ## Install
 

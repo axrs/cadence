@@ -3,13 +3,16 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_io/cadence_io.dart';
 
+import 'proxied_socket.dart';
 import 'server_worker.dart';
 import 'supervisor.dart';
+import 'supervisor_proxy.dart';
 
 /// The environment variable that tells a process that it is a worker, and its index.
 const workerVariable = 'CADENCE_WORKER';
@@ -26,15 +29,17 @@ const _exitConfig = 78;
 /// - **A worker.** A process with `CADENCE_WORKER`. It builds its own app with [build], and serves it. It does not
 ///   start workers. Thus the roots, the pools and the connections are for each process.
 ///
-/// Until the supervisor shares one port, the worker `n` listens on [port] + `n` on [host]. If [port] is `0`, each
-/// worker takes a free port. Each worker writes `Worker <n> listening on <url>` to the standard output. The worker
-/// 0 also writes the route listing first.
+/// The supervisor listens on [host] and [port], and copies each connection to a worker, in turn. Each worker
+/// listens on a free loopback port, and writes `Worker <n> listening on <url>` to the standard output. The worker 0
+/// also writes the route listing first. When the worker 0 is ready, the supervisor writes `Listening on <url>`. The
+/// supervisor gives each worker the address of the client, so the [clientIp] strategy sees the real client. See
+/// [SupervisorProxy].
 ///
 /// If the app does not build in the worker 0, the worker writes the issues to the standard error, and the
 /// supervisor exits with the code 78. If a worker exits later, the supervisor starts it again with a
 /// [RestartBackoff]. See [Supervisor].
 ///
-/// On `SIGINT` or `SIGTERM`, the supervisor stops to start workers, and sends `SIGTERM` to each worker. Each worker
+/// On `SIGINT` or `SIGTERM`, the supervisor closes the public port, stops to start workers, and sends `SIGTERM` to each worker. Each worker
 /// stops with `ServerWorker.stop`: no new requests, the open requests finish, and the after-response work drains.
 /// After [shutdownTimeout], the supervisor kills each worker that still runs, and exits with the code 0. Windows has
 /// no `SIGTERM`, so there the supervisor stops each worker at once.
@@ -53,7 +58,15 @@ Future<void> serveCadence<R, D>(
   if (Platform.environment[workerVariable] case final role?) {
     final index = int.tryParse(role) ?? 0;
     final ServerWorker worker;
-    switch (await runWorker(build, index: index, host: host, port: port, clientIp: clientIp)) {
+    final secret = Platform.environment[workerSecretVariable];
+    switch (await runWorker(
+      build,
+      index: index,
+      host: secret == null ? host : InternetAddress.loopbackIPv4,
+      port: secret == null ? port : 0,
+      clientIp: clientIp,
+      proxySecret: secret,
+    )) {
       case Fail(:final issues):
         exit(issues.first.kind is Unavailable ? 1 : _exitConfig);
       case Pass(:final value):
@@ -68,18 +81,29 @@ Future<void> serveCadence<R, D>(
     await stdout.flush();
     exit(0);
   }
+  final secret = _secret();
+  late final SupervisorProxy proxy;
   final supervisor = Supervisor(
     workers: workers ?? Platform.numberOfProcessors,
     spawn: (index) => Process.start(
       Platform.resolvedExecutable,
       [...workerArguments(), ...args],
-      environment: {workerVariable: '$index'},
+      environment: {workerVariable: '$index', workerSecretVariable: secret},
     ),
+    onReady: () => stdout.writeln('Listening on ${proxy.url}'),
   );
+  switch (await SupervisorProxy.bind(supervisor, secret: secret, host: host, port: port)) {
+    case Fail(:final issues):
+      stderr.writeln(_line(issues.first));
+      exit(1);
+    case Pass(:final value):
+      proxy = value..start();
+  }
   final code = await Future.any([
     supervisor.run(),
     stopSignals().first.then((signal) async {
       stdout.writeln('Stopping on $signal: ${supervisor.running.length} workers.');
+      await proxy.close();
       if (!await supervisor.stop(timeout: shutdownTimeout)) {
         stderr.writeln('The supervisor killed the workers that did not stop in $shutdownTimeout.');
       }
@@ -89,6 +113,12 @@ Future<void> serveCadence<R, D>(
   ]);
   await stdout.flush();
   exit(code);
+}
+
+/// Makes a secret of 32 hexadecimal digits for the first line of the connections to the workers.
+String _secret() {
+  final random = Random.secure();
+  return [for (var i = 0; i < 16; i++) random.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
 }
 
 /// The signals that stop a server. Windows has no `SIGTERM`.
@@ -125,12 +155,16 @@ List<String> workerArguments() {
 /// open, writes the reason to [err], and gives a `Fail` with `Unavailable`. Otherwise serves the app, and gives the
 /// worker. The defaults of [out] and [err] are the standard output and the standard error. This function does not
 /// throw.
+///
+/// If you give [proxySecret], the worker gets its connections from a [SupervisorProxy], and listens on [port].
+/// Otherwise the worker listens on [port] + [index], or on a free port if [port] is `0`.
 Future<Checked<ServerWorker>> runWorker<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   required int index,
   Object host = 'localhost',
   int port = 8080,
   ClientIp clientIp = const ClientIp.socket(),
+  String? proxySecret,
   StringSink? out,
   StringSink? err,
 }) async {
@@ -158,7 +192,13 @@ Future<Checked<ServerWorker>> runWorker<R, D>(
       ..writeln(app.describe())
       ..writeln();
   }
-  final started = await ServerWorker.start(app, host: host, port: port == 0 ? 0 : port + index, clientIp: clientIp);
+  final started = await ServerWorker.start(
+    app,
+    host: host,
+    port: port == 0 || proxySecret != null ? port : port + index,
+    clientIp: clientIp,
+    proxySecret: proxySecret,
+  );
   switch (started) {
     case Fail(:final issues):
       errors.writeln(_line(issues.first));

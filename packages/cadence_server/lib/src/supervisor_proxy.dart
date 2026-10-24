@@ -1,0 +1,92 @@
+/// The public port of the supervisor, which copies each connection to a worker.
+library;
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import 'proxied_socket.dart';
+import 'supervisor.dart';
+
+/// The public port of the supervisor.
+///
+/// The proxy accepts each connection on the public port, and copies its bytes to a worker and back. It gives the
+/// connections to the ready workers of the [supervisor] in turn. If a worker does not accept a connection, the
+/// proxy tries the next worker. If no worker is ready, the proxy closes the connection.
+///
+/// Before the bytes of the client, the proxy writes a first line with the [secret] and the address of the client.
+/// The worker reads that line with [ProxiedServerSocket]. Thus `ClientIp` in the worker sees the real client.
+final class SupervisorProxy {
+  SupervisorProxy._(this.socket, this.supervisor, this.secret)
+    : url = Uri(scheme: 'http', host: socket.address.host, port: socket.port);
+
+  /// Opens the public port on [host] and [port] for the workers of [supervisor].
+  ///
+  /// If the port does not open, gives a `Fail` with `Unavailable`. This method does not throw.
+  static Future<Checked<SupervisorProxy>> bind(
+    Supervisor supervisor, {
+    required String secret,
+    Object host = 'localhost',
+    int port = 8080,
+  }) async {
+    try {
+      return Pass(SupervisorProxy._(await ServerSocket.bind(host, port), supervisor, secret));
+    } on Object catch (error) {
+      return Fail(Issues.single(const Unavailable(), hint: Because('The server did not open $host:$port: $error')));
+    }
+  }
+
+  /// The public server socket.
+  final ServerSocket socket;
+
+  /// The supervisor of the workers.
+  final Supervisor supervisor;
+
+  /// The secret of the first line of each connection to a worker.
+  final String secret;
+
+  /// The public address, for example `http://localhost:8080`.
+  final Uri url;
+
+  var _next = 0;
+
+  /// Starts to accept the connections.
+  void start() => socket.listen((client) => unawaited(_copy(client)));
+
+  /// Stops to accept connections. The connections that are open continue.
+  Future<void> close() => socket.close();
+
+  /// Copies the bytes of [client] to a worker, and the bytes of the worker to [client].
+  Future<void> _copy(Socket client) async {
+    final worker = await _connect();
+    if (worker == null) return client.destroy();
+    void destroyBoth(Object _) {
+      client.destroy();
+      worker.destroy();
+    }
+
+    worker.add(connectionLine(secret, client.remoteAddress, client.remotePort));
+    unawaited(worker.addStream(client).then((_) => worker.close(), onError: destroyBoth));
+    unawaited(client.addStream(worker).then((_) => client.close(), onError: destroyBoth));
+  }
+
+  /// Connects to the next ready worker. If a worker does not accept, tries the next one. Gives `null` if no worker
+  /// accepts.
+  Future<Socket?> _connect() async {
+    final urls = supervisor.urls;
+    final indexes = urls.keys.toList()..sort();
+    for (var attempt = 0; attempt < indexes.length; attempt++) {
+      final url = urls[indexes[_next++ % indexes.length]]!;
+      try {
+        return await Socket.connect(url.host, url.port, timeout: const Duration(seconds: 5));
+      } on Object {
+        // The worker is down. Try the next worker.
+      }
+    }
+    return null;
+  }
+
+  @override
+  String toString() => 'SupervisorProxy($url)';
+}

@@ -9,6 +9,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_io/cadence_io.dart';
 
 import 'from_http_request.dart';
+import 'proxied_socket.dart';
 import 'write_raw_response.dart';
 
 /// The default limit of the time to stop: [ServerWorker.stop] waits this long at most.
@@ -81,6 +82,9 @@ final class ServerWorker {
   /// open the same port. The [clientIp] strategy decides the address of each client. The default trusts no header.
   /// See `answerHttpRequest` for [unreadLimit].
   ///
+  /// If you give [proxySecret], the worker gets its connections from the supervisor of `serveCadence`. Each
+  /// connection starts with a line that has the secret and the address of the client. See [ProxiedServerSocket].
+  ///
   /// If the port does not open, gives a `Fail` with `Unavailable`. This method does not throw.
   static Future<Checked<ServerWorker>> start(
     App<Object?, Object?> app, {
@@ -89,10 +93,13 @@ final class ServerWorker {
     bool shared = false,
     ClientIp clientIp = const ClientIp.socket(),
     int unreadLimit = 1 << 20,
+    String? proxySecret,
   }) async {
     final HttpServer server;
     try {
-      server = await HttpServer.bind(host, port, shared: shared);
+      server = proxySecret == null
+          ? await HttpServer.bind(host, port, shared: shared)
+          : HttpServer.listenOn(ProxiedServerSocket(await ServerSocket.bind(host, port, shared: shared), proxySecret));
     } on Object catch (error) {
       return Fail(Issues.single(const Unavailable(), hint: Because('The server did not open $host:$port: $error')));
     }

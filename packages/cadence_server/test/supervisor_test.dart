@@ -82,11 +82,10 @@ void main() {
       final started = Started(await Process.start(Platform.resolvedExecutable, ['test/fixtures/serve_shop.dart']));
       addTearDown(started.kill);
 
-      final urls = [
-        for (final index in [0, 1]) Uri.parse((await started.next(_listening(index)))[1]!),
-      ];
-      for (final url in urls) {
-        expect(await statusOf(url.resolve('/products/prd_1')), 200);
+      await started.next(_listening(1));
+      final url = Uri.parse(started._lines.firstWhere((line) => line.startsWith('Listening on ')).substring(13));
+      for (var i = 0; i < 4; i++) {
+        expect(await statusOf(url.resolve('/products/prd_1')), 200, reason: 'the proxy gives each worker a turn');
       }
 
       final pid = started.pids.last;
@@ -94,8 +93,10 @@ void main() {
       final restarted = await started.next(_started);
       expect(int.parse(restarted[2]!), isNot(pid));
       final index = int.parse(restarted[1]!);
-      final url = Uri.parse((await started.next(_listening(index)))[1]!);
-      expect(await statusOf(url.resolve('/products/prd_1')), 200);
+      await started.next(_listening(index));
+      for (var i = 0; i < 4; i++) {
+        expect(await statusOf(url.resolve('/products/prd_1')), 200);
+      }
       expect(started.errors, contains(startsWith('The worker $index (pid $pid) exited with the code')));
     },
   );

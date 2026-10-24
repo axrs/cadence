@@ -2,6 +2,8 @@
 ///
 /// - [serveCadence]: serves an app in worker processes under one supervisor.
 /// - [Supervisor] and [RestartBackoff]: start the worker processes, and start a worker again when it exits.
+/// - [SupervisorProxy] and [ProxiedServerSocket]: the one public port of the supervisor, and the connections that it
+///   copies to the workers with the address of the client.
 /// - [ServerWorker]: one `dart:io` server that serves an app in the current process.
 /// - [answerHttpRequest]: answers one `dart:io` request with an app.
 /// - [fromHttpRequest] and [writeRawResponse]: the change of a `dart:io` request into a `RawRequest`, and of a
@@ -14,7 +16,9 @@ library;
 import 'cadence_server.dart';
 
 export 'src/from_http_request.dart';
+export 'src/proxied_socket.dart';
 export 'src/serve_cadence.dart';
 export 'src/server_worker.dart';
 export 'src/supervisor.dart';
+export 'src/supervisor_proxy.dart';
 export 'src/write_raw_response.dart';
