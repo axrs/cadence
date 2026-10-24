@@ -6,6 +6,7 @@ The code of the [cookbook](../../documentation/cookbook/README.md). Each folder 
 | Folder | Recipe |
 |---|---|
 | `list_with_cursors` | [A list with filters and cursors](../../documentation/cookbook/list-with-cursors.md) |
+| `upload_with_ticket` | [A file upload with a ticket](../../documentation/cookbook/upload-with-ticket.md) |
 
 To run a recipe:
 

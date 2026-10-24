@@ -9,4 +9,5 @@ For: A user with a known problem. This section describes cadence 0.1, a pre-rele
 | Page | The problem |
 |---|---|
 | [A list with filters and cursors](list-with-cursors.md) | Give a long list one page at a time, with filters, sorts and signed cursors |
+| [A file upload with a ticket](upload-with-ticket.md) | Take a file with a ticket, and claim it one time in a request of the app |
 

@@ -1,0 +1,438 @@
+{
+  "AttachReceipt": {
+    "method": "POST",
+    "path": "/expenses/:expenseId/receipt",
+    "incoming": {
+      "name": "IncomingAttachReceipt",
+      "type": "request",
+      "constraints": {
+        "body": "required"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "expenseId"
+            ]
+          },
+          "children": {
+            "expenseId": {
+              "type": "string",
+              "constraints": {
+                "maxLength": 40
+              },
+              "description": "The id of the expense."
+            }
+          }
+        },
+        "body": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "uploadId"
+            ]
+          },
+          "children": {
+            "uploadId": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "description": "The ready upload."
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "Expense",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "title",
+              "receipt"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "description": "The public id of the expense."
+            },
+            "title": {
+              "type": "string",
+              "description": "The title of the expense."
+            },
+            "receipt": {
+              "type": "string",
+              "constraints": {
+                "nullable": true
+              },
+              "description": "The upload of the receipt, or null."
+            }
+          }
+        }
+      }
+    }
+  },
+  "CompleteUpload": {
+    "method": "POST",
+    "path": "/uploads/:uploadId/complete",
+    "incoming": {
+      "name": "IncomingUploadId",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "uploadId"
+            ]
+          },
+          "children": {
+            "uploadId": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "maxLength": 100
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "OutgoingUpload",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "uploadId",
+              "purpose",
+              "state",
+              "contentType",
+              "size",
+              "expiresAt"
+            ]
+          },
+          "children": {
+            "uploadId": {
+              "type": "string"
+            },
+            "purpose": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string",
+              "constraints": {
+                "enum": [
+                  "pending",
+                  "ready",
+                  "rejected",
+                  "claimed"
+                ]
+              }
+            },
+            "contentType": {
+              "type": "string"
+            },
+            "size": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 0
+              }
+            },
+            "expiresAt": {
+              "type": "string",
+              "constraints": {
+                "format": "timestamp"
+              }
+            },
+            "reason": {
+              "type": "string",
+              "constraints": {
+                "nullable": true
+              }
+            }
+          }
+        }
+      },
+      "404": {
+        "problem": [
+          "cadence.upload_not_found"
+        ]
+      }
+    }
+  },
+  "GetExpense": {
+    "method": "GET",
+    "path": "/expenses/:expenseId",
+    "incoming": {
+      "name": "IncomingGetExpense",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "expenseId"
+            ]
+          },
+          "children": {
+            "expenseId": {
+              "type": "string",
+              "constraints": {
+                "maxLength": 40
+              },
+              "description": "The id of the expense."
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "Expense",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "title",
+              "receipt"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "description": "The public id of the expense."
+            },
+            "title": {
+              "type": "string",
+              "description": "The title of the expense."
+            },
+            "receipt": {
+              "type": "string",
+              "constraints": {
+                "nullable": true
+              },
+              "description": "The upload of the receipt, or null."
+            }
+          }
+        }
+      }
+    }
+  },
+  "GetUpload": {
+    "method": "GET",
+    "path": "/uploads/:uploadId",
+    "incoming": {
+      "name": "IncomingUploadId",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "uploadId"
+            ]
+          },
+          "children": {
+            "uploadId": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "maxLength": 100
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "OutgoingUpload",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "uploadId",
+              "purpose",
+              "state",
+              "contentType",
+              "size",
+              "expiresAt"
+            ]
+          },
+          "children": {
+            "uploadId": {
+              "type": "string"
+            },
+            "purpose": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string",
+              "constraints": {
+                "enum": [
+                  "pending",
+                  "ready",
+                  "rejected",
+                  "claimed"
+                ]
+              }
+            },
+            "contentType": {
+              "type": "string"
+            },
+            "size": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 0
+              }
+            },
+            "expiresAt": {
+              "type": "string",
+              "constraints": {
+                "format": "timestamp"
+              }
+            },
+            "reason": {
+              "type": "string",
+              "constraints": {
+                "nullable": true
+              }
+            }
+          }
+        }
+      },
+      "404": {
+        "problem": [
+          "cadence.upload_not_found"
+        ]
+      }
+    }
+  },
+  "RequestUpload": {
+    "method": "POST",
+    "path": "/uploads",
+    "incoming": {
+      "name": "IncomingUploadRequest",
+      "type": "request",
+      "constraints": {
+        "body": "required"
+      },
+      "children": {
+        "body": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "purpose",
+              "contentType",
+              "size"
+            ]
+          },
+          "children": {
+            "purpose": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "contentType": {
+              "type": "string",
+              "constraints": {
+                "minLength": 3,
+                "maxLength": 255
+              }
+            },
+            "size": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 1
+              }
+            },
+            "sha256": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^[0-9a-f]{64}$",
+                "patternName": "sha256",
+                "nullable": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "201": {
+        "body": {
+          "name": "OutgoingUploadTicket",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "uploadId",
+              "url",
+              "method",
+              "headers",
+              "expiresAt",
+              "maxBytes"
+            ]
+          },
+          "children": {
+            "uploadId": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string",
+              "constraints": {
+                "format": "uri"
+              }
+            },
+            "method": {
+              "type": "string"
+            },
+            "headers": {
+              "type": "map",
+              "children": {
+                "value": {
+                  "type": "string"
+                }
+              }
+            },
+            "expiresAt": {
+              "type": "string",
+              "constraints": {
+                "format": "timestamp"
+              }
+            },
+            "maxBytes": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "headers": [
+          "location"
+        ]
+      }
+    }
+  }
+}
