@@ -19,6 +19,7 @@ The rules keep the core free of a runtime: `cadence_contract` runs in a browser 
 | `cadence_lints` | The lint rules of cadence, as a plugin of the Dart analysis server. Finds code that throws in a handler. | None | `package:treble/` |
 | `cadence_otel` | The OpenTelemetry export for cadence. Sends the spans of an app to a collector over OTLP/HTTP. | `cadence`, `cadence_contract` | `package:treble/` |
 | `cadence_relic` | The relic adapter for cadence. Serve a cadence app with the relic web server. | `cadence`, `cadence_contract`, `cadence_io` | `package:shelf`, `package:dart_frog`, `package:treble/` |
+| `cadence_server` | The cadence HTTP server. Serve a cadence app straight from dart:io, with no web framework. | `cadence`, `cadence_contract`, `cadence_io` | `package:shelf`, `package:dart_frog`, `package:treble/` |
 | `cadence_shelf` | The shelf adapter for cadence. Serve a cadence app from a local server or a container. | `cadence`, `cadence_contract`, `cadence_io` | `package:treble/` |
 | `cadence_sql` | SQL units of work for cadence. One Postgres transaction for each request. | `cadence`, `cadence_contract` | `package:treble/` |
 | `cadence_test` | Test tools for cadence. Mocks, fakes, matchers and conformance suites. | `cadence`, `cadence_contract`, `cadence_lambda` | `package:treble/` |

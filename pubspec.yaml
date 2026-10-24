@@ -20,6 +20,7 @@ workspace:
   - packages/cadence_lints
   - packages/cadence_otel
   - packages/cadence_relic
+  - packages/cadence_server
   - packages/cadence_shelf
   - packages/cadence_sql
   - packages/cadence_test

@@ -1,0 +1,75 @@
+/// The change of a `RawResponse` into a `dart:io` response.
+library;
+
+import 'dart:io';
+
+import 'package:cadence/cadence.dart';
+
+/// Writes [response] to the `dart:io` response [out], and closes [out].
+///
+/// The result has:
+///
+/// - The status of [response].
+/// - Each value of each header, grouped by the lowercase name. A repeated header, for example `Set-Cookie`, keeps
+///   all its values, each on its own line. `dart:io` does not join them with a comma.
+/// - The `Content-Type` and the `Content-Encoding` of the body. If the headers also have a `Content-Type`, the
+///   body decides the value with `EncodedBody.contentTypeFor`. A response with no type has no `Content-Type`.
+/// - A `Date` header, if [response] has none.
+/// - The bytes of the body with a `Content-Length`, or its stream. If the length of a stream is known, the result
+///   has a `Content-Length`. Else the stream goes in chunks.
+/// - For a stream, no output buffer: the server sends each chunk when the stream gives it. A slow client makes the
+///   server wait, so the stream is read only as fast as the client reads it.
+///
+/// A `1xx`, `204` or `304` response has no body. For a `HEAD` request, `dart:io` sends the headers only. If the
+/// client closes the connection, the function stops to write. This function does not throw.
+Future<void> writeRawResponse(RawResponse response, HttpResponse out) async {
+  final headers = <String, List<String>>{};
+  for (final MapEntry(:key, :value) in response.headers.entries) {
+    (headers[key.toLowerCase()] ??= []).add(value);
+  }
+  for (final name in [HttpHeaders.contentLengthHeader, HttpHeaders.transferEncodingHeader]) {
+    headers.remove(name);
+  }
+  final body = response.body;
+  final type = body.contentTypeFor(headers.remove(HttpHeaders.contentTypeHeader)?.join(', '));
+  if (type != null) headers[HttpHeaders.contentTypeHeader] = [type];
+  if (body.contentEncoding case final encoding?) headers[HttpHeaders.contentEncodingHeader] = [encoding];
+  final status = response.status;
+  final hasBody = status >= 200 && status != 204 && status != 304;
+  try {
+    out
+      ..statusCode = status
+      ..headers.chunkedTransferEncoding = false
+      ..headers.removeAll(HttpHeaders.contentTypeHeader);
+    for (final MapEntry(key: name, value: values) in headers.entries) {
+      if (values.length > 1) out.headers.noFolding(name);
+      out.headers.set(name, values);
+    }
+    if (!headers.containsKey(HttpHeaders.dateHeader)) out.headers.date = DateTime.now().toUtc();
+    switch ((body.stream, body.bytes)) {
+      case (final stream?, _):
+        out.bufferOutput = false;
+        if (body.length case final length? when hasBody) {
+          out.contentLength = length;
+        } else if (hasBody) {
+          out.headers.chunkedTransferEncoding = true;
+        }
+        await out.addStream(hasBody ? stream : const Stream.empty());
+      case (_, final bytes?) when hasBody:
+        out
+          ..contentLength = bytes.length
+          ..add(bytes);
+      case _ when hasBody:
+        out.contentLength = 0;
+      case _:
+        break;
+    }
+  } on Object {
+    // The client closed the connection, or the stream of the body failed. Nothing more can go to the client.
+  }
+  try {
+    await out.close();
+  } on Object {
+    // The connection is already closed.
+  }
+}

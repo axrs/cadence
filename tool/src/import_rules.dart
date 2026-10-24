@@ -20,6 +20,7 @@ const forbiddenImports = <String, List<String>>{
   'cadence_io': ['package:shelf', 'package:dart_frog'],
   'cadence_lambda': ['package:shelf'],
   'cadence_relic': ['package:shelf', 'package:dart_frog'],
+  'cadence_server': ['package:shelf', 'package:dart_frog'],
 };
 
 /// A broken import rule.

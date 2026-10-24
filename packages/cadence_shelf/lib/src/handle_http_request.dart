@@ -3,9 +3,8 @@ library;
 
 import 'dart:io';
 
+import 'package:cadence_io/cadence_io.dart';
 import 'package:shelf/shelf.dart' as shelf;
-
-import 'guarded_body.dart';
 
 /// Answers the `dart:io` [request] with [handler], and writes the response.
 ///

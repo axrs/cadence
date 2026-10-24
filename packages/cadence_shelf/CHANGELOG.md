@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: add cadence_server and serve an app from dart:io
+
 ## 0.7.1
 
 - fix: give the response when the engine stops to read the body on dart_frog

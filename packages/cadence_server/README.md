@@ -1,0 +1,53 @@
+# cadence_server
+
+The cadence HTTP server. It serves a cadence app straight from `dart:io` `HttpServer`, with no shelf and no web
+framework around it. This package is part of cadence 0.1, a pre-release.
+
+## What it does
+
+- **`ServerWorker`.** One `dart:io` server that serves an app in the current process, with a queue for the
+  after-response work of the requests.
+- **The mapping.** `fromHttpRequest` and `writeRawResponse` follow the rules of the shelf adapter: each value of a
+  repeated header stays, the body is a stream, the request id is `req_` and 24 hexadecimal digits, the source is
+  `server`, and the client IP and HTTPS come from `ClientIp`.
+- **No default headers.** The server sends no default header of `dart:io`. The `SecurityPolicy` of the app decides
+  the security headers.
+
+More than one worker process, the supervisor and a shared port come in later versions.
+
+## Install
+
+The package is not on pub.dev yet. Until it is, add a path dependency to a checkout of the cadence repository (see
+[Installation](../../documentation/getting-started/installation.md)):
+
+```yaml
+dependencies:
+  cadence_server:
+    path: ../cadence/packages/cadence_server
+```
+
+When the package is on pub.dev, use `dart pub add cadence_server`.
+
+## Example
+
+Start one worker with an app that `App.build` gave:
+
+```dart
+final worker = (await ServerWorker.start(app, port: 8080)).valueOrNull!;
+print('Listening on ${worker.url}');
+```
+
+[example/README.md](example/README.md) has one more example.
+
+## Its place in the packages
+
+- It depends on `cadence`, `cadence_contract` and `cadence_io`, and on `dart:io`. It never imports `shelf` or
+  `dart_frog`.
+
+`dart run tool/check_imports.dart` checks the rules of the packages. See
+[Packages](../../documentation/reference/packages.md).
+
+## Documentation
+
+- [Runtimes](../../documentation/runtimes/README.md)
+- [Security defaults, CORS and limits](../../documentation/guides/security.md)

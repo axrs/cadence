@@ -6,7 +6,6 @@ import 'package:cadence_io/cadence_io.dart';
 import 'package:shelf/shelf.dart' as shelf;
 
 import 'from_shelf.dart';
-import 'guarded_body.dart';
 
 /// Makes a shelf handler that sends each request to [app].
 ///

@@ -3,8 +3,9 @@
 /// - [ClientIp]: the address of the client, and whether it used HTTPS. The default trusts no header.
 /// - [LogOutputs]: the standard output, the standard error and a file, for the outputs of a `LogPolicy`.
 /// - [FileTraceStore]: keeps the traces of requests as JSON files in a folder.
+/// - [GuardedBody]: a request body that the server reads to the end, also if the handler stops before the end.
 ///
-/// `cadence_shelf` exports each type again. An app on relic imports this library for `ClientIp`.
+/// `cadence_shelf` exports each type again. An app on relic or on `cadence_server` imports this library for `ClientIp`.
 library;
 
 // The library imports itself, so that the references in the comment above can name the exported types.
@@ -12,4 +13,5 @@ import 'cadence_io.dart';
 
 export 'src/client_ip.dart';
 export 'src/file_trace_store.dart';
+export 'src/guarded_body.dart';
 export 'src/log_outputs.dart';
