@@ -181,7 +181,7 @@ and its test, then the page. A `doc` piece changes no code.
 Run these at the root of the repository before you stop:
 
 ```sh
-dart run tool/check_docs.dart   # links, anchors, indexes, samples and the generated pages
+dart run tool/check_docs.dart   # links, anchors, indexes, samples, the generated pages and the API docs
 dart analyze                    # builds each sample
 dart test documentation/samples # tests each sample
 ```
@@ -197,3 +197,14 @@ and example. It fails, with the file and the line, when:
 It also fails when a page that the code makes is not equal to the code, for example
 [the issue kinds](../reference/issues.md). Do not change such a page. After a change to the code, run
 `dart run tool/gen_reference.dart` to write the pages again.
+
+It also checks the API documentation of each package in `packages/`:
+
+- `analysis_options.yaml` turns on the lint `public_member_api_docs`, so `dart analyze` fails for a public member
+  with no doc comment;
+- no file in a `lib` folder turns off that lint with an `ignore`;
+- `dart doc --dry-run` gives no warnings and no errors, for example for a `[name]` in a doc comment that names
+  nothing.
+
+`dart doc` runs for each package and takes approximately one minute. To check only the pages while you write, give
+`--no-dartdoc`. Run the full check before you stop.

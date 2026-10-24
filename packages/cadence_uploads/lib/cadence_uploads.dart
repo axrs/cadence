@@ -1,4 +1,4 @@
-/// Upload tickets for cadence: the purposes, the ticket flow and the upload stores ([25]).
+/// Upload tickets for cadence: the purposes, the ticket flow and the upload stores.
 ///
 /// - `Uploads` gives the routes of the ticket flow, and claims an upload.
 /// - `UploadPurpose` and `UploadPurposes` tell what an upload can be for.
