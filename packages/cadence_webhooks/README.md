@@ -1,23 +1,48 @@
 # cadence_webhooks
 
-Incoming webhooks for cadence: signed requests from another company's server.
+Incoming webhooks for cadence: signed requests from the server of another company. This package
+is part of cadence 0.1, a pre-release.
 
-Status: **pre-release**.
+## What it does
 
-```dart
-final github = WebhookAuthenticator<ShopDeps>.hmac(
-  provider: 'github',
-  scheme: 'x-hub-signature-256',
-  secrets: (deps) => deps.secrets.githubWebhook,
-  signature: (request, body) => switch (request.header('x-hub-signature-256')) {
-    final String value when value.startsWith('sha256=') =>
-      WebhookSignature(payload: body, signatures: [hexBytes(value.substring(7))]),
-    _ => null,
-  },
-);
+- **`WebhookAuthenticator`.** Checks the signature and the time of a request before the handler runs. A
+  correct request has the identity `webhook:<provider>`.
+- **More than one secret.** A list of secrets lets you change the secret with no lost event.
+- **Stripe.** `WebhookAuthenticator.stripe` and the contract `IncomingStripeEvent`, with an event for each type
+  that the contract knows, and one for each other type.
+- **Tests.** `MkWebhook` of `package:cadence_webhooks/testing.dart` signs a request, `StripeSamples` gives events,
+  and `expectWebhookConvention` checks the whole convention.
 
-Route.of(githubWebhook, (_) => const GitHubWebhookHandler(), authenticator: github);
+## Install
+
+The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
+(see [Installation](../../documentation/getting-started/installation.md)):
+
+```yaml
+dependencies:
+  cadence_webhooks:
+    path: ../cadence/packages/cadence_webhooks
 ```
+
+When the package is on pub.dev, use `dart pub add cadence_webhooks`.
+
+## Example
+
+Give the authenticator to the route of the webhook:
+
+<!-- sample: ../../documentation/samples/lib/guides/webhooks.dart#route -->
+```dart
+/// The route of the webhook, with its own authenticator. A user token does not authenticate it.
+Route<Object?, PaymentDeps> stripeRoute({Clock clock = const Clock.system()}) => Route.of(
+  stripeWebhook,
+  (_) => const StripeWebhookHandler(),
+  authenticator: WebhookAuthenticator<PaymentDeps>.stripe(secrets: (deps) => deps.secrets, clock: clock),
+);
+```
+
+[example/README.md](example/README.md) has one more example. 
+
+## The outcomes
 
 | Request | Outcome |
 |---|---|
@@ -56,3 +81,16 @@ test('the whole convention', () => expectWebhookConvention(
   rotatedSecret: 'whsec_new',
 ));
 ```
+
+## Its place in the packages
+
+- It depends on `cadence`, `cadence_contract` and `crypto`. The test helpers use `cadence_test` and `matcher`.
+- `cadence webhook send` of `cadence_cli` sends a signed sample to a server on a local machine.
+
+`dart run tool/check_imports.dart` checks the rules of the packages. See
+[Packages](../../documentation/reference/packages.md).
+
+## Documentation
+
+- [Webhooks](../../documentation/guides/webhooks.md)
+- [A webhook that starts a job](../../documentation/cookbook/webhook-to-job.md)
