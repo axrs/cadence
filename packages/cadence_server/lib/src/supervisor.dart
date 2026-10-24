@@ -98,6 +98,10 @@ final class Supervisor {
       if (ready != null) _finish(1, ready);
       return _again(index, restarts, Duration.zero);
     }
+    if (_stopping && ready == null) {
+      process.kill(ProcessSignal.sigkill);
+      return;
+    }
     _running[index] = process;
     final up = Stopwatch()..start();
     _out.writeln('Worker $index started with the pid ${process.pid}.');
@@ -125,6 +129,30 @@ final class Supervisor {
         _again(index, restarts, up.elapsed);
       }),
     );
+  }
+
+  /// Stops to start workers, sends `SIGTERM` to each worker, and waits for them to exit in [timeout] at most.
+  ///
+  /// After [timeout], kills each worker that still runs. Then [run] gives the exit code 0. Gives `true` if each
+  /// worker exited before the limit. Windows has no `SIGTERM`, so there each worker stops at once. This method does
+  /// not throw.
+  Future<bool> stop({required Duration timeout}) async {
+    _stopping = true;
+    final processes = [..._running.values];
+    for (final process in processes) {
+      process.kill();
+    }
+    var stopped = true;
+    try {
+      await Future.wait([for (final process in processes) process.exitCode]).timeout(timeout);
+    } on Object {
+      stopped = false;
+      for (final process in processes) {
+        process.kill(ProcessSignal.sigkill);
+      }
+    }
+    if (!_done.isCompleted) _done.complete(0);
+    return stopped;
   }
 
   void _again(int index, RestartBackoff backoff, Duration upTime) {

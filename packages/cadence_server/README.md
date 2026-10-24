@@ -18,7 +18,10 @@ framework around it. This package is part of cadence 0.1, a pre-release.
 - **Worker processes.** `serveCadence` runs the app in one process for each processor, under a supervisor that
   starts a worker again when it exits.
 
-A shared port and the stop of the workers on a signal come in later versions.
+- **A stop on a signal.** On `SIGINT` or `SIGTERM`, each worker stops gracefully in a time limit. Windows has no
+  `SIGTERM`, so there the supervisor stops each worker at once.
+
+A shared port comes in a later version. Until then, the worker `n` listens on `port + n`.
 
 ## Install
 

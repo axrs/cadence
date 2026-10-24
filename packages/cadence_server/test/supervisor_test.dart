@@ -100,12 +100,33 @@ void main() {
     },
   );
 
+  test(
+    'serveCadence stops each worker on SIGTERM, and exits with 0',
+    timeout: const Timeout(Duration(minutes: 3)),
+    () async {
+      final started = Started(await Process.start(Platform.resolvedExecutable, ['test/fixtures/serve_shop.dart']));
+      addTearDown(started.kill);
+      await started.next(_listening(1));
+      started.process.kill();
+      await started.next(RegExp(r'^Stopped\.$'));
+      expect(await started.process.exitCode.timeout(const Duration(seconds: 30)), 0);
+      expect(
+        started._lines,
+        containsAll([
+          'Worker 0 stopped. Open requests at the signal: 0.',
+          'Worker 1 stopped. Open requests at the signal: 0.',
+        ]),
+      );
+    },
+    skip: Platform.isWindows ? 'Windows has no SIGTERM' : false,
+  );
+
   test('if the app does not build, the supervisor exits with 78 and writes the issues one time', () async {
     final started = Started(await Process.start(Platform.resolvedExecutable, ['test/fixtures/serve_broken.dart']));
     addTearDown(started.kill);
     expect(await started.process.exitCode.timeout(const Duration(seconds: 60)), 78);
     await Future<void>.delayed(Duration.zero);
     expect(started.errors.where((line) => line == 'The app did not build. Issues: 1.'), hasLength(1));
-    expect(started.errors, contains('  - cadence.unavailable at : no database'));
+    expect(started.errors, contains('  - cadence.inconsistent at : no database'));
   });
 }

@@ -1,6 +1,7 @@
 /// The program of a cadence server: the supervisor and the worker roles.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cadence/cadence.dart';
@@ -33,6 +34,11 @@ const _exitConfig = 78;
 /// supervisor exits with the code 78. If a worker exits later, the supervisor starts it again with a
 /// [RestartBackoff]. See [Supervisor].
 ///
+/// On `SIGINT` or `SIGTERM`, the supervisor stops to start workers, and sends `SIGTERM` to each worker. Each worker
+/// stops with `ServerWorker.stop`: no new requests, the open requests finish, and the after-response work drains.
+/// After [shutdownTimeout], the supervisor kills each worker that still runs, and exits with the code 0. Windows has
+/// no `SIGTERM`, so there the supervisor stops each worker at once.
+///
 /// The default [workers] is the number of processors. The [clientIp] strategy decides the address of each client.
 /// Give the [args] of `main` to give them to each worker.
 Future<void> serveCadence<R, D>(
@@ -41,13 +47,26 @@ Future<void> serveCadence<R, D>(
   int port = 8080,
   int? workers,
   ClientIp clientIp = const ClientIp.socket(),
+  Duration shutdownTimeout = serverShutdownTimeout,
   List<String> args = const [],
 }) async {
   if (Platform.environment[workerVariable] case final role?) {
-    final code = await runWorker(build, index: int.tryParse(role) ?? 0, host: host, port: port, clientIp: clientIp);
-    // If the worker serves, the open server keeps the process alive.
-    if (code != null) exit(code);
-    return;
+    final index = int.tryParse(role) ?? 0;
+    final ServerWorker worker;
+    switch (await runWorker(build, index: index, host: host, port: port, clientIp: clientIp)) {
+      case Fail(:final issues):
+        exit(issues.first.kind is Unavailable ? 1 : _exitConfig);
+      case Pass(:final value):
+        worker = value;
+    }
+    await stopSignals().first;
+    final open = worker.openRequests;
+    if (!await worker.stop(timeout: shutdownTimeout)) {
+      stderr.writeln('The worker $index stopped work that did not finish in $shutdownTimeout.');
+    }
+    stdout.writeln('Worker $index stopped. Open requests at the signal: $open.');
+    await stdout.flush();
+    exit(0);
   }
   final supervisor = Supervisor(
     workers: workers ?? Platform.numberOfProcessors,
@@ -57,7 +76,34 @@ Future<void> serveCadence<R, D>(
       environment: {workerVariable: '$index'},
     ),
   );
-  exit(await supervisor.run());
+  final code = await Future.any([
+    supervisor.run(),
+    stopSignals().first.then((signal) async {
+      stdout.writeln('Stopping on $signal: ${supervisor.running.length} workers.');
+      if (!await supervisor.stop(timeout: shutdownTimeout)) {
+        stderr.writeln('The supervisor killed the workers that did not stop in $shutdownTimeout.');
+      }
+      stdout.writeln('Stopped.');
+      return 0;
+    }),
+  ]);
+  await stdout.flush();
+  exit(code);
+}
+
+/// The signals that stop a server. Windows has no `SIGTERM`.
+Stream<ProcessSignal> stopSignals() {
+  final controller = StreamController<ProcessSignal>();
+  final subscriptions = [
+    for (final signal in [ProcessSignal.sigint, if (!Platform.isWindows) ProcessSignal.sigterm])
+      signal.watch().listen(controller.add),
+  ];
+  controller.onCancel = () async {
+    for (final subscription in subscriptions) {
+      await subscription.cancel();
+    }
+  };
+  return controller.stream;
 }
 
 /// Gives the arguments that start this program again: the options of the VM and the script, or nothing for a
@@ -75,10 +121,11 @@ List<String> workerArguments() {
 
 /// Runs the role of the worker with the [index]: builds the app with [build], and serves it.
 ///
-/// If the app does not build, writes each issue to [err], and gives the exit code 78. If the port does not open,
-/// writes the reason to [err], and gives the exit code 1. Otherwise serves the app, and gives `null`. The defaults
-/// of [out] and [err] are the standard output and the standard error. This function does not throw.
-Future<int?> runWorker<R, D>(
+/// If the app does not build, writes each issue to [err], and gives a `Fail` with the issues. If the port does not
+/// open, writes the reason to [err], and gives a `Fail` with `Unavailable`. Otherwise serves the app, and gives the
+/// worker. The defaults of [out] and [err] are the standard output and the standard error. This function does not
+/// throw.
+Future<Checked<ServerWorker>> runWorker<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   required int index,
   Object host = 'localhost',
@@ -102,7 +149,7 @@ Future<int?> runWorker<R, D>(
       for (final issue in issues) {
         errors.writeln(_line(issue));
       }
-      return _exitConfig;
+      return Fail(issues);
     case Pass(:final value):
       app = value;
   }
@@ -111,14 +158,14 @@ Future<int?> runWorker<R, D>(
       ..writeln(app.describe())
       ..writeln();
   }
-  switch (await ServerWorker.start(app, host: host, port: port == 0 ? 0 : port + index, clientIp: clientIp)) {
+  final started = await ServerWorker.start(app, host: host, port: port == 0 ? 0 : port + index, clientIp: clientIp);
+  switch (started) {
     case Fail(:final issues):
       errors.writeln(_line(issues.first));
-      return 1;
     case Pass(value: final worker):
       output.writeln('Worker $index listening on ${worker.url}');
-      return null;
   }
+  return started;
 }
 
 String _line(Issue issue) => [

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: forward signals and stop the workers in time
 - feature: start and restart worker processes
 - feature: stop gracefully and drain the after-response work
 - feature: add cadence_server and serve an app from dart:io
