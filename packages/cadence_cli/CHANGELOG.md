@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: run the jobs that a job enqueues in runUntilSettled
 - fix: ignore the unknown fields of a response in the client
 - fix: document the 304 of the OpenAPI document
 - fix: join the trace of the caller from traceparent

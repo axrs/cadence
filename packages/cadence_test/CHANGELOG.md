@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: run the jobs that a job enqueues in runUntilSettled
 - fix: import only the used names of test_api in the conformance suites
 
 ## 0.7.0

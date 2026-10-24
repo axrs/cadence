@@ -34,6 +34,22 @@ JobHandler<String> _thumbnails(String _) => const ThumbnailsHandler();
 JobHandler<DateTime> _slot(String _) => const SlotHandler();
 
 const thumbnails = Job<String, String>(name: 'GenerateThumbnails', incoming: fileKey, create: _thumbnails);
+
+/// Enqueues the job `GenerateThumbnails` for the same key, as the next step of a chain.
+final class ChainHandler extends JobHandler<String> {
+  const ChainHandler();
+
+  @override
+  Future<Checked<JobOutcome>> run(String job, JobContext ctx) async {
+    ctx.effects.enqueue(thumbnails, job);
+    return const Pass(JobOutcome.done());
+  }
+}
+
+JobHandler<String> _chain(String _) => const ChainHandler();
+
+const chain = Job<String, String>(name: 'Chain', incoming: fileKey, create: _chain);
+
 const nightly = ScheduledJob<String>(name: 'Nightly', schedule: Schedule.cron('0 3 * * *'), create: _slot);
 
 Checked<String> _readId(RequestReader r) {
@@ -96,6 +112,19 @@ void main() {
     expect(report.withNext(JobNext.retried), hasLength(2));
     expect(app.clock.now().isAfter(DateTime.utc(2026, 12, 8, 10)), isTrue);
     expect(app.jobs.store.withState(JobState.done), hasLength(1));
+  });
+
+  test('runUntilSettled also runs a job that a job enqueued', () async {
+    final app = MkApp<String>(
+      routes: [_upload],
+      dependencies: 'deps',
+      jobs: JobRegistry([thumbnails, chain]),
+      clock: MkClock(DateTime.utc(2026, 12, 8, 10)),
+    );
+    await app.jobs.enqueue(chain, 'files/ok');
+    final report = await app.jobs.runUntilSettled();
+    expect((report.ran(chain).length, report.ran(thumbnails).length), (1, 1));
+    expect(app.jobs.store.withState(JobState.done), hasLength(2));
   });
 
   test('runUntilSettled fails the test if the jobs do not settle', () async {

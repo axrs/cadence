@@ -105,14 +105,16 @@ final class MkJobs<D> {
     return runQueued();
   }
 
-  /// Does [runQueued] again and again until no job is open. Between two rounds, advances the [clock] to the due
-  /// time of the next job, for example after the backoff of a retry.
+  /// Does [runQueued] again and again until no job is open and the outbox has no due entry. Between two rounds,
+  /// advances the [clock] to the due time of the next job, for example after the backoff of a retry.
   ///
-  /// If jobs are still open after [maxRounds], the test fails.
+  /// A job that a job enqueues goes to the outbox. Thus each round also delivers the outbox after the attempts, and
+  /// a delivered entry starts the next round. If jobs are still open after [maxRounds], the test fails.
   Future<MkJobReport> runUntilSettled({int maxRounds = 100}) async {
     final results = <JobResult>[];
     for (var round = 0; round < maxRounds; round++) {
       results.addAll((await runQueued()).results);
+      if (await relay() > 0) continue;
       final open = store.open;
       if (open.isEmpty) return MkJobReport(results);
       final next = open
