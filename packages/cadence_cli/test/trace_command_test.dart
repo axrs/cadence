@@ -105,6 +105,12 @@ void main() {
     expect(out.toString(), startsWith('The request gets to the handler.'));
   });
 
+  test('with a namespace, trace reads the API of the dev server at /_<namespace>/api', () async {
+    final options = TraceOptions.parse('trace', ['req_1'], environment: const {}, namespace: 'shop')!;
+    expect(await trace(options, out: out, err: err, api: answer(200, _trace)), exitOk);
+    expect(calls.single.$1.path, '/_shop/api/traces/req_1');
+  });
+
   test('trace writes the kept trace, and tells when the dev server has no trace or does not answer', () async {
     final options = TraceOptions.parse('trace', ['req_1'], environment: const {})!;
     expect(await trace(options, out: out, err: err, api: answer(200, _trace)), exitOk);

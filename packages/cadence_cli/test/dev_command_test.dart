@@ -36,6 +36,14 @@ void main() {
     expect(source, contains('For text logs, give buildShopApp the argument LogPolicy? logs.'));
   });
 
+  test('the runner serves the explorer at the namespace of the app', () async {
+    final runner = FakeAppRunner(const Pass(<String, Object?>{}));
+    expect(await cli(shop, runner), exitOk);
+    final source = runner.runs.single.$2;
+    expect(source, contains(r"final base = '_${app.namespace}';"));
+    expect(source, contains('namespace: app.namespace,'));
+  });
+
   test('with no auth.dev, makes each caller anonymous', () async {
     final runner = FakeAppRunner(const Pass(<String, Object?>{}));
     final yaml = shop.substring(0, shop.indexOf('auth:'));

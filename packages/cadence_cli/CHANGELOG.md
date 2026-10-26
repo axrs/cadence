@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: serve the explorer of cadence dev at the path of the namespace
 - feature: read the namespace from cadence.yaml, and check it against the app
 - feature: name the OpenAPI extensions and the debug header with the namespace
 - feature: add the server project template

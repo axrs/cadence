@@ -256,7 +256,14 @@ Future<int> runCli(
             err: errors,
             json: options.json,
           )
-        : explorerFromEnvironment(traces, name: options.environment, out: output, err: errors, port: options.port);
+        : explorerFromEnvironment(
+            traces,
+            name: options.environment,
+            out: output,
+            err: errors,
+            port: options.port,
+            namespace: config.namespace,
+          );
   }
   if (command == 'outbox') {
     final options = OutboxOptions.parse(rest);
@@ -341,7 +348,12 @@ Future<int> runCli(
     }
   }
   if (command == 'explain' || command == 'trace') {
-    final options = TraceOptions.parse(command, rest);
+    // These commands need no cadence.yaml. If the file is there, its namespace gives the path of the dev API.
+    final namespace = switch (await CadenceConfig.load(directory)) {
+      Pass(:final value) => value.namespace,
+      Fail() => 'cadence',
+    };
+    final options = TraceOptions.parse(command, rest, namespace: namespace);
     if (options == null) {
       errors
         ..writeln('cadence: unknown command or option: ${arguments.join(' ')}')

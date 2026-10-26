@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_aws/cadence_aws.dart';
 import 'package:cadence_cli/cadence_cli.dart';
+import 'package:cadence_cli/src/explorer_assets.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
@@ -129,6 +130,39 @@ void main() {
     expect((jsonDecode(json.toString()) as Map<String, Object?>)['requestId'], 'req_1');
     expect(await traceFromEnvironment(traces, 'req_2', name: 'prod', out: out, err: err), exitProblem);
     expect(err.toString(), contains('the trace store of prod has no trace of the request req_2'));
+  });
+
+  test('with a namespace, explorer --env serves the explorer and its API at /_<namespace>', () async {
+    final traces = RingBufferTraceStore();
+    await traces.put(stored('req_1', status: 500));
+    final stop = Completer<void>();
+    final listening = Completer<Uri>();
+    final served = explorerFromEnvironment(
+      traces,
+      name: 'prod',
+      out: out,
+      err: err,
+      port: 0,
+      stop: stop.future,
+      listening: listening.complete,
+      namespace: 'shop',
+    );
+    final explorer = await listening.future;
+    expect(explorer.path, '/_shop');
+    final (pageStatus, page) = await get(explorer.resolve('/_shop/traces/req_1'));
+    expect((pageStatus, page.contains('/_shop/explorer.js'), page.contains('/_cadence')), (200, true, false));
+    final (scriptStatus, script) = await get(explorer.resolve('/_shop/explorer.js'));
+    expect((scriptStatus, script.contains('/_shop/api/requests'), script.contains('/_cadence')), (200, true, false));
+    expect((await get(explorer.resolve('/_shop/api/requests'))).$2, contains('req_1'));
+    expect((await get(explorer.resolve('/_cadence/api/requests'))).$1, 404);
+    stop.complete();
+    expect(await served, exitOk);
+  });
+
+  test('explorerAssetIn changes only the paths of the explorer', () {
+    expect(explorerAssetIn(explorerHtml, 'cadence'), explorerHtml);
+    expect(explorerAssetIn(explorerScript, 'shop'), isNot(contains('/_cadence')));
+    expect(explorerAssetIn(explorerHtml, 'shop'), contains('cadence explorer'));
   });
 
   test('explorer --env serves the page, the requests and the traces of the store, and stops', () async {

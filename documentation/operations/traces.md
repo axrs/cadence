@@ -88,6 +88,10 @@ header is `shop-debug`. The redaction removes the debug header of each namespace
 A production app never serves `/_cadence`. It writes its traces to a store, and you run the explorer on your
 machine: `cadence explorer --env prod`.
 
+If the app has a namespace (the key `namespace` of `cadence.yaml`), each path starts with `/_<namespace>` in place of
+`/_cadence`, for example `/_notes/routes`. `cadence trace` and `cadence explain` read the namespace from
+`cadence.yaml` in the current folder.
+
 ## A dry run
 
 A dry run runs each node before the handler, then rolls the unit of work back and discards the effects. It tells

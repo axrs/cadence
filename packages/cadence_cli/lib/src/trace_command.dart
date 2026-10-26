@@ -45,6 +45,7 @@ final class TraceOptions {
     this.token,
     this.headers = const [],
     this.json = false,
+    this.namespace = 'cadence',
   });
 
   /// Reads the options of [command] from [arguments], or gives `null` if they are not correct.
@@ -52,8 +53,14 @@ final class TraceOptions {
   /// - `explain <method> <target> [--body <file>] [--token <token>] [--header <name: value>]... [--url <url>] [--json]`
   /// - `trace <requestId> [--url <url>] [--json]`
   ///
-  /// The default URL is `http://localhost:<port>`. The port is the variable `PORT`, or 8080.
-  static TraceOptions? parse(String command, List<String> arguments, {Map<String, String>? environment}) {
+  /// The default URL is `http://localhost:<port>`. The port is the variable `PORT`, or 8080. The [namespace] is the
+  /// namespace of the app: the API of `cadence dev` is at `/_<namespace>/api`.
+  static TraceOptions? parse(
+    String command,
+    List<String> arguments, {
+    Map<String, String>? environment,
+    String namespace = 'cadence',
+  }) {
     final positional = <String>[];
     final headers = <(String, String)>[];
     String? url;
@@ -98,8 +105,14 @@ final class TraceOptions {
         token: token,
         headers: headers,
         json: json,
+        namespace: namespace,
       ),
-      ('trace', [final requestId]) => TraceOptions(server: server, requestId: requestId, json: json),
+      ('trace', [final requestId]) => TraceOptions(
+        server: server,
+        requestId: requestId,
+        json: json,
+        namespace: namespace,
+      ),
       _ => null,
     };
   }
@@ -128,12 +141,15 @@ final class TraceOptions {
   /// Whether the command writes the trace as JSON, not as text.
   final bool json;
 
-  Uri _api(String path) => server.resolve('/_cadence/api/$path');
+  /// The namespace of the app. The API of `cadence dev` is at `/_<namespace>/api`.
+  final String namespace;
+
+  Uri _api(String path) => server.resolve('/_$namespace/api/$path');
 }
 
 /// Runs `cadence explain`, and gives the exit code.
 ///
-/// The command sends the request to `POST /_cadence/api/explain` of `cadence dev`. Thus the dry run uses the app
+/// The command sends the request to `POST /_<namespace>/api/explain` of `cadence dev`. Thus the dry run uses the app
 /// and the dev root of the dev server. The command writes the trace of the dry run to [out].
 ///
 /// The exit code is:
@@ -196,7 +212,7 @@ Future<int> explain(
 
 /// Runs `cadence trace`, and gives the exit code.
 ///
-/// The command reads the trace of the request from `GET /_cadence/api/traces/<requestId>` of `cadence dev`, and
+/// The command reads the trace of the request from `GET /_<namespace>/api/traces/<requestId>` of `cadence dev`, and
 /// writes it to [out]. The dev server keeps the traces of its last requests.
 ///
 /// The exit code is [exitOk] if the dev server has the trace. Else it is [exitProblem]. This method does not throw.

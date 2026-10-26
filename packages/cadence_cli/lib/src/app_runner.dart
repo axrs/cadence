@@ -577,7 +577,7 @@ Future<void> _serve<R, D>(
   });
   stdout
     ..writeln('Listening on http://localhost:\${server.port}')
-    ..writeln('Explorer: http://localhost:\${server.port}/_cadence');
+    ..writeln('Explorer: http://localhost:\${server.port}/_\${app.namespace}');
 }
 
 /// Starts the workers of the jobs of the [app], or gives `null` if the app has no jobs.
@@ -640,7 +640,7 @@ typedef _BuildWithLogs<R, D> =
 /// The log policy of `cadence dev`: the text format on the standard output, from the level `debug`.
 final _devLogs = LogPolicy(outputs: [LogOutputs.stdout(format: LogFormat.text, minLevel: LogLevel.debug)]);
 
-/// The traces of the last requests, for the explorer at `/_cadence`.
+/// The traces of the last requests, for the explorer at `/_<namespace>`.
 final _traces = RingBufferTraceStore();
 
 /// What the workers did with the jobs and the outbox, for the explorer.
@@ -649,25 +649,29 @@ final _activity = DevActivity(clock: _clock);
 /// The port of the server, for the links to the explorer.
 var _port = 0;
 
-/// The files of the explorer, with their content types.
-final _assets = <String, (String, List<int>)>{
-  '_cadence': ('text/html; charset=utf-8', base64Decode('${base64Encode(utf8.encode(explorerHtml))}')),
-  '_cadence/explorer.js': ('text/javascript; charset=utf-8', base64Decode('${base64Encode(utf8.encode(explorerScript))}')),
-  '_cadence/explorer.css': ('text/css; charset=utf-8', base64Decode('${base64Encode(utf8.encode(explorerStyle))}')),
+/// The files of the explorer, with their content types, by their path after `/_<namespace>`. The paths in the files
+/// are at `/_cadence`. `_explore` changes them to the namespace of the app.
+final _assets = <String, (String, String)>{
+  '': ('text/html; charset=utf-8', utf8.decode(base64Decode('${base64Encode(utf8.encode(explorerHtml))}'))),
+  '/explorer.js': ('text/javascript; charset=utf-8', utf8.decode(base64Decode('${base64Encode(utf8.encode(explorerScript))}'))),
+  '/explorer.css': ('text/css; charset=utf-8', utf8.decode(base64Decode('${base64Encode(utf8.encode(explorerStyle))}'))),
 };
 
-/// The paths of the views of the explorer. Each view is the same page.
-const _pages = {'_cadence/routes', '_cadence/contracts', '_cadence/jobs', '_cadence/outbox', '_cadence/explain'};
+/// The paths of the views of the explorer after `/_<namespace>`. Each view is the same page.
+const _pages = {'/routes', '/contracts', '/jobs', '/outbox', '/explain'};
 
-/// Gives the shelf handler of the [app], with the explorer at `/_cadence`.
+/// Gives the shelf handler of the [app], with the explorer at `/_<namespace>`.
 ///
 /// The handler keeps the trace of each request of the app, and writes a link to the trace of each response with a
 /// status of 400 or more.
 shelf.Handler _handlerOf<R, D>(App<R, D> app, AfterResponseQueue queue) {
   final explorer = _explorerOf(app);
+  final base = '_\${app.namespace}';
   return (request) async {
     final path = request.url.path;
-    if (path == '_cadence' || path.startsWith('_cadence/')) return _explore(path, request, explorer);
+    if (path == base || path.startsWith('\$base/')) {
+      return _explore(path.substring(base.length), request, explorer, app.namespace);
+    }
     final handled = await app.handle(fromShelf(request));
     if (handled.afterResponse case final work?) queue.schedule(work);
     if (StoredTrace.of(handled.trace, redaction: app.observability.redaction) case Pass(:final value)) {
@@ -675,19 +679,21 @@ shelf.Handler _handlerOf<R, D>(App<R, D> app, AfterResponseQueue queue) {
     }
     final status = handled.response.status;
     if (status >= 400) {
-      final link = 'http://localhost:\$_port/_cadence/traces/\${Uri.encodeComponent(handled.trace.requestId)}';
+      final link = 'http://localhost:\$_port/\$base/traces/\${Uri.encodeComponent(handled.trace.requestId)}';
       stdout.writeln('\${request.method} /\$path \$status: \$link');
     }
     return toShelfResponse(handled.response);
   };
 }
 
-FutureOr<shelf.Response> _explore(String path, shelf.Request request, shelf.Handler explorer) {
+/// Answers the [path] after `/_<namespace>`: a file of the explorer, or else a route of [explorer].
+FutureOr<shelf.Response> _explore(String path, shelf.Request request, shelf.Handler explorer, String namespace) {
   final page = path.endsWith('/') ? path.substring(0, path.length - 1) : path;
-  final asset = _assets[page] ?? (_pages.contains(page) || page.startsWith('_cadence/traces/') ? _assets['_cadence'] : null);
+  final asset = _assets[page] ?? (_pages.contains(page) || page.startsWith('/traces/') ? _assets[''] : null);
   if (asset == null) return explorer(request);
+  final text = namespace == 'cadence' ? asset.\$2 : asset.\$2.replaceAll('/_cadence', '/_\$namespace');
   return shelf.Response.ok(
-    asset.\$2,
+    text,
     headers: {
       'content-type': asset.\$1,
       'content-security-policy': SecureHeaders.htmlPolicy,
@@ -705,6 +711,7 @@ shelf.Handler _explorerOf<R, D>(App<R, D> app) {
       activity: _activity,
       explain: app.explain,
       redaction: app.observability.redaction,
+      namespace: app.namespace,
     ),
     root: null,
     work: const UnitOfWork.none(reason: 'The explorer reads the records of the dev server only.'),

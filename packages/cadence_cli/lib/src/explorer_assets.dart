@@ -5,6 +5,12 @@
 /// run as a script.
 library;
 
+/// Gives the [asset] with the paths of the explorer at `/_<namespace>` in place of `/_cadence`.
+///
+/// Give [explorerHtml] or [explorerScript]. If [namespace] is `cadence`, the result is [asset].
+String explorerAssetIn(String asset, String namespace) =>
+    namespace == 'cadence' ? asset : asset.replaceAll('/_cadence', '/_$namespace');
+
 /// The HTML page of the explorer. The same page shows each view:
 ///
 /// - `/_cadence`: the request list.

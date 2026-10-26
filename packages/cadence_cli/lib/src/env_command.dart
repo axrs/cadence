@@ -86,7 +86,7 @@ Future<int> traceFromEnvironment(
 ///
 /// The explorer shows the requests and the traces of the store. It reads the store only. The port is [port], or a
 /// free port if it is 0. The server runs until [stop] completes, or until you press Ctrl+C if [stop] is `null`.
-/// The [listening] function gets the URL of the explorer.
+/// The [listening] function gets the URL of the explorer. The explorer is at `/_<namespace>`.
 ///
 /// The exit code is [exitOk] after the stop, or [exitProblem] if the port does not open. This method does not throw.
 Future<int> explorerFromEnvironment(
@@ -97,9 +97,10 @@ Future<int> explorerFromEnvironment(
   int port = 8080,
   Future<void>? stop,
   void Function(Uri explorer)? listening,
+  String namespace = 'cadence',
 }) async {
   final built = App.build<Object?, Object?>(
-    routes: devToolRoutes<Object?>(const [], traces: traces),
+    routes: devToolRoutes<Object?>(const [], traces: traces, namespace: namespace),
     root: null,
     work: const UnitOfWork.none(reason: 'The explorer reads the trace store of an environment only.'),
     security: const SecurityPolicy.strict(environment: Environment.local),
@@ -123,7 +124,7 @@ Future<int> explorerFromEnvironment(
   }
   final handler = toShelf(app);
   server.listen((request) {
-    final asset = _asset(request.uri.path);
+    final asset = _asset(request.uri.path, namespace);
     if (asset == null) {
       unawaited(handleHttpRequest(request, handler));
       return;
@@ -135,7 +136,7 @@ Future<int> explorerFromEnvironment(
       ..write(asset.$2);
     unawaited(request.response.close());
   });
-  final explorer = Uri.parse('http://localhost:${server.port}/_cadence');
+  final explorer = Uri.parse('http://localhost:${server.port}/_$namespace');
   out
     ..writeln('The explorer reads the traces of $name. It shows the requests and the traces only.')
     ..writeln('Explorer: $explorer');
@@ -162,13 +163,22 @@ Future<int> explorerFromEnvironment(
 }
 
 /// Gives the content type and the text of the explorer file at [path], or `null` for an API route.
-(String, String)? _asset(String path) {
+///
+/// The explorer is at `/_<namespace>`.
+(String, String)? _asset(String path, String namespace) {
   final page = path.endsWith('/') ? path.substring(0, path.length - 1) : path;
+  final base = '/_$namespace';
   return switch (page) {
-    '/_cadence/explorer.js' => ('text/javascript; charset=utf-8', explorerScript),
-    '/_cadence/explorer.css' => ('text/css; charset=utf-8', explorerStyle),
-    _ when page.startsWith('/_cadence/api/') => null,
-    _ when page == '/_cadence' || page.startsWith('/_cadence/') => ('text/html; charset=utf-8', explorerHtml),
+    _ when page == '$base/explorer.js' => (
+      'text/javascript; charset=utf-8',
+      explorerAssetIn(explorerScript, namespace),
+    ),
+    _ when page == '$base/explorer.css' => ('text/css; charset=utf-8', explorerStyle),
+    _ when page.startsWith('$base/api/') => null,
+    _ when page == base || page.startsWith('$base/') => (
+      'text/html; charset=utf-8',
+      explorerAssetIn(explorerHtml, namespace),
+    ),
     _ => null,
   };
 }

@@ -47,7 +47,10 @@ void main() {
     expect(source, contains("import 'package:cadence_test/cadence_test.dart';"));
     expect(source, contains('codec.mediaType.essence'));
     expect(source, contains("'routes': app.describe().toData()['routes']"));
-    expect(source, contains('contractSnapshot(app.routes, version: version, effects: app.effects, namespace: app.namespace)'));
+    expect(
+      source,
+      contains('contractSnapshot(app.routes, version: version, effects: app.effects, namespace: app.namespace)'),
+    );
   });
 
   test('with one version, writes its document, with the package of the app as the title', () async {
