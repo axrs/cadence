@@ -102,6 +102,22 @@ void main() {
       ]);
     });
 
+    test('if the namespace of App.build is not the namespace of cadence.yaml, gives 1', () async {
+      final code = await cli(const ['check'], const {'issues': [], 'namespace': 'shop', 'snapshots': []});
+      expect(code, exitProblem);
+      expect(
+        out.toString(),
+        contains('The namespace of App.build is "shop", but the namespace of cadence.yaml is "cadence".'),
+      );
+      expect(out.toString(), contains('cadence check: 1 build issue(s)'));
+    });
+
+    test('if the two namespaces are the same, the check passes', () async {
+      await File('${dir.path}/cadence.yaml').writeAsString('$shop\nnamespace: shop\n');
+      final code = await cli(const ['check'], const {'issues': [], 'namespace': 'shop', 'snapshots': []});
+      expect(code, exitOk, reason: '$out');
+    });
+
     test('runs the lints on the lib folder of the service', () async {
       await cli(const ['check'], const {'issues': [], 'snapshots': []});
       expect(lintRuns.single.single, endsWith('${Platform.pathSeparator}lib'));

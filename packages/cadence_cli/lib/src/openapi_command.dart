@@ -56,6 +56,7 @@ Future<int> openApi(
       export.events,
       title: config.app.package,
       version: version ?? export.versions.keys.lastOrNull ?? '1',
+      namespace: export.namespace,
     );
     return _write(encoder.convert(document), file: file, out: out, err: err);
   }
@@ -73,6 +74,7 @@ Future<int> openApi(
         mediaTypes: export.mediaTypes,
         routes: export.routes,
         servers: [server ?? '/'],
+        namespace: export.namespace,
       ),
   };
   if (file == null) {

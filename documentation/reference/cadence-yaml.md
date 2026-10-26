@@ -11,6 +11,7 @@ and `trace` with no `--env`. If the file has a problem, the command writes each 
 
 ```yaml
 app: package:notes_service/app.dart#buildNotesApp
+namespace: notes
 roots:
   tooling: package:notes_service/roots.dart#toolingRoot
   dev: package:notes_service/roots.dart#devRoot
@@ -43,6 +44,7 @@ is an issue.
 | `environments.<name>` | No | The settings of an environment for `--env <name>`. Each setting is a text |
 | `indexes.<Endpoint>` | No | The table and the columns of the sorts of an endpoint, for `cadence routes --indexes --sql` |
 | `lambda.functions` | No | The layout of the Lambda functions for `cadence infra export` |
+| `namespace` | No | The name that takes the place of `cadence` in the issue codes of the framework (`notes.not_found`), the OpenAPI and AsyncAPI extensions (`x-notes`) and the debug header (`notes-debug`). A lowercase letter, then lowercase letters, digits or `_`. The default is `cadence`. Give the same value to `App.build(namespace:)`: `cadence check` fails if the two values differ |
 
 ## Environments
 

@@ -187,6 +187,9 @@ Future<void> main() => serveShelf(
   '__name___service/cadence.yaml': r'''
 # The configuration of the __name__ service for the `cadence` command.
 app: package:__name___service/build___name___app.dart#build__Name__App
+# The namespace takes the place of `cadence` in the issue codes of the framework, the OpenAPI extensions and the
+# paths of `cadence dev`. Give the same value to `serviceNamespace` in lib/build___name___app.dart.
+namespace: cadence
 roots:
   tooling: package:__name___service/roots.dart#toolingRoot
   dev: package:__name___service/roots.dart#devRoot
@@ -234,6 +237,12 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '__name___deps.dart';
 import 'routes.dart';
 
+/// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
+/// OpenAPI extensions and the paths of `cadence dev`, for example `cadence.not_found`.
+///
+/// Keep it the same as the key `namespace` of `cadence.yaml`. `cadence check` fails if the two values differ.
+const serviceNamespace = 'cadence';
+
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
 ///
 /// The function does no I/O. If the configuration has an error, the result is a `Fail` with all issues.
@@ -247,12 +256,16 @@ Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
 }) => App.build<__Name__Deps, __Name__Deps>(
-  routes: [...serviceRoutes, ...openApiRoutes(serviceRoutes, title: '__name___service')],
+  routes: [
+    ...serviceRoutes,
+    ...openApiRoutes(serviceRoutes, title: '__name___service', namespace: serviceNamespace),
+  ],
   root: root,
   work: const UnitOfWork.none(reason: 'the stores of the template are in memory'),
   authenticator: auth,
   security: security,
   observability: logs == null ? const Observability.stdout() : Observability(logs: logs),
+  namespace: serviceNamespace,
 );
 ''',
   '__name___service/lib/notes/get_note_handler.dart': r'''
@@ -745,6 +758,9 @@ Future<void> main() => serveShelf(
   '__name___service/cadence.yaml': r'''
 # The configuration of the __name__ service for the `cadence` command.
 app: package:__name___service/build___name___app.dart#build__Name__App
+# The namespace takes the place of `cadence` in the issue codes of the framework, the OpenAPI extensions and the
+# paths of `cadence dev`. Give the same value to `serviceNamespace` in lib/build___name___app.dart.
+namespace: cadence
 roots:
   tooling: package:__name___service/roots.dart#toolingRoot
   dev: package:__name___service/roots.dart#devRoot
@@ -809,6 +825,12 @@ import 'package:cadence_sql/cadence_sql.dart';
 import '__name___deps.dart';
 import 'routes.dart';
 
+/// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
+/// OpenAPI extensions and the paths of `cadence dev`, for example `cadence.not_found`.
+///
+/// Keep it the same as the key `namespace` of `cadence.yaml`. `cadence check` fails if the two values differ.
+const serviceNamespace = 'cadence';
+
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
 ///
 /// The function does no I/O. If the configuration has an error, the result is a `Fail` with all issues.
@@ -822,12 +844,16 @@ Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
 }) => App.build<__Name__Deps, __Name__Deps>(
-  routes: [...serviceRoutes, ...openApiRoutes(serviceRoutes, title: '__name___service')],
+  routes: [
+    ...serviceRoutes,
+    ...openApiRoutes(serviceRoutes, title: '__name___service', namespace: serviceNamespace),
+  ],
   root: root,
   work: const __Name__UnitOfWork(),
   authenticator: auth,
   security: security,
   observability: logs == null ? const Observability.stdout() : Observability(logs: logs),
+  namespace: serviceNamespace,
 );
 
 /// The unit of work of the service: one Postgres transaction for each request.
@@ -1484,6 +1510,9 @@ dependencies:
   '__name___service/cadence.yaml': r'''
 # The configuration of the __name__ service for the `cadence` command.
 app: package:__name___service/build___name___app.dart#build__Name__App
+# The namespace takes the place of `cadence` in the issue codes of the framework, the OpenAPI extensions and the
+# paths of `cadence dev`. Give the same value to `serviceNamespace` in lib/build___name___app.dart.
+namespace: cadence
 roots:
   tooling: package:__name___service/roots.dart#toolingRoot
   dev: package:__name___service/roots.dart#devRoot
@@ -1532,6 +1561,12 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '__name___deps.dart';
 import 'routes.dart';
 
+/// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
+/// OpenAPI extensions and the paths of `cadence dev`, for example `cadence.not_found`.
+///
+/// Keep it the same as the key `namespace` of `cadence.yaml`. `cadence check` fails if the two values differ.
+const serviceNamespace = 'cadence';
+
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
 ///
 /// The function does no I/O. If the configuration has an error, the result is a `Fail` with all issues.
@@ -1545,12 +1580,16 @@ Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
 }) => App.build<__Name__Deps, __Name__Deps>(
-  routes: [...serviceRoutes, ...openApiRoutes(serviceRoutes, title: '__name___service')],
+  routes: [
+    ...serviceRoutes,
+    ...openApiRoutes(serviceRoutes, title: '__name___service', namespace: serviceNamespace),
+  ],
   root: root,
   work: const UnitOfWork.none(reason: 'the stores of the template are in memory'),
   authenticator: auth,
   security: security,
   observability: logs == null ? const Observability.stdout() : Observability(logs: logs),
+  namespace: serviceNamespace,
 );
 ''',
   '__name___service/lib/host.dart': r'''
@@ -2193,6 +2232,9 @@ Future<void> main() async {
   '__name___service/cadence.yaml': r'''
 # The configuration of the __name__ service for the `cadence` command.
 app: package:__name___service/build___name___app.dart#build__Name__App
+# The namespace takes the place of `cadence` in the issue codes of the framework, the OpenAPI extensions and the
+# paths of `cadence dev`. Give the same value to `serviceNamespace` in lib/build___name___app.dart.
+namespace: cadence
 roots:
   tooling: package:__name___service/roots.dart#toolingRoot
   dev: package:__name___service/roots.dart#devRoot
@@ -2240,6 +2282,12 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '__name___deps.dart';
 import 'routes.dart';
 
+/// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
+/// OpenAPI extensions and the paths of `cadence dev`, for example `cadence.not_found`.
+///
+/// Keep it the same as the key `namespace` of `cadence.yaml`. `cadence check` fails if the two values differ.
+const serviceNamespace = 'cadence';
+
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
 ///
 /// The function does no I/O. If the configuration has an error, the result is a `Fail` with all issues.
@@ -2253,12 +2301,16 @@ Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
 }) => App.build<__Name__Deps, __Name__Deps>(
-  routes: [...serviceRoutes, ...openApiRoutes(serviceRoutes, title: '__name___service')],
+  routes: [
+    ...serviceRoutes,
+    ...openApiRoutes(serviceRoutes, title: '__name___service', namespace: serviceNamespace),
+  ],
   root: root,
   work: const UnitOfWork.none(reason: 'the stores of the template are in memory'),
   authenticator: auth,
   security: security,
   observability: logs == null ? const Observability.stdout() : Observability(logs: logs),
+  namespace: serviceNamespace,
 );
 ''',
   '__name___service/lib/notes/get_note_handler.dart': r'''
@@ -2799,6 +2851,9 @@ Future<void> main(List<String> args) => serveCadence(
   '__name___service/cadence.yaml': r'''
 # The configuration of the __name__ service for the `cadence` command.
 app: package:__name___service/build___name___app.dart#build__Name__App
+# The namespace takes the place of `cadence` in the issue codes of the framework, the OpenAPI extensions and the
+# paths of `cadence dev`. Give the same value to `serviceNamespace` in lib/build___name___app.dart.
+namespace: cadence
 roots:
   tooling: package:__name___service/roots.dart#toolingRoot
   dev: package:__name___service/roots.dart#devRoot
@@ -2846,6 +2901,12 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '__name___deps.dart';
 import 'routes.dart';
 
+/// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
+/// OpenAPI extensions and the paths of `cadence dev`, for example `cadence.not_found`.
+///
+/// Keep it the same as the key `namespace` of `cadence.yaml`. `cadence check` fails if the two values differ.
+const serviceNamespace = 'cadence';
+
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
 ///
 /// The function does no I/O. If the configuration has an error, the result is a `Fail` with all issues.
@@ -2859,12 +2920,16 @@ Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
 }) => App.build<__Name__Deps, __Name__Deps>(
-  routes: [...serviceRoutes, ...openApiRoutes(serviceRoutes, title: '__name___service')],
+  routes: [
+    ...serviceRoutes,
+    ...openApiRoutes(serviceRoutes, title: '__name___service', namespace: serviceNamespace),
+  ],
   root: root,
   work: const UnitOfWork.none(reason: 'the stores of the template are in memory'),
   authenticator: auth,
   security: security,
   observability: logs == null ? const Observability.stdout() : Observability(logs: logs),
+  namespace: serviceNamespace,
 );
 ''',
   '__name___service/lib/notes/get_note_handler.dart': r'''

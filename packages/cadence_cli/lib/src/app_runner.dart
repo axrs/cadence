@@ -113,7 +113,8 @@ final class DartAppRunner implements AppRunner {
 /// file in `test/contracts`. The package of the service must have `cadence_test` as a dependency or as a dev
 /// dependency.
 ///
-/// The result has `issues`, `warnings`, `snapshots` and `documented`. For each version, a snapshot has `version`,
+/// The result has `issues`, `namespace`, `warnings`, `snapshots` and `documented`. The `namespace` is the namespace
+/// of `App.build`, and each snapshot has the codes in it. For each version, a snapshot has `version`,
 /// `file`, `state` (`current`, `missing` or `changed`), and the `breaking` and `nonBreaking` changes. The
 /// `documented` map has the codes of the `documentedIssues` of each endpoint, by the name of the endpoint. The
 /// `declared` map has the domain kinds of `issues` less the implied kinds, with the class name of each kind by its
@@ -124,6 +125,7 @@ String checkRunnerSource(CadenceConfig config) => runnerSource(
   body: r'''
 Map<String, Object?> _run(App<Object?, Object?> app) => {
   'issues': const <Object?>[],
+  'namespace': app.namespace,
   'warnings': _issues(app.warnings),
   'snapshots': [for (final version in app.versions.known) _snapshot(app, version)],
   'documented': {
@@ -159,7 +161,7 @@ Map<String, Object?> _snapshot(App<Object?, Object?> app, ApiVersion version) {
   final found = {'version': '$version', 'file': path};
   final file = File(path);
   if (!file.existsSync()) return {...found, 'state': 'missing'};
-  final text = contractSnapshot(app.routes, version: version, effects: app.effects);
+  final text = contractSnapshot(app.routes, version: version, effects: app.effects, namespace: app.namespace);
   final kept = file.readAsStringSync().replaceAll('\r\n', '\n');
   if (kept == text) return {...found, 'state': 'current'};
   final diff = ContractDiff.of(jsonDecode(kept), jsonDecode(text));
@@ -192,8 +194,8 @@ Map<String, Object?> _run(App<Object?, Object?> app) {
 
 /// Gives the source of the runner of `cadence openapi` and `cadence contracts` for the [config].
 ///
-/// The runner builds the app as [runnerSource] tells. The result has `issues`, `mediaTypes`, `routes`, `versions` and
-/// `events`.
+/// The runner builds the app as [runnerSource] tells. The result has `issues`, `namespace`, `mediaTypes`, `routes`,
+/// `versions` and `events`. The `namespace` is the namespace of `App.build`, and the snapshots have the codes in it.
 /// The `mediaTypes` are the media types of the codecs of the app. The `routes` are the entries of `App.describe`. The `versions` have the contract snapshot of each
 /// known version, as Data, by the name of the version. The `events` are the outbox and analytics routes of the
 /// effects, with their name, delivery and schema. The package of the service must have `cadence_test` as a
@@ -204,11 +206,12 @@ String exportRunnerSource(CadenceConfig config) => runnerSource(
   body: r'''
 Map<String, Object?> _run(App<Object?, Object?> app) => {
   'issues': const <Object?>[],
+  'namespace': app.namespace,
   'mediaTypes': [for (final codec in app.codecs.codecs) codec.mediaType.essence],
   'routes': app.describe().toData()['routes'],
   'versions': {
     for (final version in app.versions.known)
-      '$version': jsonDecode(contractSnapshot(app.routes, version: version, effects: app.effects)),
+      '$version': jsonDecode(contractSnapshot(app.routes, version: version, effects: app.effects, namespace: app.namespace)),
   },
   'events': [
     for (final route in app.effects.routes)
@@ -331,7 +334,7 @@ Map<String, Object?> _run(App<Object?, Object?> app) {
   }
   final after = {
     for (final version in app.versions.known)
-      '\$version': jsonDecode(contractSnapshot(app.routes, version: version, effects: app.effects)),
+      '\$version': jsonDecode(contractSnapshot(app.routes, version: version, effects: app.effects, namespace: app.namespace)),
   };
   return {
     'issues': const <Object?>[],

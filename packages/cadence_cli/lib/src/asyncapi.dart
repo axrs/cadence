@@ -2,6 +2,7 @@
 library;
 
 import 'package:cadence/cadence.dart' show JsonSchemaWriter, descriptionOf;
+import 'package:cadence_contract/cadence_contract.dart' show Problem;
 
 /// Gives the AsyncAPI 3.0 document of the [events] of an app, as JSON values.
 ///
@@ -13,13 +14,15 @@ import 'package:cadence/cadence.dart' show JsonSchemaWriter, descriptionOf;
 /// - One message for each event, with its payload as JSON Schema in `components.schemas`.
 ///
 /// Each message has `x-cadence-delivery` and `x-cadence-analytics`. A personal field keeps `personal: true` in
-/// `x-cadence`, so a reader can see that the analytics route drops it or changes it into a pseudonym.
+/// `x-cadence`, so a reader can see that the analytics route drops it or changes it into a pseudonym. With a
+/// [namespace], the keys are `x-<namespace>-delivery`, `x-<namespace>-analytics` and `x-<namespace>`.
 Map<String, Object?> asyncApiDocument(
   List<Map<String, Object?>> events, {
   required String title,
   required String version,
+  String namespace = Problem.defaultNamespace,
 }) {
-  final writer = JsonSchemaWriter(refPrefix: '#/components/schemas/');
+  final writer = JsonSchemaWriter(refPrefix: '#/components/schemas/', extension: 'x-$namespace');
   final sorted = [...events]..sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
   final messages = <String, Object?>{};
   final channels = <String, Object?>{};
@@ -31,8 +34,8 @@ Map<String, Object?> asyncApiDocument(
       'name': name,
       'contentType': 'application/json',
       'payload': payload,
-      'x-cadence-delivery': event['delivery'],
-      'x-cadence-analytics': event['analytics'] == true,
+      'x-$namespace-delivery': event['delivery'],
+      'x-$namespace-analytics': event['analytics'] == true,
     };
     channels[name] = {
       'address': name,

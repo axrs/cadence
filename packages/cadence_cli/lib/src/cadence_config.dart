@@ -85,12 +85,13 @@ final class CadenceConfig {
     this.environments = const {},
     this.lambdaFunctions = const {},
     this.indexes = const {},
+    this.namespace = Problem.defaultNamespace,
   });
 
   /// The name of the file.
   static const fileName = 'cadence.yaml';
 
-  static const _keys = ['app', 'roots', 'auth', 'environments', 'lambda', 'indexes'];
+  static const _keys = ['app', 'roots', 'auth', 'environments', 'lambda', 'indexes', 'namespace'];
   static const _auth = ['dev', 'local'];
   static const _roots = ['tooling', 'dev'];
 
@@ -131,6 +132,12 @@ final class CadenceConfig {
   ///
   /// A sort field with no column uses its name in snake case, for example `createdAt` gives `created_at`.
   final Map<String, IndexTable> indexes;
+
+  /// The namespace of the app: it takes the place of `cadence` in the names that a client or an operator
+  /// sees, for example `shop.not_found` and `/_shop`. The default is `cadence`.
+  ///
+  /// Give the same value to `App.build(namespace:)`. `cadence check` fails if the two values differ.
+  final String namespace;
 
   /// Reads `cadence.yaml` in [directory]. The default is the current directory.
   ///
@@ -279,6 +286,7 @@ final class CadenceConfig {
 
     final lambdaFunctions = _functions(document['lambda'], issues);
     final indexes = _indexes(document['indexes'], issues);
+    final namespace = _namespace(document['namespace'], issues);
 
     if (issues.isNotEmpty) return Fail(Issues.of(issues.first, issues.skip(1)));
     return Pass(
@@ -291,8 +299,37 @@ final class CadenceConfig {
         environments: environments,
         lambdaFunctions: lambdaFunctions,
         indexes: indexes,
+        namespace: namespace,
       ),
     );
+  }
+
+  /// Reads `namespace`, and adds an issue if it is not a lowercase name. If there is no value, gives `cadence`.
+  static String _namespace(Object? value, List<Issue> issues) {
+    const at = IssuePath.root;
+    switch (value) {
+      case null:
+        return Problem.defaultNamespace;
+      case final String text when Problem.namespacePattern.hasMatch(text):
+        return text;
+      case final String _:
+        issues.add(
+          Issue(
+            const InvalidFormat(Format.pattern('namespace')),
+            at: at / 'namespace',
+            received: Recorded(value),
+            hint: const Because('use a lowercase letter, then lowercase letters, digits or _'),
+          ),
+        );
+      default:
+        issues.add(
+          Issue(
+            TypeMismatch(expected: DataType.string, received: _typeOf(value)),
+            at: at / 'namespace',
+          ),
+        );
+    }
+    return Problem.defaultNamespace;
   }
 
   /// Reads `indexes: {<endpoint>: {table: <name>, columns: {<field>: <column>}}}`, and adds an issue for each

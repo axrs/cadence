@@ -94,12 +94,17 @@ const serviceRoutes = <Route<Object?, MyNotesDeps>>[GetNoteHandler.route];
 ```yaml
 # The configuration of the my_notes service for the `cadence` command.
 app: package:my_notes_service/build_my_notes_app.dart#buildMyNotesApp
+# The namespace takes the place of `cadence` in the issue codes of the framework, the OpenAPI extensions and the
+# paths of `cadence dev`. Give the same value to `serviceNamespace` in lib/build_my_notes_app.dart.
+namespace: cadence
 roots:
   tooling: package:my_notes_service/roots.dart#toolingRoot
   dev: package:my_notes_service/roots.dart#devRoot
 ```
 
 - `app` is the function that builds the app.
+- `namespace` takes the place of `cadence` in the names that a client sees, for example `cadence.not_found`. Keep
+  it the same as `serviceNamespace` in `lib/build_my_notes_app.dart`: `cadence check` fails if they differ.
 - `roots.tooling` makes the root of `cadence check`, `cadence routes` and the other commands that only read the
   app. It does no I/O, so the commands work without a database.
 - `roots.dev` makes the root of `cadence dev`, with data to try.

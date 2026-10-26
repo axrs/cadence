@@ -35,7 +35,8 @@ import 'suggest_issues.dart';
 /// The exit code is:
 ///
 /// - [exitOk] if the app builds, no rule finds a problem, and each snapshot is current.
-/// - [exitProblem] if the build has issues, a rule finds a problem, the rules cannot run, a snapshot is missing or
+/// - [exitProblem] if the build has issues, the namespace of `App.build` is not the `namespace` of `cadence.yaml`
+///  , a rule finds a problem, the rules cannot run, a snapshot is missing or
 ///   changed, or the runner gives no result. With [checkIssues] and [failOnIssues], also if step 5 has a finding,
 ///   or if there is no coverage.
 /// - [exitConfig] if a function of the configuration does not agree with its contract.
@@ -72,6 +73,14 @@ Future<int> check(
     out.writeln('The app does not build, so the check did not compare the contract snapshots.');
   } else {
     out.writeln('App.build: the app builds.');
+  }
+  final built = result['namespace'];
+  final namespaceProblem = issues.isEmpty && built is String && built != config.namespace;
+  if (namespaceProblem) {
+    out.writeln(
+      'The namespace of App.build is "$built", but the namespace of ${CadenceConfig.fileName} is '
+      '"${config.namespace}". Give the same value to App.build(namespace:) and to the key namespace.',
+    );
   }
   if (warnings.isNotEmpty) {
     out.writeln('App.build gave ${warnings.length} warning(s):');
@@ -129,12 +138,12 @@ Future<int> check(
     await _suggest(directory, result['documented'], finder, out);
   }
 
-  if (issues.isEmpty && lintProblems == 0 && stale == 0 && issueFindings == 0) {
+  if (issues.isEmpty && !namespaceProblem && lintProblems == 0 && stale == 0 && issueFindings == 0) {
     out.writeln('cadence check: no issues.');
     return exitOk;
   }
   out.writeln(
-    'cadence check: ${issues.length} build issue(s), $lintProblems lint problem(s), '
+    'cadence check: ${issues.length + (namespaceProblem ? 1 : 0)} build issue(s), $lintProblems lint problem(s), '
     '$stale snapshot(s) not current'
     '${issueFindings == 0 ? '' : ', $issueFindings issue finding(s)'}.',
   );

@@ -26,9 +26,10 @@ final _created = const SchemaDescription(
   children: {'productId': SchemaDescription('string')},
 ).toData();
 
-FakeAppRunner _export() => FakeAppRunner(
+FakeAppRunner _export({String? namespace}) => FakeAppRunner(
   Pass({
     'issues': const <Object?>[],
+    'namespace': ?namespace,
     'versions': {'1': <String, Object?>{}, '2': <String, Object?>{}},
     'events': [
       {'name': 'ProductViewed', 'delivery': 'afterCommit', 'analytics': true, 'schema': _viewed},
@@ -52,6 +53,19 @@ void main() {
 
   Future<int> cli(List<String> arguments, FakeAppRunner runner) =>
       runCli(arguments, directory: dir, out: out, err: err, runner: runner);
+
+  test('with the namespace of the app, the keys of each message have the namespace', () async {
+    expect(await cli(const ['openapi', '--asyncapi'], _export(namespace: 'shop')), exitOk, reason: '$err');
+    final text = out.toString();
+    expect(text, allOf(contains('"x-shop-delivery"'), contains('"x-shop-analytics"')));
+    expect(text, isNot(contains('x-cadence')));
+  });
+
+  test('the export runner gives the namespace of the app', () async {
+    final runner = _export();
+    await cli(const ['openapi', '--asyncapi'], runner);
+    expect(runner.runs.single.$2, contains("'namespace': app.namespace"));
+  });
 
   test('the export runner gives the outbox and analytics routes as events', () async {
     final runner = _export();

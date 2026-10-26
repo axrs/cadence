@@ -131,6 +131,21 @@ extra: true
     });
   });
 
+  group('CadenceConfig namespace', () {
+    test('the default is cadence', () {
+      expect(CadenceConfig.parse(shop).valueOrNull!.namespace, 'cadence');
+    });
+
+    test('reads a lowercase name', () {
+      expect(CadenceConfig.parse('${shop}namespace: my_shop2\n').valueOrNull!.namespace, 'my_shop2');
+    });
+
+    test('refuses a name that is not lowercase, and a value that is not a text', () {
+      expect(lines(CadenceConfig.parse('${shop}namespace: My-Shop\n')), ['/namespace cadence.invalid_format']);
+      expect(lines(CadenceConfig.parse('${shop}namespace: 3\n')), ['/namespace cadence.type_mismatch']);
+    });
+  });
+
   group('CadenceConfig.load', () {
     late Directory dir;
 
