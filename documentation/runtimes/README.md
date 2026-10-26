@@ -16,4 +16,4 @@ For: A user who deploys. This section describes cadence 0.1, a pre-release. Back
 | [Operating on AWS Lambda](lambda-operate.md) | `cadence invoke`, the logs in CloudWatch, response streaming, the payload limit, and deadlines |
 | [Running on dart_frog](dart-frog.md) | `CadenceHost`, mode A with file routes, mode B with a catch-all, and the differences of `shelf_io` |
 | [Running on relic](relic.md) | `serveRelic`, `startRelic` in tests, a cadence app inside a `RelicApp`, and the differences from shelf |
-
+| [Running on cadence_server](server.md) | `serveCadence`, the supervisor and the workers, the port modes, and how many workers to use |

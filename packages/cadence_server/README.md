@@ -59,5 +59,6 @@ print('Listening on ${worker.url}');
 
 ## Documentation
 
+- [Running on cadence_server](../../documentation/runtimes/server.md)
 - [Runtimes](../../documentation/runtimes/README.md)
 - [Security defaults, CORS and limits](../../documentation/guides/security.md)
