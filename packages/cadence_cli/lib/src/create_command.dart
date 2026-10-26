@@ -128,6 +128,7 @@ const _templates = {
   ('dart_frog', null): dartFrogTemplate,
   ('lambda', null): lambdaTemplate,
   ('server', null): serverTemplate,
+  ('relic', null): relicTemplate,
 };
 
 /// Runs `cadence create`, and gives the exit code.

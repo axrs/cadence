@@ -7,7 +7,7 @@
 /// CLI cannot read the folder `template` after `dart pub global activate`, so it keeps the texts in code. The
 /// script also puts the current version of each cadence package in place of `{{package}}`.
 ///
-/// The folders `template/shelf_postgres`, `template/dart_frog`, `template/lambda` and `template/server` have only the files that their template adds or
+/// The folders `template/shelf_postgres`, `template/dart_frog`, `template/lambda`, `template/server` and `template/relic` have only the files that their template adds or
 /// changes. Each one is the shelf template with these files. The file `remove.txt` of a folder lists the files of
 /// the shelf template that the template does not have, one path on each line.
 library;
@@ -31,6 +31,7 @@ String bundleTemplate(Directory templates, Directory packages) {
   final dartFrog = _overlay(shelf, Directory('${templates.path}/dart_frog'), packages);
   final lambda = _overlay(shelf, Directory('${templates.path}/lambda'), packages);
   final server = _overlay(shelf, Directory('${templates.path}/server'), packages);
+  final relic = _overlay(shelf, Directory('${templates.path}/relic'), packages);
   final out = StringBuffer()
     ..writeln('// GENERATED CODE. Do not change this file. Run tool/bundle_templates.dart to write it again.')
     ..writeln()
@@ -63,6 +64,12 @@ String bundleTemplate(Directory templates, Directory packages) {
     ..writeln('/// The template of a service on the cadence HTTP server, for `cadence create --runtime server`.')
     ..writeln("const serverTemplate = ProjectTemplate('server', {");
   _writeFiles(out, server);
+  out
+    ..writeln('});')
+    ..writeln()
+    ..writeln('/// The template of a service on relic, for `cadence create --runtime relic`.')
+    ..writeln("const relicTemplate = ProjectTemplate('relic', {");
+  _writeFiles(out, relic);
   out.writeln('});');
   return out.toString();
 }

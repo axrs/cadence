@@ -1,0 +1,18 @@
+import 'dart:io';
+
+import 'package:__name___service/__name___service.dart';
+import 'package:cadence_relic/cadence_relic.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('relic serves GET /notes/nte_1 over HTTP', () async {
+    final server = (await startRelic(() async => build__Name__App(devRoot()), port: 0)).valueOrNull!;
+    addTearDown(server.close);
+    final client = HttpClient();
+    addTearDown(client.close);
+    final response = await (await client.getUrl(server.url.resolve('/notes/nte_1'))).close();
+    await response.drain<void>();
+    expect(response.statusCode, 200);
+    expect(await server.stop(), isTrue);
+  });
+}

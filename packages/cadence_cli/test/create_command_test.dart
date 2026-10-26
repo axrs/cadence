@@ -63,7 +63,7 @@ void main() {
     expect(
       '$err',
       contains(
-        'no template for the runtime vercel. The templates are: shelf, shelf with --db postgres, dart_frog, lambda, server.',
+        'no template for the runtime vercel. The templates are: shelf, shelf with --db postgres, dart_frog, lambda, server, relic.',
       ),
     );
     expect(await run(['notes', '--db', 'mysql']), exitUsage);
@@ -140,6 +140,7 @@ void main() {
     ('dart_frog', null, null),
     ('lambda', null, 'terraform'),
     ('server', null, null),
+    ('relic', null, null),
   ]) {
     test(
       'a new $runtime project${db == null ? '' : ' with --db $db'} passes cadence check and dart test on the first run',
@@ -202,6 +203,10 @@ void main() {
           });
           final answered = (await api.result(id)).valueOrNull;
           expect(answered?.payload, isA<Map<String, Object?>>().having((p) => p['statusCode'], 'statusCode', 200));
+        }
+        if (runtime == 'relic') {
+          expect(File('${service.path}/pubspec.yaml').readAsStringSync(), contains('cadence_relic:'));
+          expect(File('${service.path}/bin/server.dart').readAsStringSync(), contains('serveRelic('));
         }
         if (runtime == 'server') {
           expect(File('${service.path}/pubspec.yaml').readAsStringSync(), contains('cadence_server:'));

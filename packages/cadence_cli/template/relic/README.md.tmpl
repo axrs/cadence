@@ -1,0 +1,27 @@
+# __name__
+
+A cadence service on [relic](https://pub.dev/packages/relic), made with `cadence create --runtime relic`.
+
+- `__name___contracts`: the public contracts. A client can use this package.
+- `__name___service`: the handlers, the stores, the app and `bin/server.dart`.
+
+## Run it
+
+```sh
+dart pub get
+cd __name___service
+dart run bin/server.dart       # serves on http://localhost:8080
+curl http://localhost:8080/notes/nte_1
+```
+
+Set `PORT` for a different port. Press Ctrl+C to stop the server: the open requests finish first. To serve
+other relic routes beside the app, for example static files, use `RelicApp.mountCadence`.
+
+## Check it
+
+```sh
+cadence check                  # in __name___service: all startup issues, the lints and the snapshots
+dart test                      # in __name___service
+```
+
+The files are yours. `cadence create` wrote them one time, and no command writes them again.
