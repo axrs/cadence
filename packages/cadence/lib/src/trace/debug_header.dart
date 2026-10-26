@@ -17,8 +17,11 @@ import '../support/clock.dart';
 /// base64url text of the HMAC-SHA256 of the expiry text, with the key. The app does not trust a value that is not
 /// signed, that expired, or that is correct for longer than [maxLifetime].
 abstract final class DebugHeader {
-  /// The name of the header.
+  /// The name of the header in the default namespace.
   static const name = 'cadence-debug';
+
+  /// The name of the header in the [namespace] of the app, for example `shop-debug`.
+  static String nameIn(String namespace) => '$namespace-debug';
 
   /// The maximum time from now to the expiry of a correct value: 15 minutes.
   static const maxLifetime = Duration(minutes: 15);

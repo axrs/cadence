@@ -22,7 +22,13 @@ const jsonSchemaDialect = 'https://json-schema.org/draft/2020-12/schema';
 /// ```
 final class JsonSchemaWriter {
   /// Makes a writer with no definitions.
-  JsonSchemaWriter({this.refPrefix = r'#/$defs/'});
+  ///
+  /// The constraints that JSON Schema does not have go into the key [extension]. The default is `x-cadence`. Give
+  /// `x-<namespace>` for the namespace of the app.
+  JsonSchemaWriter({this.refPrefix = r'#/$defs/', this.extension = 'x-cadence'});
+
+  /// The key of the constraints that JSON Schema does not have, for example `x-cadence`.
+  final String extension;
 
   /// The start of each `$ref`. OpenAPI uses `#/components/schemas/`.
   final String refPrefix;
@@ -150,7 +156,7 @@ final class JsonSchemaWriter {
       ...schema,
       'description': ?d.description,
       if (d.examples.isNotEmpty) 'examples': _json(d.examples),
-      if (extra.isNotEmpty) 'x-cadence': extra,
+      if (extra.isNotEmpty) extension: extra,
     };
     if (!nullable) return described;
     if (described['type'] case final String type) {

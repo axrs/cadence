@@ -105,6 +105,13 @@ void main() {
     expect((body['body']! as Map)['name'], 'OutgoingNote');
   });
 
+  test('the snapshot gives the Data of contractSnapshotData in the namespace', () {
+    expect(
+      jsonDecode(contractSnapshot([getNote()], namespace: 'shop')),
+      jsonDecode(jsonEncode(contractSnapshotData([getNote()], namespace: 'shop'))),
+    );
+  });
+
   test('the snapshot keeps the rate limits of an endpoint, and has no key for an endpoint with no limits', () {
     final limited = Route.of(
       const Endpoint<String>(

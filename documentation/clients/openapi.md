@@ -66,6 +66,10 @@ unless the test allows it.
   `default` problem with the `issues` of cadence.
 - The schemas as JSON Schema 2020-12. A constraint that JSON Schema has no form for, for example `trim` or the
   scale of a decimal, goes into `x-cadence`. A validator ignores it.
+- The documented codes of each problem response, in `x-cadence-issues`.
+
+If the app has a namespace (`App.build(namespace: 'shop')`), give the same `namespace` to `openApiRoutes`. Then the
+keys are `x-shop` and `x-shop-issues`, and the codes are `shop.not_found`, as the client sees them.
 
 ## JSON Schema and CDDL
 

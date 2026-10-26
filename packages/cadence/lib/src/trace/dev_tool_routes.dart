@@ -54,21 +54,26 @@ import 'trace_store.dart';
 ///
 /// Each route is hidden and dev-only. `App.build` fails if the app has a dev-only route and the environment is
 /// production, so the app never gives traces to a caller in production. The routes have no authentication.
+///
+/// Give the [namespace] of `App.build`. The codes in the contract snapshot are in the namespace, and the default
+/// [path] is `/_<namespace>`, for example `/_cadence`.
 List<Route<Object?, D>> devToolRoutes<D>(
   Iterable<Route<Object?, D>> routes, {
   required TraceStore traces,
   DevActivity? activity,
   Future<Handled> Function(RawRequest request)? explain,
   Redaction redaction = const Redaction.standard(),
-  String path = '/_cadence',
+  String namespace = Problem.defaultNamespace,
+  String? path,
 }) {
+  final base = path ?? '/_$namespace';
   final listed = List<Route<Object?, D>>.unmodifiable(routes);
   Route<Object?, D> route(Endpoint<Object?> endpoint, ApiHandler<Object?> handler) =>
       Route<Object?, D>.of(endpoint, (_) => handler, hidden: true, devOnly: true);
   return [
     route(
       Endpoint<Object?>.get(
-        '$path/api/requests',
+        '$base/api/requests',
         name: devRequestsEndpoint,
         incoming: const RequestContract<Object?>(name: 'IncomingDevRequests', read: _readLimit),
         responses: const {200: ResponseSpec.empty()},
@@ -79,7 +84,7 @@ List<Route<Object?, D>> devToolRoutes<D>(
     ),
     route(
       Endpoint<Object?>.get(
-        '$path/api/traces/:requestId',
+        '$base/api/traces/:requestId',
         name: devTraceEndpoint,
         incoming: const RequestContract<Object?>(name: 'IncomingDevTrace', read: _readRequestId),
         responses: const {200: ResponseSpec.empty()},
@@ -91,7 +96,7 @@ List<Route<Object?, D>> devToolRoutes<D>(
     ),
     route(
       Endpoint<Object?>.get(
-        '$path/api/routes',
+        '$base/api/routes',
         name: devRoutesEndpoint,
         incoming: const RequestContract<Object?>(name: 'IncomingDevRoutes', read: _readNothing),
         responses: const {200: ResponseSpec.empty()},
@@ -106,19 +111,19 @@ List<Route<Object?, D>> devToolRoutes<D>(
     ),
     route(
       Endpoint<Object?>.get(
-        '$path/api/contracts',
+        '$base/api/contracts',
         name: devContractsEndpoint,
         incoming: const RequestContract<Object?>(name: 'IncomingDevContracts', read: _readNothing),
         responses: const {200: ResponseSpec.empty()},
         authentication: Authentication.none,
         description: 'The contract snapshot of the API version of the request. Dev-only.',
       ),
-      _DataHandler((ctx) => contractSnapshotData(listed, version: ctx.version)),
+      _DataHandler((ctx) => contractSnapshotData(listed, version: ctx.version, namespace: namespace)),
     ),
     if (explain != null)
       route(
         Endpoint<Object?>.post(
-          '$path/api/explain',
+          '$base/api/explain',
           name: devExplainEndpoint,
           incoming: const RequestContract<Object?>(
             name: 'IncomingDevExplain',
@@ -135,7 +140,7 @@ List<Route<Object?, D>> devToolRoutes<D>(
     if (activity != null) ...[
       route(
         Endpoint<Object?>.get(
-          '$path/api/jobs',
+          '$base/api/jobs',
           name: devJobsEndpoint,
           incoming: const RequestContract<Object?>(name: 'IncomingDevJobs', read: _readNothing),
           responses: const {200: ResponseSpec.empty()},
@@ -146,7 +151,7 @@ List<Route<Object?, D>> devToolRoutes<D>(
       ),
       route(
         Endpoint<Object?>.post(
-          '$path/api/jobs/:name/run',
+          '$base/api/jobs/:name/run',
           name: devRunJobEndpoint,
           incoming: const RequestContract<Object?>(name: 'IncomingDevRunJob', read: _readName),
           responses: const {200: ResponseSpec.empty()},
@@ -159,7 +164,7 @@ List<Route<Object?, D>> devToolRoutes<D>(
       ),
       route(
         Endpoint<Object?>.get(
-          '$path/api/outbox',
+          '$base/api/outbox',
           name: devOutboxEndpoint,
           incoming: const RequestContract<Object?>(name: 'IncomingDevOutbox', read: _readNothing),
           responses: const {200: ResponseSpec.empty()},

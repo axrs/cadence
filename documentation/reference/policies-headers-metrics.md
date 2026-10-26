@@ -144,7 +144,7 @@ Each setting is a parameter of the constructor. A setting with no default is req
 | `api-version` | Both | The API version of the request, and the version of the response. See `VersionPolicy` |
 | `authorization` | Request | The credentials for the `Authenticator` |
 | `cache-control` | Response | From the `CachePolicy` of the endpoint. `no-store` for an authenticated response |
-| `cadence-debug` | Request | A signed value that keeps the trace of the request. See `DebugHeader` |
+| `cadence-debug` | Request | A signed value that keeps the trace of the request. An app with a namespace reads `<namespace>-debug`. See `DebugHeader` |
 | `content-encoding` | Response | The compression of `CompressionInterceptor` |
 | `content-language` | Response | The language of the messages of a problem |
 | `content-security-policy` | Response | From `SecurityPolicy` |

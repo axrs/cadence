@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the OpenAPI extensions and the debug header with the namespace
 - feature: add the server project template
 
 ## 0.5.0

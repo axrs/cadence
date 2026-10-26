@@ -71,6 +71,9 @@ signed. A value is correct for 15 minutes or less. Make it with `DebugHeader.sig
 the support team. The app never trusts a header that is not signed, and the redaction removes the header from each
 trace and log.
 
+If the app has a namespace, give it to the rule: with `KeepWhen.debugHeader(keys: keys, namespace: 'shop')`, the
+header is `shop-debug`. The redaction removes the debug header of each namespace.
+
 ## The explorer
 
 | Path | Shows |

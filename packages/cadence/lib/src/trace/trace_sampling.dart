@@ -3,6 +3,8 @@ library;
 
 import 'dart:math';
 
+import 'package:cadence_contract/cadence_contract.dart';
+
 import '../http/raw_request.dart';
 import '../support/clock.dart';
 import 'debug_header.dart';
@@ -29,16 +31,24 @@ final class KeepWhen {
   static KeepWhen slowerThan(Duration duration, {double rate = 1}) =>
       KeepWhen._('slower than ${duration.inMilliseconds} ms', rate, (trace, _) => trace.duration > duration);
 
-  /// The requests with a `cadence-debug` header that is signed with one of the [keys] and is correct now.
+  /// The requests with a `<namespace>-debug` header that is signed with one of the [keys] and is correct now.
   ///
+  /// Give the [namespace] of `App.build`. The default is `cadence`, so the header is `cadence-debug`.
   /// The app never trusts a header that is not signed. Make a value with `DebugHeader.sign`. Put this rule before
   /// the rules with a rate, so that it keeps each such request. If [keys] is empty, the rule is never true.
-  static KeepWhen debugHeader({required List<String> keys, Clock clock = const Clock.system(), double rate = 1}) =>
-      KeepWhen._(
-        'signed ${DebugHeader.name} header',
-        rate,
-        (_, request) => DebugHeader.verify(request.headers.first(DebugHeader.name), keys, clock: clock),
-      );
+  static KeepWhen debugHeader({
+    required List<String> keys,
+    Clock clock = const Clock.system(),
+    double rate = 1,
+    String namespace = Problem.defaultNamespace,
+  }) {
+    final name = DebugHeader.nameIn(namespace);
+    return KeepWhen._(
+      'signed $name header',
+      rate,
+      (_, request) => DebugHeader.verify(request.headers.first(name), keys, clock: clock),
+    );
+  }
 
   /// Each request. Put this rule last.
   static KeepWhen any({double rate = 1}) => KeepWhen._('any', rate, (_, _) => true);

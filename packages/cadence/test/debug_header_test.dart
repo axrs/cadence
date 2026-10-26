@@ -21,10 +21,10 @@ final class _Empty extends ActionHandler<String> {
   Future<Reply> handle(String incoming, RequestContext ctx) async => const Reply.noContent();
 }
 
-RawRequest _get(String id, {String? debug}) => RawRequest(
+RawRequest _get(String id, {String? debug, String header = 'cadence-debug'}) => RawRequest(
   method: HttpMethod.get,
   uri: Uri.parse('/products/prd_1'),
-  headers: debug == null ? const Headers.empty() : Headers.of({'cadence-debug': debug}),
+  headers: debug == null ? const Headers.empty() : Headers.of({header: debug}),
   body: RequestBody.empty(),
   meta: RequestMeta(requestId: id, source: 'test'),
 );
@@ -115,7 +115,63 @@ void main() {
     expect([for (final trace in (await store.recent()).valueOrNull!) trace.requestId], ['req_signed']);
   });
 
+  test('in a namespace, the rule reads the header of the namespace', () async {
+    final store = RingBufferTraceStore();
+    final app = App.build<String, String>(
+      routes: [
+        Route<String, String>.of(
+          const Endpoint<String>.get(
+            '/products/:productId',
+            name: 'GetProduct',
+            incoming: RequestContract<String>(name: 'IncomingGetProduct', read: _readId),
+            authentication: Authentication.none,
+            responses: {204: ResponseSpec.empty()},
+          ),
+          (_) => const _Empty(),
+        ),
+      ],
+      root: 'root',
+      work: const UnitOfWork.none(reason: 'test'),
+      observability: Observability(
+        logs: LogPolicy.json(write: (_) {}),
+        traces: TracePolicy(
+          store: store,
+          keep: TraceSampling.rules([
+            KeepWhen.debugHeader(keys: ['key-1'], clock: clock, namespace: 'shop'),
+            KeepWhen.any(rate: 0),
+          ]),
+        ),
+      ),
+    ).valueOrNull!;
+    for (final (id, debug, header) in [
+      ('req_signed', DebugHeader.sign('key-1', clock: clock), 'shop-debug'),
+      ('req_default', DebugHeader.sign('key-1', clock: clock), 'cadence-debug'),
+    ]) {
+      final handled = await app.handle(_get(id, debug: debug, header: header));
+      expect(handled.response.status, 204);
+      await handled.afterResponse?.call();
+    }
+    expect([for (final trace in (await store.recent()).valueOrNull!) trace.requestId], ['req_signed']);
+  });
+
   test('the standard redaction hides the value of the header', () {
     expect(Redaction.standardHeaders, contains(DebugHeader.name));
+  });
+
+  test('the name of the header has the namespace', () {
+    expect(DebugHeader.nameIn('cadence'), DebugHeader.name);
+    expect(DebugHeader.nameIn('shop'), 'shop-debug');
+    expect(KeepWhen.debugHeader(keys: const ['key-1'], namespace: 'shop').description, 'signed shop-debug header');
+  });
+
+  test('the standard redaction hides the debug header of each namespace', () {
+    for (final name in ['cadence-debug', 'shop-debug']) {
+      final issue = Issue(
+        const InvalidFormat(Format.uuid),
+        at: IssuePath.header / name,
+        received: const Recorded('secret'),
+      );
+      expect(const Redaction.standard().issue(issue).received, isA<Redacted>(), reason: name);
+    }
   });
 }

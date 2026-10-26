@@ -18,12 +18,15 @@ const contractEventsKey = '@events';
 /// it keeps the method, the path, the description of the incoming request, and the responses by status. If you give
 /// the [effects], the snapshot also keeps the contract of each outbox route, by its name, in [contractEventsKey].
 ///
+/// The documented codes of a problem response are in the [namespace], as the client sees them.
+///
 /// `openApiDocument` makes the OpenAPI document of a version from this Data. The Data values that JSON does not
 /// have become texts, as in `JsonCodec`.
 Map<String, Object?> contractSnapshotData(
   Iterable<Route<Object?, Object?>> routes, {
   ApiVersion version = const ApiVersion.major(1),
   EffectRegistry<Object?>? effects,
+  String namespace = Problem.defaultNamespace,
 }) {
   final endpoints = [
     for (final route in routes)
@@ -34,25 +37,26 @@ Map<String, Object?> contractSnapshotData(
       if (route.describe() case final description?) (route.name, description),
   ]..sort((a, b) => a.$1.compareTo(b.$1));
   final data = {
-    for (final endpoint in endpoints) endpoint.name: _describe(endpoint, version),
+    for (final endpoint in endpoints) endpoint.name: _describe(endpoint, version, namespace),
     if (events.isNotEmpty) contractEventsKey: {for (final (name, description) in events) name: description.toData()},
   };
   return _json(data)! as Map<String, Object?>;
 }
 
-Map<String, Object?> _describe(Endpoint<Object?> endpoint, ApiVersion version) => {
+Map<String, Object?> _describe(Endpoint<Object?> endpoint, ApiVersion version, String namespace) => {
   'method': endpoint.method.value,
   'path': endpoint.path,
   'incoming': endpoint.incoming.describe().toData(),
   'responses': {
-    for (final MapEntry(:key, :value) in endpoint.responses.entries) '$key': _response(value, version),
+    for (final MapEntry(:key, :value) in endpoint.responses.entries) '$key': _response(value, version, namespace),
   },
   if (endpoint.rateLimits.isNotEmpty) 'rateLimits': [for (final limit in endpoint.rateLimits) limit.toData()],
 };
 
-Map<String, Object?> _response(ResponseSpec spec, ApiVersion version) => {
+Map<String, Object?> _response(ResponseSpec spec, ApiVersion version, String namespace) => {
   if (spec.contractFor(version) case final contract?) 'body': contract.describe().toData(),
-  if (spec.isProblem) 'problem': [for (final info in spec.issues) info.code]..sort(),
+  if (spec.isProblem)
+    'problem': [for (final info in spec.issues) Problem.publicCode(info.code, namespace: namespace)]..sort(),
   if (spec.headers.isNotEmpty) 'headers': [...spec.headers]..sort(),
   if (spec.streams) 'stream': true,
 };

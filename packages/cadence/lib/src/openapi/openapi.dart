@@ -15,7 +15,10 @@ import 'json_schema.dart';
 /// * The body of the request and of each response is in each of the [mediaTypes].
 /// * A body with a name, for example `OutgoingProduct`, is a schema in `components`, and each use of it is a `$ref`.
 /// * A problem response refers to the schema `Problem` in the problem types of the [mediaTypes]. The key
-///   `x-cadence-issues` lists the documented issue codes, and the description of the response names them.
+///   `x-<namespace>-issues` lists the documented issue codes, and the description of the response names them.
+/// * A constraint that JSON Schema does not have is in the key `x-<namespace>` of its schema.
+/// * The [namespace] is the namespace of the app. The default is `cadence`, so the keys are `x-cadence` and
+///   `x-cadence-issues`. Give the same namespace to `contractSnapshotData`, so the codes agree with the keys.
 /// * Each operation also has the problem responses that the engine can give. A request with parts can give 400, a
 ///   body can give 415, authentication can give 401, and scopes can give 403. The response `default` is a problem.
 /// * The summary of an operation is the name of its endpoint in words, for example `Get product`.
@@ -35,8 +38,9 @@ Map<String, Object?> openApiDocument(
   Map<String, Object?> securitySchemes = const {
     'bearer': {'type': 'http', 'scheme': 'bearer'},
   },
+  String namespace = Problem.defaultNamespace,
 }) {
-  final writer = JsonSchemaWriter(refPrefix: '#/components/schemas/');
+  final writer = JsonSchemaWriter(refPrefix: '#/components/schemas/', extension: 'x-$namespace');
   final paths = <String, Map<String, Object?>>{};
   final names = [...snapshot.keys.where((name) => !name.startsWith('@'))]..sort();
   for (final name in names) {
@@ -155,7 +159,7 @@ Map<String, Object?> _response(
       'content': {
         for (final type in mediaTypes) type: {'schema': writer.schema(descriptionOf(body))},
       },
-    if (codes.isNotEmpty) 'x-cadence-issues': codes,
+    if (codes.isNotEmpty) 'x-${writer.extension.substring(2)}-issues': codes,
   };
 }
 

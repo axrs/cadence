@@ -3,6 +3,7 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../trace/debug_header.dart';
 import '../trace/decision_trace.dart';
 
 /// The rule that removes secrets from values, and bounds long values, before a sink gets them.
@@ -102,6 +103,13 @@ final class Redaction {
     );
   }
 
+  /// Whether the header [name] is a secret.
+  ///
+  /// If [headers] has `cadence-debug`, the debug header of each namespace is also a secret, for example
+  /// `shop-debug`.
+  bool _secretHeader(String name) =>
+      headers.contains(name) || (headers.contains(DebugHeader.name) && name.endsWith('-debug'));
+
   /// Whether the received value of [issue] is a secret, because of its source and its name.
   bool _secret(Issue issue) {
     final name = switch (issue.at.segments) {
@@ -110,7 +118,7 @@ final class Redaction {
     };
     return switch (issue.source) {
       IssueSource.cookie => true,
-      IssueSource.header => name == null || headers.contains(name.toLowerCase()),
+      IssueSource.header => name == null || _secretHeader(name.toLowerCase()),
       IssueSource.query => name != null && queryParams.contains(name),
       _ => false,
     };

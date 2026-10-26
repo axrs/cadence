@@ -42,6 +42,9 @@ const acceptBreakingVariable = 'CADENCE_ACCEPT_BREAKING';
 ///
 /// If [acceptBreaking] is `null`, the check reads the environment variable `CADENCE_ACCEPT_BREAKING`. The value
 /// `1` is the same as `true`. The check examines all versions, and then gives one failure for all of them.
+///
+/// Give the [namespace] of `App.build`. The snapshot gives the codes of the framework in the namespace, as the
+/// client sees them.
 void expectContractSnapshots(
   Iterable<Route<Object?, Object?>> routes, {
   VersionPolicy versions = const VersionPolicy.single(),
@@ -49,6 +52,7 @@ void expectContractSnapshots(
   String dir = 'test/contracts',
   bool? acceptBreaking,
   DateTime? now,
+  String namespace = Problem.defaultNamespace,
 }) {
   final accept = acceptBreaking ?? Platform.environment[acceptBreakingVariable] == '1';
   final time = now ?? DateTime.now();
@@ -56,7 +60,7 @@ void expectContractSnapshots(
     for (final version in versions.known)
       ?_check(
         File('$dir/v$version.snapshot.json'),
-        contractSnapshot(routes, version: version, effects: effects),
+        contractSnapshot(routes, version: version, effects: effects, namespace: namespace),
         version: version,
         accept: accept,
         frozen: switch (versions.infoOf(version)) {
@@ -97,13 +101,17 @@ String? _check(File file, String text, {required ApiVersion version, required bo
 /// Returns the text of the contract snapshot of the [routes] and the [effects] in the [version], as JSON with an
 /// indent of two spaces.
 ///
-/// The snapshot keeps only the endpoints that serve the [version]. See `contractSnapshotData` for the Data.
+/// The snapshot keeps only the endpoints that serve the [version]. The codes of the framework are in the
+/// [namespace]. See `contractSnapshotData` for the Data.
 String contractSnapshot(
   Iterable<Route<Object?, Object?>> routes, {
   ApiVersion version = const ApiVersion.major(1),
   EffectRegistry<Object?>? effects,
-}) =>
-    '${const JsonEncoder.withIndent('  ').convert(contractSnapshotData(routes, version: version, effects: effects))}\n';
+  String namespace = Problem.defaultNamespace,
+}) {
+  final data = contractSnapshotData(routes, version: version, effects: effects, namespace: namespace);
+  return '${const JsonEncoder.withIndent('  ').convert(data)}\n';
+}
 
 void _write(File file, String text) {
   file.parent.createSync(recursive: true);

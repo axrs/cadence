@@ -60,6 +60,7 @@ List<Route<Object?, D>> openApiRoutes<D>(
   Authenticator<D>? authenticator,
   CachePolicy cache = CachePolicy.none,
   OpenApiUi ui = OpenApiUi.none,
+  String namespace = Problem.defaultNamespace,
 }) {
   final documented = [
     for (final route in routes)
@@ -71,13 +72,14 @@ List<Route<Object?, D>> openApiRoutes<D>(
   final documents = <ApiVersion, OpenApiFile>{};
   OpenApiFile documentOf(ApiVersion version) => documents[version] ??= OpenApiFile.of(
     openApiDocument(
-      contractSnapshotData(documented, version: version),
+      contractSnapshotData(documented, version: version, namespace: namespace),
       title: title,
       version: '$version',
       mediaTypes: mediaTypes,
       routes: listing,
       servers: servers,
       securitySchemes: securitySchemes,
+      namespace: namespace,
     ),
   );
   return [
