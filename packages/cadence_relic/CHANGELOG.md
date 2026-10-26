@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: give the response when the engine stops to read the body on relic
+
 ## 0.2.0
 
 - feature: refuse a gateway authenticator on a runtime with no gateway

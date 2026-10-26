@@ -15,6 +15,10 @@ import 'from_relic.dart';
 /// The handler changes the relic request with [fromRelic], calls `App.handle`, and changes the response with
 /// [toRelicResponse]. The app does not throw, thus the handler does not throw.
 ///
+/// The handler reads the body of the request to the end before it gives the response. If the engine stops at the
+/// limit of the body and gives a `413`, the handler discards the rest. Else the server closes the connection, and
+/// a client that uses the connection again does not see the response.
+///
 /// If the request has after-response work, for example `afterCommit` effects, the handler gives it to
 /// [afterResponse]. The work starts after the handler returned the relic response, and does not delay it. Give your
 /// own queue to wait for the work when the server stops. The default is a new queue for this handler.
@@ -31,7 +35,9 @@ relic.Handler cadenceHandler(
 }) {
   final queue = afterResponse ?? AfterResponseQueue();
   return (request) async {
-    final handled = await app.handle(fromRelic(request, mountPath: mountPath, clientIp: clientIp));
+    final body = GuardedBody(request.read());
+    final handled = await app.handle(fromRelic(request, mountPath: mountPath, clientIp: clientIp, body: body));
+    await body.finish();
     if (handled.afterResponse case final work?) queue.schedule(work);
     return toRelicResponse(handled.response);
   };

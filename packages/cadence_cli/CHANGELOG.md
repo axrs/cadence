@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: give the response when the engine stops to read the body on relic
 - feature: add the relic project template
 - feature: serve the explorer of cadence dev at the path of the namespace
 - feature: read the namespace from cadence.yaml, and check it against the app

@@ -26,6 +26,21 @@ const helloRoute = Route<Object?, Object?>.of(
   HelloHandler.new,
 );
 
+/// Answers `204` to `POST /small`. A body of more than 8 bytes gets a `413`.
+const smallRoute = Route<Object?, Object?>.of(
+  Endpoint<Object?>(
+    name: 'Small',
+    method: HttpMethod.post,
+    path: '/small',
+    incoming: RequestContract<Object?>(name: 'IncomingSmall', read: readNothing, body: BodyRule.optional),
+    authentication: Authentication.none,
+    idempotency: Idempotency.notApplicable(reason: 'a test route'),
+    maxBodyBytes: 8,
+    responses: {},
+  ),
+  HelloHandler.new,
+);
+
 /// An authenticator that trusts the claims of a gateway, as `GatewayClaimsAuthenticator` of Lambda does.
 final class TrustingAuthenticator implements Authenticator<Object?>, TrustsGateway {
   const TrustingAuthenticator();
@@ -43,6 +58,7 @@ Future<Checked<App<Object?, Object?>>> buildHello({
 }) async => App.build<Object?, Object?>(
   routes: [
     helloRoute,
+    smallRoute,
     if (admin) ...adminRoutes<Object?>(open: {AdminRoute.ping}),
     if (broken) helloRoute,
     if (broken)

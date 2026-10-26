@@ -34,6 +34,27 @@ void main() {
       expect(await statusOf(server.url.resolve('/missing')), 404);
     });
 
+    test('a 413 reaches the client, also on a connection that the client uses again', () async {
+      final server = (await startRelic(buildHello, port: 0, out: StringBuffer())).valueOrNull!;
+      addTearDown(server.close);
+      final client = HttpClient();
+      addTearDown(() => client.close(force: true));
+      Future<int> post(int size) async {
+        final request = await client.postUrl(server.url.resolve('/small'));
+        request.headers.contentType = ContentType.json;
+        await request.addStream(Stream.value(utf8.encode('"${'a' * (size - 2)}"')));
+        final response = await request.close();
+        await response.drain<void>();
+        return response.statusCode;
+      }
+
+      for (var i = 0; i < 3; i++) {
+        expect(await post(4), 204);
+        expect(await post(100), 413);
+      }
+      expect(await post(100000), 413, reason: 'the handler discards a rest of up to 1 MiB');
+    });
+
     test('an authenticator that trusts a gateway fails at startup', () async {
       final err = StringBuffer();
       final started = await startRelic(() => buildHello(gateway: true), port: 0, out: StringBuffer(), err: err);

@@ -42,12 +42,16 @@ ConnectionView connectionViewOf(relic.Request request, {bool secure = false}) {
 /// - The address of the client that [clientIp] decides. The default trusts no header.
 /// - The [mountPath], if a `RelicApp` serves the app under a path. The routes of the app match the path without it.
 ///
+/// If you give a [body], the result reads its bytes, and not the bytes of [request]. For example, give a
+/// `GuardedBody` of the request, to discard the rest of the body after the engine stops at the limit.
+///
 /// The original relic request is in `meta.raw`. This function does not read the body, and it does not throw.
 RawRequest fromRelic(
   relic.Request request, {
   Map<String, String> pathParameters = const {},
   String mountPath = '',
   ClientIp clientIp = const ClientIp.socket(),
+  Stream<List<int>>? body,
 }) {
   final view = connectionViewOf(request);
   return RawRequest(
@@ -55,7 +59,7 @@ RawRequest fromRelic(
     uri: clientIp.uriFrom(view),
     headers: Headers.of(view.headers),
     body: RequestBody.stream(
-      request.read(),
+      body ?? request.read(),
       contentLength: request.body.contentLength ?? request.headers.contentLength,
     ),
     pathParameters: pathParameters,
