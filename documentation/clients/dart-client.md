@@ -142,6 +142,10 @@ CadenceClient notesClient(Uri base, treble.Wire wire) => CadenceClient(
 );
 ```
 
+If the API has a namespace (`namespace: notes` in its `cadence.yaml`), its problems have `notes.not_found` in place
+of `cadence.not_found`. Give the same namespace to the catalog: `IssueCatalog.standard(namespace: 'notes')`. A
+code of the catalog that the server does not send becomes an `UnknownIssue`.
+
 ## Options
 
 | `CadenceClient` option | Default | What it does |

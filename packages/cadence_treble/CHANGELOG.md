@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: read the problem codes with the namespace of the API
+
 ## 0.1.1
 
 - fix: ignore the unknown fields of a response in the client

@@ -99,6 +99,23 @@ void main() {
     );
   });
 
+  test('with a namespace, each public kind comes back from the codes of the namespace', () {
+    final named = IssueCatalog.standard(namespace: 'acme');
+    expect(named.namespace, 'acme');
+    for (final kind in _samples) {
+      final data = Problem.issueToData(Issue(kind), forClient: true, namespace: 'acme');
+      final code = data['code']! as String;
+      expect(code, startsWith('acme.'), reason: kind.code);
+      final params = (data['params'] as Map<String, Object?>?) ?? const {};
+      final back = named.kindOf(code, params, status: kind.status);
+      expect(back.runtimeType, kind.runtimeType, reason: code);
+      expect(back.code, kind.code, reason: 'the typed kind keeps its own code');
+    }
+    expect(named.kindOf('cadence.required', const {}, status: 422), isA<UnknownIssue>());
+    final shop = named.withDomain([SkuTaken.info]);
+    expect(shop.kindOf('shop.sku_taken', const {'sku': 'A-1'}, status: 409), isA<SkuTaken>());
+  });
+
   test('a domain kind comes from its fromParams; an unknown code or wrong params give UnknownIssue', () {
     final shop = catalog.withDomain([SkuTaken.info, Required.info]);
     expect(

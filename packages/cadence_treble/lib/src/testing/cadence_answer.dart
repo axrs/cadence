@@ -32,15 +32,22 @@ abstract final class CadenceAnswer {
 
   /// An answer with the [status] and the problem body of the [issues], as `application/problem+json`.
   ///
-  /// The body is the body of the server: the public form of the issues, with the English messages.
+  /// The body is the body of the server: the public form of the issues, with the English messages. The codes of the
+  /// framework are in the [namespace] of the API.
   static MkAnswer problem(
     int status,
     List<Issue> issues, {
     String? requestId,
     Map<String, Object> headers = const {},
+    String namespace = Problem.defaultNamespace,
   }) {
     if (issues.isEmpty) fail('A problem needs at least one issue.');
-    final data = Problem.toData(Issues.of(issues.first, issues.skip(1)), status: status, requestId: requestId);
+    final data = Problem.toData(
+      Issues.of(issues.first, issues.skip(1)),
+      status: status,
+      requestId: requestId,
+      namespace: namespace,
+    );
     return MkAnswer(
       status: status,
       headers: treble.Headers.of({'content-type': 'application/problem+json', ...headers}),

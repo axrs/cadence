@@ -19,14 +19,26 @@ typedef KindDecoder = IssueKind? Function(Map<String, Object?> params);
 ///
 /// A code that the catalog does not know, or params that are not correct for the kind, give an [UnknownIssue].
 /// This is not an error: a newer server can add codes.
+///
+/// If the API has a namespace, give it to [IssueCatalog.standard]. The server then sends `shop.not_found` in
+/// place of `cadence.not_found`, and the catalog reads it as `NotFound`.
 final class IssueCatalog {
-  const IssueCatalog._(this._decoders);
+  const IssueCatalog._(this._decoders, this.namespace);
 
   /// The catalog with no kinds. Each issue becomes an [UnknownIssue].
-  const IssueCatalog.empty() : _decoders = const {};
+  const IssueCatalog.empty() : _decoders = const {}, namespace = Problem.defaultNamespace;
 
-  /// The catalog with each public kind of cadence, and `cadence.internal`.
-  factory IssueCatalog.standard() => IssueCatalog._(Map.unmodifiable(_standard));
+  /// The catalog with each public kind of cadence, and `cadence.internal`, with the codes in the [namespace] of the
+  /// API. The default is `cadence`.
+  factory IssueCatalog.standard({String namespace = Problem.defaultNamespace}) => IssueCatalog._(
+    Map.unmodifiable({
+      for (final MapEntry(:key, :value) in _standard.entries) Problem.publicCode(key, namespace: namespace): value,
+    }),
+    namespace,
+  );
+
+  /// The namespace of the API: the codes of the framework start with it, for example `shop.not_found`.
+  final String namespace;
 
   final Map<String, KindDecoder> _decoders;
 
@@ -36,14 +48,17 @@ final class IssueCatalog {
   /// Gives a catalog with the kinds of [infos] too.
   ///
   /// Each info must have a `fromParams` function. An info without it adds nothing, so its code gives an
-  /// [UnknownIssue]. If a code is in this catalog already, the info replaces it.
+  /// [UnknownIssue]. If a code is in this catalog already, the info replaces it. A code that starts with `cadence.`
+  /// gets the [namespace] of the catalog.
   IssueCatalog withDomain(List<IssueInfo> infos) => IssueCatalog._(
     Map.unmodifiable({
       ..._decoders,
       for (final info in infos)
         if (info.fromParams case final fromParams?)
-          info.code: (Map<String, Object?> params) => fromParams(params).valueOrNull,
+          Problem.publicCode(info.code, namespace: namespace): (Map<String, Object?> params) =>
+              fromParams(params).valueOrNull,
     }),
+    namespace,
   );
 
   /// Gives the kind of the [code] with the [params], for a response with the [status].

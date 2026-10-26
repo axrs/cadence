@@ -175,5 +175,20 @@ void main() {
       );
       expect(problem.data!['issues'], [containsPair('message', isA<String>())]);
     });
+
+    test(
+      'problem in a namespace gives the codes of the namespace, and a catalog of the namespace reads them',
+      () async {
+        client = CadenceClient(
+          api: treble.Api(base: Uri.parse('https://shop.test'), wire: wire),
+          retry: const ClientRetry.none(),
+          issues: IssueCatalog.standard(namespace: 'shop'),
+        );
+        wire.next(CadenceAnswer.problem(409, [Issue(const Conflict(reason: 'sku_taken'))], namespace: 'shop'));
+        final problem = (await getProduct.call(client, const IncomingProduct('prd_1'))).valueOrNull! as ProblemResponse;
+        expect(problem.data!['issues'], [containsPair('code', 'shop.conflict')]);
+        expect(problem.issues.single.kind, isA<Conflict>());
+      },
+    );
   });
 }
