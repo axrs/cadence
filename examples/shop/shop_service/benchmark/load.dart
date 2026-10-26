@@ -3,19 +3,23 @@
 ///
 /// Run `dart run benchmark/load.dart` in `examples/shop/shop_service`. The benchmark does these steps:
 ///
-/// 1. Start `bin/server.dart` in a different process.
+/// 1. Start the server script in a different process: `bin/server.dart` (shelf) or `bin/cadence_server.dart`.
 /// 2. Send `GET /products/prd_1` from many clients at the same time, first to warm the server and then to measure.
-/// 3. Read the resident memory (RSS) of the server process while the load runs.
+/// 3. Read the resident memory (RSS) of the server processes while the load runs: the largest process, and the sum
+///    of all processes of the server.
 /// 4. In this process, record the steps of one GetProduct trace again many times, and measure the time.
 /// 5. Write the results as a Markdown table.
 ///
-/// The options are `--seconds` (default 10), `--warmup` (default 3), `--concurrency` (default 32) and `--port`
-/// (default 8181). The server writes a log line for each request, and the benchmark reads and drops the lines. Thus
+/// The options are `--seconds` (default 10), `--warmup` (default 3), `--concurrency` (default 32), `--port`
+/// (default 8181), `--script` (default `bin/server.dart`) and `--workers` (the number of workers of
+/// `bin/cadence_server.dart`, default 1) and `--clients` (the number of isolates of the client, default 1). One
+/// isolate of the client sends about 3,000 requests in each second. Give more isolates to load more workers. The server writes a log line for each request, and the benchmark reads and drops the lines. Thus
 /// the result includes the cost of the log, as in production.
 library;
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:cadence/cadence.dart';
 import 'package:shop_service/shop_service.dart';
@@ -23,14 +27,14 @@ import 'package:shop_service/shop_service.dart';
 /// Runs the steps of the benchmark, and stops the server at the end.
 Future<void> main(List<String> arguments) async {
   final options = _Options.parse(arguments);
-  final server = await _startServer(options.port);
+  final server = await _startServer(options);
   try {
     final url = Uri.parse('http://localhost:${options.port}/products/prd_1');
     stdout.writeln('Warm-up: ${options.warmup} s, ${options.concurrency} clients.');
-    await _load(url, options.concurrency, Duration(seconds: options.warmup));
+    await _loadIn(options.clients, url, options.concurrency, Duration(seconds: options.warmup));
     stdout.writeln('Load: ${options.seconds} s, ${options.concurrency} clients.');
     final memory = _MemorySampler(server.pid)..start();
-    final load = await _load(url, options.concurrency, Duration(seconds: options.seconds));
+    final load = await _loadIn(options.clients, url, options.concurrency, Duration(seconds: options.seconds));
     await memory.stop();
     final trace = await _traceCost();
     _report(options, load, memory, trace);
@@ -42,7 +46,7 @@ Future<void> main(List<String> arguments) async {
 /// The options of the command line.
 final class _Options {
   /// Makes the options.
-  _Options(this.seconds, this.warmup, this.concurrency, this.port);
+  _Options(this.seconds, this.warmup, this.concurrency, this.port, this.script, this.workers, this.clients);
 
   /// Reads the options from the [arguments]. A missing option gets its default.
   factory _Options.parse(List<String> arguments) {
@@ -51,7 +55,16 @@ final class _Options {
       return index < 0 || index + 1 >= arguments.length ? fallback : int.parse(arguments[index + 1]);
     }
 
-    return _Options(value('seconds', 10), value('warmup', 3), value('concurrency', 32), value('port', 8181));
+    final script = arguments.indexOf('--script');
+    return _Options(
+      value('seconds', 10),
+      value('warmup', 3),
+      value('concurrency', 32),
+      value('port', 8181),
+      script < 0 || script + 1 >= arguments.length ? 'bin/server.dart' : arguments[script + 1],
+      value('workers', 1),
+      value('clients', 1),
+    );
   }
 
   /// The time of the load, in seconds.
@@ -65,20 +78,43 @@ final class _Options {
 
   /// The port of the server.
   final int port;
+
+  /// The script of the server, from the root of the package.
+  final String script;
+
+  /// The number of workers of `bin/cadence_server.dart`.
+  final int workers;
+
+  /// The number of isolates of the client.
+  final int clients;
 }
 
-/// Starts the server on [port], and waits until it listens. The benchmark reads and drops the log of the server.
-Future<Process> _startServer(int port) async {
+/// Starts the server of the [options], and waits until it listens. The benchmark reads and drops the log of the
+/// server.
+///
+/// The supervisor of `bin/cadence_server.dart` writes `Listening on` when its first worker is ready. Thus the
+/// benchmark also waits for the line of the last worker.
+Future<Process> _startServer(_Options options) async {
   final directory = File.fromUri(Platform.script).parent.parent.path;
   final server = await Process.start(
     Platform.resolvedExecutable,
-    ['bin/server.dart'],
+    [options.script],
     workingDirectory: directory,
-    environment: {'PORT': '$port'},
+    environment: {'PORT': '${options.port}', 'WORKERS': '${options.workers}'},
   );
   final listening = Completer<void>();
+  final last = 'Worker ${options.workers - 1} listening on';
+  final supervised = options.script.contains('cadence_server');
+  var text = '';
+  var public = false;
+  var workers = !supervised;
   server.stdout.listen((chunk) {
-    if (!listening.isCompleted && String.fromCharCodes(chunk).contains('Listening on')) listening.complete();
+    if (listening.isCompleted) return;
+    // Keep only the end of the output, so that a line in two chunks is still found.
+    text = '${text.length > 200 ? text.substring(text.length - 200) : text}${String.fromCharCodes(chunk)}';
+    public = public || text.contains('Listening on');
+    workers = workers || text.contains(last);
+    if (public && workers) listening.complete();
   });
   server.stderr.listen(stderr.add);
   unawaited(
@@ -86,7 +122,12 @@ Future<Process> _startServer(int port) async {
       if (!listening.isCompleted) listening.completeError(StateError('The server stopped with the exit code $code.'));
     }),
   );
-  await listening.future.timeout(const Duration(minutes: 1));
+  try {
+    await listening.future.timeout(const Duration(minutes: 3));
+  } on Object {
+    await _stop(server);
+    rethrow;
+  }
   return server;
 }
 
@@ -108,6 +149,21 @@ final class _Load {
 
   /// The latency at the [fraction] of the sorted latencies, for example `0.99`.
   int percentile(double fraction) => latencies[((latencies.length - 1) * fraction).round()];
+}
+
+/// Sends requests to [url] from [concurrency] clients for the [duration], in [isolates] isolates.
+///
+/// Each isolate has its part of the clients. The result has the latencies of all isolates.
+Future<_Load> _loadIn(int isolates, Uri url, int concurrency, Duration duration) async {
+  final parts = await Future.wait([
+    for (var i = 0; i < isolates; i++)
+      Isolate.run(() => _load(url, concurrency ~/ isolates + (i < concurrency % isolates ? 1 : 0), duration)),
+  ]);
+  return _Load(
+    [for (final part in parts) ...part.latencies]..sort(),
+    parts.fold(0, (sum, part) => sum + part.errors),
+    parts.map((part) => part.elapsed).reduce((a, b) => a > b ? a : b),
+  );
 }
 
 /// Sends requests to [url] from [concurrency] clients for the [duration].
@@ -143,8 +199,11 @@ final class _MemorySampler {
   /// The process of the server.
   final int pid;
 
-  /// The largest resident memory, in bytes.
+  /// The largest resident memory of one process, in bytes.
   int peakBytes = 0;
+
+  /// The largest sum of the resident memory of all processes of the server, in bytes.
+  int peakTotalBytes = 0;
 
   /// The timer of the samples, or `null` before [start].
   Timer? _timer;
@@ -164,8 +223,10 @@ final class _MemorySampler {
 
   /// Reads the memory of the server, and keeps the largest value.
   Future<void> _sample() async {
-    final bytes = await _residentBytes(pid);
-    if (bytes != null && bytes > peakBytes) peakBytes = bytes;
+    final sizes = await _residentBytes(pid);
+    if (sizes == null) return;
+    if (sizes.largest > peakBytes) peakBytes = sizes.largest;
+    if (sizes.total > peakTotalBytes) peakTotalBytes = sizes.total;
   }
 }
 
@@ -210,11 +271,13 @@ Set<int> _tree(int pid, Map<int, ({int parent, int bytes})> processes) {
   return tree;
 }
 
-/// The largest resident memory of the process [pid] and its descendants, in bytes, or `null`.
-Future<int?> _residentBytes(int pid) async {
+/// The largest resident memory of one process of [pid] and its descendants, and the sum of all, in bytes, or
+/// `null`.
+Future<({int largest, int total})?> _residentBytes(int pid) async {
   final processes = await _processes();
   final sizes = [for (final id in _tree(pid, processes)) ?processes[id]?.bytes];
-  return sizes.isEmpty ? null : sizes.reduce((a, b) => a > b ? a : b);
+  if (sizes.isEmpty) return null;
+  return (largest: sizes.reduce((a, b) => a > b ? a : b), total: sizes.reduce((a, b) => a + b));
 }
 
 /// Stops the process [pid] and all its descendants.
@@ -312,15 +375,18 @@ void _report(_Options options, _Load load, _MemorySampler memory, _TraceCost tra
     ..writeln('| Measure | Value |')
     ..writeln('|---|---|')
     ..writeln('| Machine | ${Platform.operatingSystem}, ${Platform.numberOfProcessors} logical processors |')
-    ..writeln('| Dart | ${Platform.version.split(' ').first} (JIT, `dart bin/server.dart`) |')
+    ..writeln('| Dart | ${Platform.version.split(' ').first} (JIT, `dart ${options.script}`) |')
+    ..writeln('| Workers | ${options.script.contains('cadence_server') ? options.workers : 'one isolate'} |')
     ..writeln(
-      '| Load | ${options.concurrency} clients for ${options.seconds} s, after ${options.warmup} s of warm-up |',
+      '| Load | ${options.concurrency} clients in ${options.clients} isolates for ${options.seconds} s, after '
+      '${options.warmup} s of warm-up |',
     )
     ..writeln('| Requests | ${load.latencies.length} (${load.errors} not `200`) |')
     ..writeln('| Requests per second | ${load.perSecond.toStringAsFixed(0)} |')
     ..writeln('| p50 latency | ${ms(p50)} ms |')
     ..writeln('| p99 latency | ${ms(load.percentile(0.99))} ms |')
-    ..writeln('| Peak RSS of the server VM | ${(memory.peakBytes / (1024 * 1024)).toStringAsFixed(1)} MiB |')
+    ..writeln('| Peak RSS of the largest process | ${(memory.peakBytes / (1024 * 1024)).toStringAsFixed(1)} MiB |')
+    ..writeln('| Peak RSS of all processes | ${(memory.peakTotalBytes / (1024 * 1024)).toStringAsFixed(1)} MiB |')
     ..writeln('| `App.handle` p50, in process | ${trace.handleMicroseconds} µs |')
     ..writeln('| Trace steps of GetProduct | ${trace.steps} |')
     ..writeln('| Trace recording per request | ${trace.recordMicroseconds.toStringAsFixed(2)} µs |')
