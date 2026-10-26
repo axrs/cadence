@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: give the issue codes of the framework a namespace
+
 ## 0.7.1
 
 - fix: ignore the unknown fields of a response in the client

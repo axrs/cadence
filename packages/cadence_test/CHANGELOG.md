@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: give the issue codes of the framework a namespace
+
 ## 0.7.1
 
 - fix: run the jobs that a job enqueues in runUntilSettled

@@ -176,6 +176,13 @@ The media type is `application/problem+json`, or `application/problem+cbor` if t
 the `IssueMessages` of the language of the client. The code, the pointer and the params do not change with the
 language, so a client reads those.
 
+### The namespace of the codes
+
+The codes of the framework start with `cadence.`. Give `App.build` a `namespace`, and the problems have that name in
+place of `cadence`: with `namespace: 'notes'`, the client gets `notes.too_small`. The codes of your domain kinds do
+not change. Put the same value in the key `namespace` of `cadence.yaml`. The build fails for a namespace that is not a
+lowercase name, and for a code of the framework that the namespace makes the same as the code of a domain kind.
+
 ## Visibility
 
 Some kinds are **internal**: for example `Unexpected` from the safety net, and `ContractViolation` when a response

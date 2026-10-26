@@ -109,6 +109,7 @@ final class App<R, D> {
     this.rateLimits,
     this._rateStore,
     this.clock,
+    this.namespace,
   ) : _logger = observability.logger();
 
   /// Makes the app, and does all startup checks.
@@ -179,6 +180,10 @@ final class App<R, D> {
   /// - [clock]: gives the time of each effect that a handler records. The outbox and the job store use this time.
   ///   The default is the clock of the system. A test gives an `MkClock`, so the time of an effect agrees with the
   ///   clock of the relay and of the jobs.
+  /// - [namespace]: takes the place of `cadence` in the codes of the framework in a problem, for example
+  ///   `shop.not_found` for the namespace `shop`. The default is `cadence`. Give the `namespace` of `cadence.yaml`
+  ///  . The build fails if the namespace is not a lowercase name, or if a code of the framework in the
+  ///   namespace is the same as the code of a domain kind of a route.
   static Checked<App<R, D>> build<R, D>({
     required List<Route<Object?, D>> routes,
     required R root,
@@ -208,8 +213,10 @@ final class App<R, D> {
     Observability observability = const Observability.stdout(),
     List<Interceptor<R>> interceptors = const [],
     Clock clock = const Clock.system(),
+    String namespace = Problem.defaultNamespace,
   }) {
     final startup = StartupIssues();
+    _checkNamespace(namespace, routes, startup);
     final table = startup.take(RouteTable.build(routes));
     final allEffects = jobs.jobs.isEmpty || jobStore == null
         ? effects
@@ -443,6 +450,7 @@ final class App<R, D> {
           outgoing: outgoing,
           messages: messages,
           problems: security.problems,
+          namespace: namespace,
         ),
         observability,
         List.unmodifiable(interceptors),
@@ -453,6 +461,7 @@ final class App<R, D> {
         rateLimits,
         rateLimits.store ?? InMemoryRateLimitStore(),
         clock,
+        namespace,
       ),
     );
   }
@@ -647,6 +656,41 @@ final class App<R, D> {
   /// The clock that gives the time of each recorded effect. `App.build(clock:)` gives it.
   final Clock clock;
 
+  /// The namespace of the codes of the framework in a problem. `App.build(namespace:)` gives it.
+  final String namespace;
+
+  /// Adds an issue to [startup] if [namespace] is not correct, or if it makes two codes the same.
+  ///
+  /// A code of the framework in the namespace, for example `shop.not_found`, must not be the code of a domain kind
+  /// that a route declares.
+  static void _checkNamespace<D>(String namespace, List<Route<Object?, D>> routes, StartupIssues startup) {
+    if (!Problem.namespacePattern.hasMatch(namespace)) {
+      startup.setting(
+        'namespace',
+        const Inconsistent(['namespace'], 'invalidNamespace'),
+        'the namespace "$namespace" is not correct. Use a lowercase letter, then lowercase letters, digits or _',
+      );
+      return;
+    }
+    final codes = <String, Set<String>>{};
+    for (final route in routes) {
+      for (final infos in route.endpoint.documentedIssues.values) {
+        for (final info in infos) {
+          (codes[Problem.publicCode(info.code, namespace: namespace)] ??= {}).add(info.code);
+        }
+      }
+    }
+    for (final MapEntry(key: public, value: sources) in codes.entries) {
+      if (sources.length < 2) continue;
+      startup.setting(
+        'namespace',
+        Inconsistent(['namespace', public], 'namespaceClash'),
+        'in the namespace "$namespace", the codes ${(sources.toList()..sort()).join(' and ')} are both $public. '
+            'Give the domain kind a different code, or use a different namespace',
+      );
+    }
+  }
+
   /// The rate-limit headers of each request, by the trace of the request.
   final Expando<_RateHeaders> _rates = Expando('rate limit headers');
 
@@ -754,6 +798,7 @@ final class App<R, D> {
         rateLimits,
         _rateStore,
         clock,
+        namespace,
       ),
     );
   }

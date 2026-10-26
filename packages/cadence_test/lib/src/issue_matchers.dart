@@ -66,6 +66,8 @@ Matcher? _wrap(Object? value) => value == null ? null : wrapMatcher(value);
 String _show(Iterable<Object?> issues) => [
   for (final issue in issues)
     switch (issue) {
+      _Seen(:final code, issue: Issue(pointer: final pointer?)) => '$code at $pointer',
+      _Seen(:final code) => code,
       Issue(:final code, pointer: final pointer?) => '$code at $pointer',
       Issue(:final code) => code,
       {'code': final code, 'pointer': final pointer?} => '$code at $pointer',
@@ -74,9 +76,25 @@ String _show(Iterable<Object?> issues) => [
     },
 ].toString();
 
+/// An issue of an `MkResponse` of an app with a namespace that is not `cadence`.
+///
+/// The [code] is the code that the client sees. The other fields come from the [issue].
+final class _Seen {
+  _Seen(this.issue, String namespace) : code = Problem.publicCode(issue.code, namespace: namespace);
+
+  /// The issue of the trace.
+  final Issue issue;
+
+  /// The code of [issue] in the namespace of the app.
+  final String code;
+}
+
 /// Gives the issues of [item], or `null` if [item] has no issues.
+///
+/// If the app of an `MkResponse` has a namespace, each issue is a [_Seen], with the code that the client sees.
 List<Object?>? _issuesOf(Object? item) => switch (item) {
-  MkResponse(:final issues) => issues?.toList(),
+  MkResponse(:final issues, namespace: Problem.defaultNamespace) => issues?.toList(),
+  MkResponse(:final issues, :final namespace) => issues?.map((issue) => _Seen(issue, namespace)).toList(),
   Iterable<Object?>() => item.toList(),
   _ => null,
 };
@@ -89,6 +107,8 @@ final class _HasIssue extends Matcher {
 
   /// Gives the value of the field [name] of one [issue], or [_none] if the issue does not have the field.
   Object? _field(Object? issue, String name) => switch ((issue, name)) {
+    (final _Seen seen, 'code') => seen.code,
+    (final _Seen seen, _) => _field(seen.issue, name),
     (final Issue issue, 'code') => issue.code,
     (final Issue issue, 'kind') => issue.kind,
     (final Issue issue, 'source') => _source is String ? issue.source.name : issue.source,
@@ -113,7 +133,7 @@ final class _HasIssue extends Matcher {
     return null;
   }
 
-  bool _isIssue(Object? item) => item is Issue || item is Map<Object?, Object?>;
+  bool _isIssue(Object? item) => item is Issue || item is _Seen || item is Map<Object?, Object?>;
 
   @override
   bool matches(Object? item, Map<Object?, Object?> matchState) {

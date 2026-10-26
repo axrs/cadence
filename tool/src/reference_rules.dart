@@ -170,7 +170,9 @@ String issuesPage(List<IssueKindRow> rows) {
     ..writeln(
       'An internal kind goes to the logs only. The client gets `cadence.internal` with status 500 in its place. A '
       'param with `?` is not in each problem. The source is the part of the request that the issue names when the '
-      'code does not give one: `Any` means that the code always gives it. See [Checked and issues](../concepts/checked-and-issues.md).',
+      'code does not give one: `Any` means that the code always gives it. An app with a namespace, '
+      '`App.build(namespace: "shop")`, gives each `cadence.` code with its namespace, for example `shop.not_found`. '
+      'See [Checked and issues](../concepts/checked-and-issues.md).',
     );
   final packages = {for (final row in rows) row.package}.toList()..sort();
   for (final package in packages) {

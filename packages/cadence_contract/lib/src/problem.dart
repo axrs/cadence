@@ -18,6 +18,21 @@ import 'issues.dart';
 ///  "issues": [{"code": "cadence.required", "source": "body", "pointer": "/body/name", "message": "Required"}]}
 /// ```
 abstract final class Problem {
+  /// The namespace of the codes of the framework if the app gives no other namespace.
+  static const defaultNamespace = 'cadence';
+
+  /// The pattern of a correct namespace: a lowercase letter, then lowercase letters, digits or `_`.
+  static final namespacePattern = RegExp(r'^[a-z][a-z0-9_]*$');
+
+  /// Returns the [code] that a client sees in the [namespace].
+  ///
+  /// The codes of the framework start with `cadence.`. If [code] is such a code, the result has [namespace] in
+  /// place of `cadence`, for example `shop.not_found`. The result for each other code is [code].
+  static String publicCode(String code, {String namespace = defaultNamespace}) {
+    if (namespace == defaultNamespace || !code.startsWith('$defaultNamespace.')) return code;
+    return '$namespace${code.substring(defaultNamespace.length)}';
+  }
+
   /// Returns the problem Data for [issues].
   ///
   /// The issues are the public form of [issues]: if there is an internal issue, the problem has only one
@@ -27,7 +42,8 @@ abstract final class Problem {
   /// If [showInternal] is `true`, the `cadence.internal` issue has all [issues] as its `causes`. Use it only
   /// for local development. The causes show the internal detail of the server.
   ///
-  /// The problem is for the client, so the received values are bounded. See [issueToData] with `forClient`.
+  /// The problem is for the client, so the received values are bounded. See [issueToData] with `forClient`. The
+  /// codes of the framework are in the [namespace]. See [publicCode].
   static Map<String, Object?> toData(
     Issues issues, {
     int? status,
@@ -36,6 +52,7 @@ abstract final class Problem {
     String type = 'about:blank',
     IssueMessages messages = const EnglishIssueMessages(),
     bool showInternal = false,
+    String namespace = defaultNamespace,
   }) {
     final resolved = status ?? issues.status;
     final public = issues.public;
@@ -45,7 +62,9 @@ abstract final class Problem {
       'title': title ?? messages.title(resolved),
       'status': resolved,
       'requestId': ?requestId,
-      'issues': [for (final issue in shown) issueToData(issue, messages: messages, forClient: true)],
+      'issues': [
+        for (final issue in shown) issueToData(issue, messages: messages, forClient: true, namespace: namespace),
+      ],
     };
   }
 
@@ -60,11 +79,18 @@ abstract final class Problem {
   /// * A value from a header or a cookie is not in the map.
   /// * A text longer than [receivedLimit] characters is cut, and ends with `…`.
   /// * Another value whose debug form is longer than [receivedLimit] characters becomes its debug form, cut.
-  static Map<String, Object?> issueToData(Issue issue, {IssueMessages? messages, bool forClient = false}) {
+  ///
+  /// The code of the issue and of each cause is in the [namespace]. See [publicCode].
+  static Map<String, Object?> issueToData(
+    Issue issue, {
+    IssueMessages? messages,
+    bool forClient = false,
+    String namespace = defaultNamespace,
+  }) {
     final params = issue.params;
     final causes = issue.causes;
     return {
-      'code': issue.code,
+      'code': publicCode(issue.code, namespace: namespace),
       'source': issue.source.name,
       'pointer': ?issue.pointer,
       'message': ?messages?.message(issue),
@@ -74,7 +100,10 @@ abstract final class Problem {
       'hint': ?_hint(issue.hint),
       if (issue.severity != Severity.error) 'severity': issue.severity.name,
       if (causes != null)
-        'causes': [for (final cause in causes) issueToData(cause, messages: messages, forClient: forClient)],
+        'causes': [
+          for (final cause in causes)
+            issueToData(cause, messages: messages, forClient: forClient, namespace: namespace),
+        ],
     };
   }
 

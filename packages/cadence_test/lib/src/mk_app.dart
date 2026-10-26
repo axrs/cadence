@@ -75,6 +75,9 @@ final class MkApp<D> {
   /// jobs with [MkApp.jobs].
   ///
   /// The app gives each recorded effect the time of the [clock]. The default outbox store also uses the [clock].
+  ///
+  /// The [namespace] goes to `App.build`. It takes the place of `cadence` in the codes of the framework in a
+  /// problem, so a test of an app with the namespace `shop` expects `shop.not_found`.
   factory MkApp({
     required List<Route<Object?, D>> routes,
     required D dependencies,
@@ -101,6 +104,7 @@ final class MkApp<D> {
     AfterResponseMode afterResponse = AfterResponseMode.beforeSendReturns,
     bool strict = true,
     IssueCoverage? coverage,
+    String namespace = Problem.defaultNamespace,
   }) {
     final logs = MkLogger();
     final usesKeys = routes.any((route) => route.endpoint.idempotency.usesKeys);
@@ -134,6 +138,7 @@ final class MkApp<D> {
       interceptors: interceptors,
       rateLimits: limits.withClock(time),
       clock: time,
+      namespace: namespace,
     );
     return switch (built) {
       Pass(:final value) => MkApp._(
@@ -248,7 +253,7 @@ final class MkApp<D> {
         );
       }
     }
-    return MkResponse.read(handled, codecs: app.codecs);
+    return MkResponse.read(handled, codecs: app.codecs, namespace: app.namespace);
   }
 
   /// Sends all [requests] at the same time, and gives the responses in the sequence of [requests].

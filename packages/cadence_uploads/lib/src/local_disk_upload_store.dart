@@ -93,7 +93,10 @@ final class LocalDiskUploadStore implements UploadStore {
   Route<Object?, D> route<D>() => Route<String, D>.of(putLocalUpload, (_) => const _Unused(), devOnly: true);
 
   /// The interceptor that answers `PutLocalUpload`. It lets each other request go to the next step.
-  Interceptor<R> interceptor<R>() => _PutInterceptor<R>(this);
+  ///
+  /// The codes of the framework in a problem of the interceptor are in the [namespace]. Give the namespace of
+  /// `App.build`.
+  Interceptor<R> interceptor<R>({String namespace = Problem.defaultNamespace}) => _PutInterceptor<R>(this, namespace);
 
   File _record(String id) => File('${directory.path}/records/$id.json');
 
@@ -234,9 +237,11 @@ final class _Unused extends ActionHandler<String> {
 
 /// Answers `PutLocalUpload` with the bytes of the request. Each other request goes to the next step.
 final class _PutInterceptor<R> implements Interceptor<R> {
-  _PutInterceptor(this._store);
+  _PutInterceptor(this._store, this._namespace);
 
   final LocalDiskUploadStore _store;
+
+  final String _namespace;
 
   @override
   Future<RawResponse> intercept(Exchange<R> exchange, Next<R> next) async {
@@ -248,7 +253,7 @@ final class _PutInterceptor<R> implements Interceptor<R> {
       case Pass(:final value):
         upload = value;
       case Fail(:final issues):
-        return _problem(issues, request.meta.requestId);
+        return _problem(issues, request.meta.requestId, _namespace);
     }
     // Read no more bytes than the ticket allows. A larger body fails with `PayloadTooLarge`.
     final Checked<void> taken = switch (await request.body.bytes(limit: upload.size)) {
@@ -257,17 +262,17 @@ final class _PutInterceptor<R> implements Interceptor<R> {
     };
     return switch (taken) {
       Pass() => const RawResponse(status: 200, headers: Headers.empty(), body: EncodedBody.empty),
-      Fail(:final issues) => _problem(issues, request.meta.requestId),
+      Fail(:final issues) => _problem(issues, request.meta.requestId, _namespace),
     };
   }
 
-  static RawResponse _problem(Issues issues, String requestId) {
+  static RawResponse _problem(Issues issues, String requestId, String namespace) {
     final status = issues.any((issue) => issue.kind is UploadNotFound) ? 404 : issues.status;
     return RawResponse(
       status: status,
       headers: Headers.of({'x-request-id': requestId}),
       body: EncodedBody.bytes(
-        utf8.encode(jsonEncode(Problem.toData(issues, status: status, requestId: requestId))),
+        utf8.encode(jsonEncode(Problem.toData(issues, status: status, requestId: requestId, namespace: namespace))),
         contentType: 'application/problem+json',
       ),
     );

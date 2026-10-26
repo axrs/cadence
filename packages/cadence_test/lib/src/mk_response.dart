@@ -11,12 +11,18 @@ import 'package:cadence_contract/cadence_contract.dart';
 ///
 /// Make it with [MkResponse.read]. The body is read one time, so each getter is synchronous.
 final class MkResponse {
-  MkResponse._(this.response, this.trace, this.bytes, this._codecs, this.effects);
+  MkResponse._(this.response, this.trace, this.bytes, this._codecs, this.effects, this.namespace);
 
   /// Reads the body of [handled], and makes the response.
   ///
-  /// The [codecs] decode the body. The default is JSON only. Give the codecs of the app.
-  static Future<MkResponse> read(Handled handled, {CodecRegistry? codecs}) async {
+  /// The [codecs] decode the body. The default is JSON only. Give the codecs of the app. The [namespace] is the
+  /// namespace of the app. Give it, so that `hasIssue(code:)` reads the codes of the framework as the client sees
+  /// them.
+  static Future<MkResponse> read(
+    Handled handled, {
+    CodecRegistry? codecs,
+    String namespace = Problem.defaultNamespace,
+  }) async {
     final body = handled.response.body;
     final List<int> bytes;
     if (body.stream case final stream?) {
@@ -30,8 +36,12 @@ final class MkResponse {
       Uint8List.fromList(bytes),
       codecs ?? CodecRegistry(const [JsonCodec()], fallback: const JsonCodec()),
       handled.effects,
+      namespace,
     );
   }
+
+  /// The namespace of the codes of the framework that the client sees, for example `shop` for `shop.not_found`.
+  final String namespace;
 
   /// The response that the app gave. The body of a stream is in [bytes].
   final RawResponse response;

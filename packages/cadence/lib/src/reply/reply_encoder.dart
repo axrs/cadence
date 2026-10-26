@@ -77,13 +77,15 @@ final class ReplyEncoder {
   /// If [strictAccept] is `true`, a `Contracted` payload that no codec can give for `Accept` is a
   /// `NotAcceptable` (406). The [outgoing] policy tells what to do with a payload that does not agree with its
   /// contract. The [messages] give the messages and the titles of the problems. The [problems] tell how much
-  /// internal detail a problem shows.
+  /// internal detail a problem shows. The [namespace] takes the place of `cadence` in the codes of the framework
+  /// in a problem.
   const ReplyEncoder(
     this.codecs, {
     this.strictAccept = false,
     this.outgoing = OutgoingPolicy.fail,
     this.messages = const EnglishIssueMessages(),
     this.problems = ProblemExposure.public,
+    this.namespace = Problem.defaultNamespace,
   });
 
   /// The codecs of the app.
@@ -101,6 +103,9 @@ final class ReplyEncoder {
 
   /// How much detail a problem shows about an internal issue. The default is [ProblemExposure.public].
   final ProblemExposure problems;
+
+  /// The namespace of the codes of the framework in a problem, for example `shop` for `shop.not_found`.
+  final String namespace;
 
   /// Changes [reply] into a response for a request with the header [accept].
   ///
@@ -279,6 +284,7 @@ final class ReplyEncoder {
         requestId: requestId,
         messages: messages,
         showInternal: problems == ProblemExposure.internal,
+        namespace: namespace,
       ),
       requestId: requestId,
       failed: streamFailed,
@@ -308,6 +314,7 @@ final class ReplyEncoder {
       requestId: requestId,
       messages: messages,
       showInternal: problems == ProblemExposure.internal,
+      namespace: namespace,
     );
     final negotiation = codecs.negotiate(accept, problem: true).valueOrNull!;
     var headers = const Headers.empty().add('vary', 'Accept');

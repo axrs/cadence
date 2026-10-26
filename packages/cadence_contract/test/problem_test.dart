@@ -151,6 +151,37 @@ void main() {
     });
   });
 
+  group('namespace', () {
+    test('publicCode changes only the codes of the framework', () {
+      expect(Problem.publicCode('cadence.not_found', namespace: 'shop'), 'shop.not_found');
+      expect(Problem.publicCode('shop.sku_taken', namespace: 'acme'), 'shop.sku_taken');
+      expect(Problem.publicCode('cadencex.thing', namespace: 'shop'), 'cadencex.thing');
+      expect(Problem.publicCode('cadence.not_found'), 'cadence.not_found');
+    });
+
+    test('toData gives each code and each cause in the namespace', () {
+      final issues = Issues.of(Issue(Unexpected(StateError('broken'))), [
+        Issue(const Required(), at: IssuePath.body / 'name'),
+      ]);
+      final shown = Problem.toData(issues, showInternal: true, namespace: 'shop');
+      final issue = (shown['issues']! as List).single as Map;
+      expect(issue['code'], 'shop.internal');
+      expect(
+        [for (final cause in issue['causes']! as List) (cause as Map)['code']],
+        ['shop.unexpected', 'shop.required'],
+      );
+    });
+
+    test('namespacePattern accepts only a lowercase name', () {
+      for (final good in ['cadence', 'shop', 'my_shop2']) {
+        expect(Problem.namespacePattern.hasMatch(good), isTrue, reason: good);
+      }
+      for (final bad in ['', 'Shop', '2shop', 'shop.v2', 'my-shop', '_shop']) {
+        expect(Problem.namespacePattern.hasMatch(bad), isFalse, reason: bad);
+      }
+    });
+  });
+
   group('received in a problem', () {
     List<Object?> receivedIn(Issue issue) => [
       for (final data in Problem.toData(Issues.of(issue))['issues']! as List<Object?>) (data! as Map)['received'],
