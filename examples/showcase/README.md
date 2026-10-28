@@ -83,6 +83,9 @@ changes each cursor, upload id and time to a fixed mark.
 
 The headers that a transport adds, for example the `Date` of `dart:io`, are not compared.
 
+`test/problem_guide_test.dart` checks that each example of [the guide to the problem format](../../documentation/guides/problem-details.md)
+is a golden response. If you change a golden error response, change the guide too.
+
 If you change a route, write the golden responses again, and read the change before you commit it:
 
 ```sh
