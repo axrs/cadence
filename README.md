@@ -102,6 +102,8 @@ The [examples](examples/) folder has a shop, a CQRS service and a showcase that 
 
 - [Getting started](documentation/getting-started/README.md): install cadence and serve the first request.
 - [Concepts](documentation/concepts/README.md): the ideas behind the code.
+- [The problem format](documentation/guides/problem-details.md): the error responses of a cadence API, for its
+  authors and its clients.
 - [The documentation home](documentation/README.md): each section, and a reading order.
 
 ## Working in this repository

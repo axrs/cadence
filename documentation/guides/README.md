@@ -22,4 +22,5 @@ For: A user with a task. This section describes cadence 0.1, a pre-release. Back
 | [Incoming webhooks](webhooks.md) | Verify, deduplicate and record the events of a provider, and process them in a job |
 | [Background jobs and schedules](jobs.md) | Do slow work after the response, with retries, and run work at fixed times |
 | [Generated contracts](generated-contracts.md) | Annotate a class, and let `build_runner` write its contract, its `toData` and its members |
+| [The problem format](problem-details.md) | What an error response holds, why cadence uses RFC 9457, and how a client reads it |
 

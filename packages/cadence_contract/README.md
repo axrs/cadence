@@ -97,3 +97,4 @@ final class IncomingNoteBody {
 - [Generated contracts](../../documentation/guides/generated-contracts.md)
 - [Clients](../../documentation/clients/README.md)
 - [The issue kinds](../../documentation/reference/issues.md)
+- [The problem format](../../documentation/guides/problem-details.md): the error responses, for the clients of an API
