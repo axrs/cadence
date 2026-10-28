@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - feature: add cadence_server and serve an app from dart:io
 

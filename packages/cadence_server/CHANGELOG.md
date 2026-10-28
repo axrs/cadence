@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - fix: stop a worker when its supervisor ends
 - feature: add the port-per-worker mode

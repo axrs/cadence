@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - fix: give the response when the engine stops to read the body on relic
 - feature: add the relic project template

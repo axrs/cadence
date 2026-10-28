@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 - feature: name the OpenAPI extensions and the debug header with the namespace
 - feature: give the issue codes of the framework a namespace

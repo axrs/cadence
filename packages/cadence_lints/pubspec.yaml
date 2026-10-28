@@ -15,8 +15,8 @@ dependencies:
   analyzer_plugin: 0.14.9
 
 dev_dependencies:
-  cadence: ^0.7.0
-  cadence_contract: ^0.7.0
+  cadence: ^0.8.0
+  cadence_contract: ^0.8.0
   cadence_contract_gen: ^0.1.0
   dart_style: ^3.1.9
   path: ^1.9.0
