@@ -108,16 +108,19 @@ client can go to two workers, so a client can see two different states of a stor
 ## How many workers
 
 Measured with `benchmark/load.dart` of the example shop, on a machine with 32 logical processors, JIT, a JSON log
-line for each request, and 64 requests at a time from 8 client isolates on the same machine:
+line for each request, and 64 requests at a time from 8 client isolates on the same machine. The first three rows
+come from one session, and the last
+row from an earlier session:
 
 | Server | Requests per second | p50 | p99 |
 |---|---|---|---|
-| shelf, one isolate | 2,072 | 30.6 ms | 44.5 ms |
-| `cadence_server`, 1 worker | 2,063 | 30.9 ms | 44.1 ms |
-| `cadence_server`, 8 workers | 3,910 | 15.8 ms | 24.5 ms |
+| shelf, one isolate | 2,684 | 23.7 ms | 30.5 ms |
+| `cadence_server`, 1 worker | 2,111 | 29.8 ms | 44.2 ms |
+| `cadence_server`, 8 workers | 3,890 | 16.1 ms | 24.4 ms |
 | `cadence_server`, 32 workers | 2,248 | 18.6 ms | 209.7 ms |
 
-- One worker costs the same as shelf. The supervisor is one more VM, so the memory is double.
+- One worker is slower than shelf: the supervisor copies each byte. The supervisor is one more VM, so the memory is
+  double. Use `cadence_server` for more than one worker.
 - More workers help up to a point. The supervisor copies each byte and forwards the log lines of each worker, on
   one thread. With one worker for each processor on a busy machine, the p99 grows.
 - Start with fewer workers than processors, and measure. `PortMode.perWorker` takes the supervisor out of the path
