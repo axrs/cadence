@@ -52,5 +52,6 @@ workspace:
   - examples/cookbook/tenant_rate_limits
 
 dev_dependencies:
+  dart_code_metrics_presets: ^2.34.0
   lints: ^6.0.0
   test: ^1.31.1

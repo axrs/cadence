@@ -11,7 +11,8 @@ problems, and then fails:
 - A YAML file with no default shell `pwsh`.
 - A call of a workflow that is not the workflow of the file, or of a job that the data file does not have.
 - A job of a data file that the YAML file does not call. That job runs only on a local machine.
-- A data file with no YAML file, or a step whose script does not exist.
+- A data file with no YAML file, or a step whose script does not exist. A data file with `LocalOnly = $true` must
+  have no YAML file, because its workflow runs only on a local machine.
 #>
 Import-Module (Join-Path $PSScriptRoot 'CadenceCi.psm1') -Force
 
@@ -74,8 +75,12 @@ foreach ($yaml in $yamls) {
 }
 
 foreach ($name in $definitions.Keys) {
-    if (-not ($yamls | Where-Object BaseName -eq $name)) {
-        $problems.Add("tool/ci/workflows/${name}.psd1: .github/workflows/$name.yaml does not exist.")
+    $localOnly = $definitions[$name].ContainsKey('LocalOnly') -and $definitions[$name].LocalOnly
+    $hasYaml = [bool]($yamls | Where-Object BaseName -eq $name)
+    if ($localOnly -and $hasYaml) {
+        $problems.Add("tool/ci/workflows/${name}.psd1: the workflow is LocalOnly, but .github/workflows/$name.yaml exists.")
+    } elseif (-not $localOnly -and -not $hasYaml) {
+        $problems.Add("tool/ci/workflows/${name}.psd1: .github/workflows/$name.yaml does not exist. If the workflow runs only on a local machine, set LocalOnly = `$true.")
     }
 }
 
@@ -83,5 +88,5 @@ if ($problems.Count -gt 0) {
     foreach ($problem in $problems) { Write-CiError $problem }
     exit 1
 }
-Write-Host "The $($yamls.Count) workflows call only tool/ci/Invoke-Workflow.ps1, and agree with tool/ci/workflows."
+Write-Host "The $($yamls.Count) GitHub workflows call only tool/ci/Invoke-Workflow.ps1, and agree with tool/ci/workflows."
 exit 0

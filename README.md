@@ -126,6 +126,7 @@ each workflow also runs on your machine:
 pwsh tool/ci/Invoke-Workflow.ps1 -Workflow checks             # each job
 pwsh tool/ci/Invoke-Workflow.ps1 -Workflow checks -Job analyze
 pwsh tool/ci/Invoke-Workflow.ps1 -Workflow checks -List       # the jobs and their steps
+pwsh tool/ci/Invoke-Workflow.ps1 -Workflow lint               # DCM, with a license; not on CI
 ```
 
 Commit messages use only `feature`, `fix`, `chore`, `doc` and `test`.

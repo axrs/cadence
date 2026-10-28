@@ -201,6 +201,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.8"
+  dart_code_metrics_presets:
+    dependency: "direct dev"
+    description:
+      name: dart_code_metrics_presets
+      sha256: ab33d40b555aa1aeed1cac2fcdc3acf32b4b6ab44f292ae45d46014e563129aa
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.34.0"
   dart_frog:
     dependency: transitive
     description:
