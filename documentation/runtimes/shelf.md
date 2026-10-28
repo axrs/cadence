@@ -142,3 +142,7 @@ For the behaviour of each request, test the app with `MkApp`, with no server. Se
 - Windows has no `SIGTERM`. There, only `SIGINT` (Ctrl+C) stops the server.
 - One process uses one CPU core. For more cores, run more processes or containers behind the load balancer.
 
+## Performance
+
+See [the benchmark of the local servers](benchmark.md): the servers with one process are close.
+

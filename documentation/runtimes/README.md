@@ -17,3 +17,4 @@ For: A user who deploys. This section describes cadence 0.1, a pre-release. Back
 | [Running on dart_frog](dart-frog.md) | `CadenceHost`, mode A with file routes, mode B with a catch-all, and the differences of `shelf_io` |
 | [Running on relic](relic.md) | `serveRelic`, `startRelic` in tests, a cadence app inside a `RelicApp`, and the differences from shelf |
 | [Running on cadence_server](server.md) | `serveCadence`, the supervisor and the workers, the port modes, and how many workers to use |
+| [A benchmark of the local servers](benchmark.md) | shelf, relic, dart_frog and `cadence_server` with the same app on one machine, and how to run it again |

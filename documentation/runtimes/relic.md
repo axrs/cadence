@@ -100,3 +100,7 @@ with the app under `/api` on a free port. For the handlers, use `MkApp`: it need
 
 - `serveRelic` serves in one isolate. It does not use the `noOfIsolates` of relic.
 
+## Performance
+
+See [the benchmark of the local servers](benchmark.md): the servers with one process are close.
+

@@ -113,3 +113,7 @@ differences:
 
 The plugins of the `dart_frog` command are not part of cadence.
 
+## Performance
+
+See [the benchmark of the local servers](benchmark.md): the servers with one process are close.
+
