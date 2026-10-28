@@ -54,8 +54,8 @@ final class CreateProductHandler extends ActionHandler<IncomingCreateProduct> {
         staff = value;
     }
     final issues = [
-      if (!staff.can(CatalogPermission.productsCreate)) Issue(const Forbidden(permission: 'products.create')),
-      if (incoming.status == IncomingProductStatus.published && !staff.can(CatalogPermission.productsPublish))
+      if (!staff.can(.productsCreate)) Issue(const Forbidden(permission: 'products.create')),
+      if (incoming.status == .published && !staff.can(.productsPublish))
         Issue(
           const Forbidden(permission: 'products.publish'),
           at: IssuePath.body / 'status',
@@ -102,7 +102,7 @@ final class CreateProductHandler extends ActionHandler<IncomingCreateProduct> {
     ctx.effects.record(toProductCreated(product));
     ctx.logger.info('product.created', {'productId': product.id.value, 'status': product.status.name});
     return Reply.created(
-      OutgoingProduct.contract.of(toOutgoingProduct(product, include: const {ProductInclude.images})),
+      OutgoingProduct.contract.of(toOutgoingProduct(product, include: const {.images})),
       location: Uri.parse('/products/${product.id.value}'),
       headers: const Headers.empty().add('etag', etagOf(product)),
     );
@@ -115,8 +115,8 @@ ProductCreated toProductCreated(Product product) => ProductCreated(
   sku: product.sku.value,
   name: product.name,
   status: switch (product.status) {
-    ProductStatus.draft => EventProductStatus.draft,
-    _ => EventProductStatus.published,
+    .draft => .draft,
+    _ => .published,
   },
 );
 
@@ -128,7 +128,7 @@ NewProduct toNewProduct(IncomingCreateProduct incoming) => NewProduct(
   price: Money.decimal(incoming.price.amount, incoming.price.currency),
   supplierId: SupplierId(incoming.supplierId),
   status: switch (incoming.status) {
-    IncomingProductStatus.draft => ProductStatus.draft,
-    IncomingProductStatus.published => ProductStatus.published,
+    .draft => .draft,
+    .published => .published,
   },
 );

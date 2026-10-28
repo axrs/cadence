@@ -26,7 +26,7 @@ const v1 = ApiVersion.major(1);
 const v2 = ApiVersion.major(2);
 
 final majors = VersionPolicy(
-  scheme: VersionScheme.major,
+  scheme: .major,
   versions: [
     VersionInfo(v1, released: DateTime.utc(2026), sunset: DateTime.utc(2099)),
     VersionInfo(v2, released: DateTime.utc(2026, 6)),
@@ -44,7 +44,7 @@ Checked<App<String, String>> build(VersionPolicy versions, {Clock clock = const 
             method: HttpMethod.get,
             path: '/notes/:id',
             incoming: RequestContract<String>(name: 'IncomingGetNote', read: readId),
-            authentication: Authentication.none,
+            authentication: .none,
             responses: {204: ResponseSpec.empty()},
           ),
           (_) => VersionHandler(seen),
@@ -80,7 +80,7 @@ List<Map<String, Object?>> issuesOf(Handled handled) => [
 ];
 
 Answer? answerOf(Handled handled) =>
-    handled.trace.steps.whereType<NodeVisited>().where((step) => step.node == Node.resolveVersion).firstOrNull?.answer;
+    handled.trace.steps.whereType<NodeVisited>().where((step) => step.node == .resolveVersion).firstOrNull?.answer;
 
 Object? noteOf(Handled handled) =>
     handled.trace.steps.whereType<NoteRecorded>().where((step) => step.key == 'version').firstOrNull?.value;
@@ -126,7 +126,7 @@ void main() {
 
     test('that is not a version gets 422 with invalid_format for each source', () async {
       final policy = VersionPolicy(
-        scheme: VersionScheme.major,
+        scheme: .major,
         versions: majors.versions,
         sources: const [VersionSource.header('api-version'), VersionSource.query('v')],
       );
@@ -151,7 +151,7 @@ void main() {
       final header = await send(majors, '/notes/n_1', headers: {'api-version': '9'});
       expect((issue(header)['source'], issue(header)['pointer']), ('header', '/header/api-version'));
       final retired = VersionPolicy(
-        scheme: VersionScheme.major,
+        scheme: .major,
         versions: [
           VersionInfo(v1, released: DateTime.utc(2020), sunset: DateTime.utc(2021)),
           VersionInfo(v2, released: DateTime.utc(2021)),
@@ -163,7 +163,7 @@ void main() {
 
     test('that is retired gets 410 with version_retired', () async {
       final policy = VersionPolicy(
-        scheme: VersionScheme.major,
+        scheme: .major,
         versions: [
           VersionInfo(v1, released: DateTime.utc(2020), sunset: DateTime.utc(2021)),
           VersionInfo(v2, released: DateTime.utc(2021)),
@@ -177,7 +177,7 @@ void main() {
 
     test('the clock of the app decides if a version is retired', () async {
       final policy = VersionPolicy(
-        scheme: VersionScheme.major,
+        scheme: .major,
         versions: [
           VersionInfo(v1, released: DateTime.utc(2026), sunset: DateTime.utc(2027, 4)),
           VersionInfo(v2, released: DateTime.utc(2026, 10)),
@@ -192,7 +192,7 @@ void main() {
 
     test('a retired version gets 410 with the Sunset and the Link to its migration guide', () async {
       final policy = VersionPolicy(
-        scheme: VersionScheme.major,
+        scheme: .major,
         versions: [
           VersionInfo(
             v1,
@@ -226,7 +226,7 @@ void main() {
 
     test('gets 400 with version_required for MissingVersion.required', () async {
       final policy = VersionPolicy(
-        scheme: VersionScheme.major,
+        scheme: .major,
         versions: majors.versions,
         whenMissing: const MissingVersion.required(),
       );
@@ -237,7 +237,7 @@ void main() {
 
     test('gets the latest released version for MissingVersion.latest', () async {
       final policy = VersionPolicy(
-        scheme: VersionScheme.major,
+        scheme: .major,
         versions: [
           ...majors.versions,
           VersionInfo(const ApiVersion.major(3), released: DateTime.utc(2099)),
@@ -250,7 +250,7 @@ void main() {
 
     test('gets the version of the function for MissingVersion.resolve, or 400 if it gives null', () async {
       final policy = VersionPolicy(
-        scheme: VersionScheme.major,
+        scheme: .major,
         versions: majors.versions,
         whenMissing: MissingVersion.resolve((request) => request.header('x-pin') == '2' ? v2 : null),
       );
@@ -263,7 +263,7 @@ void main() {
   group('the scheme dated', () {
     const june = ApiVersion.dated(Date(2026, 6, 1));
     final policy = VersionPolicy(
-      scheme: VersionScheme.dated,
+      scheme: .dated,
       versions: [
         VersionInfo(const ApiVersion.dated(Date(2026, 1, 1)), released: DateTime.utc(2026)),
         VersionInfo(june, released: DateTime.utc(2026, 6)),
@@ -286,7 +286,7 @@ void main() {
 
   test('App.build gives each problem of the policy', () {
     final policy = VersionPolicy(
-      scheme: VersionScheme.major,
+      scheme: .major,
       versions: [
         VersionInfo(v2, released: DateTime.utc(2026)),
         VersionInfo(v2, released: DateTime.utc(2026)),

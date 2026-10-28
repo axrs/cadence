@@ -121,7 +121,7 @@ final class LambdaRuntime {
     required LambdaInit<App<R, D>> init,
     EventFormats? formats,
     Dispatch? dispatch,
-    InvokeMode invokeMode = InvokeMode.buffered,
+    InvokeMode invokeMode = .buffered,
   }) {
     final known = formats ?? EventFormats.auto();
     final chosen = dispatch ?? Dispatch.byRouteKeyOrPath();
@@ -146,7 +146,7 @@ final class LambdaRuntime {
   static T _warned<T extends (App<Object?, Object?>, Dispatcher)>(T state, InvokeMode invokeMode) {
     final warnings = [
       ...bodyLimitWarnings(state.$1),
-      if (invokeMode == InvokeMode.buffered) ...bufferedStreamWarnings(state.$1.describe()),
+      if (invokeMode == .buffered) ...bufferedStreamWarnings(state.$1.describe()),
     ];
     for (final warning in warnings) {
       final reason = switch (warning.hint) {
@@ -176,7 +176,7 @@ final class LambdaRuntime {
     EventFormats formats,
     Invocation invocation, {
     Dispatcher? dispatcher,
-    InvokeMode invokeMode = InvokeMode.buffered,
+    InvokeMode invokeMode = .buffered,
   }) async {
     final event = invocation.event;
     if (event == null) {
@@ -203,7 +203,7 @@ final class LambdaRuntime {
         return Fail(issues);
     }
     final handled = await served.handle(request);
-    if (invokeMode == InvokeMode.responseStream) {
+    if (invokeMode == .responseStream) {
       return Pass(
         LambdaReply.streamed(
           httpIntegrationStream(handled.response),

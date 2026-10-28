@@ -124,7 +124,7 @@ A request puts each field in its part. A body field is an annotated class:
 <!-- sample: ../samples/lib/guides/generated_contracts.dart#request -->
 ```dart
 /// A request that makes a note in a board.
-@IncomingRequest(name: 'IncomingCreateNote', body: BodyRule.required)
+@IncomingRequest(name: 'IncomingCreateNote', body: .required)
 final class IncomingCreateNote with _$IncomingCreateNoteMembers {
   /// Makes the request.
   const IncomingCreateNote({required this.boardId, required this.dryRun, required this.body});
@@ -218,8 +218,8 @@ to the generator. A test compares the Data and the description of both:
 <!-- sample: ../samples/test/generated_contracts_test.dart#test -->
 ```dart
 test('the generated contract and the hand-written twin give the same Data and the same description', () {
-  final generated = OutgoingNote(id: 'n_1', title: 'Milk', colour: NoteColour.yellow, createdAt: createdAt);
-  final twin = HandWrittenNote(id: 'n_1', title: 'Milk', colour: NoteColour.yellow, createdAt: createdAt);
+  final generated = OutgoingNote(id: 'n_1', title: 'Milk', colour: .yellow, createdAt: createdAt);
+  final twin = HandWrittenNote(id: 'n_1', title: 'Milk', colour: .yellow, createdAt: createdAt);
   expect(OutgoingNote.contract.toData(generated), HandWrittenNote.contract.toData(twin));
   expect(OutgoingNote.contract.schema.describe(), HandWrittenNote.contract.schema.describe());
 });

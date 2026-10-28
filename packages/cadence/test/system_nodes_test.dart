@@ -22,7 +22,7 @@ final routes = <Route<Object?, String>>[
       method: HttpMethod.get,
       path: '/notes/:id',
       incoming: RequestContract<String>(name: 'IncomingGetNote', read: readId),
-      authentication: Authentication.none,
+      authentication: .none,
       responses: {204: ResponseSpec.empty()},
     ),
     (_) => const NoteHandler(),
@@ -57,16 +57,16 @@ void main() {
   test('a request that passes each SYSTEM node goes on to the handler', () async {
     final res = await app().send(MkRequest.get('/notes/n1'));
     expect(res, hasStatus(204));
-    expect(res.trace, haltedAt(Node.toContent));
+    expect(res.trace, haltedAt(.toContent));
     expect(
       res.trace,
       visited([
         ...beforeRoute,
-        Node.routeMatched,
-        Node.isMethodOptions,
-        Node.isMethodTrace,
-        Node.isMethodAllowed,
-        Node.handle,
+        .routeMatched,
+        .isMethodOptions,
+        .isMethodTrace,
+        .isMethodAllowed,
+        .handle,
       ]),
     );
   });
@@ -78,8 +78,8 @@ void main() {
     final res = await app(system: system).send(MkRequest.get('/notes/n1'));
     expect(res, hasStatus(503));
     expect(res, hasHeader('retry-after', ['30']));
-    expect(res.trace, haltedAt(Node.isServiceAvailable));
-    expect(res.trace, visited([Node.isServiceAvailable]));
+    expect(res.trace, haltedAt(.isServiceAvailable));
+    expect(res.trace, visited([.isServiceAvailable]));
   });
 
   test('is_service_available: Retry-After is in whole seconds, and only if the kind has a time', () async {
@@ -96,8 +96,8 @@ void main() {
       MkRequest.get('/notes/n1?q=a-long-query-text'),
     );
     expect(res, hasStatus(414));
-    expect(res.trace, haltedAt(Node.isUriTooLong));
-    expect(res.trace, visited([Node.isServiceAvailable, Node.isUriTooLong]));
+    expect(res.trace, haltedAt(.isUriTooLong));
+    expect(res.trace, visited([.isServiceAvailable, .isUriTooLong]));
   });
 
   test('are_headers_too_large: headers larger than the limit give 431', () async {
@@ -105,52 +105,52 @@ void main() {
       MkRequest.get('/notes/n1').header('x-note', 'a header that is too long'),
     );
     expect(res, hasStatus(431));
-    expect(res.trace, haltedAt(Node.areHeadersTooLarge));
-    expect(res.trace, visited([Node.isServiceAvailable, Node.isUriTooLong, Node.areHeadersTooLarge]));
+    expect(res.trace, haltedAt(.areHeadersTooLarge));
+    expect(res.trace, visited([.isServiceAvailable, .isUriTooLong, .areHeadersTooLarge]));
   });
 
   test('is_method_implemented: a method that the server does not know gives 501', () async {
     final res = await app().send(MkRequest(const HttpMethod('BREW'), '/notes/n1'));
     expect(res, hasStatus(501));
-    expect(res.trace, haltedAt(Node.isMethodImplemented));
+    expect(res.trace, haltedAt(.isMethodImplemented));
     expect(res.trace, visited(beforeRoute));
   });
 
   test('route_matched: a path with no route gives 404', () async {
     final res = await app().send(MkRequest.get('/orders/1'));
     expect(res, hasStatus(404));
-    expect(res.trace, haltedAt(Node.routeMatched));
-    expect(res.trace, visited([...beforeRoute, Node.routeMatched]));
+    expect(res.trace, haltedAt(.routeMatched));
+    expect(res.trace, visited([...beforeRoute, .routeMatched]));
   });
 
   test('is_method_options: OPTIONS gives 204 with Allow', () async {
     final res = await app().send(MkRequest(HttpMethod.options, '/notes/n1'));
     expect(res, allOf(hasStatus(204), hasHeader('allow', ['GET, HEAD, OPTIONS'])));
-    expect(res.trace, haltedAt(Node.isMethodOptions));
-    expect(res.trace, visited([...beforeRoute, Node.routeMatched, Node.isMethodOptions]));
+    expect(res.trace, haltedAt(.isMethodOptions));
+    expect(res.trace, visited([...beforeRoute, .routeMatched, .isMethodOptions]));
   });
 
   test('is_method_trace: TRACE gives 405 when the app does not allow it', () async {
     final res = await app().send(MkRequest(HttpMethod.trace, '/notes/n1'));
     expect(res, hasStatus(405));
-    expect(res.trace, haltedAt(Node.isMethodTrace));
-    expect(res.trace, visited([...beforeRoute, Node.routeMatched, Node.isMethodOptions, Node.isMethodTrace]));
+    expect(res.trace, haltedAt(.isMethodTrace));
+    expect(res.trace, visited([...beforeRoute, .routeMatched, .isMethodOptions, .isMethodTrace]));
   });
 
   test('is_method_allowed: a method that the path does not accept gives 405 with Allow', () async {
     final res = await app().send(MkRequest(HttpMethod.delete, '/notes/n1'));
     expect(res, allOf(hasStatus(405), hasHeader('allow', ['GET, HEAD, OPTIONS'])));
-    expect(res.trace, haltedAt(Node.isMethodAllowed));
+    expect(res.trace, haltedAt(.isMethodAllowed));
     expect(
       res.trace,
-      visited([...beforeRoute, Node.routeMatched, Node.isMethodOptions, Node.isMethodTrace, Node.isMethodAllowed]),
+      visited([...beforeRoute, .routeMatched, .isMethodOptions, .isMethodTrace, .isMethodAllowed]),
     );
   });
 
   test('intercepted: an interceptor that answers without the next step ends the request', () async {
     final res = await app(interceptors: const [Closed()]).send(MkRequest.get('/notes/n1'));
     expect(res, hasStatus(503));
-    expect(res.trace, haltedAt(Node.intercepted));
-    expect(res.trace, visited([...beforeRoute, Node.routeMatched, Node.isMethodAllowed, Node.intercepted]));
+    expect(res.trace, haltedAt(.intercepted));
+    expect(res.trace, visited([...beforeRoute, .routeMatched, .isMethodAllowed, .intercepted]));
   });
 }

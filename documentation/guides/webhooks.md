@@ -28,9 +28,9 @@ and accepts only the credential of a webhook:
 const stripeWebhook = Endpoint<IncomingStripeEvent>.post(
   '/webhooks/stripe',
   name: 'StripeWebhook',
-  incoming: RequestContract(name: 'IncomingStripeWebhook', read: _readWebhook, body: BodyRule.required),
-  authentication: Authentication.required,
-  access: Access(credentials: {CredentialKind.webhook}),
+  incoming: RequestContract(name: 'IncomingStripeWebhook', read: _readWebhook, body: .required),
+  authentication: .required,
+  access: Access(credentials: {.webhook}),
   idempotency: StripeWebhookAuthenticator.idempotency,
   rateLimits: [RateLimit.exempt(reason: 'signed by Stripe, which limits its own retries')],
   maxBodyBytes: 512 * 1024,

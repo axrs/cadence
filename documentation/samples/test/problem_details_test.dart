@@ -17,7 +17,7 @@ void main() {
       wire.next(
         CadenceAnswer.problem(422, [
           Issue(
-            const TooLarge(Bound(measure: Measure.length, limit: 40, inclusive: true)),
+            const TooLarge(Bound(measure: .length, limit: 40, inclusive: true)),
             at: IssuePath.body / 'text',
           ),
           Issue(const Required(), at: IssuePath.body / 'tags'),

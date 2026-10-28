@@ -40,7 +40,7 @@ Route<Object?, Object?> route(HttpMethod method) => Route.of(
     method: method,
     path: '/a',
     incoming: RequestContract<Object?>(name: 'IncomingExample${method.value}', read: readNothing),
-    authentication: Authentication.none,
+    authentication: .none,
     responses: const {},
   ),
   (_) => throw StateError('The recorder answers each request.'),

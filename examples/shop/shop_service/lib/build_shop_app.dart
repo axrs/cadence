@@ -151,7 +151,7 @@ final class ShopUnitOfWork implements UnitOfWork<ShopRoot, ShopDeps> {
       root.database!.begin(
         readOnly: options.readOnly ?? false,
         timeout: options.timeout,
-        isolation: options.isolation ?? Isolation.repeatableRead,
+        isolation: options.isolation ?? .repeatableRead,
       ),
     ),
     bind: ShopDeps.bound,
@@ -162,7 +162,7 @@ final class ShopUnitOfWork implements UnitOfWork<ShopRoot, ShopDeps> {
 
   /// The unit of work of a root with a pool of Postgres connections.
   static final _postgres = SqlUnitOfWork<ShopRoot, ShopDeps, PgTx>(
-    begin: (root, options) => root.pool!.begin(options.over(const WorkOptions(isolation: Isolation.repeatableRead))),
+    begin: (root, options) => root.pool!.begin(options.over(const WorkOptions(isolation: .repeatableRead))),
     bind: ShopDeps.boundPostgres,
     commit: (tx) => tx.commit(),
     rollback: (tx) => tx.rollback(),

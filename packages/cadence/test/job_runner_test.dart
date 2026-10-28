@@ -90,7 +90,7 @@ const direct = Job<String, String>(
   name: 'Direct',
   incoming: command,
   create: CommandHandler.new,
-  work: WorkOptions(scope: WorkScope.none),
+  work: WorkOptions(scope: .none),
 );
 
 final _effects = EffectRegistry<String>([

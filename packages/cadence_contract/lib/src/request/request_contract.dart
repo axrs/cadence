@@ -322,17 +322,17 @@ final class _Describer implements RequestReader {
 
 final class _Reader implements RequestReader {
   _Reader(this._parts, ContractPolicy policy, this._rule)
-    : _context = ParseContext.forSource(IssueSource.query, policy: policy),
+    : _context = ParseContext.forSource(.query, policy: policy),
       _bodyContext = ParseContext.forSource(
-        IssueSource.body,
+        .body,
         textBody: _parts.body?.textOnly ?? false,
         policy: policy,
       ) {
     switch ((_rule, _parts.body)) {
       case (BodyRule.none, _?):
-        _issues.add(Issue(const UnknownField('body')).under(IssueSource.body));
+        _issues.add(Issue(const UnknownField('body')).under(.body));
       case (BodyRule.required, null):
-        _issues.add(Issue(const Required()).under(IssueSource.body));
+        _issues.add(Issue(const Required()).under(.body));
       case _:
         break;
     }
@@ -348,14 +348,14 @@ final class _Reader implements RequestReader {
 
   @override
   Field<T> path<T>(String name, Schema<T> schema) => switch (_parts.path[name]) {
-    null => _fail(name, Issues.single(const Required()), IssueSource.path),
-    final value => _parse(name, schema, value, IssueSource.path),
+    null => _fail(name, Issues.single(const Required()), .path),
+    final value => _parse(name, schema, value, .path),
   };
 
   @override
   Field<T?> query<T>(String name, Schema<T> schema) {
     _readQuery.add(name);
-    return _optional(name, schema, _parts.query[name], IssueSource.query);
+    return _optional(name, schema, _parts.query[name], .query);
   }
 
   @override
@@ -363,13 +363,13 @@ final class _Reader implements RequestReader {
     _readQuery.add(name);
     return switch (_texts(_parts.query[name])) {
       null => _Field.passed(fallback),
-      final value => _parse(name, schema, value, IssueSource.query),
+      final value => _parse(name, schema, value, .query),
     };
   }
 
   @override
   Field<T?> header<T>(String name, Schema<T> schema) =>
-      _optional(name.toLowerCase(), schema, _parts.headers[name.toLowerCase()], IssueSource.header);
+      _optional(name.toLowerCase(), schema, _parts.headers[name.toLowerCase()], .header);
 
   @override
   Field<T?> cookie<T>(String name, Schema<T> schema) => _optional(
@@ -379,14 +379,14 @@ final class _Reader implements RequestReader {
       null => null,
       final value => [value],
     },
-    IssueSource.cookie,
+    .cookie,
   );
 
   @override
   Field<T> body<T>(Schema<T> schema) => switch (_parts.body) {
     // A required body that is not there already has its issue.
-    null when _rule == BodyRule.required => _Field<T>.failed('body'),
-    null => _fail('body', Issues.single(const Required()), IssueSource.body, prefix: false),
+    null when _rule == .required => _Field<T>.failed('body'),
+    null => _fail('body', Issues.single(const Required()), .body, prefix: false),
     final body => _parseBody(schema, body),
   };
 
@@ -399,7 +399,7 @@ final class _Reader implements RequestReader {
   Field<T> _parseBody<T>(Schema<T> schema, DecodedBody body) =>
       switch (schema.parse(body.data, context: _bodyContext)) {
         Pass(:final value) => _Field.passed(value),
-        Fail(:final issues) => _fail('body', issues, IssueSource.body, prefix: false),
+        Fail(:final issues) => _fail('body', issues, .body, prefix: false),
       };
 
   @override
@@ -416,7 +416,7 @@ final class _Reader implements RequestReader {
 
   Field<T> _checked<T>(String name, Checked<T> result) => switch (result) {
     Pass(:final value) => _Field.passed(value),
-    Fail(:final issues) => _fail(name, issues, IssueSource.query, prefix: false),
+    Fail(:final issues) => _fail(name, issues, .query, prefix: false),
   };
 
   @override
@@ -432,7 +432,7 @@ final class _Reader implements RequestReader {
             UnknownField(name),
             at: IssuePath([FieldKey(name)]),
             hint: near == null ? null : DidYouMean(near),
-          ).under(IssueSource.query),
+          ).under(.query),
         );
         if (!capIssues(_issues, _context)) break;
       }

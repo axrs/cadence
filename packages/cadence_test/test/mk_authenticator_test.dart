@@ -30,7 +30,7 @@ const whoAmIRoute = Route<Object?, List<String>>.of(
     method: HttpMethod.get,
     path: '/me',
     incoming: RequestContract<Object?>(name: 'IncomingWhoAmI', read: readNothing),
-    authentication: Authentication.optional,
+    authentication: .optional,
     responses: {204: ResponseSpec.empty()},
   ),
   WhoAmIHandler.new,
@@ -59,7 +59,7 @@ void main() {
   });
 
   test('as uses the subject, the scopes and the kind that the test gives', () async {
-    final auth = MkAuthenticator<Object?>.as('ada', scopes: {'products:write'}, kind: CredentialKind.machine);
+    final auth = MkAuthenticator<Object?>.as('ada', scopes: {'products:write'}, kind: .machine);
     final outcome = await auth.authenticate(MkRequest.get('/').toRaw().valueOrNull!, null);
     final identity = (outcome as Authenticated).identity;
     expect(identity.subject, 'ada');
@@ -89,7 +89,7 @@ void main() {
     final log = <String>[];
     final auth = MkAuthenticator<List<String>>.anonymous()
       ..next(
-        const MkReply.value(Authenticated(Identity(subject: 'ops', issuer: 'test', kind: CredentialKind.user))),
+        const MkReply.value(Authenticated(Identity(subject: 'ops', issuer: 'test', kind: .user))),
         condition: predicate<RawRequest>((request) => request.headers.contains('x-staff'), 'has x-staff'),
       );
     final app = appWith(auth, log);

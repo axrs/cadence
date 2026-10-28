@@ -77,7 +77,7 @@ void main() {
 
     test('records the received value, not the parsed value', () {
       const even = Refined(Integer(), isEven, oddQuantity);
-      final issue = even.parse('3', context: const ParseContext(coercion: Coercion.fromText)).issuesOrNull!.single;
+      final issue = even.parse('3', context: const ParseContext(coercion: .fromText)).issuesOrNull!.single;
       expect(issue.received, recorded('3'));
     });
 

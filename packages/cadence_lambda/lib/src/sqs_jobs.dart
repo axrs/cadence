@@ -124,7 +124,7 @@ Future<Map<String, Object?>> answerSqsBatch<R, D>(
       case Pass(:final value):
         job = value;
       case Fail(:final issues):
-        runner.logger.log(LogLevel.error, 'An SQS message is not a job. SQS delivers it again.', {
+        runner.logger.log(.error, 'An SQS message is not a job. SQS delivers it again.', {
           'messageId': messageId,
           'issues': [for (final issue in issues) issue.code],
         });
@@ -135,13 +135,13 @@ Future<Map<String, Object?>> answerSqsBatch<R, D>(
     final attempt = await runner.attempt(job, attempt: count < 1 ? 1 : count);
     final decision = runner.decide(attempt);
     switch (decision.next) {
-      case JobNext.done || JobNext.cancelled:
+      case .done || .cancelled:
         break;
-      case JobNext.requeued || JobNext.retried:
+      case .requeued || .retried:
         failed.add(messageId);
-      case JobNext.dead:
+      case .dead:
         final issues = decision.issues!;
-        runner.logger.log(LogLevel.error, 'A job is dead.', {
+        runner.logger.log(.error, 'A job is dead.', {
           'jobId': job.jobId,
           'job': job.name,
           'attempt': attempt.attempt,
@@ -212,7 +212,7 @@ extension ServeJobs on LambdaRuntime {
       Pass(value: final app) when app.jobs.jobs.isEmpty => Fail(
         Issues.single(
           const Required(),
-          at: const IssuePath.from(IssueSource.internal) / 'settings' / 'jobs',
+          at: const IssuePath.from(.internal) / 'settings' / 'jobs',
           hint: const Because('jobs: serveJobs needs an app with jobs.'),
         ),
       ),

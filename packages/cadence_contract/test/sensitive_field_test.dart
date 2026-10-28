@@ -10,7 +10,7 @@ void main() {
     });
 
     test('keeps the codes, the params and the pointers, but not the received value', () {
-      final issues = pin.parse('12a').issuesOrNull!.prefixed(const FieldKey('pin')).under(IssueSource.body);
+      final issues = pin.parse('12a').issuesOrNull!.prefixed(const FieldKey('pin')).under(.body);
       expect(issues.map((i) => i.code), ['cadence.too_small', 'cadence.invalid_format']);
       expect(issues.first.params, {'measure': 'length', 'limit': 4, 'inclusive': true});
       expect(issues.map((i) => i.pointer), ['/body/pin', '/body/pin']);
@@ -24,7 +24,7 @@ void main() {
     });
 
     test('a problem does not show the value', () {
-      final problem = Problem.toData(pin.parse('12a').issuesOrNull!.under(IssueSource.body));
+      final problem = Problem.toData(pin.parse('12a').issuesOrNull!.under(.body));
       final issues = problem['issues']! as List<Object?>;
       expect(issues, everyElement(isNot(contains('received'))));
       expect(Data.debug(problem), isNot(contains('12a')));
@@ -53,7 +53,7 @@ void main() {
         const NoVariantMatched(),
         at: IssuePath.body / 'payment',
         hint: const Because('no variant'),
-        severity: Severity.warning,
+        severity: .warning,
         received: const Recorded({'card': 'x'}),
         causes: Issues.single(const Required()),
       );

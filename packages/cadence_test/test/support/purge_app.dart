@@ -35,7 +35,7 @@ const purgeRoute = Route<Object?, List<String>>.of(
     method: HttpMethod.get,
     path: '/purge/:path',
     incoming: RequestContract<String>(name: 'IncomingPurge', read: readPath),
-    authentication: Authentication.none,
+    authentication: .none,
     responses: {204: ResponseSpec.empty()},
   ),
   PurgeHandler.new,

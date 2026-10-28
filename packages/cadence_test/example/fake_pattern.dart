@@ -104,7 +104,7 @@ void main() {
 
   test('a failure of the store is an answer, not an exception', () async {
     final store = MkProductStore();
-    store.finds.next(MkReply.fail(const Unavailable(), source: IssueSource.store));
+    store.finds.next(MkReply.fail(const Unavailable(), source: .store));
 
     final issue = (await rename(store, 'p1', 'New')).issuesOrNull!.single;
     expect(issue.code, 'cadence.unavailable');

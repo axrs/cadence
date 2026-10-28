@@ -31,7 +31,7 @@ Route<String, String> route(
     method: method,
     path: '/${name.toLowerCase()}',
     incoming: const RequestContract<String>(name: 'IncomingNote', read: readNothing),
-    authentication: Authentication.none,
+    authentication: .none,
     idempotency: const Idempotency.notApplicable(reason: 'a test'),
     responses: const {204: ResponseSpec.empty()},
   ),
@@ -96,7 +96,7 @@ void main() {
   test('a route with a reason, a route with no work, and an app with no work pass', () {
     expect(build([route(HttpMethod.get, options: writes, writesBecause: 'it records the view')]), isA<Pass<Object?>>());
     expect(
-      build([route(HttpMethod.get, options: const WorkOptions(scope: WorkScope.none, readOnly: false))]),
+      build([route(HttpMethod.get, options: const WorkOptions(scope: .none, readOnly: false))]),
       isA<Pass<Object?>>(),
     );
     expect(

@@ -30,7 +30,7 @@ void main() {
           '/products/:id',
           name: 'GetProduct',
           incoming: RequestContract<String>(name: 'IncomingGetProduct', read: _readId),
-          authentication: Authentication.none,
+          authentication: .none,
           responses: {204: ResponseSpec.empty()},
         ),
         (_) => _Seen(ids),

@@ -2,7 +2,6 @@
 library;
 
 import 'package:analyzer/dart/element/element.dart';
-import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
 
 /// Finds the rule of a Dart type, and the expression that makes the Data of a value of the type.
@@ -35,7 +34,7 @@ final class TypeRules {
   ///
   /// If [csv] is `true`, a list rule reads the items of one text with a comma between them.
   String? ruleOf(DartType type, {bool csv = false}) {
-    if (type is! InterfaceType || type.nullabilitySuffix == NullabilitySuffix.question) return null;
+    if (type is! InterfaceType || type.nullabilitySuffix == .question) return null;
     final element = type.element;
     if (element is EnumElement) {
       final wire = _wireFunction(element);
@@ -74,7 +73,7 @@ final class TypeRules {
   ///
   /// The [depth] makes the names of the parameters in nested functions different.
   String? dataOf(DartType type, String value, [int depth = 0]) {
-    if (type is! InterfaceType || type.nullabilitySuffix == NullabilitySuffix.question) return null;
+    if (type is! InterfaceType || type.nullabilitySuffix == .question) return null;
     final element = type.element;
     if (element is EnumElement) {
       final wire = _wireFunction(element);

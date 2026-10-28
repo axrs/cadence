@@ -186,7 +186,7 @@ void main() {
     expect(JobRunner.isRetryable(of(const NotFound('file', 'f'))), isFalse);
     expect(
       JobRunner.isRetryable(
-        Issues.of(Issue(const Unavailable()), [Issue(const ContractViolation('X', direction: Direction.effect))]),
+        Issues.of(Issue(const Unavailable()), [Issue(const ContractViolation('X', direction: .effect))]),
       ),
       isFalse,
     );
@@ -196,7 +196,7 @@ void main() {
     await enqueue('ok', id: 'a');
     await enqueue('missing', id: 'b');
     final report = await runOnce();
-    expect(report.withNext(JobNext.dead).single.attempt.job.jobId, 'b');
+    expect(report.withNext(.dead).single.attempt.job.jobId, 'b');
     expect('$report', 'JobReport(2 jobs)');
     expect('${report.results.first}', 'JobResult(Reindex, done)');
   });

@@ -15,7 +15,7 @@ void main() {
   });
 
   test('a quota counts in fixed windows, and a rate in sliding windows, unless the limit names an algorithm', () {
-    const quota = RateLimit.perTenant(100, every: CalendarWindow.month, name: 'monthly', kind: LimitKind.quota);
+    const quota = RateLimit.perTenant(100, every: .month, name: 'monthly', kind: .quota);
     expect(quota.effectiveAlgorithm, RateLimitAlgorithm.fixedWindow);
     expect(
       const RateLimit.perIp(1, per: Duration(seconds: 1), name: 'a').effectiveAlgorithm,
@@ -26,7 +26,7 @@ void main() {
         1,
         per: Duration(seconds: 1),
         name: 'a',
-        algorithm: RateLimitAlgorithm.tokenBucket,
+        algorithm: .tokenBucket,
       ).effectiveAlgorithm,
       RateLimitAlgorithm.tokenBucket,
     );
@@ -36,7 +36,7 @@ void main() {
     expect(const RateLimit.perIp(10, per: Duration(minutes: 1), name: 'per-ip').problems(), isEmpty);
     expect(const RateLimit.perIp(0, name: ' ', cost: 0).problems(), hasLength(4));
     expect(
-      const RateLimit.perIp(1, per: Duration(days: 1), every: CalendarWindow.day, name: 'both').problems(),
+      const RateLimit.perIp(1, per: Duration(days: 1), every: .day, name: 'both').problems(),
       [contains('exactly one window')],
     );
     expect(const RateLimit.perIp(1, per: Duration.zero, name: 'zero').problems(), [contains('longer than 0')]);
@@ -46,9 +46,9 @@ void main() {
   test('toData describes the declaration for a snapshot', () {
     const plan = RateLimit.perTenant(
       1000,
-      every: CalendarWindow.month,
+      every: .month,
       name: 'monthly-quota',
-      kind: LimitKind.quota,
+      kind: .quota,
       sizedBy: LimitHook('plan-calls'),
     );
     expect(plan.toData(), {

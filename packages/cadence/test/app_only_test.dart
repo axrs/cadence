@@ -28,7 +28,7 @@ Route<String, Object?> _route(String name, HttpMethod method) => Route<String, O
     method: method,
     path: '/products/:id',
     incoming: const RequestContract<String>(name: 'IncomingId', read: _readId),
-    authentication: Authentication.none,
+    authentication: .none,
     responses: const {204: ResponseSpec.empty()},
   ),
   (_) => _Named(_seen),

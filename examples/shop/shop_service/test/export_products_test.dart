@@ -30,7 +30,7 @@ const _desk = NewProduct(
   description: null,
   price: Money.minor(34900, 'EUR'),
   supplierId: SupplierId('4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c'),
-  status: ProductStatus.draft,
+  status: .draft,
 );
 
 /// Sends the [request] to the [app], and reads the response.

@@ -38,8 +38,8 @@ const colourContract = Contract<String>(name: 'OutgoingColour', schema: TextRule
 const postOrder = Endpoint<IncomingNote>.post(
   '/conventions/orders',
   name: 'PostOrder',
-  incoming: RequestContract<IncomingNote>(name: 'IncomingPostOrder', read: _readNote, body: BodyRule.required),
-  authentication: Authentication.required,
+  incoming: RequestContract<IncomingNote>(name: 'IncomingPostOrder', read: _readNote, body: .required),
+  authentication: .required,
   idempotency: Idempotency.required(),
   responses: {
     201: ResponseSpec.of(OutgoingMessage.contract, headers: {'location'}),
@@ -51,7 +51,7 @@ final listColours = Endpoint<ColourPage>.get(
   '/conventions/colours',
   name: 'ListColours',
   incoming: const RequestContract<ColourPage>(name: 'IncomingListColours', read: _readColourPage),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.page(colourContract)},
 );
 
@@ -60,7 +60,7 @@ const getLimited = Endpoint<void>.get(
   '/conventions/limited',
   name: 'GetLimited',
   incoming: RequestContract<void>(name: 'IncomingNothing', read: _readNothing),
-  authentication: Authentication.none,
+  authentication: .none,
   rateLimits: [RateLimit.perIp(2, per: Duration(minutes: 1), name: 'per-ip')],
   responses: {200: ResponseSpec.of(OutgoingMessage.contract)},
 );

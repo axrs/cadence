@@ -20,7 +20,7 @@ VersionPolicy majors({
   List<VersionSource> sources = const [VersionSource.path(), VersionSource.header('api-version')],
   String? echoHeader = 'api-version',
 }) => VersionPolicy(
-  scheme: VersionScheme.major,
+  scheme: .major,
   versions: [
     VersionInfo(v1, released: DateTime.utc(2026)),
     VersionInfo(v2, released: DateTime.utc(2026, 6)),
@@ -37,7 +37,7 @@ Future<RawResponse> send(VersionPolicy versions, String target, {Map<String, Obj
           '/note',
           name: 'GetNote',
           incoming: RequestContract<String>(name: 'IncomingGetNote', read: readNothing),
-          authentication: Authentication.none,
+          authentication: .none,
           responses: {
             204: ResponseSpec.empty(headers: {'vary'}),
           },
@@ -90,7 +90,7 @@ void main() {
 
   test('the dated scheme gives the version that answered, not the date of the request', () async {
     final policy = VersionPolicy(
-      scheme: VersionScheme.dated,
+      scheme: .dated,
       versions: [VersionInfo(const ApiVersion.dated(Date(2026, 6, 1)), released: DateTime.utc(2026, 6))],
       sources: const [VersionSource.header('api-version')],
       whenMissing: const MissingVersion.required(),

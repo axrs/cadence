@@ -3,7 +3,6 @@ library;
 
 import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
-import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:dart_style/dart_style.dart';
 
@@ -55,7 +54,7 @@ GeneratedMk generateMk(LibraryElement library, {required String partOf}) {
   final formatter = DartFormatter(
     languageVersion: library.languageVersion.effective,
     pageWidth: 120,
-    trailingCommas: TrailingCommas.preserve,
+    trailingCommas: .preserve,
   );
   return GeneratedMk._(formatter.format(source), errors);
 }
@@ -228,7 +227,7 @@ String _queueName(DartType type) {
 /// The words of the name of [type]: `List<Note>` gives `ListOfNote`.
 String _words(DartType type) {
   if (type is VoidType) return 'Void';
-  final suffix = type.nullabilitySuffix == NullabilitySuffix.question ? 'OrNull' : '';
+  final suffix = type.nullabilitySuffix == .question ? 'OrNull' : '';
   final String base;
   if (type is InterfaceType) {
     final name = type.element.name ?? 'Type';

@@ -11,7 +11,7 @@ const metadata = MapOf(
 
 /// The pointer, the code and the params of each issue, as the body of a request shows them.
 List<(String, String, Map<String, Object?>)> found(Checked<Object?> result) => [
-  for (final issue in result.issuesOrNull!.prefixed(const FieldKey('metadata')).under(IssueSource.body))
+  for (final issue in result.issuesOrNull!.prefixed(const FieldKey('metadata')).under(.body))
     (issue.pointer!, issue.code, issue.params),
 ];
 
@@ -25,7 +25,7 @@ void main() {
 
     test('a value that is not an object is a TypeMismatch', () {
       final issue = metadata.parse(['a']).issuesOrNull!.single;
-      expect(issue.kind, sameKind(const TypeMismatch(expected: DataType.object, received: DataType.array)));
+      expect(issue.kind, sameKind(const TypeMismatch(expected: .object, received: .array)));
       expect(issue.received, recorded(['a']));
     });
 
@@ -51,7 +51,7 @@ void main() {
 
     test('the limit of the number of keys', () {
       final issue = metadata.parse({'a': '', 'b': '', 'c': '', 'd': ''}).issuesOrNull!.single;
-      expect(issue.kind, sameKind(const TooLarge(Bound(measure: Measure.items, limit: 3))));
+      expect(issue.kind, sameKind(const TooLarge(Bound(measure: .items, limit: 3))));
       expect(issue.at, IssuePath.root);
     });
 
@@ -83,7 +83,7 @@ void main() {
 
     test('a value gets the coercion of the map', () {
       const counts = MapOf(Integer());
-      expect(counts.parse({'a': '7'}, context: const ParseContext(coercion: Coercion.fromText)).valueOrNull, {'a': 7});
+      expect(counts.parse({'a': '7'}, context: const ParseContext(coercion: .fromText)).valueOrNull, {'a': 7});
       expect(counts.parse({'a': '7'}).issuesOrNull!.single.code, 'cadence.type_mismatch');
     });
 
@@ -110,7 +110,7 @@ void main() {
     final keyed = Issue(const Required(), at: IssuePath.body / 'k', received: const Recorded('v')).keyed();
 
     test('stays after a copy', () {
-      expect(keyed.under(IssueSource.query).atKey, isTrue);
+      expect(keyed.under(.query).atKey, isTrue);
       expect(keyed.prefixed(const FieldKey('m')).atKey, isTrue);
       expect(keyed.rehome(IssuePath.body / 'x').atKey, isTrue);
       expect(keyed.redacted().atKey, isTrue);

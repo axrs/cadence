@@ -86,7 +86,7 @@ const getNote = Endpoint<String>(
   method: HttpMethod.get,
   path: '/notes/:noteId',
   incoming: RequestContract<String>(name: 'IncomingGetNote', read: readNoteId),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.of(Note.contract)},
   issues: {NotFound.info},
 );

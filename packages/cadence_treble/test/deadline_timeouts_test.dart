@@ -18,7 +18,7 @@ const _endpoint = Endpoint<String>.get(
   '/rates',
   name: 'GetRates',
   incoming: RequestContract<String>(name: 'IncomingGetRates', read: _read),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {204: ResponseSpec.empty()},
 );
 

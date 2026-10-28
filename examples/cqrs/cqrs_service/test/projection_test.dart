@@ -24,7 +24,7 @@ void main() {
       routes: todoRoutes,
       dependencies: TodoDeps.on(database, now: database.now),
       effects: todoEffects,
-      afterResponse: AfterResponseMode.deferred,
+      afterResponse: .deferred,
     );
   });
 
@@ -114,8 +114,8 @@ void main() {
     EffectContext context(String effectId) =>
         EffectContext(effectId: effectId, type: 'TaskChanged', requestId: 'req_1', recordedAt: DateTime.utc(2026));
 
-    const created = TaskChanged(taskId: 'tsk_1', change: TaskChange.created, version: 1, title: 'a', done: false);
-    const updated = TaskChanged(taskId: 'tsk_1', change: TaskChange.updated, version: 2, title: 'b', done: true);
+    const created = TaskChanged(taskId: 'tsk_1', change: .created, version: 1, title: 'a', done: false);
+    const updated = TaskChanged(taskId: 'tsk_1', change: .updated, version: 2, title: 'b', done: true);
 
     Future<TaskView?> view() async => (await views.find('tsk_1')).valueOrNull;
 

@@ -9,7 +9,7 @@ final class SubjectAuthenticator implements Authenticator<String> {
   @override
   Future<AuthOutcome> authenticate(RawRequest request, String dependencies) async =>
       switch (request.header('x-subject')) {
-        final subject? => Authenticated(Identity(subject: subject, issuer: 'test', kind: CredentialKind.user)),
+        final subject? => Authenticated(Identity(subject: subject, issuer: 'test', kind: .user)),
         null => const Anonymous(),
       };
 }
@@ -33,22 +33,21 @@ final class NoteHandler extends ActionHandler<String> {
 const public = CachePolicy.public(maxAge: Duration(minutes: 5), staleWhileRevalidate: Duration(minutes: 1));
 const private = CachePolicy.private(maxAge: Duration(seconds: 30));
 
-Route<Object?, String> route(String name, CachePolicy cache, {Authentication auth = Authentication.optional}) =>
-    Route.of(
-      Endpoint<String>(
-        name: name,
-        method: HttpMethod.get,
-        path: '/$name/:id',
-        incoming: const RequestContract<String>(name: 'IncomingNote', read: readId),
-        authentication: auth,
-        responses: const {
-          204: ResponseSpec.empty(headers: {'cache-control'}),
-        },
-        issues: const {NotFound.info},
-        cache: cache,
-      ),
-      (_) => const NoteHandler(),
-    );
+Route<Object?, String> route(String name, CachePolicy cache, {Authentication auth = .optional}) => Route.of(
+  Endpoint<String>(
+    name: name,
+    method: HttpMethod.get,
+    path: '/$name/:id',
+    incoming: const RequestContract<String>(name: 'IncomingNote', read: readId),
+    authentication: auth,
+    responses: const {
+      204: ResponseSpec.empty(headers: {'cache-control'}),
+    },
+    issues: const {NotFound.info},
+    cache: cache,
+  ),
+  (_) => const NoteHandler(),
+);
 
 Checked<App<String, String>> build(List<Route<Object?, String>> routes) => App.build<String, String>(
   routes: routes,
@@ -80,7 +79,7 @@ void main() {
         '/x',
         name: 'X',
         incoming: RequestContract<String>(name: 'X', read: readId),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {},
       ).cache,
       CachePolicy.none,
@@ -108,11 +107,11 @@ void main() {
   });
 
   test('App.build fails for a public policy on an endpoint that requires authentication', () {
-    final issues = build([route('mine', public, auth: Authentication.required)]).issuesOrNull!;
+    final issues = build([route('mine', public, auth: .required)]).issuesOrNull!;
     expect(
       issues.single.kind,
       const Inconsistent(['cache', 'authentication'], 'public_cache_with_authentication'),
     );
-    expect(build([route('mine', private, auth: Authentication.required)]), isA<Pass<Object?>>());
+    expect(build([route('mine', private, auth: .required)]), isA<Pass<Object?>>());
   });
 }

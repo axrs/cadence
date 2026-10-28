@@ -65,7 +65,7 @@ const incomingShape = Contract<IncomingShape>(
     'kind',
     {'circle': ObjectRule<IncomingShape>(_readCircle)},
     onVariantFailure: VariantFailure.keep(IncomingShape.broken),
-    fallback: UnionFallback.tryEach,
+    fallback: .tryEach,
   ),
   toData: _shapeData,
 );
@@ -140,7 +140,7 @@ Object? _receiptData(OutgoingReceipt r) => {
 /// The twin of `IncomingCreateOrderRequest.contract`.
 const incomingCreateOrderRequest = RequestContract<IncomingCreateOrderRequest>(
   name: 'IncomingCreateOrderRequest',
-  body: BodyRule.required,
+  body: .required,
   read: _readRequest,
 );
 

@@ -55,7 +55,7 @@ List<Route<Object?, D>> openApiRoutes<D>(
   Map<String, Object?> securitySchemes = const {
     'bearer': {'type': 'http', 'scheme': 'bearer'},
   },
-  Authentication authentication = Authentication.none,
+  Authentication authentication = .none,
   Access access = Access.none,
   Authenticator<D>? authenticator,
   CachePolicy cache = CachePolicy.none,

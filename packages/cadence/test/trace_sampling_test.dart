@@ -13,7 +13,7 @@ const _getProduct = Endpoint<String>.get(
   '/products/:productId',
   name: 'GetProduct',
   incoming: RequestContract<String>(name: 'IncomingGetProduct', read: _readId),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {204: ResponseSpec.empty()},
 );
 
@@ -51,7 +51,7 @@ RawRequest _get(String path, {String id = 'req_1'}) => RawRequest(
   meta: RequestMeta(requestId: id, source: 'test'),
 );
 
-DecisionTrace _trace({int status = 200, Node node = Node.isServiceAvailable, Duration took = Duration.zero}) =>
+DecisionTrace _trace({int status = 200, Node node = .isServiceAvailable, Duration took = Duration.zero}) =>
     DecisionTrace(
       requestId: 'req_1',
       startedAt: DateTime.utc(2026),
@@ -103,7 +103,7 @@ void main() {
 
     test('the standard rules keep the safety net and the server errors, and say what they keep', () {
       final sampling = TraceSampling.standard(random: Random(1));
-      expect(sampling.keeps(_trace(status: 500, node: Node.safetyNet), request), isTrue);
+      expect(sampling.keeps(_trace(status: 500, node: .safetyNet), request), isTrue);
       expect(sampling.keeps(_trace(status: 502), request), isTrue);
       expect(
         '$sampling',

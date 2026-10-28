@@ -81,9 +81,9 @@ Product applyUpdate(Product product, IncomingUpdateProduct incoming) => Product(
   costPrice: product.costPrice,
   supplierId: product.supplierId,
   status: switch (incoming.status) {
-    IncomingUpdateStatus.draft => ProductStatus.draft,
-    IncomingUpdateStatus.published => ProductStatus.published,
-    IncomingUpdateStatus.discontinued => ProductStatus.discontinued,
+    .draft => .draft,
+    .published => .published,
+    .discontinued => .discontinued,
   },
   images: product.images,
   version: product.version,

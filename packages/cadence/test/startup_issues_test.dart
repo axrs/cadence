@@ -14,7 +14,7 @@ Route<Object?, String> route(String name, String path) => Route.of(
     method: HttpMethod.get,
     path: path,
     incoming: incoming,
-    authentication: Authentication.none,
+    authentication: .none,
     responses: const {},
   ),
   (deps) => FakeHandler(name),
@@ -44,8 +44,7 @@ void main() {
   });
 
   test('warnings alone do not stop the build, and the collector keeps them', () {
-    final startup = StartupIssues()
-      ..setting('work', const Required(), 'no unit of work is set', severity: Severity.warning);
+    final startup = StartupIssues()..setting('work', const Required(), 'no unit of work is set', severity: .warning);
     expect(startup.hasErrors, isFalse);
     expect(startup.finish(() => 'app').valueOrNull, 'app');
     expect(lines(startup.warnings), ['warning /settings/work cadence.required work: no unit of work is set']);
@@ -53,7 +52,7 @@ void main() {
 
   test('a Fail also has the warnings, in the sequence of the checks', () {
     final startup = StartupIssues()
-      ..setting('work', const Required(), 'no unit of work is set', severity: Severity.warning)
+      ..setting('work', const Required(), 'no unit of work is set', severity: .warning)
       ..route('GetProduct', const Required(), 'the route needs an authenticator');
     expect(lines(startup.finish(() => 'app').issuesOrNull!), [
       'warning /settings/work cadence.required work: no unit of work is set',

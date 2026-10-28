@@ -49,7 +49,7 @@ abstract final class RefundPlanner {
   static const hardWindow = Duration(days: 365);
 
   /// The pointer of an issue of the order: the resource, not the request.
-  static const _order = IssuePath.from(IssueSource.resource);
+  static const _order = IssuePath.from(.resource);
 
   /// The pointer of the scope in the body.
   static final _scope = IssuePath.body / 'scope';
@@ -143,7 +143,7 @@ final class NeedsApproval extends Approval {
   final Set<OutgoingApprovalReason> reasons;
 
   /// The permission that approves the refund.
-  ShopPermission get requiredPermission => ShopPermission.refundsApprove;
+  ShopPermission get requiredPermission => .refundsApprove;
 }
 
 /// Decides whether a refund needs an approval. A business rule never refuses the refund: it sends the refund to a
@@ -162,7 +162,7 @@ abstract final class RefundApprovalPolicy {
   static Approval route(Membership member, RefundPlan plan, Order order, {required DateTime now}) {
     final reasons = {
       if (member.refundLimit case final limit? when plan.total.minor > limit) OutgoingApprovalReason.overLimit,
-      if (now.difference(order.paidAt) > softWindow && !member.can(ShopPermission.refundsOutsideWindow))
+      if (now.difference(order.paidAt) > softWindow && !member.can(.refundsOutsideWindow))
         OutgoingApprovalReason.outsideWindow,
       if (order.hasOpenChargeback) OutgoingApprovalReason.chargebackOpen,
     };

@@ -88,7 +88,7 @@ final class Keyset<T, S extends Enum> {
   final List<bool> _descending;
 
   /// Whether the query reads the rows in the reverse order of the sort.
-  bool get _backward => request.cursor?.direction == PageDirection.backward;
+  bool get _backward => request.cursor?.direction == .backward;
 
   /// The direction of each column in the query. A backward page reverses each direction.
   List<bool> get _query => [for (final descending in _descending) descending != _backward];

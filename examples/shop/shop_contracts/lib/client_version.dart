@@ -27,7 +27,7 @@ final class ClientUpgradeRequired extends DomainIssue {
   IssueInfo<ClientUpgradeRequired> get descriptor => info;
 
   @override
-  IssueSource get defaultSource => IssueSource.header;
+  IssueSource get defaultSource => .header;
 
   @override
   Map<String, Object?> get params => {'minimum': minimum, 'version': ?version};

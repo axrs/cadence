@@ -58,7 +58,7 @@ const getProduct = Endpoint<String>(
   method: HttpMethod.get,
   path: '/products/:productId',
   incoming: incomingGetProduct,
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'Fetch one published product.',
   tags: ['products'],
   responses: {
@@ -77,7 +77,7 @@ const methodTable = <(Endpoint<String>, HttpMethod)>[
       methodPath,
       name: 'A',
       incoming: incomingGetProduct,
-      authentication: Authentication.none,
+      authentication: .none,
       responses: methodResponses,
     ),
     HttpMethod.get,
@@ -87,7 +87,7 @@ const methodTable = <(Endpoint<String>, HttpMethod)>[
       methodPath,
       name: 'A',
       incoming: incomingGetProduct,
-      authentication: Authentication.none,
+      authentication: .none,
       responses: methodResponses,
     ),
     HttpMethod.head,
@@ -97,7 +97,7 @@ const methodTable = <(Endpoint<String>, HttpMethod)>[
       methodPath,
       name: 'A',
       incoming: incomingGetProduct,
-      authentication: Authentication.none,
+      authentication: .none,
       responses: methodResponses,
     ),
     HttpMethod.query,
@@ -107,7 +107,7 @@ const methodTable = <(Endpoint<String>, HttpMethod)>[
       methodPath,
       name: 'A',
       incoming: incomingGetProduct,
-      authentication: Authentication.none,
+      authentication: .none,
       idempotency: Idempotency.notApplicable(reason: 'a test'),
       responses: methodResponses,
     ),
@@ -118,7 +118,7 @@ const methodTable = <(Endpoint<String>, HttpMethod)>[
       methodPath,
       name: 'A',
       incoming: incomingGetProduct,
-      authentication: Authentication.none,
+      authentication: .none,
       idempotency: Idempotency.notApplicable(reason: 'a test'),
       responses: methodResponses,
     ),
@@ -129,7 +129,7 @@ const methodTable = <(Endpoint<String>, HttpMethod)>[
       methodPath,
       name: 'A',
       incoming: incomingGetProduct,
-      authentication: Authentication.none,
+      authentication: .none,
       responses: methodResponses,
     ),
     HttpMethod.put,
@@ -139,7 +139,7 @@ const methodTable = <(Endpoint<String>, HttpMethod)>[
       methodPath,
       name: 'A',
       incoming: incomingGetProduct,
-      authentication: Authentication.none,
+      authentication: .none,
       responses: methodResponses,
     ),
     HttpMethod.delete,
@@ -170,7 +170,7 @@ void main() {
         method: HttpMethod.delete,
         path: '/orders/:orderId/lines/:lineId',
         incoming: incomingGetProduct,
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {204: ResponseSpec.empty()},
       );
       expect(nested.routeKey, 'DELETE /orders/{orderId}/lines/{lineId}');
@@ -184,7 +184,7 @@ void main() {
         method: HttpMethod.get,
         path: '/products',
         incoming: incomingGetProduct,
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {},
       );
       expect(list.routeKey, 'GET /products');
@@ -239,7 +239,7 @@ void main() {
         '/products/:productId',
         name: 'GetProduct',
         incoming: incomingGetProduct,
-        authentication: Authentication.none,
+        authentication: .none,
         description: 'Fetch one published product.',
         tags: ['products'],
         responses: {
@@ -267,9 +267,9 @@ void main() {
         '/shops/:shopId/orders/:orderId/refunds',
         name: 'CreateRefund',
         incoming: incomingGetProduct,
-        authentication: Authentication.required,
+        authentication: .required,
         access: Access(scopes: {'refunds:write'}, permissions: {'refunds.create'}, feature: 'refunds_api'),
-        preconditions: Preconditions.ifMatchRequired,
+        preconditions: .ifMatchRequired,
         idempotency: Idempotency.required(),
         responses: {
           201: ResponseSpec.of(OutgoingProduct.contract, headers: {'location', 'etag'}),
@@ -283,7 +283,7 @@ void main() {
     });
 
     test('credentials and freshAuth', () {
-      const access = Access(credentials: {CredentialKind.user}, freshAuth: Duration(minutes: 10));
+      const access = Access(credentials: {.user}, freshAuth: Duration(minutes: 10));
       expect(access.credentials, {CredentialKind.user});
       expect(access.freshAuth, const Duration(minutes: 10));
       expect(access.isNone, isFalse);
@@ -294,7 +294,7 @@ void main() {
         '/products/:productId',
         name: 'ReplaceProduct',
         incoming: incomingGetProduct,
-        authentication: Authentication.required,
+        authentication: .required,
         responses: {},
       );
       expect(put.preconditions, Preconditions.ifMatchRequired);
@@ -302,8 +302,8 @@ void main() {
         '/products/:productId',
         name: 'ReplaceProduct',
         incoming: incomingGetProduct,
-        authentication: Authentication.required,
-        preconditions: Preconditions.none,
+        authentication: .required,
+        preconditions: .none,
         responses: {},
       );
       expect(relaxed.preconditions, Preconditions.none);
@@ -370,7 +370,7 @@ void main() {
         '/products',
         name: 'CreateProduct',
         incoming: incomingGetProduct,
-        authentication: Authentication.required,
+        authentication: .required,
         idempotency: Idempotency.optional(),
         maxBodyBytes: 64 * 1024,
         consumes: {'application/json'},
@@ -397,7 +397,7 @@ void main() {
         '/products',
         name: 'CreateProduct',
         incoming: incomingGetProduct,
-        authentication: Authentication.required,
+        authentication: .required,
         idempotency: Idempotency.optional(),
         responses: {
           201: ResponseSpec.of(OutgoingProduct.contract, headers: {'location'}),
@@ -417,7 +417,7 @@ void main() {
         '/products/:productId',
         name: 'DeleteProduct',
         incoming: incomingGetProduct,
-        authentication: Authentication.required,
+        authentication: .required,
         responses: {204: ResponseSpec.empty()},
         issues: {SkuTaken.info},
       );

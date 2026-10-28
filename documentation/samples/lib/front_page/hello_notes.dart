@@ -13,7 +13,7 @@ const getNote = Endpoint<String>.get(
   '/notes/:noteId',
   name: 'GetNote',
   incoming: RequestContract(name: 'IncomingGetNote', read: readNoteId),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.of(Note.contract)},
   issues: {NotFound.info},
 );

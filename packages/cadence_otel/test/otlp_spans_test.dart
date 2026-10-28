@@ -13,7 +13,7 @@ final _start = DateTime.utc(2026, 12, 8, 10);
 
 Span _span(String name, {bool error = false}) => Span(
   name: name,
-  kind: SpanKind.server,
+  kind: .server,
   traceId: _traceId,
   spanId: '00f067aa0ba902b7',
   start: _start,
@@ -83,7 +83,7 @@ final _route = Route<String, String>.of(
     method: HttpMethod.post,
     path: '/index/:id',
     incoming: RequestContract<String>(name: 'IncomingIndex', read: _readId),
-    authentication: Authentication.none,
+    authentication: .none,
     idempotency: Idempotency.notApplicable(reason: 'a test'),
     responses: {204: ResponseSpec.empty()},
   ),
@@ -95,7 +95,7 @@ void main() {
     test('gives one resource with the service name, one scope, and each span in OTLP/JSON', () {
       final span = Span(
         name: 'cadence.effect.deliver Indexed',
-        kind: SpanKind.producer,
+        kind: .producer,
         traceId: _traceId,
         spanId: '00f067aa0ba902b7',
         parentSpanId: '1111111111111111',

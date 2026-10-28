@@ -50,10 +50,10 @@ final class Issues extends Iterable<Issue> {
   Issues keyed() => _map((issue) => issue.keyed());
 
   /// The issues with the severity [Severity.error].
-  Iterable<Issue> get errors => _items.where((issue) => issue.severity == Severity.error);
+  Iterable<Issue> get errors => _items.where((issue) => issue.severity == .error);
 
   /// The issues with the severity [Severity.deprecation].
-  Iterable<Issue> get deprecations => _items.where((issue) => issue.severity == Severity.deprecation);
+  Iterable<Issue> get deprecations => _items.where((issue) => issue.severity == .deprecation);
 
   /// The issues for each source, in the order of the first issue of each source.
   ///
@@ -89,7 +89,7 @@ final class Issues extends Iterable<Issue> {
   /// The input validation kinds give [validationStatus]. The default is 422: the request was well formed, but its
   /// values failed validation. A request that cannot be read, for example `Malformed`, gives 400.
   int statusWith({int validationStatus = 422}) {
-    final internal = _items.where((issue) => issue.visibility == Visibility.internal).toList();
+    final internal = _items.where((issue) => issue.visibility == .internal).toList();
     if (internal.isNotEmpty) {
       return internal.every((issue) => issue.status == 502) ? 502 : 500;
     }
@@ -105,8 +105,7 @@ final class Issues extends Iterable<Issue> {
   ///
   /// If there is an internal issue, returns one issue of the kind [Internal] and nothing more. Otherwise returns
   /// these issues.
-  Issues get public =>
-      _items.any((issue) => issue.visibility == Visibility.internal) ? Issues.single(const Internal()) : this;
+  Issues get public => _items.any((issue) => issue.visibility == .internal) ? Issues.single(const Internal()) : this;
 
   /// The position of the node of the decision diagram that gives [kind]. A lower node is earlier.
   ///

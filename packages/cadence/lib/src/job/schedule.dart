@@ -104,7 +104,7 @@ final class EverySchedule extends Schedule {
   Iterable<(IssueKind, String)> problems() => [
     if (interval < const Duration(seconds: 1))
       (
-        const TooSmall(Bound(measure: Measure.value, limit: 1)),
+        const TooSmall(Bound(measure: .value, limit: 1)),
         'the interval $interval is less than one second. Give one second or more',
       ),
   ];

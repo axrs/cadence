@@ -67,7 +67,7 @@ final class IncomingPutNote {
   static const contract = RequestContract<IncomingPutNote>(
     name: 'IncomingPutNote',
     read: _read,
-    body: BodyRule.required,
+    body: .required,
   );
 
   static Checked<IncomingPutNote> _read(RequestReader r) {

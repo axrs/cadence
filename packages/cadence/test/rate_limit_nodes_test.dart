@@ -23,23 +23,22 @@ String? emailOf(RequestParts parts) => switch (parts.body?.data) {
   _ => null,
 };
 
-Endpoint<String> get(String path, {Authentication auth = Authentication.none, List<RateLimit> limits = const []}) =>
-    Endpoint<String>(
-      name: 'Get${path.substring(1)}',
-      method: HttpMethod.get,
-      path: path,
-      incoming: const RequestContract<String>(name: 'IncomingNothing', read: _nothing),
-      authentication: auth,
-      responses: const {204: ResponseSpec.empty()},
-      rateLimits: limits,
-    );
+Endpoint<String> get(String path, {Authentication auth = .none, List<RateLimit> limits = const []}) => Endpoint<String>(
+  name: 'Get${path.substring(1)}',
+  method: HttpMethod.get,
+  path: path,
+  incoming: const RequestContract<String>(name: 'IncomingNothing', read: _nothing),
+  authentication: auth,
+  responses: const {204: ResponseSpec.empty()},
+  rateLimits: limits,
+);
 
 const login = Endpoint<String>(
   name: 'Login',
   method: HttpMethod.post,
   path: '/sessions',
-  incoming: RequestContract<String>(name: 'IncomingLogin', read: _email, body: BodyRule.required),
-  authentication: Authentication.none,
+  incoming: RequestContract<String>(name: 'IncomingLogin', read: _email, body: .required),
+  authentication: .none,
   idempotency: Idempotency.notApplicable(reason: 'a login'),
   responses: {204: ResponseSpec.empty()},
   rateLimits: [RateLimit.byRequest('per-email', emailOf, 2, per: Duration(minutes: 15))],
@@ -61,7 +60,7 @@ final class _HeaderAuth implements Authenticator<String> {
     null => const Anonymous(),
     'bad' => Refused(Issues.single(const AuthenticationInvalid('bad'))),
     final user => Authenticated(
-      Identity(subject: user, issuer: 'test', kind: CredentialKind.user, tenant: request.header('x-tenant')),
+      Identity(subject: user, issuer: 'test', kind: .user, tenant: request.header('x-tenant')),
     ),
   };
 }
@@ -203,7 +202,7 @@ void main() {
     final f = Fixture([
       get(
         '/me',
-        auth: Authentication.optional,
+        auth: .optional,
         limits: const [RateLimit.perSubject(1, per: minute, name: 'per-subject')],
       ),
     ], RateLimits(clock: clock));
@@ -218,9 +217,9 @@ void main() {
     final f = Fixture([
       get(
         '/reports',
-        auth: Authentication.required,
+        auth: .required,
         limits: const [
-          RateLimit.perTenant(1, every: CalendarWindow.month, name: 'monthly', kind: LimitKind.quota),
+          RateLimit.perTenant(1, every: .month, name: 'monthly', kind: .quota),
         ],
       ),
     ], RateLimits(clock: clock));
@@ -250,7 +249,7 @@ void main() {
       [
         get(
           '/teams',
-          auth: Authentication.required,
+          auth: .required,
           limits: const [
             RateLimit.byContext('per-team', LimitHook('team'), 100, per: minute, sizedBy: LimitHook('plan')),
           ],
@@ -281,7 +280,7 @@ void main() {
       [
         get(
           '/keys',
-          auth: Authentication.required,
+          auth: .required,
           limits: const [RateLimit.perApiKeyId(1, per: minute, name: 'per-key')],
         ),
       ],
@@ -295,7 +294,7 @@ void main() {
     final f = Fixture([
       get(
         '/private',
-        auth: Authentication.required,
+        auth: .required,
         limits: const [RateLimit.perIp(2, per: minute, name: 'per-ip')],
       ),
     ], RateLimits(clock: clock));
@@ -309,13 +308,13 @@ void main() {
         limits: const [RateLimit.perIp(1, per: minute, name: 'per-ip')],
       ),
     ], RateLimits(clock: clock, store: _BrokenStore(), onStoreFailure: mode));
-    final allow = failing(RateLimitFailure.allow);
+    final allow = failing(.allow);
     final allowed = await allow.send(MkRequest.get('/a'));
     expect(allowed.status, 204);
     expect(await allow.statuses(2, () => MkRequest.get('/a')), [204, 204]);
     expect(allow.logs.where((line) => line.contains('The rate limit store failed.')), hasLength(3));
-    expect(await failing(RateLimitFailure.deny).send(MkRequest.get('/a')), hasStatus(503));
-    expect(await failing(RateLimitFailure.local).statuses(2, () => MkRequest.get('/a')), [204, 429]);
+    expect(await failing(.deny).send(MkRequest.get('/a')), hasStatus(503));
+    expect(await failing(.local).statuses(2, () => MkRequest.get('/a')), [204, 429]);
   });
 
   test('a request with no client address, or limits that are off, is not counted, and the trace says so', () async {
@@ -328,10 +327,7 @@ void main() {
     expect(await f.statuses(3, () => MkRequest.get('/a'), ip: null), [204, 204, 204]);
     final noIp = await f.send(MkRequest.get('/a'), ip: null);
     expect(
-      noIp.trace.steps
-          .whereType<NodeVisited>()
-          .where((step) => step.node == Node.isRateLimited)
-          .map((step) => step.answer),
+      noIp.trace.steps.whereType<NodeVisited>().where((step) => step.node == .isRateLimited).map((step) => step.answer),
       [Answer.skipped],
     );
     final off = Fixture([
@@ -361,7 +357,7 @@ void headerTests() {
       ],
       RateLimits(
         clock: clock,
-        defaults: const [RateLimit.perIp(100, per: minute, name: 'per-ip', algorithm: RateLimitAlgorithm.fixedWindow)],
+        defaults: const [RateLimit.perIp(100, per: minute, name: 'per-ip', algorithm: .fixedWindow)],
       ),
     );
     final first = await f.send(MkRequest.get('/a'));
@@ -376,7 +372,7 @@ void headerTests() {
     final f = Fixture([
       get(
         '/a',
-        limits: const [RateLimit.perIp(1, per: minute, name: 'per-ip', algorithm: RateLimitAlgorithm.fixedWindow)],
+        limits: const [RateLimit.perIp(1, per: minute, name: 'per-ip', algorithm: .fixedWindow)],
       ),
     ], RateLimits(clock: clock));
     await f.send(MkRequest.get('/a'));
@@ -394,7 +390,7 @@ void headerTests() {
         '/a',
         limits: const [RateLimit.perIp(1, per: Duration(seconds: 30), name: 'per-ip')],
       ),
-    ], RateLimits(clock: clock, store: _BrokenStore(), onStoreFailure: RateLimitFailure.deny));
+    ], RateLimits(clock: clock, store: _BrokenStore(), onStoreFailure: .deny));
     final refused = await f.send(MkRequest.get('/a'));
     expect(refused, hasStatus(503));
     expect(refused.headers.first('retry-after'), '30');
@@ -405,7 +401,7 @@ void headerTests() {
     final limited = get(
       '/a',
       limits: const [
-        RateLimit.perTenant(1, every: CalendarWindow.month, name: 'monthly', kind: LimitKind.quota),
+        RateLimit.perTenant(1, every: .month, name: 'monthly', kind: .quota),
       ],
     );
     expect(limited.documentedIssues[429], {RateLimited.info, QuotaExceeded.info});

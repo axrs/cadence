@@ -56,7 +56,7 @@ final app = MkApp<String>(
         method: HttpMethod.get,
         path: '/notes/:id',
         incoming: RequestContract<String>(name: 'IncomingGetNote', read: readId),
-        authentication: Authentication.none,
+        authentication: .none,
         issues: {NotFound.info, PreconditionFailed.info},
         responses: {200: ResponseSpec.empty(), 304: ResponseSpec.empty()},
       ),
@@ -68,8 +68,8 @@ final app = MkApp<String>(
         method: HttpMethod.put,
         path: '/notes/:id',
         incoming: RequestContract<String>(name: 'IncomingPutNote', read: readId),
-        authentication: Authentication.none,
-        preconditions: Preconditions.none,
+        authentication: .none,
+        preconditions: .none,
         issues: {NotFound.info, PreconditionFailed.info},
         responses: {201: ResponseSpec.empty(), 204: ResponseSpec.empty()},
       ),
@@ -122,7 +122,7 @@ void main() {
     test('a tag that matches goes on to handleFound', () async {
       final res = await put('p1', {'if-match': '"p1.3"'});
       expect(res, hasStatus(204));
-      expect(res.trace, visited([Node.missing, Node.hasIfMatch, Node.hasIfUnmodifiedSince, Node.handleFound]));
+      expect(res.trace, visited([.missing, .hasIfMatch, .hasIfUnmodifiedSince, .handleFound]));
     });
 
     test('a list matches if one tag matches, and a comma can be in a tag', () async {
@@ -130,16 +130,16 @@ void main() {
     });
 
     test('a tag that does not match gives 412', () async {
-      expect(await put('p1', {'if-match': '"p1.2"'}), failed('if-match', Node.hasIfMatch));
+      expect(await put('p1', {'if-match': '"p1.2"'}), failed('if-match', .hasIfMatch));
     });
 
     test('the comparison is strong, so a weak tag never matches', () async {
-      expect(await put('weak', {'if-match': 'W/"weak.1"'}), failed('if-match', Node.hasIfMatch));
+      expect(await put('weak', {'if-match': 'W/"weak.1"'}), failed('if-match', .hasIfMatch));
     });
 
     test('a resource with no tag, and a value that does not parse, give 412', () async {
-      expect(await put('plain', {'if-match': '"plain"'}), failed('if-match', Node.hasIfMatch));
-      expect(await put('p1', {'if-match': 'p1.3'}), failed('if-match', Node.hasIfMatch));
+      expect(await put('plain', {'if-match': '"plain"'}), failed('if-match', .hasIfMatch));
+      expect(await put('p1', {'if-match': 'p1.3'}), failed('if-match', .hasIfMatch));
     });
 
     test('* matches each resource that is there, also one with no tag', () async {
@@ -148,8 +148,8 @@ void main() {
 
     test('a resource that is not there fails If-Match, also *, before handleMissing', () async {
       final res = await put('new', {'if-match': '*'});
-      expect(res, failed('if-match', Node.hasIfMatch));
-      expect(res.trace, visited([Node.missing, Node.hasIfMatch]));
+      expect(res, failed('if-match', .hasIfMatch));
+      expect(res.trace, visited([.missing, .hasIfMatch]));
       expect(await put('new'), hasStatus(201));
     });
 
@@ -162,13 +162,13 @@ void main() {
     test('the time of the last change, in whole seconds, passes', () async {
       final res = await put('p1', {'if-unmodified-since': lastModified});
       expect(res, hasStatus(204));
-      expect(res.trace, visited([Node.hasIfMatch, Node.hasIfUnmodifiedSince, Node.handleFound]));
+      expect(res.trace, visited([.hasIfMatch, .hasIfUnmodifiedSince, .handleFound]));
     });
 
     test('a change after the date gives 412', () async {
       expect(
         await put('p1', {'if-unmodified-since': 'Sun, 06 Dec 2026 09:30:14 GMT'}),
-        failed('if-unmodified-since', Node.hasIfUnmodifiedSince),
+        failed('if-unmodified-since', .hasIfUnmodifiedSince),
       );
     });
 
@@ -186,9 +186,9 @@ void main() {
   group('If-None-Match', () {
     test('a GET with the current tag gives 304 with no body, and handleFound does not run', () async {
       final res = await get('p1', {'if-none-match': '"p1.3"'});
-      expect(res, notModified(Node.hasIfNoneMatch));
+      expect(res, notModified(.hasIfNoneMatch));
       expect(res.response.body.bytes ?? const <int>[], isEmpty);
-      expect(res.trace, visited([Node.hasIfMatch, Node.hasIfUnmodifiedSince, Node.hasIfNoneMatch]));
+      expect(res.trace, visited([.hasIfMatch, .hasIfUnmodifiedSince, .hasIfNoneMatch]));
       expect(res.trace.steps.whereType<NodeVisited>().map((step) => step.node), isNot(contains(Node.handleFound)));
     });
 
@@ -201,14 +201,14 @@ void main() {
     test('an other tag, a value that does not parse, or a resource with no tag give 200', () async {
       final res = await get('p1', {'if-none-match': '"p1.2", "x"'});
       expect(res, allOf(hasStatus(200), hasHeader('etag', ['"p1.3"'])));
-      expect(res.trace, visited([Node.hasIfNoneMatch, Node.hasIfModifiedSince, Node.handleFound]));
+      expect(res.trace, visited([.hasIfNoneMatch, .hasIfModifiedSince, .handleFound]));
       expect(await get('p1', {'if-none-match': 'p1.3'}), hasStatus(200));
       expect(await get('plain', {'if-none-match': '"plain"'}), hasStatus(200));
     });
 
     test('a PUT with a tag that matches gives 412', () async {
-      expect(await put('p1', {'if-none-match': '"p1.3"'}), failed('if-none-match', Node.hasIfNoneMatch));
-      expect(await put('p1', {'if-none-match': '*'}), failed('if-none-match', Node.hasIfNoneMatch));
+      expect(await put('p1', {'if-none-match': '"p1.3"'}), failed('if-none-match', .hasIfNoneMatch));
+      expect(await put('p1', {'if-none-match': '*'}), failed('if-none-match', .hasIfNoneMatch));
     });
 
     test('a resource that is not there ignores If-None-Match, so a PUT can make it', () async {
@@ -223,14 +223,14 @@ void main() {
 
   group('If-Modified-Since', () {
     test('no change since the date gives 304', () async {
-      expect(await get('p1', {'if-modified-since': lastModified}), notModified(Node.hasIfModifiedSince));
+      expect(await get('p1', {'if-modified-since': lastModified}), notModified(.hasIfModifiedSince));
       expect(await get('p1', {'if-modified-since': 'Mon, 07 Dec 2026 00:00:00 GMT'}), hasStatus(304));
     });
 
     test('a change after the date gives 200', () async {
       final res = await get('p1', {'if-modified-since': 'Sun, 06 Dec 2026 09:30:14 GMT'});
       expect(res, hasStatus(200));
-      expect(res.trace, visited([Node.hasIfNoneMatch, Node.hasIfModifiedSince, Node.handleFound]));
+      expect(res.trace, visited([.hasIfNoneMatch, .hasIfModifiedSince, .handleFound]));
     });
 
     test('a date that does not parse, a resource with no time, and a PUT make the engine ignore it', () async {
@@ -242,7 +242,7 @@ void main() {
 
   test('If-Match runs first: a failed If-Match gives 412 before If-None-Match', () async {
     final res = await get('p1', {'if-match': '"other"', 'if-none-match': '"p1.3"'});
-    expect(res, failed('if-match', Node.hasIfMatch));
+    expect(res, failed('if-match', .hasIfMatch));
   });
 
   group('the validators of the loaded resource', () {

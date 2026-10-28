@@ -75,7 +75,7 @@ Endpoint<String> _endpoint({String name = 'CreateProduct', Duration? timeout}) =
   method: HttpMethod.post,
   path: '/${name.toLowerCase()}/:id',
   incoming: const RequestContract<String>(name: 'IncomingCreate', read: _readId),
-  authentication: Authentication.optional,
+  authentication: .optional,
   idempotency: const Idempotency.notApplicable(reason: 'a test'),
   responses: const {204: ResponseSpec.empty()},
   issues: {NotFound.info},
@@ -140,7 +140,7 @@ void main() {
         expect(res.trace, hasNote('effects.eager', 1));
         final effectId = outbox.records.single.envelope.effectId;
         expect(outbox.log, ['append ProductCreated $effectId', 'delivered $effectId']);
-        expect(outbox.withStatus(FakeOutboxStatus.delivered), hasLength(1));
+        expect(outbox.withStatus(.delivered), hasLength(1));
         expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'commit#2']);
         expect(_handled, ['created prd_1', 'purged /products/prd_1']);
       },
@@ -179,7 +179,7 @@ void main() {
         outbox: outbox,
         effects: _effects,
         strict: false,
-        afterResponse: AfterResponseMode.deferred,
+        afterResponse: .deferred,
       );
       expect(await deferred.send(MkRequest.post('/createproduct/prd_1')), hasStatus(204));
       expect(outbox.pending, hasLength(1));
@@ -287,7 +287,7 @@ void main() {
         outbox: outbox,
         effects: _effects,
         strict: false,
-        afterResponse: AfterResponseMode.deferred,
+        afterResponse: .deferred,
       );
       expect(await deferred.send(MkRequest.post('/createproduct/prd_1')), hasStatus(204));
       work.failNextBegin();
@@ -320,7 +320,7 @@ void main() {
   test('an effect that its contract refuses is a 500, and the work rolls back', () async {
     final res = await app().send(MkRequest.post('/createproduct/bad'));
     expect(res, hasStatus(500));
-    expect(res.trace, haltedAt(Node.settle));
+    expect(res.trace, haltedAt(.settle));
     expect(outbox.records, isEmpty);
     expect(work.log, ['begin#1', 'rollback#1']);
   });
@@ -337,7 +337,7 @@ void main() {
     final noWork = Route<String, String>.of(
       _endpoint(name: 'Export'),
       (_) => _Create(),
-      work: const WorkOptions(scope: WorkScope.none),
+      work: const WorkOptions(scope: .none),
     );
     final res = await MkApp<String>(
       routes: [noWork],

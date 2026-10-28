@@ -34,11 +34,11 @@ final class RequestSummary {
   /// `409`, and `400` and `422` if [logBadRequests] is `false`. Another `4xx` status gives [LogLevel.warn]. All other
   /// statuses give [LogLevel.info].
   LogLevel level({bool logBadRequests = false}) => switch (status) {
-    >= 500 => LogLevel.error,
-    401 || 403 || 409 => LogLevel.info,
-    400 || 422 when !logBadRequests => LogLevel.info,
-    >= 400 => LogLevel.warn,
-    _ => LogLevel.info,
+    >= 500 => .error,
+    401 || 403 || 409 => .info,
+    400 || 422 when !logBadRequests => .info,
+    >= 400 => .warn,
+    _ => .info,
   };
 
   /// The fields of the summary line. A field without a value is not in the map.
@@ -64,7 +64,7 @@ final class RequestSummary {
     logger.log(level, message, {
       for (final MapEntry(:key, :value) in toData().entries)
         if (!logger.context.containsKey(key)) key: value,
-      if (level == LogLevel.error) 'trace': trace,
+      if (level == .error) 'trace': trace,
     });
   }
 }

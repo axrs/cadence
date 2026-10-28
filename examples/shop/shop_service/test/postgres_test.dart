@@ -250,7 +250,7 @@ void main() {
     group('CreateRefund', () {
       const agent = StaffUser(
         'usr_agent',
-        memberships: {'shp_1': Membership(shopId: 'shp_1', role: ShopRole.supportAgent)},
+        memberships: {'shp_1': Membership(shopId: 'shp_1', role: .supportAgent)},
       );
 
       Future<MkResponse> refund(int quantity) async {
@@ -319,7 +319,7 @@ void main() {
 
       test('search filters the published products, and sorts them', () async {
         final byPrice = await committed(
-          (s) async => (await s.search(const ProductSearch(sort: ProductSort.priceDown))).valueOrNull!,
+          (s) async => (await s.search(const ProductSearch(sort: .priceDown))).valueOrNull!,
         );
         expect([for (final p in byPrice) p.id.value], ['prd_2', 'prd_1']);
         final text = await committed((s) async => (await s.search(const ProductSearch(text: 'DESK'))).valueOrNull!);

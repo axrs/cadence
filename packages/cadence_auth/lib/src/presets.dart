@@ -41,7 +41,7 @@ final class Cognito<D> extends BearerJwtAuthenticator<D> {
     required String region,
     required String userPoolId,
     required Set<String> clientIds,
-    CognitoTokenUse tokenUse = CognitoTokenUse.access,
+    CognitoTokenUse tokenUse = .access,
     bool groupsAsScopes = false,
     super.resolveUser,
     super.tenantClaim,
@@ -55,8 +55,8 @@ final class Cognito<D> extends BearerJwtAuthenticator<D> {
            issuer: issuerOf(region, userPoolId),
            audience: clientIds.isEmpty ? '' : clientIds.first,
            otherAudiences: clientIds.skip(1).toSet(),
-           audienceClaim: tokenUse == CognitoTokenUse.access ? 'client_id' : 'aud',
-           algorithms: const {JwsAlgorithm.rs256},
+           audienceClaim: tokenUse == .access ? 'client_id' : 'aud',
+           algorithms: const {.rs256},
            type: JwtType.claim('token_use', tokenUse.name),
          ),
          jwks: JwksCache(
@@ -115,7 +115,7 @@ final class Auth0<D> extends BearerJwtAuthenticator<D> {
   /// Gives `CredentialKind.machine` for a token of the client credentials flow, and `CredentialKind.user` for
   /// the other tokens.
   static CredentialKind machineIfClientCredentials(Jwt jwt) =>
-      jwt.claims['gty'] == 'client-credentials' ? CredentialKind.machine : CredentialKind.user;
+      jwt.claims['gty'] == 'client-credentials' ? .machine : .user;
 }
 
 /// Authenticates the ID tokens of Firebase Authentication.
@@ -146,7 +146,7 @@ final class Firebase<D> extends BearerJwtAuthenticator<D> {
          rules: JwtRules(
            issuer: 'https://securetoken.google.com/$projectId',
            audience: projectId,
-           algorithms: const {JwsAlgorithm.rs256},
+           algorithms: const {.rs256},
          ),
          jwks: JwksCache(keys, fetch: fetch ?? httpJwksFetch(), policy: jwksPolicy, clock: clock),
        );
@@ -190,7 +190,7 @@ final class EntraId<D> extends BearerJwtAuthenticator<D> {
            issuer: 'https://login.microsoftonline.com/$tenantId/v2.0',
            audience: audience,
            otherAudiences: otherAudiences,
-           algorithms: const {JwsAlgorithm.rs256},
+           algorithms: const {.rs256},
          ),
          jwks: JwksCache(
            Uri.parse('https://login.microsoftonline.com/$tenantId/discovery/v2.0/keys'),
@@ -204,6 +204,5 @@ final class EntraId<D> extends BearerJwtAuthenticator<D> {
        );
 
   /// Gives `CredentialKind.machine` for an app-only token (`idtyp: app`), and `CredentialKind.user` for the others.
-  static CredentialKind machineIfApp(Jwt jwt) =>
-      jwt.claims['idtyp'] == 'app' ? CredentialKind.machine : CredentialKind.user;
+  static CredentialKind machineIfApp(Jwt jwt) => jwt.claims['idtyp'] == 'app' ? .machine : .user;
 }

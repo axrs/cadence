@@ -26,7 +26,7 @@ final class FakeVerifier implements CursorVerifier {
   @override
   Checked<Cursor> verify(String text, {required String query}) => Pass(
     Cursor(
-      direction: PageDirection.forward,
+      direction: .forward,
       keys: [for (final key in text.split(',')) int.tryParse(key) ?? key],
       text: text,
     ),

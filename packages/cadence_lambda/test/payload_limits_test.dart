@@ -14,7 +14,7 @@ Endpoint<Map<String, Object?>> endpoint(String name, String path, {int? maxBodyB
   method: HttpMethod.get,
   path: path,
   incoming: RequestContract<Map<String, Object?>>(name: 'Incoming$name', read: readNothing),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: const ResponseSpec.of(outgoingName)},
   maxBodyBytes: maxBodyBytes,
 );
@@ -53,10 +53,10 @@ void main() {
 
   test('describeOnLambda and serve give the warning in each invoke mode', () async {
     final app = appWith(large: 5 * 1024 * 1024);
-    expect(describeOnLambda(app, invokeMode: InvokeMode.responseStream).warnings, hasLength(1));
+    expect(describeOnLambda(app, invokeMode: .responseStream).warnings, hasLength(1));
     final errors = LinesSink();
     await IOOverrides.runZoned(
-      () => LambdaRuntime(ScriptedClient(const [])).serve(init: () => Pass(app), invokeMode: InvokeMode.responseStream),
+      () => LambdaRuntime(ScriptedClient(const [])).serve(init: () => Pass(app), invokeMode: .responseStream),
       stderr: () => errors,
     );
     expect(errors.lines, [startsWith('cadence warning cadence.inconsistent /routes/Large: Large: GET /large accepts')]);

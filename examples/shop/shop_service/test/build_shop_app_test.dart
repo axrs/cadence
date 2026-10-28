@@ -29,7 +29,7 @@ final class _WriteOnGet extends ActionHandler<IncomingGetProduct> {
         description: null,
         price: Money.minor(100, 'EUR'),
         supplierId: SupplierId('4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c'),
-        status: ProductStatus.published,
+        status: .published,
       ),
     );
     return switch (created) {
@@ -156,7 +156,7 @@ void main() {
     expect(first, hasStatus(201));
     final retry = await send(app, create(key));
     expect(retry, allOf(hasStatus(201), hasHeader('idempotent-replayed', ['true'])));
-    expect(retry.trace, haltedAt(Node.checkIdempotency));
+    expect(retry.trace, haltedAt(.checkIdempotency));
 
     const other = '0b6f2d7e-3c4a-4e1b-8f9d-5a6b7c8d9e0f';
     final both = await Future.wait([

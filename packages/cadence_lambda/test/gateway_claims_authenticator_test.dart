@@ -45,7 +45,7 @@ App<Object?, Object?> securedApp() => App.build<Object?, Object?>(
         method: HttpMethod.get,
         path: '/echo/:name',
         incoming: RequestContract<Object?>(name: 'IncomingRead', read: (r) => r.build(() => null)),
-        authentication: Authentication.required,
+        authentication: .required,
         access: const Access(scopes: {'products:read'}),
         responses: const {204: ResponseSpec.empty()},
       ),

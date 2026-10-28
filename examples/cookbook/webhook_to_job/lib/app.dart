@@ -47,4 +47,4 @@ Checked<App<PaymentsRoot, PaymentsRoot>> buildPaymentsApp(
 // #enddocregion app
 
 /// Makes the root of the tooling commands, for example `cadence check`. It does no I/O.
-PaymentsRoot toolingRoot() => PaymentsRoot(secrets: const ['whsec_tooling'], orders: {'ord_1': OrderState.open});
+PaymentsRoot toolingRoot() => PaymentsRoot(secrets: const ['whsec_tooling'], orders: {'ord_1': .open});

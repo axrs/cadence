@@ -79,7 +79,7 @@ void main() {
           method: HttpMethod.get,
           path: '/a',
           incoming: RequestContract<Object?>(name: 'IncomingExample', read: _readNothing),
-          authentication: Authentication.none,
+          authentication: .none,
           responses: {},
         ),
       );

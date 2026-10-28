@@ -52,8 +52,8 @@ final _classStart = RegExp(r'^(?:final |abstract |base |sealed )*class (\w+)', m
 final _paramsGetter = RegExp(r'Map<String, Object\?> get params =>([^;]*);');
 final _key = RegExp(r"'(\w+)':\s*(\?)?");
 final _fieldParams = RegExp(r'(\w+)\.params');
-final _source = RegExp(r'defaultSource => IssueSource\.(\w+)');
-final _visibility = RegExp(r'Visibility get visibility => Visibility\.(\w+);');
+final _source = RegExp(r'defaultSource => (?:IssueSource)?\.(\w+)');
+final _visibility = RegExp(r'Visibility get visibility => (?:Visibility)?\.(\w+);');
 final _reference = RegExp(r'\[([\w.]+)\]');
 
 /// Gives each issue kind that the libraries of the packages in [root] declare, in the order of the codes.
@@ -247,7 +247,7 @@ const nodeHooks = {
   'safety_net': 'The engine. It catches each exception',
 };
 
-final _node = RegExp(r"^\s*(\w+)\(Phase\.(\w+), '(\w+)'\)[,;]", multiLine: true);
+final _node = RegExp(r"^\s*(\w+)\((?:Phase)?\.(\w+), '(\w+)'\)[,;]", multiLine: true);
 
 /// Gives each node of the enum `Node` in [root], in the order of the enum.
 List<NodeRow> nodesIn(Directory root) {

@@ -53,8 +53,8 @@ abstract final class ProductDraftRules {
         price: Money.decimal(incoming.price.amount, incoming.price.currency),
         supplierId: SupplierId(incoming.supplierId),
         status: switch (incoming.status) {
-          IncomingProductStatus.draft => ProductStatus.draft,
-          IncomingProductStatus.published => ProductStatus.published,
+          .draft => .draft,
+          .published => .published,
         },
         images: [for (final image in incoming.images) ProductImage(url: image.url, alt: image.alt)],
       ),
@@ -65,7 +65,7 @@ abstract final class ProductDraftRules {
   ///
   /// A published product needs one image or more. A later endpoint that publishes a product uses the same rule.
   static Issue? publishable(IncomingProductStatus status, int images) {
-    if (status != IncomingProductStatus.published || images > 0) return null;
+    if (status != .published || images > 0) return null;
     return Issue(
       const PublishRequiresImage(),
       at: IssuePath.body / 'images',

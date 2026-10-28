@@ -26,15 +26,15 @@ const _getNote = Endpoint<String>.get(
   '/notes/:id',
   name: 'GetNote',
   incoming: RequestContract<String>(name: 'IncomingGetNote', read: _readId),
-  authentication: Authentication.required,
+  authentication: .required,
   responses: {200: ResponseSpec.of(_note)},
 );
 
 const _saveNote = Endpoint<String>.post(
   '/notes',
   name: 'SaveNote',
-  incoming: RequestContract<String>(name: 'IncomingSaveNote', read: _readNote, body: BodyRule.required),
-  authentication: Authentication.required,
+  incoming: RequestContract<String>(name: 'IncomingSaveNote', read: _readNote, body: .required),
+  authentication: .required,
   idempotency: Idempotency.notApplicable(reason: 'a test'),
   responses: {200: ResponseSpec.of(_note)},
 );
@@ -43,7 +43,7 @@ const _publicNote = Endpoint<String>.get(
   '/public/:id',
   name: 'GetPublicNote',
   incoming: RequestContract<String>(name: 'IncomingGetPublicNote', read: _readId),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.of(_note)},
 );
 
@@ -92,7 +92,7 @@ MkApp<String> _app({
 
 MkApp<String> _loose() => _app(
   security: const SecurityPolicy.relaxed(
-    environment: Environment.local,
+    environment: .local,
     cors: Cors.allow(origins: {'*'}),
   ),
 );
@@ -137,8 +137,8 @@ void main() {
         _loose(),
         authenticate: _caller,
         allow: const {
-          SecureRule.cors: {'*'},
-          SecureRule.internalErrors: {'GetNote'},
+          .cors: {'*'},
+          .internalErrors: {'GetNote'},
         },
       ),
     );
@@ -148,8 +148,8 @@ void main() {
       _loose(),
       authenticate: _caller,
       allow: const {
-        SecureRule.cors: {'*'},
-        SecureRule.internalErrors: {'*'},
+        .cors: {'*'},
+        .internalErrors: {'*'},
       },
     );
   });
@@ -170,7 +170,7 @@ void main() {
 
 MkApp<String> _docs({
   SecurityPolicy security = const SecurityPolicy.strict(),
-  Authentication authentication = Authentication.none,
+  Authentication authentication = .none,
 }) {
   final api = [Route<Object?, String>.of(_publicNote, (_) => const _NoteHandler())];
   return MkApp<String>(
@@ -205,14 +205,14 @@ void publicDocsTests() {
     await expectSecureDefaults(
       _docs(),
       allow: const {
-        SecureRule.publicDocs: {openApiDocumentEndpoint, openApiViewerEndpoint},
+        .publicDocs: {openApiDocumentEndpoint, openApiViewerEndpoint},
       },
     );
-    await expectSecureDefaults(_docs(authentication: Authentication.required), authenticate: _caller);
+    await expectSecureDefaults(_docs(authentication: .required), authenticate: _caller);
     await expectSecureDefaults(
-      _docs(security: const SecurityPolicy.relaxed(environment: Environment.local)),
+      _docs(security: const SecurityPolicy.relaxed(environment: .local)),
       allow: const {
-        SecureRule.internalErrors: {'*'},
+        .internalErrors: {'*'},
       },
     );
   });

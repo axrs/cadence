@@ -26,12 +26,12 @@ List<String> strictProblems(
   final issues = terminalIssues(trace);
   final problems = <String>[
     for (final issue in issues)
-      if (issue.kind.visibility == Visibility.internal)
+      if (issue.kind.visibility == .internal)
         'the app gave the internal issue ${issue.code}${issue.pointer == null ? '' : ' at ${issue.pointer}'}'
             '${_detail(issue, trace)}. Fix the app; do not document this issue',
   ];
   final name = trace.endpoint;
-  if (name == null || trace.terminalNode == Node.intercepted || status == 500 || status == 503) return problems;
+  if (name == null || trace.terminalNode == .intercepted || status == 500 || status == 503) return problems;
   final endpoint = routes.firstWhere((route) => route.endpoint.name == name).endpoint;
   final documented = endpoint.documentedIssues;
   if (issues.isEmpty) {
@@ -44,10 +44,10 @@ List<String> strictProblems(
   final codes = {
     for (final info in documented[status] ?? const <IssueInfo>{}) info.code,
     if (status == 429 && limits.isNotEmpty) RateLimited.info.code,
-    if (status == 429 && limits.any((limit) => limit.kind == LimitKind.quota)) QuotaExceeded.info.code,
+    if (status == 429 && limits.any((limit) => limit.kind == .quota)) QuotaExceeded.info.code,
   };
   for (final issue in issues) {
-    if (issue.kind.visibility == Visibility.internal || codes.contains(issue.code)) continue;
+    if (issue.kind.visibility == .internal || codes.contains(issue.code)) continue;
     final type = '${issue.kind.runtimeType}.info';
     problems.add(
       issue.kind.status == status

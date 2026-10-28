@@ -70,7 +70,7 @@ const getProduct = Endpoint<String>.get(
   '/products/:productId',
   name: 'GetProduct',
   incoming: RequestContract(name: 'IncomingGetProduct', read: _readGetProduct),
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'Get one product.',
   responses: {
     200: ResponseSpec.of(OutgoingProduct.contract, headers: {'etag'}),
@@ -157,7 +157,7 @@ const searchProducts = Endpoint<IncomingSearchProducts>.get(
   '/products',
   name: 'SearchProducts',
   incoming: IncomingSearchProducts.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'Search the products by name and price.',
   responses: {200: ResponseSpec.of(OutgoingProductList.contract)},
   issues: {Inconsistent.info},
@@ -180,7 +180,7 @@ final class IncomingCreateProduct {
   static const contract = RequestContract<IncomingCreateProduct>(
     name: 'IncomingCreateProduct',
     read: _read,
-    body: BodyRule.required,
+    body: .required,
   );
 
   /// The rule of the body: a JSON object with the fields of a product.
@@ -224,7 +224,7 @@ const createProduct = Endpoint<IncomingCreateProduct>.post(
   '/products',
   name: 'CreateProduct',
   incoming: IncomingCreateProduct.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   // A `POST` must say what a client can do when it sends the request again. Step 7 adds keys.
   idempotency: Idempotency.notApplicable(reason: 'a request with the same name again gives 409'),
   description: 'Create a product.',
@@ -254,7 +254,7 @@ final class IncomingUpdateProduct {
   static const contract = RequestContract<IncomingUpdateProduct>(
     name: 'IncomingUpdateProduct',
     read: _read,
-    body: BodyRule.required,
+    body: .required,
   );
 
   static Checked<IncomingUpdateProduct> _read(RequestReader r) {
@@ -274,7 +274,7 @@ const updateProduct = Endpoint<IncomingUpdateProduct>.put(
   '/products/:productId',
   name: 'UpdateProduct',
   incoming: IncomingUpdateProduct.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'Replace the name and the price of a product.',
   responses: {
     200: ResponseSpec.of(OutgoingProduct.contract, headers: {'etag'}),
@@ -290,8 +290,8 @@ const deleteProduct = Endpoint<String>.delete(
   '/products/:productId',
   name: 'DeleteProduct',
   incoming: RequestContract(name: 'IncomingDeleteProduct', read: _readGetProduct),
-  authentication: Authentication.none,
-  preconditions: Preconditions.ifMatchRequired,
+  authentication: .none,
+  preconditions: .ifMatchRequired,
   description: 'Delete a product.',
   responses: {204: ResponseSpec.empty()},
   issues: {NotFound.info, PreconditionFailed.info},

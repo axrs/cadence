@@ -69,7 +69,7 @@ final class MkLogger {
   final List<LogRecord> records = [];
 
   /// The output that adds each line to [records], at each level.
-  late final LogOutput output = LogOutput(write: _add, minLevel: LogLevel.trace);
+  late final LogOutput output = LogOutput(write: _add, minLevel: .trace);
 
   /// The logger to give to the code under test.
   late final Logger logger = Logger.to([output], context: _context, clock: _clock);

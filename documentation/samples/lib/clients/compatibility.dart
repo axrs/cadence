@@ -36,7 +36,7 @@ const fetchPinnedNote = Endpoint<IncomingFetchNote>.get(
   '/notes/:noteId',
   name: 'FetchNote',
   incoming: IncomingFetchNote.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {
     200: ResponseSpec.of(PinnedNote.contract, headers: {'etag'}),
   },

@@ -82,8 +82,8 @@ App<Root, Deps> appWith(Root root) => App.build<Root, Deps>(
         name: 'AddName',
         method: HttpMethod.post,
         path: '/names',
-        incoming: RequestContract<String>(name: 'IncomingAddName', read: readName, body: BodyRule.required),
-        authentication: Authentication.none,
+        incoming: RequestContract<String>(name: 'IncomingAddName', read: readName, body: .required),
+        authentication: .none,
         idempotency: Idempotency.notApplicable(reason: 'a test'),
         responses: {},
       ),
@@ -98,7 +98,7 @@ App<Root, Deps> appWith(Root root) => App.build<Root, Deps>(
     rollback: (tx) => tx.rollback(),
     retry: const RetryPolicy(backoff: Backoff.none()),
   ),
-  workDefaults: const WorkOptions(isolation: Isolation.serializable),
+  workDefaults: const WorkOptions(isolation: .serializable),
   observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
 ).valueOrNull!;
 
@@ -117,7 +117,7 @@ void main() {
 
     setUpAll(() async {
       container = await PostgresContainer.start();
-      pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: SslMode.disable);
+      pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: .disable);
       await pool.pool.execute('CREATE TABLE names (name text PRIMARY KEY)');
       await pool.pool.execute('CREATE TABLE stock (sku text PRIMARY KEY, count int)');
     });
@@ -132,7 +132,7 @@ void main() {
     });
 
     Future<PgTx> begin(PgPool pool) async =>
-        (await pool.begin(const WorkOptions(isolation: Isolation.serializable))).valueOrNull!;
+        (await pool.begin(const WorkOptions(isolation: .serializable))).valueOrNull!;
 
     /// Two serializable transactions that each read what the other writes. Returns the results of the two writes
     /// and the two commits.
@@ -179,7 +179,7 @@ void main() {
       final strict = PgPool.endpoint(
         container.endpoint,
         maxConnections: 2,
-        sslMode: SslMode.disable,
+        sslMode: .disable,
         concurrentUpdates: const {},
       );
       final kind = failure(await writeSkew(strict))! as Unexpected;
@@ -204,7 +204,7 @@ void main() {
       final small = PgPool.endpoint(
         container.endpoint,
         maxConnections: 1,
-        sslMode: SslMode.disable,
+        sslMode: .disable,
         acquireTimeout: const Duration(milliseconds: 100),
       );
       final held = (await small.begin(const WorkOptions())).valueOrNull!;

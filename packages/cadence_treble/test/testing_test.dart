@@ -32,7 +32,7 @@ final class IncomingCreate {
     name: 'IncomingCreate',
     read: _read,
     toRequest: _toRequest,
-    body: BodyRule.required,
+    body: .required,
   );
 }
 
@@ -43,7 +43,7 @@ const _create = Endpoint<IncomingCreate>.post(
   '/products',
   name: 'CreateProduct',
   incoming: IncomingCreate.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {
     201: ResponseSpec.of(OutgoingProduct.contract, headers: {'location'}),
   },

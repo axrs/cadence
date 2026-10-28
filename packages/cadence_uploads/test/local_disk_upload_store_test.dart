@@ -50,7 +50,7 @@ void main() {
       authenticator: MkAuthenticator.as('ann'),
       interceptors: [store.interceptor<Deps>()],
       // The route of the local store is for development only.
-      security: const SecurityPolicy.strict(environment: Environment.local),
+      security: const SecurityPolicy.strict(environment: .local),
     );
   });
 

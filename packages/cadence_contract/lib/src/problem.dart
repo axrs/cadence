@@ -98,7 +98,7 @@ abstract final class Problem {
       if (issue.received case Recorded(:final value) when !forClient || !_private.contains(issue.source))
         'received': forClient ? _bounded(value) : (Data.isData(value) ? value : Data.debug(value)),
       'hint': ?_hint(issue.hint),
-      if (issue.severity != Severity.error) 'severity': issue.severity.name,
+      if (issue.severity != .error) 'severity': issue.severity.name,
       if (causes != null)
         'causes': [
           for (final cause in causes)

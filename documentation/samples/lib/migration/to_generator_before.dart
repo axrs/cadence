@@ -52,7 +52,7 @@ final class IncomingRenameNote {
   static const contract = RequestContract<IncomingRenameNote>(
     name: 'IncomingRenameNote',
     read: _read,
-    body: BodyRule.required,
+    body: .required,
   );
 
   static Checked<IncomingRenameNote> _read(RequestReader r) {

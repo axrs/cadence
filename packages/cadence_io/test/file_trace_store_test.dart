@@ -11,7 +11,7 @@ StoredTrace _stored(String requestId, {int status = 200}) => StoredTrace.of(
     startedAt: DateTime.utc(2026, 12, 8, 12),
     duration: const Duration(milliseconds: 3),
     status: status,
-    terminalNode: Node.isServiceAvailable,
+    terminalNode: .isServiceAvailable,
     steps: const [],
   ),
 ).valueOrNull!;

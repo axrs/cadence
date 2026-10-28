@@ -11,7 +11,7 @@ void main() {
       productId: 'prd_1',
       name: 'Desk lamp',
       price: IncomingMoney(amount: '24.95', currency: 'EUR'),
-      status: IncomingUpdateStatus.discontinued,
+      status: .discontinued,
     );
     final parts = IncomingUpdateProduct.contract.toRequest!(request);
     final parsed = IncomingUpdateProduct.contract

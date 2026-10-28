@@ -90,7 +90,7 @@ final class OtherPayment extends IncomingPaymentMethod {
 @UnionContract(
   discriminator: 'kind',
   onVariantFailure: VariantFailure.keep(IncomingShape.broken),
-  fallback: UnionFallback.tryEach,
+  fallback: .tryEach,
 )
 sealed class IncomingShape {
   const IncomingShape();
@@ -193,7 +193,7 @@ final class OutgoingReceipt {
 }
 
 /// A request whose body is a nested contract.
-@IncomingRequest(name: 'IncomingCreateOrderRequest', body: BodyRule.required)
+@IncomingRequest(name: 'IncomingCreateOrderRequest', body: .required)
 final class IncomingCreateOrderRequest {
   /// Makes the request.
   const IncomingCreateOrderRequest({required this.shopId, required this.body});

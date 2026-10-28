@@ -5,7 +5,7 @@ sealed class _PagingKind extends IssueKind {
   const _PagingKind();
 
   @override
-  IssueSource get defaultSource => IssueSource.query;
+  IssueSource get defaultSource => .query;
 }
 
 /// The cursor is not a cursor of this service: its form is not valid, or its signature does not agree.

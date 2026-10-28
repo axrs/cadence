@@ -6,7 +6,7 @@ import 'support/test_issue.dart';
 Issues issuesOf(List<IssueKind> kinds) => Issues.of(Issue(kinds.first), [for (final k in kinds.skip(1)) Issue(k)]);
 
 const required = Required();
-const tooSmall = TooSmall(Bound(measure: Measure.length, limit: 1));
+const tooSmall = TooSmall(Bound(measure: .length, limit: 1));
 const unauthenticated = AuthenticationRequired(scheme: 'Bearer');
 const noScope = InsufficientScope(['a'], []);
 const forbidden = Forbidden(permission: 'refunds.create');
@@ -89,9 +89,9 @@ void main() {
     });
 
     test('give 502 when all of them come from an upstream system', () {
-      const upstream = ContractViolation('payments response', direction: Direction.upstream);
+      const upstream = ContractViolation('payments response', direction: .upstream);
       expect(issuesOf([required, upstream]).status, 502);
-      expect(issuesOf([upstream, const ContractViolation('row', direction: Direction.row)]).status, 500);
+      expect(issuesOf([upstream, const ContractViolation('row', direction: .row)]).status, 500);
     });
 
     test('public shows one cadence.internal issue and nothing more', () {
@@ -114,13 +114,13 @@ void main() {
 
   group('severity', () {
     test('only errors decide when there is an error', () {
-      final issues = Issues.of(Issue(const Unavailable(), severity: Severity.warning), [Issue(conflict)]);
+      final issues = Issues.of(Issue(const Unavailable(), severity: .warning), [Issue(conflict)]);
       expect(issues.status, 409);
     });
 
     test('all issues decide when there is no error', () {
-      final issues = Issues.of(Issue(conflict, severity: Severity.deprecation), [
-        Issue(unpaid, severity: Severity.warning),
+      final issues = Issues.of(Issue(conflict, severity: .deprecation), [
+        Issue(unpaid, severity: .warning),
       ]);
       expect(issues.status, 402);
     });

@@ -52,7 +52,7 @@ const route = Route<Object?, Object?>.of(
     method: HttpMethod.get,
     path: '/items/:id',
     incoming: RequestContract<String>(name: 'IncomingTakeItem', read: _readId),
-    authentication: Authentication.none,
+    authentication: .none,
     responses: {204: ResponseSpec.empty()},
     issues: {SkuTaken.info},
   ),

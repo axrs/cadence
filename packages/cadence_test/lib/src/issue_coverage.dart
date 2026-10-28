@@ -99,7 +99,7 @@ final class IssueCoverage {
     final file = _start(suite);
     final trace = handled.trace;
     final name = trace.endpoint;
-    if (name == null || trace.terminalNode == Node.intercepted) return;
+    if (name == null || trace.terminalNode == .intercepted) return;
     final endpoint = routes.firstWhere((route) => route.endpoint.name == name).endpoint;
     final implied = {
       for (final info in endpoint.impliedIssues) info.code,
@@ -108,7 +108,7 @@ final class IssueCoverage {
     };
     final codes = {
       for (final issue in terminalIssues(trace))
-        if (issue.kind.visibility != Visibility.internal && !implied.contains(issue.code)) issue.code,
+        if (issue.kind.visibility != .internal && !implied.contains(issue.code)) issue.code,
     };
     if (codes.isEmpty) return;
     final record = CoverageRecord(suite: suite, endpoint: name, status: handled.response.status, codes: [...codes]);

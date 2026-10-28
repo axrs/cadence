@@ -10,7 +10,7 @@ RateLimitCheck check(
   int limit, {
   Duration per = const Duration(minutes: 1),
   int cost = 1,
-  RateLimitAlgorithm algorithm = RateLimitAlgorithm.fixedWindow,
+  RateLimitAlgorithm algorithm = .fixedWindow,
 }) => RateLimitCheck(
   policy: policy,
   bucket: '$policy|203.0.113.7',
@@ -41,7 +41,7 @@ void main() {
   });
 
   test('concurrent requests never get more than the limit', () async {
-    final limit = check('per-ip', 10, algorithm: RateLimitAlgorithm.slidingWindow);
+    final limit = check('per-ip', 10, algorithm: .slidingWindow);
     final decisions = await Future.wait([
       for (var i = 0; i < 100; i++) consume([limit], t0),
     ]);
@@ -57,7 +57,7 @@ void main() {
   });
 
   test('a sliding window gives weight to the previous window, and says when a request can pass', () async {
-    final limit = check('per-subject', 10, algorithm: RateLimitAlgorithm.slidingWindow);
+    final limit = check('per-subject', 10, algorithm: .slidingWindow);
     for (var i = 0; i < 10; i++) {
       expect(await consume([limit], t0), isA<Allowed>());
     }
@@ -73,7 +73,7 @@ void main() {
   });
 
   test('a token bucket lets a burst through, then refills at a constant rate', () async {
-    final burst = check('burst', 5, per: const Duration(seconds: 10), algorithm: RateLimitAlgorithm.tokenBucket);
+    final burst = check('burst', 5, per: const Duration(seconds: 10), algorithm: .tokenBucket);
     for (var i = 0; i < 5; i++) {
       expect(await consume([burst], t0), isA<Allowed>());
     }
@@ -110,7 +110,7 @@ void main() {
 
   test('a calendar month in UTC is a fixed window that starts on the first day of the month', () async {
     final quota = RateLimitCheck.of(
-      const RateLimit.perTenant(2, every: CalendarWindow.month, name: 'monthly', kind: LimitKind.quota),
+      const RateLimit.perTenant(2, every: .month, name: 'monthly', kind: .quota),
       bucket: 'monthly|t1',
     );
     final late = DateTime.utc(2026, 12, 31, 23, 59);

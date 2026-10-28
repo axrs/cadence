@@ -84,7 +84,7 @@ void main() {
 
     test('the trace of a request has its span context from the start', () {
       final recorder = TraceRecorder(requestId: 'req_1', traceId: _request.traceId);
-      final trace = recorder.finish(status: 200, terminalNode: Node.isServiceAvailable);
+      final trace = recorder.finish(status: 200, terminalNode: .isServiceAvailable);
       expect(trace.span, recorder.span);
       expect(trace.span.traceId, _request.traceId);
     });

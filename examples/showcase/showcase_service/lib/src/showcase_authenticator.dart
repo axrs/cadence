@@ -17,7 +17,7 @@ final class ShowcaseAuthenticator<D> implements Authenticator<D> {
       switch (request.header('authorization')?.split(' ')) {
         null => const Anonymous(),
         ['Bearer', final token] when token.startsWith('usr_') => Authenticated(
-          Identity(subject: token, issuer: 'showcase', kind: CredentialKind.user),
+          Identity(subject: token, issuer: 'showcase', kind: .user),
         ),
         _ => Refused(
           Issues.single(const AuthenticationInvalid('the token is not a showcase token')),

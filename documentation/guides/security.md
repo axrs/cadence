@@ -32,7 +32,7 @@ const addNote = Endpoint<IncomingAddNote>.post(
   '/notes',
   name: 'AddNote',
   incoming: IncomingAddNote.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   idempotency: Idempotency.notApplicable(reason: 'a second note is harmless'),
   maxBodyBytes: 4 * 1024,
   timeout: Duration(seconds: 5),
@@ -168,7 +168,7 @@ void main() {
     final root = (notes: NoteStore({}));
     const any = SecurityPolicy.strict(cors: Cors.allow(origins: {'*'}, credentials: true));
     expect(buildSecuredApp(root, security: any), isA<Fail<Object?>>());
-    const relaxed = SecurityPolicy.relaxed(environment: Environment.production);
+    const relaxed = SecurityPolicy.relaxed(environment: .production);
     expect(buildSecuredApp(root, security: relaxed), isA<Fail<Object?>>());
   });
 }

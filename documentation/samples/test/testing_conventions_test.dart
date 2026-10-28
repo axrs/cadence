@@ -52,8 +52,8 @@ void main() {
 
     final noKey = await app.send(cardRequest('Work'));
     expect(noKey, hasIssue(code: 'cadence.required', pointer: '/header/idempotency-key'));
-    expect(noKey.trace, haltedAt(Node.fromContent));
-    expect((await app.send(keyed('Work', 'a'))).trace, visited([Node.checkIdempotency, Node.handle]));
+    expect(noKey.trace, haltedAt(.fromContent));
+    expect((await app.send(keyed('Work', 'a'))).trace, visited([.checkIdempotency, .handle]));
     final taken = await app.send(keyed('Work', 'b'));
     expect(taken, hasIssue(code: 'cadence.conflict'));
 

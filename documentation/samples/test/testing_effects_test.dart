@@ -22,7 +22,7 @@ void main() {
   late FakeOutboxStore outbox;
 
   // #docregion effects
-  MkApp<InboxDeps> appOf({AfterResponseMode afterResponse = AfterResponseMode.beforeSendReturns}) => MkApp(
+  MkApp<InboxDeps> appOf({AfterResponseMode afterResponse = .beforeSendReturns}) => MkApp(
     routes: inboxRoutes,
     dependencies: (notes: <String>[], inbox: inbox),
     effects: inboxEffects,
@@ -48,7 +48,7 @@ void main() {
   });
 
   test('in deferred mode, the client gets the response before the inbox gets the event', () async {
-    final app = appOf(afterResponse: AfterResponseMode.deferred);
+    final app = appOf(afterResponse: .deferred);
     await app.send(MkRequest.post('/notes', data: {'text': 'Buy milk'}));
     expect(app.pending, 1);
     expect(inbox.texts, isEmpty);
@@ -65,7 +65,7 @@ void main() {
 
     inbox.down = false;
     expect(await app.jobs.relay(), 1);
-    expect(outbox.withStatus(FakeOutboxStatus.delivered), hasLength(1));
+    expect(outbox.withStatus(.delivered), hasLength(1));
     expect(inbox.texts, ['Buy milk']);
   });
   // #enddocregion effects

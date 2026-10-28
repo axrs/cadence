@@ -334,7 +334,7 @@ Checked<PageRequest<S>> readPage<S extends Enum>(
       case Pass(:final value) when value > paging.maxLimit:
         issues.add(
           Issue(
-            TooLarge(Bound(measure: Measure.value, limit: paging.maxLimit)),
+            TooLarge(Bound(measure: .value, limit: paging.maxLimit)),
             at: const IssuePath([FieldKey('limit')]),
             received: Recorded(text),
           ),
@@ -470,20 +470,20 @@ final class _FilterReader implements FilterReader {
   }
 
   Condition<V>? _condition<V>(FilterOp op, Schema<V> schema, String text, IssuePath at) {
-    if (op == FilterOp.exists) {
+    if (op == .exists) {
       return switch (const Flag().parse(text, context: _context)) {
         Pass(:final value) => Condition(op, const [], exists: value),
         Fail(:final issues) => _failed(issues, at),
       };
     }
-    final texts = op == FilterOp.in_ ? text.split(',') : [text];
+    final texts = op == .in_ ? text.split(',') : [text];
     final values = <V>[];
     for (final (index, item) in texts.indexed) {
       switch (schema.parse(item, context: _context)) {
         case Pass(:final value):
           values.add(value);
         case Fail(:final issues):
-          _failed<V>(issues, op == FilterOp.in_ ? at.append(ItemIndex(index)) : at);
+          _failed<V>(issues, op == .in_ ? at.append(ItemIndex(index)) : at);
       }
     }
     return values.length == texts.length ? Condition(op, List.unmodifiable(values)) : null;

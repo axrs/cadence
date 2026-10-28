@@ -20,7 +20,7 @@ const helloRoute = Route<Object?, Object?>.of(
     method: HttpMethod.get,
     path: '/hello',
     incoming: RequestContract<Object?>(name: 'IncomingHello', read: readNothing),
-    authentication: Authentication.none,
+    authentication: .none,
     responses: {},
   ),
   HelloHandler.new,
@@ -43,7 +43,7 @@ Future<Checked<App<Object?, Object?>>> buildHello({
 }) async => App.build<Object?, Object?>(
   routes: [
     helloRoute,
-    if (admin) ...adminRoutes<Object?>(open: {AdminRoute.ping}),
+    if (admin) ...adminRoutes<Object?>(open: {.ping}),
     if (broken) helloRoute,
     if (broken)
       const Route<Object?, Object?>.of(
@@ -52,7 +52,7 @@ Future<Checked<App<Object?, Object?>>> buildHello({
           method: HttpMethod.get,
           path: '/secret',
           incoming: RequestContract<Object?>(name: 'IncomingSecret', read: readNothing),
-          authentication: Authentication.required,
+          authentication: .required,
           responses: {},
         ),
         HelloHandler.new,

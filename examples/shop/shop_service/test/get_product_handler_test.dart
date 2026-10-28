@@ -18,8 +18,8 @@ void main() {
     work = FakeUnitOfWork<ShopDeps>();
     final store = MemoryProductStore([
       aProduct(),
-      aProduct(id: 'prd_draft', status: ProductStatus.draft),
-      aProduct(id: 'prd_old', status: ProductStatus.discontinued),
+      aProduct(id: 'prd_draft', status: .draft),
+      aProduct(id: 'prd_old', status: .discontinued),
     ]);
     app = shopApp(
       dependencies: ShopDeps.fake(products: store),

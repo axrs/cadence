@@ -71,7 +71,7 @@ base class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
   final JwtVerifier _verifier;
 
   /// The default of [kindOf]: each token is of a user.
-  static CredentialKind user(Jwt jwt) => CredentialKind.user;
+  static CredentialKind user(Jwt jwt) => .user;
 
   /// The challenge of a request with no token.
   @override

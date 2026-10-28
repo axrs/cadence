@@ -63,19 +63,19 @@ base class LambdaEventAdapter implements AdapterUnderTest {
 /// The conformance adapter of API Gateway REST APIs (payload 1.0).
 final class LambdaV1Adapter extends LambdaEventAdapter {
   /// Makes the adapter.
-  LambdaV1Adapter() : super(MkEventKind.apiGatewayV1);
+  LambdaV1Adapter() : super(.apiGatewayV1);
 }
 
 /// The conformance adapter of API Gateway HTTP APIs (payload 2.0).
 final class LambdaV2Adapter extends LambdaEventAdapter {
   /// Makes the adapter.
-  LambdaV2Adapter() : super(MkEventKind.apiGatewayV2);
+  LambdaV2Adapter() : super(.apiGatewayV2);
 }
 
 /// The conformance adapter of Lambda Function URLs.
 final class FunctionUrlAdapter extends LambdaEventAdapter {
   /// Makes the adapter.
-  FunctionUrlAdapter() : super(MkEventKind.functionUrl);
+  FunctionUrlAdapter() : super(.functionUrl);
 }
 
 /// The conformance adapter of an Application Load Balancer. The default target group has multi-value headers.
@@ -84,7 +84,7 @@ final class FunctionUrlAdapter extends LambdaEventAdapter {
 /// request header, and the response can set only one cookie. Thus that form does not pass the conformance suite.
 final class AlbAdapter extends LambdaEventAdapter {
   /// Makes the adapter. If [multiValueHeaders] is `false`, the target group has no multi-value headers.
-  AlbAdapter({bool multiValueHeaders = true}) : super(multiValueHeaders ? MkEventKind.alb : MkEventKind.albSingleValue);
+  AlbAdapter({bool multiValueHeaders = true}) : super(multiValueHeaders ? .alb : .albSingleValue);
 }
 
 /// The response headers that the conformance app sends more than one time, apart from `Set-Cookie`.

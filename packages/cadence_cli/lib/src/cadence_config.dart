@@ -180,7 +180,7 @@ final class CadenceConfig {
     }
     final issues = <Issue>[];
     if (document is! Map) {
-      return Fail(Issues.of(Issue(TypeMismatch(expected: DataType.object, received: _typeOf(document)))));
+      return Fail(Issues.of(Issue(TypeMismatch(expected: .object, received: _typeOf(document)))));
     }
     for (final key in document.keys) {
       if (!_keys.contains(key)) issues.add(Issue(UnknownField('$key'), at: IssuePath.root / '$key', atKey: true));
@@ -202,7 +202,7 @@ final class CadenceConfig {
         default:
           issues.add(
             Issue(
-              TypeMismatch(expected: DataType.string, received: _typeOf(value)),
+              TypeMismatch(expected: .string, received: _typeOf(value)),
               at: at,
             ),
           );
@@ -220,7 +220,7 @@ final class CadenceConfig {
     } else if (roots is! Map) {
       issues.add(
         Issue(
-          TypeMismatch(expected: DataType.object, received: _typeOf(roots)),
+          TypeMismatch(expected: .object, received: _typeOf(roots)),
           at: rootsAt,
         ),
       );
@@ -247,7 +247,7 @@ final class CadenceConfig {
       case final other:
         issues.add(
           Issue(
-            TypeMismatch(expected: DataType.object, received: _typeOf(other)),
+            TypeMismatch(expected: .object, received: _typeOf(other)),
             at: authAt,
           ),
         );
@@ -264,7 +264,7 @@ final class CadenceConfig {
           if (value is! Map) {
             issues.add(
               Issue(
-                TypeMismatch(expected: DataType.object, received: _typeOf(value)),
+                TypeMismatch(expected: .object, received: _typeOf(value)),
                 at: at,
               ),
             );
@@ -278,7 +278,7 @@ final class CadenceConfig {
       case final other:
         issues.add(
           Issue(
-            TypeMismatch(expected: DataType.object, received: _typeOf(other)),
+            TypeMismatch(expected: .object, received: _typeOf(other)),
             at: environmentsAt,
           ),
         );
@@ -324,7 +324,7 @@ final class CadenceConfig {
       default:
         issues.add(
           Issue(
-            TypeMismatch(expected: DataType.string, received: _typeOf(value)),
+            TypeMismatch(expected: .string, received: _typeOf(value)),
             at: at / 'namespace',
           ),
         );
@@ -340,7 +340,7 @@ final class CadenceConfig {
     if (found is! Map) {
       issues.add(
         Issue(
-          TypeMismatch(expected: DataType.object, received: _typeOf(found)),
+          TypeMismatch(expected: .object, received: _typeOf(found)),
           at: at,
         ),
       );
@@ -353,7 +353,7 @@ final class CadenceConfig {
       if (value is! Map) {
         issues.add(
           Issue(
-            TypeMismatch(expected: DataType.object, received: _typeOf(value)),
+            TypeMismatch(expected: .object, received: _typeOf(value)),
             at: endpointAt,
           ),
         );
@@ -389,7 +389,7 @@ final class CadenceConfig {
         case final other:
           issues.add(
             Issue(
-              TypeMismatch(expected: DataType.object, received: _typeOf(other)),
+              TypeMismatch(expected: .object, received: _typeOf(other)),
               at: endpointAt / 'columns',
             ),
           );
@@ -406,7 +406,7 @@ final class CadenceConfig {
     if (lambda is! Map) {
       issues.add(
         Issue(
-          TypeMismatch(expected: DataType.object, received: _typeOf(lambda)),
+          TypeMismatch(expected: .object, received: _typeOf(lambda)),
           at: at,
         ),
       );
@@ -420,7 +420,7 @@ final class CadenceConfig {
     if (found is! Map) {
       issues.add(
         Issue(
-          TypeMismatch(expected: DataType.object, received: _typeOf(found)),
+          TypeMismatch(expected: .object, received: _typeOf(found)),
           at: at / 'functions',
         ),
       );
@@ -442,7 +442,7 @@ final class CadenceConfig {
         default:
           issues.add(
             Issue(
-              const TypeMismatch(expected: DataType.array, received: DataType.object),
+              const TypeMismatch(expected: .array, received: .object),
               at: named,
               hint: const Because("Give a list of endpoint names, or '*' for each other route."),
             ),
@@ -465,7 +465,7 @@ final class CadenceConfig {
   static Map<String, String> _wrong(List<Issue> issues, IssuePath at, Object? value) {
     issues.add(
       Issue(
-        TypeMismatch(expected: DataType.string, received: _typeOf(value)),
+        TypeMismatch(expected: .string, received: _typeOf(value)),
         at: at,
       ),
     );
@@ -473,13 +473,13 @@ final class CadenceConfig {
   }
 
   static DataType _typeOf(Object? value) => switch (value) {
-    null => DataType.nullValue,
-    String() => DataType.string,
-    int() => DataType.integer,
-    num() => DataType.number,
-    bool() => DataType.boolean,
-    Map() => DataType.object,
-    _ => DataType.array,
+    null => .nullValue,
+    String() => .string,
+    int() => .integer,
+    num() => .number,
+    bool() => .boolean,
+    Map() => .object,
+    _ => .array,
   };
 
   @override

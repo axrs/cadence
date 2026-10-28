@@ -45,7 +45,7 @@ const route = Route.of(
     method: HttpMethod.get,
     path: '/products/:id',
     incoming: RequestContract<String>(name: 'IncomingGetProduct', read: readId),
-    authentication: Authentication.none,
+    authentication: .none,
     responses: {204: ResponseSpec.empty()},
     issues: {NotFound.info},
   ),
@@ -113,7 +113,7 @@ void main() {
     work.failNextCommit();
     deps.products.next(MkReply.pass('Lamp'));
     final res = await app.send(MkRequest.get('/products/p1'));
-    expect(res, allOf(hasStatus(500), haltedAt(Node.settle)));
+    expect(res, allOf(hasStatus(500), haltedAt(.settle)));
     expect(work.log, ['begin#1', 'commit#1 failed']);
     expect(work.verify(), isPass());
   });
@@ -135,7 +135,7 @@ void main() {
     work.failNextCommitAsRetryable(3);
     deps.products.next(MkReply.pass('Lamp'), count: null);
     final res = await app.send(MkRequest.get('/products/p1'));
-    expect(res, allOf(hasStatus(409), haltedAt(Node.settle), hasHeader('Retry-After', ['1'])));
+    expect(res, allOf(hasStatus(409), haltedAt(.settle), hasHeader('Retry-After', ['1'])));
     expect(res, hasIssue(code: 'cadence.conflict', params: {'reason': 'concurrent_update'}));
     expect(work.log.where((line) => line.startsWith('begin')), hasLength(3));
   });
@@ -152,7 +152,7 @@ void main() {
   });
 
   test('a queue that throws for no match also throws for a call outside the work', () async {
-    final queue = MkQueue<String, String>(onNoMatch: MkNoMatch.throwStateError)..next(const MkReply.value('a'));
+    final queue = MkQueue<String, String>(onNoMatch: .throwStateError)..next(const MkReply.value('a'));
     final closed = (await work.begin(deps, requestId: 'req_9')).valueOrNull!;
     await closed.rollback();
     await expectLater(Work.runIn(closed, () => queue.reply('x')), throwsStateError);

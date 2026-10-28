@@ -52,7 +52,7 @@ void main() {
     expect(res, hasStatus(202));
     expect(res, hasHeader('location', ['/tasks/tsk_1']));
     expect(res, hasContract(OutgoingChange.contract, const OutgoingChange(taskId: 'tsk_1', version: 1)));
-    expect(res.effects, [event(TaskChange.created, 1, title: 'Buy milk', done: false)]);
+    expect(res.effects, [event(.created, 1, title: 'Buy milk', done: false)]);
     expect(await task('tsk_1'), const Task(id: 'tsk_1', title: 'Buy milk', done: false, version: 1));
   });
 
@@ -60,7 +60,7 @@ void main() {
     await create('Buy milk');
     final res = await update('tsk_1', title: 'Buy oat milk', done: true, ifMatch: '"tsk_1.1"');
     expect(res, hasContract(OutgoingChange.contract, const OutgoingChange(taskId: 'tsk_1', version: 2)));
-    expect(res.effects, [event(TaskChange.updated, 2, title: 'Buy oat milk', done: true)]);
+    expect(res.effects, [event(.updated, 2, title: 'Buy oat milk', done: true)]);
     expect(await task('tsk_1'), const Task(id: 'tsk_1', title: 'Buy oat milk', done: true, version: 2));
   });
 
@@ -68,7 +68,7 @@ void main() {
     await create('Buy milk');
     final res = await delete('tsk_1');
     expect(res, hasContract(OutgoingChange.contract, const OutgoingChange(taskId: 'tsk_1', version: 2)));
-    expect(res.effects, [event(TaskChange.deleted, 2)]);
+    expect(res.effects, [event(.deleted, 2)]);
     expect(await task('tsk_1'), isNull);
   });
 

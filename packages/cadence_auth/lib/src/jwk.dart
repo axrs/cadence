@@ -84,7 +84,7 @@ final class RsaJwk extends Jwk {
   @override
   bool _verify(JwsAlgorithm algorithm, Uint8List input, Uint8List signature) {
     final key = PublicKeyParameter<RSAPublicKey>(RSAPublicKey(n, e));
-    if (algorithm == JwsAlgorithm.rs256) {
+    if (algorithm == .rs256) {
       final signer = RSASigner(SHA256Digest(), '0609608648016503040201')..init(false, key);
       return signer.verifySignature(input, RSASignature(signature));
     }
@@ -167,7 +167,7 @@ final class JwkSet {
         if (entry is! Map<String, Object?>) {
           issues.add(
             Issue(
-              TypeMismatch(expected: DataType.object, received: _typeOf(entry)),
+              TypeMismatch(expected: .object, received: _typeOf(entry)),
               at: at,
             ),
           );
@@ -216,7 +216,7 @@ Checked<Jwk?> _parseKey(Map<String, Object?> data, IssuePath at) {
       if (key case RsaJwk(:final n) when n.bitLength < Jwk.minRsaBits) {
         issues.add(
           Issue(
-            const TooSmall(Bound(measure: Measure.bytes, limit: Jwk.minRsaBits ~/ 8)),
+            const TooSmall(Bound(measure: .bytes, limit: Jwk.minRsaBits ~/ 8)),
             at: at / 'n',
           ),
         );
@@ -228,7 +228,7 @@ Checked<Jwk?> _parseKey(Map<String, Object?> data, IssuePath at) {
     case ('OKP', 'Ed25519'):
       final x = bytes('x');
       if (x != null && x.length != 32) {
-        const bound = Bound(measure: Measure.bytes, limit: 32);
+        const bound = Bound(measure: .bytes, limit: 32);
         issues.add(Issue(x.length < 32 ? const TooSmall(bound) : const TooLarge(bound), at: at / 'x'));
       }
       key = x == null ? null : OkpJwk(x: x, keyId: keyId, algorithm: algorithm);
@@ -251,10 +251,10 @@ Uint8List? decodeBase64Url(String text) {
 BigInt _unsigned(List<int> bytes) => bytes.fold(BigInt.zero, (value, byte) => (value << 8) | BigInt.from(byte));
 
 DataType _typeOf(Object? value) => switch (value) {
-  String() => DataType.string,
-  int() => DataType.integer,
-  num() => DataType.number,
-  bool() => DataType.boolean,
-  List() => DataType.array,
-  _ => DataType.object,
+  String() => .string,
+  int() => .integer,
+  num() => .number,
+  bool() => .boolean,
+  List() => .array,
+  _ => .object,
 };

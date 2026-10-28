@@ -86,7 +86,7 @@ void main() {
       text: 'lamp',
       currency: 'EUR',
       maxPrice: '50.00',
-      sort: ProductSort.priceUp,
+      sort: .priceUp,
       limit: 3,
     );
     final query = IncomingSearchProducts.contract.toRequest!(search).query;

@@ -31,7 +31,7 @@ const streamRows = Endpoint<String>.get(
   '/rows',
   name: 'StreamRows',
   incoming: RequestContract<String>(name: 'IncomingNothing', read: _nothing),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.stream(Row.contract)},
 );
 

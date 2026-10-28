@@ -24,7 +24,7 @@ Route<Object?, String> route(String name, HttpMethod method, String path, Versio
     method: method,
     path: path,
     incoming: const RequestContract<String>(name: 'Incoming', read: readNothing),
-    authentication: Authentication.none,
+    authentication: .none,
     responses: const {
       204: ResponseSpec.empty(headers: {'x-route'}),
     },
@@ -35,7 +35,7 @@ Route<Object?, String> route(String name, HttpMethod method, String path, Versio
 );
 
 final policy = VersionPolicy(
-  scheme: VersionScheme.major,
+  scheme: .major,
   versions: [
     VersionInfo(v1, released: DateTime.utc(2026)),
     VersionInfo(v2, released: DateTime.utc(2026, 6)),

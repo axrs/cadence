@@ -16,7 +16,7 @@ Route<Object?, String> route(String name, HttpMethod method, String path) => Rou
     method: method,
     path: path,
     incoming: incoming,
-    authentication: Authentication.none,
+    authentication: .none,
     idempotency: method == HttpMethod.post ? const Idempotency.notApplicable(reason: 'a test') : Idempotency.none,
     responses: const {},
   ),

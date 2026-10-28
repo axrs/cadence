@@ -142,12 +142,12 @@ base class EnglishIssueMessages implements IssueMessages {
   static String _bound(Bound bound, String comparison) {
     final limit = bound.limit;
     return switch (bound.measure) {
-      Measure.value => 'Must be $comparison ${_number(limit)}',
-      Measure.length => 'Must be $comparison ${_count(limit, 'character')}',
-      Measure.bytes => 'Must be $comparison ${_count(limit, 'byte')}',
-      Measure.pixels => 'Must be $comparison ${_count(limit, 'pixel')}',
-      Measure.items => 'Must have $comparison ${_count(limit, 'item')}',
-      Measure.scale => 'Must have $comparison ${_count(limit, 'decimal place')}',
+      .value => 'Must be $comparison ${_number(limit)}',
+      .length => 'Must be $comparison ${_count(limit, 'character')}',
+      .bytes => 'Must be $comparison ${_count(limit, 'byte')}',
+      .pixels => 'Must be $comparison ${_count(limit, 'pixel')}',
+      .items => 'Must have $comparison ${_count(limit, 'item')}',
+      .scale => 'Must have $comparison ${_count(limit, 'decimal place')}',
     };
   }
 

@@ -42,7 +42,7 @@ Issue issueOfData(
     catalog.kindOf(code, params, status: status),
     source: source,
     at: pathOfPointer(item['pointer'] as String?, source),
-    severity: Severity.values.asNameMap()[item['severity']] ?? Severity.error,
+    severity: Severity.values.asNameMap()[item['severity']] ?? .error,
   );
 }
 

@@ -17,14 +17,14 @@ Checked<Object?> _read(RequestReader r) {
   return r.build(() => (orderId(), notify(), reason(), key(), body()));
 }
 
-const _incoming = RequestContract<Object?>(name: 'IncomingRefund', read: _read, body: BodyRule.required);
+const _incoming = RequestContract<Object?>(name: 'IncomingRefund', read: _read, body: .required);
 
 const _refund = Endpoint<Object?>(
   name: 'CreateRefund',
   method: HttpMethod.post,
   path: '/orders/:orderId/refunds',
   incoming: _incoming,
-  authentication: Authentication.required,
+  authentication: .required,
   idempotency: Idempotency.required(),
   responses: {201: ResponseSpec.empty()},
 );
@@ -72,7 +72,7 @@ void main() {
         method: HttpMethod.post,
         path: '/orders/:orderId/refunds',
         incoming: _incoming,
-        authentication: Authentication.required,
+        authentication: .required,
         idempotency: Idempotency.required(),
         responses: {201: ResponseSpec.empty()},
       );
@@ -166,7 +166,7 @@ void main() {
         'x-client-id': ['cli_9'],
       },
     );
-    const identity = Identity(subject: 'usr_1', issuer: 'test', kind: CredentialKind.user);
+    const identity = Identity(subject: 'usr_1', issuer: 'test', kind: .user);
 
     test('uses the subject of the identity and the name of the endpoint', () {
       expect(
@@ -185,7 +185,7 @@ void main() {
         method: HttpMethod.post,
         path: '/orders/:orderId/refunds',
         incoming: _incoming,
-        authentication: Authentication.none,
+        authentication: .none,
         idempotency: Idempotency.required(scope: IdempotencyScope.by(_clientId, name: 'client_id')),
         responses: {201: ResponseSpec.empty()},
       );

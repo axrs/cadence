@@ -23,7 +23,7 @@ const putLocalUpload = Endpoint<String>(
   method: HttpMethod.put,
   path: '/_uploads/:uploadId',
   incoming: RequestContract<String>(name: 'IncomingLocalUpload', read: _readId),
-  authentication: Authentication.none,
+  authentication: .none,
   idempotency: Idempotency.notApplicable(reason: 'the store takes the bytes of an upload one time only'),
   description: 'Take the bytes of an upload, for the local disk store.',
   responses: {
@@ -62,7 +62,7 @@ final class LocalDiskUploadStore implements UploadStore {
   }) async {
     if (secret.length < 32) {
       return Fail(
-        Issues.single(const TooSmall(Bound(measure: Measure.bytes, limit: 32)), at: IssuePath.root / 'secret'),
+        Issues.single(const TooSmall(Bound(measure: .bytes, limit: 32)), at: IssuePath.root / 'secret'),
       );
     }
     final root = Directory(directory);
@@ -164,7 +164,7 @@ final class LocalDiskUploadStore implements UploadStore {
       return Fail(Issues.single(const AuthenticationInvalid('expired')));
     }
     switch (await find(uploadId)) {
-      case Pass(value: final upload?) when upload.state == UploadState.pending:
+      case Pass(value: final upload?) when upload.state == .pending:
         return switch (await received(uploadId)) {
           Pass(value: false) => Pass(upload),
           Pass() => Fail(Issues.single(UploadNotFound(uploadId))),

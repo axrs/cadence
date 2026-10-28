@@ -30,11 +30,11 @@ void main() {
 
     test('comes from the kind when the path is relative', () {
       expect(Issue(const SkuTaken('A')).source, IssueSource.resource);
-      expect(Issue(const TestIssue('x', defaultSource: IssueSource.query)).source, IssueSource.query);
+      expect(Issue(const TestIssue('x', defaultSource: .query)).source, IssueSource.query);
     });
 
     test('an explicit source applies before the path and the kind', () {
-      expect(Issue(const SkuTaken('A'), source: IssueSource.store, at: IssuePath.body).source, IssueSource.store);
+      expect(Issue(const SkuTaken('A'), source: .store, at: IssuePath.body).source, IssueSource.store);
     });
   });
 
@@ -44,12 +44,12 @@ void main() {
     });
 
     test('puts a relative path under a source of the request', () {
-      final issue = Issue(const TestIssue('x', defaultSource: IssueSource.body), at: IssuePath.root / 'lines' / 2);
+      final issue = Issue(const TestIssue('x', defaultSource: .body), at: IssuePath.root / 'lines' / 2);
       expect(issue.pointer, '/body/lines/2');
     });
 
     test('is the source root when the path is empty and the source is a part of the request', () {
-      expect(Issue(const TestIssue('x', defaultSource: IssueSource.query)).pointer, '/query');
+      expect(Issue(const TestIssue('x', defaultSource: .query)).pointer, '/query');
     });
 
     test('is null when the source is not a part of the request and the path is empty', () {
@@ -108,7 +108,7 @@ void main() {
       final causes = Issues.of(issue('a'));
       final full = Issue(
         const SkuTaken('A'),
-        severity: Severity.warning,
+        severity: .warning,
         received: const Redacted(12),
         hint: const DidYouMean('sku'),
         causes: causes,
@@ -122,14 +122,14 @@ void main() {
 
   group('under', () {
     test('puts a relative path under the source', () {
-      final nested = Issue(const TestIssue('x'), at: IssuePath.root / 'postcode').under(IssueSource.body);
+      final nested = Issue(const TestIssue('x'), at: IssuePath.root / 'postcode').under(.body);
       expect(nested.source, IssueSource.body);
       expect(nested.at, IssuePath.body / 'postcode');
       expect(nested.pointer, '/body/postcode');
     });
 
     test('moves a path from a different source root', () {
-      expect((Issue(const TestIssue('x'), at: IssuePath.query / 'a').under(IssueSource.body)).pointer, '/body/a');
+      expect((Issue(const TestIssue('x'), at: IssuePath.query / 'a').under(.body)).pointer, '/body/a');
     });
   });
 

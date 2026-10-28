@@ -25,7 +25,7 @@ final class ConvertToAnnotations extends ResolvedCorrectionProducer {
   );
 
   @override
-  CorrectionApplicability get applicability => CorrectionApplicability.singleLocation;
+  CorrectionApplicability get applicability => .singleLocation;
 
   @override
   FixKind get fixKind => kind;

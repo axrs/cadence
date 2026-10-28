@@ -23,8 +23,8 @@ Checked<IncomingAddCard> _readAddCard(RequestReader r) {
 const addCard = Endpoint<IncomingAddCard>.post(
   '/cards',
   name: 'AddCard',
-  incoming: RequestContract(name: 'IncomingAddCard', read: _readAddCard, body: BodyRule.required),
-  authentication: Authentication.required,
+  incoming: RequestContract(name: 'IncomingAddCard', read: _readAddCard, body: .required),
+  authentication: .required,
   idempotency: Idempotency.required(retention: Duration(hours: 24)),
   responses: {204: ResponseSpec.empty()},
   issues: {Conflict.info},

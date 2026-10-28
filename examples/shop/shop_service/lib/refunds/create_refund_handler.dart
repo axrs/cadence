@@ -61,7 +61,7 @@ final class CreateRefundHandler extends ResourceHandler<IncomingCreateRefund, Or
         member = value;
     }
     if (member.suspended) return Fail(Issues.single(const Forbidden(reason: 'membership_suspended')));
-    if (!member.can(ShopPermission.refundsCreate)) {
+    if (!member.can(.refundsCreate)) {
       return Fail(Issues.single(const Forbidden(permission: 'refunds.create')));
     }
     return Checked.ok;

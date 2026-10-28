@@ -206,7 +206,7 @@ final class App<R, D> {
     IdempotencyStore Function(D dependencies)? idempotency,
     OutboxStore Function(D dependencies)? outbox,
     SecurityPolicy security = const SecurityPolicy.strict(),
-    OutgoingPolicy outgoing = OutgoingPolicy.fail,
+    OutgoingPolicy outgoing = .fail,
     IssueMessages messages = const EnglishIssueMessages(),
     Map<String, IssueMessages> languages = const {},
     String defaultLanguage = 'en',
@@ -261,7 +261,7 @@ final class App<R, D> {
     for (final (_, problem) in paging.problems()) {
       startup.setting(
         'paging',
-        const TooSmall(Bound(measure: Measure.bytes, limit: PagingPolicy.minKeyBytes)),
+        const TooSmall(Bound(measure: .bytes, limit: PagingPolicy.minKeyBytes)),
         problem,
       );
     }
@@ -290,7 +290,7 @@ final class App<R, D> {
         const Required(),
         'no unit of work is set, so requests run with no transaction. Give App.build a work, or give '
             'UnitOfWork.none(reason:) if the app does not need one',
-        severity: Severity.warning,
+        severity: .warning,
       );
     }
     if (dependencies == null && (work == null || work is NoUnitOfWork)) {
@@ -320,11 +320,11 @@ final class App<R, D> {
     for (final (kind, reason) in jobs.problems()) {
       startup.setting('jobs', kind, reason);
     }
-    if (workDefaults.scope == WorkScope.attempt) {
+    if (workDefaults.scope == .attempt) {
       startup.setting('workDefaults', const NotOneOf(_routeScopes), _attemptOnRoute);
     }
     final hasWork = work != null && work is! NoUnitOfWork;
-    if (allEffects.routes.any((route) => route.delivery == EffectDelivery.outbox)) {
+    if (allEffects.routes.any((route) => route.delivery == .outbox)) {
       if (!hasWork) {
         startup.setting(
           'work',
@@ -343,10 +343,10 @@ final class App<R, D> {
     }
     for (final route in routes) {
       final name = route.endpoint.name;
-      if (route.work?.scope == WorkScope.attempt) {
+      if (route.work?.scope == .attempt) {
         startup.route(name, const NotOneOf(_routeScopes), _attemptOnRoute);
       }
-      if (hasWork && _scopeOf(route, workDefaults) == WorkScope.none) {
+      if (hasWork && _scopeOf(route, workDefaults) == .none) {
         if (work.unbound == null && dependencies == null) {
           startup.route(
             name,
@@ -374,7 +374,7 @@ final class App<R, D> {
         hasStore: idempotency != null,
         hasWork: hasWork,
       );
-      if (route.endpoint.cache.scope == CacheScope.public && route.endpoint.authentication == Authentication.required) {
+      if (route.endpoint.cache.scope == .public && route.endpoint.authentication == .required) {
         startup.route(
           route.endpoint.name,
           const Inconsistent(['cache', 'authentication'], 'public_cache_with_authentication'),
@@ -382,8 +382,7 @@ final class App<R, D> {
           'cache keep them. Use CachePolicy.private',
         );
       }
-      if (route.endpoint.authentication == Authentication.required &&
-          (route.authenticator ?? appAuthenticator) is NoAuthenticator) {
+      if (route.endpoint.authentication == .required && (route.authenticator ?? appAuthenticator) is NoAuthenticator) {
         startup.route(
           route.endpoint.name,
           const AuthenticationRequired(),
@@ -394,7 +393,7 @@ final class App<R, D> {
     }
     checkRateLimits(rateLimits, routes, startup);
     _checkSecurity(security, startup);
-    if (security.environment.resolve() == Environment.production) {
+    if (security.environment.resolve() == .production) {
       for (final route in routes) {
         if (!route.devOnly) continue;
         startup.route(
@@ -518,7 +517,7 @@ final class App<R, D> {
     final method = route.endpoint.method;
     if (!MethodPolicy.safeMethods.contains(method)) return;
     final options = (route.work ?? const WorkOptions()).over(defaults);
-    if (options.scope == WorkScope.none || options.readOnly != false) return;
+    if (options.scope == .none || options.readOnly != false) return;
     final from = route.work?.readOnly == false ? 'the route' : 'App.build(workDefaults:)';
     startup.route(
       route.endpoint.name,
@@ -552,11 +551,11 @@ final class App<R, D> {
 
   /// The scope of the work of [route]: the scope of the route, of the [defaults], or [WorkScope.request].
   static WorkScope _scopeOf(Route<Object?, Object?> route, WorkOptions defaults) =>
-      (route.work ?? const WorkOptions()).over(defaults).scope ?? WorkScope.request;
+      (route.work ?? const WorkOptions()).over(defaults).scope ?? .request;
 
   /// Whether [route] runs with no work, although the app has a unit of work.
   bool _noWork(Route<Object?, D> route) =>
-      work != null && work is! NoUnitOfWork && _scopeOf(route, workDefaults) == WorkScope.none;
+      work != null && work is! NoUnitOfWork && _scopeOf(route, workDefaults) == .none;
 
   /// The authenticator of the app. A route can replace it with `Route.authenticator`.
   final Authenticator<D> authenticator;
@@ -614,7 +613,7 @@ final class App<R, D> {
         }
       }
     }
-    final production = security.environment.resolve() == Environment.production;
+    final production = security.environment.resolve() == .production;
     if (security.relaxed) {
       if (production) {
         startup.setting(
@@ -628,10 +627,10 @@ final class App<R, D> {
           'security',
           const Inconsistent(['security'], 'relaxed'),
           'SecurityPolicy.relaxed() is on: problems show internal detail. Do not use it in production',
-          severity: Severity.warning,
+          severity: .warning,
         );
       }
-    } else if (security.problems == ProblemExposure.internal && production) {
+    } else if (security.problems == .internal && production) {
       startup.setting(
         'security',
         const Inconsistent(['security.problems', 'environment'], 'internal_problems_in_production'),
@@ -970,7 +969,7 @@ final class App<R, D> {
     try {
       StandardMetrics.ofRequest(result.trace, request.method.value).forEach(record);
       for (final settled in result.effects) {
-        final outcome = settled.status == EffectStatus.discarded ? 'dropped' : 'recorded';
+        final outcome = settled.status == .discarded ? 'dropped' : 'recorded';
         record(StandardMetrics.effect(type: typeOf(settled), mode: modeOf(settled), outcome: outcome));
       }
     } on Object {
@@ -1182,7 +1181,7 @@ final class App<R, D> {
     final authenticated = trace.steps.any((step) => step is NoteRecorded && step.key == 'auth.subject');
     final policy = _caches[trace.endpoint];
     if (policy != null && ((status >= 200 && status < 300) || status == 304)) {
-      if (!authenticated || policy.scope == CacheScope.private) {
+      if (!authenticated || policy.scope == .private) {
         return headers.set('Cache-Control', policy.headerValue!);
       }
     }
@@ -1247,21 +1246,19 @@ final class App<R, D> {
     final name = trace.endpoint;
     final status = trace.status;
     if (name == null || status < 400 || status == 500 || status == 503) return handled;
-    if (trace.terminalNode == Node.intercepted) return handled;
+    if (trace.terminalNode == .intercepted) return handled;
     final documented = _documentedCodes[name];
     if (documented == null) return handled;
     final limits = {RateLimited.info.code, QuotaExceeded.info.code};
     final codes = {
       for (final issue in trace.terminalIssues)
-        if (issue.kind.visibility != Visibility.internal &&
-            !documented.contains(issue.code) &&
-            !limits.contains(issue.code))
+        if (issue.kind.visibility != .internal && !documented.contains(issue.code) && !limits.contains(issue.code))
           issue.code,
     };
     if (codes.isEmpty) return handled;
     for (final code in codes) {
       if (!_undeclaredWarned.add('$name $code')) continue;
-      _logger.log(LogLevel.warn, 'An endpoint gave an issue that it does not declare. Add the kind to its issues.', {
+      _logger.log(.warn, 'An endpoint gave an issue that it does not declare. Add the kind to its issues.', {
         'requestId': request.meta.requestId,
         'endpoint': name,
         'code': code,
@@ -1299,13 +1296,13 @@ final class App<R, D> {
     final issues = Issues.single(Unexpected(error, stackTrace));
     trace
       ..safetyNet(error, stackTrace)
-      ..visit(Node.safetyNet, Answer.fail, issues: issues);
-    return _reject(request, trace, Node.safetyNet, issues, accept: AcceptHeader.any);
+      ..visit(.safetyNet, .fail, issues: issues);
+    return _reject(request, trace, .safetyNet, issues, accept: AcceptHeader.any);
   }
 
   /// Writes an exception to the log as an error. The redaction pass of the logger applies to the message.
   void _logThrown(RawRequest request, Object error, StackTrace stackTrace, {bool afterResponse = false}) {
-    _requestLogger(request).log(LogLevel.error, 'The code threw an exception. Return failures as values.', {
+    _requestLogger(request).log(.error, 'The code threw an exception. Return failures as values.', {
       'handler.threw': true,
       if (afterResponse) 'afterResponse': true,
       'errorType': error.runtimeType.toString(),
@@ -1356,36 +1353,36 @@ final class App<R, D> {
     }
 
     if (system.isServiceAvailable?.call() case Fail(:final issues)) {
-      return halt(Node.isServiceAvailable, Answer.no, issues, status: 503);
+      return halt(.isServiceAvailable, .no, issues, status: 503);
     }
-    trace.visit(Node.isServiceAvailable, Answer.yes);
+    trace.visit(.isServiceAvailable, .yes);
 
     final uri = request.uri;
     final uriLength = uri.path.length + (uri.hasQuery ? uri.query.length + 1 : 0);
     final limits = security.limits;
     if (uriLength > limits.uriLength) {
-      final bound = Bound(measure: Measure.length, limit: limits.uriLength);
-      return halt(Node.isUriTooLong, Answer.yes, Issues.single(TooLarge(bound), source: IssueSource.path), status: 414);
+      final bound = Bound(measure: .length, limit: limits.uriLength);
+      return halt(.isUriTooLong, .yes, Issues.single(TooLarge(bound), source: .path), status: 414);
     }
-    trace.visit(Node.isUriTooLong, Answer.no);
+    trace.visit(.isUriTooLong, .no);
 
     if (request.headers.byteLength > limits.headerBytes) {
-      final bound = Bound(measure: Measure.bytes, limit: limits.headerBytes);
-      final issues = Issues.single(TooLarge(bound), source: IssueSource.header);
-      return halt(Node.areHeadersTooLarge, Answer.yes, issues, status: 431);
+      final bound = Bound(measure: .bytes, limit: limits.headerBytes);
+      final issues = Issues.single(TooLarge(bound), source: .header);
+      return halt(.areHeadersTooLarge, .yes, issues, status: 431);
     }
-    trace.visit(Node.areHeadersTooLarge, Answer.no);
+    trace.visit(.areHeadersTooLarge, .no);
 
     final ResolvedVersion resolved;
     switch (versions.resolve(request, now: clock.now())) {
       case Fail(:final issues):
-        return halt(Node.resolveVersion, Answer.fail, issues, status: issues.status);
+        return halt(.resolveVersion, .fail, issues, status: issues.status);
       case Pass(:final value):
         resolved = value;
     }
     if (!versions.isSingle) {
       trace
-        ..visit(Node.resolveVersion, Answer.pass)
+        ..visit(.resolveVersion, .pass)
         ..note('version', {
           'version': '${resolved.version}',
           if (resolved.source case final source?) 'source': source.label,
@@ -1396,18 +1393,18 @@ final class App<R, D> {
 
     final method = request.method;
     if (!system.knownMethods.contains(method)) {
-      return halt(Node.isMethodImplemented, Answer.no, Issues.single(NotImplemented(method.value)), status: 501);
+      return halt(.isMethodImplemented, .no, Issues.single(NotImplemented(method.value)), status: 501);
     }
-    trace.visit(Node.isMethodImplemented, Answer.yes);
+    trace.visit(.isMethodImplemented, .yes);
 
     final version = resolved.version;
     final methods = _table.allowedMethods(path, version: version);
     if (methods.isEmpty) {
       final available = _table.availableIn(path, versions.known);
       final hint = available.isEmpty ? null : AvailableIn(available);
-      return halt(Node.routeMatched, Answer.no, Issues.single(const NotFound('route'), hint: hint));
+      return halt(.routeMatched, .no, Issues.single(const NotFound('route'), hint: hint));
     }
-    trace.visit(Node.routeMatched, Answer.yes);
+    trace.visit(.routeMatched, .yes);
     final allow = [
       for (final allowed in {...methods, HttpMethod.options}) allowed.value,
     ];
@@ -1418,7 +1415,7 @@ final class App<R, D> {
     }
 
     if (method == HttpMethod.options && !methods.contains(HttpMethod.options)) {
-      trace.visit(Node.isMethodOptions, Answer.yes);
+      trace.visit(.isMethodOptions, .yes);
       var headers = const Headers.empty().add('allow', allow.join(', '));
       if (_isPreflight(request)) {
         final origin = request.header('origin')!;
@@ -1427,25 +1424,25 @@ final class App<R, D> {
         if (allowed) headers = _preflightHeaders(headers, origin, allow);
       }
       final response = RawResponse(status: 204, headers: headers);
-      return Handled(response, trace.finish(status: 204, terminalNode: Node.isMethodOptions));
+      return Handled(response, trace.finish(status: 204, terminalNode: .isMethodOptions));
     }
-    trace.visit(Node.isMethodOptions, Answer.no);
+    trace.visit(.isMethodOptions, .no);
 
-    if (method == HttpMethod.trace && !system.allowTrace) return notAllowed(Node.isMethodTrace, Answer.yes);
-    trace.visit(Node.isMethodTrace, Answer.no);
+    if (method == HttpMethod.trace && !system.allowTrace) return notAllowed(.isMethodTrace, .yes);
+    trace.visit(.isMethodTrace, .no);
 
     switch (_table.find(method, path, version: version)) {
       case RouteMatched(:final route, :final parameters):
         trace
           ..endpoint = route.endpoint.name
           ..routeTemplate = route.endpoint.path
-          ..visit(Node.isMethodAllowed, Answer.yes);
+          ..visit(.isMethodAllowed, .yes);
         final rates = _rates[trace] = _RateHeaders();
         final earlyLimits = rateLimits.of(route.endpoint).where(checksEarly).toList();
         final early = rateLimitChecks(earlyLimits, app: rateLimits, endpoint: route.endpoint, request: request);
         if (await _rateLimit(early, request, trace, declared: earlyLimits.isNotEmpty)
             case (final issues, final answer)?) {
-          return rates.apply(halt(Node.isRateLimited, answer, issues));
+          return rates.apply(halt(.isRateLimited, answer, issues));
         }
         Handled? processed;
         Future<RawResponse> engine(Exchange<R> exchange) async {
@@ -1464,9 +1461,9 @@ final class App<R, D> {
         final response = await _intercept(exchange, 0, engine);
         switch (processed) {
           case null:
-            trace.visit(Node.intercepted, Answer.yes);
+            trace.visit(.intercepted, .yes);
             return rates.apply(
-              Handled(response, trace.finish(status: response.status, terminalNode: Node.intercepted)),
+              Handled(response, trace.finish(status: response.status, terminalNode: .intercepted)),
             );
           case final handled when identical(handled.response, response):
             return rates.apply(handled);
@@ -1482,7 +1479,7 @@ final class App<R, D> {
             );
         }
       case RouteMethodNotAllowed() || RouteNotFound() || RouteNotInVersion():
-        return notAllowed(Node.isMethodAllowed, Answer.no);
+        return notAllowed(.isMethodAllowed, .no);
     }
   }
 
@@ -1559,8 +1556,8 @@ final class App<R, D> {
       if (!(_explaining[trace] ?? false) && _commits(route, handled, context, trace)) {
         final issues = _unregistered(records) ?? _outboxWithNoWork(records);
         if (issues != null) {
-          trace.visit(Node.settle, Answer.fail, issues: issues);
-          return _reject(request, trace, Node.settle, issues, accept: accept, status: 500).withEffects(discarded);
+          trace.visit(.settle, .fail, issues: issues);
+          return _reject(request, trace, .settle, issues, accept: accept, status: 500).withEffects(discarded);
         }
         trace.note('effects.delivered', records.length);
         final result = handled.trace;
@@ -1595,8 +1592,8 @@ final class App<R, D> {
       if (attempt >= retry.attempts) {
         // The attempts ran out. The caller can try again later.
         final issues = Issues.single(const Conflict(reason: _concurrentUpdate));
-        trace.visit(Node.settle, Answer.fail, issues: issues);
-        final rejected = _reject(request, trace, Node.settle, issues, accept: accept, status: 409);
+        trace.visit(.settle, .fail, issues: issues);
+        final rejected = _reject(request, trace, .settle, issues, accept: accept, status: 409);
         final seconds = (retry.backoff.max.inMilliseconds / 1000).ceil();
         final response = rejected.response;
         return Handled(
@@ -1651,11 +1648,11 @@ final class App<R, D> {
 
   /// Gives the `504` response for a request that did not complete before its [deadline].
   Handled _timedOut(RawRequest request, TraceRecorder trace, AcceptHeader accept, DateTime deadline) {
-    final issues = Issues.single(const DeadlineExceeded(), source: IssueSource.internal);
+    final issues = Issues.single(const DeadlineExceeded(), source: .internal);
     trace
       ..note('deadline.passed', deadline.toIso8601String())
-      ..visit(Node.handle, Answer.fail, issues: issues);
-    return _reject(request, trace, Node.handle, issues, accept: accept, status: 504);
+      ..visit(.handle, .fail, issues: issues);
+    return _reject(request, trace, .handle, issues, accept: accept, status: 504);
   }
 
   /// The reason of a `Conflict` that a concurrent update caused.
@@ -1689,15 +1686,15 @@ final class App<R, D> {
     switch (await unit.begin(exchange.root, requestId: request.meta.requestId, options: options)) {
       case Fail(:final issues):
         trace
-          ..work(WorkEventKind.begin, issues: issues)
-          ..visit(Node.isServiceAvailable, Answer.no, issues: issues);
-        return (_reject(request, trace, Node.isServiceAvailable, issues, accept: accept, status: 503), false);
+          ..work(.begin, issues: issues)
+          ..visit(.isServiceAvailable, .no, issues: issues);
+        return (_reject(request, trace, .isServiceAvailable, issues, accept: accept, status: 503), false);
       case Pass(:final value):
         begun = value;
     }
     trace
       ..workId = begun.id
-      ..work(WorkEventKind.begin, workId: begun.id);
+      ..work(.begin, workId: begun.id);
     RequestContext? context;
     _KeyClaim? claim;
     var committed = false;
@@ -1731,9 +1728,9 @@ final class App<R, D> {
       final streams = processed != null && processed.streamed && request.method != HttpMethod.head && records.isEmpty;
       if (processed != null && processed.streamed && records.isNotEmpty) {
         final issues = Issues.single(Unexpected(StateError('A stream cannot record effects.')));
-        trace.visit(Node.settle, Answer.fail, issues: issues);
+        trace.visit(.settle, .fail, issues: issues);
         return (
-          _reject(request, trace, Node.settle, issues, accept: accept, status: 500).withEffects(discarded),
+          _reject(request, trace, .settle, issues, accept: accept, status: 500).withEffects(discarded),
           false,
         );
       }
@@ -1743,7 +1740,7 @@ final class App<R, D> {
         committed = true;
         trace
           ..note('work.held', 'stream')
-          ..visit(Node.settle, Answer.yes);
+          ..visit(.settle, .yes);
         final response = handled.response;
         handled = Handled(
           RawResponse(
@@ -1760,9 +1757,9 @@ final class App<R, D> {
       } else if (processed != null && !(_explaining[trace] ?? false) && _commits(route, handled, context, trace)) {
         if (_unregistered(records) case final issues?) {
           // A failure in the settle step keeps nothing. The response becomes a 500.
-          trace.visit(Node.settle, Answer.fail, issues: issues);
+          trace.visit(.settle, .fail, issues: issues);
           return (
-            _reject(request, trace, Node.settle, issues, accept: accept, status: 500).withEffects(discarded),
+            _reject(request, trace, .settle, issues, accept: accept, status: 500).withEffects(discarded),
             false,
           );
         }
@@ -1776,9 +1773,9 @@ final class App<R, D> {
           Fail(:final issues) => Fail<void>(issues),
         };
         if (appended case Fail(:final issues)) {
-          trace.visit(Node.settle, Answer.fail, issues: issues);
+          trace.visit(.settle, .fail, issues: issues);
           return (
-            _reject(request, trace, Node.settle, issues, accept: accept, status: 500).withEffects(discarded),
+            _reject(request, trace, .settle, issues, accept: accept, status: 500).withEffects(discarded),
             false,
           );
         }
@@ -1787,42 +1784,42 @@ final class App<R, D> {
           final settled = await Work.runIn(begun, claim.settle);
           trace.note('idempotency.settle', claim.response == null ? 'released' : 'completed');
           if (settled case Fail(:final issues)) {
-            trace.visit(Node.settle, Answer.fail, issues: issues);
+            trace.visit(.settle, .fail, issues: issues);
             return (
-              _reject(request, trace, Node.settle, issues, accept: accept, status: 500).withEffects(discarded),
+              _reject(request, trace, .settle, issues, accept: accept, status: 500).withEffects(discarded),
               false,
             );
           }
         }
         committed = true;
         final commit = await begun.commit();
-        trace.work(WorkEventKind.commit, workId: begun.id, issues: commit.issuesOrNull);
+        trace.work(.commit, workId: begun.id, issues: commit.issuesOrNull);
         if (commit case Fail(:final issues)) {
           // A failure in the settle step keeps nothing. The response becomes a 500, or the request runs again.
           if (claim case final claim?) await _release(claim, trace);
-          trace.visit(Node.settle, Answer.fail, issues: issues);
+          trace.visit(.settle, .fail, issues: issues);
           return (
-            _reject(request, trace, Node.settle, issues, accept: accept, status: 500).withEffects(discarded),
+            _reject(request, trace, .settle, issues, accept: accept, status: 500).withEffects(discarded),
             _isConcurrentUpdate(issues),
           );
         }
-        trace.visit(Node.settle, Answer.yes);
+        trace.visit(.settle, .yes);
         // After the response, the engine delivers the eager outbox effects and the `afterCommit` effects. The relay
         // delivers the other outbox effects, and each eager effect that the engine did not deliver.
         settled = _settled(records, committed: true);
         eager = [
           for (final effect in settled)
-            if (effect.delivery == EffectDelivery.outbox && effect.eager) effect,
+            if (effect.delivery == .outbox && effect.eager) effect,
         ];
         delivered = [
           for (final effect in settled)
-            if (effect.delivery == EffectDelivery.afterCommit) effect,
+            if (effect.delivery == .afterCommit) effect,
         ];
         if (eager.isNotEmpty) trace.note('effects.eager', eager.length);
         if (delivered.isNotEmpty) trace.note('effects.delivered', delivered.length);
       } else {
         if (records.isNotEmpty) trace.note('effects.discarded', records.length);
-        trace.visit(Node.settle, Answer.no);
+        trace.visit(.settle, .no);
       }
     } finally {
       // Roll back if the work did not commit, also if the request or the policy throws.
@@ -1863,7 +1860,7 @@ final class App<R, D> {
     } finally {
       final settled = complete ? await work.commit() : await work.rollback();
       if (settled case Fail(:final issues)) {
-        _logger.log(LogLevel.error, 'The work of a stream did not settle.', {
+        _logger.log(.error, 'The work of a stream did not settle.', {
           'requestId': request.meta.requestId,
           'workId': work.id,
           'issues': [for (final issue in issues) issue.code],
@@ -1905,9 +1902,9 @@ final class App<R, D> {
           route?.delivery,
           eager: route?.eager ?? false,
           status: switch (route) {
-            _ when !committed || route == null => EffectStatus.discarded,
-            EffectRoute(delivery: EffectDelivery.outbox, eager: false) => EffectStatus.stored,
-            _ => EffectStatus.pending,
+            _ when !committed || route == null => .discarded,
+            EffectRoute(delivery: EffectDelivery.outbox, eager: false) => .stored,
+            _ => .pending,
           },
         ),
   ];
@@ -1925,7 +1922,7 @@ final class App<R, D> {
 
   /// Gives an `Unexpected` issue if a route with no unit of work recorded an outbox effect, or `null`.
   Issues? _outboxWithNoWork(List<RecordedEffect> records) {
-    if (!records.any((record) => effects.routeFor(record.effect)!.delivery == EffectDelivery.outbox)) return null;
+    if (!records.any((record) => effects.routeFor(record.effect)!.delivery == .outbox)) return null;
     return Issues.single(
       Unexpected(StateError('The route has no unit of work, so it cannot add an outbox effect. Give it a work.')),
     );
@@ -1945,7 +1942,7 @@ final class App<R, D> {
     final issues = <Issue>[];
     for (final record in records) {
       final route = effects.routeFor(record.effect)!;
-      if (route.delivery != EffectDelivery.outbox) continue;
+      if (route.delivery != .outbox) continue;
       switch (route.encode(record.effect)) {
         case Fail(issues: final failed):
           issues.addAll(failed);
@@ -1996,10 +1993,10 @@ final class App<R, D> {
       if (request.meta.deadline case final deadline? when !DateTime.now().toUtc().isBefore(deadline)) {
         final left = settled.skip(index).toList();
         for (final skipped in left) {
-          skipped._status = EffectStatus.failed;
+          skipped._status = .failed;
         }
         _logger.log(
-          LogLevel.warn,
+          .warn,
           'The deadline passed before the eager effects were delivered. The relay delivers them.',
           {
             'requestId': request.meta.requestId,
@@ -2052,9 +2049,9 @@ final class App<R, D> {
           failure = '$failure; rollback: $error';
         }
       }
-      effect._status = failure == null ? EffectStatus.delivered : EffectStatus.failed;
+      effect._status = failure == null ? .delivered : .failed;
       if (failure == null) continue;
-      _logger.log(LogLevel.warn, 'An eager effect was not delivered after the response. The relay delivers it.', {
+      _logger.log(.warn, 'An eager effect was not delivered after the response. The relay delivers it.', {
         'requestId': request.meta.requestId,
         'effectId': record.effectId,
         'type': route.name,
@@ -2073,7 +2070,7 @@ final class App<R, D> {
       dependencies = _effectDependencies!(root);
     } on Object catch (error, stackTrace) {
       for (final effect in settled) {
-        effect._status = EffectStatus.failed;
+        effect._status = .failed;
       }
       _logThrown(request, error, stackTrace, afterResponse: true);
       return;
@@ -2096,14 +2093,14 @@ final class App<R, D> {
         if (await route.handle(record.effect, ctx, dependencies) case Fail(:final issues)) {
           failure = [for (final issue in issues) issue.code];
         } else {
-          effect._status = EffectStatus.delivered;
+          effect._status = .delivered;
           continue;
         }
       } on Object catch (error) {
         failure = '$error';
       }
-      effect._status = EffectStatus.failed;
-      _logger.log(LogLevel.error, 'An effect handler failed after the commit. The app dropped the effect.', {
+      effect._status = .failed;
+      _logger.log(.error, 'An effect handler failed after the commit. The app dropped the effect.', {
         'requestId': request.meta.requestId,
         'effectId': record.effectId,
         'type': route.name,
@@ -2124,7 +2121,7 @@ final class App<R, D> {
   ///
   /// The [request] is the request of the zone of the call. For `WorkMismatch`, it is not the request of the work.
   void _logRefused(RawRequest request, Work<Object?> work, IssueKind refusal) {
-    _logger.log(LogLevel.error, 'A store used a unit of work that is closed or that is not of its request.', {
+    _logger.log(.error, 'A store used a unit of work that is closed or that is not of its request.', {
       'requestId': request.meta.requestId,
       'workId': work.id,
       'issue': refusal.code,
@@ -2136,9 +2133,9 @@ final class App<R, D> {
   /// If the rollback fails, the app writes an error to the log. The response does not change.
   Future<void> _rollback(Work<D> begun, RawRequest request, TraceRecorder trace) async {
     final rolledBack = await begun.rollback();
-    trace.work(WorkEventKind.rollback, workId: begun.id, issues: rolledBack.issuesOrNull);
+    trace.work(.rollback, workId: begun.id, issues: rolledBack.issuesOrNull);
     if (rolledBack case Fail(:final issues)) {
-      _logger.log(LogLevel.error, 'The unit of work did not roll back. The response does not change.', {
+      _logger.log(.error, 'The unit of work did not roll back. The response does not change.', {
         'requestId': request.meta.requestId,
         'workId': begun.id,
         'issues': [for (final issue in issues) issue.code],
@@ -2168,7 +2165,7 @@ final class App<R, D> {
     final (authorized, challenges) = await _authorize(request, route, dependencies, trace);
     switch (authorized) {
       case Fail(:final issues):
-        return halt(Node.isAuthorized, Answer.fail, issues, challenges: challenges);
+        return halt(.isAuthorized, .fail, issues, challenges: challenges);
       case Pass(:final value):
         identity = value;
     }
@@ -2177,18 +2174,18 @@ final class App<R, D> {
     final limit = endpoint.maxBodyBytes ?? security.limits.bodyBytes;
     final length = request.body.contentLength;
     if (length != null && length > limit) {
-      return halt(Node.isContentTooLarge, Answer.yes, Issues.single(PayloadTooLarge(limit)), status: 413);
+      return halt(.isContentTooLarge, .yes, Issues.single(PayloadTooLarge(limit)), status: 413);
     }
-    trace.visit(Node.isContentTooLarge, Answer.no);
+    trace.visit(.isContentTooLarge, .no);
 
     final contentType = request.header('content-type');
     final hasBody = length == null ? contentType != null : length > 0;
-    if (!hasBody || endpoint.incoming.body == BodyRule.none) {
-      trace.visit(Node.isContentTypeAccepted, Answer.skipped);
+    if (!hasBody || endpoint.incoming.body == .none) {
+      trace.visit(.isContentTypeAccepted, .skipped);
     } else if (_unsupported(contentType, endpoint.consumes) case final unsupported?) {
-      return halt(Node.isContentTypeAccepted, Answer.no, unsupported);
+      return halt(.isContentTypeAccepted, .no, unsupported);
     } else {
-      trace.visit(Node.isContentTypeAccepted, Answer.yes);
+      trace.visit(.isContentTypeAccepted, .yes);
     }
 
     final _Content content;
@@ -2201,10 +2198,10 @@ final class App<R, D> {
       subject: identity?.subject,
     )) {
       case Fail(:final issues):
-        return halt(Node.fromContent, Answer.fail, issues);
+        return halt(.fromContent, .fail, issues);
       case Pass(:final value):
         content = value;
-        trace.visit(Node.fromContent, Answer.pass);
+        trace.visit(.fromContent, .pass);
     }
     _noteDeprecations(endpoint, content.parts, exchange.version, trace);
     final incoming = content.incoming;
@@ -2229,71 +2226,71 @@ final class App<R, D> {
       ctx: ctx,
     );
     if (await _rateLimit(late, request, trace, declared: lateLimits.isNotEmpty) case (final issues, final answer)?) {
-      return halt(Node.isRateLimited, answer, issues);
+      return halt(.isRateLimited, answer, issues);
     }
 
-    if (endpoint.preconditions == Preconditions.none) {
-      trace.visit(Node.isPreconditionRequired, Answer.skipped);
+    if (endpoint.preconditions == .none) {
+      trace.visit(.isPreconditionRequired, .skipped);
     } else if (_missingPrecondition(request, endpoint.preconditions) case final missing?) {
-      return halt(Node.isPreconditionRequired, Answer.yes, missing);
+      return halt(.isPreconditionRequired, .yes, missing);
     } else {
-      trace.visit(Node.isPreconditionRequired, Answer.no);
+      trace.visit(.isPreconditionRequired, .no);
     }
 
     opened?.call(ctx);
     // The gates run in this sequence: a caller with no authorization does not learn the state of the
     // payment.
     if (await _gate(() => handler.ensureAuthorized(incoming, ctx)) case final issues?) {
-      return halt(Node.isForbidden, Answer.fail, issues);
+      return halt(.isForbidden, .fail, issues);
     }
-    trace.visit(Node.isForbidden, Answer.pass);
+    trace.visit(.isForbidden, .pass);
     if (await _gate(() => handler.ensurePaid(incoming, ctx)) case final issues?) {
-      return halt(Node.isPaid, Answer.fail, issues);
+      return halt(.isPaid, .fail, issues);
     }
-    trace.visit(Node.isPaid, Answer.pass);
+    trace.visit(.isPaid, .pass);
 
     // The ACCEPT phase. A request with no `Accept` header accepts all media types.
     if (request.header('accept') == null) {
       trace
-        ..visit(Node.hasAccept, Answer.no)
-        ..visit(Node.acceptMatches, Answer.skipped);
+        ..visit(.hasAccept, .no)
+        ..visit(.acceptMatches, .skipped);
     } else {
-      trace.visit(Node.hasAccept, Answer.yes);
+      trace.visit(.hasAccept, .yes);
       switch (codecs.negotiate(accept, strict: system.strictAccept)) {
         // A stream response has its own forms. The encoder chooses one of them.
         case Fail() when _acceptsStream(endpoint, codecs, accept):
-          trace.visit(Node.acceptMatches, Answer.yes);
+          trace.visit(.acceptMatches, .yes);
         case Fail(:final issues):
-          return halt(Node.acceptMatches, Answer.no, issues);
+          return halt(.acceptMatches, .no, issues);
         case Pass(:final value) when value.matched:
-          trace.visit(Node.acceptMatches, Answer.yes);
+          trace.visit(.acceptMatches, .yes);
         case Pass(:final value):
           // No codec agrees, and the policy is not strict. The response uses the fallback codec.
           trace
             ..note('accept.fallback', '${value.mediaType}')
-            ..visit(Node.acceptMatches, Answer.no);
+            ..visit(.acceptMatches, .no);
       }
     }
     // The language of the messages. A language that the app does not have gives the default, never a 406.
     if (request.header('accept-language') == null) {
-      trace.visit(Node.hasAcceptLanguage, Answer.no);
+      trace.visit(.hasAcceptLanguage, .no);
     } else {
       trace
-        ..visit(Node.hasAcceptLanguage, Answer.yes)
+        ..visit(.hasAcceptLanguage, .yes)
         ..note('language', _languageOf(request).$1);
     }
 
     if (_explaining[trace] ?? false) {
       // A dry run stops here. A claim of a key writes to the store, and the handler can change data.
-      if (endpoint.idempotency.usesKeys) trace.visit(Node.checkIdempotency, Answer.skipped);
-      trace.visit(Node.handle, Answer.skipped);
-      return Handled(const RawResponse(status: 204), trace.finish(status: 204, terminalNode: Node.handle));
+      if (endpoint.idempotency.usesKeys) trace.visit(.checkIdempotency, .skipped);
+      trace.visit(.handle, .skipped);
+      return Handled(const RawResponse(status: 204), trace.finish(status: 204, terminalNode: .handle));
     }
 
     final _KeyClaim? claim;
     switch (await _checkIdempotency(endpoint, content, identity, dependencies, trace)) {
       case (final issues?, _, _):
-        final rejected = halt(Node.checkIdempotency, Answer.fail, issues);
+        final rejected = halt(.checkIdempotency, .fail, issues);
         if (issues.first.kind is! IdempotencyInProgress) return rejected;
         // The first request still runs. The client can send the same request again soon.
         return Handled(
@@ -2324,66 +2321,66 @@ final class App<R, D> {
       case ResourceHandler():
         switch (await handler.load(incoming, ctx)) {
           case LookupFailed(:final issues):
-            return halt(Node.missing, Answer.fail, issues);
+            return halt(.missing, .fail, issues);
           case Missing(:final kind?):
-            return halt(Node.missing, Answer.yes, Issues.single(kind));
+            return halt(.missing, .yes, Issues.single(kind));
           case Missing():
-            trace.visit(Node.missing, Answer.yes);
+            trace.visit(.missing, .yes);
             // `If-Match` needs a current representation, so a resource that is not there fails it (RFC 9110).
             if (_has(request, 'if-match')) {
-              return halt(Node.hasIfMatch, Answer.fail, _preconditionFailed('If-Match'));
+              return halt(.hasIfMatch, .fail, _preconditionFailed('If-Match'));
             }
-            replied = Node.handleMissing;
+            replied = .handleMissing;
             reply = await handler.handleMissing(incoming, ctx);
           case Moved(:final to, :final permanent, :final preserveMethod):
-            trace.visit(Node.missing, Answer.no);
-            replied = terminal = permanent ? Node.movedPermanently : Node.movedTemporarily;
+            trace.visit(.missing, .no);
+            replied = terminal = permanent ? .movedPermanently : .movedTemporarily;
             reply = Reply.moved(to, permanent: permanent, preserveMethod: preserveMethod);
           case GoneLookup(:final kind):
-            trace.visit(Node.missing, Answer.no);
-            return halt(Node.gonePermanently, Answer.yes, Issues.single(kind ?? const Gone('resource')));
+            trace.visit(.missing, .no);
+            return halt(.gonePermanently, .yes, Issues.single(kind ?? const Gone('resource')));
           case Found(:final value):
-            trace.visit(Node.missing, Answer.no);
+            trace.visit(.missing, .no);
             if (await _gate(() => handler.ensureAuthorizedFor(incoming, value, ctx)) case final issues?) {
-              return halt(Node.isForbidden, Answer.fail, issues);
+              return halt(.isForbidden, .fail, issues);
             }
             // The PRECONDITION phase.
             final etag = handler.etag(value);
             final lastModified = handler.lastModified(value);
             validators = _validators(etag, lastModified);
             if (_ifMatch(request, etag, lastModified, trace) case (final node, final issues)?) {
-              return halt(node, Answer.fail, issues);
+              return halt(node, .fail, issues);
             }
             switch (_ifNoneMatch(request, etag, lastModified, trace)) {
               case (final node, final Issues issues)?:
-                return halt(node, Answer.fail, issues);
+                return halt(node, .fail, issues);
               case (final node, _)?:
                 return _notModified(node, validators, trace);
               case null:
             }
-            replied = Node.handleFound;
+            replied = .handleFound;
             reply = await handler.handleFound(incoming, value, ctx);
         }
     }
     switch (reply) {
       case Reject(:final issues, :final status):
-        return halt(replied, Answer.fail, issues, status: status);
+        return halt(replied, .fail, issues, status: status);
       case Respond():
-        trace.visit(replied, Answer.pass);
+        trace.visit(replied, .pass);
     }
     if (_versionMismatch(endpoint, reply, ctx.version) case final issues?) {
-      return halt(Node.toContent, Answer.fail, issues);
+      return halt(.toContent, .fail, issues);
     }
     Reply sent = reply;
     if (reply case Respond(payload: final Paged<Object?> paged, :final headers)) {
       switch (_signPage(paged, request, ctx)) {
         case Fail(:final issues):
-          return halt(Node.toContent, Answer.fail, issues);
+          return halt(.toContent, .fail, issues);
         case Pass(value: (final payload, final link)):
           sent = Reply.ok(payload, headers: link == null ? headers : headers.set('link', link));
       }
     }
-    if (terminal == Node.toContent) terminal = _visitResponseNodes(reply, trace);
+    if (terminal == .toContent) terminal = _visitResponseNodes(reply, trace);
     final encoded = _encoder.encode(
       sent,
       accept: accept,
@@ -2408,10 +2405,10 @@ final class App<R, D> {
     }
     if (encoded.logged case final logged?) _logSent(logged, request, endpoint, trace);
     if (claim != null && encoded.issues == null) claim.response = _storable(endpoint, sent, encoded, response);
-    trace.visit(Node.toContent, encoded.issues == null ? Answer.pass : Answer.fail, issues: encoded.issues);
+    trace.visit(.toContent, encoded.issues == null ? .pass : .fail, issues: encoded.issues);
     return Handled(
       response,
-      trace.finish(status: response.status, terminalNode: encoded.issues == null ? terminal : Node.toContent),
+      trace.finish(status: response.status, terminalNode: encoded.issues == null ? terminal : .toContent),
       streamed: encoded.streamed,
     );
   }
@@ -2431,11 +2428,11 @@ final class App<R, D> {
       (Node.seeOther, reply.status == 303),
       (Node.hasMultipleChoices, reply.status == 300),
     ]) {
-      final answer = node == Node.isDone ? (stops ? Answer.no : Answer.yes) : (stops ? Answer.yes : Answer.no);
+      final answer = node == .isDone ? (stops ? Answer.no : Answer.yes) : (stops ? Answer.yes : Answer.no);
       trace.visit(node, answer);
       if (stops) return node;
     }
-    return Node.toContent;
+    return .toContent;
   }
 
   /// Signs the cursors of [paged], and makes the value of the `Link` header.
@@ -2455,8 +2452,8 @@ final class App<R, D> {
     final normal = normalQuery(page.request.sort, query);
     Checked<String?> sign(List<Object?>? keys, PageDirection direction) =>
         keys == null ? const Pass(null) : cursors.sign(query: normal, direction: direction, keys: keys);
-    final next = sign(page.next, PageDirection.forward);
-    final prev = sign(page.prev, PageDirection.backward);
+    final next = sign(page.next, .forward);
+    final prev = sign(page.prev, .backward);
     final issues = [...?next.issuesOrNull, ...?prev.issuesOrNull];
     if (issues.isNotEmpty) {
       return Fail(Issues.of(issues.first, issues.skip(1)));
@@ -2485,7 +2482,7 @@ final class App<R, D> {
       final expected = spec.contractFor(version);
       if (expected?.name == contract.name) return null;
       return Issues.single(
-        ContractViolation(expected?.name ?? 'none in the version $version', direction: Direction.outgoing),
+        ContractViolation(expected?.name ?? 'none in the version $version', direction: .outgoing),
         hint: Because(
           'the response $status of ${endpoint.name} in the version $version has the contract ${contract.name}',
         ),
@@ -2506,7 +2503,7 @@ final class App<R, D> {
     final declaration = endpoint.idempotency;
     final name = endpoint.name;
     if (policy.requireDeclaration &&
-        declaration.mode == IdempotencyMode.none &&
+        declaration.mode == .none &&
         (endpoint.method == HttpMethod.post || endpoint.method == HttpMethod.patch)) {
       startup.route(
         name,
@@ -2516,7 +2513,7 @@ final class App<R, D> {
       );
     }
     if (!declaration.usesKeys) return;
-    if (declaration.key is BodyKeySource && endpoint.incoming.body == BodyRule.none) {
+    if (declaration.key is BodyKeySource && endpoint.incoming.body == .none) {
       startup.route(
         name,
         const Inconsistent(['incoming.body', 'idempotency.key'], 'body_key_needs_body'),
@@ -2544,7 +2541,7 @@ final class App<R, D> {
         'the endpoint uses idempotency keys, but the app has no store. Give App.build an idempotency function',
       );
     }
-    if (declaration.scope.usesCaller && endpoint.authentication != Authentication.required) {
+    if (declaration.scope.usesCaller && endpoint.authentication != .required) {
       startup.route(
         name,
         const Inconsistent(['authentication', 'idempotency.scope'], 'anonymous_idempotency_needs_scope'),
@@ -2576,7 +2573,7 @@ final class App<R, D> {
   ) async {
     final key = content.key;
     if (key == null) {
-      trace.visit(Node.checkIdempotency, Answer.skipped);
+      trace.visit(.checkIdempotency, .skipped);
       return (null, null, null);
     }
     final store = _idempotency?.call(dependencies);
@@ -2594,12 +2591,12 @@ final class App<R, D> {
       case Pass(value: Fresh()):
         trace
           ..note('idempotency', 'fresh')
-          ..visit(Node.checkIdempotency, Answer.pass);
+          ..visit(.checkIdempotency, .pass);
         return (null, null, _KeyClaim(store, scoped, endpoint.idempotency.retention));
       case Pass(value: Replay(:final response)):
         trace
           ..note('idempotency', 'replay')
-          ..visit(Node.checkIdempotency, Answer.yes);
+          ..visit(.checkIdempotency, .yes);
         return (null, response, null);
       case Pass(value: InProgress()):
         return (Issues.single(const IdempotencyInProgress(), at: at), null, null);
@@ -2640,15 +2637,15 @@ final class App<R, D> {
       };
       switch (encoded) {
         case Fail(:final issues):
-          trace.visit(Node.toContent, Answer.fail, issues: issues);
-          return _reject(request, trace, Node.toContent, issues, accept: accept);
+          trace.visit(.toContent, .fail, issues: issues);
+          return _reject(request, trace, .toContent, issues, accept: accept);
         case Pass(:final value):
           body = value;
           headers = headers.reset('content-type').add('vary', 'Accept');
       }
     }
     final response = RawResponse(status: stored.status, headers: headers, body: body);
-    return Handled(response, trace.finish(status: response.status, terminalNode: Node.checkIdempotency));
+    return Handled(response, trace.finish(status: response.status, terminalNode: .checkIdempotency));
   }
 
   /// The `is_rate_limited` node for the [checks]. Gives `null` if the request passes, or the issues and the answer
@@ -2666,7 +2663,7 @@ final class App<R, D> {
     required bool declared,
   }) async {
     if (checks.isEmpty) {
-      if (declared) trace.visit(Node.isRateLimited, Answer.skipped);
+      if (declared) trace.visit(.isRateLimited, .skipped);
       return null;
     }
     final now = rateLimits.clock.now();
@@ -2676,7 +2673,7 @@ final class App<R, D> {
     if (decided case Fail(:final issues)) {
       final modes = {for (final (limit, _) in checks) limit.onStoreFailure ?? rateLimits.onStoreFailure};
       trace.note('rate_limit.store_failed', issues.first.code);
-      _logger.log(LogLevel.warn, 'The rate limit store failed.', {
+      _logger.log(.warn, 'The rate limit store failed.', {
         'requestId': request.meta.requestId,
         'issues': [for (final issue in issues) issue.code],
       });
@@ -2695,12 +2692,12 @@ final class App<R, D> {
         ..retryAfter = retryAfter;
       final (limit, check) = checks.firstWhere((pair) => pair.$2.policy == policy);
       trace.note('rate_limit.policy', policy);
-      final kind = limit.kind == LimitKind.quota
+      final kind = limit.kind == .quota
           ? QuotaExceeded(policy: policy, limit: check.limit, resetsAt: now.add(retryAfter))
           : RateLimited(policy: policy, limit: check.limit, window: check.windowAt(now), retryAfter: retryAfter);
       return (Issues.single(kind), Answer.yes);
     }
-    trace.visit(Node.isRateLimited, Answer.no);
+    trace.visit(.isRateLimited, .no);
     return null;
   }
 
@@ -2717,8 +2714,8 @@ final class App<R, D> {
     TraceRecorder trace,
   ) async {
     final endpoint = route.endpoint;
-    if (endpoint.authentication == Authentication.none) {
-      trace.visit(Node.isAuthorized, Answer.skipped);
+    if (endpoint.authentication == .none) {
+      trace.visit(.isAuthorized, .skipped);
       return (const Pass<Identity?>(null), const <String>[]);
     }
     final outcome = await (route.authenticator ?? authenticator).authenticate(request, dependencies);
@@ -2728,10 +2725,10 @@ final class App<R, D> {
           if (issue.kind case AuthenticationInvalid(:final reason)) trace.note('auth.reason', reason);
         }
         return (Fail<Identity?>(issues), challenges);
-      case Anonymous(:final challenges) when endpoint.authentication == Authentication.required:
+      case Anonymous(:final challenges) when endpoint.authentication == .required:
         return (Fail<Identity?>(Issues.single(const AuthenticationRequired())), challenges);
       case Anonymous():
-        trace.visit(Node.isAuthorized, Answer.pass);
+        trace.visit(.isAuthorized, .pass);
         return (const Pass<Identity?>(null), const <String>[]);
       case Authenticated(:final identity):
         if (_stale(endpoint.access, identity) case final maxAge?) {
@@ -2745,7 +2742,7 @@ final class App<R, D> {
         if (denied.isNotEmpty) return (Fail<Identity?>(Issues.of(denied.first, denied.skip(1))), const <String>[]);
         trace
           ..note('auth.subject', identity.subject)
-          ..visit(Node.isAuthorized, Answer.pass);
+          ..visit(.isAuthorized, .pass);
         return (Pass<Identity?>(identity), const <String>[]);
     }
   }
@@ -2758,7 +2755,7 @@ final class App<R, D> {
   ///
   /// The status of the response is sent already, so the log is the only record of the failure.
   void _logStreamFailed(Issues issues, RawRequest request, Endpoint<Object?> endpoint) {
-    _requestLogger(request, endpoint: endpoint).log(LogLevel.error, 'The stream ended with a problem item.', {
+    _requestLogger(request, endpoint: endpoint).log(.error, 'The stream ended with a problem item.', {
       'issues': [for (final issue in issues) '$issue'],
     });
   }
@@ -2770,7 +2767,7 @@ final class App<R, D> {
     _requestLogger(
       request,
       endpoint: endpoint,
-    ).log(LogLevel.error, 'The response does not agree with its contract. The app sent it.', {
+    ).log(.error, 'The response does not agree with its contract. The app sent it.', {
       'contract': contract,
       'causes': [for (final cause in violation.causes ?? const <Issue>[]) '$cause'],
     });
@@ -2796,24 +2793,24 @@ final class App<R, D> {
           };
       if (!matches) return (Node.hasIfMatch, _preconditionFailed('If-Match'));
       trace
-        ..visit(Node.hasIfMatch, Answer.pass)
-        ..visit(Node.hasIfUnmodifiedSince, Answer.skipped);
+        ..visit(.hasIfMatch, .pass)
+        ..visit(.hasIfUnmodifiedSince, .skipped);
       return null;
     }
-    trace.visit(Node.hasIfMatch, Answer.no);
+    trace.visit(.hasIfMatch, .no);
     if (!_has(request, 'if-unmodified-since')) {
-      trace.visit(Node.hasIfUnmodifiedSince, Answer.no);
+      trace.visit(.hasIfUnmodifiedSince, .no);
       return null;
     }
     final date = parseHttpDate(request.header('if-unmodified-since')!);
     if (date == null || lastModified == null) {
-      trace.visit(Node.hasIfUnmodifiedSince, Answer.skipped);
+      trace.visit(.hasIfUnmodifiedSince, .skipped);
       return null;
     }
     if (_wholeSeconds(lastModified).isAfter(date)) {
       return (Node.hasIfUnmodifiedSince, _preconditionFailed('If-Unmodified-Since'));
     }
-    trace.visit(Node.hasIfUnmodifiedSince, Answer.pass);
+    trace.visit(.hasIfUnmodifiedSince, .pass);
     return null;
   }
 
@@ -2845,22 +2842,22 @@ final class App<R, D> {
           };
       if (matches) return (Node.hasIfNoneMatch, read ? null : _preconditionFailed('If-None-Match'));
       trace
-        ..visit(Node.hasIfNoneMatch, Answer.pass)
-        ..visit(Node.hasIfModifiedSince, Answer.skipped);
+        ..visit(.hasIfNoneMatch, .pass)
+        ..visit(.hasIfModifiedSince, .skipped);
       return null;
     }
-    trace.visit(Node.hasIfNoneMatch, Answer.no);
+    trace.visit(.hasIfNoneMatch, .no);
     if (!_has(request, 'if-modified-since')) {
-      trace.visit(Node.hasIfModifiedSince, Answer.no);
+      trace.visit(.hasIfModifiedSince, .no);
       return null;
     }
     final date = parseHttpDate(request.header('if-modified-since')!);
     if (!read || date == null || lastModified == null) {
-      trace.visit(Node.hasIfModifiedSince, Answer.skipped);
+      trace.visit(.hasIfModifiedSince, .skipped);
       return null;
     }
     if (!_wholeSeconds(lastModified).isAfter(date)) return (Node.hasIfModifiedSince, null);
-    trace.visit(Node.hasIfModifiedSince, Answer.pass);
+    trace.visit(.hasIfModifiedSince, .pass);
     return null;
   }
 
@@ -2868,7 +2865,7 @@ final class App<R, D> {
   ///
   /// A `304` has the headers that a `200` has for the same request. Thus it also has `Vary: Accept`.
   static Handled _notModified(Node node, Headers validators, TraceRecorder trace) {
-    trace.visit(node, Answer.yes);
+    trace.visit(node, .yes);
     final response = RawResponse(status: 304, headers: validators.add('vary', 'Accept'));
     return Handled(response, trace.finish(status: 304, terminalNode: node));
   }
@@ -2953,7 +2950,7 @@ final class App<R, D> {
         bytes = value;
     }
     DecodedBody? body;
-    if (bytes.isNotEmpty && endpoint.incoming.body == BodyRule.none) {
+    if (bytes.isNotEmpty && endpoint.incoming.body == .none) {
       body = const DecodedBody(null);
     } else if (bytes.isNotEmpty) {
       final contentType = request.header('content-type');
@@ -2970,7 +2967,7 @@ final class App<R, D> {
           return Fail(issues);
         case Pass(:final value):
           final depth = security.limits.depth;
-          if (_deeperThan(value, depth)) return Fail(Issues.single(TooDeep(depth), source: IssueSource.body));
+          if (_deeperThan(value, depth)) return Fail(Issues.single(TooDeep(depth), source: .body));
           body = DecodedBody(value, textOnly: codec.textOnly);
       }
     }
@@ -2978,8 +2975,8 @@ final class App<R, D> {
     final query = request.uri.queryParametersAll;
     final count = query.values.fold(0, (sum, values) => sum + values.length);
     if (count > security.limits.queryParameters) {
-      final bound = Bound(measure: Measure.items, limit: security.limits.queryParameters);
-      return Fail(Issues.single(TooLarge(bound), source: IssueSource.query));
+      final bound = Bound(measure: .items, limit: security.limits.queryParameters);
+      return Fail(Issues.single(TooLarge(bound), source: .query));
     }
     final headers = <String, List<String>>{};
     for (final MapEntry(:key, :value) in request.headers.entries) {
@@ -3031,17 +3028,16 @@ final class App<R, D> {
     bool has(String name) => request.header(name)?.trim().isNotEmpty ?? false;
     final at = IssuePath.header / 'if-match';
     return switch (preconditions) {
-      Preconditions.none => null,
-      Preconditions.ifMatchRequired when !has('if-match') => Issues.single(
+      .none => null,
+      .ifMatchRequired when !has('if-match') => Issues.single(
         const PreconditionRequired('If-Match'),
         at: at,
       ),
-      Preconditions.ifMatchOrUnmodifiedSinceRequired when !has('if-match') && !has('if-unmodified-since') =>
-        Issues.single(
-          const PreconditionRequired('If-Match'),
-          at: at,
-          hint: const Because('Send If-Match or If-Unmodified-Since.'),
-        ),
+      .ifMatchOrUnmodifiedSinceRequired when !has('if-match') && !has('if-unmodified-since') => Issues.single(
+        const PreconditionRequired('If-Match'),
+        at: at,
+        hint: const Because('Send If-Match or If-Unmodified-Since.'),
+      ),
       _ => null,
     };
   }

@@ -13,7 +13,7 @@ void main() {
       final built = buildTodoApp(
         root,
         auth: MkAuthenticator<TodoDeps>.anonymous(),
-        security: const SecurityPolicy.relaxed(environment: Environment.local),
+        security: const SecurityPolicy.relaxed(environment: .local),
       );
       expect(built.issuesOrNull, isNull);
     }
@@ -25,7 +25,7 @@ void main() {
       routes: devToolRoutes<Object?>(built.routes, traces: RingBufferTraceStore(), explain: built.explain),
       root: null,
       work: const UnitOfWork.none(reason: 'no store'),
-      security: const SecurityPolicy.strict(environment: Environment.local),
+      security: const SecurityPolicy.strict(environment: .local),
     );
     expect(tools.issuesOrNull, isNull);
   });

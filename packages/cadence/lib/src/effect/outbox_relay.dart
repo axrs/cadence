@@ -256,7 +256,7 @@ final class OutboxRelay<R, D> {
   /// Else gives the issues, and whether a later attempt can pass.
   Future<(Issues, bool)?> _deliver(OutboxEntry entry, EffectRoute<D>? route) async {
     final envelope = entry.envelope;
-    if (route == null || route.delivery != EffectDelivery.outbox) {
+    if (route == null || route.delivery != .outbox) {
       final missing = StateError('No outbox route has the name ${envelope.type}. Register the effect.');
       return (Issues.single(Unexpected(missing)), false);
     }
@@ -304,7 +304,7 @@ final class OutboxRelay<R, D> {
       spans.record(
         Span(
           name: 'cadence.effect.deliver ${envelope.type}',
-          kind: SpanKind.producer,
+          kind: .producer,
           traceId: span.traceId,
           spanId: span.spanId,
           start: started,

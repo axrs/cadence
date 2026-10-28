@@ -1,7 +1,6 @@
 /// Tests the route of `UpdateProduct` with a store in memory: the update, and the checks of `If-Match`.
 library;
 
-import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:shop_contracts/shop_contracts.dart';
@@ -28,8 +27,8 @@ void main() {
     setUp(() {
       store = MemoryProductStore([
         aProduct(),
-        aProduct(id: 'prd_draft', status: ProductStatus.draft),
-        aProduct(id: 'prd_old', status: ProductStatus.discontinued),
+        aProduct(id: 'prd_draft', status: .draft),
+        aProduct(id: 'prd_old', status: .discontinued),
       ], () => DateTime.utc(2026, 12, 7, 10));
       app = shopApp(dependencies: ShopDeps.fake(products: store));
     });
@@ -53,13 +52,13 @@ void main() {
     test('no If-Match gives 428, before the store is read', () async {
       final res = await update('prd_1', aBody(), ifMatch: null);
       expect(res, hasStatus(428));
-      expect(res.trace, haltedAt(Node.isPreconditionRequired));
+      expect(res.trace, haltedAt(.isPreconditionRequired));
     });
 
     test('an old ETag gives 412, and the product does not change', () async {
       final res = await update('prd_1', aBody(), ifMatch: '"prd_1.2"');
       expect(res, hasIssue(code: 'cadence.precondition_failed', pointer: '/header/if-match'));
-      expect(res.trace, haltedAt(Node.hasIfMatch));
+      expect(res.trace, haltedAt(.hasIfMatch));
       expect((await store.findById(const ProductId('prd_1'))).valueOrNull!.version, 3);
     });
 
@@ -106,7 +105,7 @@ void main() {
       MkRequest(HttpMethod.put, '/products/prd_1', data: aBody()).header('if-match', '"prd_1.3"'),
     );
     expect(res, hasStatus(412));
-    expect(res.trace, haltedAt(Node.handleFound));
+    expect(res.trace, haltedAt(.handleFound));
     expect(store.mk, allAnswersUsed);
   });
 }

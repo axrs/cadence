@@ -20,7 +20,7 @@ void main() {
         description: 'Oak top',
         price: IncomingMoney(amount: '349.00', currency: 'EUR'),
         supplierId: '4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c',
-        status: IncomingProductStatus.published,
+        status: .published,
         images: [IncomingImage(url: 'https://cdn.example/desk.jpg', alt: 'The desk')],
       );
       final body = IncomingCreateProduct.contract.toRequest!(request).body;

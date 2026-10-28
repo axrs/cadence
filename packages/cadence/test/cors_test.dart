@@ -25,8 +25,8 @@ Checked<App<String, String>> build(Cors? cors, {VersionPolicy versions = const V
               method: method,
               path: '/note',
               incoming: const RequestContract<String>(name: 'IncomingNote', read: readNothing),
-              authentication: Authentication.none,
-              preconditions: Preconditions.none,
+              authentication: .none,
+              preconditions: .none,
               responses: const {
                 204: ResponseSpec.empty(headers: {'etag'}),
               },
@@ -59,7 +59,7 @@ Future<Handled> send(
 );
 
 final majors = VersionPolicy(
-  scheme: VersionScheme.major,
+  scheme: .major,
   versions: [VersionInfo(const ApiVersion.major(1), released: DateTime.utc(2026))],
 );
 

@@ -52,9 +52,9 @@ final class TaskFilter {
   static const set = FilterSet<TaskFilter>('TaskFilter', _read);
 
   static Checked<TaskFilter> _read(FilterReader f) {
-    final status = f.field('status', const Choice(TaskStatus.values), ops: const {FilterOp.eq, FilterOp.in_});
-    final priority = f.field('priority', const Integer(min: 1, max: 5), ops: const {FilterOp.gte, FilterOp.lte});
-    final title = f.field('title', const TextRule(minLength: 1, maxLength: 64), ops: const {FilterOp.prefix});
+    final status = f.field('status', const Choice(TaskStatus.values), ops: const {.eq, .in_});
+    final priority = f.field('priority', const Integer(min: 1, max: 5), ops: const {.gte, .lte});
+    final title = f.field('title', const TextRule(minLength: 1, maxLength: 64), ops: const {.prefix});
     return f.build(() => TaskFilter(status: status(), priority: priority(), title: title()));
   }
 }
@@ -99,7 +99,7 @@ final listTasks = Endpoint<IncomingListTasks>.get(
   '/tasks',
   name: 'ListTasks',
   incoming: IncomingListTasks.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'List the tasks, one page at a time.',
   responses: {200: ResponseSpec.page(Task.contract)},
 );
@@ -141,7 +141,7 @@ final class MemoryTaskStore implements TaskStore {
       _all(filter.status, (c) => c.values.contains(task.status)) &&
       _all(
         filter.priority,
-        (c) => c.op == FilterOp.gte ? task.priority >= c.values.single : task.priority <= c.values.single,
+        (c) => c.op == .gte ? task.priority >= c.values.single : task.priority <= c.values.single,
       ) &&
       _all(filter.title, (c) => task.title.startsWith(c.values.single));
 
@@ -252,7 +252,7 @@ test('a client follows the next cursors with the same filters, and gets each ope
 
   final open = [
     for (final task in store.tasks)
-      if (task.status == TaskStatus.open) task.id,
+      if (task.status == .open) task.id,
   ];
   expect(seen, unorderedEquals(open));
 });

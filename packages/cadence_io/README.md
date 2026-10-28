@@ -36,7 +36,7 @@ Observability observabilityOf({required LineWriter collector, required LineWrite
   logs: LogPolicy(
     outputs: [
       LogOutput(write: collector),
-      LogOutput(write: person, format: LogFormat.text, minLevel: LogLevel.warn),
+      LogOutput(write: person, format: .text, minLevel: .warn),
     ],
   ),
   redaction: const Redaction.standard(maxValueLength: 120),

@@ -13,7 +13,7 @@ import 'package:cookbook_webhook_to_job/payments.dart';
 
 Future<void> main() => serveShelf(
   () async => buildPaymentsApp(
-    PaymentsRoot(secrets: [?Platform.environment['STRIPE_WEBHOOK_SECRET']], orders: {'ord_1': OrderState.open}),
+    PaymentsRoot(secrets: [?Platform.environment['STRIPE_WEBHOOK_SECRET']], orders: {'ord_1': .open}),
   ),
   port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080,
   jobs: true,

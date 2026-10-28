@@ -26,14 +26,14 @@ const _byClient = IdempotencyScope.by(_clientId, name: 'client_id');
 Route<Object?, String> _route({
   HttpMethod method = HttpMethod.post,
   Idempotency idempotency = const Idempotency.required(),
-  Authentication authentication = Authentication.required,
+  Authentication authentication = .required,
   Duration? timeout,
 }) => Route<int, String>.of(
   Endpoint<int>(
     name: 'Refund',
     method: method,
     path: '/refund',
-    incoming: const RequestContract<int>(name: 'IncomingAmount', read: _readAmount, body: BodyRule.required),
+    incoming: const RequestContract<int>(name: 'IncomingAmount', read: _readAmount, body: .required),
     authentication: authentication,
     idempotency: idempotency,
     timeout: timeout,
@@ -134,7 +134,7 @@ void main() {
     final app = MkApp<String>(
       routes: [
         _route(
-          authentication: Authentication.none,
+          authentication: .none,
           idempotency: const Idempotency.required(scope: _byClient),
         ),
       ],

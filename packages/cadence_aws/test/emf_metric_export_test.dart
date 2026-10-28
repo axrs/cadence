@@ -24,7 +24,7 @@ void main() {
     export.record(
       const Metric(
         MetricsInterceptor.duration,
-        MetricKind.histogram,
+        .histogram,
         12.5,
         unit: 'ms',
         dimensions: {'method': 'GET', 'route': '/products/:productId', 'status': '200', 'version': '1'},
@@ -57,23 +57,23 @@ void main() {
 
   test('a counter with no unit counts, and the units map to CloudWatch units', () {
     Metric of(MetricKind kind, String? unit) => Metric('m', kind, 1, unit: unit);
-    expect(EmfMetricExport.unitOf(of(MetricKind.counter, null)), 'Count');
-    expect(EmfMetricExport.unitOf(of(MetricKind.gauge, null)), 'None');
-    expect(EmfMetricExport.unitOf(of(MetricKind.histogram, 's')), 'Seconds');
-    expect(EmfMetricExport.unitOf(of(MetricKind.gauge, 'By')), 'Bytes');
-    expect(EmfMetricExport.unitOf(of(MetricKind.gauge, 'furlongs')), 'None');
+    expect(EmfMetricExport.unitOf(of(.counter, null)), 'Count');
+    expect(EmfMetricExport.unitOf(of(.gauge, null)), 'None');
+    expect(EmfMetricExport.unitOf(of(.histogram, 's')), 'Seconds');
+    expect(EmfMetricExport.unitOf(of(.gauge, 'By')), 'Bytes');
+    expect(EmfMetricExport.unitOf(of(.gauge, 'furlongs')), 'None');
   });
 
   test('a value that is not finite, too many dimensions and a name that is a dimension are dropped', () {
     export
-      ..record(const Metric('m', MetricKind.gauge, double.nan))
-      ..record(Metric('m', MetricKind.gauge, 1, dimensions: {for (var i = 0; i < 30; i++) 'd$i': 'v'}))
-      ..record(const Metric('service', MetricKind.gauge, 1));
+      ..record(const Metric('m', .gauge, double.nan))
+      ..record(Metric('m', .gauge, 1, dimensions: {for (var i = 0; i < 30; i++) 'd$i': 'v'}))
+      ..record(const Metric('service', .gauge, 1));
     expect(lines, isEmpty);
   });
 
   test('a writer that throws does not stop the request', () {
     final failing = EmfMetricExport(namespace: 'Shop', write: (_) => throw StateError('closed'));
-    expect(() => failing.record(const Metric('m', MetricKind.counter, 1)), returnsNormally);
+    expect(() => failing.record(const Metric('m', .counter, 1)), returnsNormally);
   });
 }

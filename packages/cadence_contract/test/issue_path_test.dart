@@ -30,8 +30,8 @@ void main() {
     });
 
     test('a source that is not a part of the request is not in the pointer', () {
-      expect(const IssuePath.from(IssueSource.store).pointer, '');
-      expect((const IssuePath.from(IssueSource.auth) / 'role').pointer, '/role');
+      expect(const IssuePath.from(.store).pointer, '');
+      expect((const IssuePath.from(.auth) / 'role').pointer, '/role');
     });
   });
 

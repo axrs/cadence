@@ -165,7 +165,7 @@ final class IncomingRefundBody {
     final note = f.optional('note', RefundRules.note);
     final restock = f.withDefault('restock', const Flag(), true);
     f.check(
-      () => reason() == RefundReason.other && note() == null
+      () => reason() == .other && note() == null
           ? Fail(
               Issues.single(
                 const Required(),
@@ -207,7 +207,7 @@ final class IncomingCreateRefund {
     name: 'IncomingCreateRefund',
     read: _read,
     toRequest: _toRequest,
-    body: BodyRule.required,
+    body: .required,
   );
 
   /// Reads the request: the ids of the path and the body. `build` gives each issue of the two parts together.
@@ -363,9 +363,9 @@ const createRefund = Endpoint<IncomingCreateRefund>.post(
   '/shops/:shopId/orders/:orderId/refunds',
   name: 'CreateRefund',
   incoming: IncomingCreateRefund.contract,
-  authentication: Authentication.required,
+  authentication: .required,
   access: Access(scopes: {'refunds:write'}, permissions: {'refunds.create'}, feature: 'refunds_api'),
-  preconditions: Preconditions.ifMatchRequired,
+  preconditions: .ifMatchRequired,
   idempotency: Idempotency.required(),
   description: 'Ask for a refund of an order.',
   responses: {

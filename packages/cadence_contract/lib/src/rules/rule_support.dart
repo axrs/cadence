@@ -10,14 +10,14 @@ import '../schema.dart';
 
 /// The type of [data], as the params of a `TypeMismatch` show it.
 DataType dataTypeOf(Object? data) => switch (data) {
-  null => DataType.nullValue,
-  bool() => DataType.boolean,
-  int() || BigInt() => DataType.integer,
-  double() => DataType.number,
-  String() || DataTimestamp() || DataDecimal() => DataType.string,
-  DataBytes() || DataFile() => DataType.bytes,
-  List<Object?>() => DataType.array,
-  _ => DataType.object,
+  null => .nullValue,
+  bool() => .boolean,
+  int() || BigInt() => .integer,
+  double() => .number,
+  String() || DataTimestamp() || DataDecimal() => .string,
+  DataBytes() || DataFile() => .bytes,
+  List<Object?>() => .array,
+  _ => .object,
 };
 
 /// Returns a `Fail` with a `TypeMismatch` for [data]. The issue records [data] as the received value.
@@ -37,7 +37,7 @@ void checkRange(List<Issue> issues, num value, {num? min, num? max, Object? rece
   if (min != null && value < min) {
     issues.add(
       Issue(
-        TooSmall(Bound(measure: Measure.value, limit: min)),
+        TooSmall(Bound(measure: .value, limit: min)),
         received: Recorded(received),
       ),
     );
@@ -45,7 +45,7 @@ void checkRange(List<Issue> issues, num value, {num? min, num? max, Object? rece
   if (max != null && value > max) {
     issues.add(
       Issue(
-        TooLarge(Bound(measure: Measure.value, limit: max)),
+        TooLarge(Bound(measure: .value, limit: max)),
         received: Recorded(received),
       ),
     );

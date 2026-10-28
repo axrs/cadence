@@ -36,12 +36,12 @@ void main() {
     live: true,
     updatedAt: DateTime.utc(2026, 12, 8),
     image: Uint8List.fromList([1, 2]),
-    availability: Availability.inStock,
+    availability: .inStock,
     tags: const ['a'],
-    includes: const {ItemInclude.stock},
+    includes: const {.stock},
     counts: const {'a': 1},
     times: [DateTime.utc(2026)],
-    states: const {'nz': Availability.sold},
+    states: const {'nz': .sold},
   );
 
   test('the Data of each type is the same as the Data of the twin, and parses again', () {
@@ -79,7 +79,7 @@ void main() {
     final parsed = OutgoingItem.contract.parse(OutgoingItem.contract.encode(item).valueOrNull).valueOrNull!;
     expect(parsed, item);
     expect(parsed.hashCode, item.hashCode);
-    expect(item.copyWith(includes: {ItemInclude.images}), isNot(item));
+    expect(item.copyWith(includes: {.images}), isNot(item));
     expect(item.copyWith(counts: {'a': 1}), item);
   });
 }

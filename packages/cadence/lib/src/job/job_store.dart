@@ -135,7 +135,7 @@ final class ScheduledRun {
   final JobState state;
 
   /// Whether the run is not finished: it is queued or claimed.
-  bool get open => state == JobState.queued || state == JobState.claimed;
+  bool get open => state == .queued || state == .claimed;
 
   @override
   bool operator ==(Object other) => other is ScheduledRun && other.slot == slot && other.state == state;

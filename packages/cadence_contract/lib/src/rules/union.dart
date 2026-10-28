@@ -81,18 +81,18 @@ final class Union<T> extends Schema<T> {
 
   @override
   Checked<T> check(Object? data, ParseContext context) {
-    if (data is! Map<String, Object?>) return mismatch(DataType.object, data);
+    if (data is! Map<String, Object?>) return mismatch(.object, data);
     final at = IssuePath([FieldKey(discriminator)]);
     if (!data.containsKey(discriminator)) {
       return switch (fallback) {
-        UnionFallback.none => Fail(Issues.single(const Required(), at: at)),
-        UnionFallback.tryEach => _tryEach(data, context),
+        .none => Fail(Issues.single(const Required(), at: at)),
+        .tryEach => _tryEach(data, context),
       };
     }
 
     final type = data[discriminator];
     if (type is! String) {
-      return Fail(mismatch<T>(DataType.string, type).issues.prefixed(FieldKey(discriminator)));
+      return Fail(mismatch<T>(.string, type).issues.prefixed(FieldKey(discriminator)));
     }
     final variant = variants[type];
     if (variant == null) {
@@ -138,7 +138,7 @@ final class Union<T> extends Schema<T> {
       'discriminator': discriminator,
       'acceptsUnknown': unknown != null,
       'keepsFailures': onVariantFailure != null,
-      'tryEach': fallback == UnionFallback.tryEach,
+      'tryEach': fallback == .tryEach,
     }),
     children: {for (final MapEntry(:key, :value) in variants.entries) key: value.describe()},
     description: description,

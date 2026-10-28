@@ -83,7 +83,7 @@ final class MultipartCodec implements Codec {
       if (!_startsWith(bytes, at, _crlf)) return _malformed(at);
       at += 2;
       if (++parts > maxParts) {
-        return Fail(Issues.single(TooLarge(Bound(measure: Measure.items, limit: maxParts))));
+        return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxParts))));
       }
       final int headerEnd;
       final int contentStart;

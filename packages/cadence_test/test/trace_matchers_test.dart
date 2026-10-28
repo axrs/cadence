@@ -26,23 +26,23 @@ void main() {
   DecisionTrace noted(void Function(TraceRecorder recorder) notes) {
     final recorder = TraceRecorder(requestId: 'req_1', clock: () => Duration.zero);
     notes(recorder);
-    return recorder.finish(status: 200, terminalNode: Node.toContent);
+    return recorder.finish(status: 200, terminalNode: .toContent);
   }
 
   group('visited', () {
     test('matches nodes in order, with other nodes between them', () {
-      expect(found.trace, visited([Node.routeMatched, Node.fromContent, Node.handle, Node.toContent]));
-      expect(found, visited([Node.isAuthorized, Node.handle]));
+      expect(found.trace, visited([.routeMatched, .fromContent, .handle, .toContent]));
+      expect(found, visited([.isAuthorized, .handle]));
       expect(found.trace, visited([]));
     });
 
     test('nodes in a different order, or a node that the trace did not visit, do not match', () {
-      expect(found.trace, isNot(visited([Node.handle, Node.fromContent])));
-      expect(invalid.trace, isNot(visited([Node.fromContent, Node.handle])));
+      expect(found.trace, isNot(visited([.handle, .fromContent])));
+      expect(invalid.trace, isNot(visited([.fromContent, .handle])));
     });
 
     test('the message names the first node that is missing, and lists the visits', () {
-      final message = mismatch(invalid.trace, visited([Node.fromContent, Node.handle]));
+      final message = mismatch(invalid.trace, visited([.fromContent, .handle]));
       expect(message, contains('a trace that visited [from_content, handle] in this order'));
       expect(message, contains('did not visit handle after the nodes before it'));
       expect(message, contains('from_content]'));
@@ -51,13 +51,13 @@ void main() {
 
   group('haltedAt', () {
     test('matches the node that decided the status', () {
-      expect(invalid.trace, haltedAt(Node.fromContent));
-      expect(found, haltedAt(Node.toContent));
-      expect(found.trace, isNot(haltedAt(Node.handle)));
+      expect(invalid.trace, haltedAt(.fromContent));
+      expect(found, haltedAt(.toContent));
+      expect(found.trace, isNot(haltedAt(.handle)));
     });
 
     test('the message shows the terminal node and the status', () {
-      expect(mismatch(invalid.trace, haltedAt(Node.handle)), contains('halted at from_content with status 422'));
+      expect(mismatch(invalid.trace, haltedAt(.handle)), contains('halted at from_content with status 422'));
     });
   });
 
@@ -87,6 +87,6 @@ void main() {
   });
 
   test('a value that is not a trace or a response does not match', () {
-    expect(mismatch(3, haltedAt(Node.handle)), contains('is not a DecisionTrace or an MkResponse'));
+    expect(mismatch(3, haltedAt(.handle)), contains('is not a DecisionTrace or an MkResponse'));
   });
 }

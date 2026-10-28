@@ -69,8 +69,8 @@ Checked<Note> _readNote(RequestReader r) {
 const postNote = Endpoint<Note>.post(
   '/notes',
   name: 'PostNote',
-  incoming: RequestContract(name: 'IncomingPostNote', read: _readNote, body: BodyRule.required),
-  authentication: Authentication.none,
+  incoming: RequestContract(name: 'IncomingPostNote', read: _readNote, body: .required),
+  authentication: .none,
   idempotency: Idempotency.notApplicable(reason: 'the sample has no key store'),
   responses: {204: ResponseSpec.empty()},
 );
@@ -100,7 +100,7 @@ Give the store yourself to read it in the test:
 
 <!-- sample: ../samples/test/testing_effects_test.dart#effects -->
 ```dart
-MkApp<InboxDeps> appOf({AfterResponseMode afterResponse = AfterResponseMode.beforeSendReturns}) => MkApp(
+MkApp<InboxDeps> appOf({AfterResponseMode afterResponse = .beforeSendReturns}) => MkApp(
   routes: inboxRoutes,
   dependencies: (notes: <String>[], inbox: inbox),
   effects: inboxEffects,
@@ -126,7 +126,7 @@ test('the handler records the event, and the engine delivers it after the respon
 });
 
 test('in deferred mode, the client gets the response before the inbox gets the event', () async {
-  final app = appOf(afterResponse: AfterResponseMode.deferred);
+  final app = appOf(afterResponse: .deferred);
   await app.send(MkRequest.post('/notes', data: {'text': 'Buy milk'}));
   expect(app.pending, 1);
   expect(inbox.texts, isEmpty);
@@ -143,7 +143,7 @@ test('if the inbox is down, the event stays in the outbox, and the relay deliver
 
   inbox.down = false;
   expect(await app.jobs.relay(), 1);
-  expect(outbox.withStatus(FakeOutboxStatus.delivered), hasLength(1));
+  expect(outbox.withStatus(.delivered), hasLength(1));
   expect(inbox.texts, ['Buy milk']);
 });
 ```

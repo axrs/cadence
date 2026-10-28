@@ -138,7 +138,7 @@ const showcaseCursorKey = 'the-showcase-key-of-thirty-two-bytes';
 
 /// The API versions of the showcase. A request without a version gets version 1.
 final showcaseVersions = VersionPolicy(
-  scheme: VersionScheme.major,
+  scheme: .major,
   versions: [
     VersionInfo(v1, released: DateTime.utc(2026)),
     VersionInfo(v2, released: DateTime.utc(2026, 6)),

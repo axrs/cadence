@@ -20,7 +20,7 @@ const exportNotes = Endpoint<void>.get(
   '/notes:export',
   name: 'ExportNotes',
   incoming: RequestContract(name: 'IncomingExportNotes', read: _readNothing),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.stream(Note.contract)},
 );
 // #enddocregion endpoint

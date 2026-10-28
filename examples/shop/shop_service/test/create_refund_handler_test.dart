@@ -13,8 +13,8 @@ import 'package:test/test.dart';
 const agent = StaffUser(
   'usr_agent',
   memberships: {
-    'shp_1': Membership(shopId: 'shp_1', role: ShopRole.supportAgent),
-    'shp_2': Membership(shopId: 'shp_2', role: ShopRole.supportAgent),
+    'shp_1': Membership(shopId: 'shp_1', role: .supportAgent),
+    'shp_2': Membership(shopId: 'shp_2', role: .supportAgent),
   },
 );
 
@@ -101,7 +101,7 @@ void main() {
     expect(await send(refund(lines(1)), as: const StaffUser('usr_other')), hasStatus(404));
     const viewer = StaffUser(
       'usr_viewer',
-      memberships: {'shp_1': Membership(shopId: 'shp_1', role: ShopRole.viewer)},
+      memberships: {'shp_1': Membership(shopId: 'shp_1', role: .viewer)},
     );
     final res = await send(refund(lines(1)), as: viewer);
     expect(res, allOf(hasStatus(403), hasIssue(code: 'cadence.forbidden', params: {'permission': 'refunds.create'})));
@@ -116,7 +116,7 @@ void main() {
     expect(await send(refund(lines(1), order: 'ord_3')), hasStatus(404));
     const customer = StaffUser(
       'usr_customer',
-      memberships: {'shp_1': Membership(shopId: 'shp_1', role: ShopRole.supportAgent)},
+      memberships: {'shp_1': Membership(shopId: 'shp_1', role: .supportAgent)},
     );
     expect(
       await send(refund(lines(1), order: 'ord_2'), as: customer),
@@ -151,7 +151,7 @@ void main() {
             id: placed.id,
             shopId: placed.shopId,
             placedBy: placed.placedBy,
-            status: OrderStatus.cancelled,
+            status: .cancelled,
             paidAt: placed.paidAt,
             currency: placed.currency,
             version: placed.version,

@@ -13,7 +13,7 @@ const _getProduct = Endpoint<String>.get(
   '/products/:productId',
   name: 'GetProduct',
   incoming: RequestContract<String>(name: 'IncomingGetProduct', read: _readId),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {204: ResponseSpec.empty()},
 );
 

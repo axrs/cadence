@@ -6,7 +6,7 @@ import 'package:shop_service/shop_service.dart';
 /// A published product, with the fields that a test does not name.
 Product aProduct({
   String id = 'prd_1',
-  ProductStatus status = ProductStatus.published,
+  ProductStatus status = .published,
   List<ProductImage> images = const [],
   int version = 3,
 }) => Product(
@@ -27,7 +27,7 @@ Product aProduct({
 /// Product [n]. The names repeat each 3 products and the times repeat each 4 products, so the tie-breaker must
 /// order them. Product 0 is a draft, so the list does not show it.
 Product aListedProduct(int n, {String currency = 'EUR'}) {
-  final base = aProduct(id: 'prd_$n', status: n == 0 ? ProductStatus.draft : ProductStatus.published);
+  final base = aProduct(id: 'prd_$n', status: n == 0 ? .draft : .published);
   return Product(
     id: base.id,
     sku: Sku('SKU-$n'),

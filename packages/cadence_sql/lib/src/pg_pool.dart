@@ -32,7 +32,7 @@ final class PgPool {
   PgPool.endpoint(
     Endpoint endpoint, {
     int maxConnections = 10,
-    SslMode sslMode = SslMode.require,
+    SslMode sslMode = .require,
     this.concurrentUpdates = PgErrors.concurrentUpdates,
     this.acquireTimeout = const Duration(seconds: 5),
   }) : pool = Pool<Object?>.withEndpoints([
@@ -137,7 +137,7 @@ final class PgTx {
         return commit ? Fail(issues) : Checked.ok;
       case Pass(value: final connection):
         try {
-          if (commit && connection.transactionStatus == TransactionStatus.error) {
+          if (commit && connection.transactionStatus == .error) {
             // Postgres does a rollback for a `COMMIT` after a failed statement, and does not give an error.
             await _run(connection, 'ROLLBACK');
             return Fail(Issues.single(Unexpected(StateError('A statement failed. The transaction rolled back.'))));
@@ -229,9 +229,9 @@ String beginStatement(WorkOptions options) => [
   'BEGIN',
   switch (options.isolation) {
     null => null,
-    Isolation.readCommitted => 'ISOLATION LEVEL READ COMMITTED',
-    Isolation.repeatableRead => 'ISOLATION LEVEL REPEATABLE READ',
-    Isolation.serializable => 'ISOLATION LEVEL SERIALIZABLE',
+    .readCommitted => 'ISOLATION LEVEL READ COMMITTED',
+    .repeatableRead => 'ISOLATION LEVEL REPEATABLE READ',
+    .serializable => 'ISOLATION LEVEL SERIALIZABLE',
   },
   switch (options.readOnly) {
     null => null,

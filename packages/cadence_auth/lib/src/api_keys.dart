@@ -224,7 +224,7 @@ final class ApiKeyAuthenticator<D> implements RecognisingAuthenticator<D> {
       Identity(
         subject: 'key:${stored.keyId}',
         issuer: issuer,
-        kind: CredentialKind.apiKey,
+        kind: .apiKey,
         scopes: stored.scopes,
         claims: {'keyId': stored.keyId, 'owner': stored.owner},
       ),

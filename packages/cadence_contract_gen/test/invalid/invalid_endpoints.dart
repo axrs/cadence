@@ -13,7 +13,7 @@ const badName = Endpoint<String>.get(
   '/a/:id',
   name: 'get-a',
   incoming: _incoming,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {204: ResponseSpec.empty()},
 );
 
@@ -22,7 +22,7 @@ const badStatuses = Endpoint<String>.get(
   '/b/:id',
   name: 'GetB',
   incoming: _incoming,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {
     200: ResponseSpec.empty(name: 'Same'),
     204: ResponseSpec.empty(name: 'Same'),

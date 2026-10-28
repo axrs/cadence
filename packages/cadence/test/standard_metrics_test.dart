@@ -21,7 +21,7 @@ const _purge = Endpoint<String>.get(
   '/purge/:id',
   name: 'Purge',
   incoming: RequestContract<String>(name: 'IncomingPurge', read: _readId),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {204: ResponseSpec.empty()},
 );
 
@@ -131,7 +131,7 @@ void main() {
       startedAt: DateTime.utc(2026, 12, 8),
       duration: const Duration(milliseconds: 3),
       status: 429,
-      terminalNode: Node.isRateLimited,
+      terminalNode: .isRateLimited,
       endpoint: 'CreateRefund',
       routeTemplate: '/refunds',
       steps: const [
@@ -140,9 +140,9 @@ void main() {
         NoteRecorded(Duration.zero, 'deprecated_used', {'endpoint': 'CreateRefund', 'version': '2'}),
         NoteRecorded(Duration.zero, 'idempotency', 'replay'),
         NoteRecorded(Duration.zero, 'rate_limit.policy', 'per-caller'),
-        WorkEvent(Duration.zero, WorkEventKind.begin),
+        WorkEvent(Duration.zero, .begin),
         NoteRecorded(Duration.zero, 'work.retry', 1),
-        WorkEvent(Duration.zero, WorkEventKind.rollback),
+        WorkEvent(Duration.zero, .rollback),
         NoteRecorded(Duration.zero, 'settle.policy', 'route'),
         NoteRecorded(Duration.zero, 'contract.logged', 'OutgoingRefund'),
       ],
@@ -161,7 +161,7 @@ void main() {
       {'endpoint': 'CreateRefund', 'version': '2'},
     ]);
     expect(
-      metrics.every((metric) => metric.kind == MetricKind.counter || metric.name == StandardMetrics.duration),
+      metrics.every((metric) => metric.kind == .counter || metric.name == StandardMetrics.duration),
       isTrue,
     );
   });

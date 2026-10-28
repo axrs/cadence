@@ -134,7 +134,7 @@ sealed class _InputKind extends IssueKind {
   const _InputKind();
 
   @override
-  IssueSource get defaultSource => IssueSource.body;
+  IssueSource get defaultSource => .body;
 }
 
 /// A value that must be present is absent.

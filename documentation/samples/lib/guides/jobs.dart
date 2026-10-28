@@ -95,8 +95,8 @@ Checked<IncomingJoin> _readJoin(RequestReader r) {
 const join = Endpoint<IncomingJoin>.post(
   '/members',
   name: 'Join',
-  incoming: RequestContract(name: 'IncomingJoin', read: _readJoin, body: BodyRule.required),
-  authentication: Authentication.none,
+  incoming: RequestContract(name: 'IncomingJoin', read: _readJoin, body: .required),
+  authentication: .none,
   idempotency: Idempotency.notApplicable(reason: 'the sample has no store'),
   responses: {202: ResponseSpec.empty()},
 );

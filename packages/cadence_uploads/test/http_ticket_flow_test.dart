@@ -75,7 +75,7 @@ void main() {
       dependencies: store,
       authenticator: MkAuthenticator.as('ann'),
       interceptors: [store.interceptor<LocalDiskUploadStore>()],
-      security: const SecurityPolicy.strict(environment: Environment.local),
+      security: const SecurityPolicy.strict(environment: .local),
     );
     final server = (await startShelf(
       () async => Pass(app.app),

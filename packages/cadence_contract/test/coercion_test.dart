@@ -33,13 +33,13 @@ void main() {
     });
 
     test('a body with only texts, for example a form, uses fromText', () {
-      expect(Coercion.forSource(IssueSource.body, textBody: true), Coercion.fromText);
-      expect(Coercion.forSource(IssueSource.query, textBody: true), Coercion.fromText);
+      expect(Coercion.forSource(.body, textBody: true), Coercion.fromText);
+      expect(Coercion.forSource(.query, textBody: true), Coercion.fromText);
     });
 
     test('ParseContext.forSource keeps the policy, and starts at depth 0', () {
       const policy = ContractPolicy(maxIssues: 3);
-      final context = ParseContext.forSource(IssueSource.path, policy: policy);
+      final context = ParseContext.forSource(.path, policy: policy);
       expect((context.coercion, context.policy, context.depth, context.row), (Coercion.fromText, policy, 0, null));
     });
   });
@@ -64,26 +64,26 @@ void main() {
     }
 
     test('a JSON body does not change a text into a number, a flag or a list', () {
-      expect(read(const Integer(), '7', IssueSource.body), 'cadence.type_mismatch');
-      expect(read(const Number(), '2.5', IssueSource.body), 'cadence.type_mismatch');
-      expect(read(const Flag(), 'true', IssueSource.body), 'cadence.type_mismatch');
-      expect(read(const Many(Integer(), csv: true), '1,2', IssueSource.body), 'cadence.type_mismatch');
+      expect(read(const Integer(), '7', .body), 'cadence.type_mismatch');
+      expect(read(const Number(), '2.5', .body), 'cadence.type_mismatch');
+      expect(read(const Flag(), 'true', .body), 'cadence.type_mismatch');
+      expect(read(const Many(Integer(), csv: true), '1,2', .body), 'cadence.type_mismatch');
     });
 
     test('a JSON body reads the values of their own types', () {
-      expect(read(const Integer(), 7, IssueSource.body), 7);
-      expect(read(const Flag(), true, IssueSource.body), true);
-      expect(read(const Timestamp(), '2026-12-07T09:30:00Z', IssueSource.body), DateTime.utc(2026, 12, 7, 9, 30));
+      expect(read(const Integer(), 7, .body), 7);
+      expect(read(const Flag(), true, .body), true);
+      expect(read(const Timestamp(), '2026-12-07T09:30:00Z', .body), DateTime.utc(2026, 12, 7, 9, 30));
     });
 
     test('a form body reads texts like the query', () {
-      expect(read(const Integer(), '7', IssueSource.body, textBody: true), 7);
-      expect(read(const Flag(), 'false', IssueSource.body, textBody: true), false);
+      expect(read(const Integer(), '7', .body, textBody: true), 7);
+      expect(read(const Flag(), 'false', .body, textBody: true), false);
     });
 
     test('a text source does not read a text that is not the type', () {
-      expect(read(const Integer(), '7.5', IssueSource.query), 'cadence.type_mismatch');
-      expect(read(const Flag(), 'yes', IssueSource.query), 'cadence.type_mismatch');
+      expect(read(const Integer(), '7.5', .query), 'cadence.type_mismatch');
+      expect(read(const Flag(), 'yes', .query), 'cadence.type_mismatch');
     });
   });
 }

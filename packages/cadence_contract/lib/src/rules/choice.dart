@@ -43,8 +43,8 @@ final class Choice<E extends Enum> extends Schema<E> {
 
   @override
   Checked<E> check(Object? data, ParseContext context) {
-    if (data is E && context.coercion == Coercion.store && values.contains(data)) return Pass(data);
-    if (data is! String) return mismatch(DataType.string, data);
+    if (data is E && context.coercion == .store && values.contains(data)) return Pass(data);
+    if (data is! String) return mismatch(.string, data);
     for (final value in values) {
       if (nameOf(value) == data) return Pass(value);
     }

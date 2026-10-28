@@ -102,7 +102,7 @@ final class Logger {
     DateTime Function()? clock,
     Redaction redaction = const Redaction.standard(),
   }) : this.to(
-         [LogOutput(write: write, minLevel: LogLevel.trace)],
+         [LogOutput(write: write, minLevel: .trace)],
          context: context,
          clock: clock,
          redaction: redaction,
@@ -154,9 +154,9 @@ final class Logger {
         if (!output.accepts(level)) continue;
         try {
           output.write(switch (output.format) {
-            LogFormat.jsonl => jsonEncode(data),
-            LogFormat.text => _text(data),
-            LogFormat.logfmt => [for (final MapEntry(:key, :value) in data.entries) '$key=${_value(value)}'].join(' '),
+            .jsonl => jsonEncode(data),
+            .text => _text(data),
+            .logfmt => [for (final MapEntry(:key, :value) in data.entries) '$key=${_value(value)}'].join(' '),
           });
         } on Object {
           // Drop the line of this output. A log must not stop the request.
@@ -194,22 +194,22 @@ final class Logger {
   bool _isFixed(String key) => key == 'time' || key == 'level' || key == 'message' || context.containsKey(key);
 
   /// Writes a record at the level [LogLevel.trace].
-  void trace(String message, [Map<String, Object?> fields = const {}]) => log(LogLevel.trace, message, fields);
+  void trace(String message, [Map<String, Object?> fields = const {}]) => log(.trace, message, fields);
 
   /// Writes a record at the level [LogLevel.debug].
-  void debug(String message, [Map<String, Object?> fields = const {}]) => log(LogLevel.debug, message, fields);
+  void debug(String message, [Map<String, Object?> fields = const {}]) => log(.debug, message, fields);
 
   /// Writes a record at the level [LogLevel.info].
-  void info(String message, [Map<String, Object?> fields = const {}]) => log(LogLevel.info, message, fields);
+  void info(String message, [Map<String, Object?> fields = const {}]) => log(.info, message, fields);
 
   /// Writes a record at the level [LogLevel.warn].
-  void warn(String message, [Map<String, Object?> fields = const {}]) => log(LogLevel.warn, message, fields);
+  void warn(String message, [Map<String, Object?> fields = const {}]) => log(.warn, message, fields);
 
   /// Writes a record at the level [LogLevel.error].
-  void error(String message, [Map<String, Object?> fields = const {}]) => log(LogLevel.error, message, fields);
+  void error(String message, [Map<String, Object?> fields = const {}]) => log(.error, message, fields);
 
   /// Writes a record at the level [LogLevel.fatal].
-  void fatal(String message, [Map<String, Object?> fields = const {}]) => log(LogLevel.fatal, message, fields);
+  void fatal(String message, [Map<String, Object?> fields = const {}]) => log(.fatal, message, fields);
 
   /// Changes [value] into a value that `jsonEncode` accepts.
   ///

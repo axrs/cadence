@@ -40,7 +40,7 @@ const payment = Union<Payment>('type', {'card': cardSchema, 'invoice': invoiceSc
 
 /// The pointer and the code of each issue, as the body of a request shows them.
 List<(String, String)> found(Checked<Object?> result) => [
-  for (final issue in result.issuesOrNull!.prefixed(const FieldKey('payment')).under(IssueSource.body))
+  for (final issue in result.issuesOrNull!.prefixed(const FieldKey('payment')).under(.body))
     (issue.pointer!, issue.code),
 ];
 
@@ -65,7 +65,7 @@ void main() {
 
     test('an unknown discriminator is NotOneOf, and the rule does not examine the other fields', () {
       final issue = payment.parse({'type': 'paypal', 'token': 1}).issuesOrNull!.single;
-      expect(issue.under(IssueSource.body).prefixed(const FieldKey('payment')).pointer, '/body/payment/type');
+      expect(issue.under(.body).prefixed(const FieldKey('payment')).pointer, '/body/payment/type');
       expect(issue.kind, sameKind(const NotOneOf(['card', 'invoice'])));
       expect(issue.received, recorded('paypal'));
     });
@@ -76,7 +76,7 @@ void main() {
 
     test('a discriminator that is not a text is a TypeMismatch at the discriminator', () {
       final issue = payment.parse({'type': 7}).issuesOrNull!.single;
-      expect(issue.kind, sameKind(const TypeMismatch(expected: DataType.string, received: DataType.integer)));
+      expect(issue.kind, sameKind(const TypeMismatch(expected: .string, received: .integer)));
       expect(issue.at, const IssuePath([FieldKey('type')]));
       expect(issue.received, recorded(7));
     });
@@ -84,7 +84,7 @@ void main() {
     test('a value that is not an object is a TypeMismatch', () {
       expect(
         payment.parse('card').issuesOrNull!.single.kind,
-        sameKind(const TypeMismatch(expected: DataType.object, received: DataType.string)),
+        sameKind(const TypeMismatch(expected: .object, received: .string)),
       );
     });
 
@@ -128,7 +128,7 @@ void main() {
       const tryEach = Union<Payment>(
         'type',
         {'card': cardSchema, 'invoice': invoiceSchema},
-        fallback: UnionFallback.tryEach,
+        fallback: .tryEach,
       );
 
       test('without a discriminator, gives the first variant that passes', () {
@@ -161,7 +161,7 @@ void main() {
         {},
         unknown: unknown,
         onVariantFailure: VariantFailure.keep(unreadable),
-        fallback: UnionFallback.tryEach,
+        fallback: .tryEach,
         description: 'A payment',
       );
       expect(all.describe().toData(), {

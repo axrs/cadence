@@ -57,7 +57,7 @@ Endpoint<PageRequest<ProductSort>> listProducts(Paging<ProductSort> paging) => E
       return r.build(() => page());
     },
   ),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.page(Product.contract)},
 );
 
@@ -125,7 +125,7 @@ void main() {
       '/products',
       name: 'ListProducts',
       incoming: RequestContract(name: 'IncomingNothing', read: _nothing),
-      authentication: Authentication.none,
+      authentication: .none,
       responses: {204: ResponseSpec.empty()},
     );
     await expectLater(
@@ -153,7 +153,7 @@ void main() {
         PageRequest(
           limit: 2,
           sort: request.sort,
-          cursor: Cursor(direction: PageDirection.forward, keys: first.next!, text: 'c'),
+          cursor: Cursor(direction: .forward, keys: first.next!, text: 'c'),
         ),
       );
       expect(second.items.map((product) => product.id), ['p002', 'p006']);
@@ -162,7 +162,7 @@ void main() {
         PageRequest(
           limit: 2,
           sort: request.sort,
-          cursor: Cursor(direction: PageDirection.backward, keys: second.prev!, text: 'c'),
+          cursor: Cursor(direction: .backward, keys: second.prev!, text: 'c'),
         ),
       );
       expect(back.items.map((product) => product.id), ['p003', 'p007']);

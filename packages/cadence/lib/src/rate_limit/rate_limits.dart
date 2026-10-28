@@ -105,7 +105,7 @@ final class RateLimits {
   /// The limits that apply to [endpoint]: the [defaults] and the limits of the endpoint.
   List<RateLimit> of(Endpoint<Object?> endpoint) {
     if (isOff || endpoint.rateLimits.any((limit) => limit.isExempt)) return const [];
-    final anonymous = endpoint.authentication == Authentication.none;
+    final anonymous = endpoint.authentication == .none;
     return [
       for (final limit in defaults)
         if (!(anonymous && limit.key!.afterAuthentication)) limit,
@@ -137,7 +137,7 @@ void checkRateLimits(RateLimits limits, List<Route<Object?, Object?>> routes, St
   final keyed = [
     ...limits.defaults,
     for (final route in routes) ...route.endpoint.rateLimits,
-  ].where((limit) => limit.key == RateLimitKey.apiKeyId);
+  ].where((limit) => limit.key == .apiKeyId);
   if (keyed.isNotEmpty && limits.apiKeyIdOf == null) {
     startup.setting(
       'rateLimits',
@@ -163,7 +163,7 @@ void checkRateLimits(RateLimits limits, List<Route<Object?, Object?>> routes, St
       }
       if (limit.isExempt) continue;
       _checkHooks(limit, limits.hooks, add);
-      if (limit.key!.afterAuthentication && endpoint.authentication == Authentication.none) {
+      if (limit.key!.afterAuthentication && endpoint.authentication == .none) {
         add(
           const Inconsistent(['authentication', 'rateLimits'], 'rate_limit_needs_identity'),
           'the limit ${limit.name} counts by ${limit.key!.name}, which needs an identity, but the endpoint does '

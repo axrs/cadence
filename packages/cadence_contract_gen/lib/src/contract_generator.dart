@@ -3,7 +3,6 @@ library;
 
 import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
-import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/dart/element/type_system.dart';
 import 'package:dart_style/dart_style.dart';
@@ -33,14 +32,14 @@ GeneratedContracts generateContracts(LibraryElement library, {required String pa
   final rules = TypeRules(
     (value) => _annotationsOf(value)['WireName']?.$1.getField('name')?.toStringValue(),
     (type) => switch (_kindOf(type)) {
-      _Kind.incomingBody || _Kind.outgoing || _Kind.row || _Kind.union => true,
+      .incomingBody || .outgoing || .row || .union => true,
       _ => false,
     },
   );
   for (final type in library.classes) {
     final kind = _kindOf(type);
     // The union writes the functions of each variant.
-    if (kind == null || kind == _Kind.variant) continue;
+    if (kind == null || kind == .variant) continue;
     final generated = _ClassWriter(type, kind, library.typeSystem, rules, errors).write();
     if (generated != null) parts.add(generated);
   }
@@ -64,7 +63,7 @@ GeneratedContracts generateContracts(LibraryElement library, {required String pa
   final formatter = DartFormatter(
     languageVersion: library.languageVersion.effective,
     pageWidth: 120,
-    trailingCommas: TrailingCommas.preserve,
+    trailingCommas: .preserve,
   );
   return GeneratedContracts._(formatter.format(source), errors);
 }
@@ -199,17 +198,17 @@ final class _ClassWriter {
       for (final parameter in constructor.formalParameters)
         '${parameter.isNamed ? '${parameter.name}: ' : ''}${parameter.name}()${_toSet(parameter.name)}',
     ];
-    if (kind == _Kind.incomingRequest) _checkBody(fields);
+    if (kind == .incomingRequest) _checkBody(fields);
     if (reads.length != fields.length) return null;
     final construct = arguments.isEmpty && constructor.isConst ? 'const $className()' : null;
-    if (kind == _Kind.issue) return _issue(reads, arguments, fields, construct);
+    if (kind == .issue) return _issue(reads, arguments, fields, construct);
     final contractName = _string(classAnnotations[kind.annotation]!.$1, 'name');
     final contract = switch (kind) {
-      _Kind.incomingRequest => _request(contractName, reads, arguments, fields, construct),
-      _Kind.union => _union(),
+      .incomingRequest => _request(contractName, reads, arguments, fields, construct),
+      .union => _union(),
       _ => _object(contractName, reads, arguments, fields, construct),
     };
-    if (contract == null || kind == _Kind.union) return contract;
+    if (contract == null || kind == .union) return contract;
     return '$contract\n${_members(fields, constructor)}';
   }
 
@@ -219,7 +218,7 @@ final class _ClassWriter {
   /// collection with `ValueEquality`. The `toString` does not show the value of a field with `@Sensitive()`.
   String _members(List<FieldElement> fields, ConstructorElement constructor) {
     String typeOf(FieldElement field) => field.type.getDisplayString();
-    bool nullable(FieldElement field) => field.type.nullabilitySuffix == NullabilitySuffix.question;
+    bool nullable(FieldElement field) => field.type.nullabilitySuffix == .question;
     bool collection(FieldElement field) => switch (types.promoteToNonNull(field.type)) {
       // A `Uint8List` is a list too.
       final InterfaceType type => [
@@ -311,7 +310,7 @@ mixin _\$${className}Members {
       }
       final value = _string(variant.$1, 'type');
       variants[value] = subclass;
-      final written = _ClassWriter(subclass, _Kind.variant, types, rules, errors).write();
+      final written = _ClassWriter(subclass, .variant, types, rules, errors).write();
       if (written != null) parts.add(written);
       cases.add("final $name variant => {'$discriminator': '$value', ..._\$${name}ToData(variant)},");
     }
@@ -355,14 +354,14 @@ ${parts.join('\n')}''';
   ) {
     final f = _reader(fields, 'f');
     final strict = switch (kind) {
-      _Kind.incomingBody => classAnnotations[kind.annotation]!.$1.getField('strict')?.toBoolValue() ?? true,
-      _ => kind != _Kind.row,
+      .incomingBody => classAnnotations[kind.annotation]!.$1.getField('strict')?.toBoolValue() ?? true,
+      _ => kind != .row,
     };
     final schema = strict ? 'ObjectRule(_\$${className}Read)' : 'ObjectRule(_\$${className}Read, strict: false)';
     final data = [
       for (final field in fields) "'${_key(field)}': ${_data(field)},",
     ];
-    final variant = kind == _Kind.variant;
+    final variant = kind == .variant;
     final contract = variant
         ? ''
         : '''
@@ -441,7 +440,7 @@ $params
   /// Gives the param of the [field] of `value`. A `null` value is absent from the params.
   String _param(FieldElement field) {
     final data = _data(field);
-    if (field.type.nullabilitySuffix != NullabilitySuffix.question) return data;
+    if (field.type.nullabilitySuffix != .question) return data;
     return data.contains(' ') ? '?($data)' : '?$data';
   }
 
@@ -541,7 +540,7 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
   String _toSet(String? name) {
     if (!_sets.contains(name)) return '';
     final field = type.fields.firstWhere((field) => field.name == name);
-    return field.type.nullabilitySuffix == NullabilitySuffix.question ? '?.toSet()' : '.toSet()';
+    return field.type.nullabilitySuffix == .question ? '?.toSet()' : '.toSet()';
   }
 
   /// Gives the expression that makes the Data of the [field] of `value`.
@@ -549,7 +548,7 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
     final valueType = types.promoteToNonNull(field.type);
     final data = rules.dataOf(valueType, 'value.${field.name}');
     final access = 'value.${field.name}';
-    if (field.type.nullabilitySuffix != NullabilitySuffix.question || data == access) return data!;
+    if (field.type.nullabilitySuffix != .question || data == access) return data!;
     if (data!.startsWith('$access.')) return '$access?.${data.substring(access.length + 1)}';
     return 'value.${field.name} == null ? null : ${rules.dataOf(valueType, 'value.${field.name}!')}';
   }
@@ -568,7 +567,7 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
     }
     final annotations = _annotationsOf(field);
     final ruleAnnotation = annotations['Rule'];
-    final nullable = field.type.nullabilitySuffix == NullabilitySuffix.question;
+    final nullable = field.type.nullabilitySuffix == .question;
     final valueType = types.promoteToNonNull(field.type);
     final String rule0;
     if (ruleAnnotation != null) {
@@ -585,7 +584,7 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
       if (TypeRules.isSet(valueType)) _sets.add(name);
       rule0 = inferred;
     }
-    if (kind != _Kind.incomingRequest && rules.dataOf(valueType, 'value') == null) {
+    if (kind != .incomingRequest && rules.dataOf(valueType, 'value') == null) {
       _error('the field `$name` has the type `$valueType`. The generator cannot make its Data.');
       return null;
     }
@@ -596,13 +595,12 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
     rule = _constant(rule);
     final fallback = annotations['Default'];
     final present = annotations.containsKey('Present');
-    final incoming =
-        kind == _Kind.incomingBody || kind == _Kind.incomingRequest || kind == _Kind.variant || kind == _Kind.issue;
+    final incoming = kind == .incomingBody || kind == .incomingRequest || kind == .variant || kind == .issue;
     if (present && (!incoming || !nullable)) {
       _error('`@Present()` on `$name` needs an incoming field of a nullable type.');
     }
-    if (fallback != null && kind == _Kind.outgoing) _error('`@Default` on `$name`: an outgoing contract has each key.');
-    if (kind == _Kind.incomingRequest) return _requestRead(field, annotations, rule, nullable);
+    if (fallback != null && kind == .outgoing) _error('`@Default` on `$name`: an outgoing contract has each key.');
+    if (kind == .incomingRequest) return _requestRead(field, annotations, rule, nullable);
     final key = _key(field);
     final method = switch ((fallback, nullable)) {
       (final fallback?, _) => "withDefault('$key', $rule, ${_fallback(name, fallback.$2)})",

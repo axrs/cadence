@@ -28,7 +28,7 @@ App<Object?, Object?> limitedApp() => App.build<Object?, Object?>(
         method: HttpMethod.get,
         path: '/echo/:name',
         incoming: RequestContract<Object?>(name: 'IncomingEcho', read: (r) => r.build(() => null)),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: const {204: ResponseSpec.empty()},
       ),
       _Ok.new,

@@ -37,8 +37,8 @@ Checked<IncomingSetAvatar> _setAvatar(ObjectReader f) {
 const setAvatar = Endpoint<IncomingSetAvatar>.post(
   '/me/avatar',
   name: 'SetAvatar',
-  incoming: RequestContract(name: 'IncomingSetAvatar', read: _readSetAvatar, body: BodyRule.required),
-  authentication: Authentication.required,
+  incoming: RequestContract(name: 'IncomingSetAvatar', read: _readSetAvatar, body: .required),
+  authentication: .required,
   idempotency: Idempotency.notApplicable(reason: 'a second claim of the upload gives 409'),
   responses: {204: ResponseSpec.empty()},
   issues: {UploadNotFound.info, UploadNotReady.info, UploadAlreadyClaimed.info, UploadPurposeMismatch.info},

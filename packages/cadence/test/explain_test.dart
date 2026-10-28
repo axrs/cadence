@@ -21,8 +21,8 @@ const _endpoint = Endpoint<int>(
   name: 'Refund',
   method: HttpMethod.post,
   path: '/refunds',
-  incoming: RequestContract<int>(name: 'IncomingAmount', read: _readAmount, body: BodyRule.required),
-  authentication: Authentication.required,
+  incoming: RequestContract<int>(name: 'IncomingAmount', read: _readAmount, body: .required),
+  authentication: .required,
   idempotency: Idempotency.required(),
   responses: {201: ResponseSpec.empty()},
 );
@@ -69,7 +69,7 @@ void main() {
     final trace = handled.trace;
     expect((trace.terminalNode, trace.status), (Node.handle, 204));
     expect(trace, hasNote('explain', true));
-    expect(trace, visited([Node.isAuthorized, Node.fromContent, Node.checkIdempotency, Node.handle]));
+    expect(trace, visited([.isAuthorized, .fromContent, .checkIdempotency, .handle]));
     expect(calls, isEmpty);
     expect(store.log, isEmpty);
     expect(work.log, ['begin#1', 'rollback#1']);
@@ -95,7 +95,7 @@ void main() {
       routes: devToolRoutes<Object?>(const [], traces: RingBufferTraceStore(), explain: app.explain),
       root: null,
       work: const UnitOfWork.none(reason: 'no store'),
-      security: const SecurityPolicy.strict(environment: Environment.local),
+      security: const SecurityPolicy.strict(environment: .local),
       observability: Observability(logs: LogPolicy.json(write: (_) {})),
     ).valueOrNull!;
     final body = {

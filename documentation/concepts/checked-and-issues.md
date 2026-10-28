@@ -25,7 +25,7 @@ Checked<int> parsePort(String text) {
     return Fail(Issues.of(Issue(const InvalidFormat(Format.pattern('port')), at: IssuePath.root)));
   }
   if (port > 65535) {
-    return Fail(Issues.of(Issue(const TooLarge(Bound(measure: Measure.value, limit: 65535)), at: IssuePath.root)));
+    return Fail(Issues.of(Issue(const TooLarge(Bound(measure: .value, limit: 65535)), at: IssuePath.root)));
   }
   return Pass(port);
 }
@@ -76,10 +76,9 @@ contract reads the path, the query, the headers and the body, and gives the issu
 /// Checks a change of the text of the note [noteId]. The result has each issue, not only the first.
 Checked<void> checkEdit(String noteId, {required bool locked, required String text}) => Checked.every([
   if (locked) Fail(Issues.single(NoteLocked(noteId))),
-  if (text.isEmpty)
-    Fail(Issues.single(const TooSmall(Bound(measure: Measure.length, limit: 1)), at: IssuePath.body / 'text')),
+  if (text.isEmpty) Fail(Issues.single(const TooSmall(Bound(measure: .length, limit: 1)), at: IssuePath.body / 'text')),
   if (text.length > 280)
-    Fail(Issues.single(const TooLarge(Bound(measure: Measure.length, limit: 280)), at: IssuePath.body / 'text')),
+    Fail(Issues.single(const TooLarge(Bound(measure: .length, limit: 280)), at: IssuePath.body / 'text')),
 ]);
 ```
 

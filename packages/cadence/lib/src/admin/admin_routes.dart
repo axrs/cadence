@@ -94,7 +94,7 @@ List<Route<Object?, D>> adminRoutes<D>({
         incoming: RequestContract<Object?>(name: 'Incoming$name', read: read),
         responses: const {200: ResponseSpec.empty()},
         issues: issues,
-        authentication: isOpen ? Authentication.none : Authentication.required,
+        authentication: isOpen ? .none : .required,
         access: isOpen ? Access.none : access,
         description: description,
       ),
@@ -105,10 +105,10 @@ List<Route<Object?, D>> adminRoutes<D>({
   }
 
   return [
-    route(AdminRoute.ping, 'AdminPing', _readNothing, const _PingHandler(), description: 'Gives `pong`.'),
+    route(.ping, 'AdminPing', _readNothing, const _PingHandler(), description: 'Gives `pong`.'),
     if (checks != null)
       route(
-        AdminRoute.health,
+        .health,
         'AdminHealth',
         _readOnly,
         _HealthHandler(checks),
@@ -117,7 +117,7 @@ List<Route<Object?, D>> adminRoutes<D>({
       ),
     if (registry != null)
       route(
-        AdminRoute.metrics,
+        .metrics,
         'AdminMetrics',
         _readFilter,
         _MetricsHandler(registry, '$prefix/'),
@@ -125,7 +125,7 @@ List<Route<Object?, D>> adminRoutes<D>({
       ),
     if (info != null)
       route(
-        AdminRoute.info,
+        .info,
         'AdminInfo',
         _readNothing,
         _InfoHandler(info, started, clock),

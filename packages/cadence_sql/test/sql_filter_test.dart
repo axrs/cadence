@@ -35,10 +35,10 @@ void main() {
 
     test('each condition of each filter is joined with AND, and the parameters go in the same order', () {
       final both = filter({
-        'status': where(FilterOp.in_, [Status.draft, Status.published]),
+        'status': where(.in_, [Status.draft, Status.published]),
         'price': const Filter([
-          Condition(FilterOp.gte, ['1.50']),
-          Condition(FilterOp.lt, ['10']),
+          Condition(.gte, ['1.50']),
+          Condition(.lt, ['10']),
         ]),
       });
       expect(both.sql, 'status IN (?, ?) AND price_minor >= ? AND price_minor < ?');
@@ -60,14 +60,14 @@ void main() {
           sql,
         );
       }
-      expect(filter({'note': where<String>(FilterOp.exists, [], exists: true)}).sql, 'note IS NOT NULL');
-      expect(filter({'note': where<String>(FilterOp.exists, [], exists: false)}).sql, 'note IS NULL');
+      expect(filter({'note': where<String>(.exists, [], exists: true)}).sql, 'note IS NOT NULL');
+      expect(filter({'note': where<String>(.exists, [], exists: false)}).sql, 'note IS NULL');
     });
 
     test('a prefix escapes %, _ and \\, and ends with %', () {
       expect(
         filter({
-          'name': where(FilterOp.prefix, [r'50%_a\b']),
+          'name': where(.prefix, [r'50%_a\b']),
         }).params,
         [r'50\%\_a\\b%'],
       );
@@ -76,19 +76,19 @@ void main() {
     test('an array column uses ANY and &&', () {
       expect(
         filter({
-          'tag': where(FilterOp.eq, ['red']),
+          'tag': where(.eq, ['red']),
         }).sql,
         '? = ANY(tags)',
       );
       expect(
         filter({
-          'tag': where(FilterOp.ne, ['red']),
+          'tag': where(.ne, ['red']),
         }).sql,
         'NOT (? = ANY(tags))',
       );
       expect(
         filter({
-          'tag': where(FilterOp.in_, ['red', 'blue']),
+          'tag': where(.in_, ['red', 'blue']),
         }).sql,
         'tags && ARRAY[?, ?]',
       );
@@ -97,13 +97,13 @@ void main() {
     test('a filter with no column, or an operator that an array cannot use, is a Fail', () {
       expect(
         SqlFilter.of({
-          'size': where(FilterOp.eq, ['s']),
+          'size': where(.eq, ['s']),
         }, columns: columns),
         isFail(hasIssue(code: 'cadence.unexpected')),
       );
       expect(
         SqlFilter.of({
-          'tag': where(FilterOp.prefix, ['re']),
+          'tag': where(.prefix, ['re']),
         }, columns: columns),
         isFail(hasIssue(code: 'cadence.unexpected')),
       );
@@ -116,7 +116,7 @@ void main() {
 
     setUpAll(() async {
       container = await PostgresContainer.start();
-      pool = PgPool.endpoint(container.endpoint, maxConnections: 2, sslMode: SslMode.disable);
+      pool = PgPool.endpoint(container.endpoint, maxConnections: 2, sslMode: .disable);
       await pool.pool.execute(
         'CREATE TABLE items (id text PRIMARY KEY, status text NOT NULL, price_minor int NOT NULL, name text NOT NULL, '
         'note text, tags text[] NOT NULL)',
@@ -145,39 +145,39 @@ void main() {
       expect(await ids({}), ['a', 'b', 'c']);
       expect(
         await ids({
-          'status': where(FilterOp.eq, [Status.published]),
-          'price': where(FilterOp.lt, ['10']),
+          'status': where(.eq, [Status.published]),
+          'price': where(.lt, ['10']),
         }),
         ['b'],
       );
       expect(
         await ids({
-          'name': where(FilterOp.prefix, ['50%']),
+          'name': where(.prefix, ['50%']),
         }),
         ['a'],
       );
-      expect(await ids({'note': where<String>(FilterOp.exists, [], exists: false)}), ['a', 'c']);
+      expect(await ids({'note': where<String>(.exists, [], exists: false)}), ['a', 'c']);
       expect(
         await ids({
-          'tag': where(FilterOp.eq, ['blue']),
+          'tag': where(.eq, ['blue']),
         }),
         ['b'],
       );
       expect(
         await ids({
-          'tag': where(FilterOp.ne, ['blue']),
+          'tag': where(.ne, ['blue']),
         }),
         ['a', 'c'],
       );
       expect(
         await ids({
-          'tag': where(FilterOp.in_, ['blue', 'green']),
+          'tag': where(.in_, ['blue', 'green']),
         }),
         ['b'],
       );
       expect(
         await ids({
-          'status': where(FilterOp.in_, [Status.draft, Status.published]),
+          'status': where(.in_, [Status.draft, Status.published]),
         }),
         ['a', 'b', 'c'],
       );

@@ -8,7 +8,7 @@ import 'support/fake_handler.dart';
 
 Checked<String> readNothing(RequestReader r) => r.build(() => '');
 
-const withBody = RequestContract<String>(name: 'WithBody', read: readNothing, body: BodyRule.required);
+const withBody = RequestContract<String>(name: 'WithBody', read: readNothing, body: .required);
 const noBody = RequestContract<String>(name: 'NoBody', read: readNothing);
 
 Route<Object?, String> route(
@@ -23,7 +23,7 @@ Route<Object?, String> route(
     method: HttpMethod.post,
     path: path,
     incoming: incoming,
-    authentication: Authentication.none,
+    authentication: .none,
     idempotency: const Idempotency.notApplicable(reason: 'test'),
     maxBodyBytes: maxBodyBytes,
     consumes: consumes,
@@ -65,7 +65,7 @@ List<String> bodyNodes(DecisionTrace trace) => [
     if (step case NodeVisited(
       :final node,
       :final answer,
-    ) when node == Node.isContentTooLarge || node == Node.isContentTypeAccepted)
+    ) when node == .isContentTooLarge || node == .isContentTypeAccepted)
       '${node.wireName}:${answer.name}',
 ];
 

@@ -15,7 +15,7 @@ void main() {
     File(path)
       ..createSync(recursive: true)
       ..writeAsStringSync('old line\n');
-    final output = LogOutputs.file(path, format: LogFormat.logfmt).valueOrNull!;
+    final output = LogOutputs.file(path, format: .logfmt).valueOrNull!;
     Logger.to([output], clock: () => DateTime.utc(2026, 12, 8))
       ..info('product.read', {'productId': 'prd_1'})
       ..debug('dropped')
@@ -38,7 +38,7 @@ void main() {
   test('stdout and stderr keep the format and the level', () {
     final out = LogOutputs.stdout();
     expect((out.format, out.minLevel), (LogFormat.jsonl, LogLevel.info));
-    final err = LogOutputs.stderr(format: LogFormat.text, minLevel: LogLevel.warn);
+    final err = LogOutputs.stderr(format: .text, minLevel: .warn);
     expect((err.format, err.minLevel), (LogFormat.text, LogLevel.warn));
     Logger.to([err]).info('not written');
   });

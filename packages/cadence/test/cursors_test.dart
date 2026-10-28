@@ -36,7 +36,7 @@ Cursors cursors({
 const query = 'sort=-createdAt';
 
 String sign(Cursors cursors, {String query = query}) =>
-    cursors.sign(query: query, direction: PageDirection.forward, keys: const ['2026-12-01', 'prd_9']).valueOrNull!;
+    cursors.sign(query: query, direction: .forward, keys: const ['2026-12-01', 'prd_9']).valueOrNull!;
 
 /// The code and the params of the issue of [checked].
 String issueOf(Checked<Object?> checked) {
@@ -58,7 +58,7 @@ final listProducts = Endpoint<ListRequest>.get(
       return r.build(() => page());
     },
   ),
-  authentication: Authentication.optional,
+  authentication: .optional,
   responses: {200: ResponseSpec.page(tag)},
 );
 
@@ -85,7 +85,7 @@ final class SubjectAuthenticator implements Authenticator<String> {
   @override
   Future<AuthOutcome> authenticate(RawRequest request, String dependencies) async =>
       switch (request.header('x-subject')) {
-        final subject? => Authenticated(Identity(subject: subject, issuer: 'test', kind: CredentialKind.user)),
+        final subject? => Authenticated(Identity(subject: subject, issuer: 'test', kind: .user)),
         null => const Anonymous(),
       };
 }
@@ -171,12 +171,12 @@ void main() {
 
     test('with no key, sign fails and each cursor is InvalidCursor', () {
       final none = Cursors(const PagingPolicy.none(), endpoint: 'ListProducts', version: '1');
-      expect(none.sign(query: query, direction: PageDirection.backward, keys: const []), isA<Fail<String>>());
+      expect(none.sign(query: query, direction: .backward, keys: const []), isA<Fail<String>>());
       expect(issueOf(none.verify(sign(cursors()), query: query)), 'cadence.invalid_cursor {}');
     });
 
     test('a key that JSON cannot write is a Fail, and sign does not throw', () {
-      final signed = cursors().sign(query: query, direction: PageDirection.forward, keys: [Object()]);
+      final signed = cursors().sign(query: query, direction: .forward, keys: [Object()]);
       expect(signed, isA<Fail<String>>());
     });
   });

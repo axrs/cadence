@@ -26,7 +26,7 @@ final class LocalAuthenticator implements Authenticator<ReceiptsDeps> {
     if (header == null) return const Anonymous();
     final subject = header.startsWith('Bearer ') ? tokens[header.substring(7)] : null;
     if (subject == null) return Refused(Issues.single(const AuthenticationInvalid('the token is not known')));
-    return Authenticated(Identity(subject: subject, issuer: 'receipts-local', kind: CredentialKind.user));
+    return Authenticated(Identity(subject: subject, issuer: 'receipts-local', kind: .user));
   }
 }
 
@@ -85,7 +85,7 @@ Future<Checked<ShelfServer>> startLocal({
     Pass(value: final store) => startShelf(
       () async => buildReceiptsApp(
         ReceiptsDeps(uploads: store, expenses: sampleExpenses(), local: store),
-        security: const SecurityPolicy.strict(environment: Environment.local),
+        security: const SecurityPolicy.strict(environment: .local),
       ),
       port: port,
       out: out,

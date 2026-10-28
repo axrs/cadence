@@ -38,7 +38,7 @@ const _desk = NewProduct(
   description: null,
   price: Money.minor(34900, 'EUR'),
   supplierId: SupplierId('4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c'),
-  status: ProductStatus.published,
+  status: .published,
 );
 
 /// The response that a completion keeps with the key.

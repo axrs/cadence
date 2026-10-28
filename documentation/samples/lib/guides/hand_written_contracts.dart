@@ -31,8 +31,8 @@ final class HandWrittenNote {
   static const _colour = Choice<NoteColour>(NoteColour.values, wire: _wireName);
 
   static String _wireName(NoteColour colour) => switch (colour) {
-    NoteColour.yellow => 'light_yellow',
-    NoteColour.blue => 'blue',
+    .yellow => 'light_yellow',
+    .blue => 'blue',
   };
 
   static Checked<HandWrittenNote> _read(ObjectReader f) {

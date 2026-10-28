@@ -1,7 +1,6 @@
 /// Tests the route of `DeleteProduct` with a store in memory: the delete, and the checks of `If-Match`.
 library;
 
-import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:shop_service/shop_service.dart';
@@ -19,8 +18,8 @@ void main() {
     setUp(() {
       store = MemoryProductStore([
         aProduct(),
-        aProduct(id: 'prd_draft', status: ProductStatus.draft),
-        aProduct(id: 'prd_old', status: ProductStatus.discontinued),
+        aProduct(id: 'prd_draft', status: .draft),
+        aProduct(id: 'prd_old', status: .discontinued),
       ]);
       app = shopApp(dependencies: ShopDeps.fake(products: store));
     });
@@ -35,14 +34,14 @@ void main() {
       final res = await delete('prd_1', ifMatch: '"prd_1.3"');
       expect(res, hasStatus(204));
       expect(res.headers.contains('etag'), isFalse);
-      expect(res.trace, visited([Node.missing, Node.hasIfMatch, Node.handleFound]));
+      expect(res.trace, visited([.missing, .hasIfMatch, .handleFound]));
       expect(await app.send(MkRequest.get('/products/prd_1')), hasStatus(404));
     });
 
     test('no If-Match gives 428, and the product stays', () async {
       final res = await delete('prd_1');
       expect(res, hasIssue(code: 'cadence.precondition_required', pointer: '/header/if-match'));
-      expect(res.trace, haltedAt(Node.isPreconditionRequired));
+      expect(res.trace, haltedAt(.isPreconditionRequired));
       expect((await store.findById(const ProductId('prd_1'))).valueOrNull, isNotNull);
     });
 
@@ -75,7 +74,7 @@ void main() {
     final app = shopApp(dependencies: ShopDeps.fake(products: store));
     final res = await app.send(MkRequest(HttpMethod.delete, '/products/prd_1').header('if-match', '"prd_1.3"'));
     expect(res, hasStatus(412));
-    expect(res.trace, haltedAt(Node.handleFound));
+    expect(res.trace, haltedAt(.handleFound));
     expect(store.mk, allAnswersUsed);
   });
 }

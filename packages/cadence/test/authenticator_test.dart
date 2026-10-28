@@ -25,7 +25,7 @@ final class FakeAuthenticator implements Authenticator<String> {
 
   @override
   Future<AuthOutcome> authenticate(RawRequest request, String dependencies) async =>
-      Authenticated(Identity(subject: subject, issuer: dependencies, kind: CredentialKind.user));
+      Authenticated(Identity(subject: subject, issuer: dependencies, kind: .user));
 }
 
 final request = RawRequest(
@@ -47,7 +47,7 @@ void main() {
     const identity = Identity(
       subject: 'usr_1',
       issuer: 'https://auth.example',
-      kind: CredentialKind.user,
+      kind: .user,
       scopes: {'products:read'},
       claims: {'email': 'a@example.com'},
       user: Customer('Ada'),
@@ -59,7 +59,7 @@ void main() {
     });
 
     test('userAs with no user gives IdentityUnresolvable', () {
-      const anonymousUser = Identity(subject: 'usr_2', issuer: 'x', kind: CredentialKind.machine);
+      const anonymousUser = Identity(subject: 'usr_2', issuer: 'x', kind: .machine);
       final issue = anonymousUser.userAs<Customer>().issuesOrNull!.single;
       expect((issue.code, issue.status), ('cadence.identity_unresolvable', 403));
     });
@@ -93,15 +93,15 @@ void main() {
 
   group('App.build', () {
     final open = Route<Object?, String>.of(
-      endpoint('ListProducts', '/products', Authentication.none),
+      endpoint('ListProducts', '/products', .none),
       (d) => FakeHandler(d),
     );
     final optional = Route<Object?, String>.of(
-      endpoint('Search', '/search', Authentication.optional),
+      endpoint('Search', '/search', .optional),
       (d) => FakeHandler(d),
     );
     final protected = Route<Object?, String>.of(
-      endpoint('GetOrder', '/orders/:id', Authentication.required),
+      endpoint('GetOrder', '/orders/:id', .required),
       (d) => FakeHandler(d),
     );
 
@@ -112,7 +112,7 @@ void main() {
 
     test('a route that requires authentication with NoAuthenticator fails the build, for each route', () {
       final other = Route<Object?, String>.of(
-        endpoint('GetCart', '/cart', Authentication.required),
+        endpoint('GetCart', '/cart', .required),
         (d) => FakeHandler(d),
       );
       final result = App.build<String, String>(routes: [open, protected, other], root: 'root');
@@ -139,7 +139,7 @@ void main() {
 
     test('an authenticator of the route makes the build pass, also with NoAuthenticator for the app', () {
       final webhook = Route<Object?, String>.of(
-        endpoint('StripeWebhook', '/webhooks/stripe', Authentication.required),
+        endpoint('StripeWebhook', '/webhooks/stripe', .required),
         (d) => FakeHandler(d),
         authenticator: const FakeAuthenticator('webhook:stripe'),
       );

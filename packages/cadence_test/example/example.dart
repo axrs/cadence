@@ -38,7 +38,7 @@ const getNote = Endpoint<String>.get(
   '/notes/:noteId',
   name: 'GetNote',
   incoming: RequestContract(name: 'IncomingGetNote', read: _readNoteId),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.of(Note.contract)},
   issues: {NotFound.info},
 );
@@ -74,6 +74,6 @@ void main() {
   test('a note that does not exist gives 404 with an issue', () async {
     final res = await app.send(MkRequest.get('/notes/nte_9'));
     expect(res, hasProblem(status: 404, issues: [hasIssue(code: 'cadence.not_found')]));
-    expect(res.trace, visited([Node.routeMatched, Node.handle]));
+    expect(res.trace, visited([.routeMatched, .handle]));
   });
 }

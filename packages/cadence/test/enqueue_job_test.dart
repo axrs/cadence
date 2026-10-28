@@ -59,7 +59,7 @@ final _route = Route<String, Deps>.of(
     method: HttpMethod.post,
     path: '/uploads/:id',
     incoming: RequestContract<String>(name: 'IncomingUpload', read: _readId),
-    authentication: Authentication.none,
+    authentication: .none,
     idempotency: Idempotency.notApplicable(reason: 'a test'),
     responses: {204: ResponseSpec.empty()},
     issues: {NotFound.info},

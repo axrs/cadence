@@ -14,7 +14,7 @@ final now = DateTime.utc(2026, 12, 8);
 
 /// An order of two lines: three mugs of 50.00 AUD, and one lamp of 20.00 AUD that is refunded.
 Order anOrder({
-  OrderStatus status = OrderStatus.delivered,
+  OrderStatus status = .delivered,
   DateTime? paid,
   int refundedMinor = 0,
   bool chargeback = false,
@@ -35,7 +35,7 @@ Order anOrder({
 );
 
 /// A refund body with the [scope], for a damaged item.
-IncomingRefundBody body(RefundScope scope) => IncomingRefundBody(scope: scope, reason: RefundReason.damaged);
+IncomingRefundBody body(RefundScope scope) => IncomingRefundBody(scope: scope, reason: .damaged);
 
 /// The code and the pointer of each issue of [checked].
 List<(String, String?)> issuesOf(Checked<Object?> checked) => [
@@ -93,7 +93,7 @@ void main() {
     });
 
     test('an order that is not refundable, or that was paid more than 365 days ago, gives 409 for the order', () {
-      final cancelled = RefundPlanner.plan(anOrder(status: OrderStatus.cancelled), body(const FullRefund()), now: now);
+      final cancelled = RefundPlanner.plan(anOrder(status: .cancelled), body(const FullRefund()), now: now);
       expect(issuesOf(cancelled), [('shop.order_not_refundable', null)]);
       expect(cancelled.issuesOrNull!.single.at.source, IssueSource.resource);
       final old = RefundPlanner.plan(
@@ -107,8 +107,8 @@ void main() {
   });
 
   group('RefundApprovalPolicy', () {
-    const agent = Membership(shopId: 'shp_1', role: ShopRole.supportAgent);
-    const supervisor = Membership(shopId: 'shp_1', role: ShopRole.supportSupervisor);
+    const agent = Membership(shopId: 'shp_1', role: .supportAgent);
+    const supervisor = Membership(shopId: 'shp_1', role: .supportSupervisor);
 
     RefundPlan total(int minor) => RefundPlan(lines: const [], total: Money.minor(minor, 'AUD'));
 
@@ -130,7 +130,7 @@ void main() {
     });
 
     test('an override changes the limit, and an open chargeback always needs an approval', () {
-      const generous = Membership(shopId: 'shp_1', role: ShopRole.supportAgent, refundLimitOverride: 50000);
+      const generous = Membership(shopId: 'shp_1', role: .supportAgent, refundLimitOverride: 50000);
       expect(RefundApprovalPolicy.route(generous, total(40000), anOrder(), now: now), isA<AutoApproved>());
       expect(reasons(RefundApprovalPolicy.route(supervisor, total(100), anOrder(chargeback: true), now: now)), {
         OutgoingApprovalReason.chargebackOpen,
@@ -140,14 +140,14 @@ void main() {
 
   group('Membership', () {
     test('a suspended member has no permissions', () {
-      const suspended = Membership(shopId: 'shp_1', role: ShopRole.owner, suspended: true);
-      expect(suspended.can(ShopPermission.refundsCreate), isFalse);
+      const suspended = Membership(shopId: 'shp_1', role: .owner, suspended: true);
+      expect(suspended.can(.refundsCreate), isFalse);
       expect(suspended.refundLimit, Membership.defaultRefundLimit);
     });
 
     test('a viewer cannot ask for a refund, and an owner has no refund limit', () {
-      expect(const Membership(shopId: 'shp_1', role: ShopRole.viewer).can(ShopPermission.refundsCreate), isFalse);
-      expect(const Membership(shopId: 'shp_1', role: ShopRole.owner).refundLimit, isNull);
+      expect(const Membership(shopId: 'shp_1', role: .viewer).can(.refundsCreate), isFalse);
+      expect(const Membership(shopId: 'shp_1', role: .owner).refundLimit, isNull);
     });
   });
 

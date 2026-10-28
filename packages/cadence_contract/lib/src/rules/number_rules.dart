@@ -50,7 +50,7 @@ final class Integer extends Schema<int> {
       (final String s, Coercion.fromText) when _integerText.hasMatch(s) => BigInt.parse(s),
       _ => null,
     };
-    if (value == null) return mismatch(DataType.integer, data);
+    if (value == null) return mismatch(.integer, data);
     final issues = <Issue>[];
     // Compare a number out of the safe range as a double. The double is not exact, but it is out of the range too.
     final safe = value.abs() <= BigInt.from(maxSafeInteger);
@@ -100,7 +100,7 @@ final class Number extends Schema<double> {
       (final String s, Coercion.fromText) when _numberText.hasMatch(s) => double.parse(s),
       _ => null,
     };
-    if (value == null || !value.isFinite) return mismatch(DataType.number, data);
+    if (value == null || !value.isFinite) return mismatch(.number, data);
     final issues = <Issue>[];
     checkRange(issues, value, min: min, max: max, received: data);
     return passOrFail(issues, () => value);
@@ -149,7 +149,7 @@ final class DecimalRule extends Schema<DataDecimal> {
       String() => DataDecimal.parse(data),
       int() => Pass(DataDecimal(BigInt.from(data), 0)),
       BigInt() => Pass(DataDecimal(data, 0)),
-      _ => mismatch<DataDecimal>(DataType.string, data),
+      _ => mismatch<DataDecimal>(.string, data),
     };
     if (parsed case Fail()) return parsed;
     final value = (parsed as Pass<DataDecimal>).value;
@@ -157,7 +157,7 @@ final class DecimalRule extends Schema<DataDecimal> {
     if (maxScale case final limit? when value.scale > limit) {
       issues.add(
         Issue(
-          TooLarge(Bound(measure: Measure.scale, limit: limit)),
+          TooLarge(Bound(measure: .scale, limit: limit)),
           received: Recorded(data),
         ),
       );
@@ -165,7 +165,7 @@ final class DecimalRule extends Schema<DataDecimal> {
     if (min case final limit? when _compare(value, _limit(limit)) < 0) {
       issues.add(
         Issue(
-          TooSmall(Bound(measure: Measure.value, limit: num.parse(limit))),
+          TooSmall(Bound(measure: .value, limit: num.parse(limit))),
           received: Recorded(data),
         ),
       );
@@ -173,7 +173,7 @@ final class DecimalRule extends Schema<DataDecimal> {
     if (max case final limit? when _compare(value, _limit(limit)) > 0) {
       issues.add(
         Issue(
-          TooLarge(Bound(measure: Measure.value, limit: num.parse(limit))),
+          TooLarge(Bound(measure: .value, limit: num.parse(limit))),
           received: Recorded(data),
         ),
       );

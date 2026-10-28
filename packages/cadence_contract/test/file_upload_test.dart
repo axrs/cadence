@@ -214,7 +214,7 @@ void main() {
           .parse(file(pdf, type: 'image/png'))
           .issuesOrNull!
           .prefixed(const FieldKey('image'))
-          .under(IssueSource.body);
+          .under(.body);
       expect(issues.map((i) => i.pointer).toSet(), {'/body/image'});
     });
 

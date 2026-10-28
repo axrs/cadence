@@ -105,7 +105,7 @@ String? _throughCodec<T>(Contract<T> contract, Object? data, Codec codec) {
     case Pass(:final value):
       decoded = value;
   }
-  final context = ParseContext(coercion: Coercion.forSource(IssueSource.body, textBody: codec.textOnly));
+  final context = ParseContext(coercion: Coercion.forSource(.body, textBody: codec.textOnly));
   return switch (contract.parse(decoded, context: context)) {
     Fail(:final issues) => 'the decoded Data does not parse: ${_codes(issues)}',
     Pass(:final value) => switch (contract.encode(value)) {

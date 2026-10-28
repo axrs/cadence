@@ -56,7 +56,7 @@ final class IncomingUpdateProduct {
   static const contract = RequestContract<IncomingUpdateProduct>(
     name: 'IncomingUpdateProduct',
     read: _read,
-    body: BodyRule.required,
+    body: .required,
   );
 
   static Checked<IncomingUpdateProduct> _read(RequestReader r) {
@@ -76,7 +76,7 @@ const updateProduct = Endpoint<IncomingUpdateProduct>.put(
   '/products/:productId',
   name: 'UpdateProduct',
   incoming: IncomingUpdateProduct.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'Replace the name and the price of a product.',
   responses: {
     200: ResponseSpec.of(OutgoingProduct.contract, headers: {'etag'}),
@@ -92,8 +92,8 @@ const deleteProduct = Endpoint<String>.delete(
   '/products/:productId',
   name: 'DeleteProduct',
   incoming: RequestContract(name: 'IncomingDeleteProduct', read: _readGetProduct),
-  authentication: Authentication.none,
-  preconditions: Preconditions.ifMatchRequired,
+  authentication: .none,
+  preconditions: .ifMatchRequired,
   description: 'Delete a product.',
   responses: {204: ResponseSpec.empty()},
   issues: {NotFound.info, PreconditionFailed.info},

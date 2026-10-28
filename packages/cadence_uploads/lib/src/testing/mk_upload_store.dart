@@ -43,10 +43,10 @@ final class MkUploadStore implements UploadStore {
   void complete(String uploadId) => _received.add(uploadId);
 
   /// Makes the upload [uploadId] ready, with its bytes. If there is no such upload, does nothing.
-  void markReady(String uploadId) => _set(uploadId, UploadState.ready);
+  void markReady(String uploadId) => _set(uploadId, .ready);
 
   /// Makes the upload [uploadId] rejected with the [reason]. If there is no such upload, does nothing.
-  void reject(String uploadId, String reason) => _set(uploadId, UploadState.rejected, reason: reason);
+  void reject(String uploadId, String reason) => _set(uploadId, .rejected, reason: reason);
 
   void _set(String uploadId, UploadState state, {String? reason}) {
     final upload = _uploads[uploadId];

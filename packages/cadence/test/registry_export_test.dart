@@ -13,7 +13,7 @@ const _getProduct = Endpoint<String>.get(
   '/products/:productId',
   name: 'GetProduct',
   incoming: RequestContract<String>(name: 'IncomingGetProduct', read: _readId),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {204: ResponseSpec.empty()},
 );
 
@@ -69,10 +69,10 @@ void main() {
 
   test('a gauge keeps the last value, and a histogram with no unit is not a timer', () {
     final registry = MetricRegistry(random: Random(1))
-      ..record(const Metric('cadence.outbox.pending', MetricKind.gauge, 3))
-      ..record(const Metric('cadence.outbox.pending', MetricKind.gauge, 5))
-      ..record(const Metric('body.size', MetricKind.histogram, 120, unit: 'By'))
-      ..record(const Metric('cadence.effects', MetricKind.counter, 2, dimensions: {'outcome': 'recorded'}));
+      ..record(const Metric('cadence.outbox.pending', .gauge, 3))
+      ..record(const Metric('cadence.outbox.pending', .gauge, 5))
+      ..record(const Metric('body.size', .histogram, 120, unit: 'By'))
+      ..record(const Metric('cadence.effects', .counter, 2, dimensions: {'outcome': 'recorded'}));
     final data = registry.toData();
     expect(data['gauges'], {
       'cadence.outbox.pending': {'value': 5},

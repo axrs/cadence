@@ -133,7 +133,7 @@ void main() {
     gate = Completer<void>();
     final workers = workersOf([standard])..start();
     await enqueue('wait', 'Standard');
-    await until(() => store.jobs['wait']!.state == JobState.claimed);
+    await until(() => store.jobs['wait']!.state == .claimed);
     expect(await workers.stop(timeout: const Duration(milliseconds: 20)), isFalse);
     gate!.complete();
     expect(await workers.stop(), isTrue);

@@ -147,7 +147,7 @@ final class HealthCheckFailed extends DomainIssue {
   IssueInfo<HealthCheckFailed> get descriptor => info;
 
   @override
-  IssueSource get defaultSource => IssueSource.internal;
+  IssueSource get defaultSource => .internal;
 
   @override
   Map<String, Object?> get params => {'check': check, 'message': message};

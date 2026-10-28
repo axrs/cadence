@@ -81,7 +81,7 @@ final class PathTemplate {
       for (final problem in problems)
         Issue(
           const InvalidFormat(Format.pattern('path_template')),
-          source: IssueSource.internal,
+          source: .internal,
           received: Recorded(template),
           hint: Because(problem),
         ),

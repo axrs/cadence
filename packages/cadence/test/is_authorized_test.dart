@@ -50,21 +50,21 @@ Route<Object?, String> route(
   authenticator: authenticator,
 );
 
-Identity identity({Set<String> scopes = const {}, CredentialKind kind = CredentialKind.user, DateTime? at}) =>
+Identity identity({Set<String> scopes = const {}, CredentialKind kind = .user, DateTime? at}) =>
     Identity(subject: 'usr_1', issuer: 'test', kind: kind, scopes: scopes, authenticatedAt: at);
 
-final open = route('/open', Authentication.none);
-final optional = route('/optional', Authentication.optional);
-final required = route('/required', Authentication.required);
+final open = route('/open', .none);
+final optional = route('/optional', .optional);
+final required = route('/required', .required);
 final scoped = route(
   '/scoped',
-  Authentication.required,
-  access: const Access(scopes: {'orders:write', 'orders:read'}, credentials: {CredentialKind.user}),
+  .required,
+  access: const Access(scopes: {'orders:write', 'orders:read'}, credentials: {.user}),
 );
 
 final fresh = route(
   '/fresh',
-  Authentication.required,
+  .required,
   access: const Access(scopes: {'refunds:write'}, freshAuth: Duration(minutes: 10)),
 );
 
@@ -204,7 +204,7 @@ void main() {
 
     test('with a machine credential and a missing scope gets both issues in one 403', () async {
       final handled = await app(
-        FakeAuthenticator(Authenticated(identity(kind: CredentialKind.machine))),
+        FakeAuthenticator(Authenticated(identity(kind: .machine))),
       ).handle(get('/scoped'));
       expect(handled.response.status, 403);
       expect(codesOf(handled.response), ['cadence.insufficient_scope', 'cadence.forbidden']);
@@ -233,8 +233,8 @@ void main() {
   test('the authenticator of the route replaces the authenticator of the app', () async {
     final webhook = route(
       '/webhook',
-      Authentication.required,
-      authenticator: FakeAuthenticator(Authenticated(identity(kind: CredentialKind.webhook))),
+      .required,
+      authenticator: FakeAuthenticator(Authenticated(identity(kind: .webhook))),
     );
     final built = App.build<Root, String>(
       routes: [webhook],

@@ -53,7 +53,7 @@ final class IncomingUpdateProduct {
     name: 'IncomingUpdateProduct',
     read: _read,
     toRequest: _toRequest,
-    body: BodyRule.required,
+    body: .required,
   );
 
   /// The rule of the body: a JSON object with the fields that a client can change.
@@ -103,7 +103,7 @@ const updateProduct = Endpoint<IncomingUpdateProduct>.put(
   '/products/:productId',
   name: 'UpdateProduct',
   incoming: IncomingUpdateProduct.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'Replace the fields of a product.',
   responses: {
     200: ResponseSpec.of(OutgoingProduct.contract, headers: {'etag', 'last-modified'}),

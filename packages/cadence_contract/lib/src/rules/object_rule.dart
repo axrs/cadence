@@ -91,10 +91,10 @@ final class ObjectRule<T> extends Schema<T> {
 
   @override
   Checked<T> check(Object? data, ParseContext context) {
-    if (data is! Map<String, Object?>) return mismatch(DataType.object, data);
+    if (data is! Map<String, Object?>) return mismatch(.object, data);
     final backstop = context.policy.maxKeysPerObject;
     if (data.length > backstop) {
-      return Fail(Issues.single(TooLarge(Bound(measure: Measure.items, limit: backstop))));
+      return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: backstop))));
     }
     return builder(_Reader(data, context, strict: strict && !context.ignoreUnknownFields));
   }

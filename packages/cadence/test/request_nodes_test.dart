@@ -41,9 +41,9 @@ final routes = <Route<Object?, String>>[
       name: 'SaveNote',
       method: HttpMethod.put,
       path: '/notes/:id',
-      incoming: RequestContract<String>(name: 'IncomingSaveNote', read: readSave, body: BodyRule.required),
-      authentication: Authentication.required,
-      preconditions: Preconditions.ifMatchRequired,
+      incoming: RequestContract<String>(name: 'IncomingSaveNote', read: readSave, body: .required),
+      authentication: .required,
+      preconditions: .ifMatchRequired,
       maxBodyBytes: 64,
       issues: {Forbidden.info, PaymentRequired.info, Conflict.info},
       responses: {204: ResponseSpec.empty()},
@@ -92,8 +92,8 @@ void main() {
     final work = FakeUnitOfWork<String>();
     final res = await app(work: work).send(save());
     expect(res, hasStatus(204));
-    expect(res.trace, haltedAt(Node.toContent));
-    expect(res.trace, visited([...requestNodes, ...acceptNodes, Node.handle, Node.toContent, Node.settle]));
+    expect(res.trace, haltedAt(.toContent));
+    expect(res.trace, visited([...requestNodes, ...acceptNodes, .handle, .toContent, .settle]));
     expect(work.log, ['begin#1', 'commit#1']);
   });
 
@@ -101,15 +101,15 @@ void main() {
     test('is_authorized: a refused credential gives 401', () async {
       final res = await app(authenticator: MkAuthenticator.refusing()).send(save());
       expect(res, hasStatus(401));
-      expect(res.trace, haltedAt(Node.isAuthorized));
-      expect(res.trace, visited([Node.routeMatched, Node.isMethodAllowed, Node.isAuthorized]));
+      expect(res.trace, haltedAt(.isAuthorized));
+      expect(res.trace, visited([.routeMatched, .isMethodAllowed, .isAuthorized]));
     });
 
     test('is_content_too_large: a body larger than maxBodyBytes gives 413', () async {
       final res = await app().send(save('a title that is much too long for the limit of the body of this endpoint'));
       expect(res, hasStatus(413));
-      expect(res.trace, haltedAt(Node.isContentTooLarge));
-      expect(res.trace, visited(until(requestNodes, Node.isContentTooLarge)));
+      expect(res.trace, haltedAt(.isContentTooLarge));
+      expect(res.trace, visited(until(requestNodes, .isContentTooLarge)));
     });
 
     test('is_content_type_accepted: a body that is not JSON gives 415', () async {
@@ -120,8 +120,8 @@ void main() {
         ).raw('title=a'.codeUnits).header('content-type', 'text/plain').header('if-match', '"v1"'),
       );
       expect(res, hasStatus(415));
-      expect(res.trace, haltedAt(Node.isContentTypeAccepted));
-      expect(res.trace, visited(until(requestNodes, Node.isContentTypeAccepted)));
+      expect(res.trace, haltedAt(.isContentTypeAccepted));
+      expect(res.trace, visited(until(requestNodes, .isContentTypeAccepted)));
     });
 
     test('from_content: a body that does not agree with the contract gives 422', () async {
@@ -129,28 +129,28 @@ void main() {
         MkRequest(HttpMethod.put, '/notes/n1', data: {'name': 'a note'}).header('if-match', '"v1"'),
       );
       expect(res, hasStatus(422));
-      expect(res.trace, haltedAt(Node.fromContent));
-      expect(res.trace, visited(until(requestNodes, Node.fromContent)));
+      expect(res.trace, haltedAt(.fromContent));
+      expect(res.trace, visited(until(requestNodes, .fromContent)));
     });
 
     test('is_precondition_required: no If-Match gives 428', () async {
       final res = await app().send(MkRequest(HttpMethod.put, '/notes/n1', data: {'title': 'a note'}));
       expect(res, hasStatus(428));
-      expect(res.trace, haltedAt(Node.isPreconditionRequired));
-      expect(res.trace, visited(until(requestNodes, Node.isPreconditionRequired)));
+      expect(res.trace, haltedAt(.isPreconditionRequired));
+      expect(res.trace, visited(until(requestNodes, .isPreconditionRequired)));
     });
 
     test('is_forbidden: ensureAuthorized gives 403', () async {
       final res = await app().send(save('forbidden'));
       expect(res, hasStatus(403));
-      expect(res.trace, haltedAt(Node.isForbidden));
-      expect(res.trace, visited(until(requestNodes, Node.isForbidden)));
+      expect(res.trace, haltedAt(.isForbidden));
+      expect(res.trace, visited(until(requestNodes, .isForbidden)));
     });
 
     test('is_paid: ensurePaid gives 402, after is_forbidden', () async {
       final res = await app().send(save('unpaid'));
       expect(res, hasStatus(402));
-      expect(res.trace, haltedAt(Node.isPaid));
+      expect(res.trace, haltedAt(.isPaid));
       expect(res.trace, visited(requestNodes));
     });
   });
@@ -159,13 +159,13 @@ void main() {
     test('has_accept: a request with no Accept goes on, and accept_matches is skipped', () async {
       final res = await app().send(save());
       expect(res, hasStatus(204));
-      expect(res.trace, visited([...requestNodes, ...acceptNodes, Node.handle]));
+      expect(res.trace, visited([...requestNodes, ...acceptNodes, .handle]));
     });
 
     test('accept_matches: with strictAccept, a media type that no codec makes gives 406', () async {
       final res = await app(system: const SystemPolicy(strictAccept: true)).send(save().accept('image/png'));
       expect(res, hasStatus(406));
-      expect(res.trace, haltedAt(Node.acceptMatches));
+      expect(res.trace, haltedAt(.acceptMatches));
       expect(res.trace, visited([...requestNodes, ...acceptNodes]));
     });
   });
@@ -174,23 +174,23 @@ void main() {
     test('handle: a Reject of the handler gives its status', () async {
       final res = await app().send(save('conflict'));
       expect(res, hasStatus(409));
-      expect(res.trace, haltedAt(Node.handle));
-      expect(res.trace, visited([...requestNodes, ...acceptNodes, Node.handle]));
+      expect(res.trace, haltedAt(.handle));
+      expect(res.trace, visited([...requestNodes, ...acceptNodes, .handle]));
     });
 
     test('safety_net: a handler that throws gives 500', () async {
       final res = await app(strict: false).send(save('throws'));
       expect(res, hasStatus(500));
-      expect(res.trace, haltedAt(Node.safetyNet));
-      expect(res.trace, visited([...requestNodes, ...acceptNodes, Node.safetyNet]));
+      expect(res.trace, haltedAt(.safetyNet));
+      expect(res.trace, visited([...requestNodes, ...acceptNodes, .safetyNet]));
     });
 
     test('settle: a commit that fails gives 500', () async {
       final work = FakeUnitOfWork<String>()..failNextCommit();
       final res = await app(work: work).send(save());
       expect(res, hasStatus(500));
-      expect(res.trace, haltedAt(Node.settle));
-      expect(res.trace, visited([...requestNodes, ...acceptNodes, Node.handle, Node.toContent, Node.settle]));
+      expect(res.trace, haltedAt(.settle));
+      expect(res.trace, visited([...requestNodes, ...acceptNodes, .handle, .toContent, .settle]));
       expect(work.log, ['begin#1', 'commit#1 failed']);
     });
   });

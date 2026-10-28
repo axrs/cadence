@@ -28,7 +28,7 @@ final class FakeOutboxRecord {
 
   /// The state of the entry.
   FakeOutboxStatus get status => _status;
-  FakeOutboxStatus _status = FakeOutboxStatus.pending;
+  FakeOutboxStatus _status = .pending;
 
   /// The number of claims of the entry.
   int get attempts => _attempts;
@@ -82,7 +82,7 @@ final class FakeOutboxStore implements OutboxStore {
   /// The entries that wait for a delivery, also the claimed entries.
   List<FakeOutboxRecord> get pending => [
     for (final record in _records.values)
-      if (record.status == FakeOutboxStatus.pending || record.status == FakeOutboxStatus.claimed) record,
+      if (record.status == .pending || record.status == .claimed) record,
   ];
 
   /// The entries with the [status], in the sequence of [append].
@@ -125,7 +125,7 @@ final class FakeOutboxStore implements OutboxStore {
     final blocked = <String>{};
     final free = <FakeOutboxRecord>[];
     for (final record in sorted) {
-      if (record.status == FakeOutboxStatus.delivered || record.status == FakeOutboxStatus.dead) continue;
+      if (record.status == .delivered || record.status == .dead) continue;
       final key = record.envelope.orderingKey;
       if (key != null && !blocked.add(key)) continue;
       if (_claimable(record, now, eagerGrace)) free.add(record);
@@ -133,7 +133,7 @@ final class FakeOutboxStore implements OutboxStore {
     final claimed = <OutboxEntry>[];
     for (final record in free.take(limit)) {
       record
-        .._status = FakeOutboxStatus.claimed
+        .._status = .claimed
         .._leaseUntil = now.add(lease)
         .._attempts += 1;
       claimed.add(OutboxEntry(record.envelope, attempt: record._attempts, issues: record._issues));
@@ -144,14 +144,14 @@ final class FakeOutboxStore implements OutboxStore {
 
   @override
   Future<Checked<void>> delivered(String effectId) => _finish(effectId, 'delivered', (record) {
-    record._status = FakeOutboxStatus.delivered;
+    record._status = .delivered;
   });
 
   @override
   Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) =>
       _finish(effectId, 'retry_later', (record) {
         record
-          .._status = FakeOutboxStatus.pending
+          .._status = .pending
           .._dueAt = at
           .._issues = issues;
       });
@@ -159,7 +159,7 @@ final class FakeOutboxStore implements OutboxStore {
   @override
   Future<Checked<void>> dead(String effectId, {required Issues issues}) => _finish(effectId, 'dead', (record) {
     record
-      .._status = FakeOutboxStatus.dead
+      .._status = .dead
       .._issues = issues;
   });
 
@@ -170,11 +170,11 @@ final class FakeOutboxStore implements OutboxStore {
 
   /// Whether a relay can claim the [record] at [now].
   static bool _claimable(FakeOutboxRecord record, DateTime now, Duration eagerGrace) => switch (record.status) {
-    FakeOutboxStatus.pending =>
+    .pending =>
       !record._dueAt.isAfter(now) &&
           !(record.envelope.eager && record.attempts == 0 && record.envelope.recordedAt.add(eagerGrace).isAfter(now)),
-    FakeOutboxStatus.claimed => !record._leaseUntil!.isAfter(now),
-    FakeOutboxStatus.delivered || FakeOutboxStatus.dead => false,
+    .claimed => !record._leaseUntil!.isAfter(now),
+    .delivered || .dead => false,
   };
 
   Future<Checked<void>> _finish(String effectId, String name, void Function(FakeOutboxRecord record) change) async {

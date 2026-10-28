@@ -25,13 +25,13 @@ final class RawResponse {
   StatusClass get statusClass => StatusClass.of(status);
 
   /// Whether the status is from 200 to 299.
-  bool get isSuccess => statusClass == StatusClass.success;
+  bool get isSuccess => statusClass == .success;
 
   /// Whether the status is from 400 to 499.
-  bool get isClientError => statusClass == StatusClass.clientError;
+  bool get isClientError => statusClass == .clientError;
 
   /// Whether the status is from 500 to 599.
-  bool get isServerError => statusClass == StatusClass.serverError;
+  bool get isServerError => statusClass == .serverError;
 
   @override
   String toString() => 'RawResponse($status, ${body.contentType ?? 'no content type'}, ${body.length} bytes)';

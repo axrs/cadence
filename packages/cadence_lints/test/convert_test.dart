@@ -20,7 +20,7 @@ final _update = Platform.environment['UPDATE_GOLDENS'] == '1';
 final _formatter = DartFormatter(
   languageVersion: DartFormatter.latestLanguageVersion,
   pageWidth: 120,
-  trailingCommas: TrailingCommas.preserve,
+  trailingCommas: .preserve,
 );
 
 String _read(String path) => File(path).readAsStringSync().replaceAll('\r\n', '\n');

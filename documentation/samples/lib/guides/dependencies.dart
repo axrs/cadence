@@ -36,7 +36,7 @@ final class NotesConfig {
   /// The values are texts, so the rule changes `"8080"` to `8080`. If a value is not correct, the result is a
   /// `Fail` with each issue.
   static Checked<NotesConfig> read(Map<String, String> environment) =>
-      rule.parse(environment, context: const ParseContext(coercion: Coercion.fromText));
+      rule.parse(environment, context: const ParseContext(coercion: .fromText));
 }
 // #enddocregion config
 

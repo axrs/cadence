@@ -75,7 +75,7 @@ App<Root, Deps> app(List<Interceptor<Root>> interceptors) => App.build<Root, Dep
         method: HttpMethod.get,
         path: '/orders/:orderId',
         incoming: RequestContract<String>(name: 'IncomingGetOrders', read: readNothing),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {},
       ),
       DatabaseHandler.new,

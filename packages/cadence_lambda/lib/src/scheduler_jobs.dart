@@ -101,19 +101,19 @@ Future<Checked<Map<String, Object?>>> answerSchedulerEvent<R, D>(
   final decision = runner.decide(attempt);
   Map<String, Object?> report(String outcome) => {'jobId': job.jobId, 'outcome': outcome};
   switch (decision.next) {
-    case JobNext.done:
+    case .done:
       return Pass(report('done'));
-    case JobNext.cancelled:
+    case .cancelled:
       return Pass(report('cancelled'));
-    case JobNext.requeued:
+    case .requeued:
       return Fail(
         Issues.single(const Unavailable(), hint: Because('The job asked to run later: ${decision.note ?? ''}')),
       );
-    case JobNext.retried:
+    case .retried:
       return Fail(decision.issues!);
-    case JobNext.dead:
+    case .dead:
       final issues = decision.issues!;
-      runner.logger.log(LogLevel.error, 'A scheduled job is dead.', {
+      runner.logger.log(.error, 'A scheduled job is dead.', {
         'jobId': job.jobId,
         'job': job.name,
         'issues': [for (final issue in issues) issue.code],

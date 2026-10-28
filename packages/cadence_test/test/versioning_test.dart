@@ -22,7 +22,7 @@ final class NoteHandler extends ActionHandler<String> {
 
 /// The version `1` is retired, `2` is released, and `3` is not released.
 final policy = VersionPolicy(
-  scheme: VersionScheme.major,
+  scheme: .major,
   versions: [
     VersionInfo(v1, released: DateTime.utc(2020), sunset: DateTime.utc(2021)),
     VersionInfo(v2, released: DateTime.utc(2021)),
@@ -47,7 +47,7 @@ Route<Object?, Object?> getNote({bool withCount = true}) => Route.of(
     '/note',
     name: 'GetNote',
     incoming: const RequestContract<String>(name: 'IncomingGetNote', read: readNothing),
-    authentication: Authentication.none,
+    authentication: .none,
     responses: {
       200: ResponseSpec.byVersion([
         (v1, noteContract('OutgoingNoteV1')),
@@ -63,7 +63,7 @@ const pinNote = Endpoint<String>(
   method: HttpMethod.post,
   path: '/note/pin',
   incoming: RequestContract<String>(name: 'IncomingPinNote', read: readNothing),
-  authentication: Authentication.none,
+  authentication: .none,
   idempotency: Idempotency.notApplicable(reason: 'a test'),
   responses: {204: ResponseSpec.empty()},
   versions: Versions.from(v2),
@@ -111,7 +111,7 @@ void main() {
       expect(raw.uri.path, '/v3/note');
       expect(raw.headers.first('x-trace'), 't_1');
       final viaHeader = VersionPolicy(
-        scheme: VersionScheme.major,
+        scheme: .major,
         versions: policy.versions,
         sources: const [VersionSource.header('api-version')],
       );
@@ -213,7 +213,7 @@ void main() {
 
     test('a breaking change in a version that is not released fails, and acceptBreaking accepts it', () {
       final unreleased = VersionPolicy(
-        scheme: VersionScheme.major,
+        scheme: .major,
         versions: [VersionInfo(v2, released: DateTime.utc(2999))],
       );
       expectContractSnapshots(routes, versions: unreleased, dir: dir.path, acceptBreaking: true, now: now);

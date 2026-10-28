@@ -337,9 +337,9 @@ final class MemoryProductStore implements ProductStore {
     }
     found.sort((a, b) {
       final order = switch (search.sort) {
-        ProductSort.name => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-        ProductSort.priceUp => a.price.minor.compareTo(b.price.minor),
-        ProductSort.priceDown => b.price.minor.compareTo(a.price.minor),
+        .name => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        .priceUp => a.price.minor.compareTo(b.price.minor),
+        .priceDown => b.price.minor.compareTo(a.price.minor),
       };
       return order != 0 ? order : a.id.value.compareTo(b.id.value);
     });
@@ -369,7 +369,7 @@ final class MemoryProductStore implements ProductStore {
 
   /// Whether the [product] is published and agrees with each field of the [search].
   static bool _matches(Product product, ProductSearch search) {
-    if (product.status != ProductStatus.published) return false;
+    if (product.status != .published) return false;
     if (search.currency case final currency? when product.price.currency != currency) return false;
     if (search.minPrice case final min? when product.price.minor < min.minor) return false;
     if (search.maxPrice case final max? when product.price.minor > max.minor) return false;

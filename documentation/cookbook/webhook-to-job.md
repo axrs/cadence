@@ -32,9 +32,9 @@ The endpoint, the handler and the route:
 const stripeWebhook = Endpoint<IncomingStripeEvent>.post(
   '/webhooks/stripe',
   name: 'StripeWebhook',
-  incoming: RequestContract(name: 'IncomingStripeWebhook', read: _readWebhook, body: BodyRule.required),
-  authentication: Authentication.required,
-  access: Access(credentials: {CredentialKind.webhook}),
+  incoming: RequestContract(name: 'IncomingStripeWebhook', read: _readWebhook, body: .required),
+  authentication: .required,
+  access: Access(credentials: {.webhook}),
   idempotency: StripeWebhookAuthenticator.idempotency,
   rateLimits: [RateLimit.exempt(reason: 'signed by Stripe, which limits its own retries')],
   maxBodyBytes: 512 * 1024,
@@ -98,15 +98,15 @@ final class MarkOrderPaidHandler extends JobHandler<IncomingStripeEvent> {
       final orderId = paymentIntent.metadata['orderId'] ?? '';
       return Pass(switch (root.orders[orderId]) {
         null => JobOutcome.cancelled(reason: 'the order $orderId is not known'),
-        OrderState.paid => const JobOutcome.done(note: 'already paid'),
-        OrderState.open => _paid(orderId),
+        .paid => const JobOutcome.done(note: 'already paid'),
+        .open => _paid(orderId),
       });
     }
     return const Pass(JobOutcome.done(note: 'not handled'));
   }
 
   JobOutcome _paid(String orderId) {
-    root.orders[orderId] = OrderState.paid;
+    root.orders[orderId] = .paid;
     return const JobOutcome.done();
   }
 }

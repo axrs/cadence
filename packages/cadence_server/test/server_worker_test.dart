@@ -31,8 +31,8 @@ App<Object?, Object?> notesApp() => App.build<Object?, Object?>(
       const Endpoint<String>.post(
         '/notes',
         name: 'SaveNote',
-        incoming: RequestContract<String>(name: 'IncomingNote', read: _readNothing, body: BodyRule.required),
-        authentication: Authentication.none,
+        incoming: RequestContract<String>(name: 'IncomingNote', read: _readNothing, body: .required),
+        authentication: .none,
         idempotency: Idempotency.notApplicable(reason: 'a test'),
         maxBodyBytes: 64,
         responses: {204: ResponseSpec.empty()},

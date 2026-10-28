@@ -28,7 +28,7 @@ List<Issue> bodyLimitWarnings(App<Object?, Object?> app) {
       inconsistent,
       'The body limit of the app is $standard bytes, but a Lambda invocation carries a body of at most '
           '$lambdaBodyLimit bytes. Set RequestLimits.bodyBytes to $lambdaBodyLimit or less.',
-      severity: Severity.warning,
+      severity: .warning,
     );
   }
   final seen = <String>{};
@@ -41,7 +41,7 @@ List<Issue> bodyLimitWarnings(App<Object?, Object?> app) {
         inconsistent,
         '${endpoint.routeKey} accepts a body of $limit bytes, but a Lambda invocation carries a body of at most '
         '$lambdaBodyLimit bytes. Set maxBodyBytes to $lambdaBodyLimit or less.',
-        severity: Severity.warning,
+        severity: .warning,
       );
     }
   }

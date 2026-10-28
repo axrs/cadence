@@ -35,7 +35,7 @@ final class CreateTaskHandler extends ActionHandler<IncomingCreateTask> {
   Future<Reply> handle(IncomingCreateTask incoming, RequestContext ctx) async =>
       switch (await _tasks.create(incoming.title)) {
         Fail(:final issues) => Reply.reject(issues),
-        Pass(value: final task) => accepted(task, TaskChange.created, ctx),
+        Pass(value: final task) => accepted(task, .created, ctx),
       };
 }
 
@@ -85,7 +85,7 @@ final class UpdateTaskHandler extends ResourceHandler<IncomingUpdateTask, Task> 
     final next = resource.next(title: incoming.title, done: incoming.done);
     return switch (await _tasks.save(next)) {
       Fail(:final issues) => Reply.reject(issues),
-      Pass() => accepted(next, TaskChange.updated, ctx),
+      Pass() => accepted(next, .updated, ctx),
     };
   }
 }
@@ -117,7 +117,7 @@ final class DeleteTaskHandler extends ResourceHandler<IncomingDeleteTask, Task> 
   Future<Reply> handleFound(IncomingDeleteTask incoming, Task resource, RequestContext ctx) async =>
       switch (await _tasks.remove(resource.id)) {
         Fail(:final issues) => Reply.reject(issues),
-        Pass() => accepted(resource.next(title: resource.title, done: resource.done), TaskChange.deleted, ctx),
+        Pass() => accepted(resource.next(title: resource.title, done: resource.done), .deleted, ctx),
       };
 }
 
@@ -126,7 +126,7 @@ final class DeleteTaskHandler extends ResourceHandler<IncomingDeleteTask, Task> 
 /// The engine adds the event to the outbox in the unit of work of the request. If the request fails, the event is
 /// discarded with the change of the write model.
 Reply accepted(Task task, TaskChange change, RequestContext ctx) {
-  final deleted = change == TaskChange.deleted;
+  final deleted = change == .deleted;
   ctx.effects.record(
     TaskChanged(
       taskId: task.id,

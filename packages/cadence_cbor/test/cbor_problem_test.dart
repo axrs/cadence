@@ -15,7 +15,7 @@ final class RejectHandler extends ActionHandler<String> {
   Future<Reply> handle(String incoming, RequestContext ctx) async => Reply.reject(
     Issues.of(Issue(const Required(), at: IssuePath.body.append(const FieldKey('name'))), [
       Issue(
-        const TypeMismatch(expected: DataType.integer, received: DataType.string),
+        const TypeMismatch(expected: .integer, received: .string),
         at: IssuePath.body.append(const FieldKey('count')),
       ),
     ]),
@@ -30,7 +30,7 @@ App<String, String> app(CborCodec cbor) => App.build<String, String>(
         method: HttpMethod.get,
         path: '/reports/:id',
         incoming: RequestContract<String>(name: 'Incoming', read: readNothing),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {},
       ),
       (deps) => const RejectHandler(),

@@ -120,7 +120,7 @@ Future<Checked<ShelfServer>> startLocal({
     Pass(value: final store) => startShelf(
       () async => buildReceiptsApp(
         ReceiptsDeps(uploads: store, expenses: sampleExpenses(), local: store),
-        security: const SecurityPolicy.strict(environment: Environment.local),
+        security: const SecurityPolicy.strict(environment: .local),
       ),
       port: port,
       out: out,

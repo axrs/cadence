@@ -144,9 +144,9 @@ final class FileUpload extends Schema<UploadedFile> {
 
   @override
   Checked<UploadedFile> check(Object? data, ParseContext context) {
-    if (data is! DataFile || data.bytes == null) return mismatch(DataType.bytes, data);
+    if (data is! DataFile || data.bytes == null) return mismatch(.bytes, data);
     final bytes = data.bytes!;
-    if (bytes.isEmpty) return Fail(Issues.single(const TooSmall(Bound(measure: Measure.bytes, limit: 1))));
+    if (bytes.isEmpty) return Fail(Issues.single(const TooSmall(Bound(measure: .bytes, limit: 1))));
 
     final declared = _essence(data.declaredType);
     final sniffed = _refine(sniffMediaType(bytes), declared);
@@ -177,7 +177,7 @@ final class FileUpload extends Schema<UploadedFile> {
       if (limit != null && value > limit) {
         issues.add(
           Issue(
-            TooLarge(Bound(measure: Measure.pixels, limit: limit)),
+            TooLarge(Bound(measure: .pixels, limit: limit)),
             received: Recorded(value),
           ),
         );

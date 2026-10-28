@@ -43,7 +43,7 @@ void main() {
     await app.handle(get('/notes/ncapture', 'req_1'));
     final handled = await app.handle(get('/notes/nreuse', 'req_2'));
     expect(handled.response.status, 500);
-    final atHandle = handled.trace.steps.whereType<NodeVisited>().where((step) => step.node == Node.handle);
+    final atHandle = handled.trace.steps.whereType<NodeVisited>().where((step) => step.node == .handle);
     expect(atHandle.single.issues!.single.kind, isA<WorkMismatch>());
     expect(
       refusals(logs).single,

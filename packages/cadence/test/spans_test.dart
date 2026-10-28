@@ -13,7 +13,7 @@ const _getProduct = Endpoint<String>.get(
   '/products/:productId',
   name: 'GetProduct',
   incoming: RequestContract<String>(name: 'IncomingGetProduct', read: _readId),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {204: ResponseSpec.empty()},
 );
 
@@ -100,7 +100,7 @@ void main() {
     final [server, ...phases] = keep.spans;
     expect(phases.map((span) => span.name), contains('cadence.phase SYSTEM'));
     expect(phases.every((span) => span.parentSpanId == server.spanId && span.traceId == server.traceId), isTrue);
-    expect(phases.every((span) => span.kind == SpanKind.internal), isTrue);
+    expect(phases.every((span) => span.kind == .internal), isTrue);
     final events = [for (final span in phases) ...span.events.map((event) => event.name)];
     final visits = [
       for (final step in handled.trace.steps)
@@ -142,7 +142,7 @@ void main() {
     const SpanExport.none().record(
       Span(
         name: 'x',
-        kind: SpanKind.internal,
+        kind: .internal,
         traceId: _w3c,
         spanId: '00f067aa0ba902b7',
         start: DateTime.utc(2026),
@@ -157,7 +157,7 @@ void main() {
       startedAt: DateTime.utc(2026),
       duration: const Duration(milliseconds: 1),
       status: 503,
-      terminalNode: Node.isServiceAvailable,
+      terminalNode: .isServiceAvailable,
       steps: const [],
     );
     final [server] = requestSpans(trace, 'GET');

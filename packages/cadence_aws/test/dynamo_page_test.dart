@@ -42,10 +42,10 @@ void main() {
         {
           'pk': {'S': 'shop'},
         },
-      ], PageDirection.forward);
+      ], .forward);
       expect(
         DynamoPage.of(
-          request(by: NoteSort.name, cursor: wrong),
+          request(by: .name, cursor: wrong),
           sorts: sorts,
         ),
         isFail(hasIssue(code: 'cadence.invalid_cursor', pointer: '/query/cursor')),
@@ -149,7 +149,7 @@ void main() {
       forward.add(page.items);
       for (var next = page.next; next != null; next = page.next) {
         page = await read(
-          request(by: by, descending: descending, cursor: cursorOf(next, PageDirection.forward)),
+          request(by: by, descending: descending, cursor: cursorOf(next, .forward)),
           filter: filter,
         );
         forward.add(page.items);
@@ -157,7 +157,7 @@ void main() {
       final backward = [page.items];
       for (var prev = page.prev; prev != null; prev = page.prev) {
         page = await read(
-          request(by: by, descending: descending, cursor: cursorOf(prev, PageDirection.backward)),
+          request(by: by, descending: descending, cursor: cursorOf(prev, .backward)),
           filter: filter,
         );
         backward.add(page.items);
@@ -176,10 +176,10 @@ void main() {
     });
 
     test('a sort on an index pages in both directions', () async {
-      final (forward, backward) = await walk(by: NoteSort.name);
+      final (forward, backward) = await walk(by: .name);
       expect(forward.expand((page) => page), [...names]..sort());
       expect(backward, forward);
-      final (down, up) = await walk(by: NoteSort.name, descending: true);
+      final (down, up) = await walk(by: .name, descending: true);
       expect(down.expand((page) => page), ([...names]..sort()).reversed);
       expect(up, down);
     });

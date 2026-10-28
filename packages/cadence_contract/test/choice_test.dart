@@ -6,8 +6,8 @@ enum ProductInclude { images, availability }
 enum Status { active, onHold }
 
 String snake(Status status) => switch (status) {
-  Status.active => 'active',
-  Status.onHold => 'on_hold',
+  .active => 'active',
+  .onHold => 'on_hold',
 };
 
 const include = Choice(ProductInclude.values);
@@ -68,8 +68,8 @@ void main() {
 
   test('in a csv list from the query, each bad item has its own pointer', () {
     const list = Many(include, csv: true);
-    final result = list.parse('images,bogus', context: ParseContext.forSource(IssueSource.query));
-    final issue = result.issuesOrNull!.prefixed(const FieldKey('include')).under(IssueSource.query).single;
+    final result = list.parse('images,bogus', context: ParseContext.forSource(.query));
+    final issue = result.issuesOrNull!.prefixed(const FieldKey('include')).under(.query).single;
     expect((issue.pointer, issue.code), ('/query/include/1', 'cadence.not_one_of'));
   });
 

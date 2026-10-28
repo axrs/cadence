@@ -15,7 +15,7 @@ Handler beforeMiddleware(Handler handler) =>
 /// `routes/notes/[noteId].dart`: reads the note, and writes its JSON. The file checks the method and makes each
 /// error itself.
 Future<Response> beforeNote(RequestContext context, String noteId) async {
-  if (context.request.method != HttpMethod.get) {
+  if (context.request.method != .get) {
     return Response(statusCode: 405);
   }
   final note = context.read<NoteStore>().notes[noteId];

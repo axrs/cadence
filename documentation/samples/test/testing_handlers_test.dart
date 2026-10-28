@@ -55,7 +55,7 @@ void main() {
     final res = await app.send(MkRequest.get('/notes/nte_1'));
     expect(res, hasStatus(200));
     expect(res, hasContract(Note.contract, isA<Note>().having((note) => note.text, 'text', 'Buy milk')));
-    expect(res.trace, visited([Node.routeMatched, Node.handle]));
+    expect(res.trace, visited([.routeMatched, .handle]));
   });
 
   test('a missing note gives 404 with an issue', () async {
@@ -82,7 +82,7 @@ void main() {
   test('a body with a wrong field gives 422 at the pointer of the field', () async {
     final res = await app.send(MkRequest.post('/notes', data: {'text': 42}));
     expect(res, hasOnlyIssues([hasIssue(pointer: '/body/text')]));
-    expect(res.trace, haltedAt(Node.fromContent));
+    expect(res.trace, haltedAt(.fromContent));
   });
   // #enddocregion requests
 

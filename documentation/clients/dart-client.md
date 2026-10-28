@@ -97,7 +97,7 @@ final class IncomingCreateNote {
     name: 'IncomingCreateNote',
     read: _read,
     toRequest: _toRequest,
-    body: BodyRule.required,
+    body: .required,
   );
 }
 
@@ -106,7 +106,7 @@ const fetchNote = Endpoint<IncomingFetchNote>.get(
   '/notes/:noteId',
   name: 'FetchNote',
   incoming: IncomingFetchNote.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {
     200: ResponseSpec.of(Note.contract, headers: {'etag'}),
   },
@@ -118,7 +118,7 @@ const createNote = Endpoint<IncomingCreateNote>.post(
   '/notes',
   name: 'CreateNote',
   incoming: IncomingCreateNote.contract,
-  authentication: Authentication.required,
+  authentication: .required,
   idempotency: Idempotency.required(),
   responses: {
     201: ResponseSpec.of(Note.contract, headers: {'location'}),

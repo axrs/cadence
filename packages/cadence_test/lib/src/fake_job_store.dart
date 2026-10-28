@@ -12,7 +12,7 @@ final class FakeJob {
   final QueuedJob job;
 
   /// The state of the job.
-  JobState state = JobState.queued;
+  JobState state = .queued;
 
   /// The time from which a worker can claim the job.
   DateTime dueAt;
@@ -30,7 +30,7 @@ final class FakeJob {
   String? note;
 
   /// Whether the job is not finished: it is queued or claimed.
-  bool get open => state == JobState.queued || state == JobState.claimed;
+  bool get open => state == .queued || state == .claimed;
 
   @override
   String toString() => 'FakeJob(${job.name}, ${job.jobId}, ${state.name})';
@@ -60,7 +60,7 @@ final class FakeJobStore implements JobStore {
   /// The jobs that wait in the queue, in the sequence of `enqueue`.
   List<QueuedJob> get queued => [
     for (final job in jobs.values)
-      if (job.state == JobState.queued) job.job,
+      if (job.state == .queued) job.job,
   ];
 
   /// The jobs that are not finished.
@@ -87,8 +87,7 @@ final class FakeJobStore implements JobStore {
         jobs.containsKey(job.jobId) ||
         (job.dedupeKey != null &&
             jobs.values.any(
-              (other) =>
-                  other.state == JobState.queued && other.job.name == job.name && other.job.dedupeKey == job.dedupeKey,
+              (other) => other.state == .queued && other.job.name == job.name && other.job.dedupeKey == job.dedupeKey,
             ));
     if (!duplicate) jobs[job.jobId] = FakeJob._(job);
     log.add('enqueue ${job.jobId}${duplicate ? ' skipped' : ''}');
@@ -104,8 +103,8 @@ final class FakeJobStore implements JobStore {
             .where(
               (job) =>
                   job.job.queue == queue &&
-                  ((job.state == JobState.queued && !job.dueAt.isAfter(now)) ||
-                      (job.state == JobState.claimed && job.leaseEnds!.isBefore(now))),
+                  ((job.state == .queued && !job.dueAt.isAfter(now)) ||
+                      (job.state == .claimed && job.leaseEnds!.isBefore(now))),
             )
             .toList()
           ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
@@ -113,7 +112,7 @@ final class FakeJobStore implements JobStore {
       for (final job in due.take(limit))
         ClaimedJob(
           (job
-                ..state = JobState.claimed
+                ..state = .claimed
                 ..leaseEnds = now.add(lease)
                 ..attempts += 1)
               .job,
@@ -138,7 +137,7 @@ final class FakeJobStore implements JobStore {
   Future<Checked<void>> requeue(String jobId, {required DateTime at, Issues? issues, bool countsAttempt = true}) =>
       _change(jobId, 'requeue $jobId${countsAttempt ? '' : ' free'}', (job) {
         job
-          ..state = JobState.queued
+          ..state = .queued
           ..dueAt = at
           ..issues = issues ?? job.issues;
         if (!countsAttempt) job.attempts -= 1;
@@ -149,7 +148,7 @@ final class FakeJobStore implements JobStore {
     jobId,
     'dead $jobId',
     (job) => job
-      ..state = JobState.dead
+      ..state = .dead
       ..issues = issues,
   );
 

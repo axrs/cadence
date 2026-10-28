@@ -2,7 +2,6 @@ import 'package:analysis_server_plugin/registry.dart';
 import 'package:analyzer/analysis_rule/analysis_rule.dart';
 import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/ast/syntactic_entity.dart';
-import 'package:analyzer/diagnostic/diagnostic.dart';
 import 'package:analyzer/error/error.dart';
 import 'package:cadence_lints/cadence_lints.dart';
 import 'package:cadence_lints/main.dart' as entry;
@@ -30,7 +29,7 @@ void main() {
 
   test('the fixtures have no errors', () {
     for (final unit in [handlers, stores, rules, endpoints]) {
-      expect(unit.diagnostics.where((d) => d.severity == Severity.error), isEmpty, reason: unit.path);
+      expect(unit.diagnostics.where((d) => d.severity == .error), isEmpty, reason: unit.path);
     }
   });
 

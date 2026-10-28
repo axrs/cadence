@@ -6,7 +6,7 @@ final class MemoryJob {
   MemoryJob(this.job) : dueAt = job.dueAt;
 
   final QueuedJob job;
-  JobState state = JobState.queued;
+  JobState state = .queued;
   DateTime dueAt;
   DateTime? leaseEnds;
   int attempts = 0;
@@ -35,8 +35,7 @@ base class MemoryJobStore implements JobStore {
         jobs.containsKey(job.jobId) ||
         (job.dedupeKey != null &&
             jobs.values.any(
-              (other) =>
-                  other.state == JobState.queued && other.job.name == job.name && other.job.dedupeKey == job.dedupeKey,
+              (other) => other.state == .queued && other.job.name == job.name && other.job.dedupeKey == job.dedupeKey,
             ));
     if (!duplicate) jobs[job.jobId] = MemoryJob(job);
     log.add('enqueue ${job.jobId}${duplicate ? ' skipped' : ''}');
@@ -51,8 +50,8 @@ base class MemoryJobStore implements JobStore {
             .where(
               (job) =>
                   job.job.queue == queue &&
-                  ((job.state == JobState.queued && !job.dueAt.isAfter(now)) ||
-                      (job.state == JobState.claimed && job.leaseEnds!.isBefore(now))),
+                  ((job.state == .queued && !job.dueAt.isAfter(now)) ||
+                      (job.state == .claimed && job.leaseEnds!.isBefore(now))),
             )
             .toList()
           ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
@@ -60,7 +59,7 @@ base class MemoryJobStore implements JobStore {
       for (final job in due.take(limit))
         ClaimedJob(
           (job
-                ..state = JobState.claimed
+                ..state = .claimed
                 ..leaseEnds = now.add(lease)
                 ..attempts += 1)
               .job,
@@ -85,7 +84,7 @@ base class MemoryJobStore implements JobStore {
   Future<Checked<void>> requeue(String jobId, {required DateTime at, Issues? issues, bool countsAttempt = true}) =>
       _change(jobId, 'requeue $jobId${countsAttempt ? '' : ' free'}', (job) {
         job
-          ..state = JobState.queued
+          ..state = .queued
           ..dueAt = at
           ..issues = issues ?? job.issues;
         if (!countsAttempt) job.attempts -= 1;
@@ -96,7 +95,7 @@ base class MemoryJobStore implements JobStore {
     jobId,
     'dead $jobId',
     (job) => job
-      ..state = JobState.dead
+      ..state = .dead
       ..issues = issues,
   );
 

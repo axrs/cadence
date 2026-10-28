@@ -37,7 +37,7 @@ final class LocalAuthenticator implements Authenticator<OrdersRoot> {
     if (header == null) return const Anonymous();
     final subject = header.startsWith('Bearer ') ? tokens[header.substring(7)] : null;
     if (subject == null) return Refused(Issues.single(const AuthenticationInvalid('the token is not known')));
-    return Authenticated(Identity(subject: subject, issuer: 'orders-local', kind: CredentialKind.user));
+    return Authenticated(Identity(subject: subject, issuer: 'orders-local', kind: .user));
   }
 }
 

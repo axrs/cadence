@@ -23,7 +23,7 @@ Future<Handled> send(Reply reply) {
           method: HttpMethod.post,
           path: '/reports',
           incoming: RequestContract<String>(name: 'Incoming', read: readNothing),
-          authentication: Authentication.none,
+          authentication: .none,
           idempotency: Idempotency.notApplicable(reason: 'the test has no store'),
           responses: {},
         ),
@@ -47,7 +47,7 @@ Future<Handled> send(Reply reply) {
 /// The visited nodes of the RESPONSE phase in [trace], each with its answer.
 List<String> responseNodes(DecisionTrace trace) => [
   for (final step in trace.steps)
-    if (step case NodeVisited(:final node, :final answer) when node.phase == Phase.response)
+    if (step case NodeVisited(:final node, :final answer) when node.phase == .response)
       '${node.wireName}:${answer.name}',
 ];
 

@@ -13,7 +13,7 @@ const greet = Endpoint<String>(
   method: HttpMethod.post,
   path: '/greetings/:name',
   incoming: RequestContract<String>(name: 'IncomingGreet', read: readName),
-  authentication: Authentication.optional,
+  authentication: .optional,
   idempotency: Idempotency.notApplicable(reason: 'a greeting changes nothing'),
   responses: {204: ResponseSpec.empty()},
   issues: {NotFound.info},
@@ -82,7 +82,7 @@ void main() {
       method: HttpMethod.post,
       path: '/greetings/:name',
       incoming: RequestContract<String>(name: 'IncomingGreet', read: readName),
-      authentication: Authentication.none,
+      authentication: .none,
       idempotency: Idempotency.notApplicable(reason: 'a greeting changes nothing'),
       responses: {204: ResponseSpec.empty()},
     );
@@ -107,7 +107,7 @@ void main() {
   test('run gives the identity to the context', () async {
     await probe.run(
       'ada',
-      identity: const Identity(subject: 'ops', issuer: 'test', kind: CredentialKind.user),
+      identity: const Identity(subject: 'ops', issuer: 'test', kind: .user),
     );
     await probe.run('bob');
     expect(log, ['run_1 ops greets ada', 'run_2 anonymous greets bob']);

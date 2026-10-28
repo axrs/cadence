@@ -55,7 +55,7 @@ final class IncomingCreateNoteBody with _$IncomingCreateNoteBodyMembers {
 
 // #docregion request
 /// A request that makes a note in a board.
-@IncomingRequest(name: 'IncomingCreateNote', body: BodyRule.required)
+@IncomingRequest(name: 'IncomingCreateNote', body: .required)
 final class IncomingCreateNote with _$IncomingCreateNoteMembers {
   /// Makes the request.
   const IncomingCreateNote({required this.boardId, required this.dryRun, required this.body});

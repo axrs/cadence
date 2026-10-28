@@ -22,9 +22,9 @@ void main() {
 
     test('a value that is not a text is a TypeMismatch, also under fromText', () {
       final issue = sku.parse(7).issuesOrNull!.single;
-      expect(issue.kind, sameKind(const TypeMismatch(expected: DataType.string, received: DataType.integer)));
+      expect(issue.kind, sameKind(const TypeMismatch(expected: .string, received: .integer)));
       expect(issue.received, recorded(7));
-      expect(codes(sku.parse(null, context: const ParseContext(coercion: Coercion.fromText))), [
+      expect(codes(sku.parse(null, context: const ParseContext(coercion: .fromText))), [
         'cadence.type_mismatch',
       ]);
     });
@@ -32,7 +32,7 @@ void main() {
     test('measures the length after the trim, in code points', () {
       expect(
         tag.parse('    ').issuesOrNull!.single.kind,
-        sameKind(const TooSmall(Bound(measure: Measure.length, limit: 1))),
+        sameKind(const TooSmall(Bound(measure: .length, limit: 1))),
       );
       expect(tag.parse('😀😀😀😀').valueOrNull, '😀😀😀😀');
       expect(tag.parse('😀😀😀😀😀').issuesOrNull!.single.params, {'measure': 'length', 'limit': 4, 'inclusive': true});
@@ -46,7 +46,7 @@ void main() {
     });
 
     test('the pointer of an issue is the field of the rule', () {
-      final issues = sku.parse('a').issuesOrNull!.prefixed(const FieldKey('sku')).under(IssueSource.body);
+      final issues = sku.parse('a').issuesOrNull!.prefixed(const FieldKey('sku')).under(.body);
       expect(issues.map((i) => i.pointer), ['/body/sku', '/body/sku']);
     });
 

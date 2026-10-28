@@ -74,7 +74,7 @@ sealed class IssueKind {
   IssueSource get defaultSource;
 
   /// Whether the client can see an issue of this kind. The default is [Visibility.public].
-  Visibility get visibility => Visibility.public;
+  Visibility get visibility => .public;
 
   /// The structured values of this kind. The problem details contain them.
   ///
@@ -110,5 +110,5 @@ abstract base class DomainIssue extends IssueKind {
 
   /// The default source of a domain kind is [IssueSource.resource]. Override it if a different source applies.
   @override
-  IssueSource get defaultSource => IssueSource.resource;
+  IssueSource get defaultSource => .resource;
 }

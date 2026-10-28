@@ -143,7 +143,7 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
       Identity(
         subject: 'webhook:$provider',
         issuer: provider,
-        kind: CredentialKind.webhook,
+        kind: .webhook,
         claims: {
           if (signature.signedAt case final signedAt?) 'signedAt': signedAt.toUtc().toIso8601String(),
           'deliveryId': ?signature.deliveryId,

@@ -24,7 +24,7 @@ Route<Object?, String> _route(String name, String path, Versions versions, {Auth
         path,
         name: name,
         incoming: const RequestContract<String>(name: 'Incoming', read: _readNothing),
-        authentication: authentication ?? Authentication.none,
+        authentication: authentication ?? .none,
         responses: const {204: ResponseSpec.empty()},
         versions: versions,
       ),
@@ -34,7 +34,7 @@ Route<Object?, String> _route(String name, String path, Versions versions, {Auth
 final _api = [
   _route('SearchV1', '/search', const Versions.range(from: v1, until: v2)),
   _route('Search', '/search', const Versions.from(v2)),
-  _route('ListOrders', '/orders', Versions.all, authentication: Authentication.required),
+  _route('ListOrders', '/orders', Versions.all, authentication: .required),
 ];
 
 App<String, String> _app(List<Route<Object?, String>> routes) => App.build<String, String>(
@@ -42,7 +42,7 @@ App<String, String> _app(List<Route<Object?, String>> routes) => App.build<Strin
   root: 'root',
   work: const UnitOfWork.none(reason: 'no store'),
   versions: VersionPolicy(
-    scheme: VersionScheme.major,
+    scheme: .major,
     versions: [
       VersionInfo(v1, released: DateTime.utc(2026)),
       VersionInfo(v2, released: DateTime.utc(2026, 6)),
@@ -148,7 +148,7 @@ void main() {
       _api,
       title: 'shop',
       path: '/docs/api',
-      authentication: Authentication.required,
+      authentication: .required,
       access: const Access(scopes: {'docs:read'}),
     );
     expect(route.endpoint.path, '/docs/api.json');

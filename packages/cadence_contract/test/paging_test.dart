@@ -8,10 +8,10 @@ enum Status { draft, published }
 typedef ProductFilter = ({Filter<Status>? status, Filter<int>? price, Filter<String>? tag, Filter<String>? name});
 
 final productFilter = FilterSet<ProductFilter>('ProductFilter', (f) {
-  final status = f.field('status', const Choice(Status.values), ops: {FilterOp.eq, FilterOp.in_});
-  final price = f.field('price', const Integer(min: 0), ops: {FilterOp.gte, FilterOp.lte});
-  final tag = f.field('tag', const TextRule(maxLength: 8), ops: {FilterOp.in_, FilterOp.exists});
-  final name = f.field('name', const TextRule(minLength: 2), ops: {FilterOp.prefix});
+  final status = f.field('status', const Choice(Status.values), ops: {.eq, .in_});
+  final price = f.field('price', const Integer(min: 0), ops: {.gte, .lte});
+  final tag = f.field('tag', const TextRule(maxLength: 8), ops: {.in_, .exists});
+  final name = f.field('name', const TextRule(minLength: 2), ops: {.prefix});
   return f.build(() => (status: status(), price: price(), tag: tag(), name: name()));
 });
 
@@ -43,7 +43,7 @@ final class FakeVerifier implements CursorVerifier {
   Checked<Cursor> verify(String text, {required String query}) {
     queries.add(query);
     if (text == 'bad') return Fail(Issues.single(const CursorExpired()));
-    return Pass(Cursor(direction: PageDirection.forward, keys: const ['k'], text: text));
+    return Pass(Cursor(direction: .forward, keys: const ['k'], text: text));
   }
 }
 
@@ -89,7 +89,7 @@ void main() {
           'limit': ['101'],
         }),
         [
-          at(const TooLarge(Bound(measure: Measure.value, limit: 100)), '/query/limit'),
+          at(const TooLarge(Bound(measure: .value, limit: 100)), '/query/limit'),
         ],
       );
       expect(

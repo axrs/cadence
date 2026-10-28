@@ -7,10 +7,10 @@ sealed class _InternalKind extends IssueKind {
   const _InternalKind();
 
   @override
-  IssueSource get defaultSource => IssueSource.internal;
+  IssueSource get defaultSource => .internal;
 
   @override
-  Visibility get visibility => Visibility.internal;
+  Visibility get visibility => .internal;
 }
 
 /// An exception that the code did not expect. The safety net and `Checked.guard` make this kind.
@@ -72,7 +72,7 @@ final class ContractViolation extends _InternalKind {
   IssueInfo<ContractViolation> get descriptor => info;
 
   @override
-  int get status => direction == Direction.upstream ? 502 : info.status;
+  int get status => direction == .upstream ? 502 : info.status;
 
   @override
   Map<String, Object?> get params => {'contract': contract, 'direction': direction.name};
@@ -142,7 +142,7 @@ final class Internal extends IssueKind {
   IssueInfo<Internal> get descriptor => info;
 
   @override
-  IssueSource get defaultSource => IssueSource.internal;
+  IssueSource get defaultSource => .internal;
 
   @override
   Map<String, Object?> get params => const {};

@@ -17,7 +17,7 @@ final routes = [
       method: HttpMethod.get,
       path: '/products/:productId',
       incoming: incoming,
-      authentication: Authentication.none,
+      authentication: .none,
       responses: {},
     ),
     (deps) => const FakeHandler(),

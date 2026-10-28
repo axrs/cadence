@@ -16,7 +16,7 @@ Map<String, Object?> decode(String line) => jsonDecode(line) as Map<String, Obje
 
 DecisionTrace trace(int status, Node node, {Duration took = const Duration(microseconds: 12345)}) {
   final rec = TraceRecorder(requestId: 'req_1', traceId: 'trace_1', startedAt: _time, clock: () => took)
-    ..visit(node, Answer.fail);
+    ..visit(node, .fail);
   return rec.finish(status: status, terminalNode: node, endpoint: 'GetProduct', routeTemplate: '/products/{id}');
 }
 
@@ -102,7 +102,7 @@ void main() {
 
   group('RequestSummary', () {
     test('gives the facts of the request', () {
-      final summary = RequestSummary.of(trace(403, Node.isForbidden));
+      final summary = RequestSummary.of(trace(403, .isForbidden));
       expect(summary.message, '403 at is_forbidden');
       expect(summary.toData(), {
         'requestId': 'req_1',
@@ -117,7 +117,7 @@ void main() {
 
     test('the level depends on the status', () {
       LogLevel levelOf(int status, {bool logBadRequests = false}) =>
-          RequestSummary.of(trace(status, Node.toContent)).level(logBadRequests: logBadRequests);
+          RequestSummary.of(trace(status, .toContent)).level(logBadRequests: logBadRequests);
       for (final status in [200, 204, 304, 400, 401, 403, 409, 422]) {
         expect(levelOf(status), LogLevel.info, reason: '$status');
       }
@@ -131,7 +131,7 @@ void main() {
 
     test('writes one line without the trace for a status below 500', () {
       final (logger, lines) = capture();
-      RequestSummary.of(trace(200, Node.toContent)).writeTo(logger);
+      RequestSummary.of(trace(200, .toContent)).writeTo(logger);
       final record = decode(lines.single);
       expect(record, containsPair('message', '200 at to_content'));
       expect(record, containsPair('level', 'info'));
@@ -140,7 +140,7 @@ void main() {
 
     test('writes the full trace with a 5xx status', () {
       final (logger, lines) = capture();
-      RequestSummary.of(trace(500, Node.safetyNet)).writeTo(logger);
+      RequestSummary.of(trace(500, .safetyNet)).writeTo(logger);
       final record = decode(lines.single);
       expect(record, containsPair('level', 'error'));
       expect((record['trace']! as Map<String, Object?>)['startedAt'], '2026-12-07T09:30:00.000Z');
@@ -154,8 +154,7 @@ void main() {
       final lines = {for (final format in LogFormat.values) format: <String>[]};
       final logger = Logger.to(
         [
-          for (final format in LogFormat.values)
-            LogOutput(write: lines[format]!.add, format: format, minLevel: LogLevel.trace),
+          for (final format in LogFormat.values) LogOutput(write: lines[format]!.add, format: format, minLevel: .trace),
         ],
         context: {'requestId': 'req_7', 'traceId': 'trace_7', 'method': 'GET', 'path': '/products/prd_1'},
         clock: () => DateTime.utc(2026, 12, 8, 10, 15, 0, 123),
@@ -209,8 +208,8 @@ void main() {
       final person = <String>[];
       Logger.to([
           LogOutput(write: collector.add),
-          LogOutput(write: person.add, format: LogFormat.text, minLevel: LogLevel.warn),
-          LogOutput(write: (_) => throw StateError('the disk is full'), minLevel: LogLevel.trace),
+          LogOutput(write: person.add, format: .text, minLevel: .warn),
+          LogOutput(write: (_) => throw StateError('the disk is full'), minLevel: .trace),
         ], clock: () => _time)
         ..debug('a')
         ..info('b')

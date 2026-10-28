@@ -119,19 +119,19 @@ final class IssuePath {
   static const root = IssuePath([]);
 
   /// The root of the request body.
-  static const body = IssuePath.from(IssueSource.body);
+  static const body = IssuePath.from(.body);
 
   /// The root of the query string.
-  static const query = IssuePath.from(IssueSource.query);
+  static const query = IssuePath.from(.query);
 
   /// The root of the request headers.
-  static const header = IssuePath.from(IssueSource.header);
+  static const header = IssuePath.from(.header);
 
   /// The root of the parameters of the URL path.
-  static const path = IssuePath.from(IssueSource.path);
+  static const path = IssuePath.from(.path);
 
   /// The root of the request cookies.
-  static const cookie = IssuePath.from(IssueSource.cookie);
+  static const cookie = IssuePath.from(.cookie);
 
   /// The source of the path, or `null` for a relative path.
   final IssueSource? source;

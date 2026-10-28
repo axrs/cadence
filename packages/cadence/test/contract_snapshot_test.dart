@@ -21,7 +21,7 @@ Route<Object?, Object?> _route(String name, String path) => Route<Object?, Objec
     path,
     name: name,
     incoming: _incoming,
-    authentication: Authentication.none,
+    authentication: .none,
     responses: const {204: ResponseSpec.empty()},
   ),
   (_) => const _Empty(),

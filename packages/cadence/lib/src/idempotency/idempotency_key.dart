@@ -58,9 +58,7 @@ Checked<String?> idempotencyKeyFrom(RequestParts parts, Idempotency declaration,
         _ => null,
       };
       if (value == null) {
-        return declaration.mode == IdempotencyMode.required
-            ? Fail(Issues.single(const Required(), at: at))
-            : const Pass(null);
+        return declaration.mode == .required ? Fail(Issues.single(const Required(), at: at)) : const Pass(null);
       }
       return switch (IdempotencyRules.providerKey.parse(value)) {
         Pass(:final value) => Pass(value),
@@ -92,9 +90,7 @@ Checked<String?> idempotencyKeyOf(List<String> values, Idempotency declaration, 
       if (value.trim().isNotEmpty) value.trim(),
   ];
   if (present.isEmpty) {
-    return declaration.mode == IdempotencyMode.required
-        ? Fail(Issues.single(const Required(), at: at))
-        : const Pass(null);
+    return declaration.mode == .required ? Fail(Issues.single(const Required(), at: at)) : const Pass(null);
   }
   // More than one value is a list, not one string.
   final text = present.length == 1 ? _unquote(present.single, acceptBareToken: acceptBareToken) : null;

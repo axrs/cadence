@@ -243,28 +243,28 @@ final class JwtVerifier {
       false;
 
   JwtFailure? _checkClaims(Map<String, Object?> header, Map<String, Object?> claims) {
-    if (claims['iss'] != rules.issuer) return JwtFailure.issuer;
+    if (claims['iss'] != rules.issuer) return .issuer;
     final audiences = switch (claims[rules.audienceClaim]) {
       final String one => [one],
       final List<Object?> many => many,
       _ => const <Object?>[],
     };
     final accepted = {rules.audience, ...rules.otherAudiences};
-    if (!audiences.any(accepted.contains)) return JwtFailure.audience;
+    if (!audiences.any(accepted.contains)) return .audience;
 
     final now = clock.now();
     final latest = now.add(rules.clockSkew);
     final expiresAt = _time(claims['exp']);
-    if (expiresAt == null || !expiresAt.isAfter(now.subtract(rules.clockSkew))) return JwtFailure.expired;
+    if (expiresAt == null || !expiresAt.isAfter(now.subtract(rules.clockSkew))) return .expired;
     final notBefore = _time(claims['nbf']);
     final issuedAt = _time(claims['iat']);
     final authenticatedAt = _time(claims['auth_time']);
     if ([notBefore, issuedAt, authenticatedAt].any((time) => time != null && time.isAfter(latest))) {
-      return JwtFailure.notYetValid;
+      return .notYetValid;
     }
-    if (rules.type case final type? when !type._matches(header, claims)) return JwtFailure.tokenType;
+    if (rules.type case final type? when !type._matches(header, claims)) return .tokenType;
     if (rules.maxTokenAge case final maxAge?) {
-      if (issuedAt == null || now.difference(issuedAt) > maxAge + rules.clockSkew) return JwtFailure.tooOld;
+      if (issuedAt == null || now.difference(issuedAt) > maxAge + rules.clockSkew) return .tooOld;
     }
     return null;
   }

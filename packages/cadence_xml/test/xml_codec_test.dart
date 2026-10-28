@@ -13,7 +13,7 @@ String encoded(Object? data) => utf8.decode(codec.encode(data).valueOrNull!.byte
 
 Checked<Object?> decoded(String text) => codec.decode(Uint8List.fromList(utf8.encode(text)));
 
-const fromText = ParseContext(coercion: Coercion.fromText);
+const fromText = ParseContext(coercion: .fromText);
 
 void main() {
   test('the media types are application/xml and application/problem+xml, and the Data is text only', () {

@@ -33,7 +33,7 @@ List<Route<Object?, NotesDeps>> routesWithAdmin(MetricRegistry registry, NoteSto
     registry: registry,
     checks: notesChecks(store),
     info: const AppInfo(name: 'notes', version: '1.4.0'),
-    open: {AdminRoute.ping, AdminRoute.health},
+    open: {.ping, .health},
   ),
 ];
 

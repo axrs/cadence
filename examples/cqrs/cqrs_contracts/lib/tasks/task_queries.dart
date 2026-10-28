@@ -82,7 +82,7 @@ const getTask = Endpoint<IncomingGetTask>.get(
   '/tasks/:taskId',
   name: 'GetTask',
   incoming: IncomingGetTask.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'Get a task from the read model.',
   responses: {
     200: ResponseSpec.of(OutgoingTask.contract, headers: {'etag'}),
@@ -128,7 +128,7 @@ final listTasks = Endpoint<IncomingListTasks>.get(
   '/tasks',
   name: 'ListTasks',
   incoming: IncomingListTasks.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'List the tasks of the read model, a page at a time.',
   responses: {200: ResponseSpec.page(OutgoingTask.contract)},
 );

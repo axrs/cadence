@@ -61,7 +61,7 @@ final class RouteEntry {
   final bool streams;
 
   /// Whether an anonymous caller can call the route.
-  bool get anonymous => authentication != Authentication.required;
+  bool get anonymous => authentication != .required;
 
   /// The entry as Data, for a tool or a JSON log.
   Map<String, Object?> toData() => {
@@ -84,8 +84,8 @@ final class RouteEntry {
     authentication.name,
     if (scopes.isEmpty) '-' else scopes.join(' '),
     switch (idempotency) {
-      IdempotencyMode.none => '-',
-      IdempotencyMode.notApplicable => 'not applicable: $idempotencyReason',
+      .none => '-',
+      .notApplicable => 'not applicable: $idempotencyReason',
       final mode => mode.name,
     },
   ];

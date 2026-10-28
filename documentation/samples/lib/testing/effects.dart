@@ -53,8 +53,8 @@ Checked<Note> _readNote(RequestReader r) {
 const postNote = Endpoint<Note>.post(
   '/notes',
   name: 'PostNote',
-  incoming: RequestContract(name: 'IncomingPostNote', read: _readNote, body: BodyRule.required),
-  authentication: Authentication.none,
+  incoming: RequestContract(name: 'IncomingPostNote', read: _readNote, body: .required),
+  authentication: .none,
   idempotency: Idempotency.notApplicable(reason: 'the sample has no key store'),
   responses: {204: ResponseSpec.empty()},
 );

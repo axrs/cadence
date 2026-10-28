@@ -5,7 +5,7 @@ sealed class _ResourceKind extends IssueKind {
   const _ResourceKind();
 
   @override
-  IssueSource get defaultSource => IssueSource.resource;
+  IssueSource get defaultSource => .resource;
 }
 
 /// The resource does not exist, or the caller cannot know that it exists.
@@ -139,7 +139,7 @@ sealed class _UpstreamKind extends IssueKind {
   const _UpstreamKind();
 
   @override
-  IssueSource get defaultSource => IssueSource.upstream;
+  IssueSource get defaultSource => .upstream;
 }
 
 /// A call to the [service] failed.
@@ -220,7 +220,7 @@ final class Unavailable extends IssueKind {
   IssueInfo<Unavailable> get descriptor => info;
 
   @override
-  IssueSource get defaultSource => IssueSource.internal;
+  IssueSource get defaultSource => .internal;
 
   /// The `retryAfter` param is in whole seconds.
   @override

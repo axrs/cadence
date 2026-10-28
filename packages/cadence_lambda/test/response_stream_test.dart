@@ -70,7 +70,7 @@ void main() {
   group('LambdaRuntime.serve with InvokeMode.responseStream', () {
     test('streams each response as an HTTP integration response', () async {
       final client = ScriptedClient([v2Event()]);
-      await LambdaRuntime(client).serve(init: () => Pass(echoApp()), invokeMode: InvokeMode.responseStream);
+      await LambdaRuntime(client).serve(init: () => Pass(echoApp()), invokeMode: .responseStream);
       expect(client.log, ['next: inv_1', startsWith('stream: inv_1 $httpIntegrationResponseType '), 'next: none']);
       final (prelude, body) = split(client.streamed.single);
       expect(prelude['statusCode'], 200);

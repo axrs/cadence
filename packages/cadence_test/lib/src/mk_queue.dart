@@ -3,7 +3,7 @@ library;
 
 import 'dart:async';
 
-import 'package:cadence/cadence.dart' show Work, WorkState;
+import 'package:cadence/cadence.dart' show Work;
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/matcher.dart';
 
@@ -256,7 +256,7 @@ final class MkQueue<Q, A> {
   Future<A> reply(Q call) async {
     final number = _history.length + 1;
     _verbose(() => 'call #$number: $call');
-    if (Work.current case final work? when work.state != WorkState.open) {
+    if (Work.current case final work? when work.state != .open) {
       final outside = StoreCalledOutsideWork(store: scenarioName, call: '$call', workId: work.id);
       _verbose(() => '  outside the work ${work.id}, which is ${work.state.name}');
       _history.add(_Event(call, null, 'OUTSIDE WORK ${work.id}'));
@@ -392,7 +392,7 @@ final class MkQueue<Q, A> {
 
   /// Gives a `Fail` with [kind] if [onNoMatch] is [MkNoMatch.fail] and [A] can be a `Fail`. Else throws [error].
   A _refuse(StateError error, IssueKind kind) {
-    if (onNoMatch == MkNoMatch.fail) {
+    if (onNoMatch == .fail) {
       final fail = Fail<Never>(Issues.single(kind));
       if (fail is A) return fail as A;
     }

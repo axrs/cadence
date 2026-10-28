@@ -162,7 +162,7 @@ void main() {
     expect(report.failures['unknown'], hasIssue(code: 'cadence.unexpected'));
     expect(report.dead, {'bad', 'unknown'});
     expect(handled, isEmpty);
-    expect(outbox.withStatus(FakeOutboxStatus.dead), hasLength(2));
+    expect(outbox.withStatus(.dead), hasLength(2));
     expect(work.log, ['begin#1', 'commit#1', 'begin#2', 'commit#2', 'begin#3', 'commit#3'], reason: 'no delivery work');
   });
 
@@ -171,7 +171,7 @@ void main() {
     await outbox.append([_envelope('a')]);
     final report = (await relay().runOnce()).valueOrNull!;
     expect(report.dead, {'a'});
-    expect(outbox.withStatus(FakeOutboxStatus.dead).single.issues, hasIssue(code: 'cadence.not_found'));
+    expect(outbox.withStatus(.dead).single.issues, hasIssue(code: 'cadence.not_found'));
     expect(outbox.log.last, 'dead a');
   });
 

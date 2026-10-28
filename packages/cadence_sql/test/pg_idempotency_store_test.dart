@@ -6,7 +6,6 @@ import 'package:cadence_contract/cadence_contract.dart' hide Endpoint;
 import 'package:cadence_sql/cadence_sql.dart';
 import 'package:cadence_sql/testing.dart';
 import 'package:cadence_test/cadence_test.dart';
-import 'package:postgres/postgres.dart';
 import 'package:test/test.dart';
 
 /// A [PgIdempotencyStore] on one open transaction. [close] rolls the transaction back.
@@ -42,7 +41,7 @@ void main() {
 
     setUpAll(() async {
       container = await PostgresContainer.start();
-      pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: SslMode.disable);
+      pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: .disable);
       for (final statement in PgIdempotencyStore.schema) {
         await pool.pool.execute(statement);
       }
@@ -102,7 +101,7 @@ void main() {
 
     test('with repeatable read, a concurrent claim is a concurrent update', () async {
       final first = await storeIn();
-      final second = await storeIn(const WorkOptions(isolation: Isolation.repeatableRead));
+      final second = await storeIn(const WorkOptions(isolation: .repeatableRead));
       // The second transaction takes its snapshot before the first commits.
       await second.tx.execute('SELECT 1');
       await first.claim(key, 'f1', lease: lease);

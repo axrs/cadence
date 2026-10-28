@@ -33,7 +33,7 @@ App<Object?, Object?> app(
         method: HttpMethod.get,
         path: '/products/:id',
         incoming: RequestContract<String>(name: 'IncomingGetProduct', read: readId),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {},
         issues: {NotFound.info, Conflict.info},
       ),

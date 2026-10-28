@@ -42,9 +42,9 @@ const tenantLimits = [
   RateLimit.perTenant(10, per: Duration(minutes: 1), name: 'tenant-rate', sizedBy: LimitHook('plan-rate')),
   RateLimit.perTenant(
     200,
-    every: CalendarWindow.month,
+    every: .month,
     name: 'monthly-calls',
-    kind: LimitKind.quota,
+    kind: .quota,
     sizedBy: LimitHook('plan-calls'),
   ),
 ];
@@ -87,7 +87,7 @@ final class LocalAuthenticator implements Authenticator<ReportsRoot> {
       Identity(
         subject: subject,
         issuer: 'reports-local',
-        kind: CredentialKind.user,
+        kind: .user,
         tenant: tenant,
         claims: {'plan': plan.name},
       ),
@@ -106,7 +106,7 @@ const exportReport = Endpoint<String>.get(
   '/reports/:reportId/export',
   name: 'ExportReport',
   incoming: RequestContract(name: 'IncomingExportReport', read: _readReportId),
-  authentication: Authentication.required,
+  authentication: .required,
   description: 'Export a report of the tenant of the caller.',
   rateLimits: [RateLimit.perTenant(3, per: Duration(hours: 1), name: 'exports')],
   responses: {200: ResponseSpec.of(Report.contract)},

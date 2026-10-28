@@ -17,8 +17,8 @@ final class SlotHandler extends JobHandler<DateTime> {
 JobHandler<DateTime> _create(String _) => const SlotHandler();
 
 ScheduledJob<String> nightly({
-  Overlap overlap = Overlap.skip,
-  CatchUp catchUp = CatchUp.latestOnly,
+  Overlap overlap = .skip,
+  CatchUp catchUp = .latestOnly,
   int maxCatchUp = 10,
   Schedule schedule = const Schedule.cron('0 3 * * *'),
 }) => ScheduledJob<String>(
@@ -68,7 +68,7 @@ void main() {
     expect(work.log, ['begin#1', 'commit#1']);
 
     moveTo(utc(9, 3, 0, 30));
-    expect(await schedule(runner), [ScheduledSlot('Nightly', utc(9, 3), ScheduleAction.enqueued)]);
+    expect(await schedule(runner), [ScheduledSlot('Nightly', utc(9, 3), .enqueued)]);
     final queued = store.queued.single;
     expect(queued.jobId, 'Nightly@2026-12-09T03:00:00.000Z');
     expect((queued.dueAt, queued.scheduledFor, queued.input), (utc(9, 3), utc(9, 3), '2026-12-09T03:00:00.000Z'));
@@ -95,23 +95,23 @@ void main() {
     }
 
     test('latestOnly runs one time, for the latest missed slot', () async {
-      expect(await afterDowntime(CatchUp.latestOnly), [utc(12, 3)]);
+      expect(await afterDowntime(.latestOnly), [utc(12, 3)]);
     });
 
     test('all runs each missed slot, the oldest first, to the maximum', () async {
-      expect(await afterDowntime(CatchUp.all), [utc(10, 3), utc(11, 3), utc(12, 3)]);
+      expect(await afterDowntime(.all), [utc(10, 3), utc(11, 3), utc(12, 3)]);
     });
 
     test('all keeps the latest slots', () async {
-      expect(await afterDowntime(CatchUp.all, maxCatchUp: 2), [utc(11, 3), utc(12, 3)]);
+      expect(await afterDowntime(.all, maxCatchUp: 2), [utc(11, 3), utc(12, 3)]);
     });
 
     test('none runs only a slot in the grace time', () async {
-      expect(await afterDowntime(CatchUp.none), isEmpty);
+      expect(await afterDowntime(.none), isEmpty);
     });
 
     test('none runs the slot of now', () async {
-      expect(await afterDowntime(CatchUp.none, until: utc(12, 3, 0, 30)), [utc(12, 3)]);
+      expect(await afterDowntime(.none, until: utc(12, 3, 0, 30)), [utc(12, 3)]);
     });
   });
 
@@ -125,22 +125,22 @@ void main() {
     }
 
     test('skip records the slot as cancelled', () async {
-      expect(await whileRunning(Overlap.skip), [ScheduledSlot('Nightly', utc(10, 3), ScheduleAction.skipped)]);
+      expect(await whileRunning(.skip), [ScheduledSlot('Nightly', utc(10, 3), .skipped)]);
       final skipped = store.jobs['Nightly@2026-12-10T03:00:00.000Z']!;
       expect(skipped.state, JobState.cancelled);
       expect(skipped.note, 'skipped: the run for 2026-12-09T03:00:00.000Z is not finished');
     });
 
     test('queue enqueues the slot after the last run is finished', () async {
-      expect(await whileRunning(Overlap.queue), [ScheduledSlot('Nightly', utc(10, 3), ScheduleAction.deferred)]);
+      expect(await whileRunning(.queue), [ScheduledSlot('Nightly', utc(10, 3), .deferred)]);
       expect(store.jobs, hasLength(1));
-      final runner = runnerOf([nightly(overlap: Overlap.queue)]);
+      final runner = runnerOf([nightly(overlap: .queue)]);
       await runner.runOnce();
       expect((await runner.schedule()).valueOrNull!.enqueued.single.slot, utc(10, 3));
     });
 
     test('allow enqueues the slot', () async {
-      expect(await whileRunning(Overlap.allow), [ScheduledSlot('Nightly', utc(10, 3), ScheduleAction.enqueued)]);
+      expect(await whileRunning(.allow), [ScheduledSlot('Nightly', utc(10, 3), .enqueued)]);
       expect(store.jobs, hasLength(2));
     });
   });

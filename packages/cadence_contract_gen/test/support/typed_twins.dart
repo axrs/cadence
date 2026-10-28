@@ -4,7 +4,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import '../fixtures/typed_contracts.dart';
 
-String _wire(Availability value) => value == Availability.inStock ? 'in_stock' : value.name;
+String _wire(Availability value) => value == .inStock ? 'in_stock' : value.name;
 
 /// The twin of `OutgoingItem.contract`.
 const outgoingItem = Contract<OutgoingItem>(name: 'OutgoingItem', schema: ObjectRule(_readItem), toData: _itemData);

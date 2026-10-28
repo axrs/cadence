@@ -41,7 +41,7 @@ final class MetricsInterceptor<R> implements Interceptor<R> {
       export.record(
         Metric(
           duration,
-          MetricKind.histogram,
+          .histogram,
           watch.elapsedMicroseconds / 1000,
           unit: 'ms',
           dimensions: {

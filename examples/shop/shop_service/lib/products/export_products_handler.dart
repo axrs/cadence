@@ -28,7 +28,7 @@ final class ExportProductsHandler extends ActionHandler<IncomingExportProducts> 
   static const route = Route<IncomingExportProducts, ShopDeps>.of(
     exportProducts,
     _create,
-    work: WorkOptions(scope: WorkScope.none),
+    work: WorkOptions(scope: .none),
   );
 
   /// Makes the handler for each request, with the dependencies of its unit of work.

@@ -13,8 +13,7 @@ import 'rate_limits.dart';
 ///
 /// A limit by the client address or by the API key id, with no size hook, is early. The engine checks each other
 /// limit in the second node, after it parses the request. That node has the identity, the context and the body.
-bool checksEarly(RateLimit limit) =>
-    (limit.key == RateLimitKey.ip || limit.key == RateLimitKey.apiKeyId) && limit.sizedBy == null;
+bool checksEarly(RateLimit limit) => (limit.key == .ip || limit.key == .apiKeyId) && limit.sizedBy == null;
 
 /// Gives the check of each limit in [limits] for one request, with the limit.
 ///
@@ -36,12 +35,12 @@ List<(RateLimit, RateLimitCheck)> rateLimitChecks(
   return [
     for (final limit in limits)
       if (switch (limit.key!) {
-            RateLimitKey.ip => ip,
-            RateLimitKey.apiKeyId => as('key', app.apiKeyIdOf?.call(request)),
-            RateLimitKey.request => as('req', limit.read!(parts!)),
-            RateLimitKey.subject => as('sub', ctx!.identity?.subject) ?? ip,
-            RateLimitKey.tenant => as('tenant', ctx!.identity?.tenant),
-            RateLimitKey.context => as('ctx', (app.hooks[limit.hook!.name]! as KeyHook).read(ctx!)),
+            .ip => ip,
+            .apiKeyId => as('key', app.apiKeyIdOf?.call(request)),
+            .request => as('req', limit.read!(parts!)),
+            .subject => as('sub', ctx!.identity?.subject) ?? ip,
+            .tenant => as('tenant', ctx!.identity?.tenant),
+            .context => as('ctx', (app.hooks[limit.hook!.name]! as KeyHook).read(ctx!)),
           }
           case final value?)
         (

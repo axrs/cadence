@@ -54,7 +54,7 @@ Route<Object?, Object?> route({Set<IssueInfo> issues = const {Gone.info}, Map<in
         method: HttpMethod.get,
         path: '/items/:id',
         incoming: const RequestContract<String>(name: 'IncomingGetItem', read: readId),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: responses ?? const {200: ResponseSpec.of(Product.contract), 204: ResponseSpec.empty()},
         issues: issues,
       ),
@@ -64,7 +64,7 @@ Route<Object?, Object?> route({Set<IssueInfo> issues = const {Gone.info}, Map<in
 MkApp<Object?> mkApp({
   Route<Object?, Object?>? with_,
   bool strict = true,
-  OutgoingPolicy outgoing = OutgoingPolicy.fail,
+  OutgoingPolicy outgoing = .fail,
 }) => MkApp<Object?>(
   routes: [with_ ?? route()],
   dependencies: null,
@@ -142,7 +142,7 @@ void main() {
     });
 
     test('for an outgoing contract violation, also if the app sends with logAndSend', () async {
-      final app = mkApp(outgoing: OutgoingPolicy.logAndSend);
+      final app = mkApp(outgoing: .logAndSend);
       final message = await failure(() => app.send(MkRequest.get('/items/bad')));
       expect(message, contains('the internal issue cadence.contract_violation'));
       expect(message, contains('the response does not agree with Product'));
@@ -163,7 +163,7 @@ void main() {
     });
 
     test('the outgoing policy of the app stays', () async {
-      final app = mkApp(strict: false, outgoing: OutgoingPolicy.logAndSend);
+      final app = mkApp(strict: false, outgoing: .logAndSend);
       expect(await app.send(MkRequest.get('/items/bad')), hasStatus(200));
       expect(app.strict, isFalse);
     });

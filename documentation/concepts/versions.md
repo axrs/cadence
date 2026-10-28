@@ -22,7 +22,7 @@ version. A request with no version continues to get version 1.
 ```dart
 /// The versions of the notes API. Version 1 is deprecated, and goes away on 2027-04-01.
 final notesVersions = VersionPolicy(
-  scheme: VersionScheme.major,
+  scheme: .major,
   versions: [
     VersionInfo(
       const ApiVersion.major(1),
@@ -69,7 +69,7 @@ const getVersionedNote = Endpoint<String>.get(
     ]),
   },
   issues: {NotFound.info},
-  authentication: Authentication.none,
+  authentication: .none,
 );
 
 /// Gives the note in the contract of the version of the request.

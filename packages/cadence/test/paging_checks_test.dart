@@ -48,7 +48,7 @@ Endpoint<T> endpoint<T>(RequestContract<T> incoming, Map<int, ResponseSpec> resp
   '/products',
   name: 'ListProducts',
   incoming: incoming,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: responses,
 );
 
@@ -75,7 +75,7 @@ void main() {
   });
 
   test('the paging of an endpoint comes from its incoming contract', () {
-    final declared = endpoint(paged(sorts: [ProductSort.name, ProductSort.price], first: '-price'), page).paging!;
+    final declared = endpoint(paged(sorts: [.name, .price], first: '-price'), page).paging!;
     expect(declared.sorts, ['name', 'price']);
     expect((declared.defaultSort, declared.tieBreaker), ('-price', 'id'));
     expect(endpoint(unpaged, page).paging, isNull);
@@ -89,7 +89,7 @@ void main() {
   });
 
   test('a sort that is not a field of the item is NotOneOf', () {
-    final issues = issuesOf(endpoint(paged(sorts: [ProductSort.name, ProductSort.price]), page));
+    final issues = issuesOf(endpoint(paged(sorts: [.name, .price]), page));
     expect(issues.map((issue) => (issue.$1, issue.$2)), [('cadence.not_one_of', '/routes/ListProducts')]);
     expect(issues.single.$3, contains('the sort "price" is not a field of the item'));
   });
@@ -109,7 +109,7 @@ void main() {
 
   test('all the problems come back together', () {
     final issues = issuesOf(
-      endpoint(paged(sorts: [ProductSort.price], first: 'createdAt'), page),
+      endpoint(paged(sorts: [.price], first: 'createdAt'), page),
       paging: const PagingPolicy.none(),
     );
     expect(issues.map((issue) => issue.$1), ['cadence.required', 'cadence.not_one_of', 'cadence.not_one_of']);

@@ -37,7 +37,7 @@ final class SaveHandler extends ActionHandler<String> {
 }
 
 final policy = VersionPolicy(
-  scheme: VersionScheme.major,
+  scheme: .major,
   versions: [
     VersionInfo(
       v1,
@@ -57,8 +57,8 @@ final app = App.build<String, String>(
       const Endpoint<String>.post(
         '/notes',
         name: 'SaveNote',
-        incoming: RequestContract<String>(name: 'IncomingSaveNote', read: readNote, body: BodyRule.required),
-        authentication: Authentication.none,
+        incoming: RequestContract<String>(name: 'IncomingSaveNote', read: readNote, body: .required),
+        authentication: .none,
         idempotency: Idempotency.notApplicable(reason: 'a test'),
         responses: {204: ResponseSpec.empty()},
       ),

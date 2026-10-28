@@ -22,7 +22,7 @@ final _api = <Route<Object?, String>>[
       '/notes/:id',
       name: 'GetNote',
       incoming: RequestContract<String>(name: 'IncomingGetNote', read: _readId),
-      authentication: Authentication.none,
+      authentication: .none,
       responses: {204: ResponseSpec.empty()},
       issues: {NotFound.info},
     ),
@@ -66,7 +66,7 @@ void main() {
 
   setUp(() {
     store = RingBufferTraceStore();
-    app = _build(store, Environment.local).valueOrNull!;
+    app = _build(store, .local).valueOrNull!;
   });
 
   test('the request list gives a summary of each kept trace, the newest first', () async {

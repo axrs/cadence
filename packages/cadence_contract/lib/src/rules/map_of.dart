@@ -44,16 +44,16 @@ final class MapOf<V> extends Schema<Map<String, V>> {
 
   @override
   Checked<Map<String, V>> check(Object? data, ParseContext context) {
-    if (data is! Map<String, Object?>) return mismatch(DataType.object, data);
+    if (data is! Map<String, Object?>) return mismatch(.object, data);
 
     final backstop = context.policy.maxKeysPerObject;
     if (data.length > backstop) {
-      return Fail(Issues.single(TooLarge(Bound(measure: Measure.items, limit: backstop))));
+      return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: backstop))));
     }
 
     final issues = <Issue>[];
     if (maxKeys case final max? when data.length > max) {
-      issues.add(Issue(TooLarge(Bound(measure: Measure.items, limit: max))));
+      issues.add(Issue(TooLarge(Bound(measure: .items, limit: max))));
     }
 
     final values = <String, V>{};

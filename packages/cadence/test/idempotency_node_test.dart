@@ -26,8 +26,8 @@ Endpoint<int> _endpoint(String name, Idempotency idempotency) => Endpoint<int>(
   name: name,
   method: HttpMethod.post,
   path: '/${name.toLowerCase()}',
-  incoming: const RequestContract<int>(name: 'IncomingAmount', read: _readAmount, body: BodyRule.required),
-  authentication: Authentication.required,
+  incoming: const RequestContract<int>(name: 'IncomingAmount', read: _readAmount, body: .required),
+  authentication: .required,
   idempotency: idempotency,
   responses: const {
     200: ResponseSpec.empty(),
@@ -138,7 +138,7 @@ void main() {
     test('a fresh key claims the key, the handler runs, and the commit completes the key', () async {
       final res = await send(app());
       expect(res, hasStatus(201));
-      expect(res.trace, allOf(hasNote('idempotency', 'fresh'), visited([Node.checkIdempotency, Node.handle])));
+      expect(res.trace, allOf(hasNote('idempotency', 'fresh'), visited([.checkIdempotency, .handle])));
       expect(res.trace, hasNote('idempotency.settle', 'completed'));
       expect(calls, [5]);
       expect(store.log, ['claim $_key fresh', 'complete $_key 201']);
@@ -152,7 +152,7 @@ void main() {
       expect(replay, allOf(hasStatus(201), hasData(5), hasHeader('idempotent-replayed', ['true'])));
       expect(replay, hasHeader('location', first.headers.values('location')));
       expect(replay.contentType?.essence, 'application/json');
-      expect(replay.trace, allOf(hasNote('idempotency', 'replay'), haltedAt(Node.checkIdempotency)));
+      expect(replay.trace, allOf(hasNote('idempotency', 'replay'), haltedAt(.checkIdempotency)));
       expect(calls, [5], reason: 'the handler ran only for the first request');
     });
 
@@ -193,7 +193,7 @@ void main() {
       store.failNext(Issues.single(const Unavailable()));
       final res = await send(app());
       expect(res, hasStatus(503));
-      expect(res.trace, haltedAt(Node.checkIdempotency));
+      expect(res.trace, haltedAt(.checkIdempotency));
       expect(calls, isEmpty);
     });
 

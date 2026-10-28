@@ -222,7 +222,7 @@ List<Span> requestSpans(DecisionTrace trace, String method) {
   final idempotency = trace.notesOf('idempotency').lastOrNull;
   final server = Span(
     name: trace.routeTemplate == null ? method : '$method ${trace.routeTemplate}',
-    kind: SpanKind.server,
+    kind: .server,
     traceId: traceId,
     spanId: serverId,
     parentSpanId: trace.parentSpanId,
@@ -252,7 +252,7 @@ List<Span> requestSpans(DecisionTrace trace, String method) {
     for (final MapEntry(key: phase, value: steps) in visits.entries)
       Span(
         name: 'cadence.phase ${phase.name.toUpperCase()}',
-        kind: SpanKind.internal,
+        kind: .internal,
         traceId: traceId,
         spanId: Span.newSpanId(),
         parentSpanId: serverId,

@@ -42,7 +42,7 @@ Future<Handled> send(String id, {String? acceptEncoding}) async {
           '/texts/:id',
           name: 'GetText',
           incoming: RequestContract<String>(name: 'IncomingGetText', read: readId),
-          authentication: Authentication.none,
+          authentication: .none,
           responses: {
             200: ResponseSpec.empty(headers: {'etag', 'vary'}),
           },
@@ -106,7 +106,7 @@ void main() {
 
   test('the trace has the node has_accept_encoding', () async {
     NodeVisited visit(Handled handled) =>
-        handled.trace.steps.whereType<NodeVisited>().singleWhere((step) => step.node == Node.hasAcceptEncoding);
+        handled.trace.steps.whereType<NodeVisited>().singleWhere((step) => step.node == .hasAcceptEncoding);
     expect(visit(await send('big', acceptEncoding: 'gzip')).answer, Answer.yes);
     expect(visit(await send('big')).answer, Answer.no);
   });

@@ -27,7 +27,7 @@ final class IncomingRenameBody {
 
 // #docregion request
 /// A request that renames a note.
-@IncomingRequest(name: 'IncomingRenameNote', body: BodyRule.required)
+@IncomingRequest(name: 'IncomingRenameNote', body: .required)
 final class IncomingRenameNote {
   /// Makes the request.
   const IncomingRenameNote({required this.noteId, required this.notify, required this.body});

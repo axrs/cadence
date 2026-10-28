@@ -34,7 +34,7 @@ void main() {
             description: null,
             price: price,
             supplierId: supplier,
-            status: ProductStatus.published,
+            status: .published,
           ),
         );
       }

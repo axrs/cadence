@@ -183,7 +183,7 @@ void main() {
   });
 
   test('pathOfPointer reads a pointer of a source outside the request', () {
-    expect(pathOfPointer('/items/2', IssueSource.resource).pointer, '/items/2');
+    expect(pathOfPointer('/items/2', .resource).pointer, '/items/2');
     expect(pathOfPointer(null, null), IssuePath.root);
   });
 }

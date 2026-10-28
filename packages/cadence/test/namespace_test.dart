@@ -51,7 +51,7 @@ Route<Object?, Object?> _route(Set<IssueInfo> issues) => Route<Object?, Object?>
     method: HttpMethod.get,
     path: '/items/:id',
     incoming: const RequestContract<String>(name: 'IncomingTakeItem', read: _readId),
-    authentication: Authentication.none,
+    authentication: .none,
     responses: const {204: ResponseSpec.empty()},
     issues: issues,
   ),

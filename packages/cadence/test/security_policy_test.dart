@@ -13,13 +13,13 @@ void main() {
   group('Environment', () {
     test('fromRuntime counts as production until the runtime tells', () {
       expect(Environment.fromRuntime.resolve(), Environment.production);
-      expect(Environment.fromRuntime.resolve(runtime: Environment.fromRuntime), Environment.production);
-      expect(Environment.fromRuntime.resolve(runtime: Environment.local), Environment.local);
+      expect(Environment.fromRuntime.resolve(runtime: .fromRuntime), Environment.production);
+      expect(Environment.fromRuntime.resolve(runtime: .local), Environment.local);
     });
 
     test('a known environment does not change', () {
-      expect(Environment.local.resolve(runtime: Environment.production), Environment.local);
-      expect(Environment.production.resolve(runtime: Environment.local), Environment.production);
+      expect(Environment.local.resolve(runtime: .production), Environment.local);
+      expect(Environment.production.resolve(runtime: .local), Environment.production);
     });
   });
 
@@ -39,18 +39,18 @@ void main() {
     });
 
     test('relaxed shows internal problems', () {
-      const relaxed = SecurityPolicy.relaxed(environment: Environment.local);
+      const relaxed = SecurityPolicy.relaxed(environment: .local);
       expect((relaxed.relaxed, relaxed.problems), (true, ProblemExposure.internal));
     });
 
     test('copyWith keeps the preset and changes the values that it gets', () {
-      final copy = const SecurityPolicy.relaxed().copyWith(environment: Environment.local);
+      final copy = const SecurityPolicy.relaxed().copyWith(environment: .local);
       expect((copy.relaxed, copy.problems, copy.environment), (true, ProblemExposure.internal, Environment.local));
       expect(const SecurityPolicy.strict().copyWith().environment, Environment.fromRuntime);
     });
 
     test('can be const', () {
-      const policies = [SecurityPolicy.strict(), SecurityPolicy.relaxed(environment: Environment.local)];
+      const policies = [SecurityPolicy.strict(), SecurityPolicy.relaxed(environment: .local)];
       expect(policies, hasLength(2));
     });
   });
@@ -66,7 +66,7 @@ void main() {
     });
 
     test('gives a warning for relaxed in local development', () {
-      final app = build(const SecurityPolicy.relaxed(environment: Environment.local)).valueOrNull!;
+      final app = build(const SecurityPolicy.relaxed(environment: .local)).valueOrNull!;
       final warning = app.warnings.single;
       expect((warning.pointer, warning.severity), ('/settings/security', Severity.warning));
       expect('${app.describe()}', contains('SecurityPolicy.relaxed() is on'));
@@ -74,7 +74,7 @@ void main() {
 
     test('fails for internal problems in production', () {
       final issue = build(
-        const SecurityPolicy.strict(problems: ProblemExposure.internal),
+        const SecurityPolicy.strict(problems: .internal),
       ).issuesOrNull!.single;
       expect(issue.pointer, '/settings/security');
       expect(issue.params, {
@@ -85,7 +85,7 @@ void main() {
 
     test('accepts internal problems in local development, with no warning', () {
       final app = build(
-        const SecurityPolicy.strict(problems: ProblemExposure.internal, environment: Environment.local),
+        const SecurityPolicy.strict(problems: .internal, environment: .local),
       ).valueOrNull!;
       expect(app.warnings, isEmpty);
     });

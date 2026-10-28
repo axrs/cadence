@@ -36,8 +36,8 @@ const login = Endpoint<Login>(
   name: 'Login',
   method: HttpMethod.post,
   path: '/sessions',
-  incoming: RequestContract<Login>(name: 'IncomingLogin', read: _login, body: BodyRule.required),
-  authentication: Authentication.none,
+  incoming: RequestContract<Login>(name: 'IncomingLogin', read: _login, body: .required),
+  authentication: .none,
   idempotency: Idempotency.notApplicable(reason: 'a login'),
   responses: {204: ResponseSpec.empty()},
 );
@@ -47,7 +47,7 @@ const profile = Endpoint<String>(
   method: HttpMethod.get,
   path: '/profiles/:id',
   incoming: RequestContract<String>(name: 'IncomingProfile', read: _nothing),
-  authentication: Authentication.required,
+  authentication: .required,
   responses: {204: ResponseSpec.empty()},
 );
 

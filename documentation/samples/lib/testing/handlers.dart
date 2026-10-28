@@ -28,8 +28,8 @@ Checked<Note> _readNewNote(RequestReader r) {
 const addNote = Endpoint<Note>.post(
   '/notes',
   name: 'AddNote',
-  incoming: RequestContract(name: 'IncomingAddNote', read: _readNewNote, body: BodyRule.required),
-  authentication: Authentication.required,
+  incoming: RequestContract(name: 'IncomingAddNote', read: _readNewNote, body: .required),
+  authentication: .required,
   idempotency: Idempotency.notApplicable(reason: 'the sample has no key store'),
   responses: {201: ResponseSpec.of(Note.contract)},
   issues: {Unavailable.info},

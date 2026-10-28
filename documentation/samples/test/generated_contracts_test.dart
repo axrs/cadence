@@ -11,8 +11,8 @@ void main() {
 
   // #docregion test
   test('the generated contract and the hand-written twin give the same Data and the same description', () {
-    final generated = OutgoingNote(id: 'n_1', title: 'Milk', colour: NoteColour.yellow, createdAt: createdAt);
-    final twin = HandWrittenNote(id: 'n_1', title: 'Milk', colour: NoteColour.yellow, createdAt: createdAt);
+    final generated = OutgoingNote(id: 'n_1', title: 'Milk', colour: .yellow, createdAt: createdAt);
+    final twin = HandWrittenNote(id: 'n_1', title: 'Milk', colour: .yellow, createdAt: createdAt);
     expect(OutgoingNote.contract.toData(generated), HandWrittenNote.contract.toData(twin));
     expect(OutgoingNote.contract.schema.describe(), HandWrittenNote.contract.schema.describe());
   });
@@ -20,7 +20,7 @@ void main() {
 
   test('the outgoing contract writes the wire key and the wire name', () {
     final data = OutgoingNote.contract.toData(
-      OutgoingNote(id: 'n_1', title: 'Milk', colour: NoteColour.yellow, createdAt: createdAt),
+      OutgoingNote(id: 'n_1', title: 'Milk', colour: .yellow, createdAt: createdAt),
     );
     expect(data, containsPair('colour', 'light_yellow'));
     expect(data, containsPair('created_at', DataTimestamp(createdAt)));

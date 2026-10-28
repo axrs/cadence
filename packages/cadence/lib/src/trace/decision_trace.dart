@@ -252,7 +252,7 @@ final class DecisionTrace {
   /// The engine runs a request again if its work fails as a concurrent update. The steps of each attempt start at
   /// its `begin`.
   int get attempts {
-    final begins = steps.whereType<WorkEvent>().where((step) => step.kind == WorkEventKind.begin).length;
+    final begins = steps.whereType<WorkEvent>().where((step) => step.kind == .begin).length;
     return begins < 1 ? 1 : begins;
   }
 

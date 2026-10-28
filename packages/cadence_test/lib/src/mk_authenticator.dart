@@ -35,7 +35,7 @@ final class MkAuthenticator<D> implements Authenticator<D> {
     Object user, {
     String? subject,
     Set<String> scopes = const {},
-    CredentialKind kind = CredentialKind.user,
+    CredentialKind kind = .user,
   }) => MkAuthenticator._(
     Authenticated(Identity(subject: subject ?? _subjectOf(user), issuer: 'mk', kind: kind, scopes: scopes, user: user)),
   );

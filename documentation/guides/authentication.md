@@ -28,7 +28,7 @@ const getMe = Endpoint<void>(
   method: HttpMethod.get,
   path: '/me',
   incoming: RequestContract<void>(name: 'IncomingGetMe', read: _readNothing),
-  authentication: Authentication.required,
+  authentication: .required,
   access: Access(scopes: {'profile:read'}),
   responses: {200: ResponseSpec.of(Member.contract)},
 );

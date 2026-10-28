@@ -99,7 +99,7 @@ void main() {
       method: method,
       path: '/rows',
       incoming: const RequestContract<String>(name: 'IncomingNothing', read: _nothing),
-      authentication: Authentication.none,
+      authentication: .none,
       idempotency: const Idempotency.notApplicable(reason: 'a read'),
       responses: const {200: ResponseSpec.stream(Row.contract)},
     );
@@ -141,7 +141,7 @@ void main() {
       }
       final refused = await app.send(MkRequest.get('/rows').accept('image/png'));
       expect(refused, hasStatus(406));
-      expect(refused.trace, haltedAt(Node.acceptMatches));
+      expect(refused.trace, haltedAt(.acceptMatches));
     });
 
     test('App.build fails for a stream on a route that is not a GET, or with work that writes', () {
@@ -154,7 +154,7 @@ void main() {
               method: HttpMethod.get,
               path: '/writes',
               incoming: RequestContract<String>(name: 'IncomingNothing', read: _nothing),
-              authentication: Authentication.none,
+              authentication: .none,
               responses: {200: ResponseSpec.stream(Row.contract)},
             ),
             (_) => const _Handler(Stream.empty),

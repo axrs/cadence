@@ -10,7 +10,7 @@ Endpoint<String> get(String path, {List<RateLimit> limits = const []}) => Endpoi
   method: HttpMethod.get,
   path: path,
   incoming: const RequestContract<String>(name: 'IncomingNothing', read: _nothing),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: const {204: ResponseSpec.empty()},
   rateLimits: limits,
 );
@@ -22,7 +22,7 @@ final class _Handler extends ActionHandler<String> {
   Future<Reply> handle(String incoming, RequestContext ctx) async => const Reply.noContent();
 }
 
-const perIp = RateLimit.perIp(2, per: Duration(minutes: 1), name: 'per-ip', algorithm: RateLimitAlgorithm.fixedWindow);
+const perIp = RateLimit.perIp(2, per: Duration(minutes: 1), name: 'per-ip', algorithm: .fixedWindow);
 
 MkApp<String> appWith(List<Endpoint<String>> endpoints, {MkRateLimits? rateLimits}) => MkApp<String>(
   routes: [for (final endpoint in endpoints) Route.of(endpoint, (_) => const _Handler())],

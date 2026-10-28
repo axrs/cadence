@@ -62,7 +62,7 @@ List<Issue> bufferedStreamWarnings(RouteListing listing) {
       const Inconsistent(['responses'], 'stream_buffered'),
       '${route.method.value} ${route.path} streams, but a buffered integration reads the full response into memory, '
       'up to 6 MB. Use InvokeMode.responseStream on a streaming integration, or an export job.',
-      severity: Severity.warning,
+      severity: .warning,
     );
   }
   return startup.warnings;
@@ -72,10 +72,10 @@ List<Issue> bufferedStreamWarnings(RouteListing listing) {
 ///
 /// The listing has a warning for each body limit above the Lambda payload, from `bodyLimitWarnings`. With
 /// `InvokeMode.buffered`, it also has a warning for each streaming route, from [bufferedStreamWarnings].
-RouteListing describeOnLambda(App<Object?, Object?> app, {InvokeMode invokeMode = InvokeMode.buffered}) {
+RouteListing describeOnLambda(App<Object?, Object?> app, {InvokeMode invokeMode = .buffered}) {
   final listing = app.describe();
   return listing.withWarnings([
     ...bodyLimitWarnings(app),
-    if (invokeMode == InvokeMode.buffered) ...bufferedStreamWarnings(listing),
+    if (invokeMode == .buffered) ...bufferedStreamWarnings(listing),
   ]);
 }

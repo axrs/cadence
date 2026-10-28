@@ -50,13 +50,13 @@ extension EndpointIssues on Endpoint<Object?> {
   /// The features that come later add their rules: versions and resource handlers.
   Set<IssueInfo> get impliedIssues => {
     ..._validation,
-    if (incoming.body != BodyRule.none) ...{Malformed.info, PayloadTooLarge.info, UnsupportedMediaType.info},
-    if (incoming.body != BodyRule.none && (consumes?.contains('multipart/form-data') ?? false)) ...{
+    if (incoming.body != .none) ...{Malformed.info, PayloadTooLarge.info, UnsupportedMediaType.info},
+    if (incoming.body != .none && (consumes?.contains('multipart/form-data') ?? false)) ...{
       FileTypeNotAllowed.info,
       FileTypeMismatch.info,
       InvalidImage.info,
     },
-    if (authentication != Authentication.none) ...{
+    if (authentication != .none) ...{
       AuthenticationRequired.info,
       AuthenticationInvalid.info,
       IdentityUnresolvable.info,
@@ -64,14 +64,14 @@ extension EndpointIssues on Endpoint<Object?> {
       if (access.freshAuth != null) InsufficientUserAuthentication.info,
     },
     if (access.feature != null) PaymentRequired.info,
-    if (preconditions != Preconditions.none) ...{PreconditionFailed.info, PreconditionRequired.info},
+    if (preconditions != .none) ...{PreconditionFailed.info, PreconditionRequired.info},
     if (idempotency.mode case IdempotencyMode.required || IdempotencyMode.optional) ...{
       IdempotencyInProgress.info,
       IdempotencyKeyReused.info,
     },
     if (paging != null) ...{InvalidCursor.info, CursorMismatch.info, CursorExpired.info},
     if (rateLimits.any((limit) => !limit.isExempt)) RateLimited.info,
-    if (rateLimits.any((limit) => limit.kind == LimitKind.quota)) QuotaExceeded.info,
+    if (rateLimits.any((limit) => limit.kind == .quota)) QuotaExceeded.info,
     ..._always,
   };
 

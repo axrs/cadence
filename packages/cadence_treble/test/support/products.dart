@@ -52,7 +52,7 @@ const getProduct = Endpoint<IncomingProduct>.get(
   '/products/:id',
   name: 'GetProduct',
   incoming: IncomingProduct.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.of(OutgoingProduct.contract), 202: ResponseSpec.empty()},
   issues: {NotFound.info},
 );
@@ -62,6 +62,6 @@ const putProduct = Endpoint<IncomingProduct>.put(
   '/products/:id',
   name: 'PutProduct',
   incoming: IncomingProduct.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.of(OutgoingProduct.contract)},
 );

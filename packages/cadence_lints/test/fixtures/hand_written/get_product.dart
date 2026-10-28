@@ -72,7 +72,7 @@ const getProduct = Endpoint<IncomingGetProduct>.get(
   '/products/:productId',
   name: 'GetProduct',
   incoming: IncomingGetProduct.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'Fetch one published product.',
   responses: {200: ResponseSpec.of(OutgoingProduct.contract), 304: ResponseSpec.empty()},
   issues: {NotFound.info, Gone.info},

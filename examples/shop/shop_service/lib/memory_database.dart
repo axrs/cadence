@@ -81,7 +81,7 @@ final class MemoryDatabase {
   MemoryTransaction begin({
     bool readOnly = false,
     Duration? timeout,
-    Isolation isolation = Isolation.repeatableRead,
+    Isolation isolation = .repeatableRead,
   }) => MemoryTransaction._(
     this,
     {for (final MapEntry(:key, :value) in _tables.entries) key: Map.of(value)},
@@ -113,7 +113,7 @@ final class MemoryDatabase {
     final conflict =
         changed.any((id) => _stamps[id] != transaction._stamps[id]) ||
         _skuTwice(transaction, changed) ||
-        (transaction.isolation == Isolation.serializable && changed.isNotEmpty && transaction._readChanged());
+        (transaction.isolation == .serializable && changed.isNotEmpty && transaction._readChanged());
     if (conflict) return Fail(Issues.single(const Conflict(reason: 'concurrent_update')));
     for (final id in changed) {
       final (table, key) = id;
@@ -248,7 +248,7 @@ final class MemoryTransaction {
   /// The guard of the stores on the [table]. If [reads] is `false`, the guard does not keep the reads.
   MemoryGuard _guardOf(String table, {bool reads = true}) => ({required bool write, String? row}) {
     if (_check(write: write) case final Fail<void> refused) return refused;
-    if (isolation == Isolation.readCommitted) _refresh(table);
+    if (isolation == .readCommitted) _refresh(table);
     if (reads) row == null ? _readTables.add(table) : _readRows.add((table, row));
     return Checked.ok;
   };

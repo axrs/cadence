@@ -58,7 +58,7 @@ void main() {
 
   test('a schema with the coercion fromText reads the texts', () {
     final data = decode('name=Ada&age=36').valueOrNull;
-    const context = ParseContext(coercion: Coercion.fromText);
+    const context = ParseContext(coercion: .fromText);
     expect(const ObjectRule(readName).parse(data, context: context).valueOrNull, 'Ada');
   });
 

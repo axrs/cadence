@@ -13,7 +13,7 @@ const createNote = Endpoint<String>(
   path: '/notes/:id',
   incoming: RequestContract<String>(name: 'IncomingNote', read: _readId),
   responses: {204: ResponseSpec.empty()},
-  authentication: Authentication.none,
+  authentication: .none,
 );
 
 final class CreateNoteHandler extends ActionHandler<String> {

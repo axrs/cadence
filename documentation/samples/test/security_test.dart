@@ -48,7 +48,7 @@ void main() {
     final root = (notes: NoteStore({}));
     const any = SecurityPolicy.strict(cors: Cors.allow(origins: {'*'}, credentials: true));
     expect(buildSecuredApp(root, security: any), isA<Fail<Object?>>());
-    const relaxed = SecurityPolicy.relaxed(environment: Environment.production);
+    const relaxed = SecurityPolicy.relaxed(environment: .production);
     expect(buildSecuredApp(root, security: relaxed), isA<Fail<Object?>>());
   });
 }

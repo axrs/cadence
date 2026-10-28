@@ -53,8 +53,8 @@ typedef BankDeps = ({List<Transfer> transfers});
 const createTransfer = Endpoint<IncomingTransfer>.post(
   '/transfers',
   name: 'CreateTransfer',
-  incoming: RequestContract(name: 'IncomingTransfer', read: _readTransfer, body: BodyRule.required),
-  authentication: Authentication.required,
+  incoming: RequestContract(name: 'IncomingTransfer', read: _readTransfer, body: .required),
+  authentication: .required,
   idempotency: Idempotency.required(retention: Duration(hours: 48)),
   responses: {
     201: ResponseSpec.of(Transfer.contract, headers: {'location'}),
@@ -85,8 +85,8 @@ final class CreateTransferHandler extends ActionHandler<IncomingTransfer> {
 const createDonation = Endpoint<IncomingTransfer>.post(
   '/donations',
   name: 'CreateDonation',
-  incoming: RequestContract(name: 'IncomingDonation', read: _readTransfer, body: BodyRule.required),
-  authentication: Authentication.none,
+  incoming: RequestContract(name: 'IncomingDonation', read: _readTransfer, body: .required),
+  authentication: .none,
   idempotency: Idempotency.optional(scope: IdempotencyScope.by(clientIdOf, name: 'client_id')),
   responses: {
     201: ResponseSpec.of(Transfer.contract, headers: {'location'}),

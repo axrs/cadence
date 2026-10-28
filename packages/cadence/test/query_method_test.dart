@@ -40,8 +40,8 @@ final class SearchHandler extends ActionHandler<String> {
 const search = Endpoint<String>.query(
   '/notes/search',
   name: 'SearchNotes',
-  incoming: RequestContract<String>(name: 'IncomingSearchNotes', read: readSearch, body: BodyRule.required),
-  authentication: Authentication.none,
+  incoming: RequestContract<String>(name: 'IncomingSearchNotes', read: readSearch, body: .required),
+  authentication: .none,
   responses: {200: ResponseSpec.of(Found.contract)},
 );
 
@@ -94,7 +94,7 @@ void main() {
       method: HttpMethod.query,
       path: '/notes/search',
       incoming: RequestContract<String>(name: 'IncomingSearchNotes', read: readSearch),
-      authentication: Authentication.none,
+      authentication: .none,
       idempotency: Idempotency.required(),
       responses: {200: ResponseSpec.of(Found.contract)},
     );

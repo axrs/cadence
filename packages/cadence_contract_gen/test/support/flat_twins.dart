@@ -89,7 +89,7 @@ Object? _rowData(PriceRow r) => {'id': r.id, 'price_minor': r.priceMinor, 'ratio
 /// The twin of `IncomingUpdateNote.contract`.
 const incomingUpdateNote = RequestContract<IncomingUpdateNote>(
   name: 'IncomingUpdateNote',
-  body: BodyRule.required,
+  body: .required,
   read: _readUpdate,
 );
 

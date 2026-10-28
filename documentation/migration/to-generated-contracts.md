@@ -35,7 +35,7 @@ final class IncomingRenameNote {
   static const contract = RequestContract<IncomingRenameNote>(
     name: 'IncomingRenameNote',
     read: _read,
-    body: BodyRule.required,
+    body: .required,
   );
 
   static Checked<IncomingRenameNote> _read(RequestReader r) {
@@ -98,7 +98,7 @@ The same contracts, with annotations:
 <!-- sample: ../samples/lib/migration/to_generator_after.dart#request -->
 ```dart
 /// A request that renames a note.
-@IncomingRequest(name: 'IncomingRenameNote', body: BodyRule.required)
+@IncomingRequest(name: 'IncomingRenameNote', body: .required)
 final class IncomingRenameNote {
   /// Makes the request.
   const IncomingRenameNote({required this.noteId, required this.notify, required this.body});

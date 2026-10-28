@@ -30,8 +30,8 @@ String? emailOf(RequestParts parts) => switch (parts.body?.data) {
 const signIn = Endpoint<IncomingSignIn>.post(
   '/sessions',
   name: 'SignIn',
-  incoming: RequestContract(name: 'IncomingSignIn', read: _readSignIn, body: BodyRule.required),
-  authentication: Authentication.none,
+  incoming: RequestContract(name: 'IncomingSignIn', read: _readSignIn, body: .required),
+  authentication: .none,
   idempotency: Idempotency.notApplicable(reason: 'a second session is harmless'),
   rateLimits: [
     RateLimit.perIp(10, per: Duration(minutes: 5), name: 'login-attempts'),
@@ -58,9 +58,9 @@ const appLimits = [
   RateLimit.perIp(300, per: Duration(minutes: 1), name: 'per-ip'),
   RateLimit.perTenant(
     1000,
-    every: CalendarWindow.month,
+    every: .month,
     name: 'monthly-quota',
-    kind: LimitKind.quota,
+    kind: .quota,
     sizedBy: LimitHook('plan-calls'),
   ),
 ];

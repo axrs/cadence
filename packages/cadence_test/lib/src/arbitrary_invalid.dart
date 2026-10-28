@@ -161,13 +161,13 @@ Object? _replace(Object? data, List<Object> path, Object? Function(Object? value
 
 /// The type of Data that a description expects, for `TypeMismatch`.
 DataType? _expected(String type) => switch (type) {
-  'string' || 'decimal' => DataType.string,
-  'integer' => DataType.integer,
-  'number' => DataType.number,
-  'boolean' => DataType.boolean,
-  'bytes' => DataType.bytes,
-  'list' => DataType.array,
-  'object' || 'map' || 'union' => DataType.object,
+  'string' || 'decimal' => .string,
+  'integer' => .integer,
+  'number' => .number,
+  'boolean' => .boolean,
+  'bytes' => .bytes,
+  'list' => .array,
+  'object' || 'map' || 'union' => .object,
   _ => null,
 };
 
@@ -246,7 +246,7 @@ void _text(Map<String, Object?> constraints, String text, List<Object> path, Lis
       _Change(
         path,
         (_) => 'a' * (max + 1),
-        TooLarge(Bound(measure: Measure.length, limit: max)),
+        TooLarge(Bound(measure: .length, limit: max)),
         'a text one longer than maxLength',
       ),
     );
@@ -256,7 +256,7 @@ void _text(Map<String, Object?> constraints, String text, List<Object> path, Lis
       _Change(
         path,
         (_) => 'a' * (min - 1),
-        TooSmall(Bound(measure: Measure.length, limit: min)),
+        TooSmall(Bound(measure: .length, limit: min)),
         'a text one shorter than minLength',
       ),
     );
@@ -280,12 +280,12 @@ void _integer(Map<String, Object?> constraints, int number, List<Object> path, L
 void _range(num? min, num? max, List<Object> path, List<_Change> changes) {
   if (min != null) {
     changes.add(
-      _Change(path, (_) => min - 1, TooSmall(Bound(measure: Measure.value, limit: min)), 'a number below the minimum'),
+      _Change(path, (_) => min - 1, TooSmall(Bound(measure: .value, limit: min)), 'a number below the minimum'),
     );
   }
   if (max != null) {
     changes.add(
-      _Change(path, (_) => max + 1, TooLarge(Bound(measure: Measure.value, limit: max)), 'a number above the maximum'),
+      _Change(path, (_) => max + 1, TooLarge(Bound(measure: .value, limit: max)), 'a number above the maximum'),
     );
   }
 }
@@ -299,7 +299,7 @@ void _decimal(Map<String, Object?> constraints, String text, List<Object> path, 
       _Change(
         path,
         (_) => '${limit.floor() - 1}',
-        TooSmall(Bound(measure: Measure.value, limit: limit)),
+        TooSmall(Bound(measure: .value, limit: limit)),
         'a decimal below the minimum',
       ),
     );
@@ -310,7 +310,7 @@ void _decimal(Map<String, Object?> constraints, String text, List<Object> path, 
       _Change(
         path,
         (_) => '${limit.ceil() + 1}',
-        TooLarge(Bound(measure: Measure.value, limit: limit)),
+        TooLarge(Bound(measure: .value, limit: limit)),
         'a decimal above the maximum',
       ),
     );
@@ -325,7 +325,7 @@ void _decimal(Map<String, Object?> constraints, String text, List<Object> path, 
         _Change(
           path,
           (_) => longer,
-          TooLarge(Bound(measure: Measure.scale, limit: scale)),
+          TooLarge(Bound(measure: .scale, limit: scale)),
           'a decimal with one more digit than maxScale',
         ),
       );
@@ -339,7 +339,7 @@ void _bytes(Map<String, Object?> constraints, List<Object> path, List<_Change> c
       _Change(
         path,
         (_) => base64Url.encode(List.filled(max + 1, 0)),
-        TooLarge(Bound(measure: Measure.bytes, limit: max)),
+        TooLarge(Bound(measure: .bytes, limit: max)),
         'bytes one longer than maxLength',
       ),
     );
@@ -349,7 +349,7 @@ void _bytes(Map<String, Object?> constraints, List<Object> path, List<_Change> c
       _Change(
         path,
         (_) => base64Url.encode(List.filled(min - 1, 0)),
-        TooSmall(Bound(measure: Measure.bytes, limit: min)),
+        TooSmall(Bound(measure: .bytes, limit: min)),
         'bytes one shorter than minLength',
       ),
     );
@@ -369,7 +369,7 @@ void _list(
       _Change(
         path,
         (_) => items.take(min - 1).toList(),
-        TooSmall(Bound(measure: Measure.items, limit: min)),
+        TooSmall(Bound(measure: .items, limit: min)),
         'a list with one item fewer than minItems',
       ),
     );
@@ -380,7 +380,7 @@ void _list(
       _Change(
         path,
         (_) => [...items, for (var i = items.length; i <= max; i++) items.first],
-        TooLarge(Bound(measure: Measure.items, limit: max)),
+        TooLarge(Bound(measure: .items, limit: max)),
         'a list with one item more than maxItems',
       ),
     );

@@ -103,7 +103,7 @@ Future<int> explorerFromEnvironment(
     routes: devToolRoutes<Object?>(const [], traces: traces, namespace: namespace),
     root: null,
     work: const UnitOfWork.none(reason: 'The explorer reads the trace store of an environment only.'),
-    security: const SecurityPolicy.strict(environment: Environment.local),
+    security: const SecurityPolicy.strict(environment: .local),
     observability: Observability(logs: LogPolicy.json(write: (_) {})),
   );
   final App<Object?, Object?> app;

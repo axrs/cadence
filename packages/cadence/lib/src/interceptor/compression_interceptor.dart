@@ -3,7 +3,6 @@ library;
 
 import '../http/encoded_body.dart';
 import '../http/raw_response.dart';
-import '../trace/node.dart';
 import 'interceptor.dart';
 
 /// One content coding, for example `gzip`, and the function that compresses the bytes.
@@ -72,7 +71,7 @@ final class CompressionInterceptor<R> implements Interceptor<R> {
   @override
   Future<RawResponse> intercept(Exchange<R> exchange, Next<R> next) async {
     final header = exchange.request.header('accept-encoding');
-    exchange.trace.visit(Node.hasAcceptEncoding, header == null ? Answer.no : Answer.yes);
+    exchange.trace.visit(.hasAcceptEncoding, header == null ? .no : .yes);
     final response = await next(exchange);
     final headers = response.headers.add('vary', 'Accept-Encoding');
     final body = response.body;

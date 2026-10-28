@@ -40,7 +40,7 @@ const _endpoint = Endpoint<String>(
   method: HttpMethod.post,
   path: '/create/:id',
   incoming: RequestContract<String>(name: 'IncomingCreate', read: _readId),
-  authentication: Authentication.none,
+  authentication: .none,
   idempotency: Idempotency.notApplicable(reason: 'a test'),
   responses: {204: ResponseSpec.empty()},
 );

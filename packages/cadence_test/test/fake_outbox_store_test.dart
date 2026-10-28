@@ -56,7 +56,7 @@ void main() {
     expect(await claim(limit: 2), [('a', 1), ('b', 1)]);
     expect(await claim(), [('c', 1)], reason: 'a claimed entry is not claimed again during its lease');
     expect(await claim(), isEmpty);
-    expect(outbox.withStatus(FakeOutboxStatus.claimed), hasLength(3));
+    expect(outbox.withStatus(.claimed), hasLength(3));
   });
 
   test('claim gives one entry of a key at a time, until the earlier entry is delivered or dead', () async {
@@ -96,8 +96,8 @@ void main() {
     expect(await outbox.dead('b', issues: Issues.single(const NotFound('product'))), isPass());
     clock.advance(_lease);
     expect(await claim(), isEmpty);
-    expect(outbox.withStatus(FakeOutboxStatus.delivered).single.envelope.effectId, 'a');
-    expect(outbox.withStatus(FakeOutboxStatus.dead).single.issues, isNotNull);
+    expect(outbox.withStatus(.delivered).single.envelope.effectId, 'a');
+    expect(outbox.withStatus(.dead).single.issues, isNotNull);
     expect(outbox.log.skip(2), ['claim 2', 'delivered a', 'dead b', 'claim 0']);
   });
 

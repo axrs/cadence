@@ -18,7 +18,7 @@ final class Malformed extends IssueKind {
   IssueInfo<Malformed> get descriptor => info;
 
   @override
-  IssueSource get defaultSource => IssueSource.body;
+  IssueSource get defaultSource => .body;
 
   @override
   Map<String, Object?> get params => {'format': format, 'offset': ?offset};
@@ -39,7 +39,7 @@ final class PayloadTooLarge extends IssueKind {
   IssueInfo<PayloadTooLarge> get descriptor => info;
 
   @override
-  IssueSource get defaultSource => IssueSource.body;
+  IssueSource get defaultSource => .body;
 
   @override
   Map<String, Object?> get params => {'limit': limit};
@@ -63,7 +63,7 @@ final class ResponseTooLarge extends IssueKind {
   IssueInfo<ResponseTooLarge> get descriptor => info;
 
   @override
-  IssueSource get defaultSource => IssueSource.internal;
+  IssueSource get defaultSource => .internal;
 
   @override
   Map<String, Object?> get params => {'limit': limit};
@@ -87,7 +87,7 @@ final class UnsupportedMediaType extends IssueKind {
   IssueInfo<UnsupportedMediaType> get descriptor => info;
 
   @override
-  IssueSource get defaultSource => IssueSource.header;
+  IssueSource get defaultSource => .header;
 
   @override
   Map<String, Object?> get params => {'received': ?received, 'supported': supported};
@@ -111,7 +111,7 @@ final class NotAcceptable extends IssueKind {
   IssueInfo<NotAcceptable> get descriptor => info;
 
   @override
-  IssueSource get defaultSource => IssueSource.header;
+  IssueSource get defaultSource => .header;
 
   @override
   Map<String, Object?> get params => {'accept': accept, 'available': available};
@@ -132,7 +132,7 @@ final class NotImplemented extends IssueKind {
   IssueInfo<NotImplemented> get descriptor => info;
 
   @override
-  IssueSource get defaultSource => IssueSource.internal;
+  IssueSource get defaultSource => .internal;
 
   @override
   Map<String, Object?> get params => {'method': method};
@@ -156,7 +156,7 @@ final class MethodNotAllowed extends IssueKind {
   IssueInfo<MethodNotAllowed> get descriptor => info;
 
   @override
-  IssueSource get defaultSource => IssueSource.resource;
+  IssueSource get defaultSource => .resource;
 
   @override
   Map<String, Object?> get params => {'method': method, 'allowed': allowed};
@@ -167,7 +167,7 @@ sealed class _AccessKind extends IssueKind {
   const _AccessKind();
 
   @override
-  IssueSource get defaultSource => IssueSource.auth;
+  IssueSource get defaultSource => .auth;
 }
 
 /// A request without the credentials that the endpoint needs.

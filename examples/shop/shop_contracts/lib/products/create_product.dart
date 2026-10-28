@@ -112,7 +112,7 @@ final class IncomingCreateProduct {
     name: 'IncomingCreateProduct',
     read: _read,
     toRequest: _toRequest,
-    body: BodyRule.required,
+    body: .required,
   );
 
   /// The rule of the body: a JSON object with the fields of a product.
@@ -244,7 +244,7 @@ const createProduct = Endpoint<IncomingCreateProduct>.post(
   '/products',
   name: 'CreateProduct',
   incoming: IncomingCreateProduct.contract,
-  authentication: Authentication.required,
+  authentication: .required,
   access: Access(scopes: {'products:write'}, permissions: {'products.create', 'products.publish'}),
   idempotency: Idempotency.optional(),
   description: 'Make a product.',

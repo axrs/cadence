@@ -36,8 +36,8 @@ void main() {
   late TestKey edDsa;
 
   setUpAll(() {
-    rs256 = TestKey.rsa(JwsAlgorithm.rs256);
-    ps256 = TestKey.rsa(JwsAlgorithm.ps256, kid: 'pss');
+    rs256 = TestKey.rsa(.rs256);
+    ps256 = TestKey.rsa(.ps256, kid: 'pss');
     es256 = TestKey.ec();
     edDsa = TestKey.ed25519();
   });
@@ -93,7 +93,7 @@ void main() {
     final hs256 = '$input.${base64Url.encode(mac).replaceAll('=', '')}';
     expect(reasonOf(verifier().verify(hs256, rs256.set)), 'algorithm');
 
-    const onlyEd = JwtRules(issuer: 'https://id.example', audience: 'shop-api', algorithms: {JwsAlgorithm.edDsa});
+    const onlyEd = JwtRules(issuer: 'https://id.example', audience: 'shop-api', algorithms: {.edDsa});
     expect(reasonOf(verifier(onlyEd).verify(rs256.token(claims()), rs256.set)), 'algorithm');
   });
 

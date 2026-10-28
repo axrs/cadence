@@ -54,7 +54,7 @@ final class DynamoPage<S extends Enum> {
     if (request.sort.length > 1) {
       return Fail(
         Issues.single(
-          const TooLarge(Bound(measure: Measure.items, limit: 1)),
+          const TooLarge(Bound(measure: .items, limit: 1)),
           at: IssuePath.query / 'sort',
         ),
       );
@@ -93,7 +93,7 @@ final class DynamoPage<S extends Enum> {
 
   final bool _descending;
 
-  bool get _backward => request.cursor?.direction == PageDirection.backward;
+  bool get _backward => request.cursor?.direction == .backward;
 
   /// Adds the paging to the [input] of a `Query`: `IndexName`, `ScanIndexForward`, `Limit` and
   /// `ExclusiveStartKey`.

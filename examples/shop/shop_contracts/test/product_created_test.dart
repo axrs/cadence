@@ -5,7 +5,7 @@ import 'package:shop_contracts/shop_contracts.dart';
 import 'package:test/test.dart';
 
 void main() {
-  const event = ProductCreated(productId: 'prd_3', sku: 'DESK-01', name: 'Desk', status: EventProductStatus.draft);
+  const event = ProductCreated(productId: 'prd_3', sku: 'DESK-01', name: 'Desk', status: .draft);
 
   test('the event has each key, and parses again to the same event', () {
     final data = ProductCreated.contract.encode(event).valueOrNull;

@@ -62,12 +62,11 @@ final class Uploads<D> {
   ];
 
   /// Makes the state of a held upload `ready`. If the upload is not pending, gives a `Fail`.
-  Future<Checked<Upload>> accept(D dependencies, String uploadId) =>
-      _move(store(dependencies), uploadId, UploadState.ready);
+  Future<Checked<Upload>> accept(D dependencies, String uploadId) => _move(store(dependencies), uploadId, .ready);
 
   /// Makes the state of a held upload `rejected`, with the [reason]. If the upload is not pending, gives a `Fail`.
   Future<Checked<Upload>> reject(D dependencies, String uploadId, String reason) =>
-      _move(store(dependencies), uploadId, UploadState.rejected, reason: reason);
+      _move(store(dependencies), uploadId, .rejected, reason: reason);
 
   /// Claims the upload [uploadId] for the [purpose] and the [subject], and gives it.
   ///
@@ -99,7 +98,7 @@ final class Uploads<D> {
       Upload(:final state) => UploadNotReady(uploadId, state.name),
     };
     if (problem != null) return Fail(Issues.single(problem, at: at));
-    final claimed = upload.withState(UploadState.claimed);
+    final claimed = upload.withState(.claimed);
     return switch (await uploads.save(claimed)) {
       Pass() => Pass(claimed),
       Fail(:final issues) => Fail(issues),
@@ -116,7 +115,7 @@ final class Uploads<D> {
 
   Future<Checked<Upload>> _move(UploadStore uploads, String uploadId, UploadState state, {String? reason}) async {
     switch (await uploads.find(uploadId)) {
-      case Pass(value: final upload?) when upload.state == UploadState.pending:
+      case Pass(value: final upload?) when upload.state == .pending:
         final moved = upload.withState(state, reason: reason);
         return switch (await uploads.save(moved)) {
           Pass() => Pass(moved),
@@ -159,7 +158,7 @@ final class _TicketHandler<D> extends ActionHandler<IncomingUploadRequest> {
         ),
       if (incoming.size > purpose.maxBytes)
         Issue(
-          TooLarge(Bound(measure: Measure.value, limit: purpose.maxBytes)),
+          TooLarge(Bound(measure: .value, limit: purpose.maxBytes)),
           at: IssuePath.body / 'size',
         ),
     ];
@@ -220,7 +219,7 @@ final class _CompleteHandler<D> extends ActionHandler<String> {
       case Fail(:final issues):
         return Reply.reject(issues, status: 404);
     }
-    if (upload.state != UploadState.pending || _uploads.purposes[upload.purpose]?.hold != false) {
+    if (upload.state != .pending || _uploads.purposes[upload.purpose]?.hold != false) {
       return Reply.ok(outgoingUpload.of(upload));
     }
     switch (await _store.received(uploadId)) {
@@ -230,7 +229,7 @@ final class _CompleteHandler<D> extends ActionHandler<String> {
         return Reply.reject(issues);
       case Pass(value: true):
     }
-    final ready = upload.withState(UploadState.ready);
+    final ready = upload.withState(.ready);
     return switch (await _store.save(ready)) {
       Pass() => Reply.ok(outgoingUpload.of(ready)),
       Fail(:final issues) => Reply.reject(issues),

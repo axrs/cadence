@@ -33,7 +33,7 @@ App<Object?, Object?> _shop() => App.build<Object?, Object?>(
         '/products/:productId',
         name: 'GetProduct',
         incoming: RequestContract<String>(name: 'IncomingGetProduct', read: _readId),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {},
       ),
       (_) => const _GetProduct(),

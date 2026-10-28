@@ -27,7 +27,7 @@ final class IncomingUploadRequest {
   static const contract = RequestContract<IncomingUploadRequest>(
     name: 'IncomingUploadRequest',
     read: _read,
-    body: BodyRule.required,
+    body: .required,
   );
 
   static const _body = ObjectRule<IncomingUploadRequest>(_readBody);
@@ -118,7 +118,7 @@ const requestUpload = Endpoint<IncomingUploadRequest>.post(
   '/uploads',
   name: 'RequestUpload',
   incoming: IncomingUploadRequest.contract,
-  authentication: Authentication.required,
+  authentication: .required,
   idempotency: Idempotency.notApplicable(reason: 'a second call gives a second ticket, and an unused ticket expires'),
   description: 'Give a ticket to upload the bytes of a file for a purpose.',
   responses: {
@@ -133,7 +133,7 @@ const getUpload = Endpoint<String>.get(
   '/uploads/:uploadId',
   name: 'GetUpload',
   incoming: uploadIdContract,
-  authentication: Authentication.required,
+  authentication: .required,
   description: 'Give the state of an upload.',
   responses: {
     200: ResponseSpec.of(outgoingUpload),
@@ -147,7 +147,7 @@ const completeUpload = Endpoint<String>.post(
   '/uploads/:uploadId/complete',
   name: 'CompleteUpload',
   incoming: uploadIdContract,
-  authentication: Authentication.required,
+  authentication: .required,
   idempotency: Idempotency.notApplicable(reason: 'a second call gives the same state'),
   description: 'Tell that the bytes of an upload are in the store.',
   responses: {

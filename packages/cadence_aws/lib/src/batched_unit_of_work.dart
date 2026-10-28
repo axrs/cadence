@@ -34,7 +34,7 @@ final class TransactWrite {
   Checked<void> add(Map<String, Object?> item) {
     if (_work.check() case Fail(:final issues)) return Fail(issues);
     if (_items.length >= maxItems) {
-      return Fail(Issues.single(const TooLarge(Bound(measure: Measure.items, limit: maxItems))));
+      return Fail(Issues.single(const TooLarge(Bound(measure: .items, limit: maxItems))));
     }
     _items.add(item);
     return Checked.ok;
@@ -128,7 +128,7 @@ final class _BatchedWork<D> implements Work<D> {
   final Random _random;
 
   @override
-  WorkState state = WorkState.open;
+  WorkState state = .open;
 
   @override
   Checked<void> check() => Work.checkFor(this);
@@ -155,12 +155,12 @@ final class _BatchedWork<D> implements Work<D> {
   });
 
   Future<Checked<void>> _settle(Future<Checked<void>> Function() step) async {
-    if (state != WorkState.open) return Fail(Issues.single(const WorkClosed()));
-    state = WorkState.settling;
+    if (state != .open) return Fail(Issues.single(const WorkClosed()));
+    state = .settling;
     try {
       return await step();
     } finally {
-      state = WorkState.closed;
+      state = .closed;
     }
   }
 

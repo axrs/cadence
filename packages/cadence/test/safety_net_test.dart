@@ -45,7 +45,7 @@ App<Object?, Object?> app(List<String> lines, {SecurityPolicy security = const S
             method: HttpMethod.get,
             path: '/break/:mode',
             incoming: RequestContract<String>(name: 'IncomingBreak', read: readMode),
-            authentication: Authentication.none,
+            authentication: .none,
             responses: {},
           ),
           (deps) => BrokenHandler(),
@@ -85,7 +85,7 @@ void main() {
   test('a strict app in production shows no causes, also when the environment is not given', () async {
     for (final security in const [
       SecurityPolicy.strict(),
-      SecurityPolicy.strict(environment: Environment.production),
+      SecurityPolicy.strict(environment: .production),
     ]) {
       final handled = await app(lines, security: security).handle(get('/break/throws'));
       final issue = (decode(utf8.decode(handled.response.body.bytes!))['issues']! as List).single as Map;
@@ -94,7 +94,7 @@ void main() {
   });
 
   test('ProblemExposure.internal shows the internal issues as causes, but not the message of the error', () async {
-    const security = SecurityPolicy.strict(problems: ProblemExposure.internal, environment: Environment.local);
+    const security = SecurityPolicy.strict(problems: .internal, environment: .local);
     final handled = await app(lines, security: security).handle(get('/break/throws'));
     final issue = (decode(utf8.decode(handled.response.body.bytes!))['issues']! as List).single as Map;
     expect(issue['code'], 'cadence.internal');
@@ -103,7 +103,7 @@ void main() {
   });
 
   test('the relaxed preset shows the causes', () async {
-    const security = SecurityPolicy.relaxed(environment: Environment.local);
+    const security = SecurityPolicy.relaxed(environment: .local);
     final handled = await app(lines, security: security).handle(get('/break/throws'));
     final issue = (decode(utf8.decode(handled.response.body.bytes!))['issues']! as List).single as Map;
     expect(issue['causes'], hasLength(1));

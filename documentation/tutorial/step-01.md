@@ -107,7 +107,7 @@ const getProduct = Endpoint<String>.get(
   '/products/:productId',
   name: 'GetProduct',
   incoming: RequestContract(name: 'IncomingGetProduct', read: _readGetProduct),
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'Get one product.',
   responses: {200: ResponseSpec.of(OutgoingProduct.contract)},
   issues: {NotFound.info},

@@ -39,7 +39,7 @@ final class Contract<T> {
   ///
   /// If [toData] gives a value that is not Data, the result is a `ContractViolation` with no causes. If [toData]
   /// throws, the result is an `Unexpected` issue. This method does not throw.
-  Checked<Object?> encode(T value, {Direction direction = Direction.outgoing}) {
+  Checked<Object?> encode(T value, {Direction direction = .outgoing}) {
     final Object? data;
     try {
       data = toData(value);

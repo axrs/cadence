@@ -6,7 +6,6 @@ import 'package:cadence_contract/cadence_contract.dart' hide Endpoint;
 import 'package:cadence_sql/cadence_sql.dart';
 import 'package:cadence_sql/testing.dart';
 import 'package:cadence_test/cadence_test.dart';
-import 'package:postgres/postgres.dart';
 import 'package:test/test.dart';
 
 final start = DateTime.utc(2026, 12, 8, 10);
@@ -87,7 +86,7 @@ void main() {
 
     setUpAll(() async {
       container = await PostgresContainer.start();
-      pool = PgPool.endpoint(container.endpoint, maxConnections: 6, sslMode: SslMode.disable);
+      pool = PgPool.endpoint(container.endpoint, maxConnections: 6, sslMode: .disable);
       for (final statement in [...PgJobStore.schema, ...PgOutboxStore.schema]) {
         await pool.pool.execute(statement);
       }
@@ -176,12 +175,12 @@ void main() {
       final store = work.dependencies;
       expect((await store.enqueue(job('a'))).issuesOrNull!.single.kind, isA<WorkClosed>());
       expect((await store.claim(queue: 'standard', limit: 1, lease: lease)).isPass, isFalse);
-      expect((await store.finish('a', state: JobState.done)).issuesOrNull!.single.kind, isA<WorkClosed>());
+      expect((await store.finish('a', state: .done)).issuesOrNull!.single.kind, isA<WorkClosed>());
       expect((await store.lastScheduled('Report')).issuesOrNull!.single.kind, isA<WorkClosed>());
     });
 
     test('with two instances of a service, each scheduled slot runs one time', () async {
-      final other = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: SslMode.disable);
+      final other = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: .disable);
       addTearDown(other.close);
       final runners = [
         JobRunner.of(instance('one', pool, clock), clock: clock),

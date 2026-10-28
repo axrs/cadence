@@ -22,6 +22,6 @@ Future<void> main(List<String> args) => serveCadence<ShopRoot, ShopDeps>(
   host: InternetAddress.loopbackIPv4,
   port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 0,
   workers: 2,
-  portMode: args.contains('--per-worker') ? PortMode.perWorker : PortMode.shared,
+  portMode: args.contains('--per-worker') ? .perWorker : .shared,
   args: args,
 );

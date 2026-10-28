@@ -85,7 +85,7 @@ void main() {
     });
 
     test('toRequest gives the parts that the contract reads again', () {
-      const value = IncomingGetProduct(productId: 'prd_1', include: {ProductInclude.images});
+      const value = IncomingGetProduct(productId: 'prd_1', include: {.images});
       final parts = IncomingGetProduct.contract.toRequest!(value);
       expect(parts.path, {'productId': 'prd_1'});
       expect(parts.query, {'include': 'images'});
@@ -301,7 +301,7 @@ void main() {
       var built = false;
       final contract = RequestContract<void>(
         name: 'IncomingNote',
-        body: BodyRule.required,
+        body: .required,
         read: (r) {
           r
             ..query('q', const TextRule())

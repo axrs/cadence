@@ -25,7 +25,7 @@ void expectGolden(Object? data, String name) {
 void main() {
   final invalid = Issues.of(
     Issue(
-      const TooSmall(Bound(measure: Measure.length, limit: 1)),
+      const TooSmall(Bound(measure: .length, limit: 1)),
       at: IssuePath.body / 'name',
       received: const Recorded(''),
     ),
@@ -92,7 +92,7 @@ void main() {
         [
           Issue(const NotOneOf(['a', 'b']), at: IssuePath.query / 'sort', hint: const AllowedValues(['a', 'b'])),
           Issue(const Inconsistent(['startsAt', 'endsAt'], 'endsAfterStart'), hint: const Because('ends first')),
-          Issue(const Unavailable(), hint: const RetryAfter(Duration(seconds: 30)), severity: Severity.warning),
+          Issue(const Unavailable(), hint: const RetryAfter(Duration(seconds: 30)), severity: .warning),
         ],
       );
       expectGolden(Problem.toData(issues, status: 400, title: 'The request is invalid'), 'problem_causes');
@@ -103,7 +103,7 @@ void main() {
         Issue(const InvalidFormat(Format.uuid), at: IssuePath.header / 'x-request-id', received: const Recorded('abc')),
         Issue(const InvalidFormat(Format.uuid), at: IssuePath.cookie / 'session', received: const Recorded('abc')),
         Issue(
-          const TooSmall(Bound(measure: Measure.length, limit: 8)),
+          const TooSmall(Bound(measure: .length, limit: 8)),
           at: IssuePath.body / 'password',
           received: const Recorded('hunter2'),
         ).redacted(),

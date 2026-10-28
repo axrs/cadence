@@ -9,7 +9,7 @@ const getOrder = Endpoint<String>(
   method: HttpMethod.get,
   path: '/orders/:id',
   incoming: RequestContract<String>(name: 'Incoming', read: readNothing),
-  authentication: Authentication.required,
+  authentication: .required,
   responses: {},
 );
 
@@ -49,7 +49,7 @@ final class Customer {
 RequestContext context({Identity? identity, TraceRecorder? trace}) =>
     RequestContext(requestId: 'req_1', endpoint: getOrder, identity: identity, trace: trace);
 
-const owner = Identity(subject: 'usr_1', issuer: 'test', kind: CredentialKind.user, user: Customer('Ada'));
+const owner = Identity(subject: 'usr_1', issuer: 'test', kind: .user, user: Customer('Ada'));
 
 void main() {
   group('ApiHandler', () {
@@ -106,7 +106,7 @@ void main() {
     test('note records in the trace, and does nothing with no trace', () async {
       final trace = TraceRecorder(requestId: 'req_1');
       await const GetOrderHandler().handle('o_1', context(identity: owner, trace: trace));
-      final notes = trace.finish(status: 204, terminalNode: Node.handle).steps.whereType<NoteRecorded>();
+      final notes = trace.finish(status: 204, terminalNode: .handle).steps.whereType<NoteRecorded>();
       expect(notes.map((note) => (note.key, note.value)), [('order.read', 'o_1')]);
       expect(() => context().note('x', 1), returnsNormally);
     });

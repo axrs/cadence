@@ -33,7 +33,7 @@ final class Flag extends Schema<bool> {
     (final bool b, _) => Pass(b),
     ('true', Coercion.fromText) => const Pass(true),
     ('false', Coercion.fromText) => const Pass(false),
-    _ => mismatch(DataType.boolean, data),
+    _ => mismatch(.boolean, data),
   };
 
   @override
@@ -64,7 +64,7 @@ final class Timestamp extends Schema<DateTime> {
     (DataTimestamp(:final value), _) => Pass(value),
     (final DateTime value, Coercion.store) => Pass(value.toUtc()),
     (final String text, _) => _parse(text),
-    _ => mismatch(DataType.string, data),
+    _ => mismatch(.string, data),
   };
 
   static Checked<DateTime> _parse(String text) {
@@ -111,7 +111,7 @@ final class DateOnly extends Schema<Date> {
     (final String text, _) => Date.parse(text),
     (final Date date, Coercion.store) => Pass(date),
     (final DateTime value, Coercion.store) => Pass(Date.of(value)),
-    _ => mismatch(DataType.string, data),
+    _ => mismatch(.string, data),
   };
 
   @override
@@ -151,14 +151,14 @@ final class Bytes extends Schema<Uint8List> {
       case (final List<int> list, Coercion.store):
         bytes = Uint8List.fromList(list).asUnmodifiableView();
       default:
-        return mismatch(DataType.bytes, data);
+        return mismatch(.bytes, data);
     }
     final issues = <Issue>[];
     if (minLength case final min? when bytes.length < min) {
-      issues.add(Issue(TooSmall(Bound(measure: Measure.bytes, limit: min))));
+      issues.add(Issue(TooSmall(Bound(measure: .bytes, limit: min))));
     }
     if (maxLength case final max? when bytes.length > max) {
-      issues.add(Issue(TooLarge(Bound(measure: Measure.bytes, limit: max))));
+      issues.add(Issue(TooLarge(Bound(measure: .bytes, limit: max))));
     }
     return passOrFail(issues, () => bytes);
   }
@@ -203,7 +203,7 @@ final class Uuid extends Schema<String> {
   Checked<String> check(Object? data, ParseContext context) => switch (data) {
     final String text when _pattern.hasMatch(text) => Pass(text.toLowerCase()),
     final String text => _invalid(Format.uuid, text),
-    _ => mismatch(DataType.string, data),
+    _ => mismatch(.string, data),
   };
 
   @override
@@ -231,7 +231,7 @@ final class Email extends Schema<String> {
   Checked<String> check(Object? data, ParseContext context) => switch (data) {
     final String text when text.length <= 254 && _pattern.hasMatch(text) => Pass(text),
     final String text => _invalid(Format.email, text),
-    _ => mismatch(DataType.string, data),
+    _ => mismatch(.string, data),
   };
 
   @override

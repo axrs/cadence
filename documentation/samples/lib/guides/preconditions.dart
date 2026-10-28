@@ -63,7 +63,7 @@ const getPage = Endpoint<String>.get(
   '/pages/:slug',
   name: 'GetPage',
   incoming: RequestContract(name: 'IncomingGetPage', read: _readSlug),
-  authentication: Authentication.none,
+  authentication: .none,
   cache: CachePolicy.private(maxAge: Duration(minutes: 1)),
   responses: {
     200: ResponseSpec.of(WikiPage.contract, headers: {'etag', 'last-modified'}),
@@ -79,9 +79,9 @@ const getPage = Endpoint<String>.get(
 const putPage = Endpoint<IncomingPutPage>.put(
   '/pages/:slug',
   name: 'PutPage',
-  incoming: RequestContract(name: 'IncomingPutPage', read: _readPut, body: BodyRule.required),
-  authentication: Authentication.none,
-  preconditions: Preconditions.none,
+  incoming: RequestContract(name: 'IncomingPutPage', read: _readPut, body: .required),
+  authentication: .none,
+  preconditions: .none,
   responses: {
     200: ResponseSpec.of(WikiPage.contract, headers: {'etag', 'last-modified'}),
     201: ResponseSpec.of(WikiPage.contract, headers: {'etag', 'last-modified', 'location'}),

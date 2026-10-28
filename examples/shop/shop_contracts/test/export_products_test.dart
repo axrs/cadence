@@ -25,7 +25,7 @@ void main() {
           id: 'prd_draft',
           sku: 'SOFA-01',
           name: 'Sofa',
-          status: OutgoingProductStatus.draft,
+          status: .draft,
           price: const OutgoingMoney(amount: '899.00', currency: 'EUR'),
           version: 3,
           updatedAt: DateTime.utc(2026, 12, 1),

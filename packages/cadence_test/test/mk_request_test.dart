@@ -34,10 +34,10 @@ const endpoint = Endpoint<Incoming>(
   incoming: RequestContract<Incoming>(
     name: 'IncomingRenameOrder',
     read: readOrder,
-    body: BodyRule.required,
+    body: .required,
     toRequest: toOrder,
   ),
-  authentication: Authentication.none,
+  authentication: .none,
   idempotency: Idempotency.notApplicable(reason: 'test'),
   responses: {},
 );
@@ -175,7 +175,7 @@ void main() {
         method: HttpMethod.get,
         path: '/orders/:orderId',
         incoming: RequestContract<Incoming>(name: 'IncomingBare', read: readOrder),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {},
       );
       final issue = MkRequest.of(bare, (

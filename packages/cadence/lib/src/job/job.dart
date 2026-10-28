@@ -246,7 +246,7 @@ final class Job<I, D> {
     this.retry = defaultRetry,
     this.timeout = defaultTimeout,
     this.queue = JobQueue.standard,
-    this.work = const WorkOptions(scope: WorkScope.attempt),
+    this.work = const WorkOptions(scope: .attempt),
   });
 
   /// The default retry policy: 5 attempts, and a wait from 10 seconds to 10 minutes with jitter.
@@ -280,7 +280,7 @@ final class Job<I, D> {
   final WorkOptions work;
 
   /// The scope of the unit of work of an attempt: [work] scope, or `WorkScope.attempt` if it is `null`.
-  WorkScope get scope => work.scope ?? WorkScope.attempt;
+  WorkScope get scope => work.scope ?? .attempt;
 
   @override
   String toString() => 'Job($name)';
@@ -404,7 +404,7 @@ final class JobRegistry<D> {
       } else if (!seen.add(job.name)) {
         yield (DuplicateItem(jobs.indexWhere((other) => other.name == job.name), by: 'name'), _duplicate(job));
       }
-      if (job.scope == WorkScope.request) {
+      if (job.scope == .request) {
         yield (const NotOneOf(['attempt', 'none']), 'the job ${job.name} has the scope request, which is for routes');
       }
       if (job.queue != JobQueue.standard && !queues.containsKey(job.queue)) {
@@ -417,7 +417,7 @@ final class JobRegistry<D> {
       }
       if (job.timeout <= Duration.zero) {
         yield (
-          const TooSmall(Bound(measure: Measure.value, limit: 0, inclusive: false)),
+          const TooSmall(Bound(measure: .value, limit: 0, inclusive: false)),
           'the job ${job.name} has the timeout ${job.timeout}. Give a time that is more than zero',
         );
       }
@@ -427,7 +427,7 @@ final class JobRegistry<D> {
         }
         if (job.maxCatchUp < 1) {
           yield (
-            const TooSmall(Bound(measure: Measure.value, limit: 1)),
+            const TooSmall(Bound(measure: .value, limit: 1)),
             'the job ${job.name} has the maxCatchUp ${job.maxCatchUp}. Give 1 or more',
           );
         }
@@ -436,7 +436,7 @@ final class JobRegistry<D> {
     for (final MapEntry(key: queue, value: options) in queues.entries) {
       if (options.concurrency < 1) {
         yield (
-          const TooSmall(Bound(measure: Measure.value, limit: 1)),
+          const TooSmall(Bound(measure: .value, limit: 1)),
           'the queue ${queue.name} has the concurrency ${options.concurrency}. Give 1 or more',
         );
       }

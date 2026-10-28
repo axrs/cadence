@@ -35,8 +35,8 @@ final class ProductFilter {
 
   /// Reads the filters of the query. Each filter permits only the operators in its `ops`.
   static Checked<ProductFilter> _read(FilterReader f) {
-    final currency = f.field('currency', MoneyRules.currency, ops: const {FilterOp.eq, FilterOp.in_});
-    final name = f.field('name', ProductRules.name, ops: const {FilterOp.prefix});
+    final currency = f.field('currency', MoneyRules.currency, ops: const {.eq, .in_});
+    final name = f.field('name', ProductRules.name, ops: const {.prefix});
     return f.build(() => ProductFilter(currency: currency(), name: name()));
   }
 }
@@ -79,7 +79,7 @@ final listProducts = Endpoint<IncomingListProducts>.get(
   '/catalog',
   name: 'ListProducts',
   incoming: IncomingListProducts.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'List the published products, a page at a time.',
   responses: {200: ResponseSpec.page(OutgoingProduct.contract)},
 );

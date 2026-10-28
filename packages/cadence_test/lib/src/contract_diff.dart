@@ -49,7 +49,7 @@ final class ContractChange {
 
   @override
   String toString() => switch (kind) {
-    ContractChangeKind.changed => 'changed $pointer: ${jsonEncode(before)} became ${jsonEncode(after)} ($reason)',
+    .changed => 'changed $pointer: ${jsonEncode(before)} became ${jsonEncode(after)} ($reason)',
     _ => '${kind.name} $pointer ($reason)',
   };
 }
@@ -97,13 +97,13 @@ void _walk(Object? before, Object? after, List<String> at, List<ContractChange> 
         case (true, true):
           _walk(before[key], after[key], path, changes);
         case (true, false):
-          changes.add(_change(ContractChangeKind.removed, path, before[key], null));
+          changes.add(_change(.removed, path, before[key], null));
         case (false, _):
-          changes.add(_change(ContractChangeKind.added, path, null, after[key]));
+          changes.add(_change(.added, path, null, after[key]));
       }
     }
   } else if (jsonEncode(before) != jsonEncode(after)) {
-    changes.add(_change(ContractChangeKind.changed, at, before, after));
+    changes.add(_change(.changed, at, before, after));
   }
 }
 
@@ -120,9 +120,9 @@ const _unknown = (true, 'the diff cannot tell if this change is safe');
 /// The relay parses the stored Data again, and consumers read the event. Thus the change is breaking if it is
 /// breaking for a request or for a response.
 (bool, String) _classifyEvent(ContractChangeKind kind, List<String> at, Object? before, Object? after) {
-  if (at.length == 1) return kind == ContractChangeKind.added ? (false, 'new events') : (true, 'the events are gone');
+  if (at.length == 1) return kind == .added ? (false, 'new events') : (true, 'the events are gone');
   if (at.length == 2) {
-    return kind == ContractChangeKind.added ? (false, 'a new event') : (true, 'the event is gone');
+    return kind == .added ? (false, 'a new event') : (true, 'the event is gone');
   }
   final rest = at.skip(2);
   final asIncoming = _classify(kind, ['event', 'incoming', ...rest], before, after);
@@ -140,8 +140,8 @@ const _lower = {'minimum', 'minLength', 'minItems'};
 const _information = {'deprecated', 'deprecatedSince', 'sunset', 'sensitive'};
 
 (bool, String) _classify(ContractChangeKind kind, List<String> at, Object? before, Object? after) {
-  final added = kind == ContractChangeKind.added;
-  final removed = kind == ContractChangeKind.removed;
+  final added = kind == .added;
+  final removed = kind == .removed;
   if (at.first == eventsKey) return _classifyEvent(kind, at, before, after);
   if (at.length == 1) return added ? (false, 'a new endpoint') : (true, 'the endpoint is gone');
   if (at[1] == 'method' || at[1] == 'path') return (true, 'the route changed');

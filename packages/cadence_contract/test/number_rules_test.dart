@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 import 'support/rule_matchers.dart';
 
-const fromText = ParseContext(coercion: Coercion.fromText);
+const fromText = ParseContext(coercion: .fromText);
 
 List<String> codes(Checked<Object?> result) => [for (final issue in result.issuesOrNull!) issue.code];
 
@@ -38,10 +38,10 @@ void main() {
     test('a value out of the range is a TooSmall or a TooLarge issue', () {
       expect(
         quantity.parse(0).issuesOrNull!.single.kind,
-        sameKind(const TooSmall(Bound(measure: Measure.value, limit: 1))),
+        sameKind(const TooSmall(Bound(measure: .value, limit: 1))),
       );
       final issue = quantity.parse(100).issuesOrNull!.single;
-      expect(issue.kind, sameKind(const TooLarge(Bound(measure: Measure.value, limit: 99))));
+      expect(issue.kind, sameKind(const TooLarge(Bound(measure: .value, limit: 99))));
       expect(issue.received, recorded(100));
     });
 
@@ -60,7 +60,7 @@ void main() {
     });
 
     test('the pointer of an issue is the field of the rule', () {
-      final issues = quantity.parse(0).issuesOrNull!.prefixed(const FieldKey('quantity')).under(IssueSource.query);
+      final issues = quantity.parse(0).issuesOrNull!.prefixed(const FieldKey('quantity')).under(.query);
       expect(issues.single.pointer, '/query/quantity');
     });
 
@@ -145,7 +145,7 @@ void main() {
       expect(money.parse('1000.00').valueOrNull, decimal('1000.00'));
       expect(
         money.parse('0.010').issuesOrNull!.single.kind,
-        sameKind(const TooLarge(Bound(measure: Measure.scale, limit: 2))),
+        sameKind(const TooLarge(Bound(measure: .scale, limit: 2))),
       );
     });
 
@@ -161,7 +161,7 @@ void main() {
     });
 
     test('the pointer of an issue is the field of the rule', () {
-      final issues = money.parse('0').issuesOrNull!.prefixed(const FieldKey('amount')).under(IssueSource.body);
+      final issues = money.parse('0').issuesOrNull!.prefixed(const FieldKey('amount')).under(.body);
       expect(issues.single.pointer, '/body/amount');
     });
 

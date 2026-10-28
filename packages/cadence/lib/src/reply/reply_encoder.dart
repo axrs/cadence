@@ -166,7 +166,7 @@ final class ReplyEncoder {
         Object? data;
         final encoded = switch (payload.contract.encode(payload.value)) {
           Pass(value: final value) => negotiation.codec.encode(data = value),
-          Fail(:final issues) when outgoing == OutgoingPolicy.logAndSend && _mismatch(issues) => () {
+          Fail(:final issues) when outgoing == .logAndSend && _mismatch(issues) => () {
             logged = issues;
             // The Data did not parse, but `toData` gave Data. Thus this second call gives Data again.
             return negotiation.codec.encode(data = payload.toData());
@@ -283,7 +283,7 @@ final class ReplyEncoder {
         status: issues.status,
         requestId: requestId,
         messages: messages,
-        showInternal: problems == ProblemExposure.internal,
+        showInternal: problems == .internal,
         namespace: namespace,
       ),
       requestId: requestId,
@@ -313,7 +313,7 @@ final class ReplyEncoder {
       status: resolved,
       requestId: requestId,
       messages: messages,
-      showInternal: problems == ProblemExposure.internal,
+      showInternal: problems == .internal,
       namespace: namespace,
     );
     final negotiation = codecs.negotiate(accept, problem: true).valueOrNull!;

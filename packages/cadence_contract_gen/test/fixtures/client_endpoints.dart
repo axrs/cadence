@@ -56,7 +56,7 @@ const getProduct = Endpoint<IncomingProductId>.get(
   '/products/:id',
   name: 'GetProduct',
   incoming: IncomingProductId.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {
     200: ResponseSpec.of(OutgoingProduct.contract, headers: {'etag'}),
     304: ResponseSpec.empty(name: 'ProductNotModified'),
@@ -69,7 +69,7 @@ const copyProduct = Endpoint<IncomingProductId>.post(
   '/products/:id/copies',
   name: 'CopyProduct',
   incoming: IncomingProductId.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {
     201: ResponseSpec.of(OutgoingProduct.contract, headers: {'location', 'x-copy-count'}, name: 'ProductCopied'),
     202: ResponseSpec.empty(name: 'CopyPending'),

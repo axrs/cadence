@@ -16,7 +16,7 @@ final class EvenInt extends Schema<int> {
       return Fail(
         Issues.of(
           Issue(
-            const TypeMismatch(expected: DataType.integer, received: DataType.string),
+            const TypeMismatch(expected: .integer, received: .string),
             received: Recorded(data),
           ),
         ),
@@ -39,7 +39,7 @@ final class ListOf<T> extends Schema<List<T>> {
   @override
   Checked<List<T>> check(Object? data, ParseContext context) {
     if (data is! List<Object?>) {
-      return Fail(Issues.single(const TypeMismatch(expected: DataType.array, received: DataType.object)));
+      return Fail(Issues.single(const TypeMismatch(expected: .array, received: .object)));
     }
     return Checked.all([
       for (var i = 0; i < data.length; i++)
@@ -69,7 +69,7 @@ void main() {
 
     test('uses strict coercion by default', () {
       expect(const EvenInt().parse('4').issuesOrNull!.single.code, 'cadence.type_mismatch');
-      expect(const EvenInt().parse('4', context: const ParseContext(coercion: Coercion.fromText)).valueOrNull, 4);
+      expect(const EvenInt().parse('4', context: const ParseContext(coercion: .fromText)).valueOrNull, 4);
     });
 
     test('a composite schema collects the issues of every part, with their paths', () {
@@ -85,13 +85,13 @@ void main() {
       final issues = const ListOf(EvenInt()).parse([1]).issuesOrNull!;
       expect(issues.single.at.source, isNull);
       expect(
-        issues.prefixed(const FieldKey('quantities')).under(IssueSource.body).single.pointer,
+        issues.prefixed(const FieldKey('quantities')).under(.body).single.pointer,
         '/body/quantities/0',
       );
     });
 
     test('a nested schema gets the same context', () {
-      const context = ParseContext(coercion: Coercion.fromText);
+      const context = ParseContext(coercion: .fromText);
       expect(const ListOf(EvenInt()).parse(['2', '4'], context: context).valueOrNull, [2, 4]);
     });
 

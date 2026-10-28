@@ -64,7 +64,7 @@ final _route = Route<String, String>.of(
     method: HttpMethod.post,
     path: '/notes/:id',
     incoming: RequestContract<String>(name: 'IncomingSaveNote', read: _readId),
-    authentication: Authentication.none,
+    authentication: .none,
     idempotency: Idempotency.notApplicable(reason: 'a test'),
     responses: {204: ResponseSpec.empty()},
     issues: {NotFound.info},
@@ -89,7 +89,7 @@ void main() {
     ),
   ]);
 
-  MkApp<String> app({AfterResponseMode afterResponse = AfterResponseMode.beforeSendReturns}) => MkApp<String>(
+  MkApp<String> app({AfterResponseMode afterResponse = .beforeSendReturns}) => MkApp<String>(
     routes: [_route],
     dependencies: 'deps',
     effects: effects(),
@@ -111,7 +111,7 @@ void main() {
   });
 
   test('in AfterResponseMode.deferred, the effects wait until settle', () async {
-    final mk = app(afterResponse: AfterResponseMode.deferred);
+    final mk = app(afterResponse: .deferred);
     final res = await mk.send(MkRequest.post('/notes/n_1'));
     expect(res.effects.map((e) => e.status), [EffectStatus.pending, EffectStatus.stored, EffectStatus.pending]);
     await mk.settle();

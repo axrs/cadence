@@ -46,7 +46,7 @@ final class IncomingGetProduct {
   final String? ifNoneMatch;
 }
 
-@IncomingRequest(name: 'IncomingCreateProduct', body: BodyRule.required)
+@IncomingRequest(name: 'IncomingCreateProduct', body: .required)
 final class IncomingCreateProduct {
   const IncomingCreateProduct({required this.body});
 
@@ -100,7 +100,7 @@ final class ProductRow {
   final DateTime updatedAt;
 }
 
-@UnionContract(discriminator: 'type', unknown: IncomingPaymentMethod.other, fallback: UnionFallback.tryEach)
+@UnionContract(discriminator: 'type', unknown: IncomingPaymentMethod.other, fallback: .tryEach)
 sealed class IncomingPaymentMethod {
   const IncomingPaymentMethod();
 
@@ -182,7 +182,7 @@ void main() {
   });
 
   test('hand-written classes compile with the annotations and without generated mixins', () {
-    const product = IncomingGetProduct(productId: 'p_1', include: {ProductInclude.stock});
+    const product = IncomingGetProduct(productId: 'p_1', include: {.stock});
     const create = IncomingCreateProduct(
       body: IncomingCreateProductBody(name: 'Lamp', priceCents: 1200),
     );
@@ -190,7 +190,7 @@ void main() {
     expect(product.include, {ProductInclude.stock});
     expect(IncomingCreateProductBody.priceIsPositive(create.body), isA<Pass<void>>());
     expect(const IncomingStripeEvent(id: 'evt_1').id, 'evt_1');
-    expect(const OutgoingProduct(id: 'p_1', availability: Availability.inStock).subtitle, isNull);
+    expect(const OutgoingProduct(id: 'p_1', availability: .inStock).subtitle, isNull);
     expect(ProductRow(id: 'p_1', updatedAt: DateTime.utc(2026)).updatedAt.year, 2026);
     final other = IncomingPaymentMethod.other('crypto', const {}) as OtherPayment;
     expect(other.type, 'crypto');

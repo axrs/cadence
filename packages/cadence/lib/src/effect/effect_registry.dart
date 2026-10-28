@@ -111,7 +111,7 @@ final class EffectRoute<D> {
   static EffectRoute<D> afterCommit<E extends Object, D>({required EffectHandler<E, D> handle, String? name}) =>
       EffectRoute._(
         name ?? '$E',
-        EffectDelivery.afterCommit,
+        .afterCommit,
         (effect) => effect is E,
         (effect, ctx, dependencies) => handle(effect as E, ctx, dependencies),
       );
@@ -137,7 +137,7 @@ final class EffectRoute<D> {
     String? name,
   }) => EffectRoute._(
     name ?? contract.name,
-    EffectDelivery.outbox,
+    .outbox,
     (effect) => effect is E,
     (effect, ctx, dependencies) => handle(effect as E, ctx, dependencies),
     eager: eager,
@@ -147,7 +147,7 @@ final class EffectRoute<D> {
     decode: (data) => switch (contract.parse(data)) {
       Pass(:final value) => Pass(value),
       Fail(:final issues) => Fail(
-        Issues.of(Issue(ContractViolation(contract.name, direction: Direction.row), causes: issues)),
+        Issues.of(Issue(ContractViolation(contract.name, direction: .row), causes: issues)),
       ),
     },
     orderingKey: orderingKey == null ? null : (effect) => orderingKey(effect as E),
@@ -168,7 +168,7 @@ final class EffectRoute<D> {
     RetryPolicy? retry,
   }) => EffectRoute._(
     name,
-    EffectDelivery.outbox,
+    .outbox,
     (effect) => effect is E,
     (effect, ctx, dependencies) => handle(effect as E, ctx, dependencies),
     eager: eager,
@@ -196,7 +196,7 @@ final class EffectRoute<D> {
     Contract<E> contract, {
     required AnalyticsSink Function(D dependencies) sink,
     AnalyticsPolicy policy = const AnalyticsPolicy.drop(),
-    EffectDelivery delivery = EffectDelivery.afterCommit,
+    EffectDelivery delivery = .afterCommit,
     RetryPolicy? retry,
     String? name,
   }) {
@@ -219,7 +219,7 @@ final class EffectRoute<D> {
       };
     }
 
-    final outbox = delivery == EffectDelivery.outbox;
+    final outbox = delivery == .outbox;
     return EffectRoute._(
       name ?? contract.name,
       delivery,
@@ -231,7 +231,7 @@ final class EffectRoute<D> {
           ? (data) => switch (contract.parse(data)) {
               Pass(:final value) => Pass(Analytics(value)),
               Fail(:final issues) => Fail(
-                Issues.of(Issue(ContractViolation(contract.name, direction: Direction.row), causes: issues)),
+                Issues.of(Issue(ContractViolation(contract.name, direction: .row), causes: issues)),
               ),
             }
           : null,

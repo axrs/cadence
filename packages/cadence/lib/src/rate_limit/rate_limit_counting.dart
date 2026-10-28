@@ -30,15 +30,14 @@ abstract final class RateLimitCounting {
     return Limited(states, policy: check.policy, retryAfter: step.retryAfter);
   }
 
-  static RateLimitAlgorithm _algorithmOf(RateLimitCheck check) =>
-      check.every == null ? check.algorithm : RateLimitAlgorithm.fixedWindow;
+  static RateLimitAlgorithm _algorithmOf(RateLimitCheck check) => check.every == null ? check.algorithm : .fixedWindow;
 
   /// Gives the step of [check] at the time [now], from the [counter] of the store, or `null` for a new counter.
   static RateLimitStep step(RateLimitCheck check, DateTime now, RateLimitCounter? counter) {
     return switch (_algorithmOf(check)) {
-      RateLimitAlgorithm.fixedWindow => _fixed(check, now, counter),
-      RateLimitAlgorithm.slidingWindow => _sliding(check, now, counter),
-      RateLimitAlgorithm.tokenBucket => _bucket(check, now, counter),
+      .fixedWindow => _fixed(check, now, counter),
+      .slidingWindow => _sliding(check, now, counter),
+      .tokenBucket => _bucket(check, now, counter),
     };
   }
 

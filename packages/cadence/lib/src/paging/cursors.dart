@@ -88,7 +88,7 @@ final class Cursors implements CursorVerifier {
           'e': endpoint,
           'a': version,
           'q': _hash(query),
-          'd': direction == PageDirection.forward ? 'f' : 'b',
+          'd': direction == .forward ? 'f' : 'b',
           'k': keys,
           'x': clock.now().add(policy.expiry).millisecondsSinceEpoch ~/ 1000,
         }),

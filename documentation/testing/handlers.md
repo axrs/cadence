@@ -42,8 +42,8 @@ Checked<Note> _readNewNote(RequestReader r) {
 const addNote = Endpoint<Note>.post(
   '/notes',
   name: 'AddNote',
-  incoming: RequestContract(name: 'IncomingAddNote', read: _readNewNote, body: BodyRule.required),
-  authentication: Authentication.required,
+  incoming: RequestContract(name: 'IncomingAddNote', read: _readNewNote, body: .required),
+  authentication: .required,
   idempotency: Idempotency.notApplicable(reason: 'the sample has no key store'),
   responses: {201: ResponseSpec.of(Note.contract)},
   issues: {Unavailable.info},
@@ -149,7 +149,7 @@ test('a note that exists gives 200 with the contract of a note', () async {
   final res = await app.send(MkRequest.get('/notes/nte_1'));
   expect(res, hasStatus(200));
   expect(res, hasContract(Note.contract, isA<Note>().having((note) => note.text, 'text', 'Buy milk')));
-  expect(res.trace, visited([Node.routeMatched, Node.handle]));
+  expect(res.trace, visited([.routeMatched, .handle]));
 });
 
 test('a missing note gives 404 with an issue', () async {
@@ -176,7 +176,7 @@ test('a failure of the store gives 503', () async {
 test('a body with a wrong field gives 422 at the pointer of the field', () async {
   final res = await app.send(MkRequest.post('/notes', data: {'text': 42}));
   expect(res, hasOnlyIssues([hasIssue(pointer: '/body/text')]));
-  expect(res.trace, haltedAt(Node.fromContent));
+  expect(res.trace, haltedAt(.fromContent));
 });
 ```
 

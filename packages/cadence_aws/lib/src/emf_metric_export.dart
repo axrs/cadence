@@ -85,7 +85,7 @@ final class EmfMetricExport extends MetricExport {
     'us' || 'µs' => 'Microseconds',
     'By' || 'bytes' => 'Bytes',
     '%' => 'Percent',
-    null when metric.kind == MetricKind.counter => 'Count',
+    null when metric.kind == .counter => 'Count',
     '1' || '{count}' => 'Count',
     _ => 'None',
   };

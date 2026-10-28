@@ -16,7 +16,7 @@ const created = Endpoint<String>.post(
   name: 'CreateNote',
   incoming: _incoming,
   responses: _responses,
-  authentication: Authentication.none,
+  authentication: .none,
   idempotency: Idempotency.required(),
 );
 
@@ -25,7 +25,7 @@ const searched = Endpoint<String>.post(
   name: 'SearchNotes',
   incoming: _incoming,
   responses: _responses,
-  authentication: Authentication.none,
+  authentication: .none,
   idempotency: Idempotency.notApplicable(reason: 'a query'),
 );
 
@@ -34,7 +34,7 @@ const patched = Endpoint<String>.patch(
   name: 'PatchNote',
   incoming: _incoming,
   responses: _responses,
-  authentication: Authentication.none,
+  authentication: .none,
   // expect_lint: unsafe_methods_declare_idempotency
   idempotency: Idempotency.none,
 );
@@ -45,7 +45,7 @@ const general = Endpoint<String>(
   path: '/notes/:id/post',
   incoming: _incoming,
   responses: _responses,
-  authentication: Authentication.none,
+  authentication: .none,
   idempotency: Idempotency.optional(),
 );
 
@@ -56,7 +56,7 @@ const undeclared = Endpoint<String>(
   path: '/notes/:id/undeclared',
   incoming: _incoming,
   responses: _responses,
-  authentication: Authentication.none,
+  authentication: .none,
 );
 
 // A safe method does not declare idempotency.
@@ -66,7 +66,7 @@ const read = Endpoint<String>(
   path: '/notes/:id/read',
   incoming: _incoming,
   responses: _responses,
-  authentication: Authentication.none,
+  authentication: .none,
 );
 
 const put = Endpoint<String>.put(
@@ -74,7 +74,7 @@ const put = Endpoint<String>.put(
   name: 'PutNote',
   incoming: _incoming,
   responses: _responses,
-  authentication: Authentication.none,
+  authentication: .none,
 );
 
 String _late() => 'LateNote';
@@ -87,6 +87,6 @@ final routes = [
     path: '/notes/:id/late',
     incoming: _incoming,
     responses: _responses,
-    authentication: Authentication.none,
+    authentication: .none,
   ),
 ];

@@ -207,7 +207,7 @@ final class UnreadableProblem extends DomainIssue {
   final String snippet;
 
   @override
-  IssueSource get defaultSource => IssueSource.upstream;
+  IssueSource get defaultSource => .upstream;
 
   @override
   Map<String, Object?> get params => {'status': status, 'contentType': ?contentType, 'snippet': snippet};

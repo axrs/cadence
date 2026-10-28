@@ -14,7 +14,7 @@ const _export = Endpoint<IncomingFetchNote>.get(
   '/notes/:noteId/export',
   name: 'ExportNote',
   incoming: IncomingFetchNote.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.of(Note.contract), 202: ResponseSpec.empty(), 204: ResponseSpec.empty()},
 );
 

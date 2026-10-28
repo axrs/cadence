@@ -25,7 +25,7 @@ IssueKind issueKindOf(treble.HttpFailure failure, {required String service, Stri
   treble.CancelledFailure() => const DeadlineExceeded(),
   treble.ConnectionFailure() || treble.InsecureRequestFailure() => UpstreamFailed(service, cause: failure),
   treble.StatusFailure(:final status) => UpstreamFailed(service, cause: failure, upstreamStatus: status),
-  treble.DecodeFailure() => ContractViolation(contract ?? service, direction: Direction.upstream),
+  treble.DecodeFailure() => ContractViolation(contract ?? service, direction: .upstream),
   _ => Unexpected(failure),
 };
 

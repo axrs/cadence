@@ -115,34 +115,32 @@ Future<void> expectSecureDefaults<D>(
     final base = _requestFor(endpoint, core.versions);
 
     final plain = await send(base);
-    check(SecureRule.headers, name, _hasSecureHeaders(plain), 'the response has not got the security headers');
+    check(.headers, name, _hasSecureHeaders(plain), 'the response has not got the security headers');
 
     if (route.hidden &&
         (name == openApiDocumentEndpoint || name == openApiViewerEndpoint) &&
-        core.security.environment.resolve() == Environment.production) {
+        core.security.environment.resolve() == .production) {
       check(
-        SecureRule.publicDocs,
+        .publicDocs,
         name,
-        endpoint.authentication != Authentication.none,
+        endpoint.authentication != .none,
         'each caller can read the OpenAPI document in production. Give the route an authentication',
       );
     }
 
-    if (authenticate != null && endpoint.authentication != Authentication.none) {
+    if (authenticate != null && endpoint.authentication != .none) {
       final response = await send(authenticate(base));
       if (response.status != 401) {
         final success = (response.status >= 200 && response.status < 300) || response.status == 304;
-        final expected = success && endpoint.cache.scope == CacheScope.private
-            ? endpoint.cache.headerValue
-            : 'no-store';
+        final expected = success && endpoint.cache.scope == .private ? endpoint.cache.headerValue : 'no-store';
         final actual = response.headers.first('cache-control');
-        check(SecureRule.noStore, name, actual == expected, 'Cache-Control is $actual, not $expected');
+        check(.noStore, name, actual == expected, 'Cache-Control is $actual, not $expected');
       }
     }
 
     if (throwing != null) {
       final response = await send(base, to: throwing);
-      check(SecureRule.internalErrors, name, _onlyInternal(response), 'the 500 shows more than cadence.internal');
+      check(.internalErrors, name, _onlyInternal(response), 'the 500 shows more than cadence.internal');
     }
 
     if (core.security.cors case final cors?) {
@@ -153,7 +151,7 @@ Future<void> expectSecureDefaults<D>(
       final refused = await send(preflight.header('origin', _refusedOrigin));
       final simple = await send(base.header('origin', _refusedOrigin));
       check(
-        SecureRule.cors,
+        .cors,
         name,
         refused.headers.first('access-control-allow-origin') == null &&
             simple.headers.first('access-control-allow-origin') == null,
@@ -163,7 +161,7 @@ Future<void> expectSecureDefaults<D>(
         final allowed = await send(preflight.header('origin', origin));
         final methods = allowed.headers.first('access-control-allow-methods') ?? '';
         check(
-          SecureRule.cors,
+          .cors,
           name,
           methods.split(',').map((method) => method.trim()).contains(endpoint.method.value),
           'the preflight from $origin does not list ${endpoint.method.value}: "$methods"',
@@ -171,18 +169,17 @@ Future<void> expectSecureDefaults<D>(
       }
     }
 
-    if (endpoint.incoming.body != BodyRule.none &&
-        (endpoint.authentication != Authentication.required || authenticate != null)) {
+    if (endpoint.incoming.body != .none && (endpoint.authentication != .required || authenticate != null)) {
       final caller = authenticate ?? (MkRequest request) => request;
       final limit = endpoint.maxBodyBytes ?? core.security.limits.bodyBytes;
       final large = await send(caller(base.raw(List.filled(limit + 1, 0x20)).contentType('application/json')));
-      check(SecureRule.limits, name, large.status == 413, 'a body of ${limit + 1} bytes gave ${large.status}');
+      check(.limits, name, large.status == 413, 'a body of ${limit + 1} bytes gave ${large.status}');
       final depth = core.security.limits.depth;
       if (depth < limit ~/ 2) {
         // Put a value in the last list. An empty list has no value at the depth of the limit.
         final nested = utf8.encode('${'[' * (depth + 1)}0${']' * (depth + 1)}');
         final deep = await send(caller(base.raw(nested).contentType('application/json')));
-        check(SecureRule.limits, name, deep.status == 400, 'a body ${depth + 1} levels deep gave ${deep.status}');
+        check(.limits, name, deep.status == 400, 'a body ${depth + 1} levels deep gave ${deep.status}');
       }
     }
   }
@@ -192,10 +189,10 @@ Future<void> expectSecureDefaults<D>(
     final base = _requestFor(first, core.versions);
     final limits = core.security.limits;
     final longUri = await send(base.query('q', 'a' * limits.uriLength));
-    check(SecureRule.limits, first.name, longUri.status == 414, 'a URI that is too long gave ${longUri.status}');
+    check(.limits, first.name, longUri.status == 414, 'a URI that is too long gave ${longUri.status}');
     final largeHeaders = await send(base.header('x-large', 'a' * limits.headerBytes));
     check(
-      SecureRule.limits,
+      .limits,
       first.name,
       largeHeaders.status == 431,
       'headers that are too large gave ${largeHeaders.status}',

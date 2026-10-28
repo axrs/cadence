@@ -5,16 +5,16 @@ void main() {
   final kinds = <IssueKind, (String, Map<String, Object?>)>{
     const Required(): ('cadence.required', {}),
     const UnknownField('nmae'): ('cadence.unknown_field', {'name': 'nmae'}),
-    const TypeMismatch(expected: DataType.integer, received: DataType.nullValue): (
+    const TypeMismatch(expected: .integer, received: .nullValue): (
       'cadence.type_mismatch',
       {'expected': 'integer', 'received': 'null'},
     ),
     const NullNotAllowed(): ('cadence.null_not_allowed', {}),
-    const TooSmall(Bound(measure: Measure.length, limit: 1)): (
+    const TooSmall(Bound(measure: .length, limit: 1)): (
       'cadence.too_small',
       {'measure': 'length', 'limit': 1, 'inclusive': true},
     ),
-    const TooLarge(Bound(measure: Measure.scale, limit: 2)): (
+    const TooLarge(Bound(measure: .scale, limit: 2)): (
       'cadence.too_large',
       {'measure': 'scale', 'limit': 2, 'inclusive': true},
     ),
@@ -68,7 +68,7 @@ void main() {
 
     test('gets its code and status from its static info', () {
       expect(const Required().descriptor, same(Required.info));
-      expect(const TooSmall(Bound(measure: Measure.items, limit: 1)).descriptor, same(TooSmall.info));
+      expect(const TooSmall(Bound(measure: .items, limit: 1)).descriptor, same(TooSmall.info));
       expect(InvalidFormat.info.code, 'cadence.invalid_format');
     });
 
@@ -103,7 +103,7 @@ void main() {
   });
 
   test('an exclusive bound says so in its params', () {
-    const bound = Bound(measure: Measure.value, limit: 0, inclusive: false);
+    const bound = Bound(measure: .value, limit: 0, inclusive: false);
     expect(const TooSmall(bound).params, {'measure': 'value', 'limit': 0, 'inclusive': false});
   });
 

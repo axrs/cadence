@@ -43,7 +43,7 @@ Future<Checked<App<Gates, Gates>>> buildSlow(Gates gates) async => App.build<Gat
         method: HttpMethod.get,
         path: '/slow',
         incoming: RequestContract<Object?>(name: 'IncomingSlow', read: readNothing),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {},
       ),
       SlowHandler.new,

@@ -24,7 +24,7 @@ final _getProduct = Route<Object?, String>.of(
     '/products/:productId',
     name: 'GetProduct',
     incoming: RequestContract<String>(name: 'IncomingGetProduct', read: _readId),
-    authentication: Authentication.none,
+    authentication: .none,
     responses: {204: ResponseSpec.empty()},
   ),
   (_) => const _Empty(),
@@ -127,7 +127,7 @@ void main() {
     });
 
     test('the routes require authentication, unless they are open', () async {
-      final routes = adminRoutes<String>(checks: checks, info: info, open: {AdminRoute.ping, AdminRoute.health});
+      final routes = adminRoutes<String>(checks: checks, info: info, open: {.ping, .health});
       final anonymous = _app(routes);
       expect((await _get(anonymous, '/_admin/ping')).status, 200);
       expect((await _get(anonymous, '/_admin/health')).status, 200);
@@ -151,7 +151,7 @@ void main() {
     });
 
     test('health gives 200 with each result, and 503 with an issue for each failed check', () async {
-      final app = _app(adminRoutes<String>(checks: checks, open: {AdminRoute.health}));
+      final app = _app(adminRoutes<String>(checks: checks, open: {.health}));
       databaseUp = true;
       final healthy = await _get(app, '/_admin/health');
       expect(healthy.status, 200);
@@ -173,7 +173,7 @@ void main() {
     test('metrics gives the registry, with a filter, and leaves out the admin routes', () async {
       final registry = MetricRegistry(random: Random(1));
       final app = _app(
-        adminRoutes<String>(registry: registry, open: {AdminRoute.metrics}),
+        adminRoutes<String>(registry: registry, open: {.metrics}),
         registry: registry,
       );
       await _get(app, '/products/prd_1');

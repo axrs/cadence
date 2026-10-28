@@ -111,8 +111,7 @@ final class IssueCatalog {
   };
 
   static ApiVersion? _version(Object? value) => value is String
-      ? (ApiVersion.parse(value, VersionScheme.major).valueOrNull ??
-            ApiVersion.parse(value, VersionScheme.dated).valueOrNull)
+      ? (ApiVersion.parse(value, .major).valueOrNull ?? ApiVersion.parse(value, .dated).valueOrNull)
       : null;
 
   static Duration? _window(Object? value) => switch (value) {

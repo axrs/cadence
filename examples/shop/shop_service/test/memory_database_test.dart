@@ -19,7 +19,7 @@ NewProduct _desk({String sku = 'DESK-01'}) => NewProduct(
   description: null,
   price: const Money.minor(34900, 'EUR'),
   supplierId: const SupplierId('4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c'),
-  status: ProductStatus.published,
+  status: .published,
 );
 
 /// The [product] with the [name].
@@ -178,7 +178,7 @@ void main() {
   });
 
   group('Isolation', () {
-    Future<Work<ShopDeps>> begin([Isolation isolation = Isolation.repeatableRead]) async => (await shopWork.begin(
+    Future<Work<ShopDeps>> begin([Isolation isolation = .repeatableRead]) async => (await shopWork.begin(
       ShopRoot(
         database: database,
         events: LogEventBus(write: (_) {}),
@@ -200,14 +200,14 @@ void main() {
     final concurrentUpdate = isFail(hasIssue(code: 'cadence.conflict', params: {'reason': 'concurrent_update'}));
 
     test('readCommitted reads each commit, and refuses a written row that changed after the write', () async {
-      final work = await begin(Isolation.readCommitted);
+      final work = await begin(.readCommitted);
       await renameLamp('Brass lamp');
       final lamp = await lampOf(work);
       expect(lamp.name, 'Brass lamp', reason: 'the read sees the commit after begin');
       expect(await work.dependencies.products.update(_renamed(lamp, 'Lamp')), isPass());
       expect(await work.commit(), isPass(), reason: 'the row did not change after the read');
 
-      final late = await begin(Isolation.readCommitted);
+      final late = await begin(.readCommitted);
       expect(await late.dependencies.products.update(_renamed(await lampOf(late), 'Old lamp')), isPass());
       await renameLamp('New lamp');
       expect(await late.commit(), concurrentUpdate);
@@ -237,7 +237,7 @@ void main() {
     });
 
     test('serializable refuses a write after a search, if an other commit added a row', () async {
-      final work = await begin(Isolation.serializable);
+      final work = await begin(.serializable);
       expect(await work.dependencies.products.search(const ProductSearch()), isPass());
       expect(await work.dependencies.products.update(_renamed(await lampOf(work), 'Lamp')), isPass());
       final other = await begin();
@@ -247,7 +247,7 @@ void main() {
     });
 
     test('serializable commits a transaction that only read', () async {
-      final work = await begin(Isolation.serializable);
+      final work = await begin(.serializable);
       await lampOf(work);
       await renameLamp('Brass lamp');
       expect(await work.commit(), isPass());

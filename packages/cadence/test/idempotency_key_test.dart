@@ -57,8 +57,8 @@ MkApp<String> app() => MkApp<String>(
           name: 'Post${path.substring(1)}',
           method: HttpMethod.post,
           path: path,
-          incoming: const RequestContract<int>(name: 'IncomingAmount', read: readAmount, body: BodyRule.required),
-          authentication: Authentication.none,
+          incoming: const RequestContract<int>(name: 'IncomingAmount', read: readAmount, body: .required),
+          authentication: .none,
           idempotency: idempotency,
           responses: const {204: ResponseSpec.empty()},
         ),
@@ -69,8 +69,8 @@ MkApp<String> app() => MkApp<String>(
         name: 'PostEvent',
         method: HttpMethod.post,
         path: '/events',
-        incoming: RequestContract<String>(name: 'IncomingEvent', read: readEvent, body: BodyRule.required),
-        authentication: Authentication.none,
+        incoming: RequestContract<String>(name: 'IncomingEvent', read: readEvent, body: .required),
+        authentication: .none,
         idempotency: Idempotency.required(key: IdempotencyKeySource.body('id'), scope: _byClient),
         responses: {204: ResponseSpec.empty()},
       ),
@@ -167,7 +167,7 @@ void main() {
       expect(first, hasStatus(204));
       final second = await shop.send(MkRequest.post('/events', data: {'amount': 5, 'id': 'evt_1'}));
       expect(second, allOf(hasStatus(204), hasHeader('idempotent-replayed', ['true'])));
-      expect(second.trace, haltedAt(Node.checkIdempotency));
+      expect(second.trace, haltedAt(.checkIdempotency));
     });
 
     test('the same id with an other body is IdempotencyKeyReused at /body/id', () async {
@@ -198,7 +198,7 @@ void main() {
             method: HttpMethod.post,
             path: '/ping',
             incoming: RequestContract<int>(name: 'IncomingPing', read: _ping),
-            authentication: Authentication.none,
+            authentication: .none,
             idempotency: Idempotency.required(key: IdempotencyKeySource.body('id'), scope: _byClient),
             responses: {204: ResponseSpec.empty()},
           ),
@@ -255,7 +255,7 @@ void main() {
           hasIssue(code: 'cadence.required', pointer: '/header/idempotency-key'),
         ]),
       );
-      expect(res.trace, haltedAt(Node.fromContent));
+      expect(res.trace, haltedAt(.fromContent));
     });
 
     test('an optional key uses the header of the declaration, and a request with no key passes', () async {

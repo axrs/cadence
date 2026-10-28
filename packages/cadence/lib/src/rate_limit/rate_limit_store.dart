@@ -63,8 +63,8 @@ final class RateLimitCheck {
 (DateTime, DateTime) calendarWindow(CalendarWindow window, DateTime now) {
   final utc = now.toUtc();
   return switch (window) {
-    CalendarWindow.day => (DateTime.utc(utc.year, utc.month, utc.day), DateTime.utc(utc.year, utc.month, utc.day + 1)),
-    CalendarWindow.month => (DateTime.utc(utc.year, utc.month), DateTime.utc(utc.year, utc.month + 1)),
+    .day => (DateTime.utc(utc.year, utc.month, utc.day), DateTime.utc(utc.year, utc.month, utc.day + 1)),
+    .month => (DateTime.utc(utc.year, utc.month), DateTime.utc(utc.year, utc.month + 1)),
   };
 }
 

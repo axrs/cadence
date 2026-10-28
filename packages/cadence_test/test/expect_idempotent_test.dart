@@ -21,8 +21,8 @@ const _createRefund = Endpoint<int>(
   name: 'CreateRefund',
   method: HttpMethod.post,
   path: '/refunds',
-  incoming: RequestContract<int>(name: 'IncomingRefund', read: _readAmount, body: BodyRule.required),
-  authentication: Authentication.required,
+  incoming: RequestContract<int>(name: 'IncomingRefund', read: _readAmount, body: .required),
+  authentication: .required,
   idempotency: Idempotency.required(),
   responses: {
     201: ResponseSpec.of(_refund, headers: {'location'}),
@@ -101,8 +101,8 @@ void main() {
       name: 'Plain',
       method: HttpMethod.post,
       path: '/plain',
-      incoming: RequestContract<int>(name: 'IncomingRefund', read: _readAmount, body: BodyRule.required),
-      authentication: Authentication.required,
+      incoming: RequestContract<int>(name: 'IncomingRefund', read: _readAmount, body: .required),
+      authentication: .required,
       idempotency: Idempotency.notApplicable(reason: 'a test'),
       responses: {201: ResponseSpec.of(_refund)},
     );

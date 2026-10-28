@@ -34,11 +34,11 @@ sealed class ApiVersion implements Comparable<ApiVersion> {
   /// `YYYY-MM-DD`. If the text is not a version, gives `Fail` with `InvalidFormat(Format.apiVersion)`.
   static Checked<ApiVersion> parse(String raw, VersionScheme scheme) {
     switch (scheme) {
-      case VersionScheme.major:
+      case .major:
         if (_major.hasMatch(raw)) {
           if (int.tryParse(raw) case final major?) return Pass(ApiVersion.major(major));
         }
-      case VersionScheme.dated:
+      case .dated:
         if (Date.parse(raw) case Pass(:final value)) return Pass(ApiVersion.dated(value));
     }
     return Fail(Issues.of(Issue(const InvalidFormat(Format.apiVersion), received: Recorded(raw))));
@@ -93,7 +93,7 @@ final class MajorVersion extends ApiVersion {
   final int major;
 
   @override
-  VersionScheme get scheme => VersionScheme.major;
+  VersionScheme get scheme => .major;
 
   @override
   bool operator ==(Object other) => other is MajorVersion && other.major == major;
@@ -115,7 +115,7 @@ final class DatedVersion extends ApiVersion {
   final Date date;
 
   @override
-  VersionScheme get scheme => VersionScheme.dated;
+  VersionScheme get scheme => .dated;
 
   @override
   bool operator ==(Object other) => other is DatedVersion && other.date == date;

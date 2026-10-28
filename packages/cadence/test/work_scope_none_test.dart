@@ -64,7 +64,7 @@ Route<Object?, Deps> route(
     method: HttpMethod.post,
     path: '/${name.toLowerCase()}/:name',
     incoming: const RequestContract<String>(name: 'IncomingExport', read: readName),
-    authentication: Authentication.none,
+    authentication: .none,
     idempotency: idempotency,
     responses: const {},
   ),
@@ -83,7 +83,7 @@ final effects = EffectRegistry<Deps>([
 
 App<Root, Deps> appWith(Root root, {WorkOptions workDefaults = const WorkOptions()}) => App.build<Root, Deps>(
   routes: [
-    route('Export', work: const WorkOptions(scope: WorkScope.none)),
+    route('Export', work: const WorkOptions(scope: .none)),
     route('Note'),
   ],
   root: root,
@@ -141,11 +141,11 @@ void main() {
     final app = App.build<Root, Deps>(
       routes: [
         route('Export'),
-        route('Note', work: const WorkOptions(scope: WorkScope.request)),
+        route('Note', work: const WorkOptions(scope: .request)),
       ],
       root: root,
       work: memoryWork(),
-      workDefaults: const WorkOptions(scope: WorkScope.none),
+      workDefaults: const WorkOptions(scope: .none),
       observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
     ).valueOrNull!;
     await app.handle(post('/export/a'));
@@ -157,10 +157,10 @@ void main() {
     test('fails for a none route with no unbound function, and for a none route with idempotency', () {
       final built = App.build<Root, Deps>(
         routes: [
-          route('Export', work: const WorkOptions(scope: WorkScope.none)),
+          route('Export', work: const WorkOptions(scope: .none)),
           route(
             'Pay',
-            work: const WorkOptions(scope: WorkScope.none),
+            work: const WorkOptions(scope: .none),
             idempotency: const Idempotency.required(scope: IdempotencyScope.by(_payer, name: 'payer')),
           ),
           route('Note'),
@@ -180,7 +180,7 @@ void main() {
 
     test('accepts a none route if the root is the dependencies', () {
       final built = App.build<Deps, Deps>(
-        routes: [route('Export', work: const WorkOptions(scope: WorkScope.none))],
+        routes: [route('Export', work: const WorkOptions(scope: .none))],
         root: Deps(root, null),
         work: TransactionUnitOfWork<Deps, Deps, int>(
           begin: (_, _) async => const Pass(1),
@@ -194,7 +194,7 @@ void main() {
 
     test('with UnitOfWork.none, the scope none changes nothing', () {
       final built = App.build<Root, Deps>(
-        routes: [route('Export', work: const WorkOptions(scope: WorkScope.none))],
+        routes: [route('Export', work: const WorkOptions(scope: .none))],
         root: root,
         work: const UnitOfWork.none(reason: 'no database'),
         unbound: (root) => Deps(root, null),

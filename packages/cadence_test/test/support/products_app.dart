@@ -34,7 +34,7 @@ final class ProductHandler extends ActionHandler<({String id, int limit})> {
   @override
   Future<Reply> handle(({String id, int limit}) incoming, RequestContext ctx) async => switch (incoming.id) {
     'prd_404' => Reply.fail(NotFound('product', incoming.id)),
-    'prd_500' => Reply.fail(const ContractViolation('products row', direction: Direction.row)),
+    'prd_500' => Reply.fail(const ContractViolation('products row', direction: .row)),
     'prd_raw' => Reply.ok(
       RawPayload(
         EncodedBody.stream(Stream.fromIterable([utf8.encode('a,'), utf8.encode('b')]), contentType: 'text/csv'),
@@ -51,7 +51,7 @@ final productRoute = Route.of(
     method: HttpMethod.get,
     path: '/products/:id',
     incoming: RequestContract(name: 'IncomingGetProduct', read: readProduct),
-    authentication: Authentication.none,
+    authentication: .none,
     responses: {200: ResponseSpec.of(Product.contract)},
     issues: {NotFound.info},
   ),

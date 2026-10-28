@@ -39,7 +39,7 @@ final class MemoryTaskStore implements TaskStore {
       _all(filter.status, (c) => c.values.contains(task.status)) &&
       _all(
         filter.priority,
-        (c) => c.op == FilterOp.gte ? task.priority >= c.values.single : task.priority <= c.values.single,
+        (c) => c.op == .gte ? task.priority >= c.values.single : task.priority <= c.values.single,
       ) &&
       _all(filter.title, (c) => task.title.startsWith(c.values.single));
 
@@ -115,7 +115,7 @@ List<Task> sampleTasks() => [
     Task(
       id: 'tsk_${i.toString().padLeft(2, '0')}',
       title: 'Task ${i.toString().padLeft(2, '0')}',
-      status: i.isEven ? TaskStatus.done : TaskStatus.open,
+      status: i.isEven ? .done : .open,
       priority: i % 5 + 1,
     ),
 ];

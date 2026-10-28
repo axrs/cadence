@@ -10,7 +10,7 @@ final class SubjectAuthenticator implements Authenticator<String> {
   Future<AuthOutcome> authenticate(RawRequest request, String dependencies) async => switch (request.header(
     'x-subject',
   )) {
-    final subject? => Authenticated(Identity(subject: subject, issuer: 'test', kind: CredentialKind.user)),
+    final subject? => Authenticated(Identity(subject: subject, issuer: 'test', kind: .user)),
     null => const Anonymous(),
   };
 }
@@ -50,7 +50,7 @@ Route<Object?, String> route(Authentication authentication) => Route.of(
 );
 
 App<String, String> appWith({SecurityPolicy security = const SecurityPolicy.strict()}) => App.build<String, String>(
-  routes: [route(Authentication.none), route(Authentication.optional), route(Authentication.required)],
+  routes: [route(.none), route(.optional), route(.required)],
   root: 'root',
   work: const UnitOfWork.none(reason: 'test'),
   authenticator: const SubjectAuthenticator(),
@@ -136,7 +136,7 @@ void main() {
     });
 
     test('the relaxed preset does not send it', () async {
-      final local = appWith(security: const SecurityPolicy.relaxed(environment: Environment.local));
+      final local = appWith(security: const SecurityPolicy.relaxed(environment: .local));
       final headers = headersOf(await get(local, 'https://api.shop.example/none/n1'));
       expect(headers, isNot(contains('strict-transport-security')));
       expect(headers['x-content-type-options'], ['nosniff']);

@@ -17,9 +17,9 @@ const tenantLimits = [
   RateLimit.perTenant(10, per: Duration(minutes: 1), name: 'tenant-rate', sizedBy: LimitHook('plan-rate')),
   RateLimit.perTenant(
     200,
-    every: CalendarWindow.month,
+    every: .month,
     name: 'monthly-calls',
-    kind: LimitKind.quota,
+    kind: .quota,
     sizedBy: LimitHook('plan-calls'),
   ),
 ];
@@ -59,7 +59,7 @@ final class LocalAuthenticator implements Authenticator<ReportsRoot> {
       Identity(
         subject: subject,
         issuer: 'reports-local',
-        kind: CredentialKind.user,
+        kind: .user,
         tenant: tenant,
         claims: {'plan': plan.name},
       ),
@@ -97,7 +97,7 @@ Checked<App<ReportsRoot, ReportsRoot>> buildReportsApp(
 ///
 /// The token of each user is `local-<subject>`, for example `local-ana`.
 ReportsRoot toolingRoot() => const ReportsRoot(
-  plans: {'acme': Plan.free, 'globex': Plan.pro},
+  plans: {'acme': .free, 'globex': .pro},
   users: {'ana': 'acme', 'ben': 'acme', 'cy': 'globex', 'di': 'globex'},
   reports: {
     'rep_1': Report(id: 'rep_1', tenant: 'acme', title: 'Sales by week'),

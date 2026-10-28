@@ -95,7 +95,7 @@ final class BasicAuthenticator<D> implements RecognisingAuthenticator<D> {
     if (stored == null) return _refuse('unknown_user');
     if (!matches) return _refuse('password');
     return Authenticated(
-      Identity(subject: 'basic:${stored.username}', issuer: issuer, kind: CredentialKind.user, scopes: stored.scopes),
+      Identity(subject: 'basic:${stored.username}', issuer: issuer, kind: .user, scopes: stored.scopes),
     );
   }
 

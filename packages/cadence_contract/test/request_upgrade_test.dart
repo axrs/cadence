@@ -23,7 +23,7 @@ ClientRequestParts toV1Request(ProductV1 value) => ClientRequestParts(body: {'sk
 const createProductV1 = RequestContract<ProductV1>(
   name: 'IncomingCreateProductV1',
   read: readV1,
-  body: BodyRule.required,
+  body: .required,
   toRequest: toV1Request,
 );
 

@@ -26,7 +26,7 @@ const route = Route<Object?, Config>.of(
     method: HttpMethod.get,
     path: '/notes/:id',
     incoming: RequestContract<String>(name: 'IncomingGetNote', read: readId),
-    authentication: Authentication.none,
+    authentication: .none,
     responses: {},
   ),
   ConfigHandler.new,

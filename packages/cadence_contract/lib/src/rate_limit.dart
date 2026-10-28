@@ -261,8 +261,7 @@ final class RateLimit {
   bool get isExempt => exemptReason != null;
 
   /// The algorithm that the store uses: [algorithm], or the default of the [kind].
-  RateLimitAlgorithm get effectiveAlgorithm =>
-      algorithm ?? (kind == LimitKind.quota ? RateLimitAlgorithm.fixedWindow : RateLimitAlgorithm.slidingWindow);
+  RateLimitAlgorithm get effectiveAlgorithm => algorithm ?? (kind == .quota ? .fixedWindow : .slidingWindow);
 
   /// The hooks that the limit names.
   Iterable<LimitHook> get hooks => [?hook, ?sizedBy];

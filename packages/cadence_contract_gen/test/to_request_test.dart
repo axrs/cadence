@@ -61,7 +61,7 @@ void main() {
   test('a csv set, a timestamp and an empty set go to the query, and read again', () {
     final request = IncomingListItems(
       storeId: 's_1',
-      include: const {ItemInclude.images, ItemInclude.stock},
+      include: const {.images, .stock},
       since: DateTime.utc(2026, 12, 8, 10),
     );
     final client = IncomingListItems.contract.toRequest!(request);

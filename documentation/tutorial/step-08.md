@@ -72,7 +72,7 @@ final listProducts = Endpoint<IncomingListProducts>.get(
   '/catalog',
   name: 'ListProducts',
   incoming: IncomingListProducts.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'List the products, one page at a time.',
   responses: {200: ResponseSpec.page(OutgoingProduct.contract)},
 );

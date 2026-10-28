@@ -126,7 +126,7 @@ void main() {
       routes: devToolRoutes<Object?>(const [], traces: RingBufferTraceStore(), activity: activity),
       root: null,
       work: const UnitOfWork.none(reason: 'no store'),
-      security: const SecurityPolicy.strict(environment: Environment.local),
+      security: const SecurityPolicy.strict(environment: .local),
       observability: Observability(logs: LogPolicy.json(write: (_) {})),
     ).valueOrNull!;
     Future<(int, Object?)> send(HttpMethod method, String target) async {

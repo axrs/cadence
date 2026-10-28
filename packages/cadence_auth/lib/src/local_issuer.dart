@@ -35,7 +35,7 @@ class LocalIssuer {
     this.algorithm = JwsAlgorithm.edDsa,
     List<int>? seed,
     this.clock = const Clock.system(),
-  }) : _key = algorithm == JwsAlgorithm.rs256 ? _RsaKey(seed) : _EdKey(seed);
+  }) : _key = algorithm == .rs256 ? _RsaKey(seed) : _EdKey(seed);
 
   /// The `iss` of the tokens. It has no trailing slash.
   final String issuer;

@@ -203,12 +203,12 @@ final class Idempotency {
   final IdempotencyScope scope;
 
   /// Whether the engine checks the key of a request, if the request has one.
-  bool get usesKeys => mode == IdempotencyMode.required || mode == IdempotencyMode.optional;
+  bool get usesKeys => mode == .required || mode == .optional;
 
   @override
   String toString() => switch (mode) {
-    IdempotencyMode.none => 'Idempotency.none',
-    IdempotencyMode.notApplicable => 'Idempotency.notApplicable($reason)',
+    .none => 'Idempotency.none',
+    .notApplicable => 'Idempotency.notApplicable($reason)',
     _ when scope.usesCaller => 'Idempotency.${mode.name}(${_source()}, $retention)',
     _ => 'Idempotency.${mode.name}(${_source()}, $retention, by ${scope.name})',
   };

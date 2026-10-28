@@ -71,7 +71,7 @@ void main() {
         ),
       );
       expect(res.data, isNot(containsPair('supplierId', anything)));
-      expect(res.trace, haltedAt(Node.toContent));
+      expect(res.trace, haltedAt(.toContent));
     });
 
     test('GetProduct can read a published product, with the same ETag', () async {
@@ -169,14 +169,14 @@ void main() {
       authenticator: user == null ? MkAuthenticator<ShopDeps>.anonymous() : staffAuthenticator(user),
     ).send(MkRequest.post('/products', data: body));
 
-    const editor = StaffUser('usr_editor', catalogRole: CatalogRole.editor);
+    const editor = StaffUser('usr_editor', catalogRole: .editor);
 
     test('an anonymous caller gets 401', () async {
       expect(await createAs(null, aBody()), hasStatus(401));
     });
 
     test('a viewer cannot make a product', () async {
-      final res = await createAs(const StaffUser('usr_viewer', catalogRole: CatalogRole.viewer), aBody());
+      final res = await createAs(const StaffUser('usr_viewer', catalogRole: .viewer), aBody());
       expect(
         res,
         allOf(hasStatus(403), hasIssue(code: 'cadence.forbidden', params: {'permission': 'products.create'})),

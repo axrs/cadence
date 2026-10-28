@@ -43,7 +43,7 @@ final class IncomingCreateProduct {
   static const contract = RequestContract<IncomingCreateProduct>(
     name: 'IncomingCreateProduct',
     read: _read,
-    body: BodyRule.required,
+    body: .required,
   );
 
   /// The rule of the body: a JSON object with the fields of a product.
@@ -87,7 +87,7 @@ const createProduct = Endpoint<IncomingCreateProduct>.post(
   '/products',
   name: 'CreateProduct',
   incoming: IncomingCreateProduct.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   // A `POST` must say what a client can do when it sends the request again. Step 7 adds keys.
   idempotency: Idempotency.notApplicable(reason: 'a request with the same name again gives 409'),
   description: 'Create a product.',

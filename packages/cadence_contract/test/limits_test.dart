@@ -41,7 +41,7 @@ void main() {
           .issuesOrNull!
           .single;
       expect(issue.kind, sameKind(const TooDeep(3)));
-      expect(issue.under(IssueSource.body).pointer, '/body/0/0/0/0');
+      expect(issue.under(.body).pointer, '/body/0/0/0/0');
     });
 
     test('the default maxDepth is 32', () {
@@ -69,7 +69,7 @@ void main() {
     });
 
     test('a deeper context keeps the coercion and the policy', () {
-      const context = ParseContext(coercion: Coercion.fromText, policy: ContractPolicy(maxIssues: 3));
+      const context = ParseContext(coercion: .fromText, policy: ContractPolicy(maxIssues: 3));
       final deeper = context.deeper().deeper();
       expect(deeper.depth, 2);
       expect(deeper.coercion, Coercion.fromText);
@@ -86,12 +86,12 @@ void main() {
 
     test('a list over maxItemsPerList is TooLarge, and the rule does not parse the items', () {
       final issues = const Many(Integer()).parse(['x', 'y', 'z'], context: limits(items: 2)).issuesOrNull!;
-      expect(issues.single.kind, sameKind(const TooLarge(Bound(measure: Measure.items, limit: 2))));
+      expect(issues.single.kind, sameKind(const TooLarge(Bound(measure: .items, limit: 2))));
     });
 
     test('a map over maxKeysPerObject is TooLarge, and the rule does not parse the values', () {
       final issues = const MapOf(Integer()).parse({'a': 'x', 'b': 'y'}, context: limits(keys: 1)).issuesOrNull!;
-      expect(issues.single.kind, sameKind(const TooLarge(Bound(measure: Measure.items, limit: 1))));
+      expect(issues.single.kind, sameKind(const TooLarge(Bound(measure: .items, limit: 1))));
     });
 
     test('a parse stops after maxIssues, and adds TooManyIssues', () {

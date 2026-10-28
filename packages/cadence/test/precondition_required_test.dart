@@ -19,7 +19,7 @@ Route<Object?, String> route(String path, Preconditions preconditions) => Route.
     method: HttpMethod.delete,
     path: path,
     incoming: incoming,
-    authentication: Authentication.none,
+    authentication: .none,
     preconditions: preconditions,
     responses: const {},
   ),
@@ -28,9 +28,9 @@ Route<Object?, String> route(String path, Preconditions preconditions) => Route.
 
 final app = App.build<String, String>(
   routes: [
-    route('/free/:id', Preconditions.none),
-    route('/match/:id', Preconditions.ifMatchRequired),
-    route('/either/:id', Preconditions.ifMatchOrUnmodifiedSinceRequired),
+    route('/free/:id', .none),
+    route('/match/:id', .ifMatchRequired),
+    route('/either/:id', .ifMatchOrUnmodifiedSinceRequired),
   ],
   root: 'root',
 ).valueOrNull!;
@@ -110,8 +110,8 @@ void main() {
             method: HttpMethod.delete,
             path: '/products/:id',
             incoming: RequestContract<String>(name: 'Strict', read: readStrict),
-            authentication: Authentication.none,
-            preconditions: Preconditions.ifMatchRequired,
+            authentication: .none,
+            preconditions: .ifMatchRequired,
             responses: {},
           ),
           (deps) => FakeHandler(deps),

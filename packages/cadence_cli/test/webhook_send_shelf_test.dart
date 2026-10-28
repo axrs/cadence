@@ -15,9 +15,9 @@ Checked<IncomingStripeEvent> _readWebhook(RequestReader r) {
 const _stripeWebhook = Endpoint<IncomingStripeEvent>.post(
   '/webhooks/stripe',
   name: 'StripeWebhook',
-  incoming: RequestContract(name: 'IncomingStripeWebhook', read: _readWebhook, body: BodyRule.required),
-  authentication: Authentication.required,
-  access: Access(credentials: {CredentialKind.webhook}),
+  incoming: RequestContract(name: 'IncomingStripeWebhook', read: _readWebhook, body: .required),
+  authentication: .required,
+  access: Access(credentials: {.webhook}),
   idempotency: StripeWebhookAuthenticator.idempotency,
   responses: {202: ResponseSpec.empty()},
 );

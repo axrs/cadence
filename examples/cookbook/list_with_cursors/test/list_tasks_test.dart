@@ -22,7 +22,7 @@ void main() {
 
   List<Task> tasks(int count) => [
     for (var i = 0; i < count; i++)
-      Task(id: 'tsk_$i', title: 'Task ${i % 7}', status: TaskStatus.values[i % 2], priority: i % 5 + 1),
+      Task(id: 'tsk_$i', title: 'Task ${i % 7}', status: .values[i % 2], priority: i % 5 + 1),
   ];
 
   // #docregion pagination
@@ -58,7 +58,7 @@ void main() {
 
     final open = [
       for (final task in store.tasks)
-        if (task.status == TaskStatus.open) task.id,
+        if (task.status == .open) task.id,
     ];
     expect(seen, unorderedEquals(open));
   });
@@ -68,9 +68,9 @@ void main() {
     store.tasks
       ..clear()
       ..addAll(const [
-        Task(id: 'tsk_1', title: 'Buy milk', status: TaskStatus.open, priority: 1),
-        Task(id: 'tsk_2', title: 'Buy bread', status: TaskStatus.done, priority: 2),
-        Task(id: 'tsk_3', title: 'Call Ana', status: TaskStatus.open, priority: 4),
+        Task(id: 'tsk_1', title: 'Buy milk', status: .open, priority: 1),
+        Task(id: 'tsk_2', title: 'Buy bread', status: .done, priority: 2),
+        Task(id: 'tsk_3', title: 'Call Ana', status: .open, priority: 4),
       ]);
     final response = await app.send(
       MkRequest.get(

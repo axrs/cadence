@@ -66,7 +66,7 @@ const countNotes = Endpoint<void>.get(
   '/notes:count',
   name: 'CountNotes',
   incoming: RequestContract(name: 'IncomingCountNotes', read: _readNothing),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.of(_count)},
 );
 

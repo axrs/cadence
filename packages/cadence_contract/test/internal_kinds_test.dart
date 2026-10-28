@@ -8,22 +8,22 @@ final class Shipped {}
 void main() {
   final kinds = <IssueKind, (String, int, Map<String, Object?>)>{
     const Unexpected('boom'): ('cadence.unexpected', 500, {}),
-    const ContractViolation('products row', direction: Direction.row): (
+    const ContractViolation('products row', direction: .row): (
       'cadence.contract_violation',
       500,
       {'contract': 'products row', 'direction': 'row'},
     ),
-    const ContractViolation('OutgoingProduct', direction: Direction.outgoing): (
+    const ContractViolation('OutgoingProduct', direction: .outgoing): (
       'cadence.contract_violation',
       500,
       {'contract': 'OutgoingProduct', 'direction': 'outgoing'},
     ),
-    const ContractViolation('payments response', direction: Direction.upstream): (
+    const ContractViolation('payments response', direction: .upstream): (
       'cadence.contract_violation',
       502,
       {'contract': 'payments response', 'direction': 'upstream'},
     ),
-    const ContractViolation('Shipped', direction: Direction.effect): (
+    const ContractViolation('Shipped', direction: .effect): (
       'cadence.contract_violation',
       500,
       {'contract': 'Shipped', 'direction': 'effect'},
@@ -52,8 +52,8 @@ void main() {
   test('a contract violation keeps the issues of the contract as causes', () {
     final causes = Issues.of(issue('cadence.required'));
     final violation = Issue(
-      const ContractViolation('products row', direction: Direction.row),
-      source: IssueSource.store,
+      const ContractViolation('products row', direction: .row),
+      source: .store,
       causes: causes,
     );
     expect(violation.source, IssueSource.store);

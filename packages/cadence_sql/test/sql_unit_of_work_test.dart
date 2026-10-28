@@ -44,15 +44,15 @@ void main() {
     test('BEGIN has the isolation and the read-only mode of the options', () {
       expect(beginStatement(const WorkOptions()), 'BEGIN');
       expect(
-        beginStatement(const WorkOptions(isolation: Isolation.serializable, readOnly: true)),
+        beginStatement(const WorkOptions(isolation: .serializable, readOnly: true)),
         'BEGIN ISOLATION LEVEL SERIALIZABLE READ ONLY',
       );
       expect(
-        beginStatement(const WorkOptions(isolation: Isolation.readCommitted)),
+        beginStatement(const WorkOptions(isolation: .readCommitted)),
         'BEGIN ISOLATION LEVEL READ COMMITTED',
       );
       expect(
-        beginStatement(const WorkOptions(isolation: Isolation.repeatableRead, readOnly: false)),
+        beginStatement(const WorkOptions(isolation: .repeatableRead, readOnly: false)),
         'BEGIN ISOLATION LEVEL REPEATABLE READ READ WRITE',
       );
     });
@@ -66,7 +66,7 @@ void main() {
   test('a pool that cannot connect gives Unavailable', () async {
     final pool = PgPool.endpoint(
       Endpoint(host: '127.0.0.1', port: 1, database: 'none'),
-      sslMode: SslMode.disable,
+      sslMode: .disable,
     );
     final begun = await pool.begin(const WorkOptions(), lazy: false);
     expect(begun.issuesOrNull!.single.kind, isA<Unavailable>());
@@ -82,7 +82,7 @@ void main() {
 
     setUpAll(() async {
       container = await PostgresContainer.start();
-      pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: SslMode.disable);
+      pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: .disable);
       await pool.pool.execute('CREATE TABLE names (name text PRIMARY KEY)');
     });
     tearDownAll(() async {
@@ -117,7 +117,7 @@ void main() {
     });
 
     test('a lazy transaction takes no connection before its first statement', () async {
-      final small = PgPool.endpoint(container.endpoint, maxConnections: 1, sslMode: SslMode.disable);
+      final small = PgPool.endpoint(container.endpoint, maxConnections: 1, sslMode: .disable);
       final first = (await small.begin(const WorkOptions())).valueOrNull!;
       await first.execute('SELECT 1');
       // The only connection is in use. A lazy transaction still begins, and closes with no statement.
@@ -132,7 +132,7 @@ void main() {
       final small = PgPool.endpoint(
         container.endpoint,
         maxConnections: 1,
-        sslMode: SslMode.disable,
+        sslMode: .disable,
         acquireTimeout: const Duration(milliseconds: 100),
       );
       final first = (await small.begin(const WorkOptions())).valueOrNull!;
@@ -163,7 +163,7 @@ void main() {
     });
 
     test('the isolation and the read-only mode go to the transaction', () async {
-      final tx = await begin(const WorkOptions(isolation: Isolation.serializable, readOnly: true));
+      final tx = await begin(const WorkOptions(isolation: .serializable, readOnly: true));
       final isolation = await tx.execute('SHOW transaction_isolation');
       final readOnly = await tx.execute('SHOW transaction_read_only');
       expect((isolation.valueOrNull!.single.single, readOnly.valueOrNull!.single.single), ('serializable', 'on'));

@@ -43,7 +43,7 @@ final class IncomingRefund {
   static const contract = RequestContract<IncomingRefund>(
     name: 'IncomingRefund',
     read: _read,
-    body: BodyRule.required,
+    body: .required,
   );
 
   static Checked<IncomingRefund> _read(RequestReader r) {
@@ -69,7 +69,7 @@ const createRefund = Endpoint<IncomingRefund>.post(
   '/refunds',
   name: 'CreateRefund',
   incoming: IncomingRefund.contract,
-  authentication: Authentication.required,
+  authentication: .required,
   access: Access(permissions: {'refunds.create', 'refunds.large'}, feature: 'refunds'),
   idempotency: Idempotency.notApplicable(reason: 'the sample keeps nothing'),
   responses: {200: ResponseSpec.of(IncomingRefund.outgoing)},
@@ -158,7 +158,7 @@ const getEmployee = Endpoint<String>(
   method: HttpMethod.get,
   path: '/employees/:employeeId',
   incoming: RequestContract<String>(name: 'IncomingGetEmployee', read: _readEmployeeId),
-  authentication: Authentication.required,
+  authentication: .required,
   access: Access(permissions: {'salaries.read'}),
   responses: {200: ResponseSpec.of(OutgoingEmployee.contract)},
   issues: {NotFound.info},

@@ -27,7 +27,7 @@ Future<void> serveNotesPerWorker(List<String> args) => serveCadence<NotesDeps, N
   () async => buildNotesApp((notes: NoteStore({'nte_1': const Note('Buy milk')}))),
   host: InternetAddress.anyIPv4,
   workers: 4,
-  portMode: PortMode.perWorker,
+  portMode: .perWorker,
   clientIp: const ClientIp.fromForwarded(trustedHops: 1),
   args: args,
 );

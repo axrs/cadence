@@ -68,7 +68,7 @@ GeneratedResponses generateClientResponses(LibraryElement library, {required Str
   final formatter = DartFormatter(
     languageVersion: library.languageVersion.effective,
     pageWidth: 120,
-    trailingCommas: TrailingCommas.preserve,
+    trailingCommas: .preserve,
   );
   return GeneratedResponses._(formatter.format(text), errors);
 }

@@ -20,7 +20,7 @@ const helloRoute = Route<Object?, Object?>.of(
     method: HttpMethod.get,
     path: '/hello',
     incoming: RequestContract<Object?>(name: 'IncomingHello', read: readNothing),
-    authentication: Authentication.none,
+    authentication: .none,
     responses: {},
   ),
   HelloHandler.new,
@@ -32,8 +32,8 @@ const smallRoute = Route<Object?, Object?>.of(
     name: 'Small',
     method: HttpMethod.post,
     path: '/small',
-    incoming: RequestContract<Object?>(name: 'IncomingSmall', read: readNothing, body: BodyRule.optional),
-    authentication: Authentication.none,
+    incoming: RequestContract<Object?>(name: 'IncomingSmall', read: readNothing, body: .optional),
+    authentication: .none,
     idempotency: Idempotency.notApplicable(reason: 'a test route'),
     maxBodyBytes: 8,
     responses: {},
@@ -59,7 +59,7 @@ Future<Checked<App<Object?, Object?>>> buildHello({
   routes: [
     helloRoute,
     smallRoute,
-    if (admin) ...adminRoutes<Object?>(open: {AdminRoute.ping}),
+    if (admin) ...adminRoutes<Object?>(open: {.ping}),
     if (broken) helloRoute,
     if (broken)
       const Route<Object?, Object?>.of(
@@ -68,7 +68,7 @@ Future<Checked<App<Object?, Object?>>> buildHello({
           method: HttpMethod.get,
           path: '/secret',
           incoming: RequestContract<Object?>(name: 'IncomingSecret', read: readNothing),
-          authentication: Authentication.required,
+          authentication: .required,
           responses: {},
         ),
         HelloHandler.new,

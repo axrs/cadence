@@ -105,7 +105,7 @@ void main() {
     test('a value that its own schema refuses is a ContractViolation, with the issues as causes', () {
       final result = OutgoingProduct.contract.encode(aProduct(id: 'p1', name: '', amount: '1.999'));
       final issue = result.issuesOrNull!.single;
-      expect(issue.kind, sameKind(const ContractViolation('OutgoingProduct', direction: Direction.outgoing)));
+      expect(issue.kind, sameKind(const ContractViolation('OutgoingProduct', direction: .outgoing)));
       expect(issue.status, 500);
       expect(issue.visibility, Visibility.internal);
       expect(issue.causes!.map((c) => (c.at.pointer, c.code)), [
@@ -118,7 +118,7 @@ void main() {
     test('the direction is in the issue', () {
       final result = OutgoingMoney.contract.encode(
         const OutgoingMoney(amount: 'x', currency: 'AUD'),
-        direction: Direction.upstream,
+        direction: .upstream,
       );
       expect(result.issuesOrNull!.single.status, 502);
     });
@@ -208,7 +208,7 @@ void describeAndRows() {
 
     test('a row that does not parse is one internal ContractViolation, with the issues as causes', () {
       final issue = row.parse({'count': -1}, context: const ParseContext.row('counters')).issuesOrNull!.single;
-      expect(issue.kind, sameKind(const ContractViolation('counters', direction: Direction.row)));
+      expect(issue.kind, sameKind(const ContractViolation('counters', direction: .row)));
       expect(issue.status, 500);
       expect(issue.visibility, Visibility.internal);
       expect(issue.causes!.map((c) => (c.at.pointer, c.code)), [('/count', 'cadence.too_small')]);

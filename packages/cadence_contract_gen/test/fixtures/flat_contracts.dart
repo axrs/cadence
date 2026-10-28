@@ -73,7 +73,7 @@ final class IncomingNote with _$IncomingNoteMembers {
   /// The quantity must not be larger than the length of the title.
   static Checked<void> quantityFitsTitle(IncomingNote note) => note.quantity <= note.title.length
       ? Checked.ok
-      : Fail(Issues.single(TooLarge(Bound(measure: Measure.value, limit: note.title.length))));
+      : Fail(Issues.single(TooLarge(Bound(measure: .value, limit: note.title.length))));
 }
 
 /// The event of a webhook. An unknown key is not an issue.
@@ -118,7 +118,7 @@ final class PriceRow {
 }
 
 /// A request with each part.
-@IncomingRequest(name: 'IncomingUpdateNote', body: BodyRule.required)
+@IncomingRequest(name: 'IncomingUpdateNote', body: .required)
 final class IncomingUpdateNote with _$IncomingUpdateNoteMembers {
   /// Makes the request.
   const IncomingUpdateNote({

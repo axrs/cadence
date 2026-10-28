@@ -140,7 +140,7 @@ void main() {
       method: HttpMethod.get,
       path: '/me',
       incoming: RequestContract<String>(name: 'IncomingMe', read: (r) => r.build(() => '')),
-      authentication: Authentication.required,
+      authentication: .required,
       responses: const {},
     );
     final app = App.build<String, String>(

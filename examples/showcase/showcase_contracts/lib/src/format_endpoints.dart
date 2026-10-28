@@ -21,7 +21,7 @@ const getVersionV1 = Endpoint<void>.get(
   '/formats/version',
   name: 'GetVersionV1',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   versions: Versions.range(from: v1, until: v2),
   responses: _message,
 );
@@ -31,7 +31,7 @@ const getVersion = Endpoint<void>.get(
   '/formats/version',
   name: 'GetVersion',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   versions: Versions.from(v2),
   responses: _message,
 );
@@ -41,7 +41,7 @@ const getCodecs = Endpoint<void>.get(
   '/formats/codecs',
   name: 'GetCodecs',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: _message,
 );
 
@@ -50,7 +50,7 @@ const getCompressed = Endpoint<void>.get(
   '/formats/compressed',
   name: 'GetCompressed',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: _message,
 );
 

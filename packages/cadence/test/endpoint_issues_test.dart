@@ -5,10 +5,10 @@ import 'package:test/test.dart';
 Checked<Object?> readNothing(RequestReader r) => r.build(() => null);
 
 Endpoint<Object?> endpoint({
-  BodyRule body = BodyRule.none,
-  Authentication authentication = Authentication.none,
+  BodyRule body = .none,
+  Authentication authentication = .none,
   Access access = Access.none,
-  Preconditions preconditions = Preconditions.none,
+  Preconditions preconditions = .none,
   Idempotency idempotency = Idempotency.none,
   Set<String>? consumes,
 }) => Endpoint<Object?>(
@@ -51,8 +51,8 @@ const createProduct = Endpoint<Object?>(
   name: 'CreateProduct',
   method: HttpMethod.post,
   path: '/products',
-  incoming: RequestContract<Object?>(name: 'IncomingCreateProduct', read: readNothing, body: BodyRule.required),
-  authentication: Authentication.required,
+  incoming: RequestContract<Object?>(name: 'IncomingCreateProduct', read: readNothing, body: .required),
+  authentication: .required,
   access: Access(scopes: {'products:write'}, permissions: {'products.create', 'products.publish'}),
   idempotency: Idempotency.optional(),
   responses: {201: ResponseSpec.empty()},
@@ -80,15 +80,15 @@ void main() {
 
   test('a body adds 400 Malformed, 413 and 415', () {
     final codes = {'cadence.malformed', 'cadence.payload_too_large', 'cadence.unsupported_media_type'};
-    expect(extra(endpoint(body: BodyRule.required)), codes);
-    expect(extra(endpoint(body: BodyRule.optional)), codes);
+    expect(extra(endpoint(body: .required)), codes);
+    expect(extra(endpoint(body: .optional)), codes);
   });
 
   test('a multipart body adds the kinds of FileUpload', () {
     final body = {'cadence.malformed', 'cadence.payload_too_large', 'cadence.unsupported_media_type'};
     final files = {'cadence.file_type_not_allowed', 'cadence.file_type_mismatch', 'cadence.invalid_image'};
-    expect(extra(endpoint(body: BodyRule.required, consumes: {'multipart/form-data'})), {...body, ...files});
-    expect(extra(endpoint(body: BodyRule.required, consumes: {'application/json'})), body);
+    expect(extra(endpoint(body: .required, consumes: {'multipart/form-data'})), {...body, ...files});
+    expect(extra(endpoint(body: .required, consumes: {'application/json'})), body);
   });
 
   test('authentication adds 401 and 403, and scopes add InsufficientScope', () {
@@ -97,12 +97,12 @@ void main() {
       'cadence.authentication_invalid',
       'cadence.identity_unresolvable',
     };
-    expect(extra(endpoint(authentication: Authentication.required)), codes);
-    expect(extra(endpoint(authentication: Authentication.optional)), codes);
+    expect(extra(endpoint(authentication: .required)), codes);
+    expect(extra(endpoint(authentication: .optional)), codes);
     expect(
       extra(
         endpoint(
-          authentication: Authentication.required,
+          authentication: .required,
           access: const Access(scopes: {'products:write'}),
         ),
       ),
@@ -115,7 +115,7 @@ void main() {
   });
 
   test('preconditions add 412 and 428', () {
-    expect(extra(endpoint(preconditions: Preconditions.ifMatchRequired)), {
+    expect(extra(endpoint(preconditions: .ifMatchRequired)), {
       'cadence.precondition_failed',
       'cadence.precondition_required',
     });
@@ -134,7 +134,7 @@ void main() {
       method: HttpMethod.get,
       path: '/examples',
       incoming: RequestContract<Object?>(name: 'IncomingExample', read: readNothing),
-      authentication: Authentication.none,
+      authentication: .none,
       responses: {},
       issues: {Forbidden.info},
     );
@@ -170,7 +170,7 @@ void main() {
         method: HttpMethod.get,
         path: '/examples',
         incoming: RequestContract<Object?>(name: 'IncomingExample', read: readNothing),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {
           200: ResponseSpec.empty(),
           422: ResponseSpec.problem(issues: {skuTaken}),

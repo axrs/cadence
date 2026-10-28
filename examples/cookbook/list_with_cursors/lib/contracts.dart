@@ -76,9 +76,9 @@ final class TaskFilter {
   static const set = FilterSet<TaskFilter>('TaskFilter', _read);
 
   static Checked<TaskFilter> _read(FilterReader f) {
-    final status = f.field('status', const Choice(TaskStatus.values), ops: const {FilterOp.eq, FilterOp.in_});
-    final priority = f.field('priority', const Integer(min: 1, max: 5), ops: const {FilterOp.gte, FilterOp.lte});
-    final title = f.field('title', const TextRule(minLength: 1, maxLength: 64), ops: const {FilterOp.prefix});
+    final status = f.field('status', const Choice(TaskStatus.values), ops: const {.eq, .in_});
+    final priority = f.field('priority', const Integer(min: 1, max: 5), ops: const {.gte, .lte});
+    final title = f.field('title', const TextRule(minLength: 1, maxLength: 64), ops: const {.prefix});
     return f.build(() => TaskFilter(status: status(), priority: priority(), title: title()));
   }
 }
@@ -120,7 +120,7 @@ final listTasks = Endpoint<IncomingListTasks>.get(
   '/tasks',
   name: 'ListTasks',
   incoming: IncomingListTasks.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'List the tasks, one page at a time.',
   responses: {200: ResponseSpec.page(Task.contract)},
 );

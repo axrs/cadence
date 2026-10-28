@@ -75,7 +75,7 @@ final routes = <Route<Object?, String>>[
       method: HttpMethod.get,
       path: '/notes/:id',
       incoming: RequestContract<String>(name: 'IncomingGetNote', read: readId),
-      authentication: Authentication.none,
+      authentication: .none,
       issues: {NotFound.info, Gone.info, Conflict.info},
       responses: {204: ResponseSpec.empty(), ...redirects},
     ),
@@ -87,7 +87,7 @@ final routes = <Route<Object?, String>>[
       method: HttpMethod.put,
       path: '/notes/:id',
       incoming: RequestContract<String>(name: 'IncomingPutNote', read: readId),
-      authentication: Authentication.none,
+      authentication: .none,
       issues: {NotFound.info},
       responses: {201: ResponseSpec.empty(), 204: ResponseSpec.empty()},
     ),
@@ -106,21 +106,21 @@ void main() {
   test('found: the handler gets the resource in handleFound', () async {
     final res = await get('p1');
     expect(res, hasStatus(204));
-    expect(res.trace, haltedAt(Node.toContent));
-    expect(res.trace, visited([...beforeRetrieve, Node.missing, Node.handleFound, Node.toContent]));
+    expect(res.trace, haltedAt(.toContent));
+    expect(res.trace, visited([...beforeRetrieve, .missing, .handleFound, .toContent]));
   });
 
   test('found: a Reject of handleFound halts at handle_found', () async {
     final res = await get('conflict');
     expect(res, hasStatus(409));
-    expect(res.trace, haltedAt(Node.handleFound));
+    expect(res.trace, haltedAt(.handleFound));
   });
 
   test('found: ensureAuthorizedFor can hide the resource with 404', () async {
     final res = await get('secret');
     expect(res, allOf(hasStatus(404), hasProblem(issues: contains(hasIssue(code: 'cadence.not_found')))));
-    expect(res.trace, haltedAt(Node.isForbidden));
-    expect(res.trace, visited([...beforeRetrieve, Node.missing, Node.isForbidden]));
+    expect(res.trace, haltedAt(.isForbidden));
+    expect(res.trace, visited([...beforeRetrieve, .missing, .isForbidden]));
   });
 
   group('missing', () {
@@ -133,20 +133,20 @@ void main() {
           issues: contains(hasIssue(code: 'cadence.not_found', params: containsPair('id', 'draft'))),
         ),
       );
-      expect(res.trace, haltedAt(Node.missing));
+      expect(res.trace, haltedAt(.missing));
     });
 
     test('no kind calls handleMissing, which gives 404 by default', () async {
       final res = await get('nothing');
       expect(res, hasStatus(404));
-      expect(res.trace, haltedAt(Node.handleMissing));
-      expect(res.trace, visited([...beforeRetrieve, Node.missing, Node.handleMissing]));
+      expect(res.trace, haltedAt(.handleMissing));
+      expect(res.trace, visited([...beforeRetrieve, .missing, .handleMissing]));
     });
 
     test('a PUT can make the resource in handleMissing', () async {
       final res = await app.send(MkRequest(HttpMethod.put, '/notes/new'));
       expect(res, allOf(hasStatus(201), hasHeader('location', ['/notes/new'])));
-      expect(res.trace, visited([Node.missing, Node.handleMissing, Node.toContent]));
+      expect(res.trace, visited([.missing, .handleMissing, .toContent]));
     });
   });
 
@@ -154,14 +154,14 @@ void main() {
     test('a permanent move gives 301, and 308 if the method stays', () async {
       final res = await get('moved');
       expect(res, allOf(hasStatus(301), hasHeader('location', ['/notes/p1'])));
-      expect(res.trace, haltedAt(Node.movedPermanently));
+      expect(res.trace, haltedAt(.movedPermanently));
       expect((await get('moved-308')).status, 308);
     });
 
     test('a temporary move gives 302, and 307 if the method stays', () async {
       final res = await get('temp');
       expect(res, allOf(hasStatus(302), hasHeader('location', ['/notes/p1'])));
-      expect(res.trace, haltedAt(Node.movedTemporarily));
+      expect(res.trace, haltedAt(.movedTemporarily));
       expect((await get('temp-307')).status, 307);
     });
   });
@@ -175,15 +175,15 @@ void main() {
         issues: contains(hasIssue(code: 'cadence.gone', params: containsPair('id', 'old'))),
       ),
     );
-    expect(res.trace, haltedAt(Node.gonePermanently));
-    expect(res.trace, visited([...beforeRetrieve, Node.missing, Node.gonePermanently]));
+    expect(res.trace, haltedAt(.gonePermanently));
+    expect(res.trace, visited([...beforeRetrieve, .missing, .gonePermanently]));
     expect((await get('old-default')).status, 410);
   });
 
   test('failed: the status comes from the issues', () async {
     final res = await get('broken');
     expect(res, hasStatus(503));
-    expect(res.trace, haltedAt(Node.missing));
+    expect(res.trace, haltedAt(.missing));
   });
 
   group('validators', () {

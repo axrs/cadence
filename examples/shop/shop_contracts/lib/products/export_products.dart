@@ -120,7 +120,7 @@ const exportProducts = Endpoint<IncomingExportProducts>.get(
   '/exports/products',
   name: 'ExportProducts',
   incoming: IncomingExportProducts.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'Export each product, with its state and its version.',
   responses: {200: ResponseSpec.of(OutgoingProductExport.contract)},
 );

@@ -20,7 +20,7 @@ Object? optionsNote(DecisionTrace trace) =>
 void main() {
   group('WorkOptions.resolve', () {
     test('the defaults are the scope request, and read-only for GET and HEAD only', () {
-      expect(resolve(), const WorkOptions(scope: WorkScope.request, readOnly: false));
+      expect(resolve(), const WorkOptions(scope: .request, readOnly: false));
       expect(resolve(method: HttpMethod.get).readOnly, isTrue);
       expect(resolve(method: HttpMethod.head).readOnly, isTrue);
       expect(resolve(method: HttpMethod.query).readOnly, isTrue);
@@ -30,8 +30,8 @@ void main() {
 
     test('each option of the route replaces the option of the app, and a null option does not', () {
       final options = resolve(
-        route: const WorkOptions(isolation: Isolation.serializable),
-        app: const WorkOptions(isolation: Isolation.readCommitted, timeout: Duration(seconds: 2), readOnly: true),
+        route: const WorkOptions(isolation: .serializable),
+        app: const WorkOptions(isolation: .readCommitted, timeout: Duration(seconds: 2), readOnly: true),
       );
       expect(options.isolation, Isolation.serializable);
       expect(options.timeout, const Duration(seconds: 2));
@@ -64,8 +64,8 @@ void main() {
     expect(const WorkOptions().toData(), isEmpty);
     expect(
       const WorkOptions(
-        scope: WorkScope.request,
-        isolation: Isolation.repeatableRead,
+        scope: .request,
+        isolation: .repeatableRead,
         readOnly: true,
         timeout: Duration(seconds: 1),
       ).toData(),
@@ -80,7 +80,7 @@ void main() {
     test('gives the resolved options to begin, and notes them in the trace', () async {
       final app = appWith(
         root,
-        workDefaults: const WorkOptions(isolation: Isolation.readCommitted),
+        workDefaults: const WorkOptions(isolation: .readCommitted),
         routeWork: const WorkOptions(timeout: Duration(seconds: 3)),
       );
       final handled = await app.handle(get('/notes/n1'));
@@ -88,8 +88,8 @@ void main() {
       expect(
         root.options.single,
         const WorkOptions(
-          scope: WorkScope.request,
-          isolation: Isolation.readCommitted,
+          scope: .request,
+          isolation: .readCommitted,
           readOnly: true,
           timeout: Duration(seconds: 3),
         ),
@@ -124,7 +124,7 @@ void main() {
         method: HttpMethod.get,
         path: '/$name',
         incoming: const RequestContract<String>(name: 'IncomingNote', read: readId),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: const {},
       ),
       NoteHandler.new,
@@ -135,13 +135,13 @@ void main() {
       final root = Root();
       final built = App.build<Root, Deps>(
         routes: [
-          route('Jobs', const WorkOptions(scope: WorkScope.attempt)),
-          route('More', const WorkOptions(scope: WorkScope.attempt)),
-          route('Fine', const WorkOptions(scope: WorkScope.request)),
+          route('Jobs', const WorkOptions(scope: .attempt)),
+          route('More', const WorkOptions(scope: .attempt)),
+          route('Fine', const WorkOptions(scope: .request)),
         ],
         root: root,
         work: memoryWork(root),
-        workDefaults: const WorkOptions(scope: WorkScope.attempt),
+        workDefaults: const WorkOptions(scope: .attempt),
       );
       final issues = built.issuesOrNull!;
       expect(issues.map((issue) => issue.pointer), ['/settings/workDefaults', '/routes/Jobs', '/routes/More']);
@@ -152,7 +152,7 @@ void main() {
     test('accepts the scope request', () {
       final root = Root();
       final built = App.build<Root, Deps>(
-        routes: [route('Fine', const WorkOptions(scope: WorkScope.request))],
+        routes: [route('Fine', const WorkOptions(scope: .request))],
         root: root,
         work: memoryWork(root),
       );

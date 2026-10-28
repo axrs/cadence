@@ -46,7 +46,7 @@ final getMe = Endpoint<String>(
   method: HttpMethod.get,
   path: '/me',
   incoming: RequestContract<String>(name: 'IncomingMe', read: (r) => r.build(() => '')),
-  authentication: Authentication.required,
+  authentication: .required,
   responses: const {204: ResponseSpec.empty()},
 );
 
@@ -65,21 +65,20 @@ MkApp<String> appWith(Authenticator<String> authenticator) => MkApp<String>(
 
 void main() {
   late TestKey rsa;
-  setUpAll(() => rsa = TestKey.rsa(JwsAlgorithm.rs256, kid: 'cognito-1'));
+  setUpAll(() => rsa = TestKey.rsa(.rs256, kid: 'cognito-1'));
 
   group('Cognito', () {
     const jwks = 'https://cognito-idp.ap-southeast-2.amazonaws.com/ap-southeast-2_example/.well-known/jwks.json';
 
-    Cognito<String> cognito({CognitoTokenUse tokenUse = CognitoTokenUse.access, bool groupsAsScopes = false}) =>
-        Cognito<String>(
-          region: 'ap-southeast-2',
-          userPoolId: 'ap-southeast-2_example',
-          clientIds: {'other-client', '1example23456789'},
-          tokenUse: tokenUse,
-          groupsAsScopes: groupsAsScopes,
-          fetch: keysAt(jwks, rsa),
-          clock: MkClock(sampleTime),
-        );
+    Cognito<String> cognito({CognitoTokenUse tokenUse = .access, bool groupsAsScopes = false}) => Cognito<String>(
+      region: 'ap-southeast-2',
+      userPoolId: 'ap-southeast-2_example',
+      clientIds: {'other-client', '1example23456789'},
+      tokenUse: tokenUse,
+      groupsAsScopes: groupsAsScopes,
+      fetch: keysAt(jwks, rsa),
+      clock: MkClock(sampleTime),
+    );
 
     test('the sample access token gives the identity, with the groups as scopes if you ask', () async {
       final token = rsa.token(fixture('cognito_access'));
@@ -96,9 +95,9 @@ void main() {
     test('the sample ID token passes only when the preset accepts ID tokens', () async {
       final token = rsa.token(fixture('cognito_id'));
       expect(reasonOf(await cognito().authenticate(request(token), 'd')), 'audience');
-      expect(await cognito(tokenUse: CognitoTokenUse.id).authenticate(request(token), 'd'), isA<Authenticated>());
+      expect(await cognito(tokenUse: .id).authenticate(request(token), 'd'), isA<Authenticated>());
       final access = rsa.token(fixture('cognito_access'));
-      expect(reasonOf(await cognito(tokenUse: CognitoTokenUse.id).authenticate(request(access), 'd')), 'audience');
+      expect(reasonOf(await cognito(tokenUse: .id).authenticate(request(access), 'd')), 'audience');
     });
 
     test('an access token with the token_use of an ID token is token_type', () async {
@@ -123,7 +122,7 @@ void main() {
       final issuer = MkIssuer(
         audience: '1example23456789',
         issuer: Cognito.issuerOf('ap-southeast-2', 'ap-southeast-2_example'),
-        algorithm: JwsAlgorithm.rs256,
+        algorithm: .rs256,
       );
       final preset = Cognito<String>(
         region: 'ap-southeast-2',
@@ -179,7 +178,7 @@ void main() {
       final issuer = MkIssuer(
         audience: 'https://api.shop.example',
         issuer: 'https://shop.au.auth0.com/',
-        algorithm: JwsAlgorithm.rs256,
+        algorithm: .rs256,
       );
       final preset = Auth0<String>(
         domain: 'shop.au.auth0.com',
@@ -215,7 +214,7 @@ void main() {
       final issuer = MkIssuer(
         audience: 'shop-prod',
         issuer: 'https://securetoken.google.com/shop-prod',
-        algorithm: JwsAlgorithm.rs256,
+        algorithm: .rs256,
       );
       // The keys of Firebase are not below the issuer, so the fetch gives the keys of the issuer at that location.
       final preset = Firebase<String>(
@@ -266,7 +265,7 @@ void main() {
       final issuer = MkIssuer(
         audience: 'api://shop',
         issuer: 'https://login.microsoftonline.com/$tenant/v2.0',
-        algorithm: JwsAlgorithm.rs256,
+        algorithm: .rs256,
       );
       final preset = EntraId<String>(
         tenantId: tenant,

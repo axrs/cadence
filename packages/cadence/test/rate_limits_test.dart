@@ -7,7 +7,7 @@ Checked<String> _nothing(RequestReader r) => r.build(() => '');
 
 Endpoint<String> endpoint(
   String name, {
-  Authentication authentication = Authentication.required,
+  Authentication authentication = .required,
   List<RateLimit> rateLimits = const [],
 }) => Endpoint<String>(
   name: name,
@@ -57,8 +57,8 @@ void main() {
     });
 
     test('leaves out a default that needs the identity on an endpoint that does not authenticate', () {
-      expect(limits.of(endpoint('Public', authentication: Authentication.none)), [perIp]);
-      expect(limits.of(endpoint('Optional', authentication: Authentication.optional)), [perIp, perSubject]);
+      expect(limits.of(endpoint('Public', authentication: .none)), [perIp]);
+      expect(limits.of(endpoint('Optional', authentication: .optional)), [perIp, perSubject]);
     });
   });
 
@@ -82,7 +82,7 @@ void main() {
     test('fails for a limit by subject on an endpoint that does not authenticate', () {
       final built = build(
         [
-          endpoint('Public', authentication: Authentication.none, rateLimits: [perSubject]),
+          endpoint('Public', authentication: .none, rateLimits: [perSubject]),
         ],
         const RateLimits(),
       );
@@ -100,9 +100,9 @@ void main() {
               const RateLimit.byContext('per-team', LimitHook('team'), 10, per: Duration(minutes: 1)),
               const RateLimit.perTenant(
                 100,
-                every: CalendarWindow.month,
+                every: .month,
                 name: 'quota',
-                kind: LimitKind.quota,
+                kind: .quota,
                 sizedBy: LimitHook('plan'),
               ),
             ],
@@ -155,7 +155,7 @@ void main() {
     test('does no checks if the limits are off', () {
       final built = build(
         [
-          endpoint('Public', authentication: Authentication.none, rateLimits: [perSubject]),
+          endpoint('Public', authentication: .none, rateLimits: [perSubject]),
         ],
         const RateLimits.none(reason: 'a test'),
       );

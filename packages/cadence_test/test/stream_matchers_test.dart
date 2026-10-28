@@ -16,7 +16,7 @@ const numbers = Endpoint<String>.get(
   '/numbers/:kind',
   name: 'StreamNumbers',
   incoming: RequestContract<String>(name: 'IncomingNumbers', read: _kind),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.stream(item)},
 );
 

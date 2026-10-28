@@ -29,7 +29,7 @@ void main() {
         final request = IncomingCreateRefund(
           shopId: 'shp_1',
           orderId: 'ord_7',
-          body: IncomingRefundBody(scope: scope, reason: RefundReason.other, note: 'Lost', restock: false),
+          body: IncomingRefundBody(scope: scope, reason: .other, note: 'Lost', restock: false),
         );
         final parts = IncomingCreateRefund.contract.toRequest!(request);
         final parsed = parse(parts.body, path: parts.path).valueOrNull!;
@@ -151,7 +151,7 @@ void main() {
     final refund = OutgoingRefund(
       id: 'rfd_1',
       orderId: 'ord_1',
-      status: OutgoingRefundStatus.pendingApproval,
+      status: .pendingApproval,
       total: const OutgoingMoney(amount: '150.00', currency: 'AUD'),
       lines: const [
         OutgoingRefundLine(
@@ -160,11 +160,11 @@ void main() {
           amount: OutgoingMoney(amount: '150.00', currency: 'AUD'),
         ),
       ],
-      reason: RefundReason.damaged,
+      reason: .damaged,
       restock: true,
       requestedBy: 'usr_agent',
       approval: const OutgoingApproval(
-        reasons: [OutgoingApprovalReason.overLimit, OutgoingApprovalReason.chargebackOpen],
+        reasons: [.overLimit, .chargebackOpen],
         requiredPermission: 'refunds.approve',
       ),
       createdAt: DateTime.utc(2026, 12, 8, 10),

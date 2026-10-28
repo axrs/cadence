@@ -5,7 +5,7 @@ An annotated request: the path, the query and the body in one class:
 <!-- sample: lib/guides/generated_contracts.dart#request -->
 ```dart
 /// A request that makes a note in a board.
-@IncomingRequest(name: 'IncomingCreateNote', body: BodyRule.required)
+@IncomingRequest(name: 'IncomingCreateNote', body: .required)
 final class IncomingCreateNote with _$IncomingCreateNoteMembers {
   /// Makes the request.
   const IncomingCreateNote({required this.boardId, required this.dryRun, required this.body});

@@ -67,7 +67,7 @@ const endpoint = Endpoint<String>(
   method: HttpMethod.get,
   path: '/purge/:id',
   incoming: RequestContract<String>(name: 'IncomingPurge', read: readId),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {},
 );
 
@@ -293,7 +293,7 @@ void main() {
               method: HttpMethod.head,
               path: '/purge/:id',
               incoming: RequestContract<String>(name: 'IncomingHeadPurge', read: readId),
-              authentication: Authentication.none,
+              authentication: .none,
               responses: {},
             ),
             (Shop shop) => PurgeHandler(shop.log),

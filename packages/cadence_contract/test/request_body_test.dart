@@ -17,7 +17,7 @@ Checked<Refund> readRefund(RequestReader r) {
   return r.build(() => (paymentId: paymentId(), amount: body().amount, reason: body().reason));
 }
 
-const createRefund = RequestContract<Refund>(name: 'IncomingCreateRefund', read: readRefund, body: BodyRule.required);
+const createRefund = RequestContract<Refund>(name: 'IncomingCreateRefund', read: readRefund, body: .required);
 
 List<(String?, String)> found(Checked<Object?> result) => [
   for (final issue in result.issuesOrNull!) (issue.pointer, issue.code),
@@ -78,7 +78,7 @@ void main() {
     });
 
     test('optional: bodyOr gives the fallback when there is no body, and parses a body', () {
-      const contract = RequestContract<int>(name: 'Optional', read: _readOptional, body: BodyRule.optional);
+      const contract = RequestContract<int>(name: 'Optional', read: _readOptional, body: .optional);
       expect(contract.parse(const RequestParts()).valueOrNull, 1);
       expect(contract.parse(const RequestParts(body: DecodedBody({'amount': 7}))).valueOrNull, 7);
       expect(
@@ -88,7 +88,7 @@ void main() {
     });
 
     test('optional: body without a body is Required at /body', () {
-      const contract = RequestContract<int>(name: 'Optional', read: _readAmount, body: BodyRule.optional);
+      const contract = RequestContract<int>(name: 'Optional', read: _readAmount, body: .optional);
       expect(found(contract.parse(const RequestParts())), [('/body', 'cadence.required')]);
     });
   });

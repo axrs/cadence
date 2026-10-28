@@ -49,7 +49,7 @@ final class StoredIssue extends DomainIssue {
         'code': issue.code,
         'status': issue.kind.status,
         'params': jsonData(issue.params) ?? const <String, Object?>{},
-        'internal': issue.visibility == Visibility.internal,
+        'internal': issue.visibility == .internal,
       },
   ];
 
@@ -66,7 +66,7 @@ final class StoredIssue extends DomainIssue {
   final bool internal;
 
   @override
-  Visibility get visibility => internal ? Visibility.internal : Visibility.public;
+  Visibility get visibility => internal ? .internal : .public;
 
   @override
   IssueInfo<StoredIssue> get descriptor => IssueInfo<StoredIssue>(code, status: status);

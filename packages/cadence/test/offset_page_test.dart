@@ -26,7 +26,7 @@ final listNames = Endpoint<PageRequest<NameSort>>.get(
       return r.build(() => page());
     },
   ),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.page(name)},
 );
 

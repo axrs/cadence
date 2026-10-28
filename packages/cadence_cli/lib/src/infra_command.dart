@@ -163,7 +163,7 @@ Future<int> infraExport(
   required AppRunner runner,
   required StringSink out,
   required StringSink err,
-  InfraFormat format = InfraFormat.json,
+  InfraFormat format = .json,
   String? outDirectory,
 }) async {
   final (result, code) = await runRunner(
@@ -225,11 +225,11 @@ Future<int> infraExport(
     ],
   };
   final text = const JsonEncoder.withIndent('  ').convert(export);
-  if (format == InfraFormat.json && outDirectory == null) {
+  if (format == .json && outDirectory == null) {
     out.writeln(text);
     return exitOk;
   }
-  if (format != InfraFormat.json) {
+  if (format != .json) {
     final unexpressed = [
       for (final schedule in objectsOf(export['schedules']))
         if (schedule['expressions'] == null) schedule['job'],
@@ -242,8 +242,8 @@ Future<int> infraExport(
   final folder = Directory(outDirectory ?? '${directory.path}${Platform.pathSeparator}infra');
   final files = {
     infraJsonFile: '$text\n',
-    if (format == InfraFormat.cdk) 'cadence_infra.ts': cdkTemplate.trimLeft(),
-    if (format == InfraFormat.terraform) 'cadence_infra.tf': terraformTemplate.trimLeft(),
+    if (format == .cdk) 'cadence_infra.ts': cdkTemplate.trimLeft(),
+    if (format == .terraform) 'cadence_infra.tf': terraformTemplate.trimLeft(),
   };
   try {
     await folder.create(recursive: true);

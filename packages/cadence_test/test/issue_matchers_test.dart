@@ -26,8 +26,8 @@ void main() {
   });
 
   final tooLarge = Issue(
-    const TooLarge(Bound(measure: Measure.value, limit: 10)),
-    at: const IssuePath.from(IssueSource.query) / 'limit',
+    const TooLarge(Bound(measure: .value, limit: 10)),
+    at: const IssuePath.from(.query) / 'limit',
   );
 
   group('hasIssue', () {

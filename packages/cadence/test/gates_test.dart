@@ -51,7 +51,7 @@ final class HeaderAuthenticator implements Authenticator<Shop> {
 
   @override
   Future<AuthOutcome> authenticate(RawRequest request, Shop dependencies) async => switch (request.header('x-user')) {
-    final subject? => Authenticated(Identity(subject: subject, issuer: 'test', kind: CredentialKind.user)),
+    final subject? => Authenticated(Identity(subject: subject, issuer: 'test', kind: .user)),
     null => const Anonymous(),
   };
 }
@@ -72,7 +72,7 @@ final app = App.build<Shop, Shop>(
         method: HttpMethod.post,
         path: '/orders/:orderId/refunds',
         incoming: RequestContract<Incoming>(name: 'IncomingCreateRefund', read: readOrder),
-        authentication: Authentication.required,
+        authentication: .required,
         idempotency: Idempotency.notApplicable(reason: 'test'),
         responses: {},
         issues: {NotFound.info},

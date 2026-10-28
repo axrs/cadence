@@ -24,7 +24,7 @@ final class CountHandler extends JobHandler<String> {
 Job<String, List<String>> job(
   String name, {
   JobQueue queue = JobQueue.standard,
-  WorkOptions work = const WorkOptions(scope: WorkScope.attempt),
+  WorkOptions work = const WorkOptions(scope: .attempt),
   Duration timeout = Job.defaultTimeout,
 }) => Job<String, List<String>>(
   name: name,
@@ -170,7 +170,7 @@ void main() {
           job('A'),
           job('A'),
           job(' '),
-          job('B', work: const WorkOptions(scope: WorkScope.request)),
+          job('B', work: const WorkOptions(scope: .request)),
           job('C', queue: const JobQueue('emails')),
           job('D', timeout: Duration.zero),
         ],

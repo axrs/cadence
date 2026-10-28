@@ -65,7 +65,7 @@ void main() {
     });
 
     test('toRequest gives the parts that parse to the same request', () {
-      const request = IncomingGetProduct(productId: 'prd_7', include: {ProductInclude.images});
+      const request = IncomingGetProduct(productId: 'prd_7', include: {.images});
       final parts = IncomingGetProduct.contract.toRequest!(request);
       expect(parts.path, {'productId': 'prd_7'});
       expect(parts.query, {'include': 'images'});

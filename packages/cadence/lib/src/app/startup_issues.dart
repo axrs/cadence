@@ -23,11 +23,11 @@ final class StartupIssues {
   final List<Issue> _issues = [];
 
   /// Adds an issue about the route with the endpoint name [name].
-  void route(String name, IssueKind kind, String reason, {Severity severity = Severity.error}) =>
+  void route(String name, IssueKind kind, String reason, {Severity severity = .error}) =>
       _add('routes', name, kind, reason, severity);
 
   /// Adds an issue about the setting [name] of `App.build`, for example `authenticator`.
-  void setting(String name, IssueKind kind, String reason, {Severity severity = Severity.error}) =>
+  void setting(String name, IssueKind kind, String reason, {Severity severity = .error}) =>
       _add('settings', name, kind, reason, severity);
 
   /// Adds [issues] that another check made, for example `RouteTable.build`.
@@ -45,10 +45,10 @@ final class StartupIssues {
   List<Issue> get issues => List.unmodifiable(_issues);
 
   /// The issues that are not errors.
-  List<Issue> get warnings => List.unmodifiable(_issues.where((issue) => issue.severity != Severity.error));
+  List<Issue> get warnings => List.unmodifiable(_issues.where((issue) => issue.severity != .error));
 
   /// Whether one issue or more is an error.
-  bool get hasErrors => _issues.any((issue) => issue.severity == Severity.error);
+  bool get hasErrors => _issues.any((issue) => issue.severity == .error);
 
   /// Gives a `Fail` with all issues if there is an error. If not, gives a `Pass` with the value of [build].
   ///
@@ -60,7 +60,7 @@ final class StartupIssues {
   void _add(String group, String name, IssueKind kind, String reason, Severity severity) => _issues.add(
     Issue(
       kind,
-      at: const IssuePath.from(IssueSource.internal) / group / name,
+      at: const IssuePath.from(.internal) / group / name,
       severity: severity,
       hint: Because('$name: $reason'),
     ),

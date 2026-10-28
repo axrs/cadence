@@ -32,7 +32,7 @@ Map<String, Filter<Object?>?> listFilters(ProductFilter filter) => {'currency': 
 Checked<Page<Product>> listInMemory(List<Product> products, PageRequest<ListSort> request, ProductFilter filter) =>
     Keyset.of(request, columns: listColumns, tieBreaker: listTieBreaker).map((keyset) {
       final columns = [for (final key in request.sort) listColumns[key.field]!, listTieBreaker];
-      final backward = request.cursor?.direction == PageDirection.backward;
+      final backward = request.cursor?.direction == .backward;
       final last = request.sort.lastOrNull?.descending ?? false;
       final descending = [for (final key in request.sort) key.descending != backward, last != backward];
       List<Object?> keys(Product p) => [for (final column in columns) column.value(p)];
@@ -52,10 +52,7 @@ Checked<Page<Product>> listInMemory(List<Product> products, PageRequest<ListSort
       };
       final rows = [
         for (final p in products)
-          if (p.status == ProductStatus.published &&
-              _matches(p, filter) &&
-              (after == null || compare(keys(p), after) > 0))
-            p,
+          if (p.status == .published && _matches(p, filter) && (after == null || compare(keys(p), after) > 0)) p,
       ]..sort((a, b) => compare(keys(a), keys(b)));
       return keyset.page(rows.take(keyset.fetch).toList());
     });

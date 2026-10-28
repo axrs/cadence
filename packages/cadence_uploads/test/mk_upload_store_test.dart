@@ -27,7 +27,7 @@ void main() {
     final store = MkUploadStore()
       ..add(upload('upl_1'))
       ..add(upload('upl_2'))
-      ..add(upload('upl_3'), state: UploadState.ready, received: true);
+      ..add(upload('upl_3'), state: .ready, received: true);
     store
       ..complete('upl_1')
       ..markReady('upl_2')

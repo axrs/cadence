@@ -85,8 +85,8 @@ void main() {
       final product = aProduct(
         images: const [ProductImage(url: 'https://img.example.com/lamp.jpg', alt: 'A lamp')],
       );
-      expect(toOutgoingProduct(product, include: const {ProductInclude.availability}).images, isNull);
-      final images = toOutgoingProduct(product, include: const {ProductInclude.images}).images!;
+      expect(toOutgoingProduct(product, include: const {.availability}).images, isNull);
+      final images = toOutgoingProduct(product, include: const {.images}).images!;
       expect([for (final image in images) (image.url, image.alt)], [('https://img.example.com/lamp.jpg', 'A lamp')]);
     });
   });

@@ -6,7 +6,7 @@ import 'support/memory_work.dart';
 
 /// The answer and the note of the policy of the settle step in [trace].
 (Answer?, Object?) settled(DecisionTrace trace) => (
-  trace.steps.whereType<NodeVisited>().where((step) => step.node == Node.settle).firstOrNull?.answer,
+  trace.steps.whereType<NodeVisited>().where((step) => step.node == .settle).firstOrNull?.answer,
   trace.steps.whereType<NoteRecorded>().where((step) => step.key == 'settle.policy').firstOrNull?.value,
 );
 
@@ -93,7 +93,7 @@ void main() {
             method: HttpMethod.get,
             path: '/notes/:id',
             incoming: RequestContract<String>(name: 'IncomingGetNote', read: readId),
-            authentication: Authentication.none,
+            authentication: .none,
             responses: {},
           ),
           (_) => throw UnimplementedError(),

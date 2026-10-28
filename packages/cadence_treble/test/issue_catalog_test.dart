@@ -39,10 +39,10 @@ final _samples = <IssueKind>[
   QuotaExceeded(policy: 'monthly', limit: 1000, resetsAt: DateTime.utc(2027)),
   const Required(),
   const UnknownField('colour'),
-  const TypeMismatch(expected: DataType.integer, received: DataType.string),
+  const TypeMismatch(expected: .integer, received: .string),
   const NullNotAllowed(),
-  const TooSmall(Bound(measure: Measure.length, limit: 3)),
-  const TooLarge(Bound(measure: Measure.value, limit: 9.5, inclusive: false)),
+  const TooSmall(Bound(measure: .length, limit: 3)),
+  const TooLarge(Bound(measure: .value, limit: 9.5, inclusive: false)),
   const NotMultipleOf(0.01),
   const InvalidFormat(Format.email),
   const InvalidFormat(Format.pattern('sku')),
@@ -138,7 +138,7 @@ void main() {
 
   group('ClientIssues', () {
     final issues = Issues.of(Issue(const SkuTaken('A-1'), at: IssuePath.body / 'sku'), [
-      Issue(const TooSmall(Bound(measure: Measure.value, limit: 1)), at: IssuePath.body / 'lines' / 0 / 'quantity'),
+      Issue(const TooSmall(Bound(measure: .value, limit: 1)), at: IssuePath.body / 'lines' / 0 / 'quantity'),
       Issue(const Required(), at: IssuePath.body / 'lines' / 1 / 'sku'),
       Issue(const Forbidden(permission: 'products.create')),
     ]);

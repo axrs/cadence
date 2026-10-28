@@ -5,7 +5,7 @@ import 'support/test_keys.dart';
 
 void main() {
   test('the set keeps the keys that sign, and skips the other keys', () {
-    final rsa = TestKey.rsa(JwsAlgorithm.rs256);
+    final rsa = TestKey.rsa(.rs256);
     final ec = TestKey.ec();
     final ed = TestKey.ed25519();
     final checked = JwkSet.parse({
@@ -27,8 +27,8 @@ void main() {
   });
 
   test('the set gives every problem of every key, with its pointer', () {
-    final rsa = TestKey.rsa(JwsAlgorithm.rs256);
-    final small = TestKey.rsa(JwsAlgorithm.rs256, bits: 1024);
+    final rsa = TestKey.rsa(.rs256);
+    final small = TestKey.rsa(.rs256, bits: 1024);
     final checked = JwkSet.parse({
       'keys': [
         {'kty': 'RSA', 'n': rsa.jwk['n']},

@@ -13,7 +13,7 @@ final _routes = <Route<Object?, NotesDeps>>[
   Route.of(getNote, (deps) => GetNoteHandler(deps.notes)),
   ...adminRoutes<NotesDeps>(
     checks: [HealthCheck('store', () async => const Health.healthy())],
-    open: {AdminRoute.ping, AdminRoute.health},
+    open: {.ping, .health},
   ),
 ];
 

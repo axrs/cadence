@@ -5,13 +5,13 @@ import 'package:test/test.dart';
 
 import 'support/rule_matchers.dart';
 
-const fromText = ParseContext(coercion: Coercion.fromText);
-const store = ParseContext(coercion: Coercion.store);
+const fromText = ParseContext(coercion: .fromText);
+const store = ParseContext(coercion: .store);
 
 List<String> codes(Checked<Object?> result) => [for (final issue in result.issuesOrNull!) issue.code];
 
 String pointerOf(Checked<Object?> result) =>
-    result.issuesOrNull!.prefixed(const FieldKey('field')).under(IssueSource.body).single.pointer!;
+    result.issuesOrNull!.prefixed(const FieldKey('field')).under(.body).single.pointer!;
 
 void main() {
   group('Date', () {

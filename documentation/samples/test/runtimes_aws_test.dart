@@ -33,7 +33,7 @@ void main() {
   test('a metric becomes one EMF line', () {
     final lines = <String>[];
     EmfMetricExport(namespace: 'Notes', dimensions: const {'service': 'notes'}, write: lines.add).record(
-      const Metric('cadence.issues', MetricKind.counter, 1, dimensions: {'code': 'cadence.not_found'}),
+      const Metric('cadence.issues', .counter, 1, dimensions: {'code': 'cadence.not_found'}),
     );
     final line = jsonDecode(lines.single) as Map<String, Object?>;
     expect(line, containsPair('cadence.issues', 1));

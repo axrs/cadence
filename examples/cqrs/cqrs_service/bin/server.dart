@@ -18,7 +18,7 @@ Future<void> main() => serveShelf<TodoDatabase, TodoDeps>(
   () async => buildTodoApp(
     TodoDatabase(),
     observability: Observability(
-      logs: LogPolicy(outputs: [LogOutputs.stdout(format: LogFormat.text)]),
+      logs: LogPolicy(outputs: [LogOutputs.stdout(format: .text)]),
     ),
   ),
   port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080,

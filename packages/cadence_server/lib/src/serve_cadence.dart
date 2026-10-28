@@ -68,7 +68,7 @@ Future<void> serveCadence<R, D>(
   int port = 8080,
   int? workers,
   ClientIp clientIp = const ClientIp.socket(),
-  PortMode portMode = PortMode.shared,
+  PortMode portMode = .shared,
   Duration shutdownTimeout = serverShutdownTimeout,
   List<String> args = const [],
 }) async {
@@ -104,7 +104,7 @@ Future<void> serveCadence<R, D>(
     exit(0);
   }
   final secret = _secret();
-  final shared = portMode == PortMode.shared;
+  final shared = portMode == .shared;
   SupervisorProxy? proxy;
   final supervisor = Supervisor(
     workers: workers ?? Platform.numberOfProcessors,

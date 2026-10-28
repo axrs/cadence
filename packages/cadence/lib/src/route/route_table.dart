@@ -80,7 +80,7 @@ final class RouteTable<D> {
     void duplicate(int first, String by, String reason) => issues.add(
       Issue(
         DuplicateItem(first, by: by),
-        source: IssueSource.internal,
+        source: .internal,
         hint: Because(reason),
       ),
     );

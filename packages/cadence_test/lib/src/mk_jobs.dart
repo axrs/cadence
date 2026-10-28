@@ -118,7 +118,7 @@ final class MkJobs<D> {
       final open = store.open;
       if (open.isEmpty) return MkJobReport(results);
       final next = open
-          .where((job) => job.state == JobState.queued)
+          .where((job) => job.state == .queued)
           .map((job) => job.dueAt)
           .fold<DateTime?>(null, (first, due) => first == null || due.isBefore(first) ? due : first);
       if (next != null && next.isAfter(clock.now())) clock.advance(next.difference(clock.now()));

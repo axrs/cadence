@@ -67,7 +67,7 @@ App<String, String> app({bool wrong = false}) => App.build<String, String>(
         '/note',
         name: 'GetNote',
         incoming: RequestContract<String>(name: 'IncomingGetNote', read: readNothing),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {
           200: ResponseSpec.byVersion([(v1, NoteV1.contract), (v2, Note.contract)]),
         },
@@ -78,7 +78,7 @@ App<String, String> app({bool wrong = false}) => App.build<String, String>(
   root: 'root',
   work: const UnitOfWork.none(reason: 'no store'),
   versions: VersionPolicy(
-    scheme: VersionScheme.major,
+    scheme: .major,
     versions: [
       for (final version in [v1, v2, v3]) VersionInfo(version, released: DateTime.utc(2026)),
     ],

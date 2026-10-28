@@ -9,7 +9,7 @@ const addNoteFromForm = Endpoint<IncomingAddNote>.post(
   '/notes',
   name: 'AddNote',
   incoming: IncomingAddNote.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   idempotency: Idempotency.notApplicable(reason: 'a second note is harmless'),
   consumes: {'application/json', 'application/cbor', 'application/x-www-form-urlencoded'},
   responses: {200: ResponseSpec.of(Note.contract)},

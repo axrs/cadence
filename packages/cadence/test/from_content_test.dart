@@ -36,7 +36,7 @@ Checked<Refund> readRefund(RequestReader r) {
   return result;
 }
 
-const createRefund = RequestContract<Refund>(name: 'IncomingCreateRefund', read: readRefund, body: BodyRule.required);
+const createRefund = RequestContract<Refund>(name: 'IncomingCreateRefund', read: readRefund, body: .required);
 
 final app = App.build<String, String>(
   routes: [
@@ -46,7 +46,7 @@ final app = App.build<String, String>(
         method: HttpMethod.post,
         path: '/payments/:paymentId/refunds',
         incoming: createRefund,
-        authentication: Authentication.none,
+        authentication: .none,
         idempotency: Idempotency.notApplicable(reason: 'test'),
         responses: {},
       ),

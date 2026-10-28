@@ -72,29 +72,29 @@ final class Many<T> extends Schema<List<T>> {
   Checked<List<T>> check(Object? data, ParseContext context) {
     final List<Object?> elements;
     switch (data) {
-      case final List<Object?> list when csv && context.coercion == Coercion.fromText:
+      case final List<Object?> list when csv && context.coercion == .fromText:
         elements = [
           for (final item in list) ...(item is String ? _split(item) : [item]),
         ];
       case final List<Object?> list:
         elements = list;
-      case final String text when context.coercion == Coercion.fromText:
+      case final String text when context.coercion == .fromText:
         elements = csv || text.isEmpty ? _split(text) : [text];
       default:
-        return mismatch(DataType.array, data);
+        return mismatch(.array, data);
     }
 
     final backstop = context.policy.maxItemsPerList;
     if (elements.length > backstop) {
-      return Fail(Issues.single(TooLarge(Bound(measure: Measure.items, limit: backstop))));
+      return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: backstop))));
     }
 
     final issues = <Issue>[];
     if (minItems case final min? when elements.length < min) {
-      issues.add(Issue(TooSmall(Bound(measure: Measure.items, limit: min))));
+      issues.add(Issue(TooSmall(Bound(measure: .items, limit: min))));
     }
     if (maxItems case final max? when elements.length > max) {
-      issues.add(Issue(TooLarge(Bound(measure: Measure.items, limit: max))));
+      issues.add(Issue(TooLarge(Bound(measure: .items, limit: max))));
     }
 
     final values = <T>[];

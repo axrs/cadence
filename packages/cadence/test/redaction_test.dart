@@ -87,7 +87,7 @@ void main() {
       final issue = Issue(
         const InvalidFormat(Format.uuid),
         at: IssuePath.header / 'authorization',
-        severity: Severity.warning,
+        severity: .warning,
         received: const Recorded('x'),
         hint: const Expected('Bearer <token>'),
       );
@@ -146,13 +146,13 @@ void main() {
   group('the pass before each log sink', () {
     test('a log line does not contain a secret from a field or from a trace', () {
       final issues = Issues.of(recorded(IssuePath.header / 'authorization', 'Bearer s3cr3t'), [
-        ...pin.parse('12').issuesOrNull!.prefixed(const FieldKey('pin')).under(IssueSource.body),
+        ...pin.parse('12').issuesOrNull!.prefixed(const FieldKey('pin')).under(.body),
       ]);
       final trace =
           (TraceRecorder(requestId: 'req_1', startedAt: DateTime.utc(2026), clock: () => Duration.zero)
-                ..visit(Node.fromContent, Answer.fail, issues: issues)
+                ..visit(.fromContent, .fail, issues: issues)
                 ..note('blob', 'z' * 1000))
-              .finish(status: 500, terminalNode: Node.safetyNet);
+              .finish(status: 500, terminalNode: .safetyNet);
       final (logger, lines) = capture();
       logger.warn('failed', {'issues': issues});
       RequestSummary.of(trace).writeTo(logger);
@@ -169,11 +169,11 @@ void main() {
     test('a trace gives redacted Data by default', () {
       final trace =
           (TraceRecorder(requestId: 'r', clock: () => Duration.zero)..visit(
-                Node.fromContent,
-                Answer.fail,
+                .fromContent,
+                .fail,
                 issues: Issues.of(recorded(IssuePath.cookie / 'session', 'abc')),
               ))
-              .finish(status: 400, terminalNode: Node.fromContent);
+              .finish(status: 400, terminalNode: .fromContent);
       expect(Data.debug(trace.toData()), isNot(contains('abc')));
     });
 

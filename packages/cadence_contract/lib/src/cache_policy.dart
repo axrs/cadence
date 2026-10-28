@@ -33,7 +33,7 @@ final class CachePolicy {
   const CachePolicy.private({required Duration this.maxAge}) : scope = CacheScope.private, staleWhileRevalidate = null;
 
   /// No cache rule. This is the default of an endpoint.
-  static const none = CachePolicy._(CacheScope.none, null, null);
+  static const none = CachePolicy._(.none, null, null);
 
   /// Who can keep the response.
   final CacheScope scope;
@@ -47,8 +47,8 @@ final class CachePolicy {
   /// The value of `Cache-Control`, for example `public, max-age=300, stale-while-revalidate=60`, or `null` for
   /// [none].
   String? get headerValue => switch (scope) {
-    CacheScope.none => null,
-    CacheScope.public || CacheScope.private => [
+    .none => null,
+    .public || .private => [
       scope.name,
       'max-age=${maxAge!.inSeconds}',
       if (staleWhileRevalidate case final stale?) 'stale-while-revalidate=${stale.inSeconds}',

@@ -47,7 +47,7 @@ void runRateLimitStoreConformance(String name, Future<RateLimitStoreUnderTest> F
       Duration per = const Duration(minutes: 1),
       CalendarWindow? every,
       int cost = 1,
-      RateLimitAlgorithm algorithm = RateLimitAlgorithm.slidingWindow,
+      RateLimitAlgorithm algorithm = .slidingWindow,
     }) => RateLimitCheck(
       policy: policy,
       bucket: '$policy|per-ip|203.0.113.7',
@@ -114,13 +114,13 @@ void runRateLimitStoreConformance(String name, Future<RateLimitStoreUnderTest> F
 
     test('a calendar window and a cost get the same decisions as the memory store', () async {
       await sameAsMemory(
-        [check('day', limit: 5, cost: 2, every: CalendarWindow.day)],
+        [check('day', limit: 5, cost: 2, every: .day)],
         [Duration.zero, const Duration(hours: 1), const Duration(hours: 2), const Duration(hours: 14)],
       );
     });
 
     test('requests at the same time never pass more than the limit', () async {
-      final checks = [check('a', limit: 5, algorithm: RateLimitAlgorithm.fixedWindow)];
+      final checks = [check('a', limit: 5, algorithm: .fixedWindow)];
       final results = await Future.wait([for (var i = 0; i < 20; i++) underTest.store.consume(checks, now: start)]);
       expect(results.whereType<Fail<RateLimitDecision>>(), isEmpty);
       expect(results.where((result) => result.valueOrNull is Allowed), hasLength(5));

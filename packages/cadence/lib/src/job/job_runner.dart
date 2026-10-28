@@ -204,19 +204,19 @@ final class JobRunner<R, D> {
           }
           final since = last?.slot ?? recent;
           final due = switch (job.catchUp) {
-            CatchUp.none => job.schedule.slots(since.isAfter(recent) ? since : recent, now, limit: 1),
-            CatchUp.latestOnly => job.schedule.slots(since, now, limit: 1),
-            CatchUp.all => job.schedule.slots(since, now, limit: job.maxCatchUp),
+            .none => job.schedule.slots(since.isAfter(recent) ? since : recent, now, limit: 1),
+            .latestOnly => job.schedule.slots(since, now, limit: 1),
+            .all => job.schedule.slots(since, now, limit: job.maxCatchUp),
           }.reversed;
           final busy = last != null && last.open;
           for (final slot in due) {
             final action = switch (job.overlap) {
-              Overlap.skip when busy => ScheduleAction.skipped,
-              Overlap.queue when busy => ScheduleAction.deferred,
+              .skip when busy => ScheduleAction.skipped,
+              .queue when busy => ScheduleAction.deferred,
               _ => ScheduleAction.enqueued,
             };
             slots.add(ScheduledSlot(job.name, slot, action));
-            if (action == ScheduleAction.deferred) continue;
+            if (action == .deferred) continue;
             final queued = QueuedJob(
               jobId: job.slotId(slot),
               name: job.name,
@@ -227,9 +227,9 @@ final class JobRunner<R, D> {
               scheduledFor: slot,
             );
             if (await store.enqueue(queued) case Fail(:final issues)) return Fail(issues);
-            if (action == ScheduleAction.skipped) {
+            if (action == .skipped) {
               final note = 'skipped: the run for ${last!.slot.toIso8601String()} is not finished';
-              if (await store.finish(queued.jobId, state: JobState.cancelled, note: note) case Fail(:final issues)) {
+              if (await store.finish(queued.jobId, state: .cancelled, note: note) case Fail(:final issues)) {
                 return Fail(issues);
               }
             }
@@ -262,7 +262,7 @@ final class JobRunner<R, D> {
     if (make == null) {
       final issues = Issues.single(const Required(), at: IssuePath.root / 'store');
       final attempt = JobAttempt(job: job, attempt: claimed.attempt, issues: issues);
-      return JobResult(attempt, JobDecision(JobNext.dead, issues: issues), recorded: Fail(issues));
+      return JobResult(attempt, JobDecision(.dead, issues: issues), recorded: Fail(issues));
     }
     final attempt = await _attempt(job, claimed.attempt, (dependencies, outcome) {
       final decision = decide(JobAttempt(job: job, attempt: claimed.attempt, outcome: outcome));
@@ -290,19 +290,19 @@ final class JobRunner<R, D> {
     final now = clock.now();
     switch (attempt.outcome) {
       case JobDone(:final note):
-        return JobDecision(JobNext.done, note: note);
+        return JobDecision(.done, note: note);
       case JobCancelled(:final reason):
-        return JobDecision(JobNext.cancelled, note: reason);
+        return JobDecision(.cancelled, note: reason);
       case JobRetryLater(:final after, :final reason):
-        return JobDecision(JobNext.requeued, at: now.add(after), note: reason);
+        return JobDecision(.requeued, at: now.add(after), note: reason);
       case null:
     }
     final issues = attempt.issues!;
     final policy = jobs.named(attempt.job.name)?.retry;
     if (policy != null && attempt.attempt < policy.attempts && isRetryable(issues)) {
-      return JobDecision(JobNext.retried, at: now.add(policy.backoff.delay(attempt.attempt)), issues: issues);
+      return JobDecision(.retried, at: now.add(policy.backoff.delay(attempt.attempt)), issues: issues);
     }
-    return JobDecision(JobNext.dead, issues: issues);
+    return JobDecision(.dead, issues: issues);
   }
 
   /// Whether a later attempt can pass after the [issues]: each issue is of a retryable kind.
@@ -315,11 +315,11 @@ final class JobRunner<R, D> {
   );
 
   static Future<Checked<void>> _record(JobStore store, String jobId, JobDecision decision) => switch (decision.next) {
-    JobNext.done => store.finish(jobId, state: JobState.done, note: decision.note),
-    JobNext.cancelled => store.finish(jobId, state: JobState.cancelled, note: decision.note),
-    JobNext.requeued => store.requeue(jobId, at: decision.at!, countsAttempt: false),
-    JobNext.retried => store.requeue(jobId, at: decision.at!, issues: decision.issues),
-    JobNext.dead => store.dead(jobId, issues: decision.issues!),
+    .done => store.finish(jobId, state: .done, note: decision.note),
+    .cancelled => store.finish(jobId, state: .cancelled, note: decision.note),
+    .requeued => store.requeue(jobId, at: decision.at!, countsAttempt: false),
+    .retried => store.requeue(jobId, at: decision.at!, issues: decision.issues),
+    .dead => store.dead(jobId, issues: decision.issues!),
   };
 
   /// Runs [body] with the job store, in a new work if the app has one. Commits after `Pass`, and rolls back after
@@ -378,7 +378,7 @@ final class JobRunner<R, D> {
       spans.record(
         Span(
           name: 'cadence.job ${job.name}',
-          kind: SpanKind.consumer,
+          kind: .consumer,
           traceId: span.traceId,
           spanId: span.spanId,
           start: started,
@@ -421,7 +421,7 @@ final class JobRunner<R, D> {
     switch (definition.incoming.parse(job.input)) {
       case Fail(:final issues):
         return failed(
-          Issues.of(Issue(ContractViolation(definition.incoming.name, direction: Direction.effect), causes: issues)),
+          Issues.of(Issue(ContractViolation(definition.incoming.name, direction: .effect), causes: issues)),
         );
       case Pass(:final value):
         input = value;
@@ -429,7 +429,7 @@ final class JobRunner<R, D> {
 
     final started = clock.now();
     final deadline = started.add(definition.timeout);
-    final scoped = definition.scope == WorkScope.attempt;
+    final scoped = definition.scope == .attempt;
     Work<D>? begun;
     final D dependencies;
     try {
@@ -437,7 +437,7 @@ final class JobRunner<R, D> {
         final unit = work;
         if (unit == null) return failed(Issues.single(const Required(), at: IssuePath.root / 'work'));
         final options = WorkOptions(
-          scope: WorkScope.attempt,
+          scope: .attempt,
           isolation: definition.work.isolation,
           readOnly: definition.work.readOnly ?? false,
           timeout: definition.work.timeout ?? definition.timeout,
@@ -487,7 +487,7 @@ final class JobRunner<R, D> {
       final violations = <Issue>[];
       for (final record in records) {
         final route = effects.routeFor(record.effect)!;
-        if (route.delivery != EffectDelivery.outbox) continue;
+        if (route.delivery != .outbox) continue;
         switch (route.encode(record.effect)) {
           case Fail(:final issues):
             violations.addAll(issues);
@@ -579,7 +579,7 @@ final class JobRunner<R, D> {
   Issues? _check(List<RecordedEffect> records) {
     if (records.length > maxEffects) {
       return Issues.single(
-        TooLarge(Bound(measure: Measure.items, limit: maxEffects)),
+        TooLarge(Bound(measure: .items, limit: maxEffects)),
         at: IssuePath.root / 'effects',
         hint: Because('the attempt recorded ${records.length} effects. Enqueue the work in more jobs'),
       );
@@ -600,7 +600,7 @@ final class JobRunner<R, D> {
     if (make == null) return;
     for (final record in records) {
       final route = effects.routeFor(record.effect)!;
-      if (route.delivery != EffectDelivery.afterCommit) continue;
+      if (route.delivery != .afterCommit) continue;
       try {
         await route.handle(
           record.effect,
@@ -753,7 +753,7 @@ final class ScheduleReport {
   /// The slots that the scheduler enqueued.
   List<ScheduledSlot> get enqueued => [
     for (final slot in slots)
-      if (slot.action == ScheduleAction.enqueued) slot,
+      if (slot.action == .enqueued) slot,
   ];
 
   @override

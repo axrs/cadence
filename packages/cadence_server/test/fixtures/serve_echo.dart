@@ -33,7 +33,7 @@ Future<Checked<App<Object?, Object?>>> buildEcho() async => App.build<Object?, O
         method: HttpMethod.get,
         path: '/whoami',
         incoming: RequestContract<Object?>(name: 'IncomingWhoAmI', read: _readNothing),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {},
       ),
       (_) => throw StateError('The echo interceptor answers each request.'),

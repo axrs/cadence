@@ -15,7 +15,7 @@ Route<Object?, String> route(
   String name,
   HttpMethod method,
   String path, {
-  Authentication authentication = Authentication.required,
+  Authentication authentication = .required,
   Access access = Access.none,
   Idempotency idempotency = Idempotency.none,
 }) => Route.of(
@@ -43,7 +43,7 @@ final shop = App.build<String, String>(
   work: FakeUnitOfWork<String>(),
   idempotency: (_) => FakeIdempotencyStore(),
   routes: [
-    route('GetProduct', HttpMethod.get, '/products/:productId', authentication: Authentication.none),
+    route('GetProduct', HttpMethod.get, '/products/:productId', authentication: .none),
     route(
       'CreateProduct',
       HttpMethod.post,
@@ -55,7 +55,7 @@ final shop = App.build<String, String>(
       'SearchProducts',
       HttpMethod.post,
       '/products/search',
-      authentication: Authentication.optional,
+      authentication: .optional,
       idempotency: const Idempotency.notApplicable(reason: 'a search changes nothing'),
     ),
   ],
@@ -94,8 +94,7 @@ Anonymous routes:
   });
 
   test('the warnings come after the routes, each with its pointer and its reason', () {
-    final startup = StartupIssues()
-      ..setting('work', const Required(), 'no unit of work is set', severity: Severity.warning);
+    final startup = StartupIssues()..setting('work', const Required(), 'no unit of work is set', severity: .warning);
     final listing = RouteListing([
       RouteEntry.of(shop.routes.first.endpoint),
     ], warnings: startup.warnings);
@@ -117,7 +116,7 @@ Warnings:
         method: HttpMethod.get,
         path: '/names',
         incoming: incoming,
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {
           200: ResponseSpec.stream(Contract<String>(name: 'OutgoingName', schema: TextRule(), toData: nameToData)),
         },
@@ -132,7 +131,7 @@ Warnings:
 
     test('the listing shows the streaming routes before the warnings, and a runtime adds its warnings', () {
       final listing = RouteListing([streamed]).withWarnings([
-        Issue(const Inconsistent(['responses'], 'stream_buffered'), severity: Severity.warning),
+        Issue(const Inconsistent(['responses'], 'stream_buffered'), severity: .warning),
       ]);
       expect(listing.streaming.map((route) => route.endpoint), ['StreamNames']);
       expect(listing.toString(), contains('Streaming routes:\n  GET /names\n\nWarnings:\n  cadence.inconsistent'));

@@ -81,7 +81,7 @@ final class _AllJobsDone extends Matcher {
 
   @override
   bool matches(Object? item, Map<Object?, Object?> matchState) =>
-      item is MkJobReport && item.results.isNotEmpty && item.results.every((r) => r.decision.next == JobNext.done);
+      item is MkJobReport && item.results.isNotEmpty && item.results.every((r) => r.decision.next == .done);
 
   @override
   Description describe(Description description) => description.add('a report where each job is done');
@@ -92,7 +92,7 @@ final class _AllJobsDone extends Matcher {
     if (item.results.isEmpty) return mismatch.add('ran no job');
     final other = [
       for (final result in item.results)
-        if (result.decision.next != JobNext.done)
+        if (result.decision.next != .done)
           '${result.attempt.job.name} is ${result.decision.next.name}'
               '${result.attempt.issues == null ? '' : ' with ${[for (final issue in result.attempt.issues!) issue.code]}'}',
     ];

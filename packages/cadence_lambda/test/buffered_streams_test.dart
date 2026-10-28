@@ -30,7 +30,7 @@ App<Object?, Object?> namesApp() => App.build<Object?, Object?>(
         method: HttpMethod.get,
         path: '/names',
         incoming: RequestContract<Map<String, Object?>>(name: 'IncomingNames', read: readNothing),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {200: ResponseSpec.stream(outgoingName)},
       ),
       NamesHandler.new,
@@ -60,7 +60,7 @@ void main() {
     expect(warning.severity, Severity.warning);
     expect(warning.at.pointer, '/routes/StreamNames');
     expect(buffered.toString(), contains('Streaming routes:\n  GET /names'));
-    expect(describeOnLambda(namesApp(), invokeMode: InvokeMode.responseStream).warnings, isEmpty);
+    expect(describeOnLambda(namesApp(), invokeMode: .responseStream).warnings, isEmpty);
   });
 
   test('a buffered serve writes the warnings to stderr after init, and a streaming serve does not', () async {
@@ -69,7 +69,7 @@ void main() {
       await LambdaRuntime(ScriptedClient(const [])).serve(init: () => Pass(namesApp()));
       await LambdaRuntime(
         ScriptedClient(const []),
-      ).serve(init: () => Pass(namesApp()), invokeMode: InvokeMode.responseStream);
+      ).serve(init: () => Pass(namesApp()), invokeMode: .responseStream);
     }, stderr: () => errors);
     expect(errors.lines, [
       startsWith('cadence warning cadence.inconsistent /routes/StreamNames: StreamNames: GET /names streams'),

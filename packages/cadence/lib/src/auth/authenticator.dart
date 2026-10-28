@@ -93,7 +93,7 @@ Checked<void> refuseGatewayTrust(Authenticator<Object?> authenticator, {required
   return Fail(
     Issues.single(
       const Inconsistent(['authenticator', 'runtime'], 'gateway_claims_need_gateway'),
-      at: const IssuePath.from(IssueSource.internal) / 'settings' / 'authenticator',
+      at: const IssuePath.from(.internal) / 'settings' / 'authenticator',
       hint: Because(
         'authenticator: $authenticator trusts claims that a gateway verified, but $runtime has no gateway. '
         'Verify the token in the app, for example with BearerJwtAuthenticator.',

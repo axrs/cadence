@@ -11,7 +11,7 @@ enum TagSort { name }
 typedef ListTags = ({PageRequest<TagSort> page, Filter<String>? prefix});
 
 final tagFilter = FilterSet<Filter<String>?>('TagFilter', (f) {
-  final name = f.field('name', const TextRule(), ops: {FilterOp.prefix});
+  final name = f.field('name', const TextRule(), ops: {.prefix});
   return f.build(name.call);
 });
 
@@ -28,7 +28,7 @@ final listTags = Endpoint<ListTags>.get(
       return r.build(() => (page: page(), prefix: prefix()));
     },
   ),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.page(tag)},
 );
 
@@ -51,7 +51,7 @@ final class ListHandler extends ActionHandler<ListTags> {
     var start = 0;
     if (page.cursor case Cursor(:final direction, keys: [final String boundary])) {
       final at = tags.indexOf(boundary);
-      start = direction == PageDirection.forward ? at + 1 : (at - limit).clamp(0, tags.length);
+      start = direction == .forward ? at + 1 : (at - limit).clamp(0, tags.length);
     }
     final end = (start + limit).clamp(0, tags.length);
     final items = tags.sublist(start, end);

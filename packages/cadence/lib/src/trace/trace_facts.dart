@@ -37,7 +37,7 @@ extension TraceFacts on DecisionTrace {
 
   /// The result of the last unit of work: `commit`, `rollback`, or `none` if no work committed or rolled back.
   String get settleOutcome {
-    final events = steps.whereType<WorkEvent>().where((event) => event.kind != WorkEventKind.begin);
+    final events = steps.whereType<WorkEvent>().where((event) => event.kind != .begin);
     return events.lastOrNull?.kind.name ?? 'none';
   }
 }

@@ -140,7 +140,7 @@ final class ChargeCardHandler extends JobHandler<String> {
   @override
   Future<Checked<JobOutcome>> run(String orderId, JobContext ctx) async {
     final order = root.orders[orderId];
-    if (order == null || order.state != OrderState.pending) return const Pass(JobOutcome.done(note: 'not pending'));
+    if (order == null || order.state != .pending) return const Pass(JobOutcome.done(note: 'not pending'));
     final charged = await root.payments.charge(order.id, order.amountCents, key: ctx.jobId);
     return charged.map(
       (result) => switch (result) {
@@ -152,14 +152,14 @@ final class ChargeCardHandler extends JobHandler<String> {
 
   JobOutcome _charged(Order order, String chargeId, JobContext ctx) {
     order
-      ..state = OrderState.charged
+      ..state = .charged
       ..chargeId = chargeId;
     ctx.effects.enqueue(reserveItems, order.id);
     return const JobOutcome.done();
   }
 
   JobOutcome _declined(Order order, String reason) {
-    order.state = OrderState.rejected;
+    order.state = .rejected;
     return JobOutcome.done(note: 'declined: $reason');
   }
 }
@@ -175,14 +175,14 @@ final class ReserveItemsHandler extends JobHandler<String> {
   @override
   Future<Checked<JobOutcome>> run(String orderId, JobContext ctx) async {
     final order = root.orders[orderId];
-    if (order == null || order.state != OrderState.charged) return const Pass(JobOutcome.done(note: 'not charged'));
+    if (order == null || order.state != .charged) return const Pass(JobOutcome.done(note: 'not charged'));
     final reserved = await root.warehouse.reserve(order.sku, order.quantity, key: ctx.jobId);
     return reserved.map((ok) {
       if (ok) {
-        order.state = OrderState.confirmed;
+        order.state = .confirmed;
         return const JobOutcome.done();
       }
-      order.state = OrderState.refunding;
+      order.state = .refunding;
       ctx.effects.enqueue(refundCharge, order.id);
       return const JobOutcome.done(note: 'out of stock: refund');
     });
@@ -201,12 +201,12 @@ final class RefundChargeHandler extends JobHandler<String> {
   Future<Checked<JobOutcome>> run(String orderId, JobContext ctx) async {
     final order = root.orders[orderId];
     final chargeId = order?.chargeId;
-    if (order == null || chargeId == null || order.state != OrderState.refunding) {
+    if (order == null || chargeId == null || order.state != .refunding) {
       return const Pass(JobOutcome.done(note: 'nothing to refund'));
     }
     final refunded = await root.payments.refund(chargeId, key: ctx.jobId);
     return refunded.map((_) {
-      order.state = OrderState.cancelled;
+      order.state = .cancelled;
       return const JobOutcome.done();
     });
   }

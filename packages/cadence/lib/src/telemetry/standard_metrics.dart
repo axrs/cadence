@@ -60,7 +60,7 @@ abstract final class StandardMetrics {
     return [
       Metric(
         duration,
-        MetricKind.histogram,
+        .histogram,
         trace.duration.inMicroseconds / 1000,
         unit: 'ms',
         dimensions: {'method': method, 'route': trace.routeTemplate ?? unmatched, 'status': status, 'version': version},
@@ -100,5 +100,5 @@ abstract final class StandardMetrics {
       _count(effects, {'type': type, 'mode': mode, 'outcome': outcome});
 
   static Metric _count(String name, Map<String, String> dimensions, [int value = 1]) =>
-      Metric(name, MetricKind.counter, value, dimensions: dimensions);
+      Metric(name, .counter, value, dimensions: dimensions);
 }

@@ -22,7 +22,7 @@ final _api = [
       '/notes/:id',
       name: 'GetNote',
       incoming: RequestContract<String>(name: 'IncomingGetNote', read: _readId),
-      authentication: Authentication.none,
+      authentication: .none,
       responses: {
         204: ResponseSpec.empty(),
         404: ResponseSpec.problem(issues: {NotFound.info}),

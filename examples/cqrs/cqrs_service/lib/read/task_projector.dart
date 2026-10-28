@@ -55,7 +55,7 @@ final class TaskProjector {
       title: event.title ?? current?.title ?? '',
       done: event.done ?? current?.done ?? false,
       version: event.version,
-      deleted: event.change == TaskChange.deleted,
+      deleted: event.change == .deleted,
     );
     ctx.logger.info('projection.updated', fields);
     return _views.put(view, effectId: ctx.effectId);

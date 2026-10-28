@@ -15,7 +15,7 @@ final brokenRoute = Route.of(
     method: HttpMethod.post,
     path: '/broken',
     incoming: RequestContract(name: 'IncomingBroken', read: readProduct),
-    authentication: Authentication.required,
+    authentication: .required,
     consumes: {'text/csv'},
     idempotency: Idempotency.notApplicable(reason: 'a test'),
     responses: {},
@@ -48,7 +48,7 @@ void main() {
   test('send gives each request to the engine, and reads the response', () async {
     final app = MkApp<Object?>(routes: [productRoute], dependencies: null);
     final res = await app.send(MkRequest.get('/products/prd_1'));
-    expect(res, allOf(hasStatus(200), hasData({'id': 'prd_1', 'name': 'Lamp'}), haltedAt(Node.toContent)));
+    expect(res, allOf(hasStatus(200), hasData({'id': 'prd_1', 'name': 'Lamp'}), haltedAt(.toContent)));
     expect(await app.send(MkRequest.get('/products/nope')), hasIssue(code: 'cadence.invalid_format'));
   });
 
@@ -71,7 +71,7 @@ void main() {
       dependencies: log,
       work: const UnitOfWork.none(reason: 'a test of the effects'),
       effects: purgeEffects,
-      afterResponse: AfterResponseMode.deferred,
+      afterResponse: .deferred,
     );
     expect(await app.send(MkRequest.get('/purge/home')), hasStatus(204));
     expect(await app.send(MkRequest.get('/purge/about')), hasStatus(204));
@@ -118,7 +118,7 @@ void main() {
     final local = MkApp<Object?>(
       routes: [productRoute],
       dependencies: null,
-      security: const SecurityPolicy.relaxed(environment: Environment.local),
+      security: const SecurityPolicy.relaxed(environment: .local),
     );
     expect(local.app.security.relaxed, isTrue);
     final message = await failure(

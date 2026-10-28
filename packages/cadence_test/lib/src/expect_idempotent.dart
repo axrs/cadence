@@ -1,7 +1,6 @@
 /// One check of the whole idempotency contract of an endpoint.
 library;
 
-import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/expect.dart';
 
@@ -73,7 +72,7 @@ Future<void> expectIdempotent<D>(
   expect(replay, hasStatus(first.status), reason: 'step 2: a replay gives the status of the first request');
   expect(replay, hasHeader('idempotent-replayed', ['true']), reason: 'step 2: a replay has Idempotent-Replayed');
   expect(Data.equals(replay.data, first.data), isTrue, reason: 'step 2: a replay gives the Data of the first request');
-  expect(replay.trace, haltedAt(Node.checkIdempotency), reason: 'step 2: the handler must not run again');
+  expect(replay.trace, haltedAt(.checkIdempotency), reason: 'step 2: the handler must not run again');
 
   // Step 3: a replay in an other format.
   final firstType = first.contentType?.essence;
@@ -119,7 +118,7 @@ Future<void> expectIdempotent<D>(
   }
 
   // Step 7: a required key.
-  if (declaration.mode == IdempotencyMode.required) {
+  if (declaration.mode == .required) {
     expect(
       await app.send(request),
       allOf(hasStatus(422), hasIssue(code: const Required().code, pointer: '/header/$header')),

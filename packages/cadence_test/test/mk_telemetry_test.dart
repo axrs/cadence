@@ -12,7 +12,7 @@ const _getNote = Endpoint<String>.get(
   '/notes/:id',
   name: 'GetNote',
   incoming: RequestContract<String>(name: 'IncomingGetNote', read: _readId),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {204: ResponseSpec.empty()},
 );
 
@@ -34,7 +34,7 @@ final class _RawPath implements Interceptor<String> {
     export.record(
       Metric(
         'notes.read',
-        MetricKind.counter,
+        .counter,
         1,
         dimensions: {'path': exchange.request.uri.path, 'request': exchange.request.meta.requestId},
       ),
@@ -83,7 +83,7 @@ void main() {
   test('expectBoundedCardinality fails for a dimension with more values than the maximum', () {
     final telemetry = MkTelemetry();
     for (var i = 0; i < 3; i++) {
-      telemetry.export.record(Metric('jobs.run', MetricKind.counter, 1, dimensions: {'job': 'job_$i'}));
+      telemetry.export.record(Metric('jobs.run', .counter, 1, dimensions: {'job': 'job_$i'}));
     }
     expectBoundedCardinality(telemetry, maxValues: 3);
     expect(
@@ -101,7 +101,7 @@ void main() {
   test('a static route can be its own template', () async {
     final telemetry = MkTelemetry();
     telemetry.logs.logger.info('x', {'path': '/health', 'routeTemplate': '/health'});
-    telemetry.export.record(const Metric('checks', MetricKind.counter, 1, dimensions: {'route': '/health'}));
+    telemetry.export.record(const Metric('checks', .counter, 1, dimensions: {'route': '/health'}));
     expectBoundedCardinality(telemetry);
   });
 }

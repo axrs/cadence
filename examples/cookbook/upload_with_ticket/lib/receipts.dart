@@ -92,7 +92,7 @@ final class IncomingAttachReceipt {
   static const contract = RequestContract<IncomingAttachReceipt>(
     name: 'IncomingAttachReceipt',
     read: _read,
-    body: BodyRule.required,
+    body: .required,
   );
 
   static Checked<IncomingAttachReceipt> _read(RequestReader r) {
@@ -112,7 +112,7 @@ const getExpense = Endpoint<IncomingExpenseId>.get(
   '/expenses/:expenseId',
   name: 'GetExpense',
   incoming: IncomingExpenseId.contract,
-  authentication: Authentication.required,
+  authentication: .required,
   description: 'Get an expense of the caller.',
   responses: {200: ResponseSpec.of(Expense.contract)},
   issues: {NotFound.info},
@@ -123,7 +123,7 @@ const attachReceipt = Endpoint<IncomingAttachReceipt>.post(
   '/expenses/:expenseId/receipt',
   name: 'AttachReceipt',
   incoming: IncomingAttachReceipt.contract,
-  authentication: Authentication.required,
+  authentication: .required,
   idempotency: Idempotency.notApplicable(reason: 'a second claim of the upload gives 409'),
   description: 'Attach a ready upload to an expense as its receipt.',
   responses: {200: ResponseSpec.of(Expense.contract)},

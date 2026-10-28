@@ -5,7 +5,7 @@ sealed class _VersionKind extends IssueKind {
   const _VersionKind();
 
   @override
-  IssueSource get defaultSource => IssueSource.header;
+  IssueSource get defaultSource => .header;
 }
 
 /// The request gave no API version, and the app requires one.

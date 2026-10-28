@@ -108,7 +108,7 @@ abstract interface class Work<D> {
   static Checked<void> checkFor(Work<Object?> work) {
     final IssueKind? refusal = switch (current) {
       final other? when !identical(other, work) => const WorkMismatch(),
-      _ when work.state != WorkState.open => const WorkClosed(),
+      _ when work.state != .open => const WorkClosed(),
       _ => null,
     };
     if (refusal == null) return Checked.ok;
@@ -230,7 +230,7 @@ final class _TransactionWork<D, T> implements Work<D> {
   final Future<Checked<void>> Function(T transaction) _rollback;
 
   @override
-  WorkState state = WorkState.open;
+  WorkState state = .open;
 
   @override
   Future<Checked<void>> commit() => _settle(_commit);
@@ -242,13 +242,13 @@ final class _TransactionWork<D, T> implements Work<D> {
   Checked<void> check() => Work.checkFor(this);
 
   Future<Checked<void>> _settle(Future<Checked<void>> Function(T transaction) step) async {
-    if (state != WorkState.open) return Fail(Issues.single(const WorkClosed()));
-    state = WorkState.settling;
+    if (state != .open) return Fail(Issues.single(const WorkClosed()));
+    state = .settling;
     try {
       return await step(_transaction);
     } finally {
       // Close the work also if the step fails or throws. Do not use the transaction again.
-      state = WorkState.closed;
+      state = .closed;
     }
   }
 

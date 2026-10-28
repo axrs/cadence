@@ -42,7 +42,7 @@ App<Gates, Gates> slowApp(Gates gates) => App.build<Gates, Gates>(
         method: HttpMethod.get,
         path: '/slow',
         incoming: RequestContract<Object?>(name: 'IncomingSlow', read: readNothing),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {},
       ),
       SlowHandler.new,

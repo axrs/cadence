@@ -99,7 +99,7 @@ void main() {
 
     test('has the path and the header api-version as the default sources', () {
       final policy = VersionPolicy(
-        scheme: VersionScheme.major,
+        scheme: .major,
         versions: [
           VersionInfo(const ApiVersion.major(2), released: DateTime.utc(2026, 12)),
           VersionInfo(

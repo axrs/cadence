@@ -55,7 +55,7 @@ final noteRoute = Route<String, NotesDeps>.of(getNote, (deps) => GetNoteHandler(
 Future<Response> afterNote(RequestContext context, String noteId) => cadenceFrog(
   context,
   routes: {
-    HttpMethod.get: [noteRoute],
+    .get: [noteRoute],
   },
   pathParameters: {'noteId': noteId},
 );

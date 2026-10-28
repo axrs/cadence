@@ -18,7 +18,7 @@ final class IncomingAddNote {
   static const contract = RequestContract<IncomingAddNote>(
     name: 'IncomingAddNote',
     read: _read,
-    body: BodyRule.required,
+    body: .required,
   );
 
   static Checked<IncomingAddNote> _read(RequestReader r) {
@@ -38,7 +38,7 @@ const addNote = Endpoint<IncomingAddNote>.post(
   '/notes',
   name: 'AddNote',
   incoming: IncomingAddNote.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   idempotency: Idempotency.notApplicable(reason: 'a second note is harmless'),
   maxBodyBytes: 4 * 1024,
   timeout: Duration(seconds: 5),

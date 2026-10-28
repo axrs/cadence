@@ -93,14 +93,14 @@ final class MetricRegistry extends MetricExport {
       };
       final name = nameOf(metric.name, dimensions);
       switch (metric.kind) {
-        case MetricKind.counter:
+        case .counter:
           if (metric.value > 0) meter(name).mark(metric.value.round());
-        case MetricKind.gauge:
+        case .gauge:
           _recorded[name] = metric.value;
           gauge(name, () => _recorded[name]);
-        case MetricKind.histogram when metric.unit == 'ms':
+        case .histogram when metric.unit == 'ms':
           timer(name).updateMillis(metric.value);
-        case MetricKind.histogram:
+        case .histogram:
           histogram(name).update(metric.value);
       }
     } on Object {

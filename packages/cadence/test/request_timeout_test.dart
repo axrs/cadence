@@ -46,7 +46,7 @@ Route<Object?, Deps> route({Duration? timeout}) => Route.of(
     method: HttpMethod.get,
     path: '/run/:mode',
     incoming: const RequestContract<String>(name: 'IncomingRun', read: readMode),
-    authentication: Authentication.none,
+    authentication: .none,
     responses: const {},
     timeout: timeout,
   ),

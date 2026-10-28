@@ -54,5 +54,4 @@ Future<Checked<App<ShopRoot, ShopDeps>>> buildLocalShop() =>
     );
 
 /// The format with the [name], for example `text`. If no format has the name, gives `LogFormat.jsonl`.
-LogFormat _format(String? name) =>
-    LogFormat.values.where((format) => format.name == name).firstOrNull ?? LogFormat.jsonl;
+LogFormat _format(String? name) => LogFormat.values.where((format) => format.name == name).firstOrNull ?? .jsonl;

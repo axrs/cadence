@@ -42,7 +42,7 @@ final class HelloHandler extends ActionHandler<String> {
 
 App<Object?, Object?> app({
   SystemPolicy system = const SystemPolicy(),
-  OutgoingPolicy outgoing = OutgoingPolicy.fail,
+  OutgoingPolicy outgoing = .fail,
   List<String>? lines,
 }) => App.build<Object?, Object?>(
   routes: [
@@ -52,7 +52,7 @@ App<Object?, Object?> app({
         method: HttpMethod.get,
         path: '/hello/:name',
         incoming: RequestContract<String>(name: 'IncomingSayHello', read: readName),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {},
       ),
       (deps) => HelloHandler(),
@@ -112,15 +112,15 @@ void main() {
       final problem = bodyOf(handled.response);
       expect(problem['requestId'], 'req_1');
       expect([for (final issue in problem['issues']! as List) (issue as Map)['code']], ['cadence.not_found']);
-      expect((handled.trace.terminalNode, answerOf(handled.trace, Node.handle)), (Node.handle, Answer.fail));
-      expect(answerOf(handled.trace, Node.toContent), isNull);
+      expect((handled.trace.terminalNode, answerOf(handled.trace, .handle)), (Node.handle, Answer.fail));
+      expect(answerOf(handled.trace, .toContent), isNull);
     });
 
     test('a payload that the contract does not accept gives a 500, and to_content fails', () async {
       final handled = await app().handle(get('/hello/broken'));
       expect(handled.response.status, 500);
       expect(handled.trace.terminalNode, Node.toContent);
-      expect(answerOf(handled.trace, Node.toContent), Answer.fail);
+      expect(answerOf(handled.trace, .toContent), Answer.fail);
       expect(jsonEncode(bodyOf(handled.response)), isNot(contains('Bye')));
     });
   });
@@ -136,12 +136,12 @@ void main() {
     test('with logAndSend, the app sends the payload and writes the violation to the log as an error', () async {
       final lines = <String>[];
       final handled = await app(
-        outgoing: OutgoingPolicy.logAndSend,
+        outgoing: .logAndSend,
         lines: lines,
       ).handle(get('/hello/broken'));
       expect(handled.response.status, 200);
       expect(bodyOf(handled.response), {'text': 'Bye'});
-      expect((handled.trace.terminalNode, answerOf(handled.trace, Node.toContent)), (Node.toContent, Answer.pass));
+      expect((handled.trace.terminalNode, answerOf(handled.trace, .toContent)), (Node.toContent, Answer.pass));
       expect(
         handled.trace.steps.whereType<NoteRecorded>().map((note) => (note.key, note.value)),
         [('contract.logged', 'Greeting')],
@@ -160,15 +160,15 @@ void main() {
     test('an Accept that a codec agrees with gives accept_matches yes', () async {
       final handled = await app().handle(get('/hello/Ada', accept: 'text/html;q=0.5, application/json'));
       expect(handled.response.status, 200);
-      expect(answerOf(handled.trace, Node.hasAccept), Answer.yes);
-      expect(answerOf(handled.trace, Node.acceptMatches), Answer.yes);
+      expect(answerOf(handled.trace, .hasAccept), Answer.yes);
+      expect(answerOf(handled.trace, .acceptMatches), Answer.yes);
     });
 
     test('by default, an Accept that no codec agrees with gets the fallback codec, with a note', () async {
       final handled = await app().handle(get('/hello/Ada', accept: 'text/html'));
       expect(handled.response.status, 200);
       expect(handled.response.body.contentType, 'application/json');
-      expect(answerOf(handled.trace, Node.acceptMatches), Answer.no);
+      expect(answerOf(handled.trace, .acceptMatches), Answer.no);
       expect(
         handled.trace.steps.whereType<NoteRecorded>().map((note) => (note.key, note.value)),
         [('accept.fallback', 'application/json')],

@@ -38,7 +38,7 @@ cadence.Route<String, Object?> _route(String name, contract.HttpMethod method, {
         method: method,
         path: '/products/:productId',
         incoming: const RequestContract<String>(name: 'IncomingId', read: _readId),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: const {},
         versions: versions,
       ),
@@ -81,7 +81,7 @@ void main() {
         () => cadence.App.build<Object?, Object?>(
           routes: [_getV1, _get, _delete],
           versions: cadence.VersionPolicy(
-            scheme: VersionScheme.major,
+            scheme: .major,
             versions: [
               cadence.VersionInfo(_v1, released: DateTime.utc(2026)),
               cadence.VersionInfo(_v2, released: DateTime.utc(2026, 6)),
@@ -112,7 +112,7 @@ void main() {
 
   test('a file route serves its routes, with the source dart_frog', () async {
     await start({
-      HttpMethod.get: [_get],
+      .get: [_get],
     });
     final (response, body) = await send('GET', '/products/prd_1');
     expect(response.statusCode, 200);
@@ -122,7 +122,7 @@ void main() {
 
   test('a method that the file route does not list gets 405 with Allow, also if the app has a route for it', () async {
     await start({
-      HttpMethod.get: [_get],
+      .get: [_get],
     });
     final (response, body) = await send('DELETE', '/products/prd_1');
     expect(response.statusCode, 405);
@@ -133,7 +133,7 @@ void main() {
 
   test('one file route serves two versions of GetProduct, and the engine picks by the version', () async {
     await start({
-      HttpMethod.get: [_getV1, _get],
+      .get: [_getV1, _get],
     });
     final (two, twoBody) = await send('GET', '/products/prd_1');
     expect((two.statusCode, two.headers.value('api-version')), (200, '2'));
@@ -150,7 +150,7 @@ void main() {
 
   test('a file route with one version of a route gives 404 to a request of another version', () async {
     await start({
-      HttpMethod.get: [_get],
+      .get: [_get],
     });
     final (response, body) = await send('GET', '/products/prd_1', version: '1');
     expect(response.statusCode, 404);
@@ -159,8 +159,8 @@ void main() {
 
   test('a route that the app does not have, or under the wrong method, gives 500 with no detail', () async {
     await start({
-      HttpMethod.get: [_route('Missing', contract.HttpMethod.get)],
-      HttpMethod.post: [_delete],
+      .get: [_route('Missing', contract.HttpMethod.get)],
+      .post: [_delete],
     });
     for (var i = 0; i < 2; i++) {
       final (response, body) = await send('GET', '/products/prd_1');

@@ -1,6 +1,6 @@
 import 'package:cadence_sql/cadence_sql.dart';
 import 'package:cadence_sql/testing.dart';
-import 'package:postgres/postgres.dart' show Endpoint, SslMode;
+import 'package:postgres/postgres.dart' show Endpoint;
 import 'package:test/test.dart';
 
 import '../example/example.dart';
@@ -9,7 +9,7 @@ void main() {
   test('the example app builds on a pool with no connection', () {
     final pool = PgPool.endpoint(
       Endpoint(host: 'localhost', database: 'notes'),
-      sslMode: SslMode.disable,
+      sslMode: .disable,
     );
     expect(buildApp(pool).valueOrNull, isNotNull);
   });
@@ -20,7 +20,7 @@ void main() {
 
     setUpAll(() async {
       container = await PostgresContainer.start();
-      pool = PgPool.endpoint(container.endpoint, maxConnections: 2, sslMode: SslMode.disable);
+      pool = PgPool.endpoint(container.endpoint, maxConnections: 2, sslMode: .disable);
       await migrate(pool);
       await pool.pool.execute("INSERT INTO notes VALUES ('nte_1'), ('nte_2')");
     });

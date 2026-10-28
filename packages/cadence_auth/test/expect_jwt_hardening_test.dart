@@ -10,7 +10,7 @@ final getMe = Endpoint<String>(
   method: HttpMethod.get,
   path: '/me',
   incoming: RequestContract<String>(name: 'IncomingMe', read: (r) => r.build(() => '')),
-  authentication: Authentication.required,
+  authentication: .required,
   access: const Access(scopes: {'me:read'}),
   responses: const {204: ResponseSpec.empty()},
 );
@@ -28,7 +28,7 @@ final class TrustingAuthenticator implements Authenticator<String> {
   Future<AuthOutcome> authenticate(RawRequest request, String dependencies) async =>
       request.header('authorization') == null
       ? const Anonymous()
-      : const Authenticated(Identity(subject: 'x', issuer: 'x', kind: CredentialKind.user, scopes: {'me:read'}));
+      : const Authenticated(Identity(subject: 'x', issuer: 'x', kind: .user, scopes: {'me:read'}));
 }
 
 MkApp<String> appWith(Authenticator<String> authenticator) => MkApp<String>(

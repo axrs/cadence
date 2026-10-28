@@ -37,20 +37,20 @@ abstract final class MkEvents {
   /// Makes the REST API event of [r]. The [claims] are the claims of a Cognito authorizer. The default [claims] are
   /// the claims of the principal of [r]. The default [resource] is `/{proxy+}`.
   static Future<Map<String, Object?>> apiGatewayV1(MkRequest r, {Map<String, Object?>? claims, String? resource}) =>
-      _of(r, MkEventKind.apiGatewayV1, claims: claims, routeKey: resource);
+      _of(r, .apiGatewayV1, claims: claims, routeKey: resource);
 
   /// Makes the HTTP API event of [r]. The [claims] are the claims of a JWT authorizer. The default [claims] are the
   /// claims of the principal of [r]. The default [routeKey] is `$default`.
   static Future<Map<String, Object?>> apiGatewayV2(MkRequest r, {String? routeKey, Map<String, Object?>? claims}) =>
-      _of(r, MkEventKind.apiGatewayV2, claims: claims, routeKey: routeKey);
+      _of(r, .apiGatewayV2, claims: claims, routeKey: routeKey);
 
   /// Makes the Function URL event of [r].
-  static Future<Map<String, Object?>> functionUrl(MkRequest r) => _of(r, MkEventKind.functionUrl);
+  static Future<Map<String, Object?>> functionUrl(MkRequest r) => _of(r, .functionUrl);
 
   /// Makes the load balancer event of [r]. If [multiValueHeaders] is `false`, the target group has no multi-value
   /// headers.
   static Future<Map<String, Object?>> alb(MkRequest r, {bool multiValueHeaders = true}) =>
-      _of(r, multiValueHeaders ? MkEventKind.alb : MkEventKind.albSingleValue);
+      _of(r, multiValueHeaders ? .alb : .albSingleValue);
 
   /// Makes the event that EventBridge Scheduler sends for the [slot] of the scheduled job [job]
   /// (`SchedulerEvent.input`, with the time in place of the context attribute).
@@ -121,11 +121,11 @@ abstract final class MkEvents {
     final uri = request.uri;
     final ip = request.meta.clientIp ?? MkRequest.defaultClientIp;
     return switch (kind) {
-      MkEventKind.apiGatewayV1 => _v1(method, uri, headers, body, claims, routeKey ?? '/{proxy+}', ip),
-      MkEventKind.apiGatewayV2 => _v2(method, uri, headers, body, claims, routeKey ?? r'$default', _apiDomain, ip),
-      MkEventKind.functionUrl => _v2(method, uri, headers, body, null, r'$default', _urlDomain, ip),
-      MkEventKind.alb => _alb(method, uri, _forwarded(headers, ip), body, many: true),
-      MkEventKind.albSingleValue => _alb(method, uri, _forwarded(headers, ip), body, many: false),
+      .apiGatewayV1 => _v1(method, uri, headers, body, claims, routeKey ?? '/{proxy+}', ip),
+      .apiGatewayV2 => _v2(method, uri, headers, body, claims, routeKey ?? r'$default', _apiDomain, ip),
+      .functionUrl => _v2(method, uri, headers, body, null, r'$default', _urlDomain, ip),
+      .alb => _alb(method, uri, _forwarded(headers, ip), body, many: true),
+      .albSingleValue => _alb(method, uri, _forwarded(headers, ip), body, many: false),
     };
   }
 

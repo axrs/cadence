@@ -35,10 +35,10 @@ enum Coercion {
   /// because JSON and CBOR have types. If [textBody] is `true`, the body uses [fromText]. Give `true` for a body that
   /// has only texts, for example a form. A store uses [store]. Each other source uses [strict].
   static Coercion forSource(IssueSource source, {bool textBody = false}) => switch (source) {
-    IssueSource.path || IssueSource.query || IssueSource.header || IssueSource.cookie => fromText,
-    IssueSource.body => textBody ? fromText : strict,
-    IssueSource.store => store,
-    IssueSource.auth || IssueSource.resource || IssueSource.upstream || IssueSource.internal => strict,
+    .path || .query || .header || .cookie => fromText,
+    .body => textBody ? fromText : strict,
+    .store => store,
+    .auth || .resource || .upstream || .internal => strict,
   };
 }
 
@@ -252,7 +252,7 @@ abstract base class Schema<T> {
     if (context.row case final table?) {
       final inner = ParseContext._(context.coercion, context.policy, context.depth, null, context.ignoreUnknownFields);
       return parse(data, context: inner).mapIssues(
-        (issues) => Issues.of(Issue(ContractViolation(table, direction: Direction.row), causes: issues)),
+        (issues) => Issues.of(Issue(ContractViolation(table, direction: .row), causes: issues)),
       );
     }
     try {

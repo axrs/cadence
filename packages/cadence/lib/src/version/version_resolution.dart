@@ -66,7 +66,7 @@ extension VersionResolution on VersionPolicy {
     if (invalid.isNotEmpty) return Fail(Issues.of(invalid.first, invalid.skip(1)));
     if ({for (final (_, _, version) in given) version}.length > 1) {
       final values = {for (final (source, raw, _) in given) source.label: raw};
-      return Fail(Issues.single(VersionConflict(values), source: IssueSource.header));
+      return Fail(Issues.single(VersionConflict(values), source: .header));
     }
 
     final VersionSource? source;
@@ -86,8 +86,8 @@ extension VersionResolution on VersionPolicy {
 
     final known = this.known;
     final ApiVersion? version = switch (scheme) {
-      VersionScheme.major => known.contains(requested) ? requested : null,
-      VersionScheme.dated => known.where((candidate) => !(requested < candidate)).lastOrNull,
+      .major => known.contains(requested) ? requested : null,
+      .dated => known.where((candidate) => !(requested < candidate)).lastOrNull,
     };
     // Put the issue at the source that gave the version. A version of `whenMissing` has no source.
     final at = source?.at ?? IssuePath.root;

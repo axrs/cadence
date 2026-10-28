@@ -107,7 +107,7 @@ void main() {
     });
 
     group('with OutgoingPolicy.logAndSend', () {
-      final lenient = ReplyEncoder(encoder.codecs, outgoing: OutgoingPolicy.logAndSend);
+      final lenient = ReplyEncoder(encoder.codecs, outgoing: .logAndSend);
 
       test('a value that its contract refuses is sent, and the violation is in logged', () {
         final encoded = encode(Reply.ok(Product.contract.of(Product('bad', DateTime.utc(2026)))), using: lenient);

@@ -117,9 +117,9 @@ final class Redaction {
       _ => null,
     };
     return switch (issue.source) {
-      IssueSource.cookie => true,
-      IssueSource.header => name == null || _secretHeader(name.toLowerCase()),
-      IssueSource.query => name != null && queryParams.contains(name),
+      .cookie => true,
+      .header => name == null || _secretHeader(name.toLowerCase()),
+      .query => name != null && queryParams.contains(name),
       _ => false,
     };
   }

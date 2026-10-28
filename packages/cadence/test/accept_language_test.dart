@@ -40,8 +40,8 @@ App<String, String> app({Map<String, IssueMessages> languages = const {'de': Ger
           const Endpoint<String>.post(
             '/notes',
             name: 'SaveNote',
-            incoming: RequestContract<String>(name: 'IncomingSaveNote', read: readTitle, body: BodyRule.required),
-            authentication: Authentication.none,
+            incoming: RequestContract<String>(name: 'IncomingSaveNote', read: readTitle, body: .required),
+            authentication: .none,
             idempotency: Idempotency.notApplicable(reason: 'a test'),
             responses: {204: ResponseSpec.empty()},
           ),
@@ -131,13 +131,13 @@ void main() {
     final handled = await send(language: 'de', body: {'title': 'Hallo'});
     final steps = handled.trace.steps;
     expect(
-      steps.whereType<NodeVisited>().singleWhere((step) => step.node == Node.hasAcceptLanguage).answer,
+      steps.whereType<NodeVisited>().singleWhere((step) => step.node == .hasAcceptLanguage).answer,
       Answer.yes,
     );
     expect(steps.whereType<NoteRecorded>().where((note) => note.key == 'language').single.value, 'de');
     final none = await send(body: {'title': 'Hallo'});
     expect(
-      none.trace.steps.whereType<NodeVisited>().singleWhere((step) => step.node == Node.hasAcceptLanguage).answer,
+      none.trace.steps.whereType<NodeVisited>().singleWhere((step) => step.node == .hasAcceptLanguage).answer,
       Answer.no,
     );
   });

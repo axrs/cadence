@@ -6,7 +6,6 @@ import 'package:cadence_contract/cadence_contract.dart' hide Endpoint;
 import 'package:cadence_sql/cadence_sql.dart';
 import 'package:cadence_sql/testing.dart';
 import 'package:cadence_test/cadence_test.dart';
-import 'package:postgres/postgres.dart';
 import 'package:test/test.dart';
 
 final start = DateTime.utc(2026, 12, 8, 9);
@@ -102,7 +101,7 @@ void main() {
 
     setUpAll(() async {
       container = await PostgresContainer.start();
-      pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: SslMode.disable);
+      pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: .disable);
       // Make the table of an earlier version, with no `traceparent` column. The schema adds the column.
       await pool.pool.execute(
         'CREATE TABLE cadence_outbox (effect_id text PRIMARY KEY, type text NOT NULL, data jsonb, '

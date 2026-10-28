@@ -102,7 +102,7 @@ final class TodoOutboxStore implements OutboxStore {
       _tables.write(
         table,
         envelope.effectId,
-        OutboxRow(envelope, status: OutboxStatus.pending, dueAt: envelope.recordedAt),
+        OutboxRow(envelope, status: .pending, dueAt: envelope.recordedAt),
       );
     }
     return Checked.ok;
@@ -119,11 +119,11 @@ final class TodoOutboxStore implements OutboxStore {
     final claimed = <OutboxEntry>[];
     for (final row in rows) {
       if (claimed.length == limit) break;
-      if (row.status == OutboxStatus.delivered || row.status == OutboxStatus.dead) continue;
+      if (row.status == .delivered || row.status == .dead) continue;
       // Keep the sequence of each key: the first open entry of a key stops the next entries of that key.
       if (row.envelope.orderingKey case final key? when !blocked.add(key)) continue;
       if (!_claimable(row, now, eagerGrace)) continue;
-      final next = row._with(status: OutboxStatus.claimed, attempts: row.attempts + 1, lease: now.add(lease));
+      final next = row._with(status: .claimed, attempts: row.attempts + 1, lease: now.add(lease));
       _tables.write(table, row.envelope.effectId, next);
       claimed.add(OutboxEntry(row.envelope, attempt: next.attempts, issues: row.issues));
     }
@@ -131,16 +131,15 @@ final class TodoOutboxStore implements OutboxStore {
   }
 
   @override
-  Future<Checked<void>> delivered(String effectId) async =>
-      _change(effectId, (row) => row._with(status: OutboxStatus.delivered));
+  Future<Checked<void>> delivered(String effectId) async => _change(effectId, (row) => row._with(status: .delivered));
 
   @override
   Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) async =>
-      _change(effectId, (row) => row._with(status: OutboxStatus.pending, dueAt: at, issues: issues));
+      _change(effectId, (row) => row._with(status: .pending, dueAt: at, issues: issues));
 
   @override
   Future<Checked<void>> dead(String effectId, {required Issues issues}) async =>
-      _change(effectId, (row) => row._with(status: OutboxStatus.dead, issues: issues));
+      _change(effectId, (row) => row._with(status: .dead, issues: issues));
 
   /// Puts the result of [change] in place of the row [effectId]. If there is no row, gives `NotFound`.
   Checked<void> _change(String effectId, OutboxRow Function(OutboxRow row) change) {
@@ -152,10 +151,10 @@ final class TodoOutboxStore implements OutboxStore {
 
   /// Whether a relay can claim the [row] at [now]. An eager entry waits for [eagerGrace] before its first claim.
   static bool _claimable(OutboxRow row, DateTime now, Duration eagerGrace) => switch (row.status) {
-    OutboxStatus.pending =>
+    .pending =>
       !row.dueAt.isAfter(now) &&
           !(row.envelope.eager && row.attempts == 0 && row.envelope.recordedAt.add(eagerGrace).isAfter(now)),
-    OutboxStatus.claimed => !row.lease!.isAfter(now),
+    .claimed => !row.lease!.isAfter(now),
     _ => false,
   };
 }

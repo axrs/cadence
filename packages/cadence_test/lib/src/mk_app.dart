@@ -96,12 +96,12 @@ final class MkApp<D> {
     SystemPolicy system = const SystemPolicy(),
     PagingPolicy paging = MkApp.testPaging,
     SecurityPolicy security = const SecurityPolicy.strict(),
-    OutgoingPolicy outgoing = OutgoingPolicy.fail,
+    OutgoingPolicy outgoing = .fail,
     IssueMessages messages = const EnglishIssueMessages(),
     Observability? observability,
     List<Interceptor<D>> interceptors = const [],
     MkRateLimits? rateLimits,
-    AfterResponseMode afterResponse = AfterResponseMode.beforeSendReturns,
+    AfterResponseMode afterResponse = .beforeSendReturns,
     bool strict = true,
     IssueCoverage? coverage,
     String namespace = Problem.defaultNamespace,
@@ -110,7 +110,7 @@ final class MkApp<D> {
     final usesKeys = routes.any((route) => route.endpoint.idempotency.usesKeys);
     final store = idempotency ?? (usesKeys ? FakeIdempotencyStore() : null);
     final hasJobs = jobs.jobs.isNotEmpty;
-    final usesOutbox = hasJobs || effects.routes.any((route) => route.delivery == EffectDelivery.outbox);
+    final usesOutbox = hasJobs || effects.routes.any((route) => route.delivery == .outbox);
     final time = clock ?? MkClock(DateTime.utc(2026));
     final outboxStore = outbox ?? (usesOutbox ? FakeOutboxStore(clock: time) : null);
     final limits = rateLimits ?? MkRateLimits();
@@ -132,7 +132,7 @@ final class MkApp<D> {
       system: system,
       paging: paging,
       security: security,
-      outgoing: strict ? OutgoingPolicy.fail : outgoing,
+      outgoing: strict ? .fail : outgoing,
       messages: messages,
       observability: observability ?? Observability(logs: LogPolicy(outputs: [logs.output])),
       interceptors: interceptors,
@@ -236,9 +236,9 @@ final class MkApp<D> {
     _sent.add(handled);
     if (handled.afterResponse case final work?) {
       switch (afterResponse) {
-        case AfterResponseMode.beforeSendReturns:
+        case .beforeSendReturns:
           await work();
-        case AfterResponseMode.deferred:
+        case .deferred:
           _pending.add(work);
       }
     }

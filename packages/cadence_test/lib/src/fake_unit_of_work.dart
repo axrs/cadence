@@ -130,7 +130,7 @@ final class FakeUnitOfWork<D> implements UnitOfWork<D, D> {
     final issues = [
       for (final kind in outside) Issue(kind),
       for (final work in works)
-        if (work.state != WorkState.closed) Issue(WorkNotSettled(work.id, work.state)),
+        if (work.state != .closed) Issue(WorkNotSettled(work.id, work.state)),
     ];
     return issues.isEmpty ? Checked.ok : Fail(Issues.of(issues.first, issues.skip(1)));
   }
@@ -158,7 +158,7 @@ final class FakeWork<D> implements Work<D> {
   final WorkOptions options;
 
   @override
-  WorkState state = WorkState.open;
+  WorkState state = .open;
 
   @override
   Checked<void> check() => Work.checkFor(this);
@@ -183,11 +183,11 @@ final class FakeWork<D> implements Work<D> {
 
   /// Closes the work, and logs the [step]. If the work is not open, gives a `Fail` with `WorkClosed`.
   Fail<void>? _close(String step) {
-    if (state != WorkState.open) {
+    if (state != .open) {
       _unit.log.add('$step refused');
       return Fail(Issues.single(const WorkClosed()));
     }
-    state = WorkState.closed;
+    state = .closed;
     _unit.log.add(step);
     return null;
   }

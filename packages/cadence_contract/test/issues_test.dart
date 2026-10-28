@@ -4,10 +4,10 @@ import 'package:test/test.dart';
 List<String?> pointers(Iterable<Issue> issues) => [for (final issue in issues) issue.pointer];
 
 void main() {
-  final name = Issue(const TooSmall(Bound(measure: Measure.length, limit: 1)), at: IssuePath.body / 'name');
+  final name = Issue(const TooSmall(Bound(measure: .length, limit: 1)), at: IssuePath.body / 'name');
   final typo = Issue(const UnknownField('nmae'), at: IssuePath.body / 'nmae', hint: const DidYouMean('name'));
   final id = Issue(const InvalidFormat(Format.pattern('product id')), at: IssuePath.path / 'productId');
-  final old = Issue(const UnknownField('legacy'), at: IssuePath.query / 'legacy', severity: Severity.deprecation);
+  final old = Issue(const UnknownField('legacy'), at: IssuePath.query / 'legacy', severity: .deprecation);
   final all = Issues.of(name, [typo, id, old]);
 
   group('making', () {
@@ -25,7 +25,7 @@ void main() {
     });
 
     test('single takes an explicit source', () {
-      expect(Issues.single(const Conflict(), source: IssueSource.store).single.source, IssueSource.store);
+      expect(Issues.single(const Conflict(), source: .store).single.source, IssueSource.store);
     });
   });
 
@@ -44,7 +44,7 @@ void main() {
     );
 
     test('under puts every issue under the source', () {
-      expect(pointers(nested.under(IssueSource.query)), ['/query/postcode', '/query/x']);
+      expect(pointers(nested.under(.query)), ['/query/postcode', '/query/x']);
     });
 
     test('prefixed adds the segment to every path', () {

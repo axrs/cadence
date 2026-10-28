@@ -14,7 +14,7 @@ const _createProduct = Endpoint<IncomingProduct>.post(
   '/products',
   name: 'CreateProduct',
   incoming: IncomingProduct.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {201: ResponseSpec.of(OutgoingProduct.contract)},
   idempotency: Idempotency.required(),
 );
@@ -24,7 +24,7 @@ const _archive = Endpoint<IncomingProduct>.post(
   '/products/:id/archive',
   name: 'ArchiveProduct',
   incoming: IncomingProduct.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.of(OutgoingProduct.contract)},
   idempotency: Idempotency.notApplicable(reason: 'test'),
 );

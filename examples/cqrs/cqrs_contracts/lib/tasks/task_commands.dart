@@ -29,7 +29,7 @@ final class IncomingCreateTask {
   static const contract = RequestContract<IncomingCreateTask>(
     name: 'IncomingCreateTask',
     read: _read,
-    body: BodyRule.required,
+    body: .required,
   );
 
   /// The rule of the body: a JSON object with the field `title`.
@@ -56,7 +56,7 @@ const createTask = Endpoint<IncomingCreateTask>.post(
   '/tasks',
   name: 'CreateTask',
   incoming: IncomingCreateTask.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   idempotency: Idempotency.notApplicable(reason: _noKeys),
   description: 'Make a task.',
   responses: changeAccepted,
@@ -80,7 +80,7 @@ final class IncomingUpdateTask {
   static const contract = RequestContract<IncomingUpdateTask>(
     name: 'IncomingUpdateTask',
     read: _read,
-    body: BodyRule.required,
+    body: .required,
   );
 
   /// The rule of the body: a JSON object with the fields `title` and `done`.
@@ -110,7 +110,7 @@ const updateTask = Endpoint<IncomingUpdateTask>.put(
   '/tasks/:taskId',
   name: 'UpdateTask',
   incoming: IncomingUpdateTask.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'Replace the title and the state of a task.',
   responses: changeAccepted,
   issues: {NotFound.info, Conflict.info, PreconditionFailed.info},
@@ -140,7 +140,7 @@ const deleteTask = Endpoint<IncomingDeleteTask>.delete(
   '/tasks/:taskId',
   name: 'DeleteTask',
   incoming: IncomingDeleteTask.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'Delete a task.',
   responses: changeAccepted,
   issues: {NotFound.info, PreconditionFailed.info},

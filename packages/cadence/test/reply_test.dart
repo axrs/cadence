@@ -95,7 +95,7 @@ void main() {
     });
 
     test('fail makes one issue with the arguments', () {
-      final reply = Reply.fail(const Required(), at: IssuePath.body / 'name', source: IssueSource.body) as Reject;
+      final reply = Reply.fail(const Required(), at: IssuePath.body / 'name', source: .body) as Reject;
       final issue = reply.issues.single;
       expect((issue.code, issue.at, issue.source), ('cadence.required', IssuePath.body / 'name', IssueSource.body));
     });

@@ -55,7 +55,7 @@ void main() {
     });
 
     test('a count of 0 or less never agrees', () async {
-      final mk = MkQueue<StoreCall, String>(onNoMatch: MkNoMatch.throwStateError)
+      final mk = MkQueue<StoreCall, String>(onNoMatch: .throwStateError)
         ..next(const MkReply.value('zero'), count: 0)
         ..next(const MkReply.value('negative'), count: -2);
       await expectLater(mk.reply(Find('1')), throwsStateError);
@@ -80,7 +80,7 @@ void main() {
       });
 
       test('throwStateError throws also for a Checked answer type', () async {
-        final mk = MkQueue<StoreCall, Checked<void>>(onNoMatch: MkNoMatch.throwStateError);
+        final mk = MkQueue<StoreCall, Checked<void>>(onNoMatch: .throwStateError);
         await expectLater(mk.reply(Find('7')), throwsStateError);
       });
 
@@ -101,7 +101,7 @@ void main() {
 
     test('a condition that throws does not use the answer', () async {
       var calls = 0;
-      final mk = MkQueue<StoreCall, String>(onNoMatch: MkNoMatch.throwStateError)
+      final mk = MkQueue<StoreCall, String>(onNoMatch: .throwStateError)
         ..next(
           const MkReply.value('x'),
           condition: predicate<StoreCall>((_) => calls++ == 0 ? throw StateError('boom') : true),

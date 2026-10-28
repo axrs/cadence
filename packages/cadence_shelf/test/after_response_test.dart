@@ -37,7 +37,7 @@ App<List<String>, List<String>> purgeApp(List<String> log) => App.build<List<Str
         method: HttpMethod.get,
         path: '/purge/:path',
         incoming: RequestContract<String>(name: 'IncomingPurge', read: readPath),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {},
       ),
       PurgeHandler.new,

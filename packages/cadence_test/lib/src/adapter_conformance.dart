@@ -107,7 +107,7 @@ const conformanceOrigin = 'https://app.example';
 
 /// The API versions of the echo app: `1` and `2`, in the path and in the header `api-version`.
 final _versions = VersionPolicy(
-  scheme: VersionScheme.major,
+  scheme: .major,
   versions: [
     VersionInfo(const ApiVersion.major(1), released: DateTime.utc(2026)),
     VersionInfo(const ApiVersion.major(2), released: DateTime.utc(2026)),
@@ -252,7 +252,7 @@ Route<Object?, Object?> _echoRoute(HttpMethod method) => Route.of(
     method: method,
     path: '/echo/:name',
     incoming: RequestContract<Object?>(name: 'IncomingEcho${method.value}', read: _readNothing),
-    authentication: Authentication.none,
+    authentication: .none,
     idempotency: method == HttpMethod.post
         ? const Idempotency.notApplicable(reason: 'the echo app keeps nothing')
         : Idempotency.none,
@@ -268,7 +268,7 @@ final _streamRoute = Route<String, Object?>.of(
     '/stream/:kind',
     name: 'StreamItems',
     incoming: RequestContract<String>(name: 'IncomingStreamItems', read: _readKind),
-    authentication: Authentication.none,
+    authentication: .none,
     responses: {200: ResponseSpec.stream(_item)},
   ),
   (_) => const _StreamHandler(),

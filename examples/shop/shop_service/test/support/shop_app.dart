@@ -22,7 +22,7 @@ MkApp<ShopDeps> shopApp({
   ShopDeps? dependencies,
   FakeUnitOfWork<ShopDeps>? work,
   OutboxStore? outbox,
-  AfterResponseMode afterResponse = AfterResponseMode.beforeSendReturns,
+  AfterResponseMode afterResponse = .beforeSendReturns,
   Authenticator<ShopDeps>? authenticator,
   Observability? observability,
   CodecRegistry? codecs,
@@ -41,7 +41,7 @@ MkApp<ShopDeps> shopApp({
 );
 
 /// A member of the catalog staff who can make and publish products.
-const publisher = StaffUser('usr_publisher', catalogRole: CatalogRole.publisher);
+const publisher = StaffUser('usr_publisher', catalogRole: .publisher);
 
 /// An authenticator that makes each caller the [user], with the scope `products:write`.
 ///

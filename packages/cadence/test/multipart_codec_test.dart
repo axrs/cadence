@@ -148,13 +148,13 @@ void main() {
             path: '/tags',
             incoming: RequestContract<String>(
               name: 'IncomingCreateTag',
-              body: BodyRule.required,
+              body: .required,
               read: (r) {
                 final body = r.body(ObjectRule(readBody));
                 return r.build(() => '${body().name}:${body().count}');
               },
             ),
-            authentication: Authentication.none,
+            authentication: .none,
             idempotency: const Idempotency.notApplicable(reason: 'test'),
             consumes: const {'multipart/form-data'},
             responses: const {},

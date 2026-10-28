@@ -32,7 +32,7 @@ App<Object?, Object?> sizedApp() => App.build<Object?, Object?>(
         method: HttpMethod.get,
         path: '/sized/:size',
         incoming: RequestContract<Map<String, Object?>>(name: 'IncomingSized', read: readSize),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {},
       ),
       SizedHandler.new,
@@ -82,7 +82,7 @@ void main() {
 
   test('with InvokeMode.responseStream, a large response streams', () async {
     final client = ScriptedClient([v2Event(path: '/sized/${limit + 1}', query: '')]);
-    await LambdaRuntime(client).serve(init: () => Pass(sizedApp()), invokeMode: InvokeMode.responseStream);
+    await LambdaRuntime(client).serve(init: () => Pass(sizedApp()), invokeMode: .responseStream);
     expect(client.streamed.single.length, greaterThan(limit));
   });
 }

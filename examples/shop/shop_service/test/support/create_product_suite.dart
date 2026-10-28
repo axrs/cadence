@@ -50,10 +50,10 @@ Map<String, Object?> _body({
 };
 
 /// A member of the catalog staff who can only read.
-const _viewer = StaffUser('usr_viewer', catalogRole: CatalogRole.viewer);
+const _viewer = StaffUser('usr_viewer', catalogRole: .viewer);
 
 /// A member of the catalog staff who can add drafts, but cannot publish.
-const _editor = StaffUser('usr_editor', catalogRole: CatalogRole.editor);
+const _editor = StaffUser('usr_editor', catalogRole: .editor);
 
 /// Runs the CreateProduct suite on the shop that [build] makes. The suite calls [build] one time for each
 /// test.

@@ -46,8 +46,8 @@ final class StaffAuthenticator implements Authenticator<ShopDeps> {
 
   /// The staff user of each token.
   static const tokens = {
-    'local-editor': StaffUser('usr_editor', StaffRole.editor),
-    'local-admin': StaffUser('usr_admin', StaffRole.admin),
+    'local-editor': StaffUser('usr_editor', .editor),
+    'local-admin': StaffUser('usr_admin', .admin),
   };
 
   @override
@@ -60,7 +60,7 @@ final class StaffAuthenticator implements Authenticator<ShopDeps> {
       Identity(
         subject: user.id,
         issuer: 'shop-local',
-        kind: CredentialKind.user,
+        kind: .user,
         scopes: const {'products:write'},
         user: user,
       ),

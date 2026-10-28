@@ -82,7 +82,7 @@ final class GatewayClaimsAuthenticator<D> implements Authenticator<D>, TrustsGat
       Identity(
         subject: subject,
         issuer: _text(claims['iss']) ?? defaultIssuer,
-        kind: _text(claims['client_id']) == subject ? CredentialKind.machine : CredentialKind.user,
+        kind: _text(claims['client_id']) == subject ? .machine : .user,
         scopes: {
           ...claimValues(claims[scopesClaim]),
           if (groupsClaim case final groups?) ...claimValues(claims[groups]),

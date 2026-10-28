@@ -30,7 +30,7 @@ const _view = Endpoint<String>.get(
   '/products/:id',
   name: 'ViewProduct',
   incoming: RequestContract<String>(name: 'IncomingViewProduct', read: _readId),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {204: ResponseSpec.empty()},
 );
 
@@ -121,7 +121,7 @@ void main() {
     final route = EffectRoute.analytics<ProductViewed, List<AnalyticsEvent>>(
       ProductViewed.contract,
       sink: (_) => _Keep(sent),
-      delivery: EffectDelivery.outbox,
+      delivery: .outbox,
     );
     const effect = Analytics(ProductViewed('prd_2'));
     expect(route.accepts(effect), isTrue);

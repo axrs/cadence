@@ -49,7 +49,7 @@ Order _order(String id, String shopId, String placedBy) => Order(
   id: id,
   shopId: shopId,
   placedBy: placedBy,
-  status: OrderStatus.delivered,
+  status: .delivered,
   paidAt: DateTime.utc(2026, 12, 1),
   currency: 'AUD',
   version: 1,
@@ -66,10 +66,10 @@ Order _order(String id, String shopId, String placedBy) => Order(
 /// - `prd_draft`: a draft. A client gets `404`.
 /// - `prd_old`: a discontinued product. A client gets `410`.
 final seedProducts = [
-  _product('prd_1', 'LAMP-01', 'Desk lamp', 'A small lamp for a desk.', 1995, ProductStatus.published),
-  _product('prd_2', 'CHAIR-01', 'Oak chair', null, 12900, ProductStatus.published),
-  _product('prd_draft', 'SOFA-01', 'Sofa', null, 89900, ProductStatus.draft),
-  _product('prd_old', 'STOOL-01', 'Stool', null, 4500, ProductStatus.discontinued),
+  _product('prd_1', 'LAMP-01', 'Desk lamp', 'A small lamp for a desk.', 1995, .published),
+  _product('prd_2', 'CHAIR-01', 'Oak chair', null, 12900, .published),
+  _product('prd_draft', 'SOFA-01', 'Sofa', null, 89900, .draft),
+  _product('prd_old', 'STOOL-01', 'Stool', null, 4500, .discontinued),
 ];
 
 /// Makes a product of the seed, from the supplier of the local root, with no images.

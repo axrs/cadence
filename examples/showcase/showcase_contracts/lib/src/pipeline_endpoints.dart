@@ -15,7 +15,7 @@ Checked<IncomingNote> _readNote(RequestReader r) {
 }
 
 const _nothing = RequestContract<void>(name: 'IncomingNothing', read: _readNothing);
-const _note = RequestContract<IncomingNote>(name: 'IncomingPipelineNote', read: _readNote, body: BodyRule.required);
+const _note = RequestContract<IncomingNote>(name: 'IncomingPipelineNote', read: _readNote, body: .required);
 const _message = {200: ResponseSpec.of(OutgoingMessage.contract)};
 const _recorded = Idempotency.notApplicable(reason: 'the showcase keeps each event and each job');
 
@@ -43,7 +43,7 @@ const getStream = Endpoint<void>.get(
   '/pipeline/stream',
   name: 'GetStream',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.stream(colourContract)},
 );
 
@@ -53,7 +53,7 @@ const postEvent = Endpoint<IncomingNote>.post(
   '/pipeline/events',
   name: 'PostEvent',
   incoming: _note,
-  authentication: Authentication.none,
+  authentication: .none,
   idempotency: _recorded,
   responses: {202: ResponseSpec.empty()},
 );
@@ -63,7 +63,7 @@ const getEvents = Endpoint<void>.get(
   '/pipeline/events',
   name: 'GetEvents',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: _message,
 );
 
@@ -72,7 +72,7 @@ const postJob = Endpoint<IncomingNote>.post(
   '/pipeline/jobs',
   name: 'PostJob',
   incoming: _note,
-  authentication: Authentication.none,
+  authentication: .none,
   idempotency: _recorded,
   responses: {202: ResponseSpec.empty()},
 );
@@ -82,6 +82,6 @@ const getJobs = Endpoint<void>.get(
   '/pipeline/jobs',
   name: 'GetJobs',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: _message,
 );

@@ -40,7 +40,7 @@ Future<Checked<void>> serveExports(LambdaRuntime runtime, NoteFeed feed) => runt
     root: feed,
     work: const UnitOfWork.none(reason: 'the export only reads'),
   ),
-  invokeMode: InvokeMode.responseStream,
+  invokeMode: .responseStream,
 );
 // #enddocregion stream
 

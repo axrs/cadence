@@ -89,7 +89,7 @@ final class WorkOptions {
     final options = (route ?? const WorkOptions()).over(app);
     final left = deadline?.difference(now);
     return WorkOptions(
-      scope: options.scope ?? WorkScope.request,
+      scope: options.scope ?? .request,
       isolation: options.isolation,
       readOnly: options.readOnly ?? const {HttpMethod.get, HttpMethod.head, HttpMethod.query}.contains(method),
       timeout: switch ((options.timeout, left)) {

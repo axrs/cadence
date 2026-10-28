@@ -79,7 +79,7 @@ final class PostgresContainer {
       try {
         final connection = await Connection.open(
           endpoint,
-          settings: const ConnectionSettings(sslMode: SslMode.disable),
+          settings: const ConnectionSettings(sslMode: .disable),
         );
         await connection.execute('SELECT 1');
         await connection.close();

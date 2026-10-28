@@ -39,9 +39,9 @@ enum CatalogPermission {
 
 /// Gives the permissions of the [role].
 Set<CatalogPermission> catalogPermissionsOf(CatalogRole role) => switch (role) {
-  CatalogRole.viewer => {CatalogPermission.productsRead},
-  CatalogRole.editor => {CatalogPermission.productsRead, CatalogPermission.productsCreate},
-  CatalogRole.publisher || CatalogRole.admin => CatalogPermission.values.toSet(),
+  .viewer => {CatalogPermission.productsRead},
+  .editor => {CatalogPermission.productsRead, CatalogPermission.productsCreate},
+  .publisher || .admin => CatalogPermission.values.toSet(),
 };
 
 /// A member of the staff. The app keeps this type in `Identity.user`, and a handler reads it with `ctx.userAs`.
@@ -126,7 +126,7 @@ final class StaffAuthenticator implements Authenticator<ShopDeps> {
       Identity(
         subject: user.id,
         issuer: 'shop-local',
-        kind: CredentialKind.user,
+        kind: .user,
         scopes: {if (user.catalogRole != null) 'products:write', if (user.memberships.isNotEmpty) 'refunds:write'},
         user: user,
       ),

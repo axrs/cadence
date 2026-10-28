@@ -19,7 +19,7 @@ App<Object?, Object?> helloApp() => App.build<Object?, Object?>(
         method: HttpMethod.get,
         path: '/hello',
         incoming: RequestContract<Object?>(name: 'IncomingHello', read: (r) => r.build(() => null)),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: const {204: ResponseSpec.empty()},
       ),
       _Hello.new,

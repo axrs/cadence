@@ -13,7 +13,7 @@ const _getProduct = Endpoint<String>.get(
   '/products/:productId',
   name: 'GetProduct',
   incoming: RequestContract<String>(name: 'IncomingGetProduct', read: _readId),
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {204: ResponseSpec.empty()},
 );
 
@@ -50,7 +50,7 @@ RawRequest _get(String path) => RawRequest(
 
 const _metric = Metric(
   'cadence.issues',
-  MetricKind.counter,
+  .counter,
   1,
   dimensions: {'code': 'cadence.not_found', 'status': '404'},
 );

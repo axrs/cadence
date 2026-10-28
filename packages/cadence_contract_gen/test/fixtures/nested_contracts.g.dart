@@ -181,7 +181,7 @@ const _$IncomingShapeContract = Contract<IncomingShape>(
       'circle': ObjectRule<IncomingShape>(_$CircleRead),
     },
     onVariantFailure: VariantFailure.keep(IncomingShape.broken),
-    fallback: UnionFallback.tryEach,
+    fallback: .tryEach,
   ),
   toData: _$IncomingShapeToData,
 );

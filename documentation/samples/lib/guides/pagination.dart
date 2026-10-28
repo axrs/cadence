@@ -63,16 +63,16 @@ final class BookFilter {
   static const set = FilterSet<BookFilter>('BookFilter', _read);
 
   static Checked<BookFilter> _read(FilterReader f) {
-    final genre = f.field('genre', const TextRule(maxLength: 32), ops: const {FilterOp.eq, FilterOp.in_});
-    final year = f.field('year', const Integer(min: 0, max: 3000), ops: const {FilterOp.gte, FilterOp.lt});
-    final title = f.field('title', const TextRule(minLength: 1, maxLength: 64), ops: const {FilterOp.prefix});
+    final genre = f.field('genre', const TextRule(maxLength: 32), ops: const {.eq, .in_});
+    final year = f.field('year', const Integer(min: 0, max: 3000), ops: const {.gte, .lt});
+    final title = f.field('title', const TextRule(minLength: 1, maxLength: 64), ops: const {.prefix});
     return f.build(() => BookFilter(genre: genre(), year: year(), title: title()));
   }
 
   /// Whether the [book] agrees with each condition. A store of SQL makes a `WHERE` from the conditions instead.
   bool matches(Book book) =>
       _all(genre, (c) => c.values.contains(book.genre)) &&
-      _all(year, (c) => c.op == FilterOp.gte ? book.year >= c.values.single : book.year < c.values.single) &&
+      _all(year, (c) => c.op == .gte ? book.year >= c.values.single : book.year < c.values.single) &&
       _all(title, (c) => book.title.startsWith(c.values.single));
 
   static bool _all<V>(Filter<V>? filter, bool Function(Condition<V> c) test) =>
@@ -114,7 +114,7 @@ final listBooks = Endpoint<IncomingListBooks>.get(
   '/books',
   name: 'ListBooks',
   incoming: IncomingListBooks.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {200: ResponseSpec.page(Book.contract)},
 );
 // #enddocregion filters

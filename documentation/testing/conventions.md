@@ -38,8 +38,8 @@ Checked<IncomingAddCard> _readAddCard(RequestReader r) {
 const addCard = Endpoint<IncomingAddCard>.post(
   '/cards',
   name: 'AddCard',
-  incoming: RequestContract(name: 'IncomingAddCard', read: _readAddCard, body: BodyRule.required),
-  authentication: Authentication.required,
+  incoming: RequestContract(name: 'IncomingAddCard', read: _readAddCard, body: .required),
+  authentication: .required,
   idempotency: Idempotency.required(retention: Duration(hours: 24)),
   responses: {204: ResponseSpec.empty()},
   issues: {Conflict.info},
@@ -164,8 +164,8 @@ test('each path of AddCard stops at its node, and the coverage records the domai
 
   final noKey = await app.send(cardRequest('Work'));
   expect(noKey, hasIssue(code: 'cadence.required', pointer: '/header/idempotency-key'));
-  expect(noKey.trace, haltedAt(Node.fromContent));
-  expect((await app.send(keyed('Work', 'a'))).trace, visited([Node.checkIdempotency, Node.handle]));
+  expect(noKey.trace, haltedAt(.fromContent));
+  expect((await app.send(keyed('Work', 'a'))).trace, visited([.checkIdempotency, .handle]));
   final taken = await app.send(keyed('Work', 'b'));
   expect(taken, hasIssue(code: 'cadence.conflict'));
 

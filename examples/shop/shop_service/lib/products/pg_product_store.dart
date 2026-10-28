@@ -214,9 +214,9 @@ RETURNING $_columns''');
   @override
   Future<Checked<List<Product>>> search(ProductSearch search) => _run((tx) async {
     final order = switch (search.sort) {
-      ProductSort.name => 'lower(name), product_id',
-      ProductSort.priceUp => 'price_minor, product_id',
-      ProductSort.priceDown => 'price_minor DESC, product_id',
+      .name => 'lower(name), product_id',
+      .priceUp => 'price_minor, product_id',
+      .priceDown => 'price_minor DESC, product_id',
     };
     final query = Sql.named('''
 SELECT $_columns FROM products

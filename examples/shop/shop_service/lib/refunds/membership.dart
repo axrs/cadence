@@ -48,9 +48,9 @@ enum ShopPermission {
 
 /// Gives the permissions of the [role].
 Set<ShopPermission> permissionsOf(ShopRole role) => switch (role) {
-  ShopRole.owner || ShopRole.manager || ShopRole.supportSupervisor => ShopPermission.values.toSet(),
-  ShopRole.supportAgent => {ShopPermission.ordersRead, ShopPermission.refundsCreate},
-  ShopRole.viewer => {ShopPermission.ordersRead},
+  .owner || .manager || .supportSupervisor => ShopPermission.values.toSet(),
+  .supportAgent => {ShopPermission.ordersRead, ShopPermission.refundsCreate},
+  .viewer => {ShopPermission.ordersRead},
 };
 
 /// The membership of a staff member in one shop.
@@ -77,5 +77,5 @@ final class Membership {
   bool can(ShopPermission permission) => !suspended && permissionsOf(role).contains(permission);
 
   /// The largest refund that the member can make with no approval, in minor units. `null` means no limit.
-  int? get refundLimit => can(ShopPermission.refundsUnlimited) ? null : (refundLimitOverride ?? defaultRefundLimit);
+  int? get refundLimit => can(.refundsUnlimited) ? null : (refundLimitOverride ?? defaultRefundLimit);
 }

@@ -165,8 +165,8 @@ void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() bu
       await enqueue(job('done'));
       await enqueue(job('cancelled'));
       await claim();
-      await passes(store().finish('done', state: JobState.done));
-      await passes(store().finish('cancelled', state: JobState.cancelled, note: 'the order is closed'));
+      await passes(store().finish('done', state: .done));
+      await passes(store().finish('cancelled', state: .cancelled, note: 'the order is closed'));
       underTest.advance(lease * 2);
       expect(await claim(), isEmpty);
     });
@@ -199,7 +199,7 @@ void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() bu
 
     test('finish, requeue and dead give NotFound for a job that is not there', () async {
       final calls = [
-        store().finish('none', state: JobState.done),
+        store().finish('none', state: .done),
         store().requeue('none', at: underTest.now),
         store().dead('none', issues: Issues.single(const UpstreamFailed('mail'))),
       ];
@@ -216,9 +216,9 @@ void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() bu
       await enqueue(job('Report@10', name: 'Report', scheduledFor: second, due: const Duration(hours: 1)));
       await enqueue(job('Other@11', name: 'Other', scheduledFor: DateTime.utc(2026, 12, 8, 11)));
       await enqueue(job('plain', name: 'Report'));
-      expect((await store().lastScheduled('Report')).valueOrNull, ScheduledRun(second, JobState.queued));
-      await passes(store().finish('Report@10', state: JobState.done));
-      expect((await store().lastScheduled('Report')).valueOrNull, ScheduledRun(second, JobState.done));
+      expect((await store().lastScheduled('Report')).valueOrNull, ScheduledRun(second, .queued));
+      await passes(store().finish('Report@10', state: .done));
+      expect((await store().lastScheduled('Report')).valueOrNull, ScheduledRun(second, .done));
     });
 
     test('a slot that two schedulers enqueue with the same jobId runs one time', () async {
@@ -226,7 +226,7 @@ void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() bu
       await enqueue(job('Report@10', name: 'Report', scheduledFor: slot));
       await enqueue(job('Report@10', name: 'Report', scheduledFor: slot));
       expect(await claimIds(), ['Report@10']);
-      await passes(store().finish('Report@10', state: JobState.done));
+      await passes(store().finish('Report@10', state: .done));
       await enqueue(job('Report@10', name: 'Report', scheduledFor: slot));
       underTest.advance(lease * 2);
       expect(await claimIds(), isEmpty, reason: 'a finished slot is not added again');

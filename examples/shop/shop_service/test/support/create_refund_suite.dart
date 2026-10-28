@@ -84,7 +84,7 @@ void runCreateRefundSuite(String name, Future<RefundShopUnderTest> Function() bu
       );
       if (key != null) request = request.idempotencyKey(key);
       if (ifMatch != null) request = request.header('if-match', ifMatch);
-      return send(request, as ?? staffIn(shopId, ShopRole.supportAgent));
+      return send(request, as ?? staffIn(shopId, .supportAgent));
     }
 
     Future<void> nothingWritten() async {
@@ -108,7 +108,7 @@ void runCreateRefundSuite(String name, Future<RefundShopUnderTest> Function() bu
       }
 
       test('a suspended membership gives 403', () async {
-        final res = await refund(_full, as: staffIn('shp_1', ShopRole.owner, suspended: true));
+        final res = await refund(_full, as: staffIn('shp_1', .owner, suspended: true));
         expect(
           res,
           allOf(hasStatus(403), hasIssue(code: 'cadence.forbidden', params: {'reason': 'membership_suspended'})),
@@ -117,16 +117,16 @@ void runCreateRefundSuite(String name, Future<RefundShopUnderTest> Function() bu
     });
 
     test('a user who is not a member gets 404, and does not learn the plan of the shop', () async {
-      final res = await refund(_full, shopId: 'shp_2', orderId: 'ord_3', as: staffIn('shp_1', ShopRole.owner));
+      final res = await refund(_full, shopId: 'shp_2', orderId: 'ord_3', as: staffIn('shp_1', .owner));
       expect(
         res,
         allOf(hasStatus(404), hasIssue(code: 'cadence.not_found', params: {'resource': 'shop', 'id': 'shp_2'})),
       );
-      expect(res.trace, haltedAt(Node.isForbidden));
+      expect(res.trace, haltedAt(.isForbidden));
     });
 
     test('a member of a shop whose plan has no refunds gets 402', () async {
-      final res = await refund(_full, shopId: 'shp_2', orderId: 'ord_3', as: staffIn('shp_2', ShopRole.owner));
+      final res = await refund(_full, shopId: 'shp_2', orderId: 'ord_3', as: staffIn('shp_2', .owner));
       expect(res, allOf(hasStatus(402), hasIssue(code: 'cadence.payment_required')));
     });
 
@@ -136,7 +136,7 @@ void runCreateRefundSuite(String name, Future<RefundShopUnderTest> Function() bu
         _lines([('lin_1', 1)]),
         orderId: 'ord_2',
         ifMatch: '"ord_2.1"',
-        as: staffIn('shp_1', ShopRole.supportAgent, id: 'usr_customer'),
+        as: staffIn('shp_1', .supportAgent, id: 'usr_customer'),
       );
       expect(own, allOf(hasStatus(403), hasIssue(code: 'shop.self_refund_forbidden')));
     });

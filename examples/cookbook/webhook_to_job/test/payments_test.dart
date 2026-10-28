@@ -13,7 +13,7 @@ void main() {
 
   setUp(() {
     clock = MkClock(DateTime.utc(2026, 12, 9, 12));
-    root = PaymentsRoot(secrets: ['whsec_new', 'whsec_test'], orders: {'ord_1': OrderState.open});
+    root = PaymentsRoot(secrets: ['whsec_new', 'whsec_test'], orders: {'ord_1': .open});
     app = MkApp(
       routes: [stripeRoute(clock: clock)],
       dependencies: root,
@@ -62,7 +62,7 @@ void main() {
     final decision = report.ran(markOrderPaid).single.decision;
     expect((decision.next, decision.note), (JobNext.cancelled, 'the order ord_9 is not known'));
 
-    root.orders['ord_1'] = OrderState.paid;
+    root.orders['ord_1'] = .paid;
     await app.send(stripe.sign(StripeSamples.paymentIntentSucceeded(id: 'evt_2', orderId: 'ord_1')));
     await app.jobs.runDue();
     expect(root.orders['ord_1'], OrderState.paid);

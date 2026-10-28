@@ -23,7 +23,7 @@ final class EnqueueJob {
   static EnqueueJob of<I>(Job<I, Object?> job, I input, {Duration delay = Duration.zero, String? dedupeKey}) =>
       EnqueueJob._(
         job.name,
-        job.incoming.encode(input, direction: Direction.effect),
+        job.incoming.encode(input, direction: .effect),
         delay.isNegative ? Duration.zero : delay,
         dedupeKey,
       );
@@ -81,7 +81,7 @@ EffectRoute<D> enqueueJobRoute<D>(JobRegistry<D> jobs, JobStore Function(D depen
   final names = [for (final job in jobs.jobs) job.name];
 
   Fail<T> violation<T>(Issues? causes) => Fail(
-    Issues.of(Issue(const ContractViolation('EnqueueJob', direction: Direction.effect), causes: causes)),
+    Issues.of(Issue(const ContractViolation('EnqueueJob', direction: .effect), causes: causes)),
   );
 
   Fail<T> unknown<T>(Object? name) =>

@@ -60,14 +60,14 @@ void main() {
           hasIssue(code: 'cadence.not_one_of', pointer: '/query/include/1'),
         ]),
       );
-      expect(res.trace, haltedAt(Node.fromContent));
+      expect(res.trace, haltedAt(.fromContent));
       expect(store.mk.queries, 0);
     });
 
     test('a draft is a 404, and a discontinued product is a 410', () async {
       store.mk
-        ..next(MkReply.pass(aProduct(status: ProductStatus.draft)))
-        ..next(MkReply.pass(aProduct(status: ProductStatus.discontinued)));
+        ..next(MkReply.pass(aProduct(status: .draft)))
+        ..next(MkReply.pass(aProduct(status: .discontinued)));
 
       expect(await app.send(MkRequest.get('/products/${aProduct().id.value}')), hasStatus(404));
       expect(await app.send(MkRequest.get('/products/${aProduct().id.value}')), hasStatus(410));
@@ -81,7 +81,7 @@ void main() {
         strict: false,
       );
       store.mk.next(
-        MkReply.fail(const ContractViolation('products row', direction: Direction.row), source: IssueSource.store),
+        MkReply.fail(const ContractViolation('products row', direction: .row), source: .store),
       );
 
       final broken = await app.send(MkRequest.get('/products/${aProduct().id.value}'));
@@ -104,8 +104,8 @@ void main() {
         MkRequest.get('/products/${aProduct().id.value}').header('if-none-match', '"${aProduct().id.value}.3"'),
       );
       expect(res, allOf(hasStatus(304), hasHeader('etag', ['"prd_1.3"'])));
-      expect(res.trace, visited([Node.missing, Node.hasIfNoneMatch]));
-      expect(res.trace, haltedAt(Node.hasIfNoneMatch));
+      expect(res.trace, visited([.missing, .hasIfNoneMatch]));
+      expect(res.trace, haltedAt(.hasIfNoneMatch));
     });
 
     test('an old version in If-None-Match gives the 200', () async {
@@ -138,7 +138,7 @@ void main() {
         .parse(
           res.data,
           context: ParseContext(
-            coercion: res.contentType?.toString() == 'application/xml' ? Coercion.fromText : Coercion.strict,
+            coercion: res.contentType?.toString() == 'application/xml' ? .fromText : .strict,
           ),
         )
         .andThen(OutgoingProduct.contract.encode)
@@ -161,7 +161,7 @@ void main() {
       });
 
       test('a 404 has the same issues, in the problem type of $accept', () async {
-        store.mk.next(MkReply.pass(aProduct(status: ProductStatus.draft)));
+        store.mk.next(MkReply.pass(aProduct(status: .draft)));
         final res = await app.send(MkRequest.get('/products/prd_1').accept(accept));
         expect(res, allOf(hasStatus(404), hasIssue(code: 'cadence.not_found')));
         expect(res.contentType?.toString(), problemTypes[accept]);

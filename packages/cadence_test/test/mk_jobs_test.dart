@@ -71,7 +71,7 @@ final _upload = Route<String, String>.of(
     method: HttpMethod.post,
     path: '/uploads/:id',
     incoming: RequestContract<String>(name: 'IncomingUpload', read: _readId),
-    authentication: Authentication.none,
+    authentication: .none,
     idempotency: Idempotency.notApplicable(reason: 'a test'),
     responses: {204: ResponseSpec.empty()},
   ),
@@ -109,9 +109,9 @@ void main() {
     await app.jobs.enqueue(thumbnails, 'files/flaky');
     final report = await app.jobs.runUntilSettled();
     expect(report.attempts, 3);
-    expect(report.withNext(JobNext.retried), hasLength(2));
+    expect(report.withNext(.retried), hasLength(2));
     expect(app.clock.now().isAfter(DateTime.utc(2026, 12, 8, 10)), isTrue);
-    expect(app.jobs.store.withState(JobState.done), hasLength(1));
+    expect(app.jobs.store.withState(.done), hasLength(1));
   });
 
   test('runUntilSettled also runs a job that a job enqueued', () async {
@@ -124,7 +124,7 @@ void main() {
     await app.jobs.enqueue(chain, 'files/ok');
     final report = await app.jobs.runUntilSettled();
     expect((report.ran(chain).length, report.ran(thumbnails).length), (1, 1));
-    expect(app.jobs.store.withState(JobState.done), hasLength(2));
+    expect(app.jobs.store.withState(.done), hasLength(2));
   });
 
   test('runUntilSettled fails the test if the jobs do not settle', () async {
@@ -216,7 +216,7 @@ void main() {
       expect(store.jobs, isEmpty);
       expect((await store.enqueue(job)).isPass, isTrue);
       expect(store.log, ['enqueue a']);
-      expect((await store.finish('missing', state: JobState.done)).issuesOrNull!.single.code, 'cadence.not_found');
+      expect((await store.finish('missing', state: .done)).issuesOrNull!.single.code, 'cadence.not_found');
       expect('$store', 'FakeJobStore(1 jobs)');
       expect('${store.jobs['a']}', 'FakeJob(A, a, queued)');
     });

@@ -77,7 +77,7 @@ Future<void> expectRedacted<D>(MkApp<D> app, {MkRequest Function(MkRequest reque
 MkRequest _request(Endpoint<Object?> endpoint, Redaction redaction, {required bool credentials}) {
   final path = endpoint.path.replaceAllMapped(RegExp(r':(\w+)'), (match) => 'x');
   final query = [for (final name in redaction.queryParams) '$name=${redactionCanary}query-$name'].join('&');
-  final body = endpoint.incoming.body == BodyRule.none
+  final body = endpoint.incoming.body == .none
       ? null
       : _sensitive(endpoint.incoming.describe().children['body']) ?? const <String, Object?>{};
   var request = MkRequest(endpoint.method, query.isEmpty ? path : '$path?$query', data: body);

@@ -27,7 +27,7 @@ const getOk = Endpoint<void>.get(
   '/nodes/ok',
   name: 'GetOk',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: _message,
 );
 
@@ -36,7 +36,7 @@ const postCreated = Endpoint<void>.post(
   '/nodes/created',
   name: 'PostCreated',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   idempotency: _notApplicable,
   responses: {201: ResponseSpec.empty()},
 );
@@ -46,7 +46,7 @@ const deleteNoContent = Endpoint<void>.delete(
   '/nodes/no-content',
   name: 'DeleteNoContent',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {204: ResponseSpec.empty()},
 );
 
@@ -55,7 +55,7 @@ const postAccepted = Endpoint<void>.post(
   '/nodes/accepted',
   name: 'PostAccepted',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   idempotency: _notApplicable,
   responses: {202: ResponseSpec.empty()},
 );
@@ -65,7 +65,7 @@ const postSeeOther = Endpoint<void>.post(
   '/nodes/see-other',
   name: 'PostSeeOther',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   idempotency: _notApplicable,
   responses: {303: ResponseSpec.empty()},
 );
@@ -75,7 +75,7 @@ const getMultipleChoices = Endpoint<void>.get(
   '/nodes/multiple-choices',
   name: 'GetMultipleChoices',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: {300: ResponseSpec.empty()},
 );
 
@@ -89,7 +89,7 @@ const getResource = Endpoint<String>.get(
   '/nodes/resources/:id',
   name: 'GetResource',
   incoming: _id,
-  authentication: Authentication.none,
+  authentication: .none,
   issues: {NotFound.info, Gone.info},
   responses: {..._message, 301: ResponseSpec.empty(), 307: ResponseSpec.empty()},
 );
@@ -99,8 +99,8 @@ const putResource = Endpoint<String>.put(
   '/nodes/resources/:id',
   name: 'PutResource',
   incoming: _id,
-  authentication: Authentication.none,
-  preconditions: Preconditions.ifMatchRequired,
+  authentication: .none,
+  preconditions: .ifMatchRequired,
   issues: {NotFound.info},
   responses: {204: ResponseSpec.empty()},
 );
@@ -110,7 +110,7 @@ const getSignedIn = Endpoint<void>.get(
   '/nodes/signed-in',
   name: 'GetSignedIn',
   incoming: _nothing,
-  authentication: Authentication.required,
+  authentication: .required,
   responses: _message,
 );
 
@@ -118,8 +118,8 @@ const getSignedIn = Endpoint<void>.get(
 const postBody = Endpoint<IncomingNote>.post(
   '/nodes/body',
   name: 'PostBody',
-  incoming: RequestContract<IncomingNote>(name: 'IncomingPostBody', read: _readNote, body: BodyRule.required),
-  authentication: Authentication.none,
+  incoming: RequestContract<IncomingNote>(name: 'IncomingPostBody', read: _readNote, body: .required),
+  authentication: .none,
   idempotency: _notApplicable,
   maxBodyBytes: 64,
   responses: _message,
@@ -130,7 +130,7 @@ const getForbidden = Endpoint<void>.get(
   '/nodes/forbidden',
   name: 'GetForbidden',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   issues: {Forbidden.info},
   responses: _message,
 );
@@ -140,7 +140,7 @@ const getPaymentRequired = Endpoint<void>.get(
   '/nodes/payment-required',
   name: 'GetPaymentRequired',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   issues: {PaymentRequired.info},
   responses: _message,
 );
@@ -150,7 +150,7 @@ const postConflict = Endpoint<void>.post(
   '/nodes/conflict',
   name: 'PostConflict',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   idempotency: _notApplicable,
   issues: {Conflict.info},
   responses: {204: ResponseSpec.empty()},
@@ -161,7 +161,7 @@ const getFailure = Endpoint<void>.get(
   '/nodes/failure',
   name: 'GetFailure',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   responses: _message,
 );
 
@@ -170,7 +170,7 @@ const getTimeout = Endpoint<void>.get(
   '/nodes/timeout',
   name: 'GetTimeout',
   incoming: _nothing,
-  authentication: Authentication.none,
+  authentication: .none,
   timeout: Duration(milliseconds: 50),
   responses: _message,
 );

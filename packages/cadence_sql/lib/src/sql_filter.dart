@@ -77,7 +77,7 @@ final class SqlFilter {
           continue;
         }
         terms.add(term);
-        params.addAll(condition.op == FilterOp.prefix ? ['${_escape('${values.single}')}%'] : values);
+        params.addAll(condition.op == .prefix ? ['${_escape('${values.single}')}%'] : values);
       }
     }
     if (problems.isNotEmpty) {
@@ -96,24 +96,24 @@ final class SqlFilter {
   final List<Object?> params;
 
   static String? _term(String column, Condition<Object?> condition, List<Object?> values) => switch (condition.op) {
-    FilterOp.eq => '$column = ?',
-    FilterOp.ne => '$column <> ?',
-    FilterOp.gt => '$column > ?',
-    FilterOp.gte => '$column >= ?',
-    FilterOp.lt => '$column < ?',
-    FilterOp.lte => '$column <= ?',
-    FilterOp.in_ => '$column IN (${_marks(values.length)})',
-    FilterOp.prefix => "$column LIKE ? ESCAPE '\\'",
-    FilterOp.exists => _exists(column, condition),
+    .eq => '$column = ?',
+    .ne => '$column <> ?',
+    .gt => '$column > ?',
+    .gte => '$column >= ?',
+    .lt => '$column < ?',
+    .lte => '$column <= ?',
+    .in_ => '$column IN (${_marks(values.length)})',
+    .prefix => "$column LIKE ? ESCAPE '\\'",
+    .exists => _exists(column, condition),
   };
 
   static String? _arrayTerm(String column, Condition<Object?> condition, List<Object?> values) =>
       switch (condition.op) {
-        FilterOp.eq => '? = ANY($column)',
-        FilterOp.ne => 'NOT (? = ANY($column))',
-        FilterOp.in_ => '$column && ARRAY[${_marks(values.length)}]',
-        FilterOp.exists => _exists(column, condition),
-        FilterOp.gt || FilterOp.gte || FilterOp.lt || FilterOp.lte || FilterOp.prefix => null,
+        .eq => '? = ANY($column)',
+        .ne => 'NOT (? = ANY($column))',
+        .in_ => '$column && ARRAY[${_marks(values.length)}]',
+        .exists => _exists(column, condition),
+        .gt || .gte || .lt || .lte || .prefix => null,
       };
 
   static String _exists(String column, Condition<Object?> condition) =>

@@ -77,7 +77,7 @@ final class TextRule extends Schema<String> {
 
   @override
   Checked<String> check(Object? data, ParseContext context) {
-    if (data is! String) return mismatch(DataType.string, data);
+    if (data is! String) return mismatch(.string, data);
     var text = trim ? data.trim() : data;
     if (lowerCase) text = text.toLowerCase();
     final issues = <Issue>[];
@@ -85,7 +85,7 @@ final class TextRule extends Schema<String> {
     if (minLength case final min? when length < min) {
       issues.add(
         Issue(
-          TooSmall(Bound(measure: Measure.length, limit: min)),
+          TooSmall(Bound(measure: .length, limit: min)),
           received: Recorded(data),
         ),
       );
@@ -93,7 +93,7 @@ final class TextRule extends Schema<String> {
     if (maxLength case final max? when length > max) {
       issues.add(
         Issue(
-          TooLarge(Bound(measure: Measure.length, limit: max)),
+          TooLarge(Bound(measure: .length, limit: max)),
           received: Recorded(data),
         ),
       );

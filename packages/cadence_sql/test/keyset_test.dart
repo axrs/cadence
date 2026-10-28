@@ -50,20 +50,20 @@ void main() {
     });
 
     test('one direction gives a row-value comparison', () {
-      final next = keyset(request(byNewest, cursor: cursor(PageDirection.forward, ['2026-12-08T09:05:00.000Z', 'i'])));
+      final next = keyset(request(byNewest, cursor: cursor(.forward, ['2026-12-08T09:05:00.000Z', 'i'])));
       expect(next.boundary, '(created_at, id) < (?, ?)');
       expect(next.params, [DateTime.utc(2026, 12, 8, 9, 5), 'i']);
     });
 
     test('a backward page reverses each direction and the comparison', () {
-      final prev = keyset(request(byNewest, cursor: cursor(PageDirection.backward, ['2026-12-08T09:05:00.000Z', 'i'])));
+      final prev = keyset(request(byNewest, cursor: cursor(.backward, ['2026-12-08T09:05:00.000Z', 'i'])));
       expect(prev.boundary, '(created_at, id) > (?, ?)');
       expect(prev.orderBy, 'created_at ASC, id ASC');
     });
 
     test('mixed directions give the expanded form, with the parameters again for each term', () {
       final at = DateTime.utc(2026, 12, 8, 9, 5);
-      final next = keyset(request(byPrice, cursor: cursor(PageDirection.forward, [5, at.toIso8601String(), 'i'])));
+      final next = keyset(request(byPrice, cursor: cursor(.forward, [5, at.toIso8601String(), 'i'])));
       expect(next.orderBy, 'price ASC, created_at DESC, id DESC');
       expect(
         next.boundary,
@@ -87,7 +87,7 @@ void main() {
       );
       expect(
         Keyset.of(
-          request(byNewest, cursor: cursor(PageDirection.forward, [1])),
+          request(byNewest, cursor: cursor(.forward, [1])),
           columns: columns,
           tieBreaker: tieBreaker,
         ),
@@ -105,14 +105,14 @@ void main() {
     });
 
     test('the last page after a cursor has a previous page and no next page', () {
-      final page = keyset(request(byNewest, cursor: cursor(PageDirection.forward, ['x', 'y']))).page([item(2)]);
+      final page = keyset(request(byNewest, cursor: cursor(.forward, ['x', 'y']))).page([item(2)]);
       expect(page.next, isNull);
       expect(page.prev, [item(2).createdAt.toIso8601String(), 'itm_2']);
     });
 
     test('a backward page reverses the rows, and has a next page', () {
       final page = keyset(
-        request(byNewest, cursor: cursor(PageDirection.backward, ['x', 'y'])),
+        request(byNewest, cursor: cursor(.backward, ['x', 'y'])),
       ).page([item(5), item(6), item(7)]);
       expect([for (final i in page.items) i.id], ['itm_6', 'itm_5']);
       expect(page.prev, [item(6).createdAt.toIso8601String(), 'itm_6']);
@@ -128,7 +128,7 @@ void main() {
 
     setUpAll(() async {
       container = await PostgresContainer.start();
-      pool = PgPool.endpoint(container.endpoint, maxConnections: 2, sslMode: SslMode.disable);
+      pool = PgPool.endpoint(container.endpoint, maxConnections: 2, sslMode: .disable);
       await pool.pool.execute('CREATE TABLE items (id text PRIMARY KEY, created_at timestamptz NOT NULL, price int)');
       for (final i in items) {
         await pool.pool.execute(
@@ -170,12 +170,12 @@ void main() {
           seen.addAll([for (final i in page.items) i.id]);
           final prev = page.prev;
           if (prev != null) {
-            final back = request(sort, limit: 3, cursor: cursor(PageDirection.backward, prev));
+            final back = request(sort, limit: 3, cursor: cursor(.backward, prev));
             expect((await read(back)).items, reference.page(items, back).items, reason: 'backward');
           }
           final next = page.next;
           if (next == null) break;
-          asked = request(sort, limit: 3, cursor: cursor(PageDirection.forward, next));
+          asked = request(sort, limit: 3, cursor: cursor(.forward, next));
         }
         expect(seen, hasLength(items.length));
         expect(seen.toSet(), hasLength(items.length));

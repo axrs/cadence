@@ -104,7 +104,7 @@ const searchProducts = Endpoint<IncomingSearchProducts>.get(
   '/products',
   name: 'SearchProducts',
   incoming: IncomingSearchProducts.contract,
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'Search the products by name and price.',
   responses: {200: ResponseSpec.of(OutgoingProductList.contract)},
   issues: {Inconsistent.info},

@@ -68,11 +68,11 @@ ScheduledJob<D> outboxRelayJob<R, D>({
   name: RelayJobOptions.name,
   schedule: Schedule.every(options.every),
   create: (_) => OutboxRelayHandler<R, D>(root: root, work: work, outbox: outbox, effects: effects, options: options),
-  catchUp: CatchUp.none,
+  catchUp: .none,
   retry: const RetryPolicy.none(),
   timeout: options.every,
   queue: RelayJobOptions.queue,
-  work: const WorkOptions(scope: WorkScope.none),
+  work: const WorkOptions(scope: .none),
 );
 
 /// The handler of the built-in job that runs the outbox relay.

@@ -51,7 +51,7 @@ Map<String, Object?> anOrder({Object? postcode = '2000', Object? quantity = 1}) 
 
 /// The pointer and the code of each issue, as the body of a request shows them.
 List<(String, String)> found(Checked<Object?> result) => [
-  for (final issue in result.issuesOrNull!.under(IssueSource.body)) (issue.pointer!, issue.code),
+  for (final issue in result.issuesOrNull!.under(.body)) (issue.pointer!, issue.code),
 ];
 
 void main() {
@@ -65,7 +65,7 @@ void main() {
 
     test('a value that is not an object is a TypeMismatch, and the builder does not run', () {
       final issue = order.parse(['x']).issuesOrNull!.single;
-      expect(issue.kind, sameKind(const TypeMismatch(expected: DataType.object, received: DataType.array)));
+      expect(issue.kind, sameKind(const TypeMismatch(expected: .object, received: .array)));
     });
 
     test('collects the issues of every field at every depth in one Fail', () {
@@ -217,7 +217,7 @@ void main() {
         final data = anOrder();
         (data['shipping']! as Map<String, Object?>)['postcdoe'] = '2000';
         final issue = order.parse(data).issuesOrNull!.single;
-        expect(issue.under(IssueSource.body).pointer, '/body/shipping/postcdoe');
+        expect(issue.under(.body).pointer, '/body/shipping/postcdoe');
         expect(issue.hint, isA<DidYouMean>().having((h) => h.candidate, 'candidate', 'postcode'));
       });
 
@@ -248,7 +248,7 @@ void main() {
         anOrder(),
         context: const ParseContext(policy: ContractPolicy(maxKeysPerObject: 2)),
       );
-      expect(result.issuesOrNull!.single.kind, sameKind(const TooLarge(Bound(measure: Measure.items, limit: 2))));
+      expect(result.issuesOrNull!.single.kind, sameKind(const TooLarge(Bound(measure: .items, limit: 2))));
     });
 
     test('stops at maxIssues', () {

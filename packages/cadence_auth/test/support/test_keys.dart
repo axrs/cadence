@@ -21,7 +21,7 @@ final class TestKey {
       algorithm,
       {'kty': 'RSA', 'kid': kid, 'n': _encode(public.modulus!), 'e': _encode(public.exponent!)},
       (input) {
-        if (algorithm == JwsAlgorithm.rs256) {
+        if (algorithm == .rs256) {
           final signer = RSASigner(SHA256Digest(), '0609608648016503040201')..init(true, private);
           return signer.generateSignature(input).bytes;
         }
@@ -40,7 +40,7 @@ final class TestKey {
     final point = pair.publicKey.Q!;
     final private = PrivateKeyParameter<ECPrivateKey>(pair.privateKey);
     return TestKey._(
-      JwsAlgorithm.es256,
+      .es256,
       {
         'kty': 'EC',
         'crv': 'P-256',
@@ -60,7 +60,7 @@ final class TestKey {
   factory TestKey.ed25519({String kid = 'ed'}) {
     final pair = ed.generateKey();
     return TestKey._(
-      JwsAlgorithm.edDsa,
+      .edDsa,
       {'kty': 'OKP', 'crv': 'Ed25519', 'kid': kid, 'x': _base64(pair.publicKey.bytes)},
       (input) => ed.sign(pair.privateKey, input),
     );

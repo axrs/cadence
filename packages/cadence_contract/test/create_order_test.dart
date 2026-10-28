@@ -180,7 +180,7 @@ void main() {
       ]
       ..['payment'] = {'type': 'paypal'};
 
-    final issues = createOrder.parse(body).issuesOrNull!.under(IssueSource.body);
+    final issues = createOrder.parse(body).issuesOrNull!.under(.body);
     expect(
       [for (final issue in issues) (issue.pointer, issue.code)],
       unorderedEquals([
@@ -206,7 +206,7 @@ void main() {
   test('the cross-field check runs only when the fields that it reads passed', () {
     final invoice = aBody()..['payment'] = {'type': 'invoice', 'terms': 30};
     expect(
-      createOrder.parse(invoice).issuesOrNull!.under(IssueSource.body).single.pointer,
+      createOrder.parse(invoice).issuesOrNull!.under(.body).single.pointer,
       '/body/billing',
     );
     final badInvoice = aBody()..['payment'] = {'type': 'invoice', 'terms': 1};

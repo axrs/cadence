@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 import 'support/rule_matchers.dart';
 
-const fromText = ParseContext(coercion: Coercion.fromText);
+const fromText = ParseContext(coercion: .fromText);
 
 const quantities = Many(Integer(min: 1, max: 99), minItems: 1, maxItems: 3);
 const tags = Many(TextRule(lowerCase: true, maxLength: 5), unique: true, csv: true);
@@ -11,7 +11,7 @@ const options = Many(Flag(), uniqueBy: 'name');
 
 /// The pointer and the code of each issue, as the body of a request shows them.
 List<(String, String)> found(Checked<Object?> result) => [
-  for (final issue in result.issuesOrNull!.under(IssueSource.body)) (issue.pointer!, issue.code),
+  for (final issue in result.issuesOrNull!.under(.body)) (issue.pointer!, issue.code),
 ];
 
 void main() {
@@ -24,7 +24,7 @@ void main() {
 
     test('a value that is not a list is a TypeMismatch', () {
       final issue = quantities.parse({'a': 1}).issuesOrNull!.single;
-      expect(issue.kind, sameKind(const TypeMismatch(expected: DataType.array, received: DataType.object)));
+      expect(issue.kind, sameKind(const TypeMismatch(expected: .array, received: .object)));
       expect(issue.received, recorded({'a': 1}));
     });
 
@@ -37,9 +37,9 @@ void main() {
 
     test('the limits of the number of items', () {
       final none = quantities.parse(<Object?>[]).issuesOrNull!.single.kind;
-      expect(none, sameKind(const TooSmall(Bound(measure: Measure.items, limit: 1))));
+      expect(none, sameKind(const TooSmall(Bound(measure: .items, limit: 1))));
       final many = quantities.parse([1, 2, 3, 4]).issuesOrNull!.single.kind;
-      expect(many, sameKind(const TooLarge(Bound(measure: Measure.items, limit: 3))));
+      expect(many, sameKind(const TooLarge(Bound(measure: .items, limit: 3))));
     });
 
     test('gives the limit issue and the issues of the items together', () {
@@ -94,7 +94,7 @@ void main() {
         'not an object',
       ]);
       final issue = result.issuesOrNull!.single;
-      expect(issue.under(IssueSource.body).pointer, '/body/2/name');
+      expect(issue.under(.body).pointer, '/body/2/name');
       expect(issue.params, {'index': 0, 'by': 'name'});
       expect(issue.received, recorded('gift'));
     });

@@ -128,7 +128,7 @@ OutgoingMoney _money(Money money) => OutgoingMoney(amount: money.toDecimalString
 OutgoingRefund toOutgoingRefund(Refund refund) => OutgoingRefund(
   id: refund.id,
   orderId: refund.orderId,
-  status: refund.pendingApproval ? OutgoingRefundStatus.pendingApproval : OutgoingRefundStatus.processing,
+  status: refund.pendingApproval ? .pendingApproval : .processing,
   total: _money(refund.total),
   lines: [
     for (final (lineId, quantity, amount) in refund.lines)
@@ -140,6 +140,8 @@ OutgoingRefund toOutgoingRefund(Refund refund) => OutgoingRefund(
   approval: refund.pendingApproval
       ? OutgoingApproval(
           reasons: [
+            // A `for` statement gives no context type, so a dot shorthand is not valid here.
+            // ignore: prefer-shorthands-with-enums
             for (final reason in OutgoingApprovalReason.values)
               if (refund.approvalReasons.contains(reason)) reason,
           ],

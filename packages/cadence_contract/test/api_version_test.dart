@@ -8,8 +8,8 @@ const december = ApiVersion.dated(Date(2026, 12, 1));
 void main() {
   group('ApiVersion', () {
     test('parse reads a major version or a dated version with its scheme', () {
-      expect(ApiVersion.parse('2', VersionScheme.major).valueOrNull, v2);
-      expect(ApiVersion.parse('2026-12-01', VersionScheme.dated).valueOrNull, december);
+      expect(ApiVersion.parse('2', .major).valueOrNull, v2);
+      expect(ApiVersion.parse('2026-12-01', .dated).valueOrNull, december);
     });
 
     test('parse gives InvalidFormat with the received text for a text that is not a version', () {
@@ -35,7 +35,7 @@ void main() {
 
     test('equal versions are equal, and the text is the number or the date', () {
       expect(const ApiVersion.major(1), v1);
-      expect(<ApiVersion>{v1, ApiVersion.parse('1', VersionScheme.major).valueOrNull!}, hasLength(1));
+      expect(<ApiVersion>{v1, ApiVersion.parse('1', .major).valueOrNull!}, hasLength(1));
       expect(('$v2', '$december'), ('2', '2026-12-01'));
       expect((v2.scheme, december.scheme), (VersionScheme.major, VersionScheme.dated));
     });
@@ -63,7 +63,7 @@ void main() {
         ['${Versions.all}', '${const Versions.from(v2)}', '${const Versions.range(from: v1, until: v2)}'],
         ['Versions.all', 'Versions.from(2)', 'Versions.range(from: 1, until: 2)'],
       );
-      expect(const Versions.from(v2), Versions.from(ApiVersion.parse('2', VersionScheme.major).valueOrNull!));
+      expect(const Versions.from(v2), Versions.from(ApiVersion.parse('2', .major).valueOrNull!));
     });
 
     test('is Versions.all by default on an endpoint', () {
@@ -71,7 +71,7 @@ void main() {
         '/notes',
         name: 'GetNotes',
         incoming: RequestContract<String>(name: 'In', read: _readNothing),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {},
       );
       expect(endpoint.versions, Versions.all);

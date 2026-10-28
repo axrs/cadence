@@ -26,7 +26,7 @@ const putNote = Endpoint<IncomingPutNote>.put(
   incoming: IncomingPutNote.contract,
   responses: {200: ResponseSpec.of(OutgoingNote.contract)},
   issues: {NotFound.info, NoteLocked.info},
-  authentication: Authentication.none,
+  authentication: .none,
   description: 'Replaces the text and the tags of a note.',
 );
 ```

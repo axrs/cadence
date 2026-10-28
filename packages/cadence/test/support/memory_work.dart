@@ -123,7 +123,7 @@ App<Root, Deps> appWith(
         method: HttpMethod.get,
         path: '/notes/:id',
         incoming: RequestContract<String>(name: 'IncomingGetNote', read: readId),
-        authentication: Authentication.none,
+        authentication: .none,
         responses: {},
         issues: {NotFound.info},
       ),

@@ -16,8 +16,8 @@ void main() {
     // The checks put `x` in each parameter of a path. Thus the caller is an owner of the shop `x`, with each scope.
     const owner = StaffUser(
       'usr_owner',
-      catalogRole: CatalogRole.publisher,
-      memberships: {'x': Membership(shopId: 'x', role: ShopRole.owner)},
+      catalogRole: .publisher,
+      memberships: {'x': Membership(shopId: 'x', role: .owner)},
     );
     final app = shopApp(
       dependencies: ShopDeps.fake(products: store),

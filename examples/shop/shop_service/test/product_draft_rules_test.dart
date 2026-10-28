@@ -14,7 +14,7 @@ const supplier = Supplier(SupplierId(supplierId));
 
 /// A request of a desk with the [status] and the [images].
 IncomingCreateProduct request({
-  IncomingProductStatus status = IncomingProductStatus.draft,
+  IncomingProductStatus status = .draft,
   List<IncomingImage> images = const [],
 }) => IncomingCreateProduct(
   sku: 'DESK-01',
@@ -43,7 +43,7 @@ void main() {
 
   test('a published product with an image keeps the image', () {
     final product = ProductDraftRules.check(
-      request(status: IncomingProductStatus.published, images: [image]),
+      request(status: .published, images: [image]),
       supplier: supplier,
       skuOwner: null,
     ).valueOrNull!;
@@ -72,17 +72,17 @@ void main() {
 
   test('a published product with no image is PublishRequiresImage at /body/images', () {
     final checked = ProductDraftRules.check(
-      request(status: IncomingProductStatus.published),
+      request(status: .published),
       supplier: supplier,
       skuOwner: null,
     );
     expect(issuesOf(checked), [('shop.publish_requires_image', '/body/images')]);
-    expect(ProductDraftRules.publishable(IncomingProductStatus.draft, 0), isNull);
+    expect(ProductDraftRules.publishable(.draft, 0), isNull);
   });
 
   test('all the issues come back together, and a 400 comes before a 409', () {
     final checked = ProductDraftRules.check(
-      request(status: IncomingProductStatus.published),
+      request(status: .published),
       supplier: const Supplier(SupplierId(supplierId), active: false),
       skuOwner: const ProductId('prd_9'),
     );

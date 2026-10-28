@@ -15,7 +15,7 @@ Route<Object?, String> route(String name, HttpMethod method, String path, {Versi
         method: method,
         path: path,
         incoming: incoming,
-        authentication: Authentication.none,
+        authentication: .none,
         responses: const {},
         versions: versions,
       ),

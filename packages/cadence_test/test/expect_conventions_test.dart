@@ -58,7 +58,7 @@ void main() {
     final app = _app(
       <Product>[],
       security: const SecurityPolicy.relaxed(
-        environment: Environment.local,
+        environment: .local,
         cors: Cors.allow(origins: {'*'}),
       ),
     );

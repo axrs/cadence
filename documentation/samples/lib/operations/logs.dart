@@ -39,7 +39,7 @@ Observability observabilityOf({required LineWriter collector, required LineWrite
   logs: LogPolicy(
     outputs: [
       LogOutput(write: collector),
-      LogOutput(write: person, format: LogFormat.text, minLevel: LogLevel.warn),
+      LogOutput(write: person, format: .text, minLevel: .warn),
     ],
   ),
   redaction: const Redaction.standard(maxValueLength: 120),
@@ -51,7 +51,7 @@ Observability observabilityOf({required LineWriter collector, required LineWrite
 ///
 /// If the file does not open, the result is a `Fail`. Then the server does not start.
 Checked<Observability> serverObservability(Map<String, String> environment) =>
-    LogOutputs.file(environment['NOTES_WARN_LOG'] ?? 'logs/warnings.log', minLevel: LogLevel.warn).map(
+    LogOutputs.file(environment['NOTES_WARN_LOG'] ?? 'logs/warnings.log', minLevel: .warn).map(
       (warnings) => Observability(logs: LogPolicy(outputs: [LogOutputs.stdout(), warnings])),
     );
 // #enddocregion server
