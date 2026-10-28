@@ -47,7 +47,8 @@ One run of `benchmark/local_servers.dart` in the example shop, on 2026-12-09:
 - **One request.** A small `GET` that the shop reads from memory. A request that reads a database waits for the
   database, and the server matters less.
 - **JIT only.** A compiled program (`dart compile exe`) starts faster and uses less memory.
-- **Only local servers.** Lambda has no local server.
+- **Only local servers.** Lambda has no local server. On AWS (arm64, 256 MB, an AOT bootstrap), a
+  cold start took about 55 ms and a warm invocation 1.4 ms in the function.
 - **Rows from one run only.** Two runs on the same machine gave shelf 2,072 and 2,684 requests each second. Compare
   the rows of one run, and run more rounds if two servers are close.
 

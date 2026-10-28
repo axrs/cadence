@@ -1,0 +1,57 @@
+# The checks of each push to main and of each pull request.
+#
+# Each run line calls one job of tool/ci/workflows/checks.psd1. The steps are PowerShell scripts in tool/ci,
+# so each job also runs on a local machine:
+#
+#   pwsh tool/ci/Invoke-Workflow.ps1 -Workflow checks [-Job analyze|test]
+#
+# tool/ci/Test-Workflows.ps1 fails if a run line of this file does more than call the runner.
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.14.2
+      - run: ./tool/ci/Invoke-Workflow.ps1 -Workflow checks -Job analyze
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      # Linux records the coverage as lcov. The other systems only run the tests.
+      CADENCE_COVERAGE: ${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.14.2
+      - run: ./tool/ci/Invoke-Workflow.ps1 -Workflow checks -Job test
+      - if: matrix.os == 'ubuntu-latest' && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-lcov
+          path: coverage/lcov.info
+          if-no-files-found: warn

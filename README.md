@@ -119,5 +119,14 @@ dart run tool/check_imports.dart
 dart run tool/check_docs.dart
 ```
 
-Run `dart test` in each package that has tests. Commit messages use only `feature`, `fix`, `chore`, `doc` and
-`test`. [Writing the documentation](documentation/contributing/writing-docs.md) gives the rules of the pages.
+Run `dart test` in each package that has tests. CI runs the same checks as PowerShell 7 scripts in `tool/ci`, and
+each workflow also runs on your machine:
+
+```sh
+pwsh tool/ci/Invoke-Workflow.ps1 -Workflow checks             # each job
+pwsh tool/ci/Invoke-Workflow.ps1 -Workflow checks -Job analyze
+pwsh tool/ci/Invoke-Workflow.ps1 -Workflow checks -List       # the jobs and their steps
+```
+
+Commit messages use only `feature`, `fix`, `chore`, `doc` and `test`.
+[Writing the documentation](documentation/contributing/writing-docs.md) gives the rules of the pages.
