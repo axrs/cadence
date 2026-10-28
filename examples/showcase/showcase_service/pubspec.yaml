@@ -19,6 +19,7 @@ dependencies:
 dev_dependencies:
   cadence_dart_frog: ^0.2.0
   cadence_lambda: ^0.1.0
+  cadence_relic: ^0.2.0
   cadence_server: ^0.1.0-dev
   cadence_shelf: ^0.7.0
   dart_frog: ^1.2.0
