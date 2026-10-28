@@ -3,7 +3,8 @@
 ///
 /// Run `dart run benchmark/load.dart` in `examples/shop/shop_service`. The benchmark does these steps:
 ///
-/// 1. Start the server script in a different process: `bin/server.dart` (shelf) or `bin/cadence_server.dart`.
+/// 1. Start the server script in a different process: `bin/server.dart` (shelf), `bin/relic_server.dart`,
+///    `bin/dart_frog_server.dart` (mode B), `bin/dart_frog_routes_server.dart` (mode A) or `bin/cadence_server.dart`.
 /// 2. Send `GET /products/prd_1` from many clients at the same time, first to warm the server and then to measure.
 /// 3. Read the resident memory (RSS) of the server processes while the load runs: the largest process, and the sum
 ///    of all processes of the server.
@@ -385,6 +386,7 @@ void _report(_Options options, _Load load, _MemorySampler memory, _TraceCost tra
     ..writeln('| Requests per second | ${load.perSecond.toStringAsFixed(0)} |')
     ..writeln('| p50 latency | ${ms(p50)} ms |')
     ..writeln('| p99 latency | ${ms(load.percentile(0.99))} ms |')
+    ..writeln('| Maximum latency | ${ms(load.latencies.last)} ms |')
     ..writeln('| Peak RSS of the largest process | ${(memory.peakBytes / (1024 * 1024)).toStringAsFixed(1)} MiB |')
     ..writeln('| Peak RSS of all processes | ${(memory.peakTotalBytes / (1024 * 1024)).toStringAsFixed(1)} MiB |')
     ..writeln('| `App.handle` p50, in process | ${trace.handleMicroseconds} µs |')
