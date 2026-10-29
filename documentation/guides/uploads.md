@@ -11,6 +11,8 @@ with a ticket and that a later request claims. This page describes cadence 0.1, 
 | Large, or on Lambda | An upload ticket: the client sends the bytes to storage, not through the API |
 
 This page is about tickets.
+A browser sends an empty part with `filename=""` for a file input that the user did not fill. `MultipartCodec`
+leaves that part out, so a nullable `UploadedFile?` field is `null`.
 
 ## The flow
 

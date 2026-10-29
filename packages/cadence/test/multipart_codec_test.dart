@@ -67,6 +67,21 @@ void main() {
     expect(file.bytes, isEmpty);
   });
 
+  test('an empty file input of a browser is absent, so an optional file field has no value', () {
+    final decoded =
+        decode(
+              body([
+                part(['Content-Disposition: form-data; name="title"'], 'Holiday'),
+                part([
+                  'Content-Disposition: form-data; name="photo"; filename=""',
+                  'Content-Type: application/octet-stream',
+                ], ''),
+              ]),
+            ).valueOrNull!
+            as Map<String, Object?>;
+    expect(decoded, {'title': 'Holiday'});
+  });
+
   test('a preamble, an epilogue and a part with CRLF in its content are allowed', () {
     final bytes = Uint8List.fromList(
       utf8.encode(

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: read an empty file part of a form as absent
 - fix: keep the Content-Length of a HEAD response
 - fix: log a failed afterCommit effect of a job
 - fix: give 400 for a query whose escapes do not decode

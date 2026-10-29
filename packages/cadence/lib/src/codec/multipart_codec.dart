@@ -16,6 +16,8 @@ import 'codec.dart';
 ///
 /// - A part without a filename is a text, under `Coercion.fromText`.
 /// - A part with a filename is a `DataFile`, with the filename and the declared type of the part.
+/// - A part with an empty filename and no content is not in the map. A browser sends this part for a file input that
+///   the user did not fill, so an optional file field is absent.
 /// - If two parts have the same name, the value is a list.
 /// - A part with the name `json` and the type `application/json` is decoded, and its fields go in the map.
 ///
@@ -102,6 +104,10 @@ final class MultipartCodec implements Codec {
       final disposition = _disposition(headers['content-disposition']);
       if (disposition == null) return _malformed(at);
       final content = Uint8List.sublistView(bytes, contentStart, contentEnd);
+      if (disposition case (_, '') when content.isEmpty) {
+        at = contentEnd + next.length;
+        continue;
+      }
       switch (_value(disposition, headers['content-type'], content)) {
         case Fail(:final issues):
           return Fail(issues);
