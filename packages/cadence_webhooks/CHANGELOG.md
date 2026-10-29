@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: refuse a copy of a webhook delivery in an optional replay window
+
 ## 0.2.0
 
 - feature: give 422 to validation issues

@@ -50,6 +50,8 @@ typedef ReadSignature = WebhookSignature? Function(RawRequest request, Uint8List
 ///    gives `Refused` with `AuthenticationInvalid('timestamp')`.
 /// 5. It compares the HMAC-SHA256 of the payload with each secret and each signature, in constant time. If no pair
 ///    agrees, it gives `Refused` with `AuthenticationInvalid('signature')`.
+/// 6. If [replay] is not `null`, it records the signed payload in the log of the window. If the log has the same
+///    payload already, it gives `Refused` with `AuthenticationInvalid('replay')`.
 ///
 /// A valid request gives the identity `webhook:<provider>` with the credential kind `webhook`. The claims have
 /// `signedAt` and `deliveryId`, if the scheme has them. The secrets come from the dependencies, newest first. Thus
@@ -64,6 +66,7 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
     required this.scheme,
     required this.secrets,
     this.tolerance,
+    this.replay,
     this.clock = const Clock.system(),
     this.maxBodyBytes = defaultMaxBodyBytes,
   });
@@ -80,6 +83,7 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
     required ReadSignature signature,
     List<int> Function(String secret)? key,
     Duration? tolerance,
+    ReplayWindow? replay,
     Clock clock,
     int maxBodyBytes,
   }) = _HmacWebhookAuthenticator<D>;
@@ -88,6 +92,7 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
   factory WebhookAuthenticator.stripe({
     required List<String> Function(D dependencies) secrets,
     Duration? tolerance,
+    ReplayWindow? replay,
     Clock clock,
     int maxBodyBytes,
   }) = StripeWebhookAuthenticator<D>;
@@ -106,6 +111,9 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
 
   /// The maximum difference between the signed time and the time of [clock], or `null` if the scheme has no time.
   final Duration? tolerance;
+
+  /// The window in which the authenticator refuses a copy of a delivery, or `null` if it accepts copies.
+  final ReplayWindow? replay;
 
   /// The clock that the freshness check uses.
   final Clock clock;
@@ -139,6 +147,11 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
       if (signedAt == null || clock.now().difference(signedAt).abs() > tolerance) return _invalid('timestamp');
     }
     if (!_verifies(signature, secrets(dependencies))) return _invalid('signature');
+    if (replay case final window?) {
+      final first = await window._first('$provider:${_digest(signature.payload)}', clock.now());
+      if (first case Fail(:final issues)) return Refused(issues);
+      if (first case Pass(value: false)) return _invalid('replay');
+    }
     return Authenticated(
       Identity(
         subject: 'webhook:$provider',
@@ -165,6 +178,9 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
     return found;
   }
 
+  /// Gives the SHA-256 of the [payload] as hexadecimal text. The log keeps the digest, not the body.
+  static String _digest(List<int> payload) => sha256.convert(payload).toString();
+
   static AuthOutcome _invalid(String reason) => Refused(Issues.single(AuthenticationInvalid(reason)));
 
   @override
@@ -179,6 +195,7 @@ final class _HmacWebhookAuthenticator<D> extends WebhookAuthenticator<D> {
     required ReadSignature signature,
     List<int> Function(String secret)? key,
     super.tolerance,
+    super.replay,
     super.clock,
     super.maxBodyBytes,
   }) : _signature = signature,
@@ -192,6 +209,81 @@ final class _HmacWebhookAuthenticator<D> extends WebhookAuthenticator<D> {
 
   @override
   List<int> keyOf(String secret) => _key?.call(secret) ?? super.keyOf(secret);
+}
+
+/// The window in which a [WebhookAuthenticator] refuses a copy of a delivery that it accepted.
+///
+/// A copy is a request with the same signed payload. An attacker can make a copy of a delivery from a log or a proxy,
+/// and send it again. The signature of the copy is correct, so only the window can refuse it.
+///
+/// The authenticator records the SHA-256 of each signed payload that it accepts, for the [duration]. If the scheme
+/// signs a time, make the [duration] the same as the tolerance or longer. Then the tolerance refuses an older copy,
+/// and the window refuses a newer copy.
+///
+/// A provider that retries a delivery with the same signed payload also gets a refusal in the window. Stripe signs
+/// each retry again with a new time, so its retries pass. For a provider that sends the same bytes again, make the
+/// [duration] shorter than its first retry, or use idempotency on the id of the delivery instead.
+///
+/// The default [log] is in the memory of the process. If the app runs in more than one process, give a log that
+/// the processes share.
+final class ReplayWindow {
+  /// Makes a window of the [duration], with the [log]. The default log is a new [InMemoryDeliveryLog].
+  ReplayWindow(this.duration, {DeliveryLog? log}) : log = log ?? InMemoryDeliveryLog();
+
+  /// The time that the log keeps a delivery.
+  final Duration duration;
+
+  /// The log of the deliveries in the window.
+  final DeliveryLog log;
+
+  /// Records the [key] at the time [now]. Gives `true` if the log did not have the [key].
+  Future<Checked<bool>> _first(String key, DateTime now) => log.record(key, now: now, expiresAt: now.add(duration));
+
+  @override
+  String toString() => 'ReplayWindow($duration)';
+}
+
+/// The log of the deliveries that a [ReplayWindow] accepted.
+///
+/// Give a log that the processes share, for example in Redis or DynamoDB, if the app runs in more than one process.
+/// The method [record] must record the key and examine it in one atomic step. Else two copies that arrive at the
+/// same time can both pass.
+abstract interface class DeliveryLog {
+  /// Records the [key] until [expiresAt], at the time [now].
+  ///
+  /// Gives `Pass(true)` if the log did not have the [key], or had it only until a time before [now]. Gives
+  /// `Pass(false)` if the log has the [key] already. If the log cannot record the key, gives a `Fail`, and the
+  /// authenticator refuses the request. This method does not throw.
+  Future<Checked<bool>> record(String key, {required DateTime now, required DateTime expiresAt});
+}
+
+/// A [DeliveryLog] in the memory of the process.
+///
+/// The log removes the keys that expired after each 256 calls of [record]. Only a delivery with a correct signature
+/// goes into the log, so a caller with no secret cannot fill it.
+final class InMemoryDeliveryLog implements DeliveryLog {
+  /// Makes an empty log.
+  InMemoryDeliveryLog();
+
+  final Map<String, DateTime> _expiries = {};
+  var _calls = 0;
+
+  /// The number of keys in the log, also keys that expired and are not removed yet.
+  int get size => _expiries.length;
+
+  @override
+  Future<Checked<bool>> record(String key, {required DateTime now, required DateTime expiresAt}) async {
+    if (++_calls % _sweepEvery == 0) _expiries.removeWhere((_, expiry) => !expiry.isAfter(now));
+    final expiry = _expiries[key];
+    if (expiry != null && expiry.isAfter(now)) return const Pass(false);
+    _expiries[key] = expiresAt;
+    return const Pass(true);
+  }
+
+  static const _sweepEvery = 256;
+
+  @override
+  String toString() => 'InMemoryDeliveryLog($size keys)';
 }
 
 /// Gives `true` if [a] and [b] have the same bytes. The time depends only on the lengths.

@@ -21,6 +21,7 @@ final class StripeWebhookAuthenticator<D> extends WebhookAuthenticator<D> {
   StripeWebhookAuthenticator({
     required super.secrets,
     super.tolerance = const Duration(seconds: 300),
+    super.replay,
     super.clock,
     super.maxBodyBytes,
   }) : super(provider: 'stripe', scheme: 'stripe-signature');

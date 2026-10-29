@@ -118,8 +118,64 @@ signed bytes, the time and the delivery id from the request.
 |---|---|---|
 | `secrets` | Required | The signing secrets, newest first |
 | `tolerance` | 300 seconds for Stripe | The largest difference between the signed time and the clock, in each direction |
+| `replay` | None | A `ReplayWindow`: the authenticator refuses a copy of a delivery that it accepted in the window |
 | `maxBodyBytes` | 512 KiB | The largest body that the authenticator reads |
 | `StripeWebhookAuthenticator.idempotency` | — | The key is the `id` of the body, and the engine keeps each answer for 7 days. Stripe retries for 3 days |
+
+## Copies of a delivery
+
+A person who gets a copy of a delivery, for example from a log or a proxy, can send it again. Its signature is
+correct. Three things stop it:
+
+| Protection | What it refuses | Use it when |
+|---|---|---|
+| `tolerance` | A delivery signed longer ago than the tolerance | The provider signs a time. Stripe does, with 300 seconds |
+| `replay: ReplayWindow(duration)` | A copy of the same signed bytes in the window | Always with a tolerance, with a `duration` the same or longer. Then no copy passes |
+| Idempotency on the delivery id | Nothing: a copy gets the stored answer, and the handler does not run again | The provider has a delivery id. Stripe has the event id |
+
+> **Warning:** `WebhookAuthenticator.hmac` has no tolerance and no window by default. With neither, a copy of a
+> delivery authenticates at any time. Give a `tolerance` if the provider signs a time. If it signs no time, give a
+> `replay` window and idempotency on the delivery id.
+
+<!-- sample: ../samples/lib/guides/webhooks.dart#replay -->
+```dart
+/// Reads the header `x-acme-signature: t=<seconds>,v1=<hex>`. The signed payload is `"$t.$body"`.
+WebhookSignature? readAcmeSignature(RawRequest request, Uint8List body) {
+  final parts = {
+    for (final part in request.header('x-acme-signature')!.split(','))
+      if (part.split('=') case [final key, final value]) key.trim(): value.trim(),
+  };
+  final t = int.tryParse(parts['t'] ?? '');
+  final v1 = hexBytes(parts['v1'] ?? '');
+  if (t == null || v1.isEmpty) return null;
+  return WebhookSignature(
+    payload: [...utf8.encode('$t.'), ...body],
+    signatures: [v1],
+    signedAt: DateTime.fromMillisecondsSinceEpoch(t * 1000, isUtc: true),
+  );
+}
+
+/// The authenticator of Acme. The tolerance refuses an old copy, and the window refuses a new copy.
+final acmeAuthenticator = WebhookAuthenticator<PaymentDeps>.hmac(
+  provider: 'acme',
+  scheme: 'x-acme-signature',
+  secrets: (deps) => deps.secrets,
+  signature: readAcmeSignature,
+  tolerance: const Duration(minutes: 5),
+  replay: ReplayWindow(const Duration(minutes: 5)),
+);
+```
+
+A copy in the window gets `401` with the reason `replay` in the logs. The window keeps the SHA-256 of each signed
+payload, not the body, and records only a delivery with a correct signature.
+
+A provider that sends a retry with the same signed bytes also gets the `401`. Stripe signs each retry again with a
+new time, so its retries pass. For another provider, make the window shorter than its first retry, or use only
+idempotency.
+
+The default log, `InMemoryDeliveryLog`, is in the memory of one process. If the app runs in more than one process,
+give `ReplayWindow(duration, log: ...)` a `DeliveryLog` that the processes share. Its `record` must examine and
+record the key in one atomic step, for example `SET key 1 NX PX <ms>` in Redis.
 
 ## Events in the wrong order
 
@@ -134,6 +190,7 @@ changes of a job conditional:
 | Case | Status | Why |
 |---|---|---|
 | No signature, a wrong signature, a changed body or an old time | 401 | Nobody can post fake events |
+| A copy of a delivery in the `replay` window | 401 | Nobody can send a captured delivery again |
 | A user token on the webhook route | 401 | A user token does not authenticate a webhook |
 | The same event again | 202, with `Idempotent-Replayed: true` | The job is not recorded again |
 | An unknown field or an unknown event type | 202 | A 4xx makes the provider retry |

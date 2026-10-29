@@ -17,30 +17,35 @@ final class FixedClock implements Clock {
 final now = DateTime.utc(2026, 12, 8, 12);
 
 /// A scheme for the tests: `x-test-signature: t=<seconds>,v1=<hex>`, signed over `"$t.$body"`.
-WebhookAuthenticator<List<String>> authenticator({Duration? tolerance = const Duration(minutes: 5), int? max}) =>
-    WebhookAuthenticator<List<String>>.hmac(
-      provider: 'test',
-      scheme: 'x-test-signature',
-      secrets: (secrets) => secrets,
-      tolerance: tolerance,
-      clock: FixedClock(now),
-      maxBodyBytes: max ?? WebhookAuthenticator.defaultMaxBodyBytes,
-      signature: (request, body) {
-        final parts = {
-          for (final part in request.header('x-test-signature')!.split(','))
-            if (part.split('=') case [final key, final value]) key: value,
-        };
-        final t = int.tryParse(parts['t'] ?? '');
-        final v1 = hexBytes(parts['v1'] ?? '');
-        if (t == null || v1.isEmpty) return null;
-        return WebhookSignature(
-          payload: [...utf8.encode('$t.'), ...body],
-          signatures: [v1],
-          signedAt: DateTime.fromMillisecondsSinceEpoch(t * 1000, isUtc: true),
-          deliveryId: request.header('x-test-delivery'),
-        );
-      },
+WebhookAuthenticator<List<String>> authenticator({
+  Duration? tolerance = const Duration(minutes: 5),
+  int? max,
+  ReplayWindow? replay,
+  Clock? clock,
+}) => .hmac(
+  provider: 'test',
+  scheme: 'x-test-signature',
+  secrets: (secrets) => secrets,
+  tolerance: tolerance,
+  replay: replay,
+  clock: clock ?? FixedClock(now),
+  maxBodyBytes: max ?? WebhookAuthenticator.defaultMaxBodyBytes,
+  signature: (request, body) {
+    final parts = {
+      for (final part in request.header('x-test-signature')!.split(','))
+        if (part.split('=') case [final key, final value]) key: value,
+    };
+    final t = int.tryParse(parts['t'] ?? '');
+    final v1 = hexBytes(parts['v1'] ?? '');
+    if (t == null || v1.isEmpty) return null;
+    return WebhookSignature(
+      payload: [...utf8.encode('$t.'), ...body],
+      signatures: [v1],
+      signedAt: DateTime.fromMillisecondsSinceEpoch(t * 1000, isUtc: true),
+      deliveryId: request.header('x-test-delivery'),
     );
+  },
+);
 
 String sign(String secret, int t, String body) =>
     Hmac(sha256, utf8.encode(secret)).convert(utf8.encode('$t.$body')).toString();
@@ -154,4 +159,68 @@ void main() {
     expect(hexBytes('zz'), isEmpty);
     expect(Uint8List.fromList(hexBytes('')), isEmpty);
   });
+
+  group('ReplayWindow', () {
+    test('refuses a copy of an accepted delivery as an invalid replay', () async {
+      final auth = authenticator(replay: ReplayWindow(const Duration(minutes: 5)));
+      final header = signed('w', body);
+      expect(await auth.authenticate(request(body, signature: header), ['w']), isA<Authenticated>());
+      final copy = kindOf(await auth.authenticate(request(body, signature: header), ['w']));
+      expect(copy, isA<AuthenticationInvalid>().having((kind) => kind.reason, 'reason', 'replay'));
+    });
+
+    test('accepts a delivery signed again at a new time, as a Stripe retry is', () async {
+      final auth = authenticator(replay: ReplayWindow(const Duration(minutes: 5)));
+      final later = now.add(const Duration(seconds: 1));
+      expect(await auth.authenticate(request(body, signature: signed('w', body)), ['w']), isA<Authenticated>());
+      final retry = request(body, signature: signed('w', body, at: later));
+      expect(await auth.authenticate(retry, ['w']), isA<Authenticated>());
+    });
+
+    test('accepts the copy again after the window', () async {
+      final clock = FixedClock(now);
+      final auth = authenticator(tolerance: null, replay: ReplayWindow(const Duration(minutes: 5)), clock: clock);
+      final header = signed('w', body);
+      final outcomes = <AuthOutcome>[];
+      for (final at in [now, now.add(const Duration(minutes: 5))]) {
+        clock.time = at;
+        outcomes.add(await auth.authenticate(request(body, signature: header), ['w']));
+      }
+      expect(outcomes, everyElement(isA<Authenticated>()));
+    });
+
+    test('does not record a delivery with a wrong signature', () async {
+      final log = InMemoryDeliveryLog();
+      final auth = authenticator(replay: ReplayWindow(const Duration(minutes: 5), log: log));
+      await auth.authenticate(request(body, signature: signed('wrong', body)), ['w']);
+      expect(log.size, 0);
+      expect(await auth.authenticate(request(body, signature: signed('w', body)), ['w']), isA<Authenticated>());
+      expect(log.size, 1);
+    });
+
+    test('refuses the request with the issues of a log that fails', () async {
+      final auth = authenticator(replay: ReplayWindow(const Duration(minutes: 5), log: const _FailingLog()));
+      final outcome = await auth.authenticate(request(body, signature: signed('w', body)), ['w']);
+      expect(kindOf(outcome), isA<Unavailable>());
+    });
+
+    test('the in-memory log removes the keys that expired', () async {
+      final log = InMemoryDeliveryLog();
+      for (var i = 0; i < 255; i++) {
+        await log.record('k$i', now: now, expiresAt: now.add(const Duration(seconds: 1)));
+      }
+      expect(log.size, 255);
+      final later = now.add(const Duration(seconds: 2));
+      expect(await log.record('new', now: later, expiresAt: later.add(const Duration(seconds: 1))), const Pass(true));
+      expect(log.size, 1);
+    });
+  });
+}
+
+final class _FailingLog implements DeliveryLog {
+  const _FailingLog();
+
+  @override
+  Future<Checked<bool>> record(String key, {required DateTime now, required DateTime expiresAt}) async =>
+      Fail(Issues.single(const Unavailable()));
 }

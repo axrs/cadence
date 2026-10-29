@@ -1,6 +1,9 @@
 /// The samples of the guide to incoming webhooks.
 library;
 
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_webhooks/cadence_webhooks.dart';
@@ -92,3 +95,31 @@ Route<Object?, PaymentDeps> stripeRoute({Clock clock = const Clock.system()}) =>
   authenticator: WebhookAuthenticator<PaymentDeps>.stripe(secrets: (deps) => deps.secrets, clock: clock),
 );
 // #enddocregion route
+
+// #docregion replay
+/// Reads the header `x-acme-signature: t=<seconds>,v1=<hex>`. The signed payload is `"$t.$body"`.
+WebhookSignature? readAcmeSignature(RawRequest request, Uint8List body) {
+  final parts = {
+    for (final part in request.header('x-acme-signature')!.split(','))
+      if (part.split('=') case [final key, final value]) key.trim(): value.trim(),
+  };
+  final t = int.tryParse(parts['t'] ?? '');
+  final v1 = hexBytes(parts['v1'] ?? '');
+  if (t == null || v1.isEmpty) return null;
+  return WebhookSignature(
+    payload: [...utf8.encode('$t.'), ...body],
+    signatures: [v1],
+    signedAt: DateTime.fromMillisecondsSinceEpoch(t * 1000, isUtc: true),
+  );
+}
+
+/// The authenticator of Acme. The tolerance refuses an old copy, and the window refuses a new copy.
+final acmeAuthenticator = WebhookAuthenticator<PaymentDeps>.hmac(
+  provider: 'acme',
+  scheme: 'x-acme-signature',
+  secrets: (deps) => deps.secrets,
+  signature: readAcmeSignature,
+  tolerance: const Duration(minutes: 5),
+  replay: ReplayWindow(const Duration(minutes: 5)),
+);
+// #enddocregion replay
