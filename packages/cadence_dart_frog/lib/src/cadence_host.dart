@@ -167,7 +167,7 @@ final class CadenceHost<R, D> {
   /// does not throw.
   Future<bool> stop({Duration timeout = const Duration(seconds: 10)}) async {
     final watch = Stopwatch()..start();
-    Duration left() => timeout - watch.elapsed < Duration.zero ? Duration.zero : timeout - watch.elapsed;
+    Duration left() => timeout - watch.elapsed < .zero ? .zero : timeout - watch.elapsed;
     var finished = true;
     try {
       await afterResponse.drain().timeout(left());

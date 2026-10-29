@@ -184,9 +184,9 @@ final class LocalDiskUploadStore implements UploadStore {
     final issues = [
       if (contentType?.split(';').first.trim().toLowerCase() != upload.contentType.toLowerCase())
         Issue(UnsupportedMediaType(contentType, [upload.contentType])),
-      if (bytes.length != upload.size) Issue(const Inconsistent(['size'], 'ticket_size'), at: IssuePath.body),
+      if (bytes.length != upload.size) Issue(const Inconsistent(['size'], 'ticket_size'), at: .body),
       if (upload.sha256 case final expected? when '${sha256.convert(bytes)}' != expected)
-        Issue(const Inconsistent(['sha256'], 'ticket_sha256'), at: IssuePath.body),
+        Issue(const Inconsistent(['sha256'], 'ticket_sha256'), at: .body),
     ];
     if (issues.isNotEmpty) return Fail(Issues.of(issues.first, issues.skip(1)));
     return _write(_object(upload.id), bytes);
@@ -261,7 +261,7 @@ final class _PutInterceptor<R> implements Interceptor<R> {
       Fail(:final issues) => Fail(issues),
     };
     return switch (taken) {
-      Pass() => const RawResponse(status: 200, headers: Headers.empty(), body: EncodedBody.empty),
+      Pass() => const RawResponse(status: 200, headers: Headers.empty(), body: .empty),
       Fail(:final issues) => _problem(issues, request.meta.requestId, _namespace),
     };
   }

@@ -102,7 +102,7 @@ void main() {
     expect(res.effects.single.status, EffectStatus.failed);
     expect(entries(), [('ProductCreated', 'pending')]);
 
-    final relay = OutboxRelay.of(app, eagerGrace: Duration.zero).valueOrNull!;
+    final relay = OutboxRelay.of(app, eagerGrace: .zero).valueOrNull!;
     final report = (await relay.runOnce()).valueOrNull!;
     expect((report.claimed, report.delivered), (1, 1));
     expect(bus.published, hasLength(1));
@@ -151,8 +151,8 @@ void main() {
       Future<List<String>> claim() async => [
         for (final entry in (await outbox.claim(
           limit: 10,
-          lease: Duration.zero,
-          eagerGrace: Duration.zero,
+          lease: .zero,
+          eagerGrace: .zero,
         )).valueOrNull!)
           entry.envelope.effectId,
       ];

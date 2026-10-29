@@ -222,7 +222,7 @@ void main() {
         EncodedBody.stream(Stream.fromIterable([utf8.encode('a'), utf8.encode('b')]), contentType: 'text/plain'),
       );
       expect(stream['body'], 'ab');
-      final empty = await encode(EncodedBody.empty);
+      final empty = await encode(.empty);
       expect(empty, containsPair('body', ''));
     });
 

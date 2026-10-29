@@ -200,7 +200,7 @@ Checked<Jwk?> _parseKey(Map<String, Object?> data, IssuePath at) {
     final value = data[name];
     final decoded = value is String ? decodeBase64Url(value) : null;
     if (decoded == null || decoded.isEmpty) {
-      issues.add(Issue(value == null ? const Required() : const InvalidFormat(Format.base64url), at: at / name));
+      issues.add(Issue(value == null ? const Required() : const InvalidFormat(.base64url), at: at / name));
     }
     return decoded;
   }

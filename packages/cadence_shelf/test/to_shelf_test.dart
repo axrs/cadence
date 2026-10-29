@@ -79,7 +79,7 @@ App<Object?, Object?> _notesApp() => App.build<Object?, Object?>(
 /// Sends `POST /notes` with a JSON text of [size] bytes in chunks, with no `Content-Length`, and gives the status.
 Future<int> _postChunked(HttpClient client, int port, int size) async {
   final request = await client.post('127.0.0.1', port, '/notes');
-  request.headers.contentType = ContentType.json;
+  request.headers.contentType = .json;
   request.add(utf8.encode('"${'x' * (size - 2)}"'));
   final response = await request.close();
   await response.drain<void>();
@@ -125,7 +125,7 @@ void main() {
       Map<String, String> headersOf(EncodedBody body) => toShelfResponse(
         RawResponse(status: 200, headers: const Headers.empty().add('Content-Type', 'text/plain'), body: body),
       ).headers;
-      expect(headersOf(EncodedBody.empty)['content-type'], 'text/plain');
+      expect(headersOf(.empty)['content-type'], 'text/plain');
       expect(
         headersOf(const EncodedBody.bytes([], contentType: 'text/plain; charset=utf-8'))['content-type'],
         'text/plain',

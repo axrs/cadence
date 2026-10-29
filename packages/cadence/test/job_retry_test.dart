@@ -65,7 +65,7 @@ void main() {
     String input, {
     String id = 'job_1',
     String queue = 'standard',
-    Duration delay = Duration.zero,
+    Duration delay = .zero,
   }) => store.enqueue(
     QueuedJob(
       jobId: id,
@@ -77,8 +77,7 @@ void main() {
     ),
   );
 
-  Future<JobReport> runOnce({JobQueue queue = JobQueue.standard}) async =>
-      (await runner.runOnce(queue: queue)).valueOrNull!;
+  Future<JobReport> runOnce({JobQueue queue = .standard}) async => (await runner.runOnce(queue: queue)).valueOrNull!;
 
   test('a done job is finished in the work of its attempt', () async {
     await enqueue('ok');

@@ -142,7 +142,7 @@ void _text(StringBuffer out, String type, String text) => out
 String _decimal(DataDecimal decimal) {
   var unscaled = decimal.unscaled;
   var scale = decimal.scale;
-  while (scale > 0 && unscaled.remainder(BigInt.from(10)) == BigInt.zero) {
+  while (scale > 0 && unscaled.remainder(BigInt.from(10)) == .zero) {
     unscaled ~/= BigInt.from(10);
     scale--;
   }

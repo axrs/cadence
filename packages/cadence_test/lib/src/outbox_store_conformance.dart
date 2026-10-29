@@ -74,7 +74,7 @@ void runOutboxStoreConformance(String name, Future<OutboxStoreUnderTest> Functio
     const grace = Duration(seconds: 30);
     const traceparent = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
 
-    EffectEnvelope envelope(String id, {Duration after = Duration.zero, bool eager = false, String? orderingKey}) =>
+    EffectEnvelope envelope(String id, {Duration after = .zero, bool eager = false, String? orderingKey}) =>
         EffectEnvelope(
           effectId: id,
           type: 'ProductCreated',

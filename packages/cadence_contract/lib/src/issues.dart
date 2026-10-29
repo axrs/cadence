@@ -15,7 +15,7 @@ final class Issues extends Iterable<Issue> {
   /// Makes a collection with one issue of the kind [kind].
   ///
   /// The arguments have the same meaning as in [Issue.new].
-  factory Issues.single(IssueKind kind, {IssueSource? source, IssuePath at = IssuePath.root, Hint? hint}) =>
+  factory Issues.single(IssueKind kind, {IssueSource? source, IssuePath at = .root, Hint? hint}) =>
       Issues.of(Issue(kind, source: source, at: at, hint: hint));
 
   Issues._(this._items);

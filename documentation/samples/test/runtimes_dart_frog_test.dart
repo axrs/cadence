@@ -16,7 +16,7 @@ void main() {
   setUpAll(() async {
     server = await notesHost.run(
       hostMiddleware((context) => route(context)),
-      InternetAddress.loopbackIPv4,
+      .loopbackIPv4,
       0,
       stopOnSignals: false,
     );

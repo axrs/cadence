@@ -69,7 +69,7 @@ void main() {
     final even = const Integer(
       min: 0,
       max: 100,
-    ).refine((value) => value.isEven, (_) => const InvalidFormat(Format.uuid));
+    ).refine((value) => value.isEven, (_) => const InvalidFormat(.uuid));
     expect(samples(even.arbitrary), everyElement(predicate<int>((value) => value.isEven)));
   });
 
@@ -77,7 +77,7 @@ void main() {
     final even = const Integer(
       min: 10,
       max: 1000,
-    ).refine((value) => value.isEven, (_) => const InvalidFormat(Format.uuid));
+    ).refine((value) => value.isEven, (_) => const InvalidFormat(.uuid));
     final value = even.arbitrary(Random(3), 100);
     final shrunk = value.shrink().take(20).map((smaller) => smaller.value).toList();
     expect(shrunk, isNotEmpty);
@@ -98,7 +98,7 @@ void main() {
   });
 
   test('a test that no value passes fails after 100 tries', () {
-    final never = const Integer().refine((_) => false, (_) => const InvalidFormat(Format.uuid));
+    final never = const Integer().refine((_) => false, (_) => const InvalidFormat(.uuid));
     expect(
       () => never.arbitrary(Random(1), 10),
       throwsA(isA<TestFailure>().having((failure) => failure.message, 'message', contains('100 tries'))),

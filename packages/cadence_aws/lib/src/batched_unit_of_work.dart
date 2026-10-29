@@ -37,7 +37,7 @@ final class TransactWrite {
       return Fail(Issues.single(const TooLarge(Bound(measure: .items, limit: maxItems))));
     }
     _items.add(item);
-    return Checked.ok;
+    return .ok;
   }
 
   /// Adds a `Put` of the [item] to the [table]. Give a [condition] with its [names] and [values] if necessary.

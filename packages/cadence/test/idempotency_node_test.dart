@@ -169,7 +169,7 @@ void main() {
       final a = app();
       gate = Completer<void>();
       final running = send(a);
-      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(.zero);
       final res = await send(a);
       expect(res, hasStatus(409));
       expect(res, hasIssue(code: 'cadence.idempotency_in_progress', pointer: '/header/idempotency-key'));

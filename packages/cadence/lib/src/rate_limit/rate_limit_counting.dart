@@ -60,7 +60,7 @@ abstract final class RateLimitCounting {
       allowed: allowed,
       next: WindowCounter(start, used, 0, expiresAt: end),
       remaining: check.limit - used,
-      resetIn: used == 0 ? Duration.zero : resetIn,
+      resetIn: used == 0 ? .zero : resetIn,
       retryAfter: resetIn,
       window: end.difference(start),
     );

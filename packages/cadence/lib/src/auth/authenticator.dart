@@ -89,7 +89,7 @@ abstract interface class TrustsGateway {}
 /// is the name of the adapter. The issue is `Inconsistent` at `/settings/authenticator`. This method does not
 /// throw.
 Checked<void> refuseGatewayTrust(Authenticator<Object?> authenticator, {required String runtime}) {
-  if (authenticator is! TrustsGateway) return Checked.ok;
+  if (authenticator is! TrustsGateway) return .ok;
   return Fail(
     Issues.single(
       const Inconsistent(['authenticator', 'runtime'], 'gateway_claims_need_gateway'),

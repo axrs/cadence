@@ -27,7 +27,7 @@ final class Client {
     final request = await _http.openUrl(method, url);
     headers?.forEach(request.headers.set);
     if (json != null) {
-      request.headers.contentType = ContentType.json;
+      request.headers.contentType = .json;
       request.add(utf8.encode(jsonEncode(json)));
     } else if (bytes != null) {
       request.contentLength = bytes.length;

@@ -161,7 +161,7 @@ void main() {
       final outbox = mk.outbox! as FakeOutboxStore;
       expect(outbox.pending, hasLength(2));
       failing = [];
-      final report = (await mk.relay(eagerGrace: Duration.zero).runOnce()).valueOrNull!;
+      final report = (await mk.relay(eagerGrace: .zero).runOnce()).valueOrNull!;
       expect((report.claimed, report.delivered), (2, 2));
       expect(outbox.pending, isEmpty);
     });

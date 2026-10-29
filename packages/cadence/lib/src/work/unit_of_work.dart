@@ -111,7 +111,7 @@ abstract interface class Work<D> {
       _ when work.state != .open => const WorkClosed(),
       _ => null,
     };
-    if (refusal == null) return Checked.ok;
+    if (refusal == null) return .ok;
     (Zone.current[_refusedKey] as WorkRefused?)?.call(work, refusal);
     return Fail(Issues.single(refusal));
   }

@@ -32,7 +32,7 @@ final class Backoff {
       delay *= 2;
     }
     if (delay > max) delay = max;
-    if (!jitter || delay == Duration.zero) return delay;
+    if (!jitter || delay == .zero) return delay;
     final half = delay.inMicroseconds ~/ 2;
     return Duration(microseconds: half + (random ?? _random).nextInt(half + 1));
   }

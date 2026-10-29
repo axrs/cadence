@@ -40,7 +40,7 @@ final class MultipartCodec implements Codec {
   final int maxHeaderBytes;
 
   @override
-  MediaType get mediaType => MediaType.multipart;
+  MediaType get mediaType => .multipart;
 
   @override
   Set<MediaType> get accepts => _accepts;
@@ -48,7 +48,7 @@ final class MultipartCodec implements Codec {
   static final _accepts = Set<MediaType>.unmodifiable({MediaType.multipart});
 
   @override
-  MediaType get problemType => MediaType.problemJson;
+  MediaType get problemType => .problemJson;
 
   @override
   bool get canDecode => true;

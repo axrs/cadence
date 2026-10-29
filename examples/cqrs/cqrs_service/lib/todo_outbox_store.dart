@@ -146,7 +146,7 @@ final class TodoOutboxStore implements OutboxStore {
     final row = _tables.read<OutboxRow>(table, effectId);
     if (row == null) return Fail(Issues.single(NotFound('outbox entry', effectId)));
     _tables.write(table, effectId, change(row));
-    return Checked.ok;
+    return .ok;
   }
 
   /// Whether a relay can claim the [row] at [now]. An eager entry waits for [eagerGrace] before its first claim.

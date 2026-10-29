@@ -44,8 +44,8 @@ final class Staff {
   final String plan;
 
   /// Gives `Checked.ok` if the member has the [permission]. Else gives a `Fail` with `Forbidden` at [at].
-  Checked<void> can(String permission, {IssuePath at = IssuePath.root}) =>
-      permissions.contains(permission) ? Checked.ok : Fail(Issues.single(Forbidden(permission: permission), at: at));
+  Checked<void> can(String permission, {IssuePath at = .root}) =>
+      permissions.contains(permission) ? .ok : Fail(Issues.single(Forbidden(permission: permission), at: at));
 }
 ```
 

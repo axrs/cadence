@@ -115,7 +115,7 @@ final class JobWorkers<R, D> {
       final next = runner.nextSlot(now);
       var wait = next == null ? maxSleep : next.difference(now);
       if (wait > maxSleep) wait = maxSleep;
-      if (wait < Duration.zero) wait = Duration.zero;
+      if (wait < .zero) wait = .zero;
       await _sleep(wait);
     }
   }

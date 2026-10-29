@@ -115,7 +115,7 @@ void runRateLimitStoreConformance(String name, Future<RateLimitStoreUnderTest> F
     test('a calendar window and a cost get the same decisions as the memory store', () async {
       await sameAsMemory(
         [check('day', limit: 5, cost: 2, every: .day)],
-        [Duration.zero, const Duration(hours: 1), const Duration(hours: 2), const Duration(hours: 14)],
+        [.zero, const Duration(hours: 1), const Duration(hours: 2), const Duration(hours: 14)],
       );
     });
 

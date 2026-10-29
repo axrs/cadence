@@ -110,7 +110,7 @@ final class JwksCache {
     switch (parsed) {
       case Pass(value: (:final keys, :final maxAge)):
         _keys = keys;
-        _expiresAt = now.add(_clamp(maxAge ?? Duration.zero));
+        _expiresAt = now.add(_clamp(maxAge ?? .zero));
         _lastFailure = null;
       case Fail(:final issues):
         _lastFailure = issues;

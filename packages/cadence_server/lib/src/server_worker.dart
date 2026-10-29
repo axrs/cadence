@@ -146,7 +146,7 @@ final class ServerWorker {
   /// finish. This method does not throw.
   Future<bool> stop({Duration timeout = serverShutdownTimeout}) async {
     final watch = Stopwatch()..start();
-    Duration left() => timeout - watch.elapsed < Duration.zero ? Duration.zero : timeout - watch.elapsed;
+    Duration left() => timeout - watch.elapsed < .zero ? .zero : timeout - watch.elapsed;
     var finished = true;
     Future<void> wait(Future<void> Function() step) async {
       if (!finished) return;

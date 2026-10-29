@@ -65,10 +65,10 @@ void main() {
 
     test('the most specific range gives the quality', () {
       final accept = AcceptHeader.parse('application/*;q=0.2, application/json;q=0.9, */*;q=0.1');
-      expect(accept.qualityOf(MediaType.json), (0.9, 2));
+      expect(accept.qualityOf(.json), (0.9, 2));
       expect(accept.qualityOf(const MediaType('application', 'cbor')), (0.2, 1));
       expect(accept.qualityOf(const MediaType('text', 'csv')), (0.1, 0));
-      expect(AcceptHeader.parse('text/html').qualityOf(MediaType.json), (0, -1));
+      expect(AcceptHeader.parse('text/html').qualityOf(.json), (0, -1));
     });
   });
 

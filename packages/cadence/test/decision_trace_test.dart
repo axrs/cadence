@@ -67,7 +67,7 @@ void main() {
     test('the steps of a trace cannot be changed', () {
       final trace = recorder().finish(status: 200, terminalNode: .toContent);
       expect(trace.truncated, isFalse);
-      expect(() => trace.steps.add(const NoteRecorded(Duration.zero, 'x', 1)), throwsUnsupportedError);
+      expect(() => trace.steps.add(const NoteRecorded(.zero, 'x', 1)), throwsUnsupportedError);
     });
 
     test('a later step does not change a finished trace', () {

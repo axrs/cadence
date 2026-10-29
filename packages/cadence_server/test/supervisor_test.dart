@@ -68,10 +68,10 @@ void main() {
   group('RestartBackoff', () {
     test('doubles each wait to the maximum, and starts again after a healthy time', () {
       final backoff = RestartBackoff(first: const Duration(milliseconds: 100), most: const Duration(milliseconds: 500));
-      final waits = [for (var i = 0; i < 5; i++) backoff.next(Duration.zero).inMilliseconds];
+      final waits = [for (var i = 0; i < 5; i++) backoff.next(.zero).inMilliseconds];
       expect(waits, [100, 200, 400, 500, 500]);
       expect(backoff.next(const Duration(minutes: 1)).inMilliseconds, 100);
-      expect(backoff.next(Duration.zero).inMilliseconds, 200);
+      expect(backoff.next(.zero).inMilliseconds, 200);
     });
   });
 
@@ -110,7 +110,7 @@ void main() {
       final workers = [
         for (final index in [0, 1]) Uri.parse((await started.next(_listening(index)))[1]!),
       ];
-      started.process.kill(ProcessSignal.sigkill);
+      started.process.kill(.sigkill);
       await started.process.exitCode;
       for (final worker in workers) {
         final deadline = DateTime.now().add(const Duration(seconds: 30));
@@ -176,7 +176,7 @@ void main() {
     final started = Started(await Process.start(Platform.resolvedExecutable, ['test/fixtures/serve_broken.dart']));
     addTearDown(started.kill);
     expect(await started.process.exitCode.timeout(const Duration(seconds: 60)), 78);
-    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(.zero);
     expect(started.errors.where((line) => line == 'The app did not build. Issues: 1.'), hasLength(1));
     expect(started.errors, contains('  - cadence.inconsistent at : no database'));
   });

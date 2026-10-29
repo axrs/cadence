@@ -54,8 +54,8 @@ final class RelicCadenceServer {
   ///
   /// An outbox entry that the relay did not deliver keeps its lease. A relay claims it again after the lease.
   Future<void> close() async {
-    await jobs?.stop(timeout: Duration.zero);
-    await relay?.stop(timeout: Duration.zero);
+    await jobs?.stop(timeout: .zero);
+    await relay?.stop(timeout: .zero);
     await _relicApp.close(force: true);
     await _adminApp?.close(force: true);
   }
@@ -71,7 +71,7 @@ final class RelicCadenceServer {
   /// `false`. Else the result is `true`. This method does not throw.
   Future<bool> stop({Duration timeout = const Duration(seconds: 10)}) async {
     final watch = Stopwatch()..start();
-    Duration left() => timeout - watch.elapsed < Duration.zero ? Duration.zero : timeout - watch.elapsed;
+    Duration left() => timeout - watch.elapsed < .zero ? .zero : timeout - watch.elapsed;
     var finished = true;
     try {
       await Future.wait([

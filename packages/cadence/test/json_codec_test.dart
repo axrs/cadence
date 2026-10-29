@@ -69,7 +69,7 @@ void main() {
     test('a BigInt is a number in the safe range, and a text outside it', () {
       final safe = BigInt.from(9007199254740991);
       expect(encoded([safe, -safe]), '[9007199254740991,-9007199254740991]');
-      expect(encoded([safe + BigInt.one, -safe - BigInt.one]), '["9007199254740992","-9007199254740992"]');
+      expect(encoded([safe + .one, -safe - .one]), '["9007199254740992","-9007199254740992"]');
     });
 
     test('a value that is not finite is an internal issue with its location', () {

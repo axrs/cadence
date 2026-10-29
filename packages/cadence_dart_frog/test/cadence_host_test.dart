@@ -99,7 +99,7 @@ void main() {
 
   test('run builds the app, runs the jobs, serves the app, and stop stops the workers', () async {
     final host = CadenceHost<String, String>(build, jobs: true, relay: _fast, out: out, err: err);
-    final server = await host.run(cadenceApp.use(host.provider), InternetAddress.loopbackIPv4, 0, stopOnSignals: false);
+    final server = await host.run(cadenceApp.use(host.provider), .loopbackIPv4, 0, stopOnSignals: false);
     addTearDown(() => server.close(force: true));
     expect(
       '$out',
@@ -155,7 +155,7 @@ void main() {
       out: out,
       err: err,
     );
-    final server = await host.run(cadenceApp.use(host.provider), InternetAddress.loopbackIPv4, 0, stopOnSignals: false);
+    final server = await host.run(cadenceApp.use(host.provider), .loopbackIPv4, 0, stopOnSignals: false);
     addTearDown(() => server.close(force: true));
     expect(await statusOf(server), 503);
     expect(await statusOf(server), 503);

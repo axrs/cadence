@@ -167,7 +167,7 @@ void main() {
   test('the standard redaction hides the debug header of each namespace', () {
     for (final name in ['cadence-debug', 'shop-debug']) {
       final issue = Issue(
-        const InvalidFormat(Format.uuid),
+        const InvalidFormat(.uuid),
         at: IssuePath.header / name,
         received: const Recorded('secret'),
       );

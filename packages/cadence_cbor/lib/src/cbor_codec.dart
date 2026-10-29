@@ -105,7 +105,7 @@ final class CborCodec implements SequenceCodec {
   Checked<List<int>> encodeProblemItem(Object? data) => encodeItem({r'$problem': data});
 }
 
-final _maxUint64 = (BigInt.one << 64) - BigInt.one;
+final _maxUint64 = (BigInt.one << 64) - .one;
 final _maxInt = BigInt.from(0x7FFFFFFFFFFFFFFF);
 
 /// Writes Data as CBOR.
@@ -131,7 +131,7 @@ final class _Writer {
   }
 
   void integer(BigInt value) {
-    if (value >= BigInt.zero && value <= _maxUint64) return headBig(0, value);
+    if (value >= .zero && value <= _maxUint64) return headBig(0, value);
     final negative = -BigInt.one - value;
     if (value.isNegative && negative <= _maxUint64) return headBig(1, negative);
     head(6, value.isNegative ? 3 : 2);
@@ -287,7 +287,7 @@ final class _Reader {
     20 => false,
     21 => true,
     22 || 23 => null,
-    25 => half(take(length(BigInt.two))),
+    25 => half(take(length(.two))),
     26 => ByteData.sublistView(take(length(BigInt.from(4)))).getFloat32(0),
     27 => ByteData.sublistView(take(length(BigInt.from(8)))).getFloat64(0),
     31 => throw _Break(start),
@@ -301,6 +301,8 @@ final class _Reader {
     final sign = bits & 0x8000 == 0 ? 1.0 : -1.0;
     return switch (exponent) {
       0 => sign * mantissa * 5.960464477539063e-8,
+      // The operand of `*` has the context type `num`, so a dot shorthand is not valid here.
+      // ignore: prefer-shorthands-with-static-fields
       31 => mantissa == 0 ? sign * double.infinity : double.nan,
       _ => sign * (1 + mantissa / 1024) * _pow2(exponent - 15),
     };
@@ -317,7 +319,7 @@ final class _Reader {
         return DataTimestamp(DateTime.fromMicrosecondsSinceEpoch((seconds * 1000000).round(), isUtc: true));
       case (2 || 3, final DataBytes magnitude):
         final value = magnitude.bytes.fold(BigInt.zero, (sum, byte) => (sum << 8) | BigInt.from(byte));
-        final result = number == BigInt.two ? value : -BigInt.one - value;
+        final result = number == .two ? value : -BigInt.one - value;
         return result.abs() <= _maxInt ? result.toInt() : result;
       case (4, [final int exponent, final Object mantissa]) when mantissa is int || mantissa is BigInt:
         return DataDecimal(mantissa is int ? BigInt.from(mantissa) : mantissa as BigInt, -exponent);

@@ -113,7 +113,7 @@ void main() {
       expect(issuesOf(read(const [])), [('cadence.required', '/header/idempotency-key')]);
       expect(issuesOf(read(const ['  '])), [('cadence.required', '/header/idempotency-key')]);
       expect(read(const [], declaration: const Idempotency.optional()), isPass(isNull));
-      expect(read(const ['bad'], declaration: Idempotency.none), isPass(isNull));
+      expect(read(const ['bad'], declaration: .none), isPass(isNull));
       expect(read(const ['bad'], declaration: const Idempotency.notApplicable(reason: 'test')), isPass(isNull));
     });
   });

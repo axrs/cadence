@@ -255,7 +255,7 @@ Route<Object?, Object?> _echoRoute(HttpMethod method) => Route.of(
     authentication: .none,
     idempotency: method == HttpMethod.post
         ? const Idempotency.notApplicable(reason: 'the echo app keeps nothing')
-        : Idempotency.none,
+        : .none,
     responses: const {},
   ),
   (_) => throw StateError('The echo interceptor answers each request. The handler does not run.'),

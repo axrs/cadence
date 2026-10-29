@@ -77,14 +77,14 @@ void main() {
     test('fails for a POST or a PATCH with Idempotency.none, unless requireDeclaration is false', () {
       for (final method in [HttpMethod.post, HttpMethod.patch]) {
         expect(
-          _issuesOf(_route(method: method, idempotency: Idempotency.none)),
+          _issuesOf(_route(method: method, idempotency: .none)),
           _one('cadence.required', 'must declare its idempotency'),
         );
       }
-      expect(_issuesOf(_route(method: HttpMethod.put, idempotency: Idempotency.none)), isEmpty);
+      expect(_issuesOf(_route(method: HttpMethod.put, idempotency: .none)), isEmpty);
       expect(
         _issuesOf(
-          _route(idempotency: Idempotency.none),
+          _route(idempotency: .none),
           policy: const IdempotencyPolicy(requireDeclaration: false),
         ),
         isEmpty,

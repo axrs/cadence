@@ -34,7 +34,7 @@ final class FakeAuthenticator implements Authenticator<String> {
 Route<Object?, String> route(
   String path,
   Authentication authentication, {
-  Access access = Access.none,
+  Access access = .none,
   Authenticator<String>? authenticator,
 }) => Route.of(
   Endpoint<String>(

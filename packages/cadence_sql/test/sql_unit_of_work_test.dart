@@ -59,7 +59,7 @@ void main() {
 
     test('the timeout is 1 ms at least, because 0 is no limit', () {
       expect(timeoutStatement(const Duration(seconds: 2)), 'SET LOCAL statement_timeout = 2000');
-      expect(timeoutStatement(Duration.zero), 'SET LOCAL statement_timeout = 1');
+      expect(timeoutStatement(.zero), 'SET LOCAL statement_timeout = 1');
     });
   });
 

@@ -44,7 +44,7 @@ final _samples = <IssueKind>[
   const TooSmall(Bound(measure: .length, limit: 3)),
   const TooLarge(Bound(measure: .value, limit: 9.5, inclusive: false)),
   const NotMultipleOf(0.01),
-  const InvalidFormat(Format.email),
+  const InvalidFormat(.email),
   const InvalidFormat(Format.pattern('sku')),
   const NotOneOf(['red', 'blue', 3]),
   const NoVariantMatched('type'),

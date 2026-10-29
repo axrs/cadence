@@ -55,7 +55,7 @@ void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() bu
     QueuedJob job(
       String id, {
       String name = 'SendEmail',
-      Duration due = Duration.zero,
+      Duration due = .zero,
       String queue = 'standard',
       String? dedupeKey,
       DateTime? scheduledFor,

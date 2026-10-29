@@ -8,10 +8,10 @@ import 'package:cadence_contract/cadence_contract.dart';
 Checked<int> parsePort(String text) {
   final port = int.tryParse(text);
   if (port == null) {
-    return Fail(Issues.of(Issue(const InvalidFormat(Format.pattern('port')), at: IssuePath.root)));
+    return Fail(Issues.of(Issue(const InvalidFormat(Format.pattern('port')), at: .root)));
   }
   if (port > 65535) {
-    return Fail(Issues.of(Issue(const TooLarge(Bound(measure: .value, limit: 65535)), at: IssuePath.root)));
+    return Fail(Issues.of(Issue(const TooLarge(Bound(measure: .value, limit: 65535)), at: .root)));
   }
   return Pass(port);
 }

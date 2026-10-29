@@ -31,7 +31,7 @@ final class _Named extends cadence.ActionHandler<String> {
 const _v1 = ApiVersion.major(1);
 const _v2 = ApiVersion.major(2);
 
-cadence.Route<String, Object?> _route(String name, contract.HttpMethod method, {Versions versions = Versions.all}) =>
+cadence.Route<String, Object?> _route(String name, contract.HttpMethod method, {Versions versions = .all}) =>
     cadence.Route<String, Object?>.of(
       Endpoint<String>(
         name: name,

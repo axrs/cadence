@@ -34,7 +34,7 @@ void main() {
     });
 
     test('an explicit source applies before the path and the kind', () {
-      expect(Issue(const SkuTaken('A'), source: .store, at: IssuePath.body).source, IssueSource.store);
+      expect(Issue(const SkuTaken('A'), source: .store, at: .body).source, IssueSource.store);
     });
   });
 
@@ -74,7 +74,7 @@ void main() {
     });
 
     test('Unexpected is internal, has status 500 and has no params', () {
-      final unexpected = Issue(Unexpected(StateError('secret'), StackTrace.current));
+      final unexpected = Issue(Unexpected(StateError('secret'), .current));
       expect(unexpected.code, 'cadence.unexpected');
       expect(unexpected.status, 500);
       expect(unexpected.visibility, Visibility.internal);

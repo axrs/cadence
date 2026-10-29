@@ -20,7 +20,7 @@ final class Order {
 
 Checked<void> postcodeMatchesCountry(String country, String postcode) => country == 'AU' && postcode.length != 4
     ? Fail(Issues.of(Issue(const TestIssue('shop.postcode_country_mismatch'), at: IssuePath.body / 'postcode')))
-    : Checked.ok;
+    : .ok;
 
 Checked<Address> readAddress(ObjectReader f) {
   final lines = f.required('lines', const Many(TextRule(maxLength: 20), minItems: 1, maxItems: 3));
@@ -117,7 +117,7 @@ void main() {
           final a = f.required('a', const Integer());
           f.check(() {
             runs++;
-            return Checked.ok;
+            return .ok;
           });
           return f.build(a.call);
         }
@@ -329,7 +329,7 @@ void main() {
         final a = f.required('a', const Integer());
         f.check(() {
           runs++;
-          return Checked.ok;
+          return .ok;
         });
         final value = a();
         f.required('b', const Integer());

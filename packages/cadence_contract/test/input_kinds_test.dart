@@ -19,7 +19,7 @@ void main() {
       {'measure': 'scale', 'limit': 2, 'inclusive': true},
     ),
     const NotMultipleOf(0.5): ('cadence.not_multiple_of', {'step': 0.5}),
-    const InvalidFormat(Format.email): ('cadence.invalid_format', {'format': 'email'}),
+    const InvalidFormat(.email): ('cadence.invalid_format', {'format': 'email'}),
     const InvalidFormat(Format.pattern('product id')): (
       'cadence.invalid_format',
       {'format': 'pattern', 'name': 'product id'},

@@ -8,19 +8,18 @@ Checked<String> readNothing(RequestReader r) => r.build(() => '');
 
 const incoming = RequestContract<String>(name: 'Incoming', read: readNothing);
 
-Route<Object?, String> route(String name, HttpMethod method, String path, {Versions versions = Versions.all}) =>
-    Route.of(
-      Endpoint<String>(
-        name: name,
-        method: method,
-        path: path,
-        incoming: incoming,
-        authentication: .none,
-        responses: const {},
-        versions: versions,
-      ),
-      (deps) => FakeHandler('$name handler with $deps'),
-    );
+Route<Object?, String> route(String name, HttpMethod method, String path, {Versions versions = .all}) => Route.of(
+  Endpoint<String>(
+    name: name,
+    method: method,
+    path: path,
+    incoming: incoming,
+    authentication: .none,
+    responses: const {},
+    versions: versions,
+  ),
+  (deps) => FakeHandler('$name handler with $deps'),
+);
 
 final routes = [
   route('GetProduct', HttpMethod.get, '/products/:productId'),

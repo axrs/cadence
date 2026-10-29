@@ -72,8 +72,8 @@ final class ShelfServer {
   ///
   /// An outbox entry that the relay did not deliver keeps its lease. A relay claims it again after the lease.
   Future<void> close() async {
-    await jobs?.stop(timeout: Duration.zero);
-    await relay?.stop(timeout: Duration.zero);
+    await jobs?.stop(timeout: .zero);
+    await relay?.stop(timeout: .zero);
     await server.close(force: true);
     await adminServer?.close(force: true);
   }
@@ -97,7 +97,7 @@ final class ShelfServer {
     Future<void> wait(Future<void> Function() step) async {
       if (!finished) return;
       try {
-        await step().timeout(left() < Duration.zero ? Duration.zero : left());
+        await step().timeout(left() < .zero ? .zero : left());
       } on Object {
         finished = false;
       }
@@ -111,7 +111,7 @@ final class ShelfServer {
       }
     });
     await wait(afterResponse.drain);
-    final limit = left() < Duration.zero ? Duration.zero : left();
+    final limit = left() < .zero ? Duration.zero : left();
     final stopped = await Future.wait([
       if (jobs case final workers?) workers.stop(timeout: limit),
       if (relay case final relay?) relay.stop(timeout: limit),

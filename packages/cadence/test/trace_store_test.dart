@@ -17,7 +17,7 @@ void main() {
   group('StoredTrace', () {
     test('of gives the JSON Data of the trace, after the redaction', () {
       final stored = StoredTrace.of(
-        _trace('req_1', steps: [const NoteRecorded(Duration.zero, 'reason', 'a long text')]),
+        _trace('req_1', steps: [const NoteRecorded(.zero, 'reason', 'a long text')]),
         redaction: const Redaction.standard(maxValueLength: 6),
       ).valueOrNull!;
       expect((stored.requestId, stored.status, stored.startedAt), ('req_1', 200, DateTime.utc(2026, 12, 8, 12)));

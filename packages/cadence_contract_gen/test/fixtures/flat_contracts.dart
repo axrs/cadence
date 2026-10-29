@@ -72,7 +72,7 @@ final class IncomingNote with _$IncomingNoteMembers {
 
   /// The quantity must not be larger than the length of the title.
   static Checked<void> quantityFitsTitle(IncomingNote note) => note.quantity <= note.title.length
-      ? Checked.ok
+      ? .ok
       : Fail(Issues.single(TooLarge(Bound(measure: .value, limit: note.title.length))));
 }
 

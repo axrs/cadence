@@ -41,7 +41,7 @@ void main() {
       addTearDown(() => client.close(force: true));
       Future<int> post(int size) async {
         final request = await client.postUrl(server.url.resolve('/small'));
-        request.headers.contentType = ContentType.json;
+        request.headers.contentType = .json;
         await request.addStream(Stream.value(utf8.encode('"${'a' * (size - 2)}"')));
         final response = await request.close();
         await response.drain<void>();

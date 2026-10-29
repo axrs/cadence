@@ -212,7 +212,7 @@ final class DeleteProductHandler extends ResourceHandler<String, Product> {
   /// Refuses a user who is not an admin with `403`. The engine calls this method before [load].
   @override
   Checked<void> ensureAuthorized(String incoming, RequestContext ctx) => switch (ctx.userAs<StaffUser>()) {
-    Pass(value: StaffUser(role: StaffRole.admin)) => Checked.ok,
+    Pass(value: StaffUser(role: StaffRole.admin)) => .ok,
     _ => Fail(Issues.single(const Forbidden(permission: 'products.delete'))),
   };
   // #enddocregion authorize

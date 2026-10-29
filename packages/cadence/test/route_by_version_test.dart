@@ -28,7 +28,7 @@ Route<Object?, String> route(String name, HttpMethod method, String path, Versio
     responses: const {
       204: ResponseSpec.empty(headers: {'x-route'}),
     },
-    idempotency: method == HttpMethod.post ? const Idempotency.notApplicable(reason: 'a test') : Idempotency.none,
+    idempotency: method == HttpMethod.post ? const Idempotency.notApplicable(reason: 'a test') : .none,
     versions: versions,
   ),
   (_) => const NamedHandler(),

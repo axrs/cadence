@@ -136,7 +136,7 @@ final class DecayingReservoir {
   HistogramSnapshot snapshot() {
     final now = _clock.now();
     if (!now.isBefore(_nextRescale)) _rescale(now);
-    if (_samples.isEmpty) return HistogramSnapshot.empty;
+    if (_samples.isEmpty) return .empty;
     final samples = _samples.values.toList()..sort((a, b) => a.value.compareTo(b.value));
     final total = samples.fold(0.0, (sum, sample) => sum + sample.weight);
     return HistogramSnapshot._(

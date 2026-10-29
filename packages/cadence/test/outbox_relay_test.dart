@@ -36,7 +36,7 @@ EffectEnvelope _envelope(
   String type = 'ProductCreated',
   bool eager = false,
   String? key,
-  Duration after = Duration.zero,
+  Duration after = .zero,
 }) => EffectEnvelope(
   effectId: id,
   type: type,
@@ -280,7 +280,7 @@ void main() {
   test('an entry of a relay that stopped is claimed again when its lease ends', () async {
     await outbox.append([_envelope('a')]);
     // An other relay claims the entry, and stops before the delivery.
-    await outbox.claim(limit: 10, lease: const Duration(minutes: 2), eagerGrace: Duration.zero);
+    await outbox.claim(limit: 10, lease: const Duration(minutes: 2), eagerGrace: .zero);
     expect((await relay().runOnce()).valueOrNull!.claimed, 0);
     clock.advance(const Duration(minutes: 2));
     expect((await relay().runOnce()).valueOrNull!.delivered, 1);

@@ -29,7 +29,7 @@ final class RulesMustBeConst extends AnalysisRule {
     'rules_must_be_const',
     'A rule must be const, so that an annotation can use it.',
     correctionMessage: 'Make the constructor const, or declare the variable with const.',
-    severity: DiagnosticSeverity.ERROR,
+    severity: .ERROR,
   );
 
   @override

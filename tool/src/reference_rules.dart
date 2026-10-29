@@ -717,7 +717,7 @@ List<LintRow> lintsIn(Directory root) {
       ].firstOrNull;
       rows.add((
         name: text(parts[0]),
-        severity: (RegExp(r'DiagnosticSeverity\.(\w+)').firstMatch(named('severity') ?? '')?.group(1) ?? 'INFO')
+        severity: (RegExp(r'(?:DiagnosticSeverity)?\.(\w+)').firstMatch(named('severity') ?? '')?.group(1) ?? 'INFO')
             .toLowerCase(),
         problem: text(parts[1]),
         fix: text(named('correctionMessage') ?? ''),

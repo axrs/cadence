@@ -7,9 +7,9 @@ Checked<Object?> readNothing(RequestReader r) => r.build(() => null);
 Endpoint<Object?> endpoint({
   BodyRule body = .none,
   Authentication authentication = .none,
-  Access access = Access.none,
+  Access access = .none,
   Preconditions preconditions = .none,
-  Idempotency idempotency = Idempotency.none,
+  Idempotency idempotency = .none,
   Set<String>? consumes,
 }) => Endpoint<Object?>(
   name: 'Example',

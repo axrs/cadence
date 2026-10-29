@@ -180,7 +180,7 @@ final class MkRuntimeApiServer {
       final response = _waiting.removeFirst().response;
       final deadline = DateTime.now().toUtc().add(timeout).millisecondsSinceEpoch;
       response.headers
-        ..contentType = ContentType.json
+        ..contentType = .json
         ..set('lambda-runtime-aws-request-id', requestId)
         ..set('lambda-runtime-deadline-ms', '$deadline')
         ..set('lambda-runtime-invoked-function-arn', functionArn);

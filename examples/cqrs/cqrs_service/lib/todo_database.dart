@@ -79,7 +79,7 @@ final class TodoDatabase implements TodoTables {
     for (final (table, key) in changed) {
       write(table, key, transaction.read(table, key));
     }
-    return Checked.ok;
+    return .ok;
   }
 }
 

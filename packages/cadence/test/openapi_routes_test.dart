@@ -34,7 +34,7 @@ Route<Object?, String> _route(String name, String path, Versions versions, {Auth
 final _api = [
   _route('SearchV1', '/search', const Versions.range(from: v1, until: v2)),
   _route('Search', '/search', const Versions.from(v2)),
-  _route('ListOrders', '/orders', Versions.all, authentication: .required),
+  _route('ListOrders', '/orders', .all, authentication: .required),
 ];
 
 App<String, String> _app(List<Route<Object?, String>> routes) => App.build<String, String>(

@@ -231,7 +231,7 @@ Future<ScreenState> answer(MkAnswer answer) async {
   return stateOf(await _export.call(client, const IncomingFetchNote('nte_1')));
 }
 
-Future<ScreenState> problem(int status, IssueKind kind, {IssuePath at = IssuePath.root}) =>
+Future<ScreenState> problem(int status, IssueKind kind, {IssuePath at = .root}) =>
     answer(CadenceAnswer.problem(status, [Issue(kind, at: at)]));
 
 test('each success has its state', () async {

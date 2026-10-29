@@ -257,7 +257,7 @@ void main() {
       final response = await workApp(shop).call(get('/purge/ok'));
       expect(response.status, 204);
       expect(shop.log, ['handle ok', 'commit']);
-      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(.zero);
       expect(shop.log, hasLength(4));
     });
 

@@ -328,7 +328,7 @@ final class TraceRecorder {
   Duration get elapsed => _clock();
 
   /// Records that the engine visited [node], and the [answer] of the node.
-  void visit(Node node, Answer answer, {Duration took = Duration.zero, Issues? issues}) =>
+  void visit(Node node, Answer answer, {Duration took = .zero, Issues? issues}) =>
       _add(NodeVisited(_clock(), node, answer, took: took, issues: issues));
 
   /// Records a note with the name [key] and the [value].

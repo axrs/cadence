@@ -139,7 +139,7 @@ final class HttpLambdaRuntimeClient implements LambdaRuntimeClient {
     }
     try {
       final request = await _client.postUrl(_uri(path));
-      request.headers.contentType = ContentType.json;
+      request.headers.contentType = .json;
       if (errorType != null) request.headers.set('lambda-runtime-function-error-type', errorType);
       request.add(utf8.encode(text));
       final response = await request.close();

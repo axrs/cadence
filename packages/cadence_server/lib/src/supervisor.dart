@@ -108,10 +108,10 @@ final class Supervisor {
     } on Object catch (error) {
       _err.writeln('The supervisor did not start the worker $index: $error');
       if (ready != null) _finish(1, ready);
-      return _again(index, restarts, Duration.zero);
+      return _again(index, restarts, .zero);
     }
     if (_stopping && ready == null) {
-      process.kill(ProcessSignal.sigkill);
+      process.kill(.sigkill);
       return;
     }
     _running[index] = process;
@@ -167,7 +167,7 @@ final class Supervisor {
     } on Object {
       stopped = false;
       for (final process in processes) {
-        process.kill(ProcessSignal.sigkill);
+        process.kill(.sigkill);
       }
     }
     if (!_done.isCompleted) _done.complete(0);

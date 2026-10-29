@@ -89,7 +89,7 @@ cadence.App<Object?, Object?> _notesApp() => cadence.App.build<Object?, Object?>
 /// Sends `POST /notes` with a JSON text of [size] bytes in chunks, with no `Content-Length`, and gives the status.
 Future<int> _postChunked(HttpClient client, int port, int size) async {
   final request = await client.post('127.0.0.1', port, '/notes');
-  request.headers.contentType = ContentType.json;
+  request.headers.contentType = .json;
   request.add(utf8.encode('"${'x' * (size - 2)}"'));
   final response = await request.close();
   await response.drain<void>();

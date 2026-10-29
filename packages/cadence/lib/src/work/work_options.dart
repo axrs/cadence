@@ -93,7 +93,7 @@ final class WorkOptions {
       isolation: options.isolation,
       readOnly: options.readOnly ?? const {HttpMethod.get, HttpMethod.head, HttpMethod.query}.contains(method),
       timeout: switch ((options.timeout, left)) {
-        (_, final left?) when left.isNegative => Duration.zero,
+        (_, final left?) when left.isNegative => .zero,
         (final timeout?, final left?) => timeout < left ? timeout : left,
         (final timeout, final left) => timeout ?? left,
       },

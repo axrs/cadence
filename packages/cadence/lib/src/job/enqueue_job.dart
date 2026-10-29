@@ -20,13 +20,12 @@ final class EnqueueJob {
   ///
   /// The contract of the job encodes the [input] now. If the input does not obey the contract, the request fails
   /// with `500` `ContractViolation` when it settles. A negative [delay] counts as zero.
-  static EnqueueJob of<I>(Job<I, Object?> job, I input, {Duration delay = Duration.zero, String? dedupeKey}) =>
-      EnqueueJob._(
-        job.name,
-        job.incoming.encode(input, direction: .effect),
-        delay.isNegative ? Duration.zero : delay,
-        dedupeKey,
-      );
+  static EnqueueJob of<I>(Job<I, Object?> job, I input, {Duration delay = .zero, String? dedupeKey}) => EnqueueJob._(
+    job.name,
+    job.incoming.encode(input, direction: .effect),
+    delay.isNegative ? .zero : delay,
+    dedupeKey,
+  );
 
   /// The name of the job.
   final String job;
@@ -58,7 +57,7 @@ final class EnqueueJob {
   int get hashCode => Object.hash(job, delay, dedupeKey, Data.hash(input.valueOrNull));
 
   @override
-  String toString() => 'EnqueueJob($job${delay == Duration.zero ? '' : ', delay $delay'})';
+  String toString() => 'EnqueueJob($job${delay == .zero ? '' : ', delay $delay'})';
 }
 
 /// Records jobs as effects.
@@ -69,7 +68,7 @@ extension EnqueueJobs on Effects {
   /// ctx.effects.enqueue(generateThumbnails, IncomingGenerateThumbnails(fileKey: file.key.value));
   /// ctx.effects.enqueue(sendDigest, input, delay: const Duration(minutes: 5), dedupeKey: 'digest:$userId');
   /// ```
-  void enqueue<I>(Job<I, Object?> job, I input, {Duration delay = Duration.zero, String? dedupeKey}) =>
+  void enqueue<I>(Job<I, Object?> job, I input, {Duration delay = .zero, String? dedupeKey}) =>
       record(EnqueueJob.of(job, input, delay: delay, dedupeKey: dedupeKey));
 }
 

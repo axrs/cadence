@@ -140,7 +140,7 @@ final class MemoryOrderStore implements OrderStore {
     for (final check in [_work?.check(), (guard ?? _guard)?.call(write: write, row: row)]) {
       if (check case Fail(:final issues)) return Fail(issues);
     }
-    return Checked.ok;
+    return .ok;
   }
 
   @override

@@ -22,7 +22,7 @@ void main() {
 
     test('a date that is not in the calendar is an InvalidFormat', () {
       for (final text in ['2026-02-29', '2026-13-01', '2026-00-10', '2026-04-31', '2026-1-01', '20260101', '']) {
-        expect(Date.parse(text).issuesOrNull!.single.kind, sameKind(const InvalidFormat(Format.date)), reason: text);
+        expect(Date.parse(text).issuesOrNull!.single.kind, sameKind(const InvalidFormat(.date)), reason: text);
       }
     });
 
@@ -85,7 +85,7 @@ void main() {
         '2026-12-07 09:30:00Z',
       ]) {
         final issue = const Timestamp().parse(text).issuesOrNull!.single;
-        expect(issue.kind, sameKind(const InvalidFormat(Format.timestamp)), reason: text);
+        expect(issue.kind, sameKind(const InvalidFormat(.timestamp)), reason: text);
         expect(issue.received, recorded(text));
       }
     });
@@ -140,7 +140,7 @@ void main() {
       for (final text in ['AQ+D', 'AQ/D', 'A', 'AQ=D', 'AQI==', 'AQ I']) {
         expect(
           const Bytes().parse(text).issuesOrNull!.single.kind,
-          sameKind(const InvalidFormat(Format.base64url)),
+          sameKind(const InvalidFormat(.base64url)),
           reason: text,
         );
       }

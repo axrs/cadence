@@ -124,7 +124,7 @@ final class MemoryDatabase {
       }
       _stamps[id] = ++_lastStamp;
     }
-    return Checked.ok;
+    return .ok;
   }
 
   /// Removes the locks of [transaction].
@@ -235,14 +235,14 @@ final class MemoryTransaction {
   /// If an other transaction changed one of the same rows first, gives `Fail` with
   /// `Conflict(reason: 'concurrent_update')`. Then the engine runs the request again.
   Future<Checked<void>> commit() async {
-    if (_database.commitDelay > Duration.zero) await Future<void>.delayed(_database.commitDelay);
+    if (_database.commitDelay > .zero) await Future<void>.delayed(_database.commitDelay);
     return _database._commit(this);
   }
 
   /// Drops the changes, and ends the locks of the transaction.
   Checked<void> rollback() {
     _database._unlock(this);
-    return Checked.ok;
+    return .ok;
   }
 
   /// The guard of the stores on the [table]. If [reads] is `false`, the guard does not keep the reads.
@@ -262,7 +262,7 @@ final class MemoryTransaction {
     if (write && readOnly) {
       return Fail(Issues.single(Unexpected(StateError('The transaction is read-only. It cannot write.'))));
     }
-    return Checked.ok;
+    return .ok;
   }
 
   /// Gets the committed rows of the [table] that the transaction did not write. The stamps of these rows also

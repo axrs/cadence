@@ -21,11 +21,11 @@ final class SaveHandler extends ActionHandler<String> {
 
   @override
   Checked<void> ensureAuthorized(String incoming, RequestContext ctx) =>
-      incoming == 'forbidden' ? Fail(Issues.single(const Forbidden())) : Checked.ok;
+      incoming == 'forbidden' ? Fail(Issues.single(const Forbidden())) : .ok;
 
   @override
   Checked<void> ensurePaid(String incoming, RequestContext ctx) =>
-      incoming == 'unpaid' ? Fail(Issues.single(const PaymentRequired())) : Checked.ok;
+      incoming == 'unpaid' ? Fail(Issues.single(const PaymentRequired())) : .ok;
 
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => switch (incoming) {

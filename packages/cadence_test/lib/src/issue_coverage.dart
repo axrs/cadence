@@ -112,7 +112,7 @@ final class IssueCoverage {
     };
     if (codes.isEmpty) return;
     final record = CoverageRecord(suite: suite, endpoint: name, status: handled.response.status, codes: [...codes]);
-    if (_records.add(record)) file?.writeAsStringSync('${record.toLine()}\n', mode: FileMode.append, flush: true);
+    if (_records.add(record)) file?.writeAsStringSync('${record.toLine()}\n', mode: .append, flush: true);
   }
 
   /// Gives the file of the [suite], and empties it the first time.

@@ -69,7 +69,7 @@ final class Timestamp extends Schema<DateTime> {
 
   static Checked<DateTime> _parse(String text) {
     final match = _pattern.firstMatch(text);
-    if (match == null) return _invalid(Format.timestamp, text);
+    if (match == null) return _invalid(.timestamp, text);
     int part(int group) => int.parse(match[group]!);
     final (year, month, day, hour, minute, second) = (part(1), part(2), part(3), part(4), part(5), part(6));
     final local = DateTime.utc(year, month, day, hour, minute, second);
@@ -77,7 +77,7 @@ final class Timestamp extends Schema<DateTime> {
         Date(year, month, day).isValid && local.hour == hour && local.minute == minute && local.second == second;
     final offsetHours = match[10] == null ? 0 : part(10);
     final offsetMinutes = match[11] == null ? 0 : part(11);
-    if (!valid || offsetHours > 23 || offsetMinutes > 59) return _invalid(Format.timestamp, text);
+    if (!valid || offsetHours > 23 || offsetMinutes > 59) return _invalid(.timestamp, text);
     final fraction = (match[7] ?? '').padRight(6, '0').substring(0, 6);
     final offset = Duration(hours: offsetHours, minutes: offsetMinutes) * (match[9] == '-' ? -1 : 1);
     return Pass(local.add(Duration(microseconds: int.parse(fraction))).subtract(offset));
@@ -146,7 +146,7 @@ final class Bytes extends Schema<Uint8List> {
         bytes = value;
       case (final String text, _):
         final decoded = _decode(text);
-        if (decoded == null) return _invalid(Format.base64url, text);
+        if (decoded == null) return _invalid(.base64url, text);
         bytes = decoded;
       case (final List<int> list, Coercion.store):
         bytes = Uint8List.fromList(list).asUnmodifiableView();
@@ -202,7 +202,7 @@ final class Uuid extends Schema<String> {
   @override
   Checked<String> check(Object? data, ParseContext context) => switch (data) {
     final String text when _pattern.hasMatch(text) => Pass(text.toLowerCase()),
-    final String text => _invalid(Format.uuid, text),
+    final String text => _invalid(.uuid, text),
     _ => mismatch(.string, data),
   };
 
@@ -230,7 +230,7 @@ final class Email extends Schema<String> {
   @override
   Checked<String> check(Object? data, ParseContext context) => switch (data) {
     final String text when text.length <= 254 && _pattern.hasMatch(text) => Pass(text),
-    final String text => _invalid(Format.email, text),
+    final String text => _invalid(.email, text),
     _ => mismatch(.string, data),
   };
 

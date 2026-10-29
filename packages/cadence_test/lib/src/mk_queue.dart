@@ -56,11 +56,10 @@ sealed class MkReply<A> {
   /// An answer that gives a `Fail` with one issue of the [kind], for an answer type `Checked<T>`.
   ///
   /// The [source] and the [at] path go into the issue.
-  static MkReply<Checked<T>> fail<T>(IssueKind kind, {IssueSource? source, IssuePath at = IssuePath.root}) =>
-      _ValueReply(
-        Fail(Issues.single(kind, source: source, at: at)),
-        label: 'fail(${kind.code})',
-      );
+  static MkReply<Checked<T>> fail<T>(IssueKind kind, {IssueSource? source, IssuePath at = .root}) => _ValueReply(
+    Fail(Issues.single(kind, source: source, at: at)),
+    label: 'fail(${kind.code})',
+  );
 
   FutureOr<A> _answer(Object? call);
 }
@@ -350,7 +349,7 @@ final class MkQueue<Q, A> {
   /// a clear message.
   Checked<void> verifyAllUsed() {
     final left = unused;
-    if (left == 0) return Checked.ok;
+    if (left == 0) return .ok;
     final report = describe();
     return Fail(Issues.single(UnusedAnswers(left, report), hint: Because(report)));
   }

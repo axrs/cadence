@@ -100,8 +100,8 @@ void main() {
 
     test('received values are bounded', () {
       final issues = Issues.of(Issue(const Required(), at: IssuePath.body / 'note', received: Recorded('x' * 70)), [
-        Issue(const InvalidFormat(Format.uuid), at: IssuePath.header / 'x-request-id', received: const Recorded('abc')),
-        Issue(const InvalidFormat(Format.uuid), at: IssuePath.cookie / 'session', received: const Recorded('abc')),
+        Issue(const InvalidFormat(.uuid), at: IssuePath.header / 'x-request-id', received: const Recorded('abc')),
+        Issue(const InvalidFormat(.uuid), at: IssuePath.cookie / 'session', received: const Recorded('abc')),
         Issue(
           const TooSmall(Bound(measure: .length, limit: 8)),
           at: IssuePath.body / 'password',

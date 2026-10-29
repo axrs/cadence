@@ -41,7 +41,7 @@ Checked<void> postcodeMatchesCountry(String country, String postcode) => country
           ),
         ),
       )
-    : Checked.ok;
+    : .ok;
 
 Checked<Address> readAddress(ObjectReader f) {
   final lines = f.required('lines', const Many(TextRule(maxLength: 80), minItems: 1, maxItems: 3));

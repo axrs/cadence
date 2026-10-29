@@ -97,7 +97,7 @@ void main() {
 
     test('changes an error after an await into a Fail', () async {
       final checked = await Checked.guardAsync<int>(() async {
-        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(.zero);
         throw StateError('late');
       });
       expect(causeOf(checked), isA<StateError>());

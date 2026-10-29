@@ -22,7 +22,7 @@ final class FormCodec implements Codec {
   const FormCodec();
 
   @override
-  MediaType get mediaType => MediaType.form;
+  MediaType get mediaType => .form;
 
   @override
   Set<MediaType> get accepts => _accepts;
@@ -31,7 +31,7 @@ final class FormCodec implements Codec {
 
   /// The media type of a problem response. This codec does not encode, so a problem uses JSON.
   @override
-  MediaType get problemType => MediaType.problemJson;
+  MediaType get problemType => .problemJson;
 
   @override
   bool get canDecode => true;

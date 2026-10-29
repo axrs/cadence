@@ -99,9 +99,7 @@ final class RouteTable<D> {
           final versions = route.endpoint.versions;
           if (same.where((first) => routes[first].endpoint.versions.overlaps(versions)).firstOrNull case final first?) {
             final other = routes[first].endpoint;
-            final overlap = versions == Versions.all && other.versions == Versions.all
-                ? ''
-                : ', and versions that overlap';
+            final overlap = versions == .all && other.versions == .all ? '' : ', and versions that overlap';
             duplicate(first, 'routeKey', '$name: the route ${other.name} has the same method and path$overlap');
           } else {
             same.add(index);

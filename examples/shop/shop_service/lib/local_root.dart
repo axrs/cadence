@@ -19,7 +19,7 @@ import 'shop_root.dart';
 /// result is a `Future` and a `Checked`, the same as a root that opens a database. The [minimumClientVersion] is
 /// the oldest version of a client that the shop accepts, or `null` for no minimum.
 Future<Checked<ShopRoot>> localRoot({
-  Duration commitDelay = Duration.zero,
+  Duration commitDelay = .zero,
   void Function(String line) log = _drop,
   int? minimumClientVersion,
 }) async => Pass(

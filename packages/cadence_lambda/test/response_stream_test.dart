@@ -42,7 +42,7 @@ void main() {
     });
 
     test('an empty body gives only the prelude and the delimiter', () async {
-      const response = RawResponse(status: 204, headers: Headers.empty(), body: EncodedBody.empty);
+      const response = RawResponse(status: 204, headers: Headers.empty(), body: .empty);
       final chunks = await httpIntegrationStream(response).toList();
       expect(chunks.last, List.filled(8, 0));
       expect(jsonDecode(utf8.decode(chunks.first)), {'statusCode': 204, 'headers': <String, Object?>{}});

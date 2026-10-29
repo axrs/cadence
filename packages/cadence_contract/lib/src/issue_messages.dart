@@ -157,14 +157,14 @@ base class EnglishIssueMessages implements IssueMessages {
       return '${'aeiou'.contains(name.isEmpty ? 'x' : name[0].toLowerCase()) ? 'an' : 'a'} $name';
     }
     return switch (format) {
-      Format.email => 'an email address',
-      Format.uuid => 'a UUID',
-      Format.uri => 'an absolute URI',
-      Format.timestamp => 'an RFC 3339 timestamp',
-      Format.date => 'a date in the form YYYY-MM-DD',
-      Format.decimal => 'a decimal number',
-      Format.base64url => 'base64url text',
-      Format.apiVersion => 'an API version',
+      .email => 'an email address',
+      .uuid => 'a UUID',
+      .uri => 'an absolute URI',
+      .timestamp => 'an RFC 3339 timestamp',
+      .date => 'a date in the form YYYY-MM-DD',
+      .decimal => 'a decimal number',
+      .base64url => 'base64url text',
+      .apiVersion => 'an API version',
       _ => 'a ${format.name}',
     };
   }

@@ -120,7 +120,7 @@ void main() {
       final lines = process.stdout.transform(utf8.decoder).transform(const LineSplitter()).asBroadcastStream();
       await lines.firstWhere((line) => line.startsWith('Listening on ')).timeout(const Duration(seconds: 60));
       final stopped = lines.firstWhere((line) => line == 'Stopped.');
-      process.kill(ProcessSignal.sigterm);
+      process.kill(.sigterm);
       await stopped.timeout(const Duration(seconds: 30));
       expect(await process.exitCode.timeout(const Duration(seconds: 30)), 0);
     },

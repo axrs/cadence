@@ -74,7 +74,7 @@ List<Route<Object?, D>> adminRoutes<D>({
   AppInfo? info,
   Set<AdminRoute> open = const {},
   Authenticator<D>? authenticator,
-  Access access = Access.none,
+  Access access = .none,
   Clock clock = const Clock.system(),
 }) {
   final started = clock.now();
@@ -95,7 +95,7 @@ List<Route<Object?, D>> adminRoutes<D>({
         responses: const {200: ResponseSpec.empty()},
         issues: issues,
         authentication: isOpen ? .none : .required,
-        access: isOpen ? Access.none : access,
+        access: isOpen ? .none : access,
         description: description,
       ),
       (_) => handler,

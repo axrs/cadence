@@ -205,7 +205,7 @@ void main() {
         init: () => Checked.ok,
         handle: (_, invocation) async {
           seen.add(LambdaRuntime.current?.requestId);
-          await Future<void>.delayed(Duration.zero);
+          await Future<void>.delayed(.zero);
           seen.add(LambdaRuntime.traceId(const {}));
           return Pass(LambdaReply(null, afterResponse: () async => seen.add(LambdaRuntime.traceId(const {}))));
         },

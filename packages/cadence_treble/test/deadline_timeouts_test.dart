@@ -47,7 +47,7 @@ void main() {
         const Duration(milliseconds: 2750),
       ),
     );
-    expect(ctx.timeouts(margin: Duration.zero, clock: clock).request, const Duration(seconds: 3));
+    expect(ctx.timeouts(margin: .zero, clock: clock).request, const Duration(seconds: 3));
   });
 
   test('after the deadline, each limit is 1 millisecond, so the call stops at once', () {

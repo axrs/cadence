@@ -68,7 +68,7 @@ final _maxAge = RegExp(r'(?:^|,)\s*max-age\s*=\s*"?(\d+)"?\s*(?:,|$)', caseSensi
 Duration? maxAgeOf(String? cacheControl) {
   if (cacheControl == null) return null;
   final lower = cacheControl.toLowerCase();
-  if (lower.contains('no-store') || lower.contains('no-cache')) return Duration.zero;
+  if (lower.contains('no-store') || lower.contains('no-cache')) return .zero;
   final match = _maxAge.firstMatch(cacheControl);
   if (match == null) return null;
   // A very large value does not fit in an `int`. The cache limits the age to `JwksPolicy.maxAge` in all cases.

@@ -51,7 +51,7 @@ final class Identity {
     null => Fail(Issues.single(const IdentityUnresolvable())),
     final other => Fail(
       Issues.single(
-        Unexpected(StateError('The user of "$subject" is a ${other.runtimeType}, not a $T.'), StackTrace.current),
+        Unexpected(StateError('The user of "$subject" is a ${other.runtimeType}, not a $T.'), .current),
       ),
     ),
   };

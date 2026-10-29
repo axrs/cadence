@@ -266,14 +266,14 @@ final class App<R, D> {
       );
     }
     for (final problem in versions.problems()) {
-      startup.setting('versions', const InvalidFormat(Format.apiVersion), problem);
+      startup.setting('versions', const InvalidFormat(.apiVersion), problem);
     }
     for (final route in routes) {
       final Versions(:from, :until) = route.endpoint.versions;
       if ([?from, ?until].any((version) => version.scheme != versions.scheme)) {
         startup.route(
           route.endpoint.name,
-          const InvalidFormat(Format.apiVersion),
+          const InvalidFormat(.apiVersion),
           'the versions ${route.endpoint.versions} are not in the scheme ${versions.scheme.name} of the app',
         );
       }
@@ -607,7 +607,7 @@ final class App<R, D> {
         if (origin != '*' && !cors.isValidOrigin(origin)) {
           startup.setting(
             'security.cors',
-            const InvalidFormat(Format.uri),
+            const InvalidFormat(.uri),
             'the origin $origin is not a scheme, a host and an optional port, for example https://shop.example',
           );
         }
@@ -1168,7 +1168,7 @@ final class App<R, D> {
   /// The cache policy of each endpoint that has one, by the name of the endpoint.
   late final Map<String, CachePolicy> _caches = {
     for (final route in _table.routes)
-      if (route.endpoint.cache != CachePolicy.none) route.endpoint.name: route.endpoint.cache,
+      if (route.endpoint.cache != .none) route.endpoint.name: route.endpoint.cache,
   };
 
   /// Sets `Cache-Control` in [headers] for a response with the [status].
@@ -1297,7 +1297,7 @@ final class App<R, D> {
     trace
       ..safetyNet(error, stackTrace)
       ..visit(.safetyNet, .fail, issues: issues);
-    return _reject(request, trace, .safetyNet, issues, accept: AcceptHeader.any);
+    return _reject(request, trace, .safetyNet, issues, accept: .any);
   }
 
   /// Writes an exception to the log as an error. The redaction pass of the logger applies to the message.
@@ -1624,7 +1624,7 @@ final class App<R, D> {
   Future<Handled?> _beforeDeadline(DateTime deadline, RawRequest request, Future<Handled> Function() run) {
     final done = Completer<Handled?>();
     final left = deadline.difference(DateTime.now().toUtc());
-    final timer = Timer(left.isNegative ? Duration.zero : left, () {
+    final timer = Timer(left.isNegative ? .zero : left, () {
       if (!done.isCompleted) done.complete(null);
     });
     unawaited(

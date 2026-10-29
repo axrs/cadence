@@ -65,7 +65,7 @@ const _desk = {
 };
 
 /// The app of a local root, with no log output. Each commit waits for [commitDelay].
-Future<App<ShopRoot, ShopDeps>> localApp({Duration commitDelay = Duration.zero}) async {
+Future<App<ShopRoot, ShopDeps>> localApp({Duration commitDelay = .zero}) async {
   final root = (await localRoot(commitDelay: commitDelay)).valueOrNull!;
   return buildShopApp(
     root,

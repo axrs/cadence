@@ -21,7 +21,7 @@ Future<Checked<(int, String)>> httpDevApi(Uri url, {String? body}) async {
     final request = body == null ? await client.getUrl(url) : await client.postUrl(url);
     request.headers.set('accept', 'application/json');
     if (body != null) {
-      request.headers.contentType = ContentType.json;
+      request.headers.contentType = .json;
       request.write(body);
     }
     final response = await request.close();

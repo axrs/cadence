@@ -100,7 +100,7 @@ void main() {
       await begun.dependencies.append([envelope('eff_1', recorded), envelope('eff_2', recorded)]);
       expect(await begun.commit(), isPass());
       final relay = DynamoOutboxStore(client: client, table: table);
-      await relay.claim(limit: 1, lease: const Duration(minutes: 1), eagerGrace: Duration.zero);
+      await relay.claim(limit: 1, lease: const Duration(minutes: 1), eagerGrace: .zero);
       await relay.dead('eff_1', issues: Issues.single(const UpstreamFailed('mail')));
       await File('${dir.path}/cadence.yaml').writeAsString(
         '$shop\nenvironments:\n  qa: { outbox: $table, region: us-east-1 }\n',

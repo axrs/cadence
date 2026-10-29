@@ -24,7 +24,7 @@ final class AvoidThrowInHandler extends AnalysisRule {
     'avoid_throw_in_handler',
     'Do not throw in a handler, or in a class with @noThrow.',
     correctionMessage: 'Give the failure as a value: a Reject, a Reply.fail or a Checked.',
-    severity: DiagnosticSeverity.WARNING,
+    severity: .WARNING,
   );
 
   @override

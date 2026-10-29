@@ -61,7 +61,7 @@ sealed class Reply {
   const factory Reply.reject(Issues issues, {int? status}) = Reject;
 
   /// A failure with one issue of the kind [kind]. The arguments have the same meaning as in `Issue.new`.
-  factory Reply.fail(IssueKind kind, {IssuePath at = IssuePath.root, Hint? hint, IssueSource? source}) =>
+  factory Reply.fail(IssueKind kind, {IssuePath at = .root, Hint? hint, IssueSource? source}) =>
       Reject(Issues.of(Issue(kind, at: at, hint: hint, source: source)));
 
   /// `200 OK` with a page of a list. The engine signs the cursors of the [page], and adds the `Link` header.

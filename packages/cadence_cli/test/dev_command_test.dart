@@ -236,7 +236,7 @@ $marker
       final request = await client.open(method, 'localhost', port, path);
       if (token != null) request.headers.set('authorization', 'Bearer $token');
       if (method == 'POST') {
-        request.headers.contentType = ContentType.json;
+        request.headers.contentType = .json;
         request.write('{}');
       }
       final response = await request.close();
@@ -428,7 +428,7 @@ $marker
       Future<int> create({String? token}) async {
         final request = await client.post('localhost', port, '/products');
         if (token != null) request.headers.set('authorization', 'Bearer $token');
-        request.headers.contentType = ContentType.json;
+        request.headers.contentType = .json;
         request.write('{}');
         final response = await request.close();
         await response.drain<void>();

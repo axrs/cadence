@@ -69,7 +69,7 @@ final class PutNoteHandler extends ResourceHandler<IncomingPutNote, StoredNote> 
 
   @override
   Checked<void> ensureAuthorizedFor(IncomingPutNote incoming, StoredNote resource, RequestContext ctx) =>
-      resource.locked ? Fail(Issues.single(NoteLocked(resource.id))) : Checked.ok;
+      resource.locked ? Fail(Issues.single(NoteLocked(resource.id))) : .ok;
 
   @override
   String etag(StoredNote resource) => '"${resource.id}.${resource.version}"';

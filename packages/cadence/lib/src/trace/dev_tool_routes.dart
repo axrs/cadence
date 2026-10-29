@@ -12,7 +12,6 @@ import '../handler/lookup.dart';
 import '../handler/request_context.dart';
 import '../http/encoded_body.dart';
 import '../http/headers.dart';
-import '../http/media_type.dart';
 import '../http/raw_request.dart';
 import '../http/request_body.dart';
 import '../openapi/contract_snapshot.dart';
@@ -257,7 +256,7 @@ Checked<Object?> _readExplain(RequestReader r) {
 Reply _json(Object? data) {
   final bytes = utf8.encode(jsonEncode(data));
   return Reply.ok(
-    Rendered({MediaType.json: () => Pass(EncodedBody.bytes(bytes, contentType: 'application/json'))}),
+    Rendered({.json: () => Pass(EncodedBody.bytes(bytes, contentType: 'application/json'))}),
   );
 }
 

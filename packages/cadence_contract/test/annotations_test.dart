@@ -68,7 +68,7 @@ final class IncomingCreateProductBody {
   @Sensitive()
   final String? apiKey;
 
-  static Checked<void> priceIsPositive(IncomingCreateProductBody body) => Checked.ok;
+  static Checked<void> priceIsPositive(IncomingCreateProductBody body) => .ok;
 }
 
 @IncomingBody(name: 'IncomingStripeEvent', strict: false)

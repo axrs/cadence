@@ -22,7 +22,7 @@ void main() {
         ('2026-02-30', VersionScheme.dated),
       ]) {
         final issue = ApiVersion.parse(raw, scheme).issuesOrNull!.single;
-        expect(issue.kind, const InvalidFormat(Format.apiVersion), reason: raw);
+        expect(issue.kind, const InvalidFormat(.apiVersion), reason: raw);
         expect(issue.received, isA<Recorded>().having((r) => r.value, 'value', raw));
       }
     });
@@ -164,7 +164,7 @@ void main() {
         'The API versions in path and header api-version do not agree',
       );
       expect(english.message(Issue(retired)), 'The API version 1 was retired on 2027-06-30');
-      expect(english.message(Issue(const InvalidFormat(Format.apiVersion))), 'Must be an API version');
+      expect(english.message(Issue(const InvalidFormat(.apiVersion))), 'Must be an API version');
     });
 
     test('come after 405 and before 401 in the precedence', () {

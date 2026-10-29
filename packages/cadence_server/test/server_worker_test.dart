@@ -80,7 +80,7 @@ void main() {
     final request = await client.postUrl(worker.url.resolve('/notes'));
     request.headers
       ..chunkedTransferEncoding = true
-      ..contentType = ContentType.json;
+      ..contentType = .json;
     request.write(jsonEncode('x' * 4096));
     final response = await request.close();
     await response.drain<void>();

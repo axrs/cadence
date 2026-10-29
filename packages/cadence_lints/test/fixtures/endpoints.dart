@@ -36,7 +36,7 @@ const patched = Endpoint<String>.patch(
   responses: _responses,
   authentication: .none,
   // expect_lint: unsafe_methods_declare_idempotency
-  idempotency: Idempotency.none,
+  idempotency: .none,
 );
 
 const general = Endpoint<String>(

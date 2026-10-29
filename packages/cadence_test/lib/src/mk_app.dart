@@ -150,7 +150,7 @@ final class MkApp<D> {
         limits,
         strict: strict,
         afterResponse: afterResponse,
-        coverage: strict ? coverage ?? IssueCoverage.shared : null,
+        coverage: strict ? coverage ?? .shared : null,
       ),
       Fail(:final issues) => fail('App.build failed with ${issues.length} issue(s):\n${_list(issues)}'),
     };

@@ -19,11 +19,11 @@ final class GetOrderHandler extends ActionHandler<String> {
 
   @override
   Checked<void> ensureAuthorized(String incoming, RequestContext ctx) =>
-      ctx.identity?.subject == 'usr_1' ? Checked.ok : Fail(Issues.single(const NotFound('order')));
+      ctx.identity?.subject == 'usr_1' ? .ok : Fail(Issues.single(const NotFound('order')));
 
   @override
   Checked<void> ensurePaid(String incoming, RequestContext ctx) =>
-      incoming == 'unpaid' ? Fail(Issues.single(const PaymentRequired(plan: 'pro'))) : Checked.ok;
+      incoming == 'unpaid' ? Fail(Issues.single(const PaymentRequired(plan: 'pro'))) : .ok;
 
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async {

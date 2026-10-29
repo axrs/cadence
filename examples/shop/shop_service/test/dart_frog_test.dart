@@ -43,7 +43,7 @@ void main() {
     final request = await client.open(method, '127.0.0.1', server.port, path);
     if (token != null) request.headers.set('authorization', 'Bearer $token');
     if (body != null) {
-      request.headers.contentType = ContentType.json;
+      request.headers.contentType = .json;
       request.write(jsonEncode(body));
     }
     final response = await request.close();

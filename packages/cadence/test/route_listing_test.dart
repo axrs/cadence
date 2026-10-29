@@ -16,8 +16,8 @@ Route<Object?, String> route(
   HttpMethod method,
   String path, {
   Authentication authentication = .required,
-  Access access = Access.none,
-  Idempotency idempotency = Idempotency.none,
+  Access access = .none,
+  Idempotency idempotency = .none,
 }) => Route.of(
   Endpoint<String>(
     name: name,

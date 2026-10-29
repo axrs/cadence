@@ -30,7 +30,7 @@ final class PreferCheckedStore extends AnalysisRule {
     'prefer_checked_store',
     'The public method of a store gives a Future<Checked<T>>, not a Future<T>.',
     correctionMessage: 'Change the type to Future<Checked<T>>. Use Checked.guardAsync for code that can throw.',
-    severity: DiagnosticSeverity.WARNING,
+    severity: .WARNING,
   );
 
   @override

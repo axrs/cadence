@@ -274,7 +274,7 @@ final class RateLimit {
       if (limit! < 1) 'the limit of $name is $limit, but it must be 1 or more',
       if (cost < 1) 'the cost of $name is $cost, but it must be 1 or more',
       if ((per == null) == (every == null)) 'the limit $name needs exactly one window: per or every',
-      if (per case final per? when per <= Duration.zero) 'the window of $name is $per, but it must be longer than 0',
+      if (per case final per? when per <= .zero) 'the window of $name is $per, but it must be longer than 0',
     ],
   ];
 

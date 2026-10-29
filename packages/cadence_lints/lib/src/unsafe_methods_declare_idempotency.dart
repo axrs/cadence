@@ -29,7 +29,7 @@ final class UnsafeMethodsDeclareIdempotency extends AnalysisRule {
     'unsafe_methods_declare_idempotency',
     'A POST or a PATCH endpoint must declare its idempotency. App.build fails for this endpoint.',
     correctionMessage: 'Give Idempotency.required, Idempotency.optional, or Idempotency.notApplicable with a reason.',
-    severity: DiagnosticSeverity.ERROR,
+    severity: .ERROR,
   );
 
   @override

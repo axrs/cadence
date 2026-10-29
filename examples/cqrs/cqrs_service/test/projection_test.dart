@@ -84,7 +84,7 @@ void main() {
 
   test('the relay projects an event that the engine did not deliver after the response', () async {
     await create('Buy milk');
-    final report = await app.relay(eagerGrace: Duration.zero).runOnce();
+    final report = await app.relay(eagerGrace: .zero).runOnce();
     expect(report.valueOrNull?.delivered, 1);
     expect(await get('tsk_1'), task('Buy milk', 1));
   });

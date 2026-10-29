@@ -8,17 +8,16 @@ const _lease = Duration(minutes: 2);
 const _grace = Duration(seconds: 30);
 
 /// An envelope of the effect [id], recorded [after] the start.
-EffectEnvelope _envelope(String id, {Duration after = Duration.zero, bool eager = false, String? key}) =>
-    EffectEnvelope(
-      effectId: id,
-      type: 'ProductCreated',
-      data: {'productId': 'prd_$id'},
-      eager: eager,
-      requestId: 'req_$id',
-      endpoint: 'CreateProduct',
-      orderingKey: key,
-      recordedAt: _start.add(after),
-    );
+EffectEnvelope _envelope(String id, {Duration after = .zero, bool eager = false, String? key}) => EffectEnvelope(
+  effectId: id,
+  type: 'ProductCreated',
+  data: {'productId': 'prd_$id'},
+  eager: eager,
+  requestId: 'req_$id',
+  endpoint: 'CreateProduct',
+  orderingKey: key,
+  recordedAt: _start.add(after),
+);
 
 void main() {
   runOutboxStoreConformance('FakeOutboxStore', () async => FakeOutboxStoreUnderTest());

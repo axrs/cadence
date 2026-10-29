@@ -81,7 +81,7 @@ final class Uploads<D> {
     String uploadId, {
     required String purpose,
     required String subject,
-    IssuePath at = IssuePath.body,
+    IssuePath at = .body,
   }) async {
     final uploads = store(dependencies);
     final Upload upload;

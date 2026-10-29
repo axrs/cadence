@@ -95,7 +95,7 @@ void main() {
       ).issuesOrNull!;
       expect(issues.map((issue) => issue.kind), [
         const Inconsistent(['origins', 'credentials'], 'any_origin_with_credentials'),
-        const InvalidFormat(Format.uri),
+        const InvalidFormat(.uri),
       ]);
     });
   });

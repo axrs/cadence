@@ -39,7 +39,7 @@ void main() {
       const RateLimit.perIp(1, per: Duration(days: 1), every: .day, name: 'both').problems(),
       [contains('exactly one window')],
     );
-    expect(const RateLimit.perIp(1, per: Duration.zero, name: 'zero').problems(), [contains('longer than 0')]);
+    expect(const RateLimit.perIp(1, per: .zero, name: 'zero').problems(), [contains('longer than 0')]);
     expect(const RateLimit.exempt(reason: '').problems(), [contains('reason')]);
   });
 

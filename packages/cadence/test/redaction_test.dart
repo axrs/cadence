@@ -7,8 +7,7 @@ import 'package:test/test.dart';
 const pin = SensitiveField(TextRule(minLength: 4, maxLength: 6));
 const standard = Redaction.standard();
 
-Issue recorded(IssuePath at, Object? value) =>
-    Issue(const InvalidFormat(Format.uuid), at: at, received: Recorded(value));
+Issue recorded(IssuePath at, Object? value) => Issue(const InvalidFormat(.uuid), at: at, received: Recorded(value));
 
 Object? receivedOf(Issue issue) => Problem.issueToData(standard.issue(issue))['received'];
 
@@ -85,7 +84,7 @@ void main() {
 
     test('keeps the code, the params, the hint and the severity', () {
       final issue = Issue(
-        const InvalidFormat(Format.uuid),
+        const InvalidFormat(.uuid),
         at: IssuePath.header / 'authorization',
         severity: .warning,
         received: const Recorded('x'),

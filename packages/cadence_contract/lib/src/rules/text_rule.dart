@@ -110,10 +110,10 @@ final class TextRule extends Schema<String> {
     final uri = Uri.tryParse(text);
     final hasHost = uri != null && (uri.host.isNotEmpty || !const {'http', 'https'}.contains(uri.scheme));
     if (uri == null || !uri.hasScheme || !hasHost) {
-      yield Issue(const InvalidFormat(Format.uri), received: Recorded(text));
+      yield Issue(const InvalidFormat(.uri), received: Recorded(text));
     } else if (schemes case final allowed? when !allowed.contains(uri.scheme)) {
       yield Issue(
-        const InvalidFormat(Format.uri),
+        const InvalidFormat(.uri),
         received: Recorded(text),
         hint: AllowedValues([...allowed]..sort()),
       );

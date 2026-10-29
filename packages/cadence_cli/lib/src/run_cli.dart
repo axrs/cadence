@@ -199,7 +199,7 @@ Future<int> runCli(
         ..writeln(usage);
       return exitUsage;
     }
-    final service = directory ?? Directory.current;
+    final service = directory ?? .current;
     final package = _packageName(service);
     if (package == null) {
       errors.writeln('cadence add: there is no pubspec.yaml with a name in ${service.path}.');
@@ -215,7 +215,7 @@ Future<int> runCli(
         ..writeln(usage);
       return exitUsage;
     }
-    return create(options, directory: directory ?? Directory.current, out: output, err: errors);
+    return create(options, directory: directory ?? .current, out: output, err: errors);
   }
   if (command == 'explorer' || (command == 'trace' && rest.contains('--env'))) {
     final options = EnvOptions.parse(command, rest);
@@ -335,7 +335,7 @@ Future<int> runCli(
               environment: options.environment,
               client: client,
               prefix: prefix,
-              directory: directory ?? Directory.current,
+              directory: directory ?? .current,
               runner: runner,
               out: output,
               err: errors,
@@ -464,7 +464,7 @@ Future<int> runCli(
     case Pass(:final value):
       config = value;
   }
-  final service = directory ?? Directory.current;
+  final service = directory ?? .current;
   return switch (command) {
     'dev' => dev(
       config,

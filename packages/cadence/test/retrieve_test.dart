@@ -29,7 +29,7 @@ final class NoteHandler extends ResourceHandler<String, String> {
 
   @override
   Checked<void> ensureAuthorizedFor(String incoming, String resource, RequestContext ctx) =>
-      resource == 'note secret' ? Fail(Issues.single(NotFound('note', incoming))) : Checked.ok;
+      resource == 'note secret' ? Fail(Issues.single(NotFound('note', incoming))) : .ok;
 
   @override
   String? etag(String resource) => '"${resource.substring(5)}.3"';

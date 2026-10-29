@@ -85,13 +85,13 @@ void main() {
 
     test('a relative URI or an http URI without a host is an InvalidFormat', () {
       for (final text in ['/a.png', 'example.com', 'https://', 'https:///a', '']) {
-        expect(https.parse(text).issuesOrNull!.single.kind, sameKind(const InvalidFormat(Format.uri)), reason: text);
+        expect(https.parse(text).issuesOrNull!.single.kind, sameKind(const InvalidFormat(.uri)), reason: text);
       }
     });
 
     test('a scheme that is not permitted is an InvalidFormat with the permitted schemes', () {
       final issue = https.parse('http://example.com').issuesOrNull!.single;
-      expect(issue.kind, sameKind(const InvalidFormat(Format.uri)));
+      expect(issue.kind, sameKind(const InvalidFormat(.uri)));
       expect(issue.hint, isA<AllowedValues>().having((h) => h.values, 'values', ['https']));
     });
 

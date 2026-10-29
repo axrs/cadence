@@ -27,7 +27,7 @@ final class JsonCodec implements SequenceCodec {
   static final _maxSafe = BigInt.from(9007199254740991);
 
   @override
-  MediaType get mediaType => MediaType.json;
+  MediaType get mediaType => .json;
 
   @override
   Set<MediaType> get accepts => _accepts;
@@ -35,7 +35,7 @@ final class JsonCodec implements SequenceCodec {
   static final _accepts = Set<MediaType>.unmodifiable({MediaType.json, const MediaType('application', '*+json')});
 
   @override
-  MediaType get problemType => MediaType.problemJson;
+  MediaType get problemType => .problemJson;
 
   @override
   bool get canDecode => true;

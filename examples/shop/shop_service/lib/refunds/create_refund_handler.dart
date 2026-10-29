@@ -64,7 +64,7 @@ final class CreateRefundHandler extends ResourceHandler<IncomingCreateRefund, Or
     if (!member.can(.refundsCreate)) {
       return Fail(Issues.single(const Forbidden(permission: 'refunds.create')));
     }
-    return Checked.ok;
+    return .ok;
   }
 
   @override

@@ -28,7 +28,7 @@ final class FunctionRef {
   /// Reads a reference from [text].
   ///
   /// If the text is not in the form `package:<package>/<path>.dart#<function>`, gives `Fail` with `InvalidFormat`.
-  static Checked<FunctionRef> parse(String text, {IssuePath at = IssuePath.root}) {
+  static Checked<FunctionRef> parse(String text, {IssuePath at = .root}) {
     final match = _pattern.firstMatch(text.trim());
     if (match == null) {
       return Fail(
@@ -144,7 +144,7 @@ final class CadenceConfig {
   /// If the file does not exist, gives `Fail` with `Required` at the root. If the file cannot be read, gives
   /// `Fail` with `Unavailable`. Else gives the result of [parse]. This method does not throw.
   static Future<Checked<CadenceConfig>> load([Directory? directory]) async {
-    final file = File('${(directory ?? Directory.current).path}${Platform.pathSeparator}$fileName');
+    final file = File('${(directory ?? .current).path}${Platform.pathSeparator}$fileName');
     final String text;
     try {
       if (!await file.exists()) {

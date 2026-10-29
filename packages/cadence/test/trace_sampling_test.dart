@@ -51,15 +51,14 @@ RawRequest _get(String path, {String id = 'req_1'}) => RawRequest(
   meta: RequestMeta(requestId: id, source: 'test'),
 );
 
-DecisionTrace _trace({int status = 200, Node node = .isServiceAvailable, Duration took = Duration.zero}) =>
-    DecisionTrace(
-      requestId: 'req_1',
-      startedAt: DateTime.utc(2026),
-      duration: took,
-      status: status,
-      terminalNode: node,
-      steps: const [],
-    );
+DecisionTrace _trace({int status = 200, Node node = .isServiceAvailable, Duration took = .zero}) => DecisionTrace(
+  requestId: 'req_1',
+  startedAt: DateTime.utc(2026),
+  duration: took,
+  status: status,
+  terminalNode: node,
+  steps: const [],
+);
 
 App<String, String> _app(TracePolicy traces, {ApiHandler<String> handler = const _Empty()}) =>
     App.build<String, String>(

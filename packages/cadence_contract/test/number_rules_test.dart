@@ -135,7 +135,7 @@ void main() {
       for (final text in ['1e3', '1.', '.5', '', '1,5']) {
         expect(
           money.parse(text).issuesOrNull!.single.kind,
-          sameKind(const InvalidFormat(Format.decimal)),
+          sameKind(const InvalidFormat(.decimal)),
           reason: text,
         );
       }

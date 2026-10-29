@@ -114,7 +114,7 @@ final class ReplyEncoder {
   /// is a 500 with no body.
   EncodedReply encode(
     Reply reply, {
-    AcceptHeader accept = AcceptHeader.any,
+    AcceptHeader accept = .any,
     String? requestId,
     IssueMessages? messages,
     void Function(Issues issues)? streamFailed,

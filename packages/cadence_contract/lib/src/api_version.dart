@@ -41,7 +41,7 @@ sealed class ApiVersion implements Comparable<ApiVersion> {
       case .dated:
         if (Date.parse(raw) case Pass(:final value)) return Pass(ApiVersion.dated(value));
     }
-    return Fail(Issues.of(Issue(const InvalidFormat(Format.apiVersion), received: Recorded(raw))));
+    return Fail(Issues.of(Issue(const InvalidFormat(.apiVersion), received: Recorded(raw))));
   }
 
   static final _major = RegExp(r'^[1-9][0-9]{0,8}$');

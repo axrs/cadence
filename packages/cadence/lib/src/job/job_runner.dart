@@ -161,7 +161,7 @@ final class JobRunner<R, D> {
   ///
   /// If the runner has no [store], or the claim fails, gives `Fail`. Else gives the result of each job. This method
   /// does not throw.
-  Future<Checked<JobReport>> runOnce({JobQueue queue = JobQueue.standard, int limit = 10}) async {
+  Future<Checked<JobReport>> runOnce({JobQueue queue = .standard, int limit = 10}) async {
     final List<ClaimedJob> claimed;
     switch (await _inWork(
       'job_worker',
@@ -269,7 +269,7 @@ final class JobRunner<R, D> {
       return _record(make(dependencies), job.jobId, decision);
     });
     final decision = decide(attempt);
-    if (attempt.passed) return JobResult(attempt, decision, recorded: Checked.ok);
+    if (attempt.passed) return JobResult(attempt, decision, recorded: .ok);
     final recorded = await _inWork(job.jobId, (store) => _record(store, job.jobId, decision));
     return JobResult(attempt, decision, recorded: recorded);
   }

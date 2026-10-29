@@ -393,7 +393,7 @@ final class DynamoOutboxStore implements OutboxStore {
   );
 
   static Checked<void> _done(Checked<Object?> result) => switch (result) {
-    Pass() => Checked.ok,
+    Pass() => .ok,
     Fail(:final issues) => Fail(issues),
   };
 }

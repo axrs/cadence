@@ -51,7 +51,7 @@ void main() {
     work = FakeUnitOfWork<String>();
     store = MemoryJobStore(now: clock.now);
     handled = [];
-    slow = Duration.zero;
+    slow = .zero;
     claimsBeforeFail = null;
   });
 

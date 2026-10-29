@@ -75,7 +75,7 @@ final class DataDecimal {
   static Checked<DataDecimal> parse(String text) {
     final match = _pattern.firstMatch(text);
     if (match == null) {
-      return Fail(Issues.of(Issue(const InvalidFormat(Format.decimal), received: Recorded(text))));
+      return Fail(Issues.of(Issue(const InvalidFormat(.decimal), received: Recorded(text))));
     }
     final fraction = match.group(3) ?? '';
     final unscaled = BigInt.parse('${match.group(1)}${match.group(2)}$fraction');

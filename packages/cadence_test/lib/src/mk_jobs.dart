@@ -42,7 +42,7 @@ final class MkJobs<D> {
   /// Puts [job] with the [input] in the queue, due after [delay]. The id is `job_1`, `job_2` and so on.
   ///
   /// If the contract of the job does not encode the [input], the test fails.
-  Future<void> enqueue<I>(Job<I, D> job, I input, {Duration delay = Duration.zero}) async {
+  Future<void> enqueue<I>(Job<I, D> job, I input, {Duration delay = .zero}) async {
     final data = switch (job.incoming.encode(input)) {
       Pass(:final value) => value,
       Fail(:final issues) => fail('MkJobs.enqueue: the input of ${job.name} does not encode: $issues'),
@@ -64,7 +64,7 @@ final class MkJobs<D> {
   /// The relay claims an eager entry at once. If the app has no outbox, gives 0.
   Future<int> relay() async {
     final OutboxRelay<D, D> relay;
-    switch (OutboxRelay.of(app, eagerGrace: Duration.zero, clock: clock)) {
+    switch (OutboxRelay.of(app, eagerGrace: .zero, clock: clock)) {
       case Fail():
         return 0;
       case Pass(:final value):

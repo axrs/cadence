@@ -57,7 +57,7 @@ Checked<App<String, String>> build(List<Route<Object?, String>> routes) => App.b
   observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
 );
 
-final app = build([route('public', public), route('private', private), route('none', CachePolicy.none)]).valueOrNull!;
+final app = build([route('public', public), route('private', private), route('none', .none)]).valueOrNull!;
 
 Future<String?> cacheControl(String uri, {String? subject}) async => (await app.handle(
   RawRequest(

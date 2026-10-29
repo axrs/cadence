@@ -87,7 +87,7 @@ void main() {
       system: SystemPolicy(isServiceAvailable: () => Fail(Issues.single(Unavailable(retryAfter: retryAfter)))),
     ).send(MkRequest.get('/notes/n1'));
     expect(await unavailable(const Duration(milliseconds: 1500)), hasHeader('retry-after', ['2']));
-    expect(await unavailable(Duration.zero), hasHeader('retry-after', ['1']));
+    expect(await unavailable(.zero), hasHeader('retry-after', ['1']));
     expect((await unavailable(null)).headers.contains('retry-after'), isFalse);
   });
 

@@ -27,7 +27,7 @@ final class Date implements Comparable<Date> {
       final date = Date(int.parse(match[1]!), int.parse(match[2]!), int.parse(match[3]!));
       if (date.isValid) return Pass(date);
     }
-    return Fail(Issues.of(Issue(const InvalidFormat(Format.date), received: Recorded(text))));
+    return Fail(Issues.of(Issue(const InvalidFormat(.date), received: Recorded(text))));
   }
 
   static final _pattern = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');

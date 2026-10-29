@@ -55,7 +55,7 @@ extension VersionResolution on VersionPolicy {
         case Fail():
           invalid.add(
             Issue(
-              const InvalidFormat(Format.apiVersion),
+              const InvalidFormat(.apiVersion),
               source: source.at.source,
               at: source.at,
               received: Recorded(raw),
@@ -90,7 +90,7 @@ extension VersionResolution on VersionPolicy {
       .dated => known.where((candidate) => !(requested < candidate)).lastOrNull,
     };
     // Put the issue at the source that gave the version. A version of `whenMissing` has no source.
-    final at = source?.at ?? IssuePath.root;
+    final at = source?.at ?? .root;
     if (version == null) {
       return Fail(Issues.single(UnsupportedVersion(requested, known), source: at.source, at: at));
     }

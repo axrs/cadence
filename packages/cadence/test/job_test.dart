@@ -23,7 +23,7 @@ final class CountHandler extends JobHandler<String> {
 
 Job<String, List<String>> job(
   String name, {
-  JobQueue queue = JobQueue.standard,
+  JobQueue queue = .standard,
   WorkOptions work = const WorkOptions(scope: .attempt),
   Duration timeout = Job.defaultTimeout,
 }) => Job<String, List<String>>(
@@ -158,7 +158,7 @@ void main() {
       expect(registry.named('B')?.queue, const JobQueue('emails'));
       expect(registry.named('C'), isNull);
       expect(registry.optionsOf(const JobQueue('emails')).concurrency, 2);
-      expect(registry.optionsOf(JobQueue.standard).concurrency, 1);
+      expect(registry.optionsOf(.standard).concurrency, 1);
       expect(registry.problems(), isEmpty);
       expect('$registry', 'JobRegistry(A, B)');
       expect(const JobRegistry<Object?>.none().jobs, isEmpty);
@@ -172,7 +172,7 @@ void main() {
           job(' '),
           job('B', work: const WorkOptions(scope: .request)),
           job('C', queue: const JobQueue('emails')),
-          job('D', timeout: Duration.zero),
+          job('D', timeout: .zero),
         ],
         queues: {const JobQueue('slow'): const QueueOptions(concurrency: 0)},
       );

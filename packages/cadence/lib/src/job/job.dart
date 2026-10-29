@@ -407,7 +407,7 @@ final class JobRegistry<D> {
       if (job.scope == .request) {
         yield (const NotOneOf(['attempt', 'none']), 'the job ${job.name} has the scope request, which is for routes');
       }
-      if (job.queue != JobQueue.standard && !queues.containsKey(job.queue)) {
+      if (job.queue != .standard && !queues.containsKey(job.queue)) {
         yield (
           NotOneOf([
             for (final queue in {JobQueue.standard, ...queues.keys}) queue.name,
@@ -415,7 +415,7 @@ final class JobRegistry<D> {
           _queue(job),
         );
       }
-      if (job.timeout <= Duration.zero) {
+      if (job.timeout <= .zero) {
         yield (
           const TooSmall(Bound(measure: .value, limit: 0, inclusive: false)),
           'the job ${job.name} has the timeout ${job.timeout}. Give a time that is more than zero',

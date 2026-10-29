@@ -56,7 +56,7 @@ final class PathVersion extends VersionSource {
   String get label => 'path $pattern';
 
   @override
-  IssuePath get at => IssuePath.path;
+  IssuePath get at => .path;
 
   @override
   String? read(RawRequest request) => split(request.routePath)?.version;

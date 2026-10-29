@@ -329,7 +329,7 @@ final class LambdaRuntime {
       return;
     }
     final left = invocation.deadline.subtract(afterResponseMargin).difference(DateTime.now().toUtc());
-    if (left <= Duration.zero) return;
+    if (left <= .zero) return;
     await done.timeout(left, onTimeout: () {});
   }
 

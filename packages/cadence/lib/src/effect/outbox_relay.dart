@@ -239,7 +239,7 @@ final class OutboxRelay<R, D> {
     );
     while (true) {
       // Let the stop signal arrive before each batch.
-      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(.zero);
       if (stopped) break;
       final result = await runOnce();
       onBatch?.call(result);

@@ -56,10 +56,10 @@ List<Route<Object?, D>> openApiRoutes<D>(
     'bearer': {'type': 'http', 'scheme': 'bearer'},
   },
   Authentication authentication = .none,
-  Access access = Access.none,
+  Access access = .none,
   Authenticator<D>? authenticator,
-  CachePolicy cache = CachePolicy.none,
-  OpenApiUi ui = OpenApiUi.none,
+  CachePolicy cache = .none,
+  OpenApiUi ui = .none,
   String namespace = Problem.defaultNamespace,
 }) {
   final documented = [
@@ -166,7 +166,7 @@ final class OpenApiUi {
   (String, String)? page(String title, String document) {
     final script = this.script;
     if (script == null) return null;
-    const escape = HtmlEscape(HtmlEscapeMode.attribute);
+    const escape = HtmlEscape(.attribute);
     String lines(List<String> lines) => '${lines.join('\n')}\n';
     final head = [
       '<!DOCTYPE html>',
@@ -174,7 +174,7 @@ final class OpenApiUi {
       '<head>',
       '<meta charset="utf-8">',
       '<meta name="viewport" content="width=device-width, initial-scale=1">',
-      '<title>${const HtmlEscape(HtmlEscapeMode.element).convert(title)}</title>',
+      '<title>${const HtmlEscape(.element).convert(title)}</title>',
     ];
     final origin = _origin(script);
     if (stylesheet case final stylesheet?) {
@@ -270,7 +270,7 @@ final class _OpenApiHandler extends ResourceHandler<Object?, OpenApiFile> {
   @override
   Future<Reply> handleFound(Object? incoming, OpenApiFile resource, RequestContext ctx) async => Reply.ok(
     Rendered({
-      MediaType.json: () => Pass(EncodedBody.bytes(resource.bytes, contentType: 'application/json')),
+      .json: () => Pass(EncodedBody.bytes(resource.bytes, contentType: 'application/json')),
     }),
   );
 }
