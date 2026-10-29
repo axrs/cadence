@@ -86,10 +86,13 @@ void main() {
       expect(jsonDecode(utf8.decode(response.body.bytes!)), {'text': 'n1'});
     });
 
-    test('a HEAD has the status and the headers of the GET, but no body', () async {
+    test('a HEAD has the status, the headers and the length of the GET, but no body', () async {
+      final get = await app(request(HttpMethod.get, '/notes/n1'));
       final response = await app.call(request(HttpMethod.head, '/notes/n1'));
       expect(response.status, 200);
-      expect(response.body.bytes, isEmpty);
+      expect(response.body.bytes, isNull);
+      expect(await response.body.stream!.isEmpty, isTrue);
+      expect(response.body.length, get.body.bytes!.length);
       expect(response.body.contentType, 'application/json');
       expect(response.headers.first('vary'), 'Accept');
     });
@@ -97,7 +100,7 @@ void main() {
     test('a HEAD that gives a problem has no body, but keeps the problem content type', () async {
       final response = await app.call(request(HttpMethod.head, '/orders/1'));
       expect(response.status, 404);
-      expect(response.body.bytes, isEmpty);
+      expect(await response.body.stream!.isEmpty, isTrue);
       expect(response.body.contentType, 'application/problem+json');
     });
 

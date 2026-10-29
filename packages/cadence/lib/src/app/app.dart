@@ -1226,8 +1226,15 @@ final class App<R, D> {
       RawResponse(
         status: response.status,
         headers: headers,
+        // A `HEAD` response has no bytes, but it keeps the length of the `GET` body (RFC 9110, section 9.3.2).
+        // The adapter writes that length to `Content-Length`. A stream of unknown length gives no length.
         body: strip
-            ? EncodedBody.bytes(const [], contentType: body.contentType, contentEncoding: body.contentEncoding)
+            ? EncodedBody.stream(
+                const Stream.empty(),
+                length: body.length,
+                contentType: body.contentType,
+                contentEncoding: body.contentEncoding,
+              )
             : body,
       ),
       handled.trace,

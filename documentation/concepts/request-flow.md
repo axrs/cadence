@@ -178,7 +178,8 @@ Each response gets these steps, also a problem and the `500` of the safety net:
 - `X-Request-Id` is the id of the request.
 - The security headers of `SecurityPolicy` replace the same headers of the handler.
 - A response to an authenticated caller gets `Cache-Control: no-store`.
-- A response to `HEAD` has no body, but keeps its headers.
+- A response to `HEAD` has no body, but keeps its headers and the `Content-Length` of the `GET` body. A stream of
+  unknown length has no `Content-Length`.
 
 ## The safety net
 

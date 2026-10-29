@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: keep the Content-Length of a HEAD response
+
 ## 0.8.0
 
 - feature: name the OpenAPI extensions and the debug header with the namespace

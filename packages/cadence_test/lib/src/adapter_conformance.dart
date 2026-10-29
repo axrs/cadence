@@ -178,6 +178,18 @@ void runAdapterConformance(String name, AdapterUnderTest Function() build) {
       expect(simple.headers.first('access-control-expose-headers'), contains('api-version'));
     });
 
+    test('a HEAD has no body, and a Content-Length is the length of the GET body', () async {
+      // A 404 has a problem body. Each adapter gives request ids of one length, so the length does not change.
+      final get = await adapter.send(_raw(MkRequest.get('/missing'), 'req_adapter'));
+      final head = await adapter.send(_raw(MkRequest(HttpMethod.head, '/missing'), 'req_adapter'));
+      final getBytes = await _bytesOf(get.body);
+      expect(getBytes, isNotEmpty);
+      expect(await _bytesOf(head.body), isEmpty);
+      // RFC 9110, section 8.6: a HEAD can omit Content-Length, but if it sends one, it is the length of the GET.
+      final length = head.headers.first('content-length');
+      if (length != null) expect(int.parse(length), getBytes.length);
+    });
+
     for (final item in conformanceCases) {
       test(item.name, () async {
         final ignored = {..._alwaysIgnored, ...adapter.transportHeaders};
@@ -192,6 +204,12 @@ void runAdapterConformance(String name, AdapterUnderTest Function() build) {
     }
   });
 }
+
+/// Gives the bytes of [body], from its list or its stream.
+Future<List<int>> _bytesOf(EncodedBody body) async => switch (body.stream) {
+  final stream? => [for (final chunk in await stream.toList()) ...chunk],
+  null => body.bytes ?? const [],
+};
 
 /// Gives the parts of [response] that the suite compares, as a map.
 ///
