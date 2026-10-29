@@ -65,7 +65,7 @@ response with three issues, not three responses.
 | `pointer` | Where the issue is, as a JSON Pointer (RFC 6901) that starts with the source: `/body/title`, `/query/limit`, `/header/if-match`. Not sent when the issue is about the whole request |
 | `message` | A text for a person, in the language of `Accept-Language` |
 | `params` | The values of the kind, for example the `limit`. The `code` and the `params` are the data for a program |
-| `received` | The value that the server got, cut to a short length. Never sent for a header or a cookie |
+| `received` | The value that the server got, cut to a short length. Never sent for a header, a cookie or a `SensitiveField`. It is sent in production also: wrap each secret field in `SensitiveField` (see [Security](security.md#a-problem-sends-back-the-value-that-broke-a-rule)) |
 | `hint` | One help for the client: `didYouMean`, `expected`, `allowedValues`, `because`, `retryAfter` or `availableIn` |
 
 ### The codes

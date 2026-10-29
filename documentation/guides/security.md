@@ -182,3 +182,50 @@ If a route breaks a rule on purpose, give its name in `allow`, for example
 - cadence does not end TLS. The runtime or a proxy in front of it does.
 - The limits protect the parse. A handler that reads a large file from a store has no limit from cadence.
 
+## Check these defaults
+
+Three defaults can expose a secret if you do not know them. The security audit of 2026-12-10 found them. Each one
+needs a decision from you.
+
+### A problem sends back the value that broke a rule
+
+If a field of the body, the path or the query breaks its rule, the issue in the problem has `received`: the value
+that the client sent. This is true in production also. Only a header and a cookie never have it.
+
+```json
+{"code": "cadence.too_small", "pointer": "/body/password", "received": "hunter2-sec"}
+```
+
+The client sent the value, so the client sees nothing new. But other systems keep problem documents: the developer
+tools of a browser, the error tracker of a client, the log of an API gateway, a support ticket. A password, a card
+number or a token then goes into a system that does not protect secrets.
+
+> **Warning:** Wrap each field that holds a secret in `SensitiveField`, for example
+> `SensitiveField(TextRule(minLength: 12))` for a password. Its issues then have no `received` in the problem, the
+> log or the trace. Do this for passwords, PINs, tokens, keys, card numbers and security codes.
+
+### The logs keep the value of a query parameter with a name that is not on the list
+
+The redaction removes the value of the query parameters `token`, `code`, `signature` and `key`. It compares the
+full name, so `access_token`, `id_token`, `api_key`, `client_secret` and `password` are **not** removed. An issue
+on such a parameter puts its value in the logs and the traces.
+
+> **Warning:** Add the name of each query parameter of the app that holds a secret:
+> `Redaction.standard(queryParams: {...Redaction.standardQueryParams, 'access_token', 'api_key'})`. Better, do not
+> put a secret in a query: a URL goes into the logs of proxies and into the history of a browser.
+
+See [Logs](../operations/logs.md#redaction).
+
+### A debug header works for each request until it expires
+
+A signed `cadence-debug` value tells the app to keep the trace of the request. The value signs only its expiry
+time. It is not bound to a customer, a path or a method. A person who gets a copy, for example from a shared
+terminal or a screenshot, can make the app keep the traces of their own requests until it expires. They cannot
+read a trace with it. The traces go to the trace store, after the redaction.
+
+> **Warning:** Give a debug value to one person, for the shortest time that they need:
+> `DebugHeader.sign(key, lifetime: const Duration(minutes: 5))`. The maximum is 15 minutes. Keep the debug keys
+> with your other secrets. If a value leaks, change the key: each value of the old key then fails.
+
+See [Traces](../operations/traces.md#the-debug-header).
+

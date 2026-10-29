@@ -71,6 +71,11 @@ signed. A value is correct for 15 minutes or less. Make it with `DebugHeader.sig
 the support team. The app never trusts a header that is not signed, and the redaction removes the header from each
 trace and log.
 
+> **Warning:** A debug value signs only its expiry time. It is not bound to a customer, a path or a method. A
+> person with a copy can make the app keep the traces of their own requests until it expires. They cannot read the
+> traces with it. Give a value to one person, with a short `lifetime`, for example
+> `DebugHeader.sign(key, lifetime: const Duration(minutes: 5))`. If a value leaks, change the key.
+
 If the app has a namespace, give it to the rule: with `KeepWhen.debugHeader(keys: keys, namespace: 'shop')`, the
 header is `shop-debug`. The redaction removes the debug header of each namespace.
 

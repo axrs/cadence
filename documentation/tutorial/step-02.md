@@ -213,8 +213,8 @@ curl 'http://localhost:8080/products?q=x&limit=500&color=red'
 
 - `code` is stable: a client can depend on it. `message` is for people, and an app can translate it.
 - `params` gives the values of the rule, so a client can write its own message.
-- `received` is there only with a relaxed security policy, as in `cadence dev` and in tests. In production the
-  response does not repeat the value.
+- `received` is the value that the client sent. It is also there in production, so wrap a field that holds a
+  secret in `SensitiveField` (see [Security](../guides/security.md#a-problem-sends-back-the-value-that-broke-a-rule)).
 - The status is 422 because the request was read but breaks a rule. A request that cannot be read, such as JSON
   with a syntax error, gets 400.
 

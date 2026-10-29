@@ -119,10 +119,14 @@ One redaction pass runs before each sink: the logs, the traces, the spans and th
 | Value | What the pass does |
 |---|---|
 | The headers `authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `x-api-key`, the webhook signatures and `cadence-debug` | Removes the value, and keeps the name |
-| The query parameters `token`, `code`, `signature` and `key` | Removes the value |
+| The query parameters `token`, `code`, `signature` and `key`, with these exact names | Removes the value |
 | Each cookie | Removes the value |
 | A `SensitiveField` of a contract, at any depth | Removes the received value from each issue |
 | Each text longer than `maxValueLength` | Cuts it, and keeps the length: `abc… (300 characters)` |
+
+> **Warning:** The pass compares the full name of a query parameter. It does not remove the value of
+> `access_token`, `api_key`, `client_secret` or `password`. Add each name of your app that holds a secret:
+> `Redaction.standard(queryParams: {...Redaction.standardQueryParams, 'access_token', 'api_key'})`.
 
 The pass does not know the meaning of the fields that you log. Do not put a secret in a field of `ctx.logger`.
 `expectRedacted` sends a canary in each secret place, and fails if a log line or a trace has it.

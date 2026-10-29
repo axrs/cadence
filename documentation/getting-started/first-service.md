@@ -194,8 +194,8 @@ content-type: application/problem+json
 ```
 
 The contract of the request reads the path with the rule `NoteRules.id`, so the handler never sees the bad id. The
-pointer `/path/noteId` tells the client which part of the request is wrong. `received` is there because `cadence
-dev` uses `SecurityPolicy.relaxed()`; a production app does not show the value.
+pointer `/path/noteId` tells the client which part of the request is wrong. `received` is the value that
+the client sent. A production app also sends it, so wrap a field that holds a secret in `SensitiveField`.
 
 ## Read the trace
 

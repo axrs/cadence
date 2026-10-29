@@ -99,7 +99,8 @@ fields, for example an end that must come after a start.
 | `Union` | one of the variants | the discriminator, `unknown`, `fallback` |
 | `Nullable`, `Mapped`, `Refined`, `Lazy` | a changed rule | `null`, a conversion, a test with its issue, a rule that contains itself |
 | `Described`, `DeprecatedField` | the same value | a description and examples; a field that will go |
-| `SensitiveField`, `PersonalField` | the same value | the log and the trace do not show the value |
+| `PersonalField` | the same value | an analytics sink does not get the value |
+| `SensitiveField` | the same value | the problem, the log and the trace do not show the value. Use it for each secret: a problem sends back the value of a field that breaks its rule ([Security](../guides/security.md#a-problem-sends-back-the-value-that-broke-a-rule)) |
 | `FileUpload` | `UploadedFile` | `maxBytes`, `types`, `image` |
 
 `Mapped` turns the value into a type of the app, for example `Mapped(TextRule(), ProductId.new)` for an extension
