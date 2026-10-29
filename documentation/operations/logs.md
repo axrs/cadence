@@ -157,4 +157,8 @@ test('a 404 is not routine, so the person gets the summary line too', () async {
 
 - `LogOutputs.file` does not rotate the file. Use the tools of the platform, for example `logrotate`.
 - The logs have no bodies of requests or responses.
+- An error outside the engine, for example in a shelf middleware, is not in the logs of the app. `startShelf` and
+  `serveShelf` write it and its stack trace to `err`, the standard error by default, and the client gets a `500`.
+- Shelf does not accept a query with an escape that is not UTF-8, for example `?q=%FF`. The shelf server gives a
+  `400` before the engine sees the request, so the request has no log line.
 

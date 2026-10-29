@@ -6,13 +6,17 @@ import 'package:cadence_shelf/cadence_shelf.dart';
 import 'package:shelf/shelf.dart' as shelf;
 import 'package:test/test.dart';
 
-/// Serves [handler] on a local port, sends `GET /` and gives the response with its body as text.
-Future<(HttpClientResponse, String)> fetch(shelf.Handler handler) async {
+/// Serves [handler] on a local port, sends `GET` [target] and gives the response with its body as text.
+Future<(HttpClientResponse, String)> fetch(
+  shelf.Handler handler, {
+  String target = '/',
+  void Function(Object error, StackTrace stackTrace)? onError,
+}) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-  server.listen((request) => handleHttpRequest(request, handler));
+  server.listen((request) => handleHttpRequest(request, handler, onError: onError));
   final client = HttpClient();
   try {
-    final request = await client.getUrl(Uri.parse('http://${server.address.host}:${server.port}/'));
+    final request = await client.getUrl(Uri.parse('http://${server.address.host}:${server.port}$target'));
     final response = await request.close();
     return (response, await utf8.decodeStream(response));
   } finally {
@@ -56,9 +60,43 @@ void main() {
     expect((response.headers.chunkedTransferEncoding, body), (true, 'hello'));
   });
 
-  test('gives a 500 with no body if the handler throws', () async {
+  test('gives a 500 if the handler throws', () async {
     final (response, _) = await fetch((_) => throw StateError('broken'));
     expect(response.statusCode, 500);
+  });
+
+  test('gives the error and its stack trace to onError, and a 500, if the handler throws', () async {
+    final errors = <(Object, StackTrace)>[];
+    final (response, _) = await fetch(
+      (_) => throw StateError('middleware failed'),
+      onError: (error, stackTrace) => errors.add((error, stackTrace)),
+    );
+    expect(response.statusCode, 500);
+    final [(error, stackTrace)] = errors;
+    expect('$error', contains('middleware failed'));
+    expect('$stackTrace', contains('handle_http_request_test.dart'));
+  });
+
+  test('gives a 500, if onError throws', () async {
+    final (response, _) = await fetch(
+      (_) => throw StateError('middleware failed'),
+      onError: (_, _) => throw StateError('the report failed'),
+    );
+    expect(response.statusCode, 500);
+  });
+
+  test('gives a 400 and does not call the handler, if shelf does not accept the target', () async {
+    var called = false;
+    final errors = <Object>[];
+    final (response, _) = await fetch(
+      (_) {
+        called = true;
+        return shelf.Response.ok('');
+      },
+      target: '/?limit=%FF',
+      onError: (error, _) => errors.add(error),
+    );
+    expect((response.statusCode, called, errors.length), (400, false, 0));
   });
 
   test('gives the handler the method, the uri, each header value and the body', () async {

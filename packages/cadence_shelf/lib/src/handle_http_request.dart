@@ -25,30 +25,61 @@ import 'package:shelf/shelf.dart' as shelf;
 /// the connection. Then the client possibly does not see the response.
 ///
 /// The response gets a `Date` header if it has none. If the length of the body is not known, the body goes in
-/// chunks. If [handler] throws, the response is a `500` with no body. This function does not throw for an error of
-/// the handler.
-Future<void> handleHttpRequest(HttpRequest request, shelf.Handler handler, {int unreadLimit = 1 << 20}) async {
+/// chunks.
+///
+/// Some requests do not get to [handler]:
+///
+/// - If shelf does not accept the target of the request, the response is a `400` with the text `Bad Request`. For example, shelf
+///   does not accept a query with an escape that is not UTF-8, such as `?q=%FF`.
+/// - If [handler] throws, the function gives the error and its stack trace to [onError]. Then the response is a
+///   `500` with the text `Internal Server Error`. The engine catches its own errors. Thus this error comes from code outside the engine, for
+///   example a shelf middleware.
+///
+/// This function does not throw for an error of the handler, or for an error of [onError].
+Future<void> handleHttpRequest(
+  HttpRequest request,
+  shelf.Handler handler, {
+  int unreadLimit = 1 << 20,
+  void Function(Object error, StackTrace stackTrace)? onError,
+}) async {
   final headers = <String, List<String>>{};
   request.headers.forEach((name, values) => headers[name] = values);
   headers.remove(HttpHeaders.transferEncodingHeader);
   final body = GuardedBody(request);
   shelf.Response response;
+  shelf.Request? incoming;
   try {
-    response = await handler(
-      shelf.Request(
-        request.method,
-        request.requestedUri,
-        protocolVersion: request.protocolVersion,
-        headers: headers,
-        body: body,
-        context: {'shelf.io.connection_info': ?request.connectionInfo},
-      ),
+    incoming = shelf.Request(
+      request.method,
+      request.requestedUri,
+      protocolVersion: request.protocolVersion,
+      headers: headers,
+      body: body,
+      context: {'shelf.io.connection_info': ?request.connectionInfo},
     );
-  } on Object {
-    response = shelf.Response.internalServerError();
+  } on ArgumentError {
+    // Shelf did not accept the target of the request. The client sent it, so the response is a 400.
+  }
+  if (incoming == null) {
+    response = shelf.Response.badRequest();
+  } else {
+    try {
+      response = await handler(incoming);
+    } on Object catch (error, stackTrace) {
+      _report(onError, error, stackTrace);
+      response = shelf.Response.internalServerError();
+    }
   }
   if (!await body.finish(limit: unreadLimit)) request.response.persistentConnection = false;
   await _write(response, request.response);
+}
+
+void _report(void Function(Object error, StackTrace stackTrace)? onError, Object error, StackTrace stackTrace) {
+  try {
+    onError?.call(error, stackTrace);
+  } on Object {
+    // The report failed. The response is still a 500.
+  }
 }
 
 Future<void> _write(shelf.Response response, HttpResponse out) async {

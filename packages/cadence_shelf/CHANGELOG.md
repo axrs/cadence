@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: log an error outside the engine, and give 400 for a target that shelf refuses
+
 ## 0.8.0
 
 - feature: add cadence_server and serve an app from dart:io

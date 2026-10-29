@@ -28,6 +28,7 @@ final class ShelfServer {
     this.relay,
     this.adminServer,
     shelf.Handler? adminHandler,
+    this.onError,
   }) : url = _urlOf(server),
        adminUrl = adminServer == null ? null : _urlOf(adminServer) {
     _listen(server, handler);
@@ -38,11 +39,14 @@ final class ShelfServer {
 
   void _listen(HttpServer server, shelf.Handler handler) => server.listen((request) {
     late final Future<void> answer;
-    answer = handleHttpRequest(request, handler).whenComplete(() => _open.remove(answer));
+    answer = handleHttpRequest(request, handler, onError: onError).whenComplete(() => _open.remove(answer));
     _open.add(answer);
   });
 
   final Set<Future<void>> _open = {};
+
+  /// Gets each error that a handler throws outside the engine, with its stack trace.
+  final void Function(Object error, StackTrace stackTrace)? onError;
 
   /// The `dart:io` server.
   final HttpServer server;
@@ -135,6 +139,9 @@ final class ShelfServer {
 /// the standard output, and the default [err] is the standard error. This function does not throw.
 ///
 /// The [clientIp] strategy decides the address of each client, and [out] gets a line with the strategy.
+///
+/// If a handler throws outside the engine, for example in a shelf middleware, [err] gets the error and its stack
+/// trace. The client gets a `500`.
 ///
 /// If [jobs] is `true`, the server also runs the jobs of the app with `JobWorkers`, and [out] gets a line with the
 /// queues. The workers write the issues of each failure to [err].
@@ -256,6 +263,9 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
     relay: relayWorker,
     adminServer: adminServer,
     adminHandler: (request) => isAdmin(request) ? handler(request) : shelf.Response.notFound(null),
+    onError: (error, stackTrace) => errors
+      ..writeln('A request failed outside the engine: $error')
+      ..writeln(stackTrace),
   );
   output.writeln('Client IP: $clientIp');
   if (workers != null) {
