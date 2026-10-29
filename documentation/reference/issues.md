@@ -36,7 +36,7 @@ An internal kind goes to the logs only. The client gets `cadence.internal` with 
 | `cadence.invalid_cursor` | 422 | `InvalidCursor` | None | query | The cursor is not a cursor of this service: its form is not valid, or its signature does not agree. |
 | `cadence.invalid_format` | 422 | `InvalidFormat` | `format`, `name` | body | A text does not have the `format` that the schema needs. |
 | `cadence.invalid_image` | 422 | `InvalidImage` | None | body | A file must be an image, but the rule cannot read the width and the height of the image. |
-| `cadence.malformed` | 400 | `Malformed` | `format`, `offset?` | body | A body that the codec cannot decode, for example JSON with a syntax error. |
+| `cadence.malformed` | 400 | `Malformed` | `format`, `offset?` | body | A body that the codec cannot decode, for example JSON with a syntax error, or a query with an escape that is not UTF-8. |
 | `cadence.method_not_allowed` | 405 | `MethodNotAllowed` | `method`, `allowed` | resource | A request with a method that the path does not accept. |
 | `cadence.no_variant_matched` | 422 | `NoVariantMatched` | `discriminator?` | body | No variant of a union accepts the value. |
 | `cadence.not_acceptable` | 406 | `NotAcceptable` | `accept`, `available` | header | A request that accepts no media type that the endpoint can give. |

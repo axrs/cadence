@@ -137,6 +137,15 @@ void main() {
     );
   });
 
+  test('a ticket URL whose query does not decode is refused, and the store does not throw', () async {
+    final url = await ticket();
+    final id = url.pathSegments.last;
+    final broken = Uri.parse('${url.path}?expires=1&signature=%FF');
+    expect(await store.ticketOf(id, broken), isFail(contains(hasIssue(code: 'cadence.authentication_invalid'))));
+    // The ticket check is the authentication of the route, so it comes before the parse of the query.
+    expect(await put(broken), hasStatus(401));
+  });
+
   test('bytes that do not agree with the ticket are refused, and the store keeps nothing', () async {
     final url = await ticket(sha: '${sha256.convert(png)}');
     final id = url.pathSegments.last;

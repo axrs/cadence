@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: give 400 for a query whose escapes do not decode
+
 ## 0.8.0
 
 - feature: name the OpenAPI extensions and the debug header with the namespace

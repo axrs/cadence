@@ -108,6 +108,32 @@ void main() {
     });
   });
 
+  group('a query whose escapes do not decode', () {
+    final standard = app(const RequestLimits.standard());
+
+    for (final target in ['/notes?limit=%FF', '/notes?limit=%E0%A4', '/notes?%FF=1']) {
+      test('$target gives 400 with cadence.malformed on the query', () async {
+        final handled = await standard.handle(request(HttpMethod.get, target));
+        expect(handled.response.status, 400);
+        final issue = issueOf(handled.response);
+        expect(issue, containsPair('code', 'cadence.malformed'));
+        expect(issue, containsPair('source', 'query'));
+      });
+    }
+
+    test('decodeQuery gives the values, or a Fail that does not throw', () {
+      expect(decodeQuery(Uri.parse('/notes?a=1&a=%C3%A9')).valueOrNull, {
+        'a': ['1', 'é'],
+      });
+      expect(decodeQuery(Uri.parse('/notes?a=%FF')), isA<Fail<Map<String, List<String>>>>());
+    });
+
+    test('a version in a query that does not decode is not read', () {
+      expect(const VersionSource.query('v').read(request(HttpMethod.get, '/notes?v=%FF')), isNull);
+      expect(const VersionSource.query('v').read(request(HttpMethod.get, '/notes?v=1&v=2')), '2');
+    });
+  });
+
   test('the limits of the contracts come from RequestLimits', () {
     final built = app(const RequestLimits.standard(keysPerObject: 5, itemsPerList: 6, issues: 7));
     final contracts = built.contracts;

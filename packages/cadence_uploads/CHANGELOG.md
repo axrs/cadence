@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: give 400 for a query whose escapes do not decode
+
 ## 0.2.0
 
 - feature: give the issue codes of the framework a namespace

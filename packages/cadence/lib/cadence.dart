@@ -70,6 +70,7 @@ export 'src/http/accept_language.dart';
 export 'src/http/encoded_body.dart';
 export 'src/http/headers.dart';
 export 'src/http/media_type.dart';
+export 'src/http/query.dart';
 export 'src/http/raw_request.dart';
 export 'src/http/raw_response.dart';
 export 'src/http/request_body.dart';

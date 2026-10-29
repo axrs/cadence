@@ -25,6 +25,7 @@ import '../http/entity_tag.dart';
 import '../http/headers.dart';
 import '../http/http_date.dart';
 import '../http/media_type.dart';
+import '../http/query.dart';
 import '../http/raw_request.dart';
 import '../http/raw_response.dart';
 import '../idempotency/idempotency_fingerprint.dart';
@@ -2442,7 +2443,8 @@ final class App<R, D> {
   /// parameters do not change. If there is no next and no previous page, the link is `null`.
   Checked<(Payload, String?)> _signPage(Paged<Object?> paged, RawRequest request, RequestContext ctx) {
     final page = paged.page;
-    final query = request.uri.queryParametersAll;
+    // The parse step decoded the same query, so this decode passes.
+    final query = decodeQuery(request.uri).valueOrNull ?? const <String, List<String>>{};
     final cursors = Cursors(
       paging,
       endpoint: ctx.endpoint.name,
@@ -2971,8 +2973,14 @@ final class App<R, D> {
           body = DecodedBody(value, textOnly: codec.textOnly);
       }
     }
-    // `Uri` keeps only escapes that decode, so this step does not fail.
-    final query = request.uri.queryParametersAll;
+    // `Uri.parse` keeps an escape such as `%FF` that is not UTF-8. Thus the decode can fail.
+    final Map<String, List<String>> query;
+    switch (decodeQuery(request.uri)) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(:final value):
+        query = value;
+    }
     final count = query.values.fold(0, (sum, values) => sum + values.length);
     if (count > security.limits.queryParameters) {
       final bound = Bound(measure: .items, limit: security.limits.queryParameters);

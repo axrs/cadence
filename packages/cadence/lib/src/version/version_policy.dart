@@ -4,6 +4,7 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../http/accept_header.dart';
+import '../http/query.dart';
 import '../http/raw_request.dart';
 
 /// Where a request gives its API version.
@@ -196,7 +197,7 @@ final class QueryVersion extends VersionSource {
   IssuePath get at => IssuePath.query / name;
 
   @override
-  String? read(RawRequest request) => request.uri.queryParameters[name];
+  String? read(RawRequest request) => decodeQuery(request.uri).valueOrNull?[name]?.lastOrNull;
 
   @override
   bool operator ==(Object other) => other is QueryVersion && other.name == name;

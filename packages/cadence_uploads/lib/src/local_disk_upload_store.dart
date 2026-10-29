@@ -154,8 +154,10 @@ final class LocalDiskUploadStore implements UploadStore {
   /// If the signature is not correct or the URL expired, gives a `Fail` with `AuthenticationInvalid`. If the
   /// upload is not pending, or the store has its bytes, gives a `Fail` with `UploadNotFound`.
   Future<Checked<Upload>> ticketOf(String uploadId, Uri url) async {
-    final expires = url.queryParameters['expires'] ?? '';
-    final signature = url.queryParameters['signature'] ?? '';
+    // A query that does not decode has no signature, so the check below refuses it.
+    final query = decodeQuery(url).valueOrNull ?? const <String, List<String>>{};
+    final expires = query['expires']?.lastOrNull ?? '';
+    final signature = query['signature']?.lastOrNull ?? '';
     final until = int.tryParse(expires);
     if (!_safe(uploadId) || !_same(utf8.encode(_sign(uploadId, expires)), utf8.encode(signature))) {
       return Fail(Issues.single(const AuthenticationInvalid('signature')));

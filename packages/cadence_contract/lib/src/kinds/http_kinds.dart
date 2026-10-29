@@ -1,6 +1,7 @@
 part of '../issue_kind.dart';
 
-/// A body that the codec cannot decode, for example JSON with a syntax error.
+/// A body that the codec cannot decode, for example JSON with a syntax error, or a query with an escape that is not
+/// UTF-8. The [format] is `query` for a query.
 final class Malformed extends IssueKind {
   /// Makes the kind for the media [format], for example `json`. [offset] is the position of the error, if known.
   const Malformed(this.format, [this.offset]);
