@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
@@ -103,6 +105,8 @@ final _effects = EffectRegistry<String>([
   ),
   EffectRoute.afterCommit<Purged, String>(
     handle: (e, ctx, deps) async {
+      if (e.path.endsWith('/fail')) return Fail(Issues.single(const UpstreamFailed('cdn')));
+      if (e.path.endsWith('/throw')) throw StateError('cdn down');
       handled.add('purged ${e.path} with $deps');
       return Checked.ok;
     },
@@ -254,5 +258,40 @@ void main() {
       expect(attempt.issues!.single.at.pointer, '/unbound');
       expect('$strict', 'JobRunner(1 jobs)');
     });
+  });
+
+  test('an afterCommit effect that fails or throws is dropped with an error record', () async {
+    final lines = <String>[];
+    final app = App.build<String, String>(
+      routes: const [],
+      root: 'deps',
+      work: FakeUnitOfWork<String>(),
+      outbox: (_) => FakeOutboxStore(),
+      effects: _effects,
+      jobs: JobRegistry([reindex]),
+      jobStore: (_) => MemoryJobStore(),
+      observability: Observability(logs: LogPolicy.json(write: lines.add)),
+    ).valueOrNull!;
+    final logged = JobRunner.of(app, clock: MkClock(DateTime.utc(2026, 12, 8, 10)));
+    for (final input in ['x/fail', 'x/throw']) {
+      final attempt = await logged.attempt(queued(input));
+      expect(attempt.outcome, const JobOutcome.done(note: 'deps'), reason: input);
+    }
+    final errors = [
+      for (final line in lines)
+        if (jsonDecode(line) case {'level': 'error', 'message': final String message} when message.contains('effect'))
+          jsonDecode(line) as Map<String, Object?>,
+    ];
+    expect(errors, hasLength(2));
+    final [failed, thrown] = errors;
+    expect(
+      failed,
+      allOf(
+        containsPair('jobId', 'job_1'),
+        containsPair('job', 'Reindex'),
+        containsPair('failure', ['cadence.upstream_failed']),
+      ),
+    );
+    expect(thrown, containsPair('failure', matches('cdn down')));
   });
 }

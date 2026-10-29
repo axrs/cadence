@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: log a failed afterCommit effect of a job
 - fix: give 400 for a query whose escapes do not decode
 
 ## 0.8.0

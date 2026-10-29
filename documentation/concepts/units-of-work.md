@@ -121,7 +121,7 @@ final notesEffects = EffectRegistry<NoteTx>([
 
 | Delivery | When | Guarantee | Use |
 |---|---|---|---|
-| `EffectRoute.afterCommit` | After the response, in the same process | At most one time; the engine can drop it | A purge of a cache, a notice that costs nothing if lost |
+| `EffectRoute.afterCommit` | After the response, in the same process | At most one time; the engine can drop it. A failure of the handler, in a request or a job, writes an `error` log record | A purge of a cache, a notice that costs nothing if lost |
 | `EffectRoute.outbox` | The engine adds it to the outbox in the transaction; a relay delivers it | At least one time | A domain event, an email, a call to another system |
 | `EffectRoute.outbox(eager: true)` | After the response, and the relay delivers it if that fails | At least one time, with less delay | An event that a client waits for |
 | `EffectRoute.analytics` | `afterCommit` or `outbox` | As its delivery | An analytics event, with its personal fields removed |

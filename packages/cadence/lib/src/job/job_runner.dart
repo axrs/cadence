@@ -594,15 +594,17 @@ final class JobRunner<R, D> {
   }
 
   /// Gives each `afterCommit` effect in [records] to its handler, with the dependencies outside the work. This is
-  /// best effort: a failure drops the effect.
+  /// best effort: a failure drops the effect, and the logger of the attempt writes an `error` record. The request
+  /// side writes the same record.
   Future<void> _deliver(List<RecordedEffect> records, JobContext job, SpanContext span) async {
     final make = unbound;
     if (make == null) return;
     for (final record in records) {
       final route = effects.routeFor(record.effect)!;
       if (route.delivery != .afterCommit) continue;
+      Object failure;
       try {
-        await route.handle(
+        final result = await route.handle(
           record.effect,
           EffectContext(
             effectId: record.effectId,
@@ -615,9 +617,21 @@ final class JobRunner<R, D> {
           ),
           make(root),
         );
-      } on Object {
-        // An `afterCommit` effect is best effort. The engine drops it.
+        if (result case Fail(:final issues)) {
+          failure = [for (final issue in issues) issue.code];
+        } else {
+          continue;
+        }
+      } on Object catch (error) {
+        failure = '$error';
       }
+      job.logger.log(.error, 'An effect handler failed after the commit. The runner dropped the effect.', {
+        'jobId': job.jobId,
+        'job': job.name,
+        'effectId': record.effectId,
+        'type': route.name,
+        'failure': failure,
+      });
     }
   }
 
