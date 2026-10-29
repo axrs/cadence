@@ -2991,7 +2991,7 @@
   "packages/cadence_shelf/test/stream_test.dart": {
     "avoid-inferrable-type-arguments": 2,
     "avoid-unnecessary-nullable-return-type": 1,
-    "avoid-unsafe-collection-methods": 4,
+    "avoid-unsafe-collection-methods": 3,
     "no-empty-block": 1,
     "prefer-match-file-name": 1,
     "prefer-prefixed-global-constants": 1
