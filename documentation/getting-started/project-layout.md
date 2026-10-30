@@ -206,17 +206,27 @@ The command serves the app on `localhost:8080` and watches each Dart file of the
 
 So you can edit a handler, save it, and send the request again.
 
-### cadence dev --with postgres
+### A database with Docker Compose and Flyway
 
 A project with a database starts from `cadence create my_notes --db postgres --cadence-path ~/cadence`. Its notes
-are in Postgres, and its tests use the store in memory. Then:
+are in Postgres, and its tests use the store in memory. cadence does not change the schema of the database and does
+not start it: other tools do that.
+
+| File | What it does |
+|---|---|
+| `my_notes_service/migrations/V1__notes.sql` | Makes the table of the notes. To change the table, add a file with the next version |
+| `my_notes_service/dev_data/R__welcome_note.sql` | Adds the first note, on the dev database only |
+| `compose.yaml` | Starts Postgres, then runs Flyway on the two folders |
+
+In the folder of the project, start the database, then the dev loop with its URL:
 
 ```sh
-cadence dev --with postgres
+docker compose up -d
+DATABASE_URL='postgresql://postgres:dev@127.0.0.1:5432/postgres?sslmode=disable' cadence dev
 ```
 
-The command starts Postgres in a container, gives its URL to the dev root in `DATABASE_URL`, and removes the
-container when you press Ctrl+C. The dev root makes the table and adds the first note. It needs Docker or Podman.
+`docker compose down` stops the database. In production, apply `migrations` with Flyway before the new version of
+the service starts, and do not apply `dev_data`.
 
 ### dart test
 

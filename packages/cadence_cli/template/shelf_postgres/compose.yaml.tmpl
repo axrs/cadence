@@ -1,0 +1,32 @@
+# The database of the dev loop. In this folder, run `docker compose up -d`, or `podman compose up -d`.
+# 1. Postgres starts on 127.0.0.1:5432.
+# 2. Flyway applies the files of `__name___service/migrations`, then of `__name___service/dev_data`.
+# Then give the database to the service:
+#   DATABASE_URL=postgresql://postgres:dev@127.0.0.1:5432/postgres?sslmode=disable
+# Use this password on your computer only.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: dev
+    ports:
+      - 127.0.0.1:5432:5432
+    healthcheck:
+      test: [CMD, pg_isready, --username, postgres]
+      interval: 1s
+      retries: 30
+
+  flyway:
+    image: flyway/flyway:11
+    command: migrate
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/postgres
+      FLYWAY_USER: postgres
+      FLYWAY_PASSWORD: dev
+      FLYWAY_LOCATIONS: filesystem:/flyway/migrations,filesystem:/flyway/dev_data
+    volumes:
+      - ./__name___service/migrations:/flyway/migrations:ro
+      - ./__name___service/dev_data:/flyway/dev_data:ro
+    depends_on:
+      postgres:
+        condition: service_healthy

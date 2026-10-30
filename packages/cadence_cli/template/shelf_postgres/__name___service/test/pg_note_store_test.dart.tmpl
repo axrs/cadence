@@ -5,20 +5,19 @@ import 'package:cadence_sql/cadence_sql.dart';
 import 'package:postgres/postgres.dart' show Pool;
 import 'package:test/test.dart';
 
-/// The URL of the database of the test. Run `cadence dev --with postgres` for a database, and give its URL.
+/// The URL of the database of the test. Run `docker compose up -d` in the folder of the project, and give the URL
+/// that `compose.yaml` names.
 final _url = Platform.environment['DATABASE_URL'] ?? '';
 
 void main() {
   test(
-    'PgNoteStore finds a note of the seed, and gives null for an other id',
+    'PgNoteStore finds the note of dev_data, and gives null for an other id',
     () async {
       final pool = PgPool(Pool<Object?>.withUrl(_url));
       addTearDown(pool.close);
-      const note = Note(id: 'nte_test', title: 'Test', text: 'A note of the test.');
-      expect((await migrate__Name__(pool, seed: const [note])).issuesOrNull, isNull);
       final store = PgNoteStore.unbound(pool);
-      final found = (await store.findById('nte_test')).valueOrNull;
-      expect((found?.title, found?.text), ('Test', 'A note of the test.'));
+      final found = (await store.findById('nte_1')).valueOrNull;
+      expect((found?.title, found?.text), ('Welcome', 'This note comes from dev_data.'));
       expect((await store.findById('nte_missing')).valueOrNull, isNull);
     },
     skip: _url.isEmpty ? 'Set DATABASE_URL to run the test on Postgres.' : false,

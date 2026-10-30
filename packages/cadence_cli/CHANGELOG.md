@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: keep the tables of the starters in migrations for Flyway
 - feature: ship the tables of the stores as SQL files
 - feature: set the idle time of a kept-alive connection
 - feature: close a connection whose client does not read the response

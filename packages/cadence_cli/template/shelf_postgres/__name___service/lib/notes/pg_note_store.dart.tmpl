@@ -10,6 +10,8 @@ import 'note.dart';
 import 'note_store.dart';
 
 /// A [NoteStore] in the table `notes` of a Postgres database.
+///
+/// The file `migrations/V1__notes.sql` makes the table. Apply it with Flyway before the first request.
 final class PgNoteStore implements NoteStore {
   /// Makes a store in the transaction [tx] of a request.
   ///
@@ -24,14 +26,6 @@ final class PgNoteStore implements NoteStore {
 
   final PgPool? _pool;
   final Work<Object?>? _work;
-
-  /// The statements that make the table `notes`, if it is not there.
-  static const schema = ['CREATE TABLE IF NOT EXISTS notes (note_id text PRIMARY KEY, title text NOT NULL, body text NOT NULL)'];
-
-  /// The statement that adds a note, if there is no note with its id.
-  static final insert = Sql.named(
-    'INSERT INTO notes (note_id, title, body) VALUES (@id, @title, @text) ON CONFLICT (note_id) DO NOTHING',
-  );
 
   static final _findById = Sql.named('SELECT note_id, title, body FROM notes WHERE note_id = @id');
 
@@ -55,28 +49,5 @@ final class PgNoteStore implements NoteStore {
         await own.rollback();
         return result;
     }
-  }
-}
-
-/// Makes the table of the notes in one transaction, and adds each note of [seed] that is not there.
-///
-/// Each statement does nothing if its table or its note is there. Thus the function can run at each start. If the
-/// database is not available, the result is a `Fail`. This function does not throw.
-Future<Checked<void>> migrate__Name__(PgPool pool, {Iterable<Note> seed = const []}) async {
-  switch (await pool.begin(const WorkOptions(), lazy: false)) {
-    case Fail(:final issues):
-      return Fail(issues);
-    case Pass(value: final tx):
-      final statements = <(Object, Map<String, Object?>?)>[
-        for (final statement in PgNoteStore.schema) (statement, null),
-        for (final note in seed) (PgNoteStore.insert, {'id': note.id, 'title': note.title, 'text': note.text}),
-      ];
-      for (final (statement, parameters) in statements) {
-        if (await tx.execute(statement, parameters: parameters) case Fail(:final issues)) {
-          await tx.rollback();
-          return Fail(issues);
-        }
-      }
-      return tx.commit();
   }
 }

@@ -10,7 +10,6 @@ import 'package:postgres/postgres.dart' show Pool;
 import '__name___deps.dart';
 import 'notes/note.dart';
 import 'notes/note_store.dart';
-import 'notes/pg_note_store.dart';
 
 /// Makes the root of the tooling commands, for example `cadence check`. It does no I/O.
 __Name__Deps toolingRoot() => __Name__Deps.fake();
@@ -20,11 +19,11 @@ const _welcome = Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from
 
 /// Makes the root of `cadence dev` and of `bin/server.dart`, with one note, `nte_1`.
 ///
-/// If the environment variable `DATABASE_URL` has a value, the root uses that Postgres database. The function makes
-/// the table and adds the note if it is not there. Run `cadence dev --with postgres` to start a database in a
-/// container. If `DATABASE_URL` has no value, the store is in memory.
+/// If the environment variable `DATABASE_URL` has a value, the root uses that Postgres database. The root does not
+/// change the database. Run `docker compose up -d` in the folder of the project: Postgres starts, and Flyway makes
+/// the table and adds the note. If `DATABASE_URL` has no value, the store is in memory.
 ///
-/// If the database is not available, the result is a `Fail`. This function does not throw.
+/// If the URL is not correct, the result is a `Fail`. This function does not throw.
 Future<Checked<__Name__Deps>> devRoot() async {
   final url = Platform.environment['DATABASE_URL'];
   if (url == null || url.isEmpty) return Pass(__Name__Deps(notes: MemoryNoteStore(const [_welcome])));
@@ -34,8 +33,5 @@ Future<Checked<__Name__Deps>> devRoot() async {
   } on Object catch (error, stackTrace) {
     return Fail(Issues.single(Unexpected(error, stackTrace)));
   }
-  return switch (await migrate__Name__(pool, seed: const [_welcome])) {
-    Fail(:final issues) => Fail(issues),
-    Pass() => Pass(__Name__Deps.postgres(pool)),
-  };
+  return Pass(__Name__Deps.postgres(pool));
 }

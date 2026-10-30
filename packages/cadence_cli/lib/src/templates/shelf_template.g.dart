@@ -767,6 +767,13 @@ roots:
   tooling: package:__name___service/roots.dart#toolingRoot
   dev: package:__name___service/roots.dart#devRoot
 ''',
+  '__name___service/dev_data/R__welcome_note.sql': r'''
+-- The data of the dev database only. `compose.yaml` gives this folder to Flyway; a production database does not get it.
+-- Flyway applies a file that starts with R__ again each time that the file changes.
+INSERT INTO notes (note_id, title, body)
+VALUES ('nte_1', 'Welcome', 'This note comes from dev_data.')
+ON CONFLICT (note_id) DO NOTHING;
+''',
   '__name___service/lib/__name___deps.dart': r'''
 /// The dependencies of the handlers of the __name__ service.
 library;
@@ -992,6 +999,8 @@ import 'note.dart';
 import 'note_store.dart';
 
 /// A [NoteStore] in the table `notes` of a Postgres database.
+///
+/// The file `migrations/V1__notes.sql` makes the table. Apply it with Flyway before the first request.
 final class PgNoteStore implements NoteStore {
   /// Makes a store in the transaction [tx] of a request.
   ///
@@ -1006,14 +1015,6 @@ final class PgNoteStore implements NoteStore {
 
   final PgPool? _pool;
   final Work<Object?>? _work;
-
-  /// The statements that make the table `notes`, if it is not there.
-  static const schema = ['CREATE TABLE IF NOT EXISTS notes (note_id text PRIMARY KEY, title text NOT NULL, body text NOT NULL)'];
-
-  /// The statement that adds a note, if there is no note with its id.
-  static final insert = Sql.named(
-    'INSERT INTO notes (note_id, title, body) VALUES (@id, @title, @text) ON CONFLICT (note_id) DO NOTHING',
-  );
 
   static final _findById = Sql.named('SELECT note_id, title, body FROM notes WHERE note_id = @id');
 
@@ -1039,29 +1040,6 @@ final class PgNoteStore implements NoteStore {
     }
   }
 }
-
-/// Makes the table of the notes in one transaction, and adds each note of [seed] that is not there.
-///
-/// Each statement does nothing if its table or its note is there. Thus the function can run at each start. If the
-/// database is not available, the result is a `Fail`. This function does not throw.
-Future<Checked<void>> migrate__Name__(PgPool pool, {Iterable<Note> seed = const []}) async {
-  switch (await pool.begin(const WorkOptions(), lazy: false)) {
-    case Fail(:final issues):
-      return Fail(issues);
-    case Pass(value: final tx):
-      final statements = <(Object, Map<String, Object?>?)>[
-        for (final statement in PgNoteStore.schema) (statement, null),
-        for (final note in seed) (PgNoteStore.insert, {'id': note.id, 'title': note.title, 'text': note.text}),
-      ];
-      for (final (statement, parameters) in statements) {
-        if (await tx.execute(statement, parameters: parameters) case Fail(:final issues)) {
-          await tx.rollback();
-          return Fail(issues);
-        }
-      }
-      return tx.commit();
-  }
-}
 ''',
   '__name___service/lib/roots.dart': r'''
 /// The roots that `cadence.yaml` names for the `cadence` command.
@@ -1076,7 +1054,6 @@ import 'package:postgres/postgres.dart' show Pool;
 import '__name___deps.dart';
 import 'notes/note.dart';
 import 'notes/note_store.dart';
-import 'notes/pg_note_store.dart';
 
 /// Makes the root of the tooling commands, for example `cadence check`. It does no I/O.
 __Name__Deps toolingRoot() => __Name__Deps.fake();
@@ -1086,11 +1063,11 @@ const _welcome = Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from
 
 /// Makes the root of `cadence dev` and of `bin/server.dart`, with one note, `nte_1`.
 ///
-/// If the environment variable `DATABASE_URL` has a value, the root uses that Postgres database. The function makes
-/// the table and adds the note if it is not there. Run `cadence dev --with postgres` to start a database in a
-/// container. If `DATABASE_URL` has no value, the store is in memory.
+/// If the environment variable `DATABASE_URL` has a value, the root uses that Postgres database. The root does not
+/// change the database. Run `docker compose up -d` in the folder of the project: Postgres starts, and Flyway makes
+/// the table and adds the note. If `DATABASE_URL` has no value, the store is in memory.
 ///
-/// If the database is not available, the result is a `Fail`. This function does not throw.
+/// If the URL is not correct, the result is a `Fail`. This function does not throw.
 Future<Checked<__Name__Deps>> devRoot() async {
   final url = Platform.environment['DATABASE_URL'];
   if (url == null || url.isEmpty) return Pass(__Name__Deps(notes: MemoryNoteStore(const [_welcome])));
@@ -1100,10 +1077,7 @@ Future<Checked<__Name__Deps>> devRoot() async {
   } on Object catch (error, stackTrace) {
     return Fail(Issues.single(Unexpected(error, stackTrace)));
   }
-  return switch (await migrate__Name__(pool, seed: const [_welcome])) {
-    Fail(:final issues) => Fail(issues),
-    Pass() => Pass(__Name__Deps.postgres(pool)),
-  };
+  return Pass(__Name__Deps.postgres(pool));
 }
 ''',
   '__name___service/lib/routes.dart': r'''
@@ -1117,6 +1091,15 @@ import 'notes/get_note_handler.dart';
 
 /// All routes of the service. Add the route of each new handler here.
 const serviceRoutes = <Route<Object?, __Name__Deps>>[GetNoteHandler.route];
+''',
+  '__name___service/migrations/V1__notes.sql': r'''
+-- The table of the notes. Flyway applies each file of this folder once, in the sequence of its version.
+-- To change the table, add a new file with the next version, for example V2__note_tags.sql. Do not change this file.
+CREATE TABLE notes (
+  note_id text PRIMARY KEY,
+  title text NOT NULL,
+  body text NOT NULL
+);
 ''',
   '__name___service/pubspec.yaml': r'''
 name: __name___service
@@ -1273,20 +1256,19 @@ import 'package:cadence_sql/cadence_sql.dart';
 import 'package:postgres/postgres.dart' show Pool;
 import 'package:test/test.dart';
 
-/// The URL of the database of the test. Run `cadence dev --with postgres` for a database, and give its URL.
+/// The URL of the database of the test. Run `docker compose up -d` in the folder of the project, and give the URL
+/// that `compose.yaml` names.
 final _url = Platform.environment['DATABASE_URL'] ?? '';
 
 void main() {
   test(
-    'PgNoteStore finds a note of the seed, and gives null for an other id',
+    'PgNoteStore finds the note of dev_data, and gives null for an other id',
     () async {
       final pool = PgPool(Pool<Object?>.withUrl(_url));
       addTearDown(pool.close);
-      const note = Note(id: 'nte_test', title: 'Test', text: 'A note of the test.');
-      expect((await migrate__Name__(pool, seed: const [note])).issuesOrNull, isNull);
       final store = PgNoteStore.unbound(pool);
-      final found = (await store.findById('nte_test')).valueOrNull;
-      expect((found?.title, found?.text), ('Test', 'A note of the test.'));
+      final found = (await store.findById('nte_1')).valueOrNull;
+      expect((found?.title, found?.text), ('Welcome', 'This note comes from dev_data.'));
       expect((await store.findById('nte_missing')).valueOrNull, isNull);
     },
     skip: _url.isEmpty ? 'Set DATABASE_URL to run the test on Postgres.' : false,
@@ -1320,6 +1302,40 @@ analyzer:
 
 formatter:
   page_width: 120
+''',
+  'compose.yaml': r'''
+# The database of the dev loop. In this folder, run `docker compose up -d`, or `podman compose up -d`.
+# 1. Postgres starts on 127.0.0.1:5432.
+# 2. Flyway applies the files of `__name___service/migrations`, then of `__name___service/dev_data`.
+# Then give the database to the service:
+#   DATABASE_URL=postgresql://postgres:dev@127.0.0.1:5432/postgres?sslmode=disable
+# Use this password on your computer only.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: dev
+    ports:
+      - 127.0.0.1:5432:5432
+    healthcheck:
+      test: [CMD, pg_isready, --username, postgres]
+      interval: 1s
+      retries: 30
+
+  flyway:
+    image: flyway/flyway:11
+    command: migrate
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/postgres
+      FLYWAY_USER: postgres
+      FLYWAY_PASSWORD: dev
+      FLYWAY_LOCATIONS: filesystem:/flyway/migrations,filesystem:/flyway/dev_data
+    volumes:
+      - ./__name___service/migrations:/flyway/migrations:ro
+      - ./__name___service/dev_data:/flyway/dev_data:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
 ''',
   'gitignore': r'''
 .dart_tool/
