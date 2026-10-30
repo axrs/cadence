@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: check that the rules of a contract agree with its samples
 - feature: give correct samples of a schema from its rules
 - feature: remove the containers of cadence dev and the schema lists of the stores
 - feature: keep the tables of the starters in migrations for Flyway

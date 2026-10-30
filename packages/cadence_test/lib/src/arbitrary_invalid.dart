@@ -110,8 +110,30 @@ void expectInvalidInputs<T>(
   ParseContext context = const ParseContext(),
   Map<String, Schema<Object?>> shapes = const {},
 }) {
+  final problems = invalidInputProblems(schema, count: count, seed: seed, context: context, shapes: shapes);
+  if (problems.isNotEmpty) {
+    fail(
+      'expectInvalidInputs: ${problems.length} of $count input(s) did not give exactly their issue:\n'
+      '${problems.map((problem) => '  - $problem').join('\n')}',
+    );
+  }
+}
+
+/// Gives a line for each of [count] inputs from [arbitraryInvalid] that [schema] does not refuse with exactly its
+/// issue. An empty list means that each input gave its issue.
+///
+/// The [description] is the description of the schema, for example the description of a contract with its name.
+/// `expectInvalidInputs` and `expectRulesAgree` use this function.
+List<String> invalidInputProblems<T>(
+  Schema<T> schema, {
+  SchemaDescription? description,
+  int count = 100,
+  int seed = 0,
+  ParseContext context = const ParseContext(),
+  Map<String, Schema<Object?>> shapes = const {},
+}) {
   final random = Random(seed);
-  final generator = arbitraryInvalid(schema, context: context, shapes: shapes);
+  final generator = arbitraryInvalid(schema, description: description, context: context, shapes: shapes);
   final problems = <String>[];
   for (var i = 0; i < count; i++) {
     final input = generator(random, i % 50 + 1).value;
@@ -124,12 +146,7 @@ void expectInvalidInputs<T>(
     };
     if (gave != null) problems.add('input $i ($input) gave $gave');
   }
-  if (problems.isNotEmpty) {
-    fail(
-      'expectInvalidInputs: ${problems.length} of $count input(s) did not give exactly their issue:\n'
-      '${problems.map((problem) => '  - $problem').join('\n')}',
-    );
-  }
+  return problems;
 }
 
 /// One change at the value at [path]. The [change] makes the new value from the old value.

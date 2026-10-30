@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_cbor/cadence_cbor.dart';
+import 'package:cadence_contract/cadence_contract.dart' show SampleContract;
 import 'package:cadence_doc_samples/concepts/architecture.dart';
 import 'package:cadence_doc_samples/concepts/contracts.dart';
 import 'package:cadence_doc_samples/concepts/versions.dart';
@@ -29,6 +30,17 @@ void main() {
     expect(note.text, isNotEmpty);
   });
   // #enddocregion round-trip
+
+  // #docregion rules-agree
+  test('the rules of a note agree with its samples', () {
+    expectRulesAgree(OutgoingNote.contract, runs: 200, seed: 7);
+  });
+
+  test('a sample gives Data for a test or a client', () {
+    final notes = OutgoingNote.contract.samples(count: 3, seed: 1).valueOrNull!;
+    expect(notes, hasLength(3));
+  });
+  // #enddocregion rules-agree
 
   // #docregion snapshots
   final routes = [Route.of(getVersionedNote, (NotesDeps deps) => GetVersionedNoteHandler(deps.notes))];

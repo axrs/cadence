@@ -9,6 +9,8 @@ issue, and that a change to the API does not break a client. This page describes
 |---|---|
 | Does a value survive the encoding and the parse, in each codec? | `expectRoundTrip` |
 | Does a rule refuse each wrong input, with the correct issue? | `expectInvalidInputs` |
+| Do the rules, `toData` and the wrong inputs of a contract all agree? | `expectRulesAgree` |
+| Do I need correct values for a test or a client, with no test framework? | `contract.samples` |
 | Does a property hold for each value that a rule accepts? | `Glados(contract.arbitrary)` |
 | Did a change break a client? | `expectContractSnapshots` and `ContractDiff` |
 | Does each version, and each codec, give the correct answer? | `forEachVersion` and `forEachCodec` |
@@ -57,6 +59,35 @@ change:
 `glados`, which `cadence_test` exports. `arbitraryData(description)` gives the Data that a description accepts, and
 `arbitraryInvalid(schema)` gives the wrong inputs with their issues. For a recursive rule, give the rule of each
 `Lazy` name in `shapes`.
+
+## Rules that agree with their samples
+
+<!-- sample: ../samples/test/testing_contracts_test.dart#rules-agree -->
+```dart
+test('the rules of a note agree with its samples', () {
+  expectRulesAgree(OutgoingNote.contract, runs: 200, seed: 7);
+});
+
+test('a sample gives Data for a test or a client', () {
+  final notes = OutgoingNote.contract.samples(count: 3, seed: 1).valueOrNull!;
+  expect(notes, hasLength(3));
+});
+```
+
+`expectRulesAgree` checks a contract in three parts, with the same samples on each run:
+
+1. It makes correct samples from the rules, and each one must parse.
+2. The `toData` of each sample must give Data that the rules accept, and a second round must give the same Data.
+3. It makes wrong samples, as `expectInvalidInputs` does, and each one must give exactly its issue.
+
+The check does not stop at the first problem. The message gives the seed, and each sample with its issues. If a
+rule has a test that the description does not show, for example `refine`, the samples that the test refuses are
+made again. If the sampler cannot make a value, for example for a text with a `pattern` and no examples, the
+message gives the path of the rule: give examples to the rule.
+
+`contract.samples(count:, seed:)` and `schema.samples` are in `cadence_contract`, and need no test framework. A mock
+server or a client can use them. `Sampler` gives the Data of a description. A rule that the sampler cannot sample
+gives the issue `NoSample` at its path, so a sample is never a value that the rules refuse.
 
 ## Snapshots
 
