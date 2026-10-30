@@ -115,6 +115,30 @@ void main() {
       expect(codec.decode(Uint8List.fromList([0x22, 0xff, 0x22])).issuesOrNull!.single.code, 'cadence.malformed');
     });
 
+    test('reads arrays and objects to maxDepth, and refuses one level more with its offset', () {
+      const max = JsonCodec.maxDepth;
+      String nested(int depth) =>
+          '${'[{"a":' * (depth ~/ 2)}${'[' * (depth % 2)}1${']' * (depth % 2)}${'}]' * (depth ~/ 2)}';
+      expect(codec.decode(bytesOf(nested(max))).isPass, isTrue);
+      final issue = codec.decode(bytesOf(nested(max + 1))).issuesOrNull!.singleOrNull!;
+      expect(issue.kind, isA<Malformed>().having((k) => k.format, 'format', 'json'));
+      // The bracket past the limit comes after (max + 1) ~/ 2 copies of `[{"a":`.
+      expect(issue.params['offset'], '[{"a":'.length * ((max + 1) ~/ 2));
+    });
+
+    test('the depth ignores brackets in a string, and an escaped quote does not end the string', () {
+      final text = '"${'[' * 1000}\\"${'{' * 1000}"';
+      expect(codec.decode(bytesOf(text)).valueOrNull, '${'[' * 1000}"${'{' * 1000}');
+      expect(codec.decode(bytesOf('[${'"[",' * 600}1]')).isPass, isTrue);
+    });
+
+    test('a very deep body fails fast, before the parse', () {
+      final watch = Stopwatch()..start();
+      final issue = codec.decode(bytesOf('[' * 300000)).issuesOrNull!.singleOrNull!;
+      expect((issue.code, issue.params['offset']), ('cadence.malformed', JsonCodec.maxDepth));
+      expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+    });
+
     test('a charset other than UTF-8 is Malformed', () {
       expect(codec.decode(bytesOf('1'), charset: 'UTF-8').valueOrNull, 1);
       expect(codec.decode(bytesOf('1'), charset: 'latin1').issuesOrNull!.single.code, 'cadence.malformed');

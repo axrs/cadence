@@ -20,9 +20,15 @@ import 'codec.dart';
 /// * A `BigInt` becomes a number if it is in ±(2^53 − 1). If it is not, it becomes a text.
 ///
 /// For plain JSON values, the bytes are the same as the bytes of `jsonEncode`.
+///
+/// The [decode] method refuses a body that has arrays and objects deeper than [maxDepth], as the CBOR and XML codecs
+/// do.
 final class JsonCodec implements SequenceCodec {
   /// Makes the codec.
   const JsonCodec();
+
+  /// The maximum depth of arrays and objects that [decode] reads. A top-level array or object has the depth 1.
+  static const maxDepth = 512;
 
   static final _maxSafe = BigInt.from(9007199254740991);
 
@@ -52,6 +58,7 @@ final class JsonCodec implements SequenceCodec {
     if (charset != null && !const {'utf-8', 'utf8'}.contains(charset.toLowerCase())) {
       return Fail(Issues.single(const Malformed('json')));
     }
+    if (_tooDeep(bytes) case final offset?) return Fail(Issues.single(Malformed('json', offset)));
     try {
       return Pass(jsonDecode(utf8.decode(bytes)));
     } on FormatException catch (error) {
@@ -102,6 +109,32 @@ final class JsonCodec implements SequenceCodec {
     },
     _ => throw _NotJson('The value at "$at" is a ${value.runtimeType}. JSON cannot write it.'),
   };
+
+  /// Gives the offset of the first array or object deeper than [maxDepth], or `null` if there is none.
+  ///
+  /// The scan reads the bytes one time, before the parse. It ignores the brackets in a string. A byte of a UTF-8
+  /// sequence is never a quote or a bracket, so the scan does not decode the text.
+  static int? _tooDeep(Uint8List bytes) {
+    var depth = 0;
+    var inString = false;
+    for (var i = 0; i < bytes.length; i++) {
+      final byte = bytes[i];
+      if (inString) {
+        if (byte == 0x5C) {
+          i++;
+        } else if (byte == 0x22) {
+          inString = false;
+        }
+      } else if (byte == 0x22) {
+        inString = true;
+      } else if (byte == 0x5B || byte == 0x7B) {
+        if (++depth > maxDepth) return i;
+      } else if ((byte == 0x5D || byte == 0x7D) && depth > 0) {
+        depth--;
+      }
+    }
+    return null;
+  }
 
   static String _escape(String key) => key.replaceAll('~', '~0').replaceAll('/', '~1');
 }

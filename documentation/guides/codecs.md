@@ -99,7 +99,7 @@ Give the compressors in your order of choice, for example Brotli first and `gzip
 | Issue | Status | When |
 |---|---|---|
 | `cadence.unsupported_media_type` | 415 | No codec, or not `consumes`, accepts the `Content-Type` |
-| `cadence.malformed` | 400 | The codec cannot decode the bytes |
+| `cadence.malformed` | 400 | The codec cannot decode the bytes, or the arrays, objects or elements of the body are deeper than 512 levels (`JsonCodec.maxDepth`, `CborCodec.maxDepth`, `XmlCodec.maxDepth`). The depth limit of the app, `RequestLimits.depth` (32), then gives `cadence.too_deep` for a smaller depth |
 | `cadence.not_acceptable` | 406 | With `strictAccept`, no codec agrees with `Accept` |
 
 ## Tests
