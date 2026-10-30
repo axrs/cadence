@@ -147,6 +147,8 @@ final class RelicCadenceServer {
 /// If you give [adminPort], the server also listens on that port on the same [host]. The admin port serves only the
 /// paths that start with [adminPrefix]. The main port gives `404` for these paths. If the admin port does not open,
 /// the result is a `Fail` with `Unavailable`. This function does not throw.
+///
+/// The [timeouts] set the idle time of a kept-alive connection. The default is 60 seconds.
 Future<Checked<RelicCadenceServer>> startRelic<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
@@ -156,6 +158,7 @@ Future<Checked<RelicCadenceServer>> startRelic<R, D>(
   RelayOptions? relay,
   int? adminPort,
   String adminPrefix = '/_admin',
+  ServerTimeouts timeouts = .standard,
   StringSink? out,
   StringSink? err,
 }) async {
@@ -220,7 +223,7 @@ Future<Checked<RelicCadenceServer>> startRelic<R, D>(
   try {
     // Listen on a tracked socket. Then the server can close the connection of a client that does not read.
     connections = TrackedServerSocket(await ServerSocket.bind(address, port));
-    server = await relicApp.run(() => relic.IOAdapter(HttpServer.listenOn(connections)));
+    server = await relicApp.run(() => relic.IOAdapter(HttpServer.listenOn(connections)..idleTimeout = timeouts.idle));
   } on Object catch (error) {
     errors.writeln('The server did not open $host:$port: $error');
     return Fail(Issues.single(const Unavailable()));
@@ -232,7 +235,7 @@ Future<Checked<RelicCadenceServer>> startRelic<R, D>(
     adminApp = relic.RelicApp();
     try {
       final admin = adminConnections = TrackedServerSocket(await ServerSocket.bind(address, adminPort));
-      adminServer = await adminApp.run(() => relic.IOAdapter(HttpServer.listenOn(admin)));
+      adminServer = await adminApp.run(() => relic.IOAdapter(HttpServer.listenOn(admin)..idleTimeout = timeouts.idle));
     } on Object catch (error) {
       await relicApp.close(force: true);
       await connections.close();
@@ -302,7 +305,7 @@ Future<Checked<RelicCadenceServer>> startRelic<R, D>(
 ///
 /// The function starts the server with [startRelic], with the [clientIp], the [jobs], the [relay], the [adminPort]
 /// and the [adminPrefix]. On a stop signal, it stops the server with `RelicCadenceServer.stop`, and lets the open
-/// work finish for [shutdownTimeout] at most. Then the process exits.
+/// work finish for [shutdownTimeout] at most. Then the process exits. The [timeouts] set the idle time of a kept-alive connection. The default is 60 seconds.
 ///
 /// The exit code is:
 ///
@@ -318,6 +321,7 @@ Future<void> serveRelic<R, D>(
   RelayOptions? relay,
   int? adminPort,
   String adminPrefix = '/_admin',
+  ServerTimeouts timeouts = .standard,
   Duration shutdownTimeout = const Duration(seconds: 10),
 }) async {
   final RelicCadenceServer server;
@@ -330,6 +334,7 @@ Future<void> serveRelic<R, D>(
     relay: relay,
     adminPort: adminPort,
     adminPrefix: adminPrefix,
+    timeouts: timeouts,
   )) {
     case Fail(:final issues) when issues.first.kind is Unavailable:
       exit(1);

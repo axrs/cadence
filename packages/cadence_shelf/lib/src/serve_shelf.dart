@@ -179,6 +179,8 @@ final class ShelfServer {
 /// paths that start with [adminPrefix], for example the routes of `adminRoutes`. The main port gives `404` for these
 /// paths. Thus a firewall can keep the admin port private. If the admin port does not open, the result is a `Fail`
 /// with `Unavailable`.
+///
+/// The [timeouts] set the idle time of a kept-alive connection. The default is 60 seconds.
 Future<Checked<ShelfServer>> startShelf<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
@@ -188,6 +190,7 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
   RelayOptions? relay,
   int? adminPort,
   String adminPrefix = '/_admin',
+  ServerTimeouts timeouts = .standard,
   StringSink? out,
   StringSink? err,
 }) async {
@@ -253,6 +256,7 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
   }
   // Listen on a tracked socket. Then the server can close the connection of a client that does not read.
   final server = HttpServer.listenOn(connections);
+  timeouts.applyTo(server);
   TrackedServerSocket? adminConnections;
   if (adminPort != null) {
     try {
@@ -265,6 +269,7 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
     }
   }
   final adminServer = adminConnections == null ? null : HttpServer.listenOn(adminConnections);
+  if (adminServer != null) timeouts.applyTo(adminServer);
   final queue = AfterResponseQueue();
   final workers = runJobs
       ? JobWorkers<R, D>(
@@ -326,7 +331,7 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
 /// The [clientIp] strategy decides the address of each client. The default trusts no header. If [jobs] is `true`,
 /// the server also runs the workers and the scheduler of the jobs of the app. If you give [relay], the server also
 /// runs the outbox relay of the app with these options. If you give [adminPort], the paths that start with
-/// [adminPrefix] are served only on that port. See `startShelf`.
+/// [adminPrefix] are served only on that port. The [timeouts] set the idle time of a kept-alive connection. The default is 60 seconds. See `startShelf`.
 Future<void> serveShelf<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
@@ -336,6 +341,7 @@ Future<void> serveShelf<R, D>(
   RelayOptions? relay,
   int? adminPort,
   String adminPrefix = '/_admin',
+  ServerTimeouts timeouts = .standard,
   Duration shutdownTimeout = defaultShutdownTimeout,
 }) async {
   final ShelfServer server;
@@ -348,6 +354,7 @@ Future<void> serveShelf<R, D>(
     relay: relay,
     adminPort: adminPort,
     adminPrefix: adminPrefix,
+    timeouts: timeouts,
   )) {
     case Fail(:final issues) when issues.first.kind is Unavailable:
       exit(1);

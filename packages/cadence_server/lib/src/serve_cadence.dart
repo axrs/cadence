@@ -61,7 +61,7 @@ const _exitConfig = 78;
 /// supervisor ends for any reason, also after a kill.
 ///
 /// The default [workers] is the number of processors. The [clientIp] strategy decides the address of each client.
-/// Give the [args] of `main` to give them to each worker.
+/// Give the [args] of `main` to give them to each worker. The [timeouts] set the idle time of a kept-alive connection. The default is 60 seconds.
 Future<void> serveCadence<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
@@ -69,6 +69,7 @@ Future<void> serveCadence<R, D>(
   int? workers,
   ClientIp clientIp = const ClientIp.socket(),
   PortMode portMode = .shared,
+  ServerTimeouts timeouts = .standard,
   Duration shutdownTimeout = serverShutdownTimeout,
   List<String> args = const [],
 }) async {
@@ -83,6 +84,7 @@ Future<void> serveCadence<R, D>(
       port: secret == null ? port : 0,
       clientIp: clientIp,
       proxySecret: secret,
+      timeouts: timeouts,
     )) {
       case Fail(:final issues):
         exit(issues.first.kind is Unavailable ? 1 : _exitConfig);
@@ -184,7 +186,8 @@ List<String> workerArguments() {
 /// throw.
 ///
 /// If you give [proxySecret], the worker gets its connections from a [SupervisorProxy], and listens on [port].
-/// Otherwise the worker listens on [port] + [index], or on a free port if [port] is `0`.
+/// Otherwise the worker listens on [port] + [index], or on a free port if [port] is `0`. The [timeouts] set the idle
+/// time of a kept-alive connection.
 Future<Checked<ServerWorker>> runWorker<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   required int index,
@@ -192,6 +195,7 @@ Future<Checked<ServerWorker>> runWorker<R, D>(
   int port = 8080,
   ClientIp clientIp = const ClientIp.socket(),
   String? proxySecret,
+  ServerTimeouts timeouts = .standard,
   StringSink? out,
   StringSink? err,
 }) async {
@@ -225,6 +229,7 @@ Future<Checked<ServerWorker>> runWorker<R, D>(
     port: port == 0 || proxySecret != null ? port : port + index,
     clientIp: clientIp,
     proxySecret: proxySecret,
+    timeouts: timeouts,
   );
   switch (started) {
     case Fail(:final issues):

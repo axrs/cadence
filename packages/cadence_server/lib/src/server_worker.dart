@@ -100,6 +100,8 @@ final class ServerWorker {
   /// If you give [proxySecret], the worker gets its connections from the supervisor of `serveCadence`. Each
   /// connection starts with a line that has the secret and the address of the client. See [ProxiedServerSocket].
   ///
+  /// The [timeouts] set the idle time of a kept-alive connection. The default is 60 seconds.
+  ///
   /// If the port does not open, gives a `Fail` with `Unavailable`. This method does not throw.
   static Future<Checked<ServerWorker>> start(
     App<Object?, Object?> app, {
@@ -109,6 +111,7 @@ final class ServerWorker {
     ClientIp clientIp = const ClientIp.socket(),
     int unreadLimit = 1 << 20,
     String? proxySecret,
+    ServerTimeouts timeouts = .standard,
   }) async {
     final TrackedServerSocket connections;
     try {
@@ -119,6 +122,7 @@ final class ServerWorker {
       return Fail(Issues.single(const Unavailable(), hint: Because('The server did not open $host:$port: $error')));
     }
     final server = HttpServer.listenOn(connections)..defaultResponseHeaders.clear();
+    timeouts.applyTo(server);
     return Pass(ServerWorker._(server, app, AfterResponseQueue(), clientIp, unreadLimit, connections));
   }
 

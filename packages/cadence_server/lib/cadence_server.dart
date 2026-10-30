@@ -16,6 +16,8 @@ library;
 // The library imports itself, so that the references in the comment above can name the exported types.
 import 'cadence_server.dart';
 
+export 'package:cadence_io/cadence_io.dart' show ServerTimeouts, TrackedServerSocket, WriteGuard;
+
 export 'src/from_http_request.dart';
 export 'src/proxied_socket.dart';
 export 'src/serve_cadence.dart';

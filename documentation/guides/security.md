@@ -94,6 +94,7 @@ The engine refuses a request over a limit before the handler runs:
 | The time of a request | `timeouts.request`, or `Endpoint.timeouts` | 30 seconds | 504 `cadence.deadline_exceeded`, and the work rolls back |
 | A pause in the body | `timeouts.bodyIdle`, or `Endpoint.timeouts` | 30 seconds | 408 `cadence.request_timed_out`, and the server closes the connection |
 | A client that does not read the response | `timeouts.write`, or `Endpoint.timeouts` | 30 seconds | The server closes the connection. The status is already sent. Only shelf, `cadence_server` and relic |
+| A kept-alive connection with no request | `ServerTimeouts.idle` of `serveShelf`, `serveCadence` or `serveRelic` | 60 seconds | The server closes the connection after one to two times the limit |
 
 On AWS Lambda the deadline of the invocation comes first if it is earlier.
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: set the idle time of a kept-alive connection
 - feature: close a connection whose client does not read the response
 - feature: refuse a request body that stalls with 408
 - feature: group the timeouts of a request in a Timeouts value
