@@ -46,6 +46,7 @@ makes a project with this `main`.
 | `clientIp` | `ClientIp.socket()` | How the server finds the address of the client. See [behind a proxy](#behind-a-proxy) |
 | `adminPort` | None | A second port for the paths under `adminPrefix`. The main port gives `404` for them |
 | `adminPrefix` | `/_admin` | The paths of the admin port, for example the routes of `adminRoutes` |
+| `timeouts` | `ServerTimeouts.standard` | The idle time of a kept-alive connection: 60 seconds. See [timeouts](../guides/security.md#timeouts) |
 | `shutdownTimeout` | 10 seconds | The time that the open work has after `SIGTERM` |
 | `jobs` | `false` | Run the workers and the scheduler of the jobs of the app in this process |
 | `relay` | None | Run the outbox relay with these `RelayOptions` in this process |

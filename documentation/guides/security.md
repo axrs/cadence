@@ -98,6 +98,82 @@ The engine refuses a request over a limit before the handler runs:
 
 On AWS Lambda the deadline of the invocation comes first if it is earlier.
 
+## Timeouts
+
+A service is a shared resource. A slow client can hold a connection, a worker and the memory of its request. The
+timeouts limit that time. Each limit has a default, so a service is safe with no configuration.
+
+| What waits | Option | Default | What happens |
+|---|---|---|---|
+| The engine, for the whole request | `Timeouts.request` | 30 seconds | `504`. The work of the request rolls back |
+| The engine, for the next part of the body | `Timeouts.bodyIdle` | 30 seconds | `408` and `Connection: close` |
+| The server, for the client to read the response | `Timeouts.write` | 30 seconds | The server closes the connection |
+| The server, for the next request on a kept-alive connection | `ServerTimeouts.idle` | 60 seconds | The server closes the connection |
+
+The first three are in `RequestLimits.timeouts` for the service:
+
+<!-- sample: ../samples/lib/guides/shared_service.dart#service -->
+```dart
+/// The policy of a shared service. A request has 10 seconds, and the body can stop for 5 seconds. One write of the
+/// response can wait 10 seconds for the client.
+static const security = SecurityPolicy.strict(
+  limits: RequestLimits.standard(
+    timeouts: Timeouts(
+      request: Duration(seconds: 10),
+      bodyIdle: Duration(seconds: 5),
+      write: Duration(seconds: 10),
+    ),
+  ),
+);
+```
+
+An endpoint can give its own times in `Endpoint.timeouts`. A time that the endpoint does not set comes from the
+service, and a time that the service does not set is the default:
+
+<!-- sample: ../samples/lib/guides/shared_service.dart#endpoint -->
+```dart
+/// `POST /notes/import`. An import is large and can come from a slow network, so it has more time than the
+/// service. The `write` time is `null`, so the endpoint uses the time of the service.
+static const importNotes = Endpoint.post(
+  '/notes/import',
+  name: 'ImportNotes',
+  incoming: IncomingAddNote.contract,
+  authentication: .none,
+  idempotency: Idempotency.notApplicable(reason: 'the import replaces the notes'),
+  maxBodyBytes: 10 * 1024 * 1024,
+  timeouts: Timeouts(request: Duration(minutes: 2), bodyIdle: Duration(seconds: 30)),
+  responses: {200: ResponseSpec.of(Note.contract)},
+);
+```
+
+`cadence routes --json` shows the times of each endpoint that has its own. `RequestLimits.timeoutsOf` gives the
+times that apply to an endpoint, for a test.
+
+The idle time is a setting of the server, not of the app. Give it to `serveShelf`, `startShelf`, `serveCadence`,
+`ServerWorker.start`, `serveRelic` or `startRelic`:
+
+<!-- sample: ../samples/lib/guides/shared_service.dart#server -->
+```dart
+/// Serves the app that [build] makes. A kept-alive connection closes after 75 seconds with no request. This time is
+/// longer than the idle time of the load balancer, 60 seconds.
+Future<void> serveWithTimeouts<R, D>(Future<Checked<App<R, D>>> Function() build) =>
+    serveShelf(build, timeouts: const ServerTimeouts(idle: Duration(seconds: 75)));
+```
+
+Behind a load balancer, make the idle time of the server longer than the idle time of the load balancer. Else the
+server can close a connection when the load balancer sends a request on it, and the client gets a `502`.
+
+Where each timeout applies:
+
+| Runtime | `request` | `bodyIdle` | `write` | `idle` |
+|---|---|---|---|---|
+| shelf, `cadence_server`, relic | Yes | Yes | Yes | Yes |
+| dart_frog | Yes | Yes | No | No. Set it on the server of dart_frog |
+| AWS Lambda | Yes, or the deadline of the invocation if it is earlier | No. Lambda gets the whole body | No | No |
+
+A `write` time closes the connection. The status and the headers are already sent, so the client sees a body that
+is not complete. On relic, the last bytes of a response have no limit, because relic writes the end of the response.
+
 ## Options
 
 | Option | Default | What it does |

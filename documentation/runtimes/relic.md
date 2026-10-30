@@ -42,6 +42,7 @@ open, the exit code is 1.
 | `jobs` | `false` | Run the job workers in the process |
 | `relay` | None | Run the outbox relay in the process |
 | `adminPort`, `adminPrefix` | None, `/_admin` | Serve the admin routes on their own port, and not on the main port |
+| `timeouts` | `ServerTimeouts.standard` | The idle time of a kept-alive connection: 60 seconds. See [timeouts](../guides/security.md#timeouts) |
 | `shutdownTimeout` | 10 seconds | The time for the open requests, the after-response work and the workers at the stop |
 
 ## In a test

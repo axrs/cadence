@@ -71,6 +71,7 @@ Windows has no `SIGTERM`, so there the supervisor stops each worker at once.
 | `workers` | The number of processors | The number of worker processes |
 | `portMode` | `PortMode.shared` | How the workers get their connections. See below |
 | `clientIp` | `ClientIp.socket()` | The address of the client. Behind a proxy, `ClientIp.fromForwarded(trustedHops:)` |
+| `timeouts` | `ServerTimeouts.standard` | The idle time of a kept-alive connection: 60 seconds. See [timeouts](../guides/security.md#timeouts) |
 | `shutdownTimeout` | 10 seconds | The time for the open requests and the after-response work at the stop |
 | `args` | None | The arguments of `main`. Each worker gets them |
 

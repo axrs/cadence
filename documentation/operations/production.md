@@ -35,6 +35,8 @@ Future<void> serveInProduction(NotesDeps root) => serveShelf(
       [request limits](../guides/security.md#request-limits).
 - [ ] Set `RequestLimits.bodyBytes` for each endpoint that takes uploads or large bodies. The default is 1 MiB.
 - [ ] Set `RequestLimits.timeouts.request` shorter than the timeout of the load balancer. The default is 30 seconds.
+- [ ] Set `ServerTimeouts.idle` longer than the idle time of the load balancer. The default is 60 seconds, the same
+      as an AWS Application Load Balancer. See [timeouts](../guides/security.md#timeouts).
 - [ ] Add a rate limit to each endpoint that a client can call with no cost, for example a login or a search. See
       [rate limits](../guides/rate-limits.md).
 - [ ] If you need a maintenance mode, give `SystemPolicy.isServiceAvailable`. It gives `503` with
