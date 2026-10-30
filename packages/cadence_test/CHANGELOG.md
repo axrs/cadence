@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: redact the names that an exact, prefix, suffix or custom matcher finds
 - fix: keep the Content-Length of a HEAD response
 
 ## 0.8.0

@@ -19,6 +19,8 @@ const redactionCanary = 'cadence-canary-';
 /// - each header of `Redaction.headers`, for example `authorization` and `x-api-key`;
 /// - a cookie;
 /// - each query parameter of `Redaction.queryParams`, for example `token`;
+/// - one name for each exact, prefix and suffix matcher of `Redaction.headerMatchers` and
+///   `Redaction.queryParamMatchers`. A custom matcher has no sample name, so test it in a unit test;
 /// - each `SensitiveField` of the body, at any depth.
 ///
 /// If you give [authenticate], the function sends a second request to each route, with the credentials of
@@ -76,17 +78,31 @@ Future<void> expectRedacted<D>(MkApp<D> app, {MkRequest Function(MkRequest reque
 /// If [credentials] is `false`, the request has no `authorization` header, so a function can add real credentials.
 MkRequest _request(Endpoint<Object?> endpoint, Redaction redaction, {required bool credentials}) {
   final path = endpoint.path.replaceAllMapped(RegExp(r':(\w+)'), (match) => 'x');
-  final query = [for (final name in redaction.queryParams) '$name=${redactionCanary}query-$name'].join('&');
+  final query = [
+    for (final name in {...redaction.queryParams, ..._samples(redaction.queryParamMatchers)})
+      '${Uri.encodeQueryComponent(name)}=${redactionCanary}query-${Uri.encodeQueryComponent(name)}',
+  ].join('&');
   final body = endpoint.incoming.body == .none
       ? null
       : _sensitive(endpoint.incoming.describe().children['body']) ?? const <String, Object?>{};
   var request = MkRequest(endpoint.method, query.isEmpty ? path : '$path?$query', data: body);
-  for (final name in redaction.headers) {
+  for (final name in {...redaction.headers, ..._samples(redaction.headerMatchers)}) {
     if (name == 'cookie' || (!credentials && name == 'authorization')) continue;
     request = request.header(name, '${redactionCanary}header-$name');
   }
   return request.header('cookie', 'session=${redactionCanary}cookie');
 }
+
+/// One name that each exact, prefix or suffix matcher of [matchers] finds. A custom matcher gives no name.
+Iterable<String> _samples(List<NameMatcher> matchers) => [
+  for (final matcher in matchers)
+    switch (matcher.kind) {
+      'prefix' => '${matcher.text}canary',
+      'suffix' => 'canary${matcher.text}',
+      'exact' => matcher.text,
+      _ => null,
+    },
+].nonNulls;
 
 /// The Data with a canary in each sensitive field of [description], or `null` if it has no sensitive field.
 Object? _sensitive(SchemaDescription? description, [String at = 'body']) {

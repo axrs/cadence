@@ -14,16 +14,29 @@ import '../trace/decision_trace.dart';
 /// The pass does these changes:
 ///
 /// * A received value from a cookie becomes `Redacted`.
-/// * A received value from a header in [headers] becomes `Redacted`. The name of the header stays.
-/// * A received value from a query parameter in [queryParams] becomes `Redacted`.
+/// * A received value from a header in [headers], or a header that a matcher of [headerMatchers] finds, becomes
+///   `Redacted`. The name of the header stays.
+/// * A received value from a query parameter in [queryParams], or a parameter that a matcher of
+///   [queryParamMatchers] finds, becomes `Redacted`.
 /// * A text longer than [maxValueLength] characters is cut. It ends with `…` and the length of the original text.
 ///
 /// A field of a `SensitiveField` does not keep its received value, so its issues are already redacted.
 final class Redaction {
   /// Makes the standard rule. You can add names to [headers] and [queryParams], or change [maxValueLength].
+  ///
+  /// To redact a family of names, give a [NameMatcher] in [headerMatchers] or [queryParamMatchers]:
+  ///
+  /// ```dart
+  /// const Redaction.standard(
+  ///   headerMatchers: [NameMatcher.prefix('x-secret-')],
+  ///   queryParamMatchers: [NameMatcher.suffix('_token'), NameMatcher.exact('access_token')],
+  /// )
+  /// ```
   const Redaction.standard({
     this.headers = standardHeaders,
     this.queryParams = standardQueryParams,
+    this.headerMatchers = const [],
+    this.queryParamMatchers = const [],
     this.maxValueLength = 256,
   });
 
@@ -49,6 +62,27 @@ final class Redaction {
 
   /// The names of the query parameters whose values the pass redacts.
   final Set<String> queryParams;
+
+  /// The matchers of the headers whose values the pass redacts, in addition to [headers].
+  final List<NameMatcher> headerMatchers;
+
+  /// The matchers of the query parameters whose values the pass redacts, in addition to [queryParams].
+  final List<NameMatcher> queryParamMatchers;
+
+  /// Gives `true` if the pass redacts the value of the header [name]. The case of [name] does not matter.
+  ///
+  /// If [headers] has `cadence-debug`, the debug header of each namespace is also a secret, for example
+  /// `shop-debug`.
+  bool redactsHeader(String name) {
+    final lower = name.toLowerCase();
+    return headers.contains(lower) ||
+        (headers.contains(DebugHeader.name) && lower.endsWith('-debug')) ||
+        headerMatchers.any((matcher) => matcher.matches(lower));
+  }
+
+  /// Gives `true` if the pass redacts the value of the query parameter [name].
+  bool redactsQueryParam(String name) =>
+      queryParams.contains(name) || queryParamMatchers.any((matcher) => matcher.matches(name));
 
   /// The maximum number of characters of a text. A longer text is cut.
   final int maxValueLength;
@@ -103,13 +137,6 @@ final class Redaction {
     );
   }
 
-  /// Whether the header [name] is a secret.
-  ///
-  /// If [headers] has `cadence-debug`, the debug header of each namespace is also a secret, for example
-  /// `shop-debug`.
-  bool _secretHeader(String name) =>
-      headers.contains(name) || (headers.contains(DebugHeader.name) && name.endsWith('-debug'));
-
   /// Whether the received value of [issue] is a secret, because of its source and its name.
   bool _secret(Issue issue) {
     final name = switch (issue.at.segments) {
@@ -118,9 +145,70 @@ final class Redaction {
     };
     return switch (issue.source) {
       .cookie => true,
-      .header => name == null || _secretHeader(name.toLowerCase()),
-      .query => name != null && queryParams.contains(name),
+      .header => name == null || redactsHeader(name),
+      .query => name != null && redactsQueryParam(name),
       _ => false,
     };
   }
+}
+
+/// A rule that finds the names of headers or query parameters, for `Redaction`.
+///
+/// [NameMatcher.exact], [NameMatcher.prefix] and [NameMatcher.suffix] compare the names with no attention to case.
+/// [NameMatcher.custom] gets the name as the request has it.
+///
+/// ```dart
+/// bool _isSecret(String name) => name.startsWith('internal.');
+///
+/// const matchers = [
+///   NameMatcher.exact('access_token'),
+///   NameMatcher.prefix('x-internal-'),
+///   NameMatcher.suffix('_key'),
+///   NameMatcher.custom(_isSecret),
+/// ];
+/// ```
+final class NameMatcher {
+  /// Finds the name [text] only.
+  const NameMatcher.exact(this.text) : kind = 'exact', _onName = null;
+
+  /// Finds each name that starts with [text].
+  const NameMatcher.prefix(this.text) : kind = 'prefix', _onName = null;
+
+  /// Finds each name that ends with [text].
+  const NameMatcher.suffix(this.text) : kind = 'suffix', _onName = null;
+
+  /// Finds each name for which [test] gives `true`.
+  ///
+  /// Give a top-level function or a static method, so that the matcher can be `const`. Make sure that [test] does
+  /// not throw. If [test] throws, the pass redacts the value.
+  const NameMatcher.custom(bool Function(String name) test) : kind = 'custom', text = '', _onName = test;
+
+  /// The form of the matcher: `exact`, `prefix`, `suffix` or `custom`.
+  final String kind;
+
+  /// The text that the matcher compares, or an empty text for a custom matcher.
+  final String text;
+
+  final bool Function(String name)? _onName;
+
+  /// Gives `true` if the matcher finds [name]. This method does not throw.
+  bool matches(String name) {
+    if (_onName case final custom?) {
+      try {
+        return custom(name);
+      } on Object {
+        return true;
+      }
+    }
+    final lower = name.toLowerCase();
+    final pattern = text.toLowerCase();
+    return switch (kind) {
+      'prefix' => lower.startsWith(pattern),
+      'suffix' => lower.endsWith(pattern),
+      _ => lower == pattern,
+    };
+  }
+
+  @override
+  String toString() => kind == 'custom' ? 'NameMatcher.custom' : 'NameMatcher.$kind($text)';
 }

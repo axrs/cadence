@@ -214,6 +214,11 @@ on such a parameter puts its value in the logs and the traces.
 > `Redaction.standard(queryParams: {...Redaction.standardQueryParams, 'access_token', 'api_key'})`. Better, do not
 > put a secret in a query: a URL goes into the logs of proxies and into the history of a browser.
 
+To remove a family of names, give a `NameMatcher`. `NameMatcher.exact`, `.prefix` and `.suffix` compare the name
+with no attention to case, and `NameMatcher.custom` calls a function of yours:
+`Redaction.standard(queryParamMatchers: [NameMatcher.suffix('_token'), NameMatcher.suffix('_key')])`. The
+`headerMatchers` do the same for headers.
+
 See [Logs](../operations/logs.md#redaction).
 
 ### A debug header works for each request until it expires

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: redact the names that an exact, prefix, suffix or custom matcher finds
 - feature: serve a built-in OpenAPI viewer by default
 
 ## 0.6.0

@@ -74,6 +74,19 @@ final class _Leaky extends ActionHandler<String> {
   }
 }
 
+/// A handler that writes each header with the prefix `x-secret-` to the trace.
+final class _LeakyPrefix extends ActionHandler<String> {
+  const _LeakyPrefix();
+
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async {
+    for (final MapEntry(:key, :value) in ctx.headers.entries) {
+      if (key.startsWith('x-secret-')) ctx.note(key, value);
+    }
+    return const Reply.noContent();
+  }
+}
+
 final class _Quiet extends ActionHandler<String> {
   const _Quiet();
 
@@ -104,6 +117,27 @@ void main() {
           (failure) => failure.message,
           'message',
           contains('GetProfile: the trace has ${redactionCanary}header-x-api-key'),
+        ),
+      ),
+    );
+  });
+
+  test('the check sends a sample name for each matcher, and finds its leak', () async {
+    final app = MkApp(
+      routes: [Route.of(profile, (_) => const _LeakyPrefix())],
+      dependencies: 'deps',
+      authenticator: MkAuthenticator<String>.as('sam'),
+      observability: const Observability(
+        redaction: Redaction.standard(headerMatchers: [NameMatcher.prefix('x-secret-')]),
+      ),
+    );
+    await expectLater(
+      expectRedacted(app),
+      throwsA(
+        isA<TestFailure>().having(
+          (failure) => failure.message,
+          'message',
+          contains('GetProfile: the trace has ${redactionCanary}header-x-secret-canary'),
         ),
       ),
     );

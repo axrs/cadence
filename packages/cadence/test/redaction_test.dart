@@ -69,6 +69,36 @@ void main() {
       expect(custom.issue(recorded(IssuePath.query / 'token', 's')).received, isA<Recorded>());
     });
 
+    test('redacts the names that a matcher finds: exact, prefix, suffix and custom', () {
+      const custom = Redaction.standard(
+        headerMatchers: [NameMatcher.prefix('X-Secret-')],
+        queryParamMatchers: [
+          NameMatcher.exact('access_token'),
+          NameMatcher.suffix('_key'),
+          NameMatcher.custom(_internal),
+        ],
+      );
+      Received received(IssuePath path) => custom.issue(recorded(path, 's')).received;
+      expect(received(IssuePath.header / 'x-secret-tenant'), isA<Redacted>());
+      expect(received(IssuePath.header / 'X-SECRET-ID'), isA<Redacted>(), reason: 'the case does not matter');
+      expect(received(IssuePath.header / 'x-public'), isA<Recorded>());
+      expect(received(IssuePath.query / 'Access_Token'), isA<Redacted>());
+      expect(received(IssuePath.query / 'access_token_hint'), isA<Recorded>(), reason: 'exact is not a prefix');
+      expect(received(IssuePath.query / 'stripe_key'), isA<Redacted>());
+      expect(received(IssuePath.query / 'internal.ref'), isA<Redacted>());
+      expect(received(IssuePath.query / 'token'), isA<Redacted>(), reason: 'the standard names stay');
+      expect(received(IssuePath.query / 'page'), isA<Recorded>());
+      // A header matcher does not apply to a query parameter.
+      expect(received(IssuePath.query / 'x-secret-tenant'), isA<Recorded>());
+    });
+
+    test('a custom matcher that throws redacts the value', () {
+      const custom = Redaction.standard(queryParamMatchers: [NameMatcher.custom(_throws)]);
+      expect(custom.redactsQueryParam('page'), isTrue);
+      expect(const NameMatcher.custom(_throws).toString(), 'NameMatcher.custom');
+      expect(const NameMatcher.suffix('_key').toString(), 'NameMatcher.suffix(_key)');
+    });
+
     test('applies to the causes', () {
       final union = Issue(
         const NoVariantMatched(),
@@ -194,3 +224,7 @@ void main() {
     });
   });
 }
+
+bool _internal(String name) => name.startsWith('internal.');
+
+bool _throws(String name) => throw StateError(name);

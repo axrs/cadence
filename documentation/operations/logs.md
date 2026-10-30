@@ -107,7 +107,7 @@ After each request, the engine writes one summary line, for example `200 at to_c
 | `LogOutput(write:, format:, minLevel:)` | `print`, `LogFormat.jsonl`, `LogLevel.info` | One place for the lines |
 | `LogPolicy(outputs:, summary:, logBadRequests:)` | One JSONL output, `true`, `false` | The outputs and the summary line |
 | `LogPolicy.json(write:)` | `print` | One JSONL output |
-| `Redaction.standard(headers:, queryParams:, maxValueLength:)` | The standard names, 256 | What the redaction removes, and the longest text |
+| `Redaction.standard(headers:, queryParams:, headerMatchers:, queryParamMatchers:, maxValueLength:)` | The standard names, no matchers, 256 | What the redaction removes, and the longest text |
 
 The levels are `trace`, `debug`, `info`, `warn`, `error` and `fatal`, the six severities of OpenTelemetry. A logger
 never throws.
@@ -120,6 +120,7 @@ One redaction pass runs before each sink: the logs, the traces, the spans and th
 |---|---|
 | The headers `authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `x-api-key`, the webhook signatures and `cadence-debug` | Removes the value, and keeps the name |
 | The query parameters `token`, `code`, `signature` and `key`, with these exact names | Removes the value |
+| A header or a query parameter that a `NameMatcher` of `headerMatchers` or `queryParamMatchers` finds | Removes the value |
 | Each cookie | Removes the value |
 | A `SensitiveField` of a contract, at any depth | Removes the received value from each issue |
 | Each text longer than `maxValueLength` | Cuts it, and keeps the length: `abc… (300 characters)` |
@@ -127,6 +128,19 @@ One redaction pass runs before each sink: the logs, the traces, the spans and th
 > **Warning:** The pass compares the full name of a query parameter. It does not remove the value of
 > `access_token`, `api_key`, `client_secret` or `password`. Add each name of your app that holds a secret:
 > `Redaction.standard(queryParams: {...Redaction.standardQueryParams, 'access_token', 'api_key'})`.
+
+A `NameMatcher` finds a family of names:
+
+| Matcher | Finds |
+|---|---|
+| `NameMatcher.exact('access_token')` | `access_token` and `Access_Token`; the case does not matter |
+| `NameMatcher.prefix('x-secret-')` | Each name that starts with `x-secret-` |
+| `NameMatcher.suffix('_token')` | Each name that ends with `_token`, for example `id_token` |
+| `NameMatcher.custom(isSecret)` | Each name for which your function gives `true`. If it throws, the value is removed |
+
+Give a top-level function to `NameMatcher.custom`, so that the redaction stays `const`. `expectRedacted` sends one
+sample name for each exact, prefix and suffix matcher. It cannot guess a name for a custom matcher, so test that
+function on its own.
 
 The pass does not know the meaning of the fields that you log. Do not put a secret in a field of `ctx.logger`.
 `expectRedacted` sends a canary in each secret place, and fails if a log line or a trace has it.
