@@ -89,6 +89,9 @@ message gives the path of the rule: give examples to the rule.
 server or a client can use them. `Sampler` gives the Data of a description. A rule that the sampler cannot sample
 gives the issue `NoSample` at its path, so a sample is never a value that the rules refuse.
 
+`cadence check --samples` runs the same check on each contract of a response of the app, and makes a sample
+request for each endpoint, with no test to write.
+
 ## Snapshots
 
 <!-- sample: ../samples/test/testing_contracts_test.dart#snapshots -->

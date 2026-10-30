@@ -12,6 +12,9 @@ final class ExpectRulesAgreeTest {
   /// A contract whose `toData` forgets the required field `quantity`.
   static const forgets = Contract<ExpectRulesAgreeTest>(name: 'Line', schema: ObjectRule(_read), toData: _forget);
 
+  /// A contract whose `toData` throws.
+  static const throws = Contract<ExpectRulesAgreeTest>(name: 'Line', schema: ObjectRule(_read), toData: _throw);
+
   /// A contract whose `toData` adds 1 to the quantity, so a second round gives other Data.
   static const drifts = Contract<ExpectRulesAgreeTest>(name: 'Line', schema: ObjectRule(_read), toData: _drift);
 
@@ -34,6 +37,8 @@ Map<String, Object?> _write(ExpectRulesAgreeTest line) => {
 };
 
 Map<String, Object?> _forget(ExpectRulesAgreeTest line) => {'sku': line.sku};
+
+Map<String, Object?> _throw(ExpectRulesAgreeTest line) => throw StateError('no Data for ${line.sku}');
 
 Map<String, Object?> _drift(ExpectRulesAgreeTest line) => {'sku': line.sku, 'quantity': line.quantity + 1};
 
@@ -60,6 +65,13 @@ void main() {
         'sample 0: toData gave Data that the schema refuses: cadence.required at "/quantity"',
         'sample 9:',
       ]),
+    );
+  });
+
+  test('a toData that throws gives the error of each sample', () {
+    expect(
+      rulesAgreeProblems(ExpectRulesAgreeTest.throws, runs: 3).firstOrNull,
+      startsWith('sample 0: toData failed: cadence.unexpected (Bad state: no Data for'),
     );
   });
 

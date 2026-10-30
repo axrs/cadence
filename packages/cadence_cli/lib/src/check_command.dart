@@ -26,6 +26,8 @@ import 'suggest_issues.dart';
 /// 5. If [checkIssues] is `true`, it compares the `issues` and the `untested` of each endpoint with the issue
 ///    coverage of the tests and with the kinds of step 4. Run `dart test` first: the strict `MkApp` writes the
 ///    coverage. Then it writes each finding. With [checkIssues], step 4 writes no separate lines.
+/// 6. If [checkSamples] is `true`, it makes a sample request for each endpoint, and it runs `rulesAgreeProblems` of
+///    `cadence_test` for each contract of a response. Then it writes each problem.
 ///
 /// The suggestions of step 4 do not change the exit code, because the analysis can find a kind that the handler
 /// never gives. The developer decides each line.
@@ -38,7 +40,7 @@ import 'suggest_issues.dart';
 /// - [exitProblem] if the build has issues, the namespace of `App.build` is not the `namespace` of `cadence.yaml`
 ///  , a rule finds a problem, the rules cannot run, a snapshot is missing or
 ///   changed, or the runner gives no result. With [checkIssues] and [failOnIssues], also if step 5 has a finding,
-///   or if there is no coverage.
+///   or if there is no coverage. With [checkSamples], also if a request or a contract has a problem.
 /// - [exitConfig] if a function of the configuration does not agree with its contract.
 ///
 /// This method does not throw.
@@ -52,11 +54,12 @@ Future<int> check(
   bool suggestIssues = false,
   bool checkIssues = false,
   bool failOnIssues = false,
+  bool checkSamples = false,
   IssueFinder finder = findIssues,
 }) async {
   final (result, code) = await runRunner(
     'check',
-    checkRunnerSource(config),
+    checkRunnerSource(config, samples: checkSamples),
     config,
     directory: directory,
     runner: runner,
@@ -130,6 +133,8 @@ Future<int> check(
     }
   }
 
+  final sampleProblems = checkSamples && issues.isEmpty ? _samples(result['samples'], out) : 0;
+
   var issueFindings = 0;
   if (checkIssues && issues.isEmpty) {
     issueFindings = await _issues(directory, result, finder, out);
@@ -138,16 +143,45 @@ Future<int> check(
     await _suggest(directory, result['documented'], finder, out);
   }
 
-  if (issues.isEmpty && !namespaceProblem && lintProblems == 0 && stale == 0 && issueFindings == 0) {
+  if (issues.isEmpty &&
+      !namespaceProblem &&
+      lintProblems == 0 &&
+      stale == 0 &&
+      issueFindings == 0 &&
+      sampleProblems == 0) {
     out.writeln('cadence check: no issues.');
     return exitOk;
   }
   out.writeln(
     'cadence check: ${issues.length + (namespaceProblem ? 1 : 0)} build issue(s), $lintProblems lint problem(s), '
     '$stale snapshot(s) not current'
-    '${issueFindings == 0 ? '' : ', $issueFindings issue finding(s)'}.',
+    '${issueFindings == 0 ? '' : ', $issueFindings issue finding(s)'}'
+    '${sampleProblems == 0 ? '' : ', $sampleProblems sample problem(s)'}.',
   );
   return exitProblem;
+}
+
+/// Writes the result of `--samples` from the [samples] of the runner, and gives the number of problems.
+int _samples(Object? samples, StringSink out) {
+  final checked = objectsOf(samples);
+  final failed = [
+    for (final sample in checked)
+      if (_texts(sample['problems']) case final problems when problems.isNotEmpty)
+        (sample['name'] ?? 'a contract', problems),
+  ];
+  if (failed.isEmpty) {
+    out.writeln('--samples: ${checked.length} request(s) and contract(s) agree with their rules.');
+    return 0;
+  }
+  final count = failed.fold(0, (sum, entry) => sum + entry.$2.length);
+  out.writeln('--samples found $count problem(s) in ${failed.length} of ${checked.length} request(s) and contract(s):');
+  for (final (name, problems) in failed) {
+    out.writeln('  $name:');
+    for (final problem in problems) {
+      out.writeln('    - $problem');
+    }
+  }
+  return count;
 }
 
 List<String> _texts(Object? value) => [

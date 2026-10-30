@@ -21,6 +21,7 @@ Build the app with the tooling root, and compare the contract snapshots with the
 | `--suggest-issues` | Find the issue kinds that each handler can give, and write each kind that its endpoint does not document, with the line to add. |
 | `--issues` | Compare the issues of each endpoint with the issue coverage of the tests and with the kinds of --suggest-issues. Run dart test first. |
 | `--fail` | With --issues, give 1 if there is a finding. |
+| `--samples` | Check that each contract agrees with its samples, and that each endpoint has a sample request. |
 
 ## `cadence create <name>`
 

@@ -173,6 +173,11 @@ The command builds the app with the tooling root, and writes every startup issue
 contracts with `test/contracts/v1.snapshot.json`. It gives 0 if all is correct, and 1 if there is a problem. Run it
 before each commit; the workflow of the project runs it on each push.
 
+`cadence check --samples` also makes a sample request for each endpoint, and checks that the rules of each
+contract of a response agree with its samples, as `expectRulesAgree` does. If a rule has a pattern with no
+examples, the command tells you to give examples to the rule. See
+[Rules that agree with their samples](../testing/contracts.md#rules-that-agree-with-their-samples).
+
 ### cadence routes
 
 ```sh

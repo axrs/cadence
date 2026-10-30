@@ -73,6 +73,10 @@ String? _roundTripProblem<T>(Contract<T> contract, int index, T sample, ParseCon
   switch (contract.encode(sample)) {
     case Fail(:final issues):
       final causes = [for (final issue in issues) ...?issue.causes];
+      if (causes.isEmpty) {
+        // With no causes, `toData` threw, or it gave a value that is not Data.
+        return 'sample $index: toData failed: ${[for (final issue in issues) _describe(issue)].join(', ')}';
+      }
       return 'sample $index: toData gave Data that the schema refuses: '
           '${[for (final cause in causes) '${cause.code} at "${cause.at.pointer}"'].join(', ')}';
     case Pass(value: final data):
@@ -84,6 +88,13 @@ String? _roundTripProblem<T>(Contract<T> contract, int index, T sample, ParseCon
       };
   }
 }
+
+/// The code of [issue], with its parameters, or with the error of an `Unexpected` issue.
+String _describe(Issue issue) => switch (issue.kind) {
+  Unexpected(:final error) => '${issue.code} ($error)',
+  final kind when kind.params.isEmpty => issue.code,
+  final kind => '${issue.code} ${kind.params}',
+};
 
 /// The JSON text of [data], or its `toString` if it is not JSON, for example bytes.
 String _text(Object? data) {

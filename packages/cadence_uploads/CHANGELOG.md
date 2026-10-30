@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: check the samples of each contract
 - feature: remove the containers of cadence dev and the schema lists of the stores
 - fix: give 400 for a query whose escapes do not decode
 

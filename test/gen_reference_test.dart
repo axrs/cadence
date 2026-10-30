@@ -45,7 +45,7 @@ void main() {
     final commands = commandsIn(Directory('.'));
     final check = commands.singleWhere((command) => command.forms.first == 'check');
     expect(check.description, startsWith('Build the app with the tooling root'));
-    expect([for (final (name, _) in check.options) name], ['--suggest-issues', '--issues', '--fail']);
+    expect([for (final (name, _) in check.options) name], ['--suggest-issues', '--issues', '--fail', '--samples']);
     final job = commands.singleWhere((command) => command.forms.first.startsWith('job '));
     expect(job.forms, hasLength(3));
     expect(job.options, isEmpty);

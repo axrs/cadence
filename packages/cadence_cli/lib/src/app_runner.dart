@@ -119,10 +119,18 @@ final class DartAppRunner implements AppRunner {
 /// `documented` map has the codes of the `documentedIssues` of each endpoint, by the name of the endpoint. The
 /// `declared` map has the domain kinds of `issues` less the implied kinds, with the class name of each kind by its
 /// code. The `untested` map has the reason of each kind in `untested`, by its code.
-String checkRunnerSource(CadenceConfig config) => runnerSource(
+///
+/// If [samples] is `true`, the result has `samples`: for each endpoint, the problems of its sample request, and for
+/// each contract of a response, the problems of `rulesAgreeProblems`.
+String checkRunnerSource(CadenceConfig config, {bool samples = false}) => runnerSource(
   config,
   imports: const ['package:cadence_test/cadence_test.dart'],
-  body: r'''
+  body:
+      '''
+const _withSamples = $samples;
+
+'''
+      r'''
 Map<String, Object?> _run(App<Object?, Object?> app) => {
   'issues': const <Object?>[],
   'namespace': app.namespace,
@@ -148,7 +156,36 @@ Map<String, Object?> _run(App<Object?, Object?> app) => {
         for (final MapEntry(:key, :value) in route.endpoint.untested.entries) key.code: value,
       },
   },
+  if (_withSamples) 'samples': _samples(app),
 };
+
+List<Object?> _samples(App<Object?, Object?> app) {
+  final seen = <String>{};
+  return [
+    for (final route in app.routes) ...[
+      {
+        'name': 'the request of ${route.endpoint.name}',
+        'problems': switch (sampleRequest(route.endpoint)) {
+          Fail(:final issues) => [
+            for (final issue in issues) 'no sample at "${issue.at.pointer}": ${issue.kind.params['reason'] ?? issue.code}',
+          ],
+          Pass() => const <String>[],
+        },
+      },
+      for (final spec in route.endpoint.responses.values)
+        for (final contract in [?spec.contract, for (final (_, contract) in spec.versions) contract])
+          if (seen.add(contract.name)) {'name': contract.name, 'problems': _agree(contract)},
+    ],
+  ];
+}
+
+List<String> _agree(Contract<Object?> contract) {
+  try {
+    return rulesAgreeProblems(contract);
+  } on Object catch (error) {
+    return ['the check stopped: $error'];
+  }
+}
 
 String _kindName(IssueInfo<IssueKind> info) {
   final type = '${info.runtimeType}';

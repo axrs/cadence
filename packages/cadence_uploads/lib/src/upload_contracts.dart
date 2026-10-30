@@ -41,7 +41,14 @@ final class IncomingUploadRequest {
     final purpose = f.required('purpose', const TextRule(minLength: 1, maxLength: 100));
     final contentType = f.required('contentType', const TextRule(minLength: 3, maxLength: 255));
     final size = f.required('size', const Integer(min: 1));
-    final sha256 = f.optional('sha256', const TextRule(pattern: r'^[0-9a-f]{64}$', patternName: 'sha256'));
+    final sha256 = f.optional(
+      'sha256',
+      const TextRule(
+        pattern: r'^[0-9a-f]{64}$',
+        patternName: 'sha256',
+        examples: ['e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'],
+      ),
+    );
     return f.build(
       () => IncomingUploadRequest(purpose: purpose(), contentType: contentType(), size: size(), sha256: sha256()),
     );

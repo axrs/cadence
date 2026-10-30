@@ -82,7 +82,10 @@ final class OutgoingRefund {
 
   /// Reads the refund from its Data, for example in a client or a test.
   static Checked<OutgoingRefund> _read(ObjectReader f) {
-    final id = f.required('id', const TextRule(pattern: r'^rfd_[A-Za-z0-9]{1,40}$', patternName: 'refund_id'));
+    final id = f.required(
+      'id',
+      const TextRule(pattern: r'^rfd_[A-Za-z0-9]{1,40}$', patternName: 'refund_id', examples: ['rfd_1']),
+    );
     final orderId = f.required('orderId', RefundRules.orderId);
     final status = f.required('status', const Choice(OutgoingRefundStatus.values));
     final total = f.required('total', OutgoingMoney.contract.schema);

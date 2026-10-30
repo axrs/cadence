@@ -27,6 +27,16 @@ void main() {
     });
   });
 
+  test('a page of an item contract with a wider static type makes its Data', () {
+    // `ResponseSpec.page` gives the item as a `Contract<Object?>`.
+    const Contract<Object?> wide = item;
+    expect(OutgoingPage.of(wide).encode(const OutgoingPage(items: ['a'], limit: 1)).valueOrNull, {
+      'items': ['a'],
+      'page': {'limit': 1, 'next': null, 'prev': null},
+    });
+    expect(wide.dataOf('b'), 'b');
+  });
+
   test('the Data parses again', () {
     final page = contract.parse({
       'items': ['a'],

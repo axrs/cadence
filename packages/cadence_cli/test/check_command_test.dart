@@ -198,6 +198,78 @@ void main() {
       );
     });
 
+    test('with --samples, the runner checks the samples, and agreed samples give 0', () async {
+      final runner = FakeAppRunner(
+        const Pass({
+          'issues': [],
+          'snapshots': [],
+          'samples': [
+            {'name': 'the request of GetProduct', 'problems': <String>[]},
+            {'name': 'OutgoingProduct', 'problems': <String>[]},
+          ],
+        }),
+      );
+      final code = await runCli(
+        const ['check', '--samples'],
+        directory: dir,
+        out: out,
+        err: err,
+        runner: runner,
+        lints: (_) async => const Pass([]),
+      );
+      expect(code, exitOk);
+      expect(runner.runs.singleOrNull?.$2, contains('const _withSamples = true;'));
+      expect(out.toString(), contains('--samples: 2 request(s) and contract(s) agree with their rules.\n'));
+    });
+
+    test('without --samples, the runner does not check the samples', () async {
+      final runner = FakeAppRunner(const Pass({'issues': [], 'snapshots': []}));
+      await runCli(
+        const ['check'],
+        directory: dir,
+        out: out,
+        err: err,
+        runner: runner,
+        lints: (_) async => const Pass([]),
+      );
+      expect(runner.runs.singleOrNull?.$2, contains('const _withSamples = false;'));
+      expect(out.toString(), isNot(contains('--samples')));
+    });
+
+    test('with --samples, lists each problem by its request or contract, and gives 1', () async {
+      final code = await cli(
+        const ['check', '--samples'],
+        {
+          'issues': const [],
+          'snapshots': const [],
+          'samples': const [
+            {
+              'name': 'the request of ListCodes',
+              'problems': ['no sample at "/query/code": Give examples to the rule'],
+            },
+            {
+              'name': 'OutgoingCode',
+              'problems': ['sample 0: toData failed: cadence.unexpected', 'sample 1: x'],
+            },
+            {'name': 'OutgoingTag', 'problems': <String>[]},
+          ],
+        },
+      );
+      expect(code, exitProblem);
+      expect(
+        out.toString(),
+        contains(
+          '--samples found 3 problem(s) in 2 of 3 request(s) and contract(s):\n'
+          '  the request of ListCodes:\n'
+          '    - no sample at "/query/code": Give examples to the rule\n'
+          '  OutgoingCode:\n'
+          '    - sample 0: toData failed: cadence.unexpected\n'
+          '    - sample 1: x\n',
+        ),
+      );
+      expect(out.toString(), endsWith('0 snapshot(s) not current, 3 sample problem(s).\n'));
+    });
+
     test('if a function of the configuration does not agree with its contract, gives 78', () async {
       expect(await cli(const ['check'], const {'error': 'NoSuchMethodError: toolingRoot'}), exitConfig);
       expect(err.toString(), contains('NoSuchMethodError: toolingRoot'));
@@ -213,12 +285,13 @@ void main() {
   });
 
   test(
-    'cadence check is green on the example shop',
+    'cadence check --samples is green on the example shop',
     () async {
-      final code = await runCli(const ['check'], directory: shopDirectory, out: out, err: err);
+      final code = await runCli(const ['check', '--samples'], directory: shopDirectory, out: out, err: err);
       expect(err.toString(), isEmpty);
       expect(code, exitOk, reason: '$out');
       expect(out.toString(), contains('Contract snapshot v1: current'));
+      expect(out.toString(), contains('request(s) and contract(s) agree with their rules.'));
     },
     timeout: const Timeout(Duration(minutes: 2)),
   );

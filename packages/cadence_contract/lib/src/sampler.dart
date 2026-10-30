@@ -151,6 +151,8 @@ final class _Run {
       'decimal' => _decimal(constraints, at),
       'boolean' => random.nextBool(),
       'bytes' => base64Url.encode(_bytes(constraints)),
+      // A sample of the filters of a query has no filter. Each filter is optional.
+      'filters' => const <String, Object?>{},
       final type => _none(type, 'the sampler does not know the type $type', at),
     };
   }

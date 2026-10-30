@@ -93,7 +93,7 @@ final class OutgoingPage<T> {
       });
     }),
     toData: (page) => {
-      'items': [for (final value in page.items) item.toData(value)],
+      'items': [for (final value in page.items) item.dataOf(value)],
       'page': {
         'limit': page.limit,
         'offset': ?page.offset,

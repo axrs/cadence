@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: check the samples of each contract
 - feature: give sample requests and responses to the tests of handlers
 - feature: check that the rules of a contract agree with its samples
 - feature: redact the names that an exact, prefix, suffix or custom matcher finds

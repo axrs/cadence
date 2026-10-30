@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: check the samples of each contract
 - feature: give sample requests and responses to the tests of handlers
 - feature: check that the rules of a contract agree with its samples
 - feature: give correct samples of a schema from its rules

@@ -29,6 +29,13 @@ final class Contract<T> {
   /// Makes Data from a value.
   final Object? Function(T value) toData;
 
+  /// Makes the Data of [value] with [toData]. This method does not examine the Data.
+  ///
+  /// Use this method if the static type of the contract is wider than its real type, for example
+  /// `Contract<Object?>`. Then a read of the [toData] field fails the type check of Dart, but this method does not.
+  /// If [toData] throws, this method throws.
+  Object? dataOf(T value) => toData(value);
+
   /// Parses [data] with the [schema]. This method does not throw.
   Checked<T> parse(Object? data, {ParseContext context = const ParseContext()}) => schema.parse(data, context: context);
 

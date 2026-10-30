@@ -482,7 +482,10 @@
               "constraints": {
                 "pattern": "^rfd_[A-Za-z0-9]{1,40}$",
                 "patternName": "refund_id"
-              }
+              },
+              "examples": [
+                "rfd_1"
+              ]
             },
             "orderId": {
               "type": "string",
@@ -708,7 +711,10 @@
               "constraints": {
                 "pattern": "^rfd_[A-Za-z0-9]{1,40}$",
                 "patternName": "refund_id"
-              }
+              },
+              "examples": [
+                "rfd_1"
+              ]
             },
             "orderId": {
               "type": "string",
@@ -2116,7 +2122,10 @@
             "pattern": "^rfd_[A-Za-z0-9]{1,40}$",
             "patternName": "refund_id"
           },
-          "description": "The id of the refund."
+          "description": "The id of the refund.",
+          "examples": [
+            "rfd_1"
+          ]
         },
         "shopId": {
           "type": "string",
@@ -2180,7 +2189,10 @@
             "pattern": "^rfd_[A-Za-z0-9]{1,40}$",
             "patternName": "refund_id"
           },
-          "description": "The id of the refund. The payment provider gets the effect id as its idempotency key."
+          "description": "The id of the refund. The payment provider gets the effect id as its idempotency key.",
+          "examples": [
+            "rfd_1"
+          ]
         },
         "shopId": {
           "type": "string",

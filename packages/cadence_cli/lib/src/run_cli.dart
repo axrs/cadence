@@ -46,6 +46,8 @@ Commands:
            --issues          Compare the issues of each endpoint with the issue coverage of the tests and with
                              the kinds of --suggest-issues. Run dart test first.
            --fail            With --issues, give 1 if there is a finding.
+           --samples         Check that each contract agrees with its samples, and that each endpoint has a
+                             sample request.
   create <name>
            Write a new service from a template to the folder <name>, then run dart pub get and dart format.
            --runtime <name>    The runtime: shelf (the default), dart_frog, lambda, server or relic.
@@ -133,7 +135,7 @@ Commands:
 
 /// The options of each command.
 const _options = {
-  'check': {'--suggest-issues', '--issues', '--fail'},
+  'check': {'--suggest-issues', '--issues', '--fail', '--samples'},
   'contracts': <String>{},
   'dev': <String>{},
   'infra': <String>{},
@@ -532,6 +534,7 @@ Future<int> runCli(
       suggestIssues: options.contains('--suggest-issues'),
       checkIssues: options.contains('--issues'),
       failOnIssues: options.contains('--fail'),
+      checkSamples: options.contains('--samples'),
       finder: finder,
     ),
   };

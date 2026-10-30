@@ -155,6 +155,13 @@ void main() {
     expect(issuesOf(Sampler(Random(1)).data(const SchemaDescription('something'))), ['cadence.no_sample ']);
   });
 
+  test('the filters of a query give no filter, because each filter is optional', () {
+    expect(
+      Sampler(Random(1)).data(const SchemaDescription('filters')),
+      isA<Pass<Object?>>().having((pass) => pass.value, 'value', isEmpty),
+    );
+  });
+
   test('a test that no value passes gives NoSample after 100 tries', () {
     final never = const Integer().refine((_) => false, (_) => const InvalidFormat(.uuid));
     final kind = never.samples().issuesOrNull?.singleOrNull?.kind;
