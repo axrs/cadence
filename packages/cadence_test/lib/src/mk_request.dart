@@ -7,6 +7,7 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'mk_file.dart';
+import 'sample_request.dart';
 
 /// A request for a test. Each builder method gives a new request, so a test can share a base request.
 ///
@@ -67,6 +68,12 @@ final class MkRequest {
 
   /// The client address of each request, unless [from] changes it. It is an address for documents (RFC 5737).
   static const defaultClientIp = '192.0.2.1';
+
+  /// Gives a request that the incoming contract of [endpoint] accepts, from the rules of the contract.
+  ///
+  /// The same [seed] gives the same request. If the sampler does not know a rule, the result is a `Fail` with
+  /// `NoSample`. See `sampleRequest`. This method does not throw.
+  static Checked<MkRequest> sample(Endpoint<Object?> endpoint, {int seed = 0}) => sampleRequest(endpoint, seed: seed);
 
   /// Makes the request of [endpoint] for the value [incoming], with the `toRequest` function of its contract.
   ///

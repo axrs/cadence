@@ -86,6 +86,18 @@ void main() {
   });
   // #enddocregion requests
 
+  // #docregion samples
+  test('a sample request from the rules of the endpoint gives 201', () async {
+    notes.mkSave.next(MkReply.pass(null));
+    final request = MkRequest.sample(addNote, seed: 3).valueOrNull!;
+    expect(await app.send(request), hasStatus(201));
+  });
+
+  test('a sample note is a value of the contract of the response', () {
+    expect(sampleOutgoing(addNote, status: 201, seed: 3), isPass(isA<Note>()));
+  });
+  // #enddocregion samples
+
   // #docregion probe
   test('a probe runs one handler with no routes, and with no request', () async {
     final probe = HandlerProbe(getNote, FindNoteHandler(notes));

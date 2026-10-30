@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give sample requests and responses to the tests of handlers
 - feature: check that the rules of a contract agree with its samples
 - feature: give correct samples of a schema from its rules
 - feature: remove the containers of cadence dev and the schema lists of the stores

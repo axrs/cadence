@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give sample requests and responses to the tests of handlers
 - feature: check that the rules of a contract agree with its samples
 - feature: redact the names that an exact, prefix, suffix or custom matcher finds
 - fix: keep the Content-Length of a HEAD response

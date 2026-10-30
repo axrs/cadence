@@ -191,6 +191,27 @@ test('a body with a wrong field gives 422 at the pointer of the field', () async
 | `hasLog(level:, message:, fields:)` | Check a line in `app.logs` |
 | `MkFile.png`, `.jpeg`, `.pdf`, `.text`, `.disguised` | Makes a file for a multipart request |
 
+### Sample requests and responses
+
+<!-- sample: ../samples/test/testing_handlers_test.dart#samples -->
+```dart
+test('a sample request from the rules of the endpoint gives 201', () async {
+  notes.mkSave.next(MkReply.pass(null));
+  final request = MkRequest.sample(addNote, seed: 3).valueOrNull!;
+  expect(await app.send(request), hasStatus(201));
+});
+
+test('a sample note is a value of the contract of the response', () {
+  expect(sampleOutgoing(addNote, status: 201, seed: 3), isPass(isA<Note>()));
+});
+```
+
+`MkRequest.sample(endpoint, seed:)` makes a request from the rules of the incoming contract: the path parameters,
+the query, the headers, the cookies and the body. The request passes the contract, so the test reaches the handler.
+`sampleOutgoing(endpoint, status:, seed:)` gives a value of the contract of a response, for example the result of a
+fake. The same seed gives the same sample. Both give a `Fail` with `NoSample` and the path of a rule that the
+sampler cannot sample, for example a `pattern` with no examples.
+
 ## Mocks
 
 | `MkReply` | The answer |
