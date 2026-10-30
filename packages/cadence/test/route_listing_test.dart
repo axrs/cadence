@@ -138,6 +138,19 @@ Warnings:
     });
   });
 
+  test('an entry has the time limits that its endpoint gives, and no time limits if the endpoint gives none', () {
+    const endpoint = Endpoint.get(
+      '/slow',
+      name: 'GetSlow',
+      incoming: RequestContract(name: 'IncomingSlow', read: readNothing),
+      authentication: .none,
+      timeouts: Timeouts(request: Duration(minutes: 2)),
+      responses: {204: ResponseSpec.empty()},
+    );
+    expect(RouteEntry.of(endpoint).toData(), containsPair('timeouts', {'requestMs': 120000}));
+    expect(RouteEntry.of(shop.routes.firstOrNull!.endpoint).toData(), isNot(contains('timeouts')));
+  });
+
   test('an app with no routes gives only the header', () {
     final empty = App.build<String, String>(
       routes: [],

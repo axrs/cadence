@@ -34,7 +34,7 @@ Future<void> serveInProduction(NotesDeps root) => serveShelf(
 - [ ] Keep `SecurityPolicy.standard()`, or examine each change from it. See
       [request limits](../guides/security.md#request-limits).
 - [ ] Set `RequestLimits.bodyBytes` for each endpoint that takes uploads or large bodies. The default is 1 MiB.
-- [ ] Set `RequestLimits.timeout` shorter than the timeout of the load balancer. The default is 30 seconds.
+- [ ] Set `RequestLimits.timeouts.request` shorter than the timeout of the load balancer. The default is 30 seconds.
 - [ ] Add a rate limit to each endpoint that a client can call with no cost, for example a login or a search. See
       [rate limits](../guides/rate-limits.md).
 - [ ] If you need a maintenance mode, give `SystemPolicy.isServiceAvailable`. It gives `503` with

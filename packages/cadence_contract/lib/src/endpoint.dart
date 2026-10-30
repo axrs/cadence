@@ -11,6 +11,7 @@ import 'issue_kind.dart';
 import 'outgoing_page.dart';
 import 'rate_limit.dart';
 import 'request/request_contract.dart';
+import 'timeouts.dart';
 
 /// The response of an endpoint for one status: its contract and its headers.
 ///
@@ -164,7 +165,7 @@ final class Endpoint<I> {
     this.consumes,
     this.description,
     this.tags = const [],
-    this.timeout,
+    this.timeouts = Timeouts.none,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
     this.rateLimits = const [],
@@ -184,7 +185,7 @@ final class Endpoint<I> {
     this.preconditions = Preconditions.none,
     this.description,
     this.tags = const [],
-    this.timeout,
+    this.timeouts = Timeouts.none,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
     this.rateLimits = const [],
@@ -207,7 +208,7 @@ final class Endpoint<I> {
     this.preconditions = Preconditions.none,
     this.description,
     this.tags = const [],
-    this.timeout,
+    this.timeouts = Timeouts.none,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
     this.rateLimits = const [],
@@ -234,7 +235,7 @@ final class Endpoint<I> {
     this.consumes,
     this.description,
     this.tags = const [],
-    this.timeout,
+    this.timeouts = Timeouts.none,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
     this.rateLimits = const [],
@@ -260,7 +261,7 @@ final class Endpoint<I> {
     this.consumes,
     this.description,
     this.tags = const [],
-    this.timeout,
+    this.timeouts = Timeouts.none,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
     this.rateLimits = const [],
@@ -282,7 +283,7 @@ final class Endpoint<I> {
     this.consumes,
     this.description,
     this.tags = const [],
-    this.timeout,
+    this.timeouts = Timeouts.none,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
     this.rateLimits = const [],
@@ -307,7 +308,7 @@ final class Endpoint<I> {
     this.consumes,
     this.description,
     this.tags = const [],
-    this.timeout,
+    this.timeouts = Timeouts.none,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
     this.rateLimits = const [],
@@ -329,7 +330,7 @@ final class Endpoint<I> {
     this.consumes,
     this.description,
     this.tags = const [],
-    this.timeout,
+    this.timeouts = Timeouts.none,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
     this.rateLimits = const [],
@@ -393,11 +394,11 @@ final class Endpoint<I> {
   /// The maximum size of the body in bytes, or `null` for the limit of the app. A larger body is `413`.
   final int? maxBodyBytes;
 
-  /// The maximum time to answer a request, or `null` for the limit of the app.
+  /// The time limits of the endpoint. A `null` field uses the limit of the app, `RequestLimits.timeouts`.
   ///
-  /// If the time passes, the response is `504` with `DeadlineExceeded`. A deadline of the runtime that comes
-  /// first replaces this limit.
-  final Duration? timeout;
+  /// If the time of [Timeouts.request] passes, the response is `504` with `DeadlineExceeded`. A deadline of the
+  /// runtime that comes first replaces this limit.
+  final Timeouts timeouts;
 
   /// The API versions that the endpoint serves. The default is [Versions.all].
   ///

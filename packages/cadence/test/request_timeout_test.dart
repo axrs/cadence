@@ -48,7 +48,7 @@ Route<Object?, Deps> route({Duration? timeout}) => Route.of(
     incoming: const RequestContract<String>(name: 'IncomingRun', read: readMode),
     authentication: .none,
     responses: const {},
-    timeout: timeout,
+    timeouts: Timeouts(request: timeout),
   ),
   TimedHandler.new,
 );
@@ -64,7 +64,9 @@ App<Root, Deps> app(
   root: root,
   work: memoryWork(root),
   commitWhen: commitWhen,
-  security: SecurityPolicy.strict(limits: RequestLimits.standard(timeout: appTimeout)),
+  security: SecurityPolicy.strict(
+    limits: RequestLimits.standard(timeouts: Timeouts(request: appTimeout)),
+  ),
   observability: Observability(logs: LogPolicy.json(write: logs?.add ?? (_) {}, summary: false)),
 ).valueOrNull!;
 
@@ -116,6 +118,22 @@ void main() {
     expect(root.log, ['begin#1', 'rollback#1']);
   });
 
+  test('timeoutsOf takes the field of the endpoint, then the field of the app, then the standard value', () {
+    const limits = RequestLimits.standard(timeouts: Timeouts(request: Duration(seconds: 9)));
+    const endpoint = Endpoint.get(
+      '/a',
+      name: 'GetA',
+      incoming: RequestContract(name: 'IncomingA', read: _nothingOf),
+      authentication: .none,
+      timeouts: Timeouts(write: Duration(seconds: 2)),
+      responses: {204: ResponseSpec.empty()},
+    );
+    expect(
+      limits.timeoutsOf(endpoint),
+      const Timeouts(request: Duration(seconds: 9), bodyIdle: Duration(seconds: 30), write: Duration(seconds: 2)),
+    );
+  });
+
   test('the timeout of the app applies to an endpoint with no timeout', () async {
     final handled = await app(root, appTimeout: const Duration(milliseconds: 10)).handle(get('/run/slow'));
     expect(handled.response.status, 504);
@@ -161,3 +179,5 @@ void main() {
     expect(line['afterResponse'], isTrue);
   });
 }
+
+Checked<Object?> _nothingOf(RequestReader r) => r.build(() => null);

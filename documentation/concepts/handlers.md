@@ -43,7 +43,7 @@ and `Endpoint.patch` need `If-Match`.
 | `authentication`, `access` | `none`, `optional` or `required`; the scopes or permissions |
 | `preconditions` | `none`, `ifMatchRequired` or `ifMatchOrUnmodifiedSinceRequired` |
 | `idempotency` | Whether the request takes an `Idempotency-Key` |
-| `maxBodyBytes`, `consumes`, `timeout` | The limits of the request and its media types |
+| `maxBodyBytes`, `consumes`, `timeouts` | The limits of the request and its media types |
 | `versions`, `cache`, `rateLimits` | The API versions, the cache policy and the rate limits |
 | `description`, `tags` | Text for the OpenAPI document |
 

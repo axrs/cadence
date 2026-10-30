@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: group the timeouts of a request in a Timeouts value
 - fix: refuse a JSON body deeper than 512 levels in the codec
 - feature: redact the names that an exact, prefix, suffix or custom matcher finds
 - feature: serve a built-in OpenAPI viewer by default

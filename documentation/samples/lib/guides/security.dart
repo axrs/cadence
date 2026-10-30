@@ -41,7 +41,7 @@ const addNote = Endpoint<IncomingAddNote>.post(
   authentication: .none,
   idempotency: Idempotency.notApplicable(reason: 'a second note is harmless'),
   maxBodyBytes: 4 * 1024,
-  timeout: Duration(seconds: 5),
+  timeouts: Timeouts(request: Duration(seconds: 5)),
   responses: {200: ResponseSpec.of(Note.contract)},
 );
 // #enddocregion endpoint

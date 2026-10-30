@@ -1621,7 +1621,7 @@ final class App<R, D> {
   /// The deadline of a request to [endpoint]: the time now plus the timeout, or the deadline of the [runtime] if
   /// it comes first.
   DateTime _deadline(Endpoint<Object?> endpoint, DateTime? runtime) {
-    final own = DateTime.now().toUtc().add(endpoint.timeout ?? security.limits.timeout);
+    final own = DateTime.now().toUtc().add(security.limits.timeoutsOf(endpoint).request!);
     return runtime != null && runtime.isBefore(own) ? runtime : own;
   }
 
@@ -2558,7 +2558,7 @@ final class App<R, D> {
         'scope, for example IdempotencyScope.by(clientIdOf, name: "client_id")',
       );
     }
-    final timeout = endpoint.timeout ?? security.limits.timeout;
+    final timeout = security.limits.timeoutsOf(endpoint).request!;
     if (policy.lease <= timeout) {
       startup.route(
         name,

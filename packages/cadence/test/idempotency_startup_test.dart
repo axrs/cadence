@@ -36,7 +36,7 @@ Route<Object?, String> _route({
     incoming: const RequestContract<int>(name: 'IncomingAmount', read: _readAmount, body: .required),
     authentication: authentication,
     idempotency: idempotency,
-    timeout: timeout,
+    timeouts: Timeouts(request: timeout),
     responses: const {204: ResponseSpec.empty()},
   ),
   (deps) => FakeHandler<int>(deps),

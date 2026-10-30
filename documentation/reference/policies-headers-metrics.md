@@ -38,7 +38,7 @@ Each setting is a parameter of the constructor. A setting with no default is req
 | `keysPerObject` | `256` | The maximum number of keys in an object or a map. |
 | `itemsPerList` | `10000` | The maximum number of items in a list. |
 | `issues` | `100` | The maximum number of issues. |
-| `timeout` | `Duration(seconds: 30)` | The maximum time to answer a request, for an endpoint with no `Endpoint.timeout`. |
+| `timeouts` | `.standard` | The time limits of a request, for each field that `Endpoint.timeouts` does not give. |
 
 ### `Cors`
 

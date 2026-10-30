@@ -71,7 +71,7 @@ final class _CreateTwo extends ActionHandler<String> {
 
 Endpoint<String> _endpoint({String name = 'CreateProduct', Duration? timeout}) => Endpoint<String>(
   name: name,
-  timeout: timeout,
+  timeouts: Timeouts(request: timeout),
   method: HttpMethod.post,
   path: '/${name.toLowerCase()}/:id',
   incoming: const RequestContract<String>(name: 'IncomingCreate', read: _readId),

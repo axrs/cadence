@@ -1,6 +1,8 @@
 /// The security settings of an app, with a strict default and a relaxed preset for local development.
 library;
 
+import 'package:cadence_contract/cadence_contract.dart';
+
 import 'cors.dart';
 
 /// Where the app runs.
@@ -114,7 +116,7 @@ final class SecureHeaders {
 /// | [queryParameters], [keysPerObject], [itemsPerList] | `422` with `TooLarge` |
 /// | [depth] | `400` with `TooDeep` |
 /// | [issues] | The parse stops, and adds `cadence.too_many_issues`. |
-/// | [timeout] | `504`. `Endpoint.timeout` replaces it for one endpoint. |
+/// | [timeouts] | `504` for `Timeouts.request`. `Endpoint.timeouts` replaces each field for one endpoint. |
 final class RequestLimits {
   /// Makes the limits. Each limit has a default.
   const RequestLimits.standard({
@@ -126,7 +128,7 @@ final class RequestLimits {
     this.keysPerObject = 256,
     this.itemsPerList = 10000,
     this.issues = 100,
-    this.timeout = const Duration(seconds: 30),
+    this.timeouts = .standard,
   });
 
   /// The maximum length of the path and the query, in characters of their encoded form.
@@ -153,11 +155,16 @@ final class RequestLimits {
   /// The maximum number of issues. After this number, the parse stops.
   final int issues;
 
-  /// The maximum time to answer a request, for an endpoint with no `Endpoint.timeout`.
+  /// The time limits of a request, for each field that `Endpoint.timeouts` does not give.
   ///
-  /// The time starts when the engine finds the route. If the deadline of the runtime comes first, that deadline
-  /// applies. If the time passes, the response is `504` with `DeadlineExceeded`, and the unit of work rolls back.
-  final Duration timeout;
+  /// A `null` field uses the value of `Timeouts.standard`. See [timeoutsOf].
+  final Timeouts timeouts;
+
+  /// Gives the time limits of a request to [endpoint]. Each field has a value.
+  ///
+  /// A field of `Endpoint.timeouts` comes first. Then the field of [timeouts], then the field of
+  /// `Timeouts.standard`.
+  Timeouts timeoutsOf(Endpoint<Object?> endpoint) => endpoint.timeouts.over(timeouts).over(.standard);
 
   @override
   String toString() => 'RequestLimits(uri: $uriLength, headers: $headerBytes, body: $bodyBytes)';

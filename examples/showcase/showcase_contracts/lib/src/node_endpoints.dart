@@ -171,7 +171,7 @@ const getTimeout = Endpoint<void>.get(
   name: 'GetTimeout',
   incoming: _nothing,
   authentication: .none,
-  timeout: Duration(milliseconds: 50),
+  timeouts: Timeouts(request: Duration(milliseconds: 50)),
   responses: _message,
 );
 

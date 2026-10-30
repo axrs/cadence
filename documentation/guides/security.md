@@ -35,7 +35,7 @@ const addNote = Endpoint<IncomingAddNote>.post(
   authentication: .none,
   idempotency: Idempotency.notApplicable(reason: 'a second note is harmless'),
   maxBodyBytes: 4 * 1024,
-  timeout: Duration(seconds: 5),
+  timeouts: Timeouts(request: Duration(seconds: 5)),
   responses: {200: ResponseSpec.of(Note.contract)},
 );
 ```
@@ -91,7 +91,7 @@ The engine refuses a request over a limit before the handler runs:
 | Items in one list | `itemsPerList` | 10 000 | 422 `cadence.too_large` |
 | Query parameters | `queryParameters` | 100 | 422 `cadence.too_large` at `/query` |
 | Issues in one response | `issues` | 100 | The parse stops, and adds `cadence.too_many_issues` |
-| The time of a request | `timeout`, or `Endpoint.timeout` | 30 seconds | 504 `cadence.deadline_exceeded`, and the work rolls back |
+| The time of a request | `timeouts.request`, or `Endpoint.timeouts` | 30 seconds | 504 `cadence.deadline_exceeded`, and the work rolls back |
 
 On AWS Lambda the deadline of the invocation comes first if it is earlier.
 

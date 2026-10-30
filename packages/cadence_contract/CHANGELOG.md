@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: group the timeouts of a request in a Timeouts value
 - fix: give 400 for a query whose escapes do not decode
 
 ## 0.8.0

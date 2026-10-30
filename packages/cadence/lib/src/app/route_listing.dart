@@ -16,6 +16,7 @@ final class RouteEntry {
     this.idempotencyReason,
     this.noWork = false,
     this.streams = false,
+    this.timeouts = Timeouts.none,
   });
 
   /// Makes the entry from the declaration of [endpoint].
@@ -31,6 +32,7 @@ final class RouteEntry {
     idempotencyReason: endpoint.idempotency.reason,
     noWork: noWork,
     streams: endpoint.responses.values.any((spec) => spec.streams),
+    timeouts: endpoint.timeouts,
   );
 
   /// The method of the route.
@@ -60,6 +62,9 @@ final class RouteEntry {
   /// Whether a response of the route is a stream, for example NDJSON or CSV.
   final bool streams;
 
+  /// The time limits that the endpoint gives. A `null` field uses the limit of the app.
+  final Timeouts timeouts;
+
   /// Whether an anonymous caller can call the route.
   bool get anonymous => authentication != .required;
 
@@ -74,6 +79,7 @@ final class RouteEntry {
     'idempotencyReason': ?idempotencyReason,
     if (noWork) 'work': 'none',
     if (streams) 'stream': true,
+    if (!timeouts.isNone) 'timeouts': timeouts.toData(),
   };
 
   /// The cells of the entry in the table of [RouteListing.toString].
