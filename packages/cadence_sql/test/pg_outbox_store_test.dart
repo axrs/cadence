@@ -8,6 +8,8 @@ import 'package:cadence_sql/testing.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
+import 'support/sql_files.dart';
+
 final start = DateTime.utc(2026, 12, 8, 9);
 const lease = Duration(minutes: 2);
 const grace = Duration(seconds: 30);
@@ -102,17 +104,7 @@ void main() {
     setUpAll(() async {
       container = await PostgresContainer.start();
       pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: .disable);
-      // Make the table of an earlier version, with no `traceparent` column. The schema adds the column.
-      await pool.pool.execute(
-        'CREATE TABLE cadence_outbox (effect_id text PRIMARY KEY, type text NOT NULL, data jsonb, '
-        'eager boolean NOT NULL, request_id text NOT NULL, endpoint text NOT NULL, recorded_at timestamptz NOT NULL, '
-        'ordering_key text, trace_id text, subject text, version text, '
-        "status text NOT NULL DEFAULT 'pending', attempts integer NOT NULL DEFAULT 0, due_at timestamptz NOT NULL, "
-        'lease_until timestamptz, issues jsonb)',
-      );
-      for (final statement in PgOutboxStore.schema) {
-        await pool.pool.execute(statement);
-      }
+      await applySqlFiles(pool, ['cadence_outbox.sql']);
     });
     tearDownAll(() async {
       await pool.close();
@@ -120,7 +112,7 @@ void main() {
     });
     setUp(() => pool.pool.execute('TRUNCATE cadence_outbox'));
 
-    // The suite reads the `traceparent` of each entry. Thus it also checks the column that the schema added.
+    // The suite reads the `traceparent` of each entry. Thus it also checks that the file makes this column.
     runOutboxStoreConformance('PgOutboxStore', () async => PgOutboxStoreUnderTest(pool));
 
     test('a dead entry and an entry to retry keep their issues as stored issues', () async {

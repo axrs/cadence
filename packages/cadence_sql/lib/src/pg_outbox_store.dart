@@ -16,7 +16,10 @@ import 'stored_issue.dart';
 ///   entry. Each claim has a lease. If a relay stops, an other relay claims the entry when the lease ends.
 /// - [delivered], [retryLater] and [dead] record the result of a delivery.
 ///
-/// Make the table with [schema] before the first request.
+/// Make the table before the first request.
+///
+/// Make the table with the file `lib/sql/postgres/cadence_outbox.sql` of this package. Copy the file into the migrations of
+/// your service, and apply it with your migration tool, for example Flyway.
 final class PgOutboxStore implements OutboxStore {
   /// Makes the store on the transaction [tx] of a work.
   ///
@@ -30,6 +33,8 @@ final class PgOutboxStore implements OutboxStore {
   final Clock _clock;
 
   /// The statements that make the table and its indexes, if they are not there.
+  ///
+  /// Use the file `lib/sql/postgres/cadence_outbox.sql` in a migration. These statements go in a later version.
   ///
   /// The `status` of an entry is `pending`, `claimed`, `delivered` or `dead`.
   static const schema = [

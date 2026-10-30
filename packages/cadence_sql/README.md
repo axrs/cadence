@@ -11,6 +11,9 @@ This package is part of cadence 0.1, a pre-release.
   does not throw. A concurrent update gives a `Conflict` that the unit of work can retry.
 - **Stores in the transaction.** `PgIdempotencyStore`, `PgOutboxStore` and `PgJobStore` write in the transaction
   of the request, so the data of a request and its effects commit together.
+- **The tables of the stores.** `lib/sql/postgres` has one SQL file for each store. Copy the files into the
+  migrations of your service, and apply them with your migration tool, for example Flyway. cadence does not change
+  the schema of your database.
 - **Lists.** `Keyset` and `SqlFilter` give the SQL of keyset paging and of the filters of a list endpoint.
 - **Tests.** `package:cadence_sql/testing.dart` starts a Postgres database in a container with `docker` or
   `podman`.

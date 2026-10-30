@@ -17,7 +17,10 @@ import 'pg_pool.dart';
 /// - [complete] writes the stored response in the same row. The commit of the request makes it visible.
 /// - [release] removes the row in the transaction. After a rollback, the row is not there, so a release does nothing.
 ///
-/// Make the table with [schema] before the first request. Delete the old rows with [deleteExpired].
+/// Make the table before the first request. Delete the old rows with [deleteExpired].
+///
+/// Make the table with the file `lib/sql/postgres/cadence_idempotency.sql` of this package. Copy the file into the migrations of
+/// your service, and apply it with your migration tool, for example Flyway.
 final class PgIdempotencyStore implements IdempotencyStore {
   /// Makes the store on the transaction [tx] of a work.
   ///
@@ -32,6 +35,8 @@ final class PgIdempotencyStore implements IdempotencyStore {
   final Clock _clock;
 
   /// The statements that make the table and its index, if they are not there.
+  ///
+  /// Use the file `lib/sql/postgres/cadence_idempotency.sql` in a migration. These statements go in a later version.
   static const schema = [
     '''
 CREATE TABLE IF NOT EXISTS cadence_idempotency (

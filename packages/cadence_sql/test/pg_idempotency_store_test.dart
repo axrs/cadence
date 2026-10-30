@@ -8,6 +8,8 @@ import 'package:cadence_sql/testing.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
+import 'support/sql_files.dart';
+
 /// A [PgIdempotencyStore] on one open transaction. [close] rolls the transaction back.
 final class PgIdempotencyStoreUnderTest implements IdempotencyStoreUnderTest {
   PgIdempotencyStoreUnderTest(this._tx, this._clock) : store = PgIdempotencyStore(_tx, clock: _clock);
@@ -42,9 +44,7 @@ void main() {
     setUpAll(() async {
       container = await PostgresContainer.start();
       pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: .disable);
-      for (final statement in PgIdempotencyStore.schema) {
-        await pool.pool.execute(statement);
-      }
+      await applySqlFiles(pool, ['cadence_idempotency.sql']);
     });
     tearDownAll(() async {
       await pool.close();

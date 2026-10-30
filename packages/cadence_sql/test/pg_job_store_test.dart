@@ -8,6 +8,8 @@ import 'package:cadence_sql/testing.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
+import 'support/sql_files.dart';
+
 final start = DateTime.utc(2026, 12, 8, 10);
 const lease = Duration(minutes: 1);
 
@@ -87,9 +89,7 @@ void main() {
     setUpAll(() async {
       container = await PostgresContainer.start();
       pool = PgPool.endpoint(container.endpoint, maxConnections: 6, sslMode: .disable);
-      for (final statement in [...PgJobStore.schema, ...PgOutboxStore.schema]) {
-        await pool.pool.execute(statement);
-      }
+      await applySqlFiles(pool, ['cadence_jobs.sql', 'cadence_outbox.sql']);
     });
     tearDownAll(() async {
       await pool.close();

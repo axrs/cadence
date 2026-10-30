@@ -70,8 +70,9 @@ App.build<ShopDeps, ShopDeps>(
 );
 ```
 
-`App.build` fails if an endpoint uses keys and the app has no unit of work. Make the table with
-`PgIdempotencyStore.schema` in your migration. [Step 7 of the tutorial](../tutorial/step-07.md) does all of this
+`App.build` fails if an endpoint uses keys and the app has no unit of work. Make the table with the file
+`lib/sql/postgres/cadence_idempotency.sql` of `cadence_sql`: copy it into the migrations of your service, and apply
+it with your migration tool, for example Flyway. [Step 7 of the tutorial](../tutorial/step-07.md) does all of this
 on Postgres.
 
 ## A retry

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: ship the tables of the stores as SQL files
+
 ## 0.2.0
 
 - feature: link relay and job spans to the request

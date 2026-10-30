@@ -111,7 +111,8 @@ App.build(jobs: mailJobs, …);
 
 On a shelf server, `serveShelf(build, jobs: true)` runs the workers and the scheduler in the server process. On
 AWS Lambda, an SQS queue and EventBridge Scheduler start the jobs. `PgJobStore` in `cadence_sql` keeps the jobs of a
-shelf server in Postgres.
+shelf server in Postgres, in the table of the file `lib/sql/postgres/cadence_jobs.sql` of the package. Apply the file
+with your migration tool.
 
 ## What happens after an attempt
 

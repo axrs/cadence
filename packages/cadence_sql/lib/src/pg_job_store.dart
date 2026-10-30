@@ -18,7 +18,10 @@ import 'stored_issue.dart';
 ///   Each claim has a lease. If a worker stops, an other worker claims the job when the lease ends.
 /// - [finish], [requeue] and [dead] record the result of an attempt.
 ///
-/// Make the table with [schema] before the first job.
+/// Make the table before the first job.
+///
+/// Make the table with the file `lib/sql/postgres/cadence_jobs.sql` of this package. Copy the file into the migrations of
+/// your service, and apply it with your migration tool, for example Flyway.
 final class PgJobStore implements JobStore {
   /// Makes the store on the transaction [tx] of a work.
   ///
@@ -36,6 +39,8 @@ final class PgJobStore implements JobStore {
   /// The `state` of a job is a name of `JobState`: `queued`, `claimed`, `done`, `cancelled` or `dead`. The `due_at`
   /// is the due time of the enqueue. The `ready_at` is the time from which a worker can claim the job. A `requeue`
   /// changes only `ready_at`.
+  ///
+  /// Use the file `lib/sql/postgres/cadence_jobs.sql` in a migration. These statements go in a later version.
   static const schema = [
     '''
 CREATE TABLE IF NOT EXISTS cadence_jobs (
