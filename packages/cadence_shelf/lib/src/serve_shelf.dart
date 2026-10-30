@@ -29,21 +29,42 @@ final class ShelfServer {
     this.adminServer,
     shelf.Handler? adminHandler,
     this.onError,
-  }) : url = _urlOf(server),
+    TrackedServerSocket? connections,
+    TrackedServerSocket? adminConnections,
+  }) : _sockets = [?connections, ?adminConnections],
+       url = _urlOf(server),
        adminUrl = adminServer == null ? null : _urlOf(adminServer) {
-    _listen(server, handler);
-    if (adminServer case final admin?) _listen(admin, adminHandler!);
+    _listen(server, handler, connections);
+    if (adminServer case final admin?) _listen(admin, adminHandler!, adminConnections);
   }
 
   static Uri _urlOf(HttpServer server) => Uri(scheme: 'http', host: server.address.host, port: server.port);
 
-  void _listen(HttpServer server, shelf.Handler handler) => server.listen((request) {
+  void _listen(HttpServer server, shelf.Handler handler, TrackedServerSocket? connections) => server.listen((request) {
     late final Future<void> answer;
-    answer = handleHttpRequest(request, handler, onError: onError).whenComplete(() => _open.remove(answer));
+    answer = handleHttpRequest(
+      request,
+      handler,
+      onError: onError,
+      connections: connections,
+    ).whenComplete(() => _open.remove(answer));
     _open.add(answer);
   });
 
   final Set<Future<void>> _open = {};
+
+  final List<TrackedServerSocket> _sockets;
+
+  /// Closes the sockets of the servers. `HttpServer.close` does not close a socket that `HttpServer.listenOn` got.
+  Future<void> _closeSockets() async {
+    for (final socket in _sockets) {
+      try {
+        await socket.close();
+      } on Object {
+        // The socket is already closed.
+      }
+    }
+  }
 
   /// Gets each error that a handler throws outside the engine, with its stack trace.
   final void Function(Object error, StackTrace stackTrace)? onError;
@@ -80,6 +101,7 @@ final class ShelfServer {
     await relay?.stop(timeout: .zero);
     await server.close(force: true);
     await adminServer?.close(force: true);
+    await _closeSockets();
   }
 
   /// Stops the server, and lets the work that started finish in [timeout] at most.
@@ -109,6 +131,7 @@ final class ShelfServer {
 
     final closing = server.close();
     final adminClosing = adminServer?.close();
+    final sockets = _closeSockets();
     await wait(() async {
       while (_open.isNotEmpty) {
         await Future.wait([..._open]);
@@ -125,6 +148,7 @@ final class ShelfServer {
     await adminServer?.close(force: true);
     await closing.catchError((Object _) {});
     await adminClosing?.catchError((Object _) {});
+    await sockets;
     return finished;
   }
 
@@ -220,23 +244,27 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
   output
     ..writeln(app.describe())
     ..writeln();
-  final HttpServer server;
+  final TrackedServerSocket connections;
   try {
-    server = await HttpServer.bind(host, port);
+    connections = TrackedServerSocket(await ServerSocket.bind(host, port));
   } on Object catch (error) {
     errors.writeln('The server did not open $host:$port: $error');
     return Fail(Issues.single(const Unavailable()));
   }
-  HttpServer? adminServer;
+  // Listen on a tracked socket. Then the server can close the connection of a client that does not read.
+  final server = HttpServer.listenOn(connections);
+  TrackedServerSocket? adminConnections;
   if (adminPort != null) {
     try {
-      adminServer = await HttpServer.bind(host, adminPort);
+      adminConnections = TrackedServerSocket(await ServerSocket.bind(host, adminPort));
     } on Object catch (error) {
       await server.close(force: true);
+      await connections.close();
       errors.writeln('The admin server did not open $host:$adminPort: $error');
       return Fail(Issues.single(const Unavailable()));
     }
   }
+  final adminServer = adminConnections == null ? null : HttpServer.listenOn(adminConnections);
   final queue = AfterResponseQueue();
   final workers = runJobs
       ? JobWorkers<R, D>(
@@ -266,6 +294,8 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
     onError: (error, stackTrace) => errors
       ..writeln('A request failed outside the engine: $error')
       ..writeln(stackTrace),
+    connections: connections,
+    adminConnections: adminConnections,
   );
   output.writeln('Client IP: $clientIp');
   if (workers != null) {

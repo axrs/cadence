@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 
 import 'package:cadence/cadence.dart';
+import 'package:cadence_io/cadence_io.dart';
 
 /// Writes [response] to the `dart:io` response [out], and closes [out].
 ///
@@ -20,9 +21,11 @@ import 'package:cadence/cadence.dart';
 /// - For a stream, no output buffer: the server sends each chunk when the stream gives it. A slow client makes the
 ///   server wait, so the stream is read only as fast as the client reads it.
 ///
+/// If [guard] is not `null`, each write of the body and the end of the response have its time limit.
+///
 /// A `1xx`, `204` or `304` response has no body. For a `HEAD` request, `dart:io` sends the headers only. If the
 /// client closes the connection, the function stops to write. This function does not throw.
-Future<void> writeRawResponse(RawResponse response, HttpResponse out) async {
+Future<void> writeRawResponse(RawResponse response, HttpResponse out, {WriteGuard? guard}) async {
   final headers = <String, List<String>>{};
   for (final MapEntry(:key, :value) in response.headers.entries) {
     (headers[key.toLowerCase()] ??= []).add(value);
@@ -54,11 +57,15 @@ Future<void> writeRawResponse(RawResponse response, HttpResponse out) async {
         } else if (hasBody) {
           out.headers.chunkedTransferEncoding = true;
         }
-        await out.addStream(hasBody ? stream : const Stream.empty());
+        final sent = hasBody ? stream : const Stream<List<int>>.empty();
+        await out.addStream(guard == null ? sent : guard.stream(sent));
       case (_, final bytes?) when hasBody:
-        out
-          ..contentLength = bytes.length
-          ..add(bytes);
+        out.contentLength = bytes.length;
+        if (guard == null) {
+          out.add(bytes);
+        } else {
+          await out.addStream(guard.stream(Stream.value(bytes)));
+        }
       case _ when hasBody:
         out.contentLength = 0;
       case _:
@@ -68,7 +75,8 @@ Future<void> writeRawResponse(RawResponse response, HttpResponse out) async {
     // The client closed the connection, or the stream of the body failed. Nothing more can go to the client.
   }
   try {
-    await out.close();
+    // The last bytes can wait for the client after the body ends.
+    await (guard == null ? out.close() : out.close().timeout(guard.limit, onTimeout: guard.stall));
   } on Object {
     // The connection is already closed.
   }

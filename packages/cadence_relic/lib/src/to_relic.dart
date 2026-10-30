@@ -27,11 +27,16 @@ import 'from_relic.dart';
 /// `RelicApp.mountCadence` to give it.
 ///
 /// The [clientIp] strategy decides `RequestMeta.clientIp` and the scheme of the URI. The default trusts no header.
+///
+/// If [connections] is the socket of the server, the body of the response has the `Handled.writeTimeout` of the
+/// engine. If the client does not read the body for that time, the connection closes. Relic writes the end of the
+/// response, so the last bytes have no time limit.
 relic.Handler cadenceHandler(
   App<Object?, Object?> app, {
   String mountPath = '',
   AfterResponseQueue? afterResponse,
   ClientIp clientIp = const ClientIp.socket(),
+  TrackedServerSocket? connections,
 }) {
   final queue = afterResponse ?? AfterResponseQueue();
   return (request) async {
@@ -39,7 +44,12 @@ relic.Handler cadenceHandler(
     final handled = await app.handle(fromRelic(request, mountPath: mountPath, clientIp: clientIp, body: body));
     await body.finish(wait: GuardedBody.waitAfter(handled.response.status));
     if (handled.afterResponse case final work?) queue.schedule(work);
-    return toRelicResponse(handled.response);
+    final remote = request.connectionInfo.remote;
+    final guard = switch ((handled.writeTimeout, connections)) {
+      (final limit?, final sockets?) => WriteGuard(limit, () => sockets.destroy('${remote.address}', remote.port)),
+      _ => null,
+    };
+    return toRelicResponse(handled.response, guard: guard);
   };
 }
 
@@ -92,7 +102,9 @@ extension CadenceRelicApp on relic.RelicApp {
 /// Relic writes the `Content-Type` and the `Content-Length` from the body, thus the headers of the result do not
 /// have them. If the content type is not correct, the body has no type. This function does not read a stream body,
 /// and it does not throw.
-relic.Response toRelicResponse(RawResponse response) {
+///
+/// If [guard] is not `null`, the body goes as a stream with its time limit.
+relic.Response toRelicResponse(RawResponse response, {WriteGuard? guard}) {
   final headers = <String, List<String>>{};
   for (final MapEntry(:key, :value) in response.headers.entries) {
     (headers[key.toLowerCase()] ??= []).add(value);
@@ -105,7 +117,16 @@ relic.Response toRelicResponse(RawResponse response) {
     response.status,
     headers: relic.Headers.fromMap(headers),
     body: switch ((body.stream, body.bytes)) {
-      (final stream?, _) => relic.Body(stream: stream.map(_uint8), contentLength: body.length, bodyType: type),
+      (final stream?, _) => relic.Body(
+        stream: (guard == null ? stream : guard.stream(stream)).map(_uint8),
+        contentLength: body.length,
+        bodyType: type,
+      ),
+      (_, final bytes?) when guard != null => relic.Body(
+        stream: guard.stream(Stream.value(bytes)).map(_uint8),
+        contentLength: bytes.length,
+        bodyType: type,
+      ),
       (_, final bytes?) => relic.Body(bytes: _uint8(bytes), bodyType: type),
       _ => relic.Body.empty(),
     },

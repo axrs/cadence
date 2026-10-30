@@ -31,7 +31,7 @@ shelf.Handler toShelf(
     final handled = await app.handle(fromShelf(request.change(body: body), clientIp: clientIp));
     await body.finish(wait: GuardedBody.waitAfter(handled.response.status));
     if (handled.afterResponse case final work?) queue.schedule(work);
-    return toShelfResponse(handled.response);
+    return toShelfResponse(handled.response, writeTimeout: handled.writeTimeout);
   };
 }
 
@@ -48,9 +48,10 @@ shelf.Handler toShelf(
 ///   Else the server sends the stream with chunked transfer encoding.
 /// - For a stream, no output buffer: the server sends each chunk when the stream gives it. A slow client makes the
 ///   server wait, so the stream is read only as fast as the client reads it.
+/// - The [writeTimeout] in the context at `WriteGuard.contextKey`, if it is not `null`. `handleHttpRequest` reads it.
 ///
 /// This function does not read a stream body, and it does not throw.
-shelf.Response toShelfResponse(RawResponse response) {
+shelf.Response toShelfResponse(RawResponse response, {Duration? writeTimeout}) {
   final headers = <String, List<String>>{};
   for (final MapEntry(:key, :value) in response.headers.entries) {
     (headers[key.toLowerCase()] ??= []).add(value);
@@ -64,6 +65,9 @@ shelf.Response toShelfResponse(RawResponse response) {
     response.status,
     body: body.stream ?? body.bytes,
     headers: headers,
-    context: body.stream == null ? const {} : const {'shelf.io.buffer_output': false},
+    context: {
+      if (body.stream != null) 'shelf.io.buffer_output': false,
+      WriteGuard.contextKey: ?writeTimeout,
+    },
   );
 }

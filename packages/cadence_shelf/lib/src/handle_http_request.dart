@@ -27,6 +27,10 @@ import 'package:shelf/shelf.dart' as shelf;
 /// The response gets a `Date` header if it has none. If the length of the body is not known, the body goes in
 /// chunks.
 ///
+/// If the context of the response has a `Duration` at `WriteGuard.contextKey`, and [connections] is the socket of the
+/// server, the function closes the connection when one write waits longer than that time for the client. Without
+/// [connections], the response has no write timeout.
+///
 /// Some requests do not get to [handler]:
 ///
 /// - If shelf does not accept the target of the request, the response is a `400` with the text `Bad Request`. For example, shelf
@@ -41,6 +45,7 @@ Future<void> handleHttpRequest(
   shelf.Handler handler, {
   int unreadLimit = 1 << 20,
   void Function(Object error, StackTrace stackTrace)? onError,
+  TrackedServerSocket? connections,
 }) async {
   final headers = <String, List<String>>{};
   request.headers.forEach((name, values) => headers[name] = values);
@@ -73,7 +78,15 @@ Future<void> handleHttpRequest(
   if (!await body.finish(limit: unreadLimit, wait: GuardedBody.waitAfter(response.statusCode))) {
     request.response.persistentConnection = false;
   }
-  await _write(response, request.response);
+  final info = request.connectionInfo;
+  final guard = switch ((response.context[WriteGuard.contextKey], connections, info)) {
+    (final Duration limit, final sockets?, final peer?) => WriteGuard(
+      limit,
+      () => sockets.destroy(peer.remoteAddress.address, peer.remotePort),
+    ),
+    _ => null,
+  };
+  await _write(response, request.response, guard);
 }
 
 void _report(void Function(Object error, StackTrace stackTrace)? onError, Object error, StackTrace stackTrace) {
@@ -84,7 +97,7 @@ void _report(void Function(Object error, StackTrace stackTrace)? onError, Object
   }
 }
 
-Future<void> _write(shelf.Response response, HttpResponse out) async {
+Future<void> _write(shelf.Response response, HttpResponse out, WriteGuard? guard) async {
   out
     ..statusCode = response.statusCode
     ..headers.chunkedTransferEncoding = false
@@ -99,9 +112,14 @@ Future<void> _write(shelf.Response response, HttpResponse out) async {
   }
   if (!response.headers.containsKey(HttpHeaders.dateHeader)) out.headers.date = DateTime.now().toUtc();
   try {
-    await out.addStream(response.read());
+    await out.addStream(guard == null ? response.read() : guard.stream(response.read()));
   } on Object {
     // The client closed the connection. Nothing can go to the client now.
   }
-  await out.close();
+  try {
+    // The last bytes can wait for the client after the stream ends.
+    await (guard == null ? out.close() : out.close().timeout(guard.limit, onTimeout: guard.stall));
+  } on Object {
+    // The connection is already closed.
+  }
 }

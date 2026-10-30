@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: close a connection whose client does not read the response
 - feature: refuse a request body that stalls with 408
 - feature: group the timeouts of a request in a Timeouts value
 - fix: refuse a JSON body deeper than 512 levels in the codec

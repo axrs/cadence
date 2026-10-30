@@ -24,7 +24,8 @@ const serverShutdownTimeout = Duration(seconds: 10);
 /// 3. Read the rest of the body of the request. If more than [unreadLimit] bytes remain, close the connection after
 ///    the response. Thus the client sees a `413`, also if the engine stops to read a chunked body at the limit.
 /// 4. Give the after-response work of the request to [afterResponse], if there is work.
-/// 5. Write the response with [writeRawResponse].
+/// 5. Write the response with [writeRawResponse]. If [connections] is the socket of the server, the write has the
+///    `Handled.writeTimeout` of the engine: if the client does not read for that time, the connection closes.
 ///
 /// The [clientIp] strategy decides `RequestMeta.clientIp` and the scheme of the URI. The default trusts no header.
 /// This function does not throw.
@@ -34,14 +35,17 @@ Future<void> answerHttpRequest(
   required AfterResponseQueue afterResponse,
   ClientIp clientIp = const ClientIp.socket(),
   int unreadLimit = 1 << 20,
+  TrackedServerSocket? connections,
 }) async {
   final body = GuardedBody(request);
   RawResponse response;
   Future<void> Function()? work;
+  Duration? writeTimeout;
   try {
     final handled = await app.handle(fromHttpRequest(request, body: body, clientIp: clientIp));
     response = handled.response;
     work = handled.afterResponse;
+    writeTimeout = handled.writeTimeout;
   } on Object {
     response = const RawResponse(status: 500);
   }
@@ -49,7 +53,15 @@ Future<void> answerHttpRequest(
     request.response.persistentConnection = false;
   }
   if (work != null) afterResponse.schedule(work);
-  await writeRawResponse(response, request.response);
+  final info = request.connectionInfo;
+  final guard = switch ((writeTimeout, connections, info)) {
+    (final limit?, final sockets?, final peer?) => WriteGuard(
+      limit,
+      () => sockets.destroy(peer.remoteAddress.address, peer.remotePort),
+    ),
+    _ => null,
+  };
+  await writeRawResponse(response, request.response, guard: guard);
 }
 
 /// A worker: one `dart:io` server that serves an app in the current process.
@@ -63,7 +75,7 @@ Future<void> answerHttpRequest(
 ///
 /// Use [stop] to stop the worker and let the open work finish. Use [close] to stop it at once.
 final class ServerWorker {
-  ServerWorker._(this.server, this.app, this.afterResponse, this.clientIp, this.unreadLimit)
+  ServerWorker._(this.server, this.app, this.afterResponse, this.clientIp, this.unreadLimit, this._connections)
     : url = Uri(scheme: 'http', host: server.address.host, port: server.port) {
     server.listen((request) {
       late final Future<void> answer;
@@ -73,6 +85,7 @@ final class ServerWorker {
         afterResponse: afterResponse,
         clientIp: clientIp,
         unreadLimit: unreadLimit,
+        connections: _connections,
       ).whenComplete(() => _open.remove(answer));
       _open.add(answer);
     });
@@ -97,16 +110,16 @@ final class ServerWorker {
     int unreadLimit = 1 << 20,
     String? proxySecret,
   }) async {
-    final HttpServer server;
+    final TrackedServerSocket connections;
     try {
-      server = proxySecret == null
-          ? await HttpServer.bind(host, port, shared: shared)
-          : HttpServer.listenOn(ProxiedServerSocket(await ServerSocket.bind(host, port, shared: shared), proxySecret));
+      final socket = await ServerSocket.bind(host, port, shared: shared);
+      // Track each connection. Then the worker can close the connection of a client that does not read.
+      connections = TrackedServerSocket(proxySecret == null ? socket : ProxiedServerSocket(socket, proxySecret));
     } on Object catch (error) {
       return Fail(Issues.single(const Unavailable(), hint: Because('The server did not open $host:$port: $error')));
     }
-    server.defaultResponseHeaders.clear();
-    return Pass(ServerWorker._(server, app, AfterResponseQueue(), clientIp, unreadLimit));
+    final server = HttpServer.listenOn(connections)..defaultResponseHeaders.clear();
+    return Pass(ServerWorker._(server, app, AfterResponseQueue(), clientIp, unreadLimit, connections));
   }
 
   /// The `dart:io` server.
@@ -129,11 +142,25 @@ final class ServerWorker {
 
   final Set<Future<void>> _open = {};
 
+  final TrackedServerSocket _connections;
+
   /// The number of requests that the worker did not answer yet.
   int get openRequests => _open.length;
 
   /// Stops the server at once, and closes each connection. The requests that are open do not finish.
-  Future<void> close() => server.close(force: true);
+  Future<void> close() async {
+    await server.close(force: true);
+    await _closeSocket();
+  }
+
+  /// Closes the socket of the server. `HttpServer.close` does not close a socket that `HttpServer.listenOn` got.
+  Future<void> _closeSocket() async {
+    try {
+      await _connections.close();
+    } on Object {
+      // The socket is already closed.
+    }
+  }
 
   /// Stops the server, and lets the work that started finish in [timeout] at most.
   ///
@@ -160,6 +187,7 @@ final class ServerWorker {
     }
 
     final closing = server.close();
+    final socket = _closeSocket();
     await wait(() async {
       while (_open.isNotEmpty) {
         await Future.wait([..._open]);
@@ -168,6 +196,7 @@ final class ServerWorker {
     await wait(afterResponse.drain);
     await server.close(force: true);
     await closing.catchError((Object _) {});
+    await socket;
     return finished;
   }
 

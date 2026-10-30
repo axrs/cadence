@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: close a connection whose client does not read the response
 - feature: refuse a request body that stalls with 408
 
 ## 0.1.0

@@ -24,7 +24,22 @@ final class RelicCadenceServer {
     this.adminUrl,
     this.jobs,
     this.relay,
-  }) : _adminApp = adminApp;
+    List<TrackedServerSocket> sockets = const [],
+  }) : _adminApp = adminApp,
+       _sockets = sockets;
+
+  final List<TrackedServerSocket> _sockets;
+
+  /// Closes the sockets of the servers. `HttpServer.close` does not close a socket that `HttpServer.listenOn` got.
+  Future<void> _closeSockets() async {
+    for (final socket in _sockets) {
+      try {
+        await socket.close();
+      } on Object {
+        // The socket is already closed.
+      }
+    }
+  }
 
   final relic.RelicApp _relicApp;
 
@@ -58,6 +73,7 @@ final class RelicCadenceServer {
     await relay?.stop(timeout: .zero);
     await _relicApp.close(force: true);
     await _adminApp?.close(force: true);
+    await _closeSockets();
   }
 
   /// Stops the server, and lets the open work finish:
@@ -77,6 +93,7 @@ final class RelicCadenceServer {
       await Future.wait([
         _relicApp.close(grace: left()),
         if (_adminApp case final admin?) admin.close(grace: left()),
+        _closeSockets(),
       ]);
     } on Object {
       finished = false;
@@ -199,20 +216,26 @@ Future<Checked<RelicCadenceServer>> startRelic<R, D>(
   final address = await _addressOf(host);
   final relicApp = relic.RelicApp();
   final relic.RelicServer server;
+  final TrackedServerSocket connections;
   try {
-    server = await relicApp.serve(address: address, port: port);
+    // Listen on a tracked socket. Then the server can close the connection of a client that does not read.
+    connections = TrackedServerSocket(await ServerSocket.bind(address, port));
+    server = await relicApp.run(() => relic.IOAdapter(HttpServer.listenOn(connections)));
   } on Object catch (error) {
     errors.writeln('The server did not open $host:$port: $error');
     return Fail(Issues.single(const Unavailable()));
   }
   relic.RelicApp? adminApp;
   relic.RelicServer? adminServer;
+  TrackedServerSocket? adminConnections;
   if (adminPort != null) {
     adminApp = relic.RelicApp();
     try {
-      adminServer = await adminApp.serve(address: address, port: adminPort);
+      final admin = adminConnections = TrackedServerSocket(await ServerSocket.bind(address, adminPort));
+      adminServer = await adminApp.run(() => relic.IOAdapter(HttpServer.listenOn(admin)));
     } on Object catch (error) {
       await relicApp.close(force: true);
+      await connections.close();
       errors.writeln('The admin server did not open $host:$adminPort: $error');
       return Fail(Issues.single(const Unavailable()));
     }
@@ -238,8 +261,10 @@ Future<Checked<RelicCadenceServer>> startRelic<R, D>(
     adminUrl: adminServer == null ? null : Uri(scheme: 'http', host: name, port: adminServer.port),
     jobs: workers,
     relay: relayWorker,
+    sockets: [connections, ?adminConnections],
   );
-  final handler = cadenceHandler(app, afterResponse: queue, clientIp: clientIp);
+  final handler = cadenceHandler(app, afterResponse: queue, clientIp: clientIp, connections: connections);
+  final adminHandler = cadenceHandler(app, afterResponse: queue, clientIp: clientIp, connections: adminConnections);
   bool isAdmin(relic.Request request) {
     final path = request.url.path;
     return path == adminPrefix || path.startsWith('$adminPrefix/');
@@ -249,7 +274,7 @@ Future<Checked<RelicCadenceServer>> startRelic<R, D>(
     adminApp == null ? handler : (request) => isAdmin(request) ? relic.Response.notFound() : handler(request),
   );
   adminApp?.fallback = running._counted(
-    (request) => isAdmin(request) ? handler(request) : relic.Response.notFound(),
+    (request) => isAdmin(request) ? adminHandler(request) : relic.Response.notFound(),
   );
   output.writeln('Client IP: $clientIp');
   if (workers != null) {

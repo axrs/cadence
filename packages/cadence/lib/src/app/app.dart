@@ -904,9 +904,18 @@ final class App<R, D> {
       if (logs.summary) {
         RequestSummary.of(result.trace).writeTo(_requestLogger(request), logBadRequests: logs.logBadRequests);
       }
-      return _keepTrace(request, _measure(request, result));
+      final kept = _keepTrace(request, _measure(request, result));
+      return kept.withWriteTimeout(_writeTimeouts[kept.trace.endpoint] ?? _writeTimeout);
     });
   }
+
+  /// The write timeout of each endpoint, by the name of the endpoint.
+  late final Map<String, Duration?> _writeTimeouts = {
+    for (final route in _table.routes) route.endpoint.name: security.limits.timeoutsOf(route.endpoint).write,
+  };
+
+  /// The write timeout of a request that no route matched.
+  late final Duration? _writeTimeout = security.limits.timeouts.over(.standard).write;
 
   /// Gives [result] with one more step after the response: the app keeps the trace in `Observability.traces`.
   ///
@@ -3118,7 +3127,14 @@ final class App<R, D> {
 /// The response to a request, and the trace of the request.
 final class Handled {
   /// Makes the result of [App.handle].
-  const Handled(this.response, this.trace, {this.afterResponse, this.effects = const [], this.streamed = false});
+  const Handled(
+    this.response,
+    this.trace, {
+    this.afterResponse,
+    this.effects = const [],
+    this.streamed = false,
+    this.writeTimeout,
+  });
 
   /// The response.
   final RawResponse response;
@@ -3142,6 +3158,12 @@ final class Handled {
   /// The engine keeps the work of the request open until the stream ends.
   final bool streamed;
 
+  /// The longest time that one write of the body can wait for the client, or `null` for no limit.
+  ///
+  /// The value is `Timeouts.write` of the endpoint, or of the app if no route matched. An adapter of `dart:io`
+  /// closes the connection if the client does not read for this time.
+  final Duration? writeTimeout;
+
   /// This result with the header [name] added to the response.
   Handled withHeader(String name, String value) => Handled(
     RawResponse(status: response.status, headers: response.headers.add(name, value), body: response.body),
@@ -3149,11 +3171,22 @@ final class Handled {
     afterResponse: afterResponse,
     effects: effects,
     streamed: streamed,
+    writeTimeout: writeTimeout,
   );
 
   /// This result with the [effects].
   Handled withEffects(List<SettledEffect> effects) =>
-      Handled(response, trace, afterResponse: afterResponse, effects: effects);
+      Handled(response, trace, afterResponse: afterResponse, effects: effects, writeTimeout: writeTimeout);
+
+  /// This result with the write timeout [limit].
+  Handled withWriteTimeout(Duration? limit) => .new(
+    response,
+    trace,
+    afterResponse: afterResponse,
+    effects: effects,
+    streamed: streamed,
+    writeTimeout: limit,
+  );
 }
 
 /// The state of a recorded effect, in `Handled.effects`.
