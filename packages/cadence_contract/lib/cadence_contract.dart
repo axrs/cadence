@@ -53,6 +53,7 @@ export 'src/issue_messages.dart';
 export 'src/issue_path.dart';
 export 'src/issues.dart';
 export 'src/outgoing_page.dart';
+export 'src/patch.dart';
 export 'src/problem.dart';
 export 'src/rate_limit.dart';
 export 'src/request/paging.dart' hide isFilterKey, readFilters, readPage;

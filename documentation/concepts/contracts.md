@@ -76,6 +76,11 @@ final class IncomingNoteBody {
 | `f.nullable` | `Required` | `null` |
 | `f.optional` | `null` | `null` |
 | `f.withDefault` | the default | `NullNotAllowed` |
+| `f.patch` | `Patch.absent()` | `Patch.cleared()` with `clearable: true`, else `NullNotAllowed` |
+
+`f.patch` reads a field of a JSON merge patch (RFC 7396) into a `Patch<T>`. A missing key keeps the value, `null`
+clears it, and a value sets it: `patch.valueOr(current)` gives the new value, and `patch.fold` gives a result for
+each change. `patch.entry(key)` gives the entry of the field in the Data of a patch.
 
 The reader examines every field before `build`, so the `Fail` has the issue of each bad field. An object rule is
 strict by default: a field that the rule does not read is an `UnknownField`. Give `strict: false` for the rows of a

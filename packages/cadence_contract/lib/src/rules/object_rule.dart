@@ -7,6 +7,7 @@ import '../issue.dart';
 import '../issue_kind.dart';
 import '../issue_path.dart';
 import '../issues.dart';
+import '../patch.dart';
 import '../schema.dart';
 import 'rule_support.dart';
 
@@ -48,6 +49,12 @@ abstract interface class ObjectReader {
   ///
   /// If the value is `null`, the issue is `NullNotAllowed`. To accept `null`, use [optional].
   Field<T> withDefault<T>(String key, Schema<T> schema, T fallback);
+
+  /// Reads the field [key] of a JSON merge patch (RFC 7396) with [schema].
+  ///
+  /// A missing key is `Patch.absent`, and a value is `Patch.set`. If [clearable] is `true`, `null` is
+  /// `Patch.cleared`. Else `null` is the issue `NullNotAllowed`, because the field must keep a value.
+  Field<Patch<T>> patch<T>(String key, Schema<T> schema, {bool clearable = false});
 
   /// Runs [rule], a rule that reads more than one field, if all [fields] passed.
   ///
@@ -159,6 +166,10 @@ final class _Describer implements ObjectReader {
       _record(key, schema, present: false, more: {if (Data.isData(fallback)) 'default': fallback});
 
   @override
+  Field<Patch<T>> patch<T>(String key, Schema<T> schema, {bool clearable = false}) =>
+      _record(key, schema, present: false, more: {if (clearable) 'nullable': true});
+
+  @override
   void check(Checked<void> Function() rule, {List<String> fields = const []}) {}
 
   @override
@@ -200,6 +211,17 @@ final class _Reader implements ObjectReader {
     _Absent() => _Field.passed(key, fallback),
     _Present(value: null) => _fail(key, [_issue(const NullNotAllowed(), key)]),
     _Present(:final value) => _parse(key, schema, value),
+  };
+
+  @override
+  Field<Patch<T>> patch<T>(String key, Schema<T> schema, {bool clearable = false}) => switch (_read(key)) {
+    _Absent() => _Field.passed(key, Patch<T>.absent()),
+    _Present(value: null) when clearable => _Field.passed(key, Patch<T>.cleared()),
+    _Present(value: null) => _fail(key, [_issue(const NullNotAllowed(), key)]),
+    _Present(:final value) => switch (schema.parse(value, context: _context)) {
+      Pass(value: final parsed) => _Field.passed(key, Patch.set(parsed)),
+      Fail(:final issues) => _fail(key, issues.prefixed(FieldKey(key))),
+    },
   };
 
   /// Marks [key] as known, and gives its value or `_Absent`.
