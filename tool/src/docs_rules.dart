@@ -179,7 +179,7 @@ final _sampleMark = RegExp(r'^\s*<!--\s*sample:\s*(\S+?)#(\S+)\s*-->\s*$');
 ///
 /// A sample is a fenced code block after the line `<!-- sample: <file>#<region> -->`, with only blank lines
 /// between. The file is relative to [samples]. In the file, the region starts after `// #docregion <region>` and
-/// stops before `// #enddocregion <region>`. The check removes the lines of other regions, and the indent that
+/// stops before `// #enddocregion <region>`. A SQL file uses `--` in place of `//`. The check removes the lines of other regions, and the indent that
 /// each line of the region has. The block must be equal to the region.
 List<({int line, String message})> sampleProblems(String text, Directory samples) {
   final problems = <({int line, String message})>[];
@@ -220,7 +220,7 @@ List<({int line, String message})> sampleProblems(String text, Directory samples
 ///
 /// The text has no lines of region marks, no indent that each line has, and no blank lines at the end.
 String? regionOf(String source, String name) {
-  final mark = RegExp(r'^\s*//\s*#(end)?docregion\s+(\S+)\s*$');
+  final mark = RegExp(r'^\s*(?://|--)\s*#(end)?docregion\s+(\S+)\s*$');
   final lines = source.split('\n');
   bool isMark(String line, {required bool end}) {
     final found = mark.firstMatch(line);

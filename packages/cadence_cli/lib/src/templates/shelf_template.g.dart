@@ -1064,8 +1064,9 @@ const _welcome = Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from
 /// Makes the root of `cadence dev` and of `bin/server.dart`, with one note, `nte_1`.
 ///
 /// If the environment variable `DATABASE_URL` has a value, the root uses that Postgres database. The root does not
-/// change the database. Run `docker compose up -d` in the folder of the project: Postgres starts, and Flyway makes
-/// the table and adds the note. If `DATABASE_URL` has no value, the store is in memory.
+/// change the database. Apply the files of `migrations` and `dev_data` with Flyway, or with an other migration tool,
+/// before the start. If you have Docker or Podman, `compose.yaml` does this. If `DATABASE_URL` has no value, the store
+/// is in memory.
 ///
 /// If the URL is not correct, the result is a `Fail`. This function does not throw.
 Future<Checked<__Name__Deps>> devRoot() async {
@@ -1256,8 +1257,8 @@ import 'package:cadence_sql/cadence_sql.dart';
 import 'package:postgres/postgres.dart' show Pool;
 import 'package:test/test.dart';
 
-/// The URL of the database of the test. Run `docker compose up -d` in the folder of the project, and give the URL
-/// that `compose.yaml` names.
+/// The URL of a database that has the files of `migrations` and `dev_data`. If you do not give a URL, the test does not
+/// run. For example, run `docker compose up -d` in the folder of the project, and give the URL of `compose.yaml`.
 final _url = Platform.environment['DATABASE_URL'] ?? '';
 
 void main() {
@@ -1304,7 +1305,9 @@ formatter:
   page_width: 120
 ''',
   'compose.yaml': r'''
-# The database of the dev loop. In this folder, run `docker compose up -d`, or `podman compose up -d`.
+# A database for the dev loop, if you have Docker or Podman. The service does not need this file: it runs in memory
+# with no database, and it can use any Postgres with the files of `migrations` applied.
+# In this folder, run `docker compose up -d`, or `podman compose up -d`.
 # 1. Postgres starts on 127.0.0.1:5432.
 # 2. Flyway applies the files of `__name___service/migrations`, then of `__name___service/dev_data`.
 # Then give the database to the service:

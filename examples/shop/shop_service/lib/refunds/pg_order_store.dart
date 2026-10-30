@@ -24,48 +24,9 @@ final class PgOrderStore implements OrderStore {
   /// The work of the request. If it is not `null`, the store calls `work.check()` before each call.
   final Work<Object?>? _work;
 
-  /// The statements that make the tables and the sequence of the refund ids, if they are not there.
-  static const schema = [
-    'CREATE SEQUENCE IF NOT EXISTS refund_ids',
-    '''
-CREATE TABLE IF NOT EXISTS orders (
-  order_id text PRIMARY KEY,
-  shop_id text NOT NULL,
-  placed_by text NOT NULL,
-  status text NOT NULL,
-  paid_at timestamptz NOT NULL,
-  currency text NOT NULL,
-  version integer NOT NULL,
-  refunded_minor bigint NOT NULL,
-  chargeback boolean NOT NULL,
-  lines jsonb NOT NULL
-)''',
-    '''
-CREATE TABLE IF NOT EXISTS refunds (
-  refund_id text PRIMARY KEY,
-  order_id text NOT NULL REFERENCES orders,
-  total_minor bigint NOT NULL,
-  currency text NOT NULL,
-  lines jsonb NOT NULL,
-  reason text NOT NULL,
-  note text,
-  restock boolean NOT NULL,
-  requested_by text NOT NULL,
-  approval_reasons jsonb NOT NULL,
-  created_at timestamptz NOT NULL
-)''',
-  ];
-
   /// The columns of an order that each read gives.
   static const _columns =
       'order_id, shop_id, placed_by, status, paid_at, currency, version, refunded_minor, chargeback, lines';
-
-  /// The statement that keeps an order. It does nothing if the id is taken.
-  static final insert = Sql.named('''
-INSERT INTO orders ($_columns)
-VALUES (@order_id, @shop_id, @placed_by, @status, @paid_at, @currency, @version, @refunded_minor, @chargeback,
-  @lines:jsonb)
-ON CONFLICT DO NOTHING''');
 
   /// Gives the order `@orderId` of the shop `@shopId`.
   static final _find = Sql.named('SELECT $_columns FROM orders WHERE order_id = @orderId AND shop_id = @shopId');

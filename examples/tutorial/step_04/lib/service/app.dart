@@ -126,11 +126,11 @@ const _seed = [
 
 /// Makes the root of `cadence dev` and of `bin/server.dart`, with three products.
 ///
-/// If the environment variable `DATABASE_URL` has a value, the root uses that Postgres database. It makes the table
-/// and adds the products that are not there. Run `cadence dev --with postgres` to start a database in a container.
-/// If `DATABASE_URL` has no value, the store is in memory.
+/// If the environment variable `DATABASE_URL` has a value, the root uses that Postgres database. It does not
+/// change the database: apply the files of `migrations` and `dev_data` with Flyway before the start. If
+/// `DATABASE_URL` has no value, the store is in memory.
 ///
-/// If the database is not available, the result is a `Fail`. This function does not throw.
+/// If the URL is not correct, the result is a `Fail`. This function does not throw.
 Future<Checked<ShopDeps>> devRoot() async {
   final url = Platform.environment['DATABASE_URL'];
   if (url == null || url.isEmpty) return Pass(ShopDeps(products: MemoryProductStore(_seed)));
@@ -140,9 +140,6 @@ Future<Checked<ShopDeps>> devRoot() async {
   } on Object catch (error, stackTrace) {
     return Fail(Issues.single(Unexpected(error, stackTrace)));
   }
-  return switch (await migrateShop(pool, seed: _seed)) {
-    Fail(:final issues) => Fail(issues),
-    Pass() => Pass(ShopDeps.postgres(pool)),
-  };
+  return Pass(ShopDeps.postgres(pool));
 }
 // #enddocregion roots

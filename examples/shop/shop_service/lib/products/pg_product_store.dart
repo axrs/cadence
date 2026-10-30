@@ -16,6 +16,8 @@ import 'product_store.dart';
 
 /// A [ProductStore] on the table `products` of a Postgres database.
 ///
+/// The file `migrations/V1__products.sql` makes the table. Apply it with Flyway before the first request.
+///
 /// The store reads each row with the row contract of [MemoryProductStore.row]. Thus a bad row gives a
 /// `ContractViolation`, the same as in memory.
 final class PgProductStore implements ProductStore {
@@ -49,27 +51,6 @@ final class PgProductStore implements ProductStore {
   /// The clock of the times of a change.
   final DateTime Function() _now;
 
-  /// The statements that make the sequence of the ids and the table `products`, if they are not there.
-  static const schema = [
-    'CREATE SEQUENCE IF NOT EXISTS product_ids',
-    '''
-CREATE TABLE IF NOT EXISTS products (
-  product_id text PRIMARY KEY,
-  sku text NOT NULL UNIQUE,
-  name text NOT NULL,
-  description text,
-  price_minor bigint NOT NULL,
-  cost_minor bigint NOT NULL,
-  currency text NOT NULL,
-  supplier_id text NOT NULL,
-  status text NOT NULL,
-  version integer NOT NULL,
-  created_at timestamptz NOT NULL,
-  updated_at timestamptz NOT NULL,
-  images jsonb NOT NULL DEFAULT '[]'
-)''',
-  ];
-
   /// The statement that keeps a product with its id. It does nothing if the id or the SKU is taken.
   static final insert = Sql.named('''
 INSERT INTO products (product_id, sku, name, description, price_minor, cost_minor, currency, supplier_id, status,
@@ -78,11 +59,6 @@ VALUES (@product_id, @sku, @name, @description, @price_minor, @cost_minor, @curr
   @version, @created_at, @updated_at, @images:jsonb)
 ON CONFLICT DO NOTHING
 RETURNING product_id''');
-
-  /// The statement that moves the sequence of the ids after the largest id `prd_<n>` of the table.
-  static const syncIds = '''
-SELECT setval('product_ids', coalesce(max(substring(product_id FROM '^prd_([0-9]+)\$')::bigint), 0) + 1, false)
-FROM products''';
 
   /// The columns of a product that each read gives. The rule `MemoryProductStore.row` reads them by name.
   static const _columns =

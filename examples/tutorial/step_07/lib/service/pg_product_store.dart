@@ -9,21 +9,10 @@ import 'package:postgres/postgres.dart' show ResultRow, Sql;
 import '../contracts/products.dart';
 import 'product_store.dart';
 
-// #docregion schema
-/// The statements that make the table `products`, if it is not there.
-///
-/// The unique index on the lower-case name makes the name unique. Two requests at the same time cannot both get
-/// the name.
-const productSchema = [
-  'CREATE SEQUENCE IF NOT EXISTS product_ids',
-  'CREATE TABLE IF NOT EXISTS products (product_id text PRIMARY KEY, name text NOT NULL, price_cents integer NOT NULL)',
-  'CREATE UNIQUE INDEX IF NOT EXISTS products_name ON products (lower(name))',
-  'ALTER TABLE products ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1',
-];
-// #enddocregion schema
-
 // #docregion store
 /// A [ProductStore] in the table `products` of a Postgres database.
+///
+/// The files of `migrations` make the table. Apply them with Flyway before the first request.
 final class PgProductStore implements ProductStore {
   /// Makes a store in the transaction [tx] of a request.
   ///
@@ -151,34 +140,3 @@ final class PgProductStore implements ProductStore {
   }
 }
 // #enddocregion store
-
-/// Makes the table of the products in one transaction, and adds each product of [seed] that is not there.
-///
-/// Each statement does nothing if its table or its product is there. Thus the function can run at each start. If
-/// the database is not available, the result is a `Fail`. This function does not throw.
-Future<Checked<void>> migrateShop(PgPool pool, {Iterable<Product> seed = const []}) async {
-  switch (await pool.begin(const WorkOptions(), lazy: false)) {
-    case Fail(:final issues):
-      return Fail(issues);
-    case Pass(value: final tx):
-      final statements = <(Object, Map<String, Object?>?)>[
-        for (final statement in [...productSchema, ...PgIdempotencyStore.schema]) (statement, null),
-        for (final product in seed)
-          (
-            Sql.named(
-              'INSERT INTO products (product_id, name, price_cents) VALUES (@id, @name, @price) ON CONFLICT DO NOTHING',
-            ),
-            {'id': product.id, 'name': product.name, 'price': product.priceCents},
-          ),
-        // The sequence must not give an id of the seed again.
-        ("SELECT setval('product_ids', greatest((SELECT count(*) FROM products), 1))", null),
-      ];
-      for (final (statement, parameters) in statements) {
-        if (await tx.execute(statement, parameters: parameters) case Fail(:final issues)) {
-          await tx.rollback();
-          return Fail(issues);
-        }
-      }
-      return tx.commit();
-  }
-}

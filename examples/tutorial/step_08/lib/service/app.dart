@@ -177,14 +177,14 @@ const _seed = [
 /// - `CURSOR_KEY`: the secret key of the cursors, with 32 bytes or more. If it is not there, `App.build` fails.
 /// - `DATABASE_URL`: the Postgres database. If it is not there, the store is in memory.
 ///
-/// If the database is not available, the result is a `Fail`. This function does not throw.
+/// If the URL is not correct, the result is a `Fail`. This function does not throw.
 Future<Checked<ShopDeps>> serverRoot() => _root([?Platform.environment['CURSOR_KEY']]);
 // #enddocregion server-root
 
 /// Makes the root of `cadence dev`, with three products.
 ///
 /// If `CURSOR_KEY` has no value, the root makes a random key. A restart then makes the old cursors invalid. See
-/// [serverRoot] for `DATABASE_URL`. Run `cadence dev --with postgres` to start a database in a container.
+/// [serverRoot] for `DATABASE_URL`. On a dev database, also apply the files of `dev_data`.
 Future<Checked<ShopDeps>> devRoot() => _root([Platform.environment['CURSOR_KEY'] ?? _randomKey()]);
 
 String _randomKey() => base64Url.encode([for (var i = 0; i < 32; i++) Random.secure().nextInt(256)]);
@@ -203,9 +203,6 @@ Future<Checked<ShopDeps>> _root(List<String> cursorKeys) async {
   } on Object catch (error, stackTrace) {
     return Fail(Issues.single(Unexpected(error, stackTrace)));
   }
-  return switch (await migrateShop(pool, seed: _seed)) {
-    Fail(:final issues) => Fail(issues),
-    Pass() => Pass(ShopDeps.postgres(pool, feed: feed, cursorKeys: cursorKeys)),
-  };
+  return Pass(ShopDeps.postgres(pool, feed: feed, cursorKeys: cursorKeys));
 }
 // #enddocregion roots

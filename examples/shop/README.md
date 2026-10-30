@@ -728,9 +728,29 @@ The status is `400`, not `426 Upgrade Required`: RFC 9110 keeps `426` for a chan
 
 This is not the same as removing a version from the `VersionPolicy` of the app. The policy ends one version of the API for all clients. The interceptor stops old builds of a client, and the API stays the same.
 
+### On Postgres
+
+The shop runs in memory by default. If `DATABASE_URL` has a value, the shop uses that Postgres database. The shop
+does not change the database: apply the files of [`shop_service/migrations`](shop_service/migrations) with Flyway, or
+with an other migration tool, before the first start. On a dev database, also apply
+[`shop_service/dev_data`](shop_service/dev_data), which adds the seed data.
+
+If you have Docker or Podman, [`compose.yaml`](compose.yaml) starts Postgres and applies both folders with Flyway:
+
+```sh
+cd examples/shop
+docker compose up -d
+cd shop_service
+DATABASE_URL='postgresql://postgres:dev@127.0.0.1:5432/postgres?sslmode=disable' dart run bin/server.dart
+```
+
+With no container runtime, install Postgres and the [Flyway command line](https://flywaydb.org),
+and run `flyway migrate` with `-locations=filesystem:migrations,filesystem:dev_data` in `shop_service`.
+
 ### Seed data
 
-`localRoot` in [`shop_service/lib/local_root.dart`](shop_service/lib/local_root.dart) fills the database at each start:
+`localRoot` in [`shop_service/lib/local_root.dart`](shop_service/lib/local_root.dart) fills the memory database at
+each start, and `dev_data/R__seed.sql` gives the same data to a Postgres database:
 
 | Id | Product | Status | `GET /products/:id` |
 |---|---|---|---|

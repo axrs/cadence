@@ -1,0 +1,34 @@
+# A database for the tutorial, if you have Docker or Podman. The steps run in memory with no database, and they can use
+# any Postgres with the files of the step applied.
+# In this folder, run `STEP=step_04 docker compose up -d` for the files of step 4. The default is step 8.
+# 1. Postgres starts on 127.0.0.1:5432.
+# 2. Flyway applies the files of `<step>/migrations`, then of `<step>/dev_data`.
+# Then give the database to the step:
+#   DATABASE_URL=postgresql://postgres:dev@127.0.0.1:5432/postgres?sslmode=disable
+# Use this password on your computer only. Run `docker compose down` before you change to another step.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: dev
+    ports:
+      - 127.0.0.1:5432:5432
+    healthcheck:
+      test: [CMD, pg_isready, --username, postgres]
+      interval: 1s
+      retries: 30
+
+  flyway:
+    image: flyway/flyway:11
+    command: migrate
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/postgres
+      FLYWAY_USER: postgres
+      FLYWAY_PASSWORD: dev
+      FLYWAY_LOCATIONS: filesystem:/flyway/migrations,filesystem:/flyway/dev_data
+    volumes:
+      - ./${STEP:-step_08}/migrations:/flyway/migrations:ro
+      - ./${STEP:-step_08}/dev_data:/flyway/dev_data:ro
+    depends_on:
+      postgres:
+        condition: service_healthy

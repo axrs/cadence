@@ -8,12 +8,11 @@ import 'package:postgres/postgres.dart' show Pool;
 import 'package:test/test.dart';
 import 'package:tutorial_step_07/service/app.dart';
 import 'package:tutorial_step_07/service/effects.dart';
-import 'package:tutorial_step_07/service/pg_product_store.dart';
 import 'package:tutorial_step_07/service/product_feed.dart';
-import 'package:tutorial_step_07/service/product_store.dart';
 import 'package:tutorial_step_07/service/staff.dart';
 
-/// The URL of the database of the test. Run `cadence dev --with postgres` for a database, and give its URL.
+/// The URL of a database that has the files of `migrations` and `dev_data`. If you do not give a URL, the tests do not
+/// run.
 final _url = Platform.environment['DATABASE_URL'] ?? '';
 
 // #docregion test
@@ -23,10 +22,6 @@ void main() {
 
   setUp(() async {
     pool = PgPool(Pool<Object?>.withUrl(_url));
-    await migrateShop(
-      pool,
-      seed: const [Product(id: 'prd_1', name: 'Desk lamp', priceCents: 4500)],
-    );
     app = MkApp(
       routes: serviceRoutes,
       authenticator: const StaffAuthenticator(),

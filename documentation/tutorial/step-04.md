@@ -13,7 +13,9 @@ database, and memory in the tests.
 |---|---|---|
 | `pubspec.yaml` | Changed | `cadence_sql` and `postgres` |
 | `bin/server.dart` | Changed | The dev root is now asynchronous |
-| `lib/service/pg_product_store.dart` | New | The table, `PgProductStore` and `migrateShop` |
+| `migrations/V1__products.sql` | New | The table of the products, for Flyway |
+| `dev_data/R__products.sql` | New | The three products of the dev database |
+| `lib/service/pg_product_store.dart` | New | `PgProductStore` |
 | `lib/service/app.dart` | Changed | The pool in `ShopDeps`, the unit of work `ShopUnitOfWork`, and a dev root with Postgres |
 | `test/pg_product_store_test.dart` | New | The tests on Postgres |
 
@@ -21,22 +23,29 @@ No contract changed, so the snapshot is the same.
 
 ## A store on Postgres
 
-`ProductStore` was an interface from step 1, so Postgres is one more implementation. The table has a unique index
-on the lower-case name. The database refuses a second product with the name, also when two requests come at the
-same time:
+`ProductStore` was an interface from step 1, so Postgres is one more implementation. cadence does not change the
+schema of a database: a migration tool does that. The table is in a migration file for
+[Flyway](https://flywaydb.org). It has a unique index on the lower-case name, so the database refuses a second
+product with the name, also when two requests come at the same time:
 
-<!-- sample: ../../examples/tutorial/step_04/lib/service/pg_product_store.dart#schema -->
-```dart
-/// The statements that make the table `products`, if it is not there.
-///
-/// The unique index on the lower-case name makes the name unique. Two requests at the same time cannot both get
-/// the name.
-const productSchema = [
-  'CREATE SEQUENCE IF NOT EXISTS product_ids',
-  'CREATE TABLE IF NOT EXISTS products (product_id text PRIMARY KEY, name text NOT NULL, price_cents integer NOT NULL)',
-  'CREATE UNIQUE INDEX IF NOT EXISTS products_name ON products (lower(name))',
-];
+<!-- sample: ../../examples/tutorial/step_04/migrations/V1__products.sql#table -->
+```sql
+-- The table of the products, and the sequence of their ids.
+-- The unique index on the lower-case name makes the name unique. Two requests at the same time cannot both get the
+-- name.
+CREATE SEQUENCE product_ids;
+
+CREATE TABLE products (
+  product_id text PRIMARY KEY,
+  name text NOT NULL,
+  price_cents integer NOT NULL
+);
+
+CREATE UNIQUE INDEX products_name ON products (lower(name));
 ```
+
+Flyway applies each file of `migrations` once, in the sequence of its version (`V1`, `V2`, …). Do not change a file
+after a database got it: the next steps add files.
 
 The store runs each statement in the transaction of the request. A statement gives a `Checked` value and does not
 throw, so `create` turns the row that the index refused into `ProductNameTaken`:
@@ -44,6 +53,8 @@ throw, so `create` turns the row that the index refused into `ProductNameTaken`:
 <!-- sample: ../../examples/tutorial/step_04/lib/service/pg_product_store.dart#store -->
 ```dart
 /// A [ProductStore] in the table `products` of a Postgres database.
+///
+/// The files of `migrations` make the table. Apply them with Flyway before the first request.
 final class PgProductStore implements ProductStore {
   /// Makes a store in the transaction [tx] of a request.
   ///
@@ -179,14 +190,22 @@ read-only transactions.
 
 ## The dev root
 
-`devRoot` reads `DATABASE_URL`. With a value, it makes the table and adds the three products; with no value, the
-store is in memory. `cadence dev --with postgres` starts Postgres in a container and gives the URL:
+`devRoot` reads `DATABASE_URL`. With no value, the store is in memory, and you need no database. With a value, the
+root uses that database and does not change it. Before the start, apply `migrations`, and on a dev database also
+`dev_data`, which adds the three products.
+
+If you have Docker or Podman, `examples/tutorial/compose.yaml` starts Postgres and applies the files of a step:
 
 ```sh
-cadence dev --with postgres
+cd examples/tutorial
+STEP=step_04 docker compose up -d
+cd step_04
+DATABASE_URL='postgresql://postgres:dev@127.0.0.1:5432/postgres?sslmode=disable' cadence dev
 ```
 
-The command needs Docker or Podman, and removes the container when you press Ctrl+C.
+With no container runtime, use any Postgres and the Flyway command line:
+`flyway migrate -locations=filesystem:migrations,filesystem:dev_data` in `step_04`, with the URL, the user and the
+password of the database.
 
 ## Check it
 
@@ -200,10 +219,6 @@ void main() {
 
   setUp(() async {
     pool = PgPool(Pool<Object?>.withUrl(_url));
-    await migrateShop(
-      pool,
-      seed: const [Product(id: 'prd_1', name: 'Desk lamp', priceCents: 4500)],
-    );
     app = MkApp(routes: serviceRoutes, dependencies: ShopDeps.postgres(pool), work: const ShopUnitOfWork());
   });
   tearDown(() => pool.close());
@@ -237,12 +252,13 @@ void main() {
 }
 ```
 
-They need a database. Without `DATABASE_URL` they are skipped:
+They need a database with the files of `migrations` and `dev_data`, for example the one of `compose.yaml`. Without
+`DATABASE_URL` they are skipped:
 
 ```sh
 cadence check
 dart test
-DATABASE_URL='postgresql://postgres:<password>@127.0.0.1:<port>/postgres?sslmode=disable' dart test
+DATABASE_URL='postgresql://postgres:dev@127.0.0.1:5432/postgres?sslmode=disable' dart test
 ```
 
 Next: [Step 5: Update and delete with ETags](step-05.md).

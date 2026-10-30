@@ -54,7 +54,7 @@ void main() {
   test('each policy gives its settings and defaults from its constructor', () {
     final policies = policiesIn(Directory('.'));
     final limits = {for (final setting in policies['RequestLimits']!) setting.name: setting.defaultValue};
-    expect(limits['timeout'], 'Duration(seconds: 30)');
+    expect(limits['timeouts'], '.standard');
     final trace = {for (final setting in policies['TracePolicy']!) setting.name: setting.defaultValue};
     expect(trace, {'store': null, 'keep': 'TraceSampling.standard()'});
   });

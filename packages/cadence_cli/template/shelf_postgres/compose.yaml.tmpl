@@ -1,4 +1,6 @@
-# The database of the dev loop. In this folder, run `docker compose up -d`, or `podman compose up -d`.
+# A database for the dev loop, if you have Docker or Podman. The service does not need this file: it runs in memory
+# with no database, and it can use any Postgres with the files of `migrations` applied.
+# In this folder, run `docker compose up -d`, or `podman compose up -d`.
 # 1. Postgres starts on 127.0.0.1:5432.
 # 2. Flyway applies the files of `__name___service/migrations`, then of `__name___service/dev_data`.
 # Then give the database to the service:

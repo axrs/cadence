@@ -14,7 +14,8 @@ delete them, and a client with an old copy gets 412.
 | `pubspec.yaml` | Changed | The description of the step |
 | `lib/contracts/products.dart` | Changed | The `ETag` and the `304` of `GetProduct`, and the endpoints `UpdateProduct` and `DeleteProduct` |
 | `lib/service/product_store.dart` | Changed | The version of a product, and `update` and `delete` |
-| `lib/service/pg_product_store.dart` | Changed | The column `version`, and `update` and `delete` on Postgres |
+| `migrations/V2__product_version.sql` | New | The column `version` |
+| `lib/service/pg_product_store.dart` | Changed | `update` and `delete` on Postgres |
 | `lib/service/handlers.dart` | Changed | Resource handlers for `GetProduct`, `UpdateProduct` and `DeleteProduct` |
 | `lib/service/app.dart` | Changed | The new routes |
 | `test/update_product_test.dart` | New | The tests of the ETags, `UpdateProduct` and `DeleteProduct` |
@@ -24,12 +25,16 @@ delete them, and a client with an old copy gets 412.
 ## A version for each product
 
 A product gets a version, which starts at 1 and goes up by one for each change. The `ETag` of a product is its id
-and its version, for example `"prd_1.2"`. On Postgres the version is a column; the migration adds it to the table of
-step 4:
+and its version, for example `"prd_1.2"`. On Postgres the version is a column. A new migration file adds it to the
+table of step 4, and the file of step 4 does not change:
 
+<!-- sample: ../../examples/tutorial/step_05/migrations/V2__product_version.sql#version -->
 ```sql
-ALTER TABLE products ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1
+-- The version of each product, for the ETags of step 5.
+ALTER TABLE products ADD COLUMN version integer NOT NULL DEFAULT 1;
 ```
+
+If your database has the files of step 4, Flyway applies only this file.
 
 ## The endpoints
 

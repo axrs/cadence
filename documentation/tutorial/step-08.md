@@ -164,7 +164,7 @@ do not put a secret in a sort column.
 /// - `CURSOR_KEY`: the secret key of the cursors, with 32 bytes or more. If it is not there, `App.build` fails.
 /// - `DATABASE_URL`: the Postgres database. If it is not there, the store is in memory.
 ///
-/// If the database is not available, the result is a `Fail`. This function does not throw.
+/// If the URL is not correct, the result is a `Fail`. This function does not throw.
 Future<Checked<ShopDeps>> serverRoot() => _root([?Platform.environment['CURSOR_KEY']]);
 ```
 

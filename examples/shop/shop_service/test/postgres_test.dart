@@ -1,9 +1,11 @@
-/// Tests the shop on a real Postgres database: the migration, the seed, and the suites of CreateProduct and
-/// CreateRefund.
+/// Tests the shop on a real Postgres database: the files of `migrations` and `dev_data`, and the suites of
+/// CreateProduct and CreateRefund.
 ///
 /// The tests start Postgres in a container. If the machine has no container runtime, the tests are skipped.
 @Timeout(Duration(minutes: 3))
 library;
+
+import 'dart:io';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart' hide Endpoint;
@@ -19,6 +21,32 @@ import 'support/a_product.dart';
 import 'support/create_product_suite.dart';
 import 'support/create_refund_suite.dart';
 import 'support/shop_app.dart';
+
+/// Gives the statements of the SQL file at [path], with no comments. A statement ends with a `;` at the end of a line.
+List<String> statementsOf(String path) {
+  final text = File(path).readAsLinesSync().where((line) => !line.startsWith('--')).join('\n');
+  return [
+    for (final statement in text.split(RegExp(r';$', multiLine: true)))
+      if (statement.trim().isNotEmpty) statement.trim(),
+  ];
+}
+
+/// Runs each statement of the SQL files at [paths] on [pool], in sequence, as Flyway does.
+Future<void> applySqlFiles(PgPool pool, Iterable<String> paths) async {
+  for (final path in paths) {
+    for (final statement in statementsOf(path)) {
+      await pool.pool.execute(statement);
+    }
+  }
+}
+
+/// The files of `migrations`, in the sequence of their versions.
+List<String> migrationFiles() => [
+  for (final file in Directory('migrations').listSync()) file.path.replaceAll(r'\', '/'),
+]..sort((a, b) => _versionOf(a).compareTo(_versionOf(b)));
+
+/// Gives the version of the migration file at [path], for example 2 for `migrations/V2__orders.sql`.
+int _versionOf(String path) => int.parse(RegExp(r'/V(\d+)__').firstMatch(path)![1]!);
 
 /// The id of the active supplier of the seed.
 const supplierId = '4f1c2a9e-8b3d-4c6e-9a7f-1d2e3f4a5b6c';
@@ -89,6 +117,9 @@ void main() {
 
     setUpAll(() async {
       container = await PostgresContainer.start();
+      final setup = PgPool.endpoint(container.endpoint, maxConnections: 1, sslMode: .disable);
+      await applySqlFiles(setup, migrationFiles());
+      await setup.close();
       root = (await postgresRoot(container.url, clock: MkClock(DateTime.utc(2026, 12, 8)))).valueOrNull!;
       app = buildShopApp(
         root,
@@ -102,7 +133,7 @@ void main() {
     });
     setUp(() async {
       await pool().pool.execute('TRUNCATE products, refunds, orders, cadence_idempotency, cadence_outbox');
-      expect(await migrateShop(pool(), seed: seedProducts, orders: seedOrders), isPass());
+      await applySqlFiles(pool(), ['dev_data/R__seed.sql']);
       await pool().pool.execute('ALTER SEQUENCE refund_ids RESTART');
     });
 
@@ -116,13 +147,21 @@ void main() {
       for (final row in await pool().pool.execute(sql)) [...row],
     ];
 
-    test('postgresRoot makes the tables and the seed, and a second migration changes nothing', () async {
-      expect(await migrateShop(pool(), seed: seedProducts), isPass());
-      expect(await rows('SELECT product_id FROM products ORDER BY product_id'), [
-        ['prd_1'],
-        ['prd_2'],
-        ['prd_draft'],
-        ['prd_old'],
+    test('dev_data gives the products and the orders of localRoot, and a second run changes nothing', () async {
+      await applySqlFiles(pool(), ['dev_data/R__seed.sql']);
+      final products = await rows(
+        'SELECT product_id, sku, name, description, price_minor, cost_minor, currency, supplier_id, status, version, '
+        'created_at, updated_at, images FROM products ORDER BY product_id',
+      );
+      final expected = [...seedProducts]..sort((a, b) => a.id.value.compareTo(b.id.value));
+      expect(products, [for (final product in expected) PgProductStore.parametersOf(product).values.toList()]);
+      final orders = await rows(
+        'SELECT order_id, shop_id, placed_by, status, paid_at, currency, version, refunded_minor, chargeback, lines '
+        'FROM orders ORDER BY order_id',
+      );
+      expect(orders, [for (final order in seedOrders) orderRow(order).values.toList()]);
+      expect(await rows("SELECT nextval('product_ids')"), [
+        [3],
       ]);
     });
 

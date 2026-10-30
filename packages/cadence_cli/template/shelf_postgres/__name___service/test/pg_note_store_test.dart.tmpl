@@ -5,8 +5,8 @@ import 'package:cadence_sql/cadence_sql.dart';
 import 'package:postgres/postgres.dart' show Pool;
 import 'package:test/test.dart';
 
-/// The URL of the database of the test. Run `docker compose up -d` in the folder of the project, and give the URL
-/// that `compose.yaml` names.
+/// The URL of a database that has the files of `migrations` and `dev_data`. If you do not give a URL, the test does not
+/// run. For example, run `docker compose up -d` in the folder of the project, and give the URL of `compose.yaml`.
 final _url = Platform.environment['DATABASE_URL'] ?? '';
 
 void main() {

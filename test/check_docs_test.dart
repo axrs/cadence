@@ -30,6 +30,11 @@ void main() {
     expect(regionOf(source, 'three'), isNull);
   });
 
+  test('regionOf reads the marks of a SQL file, which start with --', () {
+    const source = '-- #docregion table\nCREATE TABLE t (id text);\n-- #enddocregion table\n';
+    expect(regionOf(source, 'table'), 'CREATE TABLE t (id text);');
+  });
+
   group('sampleProblems', () {
     late Directory samples;
 

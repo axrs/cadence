@@ -20,8 +20,9 @@ const _welcome = Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from
 /// Makes the root of `cadence dev` and of `bin/server.dart`, with one note, `nte_1`.
 ///
 /// If the environment variable `DATABASE_URL` has a value, the root uses that Postgres database. The root does not
-/// change the database. Run `docker compose up -d` in the folder of the project: Postgres starts, and Flyway makes
-/// the table and adds the note. If `DATABASE_URL` has no value, the store is in memory.
+/// change the database. Apply the files of `migrations` and `dev_data` with Flyway, or with an other migration tool,
+/// before the start. If you have Docker or Podman, `compose.yaml` does this. If `DATABASE_URL` has no value, the store
+/// is in memory.
 ///
 /// If the URL is not correct, the result is a `Fail`. This function does not throw.
 Future<Checked<__Name__Deps>> devRoot() async {
