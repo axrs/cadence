@@ -34,26 +34,6 @@ final class PgIdempotencyStore implements IdempotencyStore {
   final Work<Object?>? _work;
   final Clock _clock;
 
-  /// The statements that make the table and its index, if they are not there.
-  ///
-  /// Use the file `lib/sql/postgres/cadence_idempotency.sql` in a migration. These statements go in a later version.
-  static const schema = [
-    '''
-CREATE TABLE IF NOT EXISTS cadence_idempotency (
-  subject text NOT NULL,
-  endpoint text NOT NULL,
-  key text NOT NULL,
-  fingerprint text NOT NULL,
-  expires_at timestamptz NOT NULL,
-  status integer,
-  headers jsonb,
-  data jsonb,
-  contract text,
-  PRIMARY KEY (subject, endpoint, key)
-)''',
-    'CREATE INDEX IF NOT EXISTS cadence_idempotency_expires_at ON cadence_idempotency (expires_at)',
-  ];
-
   static final _claim = Sql.named('''
 INSERT INTO cadence_idempotency AS i (subject, endpoint, key, fingerprint, expires_at)
 VALUES (@subject, @endpoint, @key, @fingerprint, @until)

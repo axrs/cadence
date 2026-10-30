@@ -139,7 +139,7 @@ void main() {
 
   test('a ticket URL whose query does not decode is refused, and the store does not throw', () async {
     final url = await ticket();
-    final id = url.pathSegments.last;
+    final id = url.pathSegments.lastOrNull ?? '';
     final broken = Uri.parse('${url.path}?expires=1&signature=%FF');
     expect(await store.ticketOf(id, broken), isFail(contains(hasIssue(code: 'cadence.authentication_invalid'))));
     // The ticket check is the authentication of the route, so it comes before the parse of the query.

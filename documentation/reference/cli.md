@@ -45,7 +45,6 @@ Serve the app on localhost with the dev root. Set PORT to change the port from 8
 |---|---|
 | `--clock-speed <n>` | Make n seconds pass in each second for the jobs and the stores. |
 | `--auth local` | Use the authenticator of auth.local with the local issuer. |
-| `--with <services>` | Start services in containers, with commas: postgres gives DATABASE_URL, and aws gives the AWS Emulator in AWS_ENDPOINT_URL (build its image aws-emulator first). |
 
 ## `cadence explorer --env <name>`
 

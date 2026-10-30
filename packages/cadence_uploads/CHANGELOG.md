@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: remove the containers of cadence dev and the schema lists of the stores
 - fix: give 400 for a query whose escapes do not decode
 
 ## 0.2.0

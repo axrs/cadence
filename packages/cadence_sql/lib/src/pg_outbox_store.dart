@@ -32,40 +32,6 @@ final class PgOutboxStore implements OutboxStore {
   final Work<Object?>? _work;
   final Clock _clock;
 
-  /// The statements that make the table and its indexes, if they are not there.
-  ///
-  /// Use the file `lib/sql/postgres/cadence_outbox.sql` in a migration. These statements go in a later version.
-  ///
-  /// The `status` of an entry is `pending`, `claimed`, `delivered` or `dead`.
-  static const schema = [
-    '''
-CREATE TABLE IF NOT EXISTS cadence_outbox (
-  effect_id text PRIMARY KEY,
-  type text NOT NULL,
-  data jsonb,
-  eager boolean NOT NULL,
-  request_id text NOT NULL,
-  endpoint text NOT NULL,
-  recorded_at timestamptz NOT NULL,
-  ordering_key text,
-  trace_id text,
-  traceparent text,
-  subject text,
-  version text,
-  status text NOT NULL DEFAULT 'pending',
-  attempts integer NOT NULL DEFAULT 0,
-  due_at timestamptz NOT NULL,
-  lease_until timestamptz,
-  issues jsonb
-)''',
-    // A table of an earlier version has no `traceparent` column.
-    'ALTER TABLE cadence_outbox ADD COLUMN IF NOT EXISTS traceparent text',
-    'CREATE INDEX IF NOT EXISTS cadence_outbox_open ON cadence_outbox (recorded_at, effect_id) '
-        "WHERE status IN ('pending', 'claimed')",
-    'CREATE INDEX IF NOT EXISTS cadence_outbox_ordering_key ON cadence_outbox (ordering_key, recorded_at, effect_id) '
-        "WHERE status IN ('pending', 'claimed') AND ordering_key IS NOT NULL",
-  ];
-
   static final _append = Sql.named('''
 INSERT INTO cadence_outbox (effect_id, type, data, eager, request_id, endpoint, recorded_at, ordering_key,
   trace_id, traceparent, subject, version, due_at)

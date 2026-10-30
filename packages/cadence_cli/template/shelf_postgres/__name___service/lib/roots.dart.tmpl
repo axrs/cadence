@@ -3,6 +3,7 @@ library;
 
 import 'dart:io';
 
+import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_sql/cadence_sql.dart';
 import 'package:postgres/postgres.dart' show Pool;
@@ -24,7 +25,7 @@ const _welcome = Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from
 /// before the start. If you have Docker or Podman, `compose.yaml` does this. If `DATABASE_URL` has no value, the store
 /// is in memory.
 ///
-/// If the URL is not correct, the result is a `Fail`. This function does not throw.
+/// If the database is not available, the result is a `Fail`. This function does not throw.
 Future<Checked<__Name__Deps>> devRoot() async {
   final url = Platform.environment['DATABASE_URL'];
   if (url == null || url.isEmpty) return Pass(__Name__Deps(notes: MemoryNoteStore(const [_welcome])));
@@ -33,6 +34,14 @@ Future<Checked<__Name__Deps>> devRoot() async {
     pool = PgPool(Pool<Object?>.withUrl(url));
   } on Object catch (error, stackTrace) {
     return Fail(Issues.single(Unexpected(error, stackTrace)));
+  }
+  // Open one connection, so that a wrong URL or a database that is not there stops the start.
+  switch (await pool.begin(const WorkOptions(readOnly: true), lazy: false)) {
+    case Fail(:final issues):
+      await pool.close();
+      return Fail(issues);
+    case Pass(value: final tx):
+      await tx.rollback();
   }
   return Pass(__Name__Deps.postgres(pool));
 }

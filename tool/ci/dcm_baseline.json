@@ -690,8 +690,7 @@
     "prefer-correct-callback-field-name": 1
   },
   "examples/shop/shop_service/lib/postgres_root.dart": {
-    "no-empty-block": 1,
-    "prefer-prefixed-global-constants": 1
+    "no-empty-block": 1
   },
   "examples/shop/shop_service/lib/products/create_product_handler.dart": {
     "avoid-shadowing": 2,
@@ -1146,7 +1145,6 @@
     "avoid-shadowing": 4,
     "avoid-unsafe-collection-methods": 5,
     "prefer-declaring-const-constructor": 2,
-    "prefer-prefixed-global-constants": 1,
     "prefer-returning-shorthands": 1
   },
   "examples/tutorial/step_04/lib/service/product_store.dart": {
@@ -1176,7 +1174,6 @@
     "avoid-shadowing": 6,
     "avoid-unsafe-collection-methods": 6,
     "prefer-declaring-const-constructor": 2,
-    "prefer-prefixed-global-constants": 1,
     "prefer-returning-shorthands": 1
   },
   "examples/tutorial/step_05/lib/service/product_store.dart": {
@@ -1210,7 +1207,6 @@
     "avoid-shadowing": 6,
     "avoid-unsafe-collection-methods": 6,
     "prefer-declaring-const-constructor": 2,
-    "prefer-prefixed-global-constants": 1,
     "prefer-returning-shorthands": 1
   },
   "examples/tutorial/step_06/lib/service/product_store.dart": {
@@ -1250,7 +1246,6 @@
     "avoid-shadowing": 6,
     "avoid-unsafe-collection-methods": 6,
     "prefer-declaring-const-constructor": 2,
-    "prefer-prefixed-global-constants": 1,
     "prefer-returning-shorthands": 1
   },
   "examples/tutorial/step_07/lib/service/product_store.dart": {
@@ -1295,7 +1290,6 @@
     "avoid-shadowing": 7,
     "avoid-unsafe-collection-methods": 6,
     "prefer-declaring-const-constructor": 2,
-    "prefer-prefixed-global-constants": 1,
     "prefer-returning-shorthands": 1
   },
   "examples/tutorial/step_08/lib/service/product_store.dart": {
@@ -1650,16 +1644,6 @@
     "prefer-match-file-name": 1,
     "prefer-prefixed-global-constants": 1
   },
-  "packages/cadence_cli/lib/src/dev_aws.dart": {
-    "prefer-declaring-const-constructor": 1
-  },
-  "packages/cadence_cli/lib/src/dev_container.dart": {
-    "avoid-unsafe-collection-methods": 1,
-    "prefer-match-file-name": 1
-  },
-  "packages/cadence_cli/lib/src/dev_postgres.dart": {
-    "prefer-declaring-const-constructor": 1
-  },
   "packages/cadence_cli/lib/src/dev_server.dart": {
     "avoid-missing-completer-stack-trace": 1,
     "avoid-shadowing": 1,
@@ -1734,7 +1718,7 @@
   },
   "packages/cadence_cli/lib/src/run_cli.dart": {
     "avoid-unsafe-collection-methods": 1,
-    "prefer-prefixed-global-constants": 3
+    "prefer-prefixed-global-constants": 2
   },
   "packages/cadence_cli/lib/src/runner_result.dart": {
     "avoid-nullable-interpolation": 1,
@@ -1802,12 +1786,6 @@
     "avoid-unsafe-collection-methods": 1,
     "avoid-unused-parameters": 1
   },
-  "packages/cadence_cli/test/dev_aws_test.dart": {
-    "avoid-nullable-interpolation": 1,
-    "avoid-unnecessary-local-late": 1,
-    "avoid-unsafe-collection-methods": 4,
-    "prefer-match-file-name": 1
-  },
   "packages/cadence_cli/test/dev_command_test.dart": {
     "avoid-accessing-collections-by-constant-index": 1,
     "avoid-duplicate-initializers": 1,
@@ -1816,10 +1794,6 @@
     "avoid-shadowing": 1,
     "avoid-unsafe-collection-methods": 8,
     "prefer-prefixed-global-constants": 1
-  },
-  "packages/cadence_cli/test/dev_postgres_test.dart": {
-    "avoid-unnecessary-local-late": 1,
-    "avoid-unsafe-collection-methods": 4
   },
   "packages/cadence_cli/test/diff_command_test.dart": {
     "avoid-unnecessary-futures": 2,
@@ -2506,7 +2480,6 @@
     "avoid-unsafe-collection-methods": 2
   },
   "packages/cadence_io/lib/src/guarded_body.dart": {
-    "avoid-redundant-async": 1,
     "prefer-explicit-function-type": 2
   },
   "packages/cadence_io/lib/src/log_outputs.dart": {
@@ -2989,12 +2962,7 @@
     "prefer-match-file-name": 1
   },
   "packages/cadence_shelf/test/stream_test.dart": {
-    "avoid-inferrable-type-arguments": 2,
-    "avoid-unnecessary-nullable-return-type": 1,
-    "avoid-unsafe-collection-methods": 3,
-    "no-empty-block": 1,
-    "prefer-match-file-name": 1,
-    "prefer-prefixed-global-constants": 1
+    "avoid-unsafe-collection-methods": 3
   },
   "packages/cadence_shelf/test/to_shelf_test.dart": {
     "avoid-inferrable-type-arguments": 4,

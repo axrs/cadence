@@ -177,7 +177,7 @@ const _seed = [
 /// - `CURSOR_KEY`: the secret key of the cursors, with 32 bytes or more. If it is not there, `App.build` fails.
 /// - `DATABASE_URL`: the Postgres database. If it is not there, the store is in memory.
 ///
-/// If the URL is not correct, the result is a `Fail`. This function does not throw.
+/// If the database is not available, the result is a `Fail`. This function does not throw.
 Future<Checked<ShopDeps>> serverRoot() => _root([?Platform.environment['CURSOR_KEY']]);
 // #enddocregion server-root
 
@@ -202,6 +202,14 @@ Future<Checked<ShopDeps>> _root(List<String> cursorKeys) async {
     pool = PgPool(Pool<Object?>.withUrl(url));
   } on Object catch (error, stackTrace) {
     return Fail(Issues.single(Unexpected(error, stackTrace)));
+  }
+  // Open one connection, so that a wrong URL or a database that is not there stops the start.
+  switch (await pool.begin(const WorkOptions(readOnly: true), lazy: false)) {
+    case Fail(:final issues):
+      await pool.close();
+      return Fail(issues);
+    case Pass(value: final tx):
+      await tx.rollback();
   }
   return Pass(ShopDeps.postgres(pool, feed: feed, cursorKeys: cursorKeys));
 }

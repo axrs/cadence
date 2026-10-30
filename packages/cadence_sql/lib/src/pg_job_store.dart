@@ -34,44 +34,6 @@ final class PgJobStore implements JobStore {
   final Work<Object?>? _work;
   final Clock _clock;
 
-  /// The statements that make the table and its indexes, if they are not there.
-  ///
-  /// The `state` of a job is a name of `JobState`: `queued`, `claimed`, `done`, `cancelled` or `dead`. The `due_at`
-  /// is the due time of the enqueue. The `ready_at` is the time from which a worker can claim the job. A `requeue`
-  /// changes only `ready_at`.
-  ///
-  /// Use the file `lib/sql/postgres/cadence_jobs.sql` in a migration. These statements go in a later version.
-  static const schema = [
-    '''
-CREATE TABLE IF NOT EXISTS cadence_jobs (
-  job_id text PRIMARY KEY,
-  name text NOT NULL,
-  input jsonb,
-  queue text NOT NULL,
-  dedupe_key text,
-  request_id text,
-  trace_id text,
-  traceparent text,
-  scheduled_for timestamptz,
-  enqueued_at timestamptz NOT NULL,
-  due_at timestamptz NOT NULL,
-  ready_at timestamptz NOT NULL,
-  state text NOT NULL DEFAULT 'queued',
-  attempts integer NOT NULL DEFAULT 0,
-  lease_until timestamptz,
-  issues jsonb,
-  note text
-)''',
-    // A table of an earlier version has no `traceparent` column.
-    'ALTER TABLE cadence_jobs ADD COLUMN IF NOT EXISTS traceparent text',
-    'CREATE UNIQUE INDEX IF NOT EXISTS cadence_jobs_slot ON cadence_jobs (name, scheduled_for) '
-        'WHERE scheduled_for IS NOT NULL',
-    'CREATE INDEX IF NOT EXISTS cadence_jobs_open ON cadence_jobs (queue, ready_at, job_id) '
-        "WHERE state IN ('queued', 'claimed')",
-    'CREATE INDEX IF NOT EXISTS cadence_jobs_dedupe ON cadence_jobs (name, dedupe_key) '
-        "WHERE state = 'queued' AND dedupe_key IS NOT NULL",
-  ];
-
   // `ON CONFLICT DO NOTHING` with no target also covers the unique key of a slot.
   static final _enqueue = Sql.named('''
 INSERT INTO cadence_jobs (job_id, name, input, queue, dedupe_key, request_id, trace_id, traceparent,
