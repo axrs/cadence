@@ -100,7 +100,7 @@ void main() {
   });
 
   test('the document has no hidden route, and the routes of the document are hidden', () {
-    final [route] = openApiRoutes(_api, title: 'shop');
+    final [route] = openApiRoutes(_api, title: 'shop', ui: .none);
     expect(
       (route.hidden, route.endpoint.path, route.endpoint.authentication),
       (
@@ -150,6 +150,7 @@ void main() {
       path: '/docs/api',
       authentication: .required,
       access: const Access(scopes: {'docs:read'}),
+      ui: .none,
     );
     expect(route.endpoint.path, '/docs/api.json');
     expect(route.endpoint.access.scopes, {'docs:read'});
@@ -178,6 +179,39 @@ void viewerTests() {
       "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; "
       "script-src 'self' https://cdn.example; img-src 'self' data:",
     );
+  });
+
+  test('by default, GET /openapi gives the built-in viewer, and the app serves its files', () async {
+    final routes = openApiRoutes(_api, title: 'Shop <API>');
+    expect(routes.map((route) => (route.endpoint.name, route.endpoint.path, route.hidden)), [
+      ('GetOpenApiDocument', '/openapi.json', true),
+      ('GetOpenApiViewer', '/openapi', true),
+      ('GetOpenApiViewerScript', '/openapi/viewer.js', true),
+      ('GetOpenApiViewerStyles', '/openapi/viewer.css', true),
+    ]);
+    final app = _app([..._api, ...routes]);
+    final page = await _get(app, '/openapi', headers: {'accept': 'text/html'});
+    expect(page.status, 200);
+    final html = _text(page);
+    expect(html, contains('<title>Shop &lt;API&gt;</title>'));
+    expect(html, contains('<body data-document="openapi.json">'));
+    expect(html, contains('<script src="openapi/viewer.js"></script>'));
+    expect(html, contains('<link rel="stylesheet" href="openapi/viewer.css">'));
+    expect(html, isNot(contains('<script>')), reason: 'the page has no inline script');
+    // The page adds no source to the policy: each file comes from the app.
+    expect(page.headers.first('content-security-policy'), SecureHeaders.htmlPolicy);
+    final script = await _get(app, '/openapi/viewer.js', headers: {'accept': '*/*'});
+    expect((script.status, script.body.contentType), (200, 'text/javascript; charset=utf-8'));
+    expect(_text(script), allOf(contains('textContent'), isNot(contains('innerHTML'))));
+    final styles = await _get(app, '/openapi/viewer.css', headers: {'accept': 'text/css,*/*;q=0.1'});
+    expect((styles.status, styles.body.contentType), (200, 'text/css; charset=utf-8'));
+    final etag = styles.headers.first('etag')!;
+    final cached = await _get(app, '/openapi/viewer.css', headers: {'if-none-match': etag});
+    expect(cached.status, 304);
+  });
+
+  test('OpenApiUi.none serves only the document', () {
+    expect(openApiRoutes(_api, title: 'shop', ui: .none).map((route) => route.endpoint.path), ['/openapi.json']);
   });
 
   test('with OpenApiUi.redoc, GET /openapi gives an HTML page that loads the script and reads openapi.json', () async {

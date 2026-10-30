@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: serve a built-in OpenAPI viewer by default
 - fix: read an empty file part of a form as absent
 - fix: keep the Content-Length of a HEAD response
 - fix: log a failed afterCommit effect of a job

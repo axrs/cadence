@@ -10,7 +10,7 @@ cannot disagree with the code. This page describes cadence 0.1, a pre-release.
 |---|---|
 | An OpenAPI file in the repository or in a pipeline | `cadence openapi --out openapi.json` |
 | The document from the running service | `openApiRoutes(...)`, at `GET /openapi.json` |
-| A page that shows the document | `openApiRoutes(ui: OpenApiUi.redoc(...))` or `OpenApiUi.swagger(...)` |
+| A page that shows the document in a browser | `openApiRoutes(...)`, at `GET /openapi` |
 | The JSON Schema or the CDDL of one contract | `cadence contracts <Name>`, or `JsonSchemaWriter` in code |
 | The events of the outbox | `cadence openapi --asyncapi` |
 | A Dart client | The [contracts package](../concepts/contracts.md) itself, not a generated client |
@@ -46,6 +46,16 @@ The route gives the document of the API version of the request, with an `ETag`. 
 `access` to change this. In production, `expectSecureDefaults` fails for a document that each caller can read,
 unless the test allows it.
 
+The same routes serve a page for a person in a browser at `GET /openapi`. The page shows the operations by tag,
+with their parameters, request and response schemas, documented issues and examples, and a box to find an
+operation. It reads `openapi.json` of the same version, so `/v2/openapi` shows version 2. The app serves the script
+and the stylesheet of the page at `/openapi/viewer.js` and `/openapi/viewer.css`: the page needs no internet, and
+its `Content-Security-Policy` adds no host. The page only shows the document. It sends no request to the API.
+
+The page has the same `authentication`, `access` and `cache` as the document. To use Redoc or Swagger UI from a CDN,
+give `ui: OpenApiUi.redoc(url)` or `OpenApiUi.swagger(script, stylesheet)`. To serve only the JSON document, give
+`ui: OpenApiUi.none`.
+
 ## Options
 
 | `openApiRoutes` option | Default | What it does |
@@ -57,7 +67,7 @@ unless the test allows it.
 | `securitySchemes` | One bearer scheme | The security schemes of the document |
 | `authentication`, `access`, `authenticator` | Each caller | Who can read the document |
 | `cache` | None | The `Cache-Control` of the document |
-| `ui` | `OpenApiUi.none` | A page with Redoc or Swagger UI. The page loads the viewer from the URL that you give |
+| `ui` | `OpenApiUi.builtIn` | The page at `<path>`: the viewer of cadence, Redoc or Swagger UI from a URL that you give, or `OpenApiUi.none` for no page |
 
 ## What the document has
 

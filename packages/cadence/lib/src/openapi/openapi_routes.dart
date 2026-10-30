@@ -18,6 +18,7 @@ import '../reply/payload.dart';
 import '../reply/reply.dart';
 import '../route/route.dart';
 import 'contract_snapshot.dart';
+import 'open_api_viewer_files.dart';
 import 'openapi.dart';
 
 /// Gives the routes that serve the OpenAPI 3.1 document of the [routes]. Add them to the routes of the app.
@@ -39,9 +40,10 @@ import 'openapi.dart';
 /// The response has an `ETag` from the SHA-256 hash of the document, so a client can send `If-None-Match` and get
 /// `304`. The app makes the document of a version one time, at the first request for it.
 ///
-/// If [ui] is not `OpenApiUi.none`, the route `GET <path>` also gives an HTML page that shows the document. The page
-/// loads the script of the viewer from the URL in [ui], so cadence has no JavaScript. Its `Content-Security-Policy`
-/// adds only the sources that the viewer needs.
+/// The route `GET <path>` gives an HTML page that shows the document in a browser. The default [ui] is
+/// `OpenApiUi.builtIn`: the app also serves the script and the stylesheet of the viewer at `GET <path>/viewer.js` and
+/// `GET <path>/viewer.css`, and the `Content-Security-Policy` adds no host. `OpenApiUi.redoc` and `OpenApiUi.swagger`
+/// load a viewer from the URL that you give. `OpenApiUi.none` removes the page.
 ///
 /// The default [authentication] is `Authentication.none`: each caller can read the document. Give an [access] with
 /// scopes, an [authenticator] for these routes only, or a [cache] policy to change this. In production,
@@ -59,7 +61,7 @@ List<Route<Object?, D>> openApiRoutes<D>(
   Access access = .none,
   Authenticator<D>? authenticator,
   CachePolicy cache = .none,
-  OpenApiUi ui = .none,
+  OpenApiUi ui = .builtIn,
   String namespace = Problem.defaultNamespace,
 }) {
   final documented = [
@@ -82,6 +84,25 @@ List<Route<Object?, D>> openApiRoutes<D>(
       namespace: namespace,
     ),
   );
+  final file = path.split('/').last;
+  Route<Object?, D> asset(String name, String endpoint, MediaType type, String text) => .of(
+    Endpoint.get(
+      '$path/$name',
+      name: endpoint,
+      incoming: const RequestContract(name: 'IncomingOpenApiViewerFile', read: _readNothing),
+      responses: const {
+        200: ResponseSpec.empty(headers: {'etag'}),
+        304: ResponseSpec.empty(headers: {'etag'}),
+      },
+      authentication: authentication,
+      access: access,
+      cache: cache,
+      description: 'A file of the built-in viewer of the OpenAPI document.',
+    ),
+    (_) => _AssetHandler(type, OpenApiFile.text(text)),
+    authenticator: authenticator,
+    hidden: true,
+  );
   return [
     Route<Object?, D>.of(
       Endpoint<Object?>.get(
@@ -101,7 +122,7 @@ List<Route<Object?, D>> openApiRoutes<D>(
       authenticator: authenticator,
       hidden: true,
     ),
-    if (ui.page(title, '${path.split('/').last}.json') case (final html, final policy))
+    if (ui.page(title, '$file.json', '$file/') case (final html, final policy))
       Route<Object?, D>.of(
         Endpoint<Object?>.get(
           path,
@@ -119,6 +140,10 @@ List<Route<Object?, D>> openApiRoutes<D>(
         authenticator: authenticator,
         hidden: true,
       ),
+    if (ui.isBuiltIn) ...[
+      asset('viewer.js', OpenApiUi.scriptEndpoint, const MediaType('text', 'javascript'), OpenApiViewerFiles.script),
+      asset('viewer.css', OpenApiUi.stylesEndpoint, const MediaType('text', 'css'), OpenApiViewerFiles.styles),
+    ],
   ];
 }
 
@@ -130,8 +155,10 @@ const openApiViewerEndpoint = 'GetOpenApiViewer';
 
 /// The viewer of the HTML page of the OpenAPI document.
 ///
-/// The page loads the files of the viewer from the URLs that the app gives, for example from a CDN. Use a URL with a
-/// fixed version of the viewer, so that the page does not change when the viewer changes.
+/// [OpenApiUi.builtIn] is the default. The app serves all its files, so the page works with no connection to the internet.
+///
+/// [OpenApiUi.redoc] and [OpenApiUi.swagger] load the files of the viewer from the URLs that the app gives, for example from a CDN. Use a
+/// URL with a fixed version of the viewer, so that the page does not change when the viewer changes.
 ///
 /// ```dart
 /// OpenApiUi.redoc('https://cdn.redoc.ly/redoc/v2.5.0/bundles/redoc.standalone.js')
@@ -149,23 +176,38 @@ final class OpenApiUi {
   /// A page with Swagger UI, from the [script] of its bundle and its [stylesheet].
   const OpenApiUi.swagger(String this.script, String this.stylesheet) : name = 'swagger';
 
-  /// No page. This is the default.
+  /// No page.
   static const none = OpenApiUi._('none', null, null);
 
-  /// The name of the viewer: `none`, `redoc` or `swagger`.
+  /// The viewer of cadence. This is the default.
+  ///
+  /// The page shows the operations by tag, with their parameters, schemas, responses and issues. It sends no request
+  /// to an operation of the API.
+  static const builtIn = OpenApiUi._('builtIn', null, null);
+
+  /// The name of the endpoint that gives the script of the [builtIn] viewer.
+  static const scriptEndpoint = 'GetOpenApiViewerScript';
+
+  /// The name of the endpoint that gives the stylesheet of the [builtIn] viewer.
+  static const stylesEndpoint = 'GetOpenApiViewerStyles';
+
+  /// The name of the viewer: `none`, `builtIn`, `redoc` or `swagger`.
   final String name;
 
-  /// The URL of the script of the viewer, or `null` for [none].
+  /// The URL of the script of the viewer, or `null` for [none] and [builtIn].
   final String? script;
 
   /// The URL of the stylesheet of the viewer, or `null`.
   final String? stylesheet;
 
-  /// Gives the HTML of the page with the [title], and the sources that its `Content-Security-Policy` adds. The page
-  /// reads the document at the relative URL [document]. Gives `null` for [none].
-  (String, String)? page(String title, String document) {
-    final script = this.script;
-    if (script == null) return null;
+  /// Gives `true` for [builtIn].
+  bool get isBuiltIn => name == 'builtIn';
+
+  /// Gives the HTML of the page with the [title], and the sources that its `Content-Security-Policy` adds.
+  ///
+  /// The page reads the document at the relative URL [document]. The page of [builtIn] reads its files from the
+  /// relative folder [files]. Gives `null` for [none].
+  (String, String)? page(String title, String document, [String files = '']) {
     const escape = HtmlEscape(.attribute);
     String lines(List<String> lines) => '${lines.join('\n')}\n';
     final head = [
@@ -176,6 +218,23 @@ final class OpenApiUi {
       '<meta name="viewport" content="width=device-width, initial-scale=1">',
       '<title>${const HtmlEscape(.element).convert(title)}</title>',
     ];
+    if (isBuiltIn) {
+      return (
+        lines([
+          ...head,
+          '<link rel="stylesheet" href="${escape.convert('${files}viewer.css')}">',
+          '</head>',
+          '<body data-document="${escape.convert(document)}">',
+          '<div id="viewer"><p>The page loads the document.</p></div>',
+          '<script src="${escape.convert('${files}viewer.js')}"></script>',
+          '</body>',
+          '</html>',
+        ]),
+        '',
+      );
+    }
+    final script = this.script;
+    if (script == null) return null;
     final origin = _origin(script);
     if (stylesheet case final stylesheet?) {
       final init = "SwaggerUIBundle({url: ${jsonEncode(document)}, dom_id: '#swagger-ui'});";
@@ -224,8 +283,11 @@ final class OpenApiFile {
   const OpenApiFile(this.bytes, this.etag);
 
   /// Encodes the [document] as JSON, and makes its entity tag from the SHA-256 hash of the bytes.
-  factory OpenApiFile.of(Map<String, Object?> document) {
-    final bytes = utf8.encode(jsonEncode(document));
+  factory OpenApiFile.of(Map<String, Object?> document) => OpenApiFile.text(jsonEncode(document));
+
+  /// Encodes the [text] as UTF-8, and makes its entity tag from the SHA-256 hash of the bytes.
+  factory OpenApiFile.text(String text) {
+    final bytes = utf8.encode(text);
     final hash = base64Url.encode(sha256.convert(bytes).bytes.sublist(0, 18));
     return OpenApiFile(bytes, '"$hash"');
   }
@@ -252,6 +314,27 @@ final class _ViewerHandler extends ActionHandler<Object?> {
       const MediaType('text', 'html'): () => Pass(EncodedBody.bytes(html, contentType: 'text/html; charset=utf-8')),
     }),
     headers: Headers.of({'content-security-policy': policy}),
+  );
+}
+
+/// Gives one file of the built-in viewer. The engine compares `If-None-Match` with the entity tag.
+final class _AssetHandler extends ResourceHandler<Object?, OpenApiFile> {
+  const _AssetHandler(this.type, this.file);
+
+  final MediaType type;
+  final OpenApiFile file;
+
+  @override
+  Future<Lookup<OpenApiFile>> load(Object? incoming, RequestContext ctx) async => Lookup.found(file);
+
+  @override
+  String etag(OpenApiFile resource) => resource.etag;
+
+  @override
+  Future<Reply> handleFound(Object? incoming, OpenApiFile resource, RequestContext ctx) async => Reply.ok(
+    Rendered({
+      type: () => Pass(EncodedBody.bytes(resource.bytes, contentType: '$type; charset=utf-8')),
+    }),
   );
 }
 

@@ -181,9 +181,12 @@ cadence routes
 
 <!-- output: cadence routes -->
 ```text
-METHOD  PATH             ENDPOINT            AUTH  SCOPES  IDEMPOTENCY
-GET     /notes/{noteId}  GetNote             none  -       -
-GET     /openapi.json    GetOpenApiDocument  none  -       -
+METHOD  PATH                 ENDPOINT                AUTH  SCOPES  IDEMPOTENCY
+GET     /notes/{noteId}      GetNote                 none  -       -
+GET     /openapi.json        GetOpenApiDocument      none  -       -
+GET     /openapi             GetOpenApiViewer        none  -       -
+GET     /openapi/viewer.js   GetOpenApiViewerScript  none  -       -
+GET     /openapi/viewer.css  GetOpenApiViewerStyles  none  -       -
 ```
 
 The listing gives each route with its authentication, its scopes and its idempotency. `cadence routes --anonymous`

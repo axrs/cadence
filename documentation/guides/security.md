@@ -175,7 +175,7 @@ void main() {
 ```
 
 If a route breaks a rule on purpose, give its name in `allow`, for example
-`allow: {SecureRule.publicDocs: {'GetOpenApiDocument'}}`.
+`allow: {SecureRule.publicDocs: {'GetOpenApiDocument', 'GetOpenApiViewer'}}`.
 
 ## Limits
 

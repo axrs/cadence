@@ -103,6 +103,9 @@ void main() {
         'ListProducts',
         'ExportProducts',
         'GetOpenApiDocument',
+        'GetOpenApiViewer',
+        'GetOpenApiViewerScript',
+        'GetOpenApiViewerStyles',
       ],
     );
   });
