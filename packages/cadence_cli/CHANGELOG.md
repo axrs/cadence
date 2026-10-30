@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: require a group of fields together
 - feature: tell a missing key from a null in a Patch value
 - feature: check the samples of each contract
 - feature: give sample requests and responses to the tests of handlers

@@ -56,6 +56,14 @@ abstract interface class ObjectReader {
   /// `Patch.cleared`. Else `null` is the issue `NullNotAllowed`, because the field must keep a value.
   Field<Patch<T>> patch<T>(String key, Schema<T> schema, {bool clearable = false});
 
+  /// Requires the fields [keys] together, for example an amount and its currency.
+  ///
+  /// The object must have all the keys or none of them. If it has the keys, their values must be all `null` or all
+  /// not `null`. A key with `null` is in the object. If the group is not complete, the issue is one `Inconsistent`
+  /// with the rule `together` and all the [keys]. Its path is the first key that is missing or that differs.
+  /// The reads of the fields give their own issues.
+  void together(List<String> keys);
+
   /// Runs [rule], a rule that reads more than one field, if all [fields] passed.
   ///
   /// If [fields] is empty, the reader runs [rule] only if all fields until now passed. The issues of [rule] are
@@ -126,6 +134,7 @@ final class ObjectRule<T> extends Schema<T> {
       constraints: {
         if (reader.requiredKeys.isNotEmpty) 'required': reader.requiredKeys,
         if (!strict) 'strict': false,
+        if (reader.groups.isNotEmpty) 'together': reader.groups,
       },
       children: reader.children,
       description: description,
@@ -137,6 +146,7 @@ final class ObjectRule<T> extends Schema<T> {
 final class _Describer implements ObjectReader {
   final List<String> requiredKeys = [];
   final Map<String, SchemaDescription> children = {};
+  final List<List<String>> groups = [];
 
   Field<T> _record<T>(
     String key,
@@ -168,6 +178,9 @@ final class _Describer implements ObjectReader {
   @override
   Field<Patch<T>> patch<T>(String key, Schema<T> schema, {bool clearable = false}) =>
       _record(key, schema, present: false, more: {if (clearable) 'nullable': true});
+
+  @override
+  void together(List<String> keys) => groups.add([...keys]);
 
   @override
   void check(Checked<void> Function() rule, {List<String> fields = const []}) {}
@@ -242,6 +255,28 @@ final class _Reader implements ObjectReader {
     _issues.addAll(issues);
     capIssues(_issues, _context);
     return _Field<T>.failed(key);
+  }
+
+  @override
+  void together(List<String> keys) {
+    final missing = [
+      for (final key in keys)
+        if (!_data.containsKey(key)) key,
+    ];
+    final cleared = [
+      for (final key in keys)
+        if (_data.containsKey(key) && _data[key] == null) key,
+    ];
+    final odd = switch ((missing.length, cleared.length)) {
+      // No key is missing: all values, or all `null`, is complete. Else the first `null` is odd.
+      (0, final nulls) => nulls == 0 || nulls == keys.length ? null : cleared.firstOrNull,
+      // No key is in the object: the group is complete.
+      (final absent, _) when absent == keys.length => null,
+      _ => missing.firstOrNull,
+    };
+    if (odd == null) return;
+    _issues.add(_issue(Inconsistent([...keys], 'together'), odd));
+    capIssues(_issues, _context);
   }
 
   @override

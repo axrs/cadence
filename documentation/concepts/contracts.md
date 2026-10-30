@@ -82,6 +82,10 @@ final class IncomingNoteBody {
 clears it, and a value sets it: `patch.valueOr(current)` gives the new value, and `patch.fold` gives a result for
 each change. `patch.entry(key)` gives the entry of the field in the Data of a patch.
 
+`f.together(['amount', 'currency'])` requires a group of fields together: the object has all the keys or none of
+them, and their values are all `null` or all not `null`. A partial group is one `Inconsistent` issue with the rule
+`together` and the names of the group, at the first key that is missing.
+
 The reader examines every field before `build`, so the `Fail` has the issue of each bad field. An object rule is
 strict by default: a field that the rule does not read is an `UnknownField`. Give `strict: false` for the rows of a
 database or the response of a different system, which can have more fields. `f.check` adds a rule that uses two
