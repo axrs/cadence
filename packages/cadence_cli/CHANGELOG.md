@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give correct samples of a schema from its rules
 - feature: remove the containers of cadence dev and the schema lists of the stores
 - feature: keep the tables of the starters in migrations for Flyway
 - feature: ship the tables of the stores as SQL files

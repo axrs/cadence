@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give correct samples of a schema from its rules
 - feature: refuse a request body that stalls with 408
 - feature: group the timeouts of a request in a Timeouts value
 - fix: give 400 for a query whose escapes do not decode

@@ -95,6 +95,7 @@ base class EnglishIssueMessages implements IssueMessages {
     WorkClosed() ||
     WorkMismatch() ||
     UnregisteredEffect() ||
+    NoSample() ||
     Internal() => 'An internal error occurred',
     DomainIssue() => title(issue.status),
   };

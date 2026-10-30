@@ -72,6 +72,7 @@ export 'src/rules/text_rule.dart';
 export 'src/rules/union.dart';
 export 'src/rules/value_rules.dart';
 export 'src/rules/wrapped_rules.dart';
+export 'src/sampler.dart';
 export 'src/schema.dart';
 export 'src/timeouts.dart';
 export 'src/value_equality.dart';

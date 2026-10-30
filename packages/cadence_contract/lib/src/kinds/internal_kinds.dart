@@ -126,6 +126,30 @@ final class UnregisteredEffect extends _InternalKind {
   Map<String, Object?> get params => {'type': '$type'};
 }
 
+/// A sampler cannot make a correct value for the [rule]. The [reason] tells why, for example a pattern with no
+/// examples.
+///
+/// `schema.samples` and `Sampler` give this kind. A sample is not part of a request, so the kind is internal.
+final class NoSample extends _InternalKind {
+  /// Makes the kind for the [rule], for example `string` or the name of a contract, with the [reason].
+  const NoSample(this.rule, this.reason);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<NoSample>('cadence.no_sample', status: 500);
+
+  /// The type or the name of the rule, for example `string` or `OutgoingProduct`.
+  final String rule;
+
+  /// Why the sampler cannot make a value.
+  final String reason;
+
+  @override
+  IssueInfo<NoSample> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => {'rule': rule, 'reason': reason};
+}
+
 /// The public form of all internal issues of a response. The client sees this kind and nothing more.
 ///
 /// `Issues.public` makes this kind. Do not make it in the code of an app.
