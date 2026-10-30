@@ -64,6 +64,8 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
 }) => App.build<ShopRoot, ShopDeps>(
   routes: [
     ...shopRoutes,
+    // The OpenAPI document is at `/openapi.json`, and a page that shows it in a browser is at `/openapi`.
+    // To serve only the document, give `ui: .none`.
     ...openApiRoutes(
       shopRoutes,
       title: 'shop_service',

@@ -35,4 +35,11 @@ void main() {
     });
   });
   // #enddocregion test
+
+  test('the app serves a page that shows the document in a browser', () async {
+    final res = await app.send(MkRequest.get('/openapi').header('accept', 'text/html'));
+    expect(res, hasStatus(200));
+    expect(res.response.body.contentType, 'text/html; charset=utf-8');
+    expect(await app.send(MkRequest.get('/openapi/viewer.js').header('accept', '*/*')), hasStatus(200));
+  });
 }

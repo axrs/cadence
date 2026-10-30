@@ -258,6 +258,8 @@ Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
 }) => App.build<__Name__Deps, __Name__Deps>(
   routes: [
     ...serviceRoutes,
+    // The OpenAPI document is at `/openapi.json`, and a page that shows it in a browser is at `/openapi`.
+    // To serve only the document, give `ui: .none`.
     ...openApiRoutes(serviceRoutes, title: '__name___service', namespace: serviceNamespace),
   ],
   root: root,
@@ -846,6 +848,8 @@ Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
 }) => App.build<__Name__Deps, __Name__Deps>(
   routes: [
     ...serviceRoutes,
+    // The OpenAPI document is at `/openapi.json`, and a page that shows it in a browser is at `/openapi`.
+    // To serve only the document, give `ui: .none`.
     ...openApiRoutes(serviceRoutes, title: '__name___service', namespace: serviceNamespace),
   ],
   root: root,
@@ -1582,6 +1586,8 @@ Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
 }) => App.build<__Name__Deps, __Name__Deps>(
   routes: [
     ...serviceRoutes,
+    // The OpenAPI document is at `/openapi.json`, and a page that shows it in a browser is at `/openapi`.
+    // To serve only the document, give `ui: .none`.
     ...openApiRoutes(serviceRoutes, title: '__name___service', namespace: serviceNamespace),
   ],
   root: root,
@@ -2303,6 +2309,8 @@ Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
 }) => App.build<__Name__Deps, __Name__Deps>(
   routes: [
     ...serviceRoutes,
+    // The OpenAPI document is at `/openapi.json`, and a page that shows it in a browser is at `/openapi`.
+    // To serve only the document, give `ui: .none`.
     ...openApiRoutes(serviceRoutes, title: '__name___service', namespace: serviceNamespace),
   ],
   root: root,
@@ -2922,6 +2930,8 @@ Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
 }) => App.build<__Name__Deps, __Name__Deps>(
   routes: [
     ...serviceRoutes,
+    // The OpenAPI document is at `/openapi.json`, and a page that shows it in a browser is at `/openapi`.
+    // To serve only the document, give `ui: .none`.
     ...openApiRoutes(serviceRoutes, title: '__name___service', namespace: serviceNamespace),
   ],
   root: root,
@@ -3512,6 +3522,8 @@ Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
 }) => App.build<__Name__Deps, __Name__Deps>(
   routes: [
     ...serviceRoutes,
+    // The OpenAPI document is at `/openapi.json`, and a page that shows it in a browser is at `/openapi`.
+    // To serve only the document, give `ui: .none`.
     ...openApiRoutes(serviceRoutes, title: '__name___service', namespace: serviceNamespace),
   ],
   root: root,

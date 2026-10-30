@@ -19,6 +19,17 @@ Future<(int, String?, Object?)> getJson(Uri url) async {
   }
 }
 
+/// The status, the `Content-Type` and the text body of a `GET` to [url].
+Future<(int, String?, String)> getText(Uri url) async {
+  final client = HttpClient();
+  try {
+    final response = await (await client.getUrl(url)).close();
+    return (response.statusCode, response.headers.contentType?.mimeType, await response.transform(utf8.decoder).join());
+  } finally {
+    client.close();
+  }
+}
+
 void main() {
   for (final script in ['bin/server.dart', 'bin/relic_server.dart']) {
     test('$script serves GetProduct, a bad id is a problem, and the admin port has the metrics', () async {
@@ -48,6 +59,12 @@ void main() {
       expect((docStatus, docType), (200, 'application/json'));
       expect((document! as Map)['info'], {'title': 'shop_service', 'version': '1'});
       expect((document as Map)['paths'], contains('/products/{productId}'));
+
+      final (pageStatus, pageType, page) = await getText(url.resolve('/openapi'));
+      expect((pageStatus, pageType), (200, 'text/html'));
+      expect(page, allOf(contains('data-document="openapi.json"'), contains('src="openapi/viewer.js"')));
+      final (scriptStatus, scriptType, _) = await getText(url.resolve('/openapi/viewer.js'));
+      expect((scriptStatus, scriptType), (200, 'text/javascript'));
 
       final (metricsStatus, _, metrics) = await getJson(admin.resolve('/_admin/metrics?filter=http.'));
       expect(metricsStatus, 200);

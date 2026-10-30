@@ -197,6 +197,13 @@ The contract of the request reads the path with the rule `NoteRules.id`, so the 
 pointer `/path/noteId` tells the client which part of the request is wrong. `received` is the value that
 the client sent. A production app also sends it, so wrap a field that holds a secret in `SensitiveField`.
 
+## Read the API
+
+Open `http://localhost:8080/openapi` in a browser. The page shows the OpenAPI document of the service: each
+operation, with its parameters, its schemas and its problems. A tool reads the same document at `/openapi.json`. To
+serve only the document, give `ui: .none` to `openApiRoutes` in `my_notes_service/lib/build_my_notes_app.dart`. See
+[OpenAPI](../clients/openapi.md).
+
 ## Read the trace
 
 Open `http://localhost:8080/_cadence` in a browser. The explorer lists the requests. For a response with a status

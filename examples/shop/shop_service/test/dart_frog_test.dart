@@ -68,6 +68,11 @@ void main() {
     expect(missing, 404);
     final (wrong, _, _) = await send('PATCH', '/openapi.json');
     expect(wrong, 405);
+    for (final (path, type) in [('/openapi', 'text/html'), ('/openapi/viewer.css', 'text/css')]) {
+      final response = await (await client.open('GET', '127.0.0.1', server.port, path)).close();
+      await response.drain<void>();
+      expect((response.statusCode, response.headers.contentType?.mimeType), (200, type), reason: path);
+    }
     final (anonymous, _, _) = await send('POST', '/products', body: const {'name': 'Desk'});
     expect(anonymous, 401);
   });
