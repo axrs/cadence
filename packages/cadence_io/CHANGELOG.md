@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: refuse a request body that stalls with 408
+
 ## 0.2.0
 
 - feature: add cadence_server and serve an app from dart:io

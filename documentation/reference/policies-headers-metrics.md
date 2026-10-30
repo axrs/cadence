@@ -147,6 +147,7 @@ Each setting is a parameter of the constructor. A setting with no default is req
 | `cadence-debug` | Request | A signed value that keeps the trace of the request. An app with a namespace reads `<namespace>-debug`. See `DebugHeader` |
 | `content-encoding` | Response | The compression of `CompressionInterceptor` |
 | `content-language` | Response | The language of the messages of a problem |
+| `connection` | Response | `close` after a `408`: the client did not send the whole body |
 | `content-security-policy` | Response | From `SecurityPolicy` |
 | `content-type` | Both | The codec of the body |
 | `cookie` | Request | The cookies of the request. The redaction removes it from the logs |

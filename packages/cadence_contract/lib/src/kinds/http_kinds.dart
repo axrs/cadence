@@ -46,6 +46,29 @@ final class PayloadTooLarge extends IssueKind {
   Map<String, Object?> get params => {'limit': limit};
 }
 
+/// A request body that stopped for longer than the [limit] between two chunks (`408`).
+///
+/// `Timeouts.bodyIdle` gives the limit. A client that sends a body very slowly holds a connection of the server.
+final class RequestTimedOut extends IssueKind {
+  /// Makes the kind for the longest time [limit] between two chunks.
+  const RequestTimedOut(this.limit);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<RequestTimedOut>('cadence.request_timed_out', status: 408);
+
+  /// The longest time between two chunks of the body.
+  final Duration limit;
+
+  @override
+  IssueInfo<RequestTimedOut> get descriptor => info;
+
+  @override
+  IssueSource get defaultSource => .body;
+
+  @override
+  Map<String, Object?> get params => {'limitMs': limit.inMilliseconds};
+}
+
 /// A response that is larger than the [limit] of the runtime, for example a buffered Lambda integration.
 ///
 /// The runtime gives this kind before it sends a byte of the response. Use a streaming integration or an export job

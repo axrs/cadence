@@ -27,7 +27,10 @@ abstract interface class RequestBody {
   ///
   /// If the body has more than [limit] bytes, returns a [Fail] with `PayloadTooLarge` and stops the read. If the
   /// stream gives an error, returns a [Fail] with `Unexpected`. This method does not throw.
-  Future<Checked<Uint8List>> bytes({required int limit});
+  ///
+  /// If [idle] is not `null` and the stream gives no chunk for that time, returns a [Fail] with `RequestTimedOut`
+  /// and stops the read. The first read sets [idle]: a later read gets the same result.
+  Future<Checked<Uint8List>> bytes({required int limit, Duration? idle});
 
   /// Returns the bytes of the body as a stream. Do not call it after [bytes].
   Stream<List<int>> read();
@@ -44,7 +47,7 @@ final class _BytesBody implements RequestBody {
   int get contentLength => _bytes.length;
 
   @override
-  Future<Checked<Uint8List>> bytes({required int limit}) async =>
+  Future<Checked<Uint8List>> bytes({required int limit, Duration? idle}) async =>
       _bytes.length > limit ? _tooLarge(limit) : Pass(_bytes);
 
   @override
@@ -63,34 +66,52 @@ final class _StreamBody implements RequestBody {
   /// Reads the body one time, and keeps the result. Each call compares the bytes with its own [limit]. Thus a
   /// first read with a larger limit, for example in an authenticator, does not remove the limit of a later read.
   @override
-  Future<Checked<Uint8List>> bytes({required int limit}) async => switch (await (_result ??= _collect(limit))) {
-    Pass(:final value) when value.length > limit => _tooLarge(limit),
-    final result => result,
-  };
+  Future<Checked<Uint8List>> bytes({required int limit, Duration? idle}) async =>
+      switch (await (_result ??= _collect(limit, idle))) {
+        Pass(:final value) when value.length > limit => _tooLarge(limit),
+        final result => result,
+      };
 
-  Future<Checked<Uint8List>> _collect(int limit) async {
+  Future<Checked<Uint8List>> _collect(int limit, Duration? idle) async {
     final declared = contentLength;
     if (declared != null && declared > limit) return _tooLarge(limit);
     final builder = BytesBuilder(copy: false);
     final done = Completer<Checked<Uint8List>>();
     late final StreamSubscription<List<int>> subscription;
+    Timer? timer;
+    void finish(Checked<Uint8List> result) {
+      timer?.cancel();
+      if (!done.isCompleted) done.complete(result);
+    }
+
+    // Start the time again at each chunk. If the time passes, stop the read.
+    void wait() {
+      timer?.cancel();
+      if (idle == null) return;
+      timer = Timer(idle, () {
+        unawaited(subscription.cancel());
+        finish(Fail(Issues.single(RequestTimedOut(idle))));
+      });
+    }
+
     subscription = _stream.listen(
       (chunk) {
         builder.add(chunk);
         if (builder.length > limit) {
           unawaited(subscription.cancel());
-          done.complete(_tooLarge(limit));
+          finish(_tooLarge(limit));
+        } else {
+          wait();
         }
       },
       onError: (Object error, StackTrace stackTrace) {
         unawaited(subscription.cancel());
-        if (!done.isCompleted) done.complete(Fail(Issues.single(Unexpected(error, stackTrace))));
+        finish(Fail(Issues.single(Unexpected(error, stackTrace))));
       },
-      onDone: () {
-        if (!done.isCompleted) done.complete(Pass(builder.takeBytes().asUnmodifiableView()));
-      },
+      onDone: () => finish(Pass(builder.takeBytes().asUnmodifiableView())),
       cancelOnError: true,
     );
+    wait();
     return done.future;
   }
 

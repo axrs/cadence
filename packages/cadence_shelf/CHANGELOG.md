@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: refuse a request body that stalls with 408
 - fix: log an error outside the engine, and give 400 for a target that shelf refuses
 
 ## 0.8.0

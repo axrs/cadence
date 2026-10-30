@@ -25,6 +25,7 @@ final class SkuTaken extends DomainIssue {
 final _samples = <IssueKind>[
   const Malformed('json', 12),
   const PayloadTooLarge(1024),
+  const RequestTimedOut(Duration(seconds: 30)),
   const UnsupportedMediaType('text/plain', ['application/json']),
   const NotAcceptable('text/html', ['application/json']),
   const NotImplemented('BREW'),

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: refuse a request body that stalls with 408
 - feature: group the timeouts of a request in a Timeouts value
 - fix: refuse a JSON body deeper than 512 levels in the codec
 - feature: redact the names that an exact, prefix, suffix or custom matcher finds

@@ -34,7 +34,8 @@ extension EndpointIssues on Endpoint<Object?> {
   ///
   /// - Each endpoint: the validation kinds of the incoming contract (`422`), `TooDeep` and `TooManyIssues` (`400`),
   ///   `NotAcceptable` (`406`), `Internal` (`500`), `Unavailable` (`503`) and `DeadlineExceeded` (`504`).
-  /// - A body: `Malformed` (`400`), `PayloadTooLarge` (`413`) and `UnsupportedMediaType` (`415`).
+  /// - A body: `Malformed` (`400`), `RequestTimedOut` (`408`), `PayloadTooLarge` (`413`) and `UnsupportedMediaType`
+  ///   (`415`).
   /// - A body that can be `multipart/form-data`: the kinds of `FileUpload` (`422`). These are `FileTypeNotAllowed`,
   ///   `FileTypeMismatch` and `InvalidImage`.
   /// - `Authentication.required` or `Authentication.optional`: `AuthenticationRequired` and `AuthenticationInvalid`
@@ -50,7 +51,12 @@ extension EndpointIssues on Endpoint<Object?> {
   /// The features that come later add their rules: versions and resource handlers.
   Set<IssueInfo> get impliedIssues => {
     ..._validation,
-    if (incoming.body != .none) ...{Malformed.info, PayloadTooLarge.info, UnsupportedMediaType.info},
+    if (incoming.body != .none) ...{
+      Malformed.info,
+      RequestTimedOut.info,
+      PayloadTooLarge.info,
+      UnsupportedMediaType.info,
+    },
     if (incoming.body != .none && (consumes?.contains('multipart/form-data') ?? false)) ...{
       FileTypeNotAllowed.info,
       FileTypeMismatch.info,

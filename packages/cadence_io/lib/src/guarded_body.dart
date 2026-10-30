@@ -72,13 +72,23 @@ final class GuardedBody extends Stream<List<int>> {
   ///
   /// Gives `false` if more than [limit] bytes remain, or the connection gives an error. Then close the connection
   /// after the response. If the handler still reads the body, gives `true` and does not wait. Call it one time.
-  Future<bool> finish({int limit = 1 << 20}) async {
+  ///
+  /// If [wait] is not `null` and the rest of the body does not come in that time, gives `false`. The body continues
+  /// to discard the data, because a cancel closes the connection before the response. Give [Duration.zero] after a
+  /// `408`: the client stopped in the body, so do not wait for it.
+  Future<bool> finish({int limit = 1 << 20, Duration? wait}) async {
     _limit = limit;
     if (_subscription == null) {
       listen(null).cancel().ignore();
     }
-    return _rest?.future ?? Future.value(true);
+    final rest = _rest;
+    if (rest == null) return true;
+    if (wait == null || rest.isCompleted) return rest.future;
+    return rest.future.timeout(wait, onTimeout: () => false);
   }
+
+  /// The time that [finish] waits after a response with the [status]: zero after a `408`, else no limit.
+  static Duration? waitAfter(int status) => status == 408 ? .zero : null;
 }
 
 /// The subscription that the handler gets. A cancel discards the rest of the body, and does not close the

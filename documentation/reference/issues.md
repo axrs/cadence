@@ -51,6 +51,7 @@ An internal kind goes to the logs only. The client gets `cadence.internal` with 
 | `cadence.precondition_required` | 428 | `PreconditionRequired` | `header` | resource | The endpoint needs a precondition header, but the request does not have it. |
 | `cadence.quota_exceeded` | 429 | `QuotaExceeded` | `policy`, `limit`, `resetsAt` | auth | A caller that used all of a quota of its plan. |
 | `cadence.rate_limited` | 429 | `RateLimited` | `policy`, `limit`, `window`, `retryAfter` | auth | A caller that is over a rate limit with a short window. |
+| `cadence.request_timed_out` | 408 | `RequestTimedOut` | `limitMs` | body | A request body that stopped for longer than the `limit` between two chunks (`408`). |
 | `cadence.required` | 422 | `Required` | None | body | A value that must be present is absent. |
 | `cadence.response_too_large` | 413 | `ResponseTooLarge` | `limit` | internal | A response that is larger than the `limit` of the runtime, for example a buffered Lambda integration. |
 | `cadence.too_deep` | 400 | `TooDeep` | `limit` | body | The value is nested deeper than the limit, for example a recursive contract or the decoded Data of a body. |

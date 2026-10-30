@@ -133,6 +133,10 @@ final class IssueCatalog {
       final limit? => PayloadTooLarge(limit),
       null => null,
     },
+    RequestTimedOut.info.code: (p) => switch (_int(p['limitMs'])) {
+      final ms? => RequestTimedOut(Duration(milliseconds: ms)),
+      null => null,
+    },
     UnsupportedMediaType.info.code: (p) => switch (_texts(p['supported'])) {
       final supported? => UnsupportedMediaType(_text(p['received']), supported),
       null => null,

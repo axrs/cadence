@@ -92,6 +92,7 @@ The engine refuses a request over a limit before the handler runs:
 | Query parameters | `queryParameters` | 100 | 422 `cadence.too_large` at `/query` |
 | Issues in one response | `issues` | 100 | The parse stops, and adds `cadence.too_many_issues` |
 | The time of a request | `timeouts.request`, or `Endpoint.timeouts` | 30 seconds | 504 `cadence.deadline_exceeded`, and the work rolls back |
+| A pause in the body | `timeouts.bodyIdle`, or `Endpoint.timeouts` | 30 seconds | 408 `cadence.request_timed_out`, and the server closes the connection |
 
 On AWS Lambda the deadline of the invocation comes first if it is earlier.
 
@@ -110,6 +111,7 @@ On AWS Lambda the deadline of the invocation comes first if it is earlier.
 | Issue or status | When |
 |---|---|
 | 400 `cadence.too_deep` | The body is nested deeper than `depth` |
+| 408 `cadence.request_timed_out` | The client stopped in the body for longer than `bodyIdle` |
 | 413 | The body is larger than its limit |
 | 414, 431 | The URI or the headers are too large |
 | 422 `cadence.too_large` | Too many query parameters, keys or items |

@@ -29,6 +29,8 @@ base class EnglishIssueMessages implements IssueMessages {
     Malformed(:final format, :final offset) =>
       'The $format is not well formed${offset == null ? '' : ' at byte $offset'}',
     PayloadTooLarge(:final limit) => 'Must be at most ${_count(limit, 'byte')}',
+    RequestTimedOut(:final limit) =>
+      'The body stopped for more than ${_count(limit.inMilliseconds, 'millisecond')}. Send the body without a long pause',
     ResponseTooLarge(:final limit) => 'The response is larger than ${_count(limit, 'byte')}',
     UnsupportedMediaType(received: null) => 'A media type is required',
     UnsupportedMediaType(:final received?) => 'The media type $received is not supported',

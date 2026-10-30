@@ -78,14 +78,24 @@ void main() {
     expect(implied, hasLength(18));
   });
 
-  test('a body adds 400 Malformed, 413 and 415', () {
-    final codes = {'cadence.malformed', 'cadence.payload_too_large', 'cadence.unsupported_media_type'};
+  test('a body adds 400 Malformed, 408, 413 and 415', () {
+    final codes = {
+      'cadence.malformed',
+      'cadence.request_timed_out',
+      'cadence.payload_too_large',
+      'cadence.unsupported_media_type',
+    };
     expect(extra(endpoint(body: .required)), codes);
     expect(extra(endpoint(body: .optional)), codes);
   });
 
   test('a multipart body adds the kinds of FileUpload', () {
-    final body = {'cadence.malformed', 'cadence.payload_too_large', 'cadence.unsupported_media_type'};
+    final body = {
+      'cadence.malformed',
+      'cadence.request_timed_out',
+      'cadence.payload_too_large',
+      'cadence.unsupported_media_type',
+    };
     final files = {'cadence.file_type_not_allowed', 'cadence.file_type_mismatch', 'cadence.invalid_image'};
     expect(extra(endpoint(body: .required, consumes: {'multipart/form-data'})), {...body, ...files});
     expect(extra(endpoint(body: .required, consumes: {'application/json'})), body);
@@ -144,7 +154,7 @@ void main() {
   group('documentedIssues', () {
     test('CreateProduct documents the status map', () {
       final codes = codesByStatus(createProduct);
-      expect(codes.keys, [400, 401, 403, 406, 409, 413, 415, 422, 500, 503, 504]);
+      expect(codes.keys, [400, 401, 403, 406, 408, 409, 413, 415, 422, 500, 503, 504]);
       expect(codes[400], containsAll(['shop.unknown_supplier', 'shop.publish_requires_image', 'cadence.malformed']));
       expect(codes[422], contains('cadence.required'));
       expect(codes[401], {'cadence.authentication_required', 'cadence.authentication_invalid'});

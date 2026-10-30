@@ -65,7 +65,7 @@ Future<Response> serveWith(
         ),
       ),
     );
-    await body.finish();
+    await body.finish(wait: GuardedBody.waitAfter(handled.response.status));
     if (handled.afterResponse case final work?) provided.afterResponse.schedule(work);
     return toShelfResponse(handled.response);
   })(context);

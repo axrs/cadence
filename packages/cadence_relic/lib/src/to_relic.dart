@@ -37,7 +37,7 @@ relic.Handler cadenceHandler(
   return (request) async {
     final body = GuardedBody(request.read());
     final handled = await app.handle(fromRelic(request, mountPath: mountPath, clientIp: clientIp, body: body));
-    await body.finish();
+    await body.finish(wait: GuardedBody.waitAfter(handled.response.status));
     if (handled.afterResponse case final work?) queue.schedule(work);
     return toRelicResponse(handled.response);
   };

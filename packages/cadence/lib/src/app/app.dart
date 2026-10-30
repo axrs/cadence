@@ -2205,6 +2205,9 @@ final class App<R, D> {
       version: '${exchange.version}',
       subject: identity?.subject,
     )) {
+      // The client did not send the whole body. Close the connection after the `408`, as RFC 9110 tells.
+      case Fail(:final issues) when issues.any((issue) => issue.kind is RequestTimedOut):
+        return halt(.fromContent, .fail, issues).withHeader('connection', 'close');
       case Fail(:final issues):
         return halt(.fromContent, .fail, issues);
       case Pass(:final value):
@@ -2938,7 +2941,8 @@ final class App<R, D> {
   ///
   /// The issues of all parts come back together. The steps are:
   ///
-  /// 1. Read the body with the [limit]. A larger body gives `413`.
+  /// 1. Read the body with the [limit]. A larger body gives `413`. A pause longer than `Timeouts.bodyIdle` gives
+  ///    `408`.
   /// 2. If the contract has `BodyRule.none`, do not decode the body. The contract gives `UnknownField` for it.
   /// 3. Decode the body with the codec of its `Content-Type`. A body that does not decode gives `400`.
   /// 4. Parse the path [parameters], the query, the headers, the cookies and the body with the contract.
@@ -2952,7 +2956,7 @@ final class App<R, D> {
     String? subject,
   }) async {
     final Uint8List bytes;
-    switch (await request.body.bytes(limit: limit)) {
+    switch (await request.body.bytes(limit: limit, idle: security.limits.timeoutsOf(endpoint).bodyIdle)) {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(:final value):

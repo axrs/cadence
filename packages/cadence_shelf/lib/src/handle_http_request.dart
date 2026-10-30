@@ -70,7 +70,9 @@ Future<void> handleHttpRequest(
       response = shelf.Response.internalServerError();
     }
   }
-  if (!await body.finish(limit: unreadLimit)) request.response.persistentConnection = false;
+  if (!await body.finish(limit: unreadLimit, wait: GuardedBody.waitAfter(response.statusCode))) {
+    request.response.persistentConnection = false;
+  }
   await _write(response, request.response);
 }
 

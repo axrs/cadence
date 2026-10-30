@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: refuse a request body that stalls with 408
+
 ## 0.1.0
 
 - fix: stop a worker when its supervisor ends
