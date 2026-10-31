@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: read feature flags from a source that the app gives
 - feature: declare the fields that a client can select
 - feature: generate the readers of PATCH contracts
 - feature: accept a JSON merge patch on a PATCH endpoint

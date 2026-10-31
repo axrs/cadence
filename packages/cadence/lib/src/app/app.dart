@@ -15,6 +15,7 @@ import '../effect/analytics.dart';
 import '../effect/effect_registry.dart';
 import '../effect/effects.dart';
 import '../effect/outbox_store.dart';
+import '../flags/flag_source.dart';
 import '../handler/api_handler.dart';
 import '../handler/lookup.dart';
 import '../handler/request_context.dart';
@@ -112,6 +113,7 @@ final class App<R, D> {
     this._rateStore,
     this.clock,
     this.namespace,
+    this.flags,
   ) : _logger = observability.logger();
 
   /// Makes the app, and does all startup checks.
@@ -186,6 +188,8 @@ final class App<R, D> {
   ///   `shop.not_found` for the namespace `shop`. The default is `cadence`. Give the `namespace` of `cadence.yaml`
   ///  . The build fails if the namespace is not a lowercase name, or if a code of the framework in the
   ///   namespace is the same as the code of a domain kind of a route.
+  /// - [flags]: the source of the feature flags. The engine reads a snapshot for each request, and gives it to the
+  ///   handler as `ctx.flags`. With no source, each flag has its fallback.
   static Checked<App<R, D>> build<R, D>({
     required List<Route<Object?, D>> routes,
     required R root,
@@ -216,6 +220,7 @@ final class App<R, D> {
     List<Interceptor<R>> interceptors = const [],
     Clock clock = const Clock.system(),
     String namespace = Problem.defaultNamespace,
+    FlagSource? flags,
   }) {
     final startup = StartupIssues();
     _checkNamespace(namespace, routes, startup);
@@ -463,6 +468,7 @@ final class App<R, D> {
         rateLimits.store ?? InMemoryRateLimitStore(),
         clock,
         namespace,
+        flags,
       ),
     );
   }
@@ -657,6 +663,9 @@ final class App<R, D> {
   /// The clock that gives the time of each recorded effect. `App.build(clock:)` gives it.
   final Clock clock;
 
+  /// The source of the feature flags, or `null`. `App.build(flags:)` gives it.
+  final FlagSource? flags;
+
   /// The namespace of the codes of the framework in a problem. `App.build(namespace:)` gives it.
   final String namespace;
 
@@ -800,6 +809,7 @@ final class App<R, D> {
         _rateStore,
         clock,
         namespace,
+        flags,
       ),
     );
   }
@@ -2226,6 +2236,7 @@ final class App<R, D> {
     }
     _noteDeprecations(endpoint, content.parts, exchange.version, trace);
     final incoming = content.incoming;
+    final requestFlags = await _requestFlags(identity, endpoint, request, trace);
     final ctx = RequestContext(
       requestId: request.meta.requestId,
       endpoint: endpoint,
@@ -2236,6 +2247,7 @@ final class App<R, D> {
       effects: Effects(clock: clock.now),
       trace: trace,
       logger: _requestLogger(request, endpoint: endpoint, version: exchange.version),
+      flags: requestFlags,
     );
     final lateLimits = rateLimits.of(endpoint).where((limit) => !checksEarly(limit)).toList();
     final late = rateLimitChecks(
@@ -2923,6 +2935,39 @@ final class App<R, D> {
         if (!known.contains((issue.code, issue.at.pointer))) issue,
     ];
     return added.isEmpty ? first : first + Issues.of(added.first, added.skip(1));
+  }
+
+  /// Gives the feature flags of the request: the current snapshot of [flags], for the caller and the [endpoint].
+  ///
+  /// If the source fails, each flag has its fallback, and the app logs a warning. The request does not fail.
+  Future<RequestFlags> _requestFlags(
+    Identity? identity,
+    Endpoint<Object?> endpoint,
+    RawRequest request,
+    TraceRecorder trace,
+  ) async {
+    final context = FlagContext(
+      subject: identity?.subject,
+      tenant: identity?.tenant,
+      endpoint: endpoint.name,
+      requestId: request.meta.requestId,
+    );
+    final source = flags;
+    if (source == null) return RequestFlags(.empty, context, note: trace.note);
+    Checked<FlagSnapshot> read;
+    try {
+      read = await source.read();
+    } on Object catch (error, stackTrace) {
+      read = Fail(Issues.single(Unexpected(error, stackTrace)));
+    }
+    final snapshot = switch (read) {
+      Pass(:final value) => value,
+      Fail(:final issues) => () {
+        _logger.warn('flags.read_failed', {'requestId': request.meta.requestId, 'issues': issues.toString()});
+        return FlagSnapshot.empty;
+      }(),
+    };
+    return RequestFlags(snapshot, context, note: trace.note);
   }
 
   /// Gives [issues] with the issues of [selection], the paths of `?fields=`.

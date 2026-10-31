@@ -74,6 +74,9 @@ final class MkApp<D> {
   /// if you do not give them. The jobs use the [clock]. The default clock starts at 2026-01-01T00:00:00Z. Run the
   /// jobs with [MkApp.jobs].
   ///
+  /// The handlers read the feature flags of [flags], for example an `MkFlags`. With no source, each flag has its
+  /// fallback.
+  ///
   /// The app gives each recorded effect the time of the [clock]. The default outbox store also uses the [clock].
   ///
   /// The [namespace] goes to `App.build`. It takes the place of `cadence` in the codes of the framework in a
@@ -105,6 +108,7 @@ final class MkApp<D> {
     bool strict = true,
     IssueCoverage? coverage,
     String namespace = Problem.defaultNamespace,
+    FlagSource? flags,
   }) {
     final logs = MkLogger();
     final usesKeys = routes.any((route) => route.endpoint.idempotency.usesKeys);
@@ -139,6 +143,7 @@ final class MkApp<D> {
       rateLimits: limits.withClock(time),
       clock: time,
       namespace: namespace,
+      flags: flags,
     );
     return switch (built) {
       Pass(:final value) => MkApp._(

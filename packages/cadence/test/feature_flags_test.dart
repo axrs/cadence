@@ -1,0 +1,121 @@
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
+import 'package:test/test.dart';
+
+/// The flags of the tests.
+abstract final class FeatureFlagsTest {
+  /// A `bool` flag that is off by default.
+  static const newGreeting = FeatureFlag('new-greeting', false);
+
+  /// A `String` flag with a default variant.
+  static const tone = FeatureFlag('tone', 'plain');
+
+  /// An `int` flag.
+  static const limit = FeatureFlag('limit', 10);
+
+  /// The contract of the greeting.
+  static const greeting = Contract<String>(name: 'Greeting', schema: TextRule(), toData: _text);
+
+  static String _text(String text) => text;
+
+  /// `GET /greet`.
+  static const greet = Endpoint.get(
+    '/greet',
+    name: 'Greet',
+    incoming: RequestContract(name: 'IncomingGreet', read: _readNothing),
+    authentication: .none,
+    responses: {200: ResponseSpec.of(greeting)},
+  );
+}
+
+/// Gives a greeting that depends on the flags.
+final class GreetHandler extends ActionHandler<int> {
+  const GreetHandler();
+
+  @override
+  Future<Reply> handle(int incoming, RequestContext ctx) async {
+    final greeting = ctx.flags.isOn(FeatureFlagsTest.newGreeting) ? 'Kia ora' : 'Hello';
+    final text = '$greeting, ${ctx.flags.variant(FeatureFlagsTest.tone)}';
+    return Reply.ok(FeatureFlagsTest.greeting.of(text));
+  }
+}
+
+Checked<int> _readNothing(RequestReader r) => r.build(() => 0);
+
+void main() {
+  group('FlagSnapshot', () {
+    const context = FlagContext();
+
+    test('a fixed source gives its values, and a flag that it does not know has its fallback', () async {
+      final snapshot = (await const FlagSource.fixed({'new-greeting': true, 'tone': 'warm'}).read()).valueOrNull!;
+      expect(snapshot.isOn(FeatureFlagsTest.newGreeting, context), isTrue);
+      expect(snapshot.variant(FeatureFlagsTest.tone, context), 'warm');
+      expect(snapshot.variant(FeatureFlagsTest.limit, context), 10);
+    });
+
+    test('a value of an other type has the fallback', () async {
+      final snapshot = (await const FlagSource.fixed({'new-greeting': 3, 'limit': true}).read()).valueOrNull!;
+      expect(snapshot.isOn(FeatureFlagsTest.newGreeting, context), isFalse);
+      expect(snapshot.variant(FeatureFlagsTest.limit, context), 10);
+    });
+
+    test('the environment gives texts, and each text becomes the type of the fallback', () async {
+      final source = FlagSource.environment({'FLAG_NEW_GREETING': 'on', 'FLAG_TONE': 'warm', 'FLAG_LIMIT': '25'});
+      final snapshot = (await source.read()).valueOrNull!;
+      expect(snapshot.isOn(FeatureFlagsTest.newGreeting, context), isTrue);
+      expect(snapshot.variant(FeatureFlagsTest.tone, context), 'warm');
+      expect(snapshot.variant(FeatureFlagsTest.limit, context), 25);
+      final wrong = (await FlagSource.environment({'FLAG_LIMIT': 'many'}).read()).valueOrNull!;
+      expect(wrong.variant(FeatureFlagsTest.limit, context), 10);
+    });
+
+    test('the environment can have an other prefix', () async {
+      final source = FlagSource.environment({'SHOP_NEW_GREETING': 'true'}, prefix: 'SHOP_');
+      expect((await source.read()).valueOrNull!.isOn(FeatureFlagsTest.newGreeting, context), isTrue);
+    });
+  });
+
+  group('ctx.flags', () {
+    test('a handler reads the flags of the source for each request', () async {
+      final flags = MkFlags({'tone': 'warm'});
+      final app = MkApp(
+        routes: [Route.of(FeatureFlagsTest.greet, (_) => const GreetHandler())],
+        dependencies: 'deps',
+        flags: flags,
+      );
+      expect(await app.send(MkRequest.get('/greet')), hasData('Hello, warm'));
+      flags.set(FeatureFlagsTest.newGreeting, true);
+      expect(await app.send(MkRequest.get('/greet')), hasData('Kia ora, warm'));
+    });
+
+    test('each evaluation is a note in the trace', () async {
+      final app = MkApp(
+        routes: [Route.of(FeatureFlagsTest.greet, (_) => const GreetHandler())],
+        dependencies: 'deps',
+        flags: MkFlags({'new-greeting': true}),
+      );
+      final res = await app.send(MkRequest.get('/greet'));
+      expect(res.trace, hasNote('flag', {'name': 'new-greeting', 'value': true, 'fallback': false}));
+      expect(res.trace, hasNote('flag', {'name': 'tone', 'value': 'plain', 'fallback': true}));
+    });
+
+    test('if the source fails, each flag has its fallback, the request passes, and the app logs a warning', () async {
+      final flags = MkFlags({'new-greeting': true})..failing = true;
+      final app = MkApp(
+        routes: [Route.of(FeatureFlagsTest.greet, (_) => const GreetHandler())],
+        dependencies: 'deps',
+        flags: flags,
+      );
+      expect(await app.send(MkRequest.get('/greet')), hasData('Hello, plain'));
+      expect(app.logs, anyElement(hasLog(level: LogLevel.warn, message: 'flags.read_failed')));
+    });
+
+    test('with no source, and in a context that a test makes, each flag has its fallback', () async {
+      final app = MkApp(routes: [Route.of(FeatureFlagsTest.greet, (_) => const GreetHandler())], dependencies: 'deps');
+      expect(await app.send(MkRequest.get('/greet')), hasData('Hello, plain'));
+      final ctx = RequestContext(requestId: 'req_1', endpoint: FeatureFlagsTest.greet);
+      expect(ctx.flags.isOn(FeatureFlagsTest.newGreeting), isFalse);
+    });
+  });
+}

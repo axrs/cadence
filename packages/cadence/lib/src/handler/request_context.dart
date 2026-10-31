@@ -5,6 +5,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import '../auth/identity.dart';
 import '../effect/effects.dart';
+import '../flags/flag_source.dart';
 import '../http/headers.dart';
 import '../telemetry/logger.dart';
 import '../trace/decision_trace.dart';
@@ -27,6 +28,7 @@ final class RequestContext {
     Effects? effects,
     TraceRecorder? trace,
     Logger? logger,
+    this.flags = RequestFlags.fallbacks,
   }) : effects = effects ?? Effects(),
        _trace = trace,
        logger = logger ?? Logger.none();
@@ -53,6 +55,11 @@ final class RequestContext {
 
   /// The effects that the handler records.
   final Effects effects;
+
+  /// The feature flags of the request: `ctx.flags.isOn(flag)`. The source of `App.build(flags:)` gives them.
+  ///
+  /// If you make a context with no flags, each flag has its fallback.
+  final RequestFlags flags;
 
   /// The logger of the request.
   ///

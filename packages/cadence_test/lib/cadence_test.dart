@@ -75,6 +75,7 @@ export 'src/mk_authenticator.dart';
 export 'src/mk_clock.dart';
 export 'src/mk_events.dart';
 export 'src/mk_file.dart';
+export 'src/mk_flags.dart';
 export 'src/mk_jobs.dart';
 export 'src/mk_logger.dart';
 export 'src/mk_metrics.dart';
