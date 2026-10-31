@@ -205,7 +205,7 @@ void main() {
       expect(await cli(shop, const ['infra', 'export', '--format', 'json', 'more']), exitUsage);
     });
 
-    test('exports the routes of the example shop', () async {
+    test('exports the routes of the example shop', tags: 'e2e', () async {
       final service = shopDirectory.absolute;
       final config = (await CadenceConfig.load(service)).valueOrNull!;
       final code = await infraExport(config, directory: service, runner: const DartAppRunner(), out: out, err: err);

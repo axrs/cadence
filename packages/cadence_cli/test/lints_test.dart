@@ -6,7 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 void main() {
-  test('runLints runs each rule of cadence_lints, and gives each finding with its place', () async {
+  test('runLints runs each rule of cadence_lints, and gives each finding with its place', tags: 'e2e', () async {
     final findings = (await runLints(['test/fixtures/lints'])).valueOrNull!;
     expect(
       [for (final finding in findings) (p.basename(finding.path), finding.line, finding.rule)],
@@ -21,7 +21,7 @@ void main() {
     expect((await runLints(['test/fixtures/none'])).valueOrNull, isEmpty);
   });
 
-  test('the code of the example shop is its lib folder and the lib folder of its contracts', () async {
+  test('the code of the example shop is its lib folder and the lib folder of its contracts', tags: 'e2e', () async {
     final folders = lintFolders(Directory('../../examples/shop/shop_service'));
     expect(folders.map((folder) => p.split(p.normalize(folder)).reversed.take(2).toList().reversed.join('/')), [
       'shop_service/lib',

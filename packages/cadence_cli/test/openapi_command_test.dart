@@ -130,7 +130,7 @@ void main() {
     });
   }
 
-  test('the real export runner gives the snapshots of the example shop', () async {
+  test('the real export runner gives the snapshots of the example shop', tags: 'e2e', () async {
     final config = (await CadenceConfig.load(shopDirectory) as Pass<CadenceConfig>).value;
     final result = await const DartAppRunner().run('openapi_test', exportRunnerSource(config), shopDirectory);
     final value = (result as Pass<Map<String, Object?>>).value;

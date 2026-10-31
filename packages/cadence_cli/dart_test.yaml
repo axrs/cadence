@@ -1,0 +1,4 @@
+# The tags of the tests of cadence_cli.
+tags:
+  # The test starts a dart process, or analyzes a real project. Run "dart test -x e2e" for a fast local run.
+  e2e:

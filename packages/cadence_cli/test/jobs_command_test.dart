@@ -97,6 +97,7 @@ void main() {
 
   test(
     'lists a cron job of the example shop with its next slots in its zone and in UTC',
+    tags: 'e2e',
     () async {
       final service = shopDirectory.absolute;
       final appFile = File('${service.path}/lib/cadence_jobs_test_app.dart');

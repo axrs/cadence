@@ -2,9 +2,11 @@
 ///
 /// `Taskfile.yml` calls this script. The commands are:
 ///
-/// - `list`: writes the path of each package that has a `test` folder, one path on each line.
+/// - `list`: writes the path of each package that has a `test` folder, one path on each line. If the
+///   `dart_test.yaml` of a package has the tag `e2e`, the list has two parts of the package: `<path>#e2e` for the
+///   tests with the tag, and `<path>#other` for the other tests. Thus the two parts run at the same time.
 /// - `reset`: removes the results and the coverage of an earlier run.
-/// - `run <path>`: runs `dart test` in the package, with a timeout, and keeps the result. The exit code is the code
+/// - `run <path>`: runs `dart test` in the package, or in a part of it, with a timeout, and keeps the result. The exit code is the code
 ///   of `dart test`, or 124 if the time is over.
 /// - `summary`: writes the result of each package, and puts the coverage of each package in `coverage/lcov.info`.
 ///   The exit code is 1 if a package failed, or has no result.
@@ -38,6 +40,8 @@ int _usage() {
 }
 
 /// Gives the path of each package that has a `test` folder, from the root, in order. The root is `.`.
+///
+/// If the tests of a package have the tag `e2e`, the package gives two parts: `<path>#e2e` and `<path>#other`.
 List<String> packages() {
   final found = ['.'];
   for (final folder in _kFolders) {
@@ -47,7 +51,10 @@ List<String> packages() {
       final path = file.path.replaceAll(r'\', '/');
       if (!path.endsWith('/pubspec.yaml') || path.contains('/.dart_tool/') || path.contains('/build/')) continue;
       final package = path.substring(0, path.length - '/pubspec.yaml'.length);
-      if (Directory('$package/test').existsSync()) found.add(package);
+      if (!Directory('$package/test').existsSync()) continue;
+      final config = File('$package/dart_test.yaml');
+      final tagged = config.existsSync() && RegExp(r'^  e2e:', multiLine: true).hasMatch(config.readAsStringSync());
+      found.addAll(tagged ? ['$package#e2e', '$package#other'] : [package]);
     }
   }
   return found..sort();
@@ -66,29 +73,35 @@ int _reset() {
   return 0;
 }
 
-/// The name of the files of the [package]: its path with `_` for each `/`. The root is `root`.
-String _name(String package) => package == '.' ? 'root' : package.replaceAll('/', '_');
+/// The name of the files of the [package]: its path with `_` for each `/` and `#`. The root is `root`.
+String _name(String package) => package == '.' ? 'root' : package.replaceAll(RegExp('[/#]'), '_');
 
-Future<int> _run(String package) async {
+Future<int> _run(String entry) async {
+  final [package, ...part] = entry.split('#');
+  final tags = switch (part) {
+    ['e2e'] => ['--tags', 'e2e'],
+    ['other'] => ['--exclude-tags', 'e2e'],
+    _ => <String>[],
+  };
   if (!File('$package/pubspec.yaml').existsSync()) {
     stderr.writeln('$package has no pubspec.yaml.');
     return 66;
   }
   final coverage = Platform.environment['CADENCE_COVERAGE'] == '1';
   final minutes = int.tryParse(Platform.environment['CADENCE_TEST_TIMEOUT_MINUTES'] ?? '') ?? 10;
-  final report = File('coverage/packages/${_name(package)}.info').absolute;
+  final report = File('coverage/packages/${_name(entry)}.info').absolute;
   if (coverage) report.parent.createSync(recursive: true);
   final clock = Stopwatch()..start();
   final process = await Process.start(
     Platform.resolvedExecutable,
-    ['test', if (coverage) '--coverage-path=${report.path}'],
+    ['test', ...tags, if (coverage) '--coverage-path=${report.path}'],
     workingDirectory: package,
     mode: .inheritStdio,
   );
   final code = await process.exitCode.timeout(
     Duration(minutes: minutes),
     onTimeout: () async {
-      stderr.writeln('The tests of $package did not stop in $minutes minutes. The script stopped them.');
+      stderr.writeln('The tests of $entry did not stop in $minutes minutes. The script stopped them.');
       await _killTree(process.pid);
       return 124;
     },
@@ -98,7 +111,7 @@ Future<int> _run(String package) async {
     124 => 'timed out',
     _ => 'failed',
   };
-  File('$_kResults/${_name(package)}.txt')
+  File('$_kResults/${_name(entry)}.txt')
     ..parent.createSync(recursive: true)
     ..writeAsStringSync('$result ${clock.elapsed.inSeconds}');
   return code;

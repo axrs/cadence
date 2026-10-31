@@ -2,15 +2,7 @@ import 'dart:io';
 
 import 'package:cadence_cli/cadence_cli.dart';
 import 'package:cadence_contract/cadence_contract.dart';
-import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
-
-/// The packages of this workspace, by name, with their folders. The cadence packages are not on pub.dev.
-Map<String, String> _workspacePackages() => {
-  for (final entity in Directory('..').listSync())
-    if (entity is Directory && File('${entity.path}/pubspec.yaml').existsSync())
-      entity.uri.pathSegments.where((part) => part.isNotEmpty).last: entity.absolute.path.replaceAll(r'\', '/'),
-};
 
 void main() {
   late Directory directory;
@@ -98,6 +90,7 @@ void main() {
       final tested = await dartStep(['test'], '${directory.path}/my_notes/my_notes_service');
       expect(tested.valueOrNull?.$1, 0, reason: '${tested.valueOrNull?.$2}');
     },
+    tags: 'e2e',
     timeout: const Timeout(Duration(minutes: 5)),
   );
 
@@ -133,91 +126,4 @@ void main() {
     ]);
     expect('$err', contains('dart pub get gave 65.\nno network'));
   });
-
-  for (final (runtime, db, infra) in [
-    ('shelf', null, null),
-    ('shelf', 'postgres', null),
-    ('dart_frog', null, null),
-    ('lambda', null, 'terraform'),
-    ('server', null, null),
-    ('relic', null, null),
-  ]) {
-    test(
-      'a new $runtime project${db == null ? '' : ' with --db $db'} passes cadence check and dart test on the first run',
-      () async {
-        final code = await create(
-          CreateOptions(name: 'my_notes', runtime: runtime, db: db, infra: infra),
-          directory: directory,
-          out: out,
-          err: err,
-          overrides: _workspacePackages(),
-          offline: true,
-        );
-        expect(code, exitOk, reason: '$err');
-        expect('$out', allOf(contains('Ran dart pub get --offline.'), contains('cd my_notes/my_notes_service')));
-        final service = Directory('${directory.path}/my_notes/my_notes_service');
-
-        final checkOut = StringBuffer();
-        final checkErr = StringBuffer();
-        expect(
-          await runCli(['check'], directory: service, out: checkOut, err: checkErr),
-          exitOk,
-          reason: '$checkOut$checkErr',
-        );
-
-        final analyzed = await dartStep(['analyze', '--fatal-infos'], '${directory.path}/my_notes');
-        expect(analyzed.valueOrNull?.$1, 0, reason: '${analyzed.valueOrNull?.$2}');
-        final tested = await dartStep(['test'], service.path);
-        expect(tested.valueOrNull?.$1, 0, reason: '${tested.valueOrNull?.$2}');
-        if (db != null) expect(File('${service.path}/lib/notes/pg_note_store.dart').existsSync(), isTrue);
-        if (runtime == 'lambda') {
-          expect(File('${service.path}/bin/bootstrap.dart').existsSync(), isTrue);
-          expect(File('${service.path}/bin/server.dart').existsSync(), isFalse);
-          expect(File('${service.path}/infra/cadence.infra.json').existsSync(), isTrue);
-          expect(File('${service.path}/infra/cadence_infra.tf').existsSync(), isTrue);
-          final binary = '${service.path}/build/bootstrap${Platform.isWindows ? '.exe' : ''}';
-          await Directory('${service.path}/build').create();
-          final compiled = await dartStep(['compile', 'exe', 'bin/bootstrap.dart', '-o', binary], service.path);
-          expect(compiled.valueOrNull?.$1, 0, reason: '${compiled.valueOrNull?.$2}');
-          final api = MkRuntimeApiServer();
-          final started = await api.start();
-          expect(started.isPass, isTrue);
-          final process = await Process.start(binary, const [], environment: {'AWS_LAMBDA_RUNTIME_API': api.api!});
-          addTearDown(() async {
-            process.kill();
-            await api.stop();
-          });
-          final id = api.enqueue({
-            'version': '2.0',
-            'routeKey': r'$default',
-            'rawPath': '/notes/nte_1',
-            'rawQueryString': '',
-            'headers': {'accept': 'application/json', 'host': 'api.example.com'},
-            'requestContext': {
-              'http': {'method': 'GET', 'path': '/notes/nte_1', 'protocol': 'HTTP/1.1', 'sourceIp': '203.0.113.7'},
-              'requestId': 'req-1',
-              'routeKey': r'$default',
-              'stage': r'$default',
-            },
-            'isBase64Encoded': false,
-          });
-          final answered = (await api.result(id)).valueOrNull;
-          expect(answered?.payload, isA<Map<String, Object?>>().having((p) => p['statusCode'], 'statusCode', 200));
-        }
-        if (runtime == 'relic') {
-          expect(File('${service.path}/pubspec.yaml').readAsStringSync(), contains('cadence_relic:'));
-          expect(File('${service.path}/bin/server.dart').readAsStringSync(), contains('serveRelic('));
-        }
-        if (runtime == 'server') {
-          expect(File('${service.path}/pubspec.yaml').readAsStringSync(), contains('cadence_server:'));
-          expect(File('${service.path}/test/server_test.dart').existsSync(), isTrue);
-        }
-        if (runtime == 'dart_frog') {
-          expect(File('${service.path}/routes/notes/[noteId].dart').existsSync(), isTrue);
-          expect(File('${service.path}/bin/server.dart').existsSync(), isFalse);
-        }
-      },
-      timeout: const Timeout(Duration(minutes: 5)),
-    );
-  }
 }

@@ -286,6 +286,7 @@ void main() {
 
   test(
     'cadence check --samples is green on the example shop',
+    tags: 'e2e',
     () async {
       final code = await runCli(const ['check', '--samples'], directory: shopDirectory, out: out, err: err);
       expect(err.toString(), isEmpty);

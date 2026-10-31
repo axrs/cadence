@@ -3044,10 +3044,8 @@
     "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_cli/test/create_command_test.dart": {
-    "avoid-accessing-collections-by-constant-index": 1,
-    "avoid-nullable-interpolation": 4,
+    "avoid-nullable-interpolation": 1,
     "avoid-unnecessary-futures": 1,
-    "avoid-unsafe-collection-methods": 1,
     "avoid-unused-parameters": 1
   },
   "packages/cadence_cli/test/dev_command_test.dart": {

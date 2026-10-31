@@ -121,6 +121,7 @@ void main() {
 
   test(
     'the real diff runner flags an endpoint of the example shop that the app does not have now',
+    tags: 'e2e',
     () async {
       final now = File('${shopDirectory.path}/test/contracts/v1.snapshot.json').readAsStringSync();
       final snapshot = jsonDecode(now) as Map<String, Object?>;

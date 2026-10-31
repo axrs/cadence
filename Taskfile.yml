@@ -98,7 +98,7 @@ tasks:
         ignore_error: true
 
   test:package:
-    desc: Run the tests of one package, for example PACKAGE=packages/cadence.
+    desc: Run the tests of one package, for example PACKAGE=packages/cadence. PACKAGE=packages/cadence_cli#other runs its tests with no e2e tag.
     requires:
       vars: [PACKAGE]
     label: 'test:{{.PACKAGE}}'

@@ -92,6 +92,7 @@ void main() {
 
   test(
     'gives an API Gateway v2 event to the example shop through the Lambda adapter',
+    tags: 'e2e',
     () async {
       final service = shopDirectory.absolute;
       final config = (await CadenceConfig.load(service)).valueOrNull!;

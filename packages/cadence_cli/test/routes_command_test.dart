@@ -239,6 +239,7 @@ void main() {
 
   test(
     'cadence routes --indexes lists the indexes of ListProducts of the example shop',
+    tags: 'e2e',
     () async {
       final code = await runCli(const ['routes', '--indexes'], directory: shopDirectory, out: out, err: err);
       expect(err.toString(), isEmpty);
@@ -250,6 +251,7 @@ void main() {
 
   test(
     'cadence routes --indexes --sql writes the indexes of the example shop on its products table',
+    tags: 'e2e',
     () async {
       final path = '${dir.path}/indexes.sql';
       final code = await runCli(['routes', '--indexes', '--sql', path], directory: shopDirectory, out: out, err: err);
@@ -265,6 +267,7 @@ void main() {
 
   test(
     'cadence routes --anonymous --json lists the anonymous routes of the example shop',
+    tags: 'e2e',
     () async {
       final code = await runCli(
         const ['routes', '--anonymous', '--json'],

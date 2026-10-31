@@ -92,7 +92,7 @@ void main() {
     expect(err.toString(), contains('App.build found 1 issue(s)'));
   });
 
-  test('a job that the example shop does not have is refused by the real runner', () async {
+  test('a job that the example shop does not have is refused by the real runner', tags: 'e2e', () async {
     expect(
       await enqueue(const DartAppRunner(), job: 'NoSuchJob', directory: shopDirectory),
       exitProblem,

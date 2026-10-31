@@ -100,6 +100,7 @@ void main() {
 
     test(
       'follows the handlers of the example shop into their rules and stores',
+      tags: 'e2e',
       () async {
         final found = (await findIssues(lintFolders(shopDirectory))).valueOrNull!;
         String where(FoundIssue issue) => '${issue.endpoint} ${issue.kind} ${issue.path.split(RegExp(r'[/\\]')).last}';
@@ -124,6 +125,7 @@ void main() {
 
     test(
       'cadence check --suggest-issues finds no kind that the example shop does not document',
+      tags: 'e2e',
       () async {
         final out = StringBuffer();
         final err = StringBuffer();
