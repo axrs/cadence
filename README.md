@@ -120,7 +120,7 @@ task analysis                               # the format, the analysis, the impo
 task test                                   # the tests of each package, and a summary
 task test:package PACKAGE=packages/cadence  # the tests of one package
 task --list                                 # each task
-pwsh tool/ci/Invoke-Workflow.ps1 -Workflow lint   # DCM, with a license; not on CI
+task lint                                   # DCM, with a license; not on CI
 ```
 
 Commit messages use only `feature`, `fix`, `chore`, `doc` and `test`.

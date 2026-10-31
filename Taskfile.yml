@@ -61,6 +61,11 @@ tasks:
     cmds:
       - dart run tool/check_docs.dart
 
+  lint:
+    desc: Lint with DCM, and fail on an issue that tool/dcm_baseline.json does not have. Needs a license; not on CI. "task lint -- --update" writes the baseline.
+    cmds:
+      - dart run tool/check_dcm.dart {{.CLI_ARGS}}
+
   workflows:
     desc: Fail if a GitHub workflow does more than call task.
     cmds:

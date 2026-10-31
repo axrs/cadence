@@ -113,7 +113,7 @@ dart_code_metrics:
     - '**/*.g.dart'
 
 # DCM lints the code with these presets. The file is not a copy of the file of treble. DCM runs only on a
-# local machine: pwsh tool/ci/Invoke-Workflow.ps1 -Workflow lint
+# local machine: task lint
 dcm:
   extends:
     - package:dart_code_metrics_presets/recommended.yaml

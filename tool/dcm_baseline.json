@@ -1,0 +1,5212 @@
+{
+  "documentation/samples/lib/clients/compatibility.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "documentation/samples/lib/clients/notes_client.dart": {
+    "avoid-unnecessary-call": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/lib/clients/notes_contracts.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 2
+  },
+  "documentation/samples/lib/clients/notes_server.dart": {
+    "prefer-match-file-name": 1
+  },
+  "documentation/samples/lib/clients/openapi.dart": {
+    "avoid-inferrable-type-arguments": 1
+  },
+  "documentation/samples/lib/concepts/architecture.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unnecessary-call": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "documentation/samples/lib/concepts/checked.dart": {
+    "prefer-match-file-name": 1
+  },
+  "documentation/samples/lib/concepts/contracts.dart": {
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1
+  },
+  "documentation/samples/lib/concepts/handlers.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "documentation/samples/lib/concepts/negotiation.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/lib/concepts/request_flow.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1
+  },
+  "documentation/samples/lib/concepts/versions.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "documentation/samples/lib/concepts/work.dart": {
+    "prefer-match-file-name": 1
+  },
+  "documentation/samples/lib/front_page/hello_notes.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "documentation/samples/lib/guides/authentication.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unnecessary-futures": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/lib/guides/codecs.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "prefer-prefixed-global-constants": 2
+  },
+  "documentation/samples/lib/guides/dependencies.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-futures": 1,
+    "prefer-match-file-name": 1
+  },
+  "documentation/samples/lib/guides/generated_contracts.dart": {
+    "prefer-match-file-name": 1
+  },
+  "documentation/samples/lib/guides/hand_written_contracts.dart": {
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1
+  },
+  "documentation/samples/lib/guides/idempotency.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3
+  },
+  "documentation/samples/lib/guides/jobs.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 4,
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/lib/guides/pagination.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-match-file-name": 1
+  },
+  "documentation/samples/lib/guides/permissions.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unnecessary-nullable-return-type": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3,
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/lib/guides/preconditions.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3,
+    "prefer-returning-shorthands": 2
+  },
+  "documentation/samples/lib/guides/problem_details.dart": {
+    "avoid-wildcard-cases-with-sealed-classes": 1
+  },
+  "documentation/samples/lib/guides/rate_limits.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-nullable-parameters": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3,
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/lib/guides/security.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "documentation/samples/lib/guides/streaming.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "documentation/samples/lib/guides/uploads.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "documentation/samples/lib/guides/webhooks.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/lib/migration/dart_frog_after.dart": {
+    "avoid-missing-enum-constant-in-map": 6
+  },
+  "documentation/samples/lib/migration/dart_frog_before.dart": {
+    "avoid-unnecessary-futures": 1
+  },
+  "documentation/samples/lib/migration/shelf_after.dart": {
+    "prefer-prefixed-global-constants": 1
+  },
+  "documentation/samples/lib/migration/to_generator_after.dart": {
+    "prefer-match-file-name": 1
+  },
+  "documentation/samples/lib/migration/to_generator_before.dart": {
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1
+  },
+  "documentation/samples/lib/operations/logs.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "documentation/samples/lib/operations/otel.dart": {
+    "prefer-returning-shorthands": 2
+  },
+  "documentation/samples/lib/operations/production.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/lib/operations/traces.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/lib/runtimes/aws.dart": {
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "documentation/samples/lib/runtimes/shelf.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-futures": 1
+  },
+  "documentation/samples/lib/testing/conventions.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "documentation/samples/lib/testing/effects.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "documentation/samples/lib/testing/handlers.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "documentation/samples/test/authentication_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/test/checked_test.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "documentation/samples/test/clients_compatibility_test.dart": {
+    "avoid-inferrable-type-arguments": 1
+  },
+  "documentation/samples/test/clients_dart_client_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "documentation/samples/test/clients_openapi_test.dart": {
+    "avoid-inferrable-type-arguments": 1
+  },
+  "documentation/samples/test/clients_screen_state_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-call": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "documentation/samples/test/codecs_test.dart": {
+    "avoid-inferrable-type-arguments": 1
+  },
+  "documentation/samples/test/contracts_test.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "documentation/samples/test/generated_contracts_test.dart": {
+    "avoid-nullable-interpolation": 1
+  },
+  "documentation/samples/test/handlers_test.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/test/hello_notes_test.dart": {
+    "avoid-unnecessary-call": 3,
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/test/idempotency_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "documentation/samples/test/jobs_test.dart": {
+    "avoid-duplicate-test-assertions": 1,
+    "avoid-misused-test-matchers": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/test/migration_shelf_test.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/test/migration_to_generator_test.dart": {
+    "avoid-nullable-interpolation": 1
+  },
+  "documentation/samples/test/migration_upgrade_test.dart": {
+    "prefer-prefixed-global-constants": 1
+  },
+  "documentation/samples/test/negotiation_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/test/operations_health_test.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/test/operations_logs_test.dart": {
+    "avoid-unsafe-collection-methods": 4
+  },
+  "documentation/samples/test/operations_otel_test.dart": {
+    "avoid-accessing-collections-by-constant-index": 2,
+    "avoid-unnecessary-futures": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "avoid-unused-parameters": 2
+  },
+  "documentation/samples/test/operations_production_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unused-assignment": 1
+  },
+  "documentation/samples/test/pagination_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1
+  },
+  "documentation/samples/test/permissions_test.dart": {
+    "prefer-returning-shorthands": 2
+  },
+  "documentation/samples/test/preconditions_test.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/test/problem_details_test.dart": {
+    "avoid-unnecessary-call": 1
+  },
+  "documentation/samples/test/rate_limits_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/test/request_flow_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/test/runtimes_aws_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "documentation/samples/test/runtimes_container_test.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unassigned-stream-subscriptions": 2,
+    "no-empty-block": 1
+  },
+  "documentation/samples/test/runtimes_dart_frog_test.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "documentation/samples/test/runtimes_lambda_test.dart": {
+    "avoid-duplicate-test-assertions": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "documentation/samples/test/runtimes_server_test.dart": {
+    "avoid-shadowing": 2,
+    "avoid-unassigned-stream-subscriptions": 2,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "documentation/samples/test/security_test.dart": {
+    "avoid-inferrable-type-arguments": 1
+  },
+  "documentation/samples/test/server/serve_notes.dart": {
+    "prefer-correct-test-file-name": 1
+  },
+  "documentation/samples/test/streaming_test.dart": {
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/test/testing_conformance_test.dart": {
+    "avoid-unassigned-stream-subscriptions": 1,
+    "prefer-match-file-name": 1
+  },
+  "documentation/samples/test/testing_contracts_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "documentation/samples/test/testing_conventions_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "documentation/samples/test/testing_effects_test.dart": {
+    "avoid-misused-test-matchers": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/test/testing_handlers_test.dart": {
+    "prefer-match-file-name": 1
+  },
+  "documentation/samples/test/tutorial_test.dart": {
+    "avoid-unsafe-collection-methods": 2
+  },
+  "documentation/samples/test/uploads_test.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/test/versions_test.dart": {
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "documentation/samples/test/work_test.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "examples/cookbook/list_with_cursors/lib/app.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/cookbook/list_with_cursors/lib/contracts.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1
+  },
+  "examples/cookbook/list_with_cursors/test/list_tasks_test.dart": {
+    "avoid-enum-values-by-index": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "examples/cookbook/saga/lib/app.dart": {
+    "avoid-shadowing": 3,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/cookbook/saga/lib/orders.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "examples/cookbook/saga/lib/saga.dart": {
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-declaring-const-constructor": 3,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 5
+  },
+  "examples/cookbook/saga/lib/systems.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/cookbook/saga/test/saga_test.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "examples/cookbook/scheduled_export/lib/app.dart": {
+    "avoid-shadowing": 2,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/cookbook/scheduled_export/lib/exports.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-nullable-return-type": 2,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3
+  },
+  "examples/cookbook/tenant_rate_limits/lib/app.dart": {
+    "avoid-enum-values-by-index": 1,
+    "avoid-inferrable-type-arguments": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/cookbook/tenant_rate_limits/lib/reports.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "examples/cookbook/tenant_rate_limits/test/limits_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/cookbook/upload_with_ticket/lib/app.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-null-aware-elements": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/cookbook/upload_with_ticket/lib/receipts.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3
+  },
+  "examples/cookbook/upload_with_ticket/test/receipts_test.dart": {
+    "prefer-returning-shorthands": 2
+  },
+  "examples/cookbook/webhook_to_job/lib/app.dart": {
+    "avoid-shadowing": 3,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/cookbook/webhook_to_job/lib/payments.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/cookbook/webhook_to_job/test/payments_test.dart": {
+    "avoid-duplicate-test-assertions": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "examples/cqrs/cqrs_contracts/lib/tasks/outgoing_change.dart": {
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/cqrs/cqrs_contracts/lib/tasks/task_changed.dart": {
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1
+  },
+  "examples/cqrs/cqrs_contracts/lib/tasks/task_commands.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 4
+  },
+  "examples/cqrs/cqrs_contracts/lib/tasks/task_queries.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/cqrs/cqrs_service/lib/build_todo_app.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "examples/cqrs/cqrs_service/lib/read/query_handlers.dart": {
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/cqrs/cqrs_service/lib/read/task_views.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-nullable-interpolation": 4,
+    "avoid-unnecessary-futures": 5,
+    "avoid-unsafe-collection-methods": 6,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/cqrs/cqrs_service/lib/roots.dart": {
+    "prefer-returning-shorthands": 2
+  },
+  "examples/cqrs/cqrs_service/lib/tasks/task_handlers.dart": {
+    "avoid-passing-self-as-argument": 2,
+    "prefer-declaring-const-constructor": 3,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 3
+  },
+  "examples/cqrs/cqrs_service/lib/tasks/task_store.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-shadowing": 2,
+    "avoid-unnecessary-futures": 4,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/cqrs/cqrs_service/lib/todo_database.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-redundant-positional-field-name": 2,
+    "avoid-unnecessary-futures": 2,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/cqrs/cqrs_service/lib/todo_outbox_store.dart": {
+    "avoid-shadowing": 5,
+    "avoid-wildcard-cases-with-enums": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/cqrs/cqrs_service/test/commands_test.dart": {
+    "avoid-misused-test-matchers": 3
+  },
+  "examples/cqrs/cqrs_service/test/projection_test.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "examples/cqrs/cqrs_service/test/todo_app_test.dart": {
+    "no-empty-block": 1
+  },
+  "examples/shop/shop_contracts/lib/client_version.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/shop/shop_contracts/lib/products/create_product.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_contracts/lib/products/delete_product.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/shop/shop_contracts/lib/products/export_products.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/shop/shop_contracts/lib/products/get_product.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/shop/shop_contracts/lib/products/list_products.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "prefer-match-file-name": 1
+  },
+  "examples/shop/shop_contracts/lib/products/outgoing_product.dart": {
+    "avoid-unnecessary-nullable-return-type": 1
+  },
+  "examples/shop/shop_contracts/lib/products/product_created.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/shop/shop_contracts/lib/products/search_products.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_contracts/lib/products/update_product.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_contracts/lib/refunds/create_refund.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_contracts/lib/refunds/outgoing_refund.dart": {
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1
+  },
+  "examples/shop/shop_contracts/lib/refunds/refund_events.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/shop/shop_contracts/test/create_product_test.dart": {
+    "avoid-unnecessary-nullable-parameters": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "examples/shop/shop_contracts/test/export_products_test.dart": {
+    "avoid-unsafe-collection-methods": 3
+  },
+  "examples/shop/shop_contracts/test/get_product_test.dart": {
+    "avoid-unsafe-collection-methods": 2
+  },
+  "examples/shop/shop_service/benchmark/load.dart": {
+    "avoid-missing-completer-stack-trace": 1,
+    "avoid-unassigned-stream-subscriptions": 2,
+    "avoid-unsafe-collection-methods": 6,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 3,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_service/benchmark/local_servers.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/shop/shop_service/bin/dart_frog_routes_server.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 1,
+    "prefer-explicit-function-type": 1
+  },
+  "examples/shop/shop_service/lib/build_shop_app.dart": {
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_service/lib/events/event_bus.dart": {
+    "prefer-correct-callback-field-name": 2
+  },
+  "examples/shop/shop_service/lib/local_root.dart": {
+    "avoid-unnecessary-futures": 1,
+    "no-empty-block": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/shop/shop_service/lib/memory_database.dart": {
+    "avoid-multi-assignment": 1,
+    "avoid-redundant-positional-field-name": 2,
+    "avoid-shadowing": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-null-aware-spread": 1,
+    "prefer-prefixed-global-constants": 5,
+    "prefer-returning-shorthands": 3
+  },
+  "examples/shop/shop_service/lib/memory_idempotency_store.dart": {
+    "prefer-correct-callback-field-name": 2,
+    "prefer-correct-json-casts": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_service/lib/memory_outbox_store.dart": {
+    "avoid-accessing-collections-by-constant-index": 4,
+    "avoid-unnecessary-futures": 1,
+    "prefer-correct-callback-field-name": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_service/lib/minimum_version_interceptor.dart": {
+    "prefer-correct-callback-field-name": 1
+  },
+  "examples/shop/shop_service/lib/postgres_root.dart": {
+    "no-empty-block": 1
+  },
+  "examples/shop/shop_service/lib/products/create_product_handler.dart": {
+    "avoid-shadowing": 2,
+    "avoid-unsafe-collection-methods": 3,
+    "avoid-wildcard-cases-with-enums": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-returning-shorthands": 3
+  },
+  "examples/shop/shop_service/lib/products/delete_product_handler.dart": {
+    "prefer-declaring-const-constructor": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_service/lib/products/export_products_handler.dart": {
+    "prefer-declaring-const-constructor": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/shop/shop_service/lib/products/get_product_handler.dart": {
+    "prefer-declaring-const-constructor": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_service/lib/products/list_products_handler.dart": {
+    "prefer-declaring-const-constructor": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_service/lib/products/pg_product_store.dart": {
+    "avoid-shadowing": 11,
+    "avoid-unsafe-collection-methods": 7,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_service/lib/products/product.dart": {
+    "avoid-implicitly-nullable-extension-types": 3,
+    "prefer-match-file-name": 1,
+    "prefer-private-extension-type-field": 3
+  },
+  "examples/shop/shop_service/lib/products/product_draft_rules.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/shop/shop_service/lib/products/product_list.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-collections": 2,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/shop/shop_service/lib/products/product_responses.dart": {
+    "prefer-returning-shorthands": 2
+  },
+  "examples/shop/shop_service/lib/products/product_store.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-redundant-async": 1,
+    "avoid-shadowing": 1,
+    "prefer-correct-callback-field-name": 2,
+    "prefer-match-file-name": 1
+  },
+  "examples/shop/shop_service/lib/products/search_products_handler.dart": {
+    "prefer-declaring-const-constructor": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_service/lib/products/update_product_handler.dart": {
+    "prefer-declaring-const-constructor": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/shop/shop_service/lib/refunds/create_refund_handler.dart": {
+    "prefer-declaring-const-constructor": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_service/lib/refunds/membership.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/shop/shop_service/lib/refunds/order.dart": {
+    "avoid-shadowing": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/shop/shop_service/lib/refunds/order_store.dart": {
+    "avoid-unnecessary-nullable-parameters": 1,
+    "prefer-correct-callback-field-name": 2,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-returning-shorthands": 3
+  },
+  "examples/shop/shop_service/lib/refunds/pg_order_store.dart": {
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-declaring-const-constructor": 1
+  },
+  "examples/shop/shop_service/lib/refunds/refund.dart": {
+    "prefer-returning-shorthands": 5
+  },
+  "examples/shop/shop_service/lib/refunds/refund_rules.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_service/lib/refunds/shop_store.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/shop/shop_service/lib/roots.dart": {
+    "no-empty-block": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_service/lib/shop_deps.dart": {
+    "no-empty-block": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_service/lib/shop_issue_messages.dart": {
+    "avoid-wildcard-cases-with-sealed-classes": 1
+  },
+  "examples/shop/shop_service/lib/staff.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/shop/shop_service/test/admin_routes_test.dart": {
+    "no-empty-block": 2
+  },
+  "examples/shop/shop_service/test/build_shop_app_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "no-empty-block": 3,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/shop/shop_service/test/contracts_test.dart": {
+    "avoid-duplicate-initializers": 1
+  },
+  "examples/shop/shop_service/test/conventions_test.dart": {
+    "avoid-misused-test-matchers": 1
+  },
+  "examples/shop/shop_service/test/create_product_suite_test.dart": {
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "examples/shop/shop_service/test/create_product_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "examples/shop/shop_service/test/create_refund_handler_test.dart": {
+    "avoid-unsafe-collection-methods": 4,
+    "no-empty-block": 3,
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/shop/shop_service/test/create_refund_suite_test.dart": {
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1
+  },
+  "examples/shop/shop_service/test/dart_frog_test.dart": {
+    "avoid-never-passed-parameters": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1
+  },
+  "examples/shop/shop_service/test/export_products_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/shop/shop_service/test/generated_mk_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-duplicate-cascades": 2,
+    "avoid-duplicate-test-assertions": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "examples/shop/shop_service/test/get_product_test.dart": {
+    "avoid-duplicate-cascades": 3
+  },
+  "examples/shop/shop_service/test/logs_test.dart": {
+    "avoid-unsafe-collection-methods": 3
+  },
+  "examples/shop/shop_service/test/memory_database_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-duplicate-initializers": 5,
+    "avoid-never-passed-parameters": 1,
+    "no-empty-block": 3,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/shop/shop_service/test/memory_idempotency_store_test.dart": {
+    "avoid-duplicate-initializers": 2,
+    "no-empty-block": 3,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3
+  },
+  "examples/shop/shop_service/test/minimum_version_test.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-always-null-parameters": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-tostring": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1
+  },
+  "examples/shop/shop_service/test/outbox_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-misused-test-matchers": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/shop/shop_service/test/postgres_test.dart": {
+    "avoid-shadowing": 2,
+    "avoid-unsafe-collection-methods": 13,
+    "no-empty-block": 2,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/shop/shop_service/test/product_draft_rules_test.dart": {
+    "prefer-prefixed-global-constants": 3,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_service/test/products_test.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "examples/shop/shop_service/test/refund_rules_test.dart": {
+    "avoid-unsafe-collection-methods": 6,
+    "prefer-returning-shorthands": 3
+  },
+  "examples/shop/shop_service/test/search_products_test.dart": {
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/shop/shop_service/test/server_test.dart": {
+    "avoid-accessing-collections-by-constant-index": 4,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "examples/shop/shop_service/test/support/a_product.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_service/test/support/create_product_suite.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 6
+  },
+  "examples/shop/shop_service/test/support/create_refund_suite.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-unnecessary-nullable-parameters": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/shop/shop_service/test/support/mk_product_store.dart": {
+    "avoid-nullable-interpolation": 1,
+    "prefer-match-file-name": 1
+  },
+  "examples/shop/shop_service/test/support/shop_app.dart": {
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/showcase/showcase_contracts/lib/src/convention_endpoints.dart": {
+    "avoid-inferrable-type-arguments": 6,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3
+  },
+  "examples/showcase/showcase_contracts/lib/src/format_endpoints.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "no-empty-block": 1,
+    "prefer-prefixed-global-constants": 9
+  },
+  "examples/showcase/showcase_contracts/lib/src/messages.dart": {
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1
+  },
+  "examples/showcase/showcase_contracts/lib/src/node_endpoints.dart": {
+    "avoid-inferrable-type-arguments": 16,
+    "no-empty-block": 1,
+    "prefer-prefixed-global-constants": 20
+  },
+  "examples/showcase/showcase_contracts/lib/src/pipeline_endpoints.dart": {
+    "avoid-inferrable-type-arguments": 5,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 9
+  },
+  "examples/showcase/showcase_service/lib/src/build_showcase_app.dart": {
+    "avoid-inferrable-type-arguments": 5,
+    "avoid-shadowing": 3,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "examples/showcase/showcase_service/lib/src/convention_handlers.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/showcase/showcase_service/lib/src/format_handlers.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/showcase/showcase_service/lib/src/node_handlers.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-nullable-return-type": 2,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 9
+  },
+  "examples/showcase/showcase_service/lib/src/pipeline_handlers.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/showcase/showcase_service/test/bootstrap/showcase_bootstrap.dart": {
+    "no-empty-block": 1,
+    "prefer-correct-test-file-name": 1
+  },
+  "examples/showcase/showcase_service/test/convention_routes_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/showcase/showcase_service/test/node_routes_test.dart": {
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/showcase/showcase_service/test/pipeline_routes_test.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-nullable-interpolation": 2,
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/showcase/showcase_service/test/problem_guide_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "examples/showcase/showcase_service/test/scenarios_compiled_bootstrap_test.dart": {
+    "avoid-unassigned-stream-subscriptions": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1
+  },
+  "examples/showcase/showcase_service/test/scenarios_server_test.dart": {
+    "avoid-unassigned-stream-subscriptions": 2,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1
+  },
+  "examples/showcase/showcase_service/test/server/serve_showcase.dart": {
+    "no-empty-block": 1,
+    "prefer-correct-test-file-name": 1
+  },
+  "examples/showcase/showcase_service/test/support/dart_frog_adapters.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 1,
+    "avoid-unnecessary-type-casts": 1,
+    "prefer-explicit-function-type": 1,
+    "prefer-match-file-name": 1
+  },
+  "examples/showcase/showcase_service/test/support/relic_adapter.dart": {
+    "avoid-default-tostring": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/showcase/showcase_service/test/support/scenario_runner.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "no-empty-block": 1,
+    "prefer-prefixed-global-constants": 3
+  },
+  "examples/showcase/showcase_service/test/support/scenarios.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 5
+  },
+  "examples/showcase/showcase_service/test/support/send.dart": {
+    "avoid-unnecessary-call": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "no-empty-block": 1
+  },
+  "examples/showcase/showcase_service/test/support/shelf_adapter.dart": {
+    "avoid-unassigned-stream-subscriptions": 1
+  },
+  "examples/tutorial/step_01/lib/contracts/products.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "examples/tutorial/step_01/lib/service/app.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/tutorial/step_01/lib/service/handlers.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/tutorial/step_01/lib/service/product_store.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/tutorial/step_02/lib/contracts/products.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-nullable-return-type": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "examples/tutorial/step_02/lib/service/app.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/tutorial/step_02/lib/service/handlers.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 3
+  },
+  "examples/tutorial/step_02/lib/service/product_store.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/tutorial/step_03/lib/contracts/products.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unnecessary-nullable-return-type": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3
+  },
+  "examples/tutorial/step_03/lib/service/app.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/tutorial/step_03/lib/service/handlers.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 4
+  },
+  "examples/tutorial/step_03/lib/service/product_store.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/tutorial/step_04/lib/contracts/products.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unnecessary-nullable-return-type": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3
+  },
+  "examples/tutorial/step_04/lib/service/app.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/tutorial/step_04/lib/service/handlers.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 4
+  },
+  "examples/tutorial/step_04/lib/service/pg_product_store.dart": {
+    "avoid-shadowing": 4,
+    "avoid-unsafe-collection-methods": 5,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/tutorial/step_04/lib/service/product_store.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/tutorial/step_04/test/pg_product_store_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 1
+  },
+  "examples/tutorial/step_05/lib/contracts/products.dart": {
+    "avoid-inferrable-type-arguments": 5,
+    "avoid-unnecessary-nullable-return-type": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 5
+  },
+  "examples/tutorial/step_05/lib/service/app.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/tutorial/step_05/lib/service/handlers.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 6
+  },
+  "examples/tutorial/step_05/lib/service/pg_product_store.dart": {
+    "avoid-shadowing": 6,
+    "avoid-unsafe-collection-methods": 6,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/tutorial/step_05/lib/service/product_store.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/tutorial/step_05/test/pg_product_store_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 8
+  },
+  "examples/tutorial/step_05/test/update_product_test.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "examples/tutorial/step_06/lib/contracts/products.dart": {
+    "avoid-inferrable-type-arguments": 5,
+    "avoid-unnecessary-nullable-return-type": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 5
+  },
+  "examples/tutorial/step_06/lib/service/app.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/tutorial/step_06/lib/service/handlers.dart": {
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 6
+  },
+  "examples/tutorial/step_06/lib/service/pg_product_store.dart": {
+    "avoid-shadowing": 6,
+    "avoid-unsafe-collection-methods": 6,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/tutorial/step_06/lib/service/product_store.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/tutorial/step_06/lib/service/staff.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/tutorial/step_06/test/pg_product_store_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 8
+  },
+  "examples/tutorial/step_06/test/update_product_test.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "examples/tutorial/step_07/lib/contracts/products.dart": {
+    "avoid-inferrable-type-arguments": 5,
+    "avoid-unnecessary-nullable-return-type": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 5
+  },
+  "examples/tutorial/step_07/lib/service/app.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/tutorial/step_07/lib/service/effects.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/tutorial/step_07/lib/service/handlers.dart": {
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 6
+  },
+  "examples/tutorial/step_07/lib/service/pg_product_store.dart": {
+    "avoid-shadowing": 6,
+    "avoid-unsafe-collection-methods": 6,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/tutorial/step_07/lib/service/product_store.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/tutorial/step_07/lib/service/staff.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/tutorial/step_07/test/keys_and_effects_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/tutorial/step_07/test/pg_product_store_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 8,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/tutorial/step_07/test/update_product_test.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "examples/tutorial/step_08/lib/contracts/products.dart": {
+    "avoid-inferrable-type-arguments": 7,
+    "avoid-unnecessary-nullable-return-type": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 5
+  },
+  "examples/tutorial/step_08/lib/service/app.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "examples/tutorial/step_08/lib/service/effects.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/tutorial/step_08/lib/service/handlers.dart": {
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 7
+  },
+  "examples/tutorial/step_08/lib/service/pg_product_store.dart": {
+    "avoid-shadowing": 7,
+    "avoid-unsafe-collection-methods": 6,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/tutorial/step_08/lib/service/product_store.dart": {
+    "avoid-unnecessary-nullable-return-type": 2,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "examples/tutorial/step_08/lib/service/staff.dart": {
+    "prefer-match-file-name": 1
+  },
+  "examples/tutorial/step_08/test/keys_and_effects_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/tutorial/step_08/test/pg_product_store_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 8,
+    "prefer-returning-shorthands": 1
+  },
+  "examples/tutorial/step_08/test/update_product_test.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/example/example.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-call": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/lib/src/admin/admin_routes.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unnecessary-nullable-parameters": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/admin/health_check.dart": {
+    "avoid-nullable-interpolation": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence/lib/src/app/app.dart": {
+    "avoid-accessing-collections-by-constant-index": 2,
+    "avoid-default-tostring": 9,
+    "avoid-keywords-in-wildcard-pattern": 1,
+    "avoid-multi-assignment": 1,
+    "avoid-nullable-interpolation": 2,
+    "avoid-shadowing": 22,
+    "avoid-unnecessary-type-assertions": 1,
+    "avoid-unsafe-collection-methods": 7,
+    "avoid-wildcard-cases-with-enums": 1,
+    "avoid-wildcard-cases-with-sealed-classes": 2,
+    "match-getter-setter-field-names": 1,
+    "no-equal-switch-expression-cases": 1,
+    "prefer-correct-callback-field-name": 7,
+    "prefer-null-aware-elements": 1,
+    "prefer-parentheses-with-if-null": 1,
+    "prefer-returning-shorthands": 5,
+    "prefer-switch-with-enums": 2
+  },
+  "packages/cadence/lib/src/app/route_listing.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/app/security_policy.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/app/startup_issues.dart": {
+    "avoid-shadowing": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence/lib/src/app/system_policy.dart": {
+    "prefer-correct-callback-field-name": 1
+  },
+  "packages/cadence/lib/src/auth/authenticator.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-unnecessary-type-assertions": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/codec/codec_registry.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/codec/form_codec.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "move-variable-closer-to-its-usage": 1,
+    "no-equal-switch-expression-cases": 1
+  },
+  "packages/cadence/lib/src/codec/json_codec.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-shadowing": 2,
+    "avoid-throw-objects-without-tostring": 2,
+    "prefer-null-aware-spread": 1,
+    "prefer-public-exception-classes": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/codec/multipart_codec.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 5,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/effect/analytics.dart": {
+    "avoid-nullable-interpolation": 2,
+    "avoid-shadowing": 1,
+    "prefer-correct-callback-field-name": 1
+  },
+  "packages/cadence/lib/src/effect/effect_registry.dart": {
+    "avoid-redundant-async": 1,
+    "prefer-correct-callback-field-name": 7,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 3
+  },
+  "packages/cadence/lib/src/effect/effects.dart": {
+    "prefer-correct-callback-field-name": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 3
+  },
+  "packages/cadence/lib/src/effect/outbox_relay.dart": {
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "no-equal-switch-expression-cases": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/effect/outbox_store.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/effect/ulid.dart": {
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/lib/src/handler/api_handler.dart": {
+    "avoid-unnecessary-futures": 1
+  },
+  "packages/cadence/lib/src/handler/no_throw.dart": {
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/lib/src/handler/request_context.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-shadowing": 1
+  },
+  "packages/cadence/lib/src/http/accept_header.dart": {
+    "avoid-redundant-positional-field-name": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/http/accept_language.dart": {
+    "avoid-unsafe-collection-methods": 4
+  },
+  "packages/cadence/lib/src/http/encoded_body.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 2
+  },
+  "packages/cadence/lib/src/http/headers.dart": {
+    "avoid-nullable-interpolation": 1,
+    "prefer-returning-shorthands": 3
+  },
+  "packages/cadence/lib/src/http/http_date.dart": {
+    "avoid-unsafe-collection-methods": 12,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence/lib/src/http/media_type.dart": {
+    "avoid-duplicate-constant-values": 2,
+    "avoid-unsafe-collection-methods": 5
+  },
+  "packages/cadence/lib/src/http/raw_request.dart": {
+    "avoid-incomplete-copy-with": 1,
+    "avoid-shadowing": 4,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 4
+  },
+  "packages/cadence/lib/src/http/raw_response.dart": {
+    "avoid-nullable-interpolation": 1
+  },
+  "packages/cadence/lib/src/http/request_body.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/idempotency/idempotency_fingerprint.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-shadowing": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/idempotency/idempotency_key.dart": {
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/idempotency/idempotency_store.dart": {
+    "avoid-nullable-interpolation": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/interceptor/compression_interceptor.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-correct-callback-field-name": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/interceptor/interceptor.dart": {
+    "avoid-shadowing": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/interceptor/metrics_interceptor.dart": {
+    "avoid-default-tostring": 1
+  },
+  "packages/cadence/lib/src/job/enqueue_job.dart": {
+    "prefer-declaring-const-constructor": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence/lib/src/job/job.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 2,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/job/job_runner.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 10,
+    "avoid-unsafe-collection-methods": 1,
+    "avoid-wildcard-cases-with-enums": 1,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "no-equal-switch-expression-cases": 1,
+    "prefer-correct-callback-field-name": 3,
+    "prefer-match-file-name": 1,
+    "prefer-parentheses-with-if-null": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence/lib/src/job/job_store.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/job/outbox_relay_job.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/job/schedule.dart": {
+    "avoid-unsafe-collection-methods": 10,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-prefixed-global-constants": 3
+  },
+  "packages/cadence/lib/src/openapi/contract_snapshot.dart": {
+    "avoid-nullable-interpolation": 1,
+    "prefer-null-aware-elements": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/lib/src/openapi/json_schema.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 4,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/openapi/openapi.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence/lib/src/openapi/openapi_routes.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-inferrable-type-arguments": 4,
+    "avoid-shadowing": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/paging/cursors.dart": {
+    "avoid-unsafe-collection-methods": 4,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/paging/paging_checks.dart": {
+    "avoid-nullable-interpolation": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/rate_limit/in_memory_rate_limit_store.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence/lib/src/rate_limit/rate_limit_checks.dart": {
+    "avoid-nullable-interpolation": 2
+  },
+  "packages/cadence/lib/src/rate_limit/rate_limit_counting.dart": {
+    "avoid-shadowing": 4,
+    "avoid-unsafe-collection-methods": 2,
+    "avoid-wildcard-cases-with-sealed-classes": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/rate_limit/rate_limit_store.dart": {
+    "avoid-shadowing": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/rate_limit/rate_limits.dart": {
+    "avoid-nullable-interpolation": 4,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-correct-callback-field-name": 4,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/lib/src/reply/payload.dart": {
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence/lib/src/reply/reply.dart": {
+    "avoid-default-tostring": 1
+  },
+  "packages/cadence/lib/src/reply/reply_encoder.dart": {
+    "avoid-explicit-pattern-field-name": 1,
+    "avoid-shadowing": 6,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/reply/stream_body.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 3,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/route/endpoint_issues.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence/lib/src/route/path_template.dart": {
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/route/route.dart": {
+    "prefer-correct-callback-field-name": 2
+  },
+  "packages/cadence/lib/src/route/route_table.dart": {
+    "avoid-unsafe-collection-methods": 5,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/server/after_response_queue.dart": {
+    "avoid-unnecessary-local-late": 1
+  },
+  "packages/cadence/lib/src/server/job_workers.dart": {
+    "match-getter-setter-field-names": 1
+  },
+  "packages/cadence/lib/src/server/relay_worker.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/support/clock.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/support/retry_policy.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/telemetry/logger.dart": {
+    "avoid-nullable-interpolation": 2,
+    "avoid-shadowing": 2,
+    "prefer-correct-callback-field-name": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/telemetry/metrics.dart": {
+    "no-empty-block": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/telemetry/redaction.dart": {
+    "avoid-shadowing": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "avoid-wildcard-cases-with-enums": 1
+  },
+  "packages/cadence/lib/src/telemetry/registry/decaying_reservoir.dart": {
+    "avoid-unsafe-collection-methods": 6,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/telemetry/registry/metric_registry.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 1,
+    "prefer-returning-shorthands": 6
+  },
+  "packages/cadence/lib/src/telemetry/registry/registry_metrics.dart": {
+    "prefer-correct-callback-field-name": 1,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/telemetry/request_summary.dart": {
+    "no-equal-switch-expression-cases": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/telemetry/spans.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-null-aware-elements": 2
+  },
+  "packages/cadence/lib/src/telemetry/standard_metrics.dart": {
+    "avoid-nullable-interpolation": 4,
+    "avoid-shadowing": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/trace/debug_header.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence/lib/src/trace/decision_trace.dart": {
+    "avoid-shadowing": 6,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/trace/dev_activity.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-never-passed-parameters": 1,
+    "avoid-shadowing": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-declaring-const-constructor": 2
+  },
+  "packages/cadence/lib/src/trace/dev_tool_routes.dart": {
+    "avoid-inferrable-type-arguments": 17,
+    "prefer-correct-callback-field-name": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 9
+  },
+  "packages/cadence/lib/src/trace/node.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/trace/span_context.dart": {
+    "avoid-nullable-interpolation": 2
+  },
+  "packages/cadence/lib/src/trace/trace_sampling.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-nullable-interpolation": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 5
+  },
+  "packages/cadence/lib/src/trace/trace_store.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/version/deprecation.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 2,
+    "avoid-shadowing": 3,
+    "prefer-match-file-name": 1,
+    "prefer-null-aware-elements": 2,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/lib/src/version/version_policy.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-passing-self-as-argument": 1,
+    "avoid-shadowing": 2,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/version/version_resolution.dart": {
+    "avoid-default-tostring": 3,
+    "avoid-shadowing": 3,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/lib/src/work/unit_of_work.dart": {
+    "prefer-correct-callback-field-name": 6,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/lib/src/work/work_options.dart": {
+    "avoid-shadowing": 3,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/accept_language_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 4,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/test/admin_routes_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-inferrable-type-arguments": 4,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/analytics_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-empty-test-groups": 1,
+    "avoid-inferrable-type-arguments": 5,
+    "avoid-shadowing": 2,
+    "avoid-unnecessary-nullable-return-type": 3,
+    "avoid-unsafe-collection-methods": 8,
+    "no-empty-block": 2,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/api_handler_test.dart": {
+    "avoid-dynamic": 2,
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/app_only_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unsafe-collection-methods": 2,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/app_test.dart": {
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence/test/authenticator_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 5,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/body_checks_test.dart": {
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 3
+  },
+  "packages/cadence/test/cache_policy_test.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/clock_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/test/codec_registry_test.dart": {
+    "avoid-nullable-interpolation": 3,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 6,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence/test/compression_interceptor_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-redundant-async": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/test/contract_snapshot_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/cors_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/cursors_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/debug_header_test.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "avoid-unsafe-collection-methods": 3,
+    "no-empty-block": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/decision_trace_test.dart": {
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/deprecation_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 4,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence/test/dev_activity_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 6,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/dev_tool_routes_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/test/effect_job_logger_test.dart": {
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 14
+  },
+  "packages/cadence/test/effect_settle_test.dart": {
+    "avoid-duplicate-cascades": 2,
+    "avoid-inferrable-type-arguments": 4,
+    "avoid-shadowing": 8,
+    "avoid-unsafe-collection-methods": 4,
+    "no-empty-block": 4,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/effects_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/test/endpoint_issues_test.dart": {
+    "avoid-inferrable-type-arguments": 9,
+    "match-getter-setter-field-names": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 5
+  },
+  "packages/cadence/test/enqueue_job_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-call": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 8,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/explain_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "no-empty-block": 2,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/form_codec_test.dart": {
+    "avoid-unsafe-collection-methods": 5,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/from_content_test.dart": {
+    "avoid-unsafe-collection-methods": 5,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/gates_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/gateway_trust_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/test/http_types_test.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence/test/idempotency_fingerprint_test.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence/test/idempotency_key_test.dart": {
+    "avoid-inferrable-type-arguments": 5,
+    "avoid-unnecessary-nullable-parameters": 2,
+    "avoid-unsafe-collection-methods": 2,
+    "no-empty-block": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence/test/idempotency_node_test.dart": {
+    "avoid-always-null-parameters": 1,
+    "avoid-duplicate-initializers": 1,
+    "avoid-duplicate-test-assertions": 1,
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/idempotency_startup_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/in_memory_rate_limit_store_test.dart": {
+    "avoid-duplicate-test-assertions": 2,
+    "avoid-unsafe-collection-methods": 6,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/interceptor_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-call": 2,
+    "avoid-unsafe-collection-methods": 4,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 4,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/is_authorized_test.dart": {
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 3
+  },
+  "packages/cadence/test/job_retry_test.dart": {
+    "avoid-duplicate-initializers": 2,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 17,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/job_runner_test.dart": {
+    "avoid-unnecessary-nullable-return-type": 2,
+    "avoid-unsafe-collection-methods": 21,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/job_schedule_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 5,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/job_test.dart": {
+    "avoid-default-tostring": 4,
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/job_workers_test.dart": {
+    "avoid-never-passed-parameters": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 4
+  },
+  "packages/cadence/test/json_codec_test.dart": {
+    "avoid-unsafe-collection-methods": 7,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/json_schema_test.dart": {
+    "avoid-unnecessary-nullable-return-type": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/test/method_policy_test.dart": {
+    "avoid-default-tostring": 2,
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-nullable-interpolation": 2,
+    "avoid-unsafe-collection-methods": 2,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/metric_registry_test.dart": {
+    "avoid-unused-assignment": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/test/metrics_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 3,
+    "no-empty-block": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/mount_path_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/multipart_codec_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence/test/namespace_documents_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/test/namespace_test.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/test/no_unit_of_work_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 3,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/node_coverage_test.dart": {
+    "avoid-empty-test-groups": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/offset_page_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence/test/openapi_routes_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 3,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/openapi_test.dart": {
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 2
+  },
+  "packages/cadence/test/outbox_append_test.dart": {
+    "avoid-inferrable-type-arguments": 11,
+    "avoid-never-passed-parameters": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 7,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/test/outbox_relay_job_test.dart": {
+    "avoid-always-null-parameters": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-return-type": 2,
+    "avoid-unsafe-collection-methods": 4,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence/test/outbox_relay_test.dart": {
+    "avoid-duplicate-test-assertions": 3,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 10,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/page_reply_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence/test/paging_checks_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 5,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/path_template_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence/test/post_steps_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-call": 5,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/precondition_required_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence/test/preconditions_test.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-nullable-interpolation": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/process_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/query_method_test.dart": {
+    "avoid-inferrable-type-arguments": 5,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/rate_limit_nodes_test.dart": {
+    "avoid-empty-test-groups": 1,
+    "avoid-inferrable-type-arguments": 5,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence/test/rate_limits_test.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unsafe-collection-methods": 4,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence/test/raw_request_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-unsafe-collection-methods": 5,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/redaction_test.dart": {
+    "avoid-unsafe-collection-methods": 6,
+    "prefer-null-aware-spread": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/registry_export_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 2,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/relay_worker_test.dart": {
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/rendered_payload_test.dart": {
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/reply_encoder_test.dart": {
+    "avoid-unnecessary-nullable-return-type": 3,
+    "avoid-unsafe-collection-methods": 9,
+    "prefer-match-file-name": 1,
+    "prefer-null-aware-spread": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence/test/reply_test.dart": {
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/test/request_limits_test.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/request_logger_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-shadowing": 2,
+    "avoid-unsafe-collection-methods": 4,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/request_nodes_test.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/request_timeout_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 5,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence/test/resolve_version_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 7,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence/test/response_by_version_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-return-type": 3,
+    "avoid-unsafe-collection-methods": 2,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3
+  },
+  "packages/cadence/test/response_nodes_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/test/retrieve_test.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "avoid-unnecessary-nullable-return-type": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/retry_test.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 3,
+    "avoid-unsafe-collection-methods": 2,
+    "no-empty-block": 2,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/route_by_version_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/route_listing_test.dart": {
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 4,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/route_table_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-parameters": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/safety_net_test.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 9,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/schedule_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/secure_headers_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/security_policy_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 3
+  },
+  "packages/cadence/test/settle_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 11,
+    "no-empty-block": 1
+  },
+  "packages/cadence/test/span_links_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-nullable-return-type": 2,
+    "avoid-unsafe-collection-methods": 6,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence/test/spans_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 9,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/standard_metrics_test.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unsafe-collection-methods": 3,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/startup_issues_test.dart": {
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/streamed_payload_test.dart": {
+    "avoid-inferrable-type-arguments": 6,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 4,
+    "no-empty-block": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence/test/summary_and_request_id_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-call": 1,
+    "avoid-unsafe-collection-methods": 5,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/support/memory_job_store.dart": {
+    "avoid-unnecessary-futures": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/test/support/memory_work.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-shadowing": 1,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/system_nodes_test.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/system_phase_test.dart": {
+    "avoid-unsafe-collection-methods": 5,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/telemetry_test.dart": {
+    "avoid-unsafe-collection-methods": 22
+  },
+  "packages/cadence/test/trace_sampling_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-shadowing": 1,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence/test/trace_store_test.dart": {
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/undeclared_issues_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 4,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence/test/unit_of_work_test.dart": {
+    "avoid-shadowing": 7,
+    "avoid-unnecessary-local-late": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence/test/version_headers_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/version_policy_test.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/work_guard_test.dart": {
+    "avoid-nullable-tostring": 1,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 9
+  },
+  "packages/cadence/test/work_options_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 7,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence/test/work_per_request_test.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence/test/work_scope_none_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 2,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_auth/lib/src/any_of.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_auth/lib/src/api_keys.dart": {
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-correct-callback-field-name": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 3
+  },
+  "packages/cadence_auth/lib/src/basic_authenticator.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_auth/lib/src/bearer_jwt_authenticator.dart": {
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-correct-callback-field-name": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_auth/lib/src/http_jwks_fetch.dart": {
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_auth/lib/src/jwk.dart": {
+    "avoid-shadowing": 4,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_auth/lib/src/jwks_cache.dart": {
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_auth/lib/src/jwt_verifier.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 5,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_auth/lib/src/local_issuer.dart": {
+    "avoid-unnecessary-futures": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_auth/lib/src/oidc.dart": {
+    "avoid-inferrable-type-arguments": 2
+  },
+  "packages/cadence_auth/lib/src/passwords.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_auth/lib/src/presets.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_auth/lib/src/testing/expect_jwt_hardening.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_auth/test/any_of_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_auth/test/api_keys_test.dart": {
+    "avoid-never-passed-parameters": 1,
+    "avoid-unsafe-collection-methods": 4,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_auth/test/basic_authenticator_test.dart": {
+    "avoid-unsafe-collection-methods": 4,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_auth/test/bearer_jwt_authenticator_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-futures": 1,
+    "avoid-unsafe-collection-methods": 4,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_auth/test/expect_jwt_hardening_test.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_auth/test/http_jwks_fetch_test.dart": {
+    "avoid-passing-async-when-sync-expected": 1,
+    "avoid-unassigned-stream-subscriptions": 1,
+    "avoid-unsafe-collection-methods": 5
+  },
+  "packages/cadence_auth/test/jwk_set_test.dart": {
+    "avoid-unsafe-collection-methods": 2
+  },
+  "packages/cadence_auth/test/jwks_cache_test.dart": {
+    "avoid-unsafe-collection-methods": 4,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_auth/test/jwt_verifier_test.dart": {
+    "avoid-unsafe-collection-methods": 21,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_auth/test/local_issuer_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_auth/test/oidc_test.dart": {
+    "avoid-unnecessary-futures": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_auth/test/presets_test.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "avoid-unnecessary-futures": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_auth/test/support/test_keys.dart": {
+    "prefer-correct-callback-field-name": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_aws/lib/src/aws_credentials.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_aws/lib/src/batched_unit_of_work.dart": {
+    "avoid-unnecessary-call": 1,
+    "prefer-correct-callback-field-name": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_aws/lib/src/dynamo_db_client.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-correct-callback-field-name": 1
+  },
+  "packages/cadence_aws/lib/src/dynamo_idempotency_store.dart": {
+    "avoid-accessing-collections-by-constant-index": 2,
+    "avoid-shadowing": 1,
+    "avoid-unnecessary-call": 3,
+    "avoid-unnecessary-type-casts": 1,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-declaring-const-constructor": 1
+  },
+  "packages/cadence_aws/lib/src/dynamo_outbox_store.dart": {
+    "avoid-accessing-collections-by-constant-index": 2,
+    "avoid-shadowing": 1,
+    "avoid-unnecessary-call": 6,
+    "avoid-unnecessary-nullable-parameters": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-wildcard-cases-with-sealed-classes": 2,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_aws/lib/src/dynamo_page.dart": {
+    "avoid-unsafe-collection-methods": 8,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_aws/lib/src/dynamo_rate_limit_store.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-unnecessary-call": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_aws/lib/src/emf_metric_export.dart": {
+    "prefer-correct-callback-field-name": 2
+  },
+  "packages/cadence_aws/lib/src/s3_client.dart": {
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_aws/lib/src/s3_trace_store.dart": {
+    "prefer-correct-callback-field-name": 1
+  },
+  "packages/cadence_aws/lib/src/s3_upload_store.dart": {
+    "prefer-correct-callback-field-name": 1
+  },
+  "packages/cadence_aws/lib/src/sig_v4.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-parentheses-with-if-null": 1,
+    "prefer-prefixed-global-constants": 3
+  },
+  "packages/cadence_aws/lib/src/sqs_client.dart": {
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_aws/lib/src/stored_issue.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_aws/test/batched_unit_of_work_test.dart": {
+    "avoid-shadowing": 1,
+    "avoid-unnecessary-call": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_aws/test/dynamo_idempotency_store_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-unnecessary-call": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_aws/test/dynamo_outbox_store_test.dart": {
+    "avoid-unnecessary-call": 2,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_aws/test/dynamo_page_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-missing-enum-constant-in-map": 1,
+    "avoid-unnecessary-call": 3,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 3
+  },
+  "packages/cadence_aws/test/dynamo_rate_limit_store_test.dart": {
+    "avoid-unnecessary-call": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_aws/test/emf_metric_export_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_aws/test/s3_upload_store_test.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_aws/test/sig_v4_test.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_aws/test/sqs_client_test.dart": {
+    "avoid-duplicate-test-assertions": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-call": 2,
+    "avoid-unsafe-collection-methods": 5
+  },
+  "packages/cadence_aws/test/support/aws_emulator.dart": {
+    "avoid-accessing-collections-by-constant-index": 3,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-call": 2,
+    "prefer-returning-shorthands": 3
+  },
+  "packages/cadence_cbor/lib/src/cbor_codec.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-shadowing": 3,
+    "avoid-throw-objects-without-tostring": 14,
+    "avoid-unsafe-collection-methods": 4,
+    "avoid-unused-parameters": 1,
+    "prefer-public-exception-classes": 3,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_cbor/test/cbor_codec_test.dart": {
+    "avoid-nullable-interpolation": 3,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_cbor/test/cbor_problem_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-nullable-interpolation": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_cli/lib/src/add_command.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-futures": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 5,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_cli/lib/src/app_runner.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 2,
+    "avoid-unsafe-collection-methods": 2,
+    "move-variable-closer-to-its-usage": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_cli/lib/src/asyncapi.dart": {
+    "avoid-nullable-interpolation": 3
+  },
+  "packages/cadence_cli/lib/src/cadence_config.dart": {
+    "avoid-accessing-collections-by-constant-index": 2,
+    "avoid-keywords-in-wildcard-pattern": 1,
+    "avoid-nullable-interpolation": 6,
+    "avoid-shadowing": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_cli/lib/src/cddl.dart": {
+    "avoid-accessing-collections-by-constant-index": 2,
+    "avoid-keywords-in-wildcard-pattern": 3,
+    "avoid-nullable-interpolation": 4,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_cli/lib/src/check_command.dart": {
+    "avoid-nullable-interpolation": 7,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "move-variable-closer-to-its-usage": 2
+  },
+  "packages/cadence_cli/lib/src/contracts_command.dart": {
+    "avoid-accessing-collections-by-constant-index": 2,
+    "avoid-shadowing": 3,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_cli/lib/src/create_command.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-unsafe-collection-methods": 10,
+    "move-variable-closer-to-its-usage": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_cli/lib/src/dev_server.dart": {
+    "avoid-missing-completer-stack-trace": 1,
+    "avoid-shadowing": 1,
+    "avoid-unassigned-stream-subscriptions": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1
+  },
+  "packages/cadence_cli/lib/src/diff_command.dart": {
+    "avoid-accessing-collections-by-constant-index": 2,
+    "avoid-nullable-interpolation": 2,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_cli/lib/src/env_command.dart": {
+    "avoid-unassigned-stream-subscriptions": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_cli/lib/src/exit_codes.dart": {
+    "prefer-prefixed-global-constants": 4
+  },
+  "packages/cadence_cli/lib/src/explorer_assets.dart": {
+    "prefer-prefixed-global-constants": 3
+  },
+  "packages/cadence_cli/lib/src/infra_command.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_cli/lib/src/issue_report.dart": {
+    "avoid-nullable-interpolation": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_cli/lib/src/job_enqueue_command.dart": {
+    "avoid-nullable-interpolation": 2,
+    "avoid-shadowing": 2
+  },
+  "packages/cadence_cli/lib/src/job_env_command.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-call": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "move-variable-closer-to-its-usage": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_cli/lib/src/jobs_command.dart": {
+    "avoid-accessing-collections-by-constant-index": 2,
+    "avoid-nullable-interpolation": 13,
+    "avoid-shadowing": 1
+  },
+  "packages/cadence_cli/lib/src/lints.dart": {
+    "avoid-redundant-positional-field-name": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_cli/lib/src/local_issuer_seed.dart": {
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_cli/lib/src/openapi_command.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_cli/lib/src/outbox_env_command.dart": {
+    "avoid-unsafe-collection-methods": 2,
+    "move-variable-closer-to-its-usage": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_cli/lib/src/routes_command.dart": {
+    "avoid-accessing-collections-by-constant-index": 2,
+    "avoid-unsafe-collection-methods": 4
+  },
+  "packages/cadence_cli/lib/src/run_cli.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_cli/lib/src/runner_result.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 2
+  },
+  "packages/cadence_cli/lib/src/suggest_issues.dart": {
+    "avoid-nullable-interpolation": 3,
+    "avoid-redundant-positional-field-name": 4,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_cli/lib/src/templates/infra_templates.dart": {
+    "prefer-prefixed-global-constants": 3
+  },
+  "packages/cadence_cli/lib/src/token_command.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_cli/lib/src/trace_command.dart": {
+    "avoid-accessing-collections-by-constant-index": 5,
+    "avoid-nullable-interpolation": 13,
+    "avoid-unsafe-collection-methods": 4,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_cli/lib/src/upgrade_command.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-duplicate-initializers": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 13,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_cli/lib/src/webhook_command.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_cli/test/add_command_test.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_cli/test/asyncapi_test.dart": {
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_cli/test/cadence_config_test.dart": {
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_cli/test/cddl_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_cli/test/check_command_test.dart": {
+    "avoid-unsafe-collection-methods": 3
+  },
+  "packages/cadence_cli/test/contracts_command_test.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_cli/test/create_command_test.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-nullable-interpolation": 4,
+    "avoid-unnecessary-futures": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "avoid-unused-parameters": 1
+  },
+  "packages/cadence_cli/test/dev_command_test.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-duplicate-initializers": 1,
+    "avoid-duplicate-test-assertions": 2,
+    "avoid-nullable-interpolation": 3,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 8,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_cli/test/diff_command_test.dart": {
+    "avoid-unnecessary-futures": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "avoid-unused-parameters": 4,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_cli/test/env_command_test.dart": {
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_cli/test/fixtures/lints/app.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_cli/test/getting_started_test.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-nullable-interpolation": 3,
+    "avoid-unsafe-collection-methods": 3
+  },
+  "packages/cadence_cli/test/infra_command_test.dart": {
+    "avoid-unsafe-collection-methods": 3
+  },
+  "packages/cadence_cli/test/infra_templates_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_cli/test/invoke_command_test.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_cli/test/issue_report_test.dart": {
+    "avoid-duplicate-test-assertions": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_cli/test/job_enqueue_command_test.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-call": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_cli/test/job_env_command_test.dart": {
+    "avoid-unnecessary-call": 2
+  },
+  "packages/cadence_cli/test/jobs_command_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_cli/test/lints_test.dart": {
+    "avoid-unsafe-collection-methods": 2
+  },
+  "packages/cadence_cli/test/openapi_command_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_cli/test/outbox_env_command_test.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-shadowing": 1,
+    "avoid-unnecessary-call": 3,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_cli/test/project_template_test.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_cli/test/routes_command_test.dart": {
+    "avoid-unsafe-collection-methods": 5,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_cli/test/suggest_issues_test.dart": {
+    "avoid-unsafe-collection-methods": 4,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_cli/test/support/fake_app_runner.dart": {
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_cli/test/token_command_test.dart": {
+    "avoid-duplicate-initializers": 1
+  },
+  "packages/cadence_cli/test/trace_command_test.dart": {
+    "avoid-unnecessary-futures": 2,
+    "avoid-unnecessary-nullable-parameters": 1,
+    "avoid-unsafe-collection-methods": 4,
+    "avoid-unused-parameters": 2,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_cli/test/upgrade_command_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_cli/test/webhook_command_test.dart": {
+    "avoid-passing-async-when-sync-expected": 1,
+    "avoid-unassigned-stream-subscriptions": 1,
+    "avoid-unnecessary-futures": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_cli/test/webhook_send_shelf_test.dart": {
+    "avoid-duplicate-test-assertions": 1,
+    "avoid-inferrable-type-arguments": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_cli/tool/bundle_templates.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_contract/example/example.dart": {
+    "avoid-nullable-interpolation": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/lib/src/access.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/lib/src/annotations.dart": {
+    "prefer-correct-callback-field-name": 3,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/lib/src/api_version.dart": {
+    "avoid-default-tostring": 3,
+    "avoid-nullable-interpolation": 2,
+    "avoid-shadowing": 4,
+    "avoid-unsafe-collection-methods": 1,
+    "no-equal-switch-expression-cases": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/lib/src/cache_policy.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/lib/src/checked.dart": {
+    "avoid-redundant-async": 2,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "match-getter-setter-field-names": 2
+  },
+  "packages/cadence_contract/lib/src/contract.dart": {
+    "prefer-correct-callback-field-name": 1
+  },
+  "packages/cadence_contract/lib/src/data.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 2
+  },
+  "packages/cadence_contract/lib/src/data_path.dart": {
+    "avoid-unsafe-collection-methods": 4
+  },
+  "packages/cadence_contract/lib/src/data_values.dart": {
+    "avoid-nullable-interpolation": 2,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/lib/src/date.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/lib/src/endpoint.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-shadowing": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/lib/src/http_method.dart": {
+    "prefer-private-extension-type-field": 1
+  },
+  "packages/cadence_contract/lib/src/idempotency.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-wildcard-cases-with-enums": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/lib/src/issue.dart": {
+    "avoid-nullable-interpolation": 2,
+    "avoid-shadowing": 7,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 3
+  },
+  "packages/cadence_contract/lib/src/issue_kind.dart": {
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/lib/src/issue_messages.dart": {
+    "avoid-default-tostring": 2,
+    "avoid-nullable-interpolation": 1
+  },
+  "packages/cadence_contract/lib/src/issue_path.dart": {
+    "avoid-unnecessary-type-assertions": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/lib/src/issues.dart": {
+    "avoid-unsafe-collection-methods": 2,
+    "avoid-wildcard-cases-with-sealed-classes": 2,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-returning-shorthands": 3
+  },
+  "packages/cadence_contract/lib/src/kinds/http_kinds.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/lib/src/kinds/input_kinds.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/lib/src/kinds/internal_kinds.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/lib/src/kinds/paging_kinds.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/lib/src/kinds/system_kinds.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/lib/src/kinds/version_kinds.dart": {
+    "avoid-default-tostring": 3,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/lib/src/outgoing_page.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_contract/lib/src/problem.dart": {
+    "avoid-default-tostring": 1
+  },
+  "packages/cadence_contract/lib/src/rate_limit.dart": {
+    "avoid-nullable-interpolation": 7,
+    "avoid-shadowing": 5,
+    "prefer-correct-callback-field-name": 2,
+    "prefer-match-file-name": 1,
+    "prefer-null-aware-elements": 5
+  },
+  "packages/cadence_contract/lib/src/request/paging.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 7,
+    "avoid-unsafe-collection-methods": 5,
+    "function-always-returns-null": 1,
+    "move-variable-closer-to-its-usage": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/lib/src/request/request_contract.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 3,
+    "avoid-unnecessary-nullable-parameters": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-correct-callback-field-name": 2,
+    "prefer-declaring-const-constructor": 3,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/lib/src/request/request_text.dart": {
+    "avoid-nullable-interpolation": 1,
+    "prefer-specific-cases-first": 1
+  },
+  "packages/cadence_contract/lib/src/rules/choice.dart": {
+    "prefer-correct-callback-field-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/lib/src/rules/file_upload.dart": {
+    "avoid-unsafe-collection-methods": 16,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_contract/lib/src/rules/many.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-shadowing": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/lib/src/rules/map_of.dart": {
+    "avoid-shadowing": 3,
+    "prefer-null-aware-elements": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/lib/src/rules/number_rules.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 3
+  },
+  "packages/cadence_contract/lib/src/rules/object_rule.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-shadowing": 2,
+    "avoid-unnecessary-nullable-parameters": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/lib/src/rules/rule_support.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 6,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/lib/src/rules/text_rule.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/lib/src/rules/union.dart": {
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-correct-callback-field-name": 3,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/lib/src/rules/value_rules.dart": {
+    "avoid-unnecessary-nullable-parameters": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 7
+  },
+  "packages/cadence_contract/lib/src/rules/wrapped_rules.dart": {
+    "prefer-correct-callback-field-name": 4,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/lib/src/schema.dart": {
+    "avoid-shadowing": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 12
+  },
+  "packages/cadence_contract/lib/src/value_equality.dart": {
+    "avoid-unsafe-collection-methods": 2
+  },
+  "packages/cadence_contract/test/annotations_test.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/test/api_version_test.dart": {
+    "avoid-default-tostring": 2,
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-self-compare": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-prefixed-global-constants": 3
+  },
+  "packages/cadence_contract/test/checked_combine_test.dart": {
+    "avoid-unnecessary-futures": 2
+  },
+  "packages/cadence_contract/test/checked_guard_test.dart": {
+    "avoid-unsafe-collection-methods": 5
+  },
+  "packages/cadence_contract/test/checked_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_contract/test/choice_test.dart": {
+    "avoid-unsafe-collection-methods": 8,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_contract/test/coercion_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_contract/test/contract_test.dart": {
+    "avoid-unnecessary-nullable-return-type": 4,
+    "avoid-unsafe-collection-methods": 9,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/test/create_order_test.dart": {
+    "avoid-unsafe-collection-methods": 4,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_contract/test/data_test.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-collections": 1,
+    "avoid-unsafe-collection-methods": 2
+  },
+  "packages/cadence_contract/test/data_values_test.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_contract/test/deprecated_field_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_contract/test/described_test.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_contract/test/endpoint_test.dart": {
+    "avoid-inferrable-type-arguments": 11,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 6
+  },
+  "packages/cadence_contract/test/file_upload_test.dart": {
+    "avoid-duplicate-test-assertions": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 11,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/test/http_system_kinds_test.dart": {
+    "avoid-redundant-positional-field-name": 4
+  },
+  "packages/cadence_contract/test/internal_kinds_test.dart": {
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/test/issue_messages_test.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_contract/test/issue_test.dart": {
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/test/issues_status_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 4,
+    "prefer-prefixed-global-constants": 8,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/test/issues_test.dart": {
+    "avoid-unsafe-collection-methods": 11
+  },
+  "packages/cadence_contract/test/limits_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 5,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/test/many_test.dart": {
+    "avoid-unsafe-collection-methods": 7,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 4,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/test/map_of_test.dart": {
+    "avoid-unsafe-collection-methods": 6,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_contract/test/number_rules_test.dart": {
+    "avoid-unsafe-collection-methods": 14,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_contract/test/object_rule_test.dart": {
+    "avoid-unsafe-collection-methods": 13,
+    "no-empty-block": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_contract/test/offset_paging_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_contract/test/outgoing_page_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-return-type": 2,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_contract/test/paging_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 2,
+    "avoid-unsafe-collection-methods": 13,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_contract/test/personal_field_test.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_contract/test/problem_test.dart": {
+    "avoid-unsafe-collection-methods": 6,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract/test/rate_limit_test.dart": {
+    "avoid-misused-test-matchers": 3,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_contract/test/request_body_test.dart": {
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/test/request_contract_test.dart": {
+    "avoid-unsafe-collection-methods": 4,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/test/request_upgrade_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/test/schema_test.dart": {
+    "avoid-unsafe-collection-methods": 4,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 3
+  },
+  "packages/cadence_contract/test/sensitive_field_test.dart": {
+    "avoid-unsafe-collection-methods": 10,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_contract/test/support/test_issue.dart": {
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/test/text_rule_test.dart": {
+    "avoid-unsafe-collection-methods": 7,
+    "prefer-prefixed-global-constants": 3
+  },
+  "packages/cadence_contract/test/union_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 8,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract/test/value_rules_test.dart": {
+    "avoid-unsafe-collection-methods": 9,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_contract/test/web/web_entry.dart": {
+    "no-empty-block": 1,
+    "prefer-correct-test-file-name": 1
+  },
+  "packages/cadence_contract/test/wrapped_rules_test.dart": {
+    "avoid-unsafe-collection-methods": 6,
+    "avoid-unused-parameters": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3
+  },
+  "packages/cadence_contract_gen/lib/builder.dart": {
+    "avoid-unsafe-collection-methods": 2,
+    "avoid-unused-parameters": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract_gen/lib/src/client_responses.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 5,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract_gen/lib/src/contract_generator.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-default-tostring": 4,
+    "avoid-nullable-interpolation": 23,
+    "avoid-shadowing": 7,
+    "avoid-unsafe-collection-methods": 5,
+    "avoid-wildcard-cases-with-enums": 3,
+    "prefer-match-file-name": 1,
+    "prefer-parentheses-with-if-null": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_contract_gen/lib/src/type_rules.dart": {
+    "avoid-nullable-interpolation": 4,
+    "avoid-unsafe-collection-methods": 6,
+    "prefer-correct-callback-field-name": 2
+  },
+  "packages/cadence_contract_gen/test/client_responses_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-unnecessary-call": 6,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract_gen/test/fixtures/client_endpoints.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract_gen/test/fixtures/domain_issues.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract_gen/test/fixtures/flat_contracts.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract_gen/test/fixtures/nested_contracts.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract_gen/test/fixtures/typed_contracts.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract_gen/test/flat_contracts_test.dart": {
+    "avoid-unnecessary-nullable-parameters": 1,
+    "avoid-unsafe-collection-methods": 3
+  },
+  "packages/cadence_contract_gen/test/invalid/invalid_contracts.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract_gen/test/invalid/invalid_endpoints.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "prefer-prefixed-global-constants": 3
+  },
+  "packages/cadence_contract_gen/test/invalid/invalid_issues.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_contract_gen/test/invalid/invalid_unions.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_contract_gen/test/nested_contracts_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_contract_gen/test/support/flat_twins.dart": {
+    "avoid-unnecessary-nullable-return-type": 4,
+    "prefer-prefixed-global-constants": 5
+  },
+  "packages/cadence_contract_gen/test/support/nested_twins.dart": {
+    "avoid-unnecessary-nullable-return-type": 6,
+    "prefer-prefixed-global-constants": 7
+  },
+  "packages/cadence_contract_gen/test/support/typed_twins.dart": {
+    "avoid-unnecessary-nullable-return-type": 2,
+    "prefer-prefixed-global-constants": 3
+  },
+  "packages/cadence_contract_gen/test/to_request_test.dart": {
+    "avoid-inferrable-type-arguments": 1
+  },
+  "packages/cadence_contract_gen/test/typed_contracts_test.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_dart_frog/lib/src/cadence_app.dart": {
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_dart_frog/lib/src/cadence_frog.dart": {
+    "avoid-redundant-async": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_dart_frog/lib/src/cadence_host.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-shadowing": 4,
+    "match-getter-setter-field-names": 1,
+    "move-variable-closer-to-its-usage": 1,
+    "no-empty-block": 2,
+    "prefer-correct-callback-field-name": 2,
+    "prefer-null-aware-elements": 2
+  },
+  "packages/cadence_dart_frog/lib/src/cadence_provider.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_dart_frog/test/cadence_app_test.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_dart_frog/test/cadence_frog_test.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-missing-enum-constant-in-map": 29,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_dart_frog/test/cadence_host_test.dart": {
+    "avoid-duplicate-test-assertions": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_dart_frog/test/cadence_provider_test.dart": {
+    "avoid-duplicate-test-assertions": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 6,
+    "no-empty-block": 1
+  },
+  "packages/cadence_dart_frog/test/dart_frog_conformance_test.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_dart_frog/test/gateway_trust_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_io/lib/src/client_ip.dart": {
+    "avoid-unsafe-collection-methods": 2
+  },
+  "packages/cadence_io/lib/src/file_trace_store.dart": {
+    "avoid-unsafe-collection-methods": 2
+  },
+  "packages/cadence_io/lib/src/guarded_body.dart": {
+    "prefer-explicit-function-type": 2
+  },
+  "packages/cadence_io/lib/src/log_outputs.dart": {
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_io/test/client_ip_test.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_io/test/file_trace_store_test.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_io/test/log_outputs_test.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_lambda/lib/src/alb_format.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 2
+  },
+  "packages/cadence_lambda/lib/src/api_gateway_v1_format.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_lambda/lib/src/api_gateway_v2_format.dart": {
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_lambda/lib/src/dispatch.dart": {
+    "avoid-shadowing": 1,
+    "prefer-correct-callback-field-name": 1
+  },
+  "packages/cadence_lambda/lib/src/event_format.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_lambda/lib/src/gateway_claims_authenticator.dart": {
+    "prefer-correct-callback-field-name": 1
+  },
+  "packages/cadence_lambda/lib/src/invocation.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_lambda/lib/src/lambda_runtime.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-shadowing": 2,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "no-empty-block": 2,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_lambda/lib/src/payload_limits.dart": {
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_lambda/lib/src/response_stream.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_lambda/lib/src/runtime_client.dart": {
+    "avoid-cascade-after-if-null": 1,
+    "move-variable-closer-to-its-usage": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_lambda/lib/src/scheduler_jobs.dart": {
+    "avoid-shadowing": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_lambda/lib/src/sqs_jobs.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-null-aware-elements": 1
+  },
+  "packages/cadence_lambda/test/alb_format_test.dart": {
+    "avoid-unsafe-collection-methods": 3
+  },
+  "packages/cadence_lambda/test/api_gateway_v1_format_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-correct-json-casts": 1
+  },
+  "packages/cadence_lambda/test/api_gateway_v2_format_test.dart": {
+    "avoid-default-tostring": 2,
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-nullable-interpolation": 2,
+    "avoid-unnecessary-nullable-parameters": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "no-empty-block": 1,
+    "prefer-correct-json-casts": 1,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_lambda/test/buffered_limit_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_lambda/test/buffered_streams_test.dart": {
+    "avoid-dynamic": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-misused-test-matchers": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_lambda/test/client_ip_and_https_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_lambda/test/dispatch_test.dart": {
+    "avoid-unsafe-collection-methods": 3
+  },
+  "packages/cadence_lambda/test/gateway_claims_authenticator_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_lambda/test/lambda_runtime_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-nullable-interpolation": 3,
+    "avoid-unnecessary-futures": 1,
+    "avoid-unsafe-collection-methods": 11,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_lambda/test/payload_limits_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-misused-test-matchers": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_lambda/test/response_stream_test.dart": {
+    "avoid-passing-async-when-sync-expected": 1,
+    "avoid-unassigned-stream-subscriptions": 1,
+    "avoid-unsafe-collection-methods": 8
+  },
+  "packages/cadence_lambda/test/runtime_client_test.dart": {
+    "avoid-default-tostring": 3,
+    "avoid-never-passed-parameters": 1,
+    "avoid-nullable-interpolation": 3,
+    "avoid-passing-async-when-sync-expected": 1,
+    "avoid-unassigned-stream-subscriptions": 1,
+    "avoid-unsafe-collection-methods": 5
+  },
+  "packages/cadence_lints/lib/src/avoid_null_assertion_in_handler.dart": {
+    "prefer-declaring-const-constructor": 1
+  },
+  "packages/cadence_lints/lib/src/avoid_throw_in_handler.dart": {
+    "prefer-declaring-const-constructor": 1
+  },
+  "packages/cadence_lints/lib/src/contract_conversion.dart": {
+    "avoid-accessing-collections-by-constant-index": 2,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 8,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_lints/lib/src/convert_to_annotations.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_lints/lib/src/prefer_checked_store.dart": {
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-declaring-const-constructor": 1
+  },
+  "packages/cadence_lints/lib/src/prefer_generated_contracts.dart": {
+    "prefer-declaring-const-constructor": 1
+  },
+  "packages/cadence_lints/lib/src/rules_must_be_const.dart": {
+    "prefer-declaring-const-constructor": 1
+  },
+  "packages/cadence_lints/lib/src/unsafe_methods_declare_idempotency.dart": {
+    "prefer-declaring-const-constructor": 1
+  },
+  "packages/cadence_lints/test/cadence_lints_test.dart": {
+    "avoid-dynamic": 1,
+    "prefer-explicit-function-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 4
+  },
+  "packages/cadence_lints/test/convert_test.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-prefixed-global-constants": 3
+  },
+  "packages/cadence_lints/test/fixtures/converted/get_product.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_lints/test/fixtures/endpoints.dart": {
+    "avoid-inferrable-type-arguments": 7,
+    "prefer-prefixed-global-constants": 9
+  },
+  "packages/cadence_lints/test/fixtures/hand_written/get_product.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_lints/test/fixtures/handlers.dart": {
+    "avoid-only-rethrow": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_lints/test/fixtures/rules.dart": {
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_lints/test/fixtures/stores.dart": {
+    "avoid-unnecessary-futures": 3,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_lints/test/support/expected_lints.dart": {
+    "avoid-shadowing": 1
+  },
+  "packages/cadence_otel/lib/src/otlp_spans.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_otel/test/otlp_spans_test.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-never-passed-parameters": 1,
+    "avoid-passing-async-when-sync-expected": 1,
+    "avoid-unnecessary-futures": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 13,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_relic/lib/src/from_relic.dart": {
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_relic/lib/src/serve_relic.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "no-empty-block": 2,
+    "prefer-match-file-name": 1,
+    "prefer-null-aware-elements": 3,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_relic/lib/src/to_relic.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_relic/test/fixtures/hello_app.dart": {
+    "avoid-inferrable-type-arguments": 6,
+    "avoid-unnecessary-futures": 1,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_relic/test/fixtures/serve_broken.dart": {
+    "prefer-correct-test-file-name": 1
+  },
+  "packages/cadence_relic/test/fixtures/serve_ok.dart": {
+    "prefer-correct-test-file-name": 1
+  },
+  "packages/cadence_relic/test/job_workers_relic_test.dart": {
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 4
+  },
+  "packages/cadence_relic/test/relay_worker_relic_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_relic/test/relic_adapter_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_relic/test/relic_conformance_test.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_relic/test/serve_relic_test.dart": {
+    "avoid-unsafe-collection-methods": 4
+  },
+  "packages/cadence_relic/test/shutdown_test.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-shadowing": 1,
+    "avoid-unnecessary-futures": 1,
+    "no-empty-block": 3,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_server/lib/src/from_http_request.dart": {
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_server/lib/src/proxied_socket.dart": {
+    "avoid-passing-async-when-sync-expected": 1,
+    "avoid-shadowing": 2,
+    "avoid-unnecessary-local-late": 1,
+    "avoid-unsafe-collection-methods": 7,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-explicit-function-type": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_server/lib/src/serve_cadence.dart": {
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_server/lib/src/server_worker.dart": {
+    "avoid-unassigned-stream-subscriptions": 1,
+    "avoid-unnecessary-local-late": 1,
+    "no-empty-block": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_server/lib/src/supervisor.dart": {
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_server/lib/src/supervisor_proxy.dart": {
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_server/test/fixtures/ignore_sigterm.dart": {
+    "avoid-unassigned-stream-subscriptions": 1,
+    "prefer-correct-test-file-name": 1
+  },
+  "packages/cadence_server/test/fixtures/serve_broken.dart": {
+    "prefer-correct-test-file-name": 1
+  },
+  "packages/cadence_server/test/fixtures/serve_echo.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-futures": 1,
+    "no-empty-block": 1,
+    "prefer-correct-test-file-name": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_server/test/fixtures/serve_shop.dart": {
+    "no-empty-block": 1,
+    "prefer-correct-test-file-name": 1
+  },
+  "packages/cadence_server/test/mapping_test.dart": {
+    "avoid-passing-async-when-sync-expected": 1,
+    "avoid-unassigned-stream-subscriptions": 1,
+    "avoid-unsafe-collection-methods": 4
+  },
+  "packages/cadence_server/test/proxy_test.dart": {
+    "avoid-unsafe-collection-methods": 2
+  },
+  "packages/cadence_server/test/server_conformance_test.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_server/test/server_worker_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 2,
+    "no-empty-block": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_server/test/stop_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-shadowing": 1,
+    "no-empty-block": 3,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_server/test/supervisor_test.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-unassigned-stream-subscriptions": 2,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_shelf/example/example.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_shelf/lib/src/client_ip.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_shelf/lib/src/from_shelf.dart": {
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_shelf/lib/src/serve_shelf.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-shadowing": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 2,
+    "prefer-match-file-name": 1,
+    "prefer-null-aware-elements": 2,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_shelf/test/after_response_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_shelf/test/client_ip_test.dart": {
+    "avoid-default-tostring": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3
+  },
+  "packages/cadence_shelf/test/fixtures/hello_app.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "avoid-unnecessary-futures": 1,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_shelf/test/fixtures/serve_broken.dart": {
+    "prefer-correct-test-file-name": 1
+  },
+  "packages/cadence_shelf/test/fixtures/serve_ok.dart": {
+    "prefer-correct-test-file-name": 1
+  },
+  "packages/cadence_shelf/test/from_shelf_test.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_shelf/test/handle_http_request_test.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 1,
+    "avoid-unassigned-stream-subscriptions": 3,
+    "avoid-unnecessary-local-late": 1
+  },
+  "packages/cadence_shelf/test/job_workers_shelf_test.dart": {
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 4
+  },
+  "packages/cadence_shelf/test/relay_worker_shelf_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_shelf/test/serve_shelf_test.dart": {
+    "avoid-unsafe-collection-methods": 4
+  },
+  "packages/cadence_shelf/test/shelf_conformance_test.dart": {
+    "avoid-unassigned-stream-subscriptions": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_shelf/test/shutdown_test.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-shadowing": 1,
+    "avoid-unnecessary-futures": 1,
+    "no-empty-block": 3,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_shelf/test/stream_test.dart": {
+    "avoid-unsafe-collection-methods": 3
+  },
+  "packages/cadence_shelf/test/to_shelf_test.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "no-empty-block": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_sql/example/example.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-call": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 4,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_sql/lib/src/keyset.dart": {
+    "avoid-unsafe-collection-methods": 10,
+    "prefer-correct-callback-field-name": 2,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_sql/lib/src/pg_idempotency_store.dart": {
+    "avoid-unnecessary-type-casts": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1
+  },
+  "packages/cadence_sql/lib/src/pg_job_store.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1
+  },
+  "packages/cadence_sql/lib/src/pg_outbox_store.dart": {
+    "prefer-declaring-const-constructor": 1
+  },
+  "packages/cadence_sql/lib/src/pg_pool.dart": {
+    "avoid-shadowing": 2,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_sql/lib/src/postgres_container.dart": {
+    "avoid-nullable-interpolation": 2,
+    "avoid-unnecessary-return": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_sql/lib/src/sql_filter.dart": {
+    "avoid-nullable-interpolation": 2,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-parentheses-with-if-null": 1
+  },
+  "packages/cadence_sql/lib/src/stored_issue.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_sql/test/concurrent_update_test.dart": {
+    "avoid-duplicate-initializers": 2,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-shadowing": 3,
+    "avoid-unsafe-collection-methods": 6,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_sql/test/keyset_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_sql/test/pg_idempotency_store_test.dart": {
+    "avoid-duplicate-initializers": 3,
+    "avoid-redundant-async": 1,
+    "avoid-shadowing": 2,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_sql/test/pg_job_store_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-redundant-async": 1,
+    "avoid-shadowing": 3,
+    "avoid-unsafe-collection-methods": 7,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_sql/test/pg_outbox_store_test.dart": {
+    "avoid-shadowing": 9,
+    "avoid-unsafe-collection-methods": 6,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_sql/test/sql_filter_test.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_sql/test/sql_unit_of_work_test.dart": {
+    "avoid-duplicate-initializers": 4,
+    "avoid-duplicate-test-assertions": 1,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 16,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/example/example.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/example/fake_pattern.dart": {
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/lib/src/adapter_conformance.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 4,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/lib/src/arbitrary.dart": {
+    "avoid-never-passed-parameters": 1,
+    "avoid-nullable-interpolation": 4,
+    "avoid-shadowing": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1,
+    "prefer-parentheses-with-if-null": 1,
+    "prefer-prefixed-global-constants": 4,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_test/lib/src/arbitrary_invalid.dart": {
+    "avoid-accessing-collections-by-constant-index": 3,
+    "avoid-unsafe-collection-methods": 4,
+    "avoid-unused-parameters": 1,
+    "move-variable-closer-to-its-usage": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-parentheses-with-if-null": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/lib/src/contract_diff.dart": {
+    "avoid-unsafe-collection-methods": 5,
+    "avoid-wildcard-cases-with-enums": 1,
+    "move-variable-closer-to-its-usage": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 4
+  },
+  "packages/cadence_test/lib/src/contract_snapshots.dart": {
+    "avoid-default-tostring": 2,
+    "prefer-parentheses-with-if-null": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_test/lib/src/effect_matchers.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-keywords-in-wildcard-pattern": 1,
+    "avoid-unnecessary-type-assertions": 1,
+    "avoid-unrelated-type-assertions": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/lib/src/expect_conventions.dart": {
+    "prefer-correct-callback-field-name": 3,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/lib/src/expect_idempotent.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-duplicate-initializers": 3,
+    "avoid-shadowing": 1
+  },
+  "packages/cadence_test/lib/src/expect_pagination.dart": {
+    "avoid-nullable-interpolation": 2,
+    "avoid-unnecessary-nullable-parameters": 1,
+    "avoid-unsafe-collection-methods": 2
+  },
+  "packages/cadence_test/lib/src/expect_redacted.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-nullable-interpolation": 1,
+    "prefer-parentheses-with-if-null": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/lib/src/expect_secure_defaults.dart": {
+    "avoid-nullable-interpolation": 2,
+    "avoid-unconditional-break": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/lib/src/fake_idempotency_store.dart": {
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_test/lib/src/fake_job_store.dart": {
+    "avoid-unnecessary-futures": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/lib/src/fake_outbox_store.dart": {
+    "avoid-unnecessary-futures": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 3
+  },
+  "packages/cadence_test/lib/src/fake_runtime_api.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_test/lib/src/fake_unit_of_work.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/lib/src/for_each_version.dart": {
+    "avoid-default-tostring": 2
+  },
+  "packages/cadence_test/lib/src/handler_probe.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-dynamic": 4,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-parameters": 1
+  },
+  "packages/cadence_test/lib/src/idempotency_store_conformance.dart": {
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/lib/src/in_memory_keyset.dart": {
+    "avoid-nullable-interpolation": 2,
+    "avoid-unsafe-collection-methods": 5,
+    "prefer-correct-callback-field-name": 1
+  },
+  "packages/cadence_test/lib/src/issue_coverage.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/lib/src/issue_matchers.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-explicit-pattern-field-name": 2,
+    "avoid-keywords-in-wildcard-pattern": 1,
+    "avoid-nullable-interpolation": 4,
+    "avoid-shadowing": 6,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "no-equal-switch-expression-cases": 3,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/lib/src/job_matchers.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-inferrable-type-arguments": 5,
+    "avoid-nullable-interpolation": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/lib/src/job_store_conformance.dart": {
+    "avoid-unsafe-collection-methods": 7,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/lib/src/lambda_adapters.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-nullable-interpolation": 3,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/lib/src/mk_annotation.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/lib/src/mk_app.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-shadowing": 1,
+    "prefer-match-file-name": 1,
+    "prefer-parentheses-with-if-null": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/lib/src/mk_authenticator.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-dynamic": 1,
+    "avoid-nullable-interpolation": 1
+  },
+  "packages/cadence_test/lib/src/mk_clock.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_test/lib/src/mk_events.dart": {
+    "avoid-redundant-async": 1,
+    "avoid-unsafe-collection-methods": 7,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/lib/src/mk_file.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/lib/src/mk_jobs.dart": {
+    "avoid-shadowing": 1
+  },
+  "packages/cadence_test/lib/src/mk_logger.dart": {
+    "avoid-default-tostring": 3,
+    "avoid-shadowing": 2,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/lib/src/mk_metrics.dart": {
+    "avoid-shadowing": 1,
+    "prefer-declaring-const-constructor": 1
+  },
+  "packages/cadence_test/lib/src/mk_queue.dart": {
+    "avoid-default-tostring": 7,
+    "avoid-dynamic": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-correct-callback-field-name": 3,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 3
+  },
+  "packages/cadence_test/lib/src/mk_rate_limits.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-correct-callback-field-name": 2,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_test/lib/src/mk_request.dart": {
+    "avoid-default-tostring": 6,
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 8,
+    "move-variable-closer-to-its-usage": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_test/lib/src/mk_response.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 6,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-declaring-const-constructor": 1
+  },
+  "packages/cadence_test/lib/src/mk_runtime_api_server.dart": {
+    "avoid-nullable-interpolation": 2,
+    "avoid-passing-async-when-sync-expected": 1,
+    "avoid-unassigned-stream-subscriptions": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/lib/src/mk_telemetry.dart": {
+    "prefer-declaring-const-constructor": 1
+  },
+  "packages/cadence_test/lib/src/outbox_store_conformance.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-shadowing": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 5,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/lib/src/rate_limit_store_conformance.dart": {
+    "avoid-never-passed-parameters": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/lib/src/response_matchers.dart": {
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-simpler-patterns-null-check": 1
+  },
+  "packages/cadence_test/lib/src/strict_check.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_test/lib/src/trace_matchers.dart": {
+    "avoid-shadowing": 3,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/test/adapter_conformance_test.dart": {
+    "avoid-shadowing": 1,
+    "avoid-unnecessary-call": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-correct-json-casts": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/test/arbitrary_composite_test.dart": {
+    "avoid-shadowing": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3
+  },
+  "packages/cadence_test/test/arbitrary_invalid_test.dart": {
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/test/arbitrary_test.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/test/bootstrap/conformance_bootstrap.dart": {
+    "prefer-correct-test-file-name": 1
+  },
+  "packages/cadence_test/test/compiled_bootstrap_test.dart": {
+    "avoid-unassigned-stream-subscriptions": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/test/contract_diff_test.dart": {
+    "avoid-unsafe-collection-methods": 8,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_test/test/contract_snapshots_test.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_test/test/contract_tests_test.dart": {
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/test/effect_matchers_test.dart": {
+    "avoid-inferrable-type-arguments": 6,
+    "avoid-misused-test-matchers": 2,
+    "avoid-unnecessary-nullable-return-type": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/test/expect_conventions_test.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/test/expect_idempotent_test.dart": {
+    "avoid-inferrable-type-arguments": 5,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/test/expect_pagination_test.dart": {
+    "avoid-inferrable-type-arguments": 5,
+    "avoid-unnecessary-nullable-return-type": 3,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 3,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/test/expect_redacted_test.dart": {
+    "avoid-inferrable-type-arguments": 5,
+    "avoid-nullable-interpolation": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_test/test/expect_secure_defaults_test.dart": {
+    "avoid-inferrable-type-arguments": 9,
+    "avoid-missing-enum-constant-in-map": 18,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 5
+  },
+  "packages/cadence_test/test/fake_idempotency_store_test.dart": {
+    "avoid-never-passed-parameters": 2,
+    "prefer-prefixed-global-constants": 3
+  },
+  "packages/cadence_test/test/fake_outbox_store_test.dart": {
+    "avoid-unsafe-collection-methods": 4,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/test/fake_runtime_api_test.dart": {
+    "avoid-unnecessary-futures": 1,
+    "avoid-unsafe-collection-methods": 3
+  },
+  "packages/cadence_test/test/fake_unit_of_work_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 4,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/test/handler_probe_test.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "avoid-shadowing": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/test/in_memory_adapter_test.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unsafe-collection-methods": 7,
+    "no-empty-block": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/test/issue_coverage_test.dart": {
+    "avoid-duplicate-test-assertions": 1,
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 2
+  },
+  "packages/cadence_test/test/issue_matchers_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-nullable-interpolation": 1
+  },
+  "packages/cadence_test/test/lambda_after_response_test.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/test/lambda_scheduler_jobs_test.dart": {
+    "avoid-duplicate-test-assertions": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/test/lambda_serve_scheduled_test.dart": {
+    "avoid-duplicate-cascades": 2,
+    "avoid-inferrable-type-arguments": 4,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/test/lambda_sqs_jobs_test.dart": {
+    "avoid-redundant-async": 1,
+    "avoid-unnecessary-futures": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/test/mk_app_test.dart": {
+    "avoid-inferrable-type-arguments": 7,
+    "avoid-shadowing": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/test/mk_authenticator_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/test/mk_clock_test.dart": {
+    "avoid-duplicate-test-assertions": 1
+  },
+  "packages/cadence_test/test/mk_events_test.dart": {
+    "prefer-correct-json-casts": 2
+  },
+  "packages/cadence_test/test/mk_file_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 5,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/test/mk_jobs_test.dart": {
+    "avoid-default-tostring": 4,
+    "avoid-inferrable-type-arguments": 5,
+    "avoid-misused-test-matchers": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-nullable-parameters": 2,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 4,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 4,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/test/mk_logger_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/test/mk_metrics_test.dart": {
+    "avoid-default-tostring": 2,
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unnecessary-nullable-parameters": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/test/mk_queue_test.dart": {
+    "avoid-default-tostring": 7,
+    "avoid-nullable-tostring": 6,
+    "avoid-unsafe-collection-methods": 3,
+    "no-empty-block": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/test/mk_rate_limits_test.dart": {
+    "avoid-duplicate-test-assertions": 2,
+    "avoid-inferrable-type-arguments": 5,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/test/mk_reply_test.dart": {
+    "avoid-default-tostring": 4,
+    "avoid-nullable-interpolation": 2,
+    "avoid-nullable-tostring": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/test/mk_request_test.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "avoid-unnecessary-call": 1,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/test/mk_response_test.dart": {
+    "avoid-unsafe-collection-methods": 4
+  },
+  "packages/cadence_test/test/mk_runtime_api_server_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/test/mk_telemetry_test.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "avoid-redundant-async": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/test/response_matchers_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-nullable-interpolation": 1
+  },
+  "packages/cadence_test/test/stream_matchers_test.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_test/test/strict_mode_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test/test/support/products_app.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "no-empty-block": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test/test/support/purge_app.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_test/test/trace_matchers_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-nullable-interpolation": 1,
+    "no-empty-block": 1
+  },
+  "packages/cadence_test/test/versioning_test.dart": {
+    "avoid-default-tostring": 4,
+    "avoid-inferrable-type-arguments": 5,
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 4,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_test_gen/lib/builder.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "avoid-unused-parameters": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test_gen/lib/src/mk_generator.dart": {
+    "avoid-nullable-interpolation": 12,
+    "avoid-unsafe-collection-methods": 3,
+    "prefer-declaring-const-constructor": 2,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test_gen/test/fixtures/note_store.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test_gen/test/invalid/invalid_interfaces.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_test_gen/test/mk_calls_test.dart": {
+    "avoid-default-tostring": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_test_gen/test/mk_fake_test.dart": {
+    "avoid-default-tostring": 2
+  },
+  "packages/cadence_treble/lib/src/checked_result.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_treble/lib/src/client_retry.dart": {
+    "avoid-implicitly-nullable-extension-types": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-private-extension-type-field": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_treble/lib/src/converters.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_treble/lib/src/endpoint_client.dart": {
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_treble/lib/src/endpoint_response.dart": {
+    "avoid-nullable-interpolation": 4
+  },
+  "packages/cadence_treble/lib/src/issue_catalog.dart": {
+    "avoid-enum-values-by-index": 1,
+    "prefer-returning-shorthands": 3
+  },
+  "packages/cadence_treble/lib/src/problem_reader.dart": {
+    "avoid-enum-values-by-index": 2,
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_treble/lib/src/testing/cadence_answer.dart": {
+    "avoid-shadowing": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_treble/lib/src/typed_endpoint.dart": {
+    "avoid-unnecessary-call": 1,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_treble/test/checked_result_test.dart": {
+    "avoid-unnecessary-nullable-parameters": 1,
+    "avoid-unnecessary-type-casts": 1,
+    "avoid-unsafe-collection-methods": 1
+  },
+  "packages/cadence_treble/test/client_retry_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-call": 9,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_treble/test/deadline_timeouts_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_treble/test/endpoint_client_test.dart": {
+    "avoid-duplicate-initializers": 2,
+    "avoid-nullable-interpolation": 1,
+    "avoid-unnecessary-call": 11,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_treble/test/issue_catalog_test.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_treble/test/parity_test.dart": {
+    "avoid-nullable-interpolation": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "no-empty-block": 4,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_treble/test/support/products.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_treble/test/testing_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unnecessary-call": 9,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_treble/test/typed_endpoint_test.dart": {
+    "avoid-unnecessary-call": 6,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_uploads/lib/src/local_disk_upload_store.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-correct-callback-field-name": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-prefixed-global-constants": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_uploads/lib/src/owner_only.dart": {
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_uploads/lib/src/testing/mk_upload_store.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_uploads/lib/src/upload.dart": {
+    "avoid-shadowing": 2,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 2
+  },
+  "packages/cadence_uploads/lib/src/upload_contracts.dart": {
+    "avoid-inferrable-type-arguments": 3,
+    "avoid-unnecessary-nullable-return-type": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 6
+  },
+  "packages/cadence_uploads/lib/src/upload_issues.dart": {
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_uploads/lib/src/upload_purpose.dart": {
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-correct-callback-field-name": 1
+  },
+  "packages/cadence_uploads/lib/src/uploads.dart": {
+    "avoid-shadowing": 1,
+    "prefer-correct-callback-field-name": 2,
+    "prefer-declaring-const-constructor": 3
+  },
+  "packages/cadence_uploads/test/http_ticket_flow_test.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_uploads/test/local_disk_upload_store_test.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-duplicate-initializers": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 2
+  },
+  "packages/cadence_uploads/test/mk_upload_store_test.dart": {
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_uploads/test/uploads_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-never-passed-parameters": 2
+  },
+  "packages/cadence_webhooks/lib/src/stripe.dart": {
+    "avoid-unnecessary-nullable-parameters": 1,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "prefer-match-file-name": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_webhooks/lib/src/testing/expect_webhook_convention.dart": {
+    "avoid-duplicate-initializers": 1,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_webhooks/lib/src/testing/mk_webhook.dart": {
+    "avoid-shadowing": 3,
+    "prefer-declaring-const-constructor": 1
+  },
+  "packages/cadence_webhooks/lib/src/webhook_authenticator.dart": {
+    "avoid-shadowing": 2,
+    "avoid-unsafe-collection-methods": 1,
+    "prefer-correct-callback-field-name": 3,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-null-aware-elements": 1
+  },
+  "packages/cadence_webhooks/test/deduplication_test.dart": {
+    "avoid-duplicate-initializers": 1,
+    "avoid-inferrable-type-arguments": 2,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2
+  },
+  "packages/cadence_webhooks/test/stripe_example_test.dart": {
+    "avoid-inferrable-type-arguments": 4,
+    "avoid-never-passed-parameters": 1,
+    "prefer-declaring-const-constructor": 1,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "packages/cadence_webhooks/test/stripe_test.dart": {
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_webhooks/test/webhook_authenticator_test.dart": {
+    "avoid-shadowing": 2,
+    "avoid-unnecessary-nullable-return-type": 1,
+    "avoid-unsafe-collection-methods": 1,
+    "avoid-wildcard-cases-with-sealed-classes": 1,
+    "prefer-match-file-name": 1
+  },
+  "packages/cadence_xml/lib/src/xml_codec.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-nullable-interpolation": 1,
+    "avoid-shadowing": 2,
+    "avoid-throw-objects-without-tostring": 8,
+    "avoid-unnecessary-nullable-parameters": 1,
+    "prefer-public-exception-classes": 2,
+    "prefer-returning-shorthands": 1
+  },
+  "packages/cadence_xml/test/xml_codec_test.dart": {
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-prefixed-global-constants": 3
+  },
+  "packages/cadence_xml/test/xml_problem_test.dart": {
+    "avoid-inferrable-type-arguments": 2,
+    "prefer-match-file-name": 1
+  },
+  "tool/check_docs.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "tool/check_imports.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "tool/gen_reference.dart": {
+    "avoid-unsafe-collection-methods": 1
+  },
+  "tool/src/api_docs_rules.dart": {
+    "avoid-unsafe-collection-methods": 4,
+    "prefer-prefixed-global-constants": 1
+  },
+  "tool/src/docs_rules.dart": {
+    "avoid-accessing-collections-by-constant-index": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "avoid-unused-local-variable": 1,
+    "prefer-match-file-name": 1
+  },
+  "tool/src/import_rules.dart": {
+    "avoid-inferrable-type-arguments": 1,
+    "avoid-unsafe-collection-methods": 2,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 1
+  },
+  "tool/src/reference_rules.dart": {
+    "avoid-nullable-interpolation": 5,
+    "avoid-shadowing": 3,
+    "avoid-unsafe-collection-methods": 10,
+    "prefer-match-file-name": 1,
+    "prefer-prefixed-global-constants": 12
+  }
+}
