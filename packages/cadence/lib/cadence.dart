@@ -93,6 +93,7 @@ export 'src/openapi/json_schema.dart';
 export 'src/openapi/openapi.dart';
 export 'src/openapi/openapi_routes.dart';
 export 'src/operation/operation_store.dart';
+export 'src/operation/operations.dart';
 export 'src/operation/start_operation.dart';
 export 'src/paging/cursors.dart';
 export 'src/paging/paging_checks.dart' show EndpointPaging, PagingDeclaration;

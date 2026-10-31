@@ -275,6 +275,18 @@ final class JobRunner<R, D> {
       return JobResult(attempt, JobDecision(.dead, issues: issues), recorded: Fail(issues));
     }
     final operation = await _startOperation(job.jobId);
+    if (operation != null && operation.status.state.finished) {
+      // The caller cancelled the operation before the job ran. Then the job does not run.
+      const reason = 'the operation is cancelled';
+      const decision = JobDecision(.cancelled, note: reason);
+      final recorded = await _inWork(job.jobId, (jobStore) => _record(jobStore, job.jobId, decision));
+      final skipped = JobAttempt(
+        job: job,
+        attempt: claimed.attempt,
+        outcome: const JobOutcome.cancelled(reason: reason),
+      );
+      return JobResult(skipped, decision, recorded: recorded);
+    }
     final attempt = await _attempt(
       job,
       claimed.attempt,
@@ -303,7 +315,8 @@ final class JobRunner<R, D> {
   }
 
   /// If the job [jobId] runs an operation that is not finished, writes the state `running`, and gives the operation.
-  /// Else gives `null`. A failure of the store does not stop the job, so it gives `null`.
+  /// If the operation is finished, for example cancelled, gives it with no change. If the job runs no operation,
+  /// gives `null`. A failure of the store does not stop the job, so it gives `null`.
   Future<_Operation?> _startOperation(String jobId) async {
     final make = operationsBuilder;
     if (make == null) return null;
@@ -315,7 +328,7 @@ final class JobRunner<R, D> {
         case Pass(value: null):
           return const Pass<OperationStatus?>(null);
         case Pass(value: final stored?):
-          if (stored.status.state.finished) return const Pass<OperationStatus?>(null);
+          if (stored.status.state.finished) return Pass<OperationStatus?>(stored.status);
           final running = stored.status.to(.running, clock.now());
           return (await operationStore.update(running)).map((_) => running);
       }
@@ -327,13 +340,14 @@ final class JobRunner<R, D> {
   /// Writes the final state of the [operation] after the [decision], in the work of [dependencies].
   ///
   /// A job that runs again keeps the state `running`. A dead letter gives `failed` with the problem of its issues.
+  /// If the caller cancelled the operation while the job ran, the operation stays `cancelled`.
   Future<Checked<void>> _finishOperation(
     D dependencies,
     _Operation? operation,
     JobDecision decision,
     JobOutcome? outcome,
-  ) {
-    if (operation == null) return Future.value(Checked.ok);
+  ) async {
+    if (operation == null) return Checked.ok;
     final now = clock.now();
     final status = operation.status;
     final next = switch (decision.next) {
@@ -342,9 +356,13 @@ final class JobRunner<R, D> {
       .dead => status.to(.failed, now, failure: Problem.toData(decision.issues!)),
       .requeued || .retried => null,
     };
-    if (next == null) return Future.value(Checked.ok);
+    if (next == null) return Checked.ok;
+    final operationStore = operationsBuilder!(dependencies);
+    if (await operationStore.find(next.id) case Pass(value: final stored?) when stored.status.state.finished) {
+      return Checked.ok;
+    }
     operation.status = next;
-    return operationsBuilder!(dependencies).update(next);
+    return operationStore.update(next);
   }
 
   /// Decides what the store does after the [attempt].

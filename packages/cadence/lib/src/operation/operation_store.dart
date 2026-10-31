@@ -17,6 +17,10 @@ abstract interface class OperationStore {
   /// Replaces the status of the operation `status.id`, and keeps its caller. If the store does not have it, gives a
   /// `Fail` with `NotFound`.
   Future<Checked<void>> update(OperationStatus status);
+
+  /// Removes each finished operation whose last change is before [before], and gives the number of operations that
+  /// it removed. Call it in a scheduled job.
+  Future<Checked<int>> purge(DateTime before);
 }
 
 /// An operation as a store keeps it: the [status], and the caller that started it.
@@ -65,6 +69,16 @@ final class InMemoryOperationStore implements OperationStore {
     if (stored == null) return Fail(Issues.single(const NotFound('operation')));
     _operations[status.id] = StoredOperation(status, subject: stored.subject, tenant: stored.tenant);
     return Checked.ok;
+  }
+
+  @override
+  Future<Checked<int>> purge(DateTime before) async {
+    final old = [
+      for (final MapEntry(:key, :value) in _operations.entries)
+        if (value.status.state.finished && value.status.updatedAt.isBefore(before)) key,
+    ];
+    old.forEach(_operations.remove);
+    return Pass(old.length);
   }
 
   @override

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: serve the status of an operation
 - feature: answer 202 with an operation that a job runs
 - feature: read feature flags from a source that the app gives
 - feature: document the fields parameter

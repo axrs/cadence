@@ -26,7 +26,7 @@ abstract final class OperationsTest {
     '/exports/:month',
     name: 'StartExport',
     incoming: RequestContract(name: 'IncomingStartExport', read: _readMonth),
-    authentication: .none,
+    authentication: .optional,
     idempotency: Idempotency.notApplicable(reason: 'a test'),
     responses: {202: ResponseSpec.of(OperationStatus.contract)},
     issues: {NotFound.info},
@@ -37,13 +37,26 @@ abstract final class OperationsTest {
     return r.build(() => value());
   }
 
-  /// Makes an app with the [operations] store.
-  static MkApp<String> appWith(OperationStore? operations) => .new(
-    routes: [Route.of(startExport, (_) => const StartExportHandler())],
-    dependencies: 'deps',
-    jobs: JobRegistry([export]),
-    operations: operations,
-  );
+  /// Makes an app with the [operations] store, the status resource and the [authenticator].
+  static MkApp<String> appWith(OperationStore? operations, {Authenticator<String>? authenticator, MkClock? clock}) {
+    final status = Operations<String>(
+      store: (_) => operations ?? InMemoryOperationStore(),
+      cancellable: true,
+      retention: const Duration(days: 1),
+      clock: clock ?? MkClock(DateTime.utc(2026)),
+    );
+    return .new(
+      routes: [Route.of(startExport, (_) => const StartExportHandler()), ...status.routes],
+      dependencies: 'deps',
+      jobs: JobRegistry([export]),
+      operations: operations,
+      authenticator: authenticator,
+      clock: clock,
+    );
+  }
+
+  /// The identity of an other caller.
+  static const bob = Identity(subject: 'usr_bob', issuer: 'mk', kind: .user);
 }
 
 /// Starts the export.
@@ -135,5 +148,56 @@ void main() {
     final status = pending.to(.failed, DateTime.utc(2026, 1, 2), failure: problem);
     final data = OperationStatus.toData(status);
     expect(OperationStatus.toData(OperationStatus.contract.parse(data).valueOrNull!), data);
+  });
+
+  group('the status resource', () {
+    late MkAuthenticator<String> auth;
+    late MkClock clock;
+
+    setUp(() {
+      auth = MkAuthenticator.as('ana', subject: 'usr_ana');
+      clock = MkClock(DateTime.utc(2026));
+      app = OperationsTest.appWith(store, authenticator: auth, clock: clock);
+    });
+
+    Future<String> start(String month) async =>
+        ((await app.send(MkRequest.post('/exports/$month'))).data! as Map<String, Object?>)['id']! as String;
+
+    test('GET gives the status, and expectOperation runs the jobs to the end', () async {
+      final status = await expectOperation(app, await app.send(MkRequest.post('/exports/2026-11')));
+      expect(status.location, Uri.parse('/files/orders-2026-11.csv'));
+      final failed = await expectOperation(
+        app,
+        await app.send(MkRequest.post('/exports/fail')),
+        state: OperationState.failed,
+      );
+      expect(OperationStatus.toData(failed)['problem'], containsPair('status', 404));
+    });
+
+    test('an other subject, and an unknown id, get 404', () async {
+      final id = await start('2026-11');
+      auth.next(const MkReply.value(Authenticated(OperationsTest.bob)));
+      expect(await app.send(MkRequest.get('/operations/$id')), hasStatus(404));
+      expect(await app.send(MkRequest.get('/operations/op_unknown')), hasStatus(404));
+    });
+
+    test('DELETE cancels the operation, its job does not run, and a second DELETE gives 409', () async {
+      final id = await start('2026-11');
+      final cancelled = await app.send(MkRequest(HttpMethod.delete, '/operations/$id'));
+      expect(cancelled, allOf(hasStatus(200), hasData(containsPair('state', 'cancelled'))));
+      await app.jobs.runUntilSettled();
+      expect(statusOf(id).location, isNull);
+      expect(statusOf(id).state, OperationState.cancelled);
+      expect(await app.send(MkRequest(HttpMethod.delete, '/operations/$id')), hasStatus(409));
+    });
+
+    test('a finished operation is visible for the retention, and purge removes it', () async {
+      final id = await start('2026-11');
+      await app.jobs.runUntilSettled();
+      clock.advance(const Duration(days: 2));
+      expect(await app.send(MkRequest.get('/operations/$id')), hasStatus(404));
+      expect((await store.purge(clock.now())).valueOrNull, 1);
+      expect(store.operations, isEmpty);
+    });
   });
 }

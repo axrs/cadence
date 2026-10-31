@@ -84,7 +84,7 @@ final class OperationStatus {
     final updatedAt = f.required('updatedAt', const Timestamp());
     final progress = f.optional('progress', const Number(min: 0, max: 1));
     final message = f.optional('message', const TextRule());
-    final location = f.optional('location', const TextRule.uri());
+    final location = f.optional('location', const TextRule(minLength: 1, description: 'A URI reference.'));
     final problem = f.optional('problem', const ObjectRule(_readProblem));
     return f.build(
       () => OperationStatus(

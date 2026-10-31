@@ -50,6 +50,7 @@ export 'src/contract_tests.dart';
 export 'src/effect_matchers.dart';
 export 'src/expect_conventions.dart';
 export 'src/expect_idempotent.dart';
+export 'src/expect_operation.dart';
 export 'src/expect_pagination.dart';
 export 'src/expect_redacted.dart';
 export 'src/expect_rules_agree.dart';
