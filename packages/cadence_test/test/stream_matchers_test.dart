@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
@@ -61,6 +63,29 @@ void main() {
     final csv = await app.send(MkRequest.get('/numbers/fail').header('accept', 'text/csv'));
     expect(csv, hasStreamProblem(code: 'cadence.not_found'));
     expect(csv.streamProblem.valueOrNull, containsPair('requestId', csv.headers.first('x-request-id')));
+  });
+
+  test('events reads Server-Sent Events, and items and hasStreamProblem read them too', () async {
+    final sse = await app.send(MkRequest.get('/numbers/fail').header('accept', 'text/event-stream'));
+    final events = sse.events.valueOrNull!;
+    expect([for (final MkServerEvent(:event) in events) event], ['message', 'message', 'error']);
+    expect(
+      [for (final MkServerEvent(:data) in events.take(2)) data],
+      [
+        {'n': 1},
+        {'n': 2},
+      ],
+    );
+    expect(events.lastOrNull?.data, containsPair('status', 404));
+    expect(sse.items(item), isPass([1, 2]));
+    expect(sse, hasStreamProblem(code: 'cadence.not_found', status: 404));
+  });
+
+  test('MkServerEvent.parse reads the fields, joins the data lines, and leaves out comments', () {
+    const text = ': keep\n\nid: 7\nevent: price\nretry: 2000\ndata: [1,\ndata: 2]\n\n';
+    final [MkServerEvent(:id, :event, :data, :retry)] = MkServerEvent.parse(text).valueOrNull!;
+    expect((id, event, jsonEncode(data), retry), ('7', 'price', '[1,2]', const Duration(seconds: 2)));
+    expect(MkServerEvent.parse('data: {\n\n'), isFail());
   });
 
   test('a body that is not a stream is a Fail for items', () async {

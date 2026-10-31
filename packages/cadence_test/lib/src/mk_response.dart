@@ -7,6 +7,8 @@ import 'dart:typed_data';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'mk_server_event.dart';
+
 /// A response of the app in a test: the [status], the [headers], the decoded [data], the [issues] and the [trace].
 ///
 /// Make it with [MkResponse.read]. The body is read one time, so each getter is synchronous.
@@ -89,10 +91,33 @@ final class MkResponse {
   /// Parses the Data of the body with the public [contract]. A body that does not decode gives a `Fail`.
   Checked<T> as<T>(Contract<T> contract) => decoded.andThen((data) => contract.parse(data));
 
-  /// The Data of each item of an NDJSON stream, in order, with the problem item last if there is one.
+  /// Each Server-Sent Event of a `text/event-stream` body, in order, with the event `error` last if there is one.
   ///
-  /// A body that is not `application/x-ndjson`, or a line that is not JSON, gives a `Fail`.
+  /// A body of an other type, or an event whose data is not JSON, gives a `Fail`.
+  Checked<List<MkServerEvent>> get events {
+    if (contentType?.essence != 'text/event-stream') {
+      return Fail(
+        Issues.single(
+          Unexpected(StateError('The body is not text/event-stream: ${response.body.contentType ?? 'no type'}.')),
+        ),
+      );
+    }
+    return MkServerEvent.parse(utf8.decode(bytes));
+  }
+
+  /// The Data of each item of an NDJSON stream or of Server-Sent Events, in order, with the problem item last if
+  /// there is one.
+  ///
+  /// For Server-Sent Events, the item is the data of each event, and the event `error` is the problem item
+  /// `{"$problem": …}`. A body of an other type, or an item that is not JSON, gives a `Fail`.
   Checked<List<Object?>> get streamData {
+    if (contentType?.essence == 'text/event-stream') {
+      return events.map(
+        (all) => [
+          for (final MkServerEvent(:event, data: item) in all) event == 'error' ? {r'$problem': item} : item,
+        ],
+      );
+    }
     if (contentType?.essence != 'application/x-ndjson') {
       return Fail(Issues.single(Unexpected(StateError('The body is not NDJSON: ${response.body.contentType}.'))));
     }
@@ -108,7 +133,7 @@ final class MkResponse {
     return Pass(items);
   }
 
-  /// Parses each item of an NDJSON stream with the public [contract]. The problem item is not an item.
+  /// Parses each item of an NDJSON stream or of Server-Sent Events with the public [contract]. The problem item is not an item.
   ///
   /// The result is a `Fail` with the issues of each item that does not parse, or of a body that is not NDJSON.
   Checked<List<T>> items<T>(Contract<T> contract) => streamData.andThen((data) {
@@ -128,7 +153,8 @@ final class MkResponse {
 
   /// The problem that ended a stream, or `Pass(null)` if the stream ended with no problem.
   ///
-  /// For NDJSON, it is the Data of `$problem` in the last line. For CSV, it is `{"issues": [{"code": …}],
+  /// For NDJSON, it is the Data of `$problem` in the last line. For Server-Sent Events, it is the data of the event
+  /// `error`. For CSV, it is `{"issues": [{"code": …}],
   /// "requestId": …}` from the last row `#error,code,requestId`. Each other body gives a `Fail`.
   Checked<Object?> get streamProblem {
     if (contentType?.essence == 'text/csv') {

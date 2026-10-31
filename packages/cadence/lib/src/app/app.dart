@@ -48,6 +48,7 @@ import '../reply/payload.dart';
 import '../reply/reply.dart';
 import '../reply/reply_encoder.dart';
 import '../reply/selected_fields.dart';
+import '../reply/sse_writer.dart';
 import '../reply/stream_body.dart';
 import '../route/endpoint_issues.dart';
 import '../route/route.dart';
@@ -3465,7 +3466,8 @@ final class _RateHeaders {
 
 /// Whether the [endpoint] has a stream response, and [accept] agrees with a form of the stream.
 ///
-/// The forms are the sequence of each `SequenceCodec` of [codecs], for example NDJSON, and CSV. The encoder of the
+/// The forms are the sequence of each `SequenceCodec` of [codecs], for example NDJSON, CSV and Server-Sent Events.
+/// The encoder of the
 /// response chooses the form.
 bool _acceptsStream(Endpoint<Object?> endpoint, CodecRegistry codecs, AcceptHeader accept) =>
     endpoint.responses.values.any((spec) => spec.streams) &&
@@ -3473,4 +3475,5 @@ bool _acceptsStream(Endpoint<Object?> endpoint, CodecRegistry codecs, AcceptHead
       for (final codec in codecs.codecs)
         if (codec case final SequenceCodec sequence when codec.canEncode) sequence.sequenceType,
       CsvWriter.type,
+      SseWriter.type,
     ].any((type) => accept.qualityOf(type).$1 > 0);

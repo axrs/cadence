@@ -35,7 +35,7 @@ Matcher hasContract<T>(Contract<T> contract, [Object? valueMatcher]) => _Feature
 
 /// Matches an [MkResponse] whose stream ended with a problem item, with the issue [code] and the [status].
 ///
-/// The stream is NDJSON or CSV. A CSV problem row has no status. Give only the [code] for CSV.
+/// The stream is NDJSON, Server-Sent Events or CSV. A CSV problem row has no status. Give only the [code] for CSV.
 ///
 /// ```dart
 /// expect(res, hasStreamProblem(code: 'cadence.not_found', status: 404));

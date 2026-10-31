@@ -105,6 +105,7 @@ export 'src/reply/payload.dart';
 export 'src/reply/reply.dart';
 export 'src/reply/reply_encoder.dart';
 export 'src/reply/selected_fields.dart';
+export 'src/reply/sse_writer.dart';
 export 'src/reply/stream_body.dart' show CsvWriter;
 export 'src/route/endpoint_issues.dart';
 export 'src/route/path_template.dart';

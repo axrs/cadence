@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: stream the items of a response as Server-Sent Events
 - feature: serve a mock of the app with cadence mock
 - feature: choose the response of a mock with Prefer
 - feature: replace each handler of an app with documented responses

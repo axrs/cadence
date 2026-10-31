@@ -1,4 +1,4 @@
-/// The bytes of a `StreamedPayload`: NDJSON, the sequence of a codec, or CSV.
+/// The bytes of a `StreamedPayload`: NDJSON, the sequence of a codec, CSV, or Server-Sent Events.
 library;
 
 import 'dart:convert';
@@ -8,6 +8,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '../codec/codec.dart';
 import '../http/media_type.dart';
 import 'payload.dart';
+import 'sse_writer.dart';
 
 /// Writes the items of one stream in one form. A writer can keep state, so use a new writer for each stream.
 abstract interface class ItemWriter {
@@ -111,7 +112,11 @@ Stream<List<int>> streamBody<T>(
   Issues? issues;
   try {
     await for (final item in payload.items) {
-      final written = item.andThen(payload.item.encode).andThen(writer.item);
+      final written = item.andThen(
+        (value) => payload.item
+            .encode(value)
+            .andThen((data) => writer is SseWriter ? writer.event(data, value) : writer.item(data)),
+      );
       switch (written) {
         case Pass(:final value):
           yield value;

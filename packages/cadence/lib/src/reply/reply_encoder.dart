@@ -14,6 +14,7 @@ import '../http/raw_response.dart';
 import 'payload.dart';
 import 'reply.dart';
 import 'selected_fields.dart';
+import 'sse_writer.dart';
 import 'stream_body.dart';
 
 /// The result of [ReplyEncoder.encode]: the [response], and the [issues] that the client does not see in full.
@@ -256,7 +257,8 @@ final class ReplyEncoder {
 
   /// Chooses the form of the stream for [accept], and sends the items of [payload] as a stream body.
   ///
-  /// The forms are the sequence of each `SequenceCodec`, in the order of the codecs, and then CSV. If `Accept`
+  /// The forms are the sequence of each `SequenceCodec`, in the order of the codecs, then CSV, then Server-Sent
+  /// Events. If `Accept`
   /// agrees with no form, the first form is used. With [strictAccept], the response is a 406.
   EncodedReply _stream(
     int status,
@@ -272,6 +274,7 @@ final class ReplyEncoder {
         if (codec case final SequenceCodec sequence when codec.canEncode)
           sequence.sequenceType: () => SequenceWriter(sequence),
       CsvWriter.type: CsvWriter.new,
+      SseWriter.type: SseWriter.new,
     };
     final best = _choose(writers.keys, accept);
     if (best == null && strictAccept) {

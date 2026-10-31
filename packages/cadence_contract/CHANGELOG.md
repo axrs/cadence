@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: stream the items of a response as Server-Sent Events
 - feature: replace each handler of an app with documented responses
 - feature: wait for an operation in the Dart client
 - feature: serve the status of an operation
