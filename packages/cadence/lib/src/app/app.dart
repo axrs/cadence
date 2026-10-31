@@ -45,6 +45,7 @@ import '../rate_limit/rate_limits.dart';
 import '../reply/payload.dart';
 import '../reply/reply.dart';
 import '../reply/reply_encoder.dart';
+import '../reply/selected_fields.dart';
 import '../reply/stream_body.dart';
 import '../route/endpoint_issues.dart';
 import '../route/route.dart';
@@ -2328,6 +2329,8 @@ final class App<R, D> {
         if (fresh != null) claimed?.call(fresh);
     }
 
+    // The paths of `?fields=`. The parse of the request already refused a path that the endpoint does not allow.
+    final selected = SelectedFields(_selectedPaths(request, endpoint));
     final Reply reply;
     // The node that made the reply, and the node that decides the status of a success.
     var replied = Node.handle;
@@ -2365,7 +2368,11 @@ final class App<R, D> {
               return halt(.isForbidden, .fail, issues);
             }
             // The PRECONDITION phase.
-            final etag = handler.etag(value);
+            // A selection of fields is an other representation, so it has an other entity tag.
+            final etag = switch (handler.etag(value)) {
+              final tag? => selected.etag(tag),
+              null => null,
+            };
             final lastModified = handler.lastModified(value);
             validators = _validators(etag, lastModified);
             if (_ifMatch(request, etag, lastModified, trace) case (final node, final issues)?) {
@@ -2407,9 +2414,20 @@ final class App<R, D> {
       requestId: request.meta.requestId,
       messages: _languageOf(request).$2,
       streamFailed: (issues) => _logStreamFailed(issues, request, endpoint),
+      fields: SelectedFields(selected.paths, inItems: reply.payload is Paged<Object?>),
     );
 
     var response = encoded.response;
+    // The handler can give the entity tag of the whole resource. The selected fields have their own tag.
+    if (response.isSuccess && !selected.isAll) {
+      if (response.headers.first('etag') case final etag?) {
+        response = RawResponse(
+          status: response.status,
+          headers: response.headers.set('etag', selected.etag(etag)),
+          body: response.body,
+        );
+      }
+    }
     // A success of an other method, for example `PUT`, can change the resource. Then the validators of the loaded
     // resource are old. Thus only `GET` and `HEAD` get them. A handler that changes the resource sets the new ones.
     if (response.isSuccess && (request.method == HttpMethod.get || request.method == HttpMethod.head)) {
@@ -2907,6 +2925,19 @@ final class App<R, D> {
     return added.isEmpty ? first : first + Issues.of(added.first, added.skip(1));
   }
 
+  /// Gives [issues] with the issues of [selection], the paths of `?fields=`.
+  static Issues _withSelection(Issues issues, Checked<List<String>> selection) => switch (selection) {
+    Fail(issues: final more) => issues + more,
+    Pass() => issues,
+  };
+
+  /// Gives the paths of `?fields=` of [request] that [endpoint] allows. If the endpoint allows no path, gives none.
+  static List<String> _selectedPaths(RawRequest request, Endpoint<Object?> endpoint) {
+    if (!endpoint.fields.isAllowed) return const [];
+    final text = decodeQuery(request.uri).valueOrNull?[FieldSelection.parameter]?.join(',');
+    return endpoint.fields.select(text).valueOrNull ?? const [];
+  }
+
   /// `true` if the request has the header [name] with a value that is not blank.
   static bool _has(RawRequest request, String name) => request.header(name)?.trim().isNotEmpty ?? false;
 
@@ -3012,20 +3043,31 @@ final class App<R, D> {
     }
     final parts = RequestParts(
       path: parameters,
-      query: query,
+      // The engine reads `?fields=`, so the incoming contract does not see it.
+      query: endpoint.fields.isAllowed ? ({...query}..remove(FieldSelection.parameter)) : query,
       headers: headers,
       cookies: request.cookies,
       body: body,
     );
+    final selection = endpoint.fields.isAllowed
+        ? endpoint.fields.select(query[FieldSelection.parameter]?.join(','))
+        : const Pass(<String>[]);
     final parsed = endpoint.incoming.parse(
       parts,
       policy: contracts.withCursors(Cursors(paging, endpoint: endpoint.name, version: version, subject: subject)),
     );
     final key = idempotencyKeyFrom(parts, endpoint.idempotency, acceptBareToken: idempotencyPolicy.acceptBareToken);
-    return switch ((parsed, key)) {
-      (Fail(issues: final first), Fail(issues: final second)) => Fail(_withNew(first, second)),
-      (Fail(:final issues), _) || (_, Fail(:final issues)) => Fail(issues),
-      (Pass(value: final incoming), Pass(value: final key)) => Pass((incoming: incoming, key: key, parts: parts)),
+    return switch ((parsed, key, selection)) {
+      (Fail(issues: final first), Fail(issues: final second), _) => Fail(
+        _withSelection(_withNew(first, second), selection),
+      ),
+      (Fail(:final issues), _, _) || (_, Fail(:final issues), _) => Fail(_withSelection(issues, selection)),
+      (_, _, Fail(:final issues)) => Fail(issues),
+      (Pass(value: final incoming), Pass(value: final key), Pass()) => Pass((
+        incoming: incoming,
+        key: key,
+        parts: parts,
+      )),
     };
   }
 

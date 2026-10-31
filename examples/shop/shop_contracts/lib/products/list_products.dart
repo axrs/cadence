@@ -82,4 +82,6 @@ final listProducts = Endpoint<IncomingListProducts>.get(
   authentication: .none,
   description: 'List the published products, a page at a time.',
   responses: {200: ResponseSpec.page(OutgoingProduct.contract)},
+  // A client can ask for only some fields of each product, for example `?fields=id,name,price.amount`.
+  fields: const FieldSelection.allow({'id', 'sku', 'name', 'description', 'price', 'price.amount', 'price.currency'}),
 );

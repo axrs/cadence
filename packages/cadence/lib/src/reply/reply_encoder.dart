@@ -13,6 +13,7 @@ import '../http/media_type.dart';
 import '../http/raw_response.dart';
 import 'payload.dart';
 import 'reply.dart';
+import 'selected_fields.dart';
 import 'stream_body.dart';
 
 /// The result of [ReplyEncoder.encode]: the [response], and the [issues] that the client does not see in full.
@@ -110,7 +111,8 @@ final class ReplyEncoder {
   /// Changes [reply] into a response for a request with the header [accept].
   ///
   /// The [requestId] goes into a problem. If you give [messages], they replace the messages of the encoder for this
-  /// reply, for example for the language of the request. This method does not throw. If all steps fail, the result
+  /// reply, for example for the language of the request. The encoder keeps only the [fields] of the Data of a
+  /// contracted payload. This method does not throw. If all steps fail, the result
   /// is a 500 with no body.
   EncodedReply encode(
     Reply reply, {
@@ -118,11 +120,12 @@ final class ReplyEncoder {
     String? requestId,
     IssueMessages? messages,
     void Function(Issues issues)? streamFailed,
+    SelectedFields fields = .all,
   }) {
     final using = messages ?? this.messages;
     try {
       return switch (reply) {
-        Respond() => _respond(reply, accept, requestId, using, streamFailed),
+        Respond() => _respond(reply, accept, requestId, using, streamFailed, fields),
         Reject(:final issues, :final status) => _problem(issues, status, accept, requestId, using),
       };
     } on Object catch (error, stackTrace) {
@@ -139,6 +142,7 @@ final class ReplyEncoder {
     String? requestId,
     IssueMessages messages,
     void Function(Issues issues)? streamFailed,
+    SelectedFields fields,
   ) {
     final headers = reply.headers.reset('content-type').reset('content-encoding');
     switch (reply.payload) {
@@ -165,11 +169,11 @@ final class ReplyEncoder {
         Issues? logged;
         Object? data;
         final encoded = switch (payload.contract.encode(payload.value)) {
-          Pass(value: final value) => negotiation.codec.encode(data = value),
+          Pass(value: final value) => negotiation.codec.encode(data = fields.keep(value)),
           Fail(:final issues) when outgoing == .logAndSend && _mismatch(issues) => () {
             logged = issues;
             // The Data did not parse, but `toData` gave Data. Thus this second call gives Data again.
-            return negotiation.codec.encode(data = payload.toData());
+            return negotiation.codec.encode(data = fields.keep(payload.toData()));
           }(),
           Fail(:final issues) => Fail<EncodedBody>(issues),
         };

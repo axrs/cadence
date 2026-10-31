@@ -45,4 +45,20 @@ void main() {
     final res = await app.send(MkRequest.get('/catalog').query('filter[currency][prefix]', 'E'));
     expect(res, allOf(hasStatus(422), hasIssue(code: 'cadence.not_one_of', pointer: '/query/filter/currency/prefix')));
   });
+
+  test('?fields=name keeps only the name of each product, and the page keeps its cursors', () async {
+    seed([for (var n = 1; n <= 30; n++) aListedProduct(n)]);
+    final res = await app.send(MkRequest.get('/catalog').query('fields', 'name'));
+    expect(res, hasStatus(200));
+    final page = res.data! as Map<String, Object?>;
+    final items = (page['items']! as List<Object?>).cast<Map<String, Object?>>();
+    expect(items, isNotEmpty);
+    expect([for (final item in items) item.keys.toList()], everyElement(['name']));
+    expect((page['page']! as Map<String, Object?>)['next'], isA<String>());
+  });
+
+  test('a field that ListProducts does not allow is a 400 at /query/fields', () async {
+    final res = await app.send(MkRequest.get('/catalog').query('fields', 'name,costPrice'));
+    expect(res, allOf(hasStatus(400), hasIssue(code: 'cadence.field_not_selectable', pointer: '/query/fields')));
+  });
 }
