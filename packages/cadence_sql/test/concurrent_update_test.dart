@@ -12,6 +12,8 @@ import 'package:cadence_sql/testing.dart';
 import 'package:postgres/postgres.dart';
 import 'package:test/test.dart';
 
+import 'support/held_transaction.dart';
+
 /// The root of the app: the pool, and a barrier that makes the first attempts of two requests read before they
 /// write.
 final class Root {
@@ -207,8 +209,7 @@ void main() {
         sslMode: .disable,
         acquireTimeout: const Duration(milliseconds: 100),
       );
-      final held = (await small.begin(const WorkOptions())).valueOrNull!;
-      await held.execute('SELECT 1');
+      final held = await heldTransaction(small);
       final handled = await appWith(Root(small)).handle(post('z'));
       expect(handled.response.status, 503);
       expect(handled.response.headers.first('Retry-After'), '1');

@@ -9,6 +9,8 @@ import 'package:cadence_sql/testing.dart';
 import 'package:postgres/postgres.dart';
 import 'package:test/test.dart';
 
+import 'support/held_transaction.dart';
+
 /// The request dependencies of the tests: one store of names on the transaction of the work.
 final class Names {
   Names(this.tx, this.work);
@@ -135,8 +137,7 @@ void main() {
         sslMode: .disable,
         acquireTimeout: const Duration(milliseconds: 100),
       );
-      final first = (await small.begin(const WorkOptions())).valueOrNull!;
-      await first.execute('SELECT 1');
+      final first = await heldTransaction(small);
       final second = (await small.begin(const WorkOptions())).valueOrNull!;
       final clock = Stopwatch()..start();
       final waited = await second.execute('SELECT 1');
