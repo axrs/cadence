@@ -587,6 +587,10 @@ const headerNotes = {
   'etag': ('Response', 'The entity tag of a resource'),
   'idempotency-key': ('Request', 'The key of `Endpoint.idempotency`. `IdempotencyPolicy` can change the name'),
   'idempotent-replayed': ('Response', 'The response is a replay of an earlier response'),
+  'last-event-id': (
+    'Request',
+    'The id of the last Server-Sent Event that a browser read. `RequestContext.lastEventId`',
+  ),
   'if-match': ('Request', 'A precondition on the entity tag. `412` if it does not agree'),
   'if-modified-since': ('Request', 'A condition on the last change. `304` if no change'),
   'if-none-match': ('Request', 'A condition on the entity tag. `304` or `412` if it agrees'),

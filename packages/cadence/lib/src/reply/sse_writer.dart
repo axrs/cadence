@@ -22,6 +22,9 @@ final class SseWriter implements ItemWriter {
   /// The media type `text/event-stream`.
   static const type = MediaType('text', 'event-stream');
 
+  /// The bytes of a heartbeat: an empty comment line. A browser does not give it to the page.
+  static const heartbeatBytes = [0x3A, 0x0A, 0x0A];
+
   /// The codec that writes the JSON of the `data:` lines.
   final Codec json;
 

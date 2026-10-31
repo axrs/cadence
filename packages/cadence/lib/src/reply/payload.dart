@@ -132,16 +132,26 @@ final class Paged<T> extends Payload {
 /// ```
 final class StreamedPayload<T> extends Payload {
   /// Makes the payload of the [items], each one with the [item] contract.
-  const StreamedPayload(this.item, this.items);
+  const StreamedPayload(this.item, this.items, {this.heartbeat = defaultHeartbeat});
 
   /// Makes the payload of the [values]. Each value is correct.
-  StreamedPayload.values(this.item, Stream<T> values) : items = values.map(Pass.new);
+  StreamedPayload.values(this.item, Stream<T> values, {this.heartbeat = defaultHeartbeat})
+    : items = values.map(Pass.new);
+
+  /// The default time between two heartbeats: 15 seconds.
+  static const defaultHeartbeat = Duration(seconds: 15);
 
   /// The contract of each item.
   final Contract<T> item;
 
   /// The items. A `Fail` ends the stream with a problem item.
   final Stream<Checked<T>> items;
+
+  /// The maximum time with no bytes in a stream of Server-Sent Events.
+  ///
+  /// If no item comes in this time, the engine sends a comment line. Thus a proxy does not close the connection.
+  /// The other forms of a stream have no comment, so they do not use it. `Duration.zero` sends no heartbeat.
+  final Duration heartbeat;
 
   @override
   String toString() => 'StreamedPayload(${item.name})';

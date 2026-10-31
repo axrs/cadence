@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cadence/cadence.dart';
@@ -8,6 +9,15 @@ import 'package:test/test.dart';
 abstract final class SseWriterTest {
   /// The encoder of the responses, with JSON only.
   static final encoder = ReplyEncoder(CodecRegistry([const JsonCodec()], fallback: const JsonCodec()));
+
+  /// An endpoint for a context.
+  static const Endpoint<Object?> prices = .get(
+    '/prices',
+    name: 'Prices',
+    incoming: RequestContract(name: 'IncomingPrices', read: _readNothing),
+    authentication: .none,
+    responses: {},
+  );
 }
 
 /// A price change, with the fields of its event.
@@ -84,8 +94,62 @@ void main() {
     expect((problem['status'], problem['requestId'], rest), (404, 'req_1', ''));
   });
 
+  test('a comment line comes each heartbeat with no item, and not in NDJSON', () async {
+    Stream<Checked<_PriceChanged>> slow() async* {
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      yield const Pass(_PriceChanged('evt_1', 1));
+    }
+
+    Future<String> read(String accept) async {
+      final encoded = SseWriterTest.encoder.encode(
+        Reply.ok(StreamedPayload(_PriceChanged.contract, slow(), heartbeat: const Duration(milliseconds: 25))),
+        accept: AcceptHeader.parse(accept),
+      );
+      return utf8.decode([for (final chunk in await encoded.response.body.stream!.toList()) ...chunk]);
+    }
+
+    final sse = await read('text/event-stream');
+    expect(sse, startsWith(':\n\n'));
+    expect(sse, endsWith('data: {"id":"evt_1","cents":1}\n\n'));
+    expect(await read('application/x-ndjson'), isNot(contains(':\n\n')));
+  });
+
+  test('Duration.zero sends no heartbeat', () async {
+    final encoded = SseWriterTest.encoder.encode(
+      Reply.ok(
+        StreamedPayload.values(_PriceChanged.contract, const Stream<_PriceChanged>.empty(), heartbeat: .zero),
+      ),
+      accept: AcceptHeader.parse('text/event-stream'),
+    );
+    expect(await encoded.response.body.stream!.toList(), isEmpty);
+  });
+
+  test('a heartbeat comes while the handler waits, and a cancel of the client ends the stream', () async {
+    final items = StreamController<Checked<_PriceChanged>>();
+    final encoded = SseWriterTest.encoder.encode(
+      Reply.ok(StreamedPayload(_PriceChanged.contract, items.stream, heartbeat: const Duration(milliseconds: 10))),
+      accept: AcceptHeader.parse('text/event-stream'),
+    );
+    expect(utf8.decode(await encoded.response.body.stream!.first), ':\n\n');
+    // The generator of the body stops at its next item.
+    items.add(const Pass(_PriceChanged('evt_1', 1)));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(items.hasListener, isFalse);
+  });
+
+  test('RequestContext.lastEventId reads the header Last-Event-ID', () {
+    final ctx = RequestContext(
+      requestId: 'req_1',
+      endpoint: SseWriterTest.prices,
+      headers: const Headers.empty().add('last-event-id', 'evt_7'),
+    );
+    expect((ctx.lastEventId, RequestContext(requestId: 'req_2', endpoint: ctx.endpoint).lastEventId), ('evt_7', null));
+  });
+
   test('NDJSON stays the default, with no fields of the event', () async {
     final (type, text) = await _encode([const Pass(_PriceChanged('evt_1', 100))], accept: '*/*');
     expect((type, text), ('application/x-ndjson', '{"id":"evt_1","cents":100}\n'));
   });
 }
+
+Checked<String> _readNothing(RequestReader r) => r.build(() => '');

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the last event id and a heartbeat
 - feature: stream the items of a response as Server-Sent Events
 - feature: replace each handler of an app with documented responses
 - fix: write the states of an operation for a job from SQS

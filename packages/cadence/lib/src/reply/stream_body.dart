@@ -1,6 +1,7 @@
 /// The bytes of a `StreamedPayload`: NDJSON, the sequence of a codec, CSV, or Server-Sent Events.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -134,4 +135,52 @@ Stream<List<int>> streamBody<T>(
     final code = issues.public.first.kind.descriptor.code;
     if (writer.problem(problem(issues), code: code, requestId: requestId) case Pass(:final value)) yield value;
   }
+}
+
+/// Gives the bytes of [body], and the bytes of [beat] each time that [body] gives no bytes for the time [every].
+///
+/// The function stops the heartbeat when [body] ends, and when the client cancels the stream. While the client
+/// pauses the stream, the function sends no heartbeat.
+Stream<List<int>> withHeartbeat(Stream<List<int>> body, Duration every, List<int> beat) {
+  final out = StreamController<List<int>>();
+  StreamSubscription<List<int>>? source;
+  Timer? timer;
+  void schedule() {
+    timer?.cancel();
+    timer = Timer(every, () {
+      out.add(beat);
+      schedule();
+    });
+  }
+
+  out
+    ..onListen = () {
+      schedule();
+      source = body.listen(
+        (chunk) {
+          out.add(chunk);
+          schedule();
+        },
+        onError: out.addError,
+        onDone: () {
+          timer?.cancel();
+          unawaited(out.close());
+        },
+      );
+    }
+    ..onPause = () {
+      timer?.cancel();
+      source?.pause();
+    }
+    ..onResume = () {
+      source?.resume();
+      schedule();
+    }
+    // Do not wait for the cancel of [body]. A generator stops only at its next item, and a quiet stream can have
+    // no next item for a long time.
+    ..onCancel = () {
+      timer?.cancel();
+      unawaited(source?.cancel());
+    };
+  return out.stream;
 }

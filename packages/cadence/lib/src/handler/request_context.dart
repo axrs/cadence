@@ -85,6 +85,12 @@ final class RequestContext {
     null => Fail(Issues.single(const AuthenticationRequired())),
   };
 
+  /// The value of the header `Last-Event-ID`, or `null` if the request does not have it.
+  ///
+  /// A browser sends the id of the last Server-Sent Event that it read when it connects again. A handler of a stream
+  /// can continue after that event.
+  String? get lastEventId => headers.first('last-event-id');
+
   /// Records a decision of a policy, for example `note('refund.approval', 'manager')`, in the trace of the request.
   void note(String key, Object? value) => _trace?.note(key, value);
 

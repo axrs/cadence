@@ -296,11 +296,15 @@ final class ReplyEncoder {
       requestId: requestId,
       failed: streamFailed,
     );
+    // A comment line of Server-Sent Events keeps the connection open through a proxy.
+    final beats = writer is SseWriter && payload.heartbeat > .zero
+        ? withHeartbeat(body, payload.heartbeat, SseWriter.heartbeatBytes)
+        : body;
     return EncodedReply(
       RawResponse(
         status: status,
         headers: headers.add('vary', 'Accept'),
-        body: EncodedBody.stream(body, contentType: '${writer.mediaType}', fixesMediaType: true),
+        body: EncodedBody.stream(beats, contentType: '${writer.mediaType}', fixesMediaType: true),
       ),
       streamed: true,
     );
