@@ -1,11 +1,12 @@
 # The checks of each push to main and of each pull request.
 #
-# Each run line calls one job of tool/ci/workflows/checks.psd1. The steps are PowerShell scripts in tool/ci,
-# so each job also runs on a local machine:
+# Each run line calls task. The tasks are in Taskfile.yml, so each job also runs on a local machine:
 #
-#   pwsh tool/ci/Invoke-Workflow.ps1 -Workflow checks [-Job analyze|test]
+#   task analysis
+#   task test
 #
-# tool/ci/Test-Workflows.ps1 fails if a run line of this file does more than call the runner.
+# CI runs the tasks one after the other, with --concurrency 1, and puts the output of each task in a group of the
+# log. tool/check_workflows.dart fails if a run line of this file does more than call task.
 name: checks
 
 on:
@@ -20,7 +21,7 @@ concurrency:
 
 defaults:
   run:
-    shell: pwsh
+    shell: bash
 
 jobs:
   analyze:
@@ -31,7 +32,11 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.14.2
-      - run: ./tool/ci/Invoke-Workflow.ps1 -Workflow checks -Job analyze
+      - uses: arduino/setup-task@v2
+        with:
+          version: 3.55.0
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: task --concurrency 1 --output group --output-group-begin '::group::{{.TASK}}' --output-group-end '::endgroup::' analysis
 
   test:
     strategy:
@@ -48,7 +53,12 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.14.2
-      - run: ./tool/ci/Invoke-Workflow.ps1 -Workflow checks -Job test
+      - uses: arduino/setup-task@v2
+        with:
+          version: 3.55.0
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: task pub-get
+      - run: task --concurrency 1 --output group --output-group-begin '::group::{{.TASK}}' --output-group-end '::endgroup::' test
       - if: matrix.os == 'ubuntu-latest' && !cancelled()
         uses: actions/upload-artifact@v4
         with:

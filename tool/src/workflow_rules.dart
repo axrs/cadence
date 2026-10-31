@@ -1,0 +1,130 @@
+/// The rule that a GitHub workflow only calls `task`, and a checker for it.
+library;
+
+import 'dart:io';
+
+import 'package:yaml/yaml.dart';
+
+/// The options of `task` that take a value. The next word is the value, not the name of a task.
+const kTaskOptionsWithValue = {
+  '-C',
+  '--concurrency',
+  '-o',
+  '--output',
+  '--output-group-begin',
+  '--output-group-end',
+};
+
+/// Gives the names of the tasks of the [taskfile] text that a person can call: the tasks that are not internal.
+Set<String> publicTasks(String taskfile) {
+  final tasks = switch (loadYaml(taskfile)) {
+    YamlMap(:final nodes) => nodes['tasks'],
+    _ => null,
+  };
+  if (tasks is! YamlMap) return const {};
+  return {
+    for (final MapEntry(:key, :value) in tasks.entries)
+      if (!(value is YamlMap && value['internal'] == true)) '$key',
+  };
+}
+
+/// Gives the problems of the `run:` lines of the GitHub workflow [yaml], with the [tasks] of the Taskfile.
+///
+/// A `run:` line must be one call of `task`, with options of `task` and the names of tasks that exist. The [file]
+/// is the name of the workflow in each problem.
+List<String> checkWorkflow(String file, String yaml, Set<String> tasks) {
+  final problems = <String>[];
+  final jobs = switch (loadYaml(yaml)) {
+    YamlMap(:final nodes) => nodes['jobs'],
+    _ => null,
+  };
+  if (jobs is! YamlMap) return ['$file: the workflow has no jobs.'];
+  for (final MapEntry(key: job, value: body) in jobs.entries) {
+    final steps = _field(body, 'steps');
+    if (steps is! YamlList) continue;
+    for (final (index, step) in steps.indexed) {
+      final run = _field(step, 'run')?.value;
+      if (run == null) continue;
+      final where = '$file: the step ${index + 1} of the job $job';
+      final problem = _checkRun('$run', tasks);
+      if (problem != null) problems.add('$where: $problem');
+    }
+  }
+  return problems;
+}
+
+/// Gives the problems of each GitHub workflow in `.github/workflows` of [root], with the tasks of `Taskfile.yml`.
+List<String> checkWorkflows(Directory root) {
+  final taskfile = File('${root.path}/Taskfile.yml');
+  if (!taskfile.existsSync()) return ['Taskfile.yml does not exist.'];
+  final tasks = publicTasks(taskfile.readAsStringSync());
+  final folder = Directory('${root.path}/.github/workflows');
+  if (!folder.existsSync()) return const [];
+  final files = folder.listSync().whereType<File>().where((f) => f.path.endsWith('.yaml') || f.path.endsWith('.yml'));
+  return [
+    for (final file in files)
+      ...checkWorkflow(
+        '.github/workflows/${file.uri.pathSegments.lastOrNull ?? file.path}',
+        file.readAsStringSync(),
+        tasks,
+      ),
+  ];
+}
+
+/// Gives the node of the [key] of the [map], or `null` if [map] is not a YAML map or has no [key].
+YamlNode? _field(Object? map, String key) => map is YamlMap ? map.nodes[key] : null;
+
+String? _checkRun(String run, Set<String> tasks) {
+  if (run.trim().contains('\n')) {
+    return 'the run line has more than one line. Call one task, and put the commands in it.';
+  }
+  final words = _words(run.trim());
+  if (words.firstOrNull != 'task') {
+    return 'the run line must only call task. Put the commands in a task of Taskfile.yml.';
+  }
+  final called = <String>[];
+  for (var index = 1; index < words.length; index++) {
+    final word = words[index];
+    if (kTaskOptionsWithValue.contains(word)) {
+      index++;
+    } else if (!word.startsWith('-') && !word.contains('=')) {
+      called.add(word);
+    }
+  }
+  if (called.isEmpty) return 'the run line calls no task.';
+  final missing = [
+    for (final name in called)
+      if (!tasks.contains(name)) name,
+  ];
+  if (missing.isNotEmpty) return 'Taskfile.yml has no task ${missing.join(', ')} that a person can call.';
+  return null;
+}
+
+/// Splits the [line] into words, as a shell does. A word in single or double quotes keeps its spaces.
+List<String> _words(String line) {
+  final words = <String>[];
+  final word = StringBuffer();
+  String? quote;
+  var started = false;
+  for (final char in line.split('')) {
+    if (quote != null) {
+      if (char == quote) {
+        quote = null;
+      } else {
+        word.write(char);
+      }
+    } else if (char == "'" || char == '"') {
+      quote = char;
+      started = true;
+    } else if (char == ' ') {
+      if (started) words.add(word.toString());
+      word.clear();
+      started = false;
+    } else {
+      word.write(char);
+      started = true;
+    }
+  }
+  if (started) words.add(word.toString());
+  return words;
+}

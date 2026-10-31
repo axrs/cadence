@@ -1,0 +1,101 @@
+# The checks of the repository. Install task 3.55 or later: https://taskfile.dev/installation
+#
+# On a desktop, run every check. The analysis and the tests of each package run at the same time:
+#
+#   task check
+#
+# Run one check, or the tests of one package:
+#
+#   task analyze
+#   task test:package PACKAGE=packages/cadence
+#
+# GitHub Actions calls one task for each job with --concurrency 1, so the steps run one after the other. A failed
+# task does not stop the other tasks. Each task gives its result.
+version: '3'
+
+output: prefixed
+
+tasks:
+  check:
+    desc: Run every check. The analysis and the tests of each package run at the same time.
+    cmds:
+      - task: pub-get
+      - task: check:parallel
+
+  check:parallel:
+    internal: true
+    deps: [format, analyze, imports, docs, workflows, test]
+
+  analysis:
+    desc: Run the checks of the code, with no tests. The job analyze of CI runs it.
+    cmds:
+      - task: pub-get
+      - task: analysis:parallel
+
+  analysis:parallel:
+    internal: true
+    deps: [format, analyze, imports, workflows]
+
+  pub-get:
+    desc: Get the dependencies of each package. The workspace resolves them all at the root.
+    cmds:
+      - dart pub get
+
+  format:
+    desc: Fail if a Dart file does not have the format of dart format. Run "dart format ." to change the files.
+    cmds:
+      - dart format --output=none --set-exit-if-changed .
+
+  analyze:
+    desc: Fail if dart analyze finds an error, a warning or an info.
+    cmds:
+      - dart analyze --fatal-infos
+
+  imports:
+    desc: Fail if a package imports a package that the dependency rules do not allow.
+    cmds:
+      - dart run tool/check_imports.dart
+
+  docs:
+    desc: Fail if the documentation, its samples or the generated reference do not agree with the code.
+    cmds:
+      - dart run tool/check_docs.dart
+
+  workflows:
+    desc: Fail if a GitHub workflow does more than call task.
+    cmds:
+      - dart run tool/check_workflows.dart
+
+  test:
+    desc: Run the tests of each package at the same time, then write the result of each. CADENCE_COVERAGE=1 writes lcov.
+    cmds:
+      - dart run tool/test_packages.dart reset
+      - task: test:all
+      - dart run tool/test_packages.dart summary
+
+  test:all:
+    internal: true
+    vars:
+      PACKAGES:
+        sh: dart run tool/test_packages.dart list
+    deps:
+      - for: { var: PACKAGES }
+        task: test:each
+        vars: { PACKAGE: '{{.ITEM}}' }
+
+  test:each:
+    internal: true
+    label: 'test:{{.PACKAGE}}'
+    prefix: 'test:{{.PACKAGE}}'
+    cmds:
+      # The summary gives the result. Thus a failure here does not stop the other packages.
+      - cmd: dart run tool/test_packages.dart run {{.PACKAGE}}
+        ignore_error: true
+
+  test:package:
+    desc: Run the tests of one package, for example PACKAGE=packages/cadence.
+    requires:
+      vars: [PACKAGE]
+    label: 'test:{{.PACKAGE}}'
+    cmds:
+      - dart run tool/test_packages.dart run {{.PACKAGE}}

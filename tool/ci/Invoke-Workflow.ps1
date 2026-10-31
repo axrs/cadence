@@ -24,13 +24,10 @@ The jobs to run. The default is each job of the workflow.
 Write the jobs and their steps, and run nothing.
 
 .EXAMPLE
-pwsh tool/ci/Invoke-Workflow.ps1 -Workflow checks
+pwsh tool/ci/Invoke-Workflow.ps1 -Workflow lint
 
 .EXAMPLE
-pwsh tool/ci/Invoke-Workflow.ps1 -Workflow checks -Job analyze
-
-.EXAMPLE
-pwsh tool/ci/Invoke-Workflow.ps1 -Workflow checks -List
+pwsh tool/ci/Invoke-Workflow.ps1 -Workflow lint -List
 #>
 param(
     [Parameter(Mandatory)][string] $Workflow,

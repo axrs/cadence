@@ -100,25 +100,5 @@ function Invoke-CiCommand {
     return $process.ExitCode
 }
 
-<#
-.SYNOPSIS
-Gives each package of the workspace that has a test folder, as a path relative to the root.
-
-.DESCRIPTION
-The function looks in packages, examples and documentation/samples. It ignores the .dart_tool folders.
-#>
-function Get-CiTestPackages {
-    $folders = @('packages', 'examples', 'documentation')
-    $found = foreach ($folder in $folders) {
-        $start = Join-Path $script:Root $folder
-        if (-not (Test-Path $start)) { continue }
-        Get-ChildItem -Path $start -Filter 'pubspec.yaml' -Recurse -File |
-            Where-Object { $_.FullName -notmatch '[\\/]\.dart_tool[\\/]' } |
-            Where-Object { Test-Path (Join-Path $_.DirectoryName 'test') -PathType Container } |
-            ForEach-Object { [System.IO.Path]::GetRelativePath($script:Root, $_.DirectoryName).Replace('\', '/') }
-    }
-    $found | Sort-Object
-}
-
 Export-ModuleMember -Function Get-CiRoot, Test-GitHubActions, Start-CiGroup, Stop-CiGroup, Write-CiError,
-    Invoke-CiCommand, Get-CiTestPackages
+    Invoke-CiCommand

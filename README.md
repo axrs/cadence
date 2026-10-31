@@ -111,22 +111,16 @@ The [examples](examples/) folder has a shop, a CQRS service and a showcase that 
 This is a [pub workspace](https://dart.dev/tools/pub/workspaces): every package resolves its dependencies from the
 root.
 
-```sh
-dart pub get        # once, at the root
-dart analyze
-dart format --output=none --set-exit-if-changed .
-dart run tool/check_imports.dart
-dart run tool/check_docs.dart
-```
-
-Run `dart test` in each package that has tests. CI runs the same checks as PowerShell 7 scripts in `tool/ci`, and
-each workflow also runs on your machine:
+The checks are the tasks of `Taskfile.yml`. Install [task](https://taskfile.dev/installation) 3.55 or later. CI
+calls the same tasks, one after the other:
 
 ```sh
-pwsh tool/ci/Invoke-Workflow.ps1 -Workflow checks             # each job
-pwsh tool/ci/Invoke-Workflow.ps1 -Workflow checks -Job analyze
-pwsh tool/ci/Invoke-Workflow.ps1 -Workflow checks -List       # the jobs and their steps
-pwsh tool/ci/Invoke-Workflow.ps1 -Workflow lint               # DCM, with a license; not on CI
+task check                                  # every check; the analysis and the tests of each package run at the same time
+task analysis                               # the format, the analysis, the imports and the workflows, with no tests
+task test                                   # the tests of each package, and a summary
+task test:package PACKAGE=packages/cadence  # the tests of one package
+task --list                                 # each task
+pwsh tool/ci/Invoke-Workflow.ps1 -Workflow lint   # DCM, with a license; not on CI
 ```
 
 Commit messages use only `feature`, `fix`, `chore`, `doc` and `test`.

@@ -57,3 +57,4 @@ dev_dependencies:
   dart_code_metrics_presets: ^2.34.0
   lints: ^6.0.0
   test: ^1.31.1
+  yaml: ^3.1.4

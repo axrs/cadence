@@ -3076,7 +3076,7 @@
     "prefer-returning-shorthands": 1
   },
   "packages/cadence_sql/test/sql_unit_of_work_test.dart": {
-    "avoid-duplicate-initializers": 5,
+    "avoid-duplicate-initializers": 4,
     "avoid-duplicate-test-assertions": 1,
     "avoid-shadowing": 1,
     "avoid-unsafe-collection-methods": 16,
