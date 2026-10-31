@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: serve a mock of the app with cadence mock
 - feature: choose the response of a mock with Prefer
 - feature: replace each handler of an app with documented responses
 - fix: write the states of an operation for a job from SQS

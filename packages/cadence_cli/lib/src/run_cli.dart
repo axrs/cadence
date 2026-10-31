@@ -22,6 +22,7 @@ import 'job_enqueue_command.dart';
 import 'job_env_command.dart';
 import 'jobs_command.dart';
 import 'lints.dart';
+import 'mock_command.dart';
 import 'openapi_command.dart';
 import 'outbox_env_command.dart';
 import 'routes_command.dart';
@@ -94,6 +95,11 @@ Commands:
            the queue names. The AWS variables give the credentials.
   jobs     List the jobs, their queues and the next slots of each schedule, in the zone of the schedule and in UTC.
            --json        Write the listing as JSON.
+  mock     Serve a mock of the app on localhost: each handler gives a documented response, and each request goes
+           through its contract. A request chooses a response with Prefer: code=<status> or Prefer: example=<name>.
+           --port <port>       The port. The default is PORT, or 8080.
+           --seed <n>          The seed of the samples. The default is 0.
+           --cors <origin>     Allow a browser on the origin, for example http://localhost:3000.
   openapi  Write the OpenAPI 3.1 document of each version. With two or more versions, the JSON has each document by
            its version.
            --version <v>   Write the document of the version v only.
@@ -141,6 +147,7 @@ const _options = {
   'infra': <String>{},
   'invoke': <String>{},
   'jobs': {'--json'},
+  'mock': <String>{},
   'diff': <String>{},
   'openapi': {'--asyncapi'},
   'routes': {'--json', '--anonymous', '--indexes'},
@@ -374,6 +381,9 @@ Future<int> runCli(
   InfraFormat? infraFormat;
   String? infraOut;
   String? sqlFile;
+  int? mockPort;
+  int? mockSeed;
+  String? mockCors;
   var wrong = false;
   if (command == 'dev') {
     final String? speed;
@@ -384,6 +394,18 @@ Future<int> runCli(
     }
     (auth, rest) = _value(rest, '--auth');
     if (auth != null && auth != 'local') wrong = true;
+  } else if (command == 'mock') {
+    final String? port;
+    final String? seed;
+    (port, rest) = _value(rest, '--port');
+    (seed, rest) = _value(rest, '--seed');
+    (mockCors, rest) = _value(rest, '--cors');
+    mockPort = port == null ? null : int.tryParse(port);
+    mockSeed = seed == null ? null : int.tryParse(seed);
+    wrong =
+        (port != null && (mockPort == null || mockPort < 0 || mockPort > 65535)) ||
+        (seed != null && mockSeed == null) ||
+        (mockCors != null && !_isOrigin(mockCors));
   } else if (command == 'openapi') {
     (apiVersion, rest) = _value(rest, '--version');
     (outFile, rest) = _value(rest, '--out');
@@ -463,6 +485,7 @@ Future<int> runCli(
       clockSpeed: clockSpeed,
       localAuth: auth == 'local',
     ),
+    'mock' => mock(config, directory: service, runner: runner, port: mockPort, seed: mockSeed ?? 0, cors: mockCors),
     'openapi' => openApi(
       config,
       directory: service,
@@ -580,4 +603,15 @@ String issueLine(Issue issue) => [
     value = value == null ? found : '';
   }
   return (value, rest);
+}
+
+/// Whether [value] is an origin: `http` or `https`, a host, an optional port, and no path.
+bool _isOrigin(String value) {
+  final uri = Uri.tryParse(value);
+  return uri != null &&
+      (uri.scheme == 'http' || uri.scheme == 'https') &&
+      uri.host.isNotEmpty &&
+      (uri.path.isEmpty) &&
+      !uri.hasQuery &&
+      !uri.hasFragment;
 }

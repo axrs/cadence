@@ -31,6 +31,7 @@ export 'src/job_env_command.dart';
 export 'src/jobs_command.dart';
 export 'src/lints.dart';
 export 'src/local_issuer_seed.dart';
+export 'src/mock_command.dart';
 export 'src/openapi_command.dart';
 export 'src/outbox_env_command.dart';
 export 'src/routes_command.dart';

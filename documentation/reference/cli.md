@@ -101,6 +101,16 @@ List the jobs, their queues and the next slots of each schedule, in the zone of 
 |---|---|
 | `--json` | Write the listing as JSON. |
 
+## `cadence mock`
+
+Serve a mock of the app on localhost: each handler gives a documented response, and each request goes through its contract. A request chooses a response with Prefer: code=`<status>` or Prefer: example=`<name>`.
+
+| Option | What it does |
+|---|---|
+| `--port <port>` | The port. The default is PORT, or 8080. |
+| `--seed <n>` | The seed of the samples. The default is 0. |
+| `--cors <origin>` | Allow a browser on the origin, for example http://localhost:3000. |
+
 ## `cadence openapi`
 
 Write the OpenAPI 3.1 document of each version. With two or more versions, the JSON has each document by its version.
