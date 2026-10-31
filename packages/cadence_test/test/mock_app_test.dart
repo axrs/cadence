@@ -140,6 +140,46 @@ void main() {
     );
   });
 
+  group('Prefer', () {
+    Future<MkResponse> get(String prefer) =>
+        MockAppTest.send(mock, MkRequest.get('/products/prd_1').header('prefer', prefer));
+
+    test('code= gives a documented problem status with its issue kind', () async {
+      expect(await get('code=404'), hasProblem(status: 404, issues: [hasIssue(code: 'cadence.not_found')]));
+    });
+
+    test('code= gives a documented success status of the endpoint', () async {
+      final res = await MockAppTest.send(
+        mock,
+        MkRequest.post('/products', data: {'id': 'prd_2', 'name': 'Desk'}).header('prefer', 'code=201'),
+      );
+      expect(res, hasStatus(201));
+    });
+
+    test('an undocumented status gives 400 with the documented statuses', () async {
+      final res = await get('code=500');
+      expect(
+        res,
+        hasProblem(
+          status: 400,
+          issues: [hasIssue(code: 'cadence.malformed', hint: containsPair('because', contains('200, 404')))],
+        ),
+      );
+    });
+
+    test('example= gives the named example, and an unknown name gives 400 with the names', () async {
+      expect(await get('example="lamp"'), hasData({'id': 'prd_1', 'name': 'Lamp'}));
+      final unknown = await get('example=chair');
+      expect(
+        unknown,
+        hasProblem(
+          status: 400,
+          issues: [hasIssue(code: 'cadence.malformed', hint: containsPair('because', contains('lamp')))],
+        ),
+      );
+    });
+  });
+
   test('a hidden route keeps its real handler', () async {
     final app = MockAppTest.build([
       ...MockAppTest.routes,

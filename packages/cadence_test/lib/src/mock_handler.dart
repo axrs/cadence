@@ -32,15 +32,28 @@ final class MockHandler extends ActionHandler<Object?> {
   }
 
   /// Gives the payload of the [status] of [endpoint] in the [version], or the issues if there is no body to give.
-  static Checked<Payload> payloadOf(Endpoint<Object?> endpoint, int status, ApiVersion version, {int seed = 0}) {
+  ///
+  /// If you give an [example], the body is the example with this name. If the response has no example with this
+  /// name, the result is a `Fail` with `Malformed` that lists the names.
+  static Checked<Payload> payloadOf(
+    Endpoint<Object?> endpoint,
+    int status,
+    ApiVersion version, {
+    int seed = 0,
+    String? example,
+  }) {
     final spec = endpoint.responses[status];
     if (spec == null) {
       return Fail(Issues.single(NoSample(endpoint.name, 'the endpoint documents no response with the status $status')));
     }
     final contract = spec.contractFor(version);
     if (contract == null) return const Pass(Payload.empty);
-    final value = switch (spec.examples.values.firstOrNull) {
-      final example? => contract.parse(example),
+    if (example != null && !spec.examples.containsKey(example)) {
+      final names = spec.examples.isEmpty ? 'none' : spec.examples.keys.join(', ');
+      return Fail(_prefer('The response $status has no example "$example". The examples are: $names.'));
+    }
+    final value = switch (example == null ? spec.examples.values.firstOrNull : spec.examples[example]) {
+      final data? => contract.parse(data),
       null => contract.samples(count: 1, seed: seed).map((values) => values.firstOrNull),
     };
     return value.map(
@@ -48,16 +61,94 @@ final class MockHandler extends ActionHandler<Object?> {
     );
   }
 
+  /// Gives each status that the [endpoint] documents, from its responses and from its issues, in order.
+  static List<int> statusesOf(Endpoint<Object?> endpoint) => {
+    ...endpoint.responses.keys,
+    for (final info in endpoint.issues) info.status,
+  }.toList()..sort();
+
+  /// Answers with the status and the example that the header `Prefer` of the request chooses.
+  ///
+  /// `Prefer: code=404` gives the documented status `404`. For a problem status, the problem has the first issue
+  /// kind with this status. `Prefer: example=lamp` gives the example `lamp` of the response. A status or an example
+  /// that the endpoint does not document gives `400` with `Malformed`, and the hint lists the documented values.
   @override
-  Future<Reply> handle(Object? incoming, RequestContext ctx) async => switch (payloadOf(
-    endpoint,
-    status,
-    ctx.version,
-    seed: seed,
-  )) {
-    Pass(value: final payload) => Reply.status(status, payload),
-    Fail(:final issues) => Reply.reject(issues),
-  };
+  Future<Reply> handle(Object? incoming, RequestContext ctx) async {
+    final preference = _Preference.of(ctx.headers.values('prefer'));
+    final code = preference.code;
+    final chosen = code == null ? status : int.tryParse(code);
+    final statuses = statusesOf(endpoint);
+    if (chosen == null || !statuses.contains(chosen)) {
+      return Reply.reject(
+        _prefer(
+          'The endpoint does not document the status ${code ?? status}. The statuses are: ${statuses.join(', ')}.',
+        ),
+      );
+    }
+    final spec = endpoint.responses[chosen];
+    if (spec != null && !spec.isProblem) {
+      return switch (payloadOf(endpoint, chosen, ctx.version, seed: seed, example: preference.example)) {
+        Pass(value: final payload) => Reply.status(chosen, payload),
+        Fail(:final issues) => Reply.reject(issues),
+      };
+    }
+    final kinds = [...?spec?.issues, ...endpoint.issues.where((info) => info.status == chosen)];
+    final info = kinds.firstOrNull;
+    if (info == null) return Reply.reject(_prefer('The status $chosen has no issue kind.'));
+    return Reply.reject(Issues.single(MockIssue(info)), status: spec == null ? null : chosen);
+  }
+}
+
+/// An issue of a documented kind, with no parameters, that a [MockHandler] gives for `Prefer: code=`.
+final class MockIssue extends DomainIssue {
+  /// Makes the issue of the kind that [info] describes.
+  MockIssue(IssueInfo<IssueKind> info) : descriptor = IssueInfo<MockIssue>(info.code, status: info.status);
+
+  @override
+  final IssueInfo<MockIssue> descriptor;
+
+  @override
+  Map<String, Object?> get params => const {};
+
+  @override
+  String toString() => 'MockIssue($code)';
+}
+
+/// The issues of a header `Prefer` that the mock cannot apply, with the [reason].
+Issues _prefer(String reason) =>
+    .single(const Malformed('prefer'), source: .header, at: IssuePath.root / 'prefer', hint: Because(reason));
+
+/// The values of the header `Prefer` that a mock reads: `code` and `example`.
+final class _Preference {
+  const _Preference({this.code, this.example});
+
+  /// Reads the [values] of the header, for example `code=404, example="lamp"`.
+  factory _Preference.of(List<String> values) {
+    String? code;
+    String? example;
+    for (final token in values.expand((value) => value.split(RegExp('[,;]')))) {
+      final equals = token.indexOf('=');
+      if (equals < 0) continue;
+      final name = token.substring(0, equals).trim().toLowerCase();
+      final value = token.substring(equals + 1).trim().replaceAll('"', '');
+      switch (name) {
+        case 'code':
+          code = value;
+        case 'example':
+          example = value;
+      }
+    }
+    return .new(code: code, example: example);
+  }
+
+  /// The status that the client wants, as text.
+  final String? code;
+
+  /// The name of the example that the client wants.
+  final String? example;
+
+  @override
+  String toString() => '_Preference(code: ${code ?? '-'}, example: ${example ?? '-'})';
 }
 
 /// Gives a mock of the [app]: the same routes, contracts, authentication and negotiation, with each handler
