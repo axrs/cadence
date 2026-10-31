@@ -13,6 +13,8 @@ is part of cadence 0.1, a pre-release.
   `QUERY`) reads on the read connections and does not wait. Any other request waits in one write queue, runs
   `BEGIN IMMEDIATE`, and commits or rolls back after the reply. The wait counts in the time of the request: if it is
   too long, the response is `503` with `Retry-After`.
+- **`SqliteIdempotencyStore`.** Keeps the idempotency keys in the table `cadence_idempotency`, in the transaction of
+  the request. Make the table with [`lib/sql/sqlite/cadence_idempotency.sql`](lib/sql/sqlite/cadence_idempotency.sql).
 
 The package uses [`sqlite3`](https://pub.dev/packages/sqlite3), which bundles SQLite. You do not install SQLite.
 The package is for one process. Do not use it on AWS Lambda, or on a disk that several hosts share.
