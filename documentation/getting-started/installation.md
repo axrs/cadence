@@ -18,7 +18,7 @@ The cadence packages are not on pub.dev yet. Until they are, install the command
 repository. The pages of this section use the folder `~/cadence` for the checkout:
 
 ```sh
-git clone <the cadence repository> ~/cadence
+git clone https://github.com/axrs/cadence ~/cadence
 cd ~/cadence
 dart pub get
 dart pub global activate --source path packages/cadence_cli
