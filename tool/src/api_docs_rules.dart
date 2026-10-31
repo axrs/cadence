@@ -20,9 +20,11 @@ List<String> lintProblems(String options) => [
 ];
 
 /// Gives a problem for each Dart file in the `lib` folder of a package in [packages] that turns off [docsLint].
+///
+/// The function does not go into a `.dart_tool` or a `build` folder. They have generated code and copied packages.
 List<String> ignoreProblems(Directory packages) => [
-  for (final entity in packages.listSync(recursive: true))
-    if (entity is File && entity.path.endsWith('.dart') && entity.path.replaceAll(r'\', '/').contains('/lib/'))
+  for (final entity in _sources(packages))
+    if (entity.path.endsWith('.dart') && entity.path.replaceAll(r'\', '/').contains('/lib/'))
       for (final (index, line) in entity.readAsLinesSync().indexed)
         if (_ignore.hasMatch(line))
           '${_relative(entity.path, packages.parent.path)}:${index + 1}: do not turn off $docsLint. Give the member '
@@ -78,4 +80,16 @@ String _relative(String path, String root) {
   final normal = path.replaceAll(r'\', '/');
   final base = root.replaceAll(r'\', '/');
   return normal.startsWith('$base/') ? normal.substring(base.length + 1) : normal;
+}
+
+/// Gives each file in the [folder] and its folders, but not in a `.dart_tool` or a `build` folder.
+Iterable<File> _sources(Directory folder) sync* {
+  for (final entity in folder.listSync()) {
+    final name = entity.uri.pathSegments.where((part) => part.isNotEmpty).lastOrNull;
+    if (entity is File) {
+      yield entity;
+    } else if (entity is Directory && name != '.dart_tool' && name != 'build') {
+      yield* _sources(entity);
+    }
+  }
 }

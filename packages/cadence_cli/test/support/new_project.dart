@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:cadence_cli/cadence_cli.dart';
 import 'package:test/test.dart';
 
+import 'test_pub_cache.dart';
+
 /// The packages of this workspace, by name, with their folders. The cadence packages are not on pub.dev.
 Map<String, String> workspacePackages() => {
   for (final entity in Directory('..').listSync())
@@ -27,7 +29,8 @@ String newProjectTest(String runtime, {String? db}) =>
 
 /// Makes the project `my_notes` in the [directory] with `cadence create`, and gives the folder of its service.
 ///
-/// The project uses the packages of this workspace, and `dart pub get` does not use the network.
+/// The project uses the packages of this workspace, and `dart pub get` uses the pub cache of the tests, with no
+/// network.
 Future<Directory> newProject(Directory directory, {String runtime = 'shelf', String? db, String? infra}) async {
   final out = StringBuffer();
   final err = StringBuffer();
@@ -38,6 +41,7 @@ Future<Directory> newProject(Directory directory, {String runtime = 'shelf', Str
     err: err,
     overrides: workspacePackages(),
     offline: true,
+    step: projectStep,
   );
   expect(code, exitOk, reason: '$err');
   expect('$out', allOf(contains('Ran dart pub get --offline.'), contains('cd my_notes/my_notes_service')));
@@ -53,9 +57,9 @@ Future<void> expectProjectPasses(Directory service) async {
     exitOk,
     reason: '$checkOut$checkErr',
   );
-  final analyzed = await dartStep(['analyze', '--fatal-infos'], service.parent.path);
+  final analyzed = await projectStep(['analyze', '--fatal-infos'], service.parent.path);
   expect(analyzed.valueOrNull?.$1, 0, reason: analyzed.valueOrNull?.$2 ?? '');
-  final tested = await dartStep(['test'], service.path);
+  final tested = await projectStep(['test'], service.path);
   expect(tested.valueOrNull?.$1, 0, reason: tested.valueOrNull?.$2 ?? '');
 }
 

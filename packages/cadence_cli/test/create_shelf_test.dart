@@ -7,6 +7,7 @@ import 'package:cadence_cli/cadence_cli.dart';
 import 'package:test/test.dart';
 
 import 'support/new_project.dart';
+import 'support/test_pub_cache.dart';
 
 /// The tests of a new shelf project. They use one project, which `setUpAll` makes, because each project takes time.
 ///
@@ -43,7 +44,7 @@ void main() {
       ['analyze', '--fatal-infos'],
       ['test', 'test/jobs', 'test/webhooks'],
     ]) {
-      final result = await dartStep(arguments, service.path);
+      final result = await projectStep(arguments, service.path);
       expect(result.valueOrNull?.$1, 0, reason: 'dart ${arguments.join(' ')}:\n${result.valueOrNull?.$2 ?? ''}');
     }
   }, timeout: kProjectTimeout);

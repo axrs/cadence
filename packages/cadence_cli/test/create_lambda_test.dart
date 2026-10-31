@@ -3,11 +3,11 @@ library;
 
 import 'dart:io';
 
-import 'package:cadence_cli/cadence_cli.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
 import 'support/new_project.dart';
+import 'support/test_pub_cache.dart';
 
 void main() {
   testNewProject('lambda', infra: 'terraform', more: _expectLambda);
@@ -22,7 +22,7 @@ Future<void> _expectLambda(String service) async {
   if (!compileBootstrap) return;
   final binary = '$service/build/bootstrap${Platform.isWindows ? '.exe' : ''}';
   await Directory('$service/build').create();
-  final compiled = await dartStep(['compile', 'exe', 'bin/bootstrap.dart', '-o', binary], service);
+  final compiled = await projectStep(['compile', 'exe', 'bin/bootstrap.dart', '-o', binary], service);
   expect(compiled.valueOrNull?.$1, 0, reason: compiled.valueOrNull?.$2 ?? '');
   final api = MkRuntimeApiServer();
   final started = await api.start();

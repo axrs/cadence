@@ -7,6 +7,8 @@ import 'dart:io';
 import 'package:cadence_cli/cadence_cli.dart';
 import 'package:test/test.dart';
 
+import 'support/test_pub_cache.dart';
+
 /// The first-service page of the documentation.
 final _page = File('../../documentation/getting-started/first-service.md');
 
@@ -47,6 +49,7 @@ void main() {
         out: out,
         err: out,
         offline: true,
+        step: projectStep,
       );
       expect(created, exitOk, reason: '$out');
       final outputs = Map.fromEntries([for (final (label, block) in _marked(text, 'output')) MapEntry(label, block)]);
@@ -83,7 +86,7 @@ void main() {
       expect(await runCli(['routes'], directory: service, out: routesOut, err: routesOut), exitOk);
       final routesBlock = {for (final (label, block) in _marked(layout, 'output')) label: block}['cadence routes'];
       expect('$routesOut', contains(routesBlock!.trimRight()));
-      final tested = await dartStep(['test'], service.path);
+      final tested = await projectStep(['test'], service.path);
       expect(tested.valueOrNull?.$1, 0, reason: '${tested.valueOrNull?.$2}');
 
       // cadence dev, on a free port in place of 8080.
