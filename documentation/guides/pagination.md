@@ -272,6 +272,9 @@ void main() {
 }
 ```
 
+A client can also ask for only some fields of each item, with `?fields=name`. See
+[sparse fieldsets](sparse-fieldsets.md).
+
 ## Limits
 
 - A sort column must have no `NULL`, because SQL does not compare `NULL` with `<` or `>`.
