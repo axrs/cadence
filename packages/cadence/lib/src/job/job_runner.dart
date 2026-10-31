@@ -296,13 +296,7 @@ final class JobRunner<R, D> {
         if (recorded is Fail<void>) return recorded;
         return _finishOperation(dependencies, operation, decision, outcome);
       },
-      onProgress: operation == null
-          ? null
-          : (fraction, message) async {
-              final status = operation.status.to(.running, clock.now(), fraction: fraction, note: message);
-              operation.status = status;
-              await _inWorkWith(job.jobId, (dependencies) => operationsBuilder!(dependencies).update(status));
-            },
+      onProgress: _progressOf(job.jobId, operation),
     );
     final decision = decide(attempt);
     if (attempt.passed) return JobResult(attempt, decision, recorded: .ok);
@@ -313,6 +307,17 @@ final class JobRunner<R, D> {
     });
     return JobResult(attempt, decision, recorded: recorded);
   }
+
+  /// Gives the function that writes the progress of the [operation] of the job [jobId], or `null` if there is no
+  /// operation.
+  Future<void> Function(double fraction, String? message)? _progressOf(String jobId, _Operation? operation) =>
+      operation == null
+      ? null
+      : (fraction, message) async {
+          final status = operation.status.to(.running, clock.now(), fraction: fraction, note: message);
+          operation.status = status;
+          await _inWorkWith(jobId, (dependencies) => operationsBuilder!(dependencies).update(status));
+        };
 
   /// If the job [jobId] runs an operation that is not finished, writes the state `running`, and gives the operation.
   /// If the operation is finished, for example cancelled, gives it with no change. If the job runs no operation,
@@ -458,7 +463,34 @@ final class JobRunner<R, D> {
   }
 
   /// Runs the attempt [attempt] of [job], and records nothing in the job store. This method does not throw.
-  Future<JobAttempt> attempt(QueuedJob job, {int attempt = 1}) => _attempt(job, attempt, null);
+  ///
+  /// A queue that is not a job store uses this method, for example SQS on Lambda. If the job runs a long-running
+  /// operation, the runner writes its states as [run] does. The final state comes from [decide], in a new work
+  /// after the attempt. If the caller cancelled the operation before the attempt, the job does not run, and the
+  /// outcome is `cancelled`.
+  Future<JobAttempt> attempt(QueuedJob job, {int attempt = 1}) async {
+    final operation = await _startOperation(job.jobId);
+    if (operation != null && operation.status.state.finished) {
+      return JobAttempt(
+        job: job,
+        attempt: attempt,
+        outcome: const JobOutcome.cancelled(reason: 'the operation is cancelled'),
+      );
+    }
+    final result = await _attempt(job, attempt, null, onProgress: _progressOf(job.jobId, operation));
+    if (operation == null) return result;
+    final finished = await _inWorkWith(
+      job.jobId,
+      (dependencies) => _finishOperation(dependencies, operation, decide(result), result.outcome),
+    );
+    if (finished case Fail(:final issues)) {
+      logger.log(.error, 'The runner did not write the state of an operation.', {
+        'jobId': job.jobId,
+        'issues': [for (final issue in issues) issue.code],
+      });
+    }
+    return result;
+  }
 
   /// Runs one attempt. If [record] is not `null`, the runner calls it after a passed handler, in the work of the
   /// attempt and before the commit.

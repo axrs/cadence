@@ -142,6 +142,23 @@ void main() {
     expect(statusOf(id).message, 'no orders');
   });
 
+  test('an attempt with no job store, for example from SQS, writes the states of the operation', () async {
+    Future<String> start(String month) async =>
+        ((await app.send(MkRequest.post('/exports/$month'))).data! as Map<String, Object?>)['id']! as String;
+    final done = await start('2026-11');
+    final failed = await start('fail');
+    final cancelled = await start('2026-10');
+    await app.send(MkRequest(HttpMethod.delete, '/operations/$cancelled'));
+    final runner = app.jobs.runner;
+    final outcomes = [for (final job in app.jobs.queued) (await runner.attempt(job)).outcome];
+    expect(outcomes.lastOrNull, isA<JobCancelled>());
+    expect(
+      [statusOf(done).state, statusOf(failed).state, statusOf(cancelled).state],
+      [OperationState.succeeded, OperationState.failed, OperationState.cancelled],
+    );
+    expect(statusOf(done).location, Uri.parse('/files/orders-2026-11.csv'));
+  });
+
   test('if the request rolls back, the operation does not exist', () async {
     expect(await app.send(MkRequest.post('/exports/rollback')), hasStatus(404));
     expect(store.operations, isEmpty);

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: write the states of an operation for a job from SQS
 - fix: leave the retention of operations to purge
 - feature: wait for an operation in the Dart client
 - feature: keep operations in Postgres
