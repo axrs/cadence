@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: keep outbox entries in SQLite
 - feature: keep idempotency keys in SQLite
 - feature: run each request in a transaction through one write queue
 
