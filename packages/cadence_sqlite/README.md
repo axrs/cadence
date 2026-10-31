@@ -9,6 +9,10 @@ is part of cadence 0.1, a pre-release.
   connections. A read does not wait for a write.
 - **`SqliteConnection`.** Runs one connection on its own isolate, so a statement does not block the server. A
   statement gives a `Checked` result and does not throw.
+- **`SqliteUnitOfWork`.** Begins one `SqliteTx` for each request. A request with a safe method (`GET`, `HEAD` or
+  `QUERY`) reads on the read connections and does not wait. Any other request waits in one write queue, runs
+  `BEGIN IMMEDIATE`, and commits or rolls back after the reply. The wait counts in the time of the request: if it is
+  too long, the response is `503` with `Retry-After`.
 
 The package uses [`sqlite3`](https://pub.dev/packages/sqlite3), which bundles SQLite. You do not install SQLite.
 The package is for one process. Do not use it on AWS Lambda, or on a disk that several hosts share.
@@ -26,4 +30,4 @@ dependencies:
 
 ## Example
 
-[example/example.dart](example/example.dart) opens a database, writes a note and reads it.
+[example/example.dart](example/example.dart) opens a database, writes a note in a transaction and reads it.

@@ -4,6 +4,7 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'sqlite_connection.dart';
+import 'sqlite_write_queue.dart';
 
 /// A SQLite database file, with one write connection and some read connections.
 ///
@@ -14,7 +15,7 @@ import 'sqlite_connection.dart';
 /// Keep one database in the root of the app, and close it when the app stops. The database is for one process.
 /// Do not open the same file in two processes that write.
 final class SqliteDatabase {
-  const SqliteDatabase._(this.path, this.writer, this.readers);
+  SqliteDatabase._(this.path, this.writer, this.readers);
 
   /// The path of the database file.
   final String path;
@@ -24,6 +25,12 @@ final class SqliteDatabase {
 
   /// The connections that only read. Each one runs on its own isolate.
   final List<SqliteConnection> readers;
+
+  /// The queue of the transactions that wait for [writer].
+  ///
+  /// Do not run a statement on [writer] outside a transaction of `SqliteTx.begin`. It runs in the transaction that
+  /// holds the write connection.
+  final writeQueue = SqliteWriteQueue();
 
   /// The statements that each connection runs when it opens.
   ///
