@@ -125,6 +125,14 @@ const _unknown = (true, 'the diff cannot tell if this change is safe');
       : (true, 'the endpoint does not accept a media type');
 }
 
+/// Sorts a change of the paths that a client can select with `?fields=`. A client that selects a lost path gets `400`.
+(bool, String) _classifyFields(ContractChangeKind kind, Object? before, Object? after) {
+  if (kind == .added) return (false, 'a client can select fields');
+  if (kind == .removed) return (true, 'a client cannot select fields');
+  final (_, lost) = _sets(before, after);
+  return lost.isEmpty ? (false, 'a client can select more fields') : (true, 'a client cannot select a field');
+}
+
 /// Sorts a change of an event contract at [at], which starts with `@events`.
 ///
 /// The relay parses the stored Data again, and consumers read the event. Thus the change is breaking if it is
@@ -159,6 +167,8 @@ const _information = {'deprecated', 'deprecatedSince', 'sunset', 'sensitive'};
       return (true, 'the route changed');
     case 'consumes':
       return _classifyConsumes(kind, before, after);
+    case 'fields':
+      return _classifyFields(kind, before, after);
   }
   final incoming = at[1] == 'incoming';
   if (!incoming && at.length == 3) return added ? (false, 'a new response') : (true, 'the response is gone');

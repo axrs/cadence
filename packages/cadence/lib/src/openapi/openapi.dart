@@ -70,6 +70,28 @@ List<String>? _consumes(Map<String, Object?> endpoint) => switch (endpoint['cons
   _ => null,
 };
 
+/// The paths that a client can select with `?fields=`, or `null` if the [endpoint] allows no selection.
+List<String>? _fields(Map<String, Object?> endpoint) => switch (endpoint['fields']) {
+  final List<Object?> paths => [...paths.whereType<String>()],
+  _ => null,
+};
+
+/// The query parameter `fields`: a list of the [paths], with a comma between them.
+Map<String, Object?> _fieldsParameter(List<String> paths) => {
+  'name': FieldSelection.parameter,
+  'in': 'query',
+  'required': false,
+  'description':
+      'The fields of the response to keep, with a comma between them. A dot separates the keys of a path. In a page, '
+      'the fields apply to each item. With no fields, the response is whole.',
+  'schema': {
+    'type': 'array',
+    'items': {'type': 'string', 'enum': paths},
+  },
+  'style': 'form',
+  'explode': false,
+};
+
 (String, Map<String, Object?>) _operation(
   String name,
   Map<String, Object?> endpoint,
@@ -90,13 +112,14 @@ List<String>? _consumes(Map<String, Object?> endpoint) => switch (endpoint['cons
             'schema': writer.schema(schema),
             if (schema.constraints['csv'] == true) ...{'style': 'form', 'explode': false},
           },
+    if (_fields(endpoint) case final paths?) _fieldsParameter(paths),
   ];
   final responses = endpoint['responses']! as Map<String, Object?>;
   final authentication = route?['authentication'];
   final scopes = [for (final scope in route?['scopes'] as List<Object?>? ?? const []) '$scope'];
   final requirement = {for (final scheme in schemes) scheme: scopes};
   final engine = {
-    if (incoming.children.isNotEmpty) 400,
+    if (incoming.children.isNotEmpty || _fields(endpoint) != null) 400,
     if (authentication == 'required' || authentication == 'optional') 401,
     if (scopes.isNotEmpty) 403,
     if (incoming.children.containsKey('body')) 415,

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: document the fields parameter
 - feature: keep only the selected fields of a response
 - feature: give the groups of fields as dependentRequired
 - feature: accept a JSON merge patch on a PATCH endpoint

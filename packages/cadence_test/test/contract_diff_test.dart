@@ -59,6 +59,21 @@ void main() {
     expect(ContractDiff.of(base, copy).isEmpty, isTrue);
   });
 
+  test('a lost field of a selection is breaking, and more fields are not', () {
+    Map<String, Object?> selecting(List<String> paths) => {
+      'Save': {...base['Save']! as Map<String, Object?>, 'fields': paths},
+    };
+    final both = selecting(['name', 'price']);
+    final one = selecting(['name']);
+    List<(String, bool)> between(Map<String, Object?> before, Map<String, Object?> after) => [
+      for (final change in ContractDiff.of(before, after).changes) (change.pointer, change.breaking),
+    ];
+    expect(between(base, one), [('/Save/fields', false)]);
+    expect(between(one, base), [('/Save/fields', true)]);
+    expect(between(one, both), [('/Save/fields', false)]);
+    expect(between(both, one), [('/Save/fields', true)]);
+  });
+
   test('fewer media types are breaking, and more media types are not', () {
     Map<String, Object?> consuming(List<String> types) => {
       'Save': {...base['Save']! as Map<String, Object?>, 'consumes': types},

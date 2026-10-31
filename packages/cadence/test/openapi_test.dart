@@ -141,6 +141,26 @@ void main() {
     expect(((create['requestBody']! as Map)['content'] as Map).keys, ['application/json', 'application/cbor']);
   });
 
+  test('an endpoint that allows fields has the query parameter fields, with its paths, and a 400', () {
+    final list = operation('/catalog', 'get');
+    final parameters = (list['parameters']! as List<Object?>).cast<Map<String, Object?>>();
+    final fields = parameters.where((parameter) => parameter['name'] == 'fields').singleOrNull;
+    expect(fields, containsPair('in', 'query'));
+    expect(fields, containsPair('style', 'form'));
+    expect(fields, containsPair('explode', false));
+    expect(fields?['schema'], {
+      'type': 'array',
+      'items': {
+        'type': 'string',
+        'enum': ['description', 'id', 'name', 'price', 'price.amount', 'price.currency', 'sku'],
+      },
+    });
+    expect((list['responses']! as Map).keys, contains('400'));
+    final get = (operation('/products/{productId}', 'get')['parameters']! as List<Object?>)
+        .cast<Map<String, Object?>>();
+    expect([for (final parameter in get) parameter['name']], isNot(contains('fields')));
+  });
+
   test('the body of a PATCH is in the media types of its endpoint, and each field of the patch is optional', () {
     final patch = operation('/products/{productId}', 'patch');
     final content = (patch['requestBody']! as Map)['content'] as Map<String, Object?>;

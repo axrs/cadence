@@ -48,6 +48,7 @@ void main() {
       client,
       const IncomingProduct('prd 1', include: ['images', 'prices']),
       ifNoneMatch: '"v0"',
+      fields: ['id', 'name'],
     );
 
     final answered = (result as treble.Ok<EndpointResponse>).value as Answered<Object?>;
@@ -60,6 +61,7 @@ void main() {
     expect(query.method, treble.HttpMethod.get);
     expect(query.uri.path, '/v1/products/prd%201');
     expect(query.uri.queryParametersAll['include'], ['images', 'prices']);
+    expect(query.uri.queryParameters['fields'], 'id,name');
     final headers = query.headers;
     expect(
       (headers.first('x-tenant'), headers.first('if-none-match'), headers.first('api-version')),

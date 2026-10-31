@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: document the fields parameter
 - feature: give samples of PATCH contracts
 - feature: accept a JSON merge patch on a PATCH endpoint
 - feature: check the samples of each contract

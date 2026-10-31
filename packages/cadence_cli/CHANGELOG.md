@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: document the fields parameter
 - feature: keep only the selected fields of a response
 - feature: give the groups of fields as dependentRequired
 - feature: declare the fields that a client can select

@@ -23,7 +23,8 @@ extension EndpointClient<I> on Endpoint<I> {
   ///
   /// The `toRequest` function of the incoming contract gives the path, the query, the headers and the body. The
   /// body is encoded with [codec], or with the first codec of the client that can encode. The [ifMatch],
-  /// [ifNoneMatch] and [accept] values become headers.
+  /// [ifNoneMatch] and [accept] values become headers. If you give [fields], the request has `?fields=` with them,
+  /// and the response has only these paths. The endpoint must allow each path.
   ///
   /// If the endpoint declares `Idempotency.required` or `Idempotency.optional` with a header, the request has
   /// a key: the header of `toRequest`, or [idempotencyKey], or a new key. Each retry of the call has the same key.
@@ -46,6 +47,7 @@ extension EndpointClient<I> on Endpoint<I> {
     String? accept,
     cadence.Codec? codec,
     String? idempotencyKey,
+    List<String>? fields,
   }) async {
     final toRequest = this.incoming.toRequest;
     if (toRequest == null) {
@@ -87,7 +89,10 @@ extension EndpointClient<I> on Endpoint<I> {
     final request = client.api.request(
       path,
       method: method.toTreble(),
-      query: parts.query,
+      query: {
+        ...parts.query,
+        if (fields != null && fields.isNotEmpty) FieldSelection.parameter: fields.join(','),
+      },
       headers: headers,
       body: body,
     );

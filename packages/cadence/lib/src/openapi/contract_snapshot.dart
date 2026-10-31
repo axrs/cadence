@@ -48,6 +48,7 @@ Map<String, Object?> _describe(Endpoint<Object?> endpoint, ApiVersion version, S
   'path': endpoint.path,
   'incoming': endpoint.incoming.describe().toData(),
   if (endpoint.consumes case final types?) 'consumes': [...types]..sort(),
+  if (endpoint.fields.isAllowed) 'fields': [...endpoint.fields.paths]..sort(),
   'responses': {
     for (final MapEntry(:key, :value) in endpoint.responses.entries) '$key': _response(value, version, namespace),
   },

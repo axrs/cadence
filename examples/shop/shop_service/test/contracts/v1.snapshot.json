@@ -1363,6 +1363,15 @@
         }
       }
     },
+    "fields": [
+      "description",
+      "id",
+      "name",
+      "price",
+      "price.amount",
+      "price.currency",
+      "sku"
+    ],
     "responses": {
       "200": {
         "body": {
