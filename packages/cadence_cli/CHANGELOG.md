@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: refresh the flags of a remote source in the background
 - feature: turn an endpoint off with a flag
 - feature: read feature flags from a source that the app gives
 - feature: document the fields parameter

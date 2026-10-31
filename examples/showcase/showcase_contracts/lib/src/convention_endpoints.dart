@@ -65,5 +65,39 @@ const getLimited = Endpoint<void>.get(
   responses: {200: ResponseSpec.of(OutgoingMessage.contract)},
 );
 
+/// The feature flags of the showcase.
+abstract final class ShowcaseFlags {
+  /// Turns `GET /conventions/beta` on. It is off by default.
+  static const beta = FeatureFlag('showcase-beta', false, description: 'Turns GET /conventions/beta on.');
+
+  /// Gives the warm greeting of `GET /conventions/greeting`. It is off by default.
+  static const warmGreeting = FeatureFlag('warm-greeting', false, description: 'Gives the warm greeting.');
+
+  /// `GET /conventions/beta`: a feature that the flag `showcase-beta` turns on. If the flag is off, `404`.
+  static const getBeta = Endpoint.get(
+    '/conventions/beta',
+    name: 'GetBeta',
+    incoming: RequestContract(name: 'IncomingNothing', read: _readNothing),
+    authentication: .none,
+    flag: beta,
+    responses: {200: ResponseSpec.of(OutgoingMessage.contract)},
+  );
+
+  /// `GET /conventions/greeting`: the flag `warm-greeting` selects the branch of the handler.
+  static const getGreeting = Endpoint.get(
+    '/conventions/greeting',
+    name: 'GetGreeting',
+    incoming: RequestContract(name: 'IncomingNothing', read: _readNothing),
+    authentication: .none,
+    responses: {200: ResponseSpec.of(OutgoingMessage.contract)},
+  );
+}
+
 /// Each endpoint of the conventions.
-final conventionEndpoints = <Endpoint<Object?>>[postOrder, listColours, getLimited];
+final conventionEndpoints = <Endpoint<Object?>>[
+  postOrder,
+  listColours,
+  getLimited,
+  ShowcaseFlags.getBeta,
+  ShowcaseFlags.getGreeting,
+];

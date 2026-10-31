@@ -22,12 +22,21 @@ import 'showcase_authenticator.dart';
 /// The showcase has no database. It uses the stores in memory of `cadence_test`, which follow the rules of the real
 /// stores. A real app uses a store of `cadence_sql` or `cadence_aws`.
 final class ShowcaseRoot {
-  /// Makes the root with empty stores.
-  ShowcaseRoot()
+  /// Makes the root with empty stores. The [clock] gives the age of the snapshot of the flags.
+  ShowcaseRoot({Clock clock = const Clock.system()})
     : idempotency = FakeIdempotencyStore(),
       outbox = FakeOutboxStore(),
       jobs = FakeJobStore(),
-      uploads = MkUploadStore();
+      uploads = MkUploadStore(),
+      flagService = ShowcaseFlagService() {
+    flags = RefreshedFlags(flagService, every: ShowcaseFlagService.period, clock: clock);
+  }
+
+  /// The remote service of the feature flags. A test changes its values, or makes it fail.
+  final ShowcaseFlagService flagService;
+
+  /// The flags of the app: the last snapshot of [flagService], refreshed in the background.
+  late final RefreshedFlags flags;
 
   /// The store of the idempotency keys.
   final IdempotencyStore idempotency;
@@ -83,7 +92,33 @@ final conventionRoutes = <Route<Object?, ShowcaseRoot>>[
   Route.of(postOrder, (root) => OrderHandler(root.orders)),
   Route.of(listColours, (_) => const ColourHandler()),
   Route.of(getLimited, (_) => const MessageHandler('not limited yet')),
+  Route.of(ShowcaseFlags.getBeta, (_) => const MessageHandler('the beta is on')),
+  Route.of(ShowcaseFlags.getGreeting, (_) => const GreetingHandler()),
 ];
+
+/// The remote service of the feature flags of the showcase.
+///
+/// A real app reads its flags from a service, for example with an HTTP client. This service keeps them in memory.
+/// It is a `FlagSource`, so `RefreshedFlags` can read it in the background.
+final class ShowcaseFlagService implements FlagSource {
+  /// The period of the refresh of the flags.
+  static const period = Duration(seconds: 30);
+
+  final Map<String, Object?> _values = {};
+
+  /// Whether the service is not available. Then each read gives a `Fail`.
+  bool down = false;
+
+  /// Gives the flag [name] the [value].
+  void set(String name, Object? value) => _values[name] = value;
+
+  @override
+  Future<Checked<FlagSnapshot>> read() =>
+      down ? .value(Fail(Issues.single(const Unavailable()))) : FlagSource.fixed({..._values}).read();
+
+  @override
+  String toString() => 'ShowcaseFlagService';
+}
 
 /// The job `CountLetters` of the showcase.
 final countLettersJob = countLetters<ShowcaseRoot>((root) => root.letterCounts);
@@ -177,4 +212,5 @@ Checked<App<ShowcaseRoot, ShowcaseRoot>> buildShowcaseApp(
   // Give 406 for a media type that no codec makes, so that the showcase reaches the node `accept_matches`.
   system: const SystemPolicy(strictAccept: true),
   observability: observability,
+  flags: root.flags,
 );

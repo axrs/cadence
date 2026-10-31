@@ -39,3 +39,15 @@ final class ColourHandler extends ActionHandler<ColourPage> {
   Future<Reply> handle(ColourPage incoming, RequestContext ctx) async =>
       Reply.page(colourContract, _keyset.page(colours, incoming));
 }
+
+/// Gives a greeting. The flag `warm-greeting` selects the text.
+final class GreetingHandler extends ActionHandler<void> {
+  /// Makes the handler.
+  const GreetingHandler();
+
+  @override
+  Future<Reply> handle(void incoming, RequestContext ctx) async {
+    final text = ctx.flags.isOn(ShowcaseFlags.warmGreeting) ? 'Kia ora, and welcome' : 'Hello';
+    return Reply.ok(OutgoingMessage.contract.of(OutgoingMessage(text)));
+  }
+}
