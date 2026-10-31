@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
 - feature: set the idle time of a kept-alive connection
 - feature: close a connection whose client does not read the response

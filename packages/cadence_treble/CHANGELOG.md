@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - feature: wait for an operation in the Dart client
 - feature: document the fields parameter

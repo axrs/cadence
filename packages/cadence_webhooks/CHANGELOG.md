@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - feature: refuse a copy of a webhook delivery in an optional replay window
 

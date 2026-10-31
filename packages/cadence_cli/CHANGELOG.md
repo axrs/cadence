@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - fix: take the path of the catch-all route of dart_frog
 - feature: give the last event id and a heartbeat

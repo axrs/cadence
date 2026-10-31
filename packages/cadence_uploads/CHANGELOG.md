@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - feature: check the samples of each contract
 - feature: remove the containers of cadence dev and the schema lists of the stores

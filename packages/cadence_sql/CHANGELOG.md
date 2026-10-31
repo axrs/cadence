@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - feature: keep operations in Postgres
 - feature: remove the containers of cadence dev and the schema lists of the stores

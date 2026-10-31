@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
 - feature: give the last event id and a heartbeat
 - feature: stream the items of a response as Server-Sent Events
