@@ -415,8 +415,11 @@ void _object(
   List<_Change> changes,
 ) {
   final required = {...?(shape.constraints['required'] as List<Object?>?)?.cast<String>()};
+  final groups = togetherGroups(shape.constraints);
+  final grouped = {for (final group in groups) ...group};
   for (final MapEntry(:key, value: child) in shape.children.entries) {
-    if (required.contains(key)) {
+    // A change of a key of a group also breaks the group, so the schema gives two issues.
+    if (required.contains(key) && !grouped.contains(key)) {
       changes.add(
         _Change(
           path,
@@ -440,6 +443,9 @@ void _object(
     }
     if (object.containsKey(key)) _collect(child, object[key], [...path, key], named, changes);
   }
+  for (final group in groups) {
+    _group(shape, group, object, path, required, changes);
+  }
   if (shape.constraints['strict'] != false) {
     const unknown = 'zz_unknown_field';
     changes.add(
@@ -451,6 +457,47 @@ void _object(
         issueAt: [unknown],
       ),
     );
+  }
+}
+
+/// Adds the changes that break a complete [group] of [object]: remove one key, or give `null` to one key.
+///
+/// The issue is `Inconsistent` at the key. A key that is required, or a `null` for a key that is not nullable,
+/// gives an other issue too, so the function does not change these keys.
+void _group(
+  SchemaDescription shape,
+  List<String> group,
+  Map<String, Object?> object,
+  List<Object> path,
+  Set<String> required,
+  List<_Change> changes,
+) {
+  if (!group.every(object.containsKey)) return;
+  final kind = Inconsistent([...group], 'together');
+  final values = group.every((key) => object[key] != null);
+  bool nullable(String key) => shape.children[key]?.constraints['nullable'] == true;
+  for (final key in group) {
+    if (required.contains(key)) continue;
+    changes.add(
+      _Change(
+        path,
+        (value) => {...value! as Map<String, Object?>}..remove(key),
+        kind,
+        'no $key of the group ${group.join(', ')}',
+        issueAt: [key],
+      ),
+    );
+    if (values && nullable(key)) {
+      changes.add(
+        _Change(
+          path,
+          (value) => {...value! as Map<String, Object?>, key: null},
+          kind,
+          'null for $key of the group ${group.join(', ')}',
+          issueAt: [key],
+        ),
+      );
+    }
   }
 }
 

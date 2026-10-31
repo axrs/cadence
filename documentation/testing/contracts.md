@@ -54,11 +54,15 @@ change:
 | A value out of its limits | `TooSmall`, `TooLarge` |
 | A text that is not a choice | `NotOneOf` |
 | A text without its format | `InvalidFormat` |
+| One key of a `together` group removed, or `null` in one nullable key of the group | `Inconsistent` |
 
 `schema.arbitrary`, `contract.arbitrary` and `arbitraryOf(schema, context:)` give a generator of correct values for
 `glados`, which `cadence_test` exports. `arbitraryData(description)` gives the Data that a description accepts, and
 `arbitraryInvalid(schema)` gives the wrong inputs with their issues. For a recursive rule, give the rule of each
 `Lazy` name in `shapes`.
+
+The samples of a `PATCH` body give each field of the type `Patch` as absent, as set, and as `null` if the field can
+be cleared. A `together` group comes whole: all its keys or none, and all `null` or all with values.
 
 ## Rules that agree with their samples
 

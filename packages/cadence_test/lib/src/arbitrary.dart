@@ -86,7 +86,7 @@ Generator<Object?> arbitraryData(SchemaDescription description, {Map<String, Sch
 
 /// The generator of [description]. The [named] map has the descriptions with a name that contain [description], so a
 /// `ref` can find its shape.
-Generator<Object?> _data(SchemaDescription description, Map<String, SchemaDescription> named) {
+Generator<Object?> _data(SchemaDescription description, Map<String, SchemaDescription> named, {bool orNull = true}) {
   final inside = description.name == null ? named : {...named, description.name!: description};
   final constraints = description.constraints;
   final Generator<Object?> generator = switch (description.type) {
@@ -97,8 +97,14 @@ Generator<Object?> _data(SchemaDescription description, Map<String, SchemaDescri
     'ref' => _ref(constraints['name']! as String, inside),
     _ => _atLeastOne(_scalar(description)),
   };
-  return constraints['nullable'] == true ? _sometimesNull(generator) : generator;
+  return orNull && constraints['nullable'] == true ? _sometimesNull(generator) : generator;
 }
+
+/// Gives the groups of the constraint `together` of an object: the keys that come all together or not at all.
+List<List<String>> togetherGroups(Map<String, Object?> constraints) => [
+  for (final group in constraints['together'] as List<Object?>? ?? const [])
+    if (group is List<Object?>) group.whereType<String>().toList(),
+];
 
 /// The generator of a description that has no children.
 Generator<Object?> _scalar(SchemaDescription description) {
@@ -168,13 +174,34 @@ Generator<Object?> _object(
   Map<String, Object?> fixed = const {},
 }) {
   final required = {...?(constraints['required'] as List<Object?>?)?.cast<String>()};
-  final fields = {for (final MapEntry(:key, :value) in children.entries) key: _data(value, named)};
+  final groups = [
+    for (final group in togetherGroups(constraints))
+      [
+        for (final key in group)
+          if (children.containsKey(key)) key,
+      ],
+  ];
+  final grouped = {for (final group in groups) ...group};
+  final fields = {
+    for (final MapEntry(:key, :value) in children.entries)
+      if (!grouped.contains(key)) key: _data(value, named),
+  };
+  // A key of a group gets no `null` of its own: the group gives `null` to each key or to no key.
+  final values = {for (final key in grouped) key: _data(children[key]!, named, orNull: false)};
+  bool nullable(String key) => children[key]?.constraints['nullable'] == true;
   return (random, size) {
     final entries = <String, Shrinkable<Object?>>{
       for (final MapEntry(:key, :value) in fixed.entries) key: Shrinkable(value, () => const []),
     };
     for (final MapEntry(:key, :value) in fields.entries) {
       if (required.contains(key) || random.nextBool()) entries[key] = value(random, size);
+    }
+    for (final group in groups) {
+      if (!group.any(required.contains) && random.nextBool()) continue;
+      final cleared = group.every(nullable) && random.nextInt(10) == 0;
+      for (final key in group) {
+        entries[key] = cleared ? Shrinkable<Object?>(null, () => const []) : values[key]!(random, size);
+      }
     }
     return _ShrinkableObject(entries, fields.keys.where((key) => !required.contains(key)).toSet());
   };

@@ -27,6 +27,13 @@ void main() {
   Future<MkResponse> patch(String id, Map<String, Object?> body, {String type = 'application/merge-patch+json'}) =>
       app.send(MkRequest(HttpMethod.patch, '/products/$id', data: body).contentType(type));
 
+  // The state of the key in the Data of a patch: absent, null or a value.
+  String stateOf(Map<String, Object?> data, String key) => switch (data.containsKey(key)) {
+    false => 'absent',
+    true when data[key] == null => 'null',
+    true => 'value',
+  };
+
   Future<Product> stored() async => (await store.findById(const ProductId('prd_1'))).valueOrNull!;
 
   test('a field that the patch does not name keeps its value', () async {
@@ -93,5 +100,15 @@ void main() {
       'rule': 'together',
     });
     expect(issue?.at.pointer, '/body/price/amount');
+  });
+
+  test('each sample of PatchProduct keeps the price whole, and the service gives a documented status', () async {
+    for (var seed = 0; seed < 30; seed++) {
+      final request = sampleRequest(IncomingPatchProduct.endpoint, seed: seed).valueOrNull!;
+      if ((request.data as Map<String, Object?>?)?['price'] case final Map<String, Object?> price) {
+        expect(stateOf(price, 'amount'), stateOf(price, 'currency'), reason: '$price');
+      }
+      expect(const [200, 404], contains((await app.send(request)).status), reason: '${request.data ?? ''}');
+    }
   });
 }

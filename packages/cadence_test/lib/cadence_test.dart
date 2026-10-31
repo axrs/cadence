@@ -42,7 +42,7 @@ import 'cadence_test.dart';
 export 'package:glados/glados.dart' show ExploreConfig, Generator, Glados, Glados2, Glados3, Shrinkable;
 
 export 'src/adapter_conformance.dart';
-export 'src/arbitrary.dart';
+export 'src/arbitrary.dart' hide togetherGroups;
 export 'src/arbitrary_invalid.dart' hide invalidInputProblems;
 export 'src/contract_diff.dart';
 export 'src/contract_snapshots.dart';
