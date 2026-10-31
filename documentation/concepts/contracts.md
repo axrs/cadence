@@ -84,7 +84,8 @@ each change. `patch.entry(key)` gives the entry of the field in the Data of a pa
 
 `f.together(['amount', 'currency'])` requires a group of fields together: the object has all the keys or none of
 them, and their values are all `null` or all not `null`. A partial group is one `Inconsistent` issue with the rule
-`together` and the names of the group, at the first key that is missing.
+`together` and the names of the group, at the first key that is missing. The OpenAPI document gives each group as
+`dependentRequired`, so that the tools show it. The rule of `null` is only in the extension `x-cadence`.
 
 The reader examines every field before `build`, so the `Fail` has the issue of each bad field. An object rule is
 strict by default: a field that the rule does not read is an `UnknownField`. Give `strict: false` for the rows of a

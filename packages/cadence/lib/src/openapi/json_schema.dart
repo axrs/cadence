@@ -65,6 +65,21 @@ final class JsonSchemaWriter {
     null => _schema(description),
   };
 
+  /// Gives the keyword `dependentRequired` of the groups of the constraint `together`, or `null` if there is no group.
+  ///
+  /// Each key of a group requires the other keys of the group, so a client that sends one key must send all of them.
+  static Map<String, Object?>? _dependentRequired(Object? groups) {
+    final dependent = <String, Set<String>>{};
+    for (final group in groups is List<Object?> ? groups : const <Object?>[]) {
+      final keys = group is List<Object?> ? group.whereType<String>().toList() : const <String>[];
+      for (final key in keys) {
+        (dependent[key] ??= {}).addAll(keys.where((other) => other != key));
+      }
+    }
+    if (dependent.isEmpty) return null;
+    return {for (final MapEntry(:key, :value) in dependent.entries) key: value.toList()};
+  }
+
   Map<String, Object?> _named(String name, SchemaDescription description) {
     if (!_definitions.containsKey(name)) {
       // Reserve the name before the children, so a child that uses the name again does not loop.
@@ -138,6 +153,9 @@ final class JsonSchemaWriter {
         } else if (c.remove('strict') != false) {
           schema['additionalProperties'] = false;
         }
+        // The constraint `together` stays in the extension too, because JSON Schema cannot tell that the keys of a
+        // group are all `null` or all with values.
+        if (_dependentRequired(c['together']) case final dependent?) schema['dependentRequired'] = dependent;
       case 'union':
         final discriminator = c['discriminator'] as String?;
         schema['oneOf'] = [

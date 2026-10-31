@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the groups of fields as dependentRequired
 - feature: declare the fields that a client can select
 - feature: give samples of PATCH contracts
 - feature: generate the readers of PATCH contracts

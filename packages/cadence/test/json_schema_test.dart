@@ -127,6 +127,25 @@ void main() {
     }
   });
 
+  test('a group of together is dependentRequired, and stays in the extension for the rule of null', () {
+    final schema = jsonSchema(const ObjectRule(_readGroups).describe());
+    expect(schema['dependentRequired'], {
+      'amount': ['currency'],
+      'currency': ['amount', 'rate'],
+      'rate': ['currency'],
+    });
+    expect(schema['x-cadence'], {
+      'together': [
+        ['amount', 'currency'],
+        ['currency', 'rate'],
+      ],
+    });
+  });
+
+  test('an object with no group has no dependentRequired', () {
+    expect(jsonSchema(Price.contract.schema.describe()), isNot(contains('dependentRequired')));
+  });
+
   test('a list and a map', () {
     expect(jsonSchema(const Many(Integer(), minItems: 1, unique: true).describe()), {
       'type': 'array',
@@ -245,4 +264,15 @@ Checked<Object> _empty(ObjectReader f) => f.build(Object.new);
 Checked<Object> _amount(ObjectReader f) {
   final value = f.required('value', const Integer());
   return f.build(() => value());
+}
+
+/// An object with two groups that share the key `currency`.
+Checked<Object?> _readGroups(ObjectReader f) {
+  final amount = f.patch('amount', const Integer(), clearable: true);
+  final currency = f.patch('currency', const TextRule(), clearable: true);
+  final rate = f.patch('rate', const Number(), clearable: true);
+  f
+    ..together(const ['amount', 'currency'])
+    ..together(const ['currency', 'rate']);
+  return f.build(() => (amount(), currency(), rate()));
 }

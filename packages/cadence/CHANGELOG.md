@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the groups of fields as dependentRequired
 - feature: accept a JSON merge patch on a PATCH endpoint
 - feature: close a connection whose client does not read the response
 - feature: refuse a request body that stalls with 408
