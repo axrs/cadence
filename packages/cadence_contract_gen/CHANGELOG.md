@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: generate the readers of PATCH contracts
+
 ## 0.1.0
 
 - fix: write const for a request with no fields

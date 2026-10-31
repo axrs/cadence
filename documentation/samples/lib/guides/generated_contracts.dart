@@ -105,3 +105,36 @@ final class OutgoingNote with _$OutgoingNoteMembers {
   static const contract = _$OutgoingNoteContract;
 }
 // #enddocregion outgoing
+
+// #docregion patch
+/// A change to a note, as a JSON merge patch. The latitude and the longitude come together.
+@IncomingBody(name: 'IncomingNoteChange')
+@Together(['latitude', 'longitude'])
+final class IncomingNoteChange with _$IncomingNoteChangeMembers {
+  /// Makes the change. Each field is absent if you do not give it.
+  const IncomingNoteChange({
+    this.title = const Patch.absent(),
+    this.colour = const Patch.absent(),
+    this.latitude = const Patch.absent(),
+    this.longitude = const Patch.absent(),
+  });
+
+  /// The new title. A note must have a title, so `null` is an issue.
+  @Rule(NoteRules.title)
+  final Patch<String> title;
+
+  /// The new colour. `null` clears it.
+  final Patch<NoteColour?> colour;
+
+  /// The new latitude. `null` clears it.
+  @Rule(Number(min: -90, max: 90))
+  final Patch<double?> latitude;
+
+  /// The new longitude. `null` clears it.
+  @Rule(Number(min: -180, max: 180))
+  final Patch<double?> longitude;
+
+  /// The contract of the change.
+  static const contract = _$IncomingNoteChangeContract;
+}
+// #enddocregion patch

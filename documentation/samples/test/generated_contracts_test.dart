@@ -67,6 +67,19 @@ void main() {
     expect(body.toString(), contains('Milk'));
   });
 
+  test('a change keeps a missing key, clears a null, and needs the latitude and the longitude together', () {
+    final change = IncomingNoteChange.contract.parse({'colour': null, 'latitude': 1.5, 'longitude': 2.5});
+    expect(
+      change.valueOrNull,
+      const IncomingNoteChange(colour: .cleared(), latitude: .set(1.5), longitude: .set(2.5)),
+    );
+    final partial = IncomingNoteChange.contract.parse({'title': null, 'latitude': 1.5});
+    expect(
+      [for (final issue in partial.issuesOrNull ?? const <Issue>[]) '${issue.code} ${issue.at.pointer}'],
+      ['cadence.null_not_allowed /title', 'cadence.inconsistent /longitude'],
+    );
+  });
+
   test('toRequest gives the parts that a client sends', () {
     final client = IncomingCreateNote.contract.toRequest!(
       const IncomingCreateNote(

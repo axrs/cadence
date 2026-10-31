@@ -188,6 +188,81 @@ mixin _$OutgoingNoteMembers {
   );
 }
 
+/// The contract `IncomingNoteChange` of [IncomingNoteChange].
+const _$IncomingNoteChangeContract = Contract<IncomingNoteChange>(
+  name: 'IncomingNoteChange',
+  schema: ObjectRule(_$IncomingNoteChangeRead),
+  toData: _$IncomingNoteChangeToData,
+);
+
+Checked<IncomingNoteChange> _$IncomingNoteChangeRead(ObjectReader f) {
+  final title = f.patch(
+    'title',
+    const Described(NoteRules.title, 'The new title. A note must have a title, so `null` is an issue.'),
+  );
+  final colour = f.patch(
+    'colour',
+    const Described(Choice(NoteColour.values, wire: _$NoteColourWireName), 'The new colour. `null` clears it.'),
+    clearable: true,
+  );
+  final latitude = f.patch(
+    'latitude',
+    const Described(Number(min: -90, max: 90), 'The new latitude. `null` clears it.'),
+    clearable: true,
+  );
+  final longitude = f.patch(
+    'longitude',
+    const Described(Number(min: -180, max: 180), 'The new longitude. `null` clears it.'),
+    clearable: true,
+  );
+  f.together(const ['latitude', 'longitude']);
+  return f.build(
+    () => IncomingNoteChange(title: title(), colour: colour(), latitude: latitude(), longitude: longitude()),
+  );
+}
+
+Object? _$IncomingNoteChangeToData(IncomingNoteChange value) => {
+  ...value.title.entry('title'),
+  ...value.colour.entry('colour', toData: (item) => item == null ? null : _$NoteColourWireName(item)),
+  ...value.latitude.entry('latitude'),
+  ...value.longitude.entry('longitude'),
+};
+
+/// The members of [IncomingNoteChange]: `==`, `hashCode`, `toString` and `copyWith`. Mix it in to use them.
+mixin _$IncomingNoteChangeMembers {
+  /// The value as a [IncomingNoteChange]. Only [IncomingNoteChange] mixes in this mixin.
+  IncomingNoteChange get _$value => this as IncomingNoteChange;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IncomingNoteChange &&
+          other.title == _$value.title &&
+          other.colour == _$value.colour &&
+          other.latitude == _$value.latitude &&
+          other.longitude == _$value.longitude;
+
+  @override
+  int get hashCode => Object.hashAll([_$value.title, _$value.colour, _$value.latitude, _$value.longitude]);
+
+  @override
+  String toString() =>
+      'IncomingNoteChange(title: ${_$value.title}, colour: ${_$value.colour}, latitude: ${_$value.latitude}, longitude: ${_$value.longitude})';
+
+  /// Gives a copy of the value. Each value that you give replaces the value of its field.
+  IncomingNoteChange copyWith({
+    Patch<String>? title,
+    Patch<NoteColour?>? colour,
+    Patch<double?>? latitude,
+    Patch<double?>? longitude,
+  }) => IncomingNoteChange(
+    title: title ?? _$value.title,
+    colour: colour ?? _$value.colour,
+    latitude: latitude ?? _$value.latitude,
+    longitude: longitude ?? _$value.longitude,
+  );
+}
+
 /// Gives the wire name of a value of [NoteColour].
 String _$NoteColourWireName(NoteColour value) => switch (value) {
   NoteColour.yellow => 'light_yellow',

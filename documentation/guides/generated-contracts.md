@@ -96,6 +96,7 @@ user of the contracts package does not run the generator.
 | `@Default(value)` | An incoming field | The value if the key is not there |
 | `@Present()` | A nullable incoming field | The key must be there, but its value can be `null` |
 | `@Check(function)` | A class | A rule across fields, after each field parsed |
+| `@Together([fields])` | An `@IncomingBody` class | A group of fields that a client sends all together or not at all |
 | `@Sensitive()` | A field | The logs, the traces and `toString` do not show the value |
 | `@Since('version')` | A field | The first API version that has the field |
 
@@ -177,6 +178,50 @@ final class OutgoingNote with _$OutgoingNoteMembers {
   static const contract = _$OutgoingNoteContract;
 }
 ```
+
+## A PATCH body
+
+A field of the type `Patch<T>` reads a key of a JSON merge patch. A missing key is `Patch.absent()`, and a value is
+`Patch.set(value)`. If the type of the value is nullable, for example `Patch<String?>`, a `null` is `Patch.cleared()`.
+Else a `null` is the issue `cadence.null_not_allowed`. `@Together` gives a group of fields that come together:
+
+<!-- sample: ../samples/lib/guides/generated_contracts.dart#patch -->
+```dart
+/// A change to a note, as a JSON merge patch. The latitude and the longitude come together.
+@IncomingBody(name: 'IncomingNoteChange')
+@Together(['latitude', 'longitude'])
+final class IncomingNoteChange with _$IncomingNoteChangeMembers {
+  /// Makes the change. Each field is absent if you do not give it.
+  const IncomingNoteChange({
+    this.title = const Patch.absent(),
+    this.colour = const Patch.absent(),
+    this.latitude = const Patch.absent(),
+    this.longitude = const Patch.absent(),
+  });
+
+  /// The new title. A note must have a title, so `null` is an issue.
+  @Rule(NoteRules.title)
+  final Patch<String> title;
+
+  /// The new colour. `null` clears it.
+  final Patch<NoteColour?> colour;
+
+  /// The new latitude. `null` clears it.
+  @Rule(Number(min: -90, max: 90))
+  final Patch<double?> latitude;
+
+  /// The new longitude. `null` clears it.
+  @Rule(Number(min: -180, max: 180))
+  final Patch<double?> longitude;
+
+  /// The contract of the change.
+  static const contract = _$IncomingNoteChangeContract;
+}
+```
+
+The generator writes `ObjectReader.patch` for each field and `ObjectReader.together` for each group. The Data of a
+change has only the keys that it changes. A `Patch` field is only for an `@IncomingBody` class or a variant of an
+incoming union. The [contracts](../concepts/contracts.md#a-patch-request) page tells how the endpoint reads the body.
 
 ## What is generated and what you write
 

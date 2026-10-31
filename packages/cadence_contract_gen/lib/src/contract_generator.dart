@@ -194,6 +194,7 @@ final class _ClassWriter {
       if (!names.contains(parameter.name)) _error('the constructor parameter `${parameter.name}` is not a field.');
     }
     final reads = [for (final field in fields) ?_read(field)];
+    final groups = _together(fields);
     final arguments = [
       for (final parameter in constructor.formalParameters)
         '${parameter.isNamed ? '${parameter.name}: ' : ''}${parameter.name}()${_toSet(parameter.name)}',
@@ -206,7 +207,7 @@ final class _ClassWriter {
     final contract = switch (kind) {
       .incomingRequest => _request(contractName, reads, arguments, fields, construct),
       .union => _union(),
-      _ => _object(contractName, reads, arguments, fields, construct),
+      _ => _object(contractName, [...reads, ...groups], arguments, fields, construct),
     };
     if (contract == null || kind == .union) return contract;
     return '$contract\n${_members(fields, constructor)}';
@@ -358,9 +359,7 @@ ${parts.join('\n')}''';
       _ => kind != .row,
     };
     final schema = strict ? 'ObjectRule(_\$${className}Read)' : 'ObjectRule(_\$${className}Read, strict: false)';
-    final data = [
-      for (final field in fields) "'${_key(field)}': ${_data(field)},",
-    ];
+    final data = [for (final field in fields) _entry(field)];
     final variant = kind == .variant;
     final contract = variant
         ? ''
@@ -543,6 +542,63 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
     return field.type.nullabilitySuffix == .question ? '?.toSet()' : '.toSet()';
   }
 
+  /// Gives the value type of a field of the type `Patch<T>` of `cadence_contract`, or `null` for another type.
+  ///
+  /// A nullable value type, for example `Patch<String?>`, marks a field that a client can clear with `null`.
+  static DartType? _patchValue(DartType type) => switch (type) {
+    InterfaceType(:final element, typeArguments: [final value])
+        when element.name == 'Patch' && element.library.uri.toString().startsWith('package:cadence_contract/') =>
+      value,
+    _ => null,
+  };
+
+  /// Gives the entry of the [field] in the map of the Data. A `Patch` field gives no key if it is absent.
+  String _entry(FieldElement field) {
+    final key = _key(field);
+    final patch = _patchValue(field.type);
+    if (patch == null) return "'$key': ${_data(field)},";
+    final data = rules.dataOf(types.promoteToNonNull(patch), 'item') ?? 'item';
+    final toData = switch ((data, patch.nullabilitySuffix == .question)) {
+      ('item', _) => '',
+      (_, true) => ', toData: (item) => item == null ? null : $data',
+      (_, false) => ', toData: (item) => $data',
+    };
+    return "...value.${field.name ?? ''}.entry('$key'$toData),";
+  }
+
+  /// Gives a call of `together` for each `@Together` annotation of the class, with the keys of its fields.
+  List<String> _together(List<FieldElement> fields) {
+    final byName = {for (final field in fields) field.name: field};
+    final values = [
+      for (final annotation in type.metadata.annotations)
+        if (annotation.computeConstantValue() case final value? when _cadenceName(value) == 'Together') value,
+    ];
+    if (values.isNotEmpty && kind != .incomingBody && kind != .variant) {
+      _error('`@Together` needs an `@IncomingBody` class or a variant of an incoming union.');
+      return const [];
+    }
+    return [
+      for (final value in values)
+        if (_groupKeys(value, byName) case final keys?) '\$reader.together(const [${keys.join(', ')}]);',
+    ];
+  }
+
+  /// Gives the keys of the fields of the group [value] as Dart texts, or `null` if a name is not a field.
+  List<String>? _groupKeys(DartObject value, Map<String?, FieldElement> byName) {
+    final names = [
+      for (final item in value.getField('fields')?.toListValue() ?? const <DartObject>[]) ?item.toStringValue(),
+    ];
+    final unknown = [
+      for (final name in names)
+        if (!byName.containsKey(name)) name,
+    ];
+    if (unknown.isNotEmpty || names.length < 2) {
+      _error('`@Together` needs two or more fields of the class. These names are not fields: ${unknown.join(', ')}.');
+      return null;
+    }
+    return [for (final name in names) "'${_key(byName[name]!)}'"];
+  }
+
   /// Gives the expression that makes the Data of the [field] of `value`.
   String _data(FieldElement field) {
     final valueType = types.promoteToNonNull(field.type);
@@ -567,8 +623,9 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
     }
     final annotations = _annotationsOf(field);
     final ruleAnnotation = annotations['Rule'];
-    final nullable = field.type.nullabilitySuffix == .question;
-    final valueType = types.promoteToNonNull(field.type);
+    final patch = _patchValue(field.type);
+    final nullable = patch == null && field.type.nullabilitySuffix == .question;
+    final valueType = types.promoteToNonNull(patch ?? field.type);
     final String rule0;
     if (ruleAnnotation != null) {
       if (!_ruleFits(ruleAnnotation.$1, valueType, name)) return null;
@@ -600,8 +657,20 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
       _error('`@Present()` on `$name` needs an incoming field of a nullable type.');
     }
     if (fallback != null && kind == .outgoing) _error('`@Default` on `$name`: an outgoing contract has each key.');
-    if (kind == .incomingRequest) return _requestRead(field, annotations, rule, nullable);
+    if (kind == .incomingRequest && patch == null) return _requestRead(field, annotations, rule, nullable);
     final key = _key(field);
+    if (patch != null) {
+      if (kind != .incomingBody && kind != .variant) {
+        _error('the `Patch` field `$name` needs an `@IncomingBody` class or a variant of an incoming union.');
+        return null;
+      }
+      if (field.type.nullabilitySuffix == .question || fallback != null || present) {
+        _error('the `Patch` field `$name` must not be nullable, and must not have `@Default` or `@Present()`.');
+        return null;
+      }
+      final clearable = patch.nullabilitySuffix == .question ? ', clearable: true' : '';
+      return "final $name = \$reader.patch('$key', $rule$clearable);";
+    }
     final method = switch ((fallback, nullable)) {
       (final fallback?, _) => "withDefault('$key', $rule, ${_fallback(name, fallback.$2)})",
       (null, false) => "required('$key', $rule)",

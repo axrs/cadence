@@ -195,6 +195,22 @@ final class Check {
   final Checked<void> Function(Never value) rule;
 }
 
+/// Requires the [fields] of an incoming body together, for example an amount and its currency.
+///
+/// The generator calls `ObjectReader.together` with the keys of the fields. Give the names of the Dart fields. A
+/// class can have more than one group.
+///
+/// ```dart
+/// @Together(['amount', 'currency'])
+/// ```
+final class Together {
+  /// Makes the annotation for the group of [fields].
+  const Together(this.fields);
+
+  /// The names of the Dart fields of the group.
+  final List<String> fields;
+}
+
 /// Marks a field of an incoming request that comes from the path parameter [name].
 final class Path {
   /// Makes the annotation for the path parameter [name].
