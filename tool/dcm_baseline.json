@@ -3021,10 +3021,6 @@
     "avoid-unsafe-collection-methods": 1,
     "prefer-match-file-name": 1
   },
-  "packages/cadence_cli/test/add_command_test.dart": {
-    "avoid-nullable-interpolation": 1,
-    "avoid-unsafe-collection-methods": 1
-  },
   "packages/cadence_cli/test/asyncapi_test.dart": {
     "avoid-unsafe-collection-methods": 2,
     "prefer-returning-shorthands": 1

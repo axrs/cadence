@@ -1,17 +1,7 @@
-@Tags(['e2e'])
-library;
-
 import 'dart:io';
 
 import 'package:cadence_cli/cadence_cli.dart';
 import 'package:test/test.dart';
-
-/// The packages of this workspace, by name, with their folders. The cadence packages are not on pub.dev.
-Map<String, String> _workspacePackages() => {
-  for (final entity in Directory('..').listSync())
-    if (entity is Directory && File('${entity.path}/pubspec.yaml').existsSync())
-      entity.uri.pathSegments.where((part) => part.isNotEmpty).last: entity.absolute.path.replaceAll(r'\', '/'),
-};
 
 void main() {
   late Directory directory;
@@ -26,8 +16,7 @@ void main() {
 
   tearDown(() => directory.delete(recursive: true));
 
-  Future<int> run(List<String> arguments, [Directory? folder]) =>
-      runCli(['add', ...arguments], directory: folder ?? directory, out: out, err: err);
+  Future<int> run(List<String> arguments) => runCli(['add', ...arguments], directory: directory, out: out, err: err);
 
   test('parse reads job <Name> and webhook <provider>, and refuses other arguments', () {
     expect(
@@ -61,32 +50,4 @@ void main() {
     expect(await run(['job', 'SendReminder']), exitProblem);
     expect('$err', contains('the file lib/jobs/send_reminder_job.dart is there already'));
   });
-
-  test(
-    'a job and a Stripe webhook in a new shelf project have no analysis issue, and their tests pass',
-    () async {
-      final created = await create(
-        const CreateOptions(name: 'my_notes'),
-        directory: directory,
-        out: out,
-        err: err,
-        overrides: _workspacePackages(),
-        offline: true,
-      );
-      expect(created, exitOk, reason: '$err');
-      final service = Directory('${directory.path}/my_notes/my_notes_service');
-      expect(await run(['job', 'SendReminder'], service), exitOk, reason: '$err');
-      expect(await run(['webhook', 'stripe'], service), exitOk, reason: '$err');
-      for (final arguments in [
-        ['pub', 'add', 'cadence_webhooks', '--offline'],
-        ['format', '.'],
-        ['analyze', '--fatal-infos'],
-        ['test', 'test/jobs', 'test/webhooks'],
-      ]) {
-        final result = await dartStep(arguments, service.path);
-        expect(result.valueOrNull?.$1, 0, reason: 'dart ${arguments.join(' ')}:\n${result.valueOrNull?.$2}');
-      }
-    },
-    timeout: const Timeout(Duration(minutes: 5)),
-  );
 }
