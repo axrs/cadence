@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: replace each handler of an app with documented responses
 - feature: wait for an operation in the Dart client
 - feature: serve the status of an operation
 - feature: answer 202 with an operation that a job runs

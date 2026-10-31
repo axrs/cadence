@@ -785,44 +785,70 @@ final class App<R, D> {
     }
     if (startup.hasErrors) return startup.finish(() => this);
     final table = startup.take(RouteTable.build(chosen));
-    return startup.finish(
-      () => App._(
-        root,
-        work,
-        workDefaults,
-        commitWhen,
-        _unbound,
-        effects,
-        jobs,
-        _jobStore,
-        _effectDependencies,
-        table!,
-        authenticator,
-        codecs,
-        system,
-        versions,
-        idempotencyPolicy,
-        _idempotency,
-        _outbox,
-        security,
-        contracts,
-        warnings,
-        _encoder,
-        observability,
-        interceptors,
-        messages,
-        languages,
-        defaultLanguage,
-        paging,
-        rateLimits,
-        _rateStore,
-        clock,
-        namespace,
-        flags,
-        operationsBuilder,
-      ),
-    );
+    return startup.finish(() => _withTable(table!));
   }
+
+  /// Gives an app that has the settings of this app, and the routes that [change] gives for each route.
+  ///
+  /// A tool uses it to change the handlers, and to keep the endpoints, for example the mock server of
+  /// `cadence_test`. Each new route must keep the endpoint name of its old route. If [change] gives a different
+  /// name, or a route table that is not correct, the result is a `Fail` with each issue. The result shares the
+  /// dependencies, the stores and the observability of this app. This method does no I/O and does not throw.
+  Checked<App<R, D>> mapRoutes(Route<Object?, D> Function(Route<Object?, D> route) change) {
+    final startup = StartupIssues();
+    final changed = <Route<Object?, D>>[];
+    for (final route in _table.routes) {
+      final next = change(route);
+      if (next.endpoint.name != route.endpoint.name) {
+        startup.route(
+          route.endpoint.name,
+          const Inconsistent(['name'], 'route_renamed'),
+          'the new route has the name ${next.endpoint.name}',
+        );
+      }
+      changed.add(next);
+    }
+    if (startup.hasErrors) return startup.finish(() => this);
+    final table = startup.take(RouteTable.build(changed));
+    return startup.finish(() => _withTable(table!));
+  }
+
+  /// Gives an app that has the settings of this app, and the routes of [table].
+  App<R, D> _withTable(RouteTable<D> table) => ._(
+    root,
+    work,
+    workDefaults,
+    commitWhen,
+    _unbound,
+    effects,
+    jobs,
+    _jobStore,
+    _effectDependencies,
+    table,
+    authenticator,
+    codecs,
+    system,
+    versions,
+    idempotencyPolicy,
+    _idempotency,
+    _outbox,
+    security,
+    contracts,
+    warnings,
+    _encoder,
+    observability,
+    interceptors,
+    messages,
+    languages,
+    defaultLanguage,
+    paging,
+    rateLimits,
+    _rateStore,
+    clock,
+    namespace,
+    flags,
+    operationsBuilder,
+  );
 
   /// Gives the listing of the routes and the startup warnings. Write it to the start log, so a person can see what
   /// the app has.

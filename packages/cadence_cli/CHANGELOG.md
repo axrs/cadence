@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: replace each handler of an app with documented responses
 - fix: write the states of an operation for a job from SQS
 - fix: leave the retention of operations to purge
 - feature: wait for an operation in the Dart client

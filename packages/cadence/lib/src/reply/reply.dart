@@ -15,6 +15,13 @@ sealed class Reply {
   /// `200 OK` with the [payload].
   const factory Reply.ok(Payload payload, {Headers headers}) = Respond._ok;
 
+  /// The [status] with the [payload] and the [headers].
+  ///
+  /// Use it for a status that has no factory of its own. The endpoint must document the [status]. For example, a
+  /// mock server gives each documented status with it.
+  factory Reply.status(int status, Payload payload, {Headers headers = const Headers.empty()}) =>
+      Respond._(status, payload, headers);
+
   /// `201 Created` with the [payload], and the URI of the new resource in the header `Location`.
   factory Reply.created(Payload payload, {required Uri location, Headers headers = const Headers.empty()}) =>
       Respond._(201, payload, headers.set('location', location));

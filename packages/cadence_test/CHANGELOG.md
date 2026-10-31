@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: replace each handler of an app with documented responses
 - feature: keep operations in Postgres
 - feature: serve the status of an operation
 - feature: answer 202 with an operation that a job runs

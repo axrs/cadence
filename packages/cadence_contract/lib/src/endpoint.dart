@@ -25,7 +25,10 @@ final class ResponseSpec {
   ///
   /// The [name] names the variant in the generated client, for example `RefundPendingApproval`. If it is `null`,
   /// the name is the name of the endpoint and the status, for example `GetProduct200`.
-  const ResponseSpec.of(Contract<Object?> this.contract, {this.headers = const {}, this.name})
+  ///
+  /// The [examples] are named bodies, as Data, for example `{'lamp': {'id': 'prd_1', 'name': 'Lamp'}}`. The mock
+  /// server of `cadence_test` gives them. The contract must parse each one.
+  const ResponseSpec.of(Contract<Object?> this.contract, {this.headers = const {}, this.name, this.examples = const {}})
     : issues = const {},
       versions = const [],
       streams = false;
@@ -43,20 +46,23 @@ final class ResponseSpec {
   /// ```
   const ResponseSpec.byVersion(this.versions, {this.headers = const {}, this.name})
     : contract = null,
+      examples = const {},
       issues = const {},
       streams = false;
 
   /// A page of the [item] contract, with the `link` header: the body is `OutgoingPage.of(item)`.
   ///
   /// The handler gives `Reply.page`. The engine signs the cursors and writes the `Link` header.
-  factory ResponseSpec.page(Contract<Object?> item, {String? name}) =>
-      ResponseSpec.of(OutgoingPage.of(item), headers: const {'link'}, name: name);
+  factory ResponseSpec.page(Contract<Object?> item, {String? name, Map<String, Object?> examples = const {}}) =>
+      ResponseSpec.of(OutgoingPage.of(item), headers: const {'link'}, name: name, examples: examples);
 
   /// A stream of items of the [item] contract, for example NDJSON, a CBOR sequence or CSV.
   ///
   /// The handler gives a `StreamedPayload`. The engine checks each item with the [item] contract when it sends the
   /// item. `App.build` fails if the endpoint is not a `GET`, or if its work is not read-only.
-  const ResponseSpec.stream(Contract<Object?> item, {this.name})
+  ///
+  /// Each of the [examples] is one item, as Data.
+  const ResponseSpec.stream(Contract<Object?> item, {this.name, this.examples = const {}})
     : contract = item,
       headers = const {},
       issues = const {},
@@ -66,6 +72,7 @@ final class ResponseSpec {
   /// A response with no body, for example `204` or `304`.
   const ResponseSpec.empty({this.headers = const {}, this.name})
     : contract = null,
+      examples = const {},
       issues = const {},
       versions = const [],
       streams = false;
@@ -75,6 +82,7 @@ final class ResponseSpec {
   /// Use it only for `Reply.reject(issues, status: …)`. Declare all other issues in `Endpoint.issues`.
   const ResponseSpec.problem({required this.issues})
     : contract = null,
+      examples = const {},
       headers = const {},
       name = null,
       versions = const [],
@@ -109,6 +117,10 @@ final class ResponseSpec {
 
   /// The name of the variant in the generated client, or `null` for the default name.
   final String? name;
+
+  /// The named examples of the body, as Data. For a stream, each example is one item. It is empty if the response
+  /// has no examples.
+  final Map<String, Object?> examples;
 
   /// The issue kinds of a problem response. It is empty if the response is not a problem.
   final Set<IssueInfo> issues;
