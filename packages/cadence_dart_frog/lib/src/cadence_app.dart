@@ -14,7 +14,7 @@ const dartFrogSource = 'dart_frog';
 ///
 /// ```dart
 /// // routes/[...path].dart
-/// Future<Response> onRequest(RequestContext context) => cadenceApp(context);
+/// Future<Response> onRequest(RequestContext context, String _) => cadenceApp(context);
 /// ```
 ///
 /// The app does the routing. Thus it gives its own `404`, and its own `405` with `Allow`. The request has:

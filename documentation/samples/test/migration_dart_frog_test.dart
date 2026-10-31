@@ -25,11 +25,11 @@ Future<Future<(int, String?, Object?)> Function(String, String)> _serve(Handler 
 /// Routes `/notes/<id>` to the file of the note and each other path to the catch-all, as dart_frog does.
 Handler _routes(
   Future<Response> Function(RequestContext, String) note,
-  Future<Response> Function(RequestContext)? other,
+  Future<Response> Function(RequestContext, String)? other,
 ) => (context) {
   final segments = context.request.uri.pathSegments;
   if (segments.length == 2 && segments.first == 'notes') return note(context, segments.last);
-  return other?.call(context) ?? Response(statusCode: 404);
+  return other?.call(context, context.request.uri.path) ?? Response(statusCode: 404);
 };
 
 void main() {

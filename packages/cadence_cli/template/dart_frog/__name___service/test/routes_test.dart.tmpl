@@ -19,7 +19,7 @@ void main() {
       final segments = context.request.uri.pathSegments;
       return segments.length == 2 && segments.first == 'notes'
           ? note_route.onRequest(context, segments.last)
-          : other_route.onRequest(context);
+          : other_route.onRequest(context, context.request.uri.path);
     }
 
     server = await serve(middleware(route), InternetAddress.loopbackIPv4, 0);

@@ -31,6 +31,7 @@ Future<Response> afterNote(RequestContext context, String noteId) => cadenceFrog
 
 // #docregion catch-all
 /// `routes/[...path].dart`: gives each other request to the app. Use it to move the routes one at a time, or to
-/// give each request to cadence (mode B).
-Future<Response> afterOther(RequestContext context) => cadenceApp(context);
+/// give each request to cadence (mode B). dart_frog gives the path as the second argument. The app reads the path
+/// from the request.
+Future<Response> afterOther(RequestContext context, String _) => cadenceApp(context);
 // #enddocregion catch-all

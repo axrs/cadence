@@ -41,7 +41,7 @@ void main() {
   });
 
   test('mode B: the catch-all gives each request to the app', () async {
-    route = afterOther;
+    route = (context) => afterOther(context, context.request.uri.path);
     expect(await send('GET', '/notes/nte_1'), (200, '{"text":"Buy milk"}'));
     expect((await send('GET', '/nothing')).$1, 404);
   });

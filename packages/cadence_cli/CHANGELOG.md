@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: take the path of the catch-all route of dart_frog
 - feature: give the last event id and a heartbeat
 - feature: stream the items of a response as Server-Sent Events
 - feature: serve a mock of the app with cadence mock

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: take the path of the catch-all route of dart_frog
 - feature: refuse a request body that stalls with 408
 
 ## 0.2.1

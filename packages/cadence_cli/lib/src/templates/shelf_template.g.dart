@@ -1787,12 +1787,12 @@ dev_dependencies:
 ''',
   '__name___service/routes/[...path].dart': r'''
 // Gives each other request to the cadence app, for example /openapi.json. A path with no route gets the 404 of
-// cadence.
+// cadence. dart_frog gives the path as the second argument. The app reads the path from the request.
 
 import 'package:cadence_dart_frog/cadence_dart_frog.dart';
 import 'package:dart_frog/dart_frog.dart';
 
-Future<Response> onRequest(RequestContext context) => cadenceApp(context);
+Future<Response> onRequest(RequestContext context, String _) => cadenceApp(context);
 ''',
   '__name___service/routes/_middleware.dart': r'''
 // Gives the cadence app to each request. If the app does not build, each request gets 503.
@@ -1965,7 +1965,7 @@ void main() {
       final segments = context.request.uri.pathSegments;
       return segments.length == 2 && segments.first == 'notes'
           ? note_route.onRequest(context, segments.last)
-          : other_route.onRequest(context);
+          : other_route.onRequest(context, context.request.uri.path);
     }
 
     server = await serve(middleware(route), InternetAddress.loopbackIPv4, 0);

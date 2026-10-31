@@ -74,8 +74,9 @@ The catch-all gives each request to the app. The app matches the path, so the ro
 <!-- sample: ../samples/lib/migration/dart_frog_after.dart#catch-all -->
 ```dart
 /// `routes/[...path].dart`: gives each other request to the app. Use it to move the routes one at a time, or to
-/// give each request to cadence (mode B).
-Future<Response> afterOther(RequestContext context) => cadenceApp(context);
+/// give each request to cadence (mode B). dart_frog gives the path as the second argument. The app reads the path
+/// from the request.
+Future<Response> afterOther(RequestContext context, String _) => cadenceApp(context);
 ```
 
 Use it for the routes of cadence that have no file, for example the OpenAPI document and the admin routes.
@@ -94,7 +95,7 @@ The sample test starts the host with `run`, as `main.dart` does, and serves each
 route = (context) => afterNote(context, context.request.uri.pathSegments.last);   // mode A
 expect((await send('DELETE', '/notes/nte_1')).$1, 405);
 
-route = afterOther;                                                              // mode B
+route = (context) => afterOther(context, context.request.uri.path);              // mode B
 expect((await send('GET', '/nothing')).$1, 404);
 ```
 
