@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: leave the retention of operations to purge
 - feature: keep operations in Postgres
 - feature: serve the status of an operation
 - feature: answer 202 with an operation that a job runs

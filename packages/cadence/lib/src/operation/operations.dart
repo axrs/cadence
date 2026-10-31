@@ -18,16 +18,15 @@ import 'operation_store.dart';
 /// App.build(routes: [...shopRoutes, ...operations.routes], operations: (deps) => deps.operations, …);
 /// ```
 ///
-/// Only the caller that started an operation can read it: an other subject or tenant gets `404`. A finished
-/// operation is visible for the time [retention] after its last change. Call `OperationStore.purge` in a scheduled
-/// job to remove the old operations from the store.
+/// Only the caller that started an operation can read it: an other subject or tenant gets `404`. An operation is
+/// visible while the store has it. Call `OperationStore.purge` in a scheduled job to remove the finished operations
+/// after their retention, for example 7 days.
 final class Operations<D> {
   /// Makes the routes with the [store] of the dependencies.
   ///
   /// If [cancellable] is `true`, the routes have `DELETE /operations/:operationId`.
   const Operations({
     required OperationStore Function(D dependencies) store,
-    this.retention = const Duration(days: 7),
     this.cancellable = false,
     this.clock = const Clock.system(),
   }) : storeBuilder = store;
@@ -35,13 +34,10 @@ final class Operations<D> {
   /// Gives the store of the operations from the dependencies of a request.
   final OperationStore Function(D dependencies) storeBuilder;
 
-  /// How long a finished operation stays visible.
-  final Duration retention;
-
   /// Whether a caller can cancel an operation that is not finished.
   final bool cancellable;
 
-  /// The clock that gives the age of a finished operation.
+  /// The clock that gives the time of a cancel.
   final Clock clock;
 
   /// The routes: `GET /operations/:operationId`, and `DELETE` if [cancellable] is `true`.
@@ -54,7 +50,7 @@ final class Operations<D> {
       ),
   ];
 
-  /// Gives the operation [id] if the caller of [ctx] started it, and it is visible. Else gives `NotFound`.
+  /// Gives the operation [id] if the caller of [ctx] started it. Else gives `NotFound`.
   Future<Checked<StoredOperation>> owned(OperationStore operations, String id, RequestContext ctx) async {
     final StoredOperation? found;
     switch (await operations.find(id)) {
@@ -64,17 +60,13 @@ final class Operations<D> {
         found = value;
     }
     final identity = ctx.identity;
-    final visible =
-        found != null &&
-        found.subject == identity?.subject &&
-        found.tenant == identity?.tenant &&
-        (!found.status.state.finished || clock.now().isBefore(found.status.updatedAt.add(retention)));
+    final visible = found != null && found.subject == identity?.subject && found.tenant == identity?.tenant;
     if (!visible) return Fail(Issues.single(NotFound('operation', id)));
     return Pass(found);
   }
 
   @override
-  String toString() => 'Operations(retention: $retention, cancellable: $cancellable)';
+  String toString() => 'Operations(cancellable: $cancellable)';
 }
 
 /// Gives the status of an operation.

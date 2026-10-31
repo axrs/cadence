@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: leave the retention of operations to purge
 - feature: wait for an operation in the Dart client
 - feature: keep operations in Postgres
 - feature: serve the status of an operation

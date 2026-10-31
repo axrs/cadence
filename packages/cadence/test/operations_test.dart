@@ -42,7 +42,6 @@ abstract final class OperationsTest {
     final status = Operations<String>(
       store: (_) => operations ?? InMemoryOperationStore(),
       cancellable: true,
-      retention: const Duration(days: 1),
       clock: clock ?? MkClock(DateTime.utc(2026)),
     );
     return .new(
@@ -202,13 +201,13 @@ void main() {
       expect(await app.send(MkRequest(HttpMethod.delete, '/operations/$id')), hasStatus(409));
     });
 
-    test('a finished operation is visible for the retention, and purge removes it', () async {
+    test('a finished operation is visible until purge removes it', () async {
       final id = await start('2026-11');
       await app.jobs.runUntilSettled();
-      clock.advance(const Duration(days: 2));
-      expect(await app.send(MkRequest.get('/operations/$id')), hasStatus(404));
+      clock.advance(const Duration(days: 30));
+      expect(await app.send(MkRequest.get('/operations/$id')), hasStatus(200));
       expect((await store.purge(clock.now())).valueOrNull, 1);
-      expect(store.operations, isEmpty);
+      expect(await app.send(MkRequest.get('/operations/$id')), hasStatus(404));
     });
   });
 }
