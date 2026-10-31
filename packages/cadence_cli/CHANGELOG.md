@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: keep operations in Postgres
 - feature: serve the status of an operation
 - feature: answer 202 with an operation that a job runs
 - feature: refresh the flags of a remote source in the background

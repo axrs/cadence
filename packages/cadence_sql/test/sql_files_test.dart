@@ -8,6 +8,7 @@ void main() {
     ('cadence_idempotency.sql', 'cadence_idempotency'),
     ('cadence_outbox.sql', 'cadence_outbox'),
     ('cadence_jobs.sql', 'cadence_jobs'),
+    ('cadence_operations.sql', 'cadence_operations'),
   ]) {
     test('$name makes the table $table, with no statement that changes or drops a table', () {
       final statements = statementsOf(name);

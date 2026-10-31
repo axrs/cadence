@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: keep operations in Postgres
 - feature: remove the containers of cadence dev and the schema lists of the stores
 - feature: ship the tables of the stores as SQL files
 
