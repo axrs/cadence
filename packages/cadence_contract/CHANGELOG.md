@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: declare the fields that a client can select
 - feature: generate the readers of PATCH contracts
 - feature: accept a JSON merge patch on a PATCH endpoint
 - feature: require a group of fields together

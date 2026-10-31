@@ -28,6 +28,8 @@ base class EnglishIssueMessages implements IssueMessages {
   String message(Issue issue) => switch (issue.kind) {
     Malformed(:final format, :final offset) =>
       'The $format is not well formed${offset == null ? '' : ' at byte $offset'}',
+    FieldNotSelectable(:final path, :final allowed) =>
+      'The field $path cannot be selected. Select some of: ${allowed.join(', ')}',
     PayloadTooLarge(:final limit) => 'Must be at most ${_count(limit, 'byte')}',
     RequestTimedOut(:final limit) =>
       'The body stopped for more than ${_count(limit.inMilliseconds, 'millisecond')}. Send the body without a long pause',

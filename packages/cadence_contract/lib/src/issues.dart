@@ -119,7 +119,7 @@ final class Issues extends Iterable<Issue> {
     IdentityUnresolvable() || InsufficientScope() => 4,
     PayloadTooLarge() || ResponseTooLarge() || RequestTimedOut() => 5,
     UnsupportedMediaType() => 6,
-    Malformed() => 7,
+    Malformed() || FieldNotSelectable() => 7,
     _ when _isValidation(kind) => 7,
     PreconditionRequired() => 8,
     Forbidden() || NotFound() => 9,

@@ -24,6 +24,7 @@ final class SkuTaken extends DomainIssue {
 /// One sample of each public kind of cadence, and `cadence.internal`.
 final _samples = <IssueKind>[
   const Malformed('json', 12),
+  const FieldNotSelectable('cost', ['name', 'price.amount']),
   const PayloadTooLarge(1024),
   const RequestTimedOut(Duration(seconds: 30)),
   const UnsupportedMediaType('text/plain', ['application/json']),

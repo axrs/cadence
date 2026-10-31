@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: declare the fields that a client can select
 - feature: refuse a request body that stalls with 408
 
 ## 0.2.0

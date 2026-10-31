@@ -137,6 +137,10 @@ final class IssueCatalog {
       final ms? => RequestTimedOut(Duration(milliseconds: ms)),
       null => null,
     },
+    FieldNotSelectable.info.code: (p) => switch ((_text(p['path']), _texts(p['allowed']))) {
+      (final path?, final allowed?) => FieldNotSelectable(path, allowed),
+      _ => null,
+    },
     UnsupportedMediaType.info.code: (p) => switch (_texts(p['supported'])) {
       final supported? => UnsupportedMediaType(_text(p['received']), supported),
       null => null,

@@ -5,6 +5,7 @@ import 'access.dart';
 import 'api_version.dart';
 import 'cache_policy.dart';
 import 'contract.dart';
+import 'field_selection.dart';
 import 'http_method.dart';
 import 'idempotency.dart';
 import 'issue_kind.dart';
@@ -168,6 +169,7 @@ final class Endpoint<I> {
     this.timeouts = Timeouts.none,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
+    this.fields = FieldSelection.none,
     this.rateLimits = const [],
   });
 
@@ -188,6 +190,7 @@ final class Endpoint<I> {
     this.timeouts = Timeouts.none,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
+    this.fields = FieldSelection.none,
     this.rateLimits = const [],
   }) : method = HttpMethod.get,
        idempotency = Idempotency.none,
@@ -211,6 +214,7 @@ final class Endpoint<I> {
     this.timeouts = Timeouts.none,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
+    this.fields = FieldSelection.none,
     this.rateLimits = const [],
   }) : method = HttpMethod.head,
        idempotency = Idempotency.none,
@@ -238,6 +242,7 @@ final class Endpoint<I> {
     this.timeouts = Timeouts.none,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
+    this.fields = FieldSelection.none,
     this.rateLimits = const [],
   }) : method = HttpMethod.query,
        idempotency = Idempotency.none;
@@ -264,6 +269,7 @@ final class Endpoint<I> {
     this.timeouts = Timeouts.none,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
+    this.fields = FieldSelection.none,
     this.rateLimits = const [],
   }) : method = HttpMethod.post;
 
@@ -289,6 +295,7 @@ final class Endpoint<I> {
     this.timeouts = Timeouts.none,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
+    this.fields = FieldSelection.none,
     this.rateLimits = const [],
   }) : method = HttpMethod.patch;
 
@@ -314,6 +321,7 @@ final class Endpoint<I> {
     this.timeouts = Timeouts.none,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
+    this.fields = FieldSelection.none,
     this.rateLimits = const [],
   }) : method = HttpMethod.put;
 
@@ -336,6 +344,7 @@ final class Endpoint<I> {
     this.timeouts = Timeouts.none,
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
+    this.fields = FieldSelection.none,
     this.rateLimits = const [],
   }) : method = HttpMethod.delete;
 
@@ -410,6 +419,10 @@ final class Endpoint<I> {
 
   /// How a cache can keep the successful responses. The default is [CachePolicy.none].
   final CachePolicy cache;
+
+  /// The paths of the Data of a response that a client can select with `?fields=`. The default is
+  /// [FieldSelection.none]: the response is always whole.
+  final FieldSelection fields;
 
   /// The media types of a JSON merge patch (RFC 7396): `application/merge-patch+json` and `application/json`. They
   /// are the default [consumes] of [Endpoint.patch].

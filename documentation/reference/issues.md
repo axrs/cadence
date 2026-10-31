@@ -22,6 +22,7 @@ An internal kind goes to the logs only. The client gets `cadence.internal` with 
 | `cadence.cursor_mismatch` | 422 | `CursorMismatch` | `part` | query | The cursor is for a different endpoint, API version or query. |
 | `cadence.deadline_exceeded` | 504 | `DeadlineExceeded` | None | upstream | The deadline of the request passed before a call to another system completed. |
 | `cadence.duplicate_item` | 422 | `DuplicateItem` | `index`, `by?` | body | An item of a list is the same as an item before it, but the list needs unique items. |
+| `cadence.field_not_selectable` | 400 | `FieldNotSelectable` | `path`, `allowed` | query | A path in `?fields=` that the endpoint does not let a client select. |
 | `cadence.file_type_mismatch` | 422 | `FileTypeMismatch` | `declared`, `sniffed` | body | The media type that the client declared for a file does not agree with the sniffed type. |
 | `cadence.file_type_not_allowed` | 422 | `FileTypeNotAllowed` | `received`, `allowed` | body | The sniffed media type of a file is not one of the `allowed` types. |
 | `cadence.forbidden` | 403 | `Forbidden` | `permission?`, `reason?` | auth | The caller does not have the permission for the operation. |

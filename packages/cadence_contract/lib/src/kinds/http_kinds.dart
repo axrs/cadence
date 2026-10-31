@@ -25,6 +25,30 @@ final class Malformed extends IssueKind {
   Map<String, Object?> get params => {'format': format, 'offset': ?offset};
 }
 
+/// A path in `?fields=` that the endpoint does not let a client select.
+final class FieldNotSelectable extends IssueKind {
+  /// Makes the kind for the [path], with the paths that the endpoint [allowed].
+  const FieldNotSelectable(this.path, this.allowed);
+
+  /// The public description of this kind.
+  static const info = IssueInfo<FieldNotSelectable>('cadence.field_not_selectable', status: 400);
+
+  /// The path that the client sent, for example `price.cost`.
+  final String path;
+
+  /// The paths that the client can select.
+  final List<String> allowed;
+
+  @override
+  IssueInfo<FieldNotSelectable> get descriptor => info;
+
+  @override
+  IssueSource get defaultSource => .query;
+
+  @override
+  Map<String, Object?> get params => {'path': path, 'allowed': allowed};
+}
+
 /// A body that is larger than the [limit].
 final class PayloadTooLarge extends IssueKind {
   /// Makes the kind for the limit [limit] in bytes.
