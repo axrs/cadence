@@ -23,6 +23,7 @@ workspace:
   - packages/cadence_server
   - packages/cadence_shelf
   - packages/cadence_sql
+  - packages/cadence_sqlite
   - packages/cadence_test
   - packages/cadence_test_gen
   - packages/cadence_treble

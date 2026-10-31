@@ -1,0 +1,29 @@
+# cadence_sqlite
+
+SQLite units of work and stores for cadence: one transaction for each request, with one write queue. This package
+is part of cadence 0.1, a pre-release.
+
+## What it does
+
+- **`SqliteDatabase`.** Opens one database file with the WAL journal, one write connection and some read
+  connections. A read does not wait for a write.
+- **`SqliteConnection`.** Runs one connection on its own isolate, so a statement does not block the server. A
+  statement gives a `Checked` result and does not throw.
+
+The package uses [`sqlite3`](https://pub.dev/packages/sqlite3), which bundles SQLite. You do not install SQLite.
+The package is for one process. Do not use it on AWS Lambda, or on a disk that several hosts share.
+
+## Install
+
+The package is not on pub.dev yet. Until it is, use a path dependency to a checkout of the cadence repository
+(see [Installation](../../documentation/getting-started/installation.md)):
+
+```yaml
+dependencies:
+  cadence_sqlite:
+    path: ../cadence/packages/cadence_sqlite
+```
+
+## Example
+
+[example/example.dart](example/example.dart) opens a database, writes a note and reads it.

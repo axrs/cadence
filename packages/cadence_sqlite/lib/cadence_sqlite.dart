@@ -1,0 +1,13 @@
+/// SQLite units of work and stores for cadence: one transaction for each request, with one write queue.
+///
+/// - [SqliteDatabase] opens a database file with one write connection and read connections.
+/// - [SqliteConnection] runs one connection on its own isolate, so a statement does not block the server.
+///
+/// The package is for one process. Do not use it on AWS Lambda.
+library;
+
+// The library imports itself, so that the references in the comment above can name the exported types.
+import 'cadence_sqlite.dart';
+
+export 'src/sqlite_connection.dart';
+export 'src/sqlite_database.dart';

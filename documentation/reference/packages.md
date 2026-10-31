@@ -22,6 +22,7 @@ The rules keep the core free of a runtime: `cadence_contract` runs in a browser 
 | `cadence_server` | The cadence HTTP server. Serve a cadence app straight from dart:io, with no web framework. | `cadence`, `cadence_contract`, `cadence_io` | `package:shelf`, `package:dart_frog`, `package:treble/` |
 | `cadence_shelf` | The shelf adapter for cadence. Serve a cadence app from a local server or a container. | `cadence`, `cadence_contract`, `cadence_io` | `package:treble/` |
 | `cadence_sql` | SQL units of work for cadence. One Postgres transaction for each request. | `cadence`, `cadence_contract` | `package:treble/` |
+| `cadence_sqlite` | SQLite units of work and stores for cadence. One transaction for each request, with one write queue. | `cadence`, `cadence_contract` | `package:shelf`, `package:dart_frog`, `package:postgres`, `package:cadence_sql/`, `package:treble/` |
 | `cadence_test` | Test tools for cadence. Mocks, fakes, matchers and conformance suites. | `cadence`, `cadence_contract`, `cadence_lambda` | `package:treble/` |
 | `cadence_test_gen` | The optional code generator of cadence_test. Writes the call types, the Mk and the Fake of an interface. | None | `package:treble/` |
 | `cadence_treble` | The optional bridge between cadence and the treble HTTP client. Converters, checked results and a typed client. | `cadence`, `cadence_contract`, `cadence_test` | None |

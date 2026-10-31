@@ -21,6 +21,7 @@ const forbiddenImports = <String, List<String>>{
   'cadence_lambda': ['package:shelf'],
   'cadence_relic': ['package:shelf', 'package:dart_frog'],
   'cadence_server': ['package:shelf', 'package:dart_frog'],
+  'cadence_sqlite': ['package:shelf', 'package:dart_frog', 'package:postgres', 'package:cadence_sql/'],
 };
 
 /// A broken import rule.
