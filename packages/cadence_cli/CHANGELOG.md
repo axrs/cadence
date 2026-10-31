@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: turn an endpoint off with a flag
 - feature: read feature flags from a source that the app gives
 - feature: document the fields parameter
 - feature: keep only the selected fields of a response

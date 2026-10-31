@@ -5,6 +5,7 @@ import 'access.dart';
 import 'api_version.dart';
 import 'cache_policy.dart';
 import 'contract.dart';
+import 'feature_flag.dart';
 import 'field_selection.dart';
 import 'http_method.dart';
 import 'idempotency.dart';
@@ -170,6 +171,7 @@ final class Endpoint<I> {
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
     this.fields = FieldSelection.none,
+    this.flag,
     this.rateLimits = const [],
   });
 
@@ -191,6 +193,7 @@ final class Endpoint<I> {
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
     this.fields = FieldSelection.none,
+    this.flag,
     this.rateLimits = const [],
   }) : method = HttpMethod.get,
        idempotency = Idempotency.none,
@@ -215,6 +218,7 @@ final class Endpoint<I> {
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
     this.fields = FieldSelection.none,
+    this.flag,
     this.rateLimits = const [],
   }) : method = HttpMethod.head,
        idempotency = Idempotency.none,
@@ -243,6 +247,7 @@ final class Endpoint<I> {
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
     this.fields = FieldSelection.none,
+    this.flag,
     this.rateLimits = const [],
   }) : method = HttpMethod.query,
        idempotency = Idempotency.none;
@@ -270,6 +275,7 @@ final class Endpoint<I> {
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
     this.fields = FieldSelection.none,
+    this.flag,
     this.rateLimits = const [],
   }) : method = HttpMethod.post;
 
@@ -296,6 +302,7 @@ final class Endpoint<I> {
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
     this.fields = FieldSelection.none,
+    this.flag,
     this.rateLimits = const [],
   }) : method = HttpMethod.patch;
 
@@ -322,6 +329,7 @@ final class Endpoint<I> {
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
     this.fields = FieldSelection.none,
+    this.flag,
     this.rateLimits = const [],
   }) : method = HttpMethod.put;
 
@@ -345,6 +353,7 @@ final class Endpoint<I> {
     this.versions = Versions.all,
     this.cache = CachePolicy.none,
     this.fields = FieldSelection.none,
+    this.flag,
     this.rateLimits = const [],
   }) : method = HttpMethod.delete;
 
@@ -423,6 +432,10 @@ final class Endpoint<I> {
   /// The paths of the Data of a response that a client can select with `?fields=`. The default is
   /// [FieldSelection.none]: the response is always whole.
   final FieldSelection fields;
+
+  /// The feature flag that turns the endpoint on, or `null`. If the flag is off for a request, the endpoint answers
+  /// `404`, as a route that is not there.
+  final FeatureFlag<bool>? flag;
 
   /// The media types of a JSON merge patch (RFC 7396): `application/merge-patch+json` and `application/json`. They
   /// are the default [consumes] of [Endpoint.patch].

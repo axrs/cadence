@@ -25,6 +25,7 @@ The wire name is the name in traces, logs and metrics, for example the `terminal
 | Wire name | `Node` | What it asks, and its status | Hook |
 |---|---|---|---|
 | `is_authorized` | `isAuthorized` | Is the caller authenticated, with the correct scopes? If not, 401 or 403. | `Endpoint.authentication`, `Endpoint.access` and the `Authenticator` |
+| `is_feature_on` | `isFeatureOn` | Is the feature flag of the endpoint on? Not in the diagram. If not, 404, as a route that is not there. | `Endpoint.flag` and `App.build(flags:)` |
 | `is_content_too_large` | `isContentTooLarge` | Is the body too large? If yes, 413. | `Endpoint.maxBodyBytes`, else `RequestLimits.bodyBytes` |
 | `is_content_type_accepted` | `isContentTypeAccepted` | Does the endpoint accept the media type of the body? If not, 415. | `Endpoint.consumes` and the codecs |
 | `from_content` | `fromContent` | Can the request contract read the request? If not, 400 or 422. | `RequestContract.read` and the codec |

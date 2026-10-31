@@ -27,6 +27,19 @@ abstract final class FeatureFlagsTest {
     authentication: .none,
     responses: {200: ResponseSpec.of(greeting)},
   );
+
+  /// `GET /beta`, which the flag `beta` turns on.
+  static const beta = Endpoint.get(
+    '/beta',
+    name: 'Beta',
+    incoming: RequestContract(name: 'IncomingBeta', read: _readNothing),
+    authentication: .none,
+    responses: {200: ResponseSpec.of(greeting)},
+    flag: betaFlag,
+  );
+
+  /// The flag of `Beta`.
+  static const betaFlag = FeatureFlag('beta', false);
 }
 
 /// Gives a greeting that depends on the flags.
@@ -116,6 +129,40 @@ void main() {
       expect(await app.send(MkRequest.get('/greet')), hasData('Hello, plain'));
       final ctx = RequestContext(requestId: 'req_1', endpoint: FeatureFlagsTest.greet);
       expect(ctx.flags.isOn(FeatureFlagsTest.newGreeting), isFalse);
+    });
+  });
+
+  group('Endpoint.flag', () {
+    late MkFlags flags;
+    late MkApp<String> app;
+
+    setUp(() {
+      flags = MkFlags();
+      app = MkApp(
+        routes: [Route.of(FeatureFlagsTest.beta, (_) => const GreetHandler())],
+        dependencies: 'deps',
+        flags: flags,
+      );
+    });
+
+    test('if the flag is off, the endpoint answers 404, as a route that is not there', () async {
+      final res = await app.send(MkRequest.get('/beta'));
+      expect(res, allOf(hasStatus(404), hasIssue(code: 'cadence.not_found')));
+      expect(res.trace, haltedAt(.isFeatureOn));
+    });
+
+    test('if the flag is on, the request goes on to the handler', () async {
+      flags.set(FeatureFlagsTest.betaFlag, true);
+      final res = await app.send(MkRequest.get('/beta'));
+      expect(res, hasData('Hello, plain'));
+      expect(res.trace, visited([.isAuthorized, .isFeatureOn, .handle]));
+    });
+
+    test('the endpoint documents NotFound, and the listing of the routes names the flag', () {
+      expect(FeatureFlagsTest.beta.impliedIssues, contains(NotFound.info));
+      final entry = RouteEntry.of(FeatureFlagsTest.beta);
+      expect(entry.toData(), containsPair('flag', 'beta'));
+      expect(RouteListing([entry]).toString(), contains('Routes behind a feature flag:\n  GET /beta (flag: beta)'));
     });
   });
 }

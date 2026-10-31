@@ -42,6 +42,7 @@ const coverage = <Node, Coverage>{
   Node.isMethodTrace: Covered('system_nodes_test.dart'),
   Node.intercepted: Covered('system_nodes_test.dart'),
   Node.isAuthorized: Covered('request_nodes_test.dart'),
+  Node.isFeatureOn: Covered('feature_flags_test.dart'),
   Node.isContentTooLarge: Covered('request_nodes_test.dart'),
   Node.isContentTypeAccepted: Covered('request_nodes_test.dart'),
   Node.fromContent: Covered('request_nodes_test.dart'),

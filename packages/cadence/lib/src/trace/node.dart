@@ -69,6 +69,9 @@ enum Node {
   /// Is the caller authenticated, with the correct scopes? If not, 401 or 403.
   isAuthorized(.request, 'is_authorized'),
 
+  /// Is the feature flag of the endpoint on? Not in the diagram. If not, 404, as a route that is not there.
+  isFeatureOn(.request, 'is_feature_on'),
+
   /// Is the body too large? If yes, 413.
   isContentTooLarge(.request, 'is_content_too_large'),
 

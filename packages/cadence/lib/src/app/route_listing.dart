@@ -17,6 +17,7 @@ final class RouteEntry {
     this.noWork = false,
     this.streams = false,
     this.timeouts = Timeouts.none,
+    this.flag,
   });
 
   /// Makes the entry from the declaration of [endpoint].
@@ -33,6 +34,7 @@ final class RouteEntry {
     noWork: noWork,
     streams: endpoint.responses.values.any((spec) => spec.streams),
     timeouts: endpoint.timeouts,
+    flag: endpoint.flag?.name,
   );
 
   /// The method of the route.
@@ -65,6 +67,9 @@ final class RouteEntry {
   /// The time limits that the endpoint gives. A `null` field uses the limit of the app.
   final Timeouts timeouts;
 
+  /// The name of the feature flag that turns the route on, or `null`.
+  final String? flag;
+
   /// Whether an anonymous caller can call the route.
   bool get anonymous => authentication != .required;
 
@@ -80,6 +85,7 @@ final class RouteEntry {
     if (noWork) 'work': 'none',
     if (streams) 'stream': true,
     if (!timeouts.isNone) 'timeouts': timeouts.toData(),
+    'flag': ?flag,
   };
 
   /// The cells of the entry in the table of [RouteListing.toString].
@@ -189,6 +195,16 @@ final class RouteListing {
         ..add('')
         ..add('Streaming routes:')
         ..addAll([for (final route in streamed) '  ${route.method.value} ${route.path}']);
+    }
+    final flagged = [
+      for (final route in routes)
+        if (route.flag case final flag?) '  ${route.method.value} ${route.path} (flag: $flag)',
+    ];
+    if (flagged.isNotEmpty) {
+      lines
+        ..add('')
+        ..add('Routes behind a feature flag:')
+        ..addAll(flagged);
     }
     if (warnings.isNotEmpty) {
       lines

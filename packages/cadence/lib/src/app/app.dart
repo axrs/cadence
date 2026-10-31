@@ -2199,6 +2199,11 @@ final class App<R, D> {
     }
 
     final endpoint = route.endpoint;
+    final requestFlags = await _requestFlags(identity, endpoint, request, trace);
+    if (endpoint.flag case final flag?) {
+      if (!requestFlags.isOn(flag)) return halt(.isFeatureOn, .no, Issues.single(const NotFound('route')));
+      trace.visit(.isFeatureOn, .yes);
+    }
     final limit = endpoint.maxBodyBytes ?? security.limits.bodyBytes;
     final length = request.body.contentLength;
     if (length != null && length > limit) {
@@ -2236,7 +2241,6 @@ final class App<R, D> {
     }
     _noteDeprecations(endpoint, content.parts, exchange.version, trace);
     final incoming = content.incoming;
-    final requestFlags = await _requestFlags(identity, endpoint, request, trace);
     final ctx = RequestContext(
       requestId: request.meta.requestId,
       endpoint: endpoint,

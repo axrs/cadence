@@ -223,6 +223,7 @@ const nodeHooks = {
   'is_precondition_required': '`Endpoint.preconditions`',
   'is_forbidden': '`ensureAuthorized` of the handler',
   'is_paid': '`ensurePaid` of the handler',
+  'is_feature_on': '`Endpoint.flag` and `App.build(flags:)`',
   'has_accept': 'The codecs, and `SystemPolicy.strictAccept`',
   'accept_matches': 'The codecs, and `SystemPolicy.strictAccept`',
   'check_idempotency': '`Endpoint.idempotency` and the `IdempotencyStore`',
