@@ -11,6 +11,7 @@ The code of the [cookbook](../../documentation/cookbook/README.md). Each folder 
 | `saga` | [A saga across two effects](../../documentation/cookbook/saga.md) |
 | `scheduled_export` | [A scheduled export to download](../../documentation/cookbook/scheduled-export.md) |
 | `tenant_rate_limits` | [Rate limits for each tenant](../../documentation/cookbook/tenant-rate-limits.md) |
+| `export_operation` | [An export as a long-running operation](../../documentation/cookbook/export-operation.md) |
 
 To run a recipe:
 

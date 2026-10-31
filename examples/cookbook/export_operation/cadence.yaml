@@ -1,0 +1,4 @@
+# The configuration of the recipe for the `cadence` command.
+app: package:cookbook_export_operation/app.dart#buildOrdersApp
+roots:
+  tooling: package:cookbook_export_operation/app.dart#toolingRoot

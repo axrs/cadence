@@ -1,0 +1,586 @@
+{
+  "CancelOperation": {
+    "method": "DELETE",
+    "path": "/operations/:operationId",
+    "incoming": {
+      "name": "IncomingOperationId",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "operationId"
+            ]
+          },
+          "children": {
+            "operationId": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "OperationStatus",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "name",
+              "state",
+              "createdAt",
+              "updatedAt"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1
+              }
+            },
+            "name": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1
+              }
+            },
+            "state": {
+              "type": "string",
+              "constraints": {
+                "enum": [
+                  "pending",
+                  "running",
+                  "succeeded",
+                  "failed",
+                  "cancelled"
+                ]
+              }
+            },
+            "createdAt": {
+              "type": "string",
+              "constraints": {
+                "format": "timestamp"
+              }
+            },
+            "updatedAt": {
+              "type": "string",
+              "constraints": {
+                "format": "timestamp"
+              }
+            },
+            "progress": {
+              "type": "number",
+              "constraints": {
+                "minimum": 0.0,
+                "maximum": 1.0,
+                "nullable": true
+              }
+            },
+            "message": {
+              "type": "string",
+              "constraints": {
+                "nullable": true
+              }
+            },
+            "location": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "nullable": true
+              },
+              "description": "A URI reference."
+            },
+            "problem": {
+              "type": "object",
+              "constraints": {
+                "required": [
+                  "type",
+                  "title",
+                  "status",
+                  "issues"
+                ],
+                "nullable": true
+              },
+              "children": {
+                "type": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "integer",
+                  "constraints": {
+                    "minimum": 400,
+                    "maximum": 599
+                  }
+                },
+                "issues": {
+                  "type": "list",
+                  "children": {
+                    "item": {
+                      "type": "object",
+                      "constraints": {
+                        "required": [
+                          "code",
+                          "source"
+                        ]
+                      },
+                      "children": {
+                        "code": {
+                          "type": "string",
+                          "constraints": {
+                            "minLength": 1
+                          }
+                        },
+                        "source": {
+                          "type": "string"
+                        },
+                        "pointer": {
+                          "type": "string",
+                          "constraints": {
+                            "nullable": true
+                          }
+                        },
+                        "message": {
+                          "type": "string",
+                          "constraints": {
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "GetOperation": {
+    "method": "GET",
+    "path": "/operations/:operationId",
+    "incoming": {
+      "name": "IncomingOperationId",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "operationId"
+            ]
+          },
+          "children": {
+            "operationId": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "OperationStatus",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "name",
+              "state",
+              "createdAt",
+              "updatedAt"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1
+              }
+            },
+            "name": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1
+              }
+            },
+            "state": {
+              "type": "string",
+              "constraints": {
+                "enum": [
+                  "pending",
+                  "running",
+                  "succeeded",
+                  "failed",
+                  "cancelled"
+                ]
+              }
+            },
+            "createdAt": {
+              "type": "string",
+              "constraints": {
+                "format": "timestamp"
+              }
+            },
+            "updatedAt": {
+              "type": "string",
+              "constraints": {
+                "format": "timestamp"
+              }
+            },
+            "progress": {
+              "type": "number",
+              "constraints": {
+                "minimum": 0.0,
+                "maximum": 1.0,
+                "nullable": true
+              }
+            },
+            "message": {
+              "type": "string",
+              "constraints": {
+                "nullable": true
+              }
+            },
+            "location": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "nullable": true
+              },
+              "description": "A URI reference."
+            },
+            "problem": {
+              "type": "object",
+              "constraints": {
+                "required": [
+                  "type",
+                  "title",
+                  "status",
+                  "issues"
+                ],
+                "nullable": true
+              },
+              "children": {
+                "type": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "integer",
+                  "constraints": {
+                    "minimum": 400,
+                    "maximum": 599
+                  }
+                },
+                "issues": {
+                  "type": "list",
+                  "children": {
+                    "item": {
+                      "type": "object",
+                      "constraints": {
+                        "required": [
+                          "code",
+                          "source"
+                        ]
+                      },
+                      "children": {
+                        "code": {
+                          "type": "string",
+                          "constraints": {
+                            "minLength": 1
+                          }
+                        },
+                        "source": {
+                          "type": "string"
+                        },
+                        "pointer": {
+                          "type": "string",
+                          "constraints": {
+                            "nullable": true
+                          }
+                        },
+                        "message": {
+                          "type": "string",
+                          "constraints": {
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "GetOrderExport": {
+    "method": "GET",
+    "path": "/order-exports/:exportId",
+    "incoming": {
+      "name": "IncomingGetOrderExport",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "exportId"
+            ]
+          },
+          "children": {
+            "exportId": {
+              "type": "string",
+              "constraints": {
+                "maxLength": 40
+              },
+              "description": "The id of the export."
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "OrderExport",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "month",
+              "order_count",
+              "total_cents"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "description": "The id of the export."
+            },
+            "month": {
+              "type": "string",
+              "description": "The month, for example 2026-11."
+            },
+            "order_count": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 0
+              },
+              "description": "The number of orders."
+            },
+            "total_cents": {
+              "type": "integer",
+              "constraints": {
+                "minimum": 0
+              },
+              "description": "The total of the orders, in cents."
+            }
+          }
+        }
+      }
+    }
+  },
+  "StartOrderExport": {
+    "method": "POST",
+    "path": "/order-exports",
+    "incoming": {
+      "name": "IncomingStartOrderExport",
+      "type": "request",
+      "constraints": {
+        "body": "required"
+      },
+      "children": {
+        "body": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "month"
+            ]
+          },
+          "children": {
+            "month": {
+              "type": "string",
+              "constraints": {
+                "minLength": 7,
+                "maxLength": 7,
+                "pattern": "^\\d{4}-\\d{2}$",
+                "patternName": "month"
+              },
+              "description": "The month, for example 2026-11."
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "202": {
+        "body": {
+          "name": "OperationStatus",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "name",
+              "state",
+              "createdAt",
+              "updatedAt"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1
+              }
+            },
+            "name": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1
+              }
+            },
+            "state": {
+              "type": "string",
+              "constraints": {
+                "enum": [
+                  "pending",
+                  "running",
+                  "succeeded",
+                  "failed",
+                  "cancelled"
+                ]
+              }
+            },
+            "createdAt": {
+              "type": "string",
+              "constraints": {
+                "format": "timestamp"
+              }
+            },
+            "updatedAt": {
+              "type": "string",
+              "constraints": {
+                "format": "timestamp"
+              }
+            },
+            "progress": {
+              "type": "number",
+              "constraints": {
+                "minimum": 0.0,
+                "maximum": 1.0,
+                "nullable": true
+              }
+            },
+            "message": {
+              "type": "string",
+              "constraints": {
+                "nullable": true
+              }
+            },
+            "location": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "nullable": true
+              },
+              "description": "A URI reference."
+            },
+            "problem": {
+              "type": "object",
+              "constraints": {
+                "required": [
+                  "type",
+                  "title",
+                  "status",
+                  "issues"
+                ],
+                "nullable": true
+              },
+              "children": {
+                "type": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "integer",
+                  "constraints": {
+                    "minimum": 400,
+                    "maximum": 599
+                  }
+                },
+                "issues": {
+                  "type": "list",
+                  "children": {
+                    "item": {
+                      "type": "object",
+                      "constraints": {
+                        "required": [
+                          "code",
+                          "source"
+                        ]
+                      },
+                      "children": {
+                        "code": {
+                          "type": "string",
+                          "constraints": {
+                            "minLength": 1
+                          }
+                        },
+                        "source": {
+                          "type": "string"
+                        },
+                        "pointer": {
+                          "type": "string",
+                          "constraints": {
+                            "nullable": true
+                          }
+                        },
+                        "message": {
+                          "type": "string",
+                          "constraints": {
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
