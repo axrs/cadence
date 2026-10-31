@@ -11,6 +11,7 @@ import 'products/delete_product_handler.dart';
 import 'products/export_products_handler.dart';
 import 'products/get_product_handler.dart';
 import 'products/list_products_handler.dart';
+import 'products/patch_product_handler.dart';
 import 'products/search_products_handler.dart';
 import 'products/update_product_handler.dart';
 import 'refunds/create_refund_handler.dart';
@@ -21,6 +22,7 @@ final shopRoutes = <Route<Object?, ShopDeps>>[
   GetProductHandler.route,
   CreateProductHandler.route,
   UpdateProductHandler.route,
+  PatchProductHandler.route,
   DeleteProductHandler.route,
   SearchProductsHandler.route,
   ListProductsHandler.route,

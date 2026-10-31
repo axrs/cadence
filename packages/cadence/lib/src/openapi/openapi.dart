@@ -12,7 +12,8 @@ import 'json_schema.dart';
 /// does not have it.
 ///
 /// * The path parameters and the query parameters come from the parts `path` and `query` of the request.
-/// * The body of the request and of each response is in each of the [mediaTypes].
+/// * The body of the request is in each media type of the `consumes` of its endpoint, or else in each of the
+///   [mediaTypes]. The body of each response is in each of the [mediaTypes].
 /// * A body with a name, for example `OutgoingProduct`, is a schema in `components`, and each use of it is a `$ref`.
 /// * A problem response refers to the schema `Problem` in the problem types of the [mediaTypes]. The key
 ///   `x-<namespace>-issues` lists the documented issue codes, and the description of the response names them.
@@ -62,6 +63,12 @@ Map<String, Object?> openApiDocument(
     },
   };
 }
+
+/// The media types that the [endpoint] accepts in a request body, or `null` for the media types of the app.
+List<String>? _consumes(Map<String, Object?> endpoint) => switch (endpoint['consumes']) {
+  final List<Object?> types => [...types.whereType<String>()],
+  _ => null,
+};
 
 (String, Map<String, Object?>) _operation(
   String name,
@@ -114,7 +121,7 @@ Map<String, Object?> openApiDocument(
       'requestBody': {
         'required': incoming.constraints['body'] == 'required',
         'content': {
-          for (final type in mediaTypes) type: {'schema': writer.schema(body)},
+          for (final type in _consumes(endpoint) ?? mediaTypes) type: {'schema': writer.schema(body)},
         },
       },
     'responses': {

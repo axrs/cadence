@@ -3150,7 +3150,7 @@
     "prefer-returning-shorthands": 2
   },
   "packages/cadence_test/lib/src/contract_diff.dart": {
-    "avoid-unsafe-collection-methods": 7,
+    "avoid-unsafe-collection-methods": 5,
     "avoid-wildcard-cases-with-enums": 1,
     "move-variable-closer-to-its-usage": 1,
     "prefer-declaring-const-constructor": 1,

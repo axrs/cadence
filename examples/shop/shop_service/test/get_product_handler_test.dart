@@ -52,6 +52,7 @@ void main() {
         'GetProduct',
         'CreateProduct',
         'UpdateProduct',
+        'PatchProduct',
         'DeleteProduct',
         'SearchProducts',
         'ListProducts',

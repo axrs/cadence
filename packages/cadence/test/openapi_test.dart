@@ -141,6 +141,15 @@ void main() {
     expect(((create['requestBody']! as Map)['content'] as Map).keys, ['application/json', 'application/cbor']);
   });
 
+  test('the body of a PATCH is in the media types of its endpoint, and each field of the patch is optional', () {
+    final patch = operation('/products/{productId}', 'patch');
+    final content = (patch['requestBody']! as Map)['content'] as Map<String, Object?>;
+    expect(content.keys, ['application/json', 'application/merge-patch+json']);
+    final schema = (content['application/json']! as Map)['schema'] as Map<String, Object?>;
+    expect(schema['required'], isNull);
+    expect((schema['properties']! as Map)['description'], containsPair('type', ['string', 'null']));
+  });
+
   test('a problem response refers to Problem in each problem type, and lists its issue codes', () {
     final created = (operation('/products', 'post')['responses']! as Map)['400'] as Map<String, Object?>;
     expect(created['x-cadence-issues'], ['shop.sku_taken', 'shop.supplier_inactive']);

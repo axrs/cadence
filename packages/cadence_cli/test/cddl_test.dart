@@ -115,6 +115,7 @@ void main() {
       'OutgoingRefund',
       'OutgoingProductExport',
       'OutgoingProductPage',
+      'PatchProductBody',
       'OutgoingProductList',
       'UpdateProductBody',
       'Problem',

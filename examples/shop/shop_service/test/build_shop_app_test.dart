@@ -98,6 +98,7 @@ void main() {
       [
         'GetProduct',
         'UpdateProduct',
+        'PatchProduct',
         'DeleteProduct',
         'SearchProducts',
         'ListProducts',

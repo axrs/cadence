@@ -354,16 +354,20 @@ void main() {
       expect((Idempotency.none.usesKeys, Idempotency.none.toString()), (false, 'Idempotency.none'));
     });
 
-    test('get, head, put and delete use no keys by default; post and patch keep their declaration', () {
-      for (final (endpoint, method) in methodTable) {
-        final expected = switch (method) {
-          HttpMethod.post || HttpMethod.patch => IdempotencyMode.notApplicable,
-          _ => IdempotencyMode.none,
-        };
-        expect(endpoint.idempotency.mode, expected, reason: method.value);
-        expect((endpoint.maxBodyBytes, endpoint.consumes), (null, null), reason: method.value);
-      }
-    });
+    test(
+      'get, head, put and delete use no keys by default; post and patch keep their declaration; patch takes a merge patch',
+      () {
+        for (final (endpoint, method) in methodTable) {
+          final expected = switch (method) {
+            HttpMethod.post || HttpMethod.patch => IdempotencyMode.notApplicable,
+            _ => IdempotencyMode.none,
+          };
+          expect(endpoint.idempotency.mode, expected, reason: method.value);
+          final consumes = method == HttpMethod.patch ? Endpoint.mergePatch : null;
+          expect((endpoint.maxBodyBytes, endpoint.consumes), (null, consumes), reason: method.value);
+        }
+      },
+    );
 
     test('the CreateProduct endpoint keeps the body limit and the media types', () {
       const createProduct = Endpoint<String>.post(

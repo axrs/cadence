@@ -268,6 +268,9 @@ final class Endpoint<I> {
   }) : method = HttpMethod.post;
 
   /// Makes the `PATCH` endpoint [name] for the [path]. Changes a part of a resource. The [idempotency] is required, as for `post`.
+  ///
+  /// The body is a JSON merge patch (RFC 7396). Read its fields with `ObjectReader.patch`. The default of [consumes]
+  /// is [mergePatch]: `application/merge-patch+json` and `application/json`.
   const Endpoint.patch(
     this.path, {
     required this.name,
@@ -280,7 +283,7 @@ final class Endpoint<I> {
     this.preconditions = Preconditions.none,
     required this.idempotency,
     this.maxBodyBytes,
-    this.consumes,
+    this.consumes = mergePatch,
     this.description,
     this.tags = const [],
     this.timeouts = Timeouts.none,
@@ -407,6 +410,10 @@ final class Endpoint<I> {
 
   /// How a cache can keep the successful responses. The default is [CachePolicy.none].
   final CachePolicy cache;
+
+  /// The media types of a JSON merge patch (RFC 7396): `application/merge-patch+json` and `application/json`. They
+  /// are the default [consumes] of [Endpoint.patch].
+  static const mergePatch = {'application/merge-patch+json', 'application/json'};
 
   /// The media types of the request bodies that the endpoint accepts, for example `multipart/form-data`, or `null`
   /// for all codecs of the app. Another media type is `415`.

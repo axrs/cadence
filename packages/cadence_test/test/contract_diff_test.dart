@@ -59,6 +59,21 @@ void main() {
     expect(ContractDiff.of(base, copy).isEmpty, isTrue);
   });
 
+  test('fewer media types are breaking, and more media types are not', () {
+    Map<String, Object?> consuming(List<String> types) => {
+      'Save': {...base['Save']! as Map<String, Object?>, 'consumes': types},
+    };
+    final both = consuming(['application/json', 'application/merge-patch+json']);
+    final one = consuming(['application/json']);
+    List<(String, bool)> between(Map<String, Object?> before, Map<String, Object?> after) => [
+      for (final change in ContractDiff.of(before, after).changes) (change.pointer, change.breaking),
+    ];
+    expect(between(base, one), [('/Save/consumes', true)]);
+    expect(between(one, base), [('/Save/consumes', false)]);
+    expect(between(one, both), [('/Save/consumes', false)]);
+    expect(between(both, one), [('/Save/consumes', true)]);
+  });
+
   group('incoming', () {
     test('a new optional field is not breaking', () {
       final after = snapshot(

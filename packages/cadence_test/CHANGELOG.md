@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: accept a JSON merge patch on a PATCH endpoint
 - feature: check the samples of each contract
 - feature: give sample requests and responses to the tests of handlers
 - feature: check that the rules of a contract agree with its samples

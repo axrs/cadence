@@ -8,6 +8,23 @@ List<String> issuesOf(Checked<Object?> result) => [
 ];
 
 void main() {
+  test('a merge patch keeps, clears and sets each field, and a place needs both of its fields', () {
+    final patch = IncomingNotePatch.schema.parse({'remindAt': null, 'text': 'Buy oat milk'}).valueOrNull!;
+    expect(
+      (patch.text, patch.remindAt, patch.latitude),
+      (
+        const Patch.set('Buy oat milk'),
+        const Patch<DateTime>.cleared(),
+        const Patch<double>.absent(),
+      ),
+    );
+    expect(issuesOf(IncomingNotePatch.schema.parse({'text': null, 'latitude': 52.1})), [
+      'cadence.null_not_allowed /body/text',
+      'cadence.inconsistent /body/longitude',
+    ]);
+    expect(IncomingNotePatch.endpoint.consumes, {'application/merge-patch+json', 'application/json'});
+  });
+
   test('the body rule trims the text and gives the defaults', () {
     final body = IncomingNoteBody.schema.parse({'text': '  Buy milk '}).valueOrNull!;
     expect((body.text, body.color, body.remindAt), ('Buy milk', NoteColor.plain, null));

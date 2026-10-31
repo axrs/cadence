@@ -1561,6 +1561,234 @@
       }
     }
   },
+  "PatchProduct": {
+    "method": "PATCH",
+    "path": "/products/:productId",
+    "incoming": {
+      "name": "IncomingPatchProduct",
+      "type": "request",
+      "constraints": {
+        "body": "required"
+      },
+      "children": {
+        "path": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "productId"
+            ]
+          },
+          "children": {
+            "productId": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^prd_[A-Za-z0-9]{1,32}$",
+                "patternName": "product_id"
+              },
+              "examples": [
+                "prd_1"
+              ]
+            }
+          }
+        },
+        "body": {
+          "type": "object",
+          "children": {
+            "name": {
+              "type": "string",
+              "constraints": {
+                "trim": true,
+                "minLength": 1,
+                "maxLength": 120
+              }
+            },
+            "description": {
+              "type": "string",
+              "constraints": {
+                "maxLength": 2000,
+                "nullable": true
+              }
+            },
+            "price": {
+              "type": "object",
+              "constraints": {
+                "together": [
+                  [
+                    "amount",
+                    "currency"
+                  ]
+                ]
+              },
+              "children": {
+                "amount": {
+                  "type": "string",
+                  "constraints": {
+                    "pattern": "^(0|[1-9][0-9]{0,9})\\.[0-9]{2}$",
+                    "patternName": "amount"
+                  },
+                  "examples": [
+                    "19.95"
+                  ]
+                },
+                "currency": {
+                  "type": "string",
+                  "constraints": {
+                    "pattern": "^[A-Z]{3}$",
+                    "patternName": "currency"
+                  },
+                  "examples": [
+                    "EUR"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "consumes": [
+      "application/json",
+      "application/merge-patch+json"
+    ],
+    "responses": {
+      "200": {
+        "body": {
+          "name": "OutgoingProduct",
+          "type": "object",
+          "constraints": {
+            "required": [
+              "id",
+              "sku",
+              "name",
+              "description",
+              "price",
+              "images",
+              "updatedAt"
+            ]
+          },
+          "children": {
+            "id": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^prd_[A-Za-z0-9]{1,32}$",
+                "patternName": "product_id"
+              },
+              "examples": [
+                "prd_1"
+              ]
+            },
+            "sku": {
+              "type": "string",
+              "constraints": {
+                "pattern": "^[A-Z0-9][A-Z0-9-]{1,31}$",
+                "patternName": "sku"
+              },
+              "examples": [
+                "LAMP-01"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "constraints": {
+                "trim": true,
+                "minLength": 1,
+                "maxLength": 120
+              }
+            },
+            "description": {
+              "type": "string",
+              "constraints": {
+                "maxLength": 2000,
+                "nullable": true
+              }
+            },
+            "price": {
+              "type": "object",
+              "constraints": {
+                "required": [
+                  "amount",
+                  "currency"
+                ]
+              },
+              "children": {
+                "amount": {
+                  "type": "string",
+                  "constraints": {
+                    "pattern": "^(0|[1-9][0-9]{0,9})\\.[0-9]{2}$",
+                    "patternName": "amount"
+                  },
+                  "description": "The decimal amount, for example `19.95`.",
+                  "examples": [
+                    "19.95"
+                  ]
+                },
+                "currency": {
+                  "type": "string",
+                  "constraints": {
+                    "pattern": "^[A-Z]{3}$",
+                    "patternName": "currency"
+                  },
+                  "description": "The ISO 4217 currency code, for example `EUR`.",
+                  "examples": [
+                    "EUR"
+                  ]
+                }
+              }
+            },
+            "images": {
+              "type": "list",
+              "constraints": {
+                "maxItems": 20,
+                "nullable": true
+              },
+              "children": {
+                "item": {
+                  "type": "object",
+                  "constraints": {
+                    "required": [
+                      "url",
+                      "alt"
+                    ]
+                  },
+                  "children": {
+                    "url": {
+                      "type": "string",
+                      "constraints": {
+                        "maxLength": 2048,
+                        "format": "uri",
+                        "schemes": [
+                          "https"
+                        ]
+                      },
+                      "description": "The HTTPS address of the image."
+                    },
+                    "alt": {
+                      "type": "string",
+                      "constraints": {
+                        "maxLength": 300,
+                        "nullable": true
+                      },
+                      "description": "The text that describes the image, or `null`."
+                    }
+                  }
+                }
+              }
+            },
+            "updatedAt": {
+              "type": "string",
+              "constraints": {
+                "format": "timestamp"
+              }
+            }
+          }
+        },
+        "headers": [
+          "etag",
+          "last-modified"
+        ]
+      }
+    }
+  },
   "SearchProducts": {
     "method": "GET",
     "path": "/products",

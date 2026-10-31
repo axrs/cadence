@@ -47,6 +47,7 @@ export 'products/delete_product_handler.dart';
 export 'products/export_products_handler.dart';
 export 'products/get_product_handler.dart';
 export 'products/list_products_handler.dart';
+export 'products/patch_product_handler.dart';
 export 'products/pg_product_store.dart';
 export 'products/product.dart';
 export 'products/product_draft_rules.dart';

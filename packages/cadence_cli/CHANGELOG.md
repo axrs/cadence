@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: accept a JSON merge patch on a PATCH endpoint
 - feature: require a group of fields together
 - feature: tell a missing key from a null in a Patch value
 - feature: check the samples of each contract

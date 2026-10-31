@@ -158,6 +158,71 @@ with the three issues: `/path/noteId`, `/query/notify` and `/body/text`.
 `optional` or `required`. `r.page` and `r.filters` read the standard query of a list; see the
 [conventions](../guides/README.md).
 
+## A PATCH request
+
+A `PATCH` body is a JSON merge patch (RFC 7396). `Endpoint.patch` accepts `application/merge-patch+json` and
+`application/json`, and another media type is `415`. Read each field with `f.patch`, which tells a missing key from
+`null`, and require the fields of a group with `f.together`.
+
+<!-- sample: lib/concepts/contracts.dart#patch -->
+```dart
+/// A change to a note, as a JSON merge patch: a missing key keeps the value, `null` clears it, and a value sets it.
+final class IncomingNotePatch {
+  /// Makes the change.
+  const IncomingNotePatch({
+    required this.text,
+    required this.remindAt,
+    required this.latitude,
+    required this.longitude,
+  });
+
+  /// The new text. A note must have a text, so `null` is `NullNotAllowed`.
+  final Patch<String> text;
+
+  /// The new time of the reminder. `null` clears the reminder.
+  final Patch<DateTime> remindAt;
+
+  /// The place of the note: the latitude and the longitude come together.
+  final Patch<double> latitude;
+
+  /// The longitude of the place.
+  final Patch<double> longitude;
+
+  /// The rule of the body.
+  static const schema = ObjectRule<IncomingNotePatch>(_read);
+
+  static Checked<IncomingNotePatch> _read(ObjectReader f) {
+    final text = f.patch('text', const TextRule(trim: true, minLength: 1, maxLength: 280));
+    final remindAt = f.patch('remindAt', const Timestamp(), clearable: true);
+    final latitude = f.patch('latitude', const Number(min: -90, max: 90), clearable: true);
+    final longitude = f.patch('longitude', const Number(min: -180, max: 180), clearable: true);
+    f.together(const ['latitude', 'longitude']);
+    return f.build(
+      () => IncomingNotePatch(text: text(), remindAt: remindAt(), latitude: latitude(), longitude: longitude()),
+    );
+  }
+
+  static Checked<(String, IncomingNotePatch)> _readEndpoint(RequestReader r) {
+    final id = r.path('noteId', const TextRule(minLength: 1));
+    final patch = r.body(schema);
+    return r.build(() => (id(), patch()));
+  }
+
+  /// `PATCH /notes/:noteId`. The endpoint accepts `application/merge-patch+json` and `application/json`.
+  static const endpoint = Endpoint.patch(
+    '/notes/:noteId',
+    name: 'PatchNote',
+    incoming: RequestContract(name: 'IncomingPatchNote', read: _readEndpoint, body: .required),
+    authentication: .none,
+    idempotency: Idempotency.notApplicable(reason: 'The same patch gives the same note each time.'),
+    responses: {204: ResponseSpec.empty()},
+  );
+}
+```
+
+The OpenAPI document gives the two media types of the body, and each field of the patch is optional. A field that
+can be cleared is nullable. The handler applies each change to the stored value with `patch.valueOr(current)`.
+
 ## Coercion by source
 
 A JSON or CBOR body has types, so the rules are strict: `"7"` for an `Integer` is a `TypeMismatch`. The path, the
