@@ -16,7 +16,7 @@ abstract final class OperationEndpoints {
   static const get = Endpoint.get(
     '/operations/:operationId',
     name: 'GetOperation',
-    incoming: RequestContract(name: 'IncomingOperationId', read: readId),
+    incoming: RequestContract(name: 'IncomingOperationId', read: readId, toRequest: toRequest),
     authentication: .optional,
     issues: {NotFound.info},
     responses: {200: ResponseSpec.of(OperationStatus.contract)},
@@ -28,11 +28,14 @@ abstract final class OperationEndpoints {
   static const cancel = Endpoint.delete(
     '/operations/:operationId',
     name: 'CancelOperation',
-    incoming: RequestContract(name: 'IncomingOperationId', read: readId),
+    incoming: RequestContract(name: 'IncomingOperationId', read: readId, toRequest: toRequest),
     authentication: .optional,
     issues: {NotFound.info, Conflict.info},
     responses: {200: ResponseSpec.of(OperationStatus.contract)},
   );
+
+  /// Gives the parts of the request for the operation [id], for a client.
+  static ClientRequestParts toRequest(String id) => .new(path: {'operationId': id});
 
   /// Reads the id of the operation from the path.
   static Checked<String> readId(RequestReader r) {

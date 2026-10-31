@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: wait for an operation in the Dart client
 - feature: serve the status of an operation
 - feature: answer 202 with an operation that a job runs
 - feature: turn an endpoint off with a flag

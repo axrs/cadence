@@ -38,5 +38,6 @@ export 'src/deadline_timeouts.dart';
 export 'src/endpoint_client.dart';
 export 'src/endpoint_response.dart';
 export 'src/issue_catalog.dart';
+export 'src/operation_wait.dart';
 export 'src/problem_reader.dart' show pathOfPointer;
 export 'src/typed_endpoint.dart';
