@@ -39,9 +39,13 @@ final class Effects {
 
   /// Keeps [effect] until the engine knows the result of the request.
   ///
-  /// This method gives no result and does not fail. If the registry has no route for the type of [effect], the
-  /// engine finds the problem when it settles the request.
-  void record(Object effect) => _records.add(RecordedEffect(effect, effectId: _newId(), recordedAt: _clock()));
+  /// Gives the record, with the id of the effect. This method does not fail. If the registry has no route for the
+  /// type of [effect], the engine finds the problem when it settles the request.
+  RecordedEffect record(Object effect) {
+    final entry = RecordedEffect(effect, effectId: _newId(), recordedAt: _clock());
+    _records.add(entry);
+    return entry;
+  }
 
   /// The effects, in the sequence of [record]. The list does not change.
   List<Object> get recorded => List.unmodifiable(_records.map((record) => record.effect));

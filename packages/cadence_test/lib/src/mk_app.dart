@@ -74,6 +74,8 @@ final class MkApp<D> {
   /// if you do not give them. The jobs use the [clock]. The default clock starts at 2026-01-01T00:00:00Z. Run the
   /// jobs with [MkApp.jobs].
   ///
+  /// The handlers start long-running operations in [operations], for example an `InMemoryOperationStore`.
+  ///
   /// The handlers read the feature flags of [flags], for example an `MkFlags`. With no source, each flag has its
   /// fallback.
   ///
@@ -109,6 +111,7 @@ final class MkApp<D> {
     IssueCoverage? coverage,
     String namespace = Problem.defaultNamespace,
     FlagSource? flags,
+    OperationStore? operations,
   }) {
     final logs = MkLogger();
     final usesKeys = routes.any((route) => route.endpoint.idempotency.usesKeys);
@@ -144,6 +147,7 @@ final class MkApp<D> {
       clock: time,
       namespace: namespace,
       flags: flags,
+      operations: operations == null ? null : (_) => operations,
     );
     return switch (built) {
       Pass(:final value) => MkApp._(

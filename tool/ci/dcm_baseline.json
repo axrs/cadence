@@ -4106,7 +4106,7 @@
   "packages/cadence/lib/src/job/job_runner.dart": {
     "avoid-inferrable-type-arguments": 1,
     "avoid-nullable-interpolation": 1,
-    "avoid-shadowing": 11,
+    "avoid-shadowing": 10,
     "avoid-unsafe-collection-methods": 1,
     "avoid-wildcard-cases-with-enums": 1,
     "avoid-wildcard-cases-with-sealed-classes": 1,

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: answer 202 with an operation that a job runs
 - feature: turn an endpoint off with a flag
 - feature: read feature flags from a source that the app gives
 - feature: declare the fields that a client can select

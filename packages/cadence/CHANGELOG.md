@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: answer 202 with an operation that a job runs
 - feature: refresh the flags of a remote source in the background
 - feature: turn an endpoint off with a flag
 - feature: read feature flags from a source that the app gives

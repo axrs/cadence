@@ -14,17 +14,26 @@ import 'job_store.dart';
 /// back, the job does not exist. The outbox keeps the effect with the data of the request, and the relay gives the
 /// job to the `JobStore` of the app. The id of the effect becomes the `jobId`.
 final class EnqueueJob {
-  EnqueueJob._(this.job, this.input, this.delay, this.dedupeKey);
+  EnqueueJob._(this.job, this.input, this.delay, this.dedupeKey, {this.operation = false});
 
   /// Makes the effect for [job] with the [input].
   ///
   /// The contract of the job encodes the [input] now. If the input does not obey the contract, the request fails
   /// with `500` `ContractViolation` when it settles. A negative [delay] counts as zero.
-  static EnqueueJob of<I>(Job<I, Object?> job, I input, {Duration delay = .zero, String? dedupeKey}) => EnqueueJob._(
+  ///
+  /// If [operation] is `true`, the job runs a long-running operation with the id of the effect.
+  static EnqueueJob of<I>(
+    Job<I, Object?> job,
+    I input, {
+    Duration delay = .zero,
+    String? dedupeKey,
+    bool operation = false,
+  }) => EnqueueJob._(
     job.name,
     job.incoming.encode(input, direction: .effect),
     delay.isNegative ? .zero : delay,
     dedupeKey,
+    operation: operation,
   );
 
   /// The name of the job.
@@ -39,6 +48,10 @@ final class EnqueueJob {
   /// The key that stops a second job with the same name and key in the queue, or `null`.
   final String? dedupeKey;
 
+  /// Whether the job runs a long-running operation. Then the engine adds a pending operation with the id of the
+  /// effect, in the unit of work of the request. The outbox does not keep this value.
+  final bool operation;
+
   /// The name of the effect route of the jobs.
   static const routeName = 'cadence.enqueue_job';
 
@@ -48,13 +61,14 @@ final class EnqueueJob {
       other.job == job &&
       other.delay == delay &&
       other.dedupeKey == dedupeKey &&
+      other.operation == operation &&
       switch ((other.input, input)) {
         (Pass(value: final a), Pass(value: final b)) => Data.equals(a, b),
         _ => false,
       };
 
   @override
-  int get hashCode => Object.hash(job, delay, dedupeKey, Data.hash(input.valueOrNull));
+  int get hashCode => Object.hash(job, delay, dedupeKey, operation, Data.hash(input.valueOrNull));
 
   @override
   String toString() => 'EnqueueJob($job${delay == .zero ? '' : ', delay $delay'})';

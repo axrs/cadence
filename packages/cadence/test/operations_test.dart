@@ -1,0 +1,139 @@
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
+import 'package:test/test.dart';
+
+/// The job and the endpoint of the tests.
+abstract final class OperationsTest {
+  /// The contract of the month of an export.
+  static const month = Contract<String>(name: 'IncomingMonth', schema: TextRule(minLength: 1), toData: _same);
+
+  static String _same(String value) => value;
+
+  /// Exports the orders of a month. The month changes what it does:
+  ///
+  /// - `fail`: gives a `NotFound`, which does not retry.
+  /// - `cancel`: cancels the job.
+  /// - Else: tells the progress, and gives the location of the file.
+  static final export = Job<String, String>(
+    name: 'ExportOrders',
+    incoming: month,
+    create: (_) => const ExportHandler(),
+  );
+
+  /// `POST /exports/:month`: starts the export. `rollback` starts it, and then fails.
+  static const startExport = Endpoint.post(
+    '/exports/:month',
+    name: 'StartExport',
+    incoming: RequestContract(name: 'IncomingStartExport', read: _readMonth),
+    authentication: .none,
+    idempotency: Idempotency.notApplicable(reason: 'a test'),
+    responses: {202: ResponseSpec.of(OperationStatus.contract)},
+    issues: {NotFound.info},
+  );
+
+  static Checked<String> _readMonth(RequestReader r) {
+    final value = r.path('month', const TextRule());
+    return r.build(() => value());
+  }
+
+  /// Makes an app with the [operations] store.
+  static MkApp<String> appWith(OperationStore? operations) => .new(
+    routes: [Route.of(startExport, (_) => const StartExportHandler())],
+    dependencies: 'deps',
+    jobs: JobRegistry([export]),
+    operations: operations,
+  );
+}
+
+/// Starts the export.
+final class StartExportHandler extends ActionHandler<String> {
+  const StartExportHandler();
+
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async {
+    final operation = ctx.effects.startOperation(OperationsTest.export, incoming);
+    if (incoming == 'rollback') return Reply.fail(NotFound('month', incoming));
+    return Reply.operation(operation);
+  }
+}
+
+/// Runs the export.
+final class ExportHandler extends JobHandler<String> {
+  const ExportHandler();
+
+  @override
+  Future<Checked<JobOutcome>> run(String job, JobContext ctx) async {
+    if (job == 'fail') return Fail(Issues.single(NotFound('month', job)));
+    if (job == 'cancel') return const Pass(JobOutcome.cancelled(reason: 'no orders'));
+    await ctx.progress(0.5, message: 'half of the orders');
+    return Pass(JobOutcome.done(location: Uri.parse('/files/orders-$job.csv')));
+  }
+}
+
+void main() {
+  late InMemoryOperationStore store;
+  late MkApp<String> app;
+
+  setUp(() {
+    store = InMemoryOperationStore();
+    app = OperationsTest.appWith(store);
+  });
+
+  OperationStatus statusOf(String id) => store.operations[id]!.status;
+
+  test('the handler answers 202 with the pending status, its Location and Retry-After', () async {
+    final res = await app.send(MkRequest.post('/exports/2026-11'));
+    expect(res, hasStatus(202));
+    final data = res.data! as Map<String, Object?>;
+    final id = data['id']! as String;
+    expect(data, containsPair('state', 'pending'));
+    expect(data, containsPair('name', 'ExportOrders'));
+    expect(res.headers.first('location'), '/operations/$id');
+    expect(res.headers.first('retry-after'), '1');
+    expect(statusOf(id).state, OperationState.pending);
+  });
+
+  test('the job writes the progress, then the state succeeded with the location of the result', () async {
+    final id = ((await app.send(MkRequest.post('/exports/2026-11'))).data! as Map<String, Object?>)['id']! as String;
+    await app.jobs.runUntilSettled();
+    final status = statusOf(id);
+    expect(status.state, OperationState.succeeded);
+    expect(status.location, Uri.parse('/files/orders-2026-11.csv'));
+    expect(status.progress, 1);
+    expect(status.updatedAt.isAfter(status.createdAt) || status.updatedAt == status.createdAt, isTrue);
+  });
+
+  test('a job that fails gives the state failed with a problem', () async {
+    final id = ((await app.send(MkRequest.post('/exports/fail'))).data! as Map<String, Object?>)['id']! as String;
+    await app.jobs.runUntilSettled();
+    final status = statusOf(id);
+    expect(status.state, OperationState.failed);
+    expect(OperationStatus.toData(status)['problem'], containsPair('status', 404));
+  });
+
+  test('a cancelled job gives the state cancelled with its reason', () async {
+    final id = ((await app.send(MkRequest.post('/exports/cancel'))).data! as Map<String, Object?>)['id']! as String;
+    await app.jobs.runUntilSettled();
+    expect(statusOf(id).state, OperationState.cancelled);
+    expect(statusOf(id).message, 'no orders');
+  });
+
+  test('if the request rolls back, the operation does not exist', () async {
+    expect(await app.send(MkRequest.post('/exports/rollback')), hasStatus(404));
+    expect(store.operations, isEmpty);
+  });
+
+  test('if the app has no store of the operations, the request fails with 500', () async {
+    final res = await OperationsTest.appWith(null).send(MkRequest.post('/exports/2026-11'));
+    expect(res, hasStatus(500));
+  });
+
+  test('the status contract reads its own Data again', () {
+    final pending = OperationStatus.pending('op_1', 'ExportOrders', DateTime.utc(2026));
+    final problem = Problem.toData(Issues.single(const NotFound('month')));
+    final status = pending.to(.failed, DateTime.utc(2026, 1, 2), failure: problem);
+    final data = OperationStatus.toData(status);
+    expect(OperationStatus.toData(OperationStatus.contract.parse(data).valueOrNull!), data);
+  });
+}

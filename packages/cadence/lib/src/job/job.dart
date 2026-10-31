@@ -19,7 +19,9 @@ sealed class JobOutcome {
   const JobOutcome();
 
   /// The job is complete. The unit of work commits, and the recorded effects go out.
-  const factory JobOutcome.done({String? note}) = JobDone;
+  ///
+  /// If the job runs a long-running operation, the operation succeeds, and [location] is the URI of its result.
+  const factory JobOutcome.done({String? note, Uri? location}) = JobDone;
 
   /// The job must run again after [after]. The unit of work commits, so the progress stays.
   ///
@@ -33,16 +35,19 @@ sealed class JobOutcome {
 /// The job is complete.
 final class JobDone extends JobOutcome {
   /// Makes the outcome, with an optional [note] for the trace.
-  const JobDone({this.note});
+  const JobDone({this.note, this.location});
 
   /// A note for the trace, for example `file deleted`, or `null`.
   final String? note;
 
-  @override
-  bool operator ==(Object other) => other is JobDone && other.note == note;
+  /// The URI of the result of a long-running operation, or `null`.
+  final Uri? location;
 
   @override
-  int get hashCode => Object.hash(JobDone, note);
+  bool operator ==(Object other) => other is JobDone && other.note == note && other.location == location;
+
+  @override
+  int get hashCode => Object.hash(JobDone, note, location);
 
   @override
   String toString() => note == null ? 'JobOutcome.done' : 'JobOutcome.done($note)';

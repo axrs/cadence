@@ -37,6 +37,7 @@ import '../job/enqueue_job.dart';
 import '../job/job.dart';
 import '../job/job_store.dart';
 import '../job/outbox_relay_job.dart';
+import '../operation/operation_store.dart';
 import '../paging/cursors.dart';
 import '../paging/paging_checks.dart';
 import '../rate_limit/in_memory_rate_limit_store.dart';
@@ -114,6 +115,7 @@ final class App<R, D> {
     this.clock,
     this.namespace,
     this.flags,
+    this.operationsBuilder,
   ) : _logger = observability.logger();
 
   /// Makes the app, and does all startup checks.
@@ -190,6 +192,8 @@ final class App<R, D> {
   ///   namespace is the same as the code of a domain kind of a route.
   /// - [flags]: the source of the feature flags. The engine reads a snapshot for each request, and gives it to the
   ///   handler as `ctx.flags`. With no source, each flag has its fallback.
+  /// - [operations]: gives the store of the long-running operations from the dependencies of a work. A handler that
+  ///   calls `ctx.effects.startOperation` needs it. The engine adds the pending operation in the work.
   static Checked<App<R, D>> build<R, D>({
     required List<Route<Object?, D>> routes,
     required R root,
@@ -221,6 +225,7 @@ final class App<R, D> {
     Clock clock = const Clock.system(),
     String namespace = Problem.defaultNamespace,
     FlagSource? flags,
+    OperationStore Function(D dependencies)? operations,
   }) {
     final startup = StartupIssues();
     _checkNamespace(namespace, routes, startup);
@@ -469,6 +474,7 @@ final class App<R, D> {
         clock,
         namespace,
         flags,
+        operations,
       ),
     );
   }
@@ -666,6 +672,9 @@ final class App<R, D> {
   /// The source of the feature flags, or `null`. `App.build(flags:)` gives it.
   final FlagSource? flags;
 
+  /// Gives the store of the long-running operations, or `null`. `App.build(operations:)` gives it.
+  final OperationStore Function(D dependencies)? operationsBuilder;
+
   /// The namespace of the codes of the framework in a problem. `App.build(namespace:)` gives it.
   final String namespace;
 
@@ -810,6 +819,7 @@ final class App<R, D> {
         clock,
         namespace,
         flags,
+        operationsBuilder,
       ),
     );
   }
@@ -1806,6 +1816,19 @@ final class App<R, D> {
             _reject(request, trace, .settle, issues, accept: accept, status: 500).withEffects(discarded),
             false,
           );
+        }
+        final pending = _pendingOperations(records, context);
+        if (pending.isNotEmpty) {
+          // Add the operations in the work, so that a client can read them as soon as it gets the response.
+          final added = await Work.runIn(begun, () => _addOperations(begun.dependencies, pending));
+          if (added case Fail(:final issues)) {
+            trace.visit(.settle, .fail, issues: issues);
+            return (
+              _reject(request, trace, .settle, issues, accept: accept, status: 500).withEffects(discarded),
+              false,
+            );
+          }
+          trace.note('operations.added', pending.length);
         }
         if (claim case final claim?) {
           // Complete or release the key in the work, so that it commits with the data.
@@ -2939,6 +2962,29 @@ final class App<R, D> {
         if (!known.contains((issue.code, issue.at.pointer))) issue,
     ];
     return added.isEmpty ? first : first + Issues.of(added.first, added.skip(1));
+  }
+
+  /// Gives the pending operations of the `EnqueueJob` effects in [records] that start an operation, with the caller
+  /// of [context].
+  static List<StoredOperation> _pendingOperations(List<RecordedEffect> records, RequestContext? context) => [
+    for (final record in records)
+      if (record.effect case EnqueueJob(:final job, operation: true))
+        StoredOperation(
+          OperationStatus.pending(record.effectId, job, record.recordedAt),
+          subject: context?.identity?.subject,
+          tenant: context?.identity?.tenant,
+        ),
+  ];
+
+  /// Adds the [pending] operations to the store of [dependencies]. If the app has no store, gives a `Fail`.
+  Future<Checked<void>> _addOperations(D dependencies, List<StoredOperation> pending) async {
+    final make = operationsBuilder;
+    if (make == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'operations'));
+    final store = make(dependencies);
+    for (final operation in pending) {
+      if (await store.add(operation) case Fail(:final issues)) return Fail(issues);
+    }
+    return Checked.ok;
   }
 
   /// Gives the feature flags of the request: the current snapshot of [flags], for the caller and the [endpoint].

@@ -29,6 +29,23 @@ sealed class Reply {
     monitor == null ? const Headers.empty() : const Headers.empty().add('location', monitor),
   );
 
+  /// `202 Accepted` for the long-running [operation] that `ctx.effects.startOperation` gave.
+  ///
+  /// The body is the status of the operation. The header `Location` has the URI of the status resource, [prefix]
+  /// and the id. The header `Retry-After` tells the client when to read the status, in seconds. Declare the response
+  /// with `ResponseSpec.of(OperationStatus.contract)`.
+  factory Reply.operation(
+    OperationStatus operation, {
+    String prefix = '/operations',
+    Duration retryAfter = const Duration(seconds: 1),
+  }) => Respond._(
+    202,
+    OperationStatus.contract.of(operation),
+    const Headers.empty()
+        .add('location', Uri(path: '$prefix/${Uri.encodeComponent(operation.id)}'))
+        .add('retry-after', '${retryAfter.inSeconds < 1 ? 1 : retryAfter.inSeconds}'),
+  );
+
   /// `204 No Content`. The response has no body.
   const factory Reply.noContent({Headers headers}) = Respond._noContent;
 

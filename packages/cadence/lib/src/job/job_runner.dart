@@ -9,6 +9,7 @@ import '../app/app.dart';
 import '../effect/effect_registry.dart';
 import '../effect/effects.dart';
 import '../effect/outbox_store.dart';
+import '../operation/operation_store.dart';
 import '../support/clock.dart';
 import '../telemetry/logger.dart';
 import '../telemetry/spans.dart';
@@ -85,12 +86,14 @@ final class JobRunner<R, D> {
     this.outbox,
     this.unbound,
     this.store,
+    OperationStore Function(D dependencies)? operations,
     this.clock = const Clock.system(),
     this.maxEffects = defaultMaxEffects,
     this.lease = const Duration(minutes: 5),
     Logger? logger,
     this.spans = const SpanExport.none(),
-  }) : logger = logger ?? Logger.none();
+  }) : logger = logger ?? Logger.none(),
+       operationsBuilder = operations;
 
   /// Makes a runner with the root, the work, the outbox, the effects, the jobs and the job store of [app].
   ///
@@ -108,6 +111,7 @@ final class JobRunner<R, D> {
     outbox: app.outbox,
     unbound: app.unbound,
     store: app.jobStore,
+    operations: app.operationsBuilder,
     clock: clock,
     maxEffects: maxEffects,
     logger: app.observability.logger(),
@@ -156,6 +160,12 @@ final class JobRunner<R, D> {
 
   /// How long a claim holds a job.
   final Duration lease;
+
+  /// Gives the store of the long-running operations from the dependencies of a work, or `null`.
+  ///
+  /// If the store has an operation with the id of a job, the runner writes its state: `running` at the start of an
+  /// attempt, the progress of the job, and the final state in the work that records the result of the job.
+  final OperationStore Function(D dependencies)? operationsBuilder;
 
   /// Claims a maximum of [limit] due jobs of [queue], and runs one attempt of each, one after the other.
   ///
@@ -264,14 +274,77 @@ final class JobRunner<R, D> {
       final attempt = JobAttempt(job: job, attempt: claimed.attempt, issues: issues);
       return JobResult(attempt, JobDecision(.dead, issues: issues), recorded: Fail(issues));
     }
-    final attempt = await _attempt(job, claimed.attempt, (dependencies, outcome) {
-      final decision = decide(JobAttempt(job: job, attempt: claimed.attempt, outcome: outcome));
-      return _record(make(dependencies), job.jobId, decision);
-    });
+    final operation = await _startOperation(job.jobId);
+    final attempt = await _attempt(
+      job,
+      claimed.attempt,
+      (dependencies, outcome) async {
+        final decision = decide(JobAttempt(job: job, attempt: claimed.attempt, outcome: outcome));
+        final recorded = await _record(make(dependencies), job.jobId, decision);
+        if (recorded is Fail<void>) return recorded;
+        return _finishOperation(dependencies, operation, decision, outcome);
+      },
+      onProgress: operation == null
+          ? null
+          : (fraction, message) async {
+              final status = operation.status.to(.running, clock.now(), fraction: fraction, note: message);
+              operation.status = status;
+              await _inWorkWith(job.jobId, (dependencies) => operationsBuilder!(dependencies).update(status));
+            },
+    );
     final decision = decide(attempt);
     if (attempt.passed) return JobResult(attempt, decision, recorded: .ok);
-    final recorded = await _inWork(job.jobId, (store) => _record(store, job.jobId, decision));
+    final recorded = await _inWorkWith(job.jobId, (dependencies) async {
+      final stored = await _record(make(dependencies), job.jobId, decision);
+      if (stored is Fail<void>) return stored;
+      return _finishOperation(dependencies, operation, decision, null);
+    });
     return JobResult(attempt, decision, recorded: recorded);
+  }
+
+  /// If the job [jobId] runs an operation that is not finished, writes the state `running`, and gives the operation.
+  /// Else gives `null`. A failure of the store does not stop the job, so it gives `null`.
+  Future<_Operation?> _startOperation(String jobId) async {
+    final make = operationsBuilder;
+    if (make == null) return null;
+    final found = await _inWorkWith(jobId, (dependencies) async {
+      final operationStore = make(dependencies);
+      switch (await operationStore.find(jobId)) {
+        case Fail(:final issues):
+          return Fail<OperationStatus?>(issues);
+        case Pass(value: null):
+          return const Pass<OperationStatus?>(null);
+        case Pass(value: final stored?):
+          if (stored.status.state.finished) return const Pass<OperationStatus?>(null);
+          final running = stored.status.to(.running, clock.now());
+          return (await operationStore.update(running)).map((_) => running);
+      }
+    });
+    if (found case Pass(value: final status?)) return _Operation(status);
+    return null;
+  }
+
+  /// Writes the final state of the [operation] after the [decision], in the work of [dependencies].
+  ///
+  /// A job that runs again keeps the state `running`. A dead letter gives `failed` with the problem of its issues.
+  Future<Checked<void>> _finishOperation(
+    D dependencies,
+    _Operation? operation,
+    JobDecision decision,
+    JobOutcome? outcome,
+  ) {
+    if (operation == null) return Future.value(Checked.ok);
+    final now = clock.now();
+    final status = operation.status;
+    final next = switch (decision.next) {
+      .done => status.to(.succeeded, now, fraction: 1, resultAt: outcome is JobDone ? outcome.location : null),
+      .cancelled => status.to(.cancelled, now, note: decision.note),
+      .dead => status.to(.failed, now, failure: Problem.toData(decision.issues!)),
+      .requeued || .retried => null,
+    };
+    if (next == null) return Future.value(Checked.ok);
+    operation.status = next;
+    return operationsBuilder!(dependencies).update(next);
   }
 
   /// Decides what the store does after the [attempt].
@@ -324,15 +397,21 @@ final class JobRunner<R, D> {
 
   /// Runs [body] with the job store, in a new work if the app has one. Commits after `Pass`, and rolls back after
   /// `Fail`. This method does not throw.
-  Future<Checked<T>> _inWork<T>(String id, Future<Checked<T>> Function(JobStore store) body) async {
+  Future<Checked<T>> _inWork<T>(String id, Future<Checked<T>> Function(JobStore store) body) {
     final make = store;
-    if (make == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'store'));
+    if (make == null) return Future.value(Fail(Issues.single(const Required(), at: IssuePath.root / 'store')));
+    return _inWorkWith(id, (dependencies) => body(make(dependencies)));
+  }
+
+  /// Runs [body] with the dependencies of a new work if the app has one, else with the unbound dependencies.
+  /// Commits after `Pass`, and rolls back after `Fail`. This method does not throw.
+  Future<Checked<T>> _inWorkWith<T>(String id, Future<Checked<T>> Function(D dependencies) body) async {
     try {
       final unit = work;
       if (unit == null) {
         final dependencies = unbound;
         if (dependencies == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'unbound'));
-        return await body(make(dependencies(root)));
+        return await body(dependencies(root));
       }
       final Work<D> begun;
       switch (await unit.begin(root, requestId: id)) {
@@ -343,7 +422,7 @@ final class JobRunner<R, D> {
       }
       Checked<T> result;
       try {
-        result = await Work.runIn(begun, () => body(make(begun.dependencies)));
+        result = await Work.runIn(begun, () => body(begun.dependencies));
       } on Object catch (error, stackTrace) {
         result = Fail(Issues.single(Unexpected(error, stackTrace)));
       }
@@ -368,11 +447,12 @@ final class JobRunner<R, D> {
   Future<JobAttempt> _attempt(
     QueuedJob job,
     int attempt,
-    Future<Checked<void>> Function(D dependencies, JobOutcome outcome)? record,
-  ) async {
+    Future<Checked<void>> Function(D dependencies, JobOutcome outcome)? record, {
+    Future<void> Function(double fraction, String? message)? onProgress,
+  }) async {
     final span = SpanContext.of(null);
     final started = clock.now();
-    final result = await _attemptIn(job, attempt, record, span);
+    final result = await _attemptIn(job, attempt, record, span, onProgress);
     final link = SpanContext.parse(job.traceparent);
     try {
       spans.record(
@@ -407,6 +487,7 @@ final class JobRunner<R, D> {
     int attempt,
     Future<Checked<void>> Function(D dependencies, JobOutcome outcome)? record,
     SpanContext span,
+    Future<void> Function(double fraction, String? message)? onProgress,
   ) async {
     final notes = <String, Object?>{};
     JobAttempt failed(Issues issues, [List<RecordedEffect> effects = const []]) =>
@@ -469,6 +550,7 @@ final class JobRunner<R, D> {
       effects: recorded,
       clock: clock,
       onNote: (key, value) => notes[key] = value,
+      onProgress: onProgress,
       logger: logger.child({'requestId': ?job.requestId, 'traceId': ?job.traceId}),
     );
     var committed = false;
@@ -772,4 +854,14 @@ final class ScheduleReport {
 
   @override
   String toString() => 'ScheduleReport(${slots.length} slots)';
+}
+
+/// The status of the operation of a job, while the runner runs the job.
+final class _Operation {
+  _Operation(this.status);
+
+  OperationStatus status;
+
+  @override
+  String toString() => '_Operation($status)';
 }
