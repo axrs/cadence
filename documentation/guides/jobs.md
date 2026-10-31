@@ -12,6 +12,7 @@ pre-release.
 | A message to a system after the commit, with no retries of its own | An [effect](../tutorial/step-07.md#effects) |
 | Slow, or a call that can fail and must retry | A job |
 | At fixed times | A scheduled job |
+| Slow, and the client waits for the result | A [long-running operation](long-running-operations.md): a job with a status resource |
 
 ## Setup
 
