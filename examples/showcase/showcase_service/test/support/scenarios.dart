@@ -152,6 +152,7 @@ final showcaseScenarios = <Scenario>[
   // The work around a request.
   Scenario.one('stream ndjson', _get, '/pipeline/stream', headers: {'accept': 'application/x-ndjson'}),
   Scenario.one('stream csv', _get, '/pipeline/stream', headers: {'accept': 'text/csv'}),
+  Scenario.one('stream server-sent events', _get, '/pipeline/stream', headers: {'accept': 'text/event-stream'}),
   const Scenario('outbox effect', [
     ScenarioStep(_post, '/pipeline/events', headers: _json, body: '{"title":"tea"}'),
     ScenarioStep(_get, '/pipeline/events', eventually: true),

@@ -56,7 +56,7 @@ CORS applies to each route: the origin `https://app.example` can call the showca
 
 | Route | Feature |
 |---|---|
-| `GET /pipeline/stream` | A stream: one item at a time, as NDJSON, a CBOR sequence or CSV |
+| `GET /pipeline/stream` | A stream: one item at a time, as NDJSON, a CBOR sequence, CSV or Server-Sent Events |
 | `POST /pipeline/events` | An effect through the outbox. The engine delivers `NoteSaved` after the response |
 | `GET /pipeline/events` | The titles of the delivered events |
 | `POST /pipeline/jobs` | A job: the engine puts `CountLetters` in the queue after the commit |
