@@ -1,0 +1,79 @@
+/// The app of the __name__ service.
+library;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_sqlite/cadence_sqlite.dart';
+
+import '__name___deps.dart';
+import 'routes.dart';
+
+/// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
+/// OpenAPI extensions and the paths of `cadence dev`, for example `cadence.not_found`.
+///
+/// Keep it the same as the key `namespace` of `cadence.yaml`. `cadence check` fails if the two values differ.
+const serviceNamespace = 'cadence';
+
+/// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
+///
+/// The function does no I/O. If the configuration has an error, the result is a `Fail` with all issues.
+///
+/// - [auth]: the authenticator. The routes of the template need none.
+/// - [security]: the security policy. The default is strict.
+/// - [logs]: the log policy. `cadence dev` gives a text log.
+Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
+  __Name__Deps root, {
+  Authenticator<__Name__Deps>? auth,
+  SecurityPolicy security = const SecurityPolicy.strict(),
+  LogPolicy? logs,
+}) => App.build<__Name__Deps, __Name__Deps>(
+  routes: [
+    ...serviceRoutes,
+    // The OpenAPI document is at `/openapi.json`, and a page that shows it in a browser is at `/openapi`.
+    // To serve only the document, give `ui: .none`.
+    ...openApiRoutes(serviceRoutes, title: '__name___service', namespace: serviceNamespace),
+  ],
+  root: root,
+  work: const __Name__UnitOfWork(),
+  authenticator: auth,
+  security: security,
+  observability: logs == null ? const Observability.stdout() : Observability(logs: logs),
+  namespace: serviceNamespace,
+);
+
+/// The unit of work of the service: one SQLite transaction for each request.
+///
+/// A request that can write waits for the write connection, and the writes go one after the other. A `GET` reads
+/// and does not wait. If the root has no database, the stores are in memory, and the work of each request uses the
+/// root.
+final class __Name__UnitOfWork implements UnitOfWork<__Name__Deps, __Name__Deps> {
+  /// Makes the unit of work.
+  const __Name__UnitOfWork();
+
+  static final _memory = TransactionUnitOfWork<__Name__Deps, __Name__Deps, __Name__Deps>(
+    begin: (root, options) async => Pass(root),
+    bind: (root, transaction, work) => root,
+    commit: (transaction) async => const Pass(null),
+    rollback: (transaction) async => const Pass(null),
+    unbound: (root) => root,
+  );
+
+  static final _sqlite = SqliteUnitOfWork<__Name__Deps, __Name__Deps>(
+    database: (root) => root.database!,
+    bind: __Name__Deps.bound,
+    unbound: (root) => root,
+  );
+
+  @override
+  Future<Checked<Work<__Name__Deps>>> begin(
+    __Name__Deps root, {
+    required String requestId,
+    WorkOptions options = const WorkOptions(),
+  }) => (root.database == null ? _memory : _sqlite).begin(root, requestId: requestId, options: options);
+
+  @override
+  RetryPolicy get retry => const RetryPolicy();
+
+  @override
+  __Name__Deps Function(__Name__Deps root) get unbound => (root) => root;
+}

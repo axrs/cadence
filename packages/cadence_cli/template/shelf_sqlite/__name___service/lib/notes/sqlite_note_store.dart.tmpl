@@ -1,0 +1,50 @@
+/// The store of the notes on SQLite.
+library;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_sqlite/cadence_sqlite.dart';
+
+import 'note.dart';
+import 'note_store.dart';
+
+/// A [NoteStore] in the table `notes` of a SQLite database.
+///
+/// The file `migrations/V1__notes.sql` makes the table. Apply it before the first request.
+final class SqliteNoteStore implements NoteStore {
+  /// Makes a store in the transaction [tx] of a request.
+  ///
+  /// If you give [work], the store calls `work.check()` before each call.
+  const SqliteNoteStore(SqliteTx this.tx, {Work<Object?>? work}) : _database = null, _work = work;
+
+  /// Makes a store with no transaction. Each call reads on a read connection of the [database].
+  const SqliteNoteStore.unbound(SqliteDatabase database) : tx = null, _database = database, _work = null;
+
+  /// The transaction of the request, or `null` for a store with no transaction.
+  final SqliteTx? tx;
+
+  final SqliteDatabase? _database;
+  final Work<Object?>? _work;
+
+  static const _findById = 'SELECT note_id, title, body FROM notes WHERE note_id = ?';
+
+  @override
+  Future<Checked<Note?>> findById(String id) async {
+    if (_work?.check() case Fail(:final issues)) return Fail(issues);
+    final found = switch ((tx, _database)) {
+      (final tx?, _) => await tx.execute(_findById, [id]),
+      (_, final database?) => await database.read(_findById, [id]),
+      _ => Fail<SqliteResult>(Issues.single(Unexpected(StateError('SqliteNoteStore has no database.')))),
+    };
+    return found.map(
+      (result) => switch (result.rows.firstOrNull) {
+        {'note_id': final String noteId, 'title': final String title, 'body': final String body} => Note(
+          id: noteId,
+          title: title,
+          text: body,
+        ),
+        _ => null,
+      },
+    );
+  }
+}

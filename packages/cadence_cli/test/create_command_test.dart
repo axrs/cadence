@@ -24,6 +24,7 @@ void main() {
     expect(CreateOptions.parse(['--runtime=lambda', 'x'])!.runtime, 'lambda');
     expect(CreateOptions.parse(['x', '--db', 'postgres'])!.db, 'postgres');
     expect(CreateOptions.parse(['x', '--db=postgres'])!.db, 'postgres');
+    expect(CreateOptions.parse(['x', '--db', 'sqlite'])!.db, 'sqlite');
     expect(CreateOptions.parse(['x'])!.db, isNull);
     expect(CreateOptions.parse(['x', '--runtime', 'lambda', '--infra', 'cdk'])!.infra, 'cdk');
     expect(CreateOptions.parse(['x', '--cadence-path', '../cadence'])!.cadencePath, '../cadence');
@@ -55,7 +56,7 @@ void main() {
     expect(
       '$err',
       contains(
-        'no template for the runtime vercel. The templates are: shelf, shelf with --db postgres, dart_frog, lambda, server, relic.',
+        'no template for the runtime vercel. The templates are: shelf, shelf with --db postgres, shelf with --db sqlite, dart_frog, lambda, server, relic.',
       ),
     );
     expect(await run(['notes', '--db', 'mysql']), exitUsage);

@@ -238,6 +238,15 @@ in `my_notes_service`, with the URL, the user and the password of the database.
 In production, apply `migrations` with Flyway before the new version of the service starts, and do not apply
 `dev_data`.
 
+A project on SQLite starts from `cadence create my_notes --db sqlite --cadence-path ~/cadence`. It has the same
+folders, and its notes are in a SQLite file. Its tests make a new file with the two folders, so they need no
+database server and no container runtime.
+
+- Make the dev file with Flyway: `docker compose run --rm flyway` writes `my_notes_service/data/dev.db`. With no
+  container runtime, run the Flyway command line with the URL `jdbc:sqlite:data/dev.db`.
+- Start the dev loop on the file: `DATABASE_PATH=data/dev.db cadence dev` in `my_notes_service`.
+- Run one process on a file. The writes of a request go one after the other, in that process only.
+
 ### dart test
 
 ```sh

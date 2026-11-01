@@ -54,6 +54,7 @@ Commands:
            --runtime <name>    The runtime: shelf (the default), dart_frog, lambda, server or relic.
            --infra <format>    With lambda: write the infrastructure to infra/ as cdk or terraform.
            --db postgres       Keep the notes in Postgres, with DATABASE_URL. The tests use a store in memory.
+           --db sqlite         Keep the notes in a SQLite file, with DATABASE_PATH. For one process only.
            --cadence-path <dir>  Use the packages of a checkout of cadence in <dir>, not the packages of
                                pub.dev.
   contracts [<name>]

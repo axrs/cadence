@@ -34,7 +34,7 @@ final class CreateOptions {
   const CreateOptions({required this.name, this.runtime = 'shelf', this.db, this.infra, this.cadencePath});
 
   /// Reads the options from [arguments]:
-  /// `<name> [--runtime shelf] [--db postgres] [--infra cdk|terraform] [--cadence-path <checkout>]`. Gives
+  /// `<name> [--runtime shelf] [--db postgres|sqlite] [--infra cdk|terraform] [--cadence-path <checkout>]`. Gives
   /// `null` if they are not correct. Only the runtime `lambda` takes `--infra`.
   static CreateOptions? parse(List<String> arguments) {
     String? name;
@@ -75,7 +75,7 @@ final class CreateOptions {
   /// The runtime of the template: `shelf`, `dart_frog`, `lambda` or `server`.
   final String runtime;
 
-  /// The database of the template, for example `postgres`, or `null` for stores in memory only.
+  /// The database of the template, `postgres` or `sqlite`, or `null` for stores in memory only.
   final String? db;
 
   /// The format of the infrastructure that the command writes to `infra/` of the service: `cdk`, `terraform` or
@@ -125,6 +125,7 @@ Checked<Map<String, String>> checkoutPackages(String folder) {
 const _templates = {
   ('shelf', null): shelfTemplate,
   ('shelf', 'postgres'): shelfPostgresTemplate,
+  ('shelf', 'sqlite'): shelfSqliteTemplate,
   ('dart_frog', null): dartFrogTemplate,
   ('lambda', null): lambdaTemplate,
   ('server', null): serverTemplate,

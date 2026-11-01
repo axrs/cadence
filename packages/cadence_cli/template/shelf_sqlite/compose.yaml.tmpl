@@ -1,0 +1,17 @@
+# Makes the SQLite file of the dev loop with Flyway, if you have Docker or Podman. The service does not need this
+# file: it runs in memory with no database, and it can use any SQLite file with the files of `migrations` applied.
+# In this folder, run `docker compose run --rm flyway`, or `podman compose run --rm flyway`.
+# Flyway applies the files of `__name___service/migrations`, then of `__name___service/dev_data`, to
+# `__name___service/data/dev.db`. Then give the file to the service:
+#   DATABASE_PATH=data/dev.db
+services:
+  flyway:
+    image: flyway/flyway:11
+    command: migrate
+    environment:
+      FLYWAY_URL: jdbc:sqlite:/flyway/data/dev.db
+      FLYWAY_LOCATIONS: filesystem:/flyway/migrations,filesystem:/flyway/dev_data
+    volumes:
+      - ./__name___service/migrations:/flyway/migrations:ro
+      - ./__name___service/dev_data:/flyway/dev_data:ro
+      - ./__name___service/data:/flyway/data

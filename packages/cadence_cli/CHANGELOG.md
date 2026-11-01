@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: create a starter on SQLite
+
 ## 0.7.0
 
 - fix: take the path of the catch-all route of dart_frog

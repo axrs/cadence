@@ -1,0 +1,30 @@
+/// The roots that `cadence.yaml` names for the `cadence` command.
+library;
+
+import 'dart:io';
+
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_sqlite/cadence_sqlite.dart';
+
+import '__name___deps.dart';
+import 'notes/note.dart';
+import 'notes/note_store.dart';
+
+/// Makes the root of the tooling commands, for example `cadence check`. It does no I/O.
+__Name__Deps toolingRoot() => __Name__Deps.fake();
+
+/// The note that [devRoot] adds.
+const _welcome = Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from devRoot.');
+
+/// Makes the root of `cadence dev` and of `bin/server.dart`, with one note, `nte_1`.
+///
+/// If the environment variable `DATABASE_PATH` has a value, the root uses that SQLite file. The root does not
+/// change the tables. Apply the files of `migrations` and `dev_data` with Flyway, or with an other migration tool,
+/// before the start. If `DATABASE_PATH` has no value, the store is in memory.
+///
+/// If the file cannot be opened, the result is a `Fail`. This function does not throw.
+Future<Checked<__Name__Deps>> devRoot() async {
+  final path = Platform.environment['DATABASE_PATH'];
+  if (path == null || path.isEmpty) return Pass(__Name__Deps(notes: MemoryNoteStore(const [_welcome])));
+  return (await SqliteDatabase.open(path)).map(__Name__Deps.sqlite);
+}

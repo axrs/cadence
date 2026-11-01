@@ -1,0 +1,35 @@
+/// The dependencies of the handlers of the __name__ service.
+library;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_sqlite/cadence_sqlite.dart';
+
+import 'notes/note_store.dart';
+import 'notes/sqlite_note_store.dart';
+
+/// The dependencies that the route factories get. They are also the root of the app.
+///
+/// A root with a [database] uses SQLite. The unit of work of the app begins a transaction for each request, and
+/// [__Name__Deps.bound] gives the stores of that transaction. A root with no [database] has its stores in memory,
+/// and each request uses the root.
+final class __Name__Deps {
+  /// Makes the dependencies.
+  const __Name__Deps({required this.notes, this.database});
+
+  /// Makes the dependencies of a test. Each store that you do not give is an empty store in memory.
+  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? MemoryNoteStore());
+
+  /// Makes the root on the SQLite [database]. A request with no transaction uses its stores.
+  factory __Name__Deps.sqlite(SqliteDatabase database) =>
+      __Name__Deps(notes: SqliteNoteStore.unbound(database), database: database);
+
+  /// Makes the dependencies of a request in the transaction [tx] of the [root].
+  factory __Name__Deps.bound(__Name__Deps root, SqliteTx tx, Work<__Name__Deps> work) =>
+      __Name__Deps(notes: SqliteNoteStore(tx, work: work), database: root.database);
+
+  /// The store of the notes.
+  final NoteStore notes;
+
+  /// The SQLite database, or `null` if the stores are in memory.
+  final SqliteDatabase? database;
+}

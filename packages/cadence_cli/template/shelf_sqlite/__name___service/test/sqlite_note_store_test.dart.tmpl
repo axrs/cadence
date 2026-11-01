@@ -1,0 +1,46 @@
+import 'dart:io';
+
+import 'package:__name___service/__name___service.dart';
+import 'package:cadence/cadence.dart';
+import 'package:cadence_sqlite/cadence_sqlite.dart';
+import 'package:test/test.dart';
+
+void main() {
+  late Directory dir;
+  late SqliteDatabase database;
+
+  // Make a new SQLite file with the files of `migrations` and `dev_data`, the same as Flyway.
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('__name___test_');
+    database = (await SqliteDatabase.open('${dir.path}/notes.db')).valueOrNull!;
+    for (final folder in ['migrations', 'dev_data']) {
+      final files = Directory(folder).listSync().whereType<File>().toList()..sort((a, b) => a.path.compareTo(b.path));
+      for (final file in files) {
+        await database.writer.script(file.readAsStringSync());
+      }
+    }
+  });
+
+  tearDown(() async {
+    await database.close();
+    await dir.delete(recursive: true);
+  });
+
+  test('SqliteNoteStore finds the note of dev_data, and gives null for an other id', () async {
+    final store = SqliteNoteStore.unbound(database);
+    final found = (await store.findById('nte_1')).valueOrNull;
+    expect((found?.title, found?.text), ('Welcome', 'This note comes from dev_data.'));
+    expect((await store.findById('nte_missing')).valueOrNull, isNull);
+  });
+
+  test('a request reads the note in the transaction of its work', () async {
+    final tx = (await SqliteTx.begin(
+      database,
+      const WorkOptions(readOnly: false),
+      queueTimeout: const Duration(seconds: 1),
+    )).valueOrNull!;
+    final found = (await SqliteNoteStore(tx).findById('nte_1')).valueOrNull;
+    expect(found?.id, 'nte_1');
+    await tx.rollback();
+  });
+}
