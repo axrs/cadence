@@ -55,6 +55,7 @@ export 'products/product_list.dart';
 export 'products/product_responses.dart';
 export 'products/product_store.dart';
 export 'products/search_products_handler.dart';
+export 'products/sqlite_product_store.dart';
 export 'products/supplier_store.dart';
 export 'products/update_product_handler.dart';
 export 'refunds/create_refund_handler.dart';

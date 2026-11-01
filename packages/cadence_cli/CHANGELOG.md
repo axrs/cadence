@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: keep the products of the shop in SQLite
 - feature: create a starter on SQLite
 
 ## 0.7.0

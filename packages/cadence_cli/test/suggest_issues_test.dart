@@ -108,15 +108,22 @@ void main() {
         expect(
           all,
           containsAll([
-            // The handler calls the interface of the store. The analysis follows each implementation.
-            'CreateProduct SkuTaken product_store.dart',
-            'UpdateProduct SkuTaken pg_product_store.dart',
             // The handler calls the rules of a draft.
             'CreateProduct UnknownSupplier product_draft_rules.dart',
             'GetProduct NotFound get_product_handler.dart',
             'CreateRefund RefundWindowExpired refund_rules.dart',
           ]),
         );
+        // The handler calls the interface of the store. The analysis follows each implementation, and gives the
+        // file of one of them for each endpoint and kind.
+        const stores = {'product_store.dart', 'pg_product_store.dart', 'sqlite_product_store.dart'};
+        for (final endpoint in ['CreateProduct', 'UpdateProduct']) {
+          expect(
+            all.where((line) => line.startsWith('$endpoint SkuTaken ')).map((line) => line.split(' ').lastOrNull),
+            allOf(isNotEmpty, everyElement(isIn(stores))),
+            reason: endpoint,
+          );
+        }
         expect(found.where((issue) => issue.kind == 'Unexpected'), isEmpty);
         expect(found.firstWhere((issue) => issue.kind == 'SkuTaken').code, 'shop.sku_taken');
       },

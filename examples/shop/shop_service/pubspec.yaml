@@ -16,6 +16,7 @@ dependencies:
   cadence_server: ^0.2.0
   cadence_shelf: ^0.9.0
   cadence_sql: ^0.3.0
+  cadence_sqlite: ^0.1.0
   dart_frog: ^1.2.8
   postgres: ^3.5.0
   shop_contracts: any
