@@ -165,6 +165,9 @@ dcm:
         exclude: *tests_and_samples
     - avoid-duplicate-test-assertions:
         exclude: *tests_and_samples
+    # A test shows a nullable value in the reason of an expectation, and `null` is a correct text there.
+    - avoid-nullable-interpolation:
+        exclude: *tests_and_samples
     # The examples teach the API, so they keep the type arguments that a reader needs.
     - avoid-inferrable-type-arguments:
         exclude: *tests_samples_and_examples
