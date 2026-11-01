@@ -66,6 +66,7 @@ export 'refunds/pg_order_store.dart';
 export 'refunds/refund.dart';
 export 'refunds/refund_rules.dart';
 export 'refunds/shop_store.dart';
+export 'refunds/sqlite_order_store.dart';
 export 'roots.dart';
 export 'routes.dart';
 export 'shop_deps.dart';
