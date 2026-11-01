@@ -125,3 +125,10 @@ dcm:
     - prefer-correct-callback-field-name: false
     # A parameter can be nullable, also when each caller gives a value.
     - avoid-unnecessary-nullable-parameters: false
+    # These rules change the public API. They see only the callers in this repository, and not the users.
+    - prefer-private-extension-type-field: false
+    - avoid-never-passed-parameters: false
+    - avoid-unnecessary-futures: false
+    - avoid-redundant-async: false
+    - avoid-unnecessary-nullable-return-type: false
+    - prefer-declaring-const-constructor: false
