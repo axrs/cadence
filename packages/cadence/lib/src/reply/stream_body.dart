@@ -91,7 +91,7 @@ final class CsvWriter implements ItemWriter {
   };
 
   static Object? _plain(Object? value) => switch (value) {
-    Map<Object?, Object?>() => {for (final MapEntry(:key, :value) in value.entries) '$key': _plain(value)},
+    Map<Object?, Object?>() => {for (final MapEntry(:key, :value) in value.entries) '${key ?? 'null'}': _plain(value)},
     List<Object?>() => [for (final item in value) _plain(item)],
     null || String() || num() || bool() => value,
     _ => _cell(value),

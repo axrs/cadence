@@ -34,5 +34,6 @@ final class RawResponse {
   bool get isServerError => statusClass == .serverError;
 
   @override
-  String toString() => 'RawResponse($status, ${body.contentType ?? 'no content type'}, ${body.length} bytes)';
+  String toString() =>
+      'RawResponse($status, ${body.contentType ?? 'no content type'}, ${body.length == null ? 'a stream' : '${body.length} bytes'})';
 }

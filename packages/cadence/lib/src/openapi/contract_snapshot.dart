@@ -65,7 +65,7 @@ Map<String, Object?> _response(ResponseSpec spec, ApiVersion version, String nam
 
 /// Changes the Data values that JSON does not have into texts, as `JsonCodec` does.
 Object? _json(Object? data) => switch (data) {
-  Map<Object?, Object?>() => {for (final MapEntry(:key, :value) in data.entries) '$key': _json(value)},
+  Map<Object?, Object?>() => {for (final MapEntry(:key, :value) in data.entries) '${key ?? 'null'}': _json(value)},
   List<Object?>() => [for (final item in data) _json(item)],
   DataTimestamp(:final value) => value.toIso8601String(),
   DataBytes(:final bytes) => base64Url.encode(bytes),

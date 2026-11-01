@@ -39,7 +39,7 @@ final class SpanContext {
     if (traceId == null) return newTraceId();
     final text = traceId.toLowerCase();
     if (_w3c.hasMatch(text) && text != '0' * 32) return text;
-    if (_xray.firstMatch(text) case final match?) return '${match[1]}${match[2]}';
+    if (_xray.firstMatch(text) case final match?) return '${match[1] ?? ''}${match[2] ?? ''}';
     return newTraceId();
   }
 

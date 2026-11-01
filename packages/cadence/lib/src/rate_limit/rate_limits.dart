@@ -142,7 +142,7 @@ void checkRateLimits(RateLimits limits, List<Route<Object?, Object?>> routes, St
     startup.setting(
       'rateLimits',
       const Required(),
-      'the limit ${keyed.first.name} counts by API key id, but the app cannot read the id. Give '
+      'the limit ${keyed.first.name ?? 'with no name'} counts by API key id, but the app cannot read the id. Give '
           'RateLimits(apiKeyIdOf:)',
     );
   }
@@ -166,7 +166,7 @@ void checkRateLimits(RateLimits limits, List<Route<Object?, Object?>> routes, St
       if (limit.key!.afterAuthentication && endpoint.authentication == .none) {
         add(
           const Inconsistent(['authentication', 'rateLimits'], 'rate_limit_needs_identity'),
-          'the limit ${limit.name} counts by ${limit.key!.name}, which needs an identity, but the endpoint does '
+          'the limit ${limit.name ?? 'with no name'} counts by ${limit.key!.name}, which needs an identity, but the endpoint does '
           'not authenticate the caller',
         );
       }
@@ -184,14 +184,14 @@ void _checkHooks(RateLimit limit, Map<String, RateLimitHook> hooks, void Functio
       case null:
         add(
           const Required(),
-          'the limit ${limit.name} uses the $kind hook ${hook.name}, but the app has no function for it. Give it in '
+          'the limit ${limit.name ?? 'with no name'} uses the $kind hook ${hook.name}, but the app has no function for it. Give it in '
           'RateLimits(hooks:)',
         );
       case KeyHook() when !key:
       case SizeHook() when key:
         add(
           const Inconsistent(['rateLimits', 'hooks'], 'wrong_hook_kind'),
-          'the limit ${limit.name} uses ${hook.name} as a $kind hook. Give RateLimitHook.$kind for it',
+          'the limit ${limit.name ?? 'with no name'} uses ${hook.name} as a $kind hook. Give RateLimitHook.$kind for it',
         );
       case _:
     }

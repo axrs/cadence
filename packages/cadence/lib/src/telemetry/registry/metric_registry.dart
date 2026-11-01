@@ -70,7 +70,7 @@ final class MetricRegistry extends MetricExport {
   static String nameOf(String name, Map<String, String> dimensions) {
     if (dimensions.isEmpty) return name;
     final keys = dimensions.keys.toList()..sort();
-    return '$name{${keys.map((key) => '$key=${dimensions[key]}').join(',')}}';
+    return '$name{${keys.map((key) => '$key=${dimensions[key] ?? ''}').join(',')}}';
   }
 
   /// Records the [metric] in the entry of its name and its dimensions. This method does not throw.

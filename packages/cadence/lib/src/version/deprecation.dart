@@ -35,7 +35,7 @@ final class DeprecatedUse {
   };
 
   @override
-  String toString() => 'DeprecatedUse(${field ?? version})';
+  String toString() => 'DeprecatedUse(${field ?? version ?? 'null'})';
 }
 
 /// The sources of a request description, and the start of the pointer of each source.
@@ -99,7 +99,7 @@ void _walk(SchemaDescription description, Object? data, IssuePath at, List<Depre
     case ('map', final Map<Object?, Object?> map):
       if (description.children['value'] case final value?) {
         for (final MapEntry(:key, value: child) in map.entries) {
-          _walk(value, child, at / '$key', found);
+          _walk(value, child, at / '${key ?? 'null'}', found);
         }
       }
     default:

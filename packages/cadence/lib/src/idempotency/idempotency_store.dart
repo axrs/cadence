@@ -54,7 +54,7 @@ final class StoredResponse {
   final String? contract;
 
   @override
-  String toString() => 'StoredResponse($status, $contract)';
+  String toString() => 'StoredResponse($status, ${contract ?? 'no contract'})';
 }
 
 /// The result of [IdempotencyStore.claim].

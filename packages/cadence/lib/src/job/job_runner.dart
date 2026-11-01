@@ -55,7 +55,7 @@ final class JobAttempt {
   bool get passed => outcome != null;
 
   @override
-  String toString() => 'JobAttempt(${job.name}, ${job.jobId}, attempt $attempt, ${outcome ?? issues})';
+  String toString() => 'JobAttempt(${job.name}, ${job.jobId}, attempt $attempt, ${outcome ?? issues ?? 'null'})';
 }
 
 /// Runs the attempts of the jobs of an app. Each attempt has its own unit of work (`WorkScope.attempt`).

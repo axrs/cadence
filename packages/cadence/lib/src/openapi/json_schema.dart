@@ -163,7 +163,7 @@ final class JsonSchemaWriter {
             discriminator == null ? this.schema(value) : _variant(discriminator, key, value),
         ];
       case 'ref':
-        schema[r'$ref'] = '$refPrefix${c.remove('name')}';
+        schema[r'$ref'] = '$refPrefix${c.remove('name') ?? 'null'}';
       default:
         extra['type'] = d.type;
     }

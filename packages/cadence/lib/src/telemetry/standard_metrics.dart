@@ -76,10 +76,11 @@ abstract final class StandardMetrics {
         if (valuesOf('work.retry').length case final retried when retried > 0)
           _count(retries, {'endpoint': endpoint}, retried),
         for (final outcome in valuesOf('idempotency'))
-          _count(idempotency, {'endpoint': endpoint, 'outcome': '$outcome'}),
+          _count(idempotency, {'endpoint': endpoint, 'outcome': '${outcome ?? 'null'}'}),
         for (final policy in valuesOf('rate_limit.policy'))
-          _count(rateLimited, {'endpoint': endpoint, 'policy': '$policy'}),
-        for (final code in valuesOf(undeclaredNote)) _count(undeclaredIssues, {'endpoint': endpoint, 'code': '$code'}),
+          _count(rateLimited, {'endpoint': endpoint, 'policy': '${policy ?? 'null'}'}),
+        for (final code in valuesOf(undeclaredNote))
+          _count(undeclaredIssues, {'endpoint': endpoint, 'code': '${code ?? 'null'}'}),
       ],
       for (final use in valuesOf('deprecated_used'))
         if (use case {'endpoint': final Object name})
@@ -89,7 +90,7 @@ abstract final class StandardMetrics {
             if (use['version'] case final Object version) 'version': '$version',
           }),
       for (final contract in valuesOf('contract.logged'))
-        _count(contractViolations, {'contract': '$contract', 'direction': 'outgoing'}),
+        _count(contractViolations, {'contract': '${contract ?? 'null'}', 'direction': 'outgoing'}),
     ];
   }
 

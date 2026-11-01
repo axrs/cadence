@@ -22,7 +22,8 @@ final class Health {
   final String? message;
 
   @override
-  String toString() => isHealthy ? 'healthy${message == null ? '' : ': $message'}' : 'unhealthy: $message';
+  String toString() =>
+      isHealthy ? 'healthy${message == null ? '' : ': $message'}' : 'unhealthy${message == null ? '' : ': $message'}';
 }
 
 /// A named check of a part of the app, for example the database.

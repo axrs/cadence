@@ -162,7 +162,7 @@ final class AnalyticsPolicy {
       case ('object', final Map<Object?, Object?> map):
         return {
           for (final MapEntry(:key, :value) in map.entries)
-            if (_apply(value, children['$key']) case final changed when changed is! _Dropped) key: changed,
+            if (_apply(value, children['${key ?? 'null'}']) case final changed when changed is! _Dropped) key: changed,
         };
       case ('list', final List<Object?> list):
         return [
@@ -176,7 +176,7 @@ final class AnalyticsPolicy {
         };
       case ('union', final Map<Object?, Object?> map):
         final discriminator = description.constraints['discriminator'];
-        final variant = discriminator is String ? children['${map[discriminator]}'] : null;
+        final variant = discriminator is String ? children['${map[discriminator] ?? 'null'}'] : null;
         if (variant != null) return _apply(map, variant);
         // With no discriminator, apply each variant. A field that is personal in a variant is then not in the result.
         Object? result = map;

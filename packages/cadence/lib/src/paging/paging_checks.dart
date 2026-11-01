@@ -32,7 +32,7 @@ extension EndpointPaging on Endpoint<Object?> {
       'tieBreaker': final String tieBreaker,
     }) {
       return PagingDeclaration(
-        sorts: [for (final name in sorts) '$name'],
+        sorts: [for (final name in sorts) '${name ?? 'null'}'],
         defaultSort: defaultSort,
         tieBreaker: tieBreaker,
       );

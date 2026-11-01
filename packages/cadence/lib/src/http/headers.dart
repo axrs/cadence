@@ -22,7 +22,7 @@ final class Headers {
     final entries = <MapEntry<String, String>>[];
     for (final MapEntry(:key, :value) in values.entries) {
       if (value is Iterable<Object?>) {
-        entries.addAll(value.map((item) => MapEntry(key, '$item')));
+        entries.addAll(value.map((item) => MapEntry(key, '${item ?? 'null'}')));
       } else {
         entries.add(MapEntry(key, '$value'));
       }

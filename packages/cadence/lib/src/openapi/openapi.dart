@@ -160,7 +160,7 @@ Map<String, Object?> _fieldsParameter(List<String> paths) => {
       'default': {'description': 'A problem of the request or of the server', 'content': problem},
     },
   };
-  final path = (endpoint['path']! as String).replaceAllMapped(RegExp(r':(\w+)'), (m) => '{${m[1]}}');
+  final path = (endpoint['path']! as String).replaceAllMapped(RegExp(r':(\w+)'), (m) => '{${m[1] ?? ''}}');
   return (path, operation);
 }
 

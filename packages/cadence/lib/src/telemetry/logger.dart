@@ -173,7 +173,7 @@ final class Logger {
     const head = {'time', 'level', 'requestId', 'method', 'path', 'message'};
     return [
       data['time'],
-      '${data['level']}'.toUpperCase().padRight(5),
+      '${data['level'] ?? 'null'}'.toUpperCase().padRight(5),
       for (final key in ['requestId', 'method', 'path']) ?data[key],
       data['message'],
       for (final MapEntry(:key, :value) in data.entries)
@@ -185,7 +185,8 @@ final class Logger {
   static String _value(Object? value) {
     final text = switch (value) {
       String() => value,
-      null || num() || bool() => '$value',
+      null => 'null',
+      num() || bool() => '$value',
       _ => jsonEncode(value),
     };
     return text.isEmpty || text.contains(RegExp(r'[\s="\\]')) ? jsonEncode(text) : text;

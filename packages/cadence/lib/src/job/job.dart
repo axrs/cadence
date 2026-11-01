@@ -351,7 +351,7 @@ final class ScheduledJob<D> extends Job<DateTime, D> {
   final int maxCatchUp;
 
   /// Gives the id of the run for the [slot], for example `NightlyCleanup@2026-12-08T17:00:00.000Z`.
-  String slotId(DateTime slot) => '$name@${slotData(slot)}';
+  String slotId(DateTime slot) => '$name@${slot.toUtc().toIso8601String()}';
 
   @override
   String toString() => 'ScheduledJob($name, $schedule)';

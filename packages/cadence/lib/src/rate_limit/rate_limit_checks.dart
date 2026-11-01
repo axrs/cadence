@@ -48,8 +48,8 @@ List<(RateLimit, RateLimitCheck)> rateLimitChecks(
           RateLimitCheck.of(
             limit,
             bucket: app.defaults.any((shared) => identical(shared, limit))
-                ? '${limit.name}|$value'
-                : '${endpoint.name}|${limit.name}|$value',
+                ? '${limit.name ?? 'null'}|$value'
+                : '${endpoint.name}|${limit.name ?? 'null'}|$value',
             size: switch (limit.sizedBy) {
               null => null,
               final hook => (app.hooks[hook.name]! as SizeHook).read(ctx!),

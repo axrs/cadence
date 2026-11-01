@@ -2132,7 +2132,7 @@ final class App<R, D> {
         try {
           await open.rollback();
         } on Object catch (error) {
-          failure = '$failure; rollback: $error';
+          failure = failure == null ? 'rollback: $error' : '$failure; rollback: $error';
         }
       }
       effect._status = failure == null ? .delivered : .failed;
@@ -3403,7 +3403,7 @@ final class SettledEffect {
   EffectStatus _status;
 
   @override
-  String toString() => 'SettledEffect(${effect.runtimeType}, ${delivery?.name}, ${_status.name})';
+  String toString() => 'SettledEffect(${effect.runtimeType}, ${delivery?.name ?? 'no delivery'}, ${_status.name})';
 }
 
 /// The result of the `from_content` node: the parsed request, its idempotency key, and the parts that the node

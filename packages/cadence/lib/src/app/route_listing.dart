@@ -97,7 +97,7 @@ final class RouteEntry {
     if (scopes.isEmpty) '-' else scopes.join(' '),
     switch (idempotency) {
       .none => '-',
-      .notApplicable => 'not applicable: $idempotencyReason',
+      .notApplicable => idempotencyReason == null ? 'not applicable' : 'not applicable: $idempotencyReason',
       final mode => mode.name,
     },
   ];
