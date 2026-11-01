@@ -73,4 +73,5 @@ export 'shop_deps.dart';
 export 'shop_effects.dart';
 export 'shop_issue_messages.dart';
 export 'shop_root.dart';
+export 'sqlite_root.dart';
 export 'staff.dart';

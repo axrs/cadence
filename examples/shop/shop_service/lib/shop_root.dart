@@ -6,6 +6,7 @@ library;
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_sql/cadence_sql.dart';
+import 'package:cadence_sqlite/cadence_sqlite.dart';
 
 import 'events/event_bus.dart';
 import 'memory_database.dart';
@@ -18,6 +19,7 @@ import 'refunds/shop_store.dart';
 ///
 /// - `localRoot` makes a root with a database in memory.
 /// - `postgresRoot` makes a root with a pool of Postgres connections.
+/// - `sqliteRoot` makes a root with a SQLite database.
 final class ShopRoot {
   /// Makes a root with the [database] in memory.
   const ShopRoot({
@@ -27,7 +29,8 @@ final class ShopRoot {
     this.shops = const MemoryShopStore.local(),
     this.clock = const Clock.system(),
     this.minimumClientVersion,
-  }) : pool = null;
+  }) : pool = null,
+       sqlite = null;
 
   /// Makes a root with the [pool] of a Postgres database.
   const ShopRoot.postgres({
@@ -37,13 +40,28 @@ final class ShopRoot {
     this.shops = const MemoryShopStore.local(),
     this.clock = const Clock.system(),
     this.minimumClientVersion,
-  }) : database = null;
+  }) : database = null,
+       sqlite = null;
+
+  /// Makes a root with the SQLite database [sqlite].
+  const ShopRoot.sqlite({
+    required SqliteDatabase this.sqlite,
+    required this.events,
+    this.suppliers = const MemorySupplierStore.local(),
+    this.shops = const MemoryShopStore.local(),
+    this.clock = const Clock.system(),
+    this.minimumClientVersion,
+  }) : database = null,
+       pool = null;
 
   /// The database in memory, or `null` for a root on Postgres. Each request uses one transaction of it.
   final MemoryDatabase? database;
 
   /// The pool of the Postgres database, or `null` for a root in memory. Only the unit of work uses it.
   final PgPool? pool;
+
+  /// The SQLite database, or `null` for a root in memory or on Postgres. Only the unit of work uses it.
+  final SqliteDatabase? sqlite;
 
   /// The bus of the events.
   final EventBus events;

@@ -747,10 +747,28 @@ DATABASE_URL='postgresql://postgres:dev@127.0.0.1:5432/postgres?sslmode=disable'
 With no container runtime, install Postgres and the [Flyway command line](https://flywaydb.org),
 and run `flyway migrate` with `-locations=filesystem:migrations,filesystem:dev_data` in `shop_service`.
 
+### On SQLite
+
+If `DATABASE_PATH` has a value, and `DATABASE_URL` has none, the shop uses that SQLite file. The tables are in
+[`shop_service/sqlite/migrations`](shop_service/sqlite/migrations), and the seed data is in
+[`shop_service/sqlite/dev_data`](shop_service/sqlite/dev_data). SQLite is in the package `sqlite3`, so you install
+nothing more. Apply the files with Flyway, or with the `sqlite3` command line:
+
+```sh
+cd examples/shop/shop_service
+mkdir -p data
+cat sqlite/migrations/*.sql sqlite/dev_data/*.sql | sqlite3 data/shop.db
+DATABASE_PATH=data/shop.db dart run bin/server.dart
+```
+
+A request that writes waits for the one write connection of SQLite, and a read does not wait. See
+[SQLite](../../documentation/runtimes/sqlite.md).
+
 ### Seed data
 
 `localRoot` in [`shop_service/lib/local_root.dart`](shop_service/lib/local_root.dart) fills the memory database at
-each start, and `dev_data/R__seed.sql` gives the same data to a Postgres database:
+each start. `dev_data/R__seed.sql` gives the same data to a Postgres database, and `sqlite/dev_data/R__seed.sql`
+to a SQLite file:
 
 | Id | Product | Status | `GET /products/:id` |
 |---|---|---|---|

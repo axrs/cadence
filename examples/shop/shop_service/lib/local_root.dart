@@ -1,6 +1,6 @@
 /// The root of the shop service for a local machine.
 ///
-/// `bin/server.dart` and `cadence dev` use this root when `DATABASE_URL` has no value. The walkthrough of the README
+/// `bin/server.dart` and `cadence dev` use this root when `DATABASE_URL` and `DATABASE_PATH` have no value. The walkthrough of the README
 /// uses the seed data of this file.
 library;
 

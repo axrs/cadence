@@ -7,6 +7,7 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_sql/cadence_sql.dart';
+import 'package:cadence_sqlite/cadence_sqlite.dart';
 
 import 'events/event_bus.dart';
 import 'memory_database.dart';
@@ -14,12 +15,14 @@ import 'memory_idempotency_store.dart';
 import 'memory_outbox_store.dart';
 import 'products/pg_product_store.dart';
 import 'products/product_store.dart';
+import 'products/sqlite_product_store.dart';
 import 'products/supplier_store.dart';
 import 'refunds/order.dart';
 import 'refunds/order_store.dart';
 import 'refunds/pg_order_store.dart';
 import 'refunds/refund.dart';
 import 'refunds/shop_store.dart';
+import 'refunds/sqlite_order_store.dart';
 import 'shop_root.dart';
 
 /// The dependencies that the routes of the shop service get for each request.
@@ -85,13 +88,26 @@ final class ShopDeps {
     clock: root.clock,
   );
 
+  /// Makes the dependencies of a request in the SQLite transaction [tx]. Each store calls `work.check()` before
+  /// each call.
+  factory ShopDeps.boundSqlite(ShopRoot root, SqliteTx tx, Work<ShopDeps> work) => ShopDeps(
+    products: SqliteProductStore(tx, work: work),
+    idempotency: SqliteIdempotencyStore(tx, work: work),
+    outbox: SqliteOutboxStore(tx, work: work),
+    events: root.events,
+    suppliers: root.suppliers,
+    orders: SqliteOrderStore(tx, work: work),
+    shops: root.shops,
+    clock: root.clock,
+  );
+
   /// Makes the dependencies of a request with no transaction.
   ///
   /// In memory, the stores use the committed rows of the [root]. On Postgres, each call of the products runs in a
-  /// short transaction of its own. A route with no transaction has no idempotency and no outbox, so on Postgres these
-  /// stores refuse each call.
-  factory ShopDeps.unbound(ShopRoot root) => switch ((root.database, root.pool)) {
-    (final database?, _) => ShopDeps(
+  /// short transaction of its own, and the same on SQLite. A route with no transaction has no idempotency and no
+  /// outbox, so on Postgres and on SQLite these stores refuse each call.
+  factory ShopDeps.unbound(ShopRoot root) => switch ((root.database, root.sqlite, root.pool)) {
+    (final database?, _, _) => ShopDeps(
       products: database.products,
       idempotency: database.idempotency,
       outbox: database.outbox,
@@ -101,7 +117,17 @@ final class ShopDeps {
       shops: root.shops,
       clock: root.clock,
     ),
-    (_, final pool) => ShopDeps(
+    (_, final sqlite?, _) => ShopDeps(
+      products: SqliteProductStore.unbound(sqlite),
+      idempotency: const _NoIdempotencyStore(),
+      outbox: const _NoOutboxStore(),
+      events: root.events,
+      suppliers: root.suppliers,
+      orders: const _NoOrderStore(),
+      shops: root.shops,
+      clock: root.clock,
+    ),
+    (_, _, final pool) => ShopDeps(
       products: PgProductStore.unbound(pool!),
       idempotency: const _NoIdempotencyStore(),
       outbox: const _NoOutboxStore(),

@@ -10,6 +10,7 @@ import 'dart:math';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_sql/cadence_sql.dart';
+import 'package:cadence_sqlite/cadence_sqlite.dart';
 
 import 'memory_database.dart';
 import 'minimum_version_interceptor.dart';
@@ -111,9 +112,17 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
 ///
 /// On Postgres, the check begins a transaction at once, runs `SELECT 1`, and rolls it back. A transaction of the
 /// shop opens its connection only at its first statement, so `HealthCheck.work` alone does not find a database that
-/// is down. In memory, the check is `HealthCheck.work`.
+/// is down. On SQLite, the check runs `SELECT 1` on a read connection. In memory, the check is `HealthCheck.work`.
 List<HealthCheck> shopHealthChecks(ShopRoot root) => [
-  if (root.pool case final pool?)
+  if (root.sqlite case final sqlite?)
+    HealthCheck(
+      'database',
+      () async => switch (await sqlite.read('SELECT 1')) {
+        Fail(:final issues) => Health.unhealthy('SELECT 1 failed: ${issues.firstOrNull?.code ?? ''}'),
+        Pass() => const Health.healthy(),
+      },
+    )
+  else if (root.pool case final pool?)
     HealthCheck('database', () async {
       final begun = await pool.begin(const WorkOptions(readOnly: true), lazy: false);
       if (begun case Fail(:final issues)) return Health.unhealthy('no transaction: ${issues.first.code}');
@@ -135,10 +144,11 @@ final _json = CodecRegistry(const [JsonCodec()], fallback: const JsonCodec());
 /// A random key of 32 bytes, one for each process.
 final _randomKey = base64Url.encode([for (var i = 0; i < 32; i++) Random.secure().nextInt(256)]);
 
-/// The unit of work of the shop: one transaction for each request, in memory or in Postgres.
+/// The unit of work of the shop: one transaction for each request, in memory, in Postgres or in SQLite.
 ///
-/// The root decides: a root with a `database` in memory gets a `MemoryTransaction`, and a root with a `pool` gets a
-/// `PgTx`. The transaction follows the `readOnly`, the `timeout` and the `isolation` of the `WorkOptions` of the
+/// The root decides: a root with a `database` in memory gets a `MemoryTransaction`, a root with a `pool` gets a
+/// `PgTx`, and a root with a `sqlite` database gets a `SqliteTx`. On SQLite, a request that writes waits for the one
+/// write connection, and the isolation is always serializable. The transaction follows the `readOnly`, the `timeout` and the `isolation` of the `WorkOptions` of the
 /// route. The default isolation is `repeatableRead`. A `GET` route is read-only by default.
 const UnitOfWork<ShopRoot, ShopDeps> shopWork = ShopUnitOfWork();
 
@@ -171,12 +181,23 @@ final class ShopUnitOfWork implements UnitOfWork<ShopRoot, ShopDeps> {
     unbound: ShopDeps.unbound,
   );
 
+  /// The unit of work of a root with a SQLite database.
+  static final _sqlite = SqliteUnitOfWork<ShopRoot, ShopDeps>(
+    database: (root) => root.sqlite!,
+    bind: ShopDeps.boundSqlite,
+    unbound: ShopDeps.unbound,
+  );
+
   @override
   Future<Checked<Work<ShopDeps>>> begin(
     ShopRoot root, {
     required String requestId,
     WorkOptions options = const WorkOptions(),
-  }) => (root.pool == null ? _memory : _postgres).begin(root, requestId: requestId, options: options);
+  }) => switch ((root.sqlite, root.pool)) {
+    (_?, _) => _sqlite,
+    (_, _?) => _postgres,
+    _ => _memory,
+  }.begin(root, requestId: requestId, options: options);
 
   /// The default policy: 3 attempts. The two databases give the same signal for a concurrent update.
   @override
