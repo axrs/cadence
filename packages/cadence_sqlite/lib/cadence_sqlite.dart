@@ -7,6 +7,7 @@
 /// - [SqliteOutboxStore] keeps the outbox: the effects of a request, until a relay delivers them.
 /// - [SqliteJobStore] keeps the queue of the jobs.
 /// - [SqliteKeyset] gives the SQL of keyset paging for a list endpoint.
+/// - [SqliteFilter] gives the SQL condition of the filters of a list endpoint.
 ///
 /// The package is for one process. Do not use it on AWS Lambda.
 library;
@@ -16,6 +17,7 @@ import 'cadence_sqlite.dart';
 
 export 'src/sqlite_connection.dart';
 export 'src/sqlite_database.dart';
+export 'src/sqlite_filter.dart';
 export 'src/sqlite_idempotency_store.dart';
 export 'src/sqlite_job_store.dart';
 export 'src/sqlite_keyset.dart';

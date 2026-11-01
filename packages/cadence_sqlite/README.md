@@ -23,6 +23,8 @@ is part of cadence 0.1, a pre-release.
   [`lib/sql/sqlite/cadence_jobs.sql`](lib/sql/sqlite/cadence_jobs.sql).
 - **`SqliteKeyset`.** Gives the `ORDER BY`, the boundary and the page of keyset paging for a list endpoint, with
   `?` placeholders.
+- **`SqliteFilter`.** Gives the `WHERE` condition of the filters of a list endpoint. A JSON array column takes the
+  place of an SQL array.
 
 The package uses [`sqlite3`](https://pub.dev/packages/sqlite3), which bundles SQLite. You do not install SQLite.
 The package is for one process. Do not use it on AWS Lambda, or on a disk that several hosts share.
