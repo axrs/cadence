@@ -70,166 +70,58 @@
     "avoid-misused-test-matchers": 2
   },
   "examples/cookbook/list_with_cursors/lib/app.dart": {
-    "avoid-unsafe-collection-methods": 3,
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 2
-  },
-  "examples/cookbook/list_with_cursors/lib/contracts.dart": {
-    "prefer-match-file-name": 1
+    "avoid-unsafe-collection-methods": 3
   },
   "examples/cookbook/list_with_cursors/test/list_tasks_test.dart": {
     "avoid-enum-values-by-index": 1
   },
   "examples/cookbook/saga/lib/app.dart": {
-    "avoid-shadowing": 3,
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/cookbook/saga/lib/orders.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/cookbook/saga/lib/saga.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/cookbook/saga/lib/systems.dart": {
-    "prefer-match-file-name": 1
+    "avoid-shadowing": 3
   },
   "examples/cookbook/scheduled_export/lib/app.dart": {
-    "avoid-shadowing": 2,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/cookbook/scheduled_export/lib/exports.dart": {
-    "prefer-match-file-name": 1
+    "avoid-shadowing": 2
   },
   "examples/cookbook/tenant_rate_limits/lib/app.dart": {
-    "avoid-enum-values-by-index": 1,
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/cookbook/tenant_rate_limits/lib/reports.dart": {
-    "prefer-match-file-name": 1
+    "avoid-enum-values-by-index": 1
   },
   "examples/cookbook/upload_with_ticket/lib/app.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-null-aware-elements": 2,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/cookbook/upload_with_ticket/lib/receipts.dart": {
-    "prefer-match-file-name": 1
+    "prefer-null-aware-elements": 2
   },
   "examples/cookbook/webhook_to_job/lib/app.dart": {
-    "avoid-shadowing": 3,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/cookbook/webhook_to_job/lib/payments.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 1
+    "avoid-shadowing": 3
   },
   "examples/cookbook/webhook_to_job/test/payments_test.dart": {
     "avoid-duplicate-test-assertions": 1
   },
-  "examples/cqrs/cqrs_contracts/lib/tasks/task_changed.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/cqrs/cqrs_contracts/lib/tasks/task_commands.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/cqrs/cqrs_contracts/lib/tasks/task_queries.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/cqrs/cqrs_service/lib/build_todo_app.dart": {
-    "prefer-returning-shorthands": 1
-  },
-  "examples/cqrs/cqrs_service/lib/read/query_handlers.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 2
-  },
   "examples/cqrs/cqrs_service/lib/read/task_views.dart": {
     "avoid-nullable-interpolation": 4,
-    "avoid-unsafe-collection-methods": 6,
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/cqrs/cqrs_service/lib/roots.dart": {
-    "prefer-returning-shorthands": 2
+    "avoid-unsafe-collection-methods": 6
   },
   "examples/cqrs/cqrs_service/lib/tasks/task_handlers.dart": {
-    "avoid-passing-self-as-argument": 2,
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 3
+    "avoid-passing-self-as-argument": 2
   },
   "examples/cqrs/cqrs_service/lib/tasks/task_store.dart": {
-    "avoid-shadowing": 2,
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 1
+    "avoid-shadowing": 2
   },
   "examples/cqrs/cqrs_service/lib/todo_database.dart": {
-    "avoid-redundant-positional-field-name": 2,
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 1
+    "avoid-redundant-positional-field-name": 2
   },
   "examples/cqrs/cqrs_service/lib/todo_outbox_store.dart": {
     "avoid-shadowing": 5,
-    "avoid-wildcard-cases-with-enums": 1,
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 1
+    "avoid-wildcard-cases-with-enums": 1
   },
   "examples/cqrs/cqrs_service/test/commands_test.dart": {
     "avoid-misused-test-matchers": 3
   },
-  "examples/shop/shop_contracts/lib/client_version.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/shop/shop_contracts/lib/products/create_product.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/shop/shop_contracts/lib/products/delete_product.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/shop/shop_contracts/lib/products/export_products.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/shop/shop_contracts/lib/products/get_product.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/shop/shop_contracts/lib/products/list_products.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/shop/shop_contracts/lib/products/product_created.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/shop/shop_contracts/lib/products/search_products.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/shop/shop_contracts/lib/products/update_product.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/shop/shop_contracts/lib/refunds/create_refund.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/shop/shop_contracts/lib/refunds/outgoing_refund.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/shop/shop_contracts/lib/refunds/refund_events.dart": {
-    "prefer-match-file-name": 1
-  },
   "examples/shop/shop_service/benchmark/load.dart": {
     "avoid-missing-completer-stack-trace": 1,
     "avoid-unassigned-stream-subscriptions": 2,
-    "avoid-unsafe-collection-methods": 6,
-    "no-empty-block": 1,
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 1
+    "avoid-unsafe-collection-methods": 6
   },
   "examples/shop/shop_service/benchmark/local_servers.dart": {
     "avoid-accessing-collections-by-constant-index": 1,
     "avoid-nullable-interpolation": 1,
-    "avoid-unsafe-collection-methods": 2,
-    "prefer-match-file-name": 1
+    "avoid-unsafe-collection-methods": 2
   },
   "examples/shop/shop_service/bin/dart_frog_routes_server.dart": {
     "avoid-accessing-collections-by-constant-index": 1,
@@ -239,123 +131,50 @@
   },
   "examples/shop/shop_service/lib/build_shop_app.dart": {
     "avoid-shadowing": 1,
-    "avoid-unsafe-collection-methods": 2,
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/shop/shop_service/lib/local_root.dart": {
-    "no-empty-block": 1,
-    "prefer-returning-shorthands": 2
+    "avoid-unsafe-collection-methods": 2
   },
   "examples/shop/shop_service/lib/memory_database.dart": {
     "avoid-multi-assignment": 1,
     "avoid-redundant-positional-field-name": 2,
     "avoid-shadowing": 1,
-    "prefer-null-aware-spread": 1,
-    "prefer-returning-shorthands": 3
+    "prefer-null-aware-spread": 1
   },
   "examples/shop/shop_service/lib/memory_idempotency_store.dart": {
-    "prefer-correct-json-casts": 1,
-    "prefer-returning-shorthands": 1
+    "prefer-correct-json-casts": 1
   },
   "examples/shop/shop_service/lib/memory_outbox_store.dart": {
-    "avoid-accessing-collections-by-constant-index": 4,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/shop/shop_service/lib/postgres_root.dart": {
-    "no-empty-block": 1
+    "avoid-accessing-collections-by-constant-index": 4
   },
   "examples/shop/shop_service/lib/products/create_product_handler.dart": {
     "avoid-shadowing": 2,
     "avoid-unsafe-collection-methods": 3,
-    "avoid-wildcard-cases-with-enums": 1,
-    "prefer-returning-shorthands": 3
-  },
-  "examples/shop/shop_service/lib/products/delete_product_handler.dart": {
-    "prefer-returning-shorthands": 1
-  },
-  "examples/shop/shop_service/lib/products/export_products_handler.dart": {
-    "prefer-returning-shorthands": 2
-  },
-  "examples/shop/shop_service/lib/products/get_product_handler.dart": {
-    "prefer-returning-shorthands": 1
-  },
-  "examples/shop/shop_service/lib/products/list_products_handler.dart": {
-    "prefer-returning-shorthands": 1
+    "avoid-wildcard-cases-with-enums": 1
   },
   "examples/shop/shop_service/lib/products/pg_product_store.dart": {
     "avoid-shadowing": 11,
     "avoid-unsafe-collection-methods": 7,
-    "avoid-wildcard-cases-with-sealed-classes": 1,
-    "prefer-returning-shorthands": 1
+    "avoid-wildcard-cases-with-sealed-classes": 1
   },
   "examples/shop/shop_service/lib/products/product.dart": {
-    "avoid-implicitly-nullable-extension-types": 3,
-    "prefer-match-file-name": 1
-  },
-  "examples/shop/shop_service/lib/products/product_draft_rules.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 2
+    "avoid-implicitly-nullable-extension-types": 3
   },
   "examples/shop/shop_service/lib/products/product_list.dart": {
     "avoid-nullable-interpolation": 1,
     "avoid-unnecessary-collections": 2,
     "avoid-unsafe-collection-methods": 3
   },
-  "examples/shop/shop_service/lib/products/product_responses.dart": {
-    "prefer-returning-shorthands": 2
-  },
   "examples/shop/shop_service/lib/products/product_store.dart": {
     "avoid-accessing-collections-by-constant-index": 1,
-    "avoid-shadowing": 1,
-    "prefer-match-file-name": 1
-  },
-  "examples/shop/shop_service/lib/products/search_products_handler.dart": {
-    "prefer-returning-shorthands": 1
-  },
-  "examples/shop/shop_service/lib/products/update_product_handler.dart": {
-    "prefer-returning-shorthands": 2
-  },
-  "examples/shop/shop_service/lib/refunds/create_refund_handler.dart": {
-    "prefer-returning-shorthands": 1
-  },
-  "examples/shop/shop_service/lib/refunds/membership.dart": {
-    "prefer-match-file-name": 1
+    "avoid-shadowing": 1
   },
   "examples/shop/shop_service/lib/refunds/order.dart": {
-    "avoid-shadowing": 1,
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 2
-  },
-  "examples/shop/shop_service/lib/refunds/order_store.dart": {
-    "prefer-returning-shorthands": 3
+    "avoid-shadowing": 1
   },
   "examples/shop/shop_service/lib/refunds/pg_order_store.dart": {
     "avoid-unsafe-collection-methods": 3
   },
-  "examples/shop/shop_service/lib/refunds/refund.dart": {
-    "prefer-returning-shorthands": 5
-  },
-  "examples/shop/shop_service/lib/refunds/refund_rules.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/shop/shop_service/lib/refunds/shop_store.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/shop/shop_service/lib/roots.dart": {
-    "no-empty-block": 1,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/shop/shop_service/lib/shop_deps.dart": {
-    "no-empty-block": 1,
-    "prefer-returning-shorthands": 1
-  },
   "examples/shop/shop_service/lib/shop_issue_messages.dart": {
     "avoid-wildcard-cases-with-sealed-classes": 1
-  },
-  "examples/shop/shop_service/lib/staff.dart": {
-    "prefer-match-file-name": 1
   },
   "examples/shop/shop_service/test/build_shop_app_test.dart": {
     "avoid-duplicate-initializers": 1,
@@ -411,40 +230,11 @@
   "examples/shop/shop_service/test/support/mk_product_store.dart": {
     "avoid-nullable-interpolation": 1
   },
-  "examples/showcase/showcase_contracts/lib/src/convention_endpoints.dart": {
-    "no-empty-block": 1,
-    "prefer-match-file-name": 1
-  },
-  "examples/showcase/showcase_contracts/lib/src/format_endpoints.dart": {
-    "no-empty-block": 1
-  },
-  "examples/showcase/showcase_contracts/lib/src/messages.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/showcase/showcase_contracts/lib/src/node_endpoints.dart": {
-    "no-empty-block": 1
-  },
-  "examples/showcase/showcase_contracts/lib/src/pipeline_endpoints.dart": {
-    "no-empty-block": 1,
-    "prefer-match-file-name": 1
-  },
   "examples/showcase/showcase_service/lib/src/build_showcase_app.dart": {
-    "avoid-shadowing": 3,
-    "prefer-match-file-name": 1
-  },
-  "examples/showcase/showcase_service/lib/src/convention_handlers.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/showcase/showcase_service/lib/src/format_handlers.dart": {
-    "prefer-match-file-name": 1
+    "avoid-shadowing": 3
   },
   "examples/showcase/showcase_service/lib/src/node_handlers.dart": {
-    "avoid-nullable-interpolation": 1,
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 9
-  },
-  "examples/showcase/showcase_service/lib/src/pipeline_handlers.dart": {
-    "prefer-match-file-name": 1
+    "avoid-nullable-interpolation": 1
   },
   "examples/showcase/showcase_service/test/bootstrap/showcase_bootstrap.dart": {
     "prefer-correct-test-file-name": 1
@@ -484,143 +274,36 @@
   "examples/showcase/showcase_service/test/support/shelf_adapter.dart": {
     "avoid-unassigned-stream-subscriptions": 1
   },
-  "examples/tutorial/step_01/lib/contracts/products.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/tutorial/step_01/lib/service/app.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 2
-  },
-  "examples/tutorial/step_01/lib/service/handlers.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 2
-  },
-  "examples/tutorial/step_01/lib/service/product_store.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/tutorial/step_02/lib/contracts/products.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/tutorial/step_02/lib/service/app.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 2
-  },
-  "examples/tutorial/step_02/lib/service/handlers.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 3
-  },
-  "examples/tutorial/step_02/lib/service/product_store.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/tutorial/step_03/lib/contracts/products.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/tutorial/step_03/lib/service/app.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 2
-  },
-  "examples/tutorial/step_03/lib/service/handlers.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 4
-  },
-  "examples/tutorial/step_03/lib/service/product_store.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/tutorial/step_04/lib/contracts/products.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/tutorial/step_04/lib/service/app.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 2
-  },
-  "examples/tutorial/step_04/lib/service/handlers.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 4
-  },
   "examples/tutorial/step_04/lib/service/pg_product_store.dart": {
     "avoid-shadowing": 4,
-    "avoid-unsafe-collection-methods": 5,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/tutorial/step_04/lib/service/product_store.dart": {
-    "prefer-match-file-name": 1
+    "avoid-unsafe-collection-methods": 5
   },
   "examples/tutorial/step_04/test/pg_product_store_test.dart": {
     "avoid-nullable-interpolation": 1
   },
-  "examples/tutorial/step_05/lib/contracts/products.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/tutorial/step_05/lib/service/app.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 2
-  },
-  "examples/tutorial/step_05/lib/service/handlers.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 6
-  },
   "examples/tutorial/step_05/lib/service/pg_product_store.dart": {
     "avoid-shadowing": 6,
-    "avoid-unsafe-collection-methods": 6,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/tutorial/step_05/lib/service/product_store.dart": {
-    "prefer-match-file-name": 1
+    "avoid-unsafe-collection-methods": 6
   },
   "examples/tutorial/step_05/test/pg_product_store_test.dart": {
     "avoid-nullable-interpolation": 8
   },
-  "examples/tutorial/step_06/lib/contracts/products.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/tutorial/step_06/lib/service/app.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 2
-  },
   "examples/tutorial/step_06/lib/service/handlers.dart": {
-    "avoid-wildcard-cases-with-sealed-classes": 1,
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 6
+    "avoid-wildcard-cases-with-sealed-classes": 1
   },
   "examples/tutorial/step_06/lib/service/pg_product_store.dart": {
     "avoid-shadowing": 6,
-    "avoid-unsafe-collection-methods": 6,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/tutorial/step_06/lib/service/product_store.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/tutorial/step_06/lib/service/staff.dart": {
-    "prefer-match-file-name": 1
+    "avoid-unsafe-collection-methods": 6
   },
   "examples/tutorial/step_06/test/pg_product_store_test.dart": {
     "avoid-nullable-interpolation": 8
   },
-  "examples/tutorial/step_07/lib/contracts/products.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/tutorial/step_07/lib/service/app.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 2
-  },
-  "examples/tutorial/step_07/lib/service/effects.dart": {
-    "prefer-match-file-name": 1
-  },
   "examples/tutorial/step_07/lib/service/handlers.dart": {
-    "avoid-wildcard-cases-with-sealed-classes": 1,
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 6
+    "avoid-wildcard-cases-with-sealed-classes": 1
   },
   "examples/tutorial/step_07/lib/service/pg_product_store.dart": {
     "avoid-shadowing": 6,
-    "avoid-unsafe-collection-methods": 6,
-    "prefer-returning-shorthands": 1
-  },
-  "examples/tutorial/step_07/lib/service/product_store.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/tutorial/step_07/lib/service/staff.dart": {
-    "prefer-match-file-name": 1
+    "avoid-unsafe-collection-methods": 6
   },
   "examples/tutorial/step_07/test/keys_and_effects_test.dart": {
     "avoid-duplicate-initializers": 1
@@ -628,32 +311,15 @@
   "examples/tutorial/step_07/test/pg_product_store_test.dart": {
     "avoid-nullable-interpolation": 8
   },
-  "examples/tutorial/step_08/lib/contracts/products.dart": {
-    "prefer-match-file-name": 1
-  },
-  "examples/tutorial/step_08/lib/service/app.dart": {
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 2
-  },
-  "examples/tutorial/step_08/lib/service/effects.dart": {
-    "prefer-match-file-name": 1
-  },
   "examples/tutorial/step_08/lib/service/handlers.dart": {
-    "avoid-wildcard-cases-with-sealed-classes": 1,
-    "prefer-match-file-name": 1,
-    "prefer-returning-shorthands": 7
+    "avoid-wildcard-cases-with-sealed-classes": 1
   },
   "examples/tutorial/step_08/lib/service/pg_product_store.dart": {
     "avoid-shadowing": 7,
-    "avoid-unsafe-collection-methods": 6,
-    "prefer-returning-shorthands": 1
+    "avoid-unsafe-collection-methods": 6
   },
   "examples/tutorial/step_08/lib/service/product_store.dart": {
-    "avoid-unsafe-collection-methods": 2,
-    "prefer-match-file-name": 1
-  },
-  "examples/tutorial/step_08/lib/service/staff.dart": {
-    "prefer-match-file-name": 1
+    "avoid-unsafe-collection-methods": 2
   },
   "examples/tutorial/step_08/test/keys_and_effects_test.dart": {
     "avoid-duplicate-initializers": 1

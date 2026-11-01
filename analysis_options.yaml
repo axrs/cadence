@@ -132,21 +132,22 @@ dcm:
     - avoid-redundant-async: false
     - avoid-unnecessary-nullable-return-type: false
     - prefer-declaring-const-constructor: false
-    # These rules make the tests and the documentation samples harder to read. They stay on for the code of the
-    # packages and the examples.
+    # These rules make the tests, the documentation samples and the examples harder to read. They stay on for the
+    # code of the packages.
     - prefer-match-file-name:
-        exclude: &tests_and_samples
-          - '**/test/**'
-          - 'documentation/samples/**'
-    - avoid-unsafe-collection-methods:
-        exclude: *tests_and_samples
-    - no-empty-block:
-        exclude: *tests_and_samples
-    - prefer-returning-shorthands:
-        exclude: *tests_and_samples
-    # The examples teach the API, so they keep the type arguments that a reader needs.
-    - avoid-inferrable-type-arguments:
-        exclude:
+        exclude: &tests_samples_and_examples
           - '**/test/**'
           - 'documentation/samples/**'
           - 'examples/**'
+    - no-empty-block:
+        exclude: *tests_samples_and_examples
+    - prefer-returning-shorthands:
+        exclude: *tests_samples_and_examples
+    # A test uses `first` and `single` as assertions. The examples and the packages keep this rule.
+    - avoid-unsafe-collection-methods:
+        exclude:
+          - '**/test/**'
+          - 'documentation/samples/**'
+    # The examples teach the API, so they keep the type arguments that a reader needs.
+    - avoid-inferrable-type-arguments:
+        exclude: *tests_samples_and_examples
