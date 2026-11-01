@@ -6,6 +6,7 @@
 /// - [SqliteIdempotencyStore] keeps the idempotency keys in the transaction of the request.
 /// - [SqliteOutboxStore] keeps the outbox: the effects of a request, until a relay delivers them.
 /// - [SqliteJobStore] keeps the queue of the jobs.
+/// - [SqliteKeyset] gives the SQL of keyset paging for a list endpoint.
 ///
 /// The package is for one process. Do not use it on AWS Lambda.
 library;
@@ -17,6 +18,7 @@ export 'src/sqlite_connection.dart';
 export 'src/sqlite_database.dart';
 export 'src/sqlite_idempotency_store.dart';
 export 'src/sqlite_job_store.dart';
+export 'src/sqlite_keyset.dart';
 export 'src/sqlite_outbox_store.dart';
 export 'src/sqlite_tx.dart';
 export 'src/sqlite_unit_of_work.dart';

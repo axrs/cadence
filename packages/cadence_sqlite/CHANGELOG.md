@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: page lists in SQLite
 - feature: keep jobs in SQLite
 - feature: keep outbox entries in SQLite
 - feature: keep idempotency keys in SQLite
