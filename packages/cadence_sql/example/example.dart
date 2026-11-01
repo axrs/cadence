@@ -119,7 +119,7 @@ Future<void> main() async {
 
 /// Sends `GET /notes:count` to the [app] with no server, and gives the status and the body as text.
 Future<String> countOf(App<NotesRoot, NotesDeps> app) async {
-  final response = await app.call(
+  final response = await app(
     RawRequest(
       method: HttpMethod.get,
       uri: Uri.parse('/notes:count'),

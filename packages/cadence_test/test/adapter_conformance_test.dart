@@ -24,7 +24,7 @@ final class PassThroughAdapter implements AdapterUnderTest {
       body: RequestBody.stream(request.body.read()),
       meta: const RequestMeta(requestId: 'req_transport', source: 'pass-through'),
     );
-    final response = await _app!.call(copy);
+    final response = await _app!(copy);
     return RawResponse(status: response.status, headers: response.headers.add('Date', 'today'), body: response.body);
   }
 

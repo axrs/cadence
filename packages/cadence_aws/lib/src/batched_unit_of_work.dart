@@ -136,7 +136,7 @@ final class _BatchedWork<D> implements Work<D> {
   @override
   Future<Checked<void>> commit() => _settle(() async {
     if (batch._items.isEmpty) return Checked.ok;
-    final result = await _client.call('TransactWriteItems', {
+    final result = await _client('TransactWriteItems', {
       'TransactItems': batch._items,
       // A new token for each commit. A token of an earlier attempt can give its old result again.
       'ClientRequestToken': requestToken(_random),

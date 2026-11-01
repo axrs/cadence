@@ -67,19 +67,18 @@ void main() {
       wire
         ..next(product(200, {'etag': '"v1"'}))
         ..next(MkAnswer(status: 304));
-      final found = (await getProductTyped.call(client, const IncomingProductId('prd_2'))).valueOrNull;
+      final found = (await getProductTyped(client, const IncomingProductId('prd_2'))).valueOrNull;
       final GetProduct200(:body, :etag) = found! as GetProduct200;
       expect((body.name, etag), ('Lamp', '"v1"'));
-      final same = (await getProductTyped.call(client, const IncomingProductId('prd_2'))).valueOrNull;
+      final same = (await getProductTyped(client, const IncomingProductId('prd_2'))).valueOrNull;
       expect(same, isA<ProductNotModified>());
 
       wire
         ..next(product(201, {'location': '/products/prd_2', 'x-copy-count': '3'}))
         ..next(MkAnswer(status: 202));
-      final copied =
-          (await copyProductTyped.call(client, const IncomingProductId('prd_1'))).valueOrNull! as ProductCopied;
+      final copied = (await copyProductTyped(client, const IncomingProductId('prd_1'))).valueOrNull! as ProductCopied;
       expect((copied.location, copied.xCopyCount), (Uri.parse('https://shop.test/products/prd_2'), '3'));
-      expect((await copyProductTyped.call(client, const IncomingProductId('prd_1'))).valueOrNull, isA<CopyPending>());
+      expect((await copyProductTyped(client, const IncomingProductId('prd_1'))).valueOrNull, isA<CopyPending>());
       expect([...getProductTyped.unmapped, ...copyProductTyped.unmapped], isEmpty);
     });
 
@@ -96,9 +95,9 @@ void main() {
           }).copyWith(headers: treble.Headers.of({'content-type': 'application/problem+json'})),
         )
         ..next(product(201, {'location': '/products/prd_2'}));
-      final problem = (await getProductTyped.call(client, const IncomingProductId('prd_9'))).valueOrNull;
+      final problem = (await getProductTyped(client, const IncomingProductId('prd_9'))).valueOrNull;
       expect((problem! as GetProductProblem).problem.status, 404);
-      final missing = await copyProductTyped.call(client, const IncomingProductId('prd_1'));
+      final missing = await copyProductTyped(client, const IncomingProductId('prd_1'));
       expect((missing as treble.Err).failure, isA<UnexpectedResponse>());
     });
   });

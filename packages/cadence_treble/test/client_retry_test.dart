@@ -80,7 +80,7 @@ void main() {
   test('a call to an idempotent endpoint makes one key and keeps it after a timeout', () async {
     final timeoutOnce = _TimeoutOnce(wire);
     wire.next(MkAnswer.json(201, {'id': 'prd_1', 'name': 'Lamp'}));
-    final result = await _createProduct.call(
+    final result = await _createProduct(
       client(through: timeoutOnce),
       const IncomingProduct('prd_1', name: 'Lamp'),
     );
@@ -96,7 +96,7 @@ void main() {
       ..next(_problem(503, 'cadence.unavailable', retryAfter: '2'))
       ..next(_problem(409, 'cadence.idempotency_in_progress'))
       ..next(MkAnswer.json(201, {'id': 'prd_1', 'name': 'Lamp'}));
-    final result = await _createProduct.call(
+    final result = await _createProduct(
       client(),
       const IncomingProduct('prd_1', name: 'Lamp'),
       idempotencyKey: 'key-0123456789abcdef',
@@ -112,9 +112,9 @@ void main() {
     wire
       ..next(_problem(503, 'cadence.unavailable'))
       ..next(_problem(404, 'cadence.not_found', params: {'resource': 'product'}));
-    final unsafe = await _archive.call(client(), const IncomingProduct('prd_1'));
+    final unsafe = await _archive(client(), const IncomingProduct('prd_1'));
     expect((unsafe.valueOrNull! as ProblemResponse).status, 503);
-    final notFound = await getProduct.call(client(), const IncomingProduct('prd_1'));
+    final notFound = await getProduct(client(), const IncomingProduct('prd_1'));
     final problem = notFound.valueOrNull! as ProblemResponse;
     expect(problem.issues.firstOf<NotFound>()?.resource, 'product');
     expect(wire.queries, 2);
@@ -125,14 +125,14 @@ void main() {
     wire
       ..next(_problem(429, 'cadence.rate_limited', retryAfter: '1'))
       ..next(_problem(429, 'cadence.rate_limited', retryAfter: '60'));
-    final result = await getProduct.call(client(), const IncomingProduct('prd_1'));
+    final result = await getProduct(client(), const IncomingProduct('prd_1'));
     expect((result.valueOrNull! as ProblemResponse).meta.retryAfter, const Duration(seconds: 60));
     expect(waits, [const Duration(seconds: 1)]);
   });
 
   test('the client stops after the maximum attempts', () async {
     wire.next(_problem(502, 'cadence.upstream_failed', params: {'service': 'db'}), count: 5);
-    final result = await getProduct.call(client(), const IncomingProduct('prd_1'));
+    final result = await getProduct(client(), const IncomingProduct('prd_1'));
     expect((result.valueOrNull! as ProblemResponse).issues.firstOf<UpstreamFailed>()?.service, 'db');
     expect(wire.queries, 3);
   });
@@ -144,12 +144,12 @@ void main() {
       ..next(MkAnswer.json(200, {'id': 'prd_1', 'name': 'Lamp'}))
       ..next(_problem(401, 'cadence.authentication_required'), count: 2);
     final refreshed = client(onUnauthorized: () async => ++refreshes > 0);
-    expect((await getProduct.call(refreshed, const IncomingProduct('prd_1'))).valueOrNull, isA<Answered<Object?>>());
-    final still = await getProduct.call(refreshed, const IncomingProduct('prd_1'));
+    expect((await getProduct(refreshed, const IncomingProduct('prd_1'))).valueOrNull, isA<Answered<Object?>>());
+    final still = await getProduct(refreshed, const IncomingProduct('prd_1'));
     expect((still.valueOrNull! as ProblemResponse).issues.has<AuthenticationRequired>(), isTrue);
     expect(refreshes, 2);
     final refused = client(onUnauthorized: () async => false);
     wire.next(_problem(401, 'cadence.authentication_required'));
-    expect((await getProduct.call(refused, const IncomingProduct('prd_1'))).valueOrNull, isA<ProblemResponse>());
+    expect((await getProduct(refused, const IncomingProduct('prd_1'))).valueOrNull, isA<ProblemResponse>());
   });
 }

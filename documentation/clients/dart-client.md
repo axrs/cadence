@@ -160,7 +160,7 @@ code of the catalog that the server does not send becomes an `UnknownIssue`.
 
 ## Three outcomes
 
-`endpoint.call(client, incoming)` gives a `Future<treble.Result<EndpointResponse>>`. It never throws:
+`endpoint(client, incoming)` gives a `Future<treble.Result<EndpointResponse>>`. It never throws:
 
 | Outcome | Type | Meaning |
 |---|---|---|
@@ -218,7 +218,7 @@ final class NoteOffline extends NoteView {
 
 /// Reads the note [noteId]. Each outcome is a value: the call never throws.
 Future<NoteView> loadNote(CadenceClient client, String noteId) async {
-  final result = await fetchNote.call(client, IncomingFetchNote(noteId));
+  final result = await fetchNote(client, IncomingFetchNote(noteId));
   return switch (result) {
     treble.Ok(value: Answered(body: final Note note, :final meta)) => NoteLoaded(note, meta.etag),
     treble.Ok(value: ProblemResponse(status: 404)) => const NoteMissing(),
@@ -274,7 +274,7 @@ final createNoteTyped = createNote.typed<CreateNoteResult>(
 
 /// Makes a note, and gives the issues of the form by their pointer, for example `/body/text`.
 Future<Map<String, List<Issue>>> submitNote(CadenceClient client, String text) async {
-  final result = await createNoteTyped.call(client, IncomingCreateNote(Note(text)));
+  final result = await createNoteTyped(client, IncomingCreateNote(Note(text)));
   return switch (result) {
     treble.Ok(value: NoteCreated()) => const {},
     treble.Ok(value: CreateNoteProblem(:final problem)) => problem.issues.byField(),

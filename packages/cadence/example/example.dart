@@ -67,7 +67,7 @@ Checked<App<Map<String, Note>, Map<String, Note>>> buildApp(Map<String, Note> no
 
 /// Sends `GET [path]` to the [app], and gives the status and the body as text.
 Future<String> get(App<Map<String, Note>, Map<String, Note>> app, String path) async {
-  final response = await app.call(
+  final response = await app(
     RawRequest(
       method: HttpMethod.get,
       uri: Uri.parse(path),

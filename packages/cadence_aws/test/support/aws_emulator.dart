@@ -29,10 +29,10 @@ DynamoDbClient emulatorDynamo({DateTime Function()? clock, AwsCredentials? keys}
 ///
 /// DynamoDB makes a table in the state `CREATING`, and refuses each item until the table is `ACTIVE`.
 Future<Checked<Object?>> createTable(DynamoDbClient client, Map<String, Object?> definition) async {
-  final created = await client.call('CreateTable', definition);
+  final created = await client('CreateTable', definition);
   if (created is Fail) return created;
   for (var attempt = 0; attempt < 100; attempt++) {
-    final described = await client.call('DescribeTable', {'TableName': definition['TableName']});
+    final described = await client('DescribeTable', {'TableName': definition['TableName']});
     if (described case Pass(value: {'Table': final Map<String, Object?> table})) {
       final indexes = (table['GlobalSecondaryIndexes'] as List<Object?>? ?? const []).cast<Map<String, Object?>>();
       if (table['TableStatus'] == 'ACTIVE' && indexes.every((index) => index['IndexStatus'] == 'ACTIVE')) {

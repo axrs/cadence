@@ -99,7 +99,7 @@ void main() {
         isPass(),
       );
       for (final (position, name) in names.indexed) {
-        await client.call('PutItem', {
+        await client('PutItem', {
           'TableName': table,
           'Item': {
             'pk': {'S': 'shop'},
@@ -111,14 +111,14 @@ void main() {
     });
 
     tearDown(() async {
-      await client.call('DeleteTable', {'TableName': table});
+      await client('DeleteTable', {'TableName': table});
       client.close();
     });
 
     /// Reads one page, as a store does.
     Future<Page<String>> read(PageRequest<NoteSort> page, {String? filter}) async {
       final paging = DynamoPage.of(page, sorts: sorts, defaultSort: sorts[NoteSort.position]).valueOrNull!;
-      final output = (await client.call(
+      final output = (await client(
         'Query',
         paging.query({
           'TableName': table,

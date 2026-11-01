@@ -47,9 +47,9 @@ void main() {
       ),
     );
     wire.next(MkAnswer(status: 202));
-    final found = (await typed.call(client, const IncomingProduct('prd_1'))).valueOrNull! as _Found;
+    final found = (await typed(client, const IncomingProduct('prd_1'))).valueOrNull! as _Found;
     expect((found.product.name, found.etag), ('Lamp', '"v1"'));
-    expect((await typed.call(client, const IncomingProduct('prd_1'))).valueOrNull, isA<_Pending>());
+    expect((await typed(client, const IncomingProduct('prd_1'))).valueOrNull, isA<_Pending>());
     expect(typed.unmapped, isEmpty);
   });
 
@@ -64,19 +64,19 @@ void main() {
         ],
       }).copyWith(headers: treble.Headers.of({'content-type': 'application/problem+json'})),
     );
-    final result = (await typed.call(client, const IncomingProduct('prd_1'))).valueOrNull! as _Problem;
+    final result = (await typed(client, const IncomingProduct('prd_1'))).valueOrNull! as _Problem;
     expect(result.problem.status, 404);
   });
 
   test('a missing declared header and an unmapped status give UnexpectedResponse', () async {
     wire.next(MkAnswer.json(200, {'id': 'prd_1', 'name': 'Lamp'}));
-    final missing = await typed.call(client, const IncomingProduct('prd_1'));
+    final missing = await typed(client, const IncomingProduct('prd_1'));
     expect((missing as treble.Err).failure, isA<UnexpectedResponse>().having((f) => f.status, 'status', 200));
 
     final partial = getProduct.typed<_Result>(on: {202: (_, _) => _Pending()}, problem: _Problem.new);
     expect(partial.unmapped, [200]);
     wire.next(MkAnswer.json(200, {'id': 'prd_1', 'name': 'Lamp'}));
-    final unmapped = await partial.call(client, const IncomingProduct('prd_1'));
+    final unmapped = await partial(client, const IncomingProduct('prd_1'));
     expect((unmapped as treble.Err).failure, isA<UnexpectedResponse>());
   });
 
@@ -86,7 +86,7 @@ void main() {
       problem: _Problem.new,
     );
     wire.next(MkAnswer(status: 202));
-    final result = await throwing.call(client, const IncomingProduct('prd_1'));
+    final result = await throwing(client, const IncomingProduct('prd_1'));
     expect((result as treble.Err).failure, isA<treble.UnexpectedFailure>());
   });
 }

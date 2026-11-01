@@ -45,7 +45,7 @@ final class DynamoRateLimitStore implements RateLimitStore {
     if (checks.isEmpty) return const Pass(Allowed([]));
     final keys = {for (final check in checks) RateLimitCounting.keyOf(check)};
     for (var attempt = 0; attempt < attempts; attempt++) {
-      final read = await client.call('BatchGetItem', {
+      final read = await client('BatchGetItem', {
         'RequestItems': {
           table: {
             'Keys': [
@@ -73,7 +73,7 @@ final class DynamoRateLimitStore implements RateLimitStore {
       final next = {
         for (final (index, step) in steps.indexed) RateLimitCounting.keyOf(checks[index]): step.next,
       };
-      final written = await client.call('TransactWriteItems', {
+      final written = await client('TransactWriteItems', {
         'TransactItems': [
           for (final MapEntry(:key, value: counter) in next.entries)
             {

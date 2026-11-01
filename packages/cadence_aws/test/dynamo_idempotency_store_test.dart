@@ -37,7 +37,7 @@ final class DynamoIdempotencyStoreUnderTest implements IdempotencyStoreUnderTest
 
   @override
   Future<void> close() async {
-    await client.call('DeleteTable', {'TableName': table});
+    await client('DeleteTable', {'TableName': table});
     client.close();
   }
 
@@ -105,7 +105,7 @@ void main() {
       });
       await second.dependencies.complete(other, response, retention: const Duration(hours: 1));
       expect(await second.commit(), isFail(hasIssue(code: 'cadence.conflict')));
-      final read = await underTest.client.call('GetItem', {
+      final read = await underTest.client('GetItem', {
         'TableName': underTest.table,
         'Key': {
           'pk': {'S': 'lost'},

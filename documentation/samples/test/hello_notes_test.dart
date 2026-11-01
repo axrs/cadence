@@ -20,13 +20,13 @@ void main() {
   test(
     'the app of the front page gives the note, and 404 for a note that does not exist or a path with no route',
     () async {
-      final found = await app.call(get('/notes/nte_1'));
+      final found = await app(get('/notes/nte_1'));
       expect(found.status, 200);
       expect(jsonDecode(utf8.decode(found.body.bytes!)), {'text': 'Buy milk'});
-      final missing = await app.call(get('/notes/nte_9'));
+      final missing = await app(get('/notes/nte_9'));
       expect(missing.status, 404);
       expect((jsonDecode(utf8.decode(missing.body.bytes!)) as Map)['title'], 'The resource was not found');
-      expect((await app.call(get('/notes'))).status, 404);
+      expect((await app(get('/notes'))).status, 404);
     },
   );
 }

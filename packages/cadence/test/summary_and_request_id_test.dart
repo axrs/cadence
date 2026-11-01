@@ -89,7 +89,7 @@ void main() {
       final lines = <String>[];
       final built = app(lines);
       for (final path in ['/products/prd_409', '/products/prd_404', '/products/nope', '/products/prd_500']) {
-        await built.call(request(path));
+        await built(request(path));
       }
       expect(
         [for (final line in summaries(lines)) (line['status'], line['level'])],

@@ -26,9 +26,9 @@ EffectEnvelope envelope(String id, DateTime at) => EffectEnvelope(
 
 /// Makes the outbox table, and waits until the table and its index are `ACTIVE`.
 Future<void> createOutbox(DynamoDbClient client, String table) async {
-  expect(await client.call('CreateTable', DynamoOutboxStore.tableDefinition(table)), isPass());
+  expect(await client('CreateTable', DynamoOutboxStore.tableDefinition(table)), isPass());
   for (var attempt = 0; attempt < 100; attempt++) {
-    final described = await client.call('DescribeTable', {'TableName': table});
+    final described = await client('DescribeTable', {'TableName': table});
     if (described case Pass(
       value: {'Table': {'TableStatus': 'ACTIVE', 'GlobalSecondaryIndexes': final List<Object?> indexes}},
     ) when indexes.every((index) => (index! as Map<String, Object?>)['IndexStatus'] == 'ACTIVE')) {
@@ -115,7 +115,7 @@ void main() {
       final failed = jsonDecode(out.toString()) as Map<String, Object?>;
       final entries = failed['entries']! as List<Object?>;
       expect((entries.single! as Map<String, Object?>)['issues'], ['cadence.upstream_failed']);
-      await client.call('DeleteTable', {'TableName': table});
+      await client('DeleteTable', {'TableName': table});
       client.close();
     },
   );

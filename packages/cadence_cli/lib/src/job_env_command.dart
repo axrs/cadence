@@ -128,7 +128,7 @@ Future<int> moveDeadJob(
   required StringSink out,
   required StringSink err,
 }) async {
-  final listed = await client.call('ListQueues', {'QueueNamePrefix': prefix, 'MaxResults': 1000});
+  final listed = await client('ListQueues', {'QueueNamePrefix': prefix, 'MaxResults': 1000});
   if (listed case Fail(:final issues)) {
     return _failed(err, 'the queues of ${options.environment} cannot be read', issues);
   }

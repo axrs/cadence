@@ -16,7 +16,7 @@ Future<RawResponse> send(
   Map<String, String> headers = const {},
   String? body,
   String ip = '203.0.113.1',
-}) => app.call(
+}) => app(
   RawRequest(
     method: method,
     uri: Uri.parse(path),

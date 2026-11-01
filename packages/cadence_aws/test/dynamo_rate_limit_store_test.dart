@@ -35,7 +35,7 @@ final class DynamoRateLimitStoreUnderTest implements RateLimitStoreUnderTest {
 
   @override
   Future<void> close() async {
-    await client.call('DeleteTable', {'TableName': table});
+    await client('DeleteTable', {'TableName': table});
     client.close();
   }
 }

@@ -61,7 +61,7 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
     for (var attempt = 0; attempt < 3; attempt++) {
       final now = _clock.now().toUtc();
       final until = now.add(lease);
-      final put = await client.call('PutItem', {
+      final put = await client('PutItem', {
         'TableName': table,
         'Item': {
           'pk': {'S': _pk(key)},
@@ -82,7 +82,7 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
           return Fail(issues);
         case Fail():
       }
-      final read = await client.call('GetItem', {
+      final read = await client('GetItem', {
         'TableName': table,
         'Key': {
           'pk': {'S': _pk(key)},
@@ -152,7 +152,7 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
   /// Deletes the record of the [key] at once, with no condition. A key that is not there passes.
   @override
   Future<Checked<void>> release(IdempotencyScopedKey key) async {
-    final deleted = await client.call('DeleteItem', {
+    final deleted = await client('DeleteItem', {
       'TableName': table,
       'Key': {
         'pk': {'S': _pk(key)},

@@ -119,7 +119,7 @@ final class DynamoOutboxStore implements OutboxStore {
     if (ids.length != envelopes.length) return Fail(Issues.single(const Conflict(reason: 'duplicate_effect')));
     if (envelopes.isEmpty) return Checked.ok;
     // Look for an effect id that is already there. The condition of each `Put` also checks it at the commit.
-    final found = await client.call('BatchGetItem', {
+    final found = await client('BatchGetItem', {
       'RequestItems': {
         table: {
           'Keys': [
@@ -154,7 +154,7 @@ final class DynamoOutboxStore implements OutboxStore {
       }
       return Checked.ok;
     }
-    return _done(await client.call('TransactWriteItems', {'TransactItems': puts}));
+    return _done(await client('TransactWriteItems', {'TransactItems': puts}));
   }
 
   @override
@@ -169,7 +169,7 @@ final class DynamoOutboxStore implements OutboxStore {
     final claimed = <OutboxEntry>[];
     Object? start;
     do {
-      final page = await client.call('Query', {
+      final page = await client('Query', {
         'TableName': table,
         'IndexName': 'open',
         'KeyConditionExpression': '#open = :open',
@@ -196,7 +196,7 @@ final class DynamoOutboxStore implements OutboxStore {
           _ => _int(item, 'due'),
         };
         if (due > now) continue;
-        final updated = await client.call('UpdateItem', {
+        final updated = await client('UpdateItem', {
           'TableName': table,
           'Key': {'pk': item['pk']},
           'UpdateExpression': 'SET #status = :claimed, attempts = :next, leaseUntil = :until',
@@ -253,7 +253,7 @@ final class DynamoOutboxStore implements OutboxStore {
 
   Future<Checked<void>> _close(String effectId, String update, Map<String, Object?> values) async {
     if (batch?.check() case Fail(:final issues)) return Fail(issues);
-    final result = await client.call('UpdateItem', {
+    final result = await client('UpdateItem', {
       'TableName': table,
       'Key': {'pk': _s(effectId)},
       'UpdateExpression': update,
@@ -277,7 +277,7 @@ final class DynamoOutboxStore implements OutboxStore {
     final records = <OutboxRecord>[];
     Object? start;
     do {
-      final page = await client.call(failed ? 'Scan' : 'Query', {
+      final page = await client(failed ? 'Scan' : 'Query', {
         'TableName': table,
         if (failed) ...{
           'FilterExpression': '#status = :dead',

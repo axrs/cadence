@@ -82,7 +82,7 @@ Checked<App<NotesDeps, NotesDeps>> buildNotesApp(NotesDeps root) => App.build<No
 
 // #docregion call
 /// Sends `GET /notes/[id]` to the [app], with no server. Each adapter makes a `RawRequest` in the same way.
-Future<RawResponse> getNoteOf(App<NotesDeps, NotesDeps> app, String id) => app.call(
+Future<RawResponse> getNoteOf(App<NotesDeps, NotesDeps> app, String id) => app(
   RawRequest(
     method: HttpMethod.get,
     uri: Uri.parse('/notes/$id'),

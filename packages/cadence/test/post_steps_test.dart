@@ -69,26 +69,26 @@ void main() {
         'a 500 of the safety net': request(HttpMethod.get, '/notes/throws'),
       };
       for (final MapEntry(key: name, value: sent) in cases.entries) {
-        final response = await app.call(sent);
+        final response = await app(sent);
         expect(response.headers.values('x-request-id'), ['req_7'], reason: name);
       }
     });
 
     test('the id replaces an X-Request-Id of the handler', () async {
-      final response = await app.call(request(HttpMethod.get, '/notes/n1'));
+      final response = await app(request(HttpMethod.get, '/notes/n1'));
       expect(response.headers.values('X-Request-Id'), ['req_7']);
     });
   });
 
   group('HEAD', () {
     test('a GET has the body', () async {
-      final response = await app.call(request(HttpMethod.get, '/notes/n1'));
+      final response = await app(request(HttpMethod.get, '/notes/n1'));
       expect(jsonDecode(utf8.decode(response.body.bytes!)), {'text': 'n1'});
     });
 
     test('a HEAD has the status, the headers and the length of the GET, but no body', () async {
       final get = await app(request(HttpMethod.get, '/notes/n1'));
-      final response = await app.call(request(HttpMethod.head, '/notes/n1'));
+      final response = await app(request(HttpMethod.head, '/notes/n1'));
       expect(response.status, 200);
       expect(response.body.bytes, isNull);
       expect(await response.body.stream!.isEmpty, isTrue);
@@ -98,7 +98,7 @@ void main() {
     });
 
     test('a HEAD that gives a problem has no body, but keeps the problem content type', () async {
-      final response = await app.call(request(HttpMethod.head, '/orders/1'));
+      final response = await app(request(HttpMethod.head, '/orders/1'));
       expect(response.status, 404);
       expect(await response.body.stream!.isEmpty, isTrue);
       expect(response.body.contentType, 'application/problem+json');

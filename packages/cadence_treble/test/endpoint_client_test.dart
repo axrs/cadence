@@ -44,7 +44,7 @@ void main() {
         }),
       ),
     );
-    final result = await getProduct.call(
+    final result = await getProduct(
       client,
       const IncomingProduct('prd 1', include: ['images', 'prices']),
       ifNoneMatch: '"v0"',
@@ -73,14 +73,14 @@ void main() {
 
   test('a field that the contract does not read is ignored, so a newer server does not break the client', () async {
     wire.next(MkAnswer.json(200, {'id': 'prd_1', 'name': 'Lamp', 'colour': 'red'}));
-    final result = await getProduct.call(client, const IncomingProduct('prd_1'));
+    final result = await getProduct(client, const IncomingProduct('prd_1'));
     final answered = (result as treble.Ok<EndpointResponse>).value as Answered<Object?>;
     expect((answered.body! as OutgoingProduct).name, 'Lamp');
   });
 
   test('a body is encoded with the codec of the client', () async {
     wire.next(MkAnswer.json(200, {'id': 'prd_1', 'name': 'Desk'}));
-    await putProduct.call(client, const IncomingProduct('prd_1', name: 'Desk'), ifMatch: '"v3"');
+    await putProduct(client, const IncomingProduct('prd_1', name: 'Desk'), ifMatch: '"v3"');
     final query = wire.take().valueOrNull!;
     expect(query.method, treble.HttpMethod.put);
     expect(query.headers.first('if-match'), '"v3"');
@@ -92,8 +92,8 @@ void main() {
     wire
       ..next(MkAnswer(status: 202))
       ..next(MkAnswer(status: 304, headers: treble.Headers.of({'etag': '"v1"'})));
-    final accepted = await getProduct.call(client, const IncomingProduct('prd_1'));
-    final notModified = await getProduct.call(client, const IncomingProduct('prd_1'));
+    final accepted = await getProduct(client, const IncomingProduct('prd_1'));
+    final notModified = await getProduct(client, const IncomingProduct('prd_1'));
     expect(accepted.valueOrNull, isA<NoBody>().having((r) => r.status, 'status', 202));
     expect(notModified.valueOrNull, isA<NoBody>().having((r) => r.meta.etag, 'etag', '"v1"'));
   });
@@ -122,7 +122,7 @@ void main() {
         ),
       ),
     );
-    final problem = (await getProduct.call(client, const IncomingProduct('prd_1'))).valueOrNull! as ProblemResponse;
+    final problem = (await getProduct(client, const IncomingProduct('prd_1'))).valueOrNull! as ProblemResponse;
     expect(
       (problem.status, problem.meta.requestId, problem.meta.retryAfter),
       (409, 'req_9', const Duration(seconds: 3)),
@@ -144,7 +144,7 @@ void main() {
         body: utf8.encode('<h1>Bad gateway</h1>'),
       ),
     );
-    final problem = (await getProduct.call(client, const IncomingProduct('prd_1'))).valueOrNull! as ProblemResponse;
+    final problem = (await getProduct(client, const IncomingProduct('prd_1'))).valueOrNull! as ProblemResponse;
     expect(
       problem.issues.single.kind,
       const UnreadableProblem(502, contentType: 'text/html', snippet: '<h1>Bad gateway</h1>'),
@@ -156,8 +156,8 @@ void main() {
     wire
       ..next(MkAnswer(status: 201))
       ..next(MkAnswer.json(200, {'id': ''}));
-    final undocumented = await getProduct.call(client, const IncomingProduct('prd_1'));
-    final refused = await getProduct.call(client, const IncomingProduct('prd_1'));
+    final undocumented = await getProduct(client, const IncomingProduct('prd_1'));
+    final refused = await getProduct(client, const IncomingProduct('prd_1'));
     expect((undocumented as treble.Err).failure, isA<UnexpectedResponse>().having((f) => f.status, 'status', 201));
     final failure = (refused as treble.Err).failure as UnexpectedResponse;
     expect(failure.cause, isA<Issues>().having((i) => i.length, 'length', 2));
@@ -173,7 +173,7 @@ void main() {
         }),
       ),
     );
-    await getProduct.call(client, const IncomingProduct('prd_1'));
+    await getProduct(client, const IncomingProduct('prd_1'));
     expect(deprecated, ['GetProduct Sat, 01 Jan 2028 00:00:00 GMT']);
   });
 
@@ -181,7 +181,7 @@ void main() {
     final offline = CadenceClient(
       api: treble.Api(base: Uri.parse('https://shop.test'), wire: const _FailingWire(treble.TimeoutFailure('slow'))),
     );
-    final result = await getProduct.call(offline, const IncomingProduct('prd_1'));
+    final result = await getProduct(offline, const IncomingProduct('prd_1'));
     expect((result as treble.Err).failure, isA<treble.TimeoutFailure>());
   });
 

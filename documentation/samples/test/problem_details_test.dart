@@ -24,7 +24,7 @@ void main() {
           Issue(const Conflict(reason: 'locked')),
         ]),
       );
-      final result = await fetchNote.call(client, const IncomingFetchNote('nte_1'));
+      final result = await fetchNote(client, const IncomingFetchNote('nte_1'));
       final problem = (result as treble.Ok<Object?>).value! as ProblemResponse;
       expect(fieldErrors(problem), {
         '/body/text': ['Use at most 40 characters.'],

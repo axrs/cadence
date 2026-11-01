@@ -103,8 +103,8 @@ void main() {
 
   test('withRoot gives the root of the tenant to the dependencies of the request', () async {
     final tenants = app(const [TenantInterceptor()]);
-    expect((await tenants.call(get('/orders/1', tenant: 'acme'))).headers.first('x-database'), 'db_acme');
-    expect((await tenants.call(get('/orders/1', tenant: 'globex'))).headers.first('x-database'), 'db_globex');
+    expect((await tenants(get('/orders/1', tenant: 'acme'))).headers.first('x-database'), 'db_acme');
+    expect((await tenants(get('/orders/1', tenant: 'globex'))).headers.first('x-database'), 'db_globex');
   });
 
   test('an interceptor that does not call next gives the response, and the trace ends at intercepted', () async {

@@ -69,7 +69,7 @@ final class DynamoOutboxStoreUnderTest implements OutboxStoreUnderTest {
 
   @override
   Future<void> close() async {
-    await client.call('DeleteTable', {'TableName': table});
+    await client('DeleteTable', {'TableName': table});
     client.close();
   }
 }
@@ -101,7 +101,7 @@ void main() {
         expect(await underTest.appendInWork([envelope('b')], commit: true), isPass());
         await underTest.store.claim(limit: 10, lease: lease, eagerGrace: grace);
         expect(await underTest.store.dead('b', issues: Issues.single(Unexpected(StateError('no route')))), isPass());
-        final read = await underTest.client.call('GetItem', {
+        final read = await underTest.client('GetItem', {
           'TableName': underTest.table,
           'Key': {
             'pk': {'S': 'b'},

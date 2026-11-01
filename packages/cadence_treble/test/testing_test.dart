@@ -97,14 +97,14 @@ void main() {
 
   group('app.wire', () {
     test('the typed client reads the answer of the real handler', () async {
-      final result = await getProduct.call(client, const IncomingProduct('prd_1'));
+      final result = await getProduct(client, const IncomingProduct('prd_1'));
       final answered = result.valueOrNull! as Answered<Object?>;
       expect((answered.body as OutgoingProduct).name, 'Lamp');
       expect(answered.meta.requestId, 'req_1');
     });
 
     test('a problem of the engine comes back as typed issues', () async {
-      final result = await getProduct.call(client, const IncomingProduct('prd_9'));
+      final result = await getProduct(client, const IncomingProduct('prd_9'));
       final problem = result.valueOrNull! as ProblemResponse;
       expect(problem.status, 404);
       expect(problem.issues.firstOf<NotFound>()?.id, 'prd_9');
@@ -113,8 +113,8 @@ void main() {
 
     test('a write sends its body and a generated key, and a retry with the key replays the answer', () async {
       const key = 'key-0123456789abcdef';
-      final first = await _create.call(client, const IncomingCreate('Desk'), idempotencyKey: key);
-      final again = await _create.call(client, const IncomingCreate('Desk'), idempotencyKey: key);
+      final first = await _create(client, const IncomingCreate('Desk'), idempotencyKey: key);
+      final again = await _create(client, const IncomingCreate('Desk'), idempotencyKey: key);
       final created = first.valueOrNull! as Answered<Object?>;
       final replayed = again.valueOrNull! as Answered<Object?>;
       expect(created.meta.location, Uri.parse('https://shop.test/products/prd_2'));
@@ -122,12 +122,12 @@ void main() {
       expect((replayed.body as OutgoingProduct).id, 'prd_2');
       expect(names, hasLength(2), reason: 'the handler ran one time');
 
-      final generated = await _create.call(client, const IncomingCreate('Chair'));
+      final generated = await _create(client, const IncomingCreate('Chair'));
       expect((generated.valueOrNull! as Answered<Object?>).status, 201);
     });
 
     test('an incoming value that the server refuses gives the issues at their pointers', () async {
-      final result = await _create.call(client, const IncomingCreate(''));
+      final result = await _create(client, const IncomingCreate(''));
       final problem = result.valueOrNull! as ProblemResponse;
       expect(problem.status, 422);
       expect(problem.issues.byField().keys, ['/body/name']);
@@ -155,8 +155,7 @@ void main() {
           headers: {'etag': '"v1"'},
         ),
       );
-      final answered =
-          (await getProduct.call(client, const IncomingProduct('prd_1'))).valueOrNull! as Answered<Object?>;
+      final answered = (await getProduct(client, const IncomingProduct('prd_1'))).valueOrNull! as Answered<Object?>;
       expect(((answered.body as OutgoingProduct).name, answered.meta.etag), ('Lamp', '"v1"'));
       expect(wire, allAnswersUsed);
     });
@@ -167,7 +166,7 @@ void main() {
           Issue(const Conflict(reason: 'sku_taken'), at: IssuePath.body / 'sku'),
         ], requestId: 'req_7'),
       );
-      final problem = (await getProduct.call(client, const IncomingProduct('prd_1'))).valueOrNull! as ProblemResponse;
+      final problem = (await getProduct(client, const IncomingProduct('prd_1'))).valueOrNull! as ProblemResponse;
       expect((problem.status, problem.meta.requestId), (409, 'req_7'));
       expect(
         problem.issues.at('/body/sku').single.kind,
@@ -185,7 +184,7 @@ void main() {
           issues: IssueCatalog.standard(namespace: 'shop'),
         );
         wire.next(CadenceAnswer.problem(409, [Issue(const Conflict(reason: 'sku_taken'))], namespace: 'shop'));
-        final problem = (await getProduct.call(client, const IncomingProduct('prd_1'))).valueOrNull! as ProblemResponse;
+        final problem = (await getProduct(client, const IncomingProduct('prd_1'))).valueOrNull! as ProblemResponse;
         expect(problem.data!['issues'], [containsPair('code', 'shop.conflict')]);
         expect(problem.issues.single.kind, isA<Conflict>());
       },

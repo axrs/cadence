@@ -162,7 +162,7 @@ void main() {
         root: null,
       ).valueOrNull!;
       const value = (orderId: 'ord 1', tags: ['a', 'b'], note: 'hi', name: 'New');
-      final response = await app.call(raw(MkRequest.of(endpoint, value).valueOrNull!));
+      final response = await app(raw(MkRequest.of(endpoint, value).valueOrNull!));
       expect(response.status, 204);
       final got = values.single;
       expect((got.orderId, got.note, got.name), (value.orderId, value.note, value.name));

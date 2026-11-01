@@ -53,7 +53,7 @@ Call the app with no server. Each adapter makes a `RawRequest` in the same way:
 <!-- sample: ../../documentation/samples/lib/concepts/architecture.dart#call -->
 ```dart
 /// Sends `GET /notes/[id]` to the [app], with no server. Each adapter makes a `RawRequest` in the same way.
-Future<RawResponse> getNoteOf(App<NotesDeps, NotesDeps> app, String id) => app.call(
+Future<RawResponse> getNoteOf(App<NotesDeps, NotesDeps> app, String id) => app(
   RawRequest(
     method: HttpMethod.get,
     uri: Uri.parse('/notes/$id'),

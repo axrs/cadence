@@ -66,7 +66,7 @@ final class TypedEndpoint<I, R> {
     cadence.Codec? codec,
     String? idempotencyKey,
   }) async {
-    final result = await endpoint.call(
+    final result = await endpoint(
       client,
       incoming,
       ifMatch: ifMatch,

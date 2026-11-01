@@ -163,12 +163,12 @@ void main() {
     });
 
     tearDown(() async {
-      await client.call('DeleteTable', {'TableName': table});
+      await client('DeleteTable', {'TableName': table});
       client.close();
     });
 
     Future<Object?> textOf(String id) async {
-      final read = (await client.call('GetItem', {
+      final read = (await client('GetItem', {
         'TableName': table,
         'Key': {
           'pk': {'S': id},

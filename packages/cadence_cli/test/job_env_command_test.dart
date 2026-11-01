@@ -66,7 +66,7 @@ void main() {
       final prefix = 'shop${Random().nextInt(1 << 30)}';
       final urls = <String, String>{};
       for (final name in ['$prefix-default', '$prefix-default-dead']) {
-        await sqs.call('CreateQueue', {'QueueName': name});
+        await sqs('CreateQueue', {'QueueName': name});
         urls[name] = (await sqs.queueUrl(name)).valueOrNull!;
       }
       final dead = urls['$prefix-default-dead']!;
@@ -90,7 +90,7 @@ void main() {
       final left = (await sqs.receive(dead)).valueOrNull!;
       expect([for (final message in left) message.body], ['{"jobId":"job_1","name":"SendReceipt"}']);
       for (final url in urls.values) {
-        await sqs.call('DeleteQueue', {'QueueUrl': url});
+        await sqs('DeleteQueue', {'QueueUrl': url});
       }
       sqs.close();
     },

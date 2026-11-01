@@ -34,7 +34,7 @@ void main() {
 
   Future<ScreenState> answer(MkAnswer answer) async {
     wire.next(answer);
-    return stateOf(await _export.call(client, const IncomingFetchNote('nte_1')));
+    return stateOf(await _export(client, const IncomingFetchNote('nte_1')));
   }
 
   Future<ScreenState> problem(int status, IssueKind kind, {IssuePath at = .root}) =>

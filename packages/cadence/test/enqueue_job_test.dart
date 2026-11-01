@@ -121,7 +121,7 @@ void main() {
     expect(outbox.log.where((line) => line.startsWith('append')), hasLength(2));
     expect(store.queued, isEmpty);
 
-    await handled.afterResponse!.call();
+    await handled.afterResponse!();
     final [first, second] = store.queued;
     final ids = [for (final effect in handled.effects) effect.record.effectId];
     expect(

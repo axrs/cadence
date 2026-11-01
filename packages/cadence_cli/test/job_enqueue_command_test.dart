@@ -107,7 +107,7 @@ void main() {
     () async {
       final sqs = SqsClient.fromEnvironment(emulator).valueOrNull!;
       final prefix = 'shop${Random().nextInt(1 << 30)}';
-      await sqs.call('CreateQueue', {'QueueName': '$prefix-mail'});
+      await sqs('CreateQueue', {'QueueName': '$prefix-mail'});
       final url = (await sqs.queueUrl('$prefix-mail')).valueOrNull!;
       final runner = FakeAppRunner(
         const Pass({
@@ -132,7 +132,7 @@ void main() {
       expect(body['input'], {'orderId': 'ord_1'});
       expect(out.toString(), contains('with the id ${body['jobId']}'));
       expect(body['jobId'], startsWith('job_cli_'));
-      await sqs.call('DeleteQueue', {'QueueUrl': url});
+      await sqs('DeleteQueue', {'QueueUrl': url});
       sqs.close();
     },
   );

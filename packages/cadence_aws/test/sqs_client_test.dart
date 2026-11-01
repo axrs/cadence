@@ -42,11 +42,11 @@ void main() {
     setUp(() async {
       client = emulatorSqs();
       final name = 'cadence-${Random().nextInt(1 << 30)}';
-      expect(await client.call('CreateQueue', {'QueueName': name}), isPass());
+      expect(await client('CreateQueue', {'QueueName': name}), isPass());
       url = (await client.queueUrl(name)).valueOrNull!;
     });
     tearDown(() async {
-      await client.call('DeleteQueue', {'QueueUrl': url});
+      await client('DeleteQueue', {'QueueUrl': url});
       client.close();
     });
 
