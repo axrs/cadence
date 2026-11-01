@@ -132,3 +132,17 @@ dcm:
     - avoid-redundant-async: false
     - avoid-unnecessary-nullable-return-type: false
     - prefer-declaring-const-constructor: false
+    # These rules make the tests and the documentation samples harder to read. They stay on for the code of the
+    # packages and the examples.
+    - prefer-match-file-name:
+        exclude: &tests_and_samples
+          - '**/test/**'
+          - 'documentation/samples/**'
+    - avoid-unsafe-collection-methods:
+        exclude: *tests_and_samples
+    - no-empty-block:
+        exclude: *tests_and_samples
+    - prefer-returning-shorthands:
+        exclude: *tests_and_samples
+    - avoid-inferrable-type-arguments:
+        exclude: *tests_and_samples
