@@ -16,6 +16,9 @@ import 'issues.dart';
 /// A client sends `?fields=name,price.amount`. The engine then keeps only these paths of the Data of the response.
 /// In a page, the engine keeps them in each item. A path is the keys of the objects, with a dot between them. A list
 /// in the path applies the rest of the path to each item.
+///
+/// A `-` before a path excludes it: `?fields=-description` gives the whole response with no `description`. With
+/// included paths in the same query, the engine keeps the included paths, then removes the excluded paths.
 final class FieldSelection {
   /// Lets a client select the [paths], for example `name` and `price.amount`.
   const FieldSelection.allow(this.paths);
@@ -32,28 +35,74 @@ final class FieldSelection {
   /// Whether a client can select fields.
   bool get isAllowed => paths.isNotEmpty;
 
-  /// Reads the [query], the text of `?fields=`. Gives the selected paths, in the sequence of the query.
+  /// The prefix of a path that a client excludes, for example `-description`.
+  static const excludePrefix = '-';
+
+  /// Reads the [query], the text of `?fields=`. Gives the included and the excluded paths, in the sequence of the
+  /// query.
   ///
-  /// If [query] is `null` or has no path, gives an empty list: the response is whole. If a path is not in [paths],
-  /// gives a `Fail` with `FieldNotSelectable` at `/query/fields` for each such path. This method does not throw.
-  Checked<List<String>> select(String? query) {
-    final selected = <String>[];
+  /// A path with a `-` before it is excluded. If [query] is `null` or has no path, gives [ChosenFields.whole]. If a
+  /// path is not in [paths], gives a `Fail` with `FieldNotSelectable` at `/query/fields` for each such path. A `-`
+  /// with no path is such a path too. This method does not throw.
+  Checked<ChosenFields> select(String? query) {
+    final included = <String>[];
+    final excluded = <String>[];
     final issues = <Issue>[];
     for (final part in query?.split(',') ?? const <String>[]) {
-      final path = part.trim();
-      if (path.isEmpty || selected.contains(path)) continue;
+      final text = part.trim();
+      if (text.isEmpty) continue;
+      final exclude = text.startsWith(excludePrefix);
+      final path = exclude ? text.substring(excludePrefix.length).trim() : text;
+      final list = exclude ? excluded : included;
+      if (list.contains(path)) continue;
       if (paths.contains(path)) {
-        selected.add(path);
+        list.add(path);
       } else {
-        issues.add(Issue(FieldNotSelectable(path, [...paths]..sort()), at: IssuePath.query / parameter));
+        issues.add(Issue(FieldNotSelectable(text, [...paths]..sort()), at: IssuePath.query / parameter));
       }
     }
     return switch (issues) {
       [final first, ...final rest] => Fail(Issues.of(first, rest)),
-      _ => Pass(selected),
+      _ => Pass(ChosenFields(included: included, excluded: excluded)),
     };
   }
 
   @override
   String toString() => isAllowed ? 'FieldSelection.allow(${paths.join(', ')})' : 'FieldSelection.none';
+}
+
+/// The paths that a client chose with `?fields=`: the paths to keep, and the paths to remove.
+final class ChosenFields {
+  /// Makes the choice of the [included] and the [excluded] paths.
+  const ChosenFields({this.included = const [], this.excluded = const []});
+
+  /// No choice: the response is whole.
+  static const whole = ChosenFields();
+
+  /// The paths to keep, in the sequence of the query. If it is empty, the engine keeps each path.
+  final List<String> included;
+
+  /// The paths to remove, in the sequence of the query. The engine removes them after it keeps the [included] paths.
+  final List<String> excluded;
+
+  /// Whether the response is whole: no included path and no excluded path.
+  bool get isWhole => included.isEmpty && excluded.isEmpty;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChosenFields && _same(other.included, included) && _same(other.excluded, excluded);
+
+  @override
+  int get hashCode => Object.hash(Object.hashAll(included), Object.hashAll(excluded));
+
+  @override
+  String toString() => 'ChosenFields(included: ${included.join(', ')}, excluded: ${excluded.join(', ')})';
+
+  static bool _same(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a.elementAtOrNull(i) != b.elementAtOrNull(i)) return false;
+    }
+    return true;
+  }
 }

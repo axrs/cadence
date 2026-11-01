@@ -3048,7 +3048,7 @@ final class App<R, D> {
   }
 
   /// Gives [issues] with the issues of [selection], the paths of `?fields=`.
-  static Issues _withSelection(Issues issues, Checked<List<String>> selection) => switch (selection) {
+  static Issues _withSelection(Issues issues, Checked<ChosenFields> selection) => switch (selection) {
     Fail(issues: final more) => issues + more,
     Pass() => issues,
   };
@@ -3057,7 +3057,8 @@ final class App<R, D> {
   static List<String> _selectedPaths(RawRequest request, Endpoint<Object?> endpoint) {
     if (!endpoint.fields.isAllowed) return const [];
     final text = decodeQuery(request.uri).valueOrNull?[FieldSelection.parameter]?.join(',');
-    return endpoint.fields.select(text).valueOrNull ?? const [];
+    // The engine keeps the included paths. It does not remove the excluded paths yet.
+    return endpoint.fields.select(text).valueOrNull?.included ?? const [];
   }
 
   /// `true` if the request has the header [name] with a value that is not blank.
@@ -3173,7 +3174,7 @@ final class App<R, D> {
     );
     final selection = endpoint.fields.isAllowed
         ? endpoint.fields.select(query[FieldSelection.parameter]?.join(','))
-        : const Pass(<String>[]);
+        : const Pass(ChosenFields.whole);
     final parsed = endpoint.incoming.parse(
       parts,
       policy: contracts.withCursors(Cursors(paging, endpoint: endpoint.name, version: version, subject: subject)),

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: read the excluded fields of a selection
+
 ## 0.9.0
 
 - feature: stream the items of a response as Server-Sent Events

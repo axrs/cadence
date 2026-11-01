@@ -6,13 +6,29 @@ void main() {
 
   group('FieldSelection.select', () {
     test('gives the selected paths in the sequence of the query, with no spaces and no repeats', () {
-      expect(selection.select(' price.amount, name,,price.amount').valueOrNull, ['price.amount', 'name']);
+      expect(
+        selection.select(' price.amount, name,,price.amount').valueOrNull,
+        const ChosenFields(included: ['price.amount', 'name']),
+      );
     });
 
     test('a missing or empty query gives no path, so the response is whole', () {
-      expect(selection.select(null).valueOrNull, isEmpty);
-      expect(selection.select('').valueOrNull, isEmpty);
-      expect(selection.select(' , ').valueOrNull, isEmpty);
+      expect(selection.select(null).valueOrNull?.isWhole, isTrue);
+      expect(selection.select('').valueOrNull?.isWhole, isTrue);
+      expect(selection.select(' , ').valueOrNull, ChosenFields.whole);
+    });
+
+    test('a - before a path excludes it, and the query can mix included and excluded paths', () {
+      expect(
+        selection.select('-price.amount, name, - price.currency,-price.amount').valueOrNull,
+        const ChosenFields(included: ['name'], excluded: ['price.amount', 'price.currency']),
+      );
+      expect(selection.select('name,-name').valueOrNull, const ChosenFields(included: ['name'], excluded: ['name']));
+    });
+
+    test('an excluded path that the endpoint does not allow, and a - with no path, are issues', () {
+      final issues = selection.select('-cost,-,name').issuesOrNull;
+      expect([for (final issue in issues ?? const <Issue>[]) issue.kind.params['path']], ['-cost', '-']);
     });
 
     test('each path that the endpoint does not allow is an issue at /query/fields, with status 400', () {

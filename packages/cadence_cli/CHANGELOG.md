@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: read the excluded fields of a selection
 - feature: keep the products of the shop in SQLite
 - feature: create a starter on SQLite
 
