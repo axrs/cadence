@@ -170,7 +170,7 @@ final class ReplyEncoder {
         Issues? logged;
         Object? data;
         final encoded = switch (payload.contract.encode(payload.value)) {
-          Pass(value: final value) => negotiation.codec.encode(data = fields.keep(value)),
+          Pass(:final value) => negotiation.codec.encode(data = fields.keep(value)),
           Fail(:final issues) when outgoing == .logAndSend && _mismatch(issues) => () {
             logged = issues;
             // The Data did not parse, but `toData` gave Data. Thus this second call gives Data again.

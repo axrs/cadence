@@ -81,6 +81,8 @@ final class ProxiedServerSocket extends Stream<Socket> implements ServerSocket {
     final rest = StreamController<Uint8List>(sync: true);
     final buffer = <int>[];
     final timer = Timer(const Duration(seconds: 10), () => _refuse(socket, ready));
+    // The closure reads the variable, so it must be `late`.
+    // ignore: avoid-unnecessary-local-late
     late final StreamSubscription<Uint8List> subscription;
     subscription = socket.listen(
       (chunk) {

@@ -54,7 +54,7 @@ void expectContractSnapshots(
   DateTime? now,
   String namespace = Problem.defaultNamespace,
 }) {
-  final accept = acceptBreaking ?? Platform.environment[acceptBreakingVariable] == '1';
+  final accept = acceptBreaking ?? (Platform.environment[acceptBreakingVariable] == '1');
   final time = now ?? DateTime.now();
   final failures = [
     for (final version in versions.known)

@@ -53,7 +53,7 @@ final class SigV4 {
     final time = amzDate(at);
     final added = {
       'x-amz-date': time,
-      if (contentSha256 ?? service == 's3') 'x-amz-content-sha256': payload,
+      if (contentSha256 ?? (service == 's3')) 'x-amz-content-sha256': payload,
       'x-amz-security-token': ?credentials.sessionToken,
     };
     final signed = _canonicalHeaders({...headers, ...added}, url);

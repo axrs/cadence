@@ -117,7 +117,7 @@ final class SqlFilter {
       };
 
   static String _exists(String column, Condition<Object?> condition) =>
-      condition.exists ?? true ? '$column IS NOT NULL' : '$column IS NULL';
+      (condition.exists ?? true) ? '$column IS NOT NULL' : '$column IS NULL';
 
   static String _marks(int count) => List.filled(count, '?').join(', ');
 

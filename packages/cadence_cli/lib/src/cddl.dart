@@ -59,7 +59,7 @@ final class CddlWriter {
     };
     // The operator `.default` takes a value. A list or a map is not a value of CDDL, so it has no default here.
     final withDefault = switch (c['default']) {
-      final String _ || final num _ || final bool _ => '$base .default ${_literal(c['default'])}',
+      String _ || num _ || bool _ => '$base .default ${_literal(c['default'])}',
       _ => base,
     };
     return c['nullable'] == true ? '$withDefault / null' : withDefault;

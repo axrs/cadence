@@ -171,7 +171,7 @@ DELETE FROM cadence_idempotency WHERE (subject, endpoint, key) IN (
     var headers = const Headers.empty();
     for (final pair in pairs) {
       final [name, value] = pair! as List<Object?>;
-      headers = headers.add(name! as String, value! as String);
+      headers = headers.add(name! as String, value!);
     }
     return headers;
   }

@@ -284,15 +284,15 @@ final class RateLimit {
       : {
           'name': name,
           'key': key!.name,
-          if (hook case final hook?) 'hook': hook.name,
+          'hook': ?hook?.name,
           'limit': limit,
-          if (per case final per?) 'per': per.inSeconds,
-          if (every case final every?) 'every': every.name,
+          'per': ?per?.inSeconds,
+          'every': ?every?.name,
           if (cost != 1) 'cost': cost,
           'algorithm': effectiveAlgorithm.name,
           'kind': kind.name,
-          if (sizedBy case final sizedBy?) 'sizedBy': sizedBy.name,
-          if (onStoreFailure case final failure?) 'onStoreFailure': failure.name,
+          'sizedBy': ?sizedBy?.name,
+          'onStoreFailure': ?onStoreFailure?.name,
         };
 
   @override

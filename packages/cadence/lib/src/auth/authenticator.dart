@@ -89,6 +89,8 @@ abstract interface class TrustsGateway {}
 /// is the name of the adapter. The issue is `Inconsistent` at `/settings/authenticator`. This method does not
 /// throw.
 Checked<void> refuseGatewayTrust(Authenticator<Object?> authenticator, {required String runtime}) {
+  // An authenticator of an other package can implement `TrustsGateway`.
+  // ignore: avoid-unnecessary-type-assertions
   if (authenticator is! TrustsGateway) return .ok;
   return Fail(
     Issues.single(

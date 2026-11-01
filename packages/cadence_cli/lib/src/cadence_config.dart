@@ -312,7 +312,7 @@ final class CadenceConfig {
         return Problem.defaultNamespace;
       case final String text when Problem.namespacePattern.hasMatch(text):
         return text;
-      case final String _:
+      case String _:
         issues.add(
           Issue(
             const InvalidFormat(Format.pattern('namespace')),

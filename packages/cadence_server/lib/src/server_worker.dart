@@ -78,6 +78,8 @@ final class ServerWorker {
   ServerWorker._(this.server, this.app, this.afterResponse, this.clientIp, this.unreadLimit, this._connections)
     : url = Uri(scheme: 'http', host: server.address.host, port: server.port) {
     server.listen((request) {
+      // The closure reads the variable, so it must be `late`.
+      // ignore: avoid-unnecessary-local-late
       late final Future<void> answer;
       answer = answerHttpRequest(
         request,

@@ -175,8 +175,8 @@ final class CadenceHost<R, D> {
       finished = false;
     }
     final stopped = await Future.wait([
-      if (_workers case final workers?) workers.stop(timeout: left()),
-      if (_relay case final relay?) relay.stop(timeout: left()),
+      ?_workers?.stop(timeout: left()),
+      ?_relay?.stop(timeout: left()),
     ]);
     return finished && !stopped.contains(false);
   }

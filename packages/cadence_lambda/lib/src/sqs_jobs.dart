@@ -34,7 +34,7 @@ abstract final class SqsJobMessage {
     'requestId': ?job.requestId,
     'traceId': ?job.traceId,
     'traceparent': ?job.traceparent,
-    if (job.scheduledFor case final slot?) 'scheduledFor': slot.toUtc().toIso8601String(),
+    'scheduledFor': ?job.scheduledFor?.toUtc().toIso8601String(),
   });
 
   /// Reads the job from the JSON text [body].

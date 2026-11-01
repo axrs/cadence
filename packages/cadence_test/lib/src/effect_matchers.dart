@@ -79,7 +79,7 @@ final class RecordedEffectMatcher<E> extends Matcher {
   ) {
     if (item is! SettledEffect) return mismatchDescription.add('is not a SettledEffect');
     if (item.effect is! E) return mismatchDescription.add('has an effect of the type ${item.effect.runtimeType}');
-    if (matchState['failed'] case (final String name, final Object? value, final Matcher _)) {
+    if (matchState['failed'] case (final String name, final value, Matcher _)) {
       return mismatchDescription.add('has $name ').addDescriptionOf(value);
     }
     return mismatchDescription;

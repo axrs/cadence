@@ -114,7 +114,7 @@ final class DartFrogModeA extends DartFrogAdapter {
     final byPath = <String, Map<frog.HttpMethod, List<Route<Object?, Object?>>>>{};
     for (final route in showcaseRoutes) {
       final method = frog.HttpMethod.values.firstWhere((method) => method.value == route.endpoint.method.value);
-      ((byPath[route.endpoint.path] ??= {})[method] ??= []).add(route as Route<Object?, Object?>);
+      ((byPath[route.endpoint.path] ??= {})[method] ??= []).add(route);
     }
     for (final MapEntry(key: path, value: routes) in byPath.entries) {
       final names = [

@@ -298,7 +298,7 @@ final class MemoryTransaction {
   /// map as at the start did not change.
   Set<_RowId> _changed() => {
     for (final MapEntry(key: table, value: rows) in _tables.entries)
-      for (final id in {..._start[table]!.keys, ...rows.keys})
+      for (final id in {...?_start[table]?.keys, ...rows.keys})
         if (!identical(_start[table]![id], rows[id])) (table, id),
   };
 }

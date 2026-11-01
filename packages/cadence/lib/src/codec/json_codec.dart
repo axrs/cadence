@@ -87,7 +87,7 @@ final class JsonCodec implements SequenceCodec {
   MediaType get sequenceType => const MediaType('application', 'x-ndjson');
 
   @override
-  Checked<List<int>> encodeItem(Object? data) => encode(data).map((body) => [...body.bytes!, 0x0A]);
+  Checked<List<int>> encodeItem(Object? data) => encode(data).map((body) => [...?body.bytes, 0x0A]);
 
   /// Writes the line `{"$problem": {…}}`.
   @override

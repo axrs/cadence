@@ -72,6 +72,8 @@ void main() {
   });
 
   test('the work is settling while the commit runs', () async {
+    // The closure reads the variable, so it must be `late`.
+    // ignore: avoid-unnecessary-local-late
     late Work<Deps> work;
     WorkState? during;
     final unit = TransactionUnitOfWork<Root, Deps, MemoryTx>(

@@ -160,7 +160,7 @@ final class IssuePath {
     final PathSegment s => s,
     final int i => ItemIndex(i),
     final String s => FieldKey(s),
-    final Object o => FieldKey('$o'),
+    final o => FieldKey('$o'),
   });
 
   /// Returns a new path with [segment] added at the end.

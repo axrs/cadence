@@ -18,6 +18,8 @@ final class AfterResponseQueue {
   /// The [work] must not throw. If it throws, the error goes to the zone of the call as an uncaught error.
   void schedule(Future<void> Function() work) {
     final zone = Zone.current;
+    // The closure reads the variable, so it must be `late`.
+    // ignore: avoid-unnecessary-local-late
     late final Future<void> running;
     running = Future(work)
         .catchError((Object error, StackTrace stackTrace) => zone.handleUncaughtError(error, stackTrace))

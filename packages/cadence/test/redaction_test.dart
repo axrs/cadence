@@ -175,7 +175,7 @@ void main() {
   group('the pass before each log sink', () {
     test('a log line does not contain a secret from a field or from a trace', () {
       final issues = Issues.of(recorded(IssuePath.header / 'authorization', 'Bearer s3cr3t'), [
-        ...pin.parse('12').issuesOrNull!.prefixed(const FieldKey('pin')).under(.body),
+        ...?pin.parse('12').issuesOrNull?.prefixed(const FieldKey('pin')).under(.body),
       ]);
       final trace =
           (TraceRecorder(requestId: 'req_1', startedAt: DateTime.utc(2026), clock: () => Duration.zero)

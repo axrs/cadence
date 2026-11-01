@@ -101,7 +101,7 @@ final class MapOf<V> extends Schema<Map<String, V>> {
   SchemaDescription describe() => SchemaDescription(
     'map',
     constraints: withoutNulls({'maxKeys': maxKeys}),
-    children: {'value': value.describe(), if (key case final key?) 'key': key.describe()},
+    children: {'value': value.describe(), 'key': ?key?.describe()},
     description: description,
   );
 }

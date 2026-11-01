@@ -56,7 +56,7 @@ Map<String, Object?> _describe(Endpoint<Object?> endpoint, ApiVersion version, S
 };
 
 Map<String, Object?> _response(ResponseSpec spec, ApiVersion version, String namespace) => {
-  if (spec.contractFor(version) case final contract?) 'body': contract.describe().toData(),
+  'body': ?spec.contractFor(version)?.describe().toData(),
   if (spec.isProblem)
     'problem': [for (final info in spec.issues) Problem.publicCode(info.code, namespace: namespace)]..sort(),
   if (spec.headers.isNotEmpty) 'headers': [...spec.headers]..sort(),

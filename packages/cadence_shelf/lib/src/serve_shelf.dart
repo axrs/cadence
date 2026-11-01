@@ -140,8 +140,8 @@ final class ShelfServer {
     await wait(afterResponse.drain);
     final limit = left() < .zero ? Duration.zero : left();
     final stopped = await Future.wait([
-      if (jobs case final workers?) workers.stop(timeout: limit),
-      if (relay case final relay?) relay.stop(timeout: limit),
+      ?jobs?.stop(timeout: limit),
+      ?relay?.stop(timeout: limit),
     ]);
     if (stopped.contains(false)) finished = false;
     await server.close(force: true);

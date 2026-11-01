@@ -132,7 +132,7 @@ Generator<Object?> _list(SchemaDescription description, Map<String, SchemaDescri
   final constraints = description.constraints;
   final item = _data(description.children['item']!, named);
   final min = constraints['minItems'] as int? ?? 0;
-  final max = constraints['maxItems'] as int? ?? min + _maxItems;
+  final max = constraints['maxItems'] as int? ?? (min + _maxItems);
   final uniqueBy = constraints['uniqueBy'] as String?;
   final unique = constraints['unique'] == true || uniqueBy != null;
   return (random, size) {

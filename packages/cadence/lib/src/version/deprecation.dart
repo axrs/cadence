@@ -30,8 +30,8 @@ final class DeprecatedUse {
   Map<String, Object?> toData() => {
     'field': ?field,
     if (version case final version?) 'version': '$version',
-    if (since case final since?) 'since': since.toIso8601String(),
-    if (sunset case final sunset?) 'sunset': sunset.toIso8601String(),
+    'since': ?since?.toIso8601String(),
+    'sunset': ?sunset?.toIso8601String(),
   };
 
   @override

@@ -235,10 +235,14 @@ List<Span> requestSpans(DecisionTrace trace, String method) {
       'http.response.status_code': trace.status,
       'cadence.request_id': trace.requestId,
       'cadence.endpoint': ?trace.endpoint,
+      // The condition tests the endpoint, not the value.
+      // ignore: prefer-null-aware-elements
       if (trace.endpoint != null) 'cadence.api_version': trace.apiVersion,
       'cadence.version_source': ?trace.versionSource,
       'cadence.terminal_node': trace.terminalNode.wireName,
       if (issues.isNotEmpty) 'cadence.issue_codes': issues,
+      // The condition tests the endpoint, not the value.
+      // ignore: prefer-null-aware-elements
       if (trace.endpoint != null) 'cadence.settle': trace.settleOutcome,
       if (idempotency != null) 'cadence.idempotency': '$idempotency',
     },

@@ -294,7 +294,7 @@ final class App<R, D> {
     final appAuthenticator = authenticator ?? NoAuthenticator<D>();
     final D Function(R root)? dependencies = switch ((unbound, root)) {
       (final function?, _) => function,
-      (null, final D _) => (root) => root as D,
+      (null, D _) => (root) => root as D,
       (null, _) => null,
     };
     if (work == null) {
@@ -1015,7 +1015,7 @@ final class App<R, D> {
       Analytics(:final event) => '${event.runtimeType}',
       final effect => '${effect.runtimeType}',
     };
-    String modeOf(SettledEffect settled) => settled.eager ? 'eager' : settled.delivery?.name ?? 'none';
+    String modeOf(SettledEffect settled) => settled.eager ? 'eager' : (settled.delivery?.name ?? 'none');
     try {
       final spans = observability.spans;
       for (final span in requestSpans(result.trace, request.method.value)) {
@@ -1157,7 +1157,7 @@ final class App<R, D> {
           }
         case NoteRecorded(
           key: 'deprecated_used',
-          value: {'field': final String field} && final Map<Object?, Object?> data,
+          value: {'field': final String field} && final data,
         ):
           uses.add(
             DeprecatedUse(field: field, since: parseIsoDate(data['since']), sunset: parseIsoDate(data['sunset'])),
@@ -1450,7 +1450,7 @@ final class App<R, D> {
         ..visit(.resolveVersion, .pass)
         ..note('version', {
           'version': '${resolved.version}',
-          if (resolved.source case final source?) 'source': source.label,
+          'source': ?resolved.source?.label,
           if (resolved.requested case final requested? when requested != resolved.version) 'requested': '$requested',
         });
     }

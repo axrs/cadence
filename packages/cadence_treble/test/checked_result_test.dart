@@ -11,7 +11,7 @@ void main() {
   test('Ok gives Pass with the same value', () async {
     expect(const treble.Ok(7).checked(service: 'catalog').valueOrNull, 7);
     expect(
-      (await Future.value(const treble.Ok('a') as treble.Result<String>).checked(service: 'catalog')).valueOrNull,
+      (await Future<treble.Result<String>>.value(const treble.Ok('a')).checked(service: 'catalog')).valueOrNull,
       'a',
     );
   });

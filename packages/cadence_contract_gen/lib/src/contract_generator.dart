@@ -611,7 +611,7 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
 
   String _key(FieldElement field) {
     final wireKey = _annotationsOf(field)['WireKey'];
-    return wireKey == null ? field.name ?? '' : _string(wireKey.$1, 'key');
+    return wireKey == null ? (field.name ?? '') : _string(wireKey.$1, 'key');
   }
 
   /// Gives the line that reads the [field], or `null` if the field has a problem. The text `$reader` is the reader.

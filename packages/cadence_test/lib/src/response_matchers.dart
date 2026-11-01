@@ -106,7 +106,7 @@ final class _Feature extends Matcher {
     bool verbose,
   ) {
     if (item is! MkResponse) return mismatchDescription.add('is not an MkResponse');
-    if (matchState['issues'] case final Issues issues?) {
+    if (matchState['issues'] case final Issues issues) {
       return mismatchDescription.add('does not give $_name, because of the issues ${_codes(issues)}');
     }
     final value = matchState['value'];

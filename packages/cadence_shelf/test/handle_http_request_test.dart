@@ -165,6 +165,8 @@ void main() {
     test('gives the response, if the handler cancels its subscription after the first chunk', () async {
       await serve((request) async {
         final first = Completer<void>();
+        // The closure reads the variable, so it must be `late`.
+        // ignore: avoid-unnecessary-local-late
         late final StreamSubscription<List<int>> subscription;
         subscription = request.read().listen((_) {
           if (!first.isCompleted) first.complete();

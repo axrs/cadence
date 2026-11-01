@@ -92,7 +92,7 @@ final class RelicCadenceServer {
     try {
       await Future.wait([
         _relicApp.close(grace: left()),
-        if (_adminApp case final admin?) admin.close(grace: left()),
+        ?_adminApp?.close(grace: left()),
         _closeSockets(),
       ]);
     } on Object {
@@ -105,8 +105,8 @@ final class RelicCadenceServer {
       finished = false;
     }
     final stopped = await Future.wait([
-      if (jobs case final workers?) workers.stop(timeout: left()),
-      if (relay case final relay?) relay.stop(timeout: left()),
+      ?jobs?.stop(timeout: left()),
+      ?relay?.stop(timeout: left()),
     ]);
     if (stopped.contains(false)) finished = false;
     return finished;

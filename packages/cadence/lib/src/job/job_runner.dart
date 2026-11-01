@@ -118,8 +118,8 @@ final class JobRunner<R, D> {
     spans: app.observability.spans,
     lease:
         lease ??
-        app.jobs.jobs.fold<Duration>(Duration.zero, (longest, job) => job.timeout > longest ? job.timeout : longest) +
-            const Duration(minutes: 1),
+        (app.jobs.jobs.fold<Duration>(Duration.zero, (longest, job) => job.timeout > longest ? job.timeout : longest) +
+            const Duration(minutes: 1)),
   );
 
   /// The default maximum number of effects of one attempt.

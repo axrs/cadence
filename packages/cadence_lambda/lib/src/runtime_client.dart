@@ -39,7 +39,7 @@ abstract interface class LambdaRuntimeClient {
 final class HttpLambdaRuntimeClient implements LambdaRuntimeClient {
   /// Makes the client for the [api]. Give [client] only in a test.
   HttpLambdaRuntimeClient(this.api, {HttpClient? client})
-    : _client = client ?? HttpClient()
+    : _client = (client ?? HttpClient())
         // The call to `next` waits for an invocation with no limit. Keep the connection open between calls.
         ..idleTimeout = const Duration(days: 1);
 

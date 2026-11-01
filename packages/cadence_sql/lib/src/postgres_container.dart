@@ -83,7 +83,7 @@ final class PostgresContainer {
         );
         await connection.execute('SELECT 1');
         await connection.close();
-        return;
+        break;
       } on Object {
         if (DateTime.now().isAfter(until)) rethrow;
         await Future<void>.delayed(const Duration(milliseconds: 250));

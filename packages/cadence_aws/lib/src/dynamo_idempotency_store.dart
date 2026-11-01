@@ -188,7 +188,7 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
     var headers = const Headers.empty();
     for (final pair in stored['headers']! as List<Object?>) {
       final [name, value] = pair! as List<Object?>;
-      headers = headers.add(name! as String, value! as String);
+      headers = headers.add(name! as String, value!);
     }
     return Pass(
       Replay(

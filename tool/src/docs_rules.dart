@@ -116,7 +116,6 @@ List<DocProblem> checkDocs(Directory root) {
   final problems = <DocProblem>[];
   final anchors = <String, Set<String>>{};
   Set<String> anchorsAt(File file) => anchors[file.absolute.path] ??= anchorsOf(file.readAsStringSync());
-  final linked = <String>{};
   for (final file in files) {
     final path = _relative(root, file);
     for (final link in linksOf(file.readAsStringSync())) {
@@ -131,7 +130,6 @@ List<DocProblem> checkDocs(Directory root) {
         problems.add(DocProblem(path, link.line, 'the link $target names no file'));
         continue;
       }
-      if (filePart.isNotEmpty) linked.add(_normal(resolved.absolute.path));
       if (anchor != null && anchor.isNotEmpty && resolved.path.endsWith('.md') && resolved.existsSync()) {
         if (!anchorsAt(resolved).contains(anchor)) {
           problems.add(

@@ -66,9 +66,9 @@ Matcher? _wrap(Object? value) => value == null ? null : wrapMatcher(value);
 String _show(Iterable<Object?> issues) => [
   for (final issue in issues)
     switch (issue) {
-      _Seen(:final code, issue: Issue(pointer: final pointer?)) => '$code at $pointer',
+      _Seen(:final code, issue: Issue(:final pointer?)) => '$code at $pointer',
       _Seen(:final code) => code,
-      Issue(:final code, pointer: final pointer?) => '$code at $pointer',
+      Issue(:final code, :final pointer?) => '$code at $pointer',
       Issue(:final code) => code,
       {'code': final code, 'pointer': final pointer?} => '$code at $pointer',
       {'code': final code} => '$code',
@@ -115,7 +115,7 @@ final class _HasIssue extends Matcher {
     (final Issue issue, 'pointer') => issue.pointer,
     (final Issue issue, 'hint') => issue.hint,
     (final Issue issue, 'params') => issue.params,
-    (final Map<Object?, Object?> _, 'kind') => _none,
+    (Map<Object?, Object?> _, 'kind') => _none,
     (final Map<Object?, Object?> data, 'source') => _source is IssueSource ? _byName(data['source']) : data['source'],
     (final Map<Object?, Object?> data, 'params') => data['params'] ?? const <String, Object?>{},
     (final Map<Object?, Object?> data, _) => data[name],

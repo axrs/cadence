@@ -288,7 +288,7 @@ void _integer(Map<String, Object?> constraints, int number, List<Object> path, L
     _range(min, max, path, changes);
     return;
   }
-  final other = number + 1 <= (max ?? number + 1) ? number + 1 : number - 1;
+  final other = number + 1 <= (max ?? (number + 1)) ? number + 1 : number - 1;
   if (step > 1 && other >= (min ?? other)) {
     changes.add(_Change(path, (_) => other, NotMultipleOf(step), 'an integer that is not a multiple of $step'));
   }

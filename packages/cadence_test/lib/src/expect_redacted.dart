@@ -84,7 +84,7 @@ MkRequest _request(Endpoint<Object?> endpoint, Redaction redaction, {required bo
   ].join('&');
   final body = endpoint.incoming.body == .none
       ? null
-      : _sensitive(endpoint.incoming.describe().children['body']) ?? const <String, Object?>{};
+      : (_sensitive(endpoint.incoming.describe().children['body']) ?? const <String, Object?>{});
   var request = MkRequest(endpoint.method, query.isEmpty ? path : '$path?$query', data: body);
   for (final name in {...redaction.headers, ..._samples(redaction.headerMatchers)}) {
     if (name == 'cookie' || (!credentials && name == 'authorization')) continue;

@@ -208,7 +208,7 @@ final class _TaggedCodec implements ProblemCodec {
 
   Checked<EncodedBody> _write(String tag, Object? data) => const JsonCodec()
       .encode(data)
-      .map((body) => EncodedBody.bytes([...utf8.encode('$tag:'), ...body.bytes!], contentType: '$mediaType'));
+      .map((body) => EncodedBody.bytes([...utf8.encode('$tag:'), ...?body.bytes], contentType: '$mediaType'));
 }
 
 final class _Throwing extends EnglishIssueMessages {
