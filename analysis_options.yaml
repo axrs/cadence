@@ -144,5 +144,9 @@ dcm:
         exclude: *tests_and_samples
     - prefer-returning-shorthands:
         exclude: *tests_and_samples
+    # The examples teach the API, so they keep the type arguments that a reader needs.
     - avoid-inferrable-type-arguments:
-        exclude: *tests_and_samples
+        exclude:
+          - '**/test/**'
+          - 'documentation/samples/**'
+          - 'examples/**'

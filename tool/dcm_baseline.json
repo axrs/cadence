@@ -70,13 +70,11 @@
     "avoid-misused-test-matchers": 2
   },
   "examples/cookbook/list_with_cursors/lib/app.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "avoid-unsafe-collection-methods": 3,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 2
   },
   "examples/cookbook/list_with_cursors/lib/contracts.dart": {
-    "avoid-inferrable-type-arguments": 2,
     "prefer-match-file-name": 1
   },
   "examples/cookbook/list_with_cursors/test/list_tasks_test.dart": {
@@ -88,7 +86,6 @@
     "prefer-returning-shorthands": 1
   },
   "examples/cookbook/saga/lib/orders.dart": {
-    "avoid-inferrable-type-arguments": 2,
     "prefer-match-file-name": 1
   },
   "examples/cookbook/saga/lib/saga.dart": {
@@ -102,27 +99,22 @@
     "prefer-returning-shorthands": 1
   },
   "examples/cookbook/scheduled_export/lib/exports.dart": {
-    "avoid-inferrable-type-arguments": 2,
     "prefer-match-file-name": 1
   },
   "examples/cookbook/tenant_rate_limits/lib/app.dart": {
     "avoid-enum-values-by-index": 1,
-    "avoid-inferrable-type-arguments": 2,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
   },
   "examples/cookbook/tenant_rate_limits/lib/reports.dart": {
-    "avoid-inferrable-type-arguments": 2,
     "prefer-match-file-name": 1
   },
   "examples/cookbook/upload_with_ticket/lib/app.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1,
     "prefer-null-aware-elements": 2,
     "prefer-returning-shorthands": 1
   },
   "examples/cookbook/upload_with_ticket/lib/receipts.dart": {
-    "avoid-inferrable-type-arguments": 2,
     "prefer-match-file-name": 1
   },
   "examples/cookbook/webhook_to_job/lib/app.dart": {
@@ -130,7 +122,6 @@
     "prefer-returning-shorthands": 1
   },
   "examples/cookbook/webhook_to_job/lib/payments.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
   },
@@ -141,11 +132,9 @@
     "prefer-match-file-name": 1
   },
   "examples/cqrs/cqrs_contracts/lib/tasks/task_commands.dart": {
-    "avoid-inferrable-type-arguments": 3,
     "prefer-match-file-name": 1
   },
   "examples/cqrs/cqrs_contracts/lib/tasks/task_queries.dart": {
-    "avoid-inferrable-type-arguments": 3,
     "prefer-match-file-name": 1
   },
   "examples/cqrs/cqrs_service/lib/build_todo_app.dart": {
@@ -156,7 +145,6 @@
     "prefer-returning-shorthands": 2
   },
   "examples/cqrs/cqrs_service/lib/read/task_views.dart": {
-    "avoid-inferrable-type-arguments": 2,
     "avoid-nullable-interpolation": 4,
     "avoid-unsafe-collection-methods": 6,
     "prefer-match-file-name": 1,
@@ -171,13 +159,11 @@
     "prefer-returning-shorthands": 3
   },
   "examples/cqrs/cqrs_service/lib/tasks/task_store.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "avoid-shadowing": 2,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
   },
   "examples/cqrs/cqrs_service/lib/todo_database.dart": {
-    "avoid-inferrable-type-arguments": 2,
     "avoid-redundant-positional-field-name": 2,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
@@ -195,41 +181,33 @@
     "prefer-match-file-name": 1
   },
   "examples/shop/shop_contracts/lib/products/create_product.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
   },
   "examples/shop/shop_contracts/lib/products/delete_product.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1
   },
   "examples/shop/shop_contracts/lib/products/export_products.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1
   },
   "examples/shop/shop_contracts/lib/products/get_product.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1
   },
   "examples/shop/shop_contracts/lib/products/list_products.dart": {
-    "avoid-inferrable-type-arguments": 2,
     "prefer-match-file-name": 1
   },
   "examples/shop/shop_contracts/lib/products/product_created.dart": {
     "prefer-match-file-name": 1
   },
   "examples/shop/shop_contracts/lib/products/search_products.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
   },
   "examples/shop/shop_contracts/lib/products/update_product.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
   },
   "examples/shop/shop_contracts/lib/refunds/create_refund.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
   },
@@ -249,7 +227,6 @@
   },
   "examples/shop/shop_service/benchmark/local_servers.dart": {
     "avoid-accessing-collections-by-constant-index": 1,
-    "avoid-inferrable-type-arguments": 1,
     "avoid-nullable-interpolation": 1,
     "avoid-unsafe-collection-methods": 2,
     "prefer-match-file-name": 1
@@ -321,7 +298,6 @@
     "prefer-returning-shorthands": 2
   },
   "examples/shop/shop_service/lib/products/product_list.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "avoid-nullable-interpolation": 1,
     "avoid-unnecessary-collections": 2,
     "avoid-unsafe-collection-methods": 3
@@ -436,28 +412,23 @@
     "avoid-nullable-interpolation": 1
   },
   "examples/showcase/showcase_contracts/lib/src/convention_endpoints.dart": {
-    "avoid-inferrable-type-arguments": 6,
     "no-empty-block": 1,
     "prefer-match-file-name": 1
   },
   "examples/showcase/showcase_contracts/lib/src/format_endpoints.dart": {
-    "avoid-inferrable-type-arguments": 4,
     "no-empty-block": 1
   },
   "examples/showcase/showcase_contracts/lib/src/messages.dart": {
     "prefer-match-file-name": 1
   },
   "examples/showcase/showcase_contracts/lib/src/node_endpoints.dart": {
-    "avoid-inferrable-type-arguments": 16,
     "no-empty-block": 1
   },
   "examples/showcase/showcase_contracts/lib/src/pipeline_endpoints.dart": {
-    "avoid-inferrable-type-arguments": 5,
     "no-empty-block": 1,
     "prefer-match-file-name": 1
   },
   "examples/showcase/showcase_service/lib/src/build_showcase_app.dart": {
-    "avoid-inferrable-type-arguments": 5,
     "avoid-shadowing": 3,
     "prefer-match-file-name": 1
   },
@@ -473,7 +444,6 @@
     "prefer-returning-shorthands": 9
   },
   "examples/showcase/showcase_service/lib/src/pipeline_handlers.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1
   },
   "examples/showcase/showcase_service/test/bootstrap/showcase_bootstrap.dart": {
@@ -515,11 +485,9 @@
     "avoid-unassigned-stream-subscriptions": 1
   },
   "examples/tutorial/step_01/lib/contracts/products.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1
   },
   "examples/tutorial/step_01/lib/service/app.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 2
   },
@@ -531,11 +499,9 @@
     "prefer-match-file-name": 1
   },
   "examples/tutorial/step_02/lib/contracts/products.dart": {
-    "avoid-inferrable-type-arguments": 2,
     "prefer-match-file-name": 1
   },
   "examples/tutorial/step_02/lib/service/app.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 2
   },
@@ -547,11 +513,9 @@
     "prefer-match-file-name": 1
   },
   "examples/tutorial/step_03/lib/contracts/products.dart": {
-    "avoid-inferrable-type-arguments": 3,
     "prefer-match-file-name": 1
   },
   "examples/tutorial/step_03/lib/service/app.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 2
   },
@@ -563,11 +527,9 @@
     "prefer-match-file-name": 1
   },
   "examples/tutorial/step_04/lib/contracts/products.dart": {
-    "avoid-inferrable-type-arguments": 3,
     "prefer-match-file-name": 1
   },
   "examples/tutorial/step_04/lib/service/app.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 2
   },
@@ -587,11 +549,9 @@
     "avoid-nullable-interpolation": 1
   },
   "examples/tutorial/step_05/lib/contracts/products.dart": {
-    "avoid-inferrable-type-arguments": 5,
     "prefer-match-file-name": 1
   },
   "examples/tutorial/step_05/lib/service/app.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 2
   },
@@ -611,11 +571,9 @@
     "avoid-nullable-interpolation": 8
   },
   "examples/tutorial/step_06/lib/contracts/products.dart": {
-    "avoid-inferrable-type-arguments": 5,
     "prefer-match-file-name": 1
   },
   "examples/tutorial/step_06/lib/service/app.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 2
   },
@@ -639,11 +597,9 @@
     "avoid-nullable-interpolation": 8
   },
   "examples/tutorial/step_07/lib/contracts/products.dart": {
-    "avoid-inferrable-type-arguments": 5,
     "prefer-match-file-name": 1
   },
   "examples/tutorial/step_07/lib/service/app.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 2
   },
@@ -673,11 +629,9 @@
     "avoid-nullable-interpolation": 8
   },
   "examples/tutorial/step_08/lib/contracts/products.dart": {
-    "avoid-inferrable-type-arguments": 7,
     "prefer-match-file-name": 1
   },
   "examples/tutorial/step_08/lib/service/app.dart": {
-    "avoid-inferrable-type-arguments": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 2
   },
