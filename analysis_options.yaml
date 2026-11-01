@@ -118,3 +118,6 @@ dcm:
   extends:
     - package:dart_code_metrics_presets/recommended.yaml
     - package:dart_code_metrics_presets/metrics_recommended.yaml
+  rules:
+    # A global constant does not need a prefix such as `k`.
+    - prefer-prefixed-global-constants: false

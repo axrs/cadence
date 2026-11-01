@@ -221,7 +221,7 @@ LIMIT ?5''';
     final parts = SqliteKeyset.of(request, columns: sqliteListColumns, tieBreaker: sqliteListTieBreaker).andThen(
       (keyset) => SqliteFilter.of(
         {'currency': filter.currency, 'name': filter.name},
-        columns: kSqliteListFilterColumns,
+        columns: sqliteListFilterColumns,
       ).map((where) => (keyset, where)),
     );
     return parts.flatMap((both) async {
@@ -331,4 +331,4 @@ final Map<ListSort, SqliteSortColumn<Product>> sqliteListColumns = {
 final sqliteListTieBreaker = SqliteSortColumn<Product>('product_id', (p) => p.id.value);
 
 /// The column of each filter of the list on SQLite.
-const kSqliteListFilterColumns = {'currency': SqliteFilterColumn('currency'), 'name': SqliteFilterColumn('name')};
+const sqliteListFilterColumns = {'currency': SqliteFilterColumn('currency'), 'name': SqliteFilterColumn('name')};
