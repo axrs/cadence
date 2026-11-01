@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: remove the excluded fields of a response
 - feature: read the excluded fields of a selection
 
 ## 0.9.0

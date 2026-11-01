@@ -141,6 +141,31 @@ void main() {
       });
     });
 
+    test('removes the excluded paths, in objects and in each item of a list', () {
+      expect(
+        const SelectedFields([], excluded: ['price.currency', 'tags.colour', 'id']).keep(SelectedFieldsTest.noteData),
+        {
+          'title': 'Milk',
+          'price': {'amount': '1.50'},
+          'tags': [
+            {'name': 'home'},
+            {'name': 'food'},
+          ],
+        },
+      );
+    });
+
+    test('keeps the included paths first, then removes the excluded paths', () {
+      expect(
+        const SelectedFields(['title', 'price'], excluded: ['price.currency', 'title', 'name']).keep(
+          SelectedFieldsTest.noteData,
+        ),
+        {
+          'price': {'amount': '1.50'},
+        },
+      );
+    });
+
     test('SelectedFields.all keeps the whole Data', () {
       expect(SelectedFields.all.keep(SelectedFieldsTest.noteData), same(SelectedFieldsTest.noteData));
     });
@@ -148,6 +173,18 @@ void main() {
     test('in a page, the paths apply to each item, and the other keys of the page stay', () {
       expect(
         const SelectedFields(['title'], inItems: true).keep({
+          'items': [SelectedFieldsTest.noteData],
+          'page': {'next': 'c1'},
+        }),
+        {
+          'items': [
+            {'title': 'Milk'},
+          ],
+          'page': {'next': 'c1'},
+        },
+      );
+      expect(
+        const SelectedFields([], excluded: ['tags', 'price', 'id'], inItems: true).keep({
           'items': [SelectedFieldsTest.noteData],
           'page': {'next': 'c1'},
         }),
@@ -170,6 +207,11 @@ void main() {
       expect(title.etag('"n1.1"'), isNot('"n1.1"'));
       expect(title.etag('W/"n1.1"'), startsWith('W/"'));
       expect(SelectedFields.all.etag('"n1.1"'), '"n1.1"');
+      const withoutPrice = SelectedFields([], excluded: ['price']);
+      expect(withoutPrice.etag('"n1.1"'), isNot('"n1.1"'));
+      expect(withoutPrice.etag('"n1.1"'), isNot(const SelectedFields(['price']).etag('"n1.1"')));
+      expect(const SelectedFields(['title'], excluded: ['price']).etag('"n1.1"'), isNot(title.etag('"n1.1"')));
+      expect(withoutPrice.toString(), 'SelectedFields(-price)');
     },
   );
 
@@ -194,6 +236,28 @@ void main() {
       final response = await app.send(MkRequest.get('/notes/n1?fields='));
       expect(response.data, SelectedFieldsTest.noteData);
       expect(response.headers.first('etag'), '"n1.1"');
+    });
+
+    test('a - before a path removes it, and the response gets the tag of the selection', () async {
+      final response = await app.send(MkRequest.get('/notes/n1?fields=-tags.name,-price.amount'));
+      expect(response.data, {
+        'id': 'n1',
+        'title': 'Milk',
+        'price': {'currency': 'NZD'},
+        'tags': [
+          {'colour': 'red'},
+          {'colour': 'blue'},
+        ],
+      });
+      expect(
+        response.headers.first('etag'),
+        const SelectedFields([], excluded: ['tags.name', 'price.amount']).etag('"n1.1"'),
+      );
+    });
+
+    test('an excluded path that the endpoint does not allow gives 400', () async {
+      final response = await app.send(MkRequest.get('/notes/n1?fields=-id'));
+      expect(response.status, 400);
     });
 
     test('a path that the endpoint does not allow gives 400 with an issue at /query/fields', () async {

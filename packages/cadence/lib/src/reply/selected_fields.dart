@@ -7,14 +7,15 @@ import 'package:crypto/crypto.dart';
 
 import '../http/entity_tag.dart';
 
-/// The paths of the Data of a response that the encoder keeps. [SelectedFields.all] keeps the whole response.
+/// The paths of the Data of a response that the encoder keeps and removes. [SelectedFields.all] keeps the whole
+/// response.
 ///
 /// A path is the keys of the objects, with a dot between them, for example `price.amount`. A list in the path applies
 /// the rest of the path to each item. A path that is not in the Data gives no key. If [inItems] is `true`, the Data is
 /// a page: the paths apply to each item of `items`, and the other keys of the page stay.
 final class SelectedFields {
-  /// Keeps the [paths]. If [paths] is empty, keeps the whole response.
-  const SelectedFields(this.paths, {this.inItems = false});
+  /// Keeps the [paths], then removes the [excluded] paths. If [paths] is empty, keeps each path before the removal.
+  const SelectedFields(this.paths, {this.excluded = const [], this.inItems = false});
 
   /// Keeps the whole response.
   static const all = SelectedFields([]);
@@ -22,21 +23,30 @@ final class SelectedFields {
   /// The selected paths, in the sequence of the query.
   final List<String> paths;
 
+  /// The excluded paths, in the sequence of the query. The encoder removes them after it keeps the [paths].
+  final List<String> excluded;
+
   /// Whether the paths apply to each item of a page.
   final bool inItems;
 
   /// Whether the response is whole.
-  bool get isAll => paths.isEmpty;
+  bool get isAll => paths.isEmpty && excluded.isEmpty;
 
-  /// Gives a copy of [data] with only the selected paths. If [isAll] is `true`, gives [data].
+  /// Gives a copy of [data] with the selected paths, and with no excluded path. If [isAll] is `true`, gives [data].
   Object? keep(Object? data) {
     if (isAll) return data;
-    final tree = _tree(paths);
-    if (!inItems) return _keep(data, tree);
+    final kept = _tree(paths);
+    final removed = _tree(excluded);
+    Object? apply(Object? value) {
+      final selected = paths.isEmpty ? value : _keep(value, kept);
+      return excluded.isEmpty ? selected : _remove(selected, removed);
+    }
+
+    if (!inItems) return apply(data);
     return switch (data) {
       {'items': final List<Object?> items} => {
         ...data as Map<String, Object?>,
-        'items': [for (final item in items) _keep(item, tree)],
+        'items': [for (final item in items) apply(item)],
       },
       _ => data,
     };
@@ -50,7 +60,9 @@ final class SelectedFields {
     if (isAll) return etag;
     final tag = EntityTag.parse(etag);
     if (tag == null) return etag;
-    final digest = sha256.convert(utf8.encode('${tag.opaque}\n${paths.join(',')}')).bytes.sublist(0, 18);
+    // A selection with no excluded path keeps the tag that it had before the excluded paths.
+    final removed = excluded.isEmpty ? '' : '\n-${excluded.join(',')}';
+    final digest = sha256.convert(utf8.encode('${tag.opaque}\n${paths.join(',')}$removed')).bytes.sublist(0, 18);
     return EntityTag(base64Url.encode(digest), weak: tag.weak).toString();
   }
 
@@ -81,7 +93,23 @@ final class SelectedFields {
     _ => data,
   };
 
+  /// Gives a copy of [data] with no path of the [tree]. A `null` value of the tree removes the whole key.
+  static Object? _remove(Object? data, Map<String, Object?> tree) => switch (data) {
+    final Map<String, Object?> object => {
+      for (final MapEntry(:key, value: inner) in object.entries)
+        if (!tree.containsKey(key))
+          key: inner
+        else if (tree[key] case final Map<String, Object?> deeper)
+          key: _remove(inner, deeper),
+    },
+    final List<Object?> items => [for (final item in items) _remove(item, tree)],
+    _ => data,
+  };
+
   @override
-  String toString() =>
-      isAll ? 'SelectedFields.all' : 'SelectedFields(${paths.join(', ')}${inItems ? ', in items' : ''})';
+  String toString() {
+    if (isAll) return 'SelectedFields.all';
+    final minus = [for (final path in excluded) '-$path'];
+    return 'SelectedFields(${[...paths, ...minus].join(', ')}${inItems ? ', in items' : ''})';
+  }
 }

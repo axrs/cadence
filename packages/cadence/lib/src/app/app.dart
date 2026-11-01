@@ -2396,7 +2396,8 @@ final class App<R, D> {
     }
 
     // The paths of `?fields=`. The parse of the request already refused a path that the endpoint does not allow.
-    final selected = SelectedFields(_selectedPaths(request, endpoint));
+    final chosen = _chosenFields(request, endpoint);
+    final selected = SelectedFields(chosen.included, excluded: chosen.excluded);
     final Reply reply;
     // The node that made the reply, and the node that decides the status of a success.
     var replied = Node.handle;
@@ -2480,7 +2481,7 @@ final class App<R, D> {
       requestId: request.meta.requestId,
       messages: _languageOf(request).$2,
       streamFailed: (issues) => _logStreamFailed(issues, request, endpoint),
-      fields: SelectedFields(selected.paths, inItems: reply.payload is Paged<Object?>),
+      fields: SelectedFields(selected.paths, excluded: selected.excluded, inItems: reply.payload is Paged<Object?>),
     );
 
     var response = encoded.response;
@@ -3053,12 +3054,11 @@ final class App<R, D> {
     Pass() => issues,
   };
 
-  /// Gives the paths of `?fields=` of [request] that [endpoint] allows. If the endpoint allows no path, gives none.
-  static List<String> _selectedPaths(RawRequest request, Endpoint<Object?> endpoint) {
-    if (!endpoint.fields.isAllowed) return const [];
+  /// Gives the included and the excluded paths of `?fields=` of [request]. If [endpoint] allows no path, gives none.
+  static ChosenFields _chosenFields(RawRequest request, Endpoint<Object?> endpoint) {
+    if (!endpoint.fields.isAllowed) return .whole;
     final text = decodeQuery(request.uri).valueOrNull?[FieldSelection.parameter]?.join(',');
-    // The engine keeps the included paths. It does not remove the excluded paths yet.
-    return endpoint.fields.select(text).valueOrNull?.included ?? const [];
+    return endpoint.fields.select(text).valueOrNull ?? .whole;
   }
 
   /// `true` if the request has the header [name] with a value that is not blank.
