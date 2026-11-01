@@ -32,7 +32,7 @@ final class GeneratedResponses {
 /// This function collects each problem in each endpoint, and does not throw.
 GeneratedResponses generateClientResponses(LibraryElement library, {required String source}) {
   final errors = <String>[];
-  final imports = <String>{source};
+  final imports = {source};
   final parts = <String>[];
   for (final variable in library.topLevelVariables) {
     if (!variable.isConst || _endpointType(variable.type) == null) continue;
@@ -120,7 +120,7 @@ final class _EndpointWriter {
     final problem = '${name}Problem';
     final classes = <String>[];
     final mappers = <String>[];
-    final names = <String>{base, problem};
+    final names = {base, problem};
     final statuses = [
       for (final MapEntry(:key, :value) in responses.entries)
         if ((key?.toIntValue(), value) case (final int status, final DartObject spec)) (status, spec),

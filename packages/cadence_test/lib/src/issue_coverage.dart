@@ -33,7 +33,7 @@ final class CoverageRecord {
       'status': final int status,
       'codes': final List<Object?> codes,
     } when codes.every((code) => code is String)) {
-      return CoverageRecord(suite: suite, endpoint: endpoint, status: status, codes: codes.cast<String>());
+      return CoverageRecord(suite: suite, endpoint: endpoint, status: status, codes: codes.cast());
     }
     return null;
   }

@@ -121,7 +121,7 @@ Checked<Upload> _readUpload(ObjectReader f) {
 }
 
 /// `POST /uploads`: gives a ticket for a purpose.
-const requestUpload = Endpoint<IncomingUploadRequest>.post(
+const requestUpload = Endpoint.post(
   '/uploads',
   name: 'RequestUpload',
   incoming: IncomingUploadRequest.contract,
@@ -136,7 +136,7 @@ const requestUpload = Endpoint<IncomingUploadRequest>.post(
 );
 
 /// `GET /uploads/{uploadId}`: gives the state of an upload of the caller.
-const getUpload = Endpoint<String>.get(
+const getUpload = Endpoint.get(
   '/uploads/:uploadId',
   name: 'GetUpload',
   incoming: uploadIdContract,
@@ -150,7 +150,7 @@ const getUpload = Endpoint<String>.get(
 );
 
 /// `POST /uploads/{uploadId}/complete`: tells that the bytes are in the store.
-const completeUpload = Endpoint<String>.post(
+const completeUpload = Endpoint.post(
   '/uploads/:uploadId/complete',
   name: 'CompleteUpload',
   incoming: uploadIdContract,

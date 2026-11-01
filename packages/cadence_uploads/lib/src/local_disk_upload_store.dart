@@ -18,11 +18,11 @@ import 'upload_store.dart';
 ///
 /// The route is for development only: `App.build` refuses it in production. The interceptor of the store answers
 /// the request. The handler does not run.
-const putLocalUpload = Endpoint<String>(
+const putLocalUpload = Endpoint(
   name: 'PutLocalUpload',
   method: HttpMethod.put,
   path: '/_uploads/:uploadId',
-  incoming: RequestContract<String>(name: 'IncomingLocalUpload', read: _readId),
+  incoming: RequestContract(name: 'IncomingLocalUpload', read: _readId),
   authentication: .none,
   idempotency: Idempotency.notApplicable(reason: 'the store takes the bytes of an upload one time only'),
   description: 'Take the bytes of an upload, for the local disk store.',

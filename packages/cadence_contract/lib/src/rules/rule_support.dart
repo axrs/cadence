@@ -99,9 +99,9 @@ String? nearestKey(String key, Iterable<String> known) {
 /// The Levenshtein distance between [a] and [b]. If the distance is [limit] or more, gives [limit].
 int _distance(String a, String b, int limit) {
   if ((a.length - b.length).abs() >= limit) return limit;
-  var previous = List<int>.generate(b.length + 1, (i) => i);
+  var previous = List.generate(b.length + 1, (i) => i);
   for (var i = 1; i <= a.length; i++) {
-    final current = List<int>.filled(b.length + 1, 0)..[0] = i;
+    final current = List.filled(b.length + 1, 0)..[0] = i;
     for (var j = 1; j <= b.length; j++) {
       final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
       final best = [previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost].reduce((x, y) => x < y ? x : y);

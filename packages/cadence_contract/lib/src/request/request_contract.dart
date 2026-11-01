@@ -249,7 +249,7 @@ final class RequestContract<I> {
   /// The engine calls [upgrade] only after a parse with no issues. Thus each issue refers to the old shape. The
   /// result has no `toRequest`. A client uses [upgradedFrom].
   RequestContract<J> upgrade<J>(J Function(I value) upgrade) =>
-      RequestContract<J>._upgraded(name, (r) => read(r).map(upgrade), body, this);
+      ._upgraded(name, (r) => read(r).map(upgrade), body, this);
 
   @override
   String toString() => upgradedFrom == null ? 'RequestContract($name)' : 'RequestContract($name, upgraded)';
@@ -443,7 +443,7 @@ final class _Reader implements RequestReader {
   Field<T?> _optional<T>(String name, Schema<T> schema, List<String>? values, IssueSource source) =>
       switch (_texts(values)) {
         null => _Field<T?>.passed(null),
-        final value => _parse<T?>(name, schema, value, source),
+        final value => _parse(name, schema, value, source),
       };
 
   /// Gives one text for one value, a list for more than one value, and `null` for no value.

@@ -116,7 +116,7 @@ final class FakeUnitOfWork<D> implements UnitOfWork<D, D> {
       log.add('begin failed');
       return Fail(Issues.single(kind));
     }
-    final work = FakeWork<D>._(this, works.length + 1, requestId, root, options);
+    final work = FakeWork._(this, works.length + 1, requestId, root, options);
     works.add(work);
     log.add('begin#${work.number}');
     return Pass(work);

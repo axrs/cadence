@@ -59,7 +59,7 @@ final class DevActivity {
     final outbox = runner.outbox;
     final observed = JobRunner<R, D>(
       root: runner.root,
-      jobs: JobRegistry<D>([for (final job in runner.jobs.jobs) _observeRelay<R, D>(job)], queues: runner.jobs.queues),
+      jobs: JobRegistry([for (final job in runner.jobs.jobs) _observeRelay<R, D>(job)], queues: runner.jobs.queues),
       effects: runner.effects,
       work: runner.work,
       outbox: outbox == null ? null : (dependencies) => _ObservedOutbox(outbox(dependencies), this),

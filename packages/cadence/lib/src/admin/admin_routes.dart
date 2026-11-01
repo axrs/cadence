@@ -87,11 +87,11 @@ List<Route<Object?, D>> adminRoutes<D>({
     required String description,
   }) {
     final isOpen = open.contains(which);
-    return Route<Object?, D>.of(
-      Endpoint<Object?>.get(
+    return Route.of(
+      Endpoint.get(
         '$prefix/${which.name}',
         name: name,
-        incoming: RequestContract<Object?>(name: 'Incoming$name', read: read),
+        incoming: RequestContract(name: 'Incoming$name', read: read),
         responses: const {200: ResponseSpec.empty()},
         issues: issues,
         authentication: isOpen ? .none : .required,

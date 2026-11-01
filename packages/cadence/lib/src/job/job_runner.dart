@@ -103,7 +103,7 @@ final class JobRunner<R, D> {
     Clock clock = const Clock.system(),
     int maxEffects = defaultMaxEffects,
     Duration? lease,
-  }) => JobRunner<R, D>(
+  }) => .new(
     root: app.root,
     jobs: app.jobs,
     effects: app.effects,

@@ -53,7 +53,7 @@ Future<void> expectJwtHardening<D>(
   final hsSignature = Hmac(sha256, utf8.encode(jsonEncode(issuer.jwks['keys']))).convert(ascii.encode(hsInput)).bytes;
   final now = issuer.clock.now().millisecondsSinceEpoch ~/ 1000;
 
-  final attacks = <String, (String, String)>{
+  final attacks = {
     'alg none': ('${encodePart({'alg': 'none', 'typ': 'JWT'})}.$payload.', 'malformed'),
     'HS256 with the public key': ('$hsInput.${base64Url.encode(hsSignature).replaceAll('=', '')}', 'algorithm'),
     'a forged kid': (issuer.sign(all, header: {'kid': 'forged'}), 'unknown_key'),

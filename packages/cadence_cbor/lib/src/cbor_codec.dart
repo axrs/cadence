@@ -44,7 +44,7 @@ final class CborCodec implements SequenceCodec {
   @override
   Set<MediaType> get accepts => _accepts;
 
-  static final _accepts = Set<MediaType>.unmodifiable({_cbor, const MediaType('application', '*+cbor')});
+  static final _accepts = Set.unmodifiable({_cbor, const MediaType('application', '*+cbor')});
 
   /// The media type of a problem response. A problem has the shape of RFC 9457.
   @override

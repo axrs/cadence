@@ -34,7 +34,7 @@ Checked<String> _readNoteId(RequestReader r) {
 }
 
 /// `GET /notes/:noteId`: one note, or a problem with `404`.
-const getNote = Endpoint<String>.get(
+const getNote = Endpoint.get(
   '/notes/:noteId',
   name: 'GetNote',
   incoming: RequestContract(name: 'IncomingGetNote', read: _readNoteId),
@@ -59,6 +59,8 @@ final class GetNoteHandler extends ActionHandler<String> {
 }
 
 void main() {
+  // `UnitOfWork.none` needs the type of the dependencies, so the type argument stays.
+  // ignore: avoid-inferrable-type-arguments
   final app = MkApp<Map<String, Note>>(
     routes: const [Route.of(getNote, GetNoteHandler.new)],
     dependencies: {'nte_1': const Note('Buy milk')},

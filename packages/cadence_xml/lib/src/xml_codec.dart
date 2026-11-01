@@ -47,7 +47,7 @@ final class XmlCodec implements ProblemCodec {
   @override
   Set<MediaType> get accepts => _accepts;
 
-  static final _accepts = Set<MediaType>.unmodifiable({
+  static final _accepts = Set.unmodifiable({
     _xml,
     const MediaType('text', 'xml'),
     const MediaType('application', '*+xml'),

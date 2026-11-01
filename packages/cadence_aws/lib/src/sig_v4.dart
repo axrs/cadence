@@ -164,7 +164,7 @@ final class SigV4 {
   }
 
   static Map<String, String> _canonicalHeaders(Map<String, String> headers, Uri url) {
-    final all = <String, String>{'host': url.hasPort && !_defaultPort(url) ? '${url.host}:${url.port}' : url.host};
+    final all = {'host': url.hasPort && !_defaultPort(url) ? '${url.host}:${url.port}' : url.host};
     for (final MapEntry(:key, :value) in headers.entries) {
       all[key.toLowerCase()] = value.trim().replaceAll(RegExp(r'\s+'), ' ');
     }

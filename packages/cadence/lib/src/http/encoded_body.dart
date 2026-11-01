@@ -24,7 +24,7 @@ final class EncodedBody {
        _length = length;
 
   /// The data without bytes.
-  static const empty = EncodedBody.bytes(<int>[]);
+  static const empty = EncodedBody.bytes([]);
 
   /// The bytes, or `null` if the data is a [stream].
   final List<int>? bytes;

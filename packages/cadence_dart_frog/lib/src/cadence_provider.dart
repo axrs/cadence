@@ -63,7 +63,7 @@ Middleware cadenceProvider<R, D>(
     switch (await (built ??= _build(build, onFail ?? _writeIssues))) {
       case Pass(value: final app):
         final holder = provided ??= ProvidedApp(app, afterResponse: queue, clientIp: clientIp);
-        return handler(context.provide<App<R, D>>(() => app).provide<ProvidedApp>(() => holder));
+        return handler(context.provide(() => app).provide<ProvidedApp>(() => holder));
       case Fail():
         return _unavailable();
     }

@@ -47,7 +47,7 @@ final class MultipartCodec implements Codec {
   @override
   Set<MediaType> get accepts => _accepts;
 
-  static final _accepts = Set<MediaType>.unmodifiable({MediaType.multipart});
+  static final _accepts = Set.unmodifiable({MediaType.multipart});
 
   @override
   MediaType get problemType => .problemJson;

@@ -105,10 +105,10 @@ List<Route<Object?, D>> openApiRoutes<D>(
   );
   return [
     Route<Object?, D>.of(
-      Endpoint<Object?>.get(
+      Endpoint.get(
         '$path.json',
         name: openApiDocumentEndpoint,
-        incoming: const RequestContract<Object?>(name: 'IncomingOpenApiDocument', read: _readNothing),
+        incoming: const RequestContract(name: 'IncomingOpenApiDocument', read: _readNothing),
         responses: const {
           200: ResponseSpec.empty(headers: {'etag'}),
           304: ResponseSpec.empty(headers: {'etag'}),
@@ -124,10 +124,10 @@ List<Route<Object?, D>> openApiRoutes<D>(
     ),
     if (ui.page(title, '$file.json', '$file/') case (final html, final policy))
       Route<Object?, D>.of(
-        Endpoint<Object?>.get(
+        Endpoint.get(
           path,
           name: openApiViewerEndpoint,
-          incoming: const RequestContract<Object?>(name: 'IncomingOpenApiViewer', read: _readNothing),
+          incoming: const RequestContract(name: 'IncomingOpenApiViewer', read: _readNothing),
           responses: const {
             200: ResponseSpec.empty(headers: {'content-security-policy'}),
           },

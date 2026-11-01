@@ -62,5 +62,5 @@ final class StoredIssue extends DomainIssue {
   Visibility get visibility => internal ? .internal : .public;
 
   @override
-  IssueInfo<StoredIssue> get descriptor => IssueInfo<StoredIssue>(code, status: status);
+  IssueInfo<StoredIssue> get descriptor => .new(code, status: status);
 }

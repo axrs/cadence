@@ -57,7 +57,7 @@ bool hasDeprecatedField(SchemaDescription description) =>
 /// tell which variant the value is. A header name is in lower case.
 List<DeprecatedUse> deprecatedFields(SchemaDescription description, RequestParts parts) {
   final found = <DeprecatedUse>[];
-  final values = <String, Object?>{
+  final values = {
     'path': parts.path,
     'query': parts.query,
     'headers': parts.headers,

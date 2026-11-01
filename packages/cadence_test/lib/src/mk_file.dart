@@ -99,7 +99,7 @@ List<int> _png(int width, int height) {
     for (var x = 0; x < width; x++) ...const [0x80, 0x80, 0x80],
   ];
   final raw = [for (var y = 0; y < height; y++) ...row];
-  final deflate = <int>[0x78, 0x01];
+  final deflate = [0x78, 0x01];
   var at = 0;
   do {
     final end = (at + 0xffff).clamp(0, raw.length);

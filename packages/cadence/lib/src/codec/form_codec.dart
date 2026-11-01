@@ -27,7 +27,7 @@ final class FormCodec implements Codec {
   @override
   Set<MediaType> get accepts => _accepts;
 
-  static final _accepts = Set<MediaType>.unmodifiable({MediaType.form});
+  static final _accepts = Set.unmodifiable({MediaType.form});
 
   /// The media type of a problem response. This codec does not encode, so a problem uses JSON.
   @override

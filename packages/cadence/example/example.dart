@@ -34,7 +34,7 @@ Checked<String> _readNoteId(RequestReader r) {
 }
 
 /// `GET /notes/:noteId`: one note, or a problem with `404`.
-const getNote = Endpoint<String>.get(
+const getNote = Endpoint.get(
   '/notes/:noteId',
   name: 'GetNote',
   incoming: RequestContract(name: 'IncomingGetNote', read: _readNoteId),

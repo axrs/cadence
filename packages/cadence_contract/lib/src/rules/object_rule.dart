@@ -210,13 +210,13 @@ final class _Reader implements ObjectReader {
   Field<T?> nullable<T>(String key, Schema<T> schema) => switch (_read(key)) {
     _Absent() => _fail(key, [_issue(const Required(), key)]),
     _Present(value: null) => _Field<T?>.passed(key, null),
-    _Present(:final value) => _parse<T?>(key, schema, value),
+    _Present(:final value) => _parse(key, schema, value),
   };
 
   @override
   Field<T?> optional<T>(String key, Schema<T> schema) => switch (_read(key)) {
     _Absent() || _Present(value: null) => _Field<T?>.passed(key, null),
-    _Present(:final value) => _parse<T?>(key, schema, value),
+    _Present(:final value) => _parse(key, schema, value),
   };
 
   @override

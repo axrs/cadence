@@ -47,7 +47,7 @@ String idempotencyFingerprint(Endpoint<Object?> endpoint, RequestParts parts, {S
     HeaderKeySource(:final name) => name.toLowerCase(),
     BodyKeySource() => null,
   };
-  final data = <String, Object?>{
+  final data = {
     'method': endpoint.method.value,
     'endpoint': endpoint.name,
     'version': version,

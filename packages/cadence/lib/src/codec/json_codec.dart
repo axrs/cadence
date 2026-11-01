@@ -38,7 +38,7 @@ final class JsonCodec implements SequenceCodec {
   @override
   Set<MediaType> get accepts => _accepts;
 
-  static final _accepts = Set<MediaType>.unmodifiable({MediaType.json, const MediaType('application', '*+json')});
+  static final _accepts = Set.unmodifiable({MediaType.json, const MediaType('application', '*+json')});
 
   @override
   MediaType get problemType => .problemJson;

@@ -62,7 +62,7 @@ Object? _countData(int count) => {'count': count};
 Checked<void> _readNothing(RequestReader r) => r.build(() {});
 
 /// `GET /notes:count`: the number of notes.
-const countNotes = Endpoint<void>.get(
+const countNotes = Endpoint.get(
   '/notes:count',
   name: 'CountNotes',
   incoming: RequestContract(name: 'IncomingCountNotes', read: _readNothing),

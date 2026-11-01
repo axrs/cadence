@@ -64,7 +64,7 @@ ScheduledJob<D> outboxRelayJob<R, D>({
   required OutboxStore Function(D dependencies) outbox,
   required EffectRegistry<D> effects,
   required RelayJobOptions options,
-}) => ScheduledJob<D>(
+}) => .new(
   name: RelayJobOptions.name,
   schedule: Schedule.every(options.every),
   create: (_) => OutboxRelayHandler<R, D>(root: root, work: work, outbox: outbox, effects: effects, options: options),

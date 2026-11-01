@@ -265,11 +265,11 @@ RawRequest _raw(MkRequest request, String requestId) => switch (request.toRaw(re
 };
 
 Route<Object?, Object?> _echoRoute(HttpMethod method) => .of(
-  Endpoint<Object?>(
+  Endpoint(
     name: 'Echo${method.value}',
     method: method,
     path: '/echo/:name',
-    incoming: RequestContract<Object?>(name: 'IncomingEcho${method.value}', read: _readNothing),
+    incoming: RequestContract(name: 'IncomingEcho${method.value}', read: _readNothing),
     authentication: .none,
     idempotency: method == HttpMethod.post
         ? const Idempotency.notApplicable(reason: 'the echo app keeps nothing')
@@ -282,10 +282,10 @@ Route<Object?, Object?> _echoRoute(HttpMethod method) => .of(
 Checked<Object?> _readNothing(RequestReader r) => r.build(() => null);
 
 final _streamRoute = Route<String, Object?>.of(
-  const Endpoint<String>.get(
+  const Endpoint.get(
     '/stream/:kind',
     name: 'StreamItems',
-    incoming: RequestContract<String>(name: 'IncomingStreamItems', read: _readKind),
+    incoming: RequestContract(name: 'IncomingStreamItems', read: _readKind),
     authentication: .none,
     responses: {200: ResponseSpec.stream(_item)},
   ),

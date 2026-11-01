@@ -15,7 +15,7 @@ import 'mk_jobs.dart';
 /// ```dart
 /// expect(app.jobs.queued, [isJob(generateThumbnails).having((j) => j.sizes, 'sizes', [128, 512])]);
 /// ```
-JobMatcher<I> isJob<I>(Job<I, Object?> job) => JobMatcher<I>._(job, const []);
+JobMatcher<I> isJob<I>(Job<I, Object?> job) => ._(job, const []);
 
 /// The matcher that `isJob` gives.
 final class JobMatcher<I> extends Matcher {
@@ -26,7 +26,7 @@ final class JobMatcher<I> extends Matcher {
 
   /// Gives a matcher that also checks the [feature] of the input with [matcher]. The [description] names it.
   JobMatcher<I> having(Object? Function(I input) feature, String description, Object? matcher) =>
-      JobMatcher<I>._(_job, [..._features, (feature, description, wrapMatcher(matcher))]);
+      ._(_job, [..._features, (feature, description, wrapMatcher(matcher))]);
 
   @override
   bool matches(Object? item, Map<Object?, Object?> matchState) {
@@ -106,7 +106,7 @@ final class _AllJobsDone extends Matcher {
 /// not give the same value back changes the input of a job. The [seed] makes the samples the same on each run.
 void expectJobContracts(App<Object?, Object?> app, {int arbitrary = 20, int seed = 0}) {
   for (final job in app.jobs.jobs) {
-    expectRoundTrip<Object?>(job.incoming, const [], arbitrary: arbitrary, seed: seed, codecs: const []);
+    expectRoundTrip(job.incoming, const [], arbitrary: arbitrary, seed: seed, codecs: const []);
   }
 }
 

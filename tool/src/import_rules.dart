@@ -7,7 +7,7 @@ import 'dart:io';
 ///
 /// An entry is the start of an import URI. For example, `package:shelf` also stops `package:shelf_router`.
 /// The pubspec of each package controls the other dependencies.
-const forbiddenImports = <String, List<String>>{
+const forbiddenImports = {
   'cadence_contract': [
     'dart:io',
     'dart:html',

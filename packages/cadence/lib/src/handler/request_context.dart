@@ -81,7 +81,7 @@ final class RequestContext {
   /// If the caller is anonymous, the result is a `Fail` with `AuthenticationRequired` (401). This method does not
   /// throw.
   Checked<T> userAs<T>() => switch (identity) {
-    final identity? => identity.userAs<T>(),
+    final identity? => identity.userAs(),
     null => Fail(Issues.single(const AuthenticationRequired())),
   };
 

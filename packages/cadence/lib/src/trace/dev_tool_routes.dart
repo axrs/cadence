@@ -68,13 +68,13 @@ List<Route<Object?, D>> devToolRoutes<D>(
   final base = path ?? '/_$namespace';
   final listed = List<Route<Object?, D>>.unmodifiable(routes);
   Route<Object?, D> route(Endpoint<Object?> endpoint, ApiHandler<Object?> handler) =>
-      Route<Object?, D>.of(endpoint, (_) => handler, hidden: true, devOnly: true);
+      .of(endpoint, (_) => handler, hidden: true, devOnly: true);
   return [
     route(
-      Endpoint<Object?>.get(
+      Endpoint.get(
         '$base/api/requests',
         name: devRequestsEndpoint,
-        incoming: const RequestContract<Object?>(name: 'IncomingDevRequests', read: _readLimit),
+        incoming: const RequestContract(name: 'IncomingDevRequests', read: _readLimit),
         responses: const {200: ResponseSpec.empty()},
         authentication: .none,
         description: 'The newest kept traces, as summaries. Dev-only.',
@@ -82,10 +82,10 @@ List<Route<Object?, D>> devToolRoutes<D>(
       _RequestsHandler(traces),
     ),
     route(
-      Endpoint<Object?>.get(
+      Endpoint.get(
         '$base/api/traces/:requestId',
         name: devTraceEndpoint,
-        incoming: const RequestContract<Object?>(name: 'IncomingDevTrace', read: _readRequestId),
+        incoming: const RequestContract(name: 'IncomingDevTrace', read: _readRequestId),
         responses: const {200: ResponseSpec.empty()},
         authentication: .none,
         issues: {NotFound.info},
@@ -94,10 +94,10 @@ List<Route<Object?, D>> devToolRoutes<D>(
       _TraceHandler(traces),
     ),
     route(
-      Endpoint<Object?>.get(
+      Endpoint.get(
         '$base/api/routes',
         name: devRoutesEndpoint,
-        incoming: const RequestContract<Object?>(name: 'IncomingDevRoutes', read: _readNothing),
+        incoming: const RequestContract(name: 'IncomingDevRoutes', read: _readNothing),
         responses: const {200: ResponseSpec.empty()},
         authentication: .none,
         description: 'The routes of the app. Dev-only.',
@@ -109,10 +109,10 @@ List<Route<Object?, D>> devToolRoutes<D>(
       ),
     ),
     route(
-      Endpoint<Object?>.get(
+      Endpoint.get(
         '$base/api/contracts',
         name: devContractsEndpoint,
-        incoming: const RequestContract<Object?>(name: 'IncomingDevContracts', read: _readNothing),
+        incoming: const RequestContract(name: 'IncomingDevContracts', read: _readNothing),
         responses: const {200: ResponseSpec.empty()},
         authentication: .none,
         description: 'The contract snapshot of the API version of the request. Dev-only.',
@@ -121,10 +121,10 @@ List<Route<Object?, D>> devToolRoutes<D>(
     ),
     if (explain != null)
       route(
-        Endpoint<Object?>.post(
+        Endpoint.post(
           '$base/api/explain',
           name: devExplainEndpoint,
-          incoming: const RequestContract<Object?>(
+          incoming: const RequestContract(
             name: 'IncomingDevExplain',
             read: _readExplain,
             body: .required,
@@ -138,10 +138,10 @@ List<Route<Object?, D>> devToolRoutes<D>(
       ),
     if (activity != null) ...[
       route(
-        Endpoint<Object?>.get(
+        Endpoint.get(
           '$base/api/jobs',
           name: devJobsEndpoint,
-          incoming: const RequestContract<Object?>(name: 'IncomingDevJobs', read: _readNothing),
+          incoming: const RequestContract(name: 'IncomingDevJobs', read: _readNothing),
           responses: const {200: ResponseSpec.empty()},
           authentication: .none,
           description: 'The jobs of the app, and the jobs that the workers changed. Dev-only.',
@@ -149,10 +149,10 @@ List<Route<Object?, D>> devToolRoutes<D>(
         _DataHandler((_) => {'jobs': activity.registry, 'runs': activity.jobs}),
       ),
       route(
-        Endpoint<Object?>.post(
+        Endpoint.post(
           '$base/api/jobs/:name/run',
           name: devRunJobEndpoint,
-          incoming: const RequestContract<Object?>(name: 'IncomingDevRunJob', read: _readName),
+          incoming: const RequestContract(name: 'IncomingDevRunJob', read: _readName),
           responses: const {200: ResponseSpec.empty()},
           authentication: .none,
           idempotency: const Idempotency.notApplicable(reason: 'a dev tool that runs a job one more time'),
@@ -162,10 +162,10 @@ List<Route<Object?, D>> devToolRoutes<D>(
         _RunHandler(activity),
       ),
       route(
-        Endpoint<Object?>.get(
+        Endpoint.get(
           '$base/api/outbox',
           name: devOutboxEndpoint,
-          incoming: const RequestContract<Object?>(name: 'IncomingDevOutbox', read: _readNothing),
+          incoming: const RequestContract(name: 'IncomingDevOutbox', read: _readNothing),
           responses: const {200: ResponseSpec.empty()},
           authentication: .none,
           description: 'The outbox entries that the relay changed. Dev-only.',

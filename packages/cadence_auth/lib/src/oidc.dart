@@ -21,7 +21,7 @@ abstract final class Oidc {
     ResolveUser<D>? resolveUser,
     String scopesClaim = 'scope',
     CredentialKindOf? kindOf,
-  }) => BearerJwtAuthenticator<D>(
+  }) => .new(
     rules: issuer.rules,
     jwks: JwksCache(issuer.jwksUri, fetch: issuer.fetch, clock: issuer.clock),
     resolveUser: resolveUser,
@@ -95,7 +95,7 @@ abstract final class Oidc {
       }
       if (issues.isNotEmpty) return Fail(Issues.of(issues.first, issues.skip(1)));
       return Pass(
-        BearerJwtAuthenticator<D>(
+        BearerJwtAuthenticator(
           rules: JwtRules(
             issuer: '$issuer',
             audience: audience,

@@ -104,7 +104,7 @@ extension EndpointIssues on Endpoint<Object?> {
       if (spec.isProblem) (grouped[status] ??= {}).addAll(spec.issues);
     }
     return Map.unmodifiable({
-      for (final status in grouped.keys.toList()..sort()) status: Set<IssueInfo>.unmodifiable(grouped[status]!),
+      for (final status in grouped.keys.toList()..sort()) status: Set.unmodifiable(grouped[status]!),
     });
   }
 }
