@@ -20,6 +20,7 @@ dependencies:
   cadence_relic: ^0.3.0
   cadence_server: ^0.2.0
   cadence_shelf: ^0.9.0
+  cadence_sqlite: ^0.1.0
   cadence_treble: ^0.3.0
   cadence_uploads: ^0.3.0
   cadence_webhooks: ^0.3.0
