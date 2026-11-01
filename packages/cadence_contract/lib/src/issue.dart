@@ -61,6 +61,12 @@ final class Unrecorded extends Received {
 sealed class Hint {
   /// Makes a hint.
   const Hint();
+
+  /// The text of the hint. Each subclass gives it.
+  @override
+  // The declaration tells DCM that each subclass gives a text. It is not a new implementation.
+  // ignore: avoid-unnecessary-overrides
+  String toString();
 }
 
 /// The caller possibly meant [candidate], for example a field name with a typing error.

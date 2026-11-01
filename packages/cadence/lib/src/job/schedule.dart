@@ -49,6 +49,12 @@ sealed class Schedule {
 
   /// Gives the first slot after [after], in UTC. If there is no slot in the next five years, gives `null`.
   DateTime? next(DateTime after);
+
+  /// The text of the schedule, for a log. Each subclass gives it.
+  @override
+  // The declaration tells DCM that each subclass gives a text. It is not a new implementation.
+  // ignore: avoid-unnecessary-overrides
+  String toString();
 }
 
 /// A schedule from a cron expression. See [Schedule.cron].

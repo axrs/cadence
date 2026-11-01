@@ -12,6 +12,12 @@ sealed class Payload {
 
   /// A payload with no content.
   static const empty = EmptyPayload();
+
+  /// The text of the payload, for a log. Each subclass gives it.
+  @override
+  // The declaration tells DCM that each subclass gives a text. It is not a new implementation.
+  // ignore: avoid-unnecessary-overrides
+  String toString();
 }
 
 /// A payload with no content, for example for `204 No Content`.

@@ -30,6 +30,12 @@ sealed class JobOutcome {
 
   /// The job must stop. The unit of work commits. The job does not run again, and it is not a dead letter.
   const factory JobOutcome.cancelled({required String reason}) = JobCancelled;
+
+  /// The text of the outcome, for a log. Each subclass gives it.
+  @override
+  // The declaration tells DCM that each subclass gives a text. It is not a new implementation.
+  // ignore: avoid-unnecessary-overrides
+  String toString();
 }
 
 /// The job is complete.

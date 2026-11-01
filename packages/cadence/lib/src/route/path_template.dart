@@ -6,6 +6,12 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// One segment of a [PathTemplate].
 sealed class TemplateSegment {
   const TemplateSegment();
+
+  /// The text of the segment, for example `orders` or `:orderId`. Each subclass gives it.
+  @override
+  // The declaration tells DCM that each subclass gives a text. It is not a new implementation.
+  // ignore: avoid-unnecessary-overrides
+  String toString();
 }
 
 /// A segment that must be equal to [text].

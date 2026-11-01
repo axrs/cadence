@@ -56,6 +56,12 @@ sealed class ClientIp {
     if (uri.scheme != 'http' || !httpsOf(request)) return uri;
     return uri.replace(scheme: 'https', port: uri.port == 80 ? 443 : uri.port);
   }
+
+  /// The text of the strategy, for example `ClientIp.socket()`. Each subclass gives it.
+  @override
+  // The declaration tells DCM that each subclass gives a text. It is not a new implementation.
+  // ignore: avoid-unnecessary-overrides
+  String toString();
 }
 
 /// Gives the URI of a request that a `dart:io` server got, with no part from a forwarded header.

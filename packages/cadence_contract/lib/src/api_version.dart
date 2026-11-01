@@ -82,6 +82,12 @@ sealed class ApiVersion implements Comparable<ApiVersion> {
     (MajorVersion(), DatedVersion()) => -1,
     (DatedVersion(), MajorVersion()) => 1,
   };
+
+  /// The text of the version, for example `2` or `2026-12-01`. Each subclass gives it.
+  @override
+  // The declaration tells DCM that each subclass gives a text. It is not a new implementation.
+  // ignore: avoid-unnecessary-overrides
+  String toString();
 }
 
 /// A version that is a number, for example `2`.

@@ -46,6 +46,12 @@ sealed class IdempotencyKeySource {
 
   /// The path of the key in an issue, for example `/header/idempotency-key` or `/body/id`.
   IssuePath get at;
+
+  /// The text of the source of the key. Each subclass gives it.
+  @override
+  // The declaration tells DCM that each subclass gives a text. It is not a new implementation.
+  // ignore: avoid-unnecessary-overrides
+  String toString();
 }
 
 /// The key is in a header.
