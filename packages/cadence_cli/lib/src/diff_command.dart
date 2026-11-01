@@ -121,7 +121,7 @@ Future<int> diff(
     final nonBreaking = _texts(version['nonBreaking']);
     breakingCount += breaking.length;
     otherCount += nonBreaking.length;
-    final name = 'Contract v${version['version']}';
+    final name = 'Contract v${version['version'] ?? '?'}';
     out.writeln(switch (version['state']) {
       'same' => '$name: no changes since $ref.',
       'added' => '$name: added since $ref.',
@@ -147,5 +147,5 @@ Future<int> diff(
 
 List<String> _texts(Object? value) => [
   if (value is List<Object?>)
-    for (final item in value) '$item',
+    for (final item in value) '${item ?? ''}',
 ];

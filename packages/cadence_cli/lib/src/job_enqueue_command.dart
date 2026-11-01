@@ -104,7 +104,7 @@ Future<int> enqueueJob(
     return exitProblem;
   }
   final checked = result['job']! as Map<String, Object?>;
-  final queue = '$prefix-${checked['queue']}';
+  final queue = '$prefix-${checked['queue'] ?? ''}';
   final at = now().toUtc();
   final bits = random ?? Random.secure();
   final jobId = 'job_cli_${List.generate(8, (_) => bits.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
@@ -115,7 +115,7 @@ Future<int> enqueueJob(
       input: checked['input'],
       enqueuedAt: at,
       dueAt: at,
-      queue: '${checked['queue']}',
+      queue: '${checked['queue'] ?? ''}',
     ),
   );
   final sent = await client

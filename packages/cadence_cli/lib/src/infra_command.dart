@@ -183,7 +183,9 @@ Future<int> infraExport(
   }
   final routes = objectsOf(result['routes']);
   final problems = <String>[];
-  final functions = layout(config.lambdaFunctions, [for (final route in routes) '${route['endpoint']}'], problems);
+  final functions = layout(config.lambdaFunctions, [
+    for (final route in routes) '${route['endpoint'] ?? ''}',
+  ], problems);
   if (problems.isNotEmpty) {
     err.writeln('The lambda.functions of ${CadenceConfig.fileName} do not agree with the routes:');
     for (final problem in problems) {

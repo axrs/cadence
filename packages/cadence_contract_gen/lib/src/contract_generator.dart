@@ -191,13 +191,15 @@ final class _ClassWriter {
     }
     final names = {for (final field in fields) field.name};
     for (final parameter in constructor.formalParameters) {
-      if (!names.contains(parameter.name)) _error('the constructor parameter `${parameter.name}` is not a field.');
+      if (!names.contains(parameter.name)) {
+        _error('the constructor parameter `${parameter.displayName}` is not a field.');
+      }
     }
     final reads = [for (final field in fields) ?_read(field)];
     final groups = _together(fields);
     final arguments = [
       for (final parameter in constructor.formalParameters)
-        '${parameter.isNamed ? '${parameter.name}: ' : ''}${parameter.name}()${_toSet(parameter.name)}',
+        '${parameter.isNamed ? '${parameter.displayName}: ' : ''}${parameter.displayName}()${_toSet(parameter.name)}',
     ];
     if (kind == .incomingRequest) _checkBody(fields);
     if (reads.length != fields.length) return null;
@@ -229,13 +231,13 @@ final class _ClassWriter {
       _ => false,
     };
     final byName = {for (final field in fields) field.name: field};
-    String own(FieldElement field) => '$_value.${field.name}';
+    String own(FieldElement field) => '$_value.${field.displayName}';
     final equal = [
       'other is $className',
       for (final field in fields)
         collection(field)
-            ? 'ValueEquality.equals(other.${field.name}, ${own(field)})'
-            : 'other.${field.name} == ${own(field)}',
+            ? 'ValueEquality.equals(other.${field.displayName}, ${own(field)})'
+            : 'other.${field.displayName} == ${own(field)}',
     ];
     final hashes = [
       for (final field in fields) collection(field) ? 'ValueEquality.hash(${own(field)})' : own(field),
@@ -243,17 +245,17 @@ final class _ClassWriter {
     final texts = [
       for (final field in fields)
         _annotationsOf(field).containsKey('Sensitive')
-            ? '${field.name}: <redacted>'
-            : '${field.name}: \${${own(field)}}',
+            ? '${field.displayName}: <redacted>'
+            : '${field.displayName}: \${${own(field)}}',
     ];
     final parameters = [
       for (final field in fields)
-        nullable(field) ? 'Object? ${field.name} = $_keep,' : '${typeOf(field)}? ${field.name},',
+        nullable(field) ? 'Object? ${field.displayName} = $_keep,' : '${typeOf(field)}? ${field.displayName},',
     ];
     final values = [
       for (final parameter in constructor.formalParameters)
         if (byName[parameter.name] case final field?)
-          '${parameter.isNamed ? '${parameter.name}: ' : ''}${_copied(field, typeOf(field), nullable(field))},',
+          '${parameter.isNamed ? '${parameter.displayName}: ' : ''}${_copied(field, typeOf(field), nullable(field))},',
     ];
     final hash = fields.isEmpty ? '($className).hashCode' : 'Object.hashAll([${hashes.join(', ')}])';
     final named = parameters.isEmpty ? '' : '{${parameters.join(' ')}}';
@@ -280,8 +282,8 @@ mixin _\$${className}Members {
 
   /// Gives the value of the [field] in `copyWith`: the parameter, or the value of the field.
   String _copied(FieldElement field, String type, bool nullable) => nullable
-      ? 'identical(${field.name}, $_keep) ? $_value.${field.name} : ${field.name} as $type'
-      : '${field.name} ?? $_value.${field.name}';
+      ? 'identical(${field.displayName}, $_keep) ? $_value.${field.displayName} : ${field.displayName} as $type'
+      : '${field.displayName} ?? $_value.${field.displayName}';
 
   /// Writes the contract of a `sealed` class with `@UnionContract`, and the functions of each variant.
   String? _union() {
@@ -321,7 +323,8 @@ mixin _\$${className}Members {
         if (key != 'discriminator') '$key: $value',
     ];
     final variantRules = [
-      for (final MapEntry(:key, :value) in variants.entries) "'$key': ObjectRule<$className>(_\$${value.name}Read),",
+      for (final MapEntry(:key, :value) in variants.entries)
+        "'$key': ObjectRule<$className>(_\$${value.displayName}Read),",
     ];
     return '''
 /// The contract of the union [$className].
@@ -602,11 +605,11 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
   /// Gives the expression that makes the Data of the [field] of `value`.
   String _data(FieldElement field) {
     final valueType = types.promoteToNonNull(field.type);
-    final data = rules.dataOf(valueType, 'value.${field.name}');
-    final access = 'value.${field.name}';
+    final data = rules.dataOf(valueType, 'value.${field.displayName}');
+    final access = 'value.${field.displayName}';
     if (field.type.nullabilitySuffix != .question || data == access) return data!;
     if (data!.startsWith('$access.')) return '$access?.${data.substring(access.length + 1)}';
-    return 'value.${field.name} == null ? null : ${rules.dataOf(valueType, 'value.${field.name}!')}';
+    return 'value.${field.displayName} == null ? null : ${rules.dataOf(valueType, 'value.${field.displayName}!') ?? 'null'}';
   }
 
   String _key(FieldElement field) {
@@ -751,7 +754,7 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
         valueType.isDartCoreSet &&
         types.isAssignableTo(output.typeArguments.single, valueType.typeArguments.single);
     if (output == null || !(listForSet || types.isAssignableTo(output, valueType))) {
-      _error('the `@Rule` of `$name` gives `$output`, but the field has the type `$valueType`.');
+      _error('the `@Rule` of `$name` gives `${output ?? 'nothing'}`, but the field has the type `$valueType`.');
       return false;
     }
     return true;

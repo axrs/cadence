@@ -50,11 +50,11 @@ final class CddlWriter {
       'bytes' || 'file' => _sized('bstr', c),
       'list' => _list(d),
       'map' =>
-        '{ ${c['maxKeys'] == null ? '*' : '0*${c['maxKeys']}'} '
+        '{ ${c['maxKeys'] == null ? '*' : '0*${c['maxKeys'] ?? ''}'} '
             '${d.children['key'] == null ? 'tstr' : type(d.children['key']!)} => ${_child(d, 'value')} }',
       'object' || 'request' => _object(d),
       'union' => _union(d),
-      'ref' => _ruleName('${c['name']}'),
+      'ref' => _ruleName('${c['name'] ?? ''}'),
       _ => 'any',
     };
     // The operator `.default` takes a value. A list or a map is not a value of CDDL, so it has no default here.
@@ -86,7 +86,7 @@ final class CddlWriter {
     (null, null) => base,
     (final min?, final max?) => '$min..$max',
     (final min?, null) => '$base .ge $min',
-    (null, final max) => '$base .le $max',
+    (null, final max?) => '$base .le $max',
   };
 
   String _list(SchemaDescription d) {
@@ -130,7 +130,8 @@ final class CddlWriter {
 
   static String _literal(Object? value) => switch (value) {
     String() => jsonEncode(value),
-    num() || bool() => '$value',
+    final num number => '$number',
+    final bool flag => '$flag',
     null => 'null',
     _ => jsonEncode('$value'),
   };

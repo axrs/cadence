@@ -110,18 +110,18 @@ Future<int> check(
     final file = snapshot['file'];
     switch (snapshot['state']) {
       case 'current':
-        out.writeln('Contract snapshot v${snapshot['version']}: current ($file).');
+        out.writeln('Contract snapshot v${snapshot['version'] ?? '?'}: current (${file ?? 'no file'}).');
       case 'missing':
         stale++;
         out.writeln(
-          'Contract snapshot v${snapshot['version']}: there is no $file. Run the contract tests to write it.',
+          'Contract snapshot v${snapshot['version'] ?? '?'}: there is no ${file ?? 'file'}. Run the contract tests to write it.',
         );
       default:
         stale++;
         final breaking = _texts(snapshot['breaking']);
         final nonBreaking = _texts(snapshot['nonBreaking']);
         out.writeln(
-          'Contract snapshot v${snapshot['version']}: $file is not current. '
+          'Contract snapshot v${snapshot['version'] ?? '?'}: ${file ?? 'the file'} is not current. '
           'Breaking changes: ${breaking.length}. Changes that are not breaking: ${nonBreaking.length}.',
         );
         for (final change in breaking) {
@@ -186,7 +186,7 @@ int _samples(Object? samples, StringSink out) {
 
 List<String> _texts(Object? value) => [
   if (value is List<Object?>)
-    for (final item in value) '$item',
+    for (final item in value) '${item ?? ''}',
 ];
 
 /// Writes each kind that a handler can give and that its endpoint does not document, from the [documented] codes.

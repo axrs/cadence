@@ -39,7 +39,7 @@ GeneratedResponses generateClientResponses(LibraryElement library, {required Str
     final value = variable.computeConstantValue();
     final name = variable.name;
     if (value == null || name == null) {
-      errors.add('${variable.name}: the value of the endpoint is not a constant.');
+      errors.add('${variable.displayName}: the value of the endpoint is not a constant.');
       continue;
     }
     final written = _EndpointWriter(name, value, library, imports, errors).write();

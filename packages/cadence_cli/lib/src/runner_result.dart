@@ -52,7 +52,7 @@ void writeIssues(StringSink out, List<Map<String, Object?>> issues) {
   for (final issue in issues) {
     out.writeln(
       [
-        '  - ${issue['code']}',
+        '  - ${issue['code'] ?? 'unknown'}',
         if (issue['pointer'] case final String pointer when pointer.isNotEmpty) ' at $pointer',
         if (issue['reason'] case final String reason) ': $reason',
       ].join(),

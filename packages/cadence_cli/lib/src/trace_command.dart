@@ -274,10 +274,10 @@ String traceText(Map<String, Object?> trace) {
   final duration = trace['duration'];
   text.writeln(
     [
-      '${trace['status']} at $terminal',
+      '${trace['status'] ?? '-'} at ${terminal ?? '-'}',
       trace['endpoint'] ?? 'no route',
       if (duration is num) '${(duration / 1000).toStringAsFixed(1)} ms',
-      'request ${trace['requestId']}',
+      'request ${trace['requestId'] ?? '-'}',
     ].join(' · '),
   );
   final issues = [
@@ -291,7 +291,9 @@ String traceText(Map<String, Object?> trace) {
   for (final step in steps) {
     if (step['type'] != 'node') continue;
     final mark = step['node'] == terminal ? ' <' : '';
-    text.writeln('  ${'${step['phase']}'.padRight(12)} ${'${step['node']}'.padRight(28)} ${step['answer']}$mark');
+    text.writeln(
+      '  ${'${step['phase'] ?? '-'}'.padRight(12)} ${'${step['node'] ?? '-'}'.padRight(28)} ${step['answer'] ?? '-'}$mark',
+    );
   }
   text
     ..writeln()
@@ -302,20 +304,21 @@ String traceText(Map<String, Object?> trace) {
     final message = issue['message'];
     text.writeln(
       [
-        '  ${issue['code']}',
+        '  ${issue['code'] ?? 'unknown'}',
         if (pointer is String && pointer.isNotEmpty) ' at $pointer',
         if (message != null) ': $message',
-        ' (${step['node'] ?? step['type']})',
+        ' (${step['node'] ?? step['type'] ?? '-'})',
       ].join(),
     );
   }
   final settlement = [
     for (final step in steps)
       switch (step['type']) {
-        'work' => 'work ${step['kind']}${step['workId'] == null ? '' : ' ${step['workId']}'}',
-        'interceptor' => 'interceptor ${step['name']}${step['calledNext'] == false ? ' (stopped the request)' : ''}',
-        'safety_net' => 'safety net ${step['errorType']}',
-        'note' => 'note ${step['key']} = ${jsonEncode(step['value'])}',
+        'work' => 'work ${step['kind'] ?? '-'}${step['workId'] == null ? '' : ' ${step['workId'] ?? ''}'}',
+        'interceptor' =>
+          'interceptor ${step['name'] ?? '-'}${step['calledNext'] == false ? ' (stopped the request)' : ''}',
+        'safety_net' => 'safety net ${step['errorType'] ?? '-'}',
+        'note' => 'note ${step['key'] ?? '-'} = ${jsonEncode(step['value'])}',
         _ => null,
       },
   ].nonNulls;

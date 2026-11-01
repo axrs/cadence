@@ -65,25 +65,28 @@ Future<int> jobs(
   }
   out.writeln('Queues:');
   for (final queue in objectsOf(result['queues'])) {
-    out.writeln('  ${queue['name']}  concurrency ${queue['concurrency']}');
+    out.writeln('  ${queue['name'] ?? ''}  concurrency ${queue['concurrency'] ?? '-'}');
   }
   out.writeln('Jobs:');
-  final width = all.fold(0, (width, job) => '${job['name']}'.length > width ? '${job['name']}'.length : width);
+  final width = all.fold(
+    0,
+    (width, job) => '${job['name'] ?? ''}'.length > width ? '${job['name'] ?? ''}'.length : width,
+  );
   for (final job in all) {
     out.writeln(
       [
-        '  ${'${job['name']}'.padRight(width)}',
-        'queue ${job['queue']}',
+        '  ${'${job['name'] ?? ''}'.padRight(width)}',
+        'queue ${job['queue'] ?? '-'}',
         'timeout ${_duration(job['timeout'])}',
-        'attempts ${job['maxAttempts']}',
+        'attempts ${job['maxAttempts'] ?? '-'}',
       ].join('  '),
     );
     if (job['schedule'] case final String schedule) {
-      out.writeln('    $schedule, overlap ${job['overlap']}, catch up ${job['catchUp']}');
+      out.writeln('    $schedule, overlap ${job['overlap'] ?? '-'}, catch up ${job['catchUp'] ?? '-'}');
       final next = objectsOf(job['next']);
       if (next.isEmpty) out.writeln('    no slot in the next five years');
       for (final slot in next) {
-        out.writeln('    next ${slot['local']} ${job['zone']} (${slot['utc']})');
+        out.writeln('    next ${slot['local'] ?? '-'} ${job['zone'] ?? '-'} (${slot['utc'] ?? '-'})');
       }
     }
   }
@@ -92,7 +95,7 @@ Future<int> jobs(
 
 /// Gives the text of a time in [milliseconds], with the largest unit that divides it.
 String _duration(Object? milliseconds) {
-  if (milliseconds is! int) return '$milliseconds';
+  if (milliseconds is! int) return '${milliseconds ?? '-'}';
   for (final (size, unit) in const [(3600000, 'h'), (60000, 'm'), (1000, 's')]) {
     if (milliseconds >= size && milliseconds % size == 0) return '${milliseconds ~/ size}$unit';
   }

@@ -56,7 +56,7 @@ Future<int> add(
       return exitUsage;
     }
     final pascal = options.name;
-    final snake = pascal.replaceAllMapped(RegExp('(?<=[a-z0-9])[A-Z]'), (match) => '_${match[0]}').toLowerCase();
+    final snake = pascal.replaceAllMapped(RegExp('(?<=[a-z0-9])[A-Z]'), (match) => '_${match[0] ?? ''}').toLowerCase();
     final camel = '${pascal[0].toLowerCase()}${pascal.substring(1)}';
     String fill(String text) => text
         .replaceAll('__package__', package)

@@ -596,30 +596,22 @@
     "prefer-public-exception-classes": 3
   },
   "packages/cadence_cli/lib/src/add_command.dart": {
-    "avoid-nullable-interpolation": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_cli/lib/src/app_runner.dart": {
-    "avoid-nullable-interpolation": 1,
     "avoid-shadowing": 2,
     "avoid-unsafe-collection-methods": 2,
     "move-variable-closer-to-its-usage": 1
   },
-  "packages/cadence_cli/lib/src/asyncapi.dart": {
-    "avoid-nullable-interpolation": 3
-  },
   "packages/cadence_cli/lib/src/cadence_config.dart": {
-    "avoid-nullable-interpolation": 6,
     "avoid-shadowing": 2,
     "avoid-unsafe-collection-methods": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_cli/lib/src/cddl.dart": {
-    "avoid-nullable-interpolation": 4,
     "prefer-match-file-name": 1
   },
   "packages/cadence_cli/lib/src/check_command.dart": {
-    "avoid-nullable-interpolation": 7,
     "avoid-shadowing": 1,
     "avoid-unsafe-collection-methods": 3,
     "move-variable-closer-to-its-usage": 2
@@ -637,35 +629,27 @@
     "avoid-shadowing": 1,
     "avoid-unsafe-collection-methods": 1
   },
-  "packages/cadence_cli/lib/src/diff_command.dart": {
-    "avoid-nullable-interpolation": 2
-  },
   "packages/cadence_cli/lib/src/env_command.dart": {
     "avoid-unsafe-collection-methods": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_cli/lib/src/infra_command.dart": {
-    "avoid-nullable-interpolation": 1,
     "avoid-shadowing": 1,
     "avoid-unsafe-collection-methods": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_cli/lib/src/issue_report.dart": {
-    "avoid-nullable-interpolation": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_cli/lib/src/job_enqueue_command.dart": {
-    "avoid-nullable-interpolation": 2,
     "avoid-shadowing": 2
   },
   "packages/cadence_cli/lib/src/job_env_command.dart": {
-    "avoid-nullable-interpolation": 1,
     "avoid-unsafe-collection-methods": 2,
     "move-variable-closer-to-its-usage": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_cli/lib/src/jobs_command.dart": {
-    "avoid-nullable-interpolation": 13,
     "avoid-shadowing": 1
   },
   "packages/cadence_cli/lib/src/lints.dart": {
@@ -687,11 +671,9 @@
     "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_cli/lib/src/runner_result.dart": {
-    "avoid-nullable-interpolation": 1,
     "avoid-shadowing": 2
   },
   "packages/cadence_cli/lib/src/suggest_issues.dart": {
-    "avoid-nullable-interpolation": 3,
     "avoid-redundant-positional-field-name": 4,
     "avoid-shadowing": 1,
     "avoid-unsafe-collection-methods": 2,
@@ -702,13 +684,11 @@
     "prefer-match-file-name": 1
   },
   "packages/cadence_cli/lib/src/trace_command.dart": {
-    "avoid-nullable-interpolation": 13,
     "avoid-unsafe-collection-methods": 4,
     "prefer-match-file-name": 1
   },
   "packages/cadence_cli/lib/src/upgrade_command.dart": {
     "avoid-duplicate-initializers": 1,
-    "avoid-nullable-interpolation": 1,
     "avoid-unsafe-collection-methods": 13,
     "prefer-match-file-name": 1
   },
@@ -891,21 +871,18 @@
     "prefer-match-file-name": 1
   },
   "packages/cadence_contract_gen/lib/src/client_responses.dart": {
-    "avoid-nullable-interpolation": 1,
     "avoid-shadowing": 1,
     "avoid-unsafe-collection-methods": 5,
     "prefer-match-file-name": 1
   },
   "packages/cadence_contract_gen/lib/src/contract_generator.dart": {
-    "avoid-default-tostring": 4,
-    "avoid-nullable-interpolation": 23,
+    "avoid-default-tostring": 3,
     "avoid-shadowing": 7,
     "avoid-unsafe-collection-methods": 5,
     "avoid-wildcard-cases-with-enums": 3,
     "prefer-match-file-name": 1
   },
   "packages/cadence_contract_gen/lib/src/type_rules.dart": {
-    "avoid-nullable-interpolation": 4,
     "avoid-unsafe-collection-methods": 6
   },
   "packages/cadence_dart_frog/lib/src/cadence_frog.dart": {

@@ -38,9 +38,11 @@ final class TypeRules {
     final element = type.element;
     if (element is EnumElement) {
       final wire = _wireFunction(element);
-      return wire == null ? 'Choice(${element.name}.values)' : 'Choice(${element.name}.values, wire: $wire)';
+      return wire == null
+          ? 'Choice(${element.displayName}.values)'
+          : 'Choice(${element.displayName}.values, wire: $wire)';
     }
-    if (element is ClassElement && isContract(element)) return '${element.name}.contract.schema';
+    if (element is ClassElement && isContract(element)) return '${element.displayName}.contract.schema';
     final core = element.library.isDartCore;
     final collection = switch (element.name) {
       'List' || 'Set' when core => element.name,
@@ -79,7 +81,7 @@ final class TypeRules {
       final wire = _wireFunction(element);
       return wire == null ? '$value.name' : '$wire($value)';
     }
-    if (element is ClassElement && isContract(element)) return '${element.name}.contract.toData($value)';
+    if (element is ClassElement && isContract(element)) return '${element.displayName}.contract.toData($value)';
     final item = depth == 0 ? 'item' : 'item$depth';
     if (type.isDartCoreList || type.isDartCoreSet) {
       final data = dataOf(type.typeArguments.single, item, depth + 1);

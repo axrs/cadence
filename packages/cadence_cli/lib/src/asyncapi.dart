@@ -23,12 +23,12 @@ Map<String, Object?> asyncApiDocument(
   String namespace = Problem.defaultNamespace,
 }) {
   final writer = JsonSchemaWriter(refPrefix: '#/components/schemas/', extension: 'x-$namespace');
-  final sorted = [...events]..sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
+  final sorted = [...events]..sort((a, b) => '${a['name'] ?? ''}'.compareTo('${b['name'] ?? ''}'));
   final messages = <String, Object?>{};
   final channels = <String, Object?>{};
   final operations = <String, Object?>{};
   for (final event in sorted) {
-    final name = '${event['name']}';
+    final name = '${event['name'] ?? ''}';
     final payload = writer.schema(descriptionOf(event['schema']));
     messages[name] = {
       'name': name,

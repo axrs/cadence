@@ -79,7 +79,7 @@ List<String> issueReport(Map<String, DeclaredIssues> endpoints, Coverage coverag
     for (final endpoint in endpoints.values) ...endpoint.declared,
     for (final issue in found) issue.code: issue.kind,
   };
-  String kind(String code) => names[code] == null ? 'the kind of $code' : '${names[code]}.info';
+  String kind(String code) => names[code] == null ? 'the kind of $code' : '${names[code] ?? code}.info';
   final lines = <String>[];
   for (final MapEntry(key: name, value: endpoint) in endpoints.entries) {
     final given = coverage[name] ?? const {};

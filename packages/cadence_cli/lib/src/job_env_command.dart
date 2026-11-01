@@ -167,7 +167,7 @@ Future<int> moveDeadJob(
       out.writeln(
         options.action == 'retry'
             ? 'cadence job: the job ${options.jobId} is in the queue again, with a new count of attempts.'
-            : 'cadence job: the job ${options.jobId} is discarded. Reason: ${options.reason}',
+            : 'cadence job: the job ${options.jobId} is discarded. Reason: ${options.reason ?? 'none given'}',
       );
       return exitOk;
     } finally {

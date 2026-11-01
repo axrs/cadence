@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: show no null in the texts of the command and the generator
+
 ## 0.2.0
 
 - feature: generate the readers of PATCH contracts

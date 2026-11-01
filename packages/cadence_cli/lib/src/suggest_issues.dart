@@ -278,7 +278,7 @@ bool _isIn(Element? element, String name, String package) =>
     element != null && element.name == name && (element.library?.uri.toString().startsWith(package) ?? false);
 
 /// Gives the key of a class: the URI of its library and its name.
-String _typeKey(Element element) => '${element.library?.uri}#${element.name}';
+String _typeKey(Element element) => '${element.library?.uri ?? 'null'}#${element.name ?? 'null'}';
 
 /// Gives the key of a member or a function: the key of its class or extension, a dot and its name.
 ///
@@ -286,7 +286,7 @@ String _typeKey(Element element) => '${element.library?.uri}#${element.name}';
 String _key(Element element) {
   final owner = element.enclosingElement;
   final name = element.name == null || element.name!.isEmpty ? 'new' : element.name!;
-  return '${owner == null || owner is LibraryElement ? '${element.library?.uri}#' : _typeKey(owner)}.$name';
+  return '${owner == null || owner is LibraryElement ? '${element.library?.uri ?? 'null'}#' : _typeKey(owner)}.$name';
 }
 
 /// Gives the key of the class and the name of the member of a [key].

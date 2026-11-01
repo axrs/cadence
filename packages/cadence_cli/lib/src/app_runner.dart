@@ -517,7 +517,7 @@ String devRunnerSource(CadenceConfig config, {num? clockSpeed, List<int>? localS
       ? ''
       : '''
 
-final _issuer = cadence_auth.LocalIssuer(issuer: '$localIssuerUrl', audience: '$localAudience', seed: const $localSeed);
+final _issuer = cadence_auth.LocalIssuer(issuer: '$localIssuerUrl', audience: '$localAudience', seed: const ${localSeed ?? const <int>[]});
 ''';
   final issuerLine = local == null
       ? ''

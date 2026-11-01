@@ -215,7 +215,7 @@ Future<int> upgrade(
   final after = lockedVersions(directory);
   final upgraded = [
     for (final name in after.keys.toList()..sort())
-      if (before[name] case final old? when old != after[name]) '  $name $old -> ${after[name]}',
+      if (before[name] case final old? when old != after[name]) '  $name $old -> ${after[name] ?? 'removed'}',
   ];
   out
     ..writeln(upgraded.isEmpty ? 'The cadence packages are current.' : 'Upgraded ${upgraded.length} package(s):')

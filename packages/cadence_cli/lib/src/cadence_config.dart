@@ -240,7 +240,9 @@ final class CadenceConfig {
         break;
       case final Map<Object?, Object?> auth:
         for (final key in auth.keys) {
-          if (!_auth.contains(key)) issues.add(Issue(UnknownField('$key'), at: authAt / '$key', atKey: true));
+          if (!_auth.contains(key)) {
+            issues.add(Issue(UnknownField('${key ?? ''}'), at: authAt / '${key ?? ''}', atKey: true));
+          }
         }
         devAuth = ref(auth['dev'], authAt / 'dev', required: false);
         localAuth = ref(auth['local'], authAt / 'local', required: false);
@@ -260,7 +262,7 @@ final class CadenceConfig {
         break;
       case final Map<Object?, Object?> found:
         for (final MapEntry(:key, :value) in found.entries) {
-          final at = environmentsAt / '$key';
+          final at = environmentsAt / '${key ?? ''}';
           if (value is! Map) {
             issues.add(
               Issue(
@@ -270,7 +272,7 @@ final class CadenceConfig {
             );
             continue;
           }
-          environments['$key'] = {
+          environments['${key ?? ''}'] = {
             for (final MapEntry(key: name, value: setting) in value.entries)
               if (setting is Map || setting is List) ..._wrong(issues, at / '$name', setting) else '$name': '$setting',
           };
@@ -379,10 +381,10 @@ final class CadenceConfig {
         case final Map<Object?, Object?> map:
           for (final MapEntry(key: field, value: column) in map.entries) {
             if (column is String && name.hasMatch(column) && !column.contains('.')) {
-              columns['$field'] = column;
+              columns['${field ?? ''}'] = column;
             } else {
               issues.add(
-                Issue(const InvalidFormat(Format.pattern('SQL name')), at: endpointAt / 'columns' / '$field'),
+                Issue(const InvalidFormat(Format.pattern('SQL name')), at: endpointAt / 'columns' / '${field ?? ''}'),
               );
             }
           }
