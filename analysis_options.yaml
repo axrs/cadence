@@ -136,13 +136,18 @@ dcm:
     - no-empty-block: false
     # These rules make the tests, the documentation samples and the examples harder to read. They stay on for the
     # code of the packages.
-    - prefer-match-file-name:
+    - prefer-returning-shorthands:
         exclude: &tests_samples_and_examples
           - '**/test/**'
           - 'documentation/samples/**'
           - 'examples/**'
-    - prefer-returning-shorthands:
-        exclude: *tests_samples_and_examples
+    # The scripts of `tool` also need no class with the name of the file.
+    - prefer-match-file-name:
+        exclude:
+          - '**/test/**'
+          - 'documentation/samples/**'
+          - 'examples/**'
+          - 'tool/**'
     # A test uses `first` and `single` as assertions. The examples and the packages keep this rule.
     - avoid-unsafe-collection-methods:
         exclude:

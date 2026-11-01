@@ -2321,18 +2321,15 @@
   "tool/src/docs_rules.dart": {
     "avoid-accessing-collections-by-constant-index": 1,
     "avoid-unsafe-collection-methods": 2,
-    "avoid-unused-local-variable": 1,
-    "prefer-match-file-name": 1
+    "avoid-unused-local-variable": 1
   },
   "tool/src/import_rules.dart": {
     "avoid-inferrable-type-arguments": 1,
-    "avoid-unsafe-collection-methods": 2,
-    "prefer-match-file-name": 1
+    "avoid-unsafe-collection-methods": 2
   },
   "tool/src/reference_rules.dart": {
     "avoid-nullable-interpolation": 5,
     "avoid-shadowing": 3,
-    "avoid-unsafe-collection-methods": 10,
-    "prefer-match-file-name": 1
+    "avoid-unsafe-collection-methods": 10
   }
 }
