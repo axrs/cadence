@@ -118,7 +118,6 @@
   },
   "documentation/samples/lib/guides/rate_limits.dart": {
     "avoid-inferrable-type-arguments": 2,
-    "avoid-unnecessary-nullable-parameters": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
   },
@@ -564,7 +563,6 @@
     "prefer-match-file-name": 1
   },
   "examples/shop/shop_contracts/test/create_product_test.dart": {
-    "avoid-unnecessary-nullable-parameters": 1,
     "avoid-unsafe-collection-methods": 1
   },
   "examples/shop/shop_contracts/test/export_products_test.dart": {
@@ -699,7 +697,6 @@
     "prefer-returning-shorthands": 2
   },
   "examples/shop/shop_service/lib/refunds/order_store.dart": {
-    "avoid-unnecessary-nullable-parameters": 1,
     "prefer-declaring-const-constructor": 1,
     "prefer-returning-shorthands": 3
   },
@@ -848,7 +845,6 @@
   },
   "examples/shop/shop_service/test/support/create_refund_suite.dart": {
     "avoid-duplicate-initializers": 1,
-    "avoid-unnecessary-nullable-parameters": 1,
     "no-empty-block": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
@@ -1200,7 +1196,6 @@
   },
   "packages/cadence/lib/src/admin/admin_routes.dart": {
     "avoid-inferrable-type-arguments": 3,
-    "avoid-unnecessary-nullable-parameters": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
   },
@@ -1809,7 +1804,6 @@
   },
   "packages/cadence/test/idempotency_key_test.dart": {
     "avoid-inferrable-type-arguments": 5,
-    "avoid-unnecessary-nullable-parameters": 2,
     "avoid-unsafe-collection-methods": 2,
     "no-empty-block": 1,
     "prefer-returning-shorthands": 2
@@ -2178,7 +2172,6 @@
   "packages/cadence/test/route_table_test.dart": {
     "avoid-default-tostring": 1,
     "avoid-inferrable-type-arguments": 1,
-    "avoid-unnecessary-nullable-parameters": 1,
     "avoid-unsafe-collection-methods": 3,
     "avoid-wildcard-cases-with-sealed-classes": 1,
     "prefer-returning-shorthands": 1
@@ -2477,7 +2470,6 @@
     "avoid-accessing-collections-by-constant-index": 2,
     "avoid-shadowing": 1,
     "avoid-unnecessary-call": 6,
-    "avoid-unnecessary-nullable-parameters": 1,
     "avoid-unnecessary-nullable-return-type": 1,
     "avoid-wildcard-cases-with-sealed-classes": 2,
     "prefer-declaring-const-constructor": 1,
@@ -2832,7 +2824,6 @@
   },
   "packages/cadence_cli/test/trace_command_test.dart": {
     "avoid-unnecessary-futures": 2,
-    "avoid-unnecessary-nullable-parameters": 1,
     "avoid-unsafe-collection-methods": 4,
     "avoid-unused-parameters": 2
   },
@@ -2979,7 +2970,6 @@
     "avoid-inferrable-type-arguments": 2,
     "avoid-nullable-interpolation": 1,
     "avoid-shadowing": 3,
-    "avoid-unnecessary-nullable-parameters": 1,
     "avoid-unsafe-collection-methods": 1,
     "prefer-declaring-const-constructor": 3,
     "prefer-match-file-name": 1
@@ -3013,7 +3003,6 @@
   "packages/cadence_contract/lib/src/rules/object_rule.dart": {
     "avoid-inferrable-type-arguments": 2,
     "avoid-shadowing": 2,
-    "avoid-unnecessary-nullable-parameters": 1,
     "avoid-unsafe-collection-methods": 1,
     "no-empty-block": 1,
     "prefer-declaring-const-constructor": 2,
@@ -3035,7 +3024,6 @@
     "prefer-returning-shorthands": 1
   },
   "packages/cadence_contract/lib/src/rules/value_rules.dart": {
-    "avoid-unnecessary-nullable-parameters": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 7
   },
@@ -3288,7 +3276,6 @@
     "prefer-match-file-name": 1
   },
   "packages/cadence_contract_gen/test/flat_contracts_test.dart": {
-    "avoid-unnecessary-nullable-parameters": 1,
     "avoid-unsafe-collection-methods": 3
   },
   "packages/cadence_contract_gen/test/invalid/invalid_contracts.dart": {
@@ -3454,7 +3441,6 @@
     "avoid-default-tostring": 2,
     "avoid-inferrable-type-arguments": 2,
     "avoid-nullable-interpolation": 2,
-    "avoid-unnecessary-nullable-parameters": 1,
     "avoid-unsafe-collection-methods": 3,
     "no-empty-block": 1,
     "prefer-correct-json-casts": 1,
@@ -3997,7 +3983,6 @@
   },
   "packages/cadence_test/lib/src/expect_pagination.dart": {
     "avoid-nullable-interpolation": 2,
-    "avoid-unnecessary-nullable-parameters": 1,
     "avoid-unsafe-collection-methods": 2
   },
   "packages/cadence_test/lib/src/expect_redacted.dart": {
@@ -4041,8 +4026,7 @@
   "packages/cadence_test/lib/src/handler_probe.dart": {
     "avoid-default-tostring": 1,
     "avoid-dynamic": 4,
-    "avoid-inferrable-type-arguments": 1,
-    "avoid-unnecessary-nullable-parameters": 1
+    "avoid-inferrable-type-arguments": 1
   },
   "packages/cadence_test/lib/src/idempotency_store_conformance.dart": {
     "no-empty-block": 1,
@@ -4368,7 +4352,6 @@
     "avoid-inferrable-type-arguments": 5,
     "avoid-misused-test-matchers": 1,
     "avoid-nullable-interpolation": 1,
-    "avoid-unnecessary-nullable-parameters": 2,
     "avoid-unnecessary-nullable-return-type": 1,
     "avoid-unsafe-collection-methods": 4,
     "prefer-declaring-const-constructor": 1,
@@ -4384,7 +4367,6 @@
   "packages/cadence_test/test/mk_metrics_test.dart": {
     "avoid-default-tostring": 2,
     "avoid-inferrable-type-arguments": 3,
-    "avoid-unnecessary-nullable-parameters": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_test/test/mk_queue_test.dart": {
@@ -4534,7 +4516,6 @@
     "prefer-returning-shorthands": 1
   },
   "packages/cadence_treble/test/checked_result_test.dart": {
-    "avoid-unnecessary-nullable-parameters": 1,
     "avoid-unnecessary-type-casts": 1,
     "avoid-unsafe-collection-methods": 1
   },
@@ -4635,7 +4616,6 @@
     "avoid-never-passed-parameters": 2
   },
   "packages/cadence_webhooks/lib/src/stripe.dart": {
-    "avoid-unnecessary-nullable-parameters": 1,
     "avoid-unnecessary-nullable-return-type": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
@@ -4684,7 +4664,6 @@
     "avoid-nullable-interpolation": 1,
     "avoid-shadowing": 2,
     "avoid-throw-objects-without-tostring": 8,
-    "avoid-unnecessary-nullable-parameters": 1,
     "prefer-public-exception-classes": 2,
     "prefer-returning-shorthands": 1
   },

@@ -123,3 +123,5 @@ dcm:
     - prefer-prefixed-global-constants: false
     # A field of a function type can have any name.
     - prefer-correct-callback-field-name: false
+    # A parameter can be nullable, also when each caller gives a value.
+    - avoid-unnecessary-nullable-parameters: false
