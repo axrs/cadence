@@ -131,12 +131,12 @@ Future<void> expectPagination<D>(
   if (data case {'items': final List<Object?> items, 'page': {'next': final String? next}}) {
     return (items: items, next: next);
   }
-  fail('The response ${response.status} is not a page: $data');
+  fail('The response ${response.status} is not a page: ${data ?? 'no Data'}');
 }
 
 /// The tie-breaker values of the items of [response], as texts.
 List<String> _idsOf(MkResponse response, String tieBreaker) => [
-  for (final item in _pageOf(response).items) '${(item! as Map<String, Object?>)[tieBreaker]}',
+  for (final item in _pageOf(response).items) '${(item! as Map<String, Object?>)[tieBreaker] ?? 'null'}',
 ];
 
 /// The result of a walk through the pages.

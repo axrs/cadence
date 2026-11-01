@@ -70,9 +70,9 @@ String _show(Iterable<Object?> issues) => [
       _Seen(:final code) => code,
       Issue(:final code, :final pointer?) => '$code at $pointer',
       Issue(:final code) => code,
-      {'code': final code, 'pointer': final pointer?} => '$code at $pointer',
-      {'code': final code} => '$code',
-      _ => '$issue',
+      {'code': final code, 'pointer': final pointer?} => '${code ?? 'null'} at $pointer',
+      {'code': final code} => '${code ?? 'null'}',
+      _ => '${issue ?? 'null'}',
     },
 ].toString();
 
@@ -254,7 +254,7 @@ final class _HasProblem extends Matcher {
     final (body, reason) = _problem(item);
     if (body == null) return mismatchDescription.add(reason);
     return mismatchDescription.add(
-      'has a problem with status ${body['status']} and the issues ${_show(body['issues']! as List<Object?>)}',
+      'has a problem with status ${body['status'] ?? 'none'} and the issues ${_show(body['issues']! as List<Object?>)}',
     );
   }
 }

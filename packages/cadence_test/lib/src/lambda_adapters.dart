@@ -116,18 +116,18 @@ RawResponse responseOf(Map<String, Object?> payload, {Set<String> listHeaders = 
   if (payload['multiValueHeaders'] case final Map<String, Object?> many) {
     for (final MapEntry(:key, :value) in many.entries) {
       for (final item in value! as List<Object?>) {
-        add(key, '$item');
+        add(key, '${item ?? ''}');
       }
     }
   }
   if (payload['headers'] case final Map<String, Object?> single) {
     for (final MapEntry(:key, :value) in single.entries) {
-      add(key, '$value');
+      add(key, '${value ?? ''}');
     }
   }
   if (payload['cookies'] case final List<Object?> cookies) {
     for (final cookie in cookies) {
-      headers = headers.add('set-cookie', '$cookie');
+      headers = headers.add('set-cookie', '${cookie ?? ''}');
     }
   }
   final text = payload['body'] as String? ?? '';

@@ -87,6 +87,6 @@ final class InMemoryKeyset<T, S extends Enum> {
     (_, null) => 1,
     (final num x, final num y) => x.compareTo(y),
     (final bool x, final bool y) => x == y ? 0 : (x ? 1 : -1),
-    _ => '$a'.compareTo('$b'),
+    _ => '${a ?? 'null'}'.compareTo('${b ?? 'null'}'),
   };
 }

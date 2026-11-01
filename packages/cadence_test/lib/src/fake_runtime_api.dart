@@ -118,7 +118,7 @@ final class FakeRuntimeApi implements LambdaRuntimeClient {
   Checked<Map<String, Object?>> takeResponse() => switch (takePayload()) {
     Pass(value: final Map<String, Object?> map) => Pass(map),
     Pass(:final value) => Fail(
-      Issues.single(const Malformed('json'), hint: Because('The payload is not a JSON object: $value')),
+      Issues.single(const Malformed('json'), hint: Because('The payload is not a JSON object: ${value ?? 'null'}')),
     ),
     Fail(:final issues) => Fail(issues),
   };

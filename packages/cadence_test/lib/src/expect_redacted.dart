@@ -60,7 +60,7 @@ Future<void> expectRedacted<D>(MkApp<D> app, {MkRequest Function(MkRequest reque
       };
       for (final MapEntry(key: sink, value: text) in sinks.entries) {
         for (final canary in RegExp('$redactionCanary[a-z0-9_./-]+').allMatches(text).map((m) => m[0]).toSet()) {
-          leaks.add('${endpoint.name}: $sink has $canary');
+          leaks.add('${endpoint.name}: $sink has ${canary ?? ''}');
         }
       }
     }

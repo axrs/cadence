@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: show no null in the texts of the test packages
+
 ## 0.9.0
 
 - feature: stream the items of a response as Server-Sent Events

@@ -110,4 +110,5 @@ List<String> rateLimitHeaderProblems(Iterable<Handled> results) => [
   ],
 ];
 
-String _label(Handled handled) => 'the response of ${handled.trace.endpoint} (${handled.response.status})';
+String _label(Handled handled) =>
+    'the response of ${handled.trace.endpoint ?? 'no endpoint'} (${handled.response.status})';

@@ -119,7 +119,11 @@ final class MkResponse {
       );
     }
     if (contentType?.essence != 'application/x-ndjson') {
-      return Fail(Issues.single(Unexpected(StateError('The body is not NDJSON: ${response.body.contentType}.'))));
+      return Fail(
+        Issues.single(
+          Unexpected(StateError('The body is not NDJSON: ${response.body.contentType ?? 'no content type'}.')),
+        ),
+      );
     }
     final items = <Object?>[];
     for (final line in const LineSplitter().convert(utf8.decode(bytes))) {

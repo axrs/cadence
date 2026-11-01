@@ -319,7 +319,7 @@ final class MkRequest {
   }
 
   /// Escapes the quotes and the backslashes of a parameter of `Content-Disposition`.
-  static String _quote(String value) => value.replaceAllMapped(RegExp(r'["\\]'), (match) => '\\${match[0]}');
+  static String _quote(String value) => value.replaceAllMapped(RegExp(r'["\\]'), (match) => '\\${match[0] ?? ''}');
 
   MkRequest _set(String name, String? value) =>
       _with(headers: value == null ? headers.reset(name) : headers.set(name, value));

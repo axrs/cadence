@@ -71,5 +71,5 @@ final class MkAuthenticator<D> implements Authenticator<D> {
   }
 
   @override
-  String toString() => 'MkAuthenticator(${mk.otherwise})';
+  String toString() => 'MkAuthenticator(${mk.otherwise ?? 'no answer'})';
 }

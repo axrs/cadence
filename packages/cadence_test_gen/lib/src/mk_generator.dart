@@ -87,12 +87,12 @@ final class _Interface {
       if (candidate.isDartCoreObject) continue;
       for (final getter in candidate.getters) {
         if (!getter.isStatic) {
-          problems.add('$name.${getter.name}: a getter is not supported. Use a method.');
+          problems.add('$name.${getter.name ?? ''}: a getter is not supported. Use a method.');
         }
       }
       for (final setter in candidate.setters) {
         if (!setter.isStatic) {
-          problems.add('$name.${setter.name}: a setter is not supported. Use a method.');
+          problems.add('$name.${setter.name ?? ''}: a setter is not supported. Use a method.');
         }
       }
       for (final method in candidate.methods) {
@@ -174,7 +174,7 @@ final class _Interface {
         ..writeln('  @override')
         ..writeln(
           '  Future<${method.answer.text}> ${method.name}(${method.signature}) => '
-          '${queues[method.answer.text]}.reply(${method.newCall});',
+          '${queues[method.answer.text] ?? 'mk'}.reply(${method.newCall});',
         )
         ..writeln();
     }
@@ -265,7 +265,7 @@ final class _Method {
       final value = parameter.defaultValueCode;
       return [
         if (parameter.isRequiredNamed) 'required ',
-        '${parameter.type.getDisplayString()} ${parameter.name}',
+        '${parameter.type.getDisplayString()} ${parameter.name ?? ''}',
         if (value != null) ' = $value',
       ].join();
     }
@@ -292,7 +292,8 @@ final class _Method {
   /// The source that makes the call of this method from its parameters.
   String get newCall {
     final arguments = [
-      for (final parameter in parameters) parameter.isNamed ? '${parameter.name}: ${parameter.name}' : parameter.name,
+      for (final parameter in parameters)
+        parameter.isNamed ? '${parameter.name ?? ''}: ${parameter.name ?? ''}' : parameter.name,
     ];
     return '$callName(${arguments.join(', ')})';
   }
@@ -301,18 +302,18 @@ final class _Method {
   String writeCall(String interface) {
     final positional = [
       for (final parameter in parameters)
-        if (parameter.isPositional) 'this.${parameter.name}',
+        if (parameter.isPositional) 'this.${parameter.name ?? ''}',
     ];
     final named = [
       for (final parameter in parameters)
-        if (parameter.isNamed) 'required this.${parameter.name}',
+        if (parameter.isNamed) 'required this.${parameter.name ?? ''}',
     ];
     final arguments = [...positional, if (named.isNotEmpty) '{${named.join(', ')}}'].join(', ');
     final fields = [
       for (final parameter in parameters)
-        '  /// The argument `${parameter.name}`.\n  final ${parameter.type.getDisplayString()} ${parameter.name};\n',
+        '  /// The argument `${parameter.name ?? ''}`.\n  final ${parameter.type.getDisplayString()} ${parameter.name ?? ''};\n',
     ];
-    final text = [for (final parameter in parameters) '${parameter.name}: \$${parameter.name}'].join(', ');
+    final text = [for (final parameter in parameters) '${parameter.name ?? ''}: \$${parameter.name ?? ''}'].join(', ');
     return [
       '/// A call of [$interface.$name].',
       'final class $callName extends ${interface}Call {',

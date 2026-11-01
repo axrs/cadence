@@ -310,7 +310,9 @@ Generator<Object?> _integer(Map<String, Object?> constraints) {
   final step = constraints['multipleOf'] as int? ?? 1;
   final low = min == null ? null : (min / step).ceil();
   final high = max == null ? null : (max / step).floor();
-  if (low != null && high != null && low > high) return _never('no integer from $min to $max is a multiple of $step');
+  if (low != null && high != null && low > high) {
+    return _never('no integer from ${min ?? 'any'} to ${max ?? 'any'} is a multiple of $step');
+  }
   return any.intInRange(low, high == null ? null : high + 1).map((value) => value * step);
 }
 
@@ -329,7 +331,7 @@ Generator<Object?> _decimal(Map<String, Object?> constraints) {
   final low = minimum == null ? null : (num.parse(minimum) * factor).ceil();
   final high = maximum == null ? null : (num.parse(maximum) * factor).floor();
   if (low != null && high != null && low > high) {
-    return _never('no decimal from $minimum to $maximum has the scale $scale');
+    return _never('no decimal from ${minimum ?? 'any'} to ${maximum ?? 'any'} has the scale $scale');
   }
   return any.intInRange(low, high == null ? null : high + 1).map((units) => _decimalText(units, scale));
 }

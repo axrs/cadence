@@ -374,7 +374,7 @@ final class MkQueue<Q, A> {
       'Calls:',
       if (_history.isEmpty) '  (none)',
       for (final (index, event) in _history.indexed)
-        '  ${index + 1}. ${event.call} -> ${switch (event.answer) {
+        '  ${index + 1}. ${event.call ?? 'null'} -> ${switch (event.answer) {
           final item? => '#${_answers.indexOf(item) + 1}',
           null => event.problem,
         }}',

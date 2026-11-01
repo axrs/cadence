@@ -69,7 +69,7 @@ final class JobMatcher<I> extends Matcher {
     Map<Object?, Object?> matchState,
     bool verbose,
   ) => item is QueuedJob
-      ? mismatchDescription.add('${matchState['failed']}')
+      ? mismatchDescription.add('${matchState['failed'] ?? 'null'}')
       : mismatchDescription.add('is not a QueuedJob');
 }
 

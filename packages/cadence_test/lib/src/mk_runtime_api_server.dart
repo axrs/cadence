@@ -27,7 +27,7 @@ final class MkInvocationResult {
   bool get failed => error != null;
 
   @override
-  String toString() => 'MkInvocationResult($requestId, ${error ?? payload})';
+  String toString() => 'MkInvocationResult($requestId, ${error ?? payload ?? 'null'})';
 }
 
 /// A real HTTP server with the Runtime API of AWS Lambda, on the loopback address.
@@ -209,7 +209,7 @@ final class MkRuntimeApiServer {
     return LambdaError(
       map['errorType'] as String? ?? headers.value('lambda-runtime-function-error-type') ?? 'Unknown',
       map['errorMessage'] as String? ?? body,
-      stackTrace: [...?(map['stackTrace'] as List<Object?>?)?.map((line) => '$line')],
+      stackTrace: [...?(map['stackTrace'] as List<Object?>?)?.map((line) => '${line ?? ''}')],
     );
   }
 }

@@ -134,7 +134,12 @@ Future<void> expectSecureDefaults<D>(
         final success = (response.status >= 200 && response.status < 300) || response.status == 304;
         final expected = success && endpoint.cache.scope == .private ? endpoint.cache.headerValue : 'no-store';
         final actual = response.headers.first('cache-control');
-        check(.noStore, name, actual == expected, 'Cache-Control is $actual, not $expected');
+        check(
+          .noStore,
+          name,
+          actual == expected,
+          'Cache-Control is ${actual ?? 'absent'}, not ${expected ?? 'absent'}',
+        );
       }
     }
 
