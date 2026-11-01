@@ -72,8 +72,10 @@ does not change, because the query is a part of the URI.
 ## API descriptions and clients
 
 - The contract snapshot has the sorted paths as `fields`. A lost path is a breaking change, and a new path is not.
-- The OpenAPI document gives the query parameter `fields`: an array of the paths, with a comma between them.
-- The Dart client of `cadence_treble` sends `?fields=` with the option `fields` of `Endpoint.call`.
+- The OpenAPI document gives the query parameter `fields`: an array of the paths, with a comma between them. Its
+  `enum` has each path, and each path with a `-` before it.
+- The Dart client of `cadence_treble` sends `?fields=` with the options `fields` and `excludeFields` of
+  `Endpoint.call`.
 
 ## Tests
 

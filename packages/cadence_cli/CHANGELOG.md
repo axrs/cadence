@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: document the excluded fields
 - feature: remove the excluded fields of a response
 - feature: read the excluded fields of a selection
 - feature: keep the products of the shop in SQLite

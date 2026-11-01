@@ -152,7 +152,22 @@ void main() {
       'type': 'array',
       'items': {
         'type': 'string',
-        'enum': ['description', 'id', 'name', 'price', 'price.amount', 'price.currency', 'sku'],
+        'enum': [
+          'description',
+          'id',
+          'name',
+          'price',
+          'price.amount',
+          'price.currency',
+          'sku',
+          '-description',
+          '-id',
+          '-name',
+          '-price',
+          '-price.amount',
+          '-price.currency',
+          '-sku',
+        ],
       },
     });
     expect((list['responses']! as Map).keys, contains('400'));

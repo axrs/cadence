@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: document the excluded fields
+
 ## 0.3.0
 
 - feature: wait for an operation in the Dart client

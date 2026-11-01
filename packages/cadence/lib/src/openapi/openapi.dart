@@ -76,17 +76,22 @@ List<String>? _fields(Map<String, Object?> endpoint) => switch (endpoint['fields
   _ => null,
 };
 
-/// The query parameter `fields`: a list of the [paths], with a comma between them.
+/// The query parameter `fields`: a list of the [paths], with a comma between them. A path with a `-` before it is
+/// excluded.
 Map<String, Object?> _fieldsParameter(List<String> paths) => {
   'name': FieldSelection.parameter,
   'in': 'query',
   'required': false,
   'description':
-      'The fields of the response to keep, with a comma between them. A dot separates the keys of a path. In a page, '
+      'The fields of the response to keep, with a comma between them. A dot separates the keys of a path. A `-` '
+      'before a path removes that field: the response keeps the other fields, or the included fields. In a page, '
       'the fields apply to each item. With no fields, the response is whole.',
   'schema': {
     'type': 'array',
-    'items': {'type': 'string', 'enum': paths},
+    'items': {
+      'type': 'string',
+      'enum': [...paths, for (final path in paths) '${FieldSelection.excludePrefix}$path'],
+    },
   },
   'style': 'form',
   'explode': false,

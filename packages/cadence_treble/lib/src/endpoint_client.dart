@@ -24,7 +24,8 @@ extension EndpointClient<I> on Endpoint<I> {
   /// The `toRequest` function of the incoming contract gives the path, the query, the headers and the body. The
   /// body is encoded with [codec], or with the first codec of the client that can encode. The [ifMatch],
   /// [ifNoneMatch] and [accept] values become headers. If you give [fields], the request has `?fields=` with them,
-  /// and the response has only these paths. The endpoint must allow each path.
+  /// and the response has only these paths. If you give [excludeFields], `?fields=` also has each of them with a `-`
+  /// before it, and the response has no such path. The endpoint must allow each path.
   ///
   /// If the endpoint declares `Idempotency.required` or `Idempotency.optional` with a header, the request has
   /// a key: the header of `toRequest`, or [idempotencyKey], or a new key. Each retry of the call has the same key.
@@ -48,6 +49,7 @@ extension EndpointClient<I> on Endpoint<I> {
     cadence.Codec? codec,
     String? idempotencyKey,
     List<String>? fields,
+    List<String>? excludeFields,
   }) async {
     final toRequest = this.incoming.toRequest;
     if (toRequest == null) {
@@ -91,7 +93,7 @@ extension EndpointClient<I> on Endpoint<I> {
       method: method.toTreble(),
       query: {
         ...parts.query,
-        if (fields != null && fields.isNotEmpty) FieldSelection.parameter: fields.join(','),
+        FieldSelection.parameter: ?_selection(fields, excludeFields),
       },
       headers: headers,
       body: body,
@@ -197,4 +199,13 @@ extension EndpointClient<I> on Endpoint<I> {
     }
     return spec.versions.lastOrNull?.$2;
   }
+}
+
+/// The text of `?fields=` for the [included] and the [excluded] paths, or `null` if there is no path.
+String? _selection(List<String>? included, List<String>? excluded) {
+  final paths = [
+    ...?included,
+    for (final path in excluded ?? const <String>[]) '${FieldSelection.excludePrefix}$path',
+  ];
+  return paths.isEmpty ? null : paths.join(',');
 }
