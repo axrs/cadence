@@ -134,6 +134,8 @@ dcm:
     - prefer-declaring-const-constructor: false
     # A function can be empty on purpose, for example a callback that drops a value.
     - no-empty-block: false
+    # A subscription to a server or to the output of a process stops when the stream closes.
+    - avoid-unassigned-stream-subscriptions: false
     # These rules make the tests, the documentation samples and the examples harder to read. They stay on for the
     # code of the packages.
     - prefer-returning-shorthands:
@@ -150,9 +152,17 @@ dcm:
           - 'tool/**'
     # A test uses `first` and `single` as assertions. The examples and the packages keep this rule.
     - avoid-unsafe-collection-methods:
-        exclude:
+        exclude: &tests_and_samples
           - '**/test/**'
           - 'documentation/samples/**'
+    # A test does the same thing two times on purpose, for example to send a request again. A test map gives only the
+    # values of an enum that the test needs. The packages and the examples keep these rules.
+    - avoid-duplicate-initializers:
+        exclude: *tests_and_samples
+    - avoid-missing-enum-constant-in-map:
+        exclude: *tests_and_samples
+    - avoid-duplicate-test-assertions:
+        exclude: *tests_and_samples
     # The examples teach the API, so they keep the type arguments that a reader needs.
     - avoid-inferrable-type-arguments:
         exclude: *tests_samples_and_examples
