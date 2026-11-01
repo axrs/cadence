@@ -144,4 +144,7 @@ final class _NotJson implements Exception {
   const _NotJson(this.message);
 
   final String message;
+
+  @override
+  String toString() => '_NotJson: $message';
 }

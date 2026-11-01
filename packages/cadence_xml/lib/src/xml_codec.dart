@@ -205,6 +205,9 @@ final class _Writer {
 /// Bytes that are not a correct XML body.
 final class _Malformed implements Exception {
   const _Malformed();
+
+  @override
+  String toString() => '_Malformed: the XML is not correct';
 }
 
 /// A value that XML cannot write. The message gives the location, but not the value.
@@ -212,4 +215,7 @@ final class _NotXml implements Exception {
   const _NotXml(this.message);
 
   final String message;
+
+  @override
+  String toString() => '_NotXml: $message';
 }

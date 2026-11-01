@@ -338,6 +338,9 @@ final class _Break implements Exception {
   const _Break(this.offset);
 
   final int offset;
+
+  @override
+  String toString() => '_Break: a break code outside an indefinite length at the offset $offset';
 }
 
 /// Bytes that are not correct CBOR, at [offset].
@@ -345,6 +348,9 @@ final class _Malformed implements Exception {
   const _Malformed(this.offset);
 
   final int offset;
+
+  @override
+  String toString() => '_Malformed: the CBOR is not correct at the offset $offset';
 }
 
 /// A value that CBOR cannot write. The message gives the location, but not the value.
@@ -352,4 +358,7 @@ final class _NotCbor implements Exception {
   const _NotCbor(this.message);
 
   final String message;
+
+  @override
+  String toString() => '_NotCbor: $message';
 }

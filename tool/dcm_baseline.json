@@ -342,7 +342,6 @@
   },
   "packages/cadence/lib/src/codec/json_codec.dart": {
     "avoid-shadowing": 2,
-    "avoid-throw-objects-without-tostring": 2,
     "prefer-public-exception-classes": 1
   },
   "packages/cadence/lib/src/codec/multipart_codec.dart": {
@@ -882,7 +881,6 @@
   "packages/cadence_cbor/lib/src/cbor_codec.dart": {
     "avoid-duplicate-initializers": 1,
     "avoid-shadowing": 3,
-    "avoid-throw-objects-without-tostring": 14,
     "avoid-unsafe-collection-methods": 4,
     "avoid-unused-parameters": 1,
     "prefer-public-exception-classes": 3
@@ -1969,7 +1967,6 @@
   "packages/cadence_xml/lib/src/xml_codec.dart": {
     "avoid-nullable-interpolation": 1,
     "avoid-shadowing": 2,
-    "avoid-throw-objects-without-tostring": 8,
     "prefer-public-exception-classes": 2
   },
   "tool/check_docs.dart": {
