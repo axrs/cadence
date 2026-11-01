@@ -121,3 +121,5 @@ dcm:
   rules:
     # A global constant does not need a prefix such as `k`.
     - prefer-prefixed-global-constants: false
+    # A field of a function type can have any name.
+    - prefer-correct-callback-field-name: false
