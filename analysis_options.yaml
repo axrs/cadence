@@ -136,6 +136,8 @@ dcm:
     - no-empty-block: false
     # A subscription to a server or to the output of a process stops when the stream closes.
     - avoid-unassigned-stream-subscriptions: false
+    # The code reads decoded JSON and YAML by key, and a match of a regular expression by group.
+    - avoid-accessing-collections-by-constant-index: false
     # These rules make the tests, the documentation samples and the examples harder to read. They stay on for the
     # code of the packages.
     - prefer-returning-shorthands:
