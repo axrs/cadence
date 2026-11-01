@@ -97,7 +97,8 @@ final class DynamoDbClient {
     final type = '${data['__type'] ?? ''}'.split('#').last;
     final reasons = [
       for (final reason in (data['CancellationReasons'] as List<Object?>?) ?? const [])
-        '${(reason as Map<String, Object?>?)?['Code']}',
+        // DynamoDB gives the code `None` for an item with no problem.
+        '${(reason as Map<String, Object?>?)?['Code'] ?? 'None'}',
     ];
     if (type == 'TransactionConflictException' ||
         type == 'TransactionInProgressException' ||

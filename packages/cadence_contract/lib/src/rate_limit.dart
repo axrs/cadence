@@ -271,10 +271,10 @@ final class RateLimit {
     if (isExempt && exemptReason!.trim().isEmpty) 'an exemption needs a reason',
     if (!isExempt) ...[
       if (name!.trim().isEmpty) 'the limit needs a name',
-      if (limit! < 1) 'the limit of $name is $limit, but it must be 1 or more',
-      if (cost < 1) 'the cost of $name is $cost, but it must be 1 or more',
-      if ((per == null) == (every == null)) 'the limit $name needs exactly one window: per or every',
-      if (per case final per? when per <= .zero) 'the window of $name is $per, but it must be longer than 0',
+      if (limit! < 1) 'the limit of ${name ?? ''} is ${limit!}, but it must be 1 or more',
+      if (cost < 1) 'the cost of ${name ?? ''} is $cost, but it must be 1 or more',
+      if ((per == null) == (every == null)) 'the limit ${name ?? ''} needs exactly one window: per or every',
+      if (per case final per? when per <= .zero) 'the window of ${name ?? ''} is $per, but it must be longer than 0',
     ],
   ];
 
@@ -296,5 +296,5 @@ final class RateLimit {
         };
 
   @override
-  String toString() => isExempt ? 'RateLimit.exempt($exemptReason)' : 'RateLimit.${key!.name}($name)';
+  String toString() => isExempt ? 'RateLimit.exempt(${exemptReason ?? ''})' : 'RateLimit.${key!.name}(${name ?? ''})';
 }

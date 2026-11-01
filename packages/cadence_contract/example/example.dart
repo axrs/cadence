@@ -29,7 +29,7 @@ final class IncomingNote {
 /// Reads the [data] with the rule of [IncomingNote], and gives the note or each issue as text.
 String describe(Object? data) => switch (IncomingNote.schema.parse(data)) {
   Pass(:final value) => 'note "${value.text}" with the tags ${value.tags}',
-  Fail(:final issues) => [for (final issue in issues) '${issue.code} at ${issue.pointer}'].join(', '),
+  Fail(:final issues) => [for (final issue in issues) '${issue.code} at ${issue.pointer ?? 'the root'}'].join(', '),
 };
 
 void main() {

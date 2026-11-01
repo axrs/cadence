@@ -73,7 +73,8 @@ final class SignedInHandler extends ActionHandler<void> {
   const SignedInHandler();
 
   @override
-  Future<Reply> handle(void incoming, RequestContext ctx) async => _message('signed in as ${ctx.identity?.subject}');
+  Future<Reply> handle(void incoming, RequestContext ctx) async =>
+      _message('signed in as ${ctx.identity?.subject ?? 'nobody'}');
 }
 
 /// The handler of `POST /nodes/body`.

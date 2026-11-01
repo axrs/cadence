@@ -16,7 +16,9 @@ abstract final class RequestText {
   /// bytes give base64url, and a decimal gives its text.
   static String? of(Object? data) => switch (data) {
     final String text => text,
-    num() || bool() || BigInt() => '$data',
+    final num number => '$number',
+    final bool flag => '$flag',
+    final BigInt number => '$number',
     DataTimestamp(:final value) => value.toUtc().toIso8601String(),
     DataDecimal(:final text) => text,
     DataBytes(:final bytes) => base64Url.encode(bytes),

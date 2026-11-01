@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: show no null in the texts of the other packages
 - feature: read the excluded fields of a selection
 
 ## 0.9.0

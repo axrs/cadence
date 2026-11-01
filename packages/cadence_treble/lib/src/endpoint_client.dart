@@ -172,7 +172,11 @@ extension EndpointClient<I> on Endpoint<I> {
     if (contract == null) return treble.Ok(NoBody(status, meta));
     if (decoder == null) {
       return treble.Err(
-        UnexpectedResponse('No codec reads the content type $contentType.', endpoint: name, status: status),
+        UnexpectedResponse(
+          'No codec reads the content type ${contentType ?? 'of the response, because it has none'}.',
+          endpoint: name,
+          status: status,
+        ),
       );
     }
     final decoded = decoder.decode(Uint8List.fromList(response.bytes));

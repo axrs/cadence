@@ -78,7 +78,7 @@ final class DataDecimal {
       return Fail(Issues.of(Issue(const InvalidFormat(.decimal), received: Recorded(text))));
     }
     final fraction = match.group(3) ?? '';
-    final unscaled = BigInt.parse('${match.group(1)}${match.group(2)}$fraction');
+    final unscaled = BigInt.parse('${match.group(1) ?? ''}${match.group(2) ?? ''}$fraction');
     return Pass(DataDecimal._(unscaled, fraction.length));
   }
 

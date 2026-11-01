@@ -85,8 +85,8 @@ final class TaskViewStore {
     final descending = request.sort.firstOrNull?.descending ?? false;
     List<Object?> keys(TaskView view) => [view.title, view.id];
     int compare(List<Object?> a, List<Object?> b) {
-      final order = '${a[0]}'.compareTo('${b[0]}');
-      final result = order != 0 ? order : '${a[1]}'.compareTo('${b[1]}');
+      final order = '${a[0] ?? ''}'.compareTo('${b[0] ?? ''}');
+      final result = order != 0 ? order : '${a[1] ?? ''}'.compareTo('${b[1] ?? ''}');
       return descending ? -result : result;
     }
 

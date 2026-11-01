@@ -110,7 +110,7 @@ final class AlbFormat implements EventFormat {
         ? [
             for (final MapEntry(:key, :value) in many.entries)
               if (value is List<Object?>)
-                for (final item in value) '$key=$item',
+                for (final item in value) '$key=${item ?? ''}',
           ]
         : [
             for (final MapEntry(:key, :value) in textsOf(objectAt(event, 'queryStringParameters')).entries)

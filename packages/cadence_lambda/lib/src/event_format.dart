@@ -156,7 +156,7 @@ Headers multiValueHeadersOf(Map<String, Object?> event) {
   };
   if (objectAt(event, 'multiValueHeaders') case final many?) {
     for (final MapEntry(:key, :value) in many.entries) {
-      if (value is List<Object?>) values[key.toLowerCase()] = [for (final item in value) '$item'];
+      if (value is List<Object?>) values[key.toLowerCase()] = [for (final item in value) '${item ?? ''}'];
     }
   }
   return Headers.of(values);

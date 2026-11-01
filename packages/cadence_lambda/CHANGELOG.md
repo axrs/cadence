@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: show no null in the texts of the other packages
+
 ## 0.2.0
 
 - feature: give the issue codes of the framework a namespace

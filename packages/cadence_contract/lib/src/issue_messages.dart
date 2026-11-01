@@ -54,7 +54,7 @@ base class EnglishIssueMessages implements IssueMessages {
       'The quota $policy is used. It starts again at ${resetsAt.toUtc().toIso8601String()}',
     Required() => 'Required',
     UnknownField() => 'Unknown field',
-    TypeMismatch(:final expected) => 'Must be ${_typeNames[expected]}',
+    TypeMismatch(:final expected) => 'Must be ${_typeNames[expected] ?? expected.name}',
     NullNotAllowed() => 'Must not be null',
     TooSmall(:final bound) => _bound(bound, bound.inclusive ? 'at least' : 'more than'),
     TooLarge(:final bound) => _bound(bound, bound.inclusive ? 'at most' : 'less than'),

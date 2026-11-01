@@ -33,7 +33,7 @@ final class Recorded extends Received {
   final Object? value;
 
   @override
-  String toString() => 'Recorded($value)';
+  String toString() => 'Recorded(${value ?? 'null'})';
 }
 
 /// The issue does not keep the received value, because the value is sensitive.
@@ -90,7 +90,7 @@ final class Expected extends Hint {
   final Object? example;
 
   @override
-  String toString() => 'Expected($example)';
+  String toString() => 'Expected(${example ?? 'null'})';
 }
 
 /// The values that are correct.

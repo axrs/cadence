@@ -53,7 +53,7 @@ Future<void> main(List<String> arguments) async {
       results[server]!.add(measured);
       stdout.writeln(
         '  ${measured['Requests per second']!.round()} requests per second, p99 '
-        '${measured['p99 latency']} ms',
+        '${measured['p99 latency'] ?? '-'} ms',
       );
     }
   }

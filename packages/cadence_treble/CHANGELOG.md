@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: show no null in the texts of the other packages
 - feature: document the excluded fields
 
 ## 0.3.0

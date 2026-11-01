@@ -115,7 +115,7 @@ final class ApiGatewayV1Format implements EventFormat {
     if (many != null) {
       return {
         for (final MapEntry(:key, :value) in many.entries)
-          if (value is List<Object?>) key: [for (final item in value) '$item'],
+          if (value is List<Object?>) key: [for (final item in value) '${item ?? ''}'],
       };
     }
     return {

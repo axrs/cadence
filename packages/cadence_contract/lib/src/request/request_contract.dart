@@ -477,7 +477,7 @@ final class _Field<T> implements Field<T> {
 
   @override
   T call() {
-    if (!_passed) throw StateError('The value "$_name" did not pass. Read it only after it passed.');
+    if (!_passed) throw StateError('The value "${_name ?? ''}" did not pass. Read it only after it passed.');
     return _value as T;
   }
 }

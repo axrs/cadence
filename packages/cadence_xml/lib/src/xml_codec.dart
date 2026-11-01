@@ -192,7 +192,9 @@ final class _Writer {
 
   static String _scalar(Object? value, String at) => switch (value) {
     String() => value,
-    bool() || int() || BigInt() => '$value',
+    final bool flag => '$flag',
+    final int number => '$number',
+    final BigInt number => '$number',
     double(isFinite: true) => '$value',
     double() => throw _NotXml('The number at "$at" is not finite. XML cannot write it.'),
     DataTimestamp(:final value) => value.toIso8601String(),

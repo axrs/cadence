@@ -138,7 +138,8 @@ final class ResponseMeta {
   bool get isDeprecated => deprecation != null || sunset != null;
 
   @override
-  String toString() => 'ResponseMeta(requestId: $requestId, etag: $etag, location: $location)';
+  String toString() =>
+      'ResponseMeta(requestId: ${requestId ?? 'none'}, etag: ${etag ?? 'none'}, location: ${location ?? 'none'})';
 }
 
 /// The failure of a call whose response does not agree with the `Endpoint`.
@@ -223,5 +224,5 @@ final class UnreadableProblem extends DomainIssue {
   int get hashCode => Object.hash(status, contentType, snippet);
 
   @override
-  String toString() => 'UnreadableProblem($status, $contentType)';
+  String toString() => 'UnreadableProblem($status, ${contentType ?? 'no content type'})';
 }

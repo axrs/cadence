@@ -27,7 +27,7 @@ frog.Handler fileRoutes(List<Route<Object?, Object?>> routes) {
       for (final part in path.split('/'))
         if (part.startsWith(':')) part.substring(1),
     ];
-    router.all(path.replaceAllMapped(RegExp(r':(\w+)'), (match) => '<${match[1]}>'), _fileRoute(methods, names));
+    router.all(path.replaceAllMapped(RegExp(r':(\w+)'), (match) => '<${match[1] ?? ''}>'), _fileRoute(methods, names));
   }
   router.all('/<path|.*>', (frog.RequestContext context, String _) => cadenceFrog(context, routes: const {}));
   return router.call;

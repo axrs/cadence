@@ -214,7 +214,7 @@ final class Idempotency {
   @override
   String toString() => switch (mode) {
     .none => 'Idempotency.none',
-    .notApplicable => 'Idempotency.notApplicable($reason)',
+    .notApplicable => 'Idempotency.notApplicable(${reason ?? 'no reason'})',
     _ when scope.usesCaller => 'Idempotency.${mode.name}(${_source()}, $retention)',
     _ => 'Idempotency.${mode.name}(${_source()}, $retention, by ${scope.name})',
   };

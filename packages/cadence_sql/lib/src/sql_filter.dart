@@ -77,7 +77,7 @@ final class SqlFilter {
           continue;
         }
         terms.add(term);
-        params.addAll(condition.op == .prefix ? ['${_escape('${values.single}')}%'] : values);
+        params.addAll(condition.op == .prefix ? ['${_escape('${values.single ?? ''}')}%'] : values);
       }
     }
     if (problems.isNotEmpty) {
@@ -122,7 +122,7 @@ final class SqlFilter {
   static String _marks(int count) => List.filled(count, '?').join(', ');
 
   /// Puts `\` before each `\`, `%` and `_`, so that `LIKE` compares them as text.
-  static String _escape(String text) => text.replaceAllMapped(RegExp(r'[\\%_]'), (match) => '\\${match[0]}');
+  static String _escape(String text) => text.replaceAllMapped(RegExp(r'[\\%_]'), (match) => '\\${match[0] ?? ''}');
 
   static Object? _default(Object? value) => value is Enum ? value.name : value;
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: show no null in the texts of the other packages
+
 ## 0.1.0
 
 - feature: add Firebase and Entra ID presets

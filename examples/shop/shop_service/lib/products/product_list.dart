@@ -13,7 +13,7 @@ import 'product.dart';
 /// The column of each sort of the list. The memory store and the Postgres store use the same values.
 final listColumns = <ListSort, SortColumn<Product>>{
   ListSort.name: SortColumn('name', (p) => p.name),
-  ListSort.updatedAt: SortColumn('updated_at', (p) => p.updatedAt, param: (key) => DateTime.parse('$key')),
+  ListSort.updatedAt: SortColumn('updated_at', (p) => p.updatedAt, param: (key) => DateTime.parse('${key ?? ''}')),
 };
 
 /// The tie-breaker of the list: the id of the product.

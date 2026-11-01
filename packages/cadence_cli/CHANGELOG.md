@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: show no null in the texts of the other packages
 - fix: show no null in the texts of cadence
 - feature: document the excluded fields
 - feature: remove the excluded fields of a response

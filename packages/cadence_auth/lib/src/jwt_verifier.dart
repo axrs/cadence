@@ -160,7 +160,7 @@ final class Jwt {
 
   /// Shows the algorithm and the subject. It does not show the claims, because they can contain personal data.
   @override
-  String toString() => 'Jwt(${algorithm.id}, $subject)';
+  String toString() => 'Jwt(${algorithm.id}, ${subject ?? 'no subject'})';
 }
 
 /// Verifies compact JWS tokens against [rules].

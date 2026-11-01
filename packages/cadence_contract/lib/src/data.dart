@@ -103,5 +103,5 @@ abstract final class Data {
 
   static final _safeBig = BigInt.from(_safeInteger);
 
-  static String _debugNumber(Object value) => '${_number(value)}';
+  static String _debugNumber(Object value) => '${_number(value) ?? value}';
 }

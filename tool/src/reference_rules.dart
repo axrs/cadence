@@ -131,10 +131,10 @@ List<String> _paramsOf(String body, Map<String, String> classes, int depth) {
   }
 
   for (final key in _key.allMatches(expression)) {
-    add(key.group(2) == null ? key.group(1)! : '${key.group(1)}?');
+    add(key.group(2) == null ? key.group(1)! : '${key.group(1) ?? ''}?');
   }
   for (final reference in _fieldParams.allMatches(expression)) {
-    final type = RegExp('final (\\w+)\\?? ${reference.group(1)};').firstMatch(body)?.group(1);
+    final type = RegExp('final (\\w+)\\?? ${reference.group(1) ?? ''};').firstMatch(body)?.group(1);
     final declared = type == null ? null : classes[type];
     if (declared != null) _paramsOf(declared, classes, depth + 1).forEach(add);
   }
@@ -153,7 +153,7 @@ String _summaryBefore(String source, int offset) {
   final text = comment.takeWhile((line) => line.isNotEmpty).join(' ');
   final end = text.indexOf('. ');
   final sentence = end < 0 ? text : text.substring(0, end + 1);
-  return sentence.replaceAll('|', r'\|').replaceAllMapped(_reference, (match) => '`${match.group(1)}`');
+  return sentence.replaceAll('|', r'\|').replaceAllMapped(_reference, (match) => '`${match.group(1) ?? ''}`');
 }
 
 /// Gives the Markdown of the page of the issue kinds.
@@ -272,7 +272,7 @@ String _commentBefore(String source, int offset) {
     if (!trimmed.startsWith('///')) break;
     comment.insert(0, trimmed.substring(3).trim());
   }
-  return comment.join(' ').replaceAll('|', r'\|').replaceAllMapped(_reference, (match) => '`${match.group(1)}`');
+  return comment.join(' ').replaceAll('|', r'\|').replaceAllMapped(_reference, (match) => '`${match.group(1) ?? ''}`');
 }
 
 /// Gives the Markdown of the page of the decision nodes.
@@ -363,8 +363,9 @@ List<CommandRow> commandsIn(Directory root) {
 }
 
 /// Gives the [text] of the usage on one line, with each placeholder such as `<name>` in a code span.
-String _prose(String text) =>
-    text.replaceAll(RegExp(r'\s+'), ' ').replaceAllMapped(RegExp(r'<[^<>\s]+>'), (match) => '`${match.group(0)}`');
+String _prose(String text) => text
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .replaceAllMapped(RegExp(r'<[^<>\s]+>'), (match) => '`${match.group(0) ?? ''}`');
 
 /// Gives the form of a command with one form, or else the words that each form of the command starts with.
 String _heading(List<String> forms) {

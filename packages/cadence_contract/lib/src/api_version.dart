@@ -180,6 +180,6 @@ final class Versions {
   String toString() => switch ((from, until)) {
     (null, null) => 'Versions.all',
     (final from?, null) => 'Versions.from($from)',
-    (final from, final until) => 'Versions.range(from: $from, until: $until)',
+    (final from, final until) => 'Versions.range(from: ${from ?? 'the first'}, until: ${until ?? 'the last'})',
   };
 }
