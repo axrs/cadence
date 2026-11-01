@@ -14,6 +14,8 @@ void main() {
       system: maintenancePolicy(() => maintenance),
     );
     expect(await app.send(MkRequest.get('/notes/nte_1')), allOf(hasStatus(503), hasHeader('retry-after', ['300'])));
+    // The policy reads the variable in its function.
+    // ignore: avoid-unused-assignment
     maintenance = false;
     expect(await app.send(MkRequest.get('/notes/nte_1')), hasStatus(200));
   });

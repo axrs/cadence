@@ -59,10 +59,10 @@ Checked<Page<Product>> listInMemory(List<Product> products, PageRequest<ListSort
 
 /// Whether the product [p] agrees with each condition of the [filter].
 bool _matches(Product p, ProductFilter filter) {
-  for (final condition in [...?filter.currency?.conditions]) {
+  for (final condition in filter.currency?.conditions ?? const <Condition<String>>[]) {
     if (!condition.values.contains(p.price.currency)) return false;
   }
-  for (final condition in [...?filter.name?.conditions]) {
+  for (final condition in filter.name?.conditions ?? const <Condition<String>>[]) {
     if (!p.name.startsWith(condition.value)) return false;
   }
   return true;

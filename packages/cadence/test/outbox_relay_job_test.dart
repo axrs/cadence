@@ -56,6 +56,8 @@ void main() {
   });
 
   Checked<App<String, String>> build({
+    // Most tests use the default relay. One test gives `null`, so the app has no relay job.
+    // ignore: avoid-always-null-parameters
     RelayJobOptions? relay = const RelayJobOptions(batch: 2),
   }) => App.build<String, String>(
     routes: const [],

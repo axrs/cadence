@@ -76,6 +76,8 @@ Future<Handled> _send(App<List<String>, List<String>> app, String path) async {
 }
 
 void main() {
+  // The function `personalTests` declares the tests of the group.
+  // ignore: avoid-empty-test-groups
   group('personal fields', personalTests);
 
   test('a request that commits sends its event to the sink after the response', () async {

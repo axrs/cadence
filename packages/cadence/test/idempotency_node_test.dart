@@ -125,6 +125,8 @@ void main() {
     App<String, String> app, {
     String path = '/refund',
     int amount = 5,
+    // Most tests use the default key. Some tests give `null`, so the request has no key.
+    // ignore: avoid-always-null-parameters
     String? key = _key,
   }) async {
     final request = MkRequest.post(path, data: {'amount': amount}).idempotencyKey(key);

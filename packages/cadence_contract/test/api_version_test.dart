@@ -29,6 +29,8 @@ void main() {
 
     test('versions compare by number or by date, and a major version comes before a dated version', () {
       expect([v2, december, v1]..sort(), [v1, v2, december]);
+      // The test compares a version with itself on purpose.
+      // ignore: avoid-self-compare
       expect((v2 >= v1, v1 < v2, v1 >= v1), (true, true, true));
       expect(const ApiVersion.dated(Date(2027, 1, 1)).compareTo(december), 1);
     });

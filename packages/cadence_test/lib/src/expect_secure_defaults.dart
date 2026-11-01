@@ -259,11 +259,10 @@ bool _onlyInternal(RawResponse response) {
 
 /// An origin that [cors] allows, or `null`. A wildcard origin gives its subdomain `check`.
 String? _allowedOrigin(Cors cors) {
-  for (final origin in cors.origins) {
-    if (origin == '*') return 'https://check.example';
-    return origin.replaceFirst('://*.', '://check.');
-  }
-  return null;
+  final origin = cors.origins.firstOrNull;
+  if (origin == null) return null;
+  if (origin == '*') return 'https://check.example';
+  return origin.replaceFirst('://*.', '://check.');
 }
 
 /// An interceptor that throws, so the safety net gives a `500`.

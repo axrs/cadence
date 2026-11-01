@@ -29,6 +29,8 @@ abstract final class RequestText {
   /// comma between the items. An empty list gives `null`, so the parameter is absent.
   static Object? query(Object? data, {bool csv = false}) => switch (data) {
     List<Object?>(isEmpty: true) => null,
+    // The case with `when` must come before the case of each list.
+    // ignore: prefer-specific-cases-first
     final List<Object?> items when csv => items.map(of).join(','),
     final List<Object?> items => [for (final item in items) of(item) ?? ''],
     _ => of(data),

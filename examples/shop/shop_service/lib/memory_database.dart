@@ -274,7 +274,8 @@ final class MemoryTransaction {
     for (final id in {...committed.keys, ...rows.keys}) {
       if (!identical(start[id], rows[id])) continue;
       if (committed[id] case final data?) {
-        rows[id] = start[id] = data;
+        start[id] = data;
+        rows[id] = data;
       } else {
         rows.remove(id);
         start.remove(id);

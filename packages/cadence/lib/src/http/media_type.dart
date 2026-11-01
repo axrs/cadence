@@ -13,9 +13,13 @@ final class MediaType {
   static const json = MediaType('application', 'json');
 
   /// `application/problem+json`, from RFC 9457.
+  // The subtypes are not equal. DCM does not compare them.
+  // ignore: avoid-duplicate-constant-values
   static const problemJson = MediaType('application', 'problem+json');
 
   /// `application/x-www-form-urlencoded`.
+  // The subtypes are not equal. DCM does not compare them.
+  // ignore: avoid-duplicate-constant-values
   static const form = MediaType('application', 'x-www-form-urlencoded');
 
   /// The media type of a body with parts and files: `multipart/form-data`.

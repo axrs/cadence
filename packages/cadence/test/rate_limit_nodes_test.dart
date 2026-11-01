@@ -131,6 +131,8 @@ final class Fixture {
 }
 
 void main() {
+  // The function `headerTests` declares the tests of the group.
+  // ignore: avoid-empty-test-groups
   group('the headers', headerTests);
 
   late MkClock clock;

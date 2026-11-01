@@ -120,7 +120,9 @@ Future<Process> _startServer(_Options options) async {
   server.stderr.listen(stderr.add);
   unawaited(
     server.exitCode.then((code) {
-      if (!listening.isCompleted) listening.completeError(StateError('The server stopped with the exit code $code.'));
+      if (!listening.isCompleted) {
+        listening.completeError(StateError('The server stopped with the exit code $code.'), .current);
+      }
     }),
   );
   try {

@@ -83,6 +83,8 @@ void main() {
     expect(coverage.keys, Node.values);
   });
 
+  // The function `_check` declares a test for each node.
+  // ignore: avoid-empty-test-groups
   group('node coverage', () {
     for (final MapEntry(key: node, value: state) in coverage.entries) {
       final name = '${node.phase.name} ${node.wireName}';

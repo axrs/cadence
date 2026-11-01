@@ -149,6 +149,8 @@ void main() {
     });
 
     test('replaces a value that is not a container', () {
+      // The test needs the map to call `withPath` on it.
+      // ignore: avoid-unnecessary-collections
       expect(Data.debug({'a': 1}.withPath(['a', 'b'], 2)), '{"a": {"b": 2}}');
     });
 

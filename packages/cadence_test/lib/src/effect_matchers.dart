@@ -79,6 +79,8 @@ final class RecordedEffectMatcher<E> extends Matcher {
   ) {
     if (item is! SettledEffect) return mismatchDescription.add('is not a SettledEffect');
     if (item.effect is! E) return mismatchDescription.add('has an effect of the type ${item.effect.runtimeType}');
+    // The match state is a map of `dynamic` values, so the pattern must test the type.
+    // ignore: avoid-unrelated-type-assertions
     if (matchState['failed'] case (final String name, final value, Matcher _)) {
       return mismatchDescription.add('has $name ').addDescriptionOf(value);
     }

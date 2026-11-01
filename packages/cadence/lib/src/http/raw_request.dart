@@ -173,6 +173,8 @@ final class RawRequest {
   }
 
   /// Returns a copy of this request with other [pathParameters] or another [principal].
+  // The engine changes only these fields of a request. The method, the URI, the headers and the body do not change.
+  // ignore: avoid-incomplete-copy-with
   RawRequest copyWith({Map<String, String>? pathParameters, Principal? principal, RequestMeta? meta}) => RawRequest(
     method: method,
     uri: uri,

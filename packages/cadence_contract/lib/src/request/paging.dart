@@ -489,6 +489,8 @@ final class _FilterReader implements FilterReader {
     return values.length == texts.length ? Condition(op, List.unmodifiable(values)) : null;
   }
 
+  // A case of a switch expression gives the value of this method.
+  // ignore: function-always-returns-null
   Condition<V>? _failed<V>(Issues issues, IssuePath at) {
     _issues.addAll([
       for (final issue in issues) at.segments.reversed.fold(issue, (issue, segment) => issue.prefixed(segment)),

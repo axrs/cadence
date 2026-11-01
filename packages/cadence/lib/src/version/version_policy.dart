@@ -169,7 +169,7 @@ final class VendorMediaTypeVersion extends VersionSource {
       final subtype = range.type.subtype.toLowerCase();
       if (!subtype.startsWith(prefix)) continue;
       final plus = subtype.indexOf('+', prefix.length);
-      final version = subtype.substring(prefix.length, plus < 0 ? subtype.length : plus);
+      final version = plus < 0 ? subtype.substring(prefix.length) : subtype.substring(prefix.length, plus);
       if (version.isNotEmpty) return version;
     }
     return null;

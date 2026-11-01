@@ -30,6 +30,8 @@ void main() {
   test('a gauge reads its function each time, and a function that throws gives null', () {
     var pending = 4;
     final gauge = registry.gauge('outbox.pending', () => pending);
+    // The gauge reads the variable in its function.
+    // ignore: avoid-unused-assignment
     pending = 7;
     expect(gauge.value, 7);
     expect(registry.gauge('outbox.pending', () => 0).value, 7, reason: 'the first function stays');

@@ -142,7 +142,7 @@ final class DevServer {
   }
 
   void _stopped(Process process, Completer<VmService> service, int code) {
-    if (!service.isCompleted) service.completeError(StateError('the runner stopped'));
+    if (!service.isCompleted) service.completeError(StateError('the runner stopped'), .current);
     if (_restarting || _done.isCompleted) return;
     if (identical(_process, process)) _process = null;
     if (_stopping || !_served) {

@@ -28,9 +28,6 @@
     "avoid-accessing-collections-by-constant-index": 2,
     "avoid-unused-parameters": 2
   },
-  "documentation/samples/test/operations_production_test.dart": {
-    "avoid-unused-assignment": 1
-  },
   "documentation/samples/test/runtimes_container_test.dart": {
     "avoid-nullable-interpolation": 1,
     "avoid-unassigned-stream-subscriptions": 2
@@ -79,9 +76,6 @@
     "avoid-nullable-interpolation": 4,
     "avoid-unsafe-collection-methods": 6
   },
-  "examples/cqrs/cqrs_service/lib/tasks/task_handlers.dart": {
-    "avoid-passing-self-as-argument": 2
-  },
   "examples/cqrs/cqrs_service/lib/tasks/task_store.dart": {
     "avoid-shadowing": 2
   },
@@ -96,7 +90,6 @@
     "avoid-misused-test-matchers": 3
   },
   "examples/shop/shop_service/benchmark/load.dart": {
-    "avoid-missing-completer-stack-trace": 1,
     "avoid-unassigned-stream-subscriptions": 2,
     "avoid-unsafe-collection-methods": 6
   },
@@ -116,7 +109,6 @@
     "avoid-unsafe-collection-methods": 2
   },
   "examples/shop/shop_service/lib/memory_database.dart": {
-    "avoid-multi-assignment": 1,
     "avoid-redundant-positional-field-name": 2,
     "avoid-shadowing": 1
   },
@@ -141,7 +133,6 @@
   },
   "examples/shop/shop_service/lib/products/product_list.dart": {
     "avoid-nullable-interpolation": 1,
-    "avoid-unnecessary-collections": 2,
     "avoid-unsafe-collection-methods": 3
   },
   "examples/shop/shop_service/lib/products/product_store.dart": {
@@ -188,7 +179,6 @@
   },
   "examples/shop/shop_service/test/minimum_version_test.dart": {
     "avoid-accessing-collections-by-constant-index": 1,
-    "avoid-always-null-parameters": 1,
     "avoid-nullable-tostring": 1
   },
   "examples/shop/shop_service/test/outbox_test.dart": {
@@ -321,7 +311,6 @@
   "packages/cadence/lib/src/app/app.dart": {
     "avoid-accessing-collections-by-constant-index": 2,
     "avoid-default-tostring": 9,
-    "avoid-multi-assignment": 1,
     "avoid-nullable-interpolation": 2,
     "avoid-shadowing": 22,
     "avoid-unsafe-collection-methods": 7,
@@ -329,8 +318,7 @@
     "avoid-wildcard-cases-with-sealed-classes": 2,
     "match-getter-setter-field-names": 1,
     "no-equal-switch-expression-cases": 1,
-    "prefer-returning-shorthands": 5,
-    "prefer-switch-with-enums": 2
+    "prefer-returning-shorthands": 5
   },
   "packages/cadence/lib/src/app/route_listing.dart": {
     "avoid-nullable-interpolation": 1,
@@ -416,11 +404,9 @@
     "avoid-unsafe-collection-methods": 12
   },
   "packages/cadence/lib/src/http/media_type.dart": {
-    "avoid-duplicate-constant-values": 2,
     "avoid-unsafe-collection-methods": 5
   },
   "packages/cadence/lib/src/http/raw_request.dart": {
-    "avoid-incomplete-copy-with": 1,
     "avoid-shadowing": 4,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 4
@@ -663,7 +649,6 @@
   },
   "packages/cadence/lib/src/version/version_policy.dart": {
     "avoid-default-tostring": 1,
-    "avoid-passing-self-as-argument": 1,
     "avoid-shadowing": 2,
     "prefer-match-file-name": 1
   },
@@ -687,7 +672,6 @@
   },
   "packages/cadence/test/analytics_test.dart": {
     "avoid-duplicate-initializers": 1,
-    "avoid-empty-test-groups": 1,
     "avoid-shadowing": 2
   },
   "packages/cadence/test/api_handler_test.dart": {
@@ -736,7 +720,6 @@
     "avoid-nullable-interpolation": 1
   },
   "packages/cadence/test/idempotency_node_test.dart": {
-    "avoid-always-null-parameters": 1,
     "avoid-duplicate-initializers": 1,
     "avoid-duplicate-test-assertions": 1
   },
@@ -764,12 +747,6 @@
     "avoid-default-tostring": 2,
     "avoid-nullable-interpolation": 2
   },
-  "packages/cadence/test/metric_registry_test.dart": {
-    "avoid-unused-assignment": 1
-  },
-  "packages/cadence/test/node_coverage_test.dart": {
-    "avoid-empty-test-groups": 1
-  },
   "packages/cadence/test/offset_page_test.dart": {
     "avoid-nullable-interpolation": 1
   },
@@ -778,9 +755,6 @@
   },
   "packages/cadence/test/openapi_test.dart": {
     "avoid-shadowing": 1
-  },
-  "packages/cadence/test/outbox_relay_job_test.dart": {
-    "avoid-always-null-parameters": 1
   },
   "packages/cadence/test/outbox_relay_test.dart": {
     "avoid-duplicate-test-assertions": 3
@@ -798,9 +772,6 @@
   },
   "packages/cadence/test/preconditions_test.dart": {
     "avoid-nullable-interpolation": 1
-  },
-  "packages/cadence/test/rate_limit_nodes_test.dart": {
-    "avoid-empty-test-groups": 1
   },
   "packages/cadence/test/raw_request_test.dart": {
     "avoid-duplicate-initializers": 1
@@ -1044,7 +1015,6 @@
     "prefer-match-file-name": 1
   },
   "packages/cadence_cli/lib/src/dev_server.dart": {
-    "avoid-missing-completer-stack-trace": 1,
     "avoid-shadowing": 1,
     "avoid-unassigned-stream-subscriptions": 2,
     "avoid-unsafe-collection-methods": 1
@@ -1289,7 +1259,6 @@
     "avoid-nullable-interpolation": 1,
     "avoid-shadowing": 7,
     "avoid-unsafe-collection-methods": 5,
-    "function-always-returns-null": 1,
     "move-variable-closer-to-its-usage": 1,
     "prefer-match-file-name": 1
   },
@@ -1301,8 +1270,7 @@
     "prefer-match-file-name": 1
   },
   "packages/cadence_contract/lib/src/request/request_text.dart": {
-    "avoid-nullable-interpolation": 1,
-    "prefer-specific-cases-first": 1
+    "avoid-nullable-interpolation": 1
   },
   "packages/cadence_contract/lib/src/rules/choice.dart": {
     "prefer-returning-shorthands": 1
@@ -1363,12 +1331,10 @@
     "avoid-unsafe-collection-methods": 2
   },
   "packages/cadence_contract/test/api_version_test.dart": {
-    "avoid-default-tostring": 2,
-    "avoid-self-compare": 1
+    "avoid-default-tostring": 2
   },
   "packages/cadence_contract/test/data_test.dart": {
-    "avoid-nullable-interpolation": 1,
-    "avoid-unnecessary-collections": 1
+    "avoid-nullable-interpolation": 1
   },
   "packages/cadence_contract/test/file_upload_test.dart": {
     "avoid-duplicate-test-assertions": 1,
@@ -1781,7 +1747,6 @@
   },
   "packages/cadence_test/lib/src/effect_matchers.dart": {
     "avoid-inferrable-type-arguments": 2,
-    "avoid-unrelated-type-assertions": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_test/lib/src/expect_conventions.dart": {
@@ -1802,7 +1767,6 @@
   },
   "packages/cadence_test/lib/src/expect_secure_defaults.dart": {
     "avoid-nullable-interpolation": 2,
-    "avoid-unconditional-break": 1,
     "avoid-unsafe-collection-methods": 2,
     "prefer-match-file-name": 1
   },

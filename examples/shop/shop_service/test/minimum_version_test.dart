@@ -16,9 +16,9 @@ import 'support/shop_app.dart';
 /// The codecs of the app: JSON and XML.
 final _codecs = CodecRegistry(const [JsonCodec(), XmlCodec()], fallback: const JsonCodec());
 
-/// The app of a local root with the minimum version 3, or with no minimum if [minimum] is `null`.
-Future<App<ShopRoot, ShopDeps>> _app({int? minimum = 3}) async {
-  final root = (await localRoot(minimumClientVersion: minimum)).valueOrNull!;
+/// The app of a local root with the minimum version 3, or with no minimum if [withMinimum] is `false`.
+Future<App<ShopRoot, ShopDeps>> _app({bool withMinimum = true}) async {
+  final root = (await localRoot(minimumClientVersion: withMinimum ? 3 : null)).valueOrNull!;
   return buildShopApp(
     root,
     auth: staffAuthenticator(),
@@ -80,7 +80,7 @@ void main() {
   });
 
   test('with no minimum in the root, each request continues', () async {
-    final app = await _app(minimum: null);
+    final app = await _app(withMinimum: false);
     expect(await _send(app, _get()), hasStatus(200));
     expect(await _send(app, _get(version: '1')), hasStatus(200));
   });

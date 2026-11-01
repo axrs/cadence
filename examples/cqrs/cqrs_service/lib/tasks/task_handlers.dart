@@ -117,6 +117,8 @@ final class DeleteTaskHandler extends ResourceHandler<IncomingDeleteTask, Task> 
   Future<Reply> handleFound(IncomingDeleteTask incoming, Task resource, RequestContext ctx) async =>
       switch (await _tasks.remove(resource.id)) {
         Fail(:final issues) => Reply.reject(issues),
+        // The next version of the task keeps its title and its state.
+        // ignore: avoid-passing-self-as-argument
         Pass() => accepted(resource.next(title: resource.title, done: resource.done), .deleted, ctx),
       };
 }

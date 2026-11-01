@@ -368,12 +368,15 @@ final class App<R, D> {
             '${root.runtimeType}, not a $D. Give the work an unbound function',
           );
         }
-        if (route.endpoint.idempotency.mode case IdempotencyMode.required || IdempotencyMode.optional) {
-          startup.route(
-            name,
-            const Inconsistent(['work.scope', 'idempotency'], 'idempotency_needs_work'),
-            'the route declares idempotency, which needs a unit of work, but its scope is none',
-          );
+        switch (route.endpoint.idempotency.mode) {
+          case .required || .optional:
+            startup.route(
+              name,
+              const Inconsistent(['work.scope', 'idempotency'], 'idempotency_needs_work'),
+              'the route declares idempotency, which needs a unit of work, but its scope is none',
+            );
+          case .none || .notApplicable:
+            break;
         }
       }
       _checkMethod(route, methods, workDefaults, startup, hasWork: hasWork);
@@ -1043,8 +1046,13 @@ final class App<R, D> {
       afterResponse: () async {
         await after();
         for (final settled in result.effects) {
-          if (settled.status case EffectStatus.delivered || EffectStatus.failed) {
-            record(StandardMetrics.effect(type: typeOf(settled), mode: modeOf(settled), outcome: settled.status.name));
+          switch (settled.status) {
+            case .delivered || .failed:
+              record(
+                StandardMetrics.effect(type: typeOf(settled), mode: modeOf(settled), outcome: settled.status.name),
+              );
+            case .discarded || .stored || .pending:
+              break;
           }
         }
       },
@@ -2424,7 +2432,8 @@ final class App<R, D> {
             reply = await handler.handleMissing(incoming, ctx);
           case Moved(:final to, :final permanent, :final preserveMethod):
             trace.visit(.missing, .no);
-            replied = terminal = permanent ? .movedPermanently : .movedTemporarily;
+            terminal = permanent ? .movedPermanently : .movedTemporarily;
+            replied = terminal;
             reply = Reply.moved(to, permanent: permanent, preserveMethod: preserveMethod);
           case GoneLookup(:final kind):
             trace.visit(.missing, .no);
