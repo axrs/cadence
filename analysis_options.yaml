@@ -132,6 +132,8 @@ dcm:
     - avoid-redundant-async: false
     - avoid-unnecessary-nullable-return-type: false
     - prefer-declaring-const-constructor: false
+    # A function can be empty on purpose, for example a callback that drops a value.
+    - no-empty-block: false
     # These rules make the tests, the documentation samples and the examples harder to read. They stay on for the
     # code of the packages.
     - prefer-match-file-name:
@@ -139,8 +141,6 @@ dcm:
           - '**/test/**'
           - 'documentation/samples/**'
           - 'examples/**'
-    - no-empty-block:
-        exclude: *tests_samples_and_examples
     - prefer-returning-shorthands:
         exclude: *tests_samples_and_examples
     # A test uses `first` and `single` as assertions. The examples and the packages keep this rule.

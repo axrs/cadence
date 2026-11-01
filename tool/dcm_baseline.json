@@ -623,7 +623,6 @@
     "prefer-returning-shorthands": 1
   },
   "packages/cadence/lib/src/telemetry/metrics.dart": {
-    "no-empty-block": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence/lib/src/telemetry/redaction.dart": {
@@ -649,7 +648,6 @@
   },
   "packages/cadence/lib/src/telemetry/spans.dart": {
     "avoid-unsafe-collection-methods": 1,
-    "no-empty-block": 1,
     "prefer-match-file-name": 1,
     "prefer-null-aware-elements": 2
   },
@@ -1123,8 +1121,7 @@
     "avoid-missing-completer-stack-trace": 1,
     "avoid-shadowing": 1,
     "avoid-unassigned-stream-subscriptions": 2,
-    "avoid-unsafe-collection-methods": 1,
-    "no-empty-block": 1
+    "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_cli/lib/src/diff_command.dart": {
     "avoid-accessing-collections-by-constant-index": 2,
@@ -1133,7 +1130,6 @@
   "packages/cadence_cli/lib/src/env_command.dart": {
     "avoid-unassigned-stream-subscriptions": 1,
     "avoid-unsafe-collection-methods": 1,
-    "no-empty-block": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_cli/lib/src/infra_command.dart": {
@@ -1416,7 +1412,6 @@
     "avoid-inferrable-type-arguments": 2,
     "avoid-shadowing": 2,
     "avoid-unsafe-collection-methods": 1,
-    "no-empty-block": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
   },
@@ -1525,7 +1520,6 @@
     "avoid-shadowing": 4,
     "match-getter-setter-field-names": 1,
     "move-variable-closer-to-its-usage": 1,
-    "no-empty-block": 2,
     "prefer-null-aware-elements": 2
   },
   "packages/cadence_dart_frog/lib/src/cadence_provider.dart": {
@@ -1582,7 +1576,6 @@
     "avoid-default-tostring": 1,
     "avoid-shadowing": 2,
     "avoid-wildcard-cases-with-sealed-classes": 1,
-    "no-empty-block": 2,
     "prefer-match-file-name": 1
   },
   "packages/cadence_lambda/lib/src/response_stream.dart": {
@@ -1669,7 +1662,6 @@
     "avoid-default-tostring": 1,
     "avoid-shadowing": 1,
     "avoid-unsafe-collection-methods": 2,
-    "no-empty-block": 2,
     "prefer-match-file-name": 1,
     "prefer-null-aware-elements": 3
   },
@@ -1700,13 +1692,11 @@
   "packages/cadence_server/lib/src/serve_cadence.dart": {
     "avoid-shadowing": 1,
     "avoid-unsafe-collection-methods": 3,
-    "no-empty-block": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_server/lib/src/server_worker.dart": {
     "avoid-unassigned-stream-subscriptions": 1,
-    "avoid-unnecessary-local-late": 1,
-    "no-empty-block": 1
+    "avoid-unnecessary-local-late": 1
   },
   "packages/cadence_server/lib/src/supervisor.dart": {
     "prefer-match-file-name": 1,
@@ -1755,7 +1745,6 @@
     "avoid-default-tostring": 1,
     "avoid-shadowing": 2,
     "avoid-unsafe-collection-methods": 1,
-    "no-empty-block": 2,
     "prefer-match-file-name": 1,
     "prefer-null-aware-elements": 2,
     "prefer-returning-shorthands": 1
@@ -1791,7 +1780,6 @@
     "avoid-inferrable-type-arguments": 1,
     "avoid-unnecessary-call": 1,
     "avoid-unsafe-collection-methods": 4,
-    "no-empty-block": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_sql/lib/src/keyset.dart": {
@@ -1800,16 +1788,13 @@
   },
   "packages/cadence_sql/lib/src/pg_idempotency_store.dart": {
     "avoid-unnecessary-type-casts": 1,
-    "avoid-unsafe-collection-methods": 1,
-    "no-empty-block": 1
+    "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_sql/lib/src/pg_job_store.dart": {
-    "avoid-unsafe-collection-methods": 1,
-    "no-empty-block": 1
+    "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_sql/lib/src/pg_pool.dart": {
     "avoid-shadowing": 2,
-    "no-empty-block": 1,
     "prefer-returning-shorthands": 1
   },
   "packages/cadence_sql/lib/src/postgres_container.dart": {
@@ -1865,7 +1850,6 @@
   "packages/cadence_test/lib/src/adapter_conformance.dart": {
     "avoid-inferrable-type-arguments": 4,
     "avoid-unsafe-collection-methods": 3,
-    "no-empty-block": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
   },
@@ -1924,7 +1908,6 @@
     "avoid-nullable-interpolation": 2,
     "avoid-unconditional-break": 1,
     "avoid-unsafe-collection-methods": 2,
-    "no-empty-block": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_test/lib/src/fake_idempotency_store.dart": {
@@ -1956,7 +1939,6 @@
     "avoid-inferrable-type-arguments": 1
   },
   "packages/cadence_test/lib/src/idempotency_store_conformance.dart": {
-    "no-empty-block": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_test/lib/src/in_memory_keyset.dart": {
@@ -1987,7 +1969,6 @@
   },
   "packages/cadence_test/lib/src/job_store_conformance.dart": {
     "avoid-unsafe-collection-methods": 7,
-    "no-empty-block": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
   },
@@ -2063,7 +2044,6 @@
     "avoid-nullable-interpolation": 2,
     "avoid-passing-async-when-sync-expected": 1,
     "avoid-unassigned-stream-subscriptions": 1,
-    "no-empty-block": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
   },
@@ -2071,13 +2051,11 @@
     "avoid-duplicate-initializers": 1,
     "avoid-shadowing": 1,
     "avoid-unsafe-collection-methods": 5,
-    "no-empty-block": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
   },
   "packages/cadence_test/lib/src/rate_limit_store_conformance.dart": {
     "avoid-unsafe-collection-methods": 1,
-    "no-empty-block": 1,
     "prefer-match-file-name": 1,
     "prefer-returning-shorthands": 1
   },
