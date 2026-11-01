@@ -59,7 +59,7 @@ void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() bu
       String queue = 'standard',
       String? dedupeKey,
       DateTime? scheduledFor,
-    }) => QueuedJob(
+    }) => .new(
       jobId: id,
       name: name,
       input: {'to': 'ada@example.com', 'id': id},

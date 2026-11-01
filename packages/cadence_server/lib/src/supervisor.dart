@@ -78,13 +78,13 @@ final class Supervisor {
   var _stopping = false;
 
   /// The processes that run now, by the index of the worker.
-  Map<int, Process> get running => Map.unmodifiable(_running);
+  Map<int, Process> get running => .unmodifiable(_running);
 
   final Map<int, Uri> _urls = {};
 
   /// The address of each worker that is ready, by the index of the worker. A worker is ready after it writes the
   /// line `Worker <n> listening on <url>`, and until it exits.
-  Map<int, Uri> get urls => Map.unmodifiable(_urls);
+  Map<int, Uri> get urls => .unmodifiable(_urls);
 
   /// Starts the workers, and gives an exit code when the supervisor stops.
   ///

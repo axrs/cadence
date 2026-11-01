@@ -103,7 +103,7 @@ final class Paged<T> extends Payload {
   final Page<T> page;
 
   /// Returns the payload of the page with the signed cursors [next] and [prev].
-  Contracted<OutgoingPage<T>> signed({String? next, String? prev}) => Contracted(
+  Contracted<OutgoingPage<T>> signed({String? next, String? prev}) => .new(
     OutgoingPage(
       items: page.items,
       limit: page.request.limit,
@@ -160,5 +160,5 @@ final class StreamedPayload<T> extends Payload {
 /// Makes a payload from a value of a contract.
 extension ContractPayload<T> on Contract<T> {
   /// Returns the payload of [value] with this contract.
-  Contracted<T> of(T value) => Contracted(value, this);
+  Contracted<T> of(T value) => .new(value, this);
 }

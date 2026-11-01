@@ -50,7 +50,7 @@ enum JwtFailure {
   final String reason;
 
   /// The issues of this failure. The status is `401`.
-  Issues get issues => Issues.single(AuthenticationInvalid(reason));
+  Issues get issues => .single(AuthenticationInvalid(reason));
 }
 
 /// The type of token that the rules need.
@@ -286,7 +286,7 @@ Map<String, Object?>? _json(String part) {
 ///
 /// If the value is not a number, or is out of the range of [DateTime], gives `null`.
 DateTime? _time(Object? value) => value is num && value.isFinite && value.abs() <= _maxSeconds
-    ? DateTime.fromMillisecondsSinceEpoch((value * 1000).round(), isUtc: true)
+    ? .fromMillisecondsSinceEpoch((value * 1000).round(), isUtc: true)
     : null;
 
 /// The largest number of seconds that [DateTime] can show.

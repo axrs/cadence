@@ -28,7 +28,7 @@ final class EnqueueJob {
     Duration delay = .zero,
     String? dedupeKey,
     bool operation = false,
-  }) => EnqueueJob._(
+  }) => ._(
     job.name,
     job.incoming.encode(input, direction: .effect),
     delay.isNegative ? .zero : delay,
@@ -93,7 +93,7 @@ extension EnqueueJobs on Effects {
 EffectRoute<D> enqueueJobRoute<D>(JobRegistry<D> jobs, JobStore Function(D dependencies) store) {
   final names = [for (final job in jobs.jobs) job.name];
 
-  Fail<T> violation<T>(Issues? causes) => Fail(
+  Fail<T> violation<T>(Issues? causes) => .new(
     Issues.of(Issue(const ContractViolation('EnqueueJob', direction: .effect), causes: causes)),
   );
 

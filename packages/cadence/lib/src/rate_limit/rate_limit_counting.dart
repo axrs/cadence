@@ -161,7 +161,7 @@ final class RateLimitStep {
   final Duration window;
 
   /// The state of the policy of [check] after this step.
-  PolicyState state(RateLimitCheck check) => PolicyState(
+  PolicyState state(RateLimitCheck check) => .new(
     policy: check.policy,
     limit: check.limit,
     window: window,

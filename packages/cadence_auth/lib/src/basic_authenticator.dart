@@ -99,7 +99,7 @@ final class BasicAuthenticator<D> implements RecognisingAuthenticator<D> {
     );
   }
 
-  Refused _refuse(String reason) => Refused(Issues.single(AuthenticationInvalid(reason)), challenges: challenges);
+  Refused _refuse(String reason) => .new(Issues.single(AuthenticationInvalid(reason)), challenges: challenges);
 
   /// Decodes `user:password` from base64 and UTF-8 (RFC 7617, section 2). Gives `null` if the credential is not
   /// correct.

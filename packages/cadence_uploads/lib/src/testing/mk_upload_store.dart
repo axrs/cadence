@@ -28,7 +28,7 @@ final class MkUploadStore implements UploadStore {
   final _received = <String>{};
 
   /// Each upload by its id.
-  Map<String, Upload> get uploads => Map.unmodifiable(_uploads);
+  Map<String, Upload> get uploads => .unmodifiable(_uploads);
 
   /// The upload with the [uploadId], or `null`.
   Upload? operator [](String uploadId) => _uploads[uploadId];

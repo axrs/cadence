@@ -92,7 +92,7 @@ Future<Checked<App<R, D>>> _build<R, D>(
 
 /// The `503` problem of a request when the app did not build. It shows no issue, because the issues can tell how
 /// the service is made.
-Response _unavailable() => Response(
+Response _unavailable() => .new(
   statusCode: 503,
   body: jsonEncode({'type': 'about:blank', 'title': 'Service Unavailable', 'status': 503}),
   headers: {'content-type': 'application/problem+json'},

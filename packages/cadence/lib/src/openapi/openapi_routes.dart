@@ -72,7 +72,7 @@ List<Route<Object?, D>> openApiRoutes<D>(
     for (final route in documented) route.endpoint.name: RouteEntry.of(route.endpoint).toData(),
   };
   final documents = <ApiVersion, OpenApiFile>{};
-  OpenApiFile documentOf(ApiVersion version) => documents[version] ??= OpenApiFile.of(
+  OpenApiFile documentOf(ApiVersion version) => documents[version] ??= .of(
     openApiDocument(
       contractSnapshotData(documented, version: version, namespace: namespace),
       title: title,

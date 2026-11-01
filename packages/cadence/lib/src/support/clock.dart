@@ -17,7 +17,7 @@ final class _SystemClock implements Clock {
   const _SystemClock();
 
   @override
-  DateTime now() => DateTime.now().toUtc();
+  DateTime now() => .now().toUtc();
 
   @override
   String toString() => 'Clock.system';

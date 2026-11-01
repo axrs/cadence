@@ -50,7 +50,7 @@ final class IssueCatalog {
   /// Each info must have a `fromParams` function. An info without it adds nothing, so its code gives an
   /// [UnknownIssue]. If a code is in this catalog already, the info replaces it. A code that starts with `cadence.`
   /// gets the [namespace] of the catalog.
-  IssueCatalog withDomain(List<IssueInfo> infos) => IssueCatalog._(
+  IssueCatalog withDomain(List<IssueInfo> infos) => ._(
     Map.unmodifiable({
       ..._decoders,
       for (final info in infos)
@@ -83,7 +83,7 @@ final class IssueCatalog {
   static List<String>? _texts(Object? value) =>
       value is List && value.every((item) => item is String) ? List<String>.unmodifiable(value) : null;
 
-  static Duration? _seconds(Object? value) => value is int ? Duration(seconds: value) : null;
+  static Duration? _seconds(Object? value) => value is int ? .new(seconds: value) : null;
 
   static DateTime? _time(Object? value) => value is String ? DateTime.tryParse(value) : null;
 
@@ -96,7 +96,7 @@ final class IssueCatalog {
   }
 
   static Format? _format(Map<String, Object?> p) => switch (p) {
-    {'format': 'pattern', 'name': final String name} => Format.pattern(name),
+    {'format': 'pattern', 'name': final String name} => .pattern(name),
     {'format': final String name} => _formats[name],
     _ => null,
   };

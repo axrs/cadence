@@ -48,7 +48,7 @@ void runRateLimitStoreConformance(String name, Future<RateLimitStoreUnderTest> F
       CalendarWindow? every,
       int cost = 1,
       RateLimitAlgorithm algorithm = .slidingWindow,
-    }) => RateLimitCheck(
+    }) => .new(
       policy: policy,
       bucket: '$policy|per-ip|203.0.113.7',
       limit: limit,

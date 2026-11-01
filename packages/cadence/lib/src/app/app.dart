@@ -856,7 +856,7 @@ final class App<R, D> {
 
   /// Gives the listing of the routes and the startup warnings. Write it to the start log, so a person can see what
   /// the app has.
-  RouteListing describe() => RouteListing([
+  RouteListing describe() => .new([
     for (final route in _table.routes) RouteEntry.of(route.endpoint, noWork: _noWork(route)),
   ], warnings: warnings);
 
@@ -2987,7 +2987,7 @@ final class App<R, D> {
 
   /// Gives [time] in UTC with no fractions of a second. An HTTP date has no fractions of a second.
   static DateTime _wholeSeconds(DateTime time) =>
-      DateTime.fromMillisecondsSinceEpoch(time.millisecondsSinceEpoch ~/ 1000 * 1000, isUtc: true);
+      .fromMillisecondsSinceEpoch(time.millisecondsSinceEpoch ~/ 1000 * 1000, isUtc: true);
 
   /// Gives the [first] issues, and each issue of [second] with a code and a pointer that [first] does not have.
   ///
@@ -3075,7 +3075,7 @@ final class App<R, D> {
 
   /// The `412` issue for the [header].
   static Issues _preconditionFailed(String header) =>
-      Issues.single(PreconditionFailed(header), at: IssuePath.header / header.toLowerCase());
+      .single(PreconditionFailed(header), at: IssuePath.header / header.toLowerCase());
 
   /// The `ETag` header and the `Last-Modified` header for the [etag] and the [lastModified] time of a resource.
   static Headers _validators(String? etag, DateTime? lastModified) {
@@ -3339,7 +3339,7 @@ final class Handled {
   final Duration? writeTimeout;
 
   /// This result with the header [name] added to the response.
-  Handled withHeader(String name, String value) => Handled(
+  Handled withHeader(String name, String value) => .new(
     RawResponse(status: response.status, headers: response.headers.add(name, value), body: response.body),
     trace,
     afterResponse: afterResponse,
@@ -3350,7 +3350,7 @@ final class Handled {
 
   /// This result with the [effects].
   Handled withEffects(List<SettledEffect> effects) =>
-      Handled(response, trace, afterResponse: afterResponse, effects: effects, writeTimeout: writeTimeout);
+      .new(response, trace, afterResponse: afterResponse, effects: effects, writeTimeout: writeTimeout);
 
   /// This result with the write timeout [limit].
   Handled withWriteTimeout(Duration? limit) => .new(

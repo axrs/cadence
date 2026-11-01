@@ -30,7 +30,7 @@ final class StoredIssue extends DomainIssue {
     return issues.isEmpty ? null : Issues.of(issues.first, issues.skip(1));
   }
 
-  static Issue _issueOf(Map<Object?, Object?> item, String code, int status) => Issue(
+  static Issue _issueOf(Map<Object?, Object?> item, String code, int status) => .new(
     StoredIssue(
       code,
       status: status,

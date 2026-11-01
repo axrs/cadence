@@ -48,7 +48,7 @@ final class Date implements Comparable<Date> {
   }
 
   /// The start of this date in UTC.
-  DateTime toDateTime() => DateTime.utc(year, month, day);
+  DateTime toDateTime() => .utc(year, month, day);
 
   @override
   int compareTo(Date other) => switch (year.compareTo(other.year)) {

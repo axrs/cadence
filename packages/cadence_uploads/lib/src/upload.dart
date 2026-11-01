@@ -65,7 +65,7 @@ final class Upload {
   final String? reason;
 
   /// Gives a copy of this upload with the [state] and the [reason].
-  Upload withState(UploadState state, {String? reason}) => Upload(
+  Upload withState(UploadState state, {String? reason}) => .new(
     id: id,
     purpose: purpose,
     subject: subject,
@@ -109,7 +109,7 @@ final class Upload {
     }
   }
 
-  static Upload _read(Map<String, Object?> data) => Upload(
+  static Upload _read(Map<String, Object?> data) => .new(
     id: data['uploadId']! as String,
     purpose: data['purpose']! as String,
     subject: data['subject']! as String,

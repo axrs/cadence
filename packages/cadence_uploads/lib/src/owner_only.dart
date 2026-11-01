@@ -21,7 +21,7 @@ Future<Checked<void>> ownerOnlyDirectory(Directory directory) => Platform.isWind
 /// On Windows, the file takes the rule of its directory from [ownerOnlyDirectory]. If the change fails, gives a
 /// `Fail` with `Unavailable`. This function does not throw.
 Future<Checked<void>> ownerOnlyFile(File file) =>
-    Platform.isWindows ? Future.value(Checked.ok) : _run('chmod', ['600', file.path]);
+    Platform.isWindows ? .value(Checked.ok) : _run('chmod', ['600', file.path]);
 
 String _windowsUser() {
   final environment = Platform.environment;

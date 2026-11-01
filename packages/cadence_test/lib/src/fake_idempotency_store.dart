@@ -30,7 +30,7 @@ final class FakeIdempotencyStore implements IdempotencyStore {
   final List<Issues> _failures = [];
 
   /// The calls, in sequence. Each item names the method, the key and the result.
-  List<String> get log => List.unmodifiable(_log);
+  List<String> get log => .unmodifiable(_log);
 
   /// The number of keys that the store holds now, claimed or completed. Keys with a time that ended do not count.
   int get length => _entries.values.where((entry) => _live(entry)).length;
@@ -99,7 +99,7 @@ final class FakeIdempotencyStore implements IdempotencyStore {
 
   bool _live(_Entry entry) => entry.until.isAfter(_clock.now());
 
-  Fail<Never>? _failure() => _failures.isEmpty ? null : Fail(_failures.removeAt(0));
+  Fail<Never>? _failure() => _failures.isEmpty ? null : .new(_failures.removeAt(0));
 
   static String _name(IdempotencyClaim claim) => switch (claim) {
     Fresh() => 'fresh',

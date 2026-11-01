@@ -84,7 +84,7 @@ final class _LaterReply<A> extends MkReply<A> {
   final A value;
 
   @override
-  Future<A> _answer(Object? call) => Future.delayed(delay, () => value);
+  Future<A> _answer(Object? call) => .delayed(delay, () => value);
 
   @override
   String toString() => 'later(${delay.inMilliseconds} ms, $value)';
@@ -108,7 +108,7 @@ final class _ThrowsReply<A> extends MkReply<A> {
   final Object error;
 
   @override
-  Future<A> _answer(Object? call) => Future.error(error);
+  Future<A> _answer(Object? call) => .error(error);
 
   @override
   String toString() => 'throws(${error.runtimeType})';
@@ -398,7 +398,7 @@ final class MkQueue<Q, A> {
     throw error;
   }
 
-  static Fail<Never> _noCall(Matcher? answer) => Fail(
+  static Fail<Never> _noCall(Matcher? answer) => .new(
     Issues.single(
       const NotFound('call'),
       hint: Because('No recorded call got an answer that is ${_condition(answer ?? anything)}.'),

@@ -136,7 +136,7 @@ final class Logger {
   ///
   /// A key of [fields] replaces the value of the same key in the [context].
   Logger child(Map<String, Object?> fields) =>
-      Logger.to(outputs, context: {...context, ...fields}, clock: _clock, redaction: redaction);
+      .to(outputs, context: {...context, ...fields}, clock: _clock, redaction: redaction);
 
   /// Writes a record at the [level], with the [message] and the [fields].
   void log(LogLevel level, String message, [Map<String, Object?> fields = const {}]) {

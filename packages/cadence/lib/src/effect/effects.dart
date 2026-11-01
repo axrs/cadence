@@ -48,13 +48,13 @@ final class Effects {
   }
 
   /// The effects, in the sequence of [record]. The list does not change.
-  List<Object> get recorded => List.unmodifiable(_records.map((record) => record.effect));
+  List<Object> get recorded => .unmodifiable(_records.map((record) => record.effect));
 
   /// The records of the effects, with their ids, in the sequence of [record]. The list does not change.
-  List<RecordedEffect> get records => List.unmodifiable(_records);
+  List<RecordedEffect> get records => .unmodifiable(_records);
 
   @override
   String toString() => 'Effects(${_records.length})';
 }
 
-DateTime _utcNow() => DateTime.now().toUtc();
+DateTime _utcNow() => .now().toUtc();

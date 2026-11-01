@@ -541,7 +541,7 @@ final class JobRunner<R, D> {
   ) async {
     final notes = <String, Object?>{};
     JobAttempt failed(Issues issues, [List<RecordedEffect> effects = const []]) =>
-        JobAttempt(job: job, attempt: attempt, issues: issues, effects: effects, notes: notes);
+        .new(job: job, attempt: attempt, issues: issues, effects: effects, notes: notes);
 
     final definition = jobs.named(job.name);
     if (definition == null) {
@@ -697,7 +697,7 @@ final class JobRunner<R, D> {
     Work<D>? work,
     Duration timeout,
   ) async {
-    Future<Checked<JobOutcome>> body() => Future.sync(() => job.create(dependencies).run(input, ctx));
+    Future<Checked<JobOutcome>> body() => .sync(() => job.create(dependencies).run(input, ctx));
     try {
       final running = work == null ? body() : Work.runIn(work, body);
       return await running.timeout(timeout, onTimeout: () => Fail(Issues.single(const DeadlineExceeded())));

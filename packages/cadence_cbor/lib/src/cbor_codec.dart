@@ -95,7 +95,7 @@ final class CborCodec implements SequenceCodec {
 
   /// A CBOR sequence (RFC 8742): the items one after the other, with no separator.
   @override
-  MediaType get sequenceType => const MediaType('application', 'cbor-seq');
+  MediaType get sequenceType => const .new('application', 'cbor-seq');
 
   @override
   Checked<List<int>> encodeItem(Object? data) => encode(data).map((body) => body.bytes!);
@@ -224,7 +224,7 @@ final class _Reader {
     return value.toInt();
   }
 
-  Uint8List take(int count) => Uint8List.sublistView(bytes, offset, offset += count);
+  Uint8List take(int count) => .sublistView(bytes, offset, offset += count);
 
   Object? item(int depth) {
     if (depth > CborCodec.maxDepth) throw _Malformed(offset);

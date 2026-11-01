@@ -42,10 +42,10 @@ final class StartupIssues {
   }
 
   /// All issues, in the sequence that the checks added them.
-  List<Issue> get issues => List.unmodifiable(_issues);
+  List<Issue> get issues => .unmodifiable(_issues);
 
   /// The issues that are not errors.
-  List<Issue> get warnings => List.unmodifiable(_issues.where((issue) => issue.severity != .error));
+  List<Issue> get warnings => .unmodifiable(_issues.where((issue) => issue.severity != .error));
 
   /// Whether one issue or more is an error.
   bool get hasErrors => _issues.any((issue) => issue.severity == .error);

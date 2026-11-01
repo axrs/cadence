@@ -359,7 +359,7 @@ final class TraceRecorder {
     required Node terminalNode,
     String? endpoint,
     String? routeTemplate,
-  }) => DecisionTrace(
+  }) => .new(
     requestId: requestId,
     traceId: traceId,
     startedAt: startedAt,

@@ -68,7 +68,7 @@ final class ContractPolicy {
   });
 
   /// Returns a copy of this policy with the verifier [cursors].
-  ContractPolicy withCursors(CursorVerifier? cursors) => ContractPolicy(
+  ContractPolicy withCursors(CursorVerifier? cursors) => .new(
     maxKeysPerObject: maxKeysPerObject,
     maxItemsPerList: maxItemsPerList,
     maxIssues: maxIssues,
@@ -151,7 +151,7 @@ final class ParseContext {
   final bool ignoreUnknownFields;
 
   /// Returns this context with one more recursive level.
-  ParseContext deeper() => ParseContext._(coercion, policy, depth + 1, row, ignoreUnknownFields);
+  ParseContext deeper() => ._(coercion, policy, depth + 1, row, ignoreUnknownFields);
 }
 
 /// A structural description of a schema.
@@ -176,7 +176,7 @@ final class SchemaDescription {
   final String? name;
 
   /// Returns a copy of this description with the [name].
-  SchemaDescription named(String name) => SchemaDescription(
+  SchemaDescription named(String name) => .new(
     type,
     constraints: constraints,
     children: children,
@@ -186,7 +186,7 @@ final class SchemaDescription {
   );
 
   /// Returns a copy of this description with [more] added to the [constraints].
-  SchemaDescription constrained(Map<String, Object?> more) => SchemaDescription(
+  SchemaDescription constrained(Map<String, Object?> more) => .new(
     type,
     constraints: {...constraints, ...more},
     children: children,
@@ -274,42 +274,42 @@ abstract base class Schema<T> {
   /// Returns a rule that parses like this schema, and does not keep the received value in an issue.
   ///
   /// This method is the same as `SensitiveField(this)`. Use `SensitiveField` in a `const` rule.
-  SensitiveField<T> sensitive() => SensitiveField(this);
+  SensitiveField<T> sensitive() => .new(this);
 
   /// Returns a rule that parses like this schema, and marks the field as personal data.
   ///
   /// This method is the same as `PersonalField(this)`. Use `PersonalField` in a `const` rule.
-  PersonalField<T> personal() => PersonalField(this);
+  PersonalField<T> personal() => .new(this);
 
   /// Returns a rule that parses like this schema, and marks the field as deprecated.
   ///
   /// The [since] and [sunset] dates are ISO 8601 texts, for example `2026-12` and `2027-06-01`. This method is the
   /// same as `DeprecatedField(this, since: since, sunset: sunset)`. Use `DeprecatedField` in a `const` rule.
-  DeprecatedField<T> deprecated({String? since, String? sunset}) => DeprecatedField(this, since: since, sunset: sunset);
+  DeprecatedField<T> deprecated({String? since, String? sunset}) => .new(this, since: since, sunset: sunset);
 
   /// Returns a rule that parses like this schema, and gives the field a [description] for people.
   ///
   /// This method is the same as `Described(this, description, examples: examples)`. Use `Described` in a `const`
   /// rule.
   Described<T> described(String description, {List<Object?> examples = const []}) =>
-      Described(this, description, examples: examples);
+      .new(this, description, examples: examples);
 
   /// Returns a rule that parses like this schema, and also accepts `null`.
   ///
   /// This method is the same as `Nullable(this)`. Use `Nullable` in a `const` rule.
-  Nullable<T> nullable() => Nullable(this);
+  Nullable<T> nullable() => .new(this);
 
   /// Returns a rule that parses like this schema, and then changes the value with [convert].
   ///
   /// This method is the same as `Mapped(this, convert)`. Use `Mapped` in a `const` rule.
-  Mapped<T, R> map<R>(R Function(T value) convert) => Mapped(this, convert);
+  Mapped<T, R> map<R>(R Function(T value) convert) => .new(this, convert);
 
   /// Returns a rule that parses like this schema, and then examines the value with [test].
   ///
   /// If [test] gives `false`, the issue has the kind that [issue] makes. This method is the same as
   /// `Refined(this, test, issue)`. Use `Refined` in a `const` rule.
-  Refined<T> refine(bool Function(T value) test, IssueKind Function(T value) issue) => Refined(this, test, issue);
+  Refined<T> refine(bool Function(T value) test, IssueKind Function(T value) issue) => .new(this, test, issue);
 
   /// Returns a rule for an object that [builder] reads. This method is the same as `ObjectRule(builder)`.
-  static ObjectRule<T> object<T>(ObjectBuilder<T> builder) => ObjectRule(builder);
+  static ObjectRule<T> object<T>(ObjectBuilder<T> builder) => .new(builder);
 }

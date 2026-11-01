@@ -42,7 +42,7 @@ final class Exchange<R> {
   final ApiVersion version;
 
   /// Gives this exchange with a different [root]. Give the result to `next`.
-  Exchange<R> withRoot(R root) => Exchange(
+  Exchange<R> withRoot(R root) => .new(
     request: request,
     endpoint: endpoint,
     pathParameters: pathParameters,

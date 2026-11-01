@@ -160,7 +160,7 @@ final class _Change {
   final String what;
   final String pointer;
 
-  InvalidInput apply(Object? data) => InvalidInput(_replace(data, path, change), kind, pointer, what);
+  InvalidInput apply(Object? data) => .new(_replace(data, path, change), kind, pointer, what);
 }
 
 String _escape(String key) => key.replaceAll('~', '~0').replaceAll('/', '~1');

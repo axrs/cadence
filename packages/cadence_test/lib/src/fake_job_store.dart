@@ -174,7 +174,7 @@ final class FakeJobStore implements JobStore {
     return Checked.ok;
   }
 
-  Fail<Never>? _failure() => _failures.isEmpty ? null : Fail(_failures.removeAt(0));
+  Fail<Never>? _failure() => _failures.isEmpty ? null : .new(_failures.removeAt(0));
 
   @override
   String toString() => 'FakeJobStore(${jobs.length} jobs)';

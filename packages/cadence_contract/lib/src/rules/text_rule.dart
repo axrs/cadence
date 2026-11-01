@@ -121,7 +121,7 @@ final class TextRule extends Schema<String> {
   }
 
   @override
-  SchemaDescription describe() => SchemaDescription(
+  SchemaDescription describe() => .new(
     'string',
     constraints: withoutNulls({
       'trim': trim,

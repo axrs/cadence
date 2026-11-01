@@ -55,7 +55,7 @@ final class XmlCodec implements ProblemCodec {
 
   /// `application/problem+xml` (RFC 9457).
   @override
-  MediaType get problemType => const MediaType('application', 'problem+xml');
+  MediaType get problemType => const .new('application', 'problem+xml');
 
   @override
   bool get canDecode => true;

@@ -22,7 +22,7 @@ IdempotencyScopedKey? idempotencyScopedKeyOf(
   String key, {
   Identity? identity,
 }) => switch (endpoint.idempotency.scope.subjectOf(parts) ?? identity?.subject) {
-  final subject? => IdempotencyScopedKey(subject: subject, endpoint: endpoint.name, key: key),
+  final subject? => .new(subject: subject, endpoint: endpoint.name, key: key),
   null => null,
 };
 

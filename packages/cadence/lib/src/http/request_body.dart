@@ -51,7 +51,7 @@ final class _BytesBody implements RequestBody {
       _bytes.length > limit ? _tooLarge(limit) : Pass(_bytes);
 
   @override
-  Stream<List<int>> read() => Stream.value(_bytes);
+  Stream<List<int>> read() => .value(_bytes);
 }
 
 final class _StreamBody implements RequestBody {

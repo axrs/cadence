@@ -164,7 +164,7 @@ final class IssuePath {
   });
 
   /// Returns a new path with [segment] added at the end.
-  IssuePath append(PathSegment segment) => IssuePath._(source, List.unmodifiable([...segments, segment]));
+  IssuePath append(PathSegment segment) => ._(source, List.unmodifiable([...segments, segment]));
 
   @override
   bool operator ==(Object other) =>

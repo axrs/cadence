@@ -68,7 +68,7 @@ final class WorkOptions {
   final Duration? timeout;
 
   /// Returns these options, with each `null` option from [defaults].
-  WorkOptions over(WorkOptions defaults) => WorkOptions(
+  WorkOptions over(WorkOptions defaults) => .new(
     scope: scope ?? defaults.scope,
     isolation: isolation ?? defaults.isolation,
     readOnly: readOnly ?? defaults.readOnly,

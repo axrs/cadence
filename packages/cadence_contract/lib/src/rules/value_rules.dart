@@ -15,7 +15,7 @@ import 'rule_support.dart';
 
 /// Returns a `Fail` with `InvalidFormat(format)`. The issue records [data] as the received value.
 Fail<T> _invalid<T>(Format format, Object? data) =>
-    Fail(Issues.of(Issue(InvalidFormat(format), received: Recorded(data))));
+    .new(Issues.of(Issue(InvalidFormat(format), received: Recorded(data))));
 
 /// A rule for a `bool`.
 ///
@@ -37,7 +37,7 @@ final class Flag extends Schema<bool> {
   };
 
   @override
-  SchemaDescription describe() => SchemaDescription('boolean', description: description);
+  SchemaDescription describe() => .new('boolean', description: description);
 }
 
 /// A rule for a point in time. The result is in UTC.
@@ -84,7 +84,7 @@ final class Timestamp extends Schema<DateTime> {
   }
 
   @override
-  SchemaDescription describe() => SchemaDescription(
+  SchemaDescription describe() => .new(
     'string',
     constraints: const {'format': 'timestamp'},
     description: description,
@@ -116,7 +116,7 @@ final class DateOnly extends Schema<Date> {
 
   @override
   SchemaDescription describe() =>
-      SchemaDescription('string', constraints: const {'format': 'date'}, description: description, examples: examples);
+      .new('string', constraints: const {'format': 'date'}, description: description, examples: examples);
 }
 
 /// A rule for a sequence of bytes. The result cannot be changed.
@@ -177,7 +177,7 @@ final class Bytes extends Schema<Uint8List> {
   }
 
   @override
-  SchemaDescription describe() => SchemaDescription(
+  SchemaDescription describe() => .new(
     'bytes',
     constraints: withoutNulls({'minLength': minLength, 'maxLength': maxLength}),
     description: description,
@@ -208,7 +208,7 @@ final class Uuid extends Schema<String> {
 
   @override
   SchemaDescription describe() =>
-      SchemaDescription('string', constraints: const {'format': 'uuid'}, description: description, examples: examples);
+      .new('string', constraints: const {'format': 'uuid'}, description: description, examples: examples);
 }
 
 /// A rule for an email address.
@@ -235,7 +235,7 @@ final class Email extends Schema<String> {
   };
 
   @override
-  SchemaDescription describe() => SchemaDescription(
+  SchemaDescription describe() => .new(
     'string',
     constraints: const {'format': 'email'},
     description: description,

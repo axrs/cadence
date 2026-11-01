@@ -84,7 +84,7 @@ final class JsonCodec implements SequenceCodec {
 
   /// NDJSON: one JSON value on each line.
   @override
-  MediaType get sequenceType => const MediaType('application', 'x-ndjson');
+  MediaType get sequenceType => const .new('application', 'x-ndjson');
 
   @override
   Checked<List<int>> encodeItem(Object? data) => encode(data).map((body) => [...?body.bytes, 0x0A]);

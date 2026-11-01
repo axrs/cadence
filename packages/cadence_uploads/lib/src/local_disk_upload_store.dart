@@ -98,9 +98,9 @@ final class LocalDiskUploadStore implements UploadStore {
   /// `App.build`.
   Interceptor<R> interceptor<R>({String namespace = Problem.defaultNamespace}) => _PutInterceptor<R>(this, namespace);
 
-  File _record(String id) => File('${directory.path}/records/$id.json');
+  File _record(String id) => .new('${directory.path}/records/$id.json');
 
-  File _object(String id) => File('${directory.path}/objects/$id');
+  File _object(String id) => .new('${directory.path}/objects/$id');
 
   @override
   Future<Checked<UploadTicket>> open(Upload upload, {required DateTime expiresAt}) async {

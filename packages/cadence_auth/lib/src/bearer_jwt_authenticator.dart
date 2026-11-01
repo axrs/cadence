@@ -140,7 +140,7 @@ base class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
     );
   }
 
-  Refused _refuse(Issues issues) => Refused(issues, challenges: _invalid);
+  Refused _refuse(Issues issues) => .new(issues, challenges: _invalid);
 
   @override
   String toString() => 'BearerJwtAuthenticator(${rules.issuer})';

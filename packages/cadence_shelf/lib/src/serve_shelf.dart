@@ -38,7 +38,7 @@ final class ShelfServer {
     if (adminServer case final admin?) _listen(admin, adminHandler!, adminConnections);
   }
 
-  static Uri _urlOf(HttpServer server) => Uri(scheme: 'http', host: server.address.host, port: server.port);
+  static Uri _urlOf(HttpServer server) => .new(scheme: 'http', host: server.address.host, port: server.port);
 
   void _listen(HttpServer server, shelf.Handler handler, TrackedServerSocket? connections) => server.listen((request) {
     late final Future<void> answer;

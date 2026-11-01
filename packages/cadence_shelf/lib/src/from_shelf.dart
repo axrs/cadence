@@ -33,7 +33,7 @@ RawRequest fromShelf(
   shelf.Request request, {
   Map<String, String> pathParameters = const {},
   ClientIp clientIp = const ClientIp.socket(),
-}) => RawRequest(
+}) => .new(
   method: HttpMethod(request.method.toUpperCase()),
   uri: clientIp.uriOf(request),
   headers: Headers.of(request.headersAll),

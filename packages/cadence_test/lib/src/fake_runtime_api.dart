@@ -33,7 +33,7 @@ final class FakeRuntimeApi implements LambdaRuntimeClient {
 
   /// Each call to the Runtime API, in sequence, for example `GET /invocation/next` or
   /// `POST /invocation/request-1/response`.
-  List<String> get log => List.unmodifiable(_log);
+  List<String> get log => .unmodifiable(_log);
 
   /// Puts the [event] in the queue, and gives the id of its invocation.
   ///
@@ -150,7 +150,7 @@ final class FakeRuntimeApi implements LambdaRuntimeClient {
   static Object? _copy(Object? value) => jsonDecode(jsonEncode(value));
 
   static LambdaError _copyError(LambdaError error) =>
-      LambdaError(error.type, error.message, stackTrace: List.unmodifiable(error.stackTrace));
+      .new(error.type, error.message, stackTrace: List.unmodifiable(error.stackTrace));
 }
 
 /// A streamed response that `FakeRuntimeApi` got: the id of the invocation, the content type and every byte.

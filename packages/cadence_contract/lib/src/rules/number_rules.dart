@@ -63,7 +63,7 @@ final class Integer extends Schema<int> {
   }
 
   @override
-  SchemaDescription describe() => SchemaDescription(
+  SchemaDescription describe() => .new(
     'integer',
     constraints: withoutNulls({'minimum': min, 'maximum': max, 'multipleOf': multipleOf}),
     description: description,
@@ -107,7 +107,7 @@ final class Number extends Schema<double> {
   }
 
   @override
-  SchemaDescription describe() => SchemaDescription(
+  SchemaDescription describe() => .new(
     'number',
     constraints: withoutNulls({'minimum': min, 'maximum': max}),
     description: description,
@@ -196,7 +196,7 @@ final class DecimalRule extends Schema<DataDecimal> {
   }
 
   @override
-  SchemaDescription describe() => SchemaDescription(
+  SchemaDescription describe() => .new(
     'decimal',
     constraints: withoutNulls({'maxScale': maxScale, 'minimum': min, 'maximum': max}),
     description: description,

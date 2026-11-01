@@ -195,7 +195,7 @@ final class PgTx {
     }
   }
 
-  Fail<T> _fail<T>(Object error, StackTrace stackTrace) => Fail(
+  Fail<T> _fail<T>(Object error, StackTrace stackTrace) => .new(
     Issues.single(switch (error) {
       ServerException(:final code?) when _pool.concurrentUpdates.contains(code) => concurrentUpdate,
       _ => Unexpected(error, stackTrace),

@@ -42,4 +42,4 @@ Future<Checked<List<int>>> localIssuerSeed(Directory directory) async {
 }
 
 /// Makes the local issuer with the [seed]. The tokens of the issuer have [localIssuerUrl] and [localAudience].
-LocalIssuer localIssuer(List<int> seed) => LocalIssuer(issuer: localIssuerUrl, audience: localAudience, seed: seed);
+LocalIssuer localIssuer(List<int> seed) => .new(issuer: localIssuerUrl, audience: localAudience, seed: seed);

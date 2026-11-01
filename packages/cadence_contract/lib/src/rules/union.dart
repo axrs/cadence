@@ -132,7 +132,7 @@ final class Union<T> extends Schema<T> {
   }
 
   @override
-  SchemaDescription describe() => SchemaDescription(
+  SchemaDescription describe() => .new(
     'union',
     constraints: withoutNulls({
       'discriminator': discriminator,

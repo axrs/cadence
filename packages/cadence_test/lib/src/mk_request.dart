@@ -134,7 +134,7 @@ final class MkRequest {
   final String? clientIp;
 
   /// Gives this request from the client address [ip]. Give `null` for a request with no address.
-  MkRequest from(String? ip) => MkRequest._(
+  MkRequest from(String? ip) => ._(
     method: method,
     uri: uri,
     headers: headers,
@@ -324,7 +324,7 @@ final class MkRequest {
   MkRequest _set(String name, String? value) =>
       _with(headers: value == null ? headers.reset(name) : headers.set(name, value));
 
-  MkRequest _with({Uri? uri, Headers? headers, List<int>? bytes, Principal? principal}) => MkRequest._(
+  MkRequest _with({Uri? uri, Headers? headers, List<int>? bytes, Principal? principal}) => ._(
     method: method,
     uri: uri ?? this.uri,
     headers: headers ?? this.headers,

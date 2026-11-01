@@ -45,19 +45,19 @@ final class MetricRegistry extends MetricExport {
   final _recorded = <String, num>{};
 
   /// Gives the counter [name].
-  Counter counter(String name) => _counters[name] ??= Counter();
+  Counter counter(String name) => _counters[name] ??= .new();
 
   /// Gives the gauge [name]. The first call sets the function [read]. Each later call keeps the first function.
-  Gauge gauge(String name, num? Function() read) => _gauges[name] ??= Gauge(read);
+  Gauge gauge(String name, num? Function() read) => _gauges[name] ??= .new(read);
 
   /// Gives the meter [name].
-  Meter meter(String name) => _meters[name] ??= Meter(clock);
+  Meter meter(String name) => _meters[name] ??= .new(clock);
 
   /// Gives the histogram [name].
-  Histogram histogram(String name) => _histograms[name] ??= Histogram(_reservoir());
+  Histogram histogram(String name) => _histograms[name] ??= .new(_reservoir());
 
   /// Gives the timer [name].
-  MetricTimer timer(String name) => _timers[name] ??= MetricTimer(Meter(clock), Histogram(_reservoir()));
+  MetricTimer timer(String name) => _timers[name] ??= .new(Meter(clock), Histogram(_reservoir()));
 
   /// Removes the gauge [name], so that a later call to [gauge] sets a new function.
   void removeGauge(String name) => _gauges.remove(name);
@@ -108,7 +108,7 @@ final class MetricRegistry extends MetricExport {
     }
   }
 
-  DecayingReservoir _reservoir() => DecayingReservoir(clock: clock, random: _random);
+  DecayingReservoir _reservoir() => .new(clock: clock, random: _random);
 
   /// Gives the metrics in Dropwizard's JSON shape.
   ///

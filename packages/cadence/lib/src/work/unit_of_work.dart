@@ -68,7 +68,7 @@ final class NoUnitOfWork<R, D> implements UnitOfWork<R, D> {
   D Function(R root)? get unbound => null;
 
   @override
-  RetryPolicy get retry => const RetryPolicy.none();
+  RetryPolicy get retry => const .none();
 
   @override
   Future<Checked<Work<D>>> begin(

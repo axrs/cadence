@@ -85,7 +85,7 @@ final class ClientRetry {
   /// Waits for a duration.
   final Future<void> Function(Duration wait) pause;
 
-  static Future<void> _wait(Duration wait) => Future.delayed(wait);
+  static Future<void> _wait(Duration wait) => .delayed(wait);
 
   static const _safe = {'GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE', 'QUERY'};
 

@@ -153,7 +153,7 @@ final class HttpLambdaRuntimeClient implements LambdaRuntimeClient {
     }
   }
 
-  static Fail<T> _unavailable<T>(String reason) => Fail(Issues.single(const Unavailable(), hint: Because(reason)));
+  static Fail<T> _unavailable<T>(String reason) => .new(Issues.single(const Unavailable(), hint: Because(reason)));
 
   /// Closes the connection to the Runtime API. Do not call a method after [close].
   void close() => _client.close(force: true);

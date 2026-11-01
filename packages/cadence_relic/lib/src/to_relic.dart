@@ -134,7 +134,7 @@ relic.Response toRelicResponse(RawResponse response, {WriteGuard? guard}) {
 }
 
 /// Gives the [bytes] as a `Uint8List`. If they are one, does not copy them.
-Uint8List _uint8(List<int> bytes) => bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
+Uint8List _uint8(List<int> bytes) => bytes is Uint8List ? bytes : .fromList(bytes);
 
 /// Gives the relic type of the [contentType], or `null` if there is no type or the type is not correct.
 relic.BodyType? _bodyType(String? contentType) {

@@ -100,5 +100,5 @@ abstract final class StandardMetrics {
       _count(effects, {'type': type, 'mode': mode, 'outcome': outcome});
 
   static Metric _count(String name, Map<String, String> dimensions, [int value = 1]) =>
-      Metric(name, .counter, value, dimensions: dimensions);
+      .new(name, .counter, value, dimensions: dimensions);
 }

@@ -74,26 +74,25 @@ void runOutboxStoreConformance(String name, Future<OutboxStoreUnderTest> Functio
     const grace = Duration(seconds: 30);
     const traceparent = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
 
-    EffectEnvelope envelope(String id, {Duration after = .zero, bool eager = false, String? orderingKey}) =>
-        EffectEnvelope(
-          effectId: id,
-          type: 'ProductCreated',
-          data: {
-            'id': 'prd_$id',
-            'at': DataTimestamp(start),
-            'price': DataDecimal.parse('19.90').valueOrNull,
-            'lines': [1, 2.5, true, null, 'text'],
-          },
-          eager: eager,
-          requestId: 'req_$id',
-          endpoint: 'CreateProduct',
-          recordedAt: start.add(after),
-          orderingKey: orderingKey,
-          traceId: 'trace_$id',
-          traceparent: traceparent,
-          subject: 'usr_1',
-          version: '1',
-        );
+    EffectEnvelope envelope(String id, {Duration after = .zero, bool eager = false, String? orderingKey}) => .new(
+      effectId: id,
+      type: 'ProductCreated',
+      data: {
+        'id': 'prd_$id',
+        'at': DataTimestamp(start),
+        'price': DataDecimal.parse('19.90').valueOrNull,
+        'lines': [1, 2.5, true, null, 'text'],
+      },
+      eager: eager,
+      requestId: 'req_$id',
+      endpoint: 'CreateProduct',
+      recordedAt: start.add(after),
+      orderingKey: orderingKey,
+      traceId: 'trace_$id',
+      traceparent: traceparent,
+      subject: 'usr_1',
+      version: '1',
+    );
 
     Future<void> append(List<EffectEnvelope> envelopes) async =>
         expect(await underTest.appendInWork(envelopes, commit: true), isA<Pass<void>>());

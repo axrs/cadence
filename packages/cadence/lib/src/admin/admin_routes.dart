@@ -147,7 +147,7 @@ Checked<Object?> _readFilter(RequestReader r) {
   return r.build(() => (filter(), admin()));
 }
 
-Reply _json(Object? data) => Reply.ok(
+Reply _json(Object? data) => .ok(
   RawPayload(EncodedBody.bytes(utf8.encode(jsonEncode(data)), contentType: 'application/json')),
 );
 

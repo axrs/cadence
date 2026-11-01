@@ -234,7 +234,7 @@ final class Issue {
 
   /// Returns a copy of this issue that keeps [received]. If you give [causes], the copy has them in place of
   /// the causes of this issue.
-  Issue withReceived(Received received, {Issues? causes}) => Issue(
+  Issue withReceived(Received received, {Issues? causes}) => .new(
     kind,
     source: source,
     at: at,
@@ -246,7 +246,7 @@ final class Issue {
   );
 
   /// Returns a copy of this issue that is about the key of a map. See [atKey].
-  Issue keyed() => Issue(
+  Issue keyed() => .new(
     kind,
     source: source,
     at: at,
@@ -257,7 +257,7 @@ final class Issue {
     atKey: true,
   );
 
-  Issue _copy(IssueSource source, IssuePath at) => Issue(
+  Issue _copy(IssueSource source, IssuePath at) => .new(
     kind,
     source: source,
     at: at,

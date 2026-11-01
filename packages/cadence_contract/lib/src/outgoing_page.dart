@@ -48,7 +48,7 @@ final class Page<T> {
 
   /// Returns a page with the items that [convert] makes. The other values do not change.
   Page<U> map<U>(U Function(T item) convert) =>
-      Page(items: [for (final item in items) convert(item)], request: request, next: next, prev: prev, total: total);
+      .new(items: [for (final item in items) convert(item)], request: request, next: next, prev: prev, total: total);
 
   @override
   String toString() => 'Page(${items.length} items, next: ${next != null}, prev: ${prev != null})';
@@ -82,7 +82,7 @@ final class OutgoingPage<T> {
 
   /// Returns the contract of a page of the [item] contract. Its name is the name of [item] with `Page`, for example
   /// `OutgoingProductPage`.
-  static Contract<OutgoingPage<T>> of<T>(Contract<T> item) => Contract(
+  static Contract<OutgoingPage<T>> of<T>(Contract<T> item) => .new(
     name: '${item.name}Page',
     schema: ObjectRule((r) {
       final items = r.required('items', Many(item.schema));

@@ -25,7 +25,7 @@ final class TransactWrite {
   Checked<void> check() => _work.check();
 
   /// The items in the order that the stores added them.
-  List<Map<String, Object?>> get items => List.unmodifiable(_items);
+  List<Map<String, Object?>> get items => .unmodifiable(_items);
 
   /// Adds the [item], for example `{'Put': {'TableName': 'orders', 'Item': {...}}}`.
   ///

@@ -89,7 +89,7 @@ final class IssueCoverage {
   final _started = <String>{};
 
   /// The records, with no duplicates, in the sequence of the requests.
-  List<CoverageRecord> get records => List.unmodifiable(_records);
+  List<CoverageRecord> get records => .unmodifiable(_records);
 
   /// Records the domain issues of [handled]. [routes] are the routes of the app.
   ///

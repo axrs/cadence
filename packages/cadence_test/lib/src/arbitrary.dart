@@ -263,7 +263,7 @@ Generator<T> _pick<T>(List<T> values) =>
     (random, _) => _picked(values, random.nextInt(values.length));
 
 Shrinkable<T> _picked<T>(List<T> values, int index) =>
-    Shrinkable(values[index], () => [if (index > 0) _picked(values, index - 1)]);
+    .new(values[index], () => [if (index > 0) _picked(values, index - 1)]);
 
 /// A generator with no shrink.
 Generator<T> _simple<T>(T Function(Random random, int size) make) =>
@@ -285,7 +285,7 @@ final Generator<Object?> _email = _simple((random, size) {
 
 /// A time between the years 1970 and 2100, in UTC, with milliseconds.
 DateTime _time(Random random) =>
-    DateTime.fromMillisecondsSinceEpoch(random.nextInt(1 << 32) * 1000 + random.nextInt(1000), isUtc: true);
+    .fromMillisecondsSinceEpoch(random.nextInt(1 << 32) * 1000 + random.nextInt(1000), isUtc: true);
 
 final Generator<Object?> _timestamp = _simple((random, _) => _time(random).toIso8601String());
 

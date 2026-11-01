@@ -53,7 +53,7 @@ final class MkFile {
   final String type;
 
   /// The `DataFile` that `MultipartCodec` gives for this file. Use it to test a rule without a request.
-  DataFile get data => DataFile.bytes(bytes, filename: filename, declaredType: type);
+  DataFile get data => .bytes(bytes, filename: filename, declaredType: type);
 
   /// Gives a small sample of bytes with the media [type].
   ///

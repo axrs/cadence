@@ -138,7 +138,7 @@ final class DynamoRateLimitStore implements RateLimitStore {
   static int _version(Map<String, Object?>? item) => item == null ? 0 : _int(item, 'version');
 
   static DateTime? _time(Map<String, Object?> item, String name) =>
-      item.containsKey(name) ? DateTime.fromMicrosecondsSinceEpoch(_int(item, name), isUtc: true) : null;
+      item.containsKey(name) ? .fromMicrosecondsSinceEpoch(_int(item, name), isUtc: true) : null;
 
   static bool _raced(Issues issues) => issues.any(
     (issue) => switch (issue.kind) {

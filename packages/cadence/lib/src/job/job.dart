@@ -388,7 +388,7 @@ final class JobRegistry<D> {
   }
 
   /// Gives the options of [queue]. A queue that is not in [queues] gets the default options.
-  QueueOptions optionsOf(JobQueue queue) => queues[queue] ?? const QueueOptions();
+  QueueOptions optionsOf(JobQueue queue) => queues[queue] ?? const .new();
 
   /// Gives the problems of the registry, for the startup checks of `App.build`. Each problem has its kind and its
   /// reason.

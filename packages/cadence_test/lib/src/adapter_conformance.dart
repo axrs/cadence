@@ -264,7 +264,7 @@ RawRequest _raw(MkRequest request, String requestId) => switch (request.toRaw(re
   Fail(:final issues) => fail('$request does not encode: ${issues.map((issue) => issue.code).toList()}'),
 };
 
-Route<Object?, Object?> _echoRoute(HttpMethod method) => Route.of(
+Route<Object?, Object?> _echoRoute(HttpMethod method) => .of(
   Endpoint<Object?>(
     name: 'Echo${method.value}',
     method: method,

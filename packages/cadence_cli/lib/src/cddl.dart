@@ -20,7 +20,7 @@ final class CddlWriter {
   final Map<String, String> _rules = {};
 
   /// The rules, by name, in the sequence of their first use.
-  Map<String, String> get rules => Map.unmodifiable(_rules);
+  Map<String, String> get rules => .unmodifiable(_rules);
 
   /// The rules as CDDL text, one rule for each line.
   String get text => [for (final MapEntry(:key, :value) in _rules.entries) '$key = $value\n'].join();

@@ -107,7 +107,7 @@ final class LogPolicy {
     Map<String, Object?> context = const {},
     DateTime Function()? clock,
     Redaction redaction = const Redaction.standard(),
-  }) => Logger.to(outputs, context: context, clock: clock, redaction: redaction);
+  }) => .to(outputs, context: context, clock: clock, redaction: redaction);
 }
 
 /// The telemetry of the app: the [logs], the [redaction], the [metrics], the [spans] and the [traces].

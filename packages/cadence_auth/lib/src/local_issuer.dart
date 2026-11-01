@@ -67,7 +67,7 @@ class LocalIssuer {
   String get _base => issuer.endsWith('/') ? issuer.substring(0, issuer.length - 1) : issuer;
 
   /// The rules that accept the tokens of this issuer.
-  JwtRules get rules => JwtRules(issuer: issuer, audience: audience, algorithms: {algorithm});
+  JwtRules get rules => .new(issuer: issuer, audience: audience, algorithms: {algorithm});
 
   /// The JWK set with the public key.
   Map<String, Object?> get jwks => {

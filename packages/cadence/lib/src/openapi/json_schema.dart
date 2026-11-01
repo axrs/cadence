@@ -36,7 +36,7 @@ final class JsonSchemaWriter {
   final Map<String, Map<String, Object?>> _definitions = {};
 
   /// The schemas of the descriptions with a name, by name, in the sequence of their first use.
-  Map<String, Map<String, Object?>> get definitions => Map.unmodifiable(_definitions);
+  Map<String, Map<String, Object?>> get definitions => .unmodifiable(_definitions);
 
   /// Gives a JSON Schema document for [description], with `$schema` and the definitions that it uses.
   ///

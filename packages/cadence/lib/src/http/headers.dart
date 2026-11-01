@@ -67,16 +67,16 @@ final class Headers {
   bool contains(String name) => first(name) != null;
 
   /// Returns a copy that has one more [value] for the header [name].
-  Headers add(String name, Object value) => Headers._(List.unmodifiable([..._entries, MapEntry(name, '$value')]));
+  Headers add(String name, Object value) => ._(List.unmodifiable([..._entries, MapEntry(name, '$value')]));
 
   /// Returns a copy in which [value] is the only value of the header [name]. The header goes to the end.
   Headers set(String name, Object value) => reset(name).add(name, value);
 
   /// Returns a copy that does not have the header [name].
-  Headers reset(String name) => Headers._(List.unmodifiable(_entries.where((entry) => !_same(entry.key, name))));
+  Headers reset(String name) => ._(List.unmodifiable(_entries.where((entry) => !_same(entry.key, name))));
 
   /// Returns a copy that also has all headers of [other], after the headers of this set.
-  Headers addAll(Headers other) => Headers._(List.unmodifiable([..._entries, ...other._entries]));
+  Headers addAll(Headers other) => ._(List.unmodifiable([..._entries, ...other._entries]));
 
   /// Returns the headers as a map from each name to its values.
   ///

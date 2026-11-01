@@ -60,7 +60,7 @@ final class MkRuntimeApiServer {
   var _count = 0;
 
   /// Each request to the server, in sequence, for example `GET /invocation/next`.
-  List<String> get log => List.unmodifiable(_log);
+  List<String> get log => .unmodifiable(_log);
 
   /// The value of `AWS_LAMBDA_RUNTIME_API`: the host and the port, for example `127.0.0.1:49152`. It is `null`
   /// before [start].

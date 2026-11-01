@@ -74,10 +74,10 @@ final class FakeOutboxStore implements OutboxStore {
   final List<Issues> _failures = [];
 
   /// The calls, in sequence.
-  List<String> get log => List.unmodifiable(_log);
+  List<String> get log => .unmodifiable(_log);
 
   /// Each entry, in the sequence of [append].
-  List<FakeOutboxRecord> get records => List.unmodifiable(_records.values);
+  List<FakeOutboxRecord> get records => .unmodifiable(_records.values);
 
   /// The entries that wait for a delivery, also the claimed entries.
   List<FakeOutboxRecord> get pending => [
@@ -186,7 +186,7 @@ final class FakeOutboxStore implements OutboxStore {
     return Checked.ok;
   }
 
-  Fail<Never>? _failure() => _failures.isEmpty ? null : Fail(_failures.removeAt(0));
+  Fail<Never>? _failure() => _failures.isEmpty ? null : .new(_failures.removeAt(0));
 
   @override
   String toString() => 'FakeOutboxStore(${_records.length} entries)';

@@ -132,5 +132,5 @@ final class Lazy<T> extends Schema<T> {
 
   /// Returns a reference to the shape [name], with the constraint `maxDepth`. It does not describe the shape again.
   @override
-  SchemaDescription describe() => SchemaDescription('ref', constraints: {'name': name, 'maxDepth': maxDepth});
+  SchemaDescription describe() => .new('ref', constraints: {'name': name, 'maxDepth': maxDepth});
 }

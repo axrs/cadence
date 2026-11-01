@@ -33,7 +33,7 @@ final class ApiKey {
 
   /// Reads the parts of [text]. Gives `null` if [text] does not have the format of a key.
   static ApiKey? parse(String text) => switch (_format.firstMatch(text)) {
-    final match? => ApiKey(environment: match.group(1)!, keyId: match.group(2)!, secret: match.group(3)!),
+    final match? => .new(environment: match.group(1)!, keyId: match.group(2)!, secret: match.group(3)!),
     null => null,
   };
 
@@ -129,7 +129,7 @@ final class ApiKeyIssuer {
   }
 
   String _text(String alphabet, int length) =>
-      String.fromCharCodes([for (var i = 0; i < length; i++) alphabet.codeUnitAt(_random.nextInt(alphabet.length))]);
+      .fromCharCodes([for (var i = 0; i < length; i++) alphabet.codeUnitAt(_random.nextInt(alphabet.length))]);
 }
 
 /// Finds the stored key with the [keyId], or `Pass(null)` if there is no such key.
@@ -253,7 +253,7 @@ final class ApiKeyAuthenticator<D> implements RecognisingAuthenticator<D> {
     await write(dependencies, stored.keyId, now);
   }
 
-  Refused _refuse(String reason) => Refused(Issues.single(AuthenticationInvalid(reason)), challenges: challenges);
+  Refused _refuse(String reason) => .new(Issues.single(AuthenticationInvalid(reason)), challenges: challenges);
 
   @override
   String toString() => 'ApiKeyAuthenticator($header)';

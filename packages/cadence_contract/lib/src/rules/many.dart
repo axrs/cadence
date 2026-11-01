@@ -155,7 +155,7 @@ final class Many<T> extends Schema<List<T>> {
   static Map<Object?, int> _indexMap() => LinkedHashMap<Object?, int>(equals: Data.equals, hashCode: Data.hash);
 
   @override
-  SchemaDescription describe() => SchemaDescription(
+  SchemaDescription describe() => .new(
     'list',
     constraints: withoutNulls({
       'minItems': minItems,

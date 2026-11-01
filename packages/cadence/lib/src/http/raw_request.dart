@@ -50,7 +50,7 @@ final class RequestMeta {
   final String mountPath;
 
   /// Gives these facts with the request id [requestId].
-  RequestMeta withRequestId(String requestId) => RequestMeta(
+  RequestMeta withRequestId(String requestId) => .new(
     requestId: requestId,
     source: source,
     deadline: deadline,
@@ -61,7 +61,7 @@ final class RequestMeta {
   );
 
   /// Gives these facts with the trace id [traceId].
-  RequestMeta withTraceId(String traceId) => RequestMeta(
+  RequestMeta withTraceId(String traceId) => .new(
     requestId: requestId,
     source: source,
     deadline: deadline,
@@ -72,7 +72,7 @@ final class RequestMeta {
   );
 
   /// Gives these facts with the deadline [deadline].
-  RequestMeta withDeadline(DateTime deadline) => RequestMeta(
+  RequestMeta withDeadline(DateTime deadline) => .new(
     requestId: requestId,
     source: source,
     deadline: deadline,
@@ -175,7 +175,7 @@ final class RawRequest {
   /// Returns a copy of this request with other [pathParameters] or another [principal].
   // The engine changes only these fields of a request. The method, the URI, the headers and the body do not change.
   // ignore: avoid-incomplete-copy-with
-  RawRequest copyWith({Map<String, String>? pathParameters, Principal? principal, RequestMeta? meta}) => RawRequest(
+  RawRequest copyWith({Map<String, String>? pathParameters, Principal? principal, RequestMeta? meta}) => .new(
     method: method,
     uri: uri,
     headers: headers,

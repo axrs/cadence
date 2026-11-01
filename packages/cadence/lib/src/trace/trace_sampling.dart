@@ -21,15 +21,15 @@ final class KeepWhen {
 
   /// The requests with a status of [atLeast] or more, for example `500`.
   static KeepWhen status({required int atLeast, double rate = 1}) =>
-      KeepWhen._('status >= $atLeast', rate, (trace, _) => trace.status >= atLeast);
+      ._('status >= $atLeast', rate, (trace, _) => trace.status >= atLeast);
 
   /// The requests whose terminal node has the wire name [wireName], for example `safety_net`.
   static KeepWhen terminalNode(String wireName, {double rate = 1}) =>
-      KeepWhen._('terminal node $wireName', rate, (trace, _) => trace.terminalNode.wireName == wireName);
+      ._('terminal node $wireName', rate, (trace, _) => trace.terminalNode.wireName == wireName);
 
   /// The requests that took longer than [duration].
   static KeepWhen slowerThan(Duration duration, {double rate = 1}) =>
-      KeepWhen._('slower than ${duration.inMilliseconds} ms', rate, (trace, _) => trace.duration > duration);
+      ._('slower than ${duration.inMilliseconds} ms', rate, (trace, _) => trace.duration > duration);
 
   /// The requests with a `<namespace>-debug` header that is signed with one of the [keys] and is correct now.
   ///
@@ -51,14 +51,14 @@ final class KeepWhen {
   }
 
   /// Each request. Put this rule last.
-  static KeepWhen any({double rate = 1}) => KeepWhen._('any', rate, (_, _) => true);
+  static KeepWhen any({double rate = 1}) => ._('any', rate, (_, _) => true);
 
   /// The requests for which [test] gives `true`. The [description] goes into the startup listing.
   static KeepWhen where(
     String description,
     bool Function(DecisionTrace trace, RawRequest request) test, {
     double rate = 1,
-  }) => KeepWhen._(description, rate, test);
+  }) => ._(description, rate, test);
 
   /// A short text of the condition, for example `status >= 500`.
   final String description;

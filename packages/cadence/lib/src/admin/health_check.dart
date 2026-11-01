@@ -45,7 +45,7 @@ final class HealthCheck {
     R root, {
     String name = 'database',
     Duration timeout = const Duration(seconds: 5),
-  }) => HealthCheck(name, () async {
+  }) => .new(name, () async {
     final begun = await unitOfWork.begin(root, requestId: 'health_check');
     if (begun case Fail(:final issues)) return Health.unhealthy('the work did not begin: ${_codes(issues)}');
     final work = begun.valueOrNull!;
@@ -64,7 +64,7 @@ final class HealthCheck {
     required Future<Checked<int>> Function() count,
     required int max,
     Duration timeout = const Duration(seconds: 5),
-  }) => HealthCheck(name, () async {
+  }) => .new(name, () async {
     return switch (await count()) {
       Fail(:final issues) => Health.unhealthy('the count failed: ${_codes(issues)}'),
       Pass(:final value) when value > max => Health.unhealthy('$value is more than $max'),

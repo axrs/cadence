@@ -239,7 +239,7 @@ final class SecurityPolicy {
     ProblemExposure? problems,
     Environment? environment,
     Cors? cors,
-  }) => SecurityPolicy._(
+  }) => ._(
     headers ?? this.headers,
     limits ?? this.limits,
     problems ?? this.problems,

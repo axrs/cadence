@@ -21,11 +21,11 @@ import 'package:cadence_contract/cadence_contract.dart';
 abstract final class LogOutputs {
   /// Writes each line to the standard output. The defaults are the same as in `LogOutput`: JSONL at `info`.
   static LogOutput stdout({LogFormat format = .jsonl, LogLevel minLevel = .info}) =>
-      LogOutput(write: _stdout, format: format, minLevel: minLevel);
+      .new(write: _stdout, format: format, minLevel: minLevel);
 
   /// Writes each line to the standard error. The defaults are the same as in `LogOutput`: JSONL at `info`.
   static LogOutput stderr({LogFormat format = .jsonl, LogLevel minLevel = .info}) =>
-      LogOutput(write: _stderr, format: format, minLevel: minLevel);
+      .new(write: _stderr, format: format, minLevel: minLevel);
 
   /// Adds each line to the end of the file at [path]. The defaults are the same as in `LogOutput`: JSONL at `info`.
   ///

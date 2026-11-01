@@ -12,8 +12,8 @@ final class AddOptions {
 
   /// Reads the options from [arguments]: `job <Name>` or `webhook <provider>`. Gives `null` if they are not correct.
   static AddOptions? parse(List<String> arguments) => switch (arguments) {
-    ['job', final name] when !name.startsWith('-') => AddOptions(kind: 'job', name: name),
-    ['webhook', final provider] when !provider.startsWith('-') => AddOptions(kind: 'webhook', name: provider),
+    ['job', final name] when !name.startsWith('-') => .new(kind: 'job', name: name),
+    ['webhook', final provider] when !provider.startsWith('-') => .new(kind: 'webhook', name: provider),
     _ => null,
   };
 

@@ -48,7 +48,7 @@ Future<void> expectWebhookConvention<D>(
   final unauthorized = allOf(hasStatus(401), hasIssue(source: IssueSource.auth));
 
   MkRequest unsigned(Map<String, Object?> event) =>
-      MkRequest.post(path).raw(utf8.encode(jsonEncode(event))).contentType('application/json');
+      .post(path).raw(utf8.encode(jsonEncode(event))).contentType('application/json');
 
   // Step 1: no signature.
   expect(

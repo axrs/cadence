@@ -155,7 +155,7 @@ final class RouteListing {
   /// Gives a copy of this listing with the [more] warnings after the warnings of this listing.
   ///
   /// A runtime uses it to add its own warnings, for example for the streaming routes that it buffers.
-  RouteListing withWarnings(List<Issue> more) => RouteListing(routes, warnings: [...warnings, ...more]);
+  RouteListing withWarnings(List<Issue> more) => .new(routes, warnings: [...warnings, ...more]);
 
   /// The listing as text: a table of the routes, then the anonymous routes, the routes with no work, the
   /// streaming routes, and the warnings.

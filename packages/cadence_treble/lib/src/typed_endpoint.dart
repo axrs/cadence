@@ -29,7 +29,7 @@ extension TypedEndpointOf<I> on Endpoint<I> {
   /// );
   /// ```
   TypedEndpoint<I, R> typed<R>({required Map<int, StatusMapper<R>> on, required R Function(ProblemResponse) problem}) =>
-      TypedEndpoint._(this, Map.unmodifiable(on), problem);
+      ._(this, Map.unmodifiable(on), problem);
 }
 
 /// An `Endpoint` with a function for each status, made with `typed`.

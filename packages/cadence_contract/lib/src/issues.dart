@@ -32,7 +32,7 @@ final class Issues extends Iterable<Issue> {
   Issue get first => _items.first;
 
   /// Returns a new collection with these issues and then the issues in [other].
-  Issues operator +(Issues other) => Issues._(List.unmodifiable([..._items, ...other]));
+  Issues operator +(Issues other) => ._(List.unmodifiable([..._items, ...other]));
 
   /// Returns a new collection in which each issue has the source [source]. See [Issue.under].
   Issues under(IssueSource source) => _map((issue) => issue.under(source));
@@ -105,7 +105,7 @@ final class Issues extends Iterable<Issue> {
   ///
   /// If there is an internal issue, returns one issue of the kind [Internal] and nothing more. Otherwise returns
   /// these issues.
-  Issues get public => _items.any((issue) => issue.visibility == .internal) ? Issues.single(const Internal()) : this;
+  Issues get public => _items.any((issue) => issue.visibility == .internal) ? .single(const Internal()) : this;
 
   /// The position of the node of the decision diagram that gives [kind]. A lower node is earlier.
   ///
@@ -175,7 +175,7 @@ final class Issues extends Iterable<Issue> {
     _ => false,
   };
 
-  Issues _map(Issue Function(Issue issue) f) => Issues._(List.unmodifiable(_items.map(f)));
+  Issues _map(Issue Function(Issue issue) f) => ._(List.unmodifiable(_items.map(f)));
 
   @override
   String toString() => 'Issues(${_items.map((i) => i.code).join(', ')})';

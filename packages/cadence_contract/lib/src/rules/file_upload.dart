@@ -39,7 +39,7 @@ final class UploadedFile {
   int get length => bytes.length;
 
   /// Gives the bytes as a stream. You can call it more than one time.
-  Stream<List<int>> openRead() => Stream.value(bytes);
+  Stream<List<int>> openRead() => .value(bytes);
 
   /// The largest length of a clean filename, in UTF-8 bytes.
   static const maxFilenameBytes = 255;
@@ -186,7 +186,7 @@ final class FileUpload extends Schema<UploadedFile> {
   }
 
   @override
-  SchemaDescription describe() => SchemaDescription(
+  SchemaDescription describe() => .new(
     'file',
     constraints: withoutNulls({
       'maxBytes': maxBytes,

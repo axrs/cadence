@@ -21,7 +21,7 @@ DataType dataTypeOf(Object? data) => switch (data) {
 };
 
 /// Returns a `Fail` with a `TypeMismatch` for [data]. The issue records [data] as the received value.
-Fail<T> mismatch<T>(DataType expected, Object? data) => Fail(
+Fail<T> mismatch<T>(DataType expected, Object? data) => .new(
   Issues.of(
     Issue(
       TypeMismatch(expected: expected, received: dataTypeOf(data)),

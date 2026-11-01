@@ -57,8 +57,8 @@ final class MkRateLimits {
 
   /// The `RateLimits` of the app, with the [clock] of the app.
   RateLimits withClock(Clock clock) => switch (offReason) {
-    final reason? => RateLimits.none(reason: reason),
-    null => RateLimits(
+    final reason? => .none(reason: reason),
+    null => .new(
       defaults: defaults,
       hooks: hooks,
       onStoreFailure: onStoreFailure,

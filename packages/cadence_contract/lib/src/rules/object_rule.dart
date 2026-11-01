@@ -243,7 +243,7 @@ final class _Reader implements ObjectReader {
     return _data.containsKey(key) ? _Present(_data[key]) : const _Absent();
   }
 
-  static Issue _issue(IssueKind kind, String key) => Issue(kind, at: IssuePath([FieldKey(key)]));
+  static Issue _issue(IssueKind kind, String key) => .new(kind, at: IssuePath([FieldKey(key)]));
 
   Field<T> _parse<T>(String key, Schema<T> schema, Object? value) => switch (schema.parse(value, context: _context)) {
     Pass(:final value) => _Field.passed(key, value),

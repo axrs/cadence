@@ -199,7 +199,7 @@ final class MkApp<D> {
   final MkRateLimits rateLimits;
 
   /// Each result that [send] got from the engine, in the sequence of the requests.
-  List<Handled> get sent => List.unmodifiable(_sent);
+  List<Handled> get sent => .unmodifiable(_sent);
   final _sent = <Handled>[];
 
   /// The log lines of the app as records, in order, at each level, if the test did not give an `observability`.

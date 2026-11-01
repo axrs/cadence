@@ -53,5 +53,5 @@ final class Choice<E extends Enum> extends Schema<E> {
 
   /// Returns a `string` description with the constraint `enum`, which lists the wire names.
   @override
-  SchemaDescription describe() => SchemaDescription('string', constraints: {'enum': names}, description: description);
+  SchemaDescription describe() => .new('string', constraints: {'enum': names}, description: description);
 }

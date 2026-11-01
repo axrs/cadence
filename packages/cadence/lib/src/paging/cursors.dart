@@ -156,5 +156,5 @@ final class Cursors implements CursorVerifier {
     return difference == 0;
   }
 
-  static Fail<Cursor> _fail(IssueKind kind) => Fail(Issues.single(kind));
+  static Fail<Cursor> _fail(IssueKind kind) => .new(Issues.single(kind));
 }

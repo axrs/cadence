@@ -129,7 +129,7 @@ sealed class IncomingStripeEvent {
     return d.build(() => value());
   }
 
-  static DateTime _time(int seconds) => DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true);
+  static DateTime _time(int seconds) => .fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true);
 
   static int _seconds(DateTime time) => time.millisecondsSinceEpoch ~/ 1000;
 

@@ -108,13 +108,12 @@ final class EffectRoute<D> {
   ///
   /// Use it only if a lost effect costs nothing important, for example a purge of a cache. The default [name] is
   /// the name of [E].
-  static EffectRoute<D> afterCommit<E extends Object, D>({required EffectHandler<E, D> handle, String? name}) =>
-      EffectRoute._(
-        name ?? '$E',
-        .afterCommit,
-        (effect) => effect is E,
-        (effect, ctx, dependencies) => handle(effect as E, ctx, dependencies),
-      );
+  static EffectRoute<D> afterCommit<E extends Object, D>({required EffectHandler<E, D> handle, String? name}) => ._(
+    name ?? '$E',
+    .afterCommit,
+    (effect) => effect is E,
+    (effect, ctx, dependencies) => handle(effect as E, ctx, dependencies),
+  );
 
   /// Registers the effects of the type [E] for delivery through the outbox, with [handle].
   ///
@@ -135,7 +134,7 @@ final class EffectRoute<D> {
     String Function(E effect)? orderingKey,
     RetryPolicy? retry,
     String? name,
-  }) => EffectRoute._(
+  }) => ._(
     name ?? contract.name,
     .outbox,
     (effect) => effect is E,
@@ -166,7 +165,7 @@ final class EffectRoute<D> {
     SchemaDescription Function()? describe,
     bool eager = false,
     RetryPolicy? retry,
-  }) => EffectRoute._(
+  }) => ._(
     name,
     .outbox,
     (effect) => effect is E,
