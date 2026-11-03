@@ -2003,7 +2003,7 @@ final class App<R, D> {
     };
     if (types.isEmpty) return null;
     final issues = [for (final type in types) Issue(UnregisteredEffect(type))];
-    return Issues.of(issues.first, issues.skip(1));
+    return Issues.tryOf(issues);
   }
 
   /// Gives an `Unexpected` issue if a route with no unit of work recorded an outbox effect, or `null`.
@@ -2050,7 +2050,7 @@ final class App<R, D> {
           );
       }
     }
-    if (issues.isNotEmpty) return Fail(Issues.of(issues.first, issues.skip(1)));
+    if (Issues.tryOf(issues) case final found?) return Fail(found);
     return Pass(envelopes);
   }
 
@@ -2570,8 +2570,8 @@ final class App<R, D> {
     final next = sign(page.next, .forward);
     final prev = sign(page.prev, .backward);
     final issues = [...?next.issuesOrNull, ...?prev.issuesOrNull];
-    if (issues.isNotEmpty) {
-      return Fail(Issues.of(issues.first, issues.skip(1)));
+    if (Issues.tryOf(issues) case final found?) {
+      return Fail(found);
     }
     String link(String cursor, String rel) {
       final uri = Uri(path: request.uri.path, queryParameters: {...query, 'cursor': cursor}..remove('offset'));
@@ -2854,7 +2854,7 @@ final class App<R, D> {
           );
         }
         final denied = _deniedAccess(endpoint.access, identity);
-        if (denied.isNotEmpty) return (Fail<Identity?>(Issues.of(denied.first, denied.skip(1))), const <String>[]);
+        if (Issues.tryOf(denied) case final found?) return (Fail<Identity?>(found), const <String>[]);
         trace
           ..note('auth.subject', identity.subject)
           ..visit(.isAuthorized, .pass);
@@ -2998,7 +2998,10 @@ final class App<R, D> {
       for (final issue in second)
         if (!known.contains((issue.code, issue.at.pointer))) issue,
     ];
-    return added.isEmpty ? first : first + Issues.of(added.first, added.skip(1));
+    return switch (Issues.tryOf(added)) {
+      final more? => first + more,
+      null => first,
+    };
   }
 
   /// Gives the pending operations of the `EnqueueJob` effects in [records] that start an operation, with the caller

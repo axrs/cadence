@@ -63,7 +63,7 @@ extension VersionResolution on VersionPolicy {
           );
       }
     }
-    if (invalid.isNotEmpty) return Fail(Issues.of(invalid.first, invalid.skip(1)));
+    if (Issues.tryOf(invalid) case final found?) return Fail(found);
     if ({for (final (_, _, version) in given) version}.length > 1) {
       final values = {for (final (source, raw, _) in given) source.label: raw};
       return Fail(Issues.single(VersionConflict(values), source: .header));

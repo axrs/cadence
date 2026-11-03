@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: make issues from a list that can be empty
 - fix: show no null in the texts of the other packages
 
 ## 0.3.0

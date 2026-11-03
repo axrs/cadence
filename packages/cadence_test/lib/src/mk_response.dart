@@ -152,7 +152,10 @@ final class MkResponse {
           issues.addAll(found.prefixed(ItemIndex(index)));
       }
     }
-    return issues.isEmpty ? Pass(values) : Fail(Issues.of(issues.first, issues.skip(1)));
+    return switch (Issues.tryOf(issues)) {
+      final found? => Fail(found),
+      null => Pass(values),
+    };
   });
 
   /// The problem that ended a stream, or `Pass(null)` if the stream ended with no problem.

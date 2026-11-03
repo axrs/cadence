@@ -108,7 +108,10 @@ final class OtlpSpanExport extends SpanExport {
         issues.add(issue);
       }
     }
-    return issues.isEmpty ? Checked.ok : Fail(Issues.of(issues.first, issues.skip(1)));
+    return switch (Issues.tryOf(issues)) {
+      final found? => Fail(found),
+      null => Checked.ok,
+    };
   }
 
   /// Sends one batch. Gives `null` if the collector accepted it, or else the issue.

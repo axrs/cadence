@@ -93,7 +93,7 @@ abstract final class Oidc {
           ),
         );
       }
-      if (issues.isNotEmpty) return Fail(Issues.of(issues.first, issues.skip(1)));
+      if (Issues.tryOf(issues) case final found?) return Fail(found);
       return Pass(
         BearerJwtAuthenticator(
           rules: JwtRules(

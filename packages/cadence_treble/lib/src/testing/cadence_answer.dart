@@ -41,9 +41,10 @@ abstract final class CadenceAnswer {
     Map<String, Object> headers = const {},
     String namespace = Problem.defaultNamespace,
   }) {
-    if (issues.isEmpty) fail('A problem needs at least one issue.');
+    final all = Issues.tryOf(issues);
+    if (all == null) fail('A problem needs at least one issue.');
     final data = Problem.toData(
-      Issues.of(issues.first, issues.skip(1)),
+      all,
       status: status,
       requestId: requestId,
       namespace: namespace,

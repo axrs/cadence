@@ -182,7 +182,10 @@ final class JwkSet {
             issues.addAll(problems);
         }
       }
-      return issues.isEmpty ? Pass(JwkSet(List.unmodifiable(keys))) : Fail(Issues.of(issues.first, issues.skip(1)));
+      return switch (Issues.tryOf(issues)) {
+        final found? => Fail(found),
+        null => Pass(JwkSet(List.unmodifiable(keys))),
+      };
     }
     return Fail(Issues.single(const Required(), at: IssuePath.root / 'keys'));
   }
@@ -235,7 +238,7 @@ Checked<Jwk?> _parseKey(Map<String, Object?> data, IssuePath at) {
     default:
       return const Pass(null);
   }
-  if (issues.isNotEmpty) return Fail(Issues.of(issues.first, issues.skip(1)));
+  if (Issues.tryOf(issues) case final found?) return Fail(found);
   if (key != null && algorithm != null && !key.supports(algorithm)) return const Pass(null);
   return Pass(key);
 }

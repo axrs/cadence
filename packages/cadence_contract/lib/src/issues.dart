@@ -20,6 +20,14 @@ final class Issues extends Iterable<Issue> {
 
   Issues._(this._items);
 
+  /// Makes a collection with the issues in [issues].
+  ///
+  /// If [issues] is empty, returns `null`. Use this method if the list can be empty. [Issues.of] needs a first issue.
+  static Issues? tryOf(Iterable<Issue> issues) {
+    final items = List<Issue>.unmodifiable(issues);
+    return items.isEmpty ? null : Issues._(items);
+  }
+
   final List<Issue> _items;
 
   @override

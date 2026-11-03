@@ -44,7 +44,7 @@ abstract final class ProductDraftRules {
       if (skuOwner != null) Issue(SkuTaken(incoming.sku), at: IssuePath.body / 'sku'),
       ?publishable(incoming.status, incoming.images.length),
     ];
-    if (issues.isNotEmpty) return Fail(Issues.of(issues.first, issues.skip(1)));
+    if (Issues.tryOf(issues) case final found?) return Fail(found);
     return Pass(
       NewProduct(
         sku: Sku(incoming.sku),

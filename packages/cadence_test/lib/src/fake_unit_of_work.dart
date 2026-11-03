@@ -132,7 +132,10 @@ final class FakeUnitOfWork<D> implements UnitOfWork<D, D> {
       for (final work in works)
         if (work.state != .closed) Issue(WorkNotSettled(work.id, work.state)),
     ];
-    return issues.isEmpty ? Checked.ok : Fail(Issues.of(issues.first, issues.skip(1)));
+    return switch (Issues.tryOf(issues)) {
+      final found? => Fail(found),
+      null => Checked.ok,
+    };
   }
 
   @override

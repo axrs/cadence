@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: make issues from a list that can be empty
 - fix: show no null in the texts of cadence
 - feature: document the excluded fields
 - feature: remove the excluded fields of a response

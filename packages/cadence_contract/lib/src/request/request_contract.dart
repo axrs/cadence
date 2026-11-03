@@ -437,7 +437,10 @@ final class _Reader implements RequestReader {
         if (!capIssues(_issues, _context)) break;
       }
     }
-    return _issues.isEmpty ? Pass(construct()) : Fail(Issues.of(_issues.first, _issues.skip(1)));
+    return switch (Issues.tryOf(_issues)) {
+      final found? => Fail(found),
+      null => Pass(construct()),
+    };
   }
 
   Field<T?> _optional<T>(String name, Schema<T> schema, List<String>? values, IssueSource source) =>

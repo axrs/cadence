@@ -55,8 +55,10 @@ void checkRange(List<Issue> issues, num value, {num? min, num? max, Object? rece
 /// Returns a `Fail` with all of [issues]. If [issues] is empty, returns the result of [value] in a `Pass`.
 ///
 /// The function calls [value] only if [issues] is empty.
-Checked<T> passOrFail<T>(List<Issue> issues, T Function() value) =>
-    issues.isEmpty ? Pass(value()) : Fail(Issues.of(issues.first, issues.skip(1)));
+Checked<T> passOrFail<T>(List<Issue> issues, T Function() value) => switch (Issues.tryOf(issues)) {
+  final found? => Fail(found),
+  null => Pass(value()),
+};
 
 /// Returns [constraints] without the entries that have no value. A value of `null` or `false` has no value.
 Map<String, Object?> withoutNulls(Map<String, Object?> constraints) => {

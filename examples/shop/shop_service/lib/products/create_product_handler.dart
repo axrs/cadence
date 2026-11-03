@@ -62,7 +62,10 @@ final class CreateProductHandler extends ActionHandler<IncomingCreateProduct> {
           hint: const Expected('the status "draft"'),
         ),
     ];
-    return issues.isEmpty ? Checked.ok : Fail(Issues.of(issues.first, issues.skip(1)));
+    return switch (Issues.tryOf(issues)) {
+      final found? => Fail(found),
+      null => Checked.ok,
+    };
   }
 
   @override

@@ -20,8 +20,7 @@ Issues? issuesOfProblem(Object? data, int status, {IssueCatalog catalog = const 
         issues.add(issueOfData(map, code, status, catalog: catalog));
       }
     }
-    if (issues.isEmpty) return null;
-    return Issues.of(issues.first, issues.skip(1));
+    return Issues.tryOf(issues);
   }
   return null;
 }

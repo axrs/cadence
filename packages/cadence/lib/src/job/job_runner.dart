@@ -640,7 +640,7 @@ final class JobRunner<R, D> {
             );
         }
       }
-      if (violations.isNotEmpty) return failed(Issues.of(violations.first, violations.skip(1)), records);
+      if (Issues.tryOf(violations) case final found?) return failed(found, records);
       if (envelopes.isNotEmpty) {
         final store = outbox;
         if (begun == null || store == null) {
@@ -722,7 +722,7 @@ final class JobRunner<R, D> {
     };
     if (types.isEmpty) return null;
     final issues = [for (final type in types) Issue(UnregisteredEffect(type))];
-    return Issues.of(issues.first, issues.skip(1));
+    return Issues.tryOf(issues);
   }
 
   /// Gives each `afterCommit` effect in [records] to its handler, with the dependencies outside the work. This is

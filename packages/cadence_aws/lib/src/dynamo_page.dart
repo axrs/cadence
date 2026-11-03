@@ -82,7 +82,10 @@ final class DynamoPage<S extends Enum> {
           Issue(Unexpected(StateError('DynamoPage has no index for the sort ${sort.name}.'))),
       if (paging.total) Issue(Unexpected(StateError('DynamoPage cannot count the items. Give Paging(total: false).'))),
     ];
-    return issues.isEmpty ? Checked.ok : Fail(Issues.of(issues.first, issues.skip(1)));
+    return switch (Issues.tryOf(issues)) {
+      final found? => Fail(found),
+      null => Checked.ok,
+    };
   }
 
   /// The request of the page.

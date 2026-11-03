@@ -102,7 +102,7 @@ abstract final class RefundPlanner {
           planned.add(RefundLinePlan(found, line.quantity));
       }
     }
-    if (issues.isNotEmpty) return Fail(Issues.of(issues.first, issues.skip(1)));
+    if (Issues.tryOf(issues) case final found?) return Fail(found);
     return Pass(RefundPlan.ofLines(planned, order.currency));
   }
 

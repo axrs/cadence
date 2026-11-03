@@ -300,7 +300,10 @@ final class _Reader implements ObjectReader {
         if (!capIssues(_issues, _context)) break;
       }
     }
-    return _issues.isEmpty ? Pass(construct()) : Fail(Issues.of(_issues.first, _issues.skip(1)));
+    return switch (Issues.tryOf(_issues)) {
+      final found? => Fail(found),
+      null => Pass(construct()),
+    };
   }
 }
 

@@ -74,7 +74,7 @@ Checked<ProductSearch> toProductSearch(IncomingSearchProducts incoming) {
       Issue(const Inconsistent(['minPrice', 'maxPrice'], 'min_not_above_max'), at: IssuePath.query / 'minPrice'),
     );
   }
-  if (issues.isNotEmpty) return Fail(Issues.of(issues.first, issues.skip(1)));
+  if (Issues.tryOf(issues) case final found?) return Fail(found);
   return Pass(
     ProductSearch(
       text: incoming.text,

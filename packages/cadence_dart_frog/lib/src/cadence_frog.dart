@@ -80,8 +80,10 @@ contract.Checked<cadence.App<Object?, Object?>> _only(
   ];
   final only = app.only([for (final list in routes.values) ...list]);
   final all = [...wrong, ...?only.issuesOrNull];
-  if (all.isEmpty) return only;
-  return contract.Fail(contract.Issues.of(all.first, all.skip(1)));
+  return switch (contract.Issues.tryOf(all)) {
+    final found? => contract.Fail(found),
+    null => only,
+  };
 }
 
 void _writeIssues(contract.Issues issues) {

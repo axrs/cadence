@@ -77,7 +77,7 @@
   },
   "examples/shop/shop_service/lib/products/create_product_handler.dart": {
     "avoid-shadowing": 2,
-    "avoid-unsafe-collection-methods": 3,
+    "avoid-unsafe-collection-methods": 2,
     "avoid-wildcard-cases-with-enums": 1
   },
   "examples/shop/shop_service/lib/products/pg_product_store.dart": {
@@ -187,7 +187,7 @@
   },
   "packages/cadence/lib/src/app/app.dart": {
     "avoid-shadowing": 22,
-    "avoid-unsafe-collection-methods": 7,
+    "avoid-unsafe-collection-methods": 5,
     "avoid-wildcard-cases-with-enums": 1,
     "avoid-wildcard-cases-with-sealed-classes": 2,
     "match-getter-setter-field-names": 1,
@@ -288,7 +288,6 @@
   },
   "packages/cadence/lib/src/job/job_runner.dart": {
     "avoid-shadowing": 10,
-    "avoid-unsafe-collection-methods": 1,
     "avoid-wildcard-cases-with-enums": 1,
     "avoid-wildcard-cases-with-sealed-classes": 1,
     "no-equal-switch-expression-cases": 1,
@@ -513,7 +512,6 @@
   },
   "packages/cadence_auth/lib/src/jwk.dart": {
     "avoid-shadowing": 4,
-    "avoid-unsafe-collection-methods": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_auth/lib/src/jwks_cache.dart": {
@@ -566,7 +564,7 @@
     "prefer-match-file-name": 1
   },
   "packages/cadence_aws/lib/src/dynamo_page.dart": {
-    "avoid-unsafe-collection-methods": 8,
+    "avoid-unsafe-collection-methods": 7,
     "prefer-match-file-name": 1
   },
   "packages/cadence_aws/lib/src/dynamo_rate_limit_store.dart": {
@@ -581,9 +579,6 @@
   "packages/cadence_aws/lib/src/sqs_client.dart": {
     "avoid-unsafe-collection-methods": 2,
     "prefer-match-file-name": 1
-  },
-  "packages/cadence_aws/lib/src/stored_issue.dart": {
-    "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_aws/test/batched_unit_of_work_test.dart": {
     "avoid-shadowing": 1
@@ -798,13 +793,12 @@
   },
   "packages/cadence_contract/lib/src/request/paging.dart": {
     "avoid-shadowing": 7,
-    "avoid-unsafe-collection-methods": 5,
+    "avoid-unsafe-collection-methods": 3,
     "move-variable-closer-to-its-usage": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_contract/lib/src/request/request_contract.dart": {
     "avoid-shadowing": 3,
-    "avoid-unsafe-collection-methods": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_contract/lib/src/rules/file_upload.dart": {
@@ -823,15 +817,13 @@
   },
   "packages/cadence_contract/lib/src/rules/object_rule.dart": {
     "avoid-shadowing": 2,
-    "avoid-unsafe-collection-methods": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_contract/lib/src/rules/rule_support.dart": {
-    "avoid-unsafe-collection-methods": 6
+    "avoid-unsafe-collection-methods": 5
   },
   "packages/cadence_contract/lib/src/rules/union.dart": {
     "avoid-shadowing": 1,
-    "avoid-unsafe-collection-methods": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_contract/lib/src/rules/value_rules.dart": {
@@ -884,9 +876,6 @@
   },
   "packages/cadence_contract_gen/lib/src/type_rules.dart": {
     "avoid-unsafe-collection-methods": 6
-  },
-  "packages/cadence_dart_frog/lib/src/cadence_frog.dart": {
-    "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_dart_frog/lib/src/cadence_host.dart": {
     "avoid-shadowing": 2,
@@ -987,7 +976,6 @@
     "avoid-shadowing": 1
   },
   "packages/cadence_otel/lib/src/otlp_spans.dart": {
-    "avoid-unsafe-collection-methods": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_otel/test/otlp_spans_test.dart": {
@@ -1096,9 +1084,6 @@
     "avoid-unsafe-collection-methods": 1,
     "prefer-match-file-name": 1
   },
-  "packages/cadence_sql/lib/src/stored_issue.dart": {
-    "avoid-unsafe-collection-methods": 1
-  },
   "packages/cadence_sql/test/concurrent_update_test.dart": {
     "avoid-shadowing": 3
   },
@@ -1166,7 +1151,6 @@
     "prefer-match-file-name": 1
   },
   "packages/cadence_test/lib/src/fake_unit_of_work.dart": {
-    "avoid-unsafe-collection-methods": 1,
     "prefer-match-file-name": 1
   },
   "packages/cadence_test/lib/src/handler_probe.dart": {
@@ -1246,7 +1230,7 @@
   },
   "packages/cadence_test/lib/src/mk_response.dart": {
     "avoid-shadowing": 6,
-    "avoid-unsafe-collection-methods": 3
+    "avoid-unsafe-collection-methods": 2
   },
   "packages/cadence_test/lib/src/mk_runtime_api_server.dart": {
     "avoid-passing-async-when-sync-expected": 1,
@@ -1366,12 +1350,10 @@
   },
   "packages/cadence_treble/lib/src/problem_reader.dart": {
     "avoid-enum-values-by-index": 2,
-    "avoid-shadowing": 1,
-    "avoid-unsafe-collection-methods": 1
+    "avoid-shadowing": 1
   },
   "packages/cadence_treble/lib/src/testing/cadence_answer.dart": {
-    "avoid-shadowing": 1,
-    "avoid-unsafe-collection-methods": 1
+    "avoid-shadowing": 1
   },
   "packages/cadence_treble/lib/src/typed_endpoint.dart": {
     "prefer-match-file-name": 1

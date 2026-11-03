@@ -433,7 +433,10 @@ Checked<T> readFilters<T>(FilterSet<T> set, Map<String, List<String>> query, Par
   }
   final reader = _FilterReader(groups, context, issues);
   final result = set.read(reader);
-  return issues.isEmpty ? result : Fail(Issues.of(issues.first, issues.skip(1)));
+  return switch (Issues.tryOf(issues)) {
+    final found? => Fail(found),
+    null => result,
+  };
 }
 
 final class _FilterReader implements FilterReader {
@@ -511,7 +514,10 @@ final class _FilterReader implements FilterReader {
       );
     }
     capIssues(_issues, _context);
-    return _issues.isEmpty ? Pass(construct()) : Fail(Issues.of(_issues.first, _issues.skip(1)));
+    return switch (Issues.tryOf(_issues)) {
+      final found? => Fail(found),
+      null => Pass(construct()),
+    };
   }
 }
 

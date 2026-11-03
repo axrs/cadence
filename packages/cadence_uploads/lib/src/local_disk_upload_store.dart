@@ -190,7 +190,7 @@ final class LocalDiskUploadStore implements UploadStore {
       if (upload.sha256 case final expected? when '${sha256.convert(bytes)}' != expected)
         Issue(const Inconsistent(['sha256'], 'ticket_sha256'), at: .body),
     ];
-    if (issues.isNotEmpty) return Fail(Issues.of(issues.first, issues.skip(1)));
+    if (Issues.tryOf(issues) case final found?) return Fail(found);
     return _write(_object(upload.id), bytes);
   }
 

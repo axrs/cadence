@@ -125,7 +125,7 @@ final class Union<T> extends Schema<T> {
       Issues.of(
         Issue(
           NoVariantMatched(discriminator),
-          causes: causes.isEmpty ? null : Issues.of(causes.first, causes.skip(1)),
+          causes: Issues.tryOf(causes),
         ),
       ),
     );

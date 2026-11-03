@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: make issues from a list that can be empty
+
 ## 0.3.0
 
 - fix: take the path of the catch-all route of dart_frog

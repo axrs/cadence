@@ -162,7 +162,7 @@ final class _TicketHandler<D> extends ActionHandler<IncomingUploadRequest> {
           at: IssuePath.body / 'size',
         ),
     ];
-    if (issues.isNotEmpty) return Reply.reject(Issues.of(issues.first, issues.skip(1)));
+    if (Issues.tryOf(issues) case final found?) return Reply.reject(found);
     final now = _uploads.clock();
     final upload = Upload(
       id: _uploads._newId(),

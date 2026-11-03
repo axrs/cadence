@@ -20,7 +20,7 @@ final class StoredIssue extends DomainIssue {
       for (final item in json)
         if (item case {'code': final String code, 'status': final int status}) _issueOf(item, code, status),
     ];
-    return issues.isEmpty ? null : Issues.of(issues.first, issues.skip(1));
+    return Issues.tryOf(issues);
   }
 
   static Issue _issueOf(Map<Object?, Object?> item, String code, int status) => .new(

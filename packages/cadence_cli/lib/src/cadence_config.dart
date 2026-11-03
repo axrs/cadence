@@ -290,7 +290,7 @@ final class CadenceConfig {
     final indexes = _indexes(document['indexes'], issues);
     final namespace = _namespace(document['namespace'], issues);
 
-    if (issues.isNotEmpty) return Fail(Issues.of(issues.first, issues.skip(1)));
+    if (Issues.tryOf(issues) case final found?) return Fail(found);
     return Pass(
       CadenceConfig(
         app: app!,
