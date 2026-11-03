@@ -43,6 +43,8 @@ final class HistogramSnapshot {
   double get mean {
     var sum = 0.0;
     for (var i = 0; i < _values.length; i++) {
+      // The lists have the same length, so the index is always in the range.
+      // ignore: avoid-unsafe-collection-methods
       sum += _values[i] * _weights[i];
     }
     return sum;
@@ -55,6 +57,8 @@ final class HistogramSnapshot {
     var variance = 0.0;
     for (var i = 0; i < _values.length; i++) {
       final difference = _values[i] - mean;
+      // The lists have the same length, so the index is always in the range.
+      // ignore: avoid-unsafe-collection-methods
       variance += _weights[i] * difference * difference;
     }
     return math.sqrt(variance);
@@ -69,12 +73,16 @@ final class HistogramSnapshot {
     var high = _quantiles.length;
     while (low < high) {
       final middle = (low + high) >> 1;
+      // The search keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       if (_quantiles[middle] <= quantile) {
         low = middle + 1;
       } else {
         high = middle;
       }
     }
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     return _values[(low - 1).clamp(0, _values.length - 1)];
   }
 }

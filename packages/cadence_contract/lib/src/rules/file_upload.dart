@@ -255,6 +255,8 @@ String sniffMediaType(List<int> bytes) {
   bool at(int offset, List<int> signature) {
     if (bytes.length < offset + signature.length) return false;
     for (var i = 0; i < signature.length; i++) {
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       if (bytes[offset + i] != signature[i]) return false;
     }
     return true;
@@ -338,7 +340,10 @@ int _be32(List<int> b, int at) => _be16(b, at) << 16 | _be16(b, at + 2);
 (int, int)? _jpeg(List<int> b) {
   var at = 2;
   while (at + 3 < b.length) {
+    // The loop keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     if (b[at] != 0xff) return null;
+    // ignore: avoid-unsafe-collection-methods
     final marker = b[at + 1];
     if (marker == 0xff) {
       at++;
@@ -366,9 +371,13 @@ int _be32(List<int> b, int at) => _be16(b, at) << 16 | _be16(b, at + 2);
   if (b.length < 30) return null;
   switch (ascii.decode(b.sublist(12, 16), allowInvalid: true)) {
     case 'VP8 ':
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       if (b[23] != 0x9d || b[24] != 0x01 || b[25] != 0x2a) return null;
       return (_le16(b, 26) & 0x3fff, _le16(b, 28) & 0x3fff);
     case 'VP8L':
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       if (b[20] != 0x2f) return null;
       final bits = _le32(b, 21);
       return ((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1);

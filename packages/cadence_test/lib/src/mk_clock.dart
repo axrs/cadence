@@ -57,6 +57,8 @@ final class MkIds implements IdGenerator {
   @override
   String next() {
     if (_given == _ids.length) fail('MkIds gave all ${_ids.length} ids. Give more ids to MkIds.');
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     return _ids[_given++];
   }
 

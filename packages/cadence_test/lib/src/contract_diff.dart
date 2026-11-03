@@ -174,6 +174,8 @@ const _information = {'deprecated', 'deprecatedSince', 'sunset', 'sensitive'};
   if (!incoming && at.length == 3) return added ? (false, 'a new response') : (true, 'the response is gone');
   if (!incoming && at.length == 4) {
     final (gained, lost) = _sets(before, after);
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     return switch (at[3]) {
       'problem' when gained.isEmpty => (false, 'the response gives fewer issue codes'),
       'problem' => (true, 'the response can give a new issue code'),

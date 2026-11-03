@@ -71,6 +71,8 @@ final class DynamoRateLimitStore implements RateLimitStore {
       if (decision is Limited) return Pass(decision);
       // Two checks with one key share a counter. The last step of the key wins, the same as in the memory store.
       final next = {
+        // The lists have the same length, so the index is always in the range.
+        // ignore: avoid-unsafe-collection-methods
         for (final (index, step) in steps.indexed) RateLimitCounting.keyOf(checks[index]): step.next,
       };
       final written = await client('TransactWriteItems', {

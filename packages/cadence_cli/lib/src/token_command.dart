@@ -47,6 +47,8 @@ final class TokenOptions {
       if (equals >= 0) {
         value = argument.substring(equals + 1);
       } else if (i + 1 < arguments.length) {
+        // The check above keeps the index in the range of the list.
+        // ignore: avoid-unsafe-collection-methods
         value = arguments[++i];
       } else {
         return null;

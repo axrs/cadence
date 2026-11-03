@@ -200,6 +200,8 @@ FieldDeclaration? _instanceField(List<ClassMember> members, String name) => memb
 /// its class.
 SourceChange _removal(List<ClassMember> members, MethodDeclaration method) {
   final index = members.indexOf(method);
+  // The check above keeps the index in the range of the list.
+  // ignore: avoid-unsafe-collection-methods
   final from = index > 0 ? members[index - 1].end : method.offset;
   return SourceChange(from, method.end - from, '');
 }

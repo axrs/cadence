@@ -35,6 +35,8 @@ final class InMemoryRateLimitStore implements RateLimitStore {
     final decision = RateLimitCounting.decide(checks, steps);
     if (decision is Allowed) {
       for (final (index, step) in steps.indexed) {
+        // The lists have the same length, so the index is always in the range.
+        // ignore: avoid-unsafe-collection-methods
         _counters[RateLimitCounting.keyOf(checks[index])] = step.next;
       }
     }

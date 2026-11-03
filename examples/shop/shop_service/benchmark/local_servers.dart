@@ -22,6 +22,8 @@ import 'dart:io';
 Future<void> main(List<String> arguments) async {
   int value(String name, int fallback) {
     final index = arguments.indexOf('--$name');
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     return index < 0 || index + 1 >= arguments.length ? fallback : int.parse(arguments[index + 1]);
   }
 

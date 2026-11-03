@@ -18,9 +18,13 @@ Matcher visited(List<Node> nodesInOrder) => _OnTrace(
   (trace) {
     var next = 0;
     for (final node in _nodes(trace)) {
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       if (next < nodesInOrder.length && node == nodesInOrder[next]) next++;
     }
     if (next == nodesInOrder.length) return null;
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     return 'did not visit ${nodesInOrder[next].wireName} after the nodes before it, in ${_show(_nodes(trace))}';
   },
 );

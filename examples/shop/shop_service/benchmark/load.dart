@@ -53,6 +53,8 @@ final class _Options {
   factory _Options.parse(List<String> arguments) {
     int value(String name, int fallback) {
       final index = arguments.indexOf('--$name');
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       return index < 0 || index + 1 >= arguments.length ? fallback : int.parse(arguments[index + 1]);
     }
 
@@ -62,6 +64,8 @@ final class _Options {
       value('warmup', 3),
       value('concurrency', 32),
       value('port', 8181),
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       script < 0 || script + 1 >= arguments.length ? 'bin/server.dart' : arguments[script + 1],
       value('workers', 1),
       value('clients', 1),

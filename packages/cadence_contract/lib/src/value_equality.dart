@@ -15,6 +15,8 @@ abstract final class ValueEquality {
   /// Whether [a] and [b] are equal values. A collection is equal to a collection of the same kind with equal items.
   static bool equals(Object? a, Object? b) => switch ((a, b)) {
     (final List<Object?> l, final List<Object?> r) =>
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       l.length == r.length && Iterable<int>.generate(l.length).every((i) => equals(l[i], r[i])),
     (final Set<Object?> l, final Set<Object?> r) =>
       l.length == r.length && l.every((item) => r.any((other) => equals(item, other))),

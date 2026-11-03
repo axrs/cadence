@@ -372,10 +372,16 @@ final class _Cron {
     final problems = <String>[];
     final fields = <_Field>[];
     for (var i = 0; i < 5; i++) {
+      // The list has a fixed length, so the index is always in the range.
+      // ignore: avoid-unsafe-collection-methods
       final (name, min, max, names) = _specs[i];
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       final field = _Field.parse(parts[i], min, max, names, offset: i == 3 ? 1 : 0);
       if (field == null) {
         problems.add(
+          // The check above keeps the index in the range of the list.
+          // ignore: avoid-unsafe-collection-methods
           'the $name field "${parts[i]}" of the cron expression "$expression" is not correct. Give a value from '
           '$min to $max',
         );

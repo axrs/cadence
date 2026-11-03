@@ -203,6 +203,8 @@ final class _Reader {
 
   int byte() {
     if (offset >= bytes.length) throw _Malformed(offset);
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     return bytes[offset++];
   }
 
@@ -263,6 +265,8 @@ final class _Reader {
 
   /// Reads an item of an indefinite array or map, or the break code.
   Object? breakOr(int depth) {
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     if (offset < bytes.length && bytes[offset] == 0xFF) {
       offset++;
       return _breakMark;
@@ -295,6 +299,8 @@ final class _Reader {
   };
 
   static double half(Uint8List two) {
+    // The list has a fixed length, so the index is always in the range.
+    // ignore: avoid-unsafe-collection-methods
     final bits = two[0] << 8 | two[1];
     final exponent = (bits >> 10) & 0x1F;
     final mantissa = bits & 0x3FF;

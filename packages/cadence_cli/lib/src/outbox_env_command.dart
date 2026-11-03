@@ -23,6 +23,8 @@ final class OutboxOptions {
     var failed = false;
     var json = false;
     for (var i = 0; i < arguments.length; i++) {
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       String? next() => i + 1 < arguments.length ? arguments[++i] : null;
       switch (arguments[i]) {
         case '--env' when environment == null:

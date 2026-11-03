@@ -46,6 +46,8 @@ final class DataBytes {
   bool operator ==(Object other) =>
       other is DataBytes &&
       other.bytes.length == bytes.length &&
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       Iterable<int>.generate(bytes.length).every((i) => other.bytes[i] == bytes[i]);
 
   @override

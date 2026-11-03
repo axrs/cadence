@@ -191,8 +191,12 @@ final class JwtVerifier {
   Checked<Jwt> verify(String token, JwkSet keys) {
     final parts = token.length > maxLength ? const <String>[] : token.split('.');
     if (parts.length != 3) return Fail(JwtFailure.malformed.issues);
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     final header = _json(parts[0]);
+    // ignore: avoid-unsafe-collection-methods
     final claims = _json(parts[1]);
+    // ignore: avoid-unsafe-collection-methods
     final signature = decodeBase64Url(parts[2]);
     if (header == null || claims == null || signature == null || signature.isEmpty) {
       return Fail(JwtFailure.malformed.issues);
@@ -210,6 +214,8 @@ final class JwtVerifier {
     ];
     if (candidates.isEmpty) return Fail(JwtFailure.unknownKey.issues);
 
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     final input = Uint8List.fromList(ascii.encode('${parts[0]}.${parts[1]}'));
     if (!candidates.any((key) => key.verify(algorithm, input, signature))) return Fail(JwtFailure.signature.issues);
 

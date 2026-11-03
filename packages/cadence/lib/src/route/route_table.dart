@@ -87,6 +87,8 @@ final class RouteTable<D> {
     for (final (index, route) in routes.indexed) {
       final name = route.endpoint.name;
       if (names[name] case final first?) {
+        // The index comes from this list, so it is always in the range.
+        // ignore: avoid-unsafe-collection-methods
         duplicate(first, 'name', '$name: the route ${routes[first].endpoint.routeKey} has the same name');
       } else {
         names[name] = index;
@@ -97,7 +99,10 @@ final class RouteTable<D> {
           final shape = '${route.endpoint.method.value} ${_shapeOf(template)}';
           final same = shapes.putIfAbsent(shape, () => []);
           final versions = route.endpoint.versions;
+          // The index comes from this list, so it is always in the range.
+          // ignore: avoid-unsafe-collection-methods
           if (same.where((first) => routes[first].endpoint.versions.overlaps(versions)).firstOrNull case final first?) {
+            // ignore: avoid-unsafe-collection-methods
             final other = routes[first].endpoint;
             final overlap = versions == .all && other.versions == .all ? '' : ', and versions that overlap';
             duplicate(first, 'routeKey', '$name: the route ${other.name} has the same method and path$overlap');
@@ -220,6 +225,8 @@ final class RouteTable<D> {
   /// Whether [a] is more specific than [b]: at the first segment where they are different, [a] has a literal.
   static bool _moreSpecific(PathTemplate a, PathTemplate b) {
     for (var i = 0; i < a.segments.length && i < b.segments.length; i++) {
+      // The loop keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       final (x, y) = (a.segments[i], b.segments[i]);
       if (x is LiteralSegment && y is ParameterSegment) return true;
       if (x is ParameterSegment && y is LiteralSegment) return false;

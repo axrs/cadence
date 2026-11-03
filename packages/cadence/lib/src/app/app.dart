@@ -1562,6 +1562,8 @@ final class App<R, D> {
   /// safety net gives a `500`.
   Future<RawResponse> _intercept(Exchange<R> exchange, int index, Next<R> engine) async {
     if (index == interceptors.length) return engine(exchange);
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     final interceptor = interceptors[index];
     final startedAt = exchange.trace.elapsed;
     var calledNext = false;

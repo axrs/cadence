@@ -102,7 +102,10 @@ final class Cursors implements CursorVerifier {
     const invalid = InvalidCursor();
     final parts = text.split('.');
     if (parts.length != 2) return _fail(invalid);
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     final payload = _decode(parts[0]);
+    // ignore: avoid-unsafe-collection-methods
     final signature = _decode(parts[1]);
     if (payload == null || signature == null) return _fail(invalid);
     if (!policy.keys.any((key) => _same(_sign(key, payload), signature))) return _fail(invalid);
@@ -151,6 +154,8 @@ final class Cursors implements CursorVerifier {
     if (a.length != b.length) return false;
     var difference = 0;
     for (var i = 0; i < a.length; i++) {
+      // The loop keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       difference |= a[i] ^ b[i];
     }
     return difference == 0;

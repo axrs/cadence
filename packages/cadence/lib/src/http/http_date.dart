@@ -10,6 +10,8 @@ const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 
 String formatHttpDate(DateTime time) {
   final utc = time.toUtc();
   String two(int value) => value.toString().padLeft(2, '0');
+  // A weekday is 1 to 7 and a month is 1 to 12, so the index is always in the range.
+  // ignore: avoid-unsafe-collection-methods
   return '${_days[utc.weekday - 1]}, ${two(utc.day)} ${_months[utc.month - 1]} ${utc.year.toString().padLeft(4, '0')} '
       '${two(utc.hour)}:${two(utc.minute)}:${two(utc.second)} GMT';
 }
@@ -47,7 +49,10 @@ DateTime? _date(String year, String month, String day, String hour, String minut
   final values = [
     for (final part in [year, day.trim(), hour, minute, second]) int.parse(part),
   ];
+  // The list has a fixed length, so the index is always in the range.
+  // ignore: avoid-unsafe-collection-methods
   if (m == 0 || values[1] < 1 || values[1] > 31 || values[2] > 23 || values[3] > 59 || values[4] > 60) return null;
+  // ignore: avoid-unsafe-collection-methods
   final date = DateTime.utc(values[0], m, values[1], values[2], values[3], values[4]);
   // A day that the month does not have, for example 31 Feb, moves to the next month. Such a date is not valid.
   return date.month == m ? date : null;

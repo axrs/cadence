@@ -44,6 +44,8 @@ abstract final class Data {
     if (x != null || y != null) return x == y;
     return switch ((a, b)) {
       (final List<Object?> l, final List<Object?> r) =>
+        // The check above keeps the index in the range of the list.
+        // ignore: avoid-unsafe-collection-methods
         l.length == r.length && Iterable<int>.generate(l.length).every((i) => equals(l[i], r[i])),
       (final Map<String, Object?> l, final Map<String, Object?> r) =>
         l.length == r.length && l.keys.every((k) => r.containsKey(k) && equals(l[k], r[k])),

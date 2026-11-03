@@ -594,6 +594,8 @@ String issueLine(Issue issue) => [
     final argument = arguments[i];
     final String? found;
     if (argument == name) {
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       found = i + 1 < arguments.length ? arguments[++i] : '';
     } else if (argument.startsWith('$name=')) {
       found = argument.substring(name.length + 1);

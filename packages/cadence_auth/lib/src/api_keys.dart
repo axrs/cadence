@@ -267,6 +267,8 @@ bool _equal(List<int> a, List<int> b) {
   if (a.length != b.length) return false;
   var difference = 0;
   for (var i = 0; i < a.length; i++) {
+    // The loop keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     difference |= a[i] ^ b[i];
   }
   return difference == 0;

@@ -167,11 +167,15 @@ final class RouteListing {
     ];
     final widths = [
       for (var column = 0; column < rows.first.length; column++)
+        // The list has a fixed length, so the index is always in the range.
+        // ignore: avoid-unsafe-collection-methods
         rows.map((row) => row[column].length).reduce((a, b) => a > b ? a : b),
     ];
     final lines = [
       for (final row in rows)
         [
+          // The list has a fixed length, so the index is always in the range.
+          // ignore: avoid-unsafe-collection-methods
           for (var column = 0; column < row.length; column++) row[column].padRight(widths[column]),
         ].join('  ').trimRight(),
     ];

@@ -120,6 +120,8 @@ final class ProxiedServerSocket extends Stream<Socket> implements ServerSocket {
   /// Gives the index of the first CRLF in [bytes], or -1.
   static int _crlfIn(List<int> bytes) {
     for (var i = 0; i + 1 < bytes.length; i++) {
+      // The loop keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       if (bytes[i] == 0x0d && bytes[i + 1] == 0x0a) return i;
     }
     return -1;
@@ -128,8 +130,12 @@ final class ProxiedServerSocket extends Stream<Socket> implements ServerSocket {
   /// Gives the address and the port of the client in the first [line], or `null` if the line is not correct.
   (InternetAddress, int)? _clientOf(List<int> line) {
     final parts = ascii.decode(line, allowInvalid: true).split(' ');
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     if (parts.length != 5 || parts[0] != 'CADENCE' || parts[1] != '1' || !_same(parts[2], secret)) return null;
+    // ignore: avoid-unsafe-collection-methods
     final address = InternetAddress.tryParse(parts[3]);
+    // ignore: avoid-unsafe-collection-methods
     final port = int.tryParse(parts[4]);
     if (address == null || port == null || port < 0 || port > 65535) return null;
     return (address, port);

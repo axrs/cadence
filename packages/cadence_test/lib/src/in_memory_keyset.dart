@@ -73,7 +73,10 @@ final class InMemoryKeyset<T, S extends Enum> {
   static int _compare(List<Object?> a, List<Object?> b, PageRequest<Enum> request) {
     final sort = request.sort;
     for (var i = 0; i < a.length && i < b.length; i++) {
+      // The loop keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       final descending = sort.isEmpty ? false : sort[i < sort.length ? i : sort.length - 1].descending;
+      // ignore: avoid-unsafe-collection-methods
       final order = _compareValues(a[i], b[i]);
       if (order != 0) return descending ? -order : order;
     }

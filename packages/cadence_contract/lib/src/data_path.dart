@@ -39,6 +39,8 @@ Object? _set(Object? node, List<Object> path, Object? value) {
       while (list.length <= index) {
         list.add(null);
       }
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       list[index] = _set(list[index], rest, value);
       return list;
     case final step:
@@ -57,6 +59,8 @@ Object? _remove(Object? node, List<Object> path) {
       if (rest.isEmpty) {
         copy.removeAt(index);
       } else {
+        // The check above keeps the index in the range of the list.
+        // ignore: avoid-unsafe-collection-methods
         copy[index] = _remove(copy[index], rest);
       }
       return copy;

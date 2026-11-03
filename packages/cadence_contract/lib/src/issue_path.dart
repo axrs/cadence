@@ -171,6 +171,8 @@ final class IssuePath {
       other is IssuePath &&
       other.source == source &&
       other.segments.length == segments.length &&
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       Iterable<int>.generate(segments.length).every((i) => other.segments[i] == segments[i]);
 
   @override

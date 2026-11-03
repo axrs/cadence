@@ -116,6 +116,8 @@ List<(String, String)> _classesOf(String source) {
   final starts = _classStart.allMatches(source).toList();
   return [
     for (var i = 0; i < starts.length; i++)
+      // The loop keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       (starts[i].group(1)!, source.substring(starts[i].start, i + 1 < starts.length ? starts[i + 1].start : null)),
   ];
 }
@@ -375,6 +377,8 @@ String _heading(List<String> forms) {
   for (final form in forms.skip(1)) {
     final other = form.split(' ');
     var same = 0;
+    // The loop keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     while (same < common && same < other.length && other[same] == words[same]) {
       same++;
     }

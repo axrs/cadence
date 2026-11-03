@@ -120,6 +120,8 @@ final class PathTemplate {
     for (var i = 0; i < texts.length; i++) {
       final text = _decode(texts[i]);
       if (text == null) return null;
+      // The loop keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       switch (segments[i]) {
         case LiteralSegment(text: final literal):
           if (text != literal) return null;

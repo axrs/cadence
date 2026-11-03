@@ -193,7 +193,10 @@ final class _Indexer extends RecursiveAstVisitor<void> {
     final type = node.constructorName.element?.enclosingElement;
     final arguments = node.argumentList.arguments.whereType<Expression>().toList();
     if (_isIn(type, 'Route', 'package:cadence/') && arguments.length >= 2) {
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       final endpoint = _endpointName(arguments[0]);
+      // ignore: avoid-unsafe-collection-methods
       final handler = _handlerOf(arguments[1]);
       if (endpoint != null && handler != null) index.routes.add((endpoint, _typeKey(handler)));
     }

@@ -157,6 +157,8 @@ final class PageRequest<S extends Enum> {
       other.maxOffset == maxOffset &&
       other.cursor?.text == cursor?.text &&
       other.sort.length == sort.length &&
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       [for (var i = 0; i < sort.length; i++) other.sort[i] == sort[i]].every((same) => same);
 
   @override

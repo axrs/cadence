@@ -37,12 +37,16 @@ String? chooseLanguage(String? header, List<String> available) {
     var candidate = range.toLowerCase();
     while (true) {
       final index = lower.indexOf(candidate);
+      // The lists have the same length, so the index is always in the range.
+      // ignore: avoid-unsafe-collection-methods
       if (index >= 0) return available[index];
       final cut = candidate.lastIndexOf('-');
       if (cut < 0) break;
       candidate = candidate.substring(0, cut);
     }
     final index = lower.indexWhere((tag) => tag.startsWith('${range.toLowerCase()}-'));
+    // The lists have the same length, so the index is always in the range.
+    // ignore: avoid-unsafe-collection-methods
     if (index >= 0) return available[index];
   }
   return null;

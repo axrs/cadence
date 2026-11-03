@@ -118,6 +118,8 @@ final class _Forwarded extends ClientIp {
   String? addressOf(ConnectionView request) {
     final chain = [..._forwardedOf(request), _socketOf(request)];
     final index = chain.length - 1 - trustedHops;
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     return _address(chain[index < 0 ? 0 : index]);
   }
 
@@ -128,6 +130,8 @@ final class _Forwarded extends ClientIp {
     final protocols = _protocolsOf(request);
     if (protocols.isEmpty) return false;
     final index = protocols.length - trustedHops;
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     return protocols[index < 0 ? 0 : index]?.toLowerCase() == 'https';
   }
 

@@ -82,6 +82,8 @@ int compareVersions(String a, String b) {
 
   final (left, right) = (split(a), split(b));
   for (var i = 0; i < 3; i++) {
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     final compared = part(i < left.length ? left[i] : '0', i < right.length ? right[i] : '0');
     if (compared != 0) return compared;
   }
@@ -94,6 +96,8 @@ int compareVersions(String a, String b) {
   );
   final (partsA, partsB) = (restA.split('.'), restB.split('.'));
   for (var i = 0; i < partsA.length && i < partsB.length; i++) {
+    // The loop keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     final compared = part(partsA[i], partsB[i]);
     if (compared != 0) return compared;
   }

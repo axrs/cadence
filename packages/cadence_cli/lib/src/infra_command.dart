@@ -118,6 +118,8 @@ const _days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
 /// Gives the [field] of the days of the week with names, because EventBridge counts the days from 1 and cron from 0.
 String _weekdays(String field) =>
+    // The pattern gives a digit from 0 to 7, and the list has eight names.
+    // ignore: avoid-unsafe-collection-methods
     field.replaceAllMapped(RegExp(r'(?<![/\d])([0-7])(?!\d)'), (match) => _days[int.parse(match[1]!)]);
 
 /// The formats of `cadence infra export`.

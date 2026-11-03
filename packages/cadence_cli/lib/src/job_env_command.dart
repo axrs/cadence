@@ -30,6 +30,8 @@ final class JobEnvOptions {
     String? json;
     for (var i = 0; i < arguments.length; i++) {
       final argument = arguments[i];
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       String? next() => i + 1 < arguments.length ? arguments[++i] : null;
       switch (argument) {
         case '--env' when environment == null:

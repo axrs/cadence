@@ -263,6 +263,8 @@ Generator<T> _pick<T>(List<T> values) =>
     (random, _) => _picked(values, random.nextInt(values.length));
 
 Shrinkable<T> _picked<T>(List<T> values, int index) =>
+    // The index comes from this list, so it is always in the range.
+    // ignore: avoid-unsafe-collection-methods
     .new(values[index], () => [if (index > 0) _picked(values, index - 1)]);
 
 /// A generator with no shrink.

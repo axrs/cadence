@@ -50,6 +50,8 @@ final class WebhookSendOptions {
         if (equals >= 0) {
           value = argument.substring(equals + 1);
         } else if (i + 1 < rest.length) {
+          // The check above keeps the index in the range of the list.
+          // ignore: avoid-unsafe-collection-methods
           value = rest[++i];
         } else {
           return null;

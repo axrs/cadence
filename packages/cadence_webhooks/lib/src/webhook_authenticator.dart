@@ -290,6 +290,8 @@ final class InMemoryDeliveryLog implements DeliveryLog {
 bool constantTimeEquals(List<int> a, List<int> b) {
   var difference = a.length ^ b.length;
   for (var i = 0; i < a.length; i++) {
+    // The loop keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     difference |= a[i] ^ (i < b.length ? b[i] : 0);
   }
   return difference == 0;

@@ -58,6 +58,8 @@ final class PasswordHasher {
       final actual = _derive(password, salt, memory, passes, lanes, expected.length);
       var difference = 0;
       for (var i = 0; i < actual.length; i++) {
+        // The lists have the same length, so the index is always in the range.
+        // ignore: avoid-unsafe-collection-methods
         difference |= actual[i] ^ expected[i];
       }
       return difference == 0;

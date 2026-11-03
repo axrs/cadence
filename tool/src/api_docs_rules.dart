@@ -41,6 +41,8 @@ List<String> dartdocProblems(String package, String output, int exitCode) {
     for (final (index, line) in lines.indexed)
       if (_report.hasMatch(line))
         '$package: dart doc: ${line.trim()}'
+            // The check above keeps the index in the range of the list.
+            // ignore: avoid-unsafe-collection-methods
             '${index + 1 < lines.length && lines[index + 1].trim().startsWith('from ') ? ' (${lines[index + 1].trim()})' : ''}',
   ];
   final found = _found.allMatches(output).lastOrNull;
@@ -63,6 +65,8 @@ Future<List<String>> dartdocProblemsIn(Directory packages, {int parallel = 4}) a
   Future<void> worker() async {
     while (next < folders.length) {
       final index = next++;
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       final folder = folders[index];
       final out = '${output.path}/$index';
       final run = await Process.run(Platform.resolvedExecutable, ['doc', '--dry-run', '--output', out, folder.path]);

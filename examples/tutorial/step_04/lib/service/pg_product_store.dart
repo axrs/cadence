@@ -74,6 +74,8 @@ final class PgProductStore implements ProductStore {
     ),
   );
 
+  // The query selects these columns, so the row has each index.
+  // ignore: avoid-unsafe-collection-methods
   Product _read(ResultRow row) => Product(id: row[0]! as String, name: row[1]! as String, priceCents: row[2]! as int);
 
   /// Runs [body] in the transaction of the request. A store with no transaction begins a short one.

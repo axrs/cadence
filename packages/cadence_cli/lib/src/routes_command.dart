@@ -265,10 +265,14 @@ List<({String endpoint, List<String> columns, List<String> versions})> sortIndex
 String _table(List<String> headers, List<List<String>> rows) {
   final widths = [
     for (var i = 0; i < headers.length; i++)
+      // The lists have the same length, so the index is always in the range.
+      // ignore: avoid-unsafe-collection-methods
       rows.fold(headers[i].length, (width, row) => row[i].length > width ? row[i].length : width),
   ];
   return [
     for (final row in [headers, ...rows])
+      // The lists have the same length, so the index is always in the range.
+      // ignore: avoid-unsafe-collection-methods
       [for (var i = 0; i < row.length; i++) i == row.length - 1 ? row[i] : row[i].padRight(widths[i])].join('  '),
   ].join('\n');
 }

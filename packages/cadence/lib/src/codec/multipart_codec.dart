@@ -79,6 +79,8 @@ final class MultipartCodec implements Codec {
     var parts = 0;
     while (true) {
       if (_startsWith(bytes, at, const [0x2d, 0x2d])) break;
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       while (at < bytes.length && (bytes[at] == 0x20 || bytes[at] == 0x09)) {
         at++;
       }
@@ -195,6 +197,8 @@ final class MultipartCodec implements Codec {
   static bool _startsWith(Uint8List bytes, int at, List<int> prefix) {
     if (at + prefix.length > bytes.length) return false;
     for (var i = 0; i < prefix.length; i++) {
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       if (bytes[at + i] != prefix[i]) return false;
     }
     return true;
@@ -203,6 +207,8 @@ final class MultipartCodec implements Codec {
   static int _indexOf(Uint8List bytes, List<int> pattern, int from) {
     final first = pattern.first;
     for (var i = from; i <= bytes.length - pattern.length; i++) {
+      // The loop keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       if (bytes[i] == first && _startsWith(bytes, i, pattern)) return i;
     }
     return -1;

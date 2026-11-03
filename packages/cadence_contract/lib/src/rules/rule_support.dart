@@ -106,10 +106,14 @@ int _distance(String a, String b, int limit) {
     final current = List.filled(b.length + 1, 0)..[0] = i;
     for (var j = 1; j <= b.length; j++) {
       final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+      // The loop keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       final best = [previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost].reduce((x, y) => x < y ? x : y);
       current[j] = best;
     }
     previous = current;
   }
+  // The loop keeps the index in the range of the list.
+  // ignore: avoid-unsafe-collection-methods
   return previous[b.length] < limit ? previous[b.length] : limit;
 }

@@ -45,16 +45,24 @@ final class CreateOptions {
     for (var i = 0; i < arguments.length; i++) {
       final argument = arguments[i];
       if (argument == '--runtime' && runtime == null && i + 1 < arguments.length) {
+        // The check above keeps the index in the range of the list.
+        // ignore: avoid-unsafe-collection-methods
         runtime = arguments[++i];
       } else if (argument.startsWith('--runtime=') && runtime == null) {
         runtime = argument.substring('--runtime='.length);
       } else if (argument == '--db' && db == null && i + 1 < arguments.length) {
+        // The check above keeps the index in the range of the list.
+        // ignore: avoid-unsafe-collection-methods
         db = arguments[++i];
       } else if (argument.startsWith('--db=') && db == null) {
         db = argument.substring('--db='.length);
       } else if (argument == '--infra' && infra == null && i + 1 < arguments.length) {
+        // The check above keeps the index in the range of the list.
+        // ignore: avoid-unsafe-collection-methods
         infra = arguments[++i];
       } else if (argument == '--cadence-path' && cadencePath == null && i + 1 < arguments.length) {
+        // The check above keeps the index in the range of the list.
+        // ignore: avoid-unsafe-collection-methods
         cadencePath = arguments[++i];
       } else if (argument.startsWith('--cadence-path=') && cadencePath == null) {
         cadencePath = argument.substring('--cadence-path='.length);

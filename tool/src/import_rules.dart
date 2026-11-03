@@ -65,6 +65,8 @@ List<Violation> checkFile(String package, String file, String source) {
     // A directive can continue on the next lines, for example a conditional import. It stops at `;`.
     final directive = StringBuffer(lines[i]);
     while (!lines[i].contains(';') && i + 1 < lines.length) {
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       directive.writeln(lines[++i]);
     }
     for (final match in _quoted.allMatches(directive.toString())) {

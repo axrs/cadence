@@ -310,6 +310,8 @@ final class MkQueue<Q, A> {
   /// agrees, the result is a `Fail` with `NotFound`.
   Checked<Q> take({Matcher? answer}) {
     for (var i = 0; i < _served.length; i++) {
+      // The loop keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       if (_served[i].agrees(answer)) {
         final served = _served.removeAt(i);
         _verbose(() => 'take: ${served.call}, ${_served.length} left');

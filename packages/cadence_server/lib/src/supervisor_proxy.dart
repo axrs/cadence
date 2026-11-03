@@ -77,6 +77,8 @@ final class SupervisorProxy {
     final urls = supervisor.urls;
     final indexes = urls.keys.toList()..sort();
     for (var attempt = 0; attempt < indexes.length; attempt++) {
+      // The loop keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       final url = urls[indexes[_next++ % indexes.length]]!;
       try {
         return await Socket.connect(url.host, url.port, timeout: const Duration(seconds: 5));

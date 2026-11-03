@@ -247,12 +247,16 @@ List<int> _replace(List<int> bytes, List<int> pattern, List<int> replacement) {
   while (index < bytes.length) {
     var found = index + pattern.length <= bytes.length;
     for (var offset = 0; found && offset < pattern.length; offset++) {
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       found = bytes[index + offset] == pattern[offset];
     }
     if (found) {
       result.addAll(replacement);
       index += pattern.length;
     } else {
+      // The loop keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       result.add(bytes[index++]);
     }
   }

@@ -31,9 +31,14 @@ final class MediaType {
   static MediaType? parse(String text) {
     final parts = text.split(';');
     final essence = parts.first.trim().toLowerCase().split('/');
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
     if (essence.length != 2 || !_isToken(essence[0]) || !_isToken(essence[1])) return null;
     return MediaType(
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       essence[0],
+      // ignore: avoid-unsafe-collection-methods
       essence[1],
       parameters: {
         for (final part in parts.skip(1))
