@@ -1,3 +1,5 @@
+// A test starts this program. The file is not a test.
+// ignore_for_file: prefer-correct-test-file-name
 /// The bootstrap of the compiled check: it serves `conformanceApp()` on the custom runtime of Lambda.
 ///
 /// `compiled_bootstrap_test.dart` compiles this file, runs the binary against `MkRuntimeApiServer`, and sends the

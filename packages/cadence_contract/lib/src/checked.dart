@@ -166,6 +166,8 @@ final class Pass<T> extends Checked<T> {
   Future<Checked<T>> recover(FutureOr<Checked<T>> Function(Issues issues) f) async => this;
 
   @override
+  // A `Pass` always has its value.
+  // ignore: match-getter-setter-field-names
   T? get valueOrNull => value;
 
   @override
@@ -205,6 +207,8 @@ final class Fail<T> extends Checked<T> {
   T? get valueOrNull => null;
 
   @override
+  // A `Fail` always has its issues.
+  // ignore: match-getter-setter-field-names
   Issues? get issuesOrNull => issues;
 
   @override

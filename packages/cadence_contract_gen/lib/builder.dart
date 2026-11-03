@@ -13,7 +13,7 @@ export 'src/client_responses.dart' show GeneratedResponses, generateClientRespon
 export 'src/contract_generator.dart' show GeneratedContracts, generateContracts;
 
 /// Makes the builder that writes `<file>.g.dart` for each library with an annotated class.
-Builder contractBuilder(BuilderOptions options) => const ContractBuilder();
+Builder contractBuilder(BuilderOptions _) => const ContractBuilder();
 
 /// Writes `<file>.g.dart`, the part file with the contracts of the annotated classes of `<file>.dart`.
 final class ContractBuilder implements Builder {
@@ -40,7 +40,7 @@ final class ContractBuilder implements Builder {
 }
 
 /// Makes the builder that writes `<file>.responses.g.dart` for each library with a `const` endpoint.
-Builder clientResponsesBuilder(BuilderOptions options) => const ClientResponsesBuilder();
+Builder clientResponsesBuilder(BuilderOptions _) => const ClientResponsesBuilder();
 
 /// Writes `<file>.responses.g.dart`, the typed client results of the `const` endpoints of `<file>.dart`.
 ///

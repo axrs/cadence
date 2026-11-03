@@ -171,6 +171,8 @@ void main() {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
     final outcomes = <AuthOutcome>[];
+    // The test server answers each request on its own. The stream does not wait for the answer.
+    // ignore: avoid-passing-async-when-sync-expected
     server.listen((request) async {
       final body = [for (final chunk in await request.toList()) ...chunk];
       final headers = <String, String>{};

@@ -63,10 +63,10 @@ final class OutboxOptions {
 /// The environment has an `outbox` setting: the name of the DynamoDB table of the outbox. The credentials come from
 /// the variables of the AWS SDKs in [environment], and the `region` of the environment replaces `AWS_REGION`.
 Checked<DynamoOutboxStore> environmentOutbox(CadenceConfig config, String name, [Map<String, String>? environment]) {
-  final at = IssuePath.root / 'environments' / name;
   final settings = config.environments[name];
   final table = settings?['outbox'];
   if (settings == null || table == null || table.isEmpty) {
+    final at = IssuePath.root / 'environments' / name;
     return Fail(
       Issues.single(
         const Required(),

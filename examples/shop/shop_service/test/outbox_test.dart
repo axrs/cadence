@@ -167,12 +167,15 @@ void main() {
 
   test('MkApp: CreateProduct records ProductCreated as an eager outbox effect', () async {
     final res = await shopApp().send(MkRequest.post('/products', data: _desk));
-    expect(res.effects, [
-      isRecordedEffect<ProductCreated>(
-        delivery: EffectDelivery.outbox,
-        eager: true,
-        status: EffectStatus.delivered,
-      ).having((e) => e.sku, 'sku', 'DESK-01'),
-    ]);
+    expect(
+      res.effects,
+      orderedEquals([
+        isRecordedEffect<ProductCreated>(
+          delivery: EffectDelivery.outbox,
+          eager: true,
+          status: EffectStatus.delivered,
+        ).having((e) => e.sku, 'sku', 'DESK-01'),
+      ]),
+    );
   });
 }

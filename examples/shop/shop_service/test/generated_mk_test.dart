@@ -42,7 +42,10 @@ void main() {
     final written = hand.MkProductStore();
     written.mk
       ..next(const MkReply.value(Pass<Product?>(null)))
+      // The test gives the same value more than one time.
+      // ignore: avoid-duplicate-cascades
       ..next(MkReply.value(Pass<Product?>(created)))
+      // ignore: avoid-duplicate-cascades
       ..next(MkReply.value(Pass<Product?>(created)));
     final made = generated.MkProductStore();
     made.mkProductIdOrNull

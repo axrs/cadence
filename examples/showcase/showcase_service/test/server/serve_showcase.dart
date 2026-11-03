@@ -1,3 +1,5 @@
+// A test starts this program. The file is not a test.
+// ignore_for_file: prefer-correct-test-file-name
 /// Serves the showcase with `serveCadence`: one supervisor and two worker processes on one port.
 ///
 /// `scenarios_server_test.dart` starts this program, and sends the scenarios to the port of the supervisor.

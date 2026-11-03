@@ -51,7 +51,10 @@ final class PurgeHandler extends ActionHandler<String> {
       case 'unknown':
         ctx.effects
           ..record(const Purged('/a'))
+          // The test gives the same value more than one time.
+          // ignore: avoid-duplicate-cascades
           ..record(const NotRegistered())
+          // ignore: avoid-duplicate-cascades
           ..record(const NotRegistered());
       case 'broken':
         ctx.effects

@@ -86,7 +86,7 @@ void main() {
     });
 
     test('a test that throws gives Unexpected', () {
-      bool throws(int value) => throw StateError('bad');
+      bool throws(int _) => throw StateError('bad');
       expect(causeOf(const Integer().refine(throws, oddQuantity).parse(1)), isA<StateError>());
     });
 

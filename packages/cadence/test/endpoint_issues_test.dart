@@ -35,6 +35,8 @@ final class ShopKind extends DomainIssue {
   final IssueInfo<ShopKind> info;
 
   @override
+  // The interface names the getter.
+  // ignore: match-getter-setter-field-names
   IssueInfo<ShopKind> get descriptor => info;
 
   @override

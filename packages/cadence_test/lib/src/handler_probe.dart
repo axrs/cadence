@@ -79,12 +79,12 @@ final class HandlerProbe<I> {
     lastContext = ctx;
     return switch (handler) {
       final ActionHandler<I> action => action.handle(incoming, ctx),
-      final ResourceHandler<dynamic, dynamic> resource => _retrieve(resource, incoming, ctx),
+      final ResourceHandler<Object?, Object?> resource => _retrieve(resource, incoming, ctx),
     };
   }
 
   static Future<Reply> _retrieve(
-    ResourceHandler<dynamic, dynamic> handler,
+    ResourceHandler<Object?, Object?> handler,
     Object? incoming,
     RequestContext ctx,
   ) async => switch (await handler.load(incoming, ctx)) {

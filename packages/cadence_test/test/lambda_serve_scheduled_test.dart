@@ -84,7 +84,10 @@ void main() {
     expect(outbox.pending, hasLength(2));
 
     final api = FakeRuntimeApi()
+      // The test gives the same value more than one time.
+      // ignore: avoid-duplicate-cascades
       ..enqueue(_everyMinute)
+      // ignore: avoid-duplicate-cascades
       ..enqueue(_everyMinute);
     await LambdaRuntime(api).serveScheduled(
       init: () => OutboxRelay.of(mk.app),

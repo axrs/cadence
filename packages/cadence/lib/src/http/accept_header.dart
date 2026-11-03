@@ -63,7 +63,7 @@ final class AcceptHeader {
   ///
   /// The most specific range that includes [media] gives the quality. If no range includes [media], the quality
   /// is 0.
-  (double q, int specificity) qualityOf(MediaType media) {
+  (double, int) qualityOf(MediaType media) {
     MediaRange? best;
     for (final range in ranges) {
       if (range.includes(media) && (best == null || range.specificity > best.specificity)) best = range;

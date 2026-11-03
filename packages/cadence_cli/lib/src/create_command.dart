@@ -232,8 +232,8 @@ Future<int> create(
         out.writeln('Ran $command.');
     }
   }
-  final service = Directory('${root.path}${Platform.pathSeparator}${options.name}_service');
   if (options.infra case final infra?) {
+    final service = Directory('${root.path}${Platform.pathSeparator}${options.name}_service');
     final format = InfraFormat.values.byName(infra);
     final exported = switch (await CadenceConfig.load(service)) {
       Pass(value: final config) => await infraExport(

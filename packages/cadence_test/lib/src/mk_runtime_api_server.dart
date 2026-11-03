@@ -76,7 +76,7 @@ final class MkRuntimeApiServer {
     try {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       _server = server;
-      server.listen(_handle);
+      server.listen((request) => unawaited(_handle(request)));
       return Pass(Uri(scheme: 'http', host: server.address.address, port: server.port));
     } on Object catch (error) {
       return Fail(Issues.single(const Unavailable(), hint: Because('The Runtime API did not open: $error')));

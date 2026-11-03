@@ -31,6 +31,8 @@ final planHooks = <String, RateLimitHook>{
 };
 
 Plan? _planOf(RequestContext ctx) => switch (ctx.identity?.claims['plan']) {
+  // The map of the names gives `null` for an unknown name. `byName` throws.
+  // ignore: avoid-enum-values-by-index
   final String name => Plan.values.asNameMap()[name],
   _ => null,
 };

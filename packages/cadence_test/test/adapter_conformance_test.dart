@@ -72,6 +72,8 @@ void main() {
         'api-version': ['1'],
         'vary': ['api-version', 'Origin'],
       });
+      // The value is bytes, not decoded JSON.
+      // ignore: prefer-correct-json-casts
       expect((response['contentType'], utf8.decode(response['body']! as List<int>)), ('text/plain', 'hello'));
     });
 
@@ -103,6 +105,8 @@ void main() {
         headers: const Headers.empty().add('X-Request-Id', 'req_7'),
         body: EncodedBody.bytes(utf8.encode('{"requestId":"req_7"}')),
       );
+      // The value is bytes, not decoded JSON.
+      // ignore: prefer-correct-json-casts
       final body = (await comparableResponse(response))['body']! as List<int>;
       expect(utf8.decode(body), '{"requestId":"{requestId}"}');
     });

@@ -241,15 +241,17 @@ final class _Reader {
         final value = major == 0 ? arg : -BigInt.one - arg;
         return value.abs() <= _maxInt ? value.toInt() : value;
       case 2:
-        return DataBytes(arg == null ? chunks(2, depth) : take(length(arg)));
+        return DataBytes(arg == null ? chunks(2) : take(length(arg)));
       case 3:
-        return utf8.decode(arg == null ? chunks(3, depth) : take(length(arg)));
+        return utf8.decode(arg == null ? chunks(3) : take(length(arg)));
       case 4:
         if (arg != null) return [for (var i = length(arg); i > 0; i--) item(depth + 1)];
         return [for (Object? next; !identical(next = breakOr(depth), _breakMark);) next];
       case 5:
         final map = <String, Object?>{};
         for (var i = arg == null ? -1 : length(arg); i != 0; i--) {
+          // The offset changes in each pass of the loop.
+          // ignore: avoid-duplicate-initializers
           final keyAt = offset;
           final key = arg == null ? breakOr(depth) : item(depth + 1);
           if (identical(key, _breakMark)) break;
@@ -275,7 +277,7 @@ final class _Reader {
   }
 
   /// Reads the chunks of an indefinite string of the [major] type, up to the break code.
-  Uint8List chunks(int major, int depth) {
+  Uint8List chunks(int major) {
     final all = BytesBuilder(copy: false);
     while (true) {
       final at = offset;
@@ -340,6 +342,8 @@ final class _Reader {
 final _breakMark = Object();
 
 /// The break code outside an indefinite length.
+// The codec catches this exception. It does not leave the codec.
+// ignore: prefer-public-exception-classes
 final class _Break implements Exception {
   const _Break(this.offset);
 
@@ -350,6 +354,8 @@ final class _Break implements Exception {
 }
 
 /// Bytes that are not correct CBOR, at [offset].
+// The codec catches this exception. It does not leave the codec.
+// ignore: prefer-public-exception-classes
 final class _Malformed implements Exception {
   const _Malformed(this.offset);
 
@@ -360,6 +366,8 @@ final class _Malformed implements Exception {
 }
 
 /// A value that CBOR cannot write. The message gives the location, but not the value.
+// The codec catches this exception. It does not leave the codec.
+// ignore: prefer-public-exception-classes
 final class _NotCbor implements Exception {
   const _NotCbor(this.message);
 

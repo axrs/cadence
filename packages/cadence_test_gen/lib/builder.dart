@@ -11,7 +11,7 @@ import 'src/mk_generator.dart';
 export 'src/mk_generator.dart' show GeneratedMk, generateMk;
 
 /// Makes the builder that writes `<file>.mk.g.dart` for each library with `@Mk`.
-Builder mkBuilder(BuilderOptions options) => const MkBuilder();
+Builder mkBuilder(BuilderOptions _) => const MkBuilder();
 
 /// Writes `<file>.mk.g.dart`, the part file with the test classes of the interfaces of `@Mk` on `<file>.dart`.
 final class MkBuilder implements Builder {

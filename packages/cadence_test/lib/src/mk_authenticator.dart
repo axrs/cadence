@@ -62,6 +62,7 @@ final class MkAuthenticator<D> implements Authenticator<D> {
   static String _subjectOf(Object user) {
     try {
       // The check is structural, so each user type with an `id` agrees. The `try` catches a missing member.
+      // ignore: avoid-dynamic
       final dynamic value = user;
       // ignore: avoid_dynamic_calls
       return '${value.id}';

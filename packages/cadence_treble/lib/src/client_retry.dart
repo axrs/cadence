@@ -12,7 +12,7 @@ import 'endpoint_response.dart';
 ///
 /// Keep the key with the operation until the server decides. Then a retry, also after a restart of the app, gets
 /// the answer to the first request.
-extension type const IdempotencyKey(String value) {
+extension type const IdempotencyKey(String value) implements Object {
   /// Makes a new random key: a UUID of version 4, from a secure random source.
   factory IdempotencyKey.generate({Random? random}) {
     final source = random ?? Random.secure();

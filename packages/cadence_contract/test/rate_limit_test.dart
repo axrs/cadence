@@ -37,10 +37,10 @@ void main() {
     expect(const RateLimit.perIp(0, name: ' ', cost: 0).problems(), hasLength(4));
     expect(
       const RateLimit.perIp(1, per: Duration(days: 1), every: .day, name: 'both').problems(),
-      [contains('exactly one window')],
+      orderedEquals([contains('exactly one window')]),
     );
-    expect(const RateLimit.perIp(1, per: .zero, name: 'zero').problems(), [contains('longer than 0')]);
-    expect(const RateLimit.exempt(reason: '').problems(), [contains('reason')]);
+    expect(const RateLimit.perIp(1, per: .zero, name: 'zero').problems(), orderedEquals([contains('longer than 0')]));
+    expect(const RateLimit.exempt(reason: '').problems(), orderedEquals([contains('reason')]));
   });
 
   test('toData describes the declaration for a snapshot', () {

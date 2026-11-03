@@ -38,6 +38,8 @@ final class RequestSummary {
     401 || 403 || 409 => .info,
     400 || 422 when !logBadRequests => .info,
     >= 400 => .warn,
+    // The guards above need their order, so the cases stay apart.
+    // ignore: no-equal-switch-expression-cases
     _ => .info,
   };
 

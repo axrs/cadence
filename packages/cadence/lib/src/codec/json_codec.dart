@@ -140,6 +140,8 @@ final class JsonCodec implements SequenceCodec {
 }
 
 /// A value that JSON cannot write. The message gives the location, but not the value.
+// The codec catches this exception. It does not leave the codec.
+// ignore: prefer-public-exception-classes
 final class _NotJson implements Exception {
   const _NotJson(this.message);
 

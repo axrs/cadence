@@ -86,6 +86,8 @@ Future<void> expectWebhookConvention<D>(
   expect(first.effects, hasLength(1), reason: 'step 5: the handler records one effect, and processes it later');
 
   // Step 6: the same delivery again.
+  // The check sends the same delivery again.
+  // ignore: avoid-duplicate-initializers
   final again = await app.send(delivery);
   expect(again, hasStatus(202), reason: 'step 6: the same delivery again gives 202');
   expect(again, hasHeader('idempotent-replayed', ['true']), reason: 'step 6: the same delivery again is a replay');

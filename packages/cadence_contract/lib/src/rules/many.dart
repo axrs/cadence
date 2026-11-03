@@ -99,6 +99,8 @@ final class Many<T> extends Schema<List<T>> {
 
     final values = <T>[];
     final firstOfValue = _indexMap();
+    // Each check needs its own map.
+    // ignore: avoid-duplicate-initializers
     final firstOfField = _indexMap();
     for (final (index, element) in elements.indexed) {
       final at = ItemIndex(index);

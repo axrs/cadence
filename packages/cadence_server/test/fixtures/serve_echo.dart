@@ -1,3 +1,5 @@
+// A test starts this program. The file is not a test.
+// ignore_for_file: prefer-correct-test-file-name
 /// A worker that answers each request with its pid and the client that it sees, for the tests of the proxy.
 library;
 

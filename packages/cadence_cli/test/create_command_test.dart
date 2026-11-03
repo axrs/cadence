@@ -109,7 +109,7 @@ void main() {
     expect('$err', contains('is not empty'));
 
     final ran = <List<String>>[];
-    Future<Checked<(int, String)>> failing(List<String> arguments, String folder) async {
+    Future<Checked<(int, String)>> failing(List<String> arguments, String _) async {
       ran.add(arguments);
       return const Pass((65, 'no network'));
     }

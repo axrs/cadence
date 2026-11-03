@@ -49,6 +49,8 @@ final class LinesSink implements Stdout {
   void writeln([Object? object = '']) => lines.add('$object');
 
   @override
+  // The method of `Object` has this type.
+  // ignore: avoid-dynamic
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
@@ -71,9 +73,12 @@ void main() {
         ScriptedClient(const []),
       ).serve(init: () => Pass(namesApp()), invokeMode: .responseStream);
     }, stderr: () => errors);
-    expect(errors.lines, [
-      startsWith('cadence warning cadence.inconsistent /routes/StreamNames: StreamNames: GET /names streams'),
-    ]);
+    expect(
+      errors.lines,
+      orderedEquals([
+        startsWith('cadence warning cadence.inconsistent /routes/StreamNames: StreamNames: GET /names streams'),
+      ]),
+    );
   });
 
   test('a buffered serve still answers the stream, read into memory', () async {

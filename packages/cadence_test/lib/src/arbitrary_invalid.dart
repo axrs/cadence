@@ -213,8 +213,8 @@ void _collect(
     );
   }
   switch ((shape.type, value)) {
-    case ('string', final String text):
-      _text(constraints, text, path, changes);
+    case ('string', String()):
+      _text(constraints, path, changes);
     case ('integer', final int number):
       _integer(constraints, number, path, changes);
     case ('number', num()):
@@ -236,7 +236,7 @@ void _collect(
   }
 }
 
-void _text(Map<String, Object?> constraints, String text, List<Object> path, List<_Change> changes) {
+void _text(Map<String, Object?> constraints, List<Object> path, List<_Change> changes) {
   if (constraints['enum'] case final List<Object?> names) {
     changes.add(
       _Change(path, (_) => 'not_a_choice', NotOneOf([...names.cast<String>()]), 'a text that is not a choice'),
@@ -391,6 +391,8 @@ void _list(
       ),
     );
   }
+  // The `when` clause of the next statement reads this value.
+  // ignore: move-variable-closer-to-its-usage
   final unique = constraints['unique'] == true || constraints['uniqueBy'] != null;
   if (constraints['maxItems'] case final int max when !unique && items.isNotEmpty) {
     changes.add(

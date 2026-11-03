@@ -37,13 +37,16 @@ void main() {
 
   test('the handler records the event, and the engine delivers it after the response', () async {
     final res = await appOf().send(MkRequest.post('/notes', data: {'text': 'Buy milk'}));
-    expect(res.effects, [
-      isRecordedEffect<NoteAdded>(
-        delivery: EffectDelivery.outbox,
-        eager: true,
-        status: EffectStatus.delivered,
-      ).having((event) => event.text, 'text', 'Buy milk'),
-    ]);
+    expect(
+      res.effects,
+      orderedEquals([
+        isRecordedEffect<NoteAdded>(
+          delivery: EffectDelivery.outbox,
+          eager: true,
+          status: EffectStatus.delivered,
+        ).having((event) => event.text, 'text', 'Buy milk'),
+      ]),
+    );
     expect(inbox.texts, ['Buy milk']);
   });
 
@@ -60,7 +63,7 @@ void main() {
     final app = appOf();
     inbox.down = true;
     final res = await app.send(MkRequest.post('/notes', data: {'text': 'Buy milk'}));
-    expect(res.effects, [isRecordedEffect<NoteAdded>(status: EffectStatus.failed)]);
+    expect(res.effects, orderedEquals([isRecordedEffect<NoteAdded>(status: EffectStatus.failed)]));
     expect(outbox.pending, hasLength(1));
 
     inbox.down = false;

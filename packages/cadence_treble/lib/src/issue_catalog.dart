@@ -88,6 +88,8 @@ final class IssueCatalog {
   static DateTime? _time(Object? value) => value is String ? DateTime.tryParse(value) : null;
 
   static Bound? _bound(Map<String, Object?> p) {
+    // The map of the names gives `null` for an unknown name. `byName` throws.
+    // ignore: avoid-enum-values-by-index
     final measure = Measure.values.asNameMap()[p['measure']];
     final limit = p['limit'];
     final inclusive = p['inclusive'];

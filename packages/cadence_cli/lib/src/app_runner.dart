@@ -55,6 +55,8 @@ final class DartAppRunner implements AppRunner {
       await script.writeAsString(source);
       if (await result.exists()) await result.delete();
       final dart = _dart();
+      // The runner must run before the check of the result.
+      // ignore: move-variable-closer-to-its-usage
       final process = await Process.run(
         dart,
         ['run', script.path, result.path],

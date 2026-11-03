@@ -66,10 +66,8 @@ Matcher? _wrap(Object? value) => value == null ? null : wrapMatcher(value);
 String _show(Iterable<Object?> issues) => [
   for (final issue in issues)
     switch (issue) {
-      _Seen(:final code, issue: Issue(:final pointer?)) => '$code at $pointer',
-      _Seen(:final code) => code,
-      Issue(:final code, :final pointer?) => '$code at $pointer',
-      Issue(:final code) => code,
+      _Seen(:final code, issue: Issue(:final pointer?)) || Issue(:final code, :final pointer?) => '$code at $pointer',
+      _Seen(:final code) || Issue(:final code) => code,
       {'code': final code, 'pointer': final pointer?} => '${code ?? 'null'} at $pointer',
       {'code': final code} => '${code ?? 'null'}',
       _ => '${issue ?? 'null'}',
@@ -119,6 +117,8 @@ final class _HasIssue extends Matcher {
     (final Map<Object?, Object?> data, 'source') => _source is IssueSource ? _byName(data['source']) : data['source'],
     (final Map<Object?, Object?> data, 'params') => data['params'] ?? const <String, Object?>{},
     (final Map<Object?, Object?> data, _) => data[name],
+    // The case above stops the case of the map for `kind`, so the cases stay apart.
+    // ignore: no-equal-switch-expression-cases
     _ => _none,
   };
 

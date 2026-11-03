@@ -5,13 +5,13 @@
 library;
 
 /// The id of a product, for example `prd_1`.
-extension type const ProductId(String value) {}
+extension type const ProductId(String value) implements Object {}
 
 /// The stock keeping unit of a product, for example `LAMP-01`.
-extension type const Sku(String value) {}
+extension type const Sku(String value) implements Object {}
 
 /// The id of a supplier, a UUID.
-extension type const SupplierId(String value) {}
+extension type const SupplierId(String value) implements Object {}
 
 /// The state of a product in the catalog.
 enum ProductStatus {

@@ -1,3 +1,5 @@
+// A test starts this program. The file is not a test.
+// ignore_for_file: prefer-correct-test-file-name
 /// Serves the shop in two worker processes, for the tests of `serveCadence`.
 library;
 

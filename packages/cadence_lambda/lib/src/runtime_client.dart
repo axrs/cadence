@@ -112,6 +112,8 @@ final class HttpLambdaRuntimeClient implements LambdaRuntimeClient {
     }
     try {
       final response = await request.close();
+      // Read the whole response before the check. Then the connection is free again.
+      // ignore: move-variable-closer-to-its-usage
       final text = await utf8.decodeStream(response);
       if (response.statusCode != HttpStatus.accepted) {
         return _unavailable('POST $path gave ${response.statusCode}: $text');
@@ -143,6 +145,8 @@ final class HttpLambdaRuntimeClient implements LambdaRuntimeClient {
       if (errorType != null) request.headers.set('lambda-runtime-function-error-type', errorType);
       request.add(utf8.encode(text));
       final response = await request.close();
+      // Read the whole response before the check. Then the connection is free again.
+      // ignore: move-variable-closer-to-its-usage
       final body = await utf8.decodeStream(response);
       if (response.statusCode != HttpStatus.accepted) {
         return _unavailable('POST $path gave ${response.statusCode}: $body');

@@ -232,6 +232,8 @@ void runOutboxStoreConformance(String name, Future<OutboxStoreUnderTest> Functio
         for (final id in ['a', 'b', 'c', 'd']) envelope(id),
       ]);
       final first = await underTest.relay();
+      // The check claims a second time.
+      // ignore: avoid-duplicate-initializers
       final second = await underTest.relay();
       expect([for (final entry in await claim(limit: 2, by: first)) entry.envelope.effectId], ['a', 'b']);
       expect([for (final entry in await claim(by: second)) entry.envelope.effectId], ['c', 'd']);

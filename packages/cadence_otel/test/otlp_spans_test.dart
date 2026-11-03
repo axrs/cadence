@@ -273,6 +273,8 @@ void main() {
     test('a collector shows a request and the delivery of its effect, linked', () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       final received = <({String path, String? type, Map<String, Object?> body})>[];
+      // The test server answers each request on its own. The stream does not wait for the answer.
+      // ignore: avoid-passing-async-when-sync-expected
       final listening = server.listen((request) async {
         final body = jsonDecode(await utf8.decodeStream(request)) as Map<String, Object?>;
         received.add((path: request.uri.path, type: request.headers.contentType?.mimeType, body: body));

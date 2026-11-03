@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: clear the small DCM rules
 - feature: make issues from a list that can be empty
 
 ## 0.1.0

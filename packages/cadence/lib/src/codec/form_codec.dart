@@ -58,6 +58,8 @@ final class FormCodec implements Codec {
     final fields = <String, Object?>{};
     var offset = 0;
     for (final part in text.split('&')) {
+      // The next line changes the offset, so the start must come first.
+      // ignore: move-variable-closer-to-its-usage
       final start = offset;
       offset += part.length + 1;
       if (part.isEmpty) continue;
@@ -72,7 +74,6 @@ final class FormCodec implements Codec {
         return Fail(Issues.single(Malformed('form', start)));
       }
       fields[name] = switch (fields[name]) {
-        null => value,
         final String first => <String>[first, value],
         final List<String> values => values..add(value),
         _ => value,

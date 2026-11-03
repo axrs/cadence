@@ -70,13 +70,13 @@ final class CadenceHost<R, D> {
 
   JobWorkers<R, D>? _workers;
 
-  RelayWorker<R, D>? _relay;
+  RelayWorker<R, D>? _relayWorker;
 
   /// The workers and the scheduler of the jobs, or `null` if the host does not run the jobs.
   JobWorkers<R, D>? get workers => _workers;
 
   /// The outbox relay, or `null` if the host does not run a relay.
-  RelayWorker<R, D>? get relayWorker => _relay;
+  RelayWorker<R, D>? get relayWorker => _relayWorker;
 
   /// The middleware that provides the app to each request. Give it to `handler.use` in `routes/_middleware.dart`.
   late final Middleware provider = cadenceProvider<R, D>(
@@ -123,6 +123,8 @@ final class CadenceHost<R, D> {
         value = app;
     }
     final runJobs = jobs && value.jobs.jobs.isNotEmpty;
+    // The `when` clause of the next statement reads this value.
+    // ignore: move-variable-closer-to-its-usage
     final relayJob = runJobs && value.jobs.jobs.any((job) => job.name == RelayJobOptions.name);
     if (relay case final options? when !relayJob) {
       switch (OutboxRelay.of(
@@ -137,7 +139,7 @@ final class CadenceHost<R, D> {
           _writeIssues(issues);
           return Fail(issues);
         case Pass(value: final outbox):
-          _relay = RelayWorker<R, D>(outbox, idle: options.idle, onBatch: _writeBatch)..start();
+          _relayWorker = RelayWorker<R, D>(outbox, idle: options.idle, onBatch: _writeBatch)..start();
           _output.writeln('Outbox relay: batch ${outbox.batch}, idle ${options.idle.inMilliseconds} ms');
       }
     } else if (relay != null) {
@@ -176,7 +178,7 @@ final class CadenceHost<R, D> {
     }
     final stopped = await Future.wait([
       ?_workers?.stop(timeout: left()),
-      ?_relay?.stop(timeout: left()),
+      ?_relayWorker?.stop(timeout: left()),
     ]);
     return finished && !stopped.contains(false);
   }

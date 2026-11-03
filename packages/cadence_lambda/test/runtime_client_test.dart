@@ -21,6 +21,8 @@ void main() {
     got = [];
     answer = (request) async => request.response.statusCode = HttpStatus.accepted;
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    // The test server answers each request on its own. The stream does not wait for the answer.
+    // ignore: avoid-passing-async-when-sync-expected
     server.listen((request) async {
       got.add((
         method: request.method,

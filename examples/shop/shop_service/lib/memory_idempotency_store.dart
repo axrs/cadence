@@ -147,7 +147,7 @@ final class MemoryIdempotencyStore implements IdempotencyStore {
   static Headers _headersOf(List<Object?> pairs) {
     var headers = const Headers.empty();
     for (final pair in pairs) {
-      final [name, value] = pair! as List<String>;
+      final [name, value] = (pair! as List<Object?>).cast<String>();
       headers = headers.add(name, value);
     }
     return headers;

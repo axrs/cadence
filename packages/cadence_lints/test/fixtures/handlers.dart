@@ -1,3 +1,5 @@
+// The lint test needs a `catch` with only `rethrow`.
+// ignore_for_file: avoid-only-rethrow
 // The fixtures of `avoid_throw_in_handler` and `avoid_null_assertion_in_handler`.
 //
 // A comment `expect_lint: <rule>` tells that the rule finds the next line.

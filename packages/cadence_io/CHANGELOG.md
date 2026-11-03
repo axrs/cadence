@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: clear the small DCM rules
+
 ## 0.3.0
 
 - feature: set the idle time of a kept-alive connection

@@ -83,7 +83,7 @@ Future<Checked<List<FoundIssue>>> findIssues(List<String> folders) => Checked.gu
 });
 
 /// A piece of code that the analysis can read: the node, and the unit that has it.
-typedef _Code = (AstNode node, ResolvedUnitResult unit);
+typedef _Code = (AstNode, ResolvedUnitResult);
 
 /// The declarations, the classes and the routes of the analyzed code, by a key that does not depend on the
 /// context of the analyzer.
@@ -95,7 +95,7 @@ final class _Index {
   final members = <String, List<String>>{};
 
   /// Each method by its name, with the class and the keys of the supertypes of the class.
-  final methods = <String, List<(String key, Set<String> supertypes)>>{};
+  final methods = <String, List<(String, Set<String>)>>{};
 
   /// The keys of the supertypes of each class, and the class.
   final supertypes = <String, Set<String>>{};

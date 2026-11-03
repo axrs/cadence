@@ -8,6 +8,8 @@ import 'package:test/test.dart';
 /// A local server that answers each request with [handle].
 Future<HttpServer> serve(FutureOr<void> Function(HttpResponse response) handle) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  // The test server answers each request on its own. The stream does not wait for the answer.
+  // ignore: avoid-passing-async-when-sync-expected
   server.listen((request) async {
     await handle(request.response);
     await request.response.close();

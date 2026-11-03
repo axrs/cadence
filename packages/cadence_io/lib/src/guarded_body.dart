@@ -32,6 +32,8 @@ final class GuardedBody extends Stream<List<int>> {
   @override
   StreamSubscription<List<int>> listen(
     void Function(List<int> event)? onData, {
+    // The method of `Stream` has this type.
+    // ignore: prefer-explicit-function-type
     Function? onError,
     void Function()? onDone,
     bool? cancelOnError,
@@ -114,6 +116,8 @@ final class _Guarded implements StreamSubscription<List<int>> {
   void onData(void Function(List<int> data)? handleData) => _inner.onData(handleData);
 
   @override
+  // The method of `StreamSubscription` has this type.
+  // ignore: prefer-explicit-function-type
   void onError(Function? handleError) => _inner.onError((Object error, StackTrace stackTrace) {
     _body._ended = true;
     if (_cancelOnError) _cancelled = true;

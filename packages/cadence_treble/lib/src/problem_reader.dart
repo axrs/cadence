@@ -36,11 +36,15 @@ Issue issueOfData(
     final Map<String, Object?> params => params,
     _ => const <String, Object?>{},
   };
+  // The map of the names gives `null` for an unknown name. `byName` throws.
+  // ignore: avoid-enum-values-by-index
   final source = IssueSource.values.asNameMap()[item['source']];
   return Issue(
     catalog.kindOf(code, params, status: status),
     source: source,
     at: pathOfPointer(item['pointer'] as String?, source),
+    // The map of the names gives `null` for an unknown name. `byName` throws.
+    // ignore: avoid-enum-values-by-index
     severity: Severity.values.asNameMap()[item['severity']] ?? .error,
   );
 }

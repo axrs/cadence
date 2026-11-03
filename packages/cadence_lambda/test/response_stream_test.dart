@@ -93,6 +93,8 @@ void main() {
     setUp(() async {
       got = [];
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      // The test server answers each request on its own. The stream does not wait for the answer.
+      // ignore: avoid-passing-async-when-sync-expected
       server.listen((request) async {
         try {
           final body = await request.expand((chunk) => chunk).toList();

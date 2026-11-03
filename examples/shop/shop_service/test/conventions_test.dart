@@ -53,10 +53,13 @@ void main() {
     );
     // Each refund changes the version of its order, so a new key with the same If-Match gives 412. The suite of
     // CreateRefund checks its idempotency (create_refund_suite_test.dart).
-    expect(report.skipped, [
-      startsWith('the rate-limit headers'),
-      startsWith('expectIdempotent(CreateRefund)'),
-    ]);
+    expect(
+      report.skipped,
+      orderedEquals([
+        startsWith('the rate-limit headers'),
+        startsWith('expectIdempotent(CreateRefund)'),
+      ]),
+    );
     expect(report.ran, containsAll(['expectSecureDefaults', 'expectRedacted', 'expectContractSnapshots']));
   });
 }

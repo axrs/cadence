@@ -600,6 +600,8 @@ final class App<R, D> {
   ///
   /// The function comes from `App.build(unbound:)`, from a root that is a [D], or from the `unbound` function of
   /// [work]. The effect handlers and the job handlers with the scope `WorkScope.none` use it.
+  // The getter gives the dependencies of the effects of a work with no unit.
+  // ignore: match-getter-setter-field-names
   D Function(R root)? get unbound => _effectDependencies;
 
   /// The API versions of the app, and where a request gives its version.

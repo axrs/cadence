@@ -47,7 +47,7 @@ final class JobWorkers<R, D> {
   final void Function(String where, Issues issues)? _onFail;
   final _stopping = Completer<void>();
   final List<Future<void>> _loops = [];
-  var _jobs = 0;
+  var _ran = 0;
 
   /// The queues of the jobs, with the number of workers of each queue.
   Map<JobQueue, int> get queues => {
@@ -58,7 +58,7 @@ final class JobWorkers<R, D> {
   bool get schedules => runner.jobs.jobs.any((job) => job is ScheduledJob);
 
   /// The number of jobs that the workers ran.
-  int get ran => _jobs;
+  int get ran => _ran;
 
   /// Whether the workers run.
   bool get running => _loops.isNotEmpty && !_stopping.isCompleted;
@@ -98,7 +98,7 @@ final class JobWorkers<R, D> {
         case Fail(:final issues):
           _onFail?.call('claim ${queue.name}', issues);
         case Pass(:final value):
-          _jobs += value.claimed;
+          _ran += value.claimed;
           for (final failed in value.results) {
             if (failed.recorded case Fail(:final issues)) _onFail?.call('record ${failed.attempt.job.jobId}', issues);
           }

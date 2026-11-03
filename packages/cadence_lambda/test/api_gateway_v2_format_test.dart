@@ -154,6 +154,8 @@ void main() {
       final binary = decoded(v2Event(body: base64Encode([0, 1, 255]), base64: true));
       expect((await binary.body.bytes(limit: 10) as Pass).value, [0, 1, 255]);
       final text = decoded(v2Event(body: 'héllo'));
+      // The value is bytes, not decoded JSON.
+      // ignore: prefer-correct-json-casts
       expect(utf8.decode((await text.body.bytes(limit: 10) as Pass).value as List<int>), 'héllo');
     });
 

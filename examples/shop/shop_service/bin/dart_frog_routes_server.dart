@@ -34,6 +34,8 @@ frog.Handler fileRoutes(List<Route<Object?, Object?>> routes) {
 }
 
 /// Gives the handler of one file route, with a parameter for each name in [names].
+// A route of dart_frog has a different parameter list for each path.
+// ignore: prefer-explicit-function-type
 Function _fileRoute(Map<frog.HttpMethod, List<Route<Object?, Object?>>> routes, List<String> names) => switch (names) {
   [] => (frog.RequestContext context) => cadenceFrog(context, routes: routes),
   [final a] => (frog.RequestContext context, String first) => cadenceFrog(

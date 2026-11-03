@@ -19,7 +19,7 @@ import 'refunds/order_store.dart';
 typedef MemoryRows = Map<String, Map<String, Object?>>;
 
 /// The name of a table and the id of a row in it.
-typedef _RowId = (String table, String id);
+typedef _RowId = (String, String);
 
 /// The table of the products.
 const _products = 'products';

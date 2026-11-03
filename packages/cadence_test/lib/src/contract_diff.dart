@@ -159,6 +159,8 @@ const _information = {'deprecated', 'deprecatedSince', 'sunset', 'sensitive'};
 
 (bool, String) _classify(ContractChangeKind kind, List<String> at, Object? before, Object? after) {
   final added = kind == .added;
+  // This value stays next to `added`, which has the same form.
+  // ignore: move-variable-closer-to-its-usage
   final removed = kind == .removed;
   if (at.first == eventsKey) return _classifyEvent(kind, at, before, after);
   if (at.length == 1) return added ? (false, 'a new endpoint') : (true, 'the endpoint is gone');

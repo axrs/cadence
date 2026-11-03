@@ -22,6 +22,8 @@ void main() {
 
   List<Task> tasks(int count) => [
     for (var i = 0; i < count; i++)
+      // The test gives the tasks the first two statuses in turn.
+      // ignore: avoid-enum-values-by-index
       Task(id: 'tsk_$i', title: 'Task ${i % 7}', status: .values[i % 2], priority: i % 5 + 1),
   ];
 

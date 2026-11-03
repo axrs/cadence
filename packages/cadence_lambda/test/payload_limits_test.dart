@@ -59,6 +59,9 @@ void main() {
       () => LambdaRuntime(ScriptedClient(const [])).serve(init: () => Pass(app), invokeMode: .responseStream),
       stderr: () => errors,
     );
-    expect(errors.lines, [startsWith('cadence warning cadence.inconsistent /routes/Large: Large: GET /large accepts')]);
+    expect(
+      errors.lines,
+      orderedEquals([startsWith('cadence warning cadence.inconsistent /routes/Large: Large: GET /large accepts')]),
+    );
   });
 }

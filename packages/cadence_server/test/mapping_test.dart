@@ -15,6 +15,8 @@ Future<(HttpServer, List<RawRequest>)> serve(
   final server = await HttpServer.bind('localhost', 0);
   server.defaultResponseHeaders.clear();
   final seen = <RawRequest>[];
+  // The test server answers each request on its own. The stream does not wait for the answer.
+  // ignore: avoid-passing-async-when-sync-expected
   server.listen((request) async {
     final raw = fromHttpRequest(request, clientIp: clientIp);
     seen.add(raw);

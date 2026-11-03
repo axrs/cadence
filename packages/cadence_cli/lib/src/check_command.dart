@@ -191,15 +191,15 @@ List<String> _texts(Object? value) => [
 
 /// Writes each kind that a handler can give and that its endpoint does not document, from the [documented] codes.
 Future<void> _suggest(Directory directory, Object? documented, IssueFinder finder, StringSink out) async {
-  final codes = <String, Set<String>>{
-    if (documented is Map<String, Object?>)
-      for (final MapEntry(:key, :value) in documented.entries)
-        key: {if (value is List<Object?>) ...value.whereType<String>()},
-  };
   switch (await finder(lintFolders(directory))) {
     case Fail(:final issues):
       out.writeln('--suggest-issues could not run: ${issues.first.kind.code}.');
     case Pass(value: final found):
+      final codes = <String, Set<String>>{
+        if (documented is Map<String, Object?>)
+          for (final MapEntry(:key, :value) in documented.entries)
+            key: {if (value is List<Object?>) ...value.whereType<String>()},
+      };
       final missing = <String, FoundIssue>{
         for (final issue in found)
           if (codes[issue.endpoint] case final known? when !known.contains(issue.code))
@@ -235,12 +235,12 @@ Future<int> _issues(Directory directory, Map<String, Object?> result, IssueFinde
     for (final MapEntry(:key, :value) in documented.entries)
       key: DeclaredIssues(declared: declared[key] ?? const {}, documented: value, untested: untested[key] ?? const {}),
   };
-  final base = p.absolute(directory.path);
   final found = <FoundIssue>[];
   switch (await finder(lintFolders(directory))) {
     case Fail(:final issues):
       out.writeln('--issues: the analysis of the handlers could not run: ${issues.first.kind.code}.');
     case Pass(:final value):
+      final base = p.absolute(directory.path);
       for (final issue in value) {
         found.add(
           FoundIssue(

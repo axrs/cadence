@@ -216,6 +216,8 @@ Future<int> upgrade(
     case Pass():
       break;
   }
+  // The second read gives the versions after the upgrade.
+  // ignore: avoid-duplicate-initializers
   final after = lockedVersions(directory);
   final upgraded = [
     for (final name in after.keys.toList()..sort())

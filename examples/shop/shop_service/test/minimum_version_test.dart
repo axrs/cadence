@@ -75,7 +75,7 @@ void main() {
   test('the problem is in XML if the client asks for XML', () async {
     final response = await _send(await _app(), _get(version: '2').accept('application/xml'));
     expect(response, hasStatus(400));
-    expect(response.contentType.toString(), 'application/problem+xml');
+    expect(response.contentType?.toString(), 'application/problem+xml');
     expect(utf8.decode(response.bytes), contains(ClientUpgradeRequired.info.code));
   });
 

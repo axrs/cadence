@@ -99,15 +99,18 @@ void main() {
 
   test('res.effects gives each effect with its delivery and its state after the response', () async {
     final res = await app().send(MkRequest.post('/notes/n_1'));
-    expect(res.effects, [
-      isRecordedEffect<NoteSaved>(
-        delivery: EffectDelivery.outbox,
-        eager: true,
-        status: EffectStatus.delivered,
-      ).having((e) => e.noteId, 'noteId', 'n_1'),
-      isRecordedEffect<NoteIndexed>(delivery: EffectDelivery.outbox, eager: false, status: EffectStatus.stored),
-      isRecordedEffect<Purged>(delivery: EffectDelivery.afterCommit, status: EffectStatus.delivered),
-    ]);
+    expect(
+      res.effects,
+      orderedEquals([
+        isRecordedEffect<NoteSaved>(
+          delivery: EffectDelivery.outbox,
+          eager: true,
+          status: EffectStatus.delivered,
+        ).having((e) => e.noteId, 'noteId', 'n_1'),
+        isRecordedEffect<NoteIndexed>(delivery: EffectDelivery.outbox, eager: false, status: EffectStatus.stored),
+        isRecordedEffect<Purged>(delivery: EffectDelivery.afterCommit, status: EffectStatus.delivered),
+      ]),
+    );
   });
 
   test('in AfterResponseMode.deferred, the effects wait until settle', () async {
@@ -121,11 +124,14 @@ void main() {
   test('a delivery that fails after the response is failed', () async {
     failing = ['saved', 'purged'];
     final res = await app().send(MkRequest.post('/notes/n_1'));
-    expect(res.effects, [
-      isRecordedEffect<NoteSaved>(status: EffectStatus.failed),
-      isRecordedEffect<NoteIndexed>(status: EffectStatus.stored),
-      isRecordedEffect<Purged>(status: EffectStatus.failed),
-    ]);
+    expect(
+      res.effects,
+      orderedEquals([
+        isRecordedEffect<NoteSaved>(status: EffectStatus.failed),
+        isRecordedEffect<NoteIndexed>(status: EffectStatus.stored),
+        isRecordedEffect<Purged>(status: EffectStatus.failed),
+      ]),
+    );
   });
 
   test('a request that rolls back discards each effect', () async {

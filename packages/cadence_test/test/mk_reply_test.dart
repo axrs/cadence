@@ -55,7 +55,7 @@ void main() {
       final mk = MkQueue<Find, String>()..next(MkReply.throws(StateError('boom')));
       await expectLater(mk.reply(const Find('1')), throwsStateError);
       expect(mk.unused, 0);
-      expect(mk.take().valueOrNull.toString(), 'Find(1)');
+      expect(mk.take().valueOrNull?.toString(), 'Find(1)');
     });
 
     test('each kind has a short text in the report', () {

@@ -249,12 +249,12 @@ final class MkRequest {
       }
       return this.version(version, via: source).toRaw(codecs: codecs, requestId: requestId);
     }
-    final registry = codecs ?? CodecRegistry(const [JsonCodec()], fallback: const JsonCodec());
     var headers = this.headers;
     RequestBody body;
     if (bytes case final bytes?) {
       body = RequestBody.bytes(bytes);
     } else if (data case final data?) {
+      final registry = codecs ?? CodecRegistry(const [JsonCodec()], fallback: const JsonCodec());
       final Codec codec;
       switch (headers.first('content-type')) {
         case null:

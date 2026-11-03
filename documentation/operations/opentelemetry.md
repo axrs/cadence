@@ -99,7 +99,7 @@ late MkApp<NotesDeps> app;
 late OtlpSpanExport export;
 
 /// A collector in the test: it keeps the spans of each request to `/v1/traces`.
-Future<int> collect(Uri url, Map<String, String> headers, List<int> body) async {
+Future<int> collect(Uri _, Map<String, String> _, List<int> body) async {
   final data = jsonDecode(utf8.decode(body)) as Map<String, Object?>;
   for (final resource in data['resourceSpans']! as List) {
     for (final scope in (resource as Map)['scopeSpans']! as List) {

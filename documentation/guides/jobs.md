@@ -181,7 +181,10 @@ void main() {
     final app = appOf(mailer);
     expect(await app.send(MkRequest.post('/members', data: {'email': 'ana@example.com'})), hasStatus(202));
     await app.jobs.relay();
-    expect(app.jobs.queued, [isJob(sendWelcome).having((input) => input.email, 'email', 'ana@example.com')]);
+    expect(
+      app.jobs.queued,
+      orderedEquals([isJob(sendWelcome).having((input) => input.email, 'email', 'ana@example.com')]),
+    );
 
     expect(await app.jobs.runQueued(), allJobsDone);
     expect(mailer.sent, [('ana@example.com', 'welcome')]);

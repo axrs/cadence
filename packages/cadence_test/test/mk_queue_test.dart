@@ -117,8 +117,8 @@ void main() {
       await mk.reply(Find('1'));
       await mk.reply(Save('2'));
       expect(mk.queries, 2);
-      expect(mk.take().valueOrNull.toString(), 'Find(1)');
-      expect(mk.take().valueOrNull.toString(), 'Save(2)');
+      expect(mk.take().valueOrNull?.toString(), 'Find(1)');
+      expect(mk.take().valueOrNull?.toString(), 'Save(2)');
       final issue = mk.take().issuesOrNull!.single;
       expect(issue.code, 'cadence.not_found');
       expect((issue.hint! as Because).reason, 'No recorded call got an answer that is anything.');
@@ -130,9 +130,9 @@ void main() {
         ..next(MkReply.value(Fail(Issues.single(const NotFound('thing')))));
       await mk.reply(Find('1'));
       await mk.reply(Find('2'));
-      expect(mk.take(answer: isA<Fail<Object?>>()).valueOrNull.toString(), 'Find(2)');
+      expect(mk.take(answer: isA<Fail<Object?>>()).valueOrNull?.toString(), 'Find(2)');
       expect(mk.take(answer: isA<Fail<Object?>>()).isFail, isTrue);
-      expect(mk.take().valueOrNull.toString(), 'Find(1)');
+      expect(mk.take().valueOrNull?.toString(), 'Find(1)');
     });
 
     test('a call with no answer is not recorded', () async {
@@ -158,9 +158,9 @@ void main() {
       for (final call in [Find('1'), Save('2'), Find('3')]) {
         await mk.reply(call);
       }
-      expect(mk.takeAll(answer: equals('a')).valueOrNull.toString(), '[Find(1), Find(3)]');
+      expect(mk.takeAll(answer: equals('a')).valueOrNull?.toString(), '[Find(1), Find(3)]');
       expect(mk.takeAll(answer: equals('a')).isFail, isTrue);
-      expect(mk.takeAll().valueOrNull.toString(), '[Save(2)]');
+      expect(mk.takeAll().valueOrNull?.toString(), '[Save(2)]');
       expect(mk.queries, 0);
     });
   });

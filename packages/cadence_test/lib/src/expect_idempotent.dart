@@ -68,6 +68,8 @@ Future<void> expectIdempotent<D>(
   final key = newKey();
   final first = await app.send(withKey(request, key));
   expect(first, hasStatus(inInclusiveRange(200, 299)), reason: 'step 1: the first request must give a 2xx');
+  // The check sends the same request again.
+  // ignore: avoid-duplicate-initializers
   final replay = await app.send(withKey(request, key));
   expect(replay, hasStatus(first.status), reason: 'step 2: a replay gives the status of the first request');
   expect(replay, hasHeader('idempotent-replayed', ['true']), reason: 'step 2: a replay has Idempotent-Replayed');
@@ -91,6 +93,8 @@ Future<void> expectIdempotent<D>(
   );
 
   // Step 5: two requests with one key at the same time.
+  // Each check needs a new key.
+  // ignore: avoid-duplicate-initializers
   final concurrentKey = newKey();
   final both = await app.sendConcurrently([withKey(request, concurrentKey), withKey(request, concurrentKey)]);
   final claimed = both.where((res) => hasNote('idempotency', 'fresh').matches(res.trace, {})).length;
@@ -104,6 +108,8 @@ Future<void> expectIdempotent<D>(
 
   // Step 6: a failure releases the key.
   if (failing != null) {
+    // Each check needs a new key.
+    // ignore: avoid-duplicate-initializers
     final failingKey = newKey();
     expect(
       await app.send(withKey(failing, failingKey)),

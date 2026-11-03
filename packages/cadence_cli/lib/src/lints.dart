@@ -46,7 +46,7 @@ final class LintFinding {
 /// Runs the rules of `cadence_lints` on the Dart files in [folders], and gives each finding.
 typedef LintRunner = Future<Checked<List<LintFinding>>> Function(List<String> folders);
 
-typedef _Rule = (String name, String message, List<SyntacticEntity> Function(CompilationUnit unit));
+typedef _Rule = (String, String, List<SyntacticEntity> Function(CompilationUnit unit));
 
 final List<_Rule> _rules = [
   (AvoidThrowInHandler.code.lowerCaseName, AvoidThrowInHandler.code.problemMessage, AvoidThrowInHandler.find),

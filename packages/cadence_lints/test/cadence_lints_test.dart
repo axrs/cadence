@@ -104,6 +104,8 @@ void main() {
       'prefer_generated_contracts',
     ]);
     expect(registry.lints, isEmpty);
+    // The test checks only that a fix is there.
+    // ignore: prefer-explicit-function-type
     expect(registry.fixes, {'prefer_generated_contracts': isA<Function>()});
     expect(
       {for (final rule in registry.warnings.cast<AnalysisRule>()) rule.name: rule.diagnosticCode.severity},
@@ -135,5 +137,7 @@ final class _FakeRegistry implements PluginRegistry {
   void registerFixForRule(DiagnosticCode code, Object generator) => fixes[code.lowerCaseName] = generator;
 
   @override
+  // The method of `Object` has this type.
+  // ignore: avoid-dynamic
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

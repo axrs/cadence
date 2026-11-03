@@ -120,6 +120,8 @@ void main() {
     expect(await trace(options, out: out, err: err, api: answer(404, {'title': 'Not Found'})), exitProblem);
     expect(err.toString(), contains('the dev server has no trace of the request req_1'));
 
+    // The fake has the same parameters as the real call.
+    // ignore: avoid-unused-parameters
     Future<Checked<(int, String)>> down(Uri url, {String? body}) async =>
         Fail(Issues.of(Issue(const Unavailable(), hint: const Because('refused'))));
     expect(await trace(options, out: out, err: err, api: down), exitProblem);

@@ -154,6 +154,7 @@ final class _AllAnswersUsed extends Matcher {
   static (int, String)? _read(Object? item) {
     try {
       // The check is structural, so the matcher also accepts a mock of treble. The `try` catches a missing member.
+      // ignore: avoid-dynamic
       final dynamic mock = item;
       // ignore: avoid_dynamic_calls
       return (mock.unused as int, mock.describe() as String);

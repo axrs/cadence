@@ -175,8 +175,12 @@ void main() {
         images: [const ProductImage(url: 'https://cdn.example/lamp.webp', alt: 'Lamp')],
       );
       store.mk
+        // The test gives the same value more than one time.
+        // ignore: avoid-duplicate-cascades
         ..next(MkReply.pass(product))
+        // ignore: avoid-duplicate-cascades
         ..next(MkReply.pass(product))
+        // ignore: avoid-duplicate-cascades
         ..next(MkReply.pass(product));
       final json = await app.send(MkRequest.get('/products/prd_1?include=images').accept('application/json'));
       final cbor = await app.send(MkRequest.get('/products/prd_1?include=images').accept('application/cbor'));

@@ -404,7 +404,11 @@ final class JobRunner<R, D> {
   /// Whether a later attempt can pass after the [issues]: each issue is of a retryable kind.
   static bool isRetryable(Issues issues) => issues.every(
     (issue) => switch (issue.kind) {
-      UpstreamFailed() || UpstreamTimedOut() || DeadlineExceeded() || Unavailable() || Unexpected() => true,
+      UpstreamFailed() ||
+      UpstreamTimedOut() ||
+      DeadlineExceeded() ||
+      Unavailable() ||
+      Unexpected() ||
       Conflict(reason: 'concurrent_update') => true,
       _ => false,
     },

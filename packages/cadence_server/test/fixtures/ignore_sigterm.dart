@@ -1,3 +1,5 @@
+// A test starts this program. The file is not a test.
+// ignore_for_file: prefer-correct-test-file-name
 /// A worker that does not stop on `SIGTERM`, for the tests of `Supervisor.stop`.
 library;
 

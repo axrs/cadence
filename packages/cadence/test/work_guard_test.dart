@@ -9,8 +9,7 @@ import 'support/memory_work.dart';
 /// The log lines of a refused call, as maps.
 List<Map<String, Object?>> refusals(List<String> logs) => [
   for (final line in logs)
-    if (jsonDecode(line) case final Map<String, Object?> entry when entry['message'].toString().contains('store used'))
-      entry,
+    if (jsonDecode(line) case final Map<String, Object?> entry when '${entry['message']}'.contains('store used')) entry,
 ];
 
 void main() {

@@ -51,6 +51,8 @@ final class ProxiedServerSocket extends Stream<Socket> implements ServerSocket {
   @override
   StreamSubscription<Socket> listen(
     void Function(Socket event)? onData, {
+    // The method of `Stream` has this type.
+    // ignore: prefer-explicit-function-type
     Function? onError,
     void Function()? onDone,
     bool? cancelOnError,
@@ -64,6 +66,8 @@ final class ProxiedServerSocket extends Stream<Socket> implements ServerSocket {
         }),
       ),
       onError: ready.addError,
+      // The stream does not wait for the close.
+      // ignore: avoid-passing-async-when-sync-expected
       onDone: ready.close,
     );
     ready
@@ -173,6 +177,8 @@ final class _ProxiedSocket extends Stream<Uint8List> implements Socket {
   @override
   StreamSubscription<Uint8List> listen(
     void Function(Uint8List event)? onData, {
+    // The method of `Stream` has this type.
+    // ignore: prefer-explicit-function-type
     Function? onError,
     void Function()? onDone,
     bool? cancelOnError,

@@ -326,7 +326,10 @@ final class OutboxRelay<R, D> {
 
   /// Whether a later attempt can pass after the [issue].
   static bool _retryable(Issue issue) => switch (issue.kind) {
-    UpstreamFailed() || UpstreamTimedOut() || DeadlineExceeded() || Unavailable() => true,
+    UpstreamFailed() ||
+    UpstreamTimedOut() ||
+    DeadlineExceeded() ||
+    Unavailable() ||
     Conflict(reason: 'concurrent_update') => true,
     _ => false,
   };

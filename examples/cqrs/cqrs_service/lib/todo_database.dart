@@ -8,7 +8,7 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 /// The name of a table and the key of a row in it.
-typedef RowId = (String table, String key);
+typedef RowId = (String, String);
 
 /// The rows that a store reads and writes: the committed rows of a [TodoDatabase], or a [TodoTransaction].
 ///

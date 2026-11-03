@@ -380,9 +380,9 @@ int _readOffset(
   ParseContext context,
   List<Issue> issues,
 ) {
-  const at = IssuePath([FieldKey('offset')]);
   final text = query['offset']?.firstOrNull;
   if (cursor != null) {
+    const at = IssuePath([FieldKey('offset')]);
     if (text != null) issues.add(Issue(const Inconsistent(['cursor', 'offset'], 'cursor_with_offset'), at: at));
     if (cursor.keys case [final int offset] when offset >= 0 && offset <= maxOffset) return offset;
     issues.add(Issue(const InvalidCursor(), at: const IssuePath([FieldKey('cursor')])));

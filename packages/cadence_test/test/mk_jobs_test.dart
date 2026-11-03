@@ -89,7 +89,7 @@ void main() {
   test('a request enqueues a job, and runQueued runs it', () async {
     final app = shop();
     expect(await app.send(MkRequest.post('/uploads/ok')), hasStatus(204));
-    expect(app.jobs.queued, [isJob(thumbnails).having((key) => key, 'key', 'files/ok')]);
+    expect(app.jobs.queued, orderedEquals([isJob(thumbnails).having((key) => key, 'key', 'files/ok')]));
     final report = await app.jobs.runQueued();
     expect(report, allJobsDone);
     expect(report.ran(thumbnails).single.decision.note, 'attempt 1');

@@ -55,6 +55,8 @@ void main() {
       final request = decode(fixture('function_url'));
       expect(request.meta.source, ApiGatewayV2Format.functionUrl);
       expect(request.method, HttpMethod.post);
+      // The value is bytes, not decoded JSON.
+      // ignore: prefer-correct-json-casts
       expect(utf8.decode((await request.body.bytes(limit: 100) as Pass).value as List<int>), '{"name":"Lamp"}');
     });
 
@@ -104,6 +106,8 @@ void main() {
         expect(request.method, HttpMethod.post, reason: '$type');
         expect(request.uri.path, '/products', reason: '$type');
         expect(request.header('x-tag'), 'blue', reason: '$type');
+        // The value is bytes, not decoded JSON.
+        // ignore: prefer-correct-json-casts
         expect(jsonDecode(utf8.decode((await request.body.bytes(limit: 100) as Pass).value as List<int>)), {
           'name': 'Lamp',
         });

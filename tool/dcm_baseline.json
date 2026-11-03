@@ -5,38 +5,14 @@
   "documentation/samples/lib/guides/problem_details.dart": {
     "avoid-wildcard-cases-with-sealed-classes": 1
   },
-  "documentation/samples/test/jobs_test.dart": {
-    "avoid-misused-test-matchers": 1
-  },
-  "documentation/samples/test/operations_otel_test.dart": {
-    "avoid-unused-parameters": 2
-  },
-  "documentation/samples/test/server/serve_notes.dart": {
-    "prefer-correct-test-file-name": 1
-  },
-  "documentation/samples/test/testing_effects_test.dart": {
-    "avoid-misused-test-matchers": 2
-  },
   "examples/cookbook/list_with_cursors/lib/app.dart": {
     "avoid-unsafe-collection-methods": 3
-  },
-  "examples/cookbook/list_with_cursors/test/list_tasks_test.dart": {
-    "avoid-enum-values-by-index": 1
-  },
-  "examples/cookbook/tenant_rate_limits/lib/app.dart": {
-    "avoid-enum-values-by-index": 1
   },
   "examples/cqrs/cqrs_service/lib/read/task_views.dart": {
     "avoid-unsafe-collection-methods": 6
   },
-  "examples/cqrs/cqrs_service/lib/todo_database.dart": {
-    "avoid-redundant-positional-field-name": 2
-  },
   "examples/cqrs/cqrs_service/lib/todo_outbox_store.dart": {
     "avoid-wildcard-cases-with-enums": 1
-  },
-  "examples/cqrs/cqrs_service/test/commands_test.dart": {
-    "avoid-misused-test-matchers": 3
   },
   "examples/shop/shop_service/benchmark/load.dart": {
     "avoid-unsafe-collection-methods": 4
@@ -44,17 +20,8 @@
   "examples/shop/shop_service/benchmark/local_servers.dart": {
     "avoid-unsafe-collection-methods": 1
   },
-  "examples/shop/shop_service/bin/dart_frog_routes_server.dart": {
-    "prefer-explicit-function-type": 1
-  },
   "examples/shop/shop_service/lib/build_shop_app.dart": {
     "avoid-unsafe-collection-methods": 2
-  },
-  "examples/shop/shop_service/lib/memory_database.dart": {
-    "avoid-redundant-positional-field-name": 2
-  },
-  "examples/shop/shop_service/lib/memory_idempotency_store.dart": {
-    "prefer-correct-json-casts": 1
   },
   "examples/shop/shop_service/lib/products/create_product_handler.dart": {
     "avoid-unsafe-collection-methods": 2,
@@ -63,9 +30,6 @@
   "examples/shop/shop_service/lib/products/pg_product_store.dart": {
     "avoid-unsafe-collection-methods": 7,
     "avoid-wildcard-cases-with-sealed-classes": 1
-  },
-  "examples/shop/shop_service/lib/products/product.dart": {
-    "avoid-implicitly-nullable-extension-types": 3
   },
   "examples/shop/shop_service/lib/products/product_list.dart": {
     "avoid-unsafe-collection-methods": 3
@@ -76,33 +40,11 @@
   "examples/shop/shop_service/lib/shop_issue_messages.dart": {
     "avoid-wildcard-cases-with-sealed-classes": 1
   },
-  "examples/shop/shop_service/test/conventions_test.dart": {
-    "avoid-misused-test-matchers": 1
-  },
   "examples/shop/shop_service/test/generated_mk_test.dart": {
-    "avoid-default-tostring": 1,
-    "avoid-duplicate-cascades": 2
-  },
-  "examples/shop/shop_service/test/get_product_test.dart": {
-    "avoid-duplicate-cascades": 3
+    "avoid-default-tostring": 1
   },
   "examples/shop/shop_service/test/memory_database_test.dart": {
     "avoid-default-tostring": 1
-  },
-  "examples/shop/shop_service/test/minimum_version_test.dart": {
-    "avoid-nullable-tostring": 1
-  },
-  "examples/shop/shop_service/test/outbox_test.dart": {
-    "avoid-misused-test-matchers": 1
-  },
-  "examples/showcase/showcase_service/test/bootstrap/showcase_bootstrap.dart": {
-    "prefer-correct-test-file-name": 1
-  },
-  "examples/showcase/showcase_service/test/server/serve_showcase.dart": {
-    "prefer-correct-test-file-name": 1
-  },
-  "examples/showcase/showcase_service/test/support/dart_frog_adapters.dart": {
-    "prefer-explicit-function-type": 1
   },
   "examples/showcase/showcase_service/test/support/relic_adapter.dart": {
     "avoid-default-tostring": 1
@@ -138,7 +80,6 @@
     "avoid-unsafe-collection-methods": 4,
     "avoid-wildcard-cases-with-enums": 1,
     "avoid-wildcard-cases-with-sealed-classes": 2,
-    "match-getter-setter-field-names": 1,
     "no-equal-switch-expression-cases": 1
   },
   "packages/cadence/lib/src/app/route_listing.dart": {
@@ -151,22 +92,11 @@
   "packages/cadence/lib/src/auth/authenticator.dart": {
     "avoid-default-tostring": 1
   },
-  "packages/cadence/lib/src/codec/form_codec.dart": {
-    "move-variable-closer-to-its-usage": 1,
-    "no-equal-switch-expression-cases": 1
-  },
-  "packages/cadence/lib/src/codec/json_codec.dart": {
-    "prefer-public-exception-classes": 1
-  },
   "packages/cadence/lib/src/codec/multipart_codec.dart": {
     "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence/lib/src/effect/outbox_relay.dart": {
-    "avoid-wildcard-cases-with-sealed-classes": 1,
-    "no-equal-switch-expression-cases": 1
-  },
-  "packages/cadence/lib/src/http/accept_header.dart": {
-    "avoid-redundant-positional-field-name": 2
+    "avoid-wildcard-cases-with-sealed-classes": 1
   },
   "packages/cadence/lib/src/http/accept_language.dart": {
     "avoid-unsafe-collection-methods": 2
@@ -185,8 +115,7 @@
   },
   "packages/cadence/lib/src/job/job_runner.dart": {
     "avoid-wildcard-cases-with-enums": 1,
-    "avoid-wildcard-cases-with-sealed-classes": 1,
-    "no-equal-switch-expression-cases": 1
+    "avoid-wildcard-cases-with-sealed-classes": 1
   },
   "packages/cadence/lib/src/job/schedule.dart": {
     "avoid-unsafe-collection-methods": 7
@@ -216,18 +145,12 @@
   "packages/cadence/lib/src/route/path_template.dart": {
     "avoid-unsafe-collection-methods": 1
   },
-  "packages/cadence/lib/src/server/job_workers.dart": {
-    "match-getter-setter-field-names": 1
-  },
   "packages/cadence/lib/src/telemetry/redaction.dart": {
     "avoid-unsafe-collection-methods": 1,
     "avoid-wildcard-cases-with-enums": 1
   },
   "packages/cadence/lib/src/telemetry/registry/decaying_reservoir.dart": {
     "avoid-unsafe-collection-methods": 2
-  },
-  "packages/cadence/lib/src/telemetry/request_summary.dart": {
-    "no-equal-switch-expression-cases": 1
   },
   "packages/cadence/lib/src/telemetry/spans.dart": {
     "avoid-unsafe-collection-methods": 1
@@ -245,24 +168,12 @@
   "packages/cadence/lib/src/version/version_resolution.dart": {
     "avoid-wildcard-cases-with-sealed-classes": 1
   },
-  "packages/cadence/test/api_handler_test.dart": {
-    "avoid-dynamic": 2
-  },
   "packages/cadence/test/dev_tool_routes_test.dart": {
     "avoid-default-tostring": 1
-  },
-  "packages/cadence/test/effect_settle_test.dart": {
-    "avoid-duplicate-cascades": 2
-  },
-  "packages/cadence/test/endpoint_issues_test.dart": {
-    "match-getter-setter-field-names": 1
   },
   "packages/cadence/test/route_table_test.dart": {
     "avoid-default-tostring": 1,
     "avoid-wildcard-cases-with-sealed-classes": 1
-  },
-  "packages/cadence/test/work_guard_test.dart": {
-    "avoid-nullable-tostring": 1
   },
   "packages/cadence_auth/lib/src/api_keys.dart": {
     "avoid-unsafe-collection-methods": 1
@@ -287,9 +198,6 @@
   },
   "packages/cadence_auth/test/basic_authenticator_test.dart": {
     "avoid-wildcard-cases-with-sealed-classes": 1
-  },
-  "packages/cadence_auth/test/http_jwks_fetch_test.dart": {
-    "avoid-passing-async-when-sync-expected": 1
   },
   "packages/cadence_auth/test/presets_test.dart": {
     "avoid-wildcard-cases-with-sealed-classes": 1
@@ -318,77 +226,44 @@
   "packages/cadence_aws/lib/src/sqs_client.dart": {
     "avoid-unsafe-collection-methods": 2
   },
-  "packages/cadence_cbor/lib/src/cbor_codec.dart": {
-    "avoid-duplicate-initializers": 1,
-    "avoid-unused-parameters": 1,
-    "prefer-public-exception-classes": 3
-  },
   "packages/cadence_cli/lib/src/app_runner.dart": {
-    "avoid-unsafe-collection-methods": 2,
-    "move-variable-closer-to-its-usage": 1
+    "avoid-unsafe-collection-methods": 2
   },
   "packages/cadence_cli/lib/src/cadence_config.dart": {
     "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_cli/lib/src/check_command.dart": {
-    "avoid-unsafe-collection-methods": 3,
-    "move-variable-closer-to-its-usage": 2
+    "avoid-unsafe-collection-methods": 3
   },
   "packages/cadence_cli/lib/src/create_command.dart": {
-    "avoid-unsafe-collection-methods": 6,
-    "move-variable-closer-to-its-usage": 1
+    "avoid-unsafe-collection-methods": 6
   },
   "packages/cadence_cli/lib/src/dev_server.dart": {
     "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_cli/lib/src/job_env_command.dart": {
-    "avoid-unsafe-collection-methods": 1,
-    "move-variable-closer-to-its-usage": 1
-  },
-  "packages/cadence_cli/lib/src/lints.dart": {
-    "avoid-redundant-positional-field-name": 2
+    "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_cli/lib/src/openapi_command.dart": {
     "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_cli/lib/src/outbox_env_command.dart": {
-    "avoid-unsafe-collection-methods": 1,
-    "move-variable-closer-to-its-usage": 1
+    "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_cli/lib/src/routes_command.dart": {
     "avoid-unsafe-collection-methods": 1
-  },
-  "packages/cadence_cli/lib/src/suggest_issues.dart": {
-    "avoid-redundant-positional-field-name": 4
   },
   "packages/cadence_cli/lib/src/trace_command.dart": {
     "avoid-unsafe-collection-methods": 3
   },
   "packages/cadence_cli/lib/src/upgrade_command.dart": {
-    "avoid-duplicate-initializers": 1,
     "avoid-unsafe-collection-methods": 9
-  },
-  "packages/cadence_cli/test/create_command_test.dart": {
-    "avoid-unused-parameters": 1
-  },
-  "packages/cadence_cli/test/diff_command_test.dart": {
-    "avoid-unused-parameters": 4
-  },
-  "packages/cadence_cli/test/trace_command_test.dart": {
-    "avoid-unused-parameters": 2
-  },
-  "packages/cadence_cli/test/webhook_command_test.dart": {
-    "avoid-passing-async-when-sync-expected": 1
   },
   "packages/cadence_cli/tool/bundle_templates.dart": {
     "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_contract/lib/src/api_version.dart": {
-    "avoid-unsafe-collection-methods": 1,
-    "no-equal-switch-expression-cases": 1
-  },
-  "packages/cadence_contract/lib/src/checked.dart": {
-    "match-getter-setter-field-names": 2
+    "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_contract/lib/src/data_path.dart": {
     "avoid-unsafe-collection-methods": 2
@@ -401,17 +276,10 @@
     "avoid-wildcard-cases-with-sealed-classes": 2
   },
   "packages/cadence_contract/lib/src/request/paging.dart": {
-    "avoid-unsafe-collection-methods": 1,
-    "move-variable-closer-to-its-usage": 1
+    "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_contract/lib/src/rules/file_upload.dart": {
     "avoid-unsafe-collection-methods": 9
-  },
-  "packages/cadence_contract/lib/src/rules/many.dart": {
-    "avoid-duplicate-initializers": 1
-  },
-  "packages/cadence_contract/test/http_system_kinds_test.dart": {
-    "avoid-redundant-positional-field-name": 4
   },
   "packages/cadence_contract/test/internal_kinds_test.dart": {
     "avoid-wildcard-cases-with-sealed-classes": 1
@@ -419,18 +287,8 @@
   "packages/cadence_contract/test/issue_test.dart": {
     "avoid-wildcard-cases-with-sealed-classes": 1
   },
-  "packages/cadence_contract/test/rate_limit_test.dart": {
-    "avoid-misused-test-matchers": 3
-  },
-  "packages/cadence_contract/test/web/web_entry.dart": {
-    "prefer-correct-test-file-name": 1
-  },
-  "packages/cadence_contract/test/wrapped_rules_test.dart": {
-    "avoid-unused-parameters": 1
-  },
   "packages/cadence_contract_gen/lib/builder.dart": {
-    "avoid-unsafe-collection-methods": 2,
-    "avoid-unused-parameters": 2
+    "avoid-unsafe-collection-methods": 2
   },
   "packages/cadence_contract_gen/lib/src/client_responses.dart": {
     "avoid-unsafe-collection-methods": 5
@@ -443,15 +301,8 @@
   "packages/cadence_contract_gen/lib/src/type_rules.dart": {
     "avoid-unsafe-collection-methods": 6
   },
-  "packages/cadence_dart_frog/lib/src/cadence_host.dart": {
-    "match-getter-setter-field-names": 1,
-    "move-variable-closer-to-its-usage": 1
-  },
   "packages/cadence_io/lib/src/file_trace_store.dart": {
     "avoid-unsafe-collection-methods": 2
-  },
-  "packages/cadence_io/lib/src/guarded_body.dart": {
-    "prefer-explicit-function-type": 2
   },
   "packages/cadence_lambda/lib/src/alb_format.dart": {
     "avoid-unsafe-collection-methods": 2
@@ -468,30 +319,8 @@
   "packages/cadence_lambda/lib/src/lambda_runtime.dart": {
     "avoid-wildcard-cases-with-sealed-classes": 1
   },
-  "packages/cadence_lambda/lib/src/runtime_client.dart": {
-    "move-variable-closer-to-its-usage": 2
-  },
-  "packages/cadence_lambda/test/api_gateway_v1_format_test.dart": {
-    "prefer-correct-json-casts": 1
-  },
-  "packages/cadence_lambda/test/api_gateway_v2_format_test.dart": {
-    "prefer-correct-json-casts": 1
-  },
-  "packages/cadence_lambda/test/buffered_streams_test.dart": {
-    "avoid-dynamic": 1,
-    "avoid-misused-test-matchers": 1
-  },
   "packages/cadence_lambda/test/gateway_claims_authenticator_test.dart": {
     "avoid-wildcard-cases-with-sealed-classes": 1
-  },
-  "packages/cadence_lambda/test/payload_limits_test.dart": {
-    "avoid-misused-test-matchers": 1
-  },
-  "packages/cadence_lambda/test/response_stream_test.dart": {
-    "avoid-passing-async-when-sync-expected": 1
-  },
-  "packages/cadence_lambda/test/runtime_client_test.dart": {
-    "avoid-passing-async-when-sync-expected": 1
   },
   "packages/cadence_lints/lib/src/contract_conversion.dart": {
     "avoid-unsafe-collection-methods": 7
@@ -502,55 +331,14 @@
   "packages/cadence_lints/lib/src/prefer_checked_store.dart": {
     "avoid-unsafe-collection-methods": 1
   },
-  "packages/cadence_lints/test/cadence_lints_test.dart": {
-    "avoid-dynamic": 1,
-    "prefer-explicit-function-type": 1
-  },
-  "packages/cadence_lints/test/fixtures/handlers.dart": {
-    "avoid-only-rethrow": 1
-  },
-  "packages/cadence_otel/test/otlp_spans_test.dart": {
-    "avoid-passing-async-when-sync-expected": 1
-  },
   "packages/cadence_relic/lib/src/serve_relic.dart": {
     "avoid-unsafe-collection-methods": 2
-  },
-  "packages/cadence_relic/test/fixtures/serve_broken.dart": {
-    "prefer-correct-test-file-name": 1
-  },
-  "packages/cadence_relic/test/fixtures/serve_ok.dart": {
-    "prefer-correct-test-file-name": 1
-  },
-  "packages/cadence_server/lib/src/proxied_socket.dart": {
-    "avoid-passing-async-when-sync-expected": 1,
-    "prefer-explicit-function-type": 2
   },
   "packages/cadence_server/lib/src/serve_cadence.dart": {
     "avoid-unsafe-collection-methods": 3
   },
-  "packages/cadence_server/test/fixtures/ignore_sigterm.dart": {
-    "prefer-correct-test-file-name": 1
-  },
-  "packages/cadence_server/test/fixtures/serve_broken.dart": {
-    "prefer-correct-test-file-name": 1
-  },
-  "packages/cadence_server/test/fixtures/serve_echo.dart": {
-    "prefer-correct-test-file-name": 1
-  },
-  "packages/cadence_server/test/fixtures/serve_shop.dart": {
-    "prefer-correct-test-file-name": 1
-  },
-  "packages/cadence_server/test/mapping_test.dart": {
-    "avoid-passing-async-when-sync-expected": 1
-  },
   "packages/cadence_shelf/lib/src/serve_shelf.dart": {
     "avoid-unsafe-collection-methods": 1
-  },
-  "packages/cadence_shelf/test/fixtures/serve_broken.dart": {
-    "prefer-correct-test-file-name": 1
-  },
-  "packages/cadence_shelf/test/fixtures/serve_ok.dart": {
-    "prefer-correct-test-file-name": 1
   },
   "packages/cadence_sql/example/example.dart": {
     "avoid-unsafe-collection-methods": 4
@@ -574,17 +362,11 @@
     "avoid-unsafe-collection-methods": 2
   },
   "packages/cadence_test/lib/src/arbitrary_invalid.dart": {
-    "avoid-unsafe-collection-methods": 4,
-    "avoid-unused-parameters": 1,
-    "move-variable-closer-to-its-usage": 1
+    "avoid-unsafe-collection-methods": 4
   },
   "packages/cadence_test/lib/src/contract_diff.dart": {
     "avoid-unsafe-collection-methods": 4,
-    "avoid-wildcard-cases-with-enums": 1,
-    "move-variable-closer-to-its-usage": 1
-  },
-  "packages/cadence_test/lib/src/expect_idempotent.dart": {
-    "avoid-duplicate-initializers": 3
+    "avoid-wildcard-cases-with-enums": 1
   },
   "packages/cadence_test/lib/src/expect_pagination.dart": {
     "avoid-unsafe-collection-methods": 2
@@ -593,8 +375,7 @@
     "avoid-unsafe-collection-methods": 2
   },
   "packages/cadence_test/lib/src/handler_probe.dart": {
-    "avoid-default-tostring": 1,
-    "avoid-dynamic": 4
+    "avoid-default-tostring": 1
   },
   "packages/cadence_test/lib/src/in_memory_keyset.dart": {
     "avoid-unsafe-collection-methods": 2
@@ -604,8 +385,7 @@
   },
   "packages/cadence_test/lib/src/issue_matchers.dart": {
     "avoid-default-tostring": 1,
-    "avoid-wildcard-cases-with-sealed-classes": 1,
-    "no-equal-switch-expression-cases": 3
+    "avoid-wildcard-cases-with-sealed-classes": 1
   },
   "packages/cadence_test/lib/src/job_matchers.dart": {
     "avoid-default-tostring": 1
@@ -616,9 +396,6 @@
   "packages/cadence_test/lib/src/lambda_adapters.dart": {
     "avoid-default-tostring": 1
   },
-  "packages/cadence_test/lib/src/mk_authenticator.dart": {
-    "avoid-dynamic": 1
-  },
   "packages/cadence_test/lib/src/mk_events.dart": {
     "avoid-unsafe-collection-methods": 7
   },
@@ -626,23 +403,15 @@
     "avoid-default-tostring": 3
   },
   "packages/cadence_test/lib/src/mk_queue.dart": {
-    "avoid-default-tostring": 7,
-    "avoid-dynamic": 1
+    "avoid-default-tostring": 7
   },
   "packages/cadence_test/lib/src/mk_rate_limits.dart": {
     "avoid-unsafe-collection-methods": 1
   },
-  "packages/cadence_test/lib/src/mk_request.dart": {
-    "move-variable-closer-to-its-usage": 1
-  },
   "packages/cadence_test/lib/src/mk_response.dart": {
     "avoid-unsafe-collection-methods": 2
   },
-  "packages/cadence_test/lib/src/mk_runtime_api_server.dart": {
-    "avoid-passing-async-when-sync-expected": 1
-  },
   "packages/cadence_test/lib/src/outbox_store_conformance.dart": {
-    "avoid-duplicate-initializers": 1,
     "avoid-unsafe-collection-methods": 5
   },
   "packages/cadence_test/lib/src/rate_limit_store_conformance.dart": {
@@ -651,27 +420,11 @@
   "packages/cadence_test/lib/src/strict_check.dart": {
     "avoid-unsafe-collection-methods": 1
   },
-  "packages/cadence_test/test/adapter_conformance_test.dart": {
-    "prefer-correct-json-casts": 2
-  },
-  "packages/cadence_test/test/bootstrap/conformance_bootstrap.dart": {
-    "prefer-correct-test-file-name": 1
-  },
-  "packages/cadence_test/test/effect_matchers_test.dart": {
-    "avoid-misused-test-matchers": 2
-  },
   "packages/cadence_test/test/issue_matchers_test.dart": {
     "avoid-default-tostring": 1
   },
-  "packages/cadence_test/test/lambda_serve_scheduled_test.dart": {
-    "avoid-duplicate-cascades": 2
-  },
-  "packages/cadence_test/test/mk_events_test.dart": {
-    "prefer-correct-json-casts": 2
-  },
   "packages/cadence_test/test/mk_jobs_test.dart": {
-    "avoid-default-tostring": 4,
-    "avoid-misused-test-matchers": 1
+    "avoid-default-tostring": 4
   },
   "packages/cadence_test/test/mk_logger_test.dart": {
     "avoid-default-tostring": 1
@@ -680,12 +433,10 @@
     "avoid-default-tostring": 2
   },
   "packages/cadence_test/test/mk_queue_test.dart": {
-    "avoid-default-tostring": 7,
-    "avoid-nullable-tostring": 6
+    "avoid-default-tostring": 7
   },
   "packages/cadence_test/test/mk_reply_test.dart": {
-    "avoid-default-tostring": 4,
-    "avoid-nullable-tostring": 1
+    "avoid-default-tostring": 4
   },
   "packages/cadence_test/test/response_matchers_test.dart": {
     "avoid-default-tostring": 1
@@ -694,8 +445,7 @@
     "avoid-default-tostring": 1
   },
   "packages/cadence_test_gen/lib/builder.dart": {
-    "avoid-unsafe-collection-methods": 1,
-    "avoid-unused-parameters": 1
+    "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_test_gen/lib/src/mk_generator.dart": {
     "avoid-unsafe-collection-methods": 3
@@ -707,14 +457,7 @@
     "avoid-default-tostring": 2
   },
   "packages/cadence_treble/lib/src/client_retry.dart": {
-    "avoid-implicitly-nullable-extension-types": 1,
     "avoid-wildcard-cases-with-sealed-classes": 1
-  },
-  "packages/cadence_treble/lib/src/issue_catalog.dart": {
-    "avoid-enum-values-by-index": 1
-  },
-  "packages/cadence_treble/lib/src/problem_reader.dart": {
-    "avoid-enum-values-by-index": 2
   },
   "packages/cadence_uploads/lib/src/local_disk_upload_store.dart": {
     "avoid-unsafe-collection-methods": 1
@@ -725,14 +468,8 @@
   "packages/cadence_uploads/lib/src/upload_purpose.dart": {
     "avoid-unsafe-collection-methods": 2
   },
-  "packages/cadence_webhooks/lib/src/testing/expect_webhook_convention.dart": {
-    "avoid-duplicate-initializers": 1
-  },
   "packages/cadence_webhooks/test/webhook_authenticator_test.dart": {
     "avoid-wildcard-cases-with-sealed-classes": 1
-  },
-  "packages/cadence_xml/lib/src/xml_codec.dart": {
-    "prefer-public-exception-classes": 2
   },
   "tool/check_docs.dart": {
     "avoid-unsafe-collection-methods": 1

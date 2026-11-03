@@ -78,6 +78,8 @@ sealed class ApiVersion implements Comparable<ApiVersion> {
   @override
   int compareTo(ApiVersion other) => switch ((this, other)) {
     (MajorVersion(major: final a), MajorVersion(major: final b)) => a.compareTo(b),
+    // The two cases compare values of different types.
+    // ignore: no-equal-switch-expression-cases
     (DatedVersion(date: final a), DatedVersion(date: final b)) => a.compareTo(b),
     (MajorVersion(), DatedVersion()) => -1,
     (DatedVersion(), MajorVersion()) => 1,

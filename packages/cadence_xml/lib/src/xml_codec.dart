@@ -205,6 +205,8 @@ final class _Writer {
 }
 
 /// Bytes that are not a correct XML body.
+// The codec catches this exception. It does not leave the codec.
+// ignore: prefer-public-exception-classes
 final class _Malformed implements Exception {
   const _Malformed();
 
@@ -213,6 +215,8 @@ final class _Malformed implements Exception {
 }
 
 /// A value that XML cannot write. The message gives the location, but not the value.
+// The codec catches this exception. It does not leave the codec.
+// ignore: prefer-public-exception-classes
 final class _NotXml implements Exception {
   const _NotXml(this.message);
 

@@ -95,10 +95,10 @@ final class JobEnvOptions {
 /// job queue is `<prefix>-<queue>`, and its dead-letter queue is `<prefix>-<queue>-dead`. The credentials come from
 /// the variables of the AWS SDKs in [environment], and the `region` of the environment replaces `AWS_REGION`.
 Checked<(SqsClient, String)> environmentQueues(CadenceConfig config, String name, [Map<String, String>? environment]) {
-  final at = IssuePath.root / 'environments' / name;
   final settings = config.environments[name];
   final prefix = settings?['queues'];
   if (settings == null || prefix == null || prefix.isEmpty) {
+    final at = IssuePath.root / 'environments' / name;
     return Fail(
       Issues.single(
         const Required(),

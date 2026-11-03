@@ -132,6 +132,8 @@ final class DartFrogModeA extends DartFrogAdapter {
 
   /// Gives the `onRequest` of a file route with the path parameters [names]. dart_frog gives the value of each
   /// parameter as an argument.
+  // A route of dart_frog has a different parameter list for each path.
+  // ignore: prefer-explicit-function-type
   static Function _fileRoute(Map<frog.HttpMethod, List<Route<Object?, Object?>>> routes, List<String> names) =>
       switch (names) {
         [] => (frog.RequestContext context) => cadenceFrog(context, routes: routes),

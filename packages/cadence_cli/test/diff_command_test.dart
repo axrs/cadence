@@ -33,8 +33,7 @@ void main() {
   });
   tearDown(() => dir.delete(recursive: true));
 
-  Future<Checked<Map<String, String>>> oldFiles(String ref, Directory directory) async =>
-      const Pass({'1': '{"GetProduct": {}}'});
+  Future<Checked<Map<String, String>>> oldFiles(String _, Directory _) async => const Pass({'1': '{"GetProduct": {}}'});
 
   Future<int> cli(List<String> arguments, FakeAppRunner runner, {SnapshotReader? read}) =>
       runCli(arguments, directory: dir, out: out, err: err, runner: runner, read: read ?? oldFiles);
@@ -76,7 +75,7 @@ void main() {
   });
 
   test('if git cannot read the reference, gives the reason, and gives 1', () async {
-    Future<Checked<Map<String, String>>> broken(String ref, Directory directory) async =>
+    Future<Checked<Map<String, String>>> broken(String _, Directory _) async =>
         Fail(Issues.of(Issue(const Unavailable(), hint: const Because('git ls-tree nothing: bad ref'))));
     final runner = FakeAppRunner(const Pass(_changed));
     expect(await cli(const ['diff', 'nothing'], runner, read: broken), exitProblem);

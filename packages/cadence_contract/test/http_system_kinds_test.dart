@@ -1,7 +1,7 @@
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
-typedef Expect = (String code, int status, IssueSource source, Map<String, Object?> params);
+typedef Expect = (String, int, IssueSource, Map<String, Object?>);
 
 void main() {
   final kinds = <IssueKind, Expect>{
