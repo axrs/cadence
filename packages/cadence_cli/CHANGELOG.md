@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: start dart with no shell on Windows
 - fix: give the name of a type in place of the default text
 - fix: clear the small DCM rules
 - feature: make issues from a list that can be empty

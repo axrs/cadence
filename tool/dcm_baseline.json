@@ -141,7 +141,7 @@
     "avoid-unsafe-collection-methods": 2
   },
   "packages/cadence_cli/lib/src/app_runner.dart": {
-    "avoid-unsafe-collection-methods": 2
+    "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_cli/lib/src/cadence_config.dart": {
     "avoid-unsafe-collection-methods": 1

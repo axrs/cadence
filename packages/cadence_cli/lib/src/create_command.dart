@@ -7,6 +7,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'app_runner.dart';
 import 'cadence_config.dart';
+import 'dart_program.dart';
 import 'exit_codes.dart';
 import 'infra_command.dart';
 import 'templates/project_template.dart';
@@ -18,10 +19,21 @@ import 'templates/shelf_template.g.dart';
 /// The step does not throw. If `dart` does not start, the result is a `Fail` with `Unavailable`.
 typedef CreateStep = Future<Checked<(int, String)>> Function(List<String> arguments, String directory);
 
-/// A [CreateStep] that runs the `dart` command of the `PATH`.
+/// A [CreateStep] that runs the `dart` program that [findDart] finds.
+///
+/// If the program runs through `cmd.exe` and an argument has a character that `cmd.exe` reads as a command, the
+/// step does not run, and gives `Fail` with `Unavailable`.
 Future<Checked<(int, String)>> dartStep(List<String> arguments, String directory) async {
+  final DartProgram dart;
+  switch (findDart()) {
+    case Fail(:final issues):
+      return Fail(issues);
+    case Pass(:final value):
+      dart = value;
+  }
+  if (dart.check(arguments) case Fail(:final issues)) return Fail(issues);
   try {
-    final result = await Process.run('dart', arguments, workingDirectory: directory, runInShell: Platform.isWindows);
+    final result = await Process.run(dart.path, arguments, workingDirectory: directory, runInShell: dart.shell);
     return Pass((result.exitCode, '${result.stdout}${result.stderr}'));
   } on Object catch (error) {
     return Fail(Issues.of(Issue(const Unavailable(), hint: Because('$error'))));

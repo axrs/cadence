@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'cadence_config.dart';
+import 'dart_program.dart';
 import 'dev_server.dart';
 import 'explorer_assets.dart';
 import 'local_issuer_seed.dart';
@@ -54,15 +55,18 @@ final class DartAppRunner implements AppRunner {
       await folder.create(recursive: true);
       await script.writeAsString(source);
       if (await result.exists()) await result.delete();
-      final dart = _dart();
+      final arguments = ['run', script.path, result.path];
+      final DartProgram dart;
+      switch (findDart()) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(:final value):
+          dart = value;
+      }
+      if (dart.check(arguments) case Fail(:final issues)) return Fail(issues);
       // The runner must run before the check of the result.
       // ignore: move-variable-closer-to-its-usage
-      final process = await Process.run(
-        dart,
-        ['run', script.path, result.path],
-        workingDirectory: service.path,
-        runInShell: Platform.isWindows && dart == 'dart',
-      );
+      final process = await Process.run(dart.path, arguments, workingDirectory: service.path, runInShell: dart.shell);
       if (!await result.exists()) {
         final output = '${process.stdout}${process.stderr}'.trim();
         return _failed('the runner stopped with the exit code ${process.exitCode} and gave no result:\n$output');
@@ -92,18 +96,28 @@ final class DartAppRunner implements AppRunner {
       stderr.writeln('The runner was not written: $error');
       return 1;
     }
-    final server = DevServer(script, service, dart: _dart(), environment: environment);
+    final DartProgram dart;
+    switch (findDart()) {
+      case Fail(:final issues):
+        stderr.writeln('The runner did not start. ${_reasonOf(issues)}');
+        return 1;
+      case Pass(:final value):
+        dart = value;
+    }
+    if (dart.check(DevServer.argumentsOf(script)) case Fail(:final issues)) {
+      stderr.writeln('The runner did not start. ${_reasonOf(issues)}');
+      return 1;
+    }
+    final server = DevServer(script, service, dart: dart.path, shell: dart.shell, environment: environment);
     unawaited(stop?.then((_) => server.stop()));
     return server.run();
   }
 
-  /// Gives the `dart` executable. If the command runs on the Dart VM, it is the same executable. Else it is `dart`
-  /// from the `PATH`, through the shell on Windows.
-  static String _dart() {
-    final executable = Platform.resolvedExecutable;
-    final name = executable.split(RegExp(r'[/\\]')).last.toLowerCase();
-    return name == 'dart' || name == 'dart.exe' ? executable : 'dart';
-  }
+  /// The reasons of the [issues], for people.
+  static String _reasonOf(Issues issues) => [
+    for (final issue in issues)
+      if (issue.hint case Because(:final reason)) reason,
+  ].join(' ');
 
   static Checked<Map<String, Object?>> _failed(String reason) =>
       Fail(Issues.of(Issue(const Unavailable(), hint: Because(reason))));

@@ -32,6 +32,7 @@ final class DevServer {
     this.script,
     this.directory, {
     required this.dart,
+    this.shell = false,
     this.settle = const Duration(milliseconds: 200),
     this.port,
     this.environment = const {},
@@ -48,6 +49,17 @@ final class DevServer {
 
   /// The `dart` executable.
   final String dart;
+
+  /// If `true`, [dart] runs through `cmd.exe`. Check the arguments of [argumentsOf] with `DartProgram.check` first.
+  final bool shell;
+
+  /// The arguments that the server gives to [dart] to run the [script].
+  static List<String> argumentsOf(File script) => [
+    'run',
+    '--enable-vm-service=0',
+    '--no-serve-devtools',
+    script.path,
+  ];
 
   /// The time without changes before a reload.
   final Duration settle;
@@ -123,8 +135,9 @@ final class DevServer {
     _service = service.future;
     final process = await Process.start(
       dart,
-      ['run', '--enable-vm-service=0', '--no-serve-devtools', script.path],
+      argumentsOf(script),
       workingDirectory: directory.path,
+      runInShell: shell,
       environment: {...environment, if (port case final port?) 'PORT': '$port'},
     );
     _process = process;
