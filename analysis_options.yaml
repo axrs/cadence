@@ -123,6 +123,11 @@ dcm:
     - prefer-prefixed-global-constants: false
     # A field of a function type can have any name.
     - prefer-correct-callback-field-name: false
+    # A local name can repeat the name of a field or a parameter. This is a normal Dart pattern, for example
+    # `if (claim case final claim?)`. Only a local name that repeats an other local name is an issue.
+    - avoid-shadowing:
+        ignore-fields: true
+        ignore-parameters: true
     # A parameter can be nullable, also when each caller gives a value.
     - avoid-unnecessary-nullable-parameters: false
     # These rules change the public API. They see only the callers in this repository, and not the users.
