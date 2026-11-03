@@ -215,8 +215,8 @@ final class Idempotency {
   String toString() => switch (mode) {
     .none => 'Idempotency.none',
     .notApplicable => 'Idempotency.notApplicable(${reason ?? 'no reason'})',
-    _ when scope.usesCaller => 'Idempotency.${mode.name}(${_source()}, $retention)',
-    _ => 'Idempotency.${mode.name}(${_source()}, $retention, by ${scope.name})',
+    .required || .optional when scope.usesCaller => 'Idempotency.${mode.name}(${_source()}, $retention)',
+    .required || .optional => 'Idempotency.${mode.name}(${_source()}, $retention, by ${scope.name})',
   };
 
   /// Gives the name of the header for a header key, or the source for a body key.

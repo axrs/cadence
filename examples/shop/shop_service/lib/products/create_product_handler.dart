@@ -119,7 +119,7 @@ ProductCreated toProductCreated(Product product) => ProductCreated(
   name: product.name,
   status: switch (product.status) {
     .draft => .draft,
-    _ => .published,
+    .published || .discontinued => .published,
   },
 );
 

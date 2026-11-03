@@ -11,9 +11,6 @@
   "examples/cqrs/cqrs_service/lib/read/task_views.dart": {
     "avoid-unsafe-collection-methods": 6
   },
-  "examples/cqrs/cqrs_service/lib/todo_outbox_store.dart": {
-    "avoid-wildcard-cases-with-enums": 1
-  },
   "examples/shop/shop_service/benchmark/load.dart": {
     "avoid-unsafe-collection-methods": 4
   },
@@ -24,8 +21,7 @@
     "avoid-unsafe-collection-methods": 2
   },
   "examples/shop/shop_service/lib/products/create_product_handler.dart": {
-    "avoid-unsafe-collection-methods": 2,
-    "avoid-wildcard-cases-with-enums": 1
+    "avoid-unsafe-collection-methods": 2
   },
   "examples/shop/shop_service/lib/products/pg_product_store.dart": {
     "avoid-unsafe-collection-methods": 7,
@@ -78,7 +74,6 @@
   },
   "packages/cadence/lib/src/app/app.dart": {
     "avoid-unsafe-collection-methods": 4,
-    "avoid-wildcard-cases-with-enums": 1,
     "avoid-wildcard-cases-with-sealed-classes": 2,
     "no-equal-switch-expression-cases": 1
   },
@@ -114,7 +109,6 @@
     "avoid-unsafe-collection-methods": 2
   },
   "packages/cadence/lib/src/job/job_runner.dart": {
-    "avoid-wildcard-cases-with-enums": 1,
     "avoid-wildcard-cases-with-sealed-classes": 1
   },
   "packages/cadence/lib/src/job/schedule.dart": {
@@ -146,8 +140,7 @@
     "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence/lib/src/telemetry/redaction.dart": {
-    "avoid-unsafe-collection-methods": 1,
-    "avoid-wildcard-cases-with-enums": 1
+    "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence/lib/src/telemetry/registry/decaying_reservoir.dart": {
     "avoid-unsafe-collection-methods": 2
@@ -268,9 +261,6 @@
   "packages/cadence_contract/lib/src/data_path.dart": {
     "avoid-unsafe-collection-methods": 2
   },
-  "packages/cadence_contract/lib/src/idempotency.dart": {
-    "avoid-wildcard-cases-with-enums": 1
-  },
   "packages/cadence_contract/lib/src/issues.dart": {
     "avoid-unsafe-collection-methods": 2,
     "avoid-wildcard-cases-with-sealed-classes": 2
@@ -295,8 +285,7 @@
   },
   "packages/cadence_contract_gen/lib/src/contract_generator.dart": {
     "avoid-default-tostring": 3,
-    "avoid-unsafe-collection-methods": 5,
-    "avoid-wildcard-cases-with-enums": 3
+    "avoid-unsafe-collection-methods": 5
   },
   "packages/cadence_contract_gen/lib/src/type_rules.dart": {
     "avoid-unsafe-collection-methods": 6
@@ -365,8 +354,7 @@
     "avoid-unsafe-collection-methods": 4
   },
   "packages/cadence_test/lib/src/contract_diff.dart": {
-    "avoid-unsafe-collection-methods": 4,
-    "avoid-wildcard-cases-with-enums": 1
+    "avoid-unsafe-collection-methods": 4
   },
   "packages/cadence_test/lib/src/expect_pagination.dart": {
     "avoid-unsafe-collection-methods": 2

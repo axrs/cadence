@@ -3247,7 +3247,7 @@ final class App<R, D> {
         at: at,
         hint: const Because('Send If-Match or If-Unmodified-Since.'),
       ),
-      _ => null,
+      .ifMatchRequired || .ifMatchOrUnmodifiedSinceRequired => null,
     };
   }
 

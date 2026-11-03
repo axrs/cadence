@@ -147,7 +147,7 @@ final class Redaction {
       .cookie => true,
       .header => name == null || redactsHeader(name),
       .query => name != null && redactsQueryParam(name),
-      _ => false,
+      .path || .body || .auth || .resource || .store || .upstream || .internal => false,
     };
   }
 }

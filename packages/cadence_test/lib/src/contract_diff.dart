@@ -50,7 +50,7 @@ final class ContractChange {
   @override
   String toString() => switch (kind) {
     .changed => 'changed $pointer: ${jsonEncode(before)} became ${jsonEncode(after)} ($reason)',
-    _ => '${kind.name} $pointer ($reason)',
+    .added || .removed => '${kind.name} $pointer ($reason)',
   };
 }
 

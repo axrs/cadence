@@ -155,6 +155,6 @@ final class TodoOutboxStore implements OutboxStore {
       !row.dueAt.isAfter(now) &&
           !(row.envelope.eager && row.attempts == 0 && row.envelope.recordedAt.add(eagerGrace).isAfter(now)),
     .claimed => !row.lease!.isAfter(now),
-    _ => false,
+    .delivered || .dead => false,
   };
 }

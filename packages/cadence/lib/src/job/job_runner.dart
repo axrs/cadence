@@ -223,7 +223,7 @@ final class JobRunner<R, D> {
             final action = switch (job.overlap) {
               .skip when busy => ScheduleAction.skipped,
               .queue when busy => ScheduleAction.deferred,
-              _ => ScheduleAction.enqueued,
+              .skip || .queue || .allow => ScheduleAction.enqueued,
             };
             slots.add(ScheduledSlot(job.name, slot, action));
             if (action == .deferred) continue;

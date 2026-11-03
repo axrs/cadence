@@ -33,7 +33,7 @@ GeneratedContracts generateContracts(LibraryElement library, {required String pa
     (value) => _annotationsOf(value)['WireName']?.$1.getField('name')?.toStringValue(),
     (type) => switch (_kindOf(type)) {
       .incomingBody || .outgoing || .row || .union => true,
-      _ => false,
+      .incomingRequest || .variant || .issue || null => false,
     },
   );
   for (final type in library.classes) {
@@ -209,7 +209,11 @@ final class _ClassWriter {
     final contract = switch (kind) {
       .incomingRequest => _request(contractName, reads, arguments, fields, construct),
       .union => _union(),
-      _ => _object(contractName, [...reads, ...groups], arguments, fields, construct),
+      .incomingBody ||
+      .outgoing ||
+      .row ||
+      .variant ||
+      .issue => _object(contractName, [...reads, ...groups], arguments, fields, construct),
     };
     if (contract == null || kind == .union) return contract;
     return '$contract\n${_members(fields, constructor)}';
@@ -359,7 +363,7 @@ ${parts.join('\n')}''';
     final f = _reader(fields, 'f');
     final strict = switch (kind) {
       .incomingBody => classAnnotations[kind.annotation]!.$1.getField('strict')?.toBoolValue() ?? true,
-      _ => kind != .row,
+      .incomingRequest || .outgoing || .row || .union || .variant || .issue => kind != .row,
     };
     final schema = strict ? 'ObjectRule(_\$${className}Read)' : 'ObjectRule(_\$${className}Read, strict: false)';
     final data = [for (final field in fields) _entry(field)];
