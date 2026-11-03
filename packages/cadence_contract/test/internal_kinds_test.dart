@@ -67,6 +67,8 @@ void main() {
       ContractViolation() => 'bad contract',
       WorkClosed() || WorkMismatch() => 'bad work',
       UnregisteredEffect() => 'bad effect',
+      // An issue has many kinds, and an app adds its own. The other kinds share one answer.
+      // ignore: avoid-wildcard-cases-with-sealed-classes
       _ => 'other',
     };
     expect(kinds.keys.map(describe), [

@@ -21,7 +21,7 @@ String basic(String text) => 'Basic ${base64.encode(utf8.encode(text))}';
 
 String? reasonOf(AuthOutcome outcome) => switch (outcome) {
   Refused(:final issues) => (issues.single.kind as AuthenticationInvalid).reason,
-  _ => null,
+  Anonymous() || Authenticated() => null,
 };
 
 void main() {

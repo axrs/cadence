@@ -115,7 +115,7 @@ final class ClientRetry {
           _ => false,
         };
         return retryable ? (wait ?? backoffWait) : null;
-      default:
+      case treble.Ok() || treble.Err():
         return null;
     }
   }

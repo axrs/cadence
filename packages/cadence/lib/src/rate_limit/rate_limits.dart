@@ -193,7 +193,7 @@ void _checkHooks(RateLimit limit, Map<String, RateLimitHook> hooks, void Functio
           const Inconsistent(['rateLimits', 'hooks'], 'wrong_hook_kind'),
           'the limit ${limit.name ?? 'with no name'} uses ${hook.name} as a $kind hook. Give RateLimitHook.$kind for it',
         );
-      case _:
+      case KeyHook() || SizeHook():
     }
   }
 

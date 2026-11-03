@@ -14,7 +14,7 @@ RawRequest decode(Map<String, Object?> event) {
 Future<Identity?> identityOf(GatewayClaimsAuthenticator<Object?> auth, RawRequest request) async =>
     switch (await auth.authenticate(request, null)) {
       Authenticated(:final identity) => identity,
-      _ => null,
+      Anonymous() || Refused() => null,
     };
 
 /// The parts of an identity that the test compares.

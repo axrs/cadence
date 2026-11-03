@@ -73,7 +73,7 @@ String signed(String secret, String body, {DateTime? at}) {
 
 Object? kindOf(AuthOutcome outcome) => switch (outcome) {
   Refused(:final issues) => issues.single.kind,
-  _ => outcome,
+  Anonymous() || Authenticated() => outcome,
 };
 
 void main() {

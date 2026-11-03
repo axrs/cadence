@@ -299,7 +299,7 @@ final class _OnChecked extends Matcher {
         return mismatchDescription.add('is a Fail with the issues ${_show(issues)}');
       case Pass(:final value) when !pass:
         return mismatchDescription.add('is a Pass with the value ').addDescriptionOf(value);
-      case _:
+      case Pass() || Fail():
         final content = _content(item);
         if (content is Issues) mismatchDescription.add('has the issues ${_show(content)}, ');
         return _inner!.describeMismatch(content, mismatchDescription, matchState, verbose);

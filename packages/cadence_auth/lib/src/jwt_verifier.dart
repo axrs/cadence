@@ -236,7 +236,7 @@ final class JwtVerifier {
     if (!_isUnknownKey(first)) return first;
     return switch (await cache.refresh()) {
       Pass(value: final fresh) when !identical(fresh, keys.valueOrNull) => verify(token, fresh),
-      _ => first,
+      Pass() || Fail() => first,
     };
   }
 

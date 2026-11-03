@@ -86,6 +86,8 @@ void main() {
     test('a switch on a kind can tell the kinds of an app from the kinds of the framework', () {
       String group(IssueKind kind) => switch (kind) {
         DomainIssue() => 'app',
+        // An issue has many kinds, and an app adds its own. The other kinds share one answer.
+        // ignore: avoid-wildcard-cases-with-sealed-classes
         _ => 'framework',
       };
       expect(group(const SkuTaken('A')), 'app');

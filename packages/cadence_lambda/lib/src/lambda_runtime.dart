@@ -151,7 +151,7 @@ final class LambdaRuntime {
     for (final warning in warnings) {
       final reason = switch (warning.hint) {
         Because(:final reason) => ': $reason',
-        _ => '',
+        DidYouMean() || Expected() || AllowedValues() || AvailableIn() || RetryAfter() || null => '',
       };
       stderr.writeln('cadence warning ${warning.code} ${warning.at.pointer}$reason');
     }

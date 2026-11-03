@@ -139,6 +139,8 @@ final class Issues extends Iterable<Issue> {
     Conflict() => 16,
     UpstreamFailed() || UpstreamTimedOut() || DeadlineExceeded() => 18,
     DomainIssue(:final status) => _nodeOfStatus(status),
+    // An issue has many kinds, and an app adds its own. The other kinds share one answer.
+    // ignore: avoid-wildcard-cases-with-sealed-classes
     _ => 19,
   };
 
@@ -180,6 +182,8 @@ final class Issues extends Iterable<Issue> {
     FileTypeNotAllowed() ||
     FileTypeMismatch() ||
     InvalidImage() => true,
+    // An issue has many kinds, and an app adds its own. The other kinds share one answer.
+    // ignore: avoid-wildcard-cases-with-sealed-classes
     _ => false,
   };
 

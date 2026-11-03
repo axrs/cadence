@@ -331,6 +331,8 @@ final class OutboxRelay<R, D> {
     DeadlineExceeded() ||
     Unavailable() ||
     Conflict(reason: 'concurrent_update') => true,
+    // An issue has many kinds, and an app adds its own. The other kinds share one answer.
+    // ignore: avoid-wildcard-cases-with-sealed-classes
     _ => false,
   };
 

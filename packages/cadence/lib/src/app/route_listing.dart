@@ -218,7 +218,7 @@ final class RouteListing {
           for (final warning in warnings)
             '  ${warning.code} ${warning.at.pointer}${switch (warning.hint) {
               Because(:final reason) => ': $reason',
-              _ => '',
+              DidYouMean() || Expected() || AllowedValues() || AvailableIn() || RetryAfter() || null => '',
             }}',
         ]);
     }

@@ -38,7 +38,7 @@ JwksFetch keysAt(String location, TestKey key) =>
 
 String? reasonOf(AuthOutcome outcome) => switch (outcome) {
   Refused(:final issues) => (issues.single.kind as AuthenticationInvalid).reason,
-  _ => null,
+  Anonymous() || Authenticated() => null,
 };
 
 final getMe = Endpoint<String>(

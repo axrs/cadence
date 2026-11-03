@@ -179,6 +179,8 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
   static bool _conditionFailed(Issues issues) => issues.any(
     (issue) => switch (issue.kind) {
       Conflict(reason: 'condition_failed') => true,
+      // An issue has many kinds, and an app adds its own. The other kinds share one answer.
+      // ignore: avoid-wildcard-cases-with-sealed-classes
       _ => false,
     },
   );

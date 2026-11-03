@@ -146,7 +146,7 @@ A scope says what a token may do. A rule of your domain, such as "only an admin 
 @override
 Checked<void> ensureAuthorized(String incoming, RequestContext ctx) => switch (ctx.userAs<StaffUser>()) {
   Pass(value: StaffUser(role: StaffRole.admin)) => .ok,
-  _ => Fail(Issues.single(const Forbidden(permission: 'products.delete'))),
+  Pass() || Fail() => Fail(Issues.single(const Forbidden(permission: 'products.delete'))),
 };
 ```
 

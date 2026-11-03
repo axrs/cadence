@@ -112,7 +112,7 @@ final class DevActivity {
   static String _outcome(JobOutcome? outcome) => switch (outcome) {
     JobRetryLater() => 'queued',
     JobCancelled() => 'cancelled',
-    _ => 'done',
+    JobDone() || null => 'done',
   };
 
   Job<Object?, D> _observeRelay<R, D>(Job<Object?, D> job) {

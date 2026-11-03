@@ -72,7 +72,7 @@ abstract final class RateLimitCounting {
     final (previous, current) = switch (counter) {
       WindowCounter(start: final at, :final current, :final previous) when at == start => (previous, current),
       WindowCounter(start: final at, :final current) when at == start.subtract(check.per!) => (current, 0),
-      _ => (0, 0),
+      WindowCounter() || BucketCounter() || null => (0, 0),
     };
     final left = end.difference(now).inMicroseconds;
     final estimate = previous * left / length + current;
@@ -112,7 +112,7 @@ abstract final class RateLimitCounting {
         check.limit.toDouble(),
         tokens + now.difference(at).inMicroseconds * rate,
       ),
-      _ => check.limit.toDouble(),
+      WindowCounter() || null => check.limit.toDouble(),
     };
     final allowed = tokens >= check.cost;
     final after = allowed ? tokens - check.cost : tokens;

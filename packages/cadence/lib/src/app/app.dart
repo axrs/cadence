@@ -1172,6 +1172,8 @@ final class App<R, D> {
           uses.add(
             DeprecatedUse(field: field, since: parseIsoDate(data['since']), sunset: parseIsoDate(data['sunset'])),
           );
+        // The loop reads only some notes of the trace. Each other step has no effect.
+        // ignore: avoid-wildcard-cases-with-sealed-classes
         default:
           break;
       }
@@ -1740,6 +1742,8 @@ final class App<R, D> {
       issues?.any(
         (issue) => switch (issue.kind) {
           Conflict(reason: _concurrentUpdate) => true,
+          // An issue has many kinds, and an app adds its own. The other kinds share one answer.
+          // ignore: avoid-wildcard-cases-with-sealed-classes
           _ => false,
         },
       ) ??

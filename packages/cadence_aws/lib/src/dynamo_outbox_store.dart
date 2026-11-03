@@ -263,7 +263,7 @@ final class DynamoOutboxStore implements OutboxStore {
     });
     return switch (result) {
       Fail(:final issues) when _conditionFailed(issues) => Fail(Issues.single(NotFound('outbox entry', effectId))),
-      _ => _done(result),
+      Pass() || Fail() => _done(result),
     };
   }
 
@@ -388,6 +388,8 @@ final class DynamoOutboxStore implements OutboxStore {
   static bool _conditionFailed(Issues issues) => issues.any(
     (issue) => switch (issue.kind) {
       Conflict(reason: 'condition_failed') => true,
+      // An issue has many kinds, and an app adds its own. The other kinds share one answer.
+      // ignore: avoid-wildcard-cases-with-sealed-classes
       _ => false,
     },
   );

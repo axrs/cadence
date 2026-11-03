@@ -225,7 +225,7 @@ void main() {
       );
       expect(switch (versioned.find(HttpMethod.get, '/search')) {
         RouteMatched(:final route) => route.endpoint.name,
-        _ => null,
+        RouteNotFound() || RouteNotInVersion() || RouteMethodNotAllowed() => null,
       }, 'SearchV1');
     });
 

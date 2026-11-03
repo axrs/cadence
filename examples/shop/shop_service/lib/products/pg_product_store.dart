@@ -276,6 +276,8 @@ LIMIT @limit''');
     Unexpected(error: ServerException(code: '23505', constraintName: 'products_sku_key')) => Fail(
       Issues.single(SkuTaken(sku.value)),
     ),
+    // An issue has many kinds, and an app adds its own. The other kinds share one answer.
+    // ignore: avoid-wildcard-cases-with-sealed-classes
     _ => null,
   };
 

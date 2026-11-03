@@ -18,7 +18,7 @@ RawRequest request(Map<String, Object> headers) => RawRequest(
 
 String? reasonOf(AuthOutcome outcome) => switch (outcome) {
   Refused(:final issues) => (issues.single.kind as AuthenticationInvalid).reason,
-  _ => null,
+  Anonymous() || Authenticated() => null,
 };
 
 void main() {

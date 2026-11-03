@@ -100,7 +100,7 @@ extension VersionResolution on VersionPolicy {
 
     final rest = switch (source) {
       final PathVersion path => path.split(request.routePath)?.rest,
-      _ => null,
+      HeaderVersion() || MediaTypeParamVersion() || VendorMediaTypeVersion() || QueryVersion() || null => null,
     };
     return Pass(ResolvedVersion(version, path: rest ?? path, source: source, requested: requested));
   }

@@ -192,7 +192,7 @@ final class DeleteProductHandler extends ResourceHandler<String, Product> {
   @override
   Checked<void> ensureAuthorized(String incoming, RequestContext ctx) => switch (ctx.userAs<StaffUser>()) {
     Pass(value: StaffUser(role: StaffRole.admin)) => .ok,
-    _ => Fail(Issues.single(const Forbidden(permission: 'products.delete'))),
+    Pass() || Fail() => Fail(Issues.single(const Forbidden(permission: 'products.delete'))),
   };
   // #enddocregion authorize
 
