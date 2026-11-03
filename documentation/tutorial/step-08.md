@@ -180,13 +180,31 @@ root of the repository:
 
 ```sh
 docker build -f examples/tutorial/step_08/Dockerfile -t tutorial-shop .
-docker run --rm -p 8080:8080 -e CURSOR_KEY="$(openssl rand -base64 32)" tutorial-shop
+docker run --rm -p 8080:8080 \
+  --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+  -e CURSOR_KEY="$(openssl rand -base64 32)" tutorial-shop
 curl -i 'http://localhost:8080/catalog?limit=2'
 ```
 
-The image sets `HOST=0.0.0.0`, so a client outside the container can connect, and runs as a user with no
-privileges. Give `DATABASE_URL` to use Postgres. In your own project, which is not in a workspace, copy the package
-only and run `dart pub get` in it.
+The image sets `HOST=0.0.0.0`, so a client outside the container can connect. Give `DATABASE_URL` to use Postgres.
+In your own project, which is not in a workspace, copy the package only and run `dart pub get` in it.
+
+The container keeps the area of attack small:
+
+| Part | What it does |
+|---|---|
+| `FROM scratch` | The image has only the program, the C library and the certificates for TLS: no shell, no package manager and no other program. It is smaller than a distroless image, about 19 MB |
+| `USER 65534:65534` | The server runs as `nobody`, not as `root`. `root` owns the files of the image, so the server cannot change them |
+| The digest after `dart:3.14.2` | Each build uses the same SDK. Change the tag and the digest together when you update Dart |
+| `dart pub get --enforce-lockfile` | The build stops if a package does not agree with `pubspec.lock` |
+| `Dockerfile.dockerignore` | `.env` files and keys do not go to the build, so they cannot go into a layer |
+| `--read-only` | The server cannot write to the file system of the container. The shop writes no files |
+| `--cap-drop=ALL` | The process has no Linux capabilities. The port 8080 is not a privileged port, so the server needs none |
+| `--security-opt=no-new-privileges` | The process cannot get more privileges, for example from a `setuid` program |
+
+Give the same settings to your orchestrator. In Kubernetes, they are `readOnlyRootFilesystem: true`,
+`capabilities: {drop: [ALL]}`, `allowPrivilegeEscalation: false` and `runAsNonRoot: true` in the `securityContext`.
+Give `CURSOR_KEY` and `DATABASE_URL` from a store of secrets, not in the image.
 
 > **Warning:** Do not deploy this container as it is. `bin/server.dart` uses `StaffAuthenticator`, which has fixed
 > tokens. Replace it with a preset of `cadence_auth`, for example `BearerJwtAuthenticator`, before the service is

@@ -32,19 +32,20 @@ The Dockerfile compiles the server ahead of time in the `dart` image, then copie
 of that image into an empty image:
 
 ```dockerfile
-FROM dart:stable AS build
+FROM dart:3.14.2@sha256:5785392039a40391f13e9c437676e9801b2457e9345d62d262e00b4ac6c4b591 AS build
 WORKDIR /src
 COPY . .
-RUN dart pub get
-RUN dart compile exe documentation/samples/bin/notes_server.dart -o /server
+RUN dart pub get --enforce-lockfile
+WORKDIR /src/documentation/samples
+RUN dart build cli --target bin/notes_server.dart --output /out
 
 FROM scratch
 COPY --from=build /runtime/ /
-COPY --from=build /server /server
+COPY --from=build /out/bundle/ /app/
 ENV PORT=8080
 EXPOSE 8080
-USER 65534
-ENTRYPOINT ["/server"]
+USER 65534:65534
+ENTRYPOINT ["/app/bin/notes_server"]
 ```
 
 The full file is [`documentation/samples/container/Dockerfile`](../samples/container/Dockerfile). Build and run it
@@ -52,11 +53,23 @@ from the root of the repository:
 
 ```sh
 docker build -f documentation/samples/container/Dockerfile -t notes .
-docker run --rm -p 8080:8080 notes
+docker run --rm -p 8080:8080 --read-only --cap-drop=ALL --security-opt=no-new-privileges notes
 ```
 
-The image has no shell and no package manager, and the server runs as the user 65534, not as root. In a workspace,
-copy the root `pubspec.yaml` and each package that the server needs before `dart pub get`.
+The image has no shell and no package manager, and the server runs as the user and group 65534 (`nobody`), not as
+root. The other parts make the container safer:
+
+- The digest after the tag pins the image of the build, so each build uses the same SDK. Change both together.
+- `--enforce-lockfile` stops the build if a package does not agree with `pubspec.lock`.
+- [`Dockerfile.dockerignore`](../samples/container/Dockerfile.dockerignore) keeps `.env` files and keys out of the
+  build.
+- `--read-only`, `--cap-drop=ALL` and `--security-opt=no-new-privileges` stop the server from writing to the file
+  system of the container, and from getting privileges. In Kubernetes, give `readOnlyRootFilesystem: true`,
+  `capabilities: {drop: [ALL]}`, `allowPrivilegeEscalation: false` and `runAsNonRoot: true`.
+
+If a package of the server has native code, as `sqlite3` has, use `dart build cli`, as above: it writes the program
+to `bundle/bin` and its native libraries to `bundle/lib`. If no package has native code, `dart compile exe` gives one
+program. In a workspace, copy the root `pubspec.yaml` and each package that the server needs before `dart pub get`.
 
 ## Health checks
 
@@ -74,6 +87,14 @@ livenessProbe:
 readinessProbe:
   httpGet: { path: /_admin/health, port: 8080 }
   periodSeconds: 10
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 65534
+  runAsGroup: 65534
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities: { drop: [ALL] }
+  seccompProfile: { type: RuntimeDefault }
 terminationGracePeriodSeconds: 30
 ```
 

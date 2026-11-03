@@ -4,3 +4,9 @@
 .git
 .idea
 docs
+# Do not send secrets to the build. A file in the context of the build can go into a layer of the image.
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
