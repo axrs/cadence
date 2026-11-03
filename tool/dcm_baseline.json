@@ -60,8 +60,7 @@
     "avoid-unsafe-collection-methods": 2
   },
   "packages/cadence/lib/src/app/app.dart": {
-    "avoid-unsafe-collection-methods": 4,
-    "no-equal-switch-expression-cases": 1
+    "avoid-unsafe-collection-methods": 4
   },
   "packages/cadence/lib/src/app/route_listing.dart": {
     "avoid-unsafe-collection-methods": 1

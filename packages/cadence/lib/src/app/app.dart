@@ -3241,7 +3241,6 @@ final class App<R, D> {
     bool has(String name) => request.header(name)?.trim().isNotEmpty ?? false;
     final at = IssuePath.header / 'if-match';
     return switch (preconditions) {
-      .none => null,
       .ifMatchRequired when !has('if-match') => Issues.single(
         const PreconditionRequired('If-Match'),
         at: at,
@@ -3251,7 +3250,7 @@ final class App<R, D> {
         at: at,
         hint: const Because('Send If-Match or If-Unmodified-Since.'),
       ),
-      .ifMatchRequired || .ifMatchOrUnmodifiedSinceRequired => null,
+      .none || .ifMatchRequired || .ifMatchOrUnmodifiedSinceRequired => null,
     };
   }
 
