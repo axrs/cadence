@@ -150,13 +150,8 @@ dcm:
           - '**/test/**'
           - 'documentation/samples/**'
           - 'examples/**'
-    # The scripts of `tool` also need no class with the name of the file.
-    - prefer-match-file-name:
-        exclude:
-          - '**/test/**'
-          - 'documentation/samples/**'
-          - 'examples/**'
-          - 'tool/**'
+    # A file can have a name that is not the name of its first class.
+    - prefer-match-file-name: false
     # A test uses `first` and `single` as assertions. The examples and the packages keep this rule.
     - avoid-unsafe-collection-methods:
         exclude: &tests_and_samples
