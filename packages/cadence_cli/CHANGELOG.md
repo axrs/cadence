@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: show no answer in the report of a queue
 - fix: show no null in the texts of the command and the generator
 - fix: show no null in the texts of the test packages
 - fix: show no null in the texts of the other packages

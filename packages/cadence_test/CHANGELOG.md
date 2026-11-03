@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: show no answer in the report of a queue
 - fix: show no null in the texts of the test packages
 
 ## 0.9.0

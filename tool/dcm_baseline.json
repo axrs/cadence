@@ -1233,7 +1233,6 @@
   "packages/cadence_test/lib/src/mk_queue.dart": {
     "avoid-default-tostring": 7,
     "avoid-dynamic": 1,
-    "avoid-nullable-interpolation": 1,
     "avoid-shadowing": 1,
     "avoid-unsafe-collection-methods": 1,
     "prefer-match-file-name": 1
