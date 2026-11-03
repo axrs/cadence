@@ -141,5 +141,6 @@ final class TracePolicy {
   final TraceSampling? keep;
 
   @override
-  String toString() => store == null ? 'TracePolicy.none' : 'TracePolicy($store, ${keep ?? 'no sampling'})';
+  String toString() =>
+      store == null ? 'TracePolicy.none' : 'TracePolicy(${store.runtimeType}, ${keep ?? 'no sampling'})';
 }

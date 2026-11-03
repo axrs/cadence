@@ -46,6 +46,8 @@ final class JobMatcher<I> extends Matcher {
     for (final (feature, name, matcher) in _features) {
       final value = feature(input);
       if (!matcher.matches(value, {})) {
+        // A `StringDescription` gives the text of its description.
+        // ignore: avoid-default-tostring
         matchState['failed'] = 'has $name ${StringDescription().addDescriptionOf(value)}';
         return false;
       }

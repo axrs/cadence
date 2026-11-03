@@ -168,3 +168,11 @@ dcm:
     # The examples teach the API, so they keep the type arguments that a reader needs.
     - avoid-inferrable-type-arguments:
         exclude: *tests_samples_and_examples
+    # A test shows a value in the text of a failure, and the type of the value is often generic or a matcher.
+    # The packages and the examples keep this rule.
+    - avoid-default-tostring:
+        exclude: *tests_and_samples
+    # A sample shows the wildcard case that an app writes for the kinds of issues that it does not name.
+    - avoid-wildcard-cases-with-sealed-classes:
+        exclude:
+          - 'documentation/samples/**'

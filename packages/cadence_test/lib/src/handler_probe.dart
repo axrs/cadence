@@ -101,5 +101,5 @@ final class HandlerProbe<I> {
   };
 
   @override
-  String toString() => 'HandlerProbe(${endpoint.name}, $handler)';
+  String toString() => 'HandlerProbe(${endpoint.name}, ${handler.runtimeType})';
 }

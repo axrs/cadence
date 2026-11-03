@@ -1,10 +1,4 @@
 {
-  "documentation/samples/lib/concepts/negotiation.dart": {
-    "avoid-wildcard-cases-with-sealed-classes": 1
-  },
-  "documentation/samples/lib/guides/problem_details.dart": {
-    "avoid-wildcard-cases-with-sealed-classes": 1
-  },
   "examples/cookbook/list_with_cursors/lib/app.dart": {
     "avoid-unsafe-collection-methods": 3
   },
@@ -32,15 +26,6 @@
   "examples/shop/shop_service/lib/refunds/pg_order_store.dart": {
     "avoid-unsafe-collection-methods": 3
   },
-  "examples/shop/shop_service/test/generated_mk_test.dart": {
-    "avoid-default-tostring": 1
-  },
-  "examples/shop/shop_service/test/memory_database_test.dart": {
-    "avoid-default-tostring": 1
-  },
-  "examples/showcase/showcase_service/test/support/relic_adapter.dart": {
-    "avoid-default-tostring": 1
-  },
   "examples/tutorial/step_04/lib/service/pg_product_store.dart": {
     "avoid-unsafe-collection-methods": 2
   },
@@ -67,9 +52,6 @@
   },
   "packages/cadence/lib/src/app/startup_issues.dart": {
     "avoid-unsafe-collection-methods": 1
-  },
-  "packages/cadence/lib/src/auth/authenticator.dart": {
-    "avoid-default-tostring": 1
   },
   "packages/cadence/lib/src/codec/multipart_codec.dart": {
     "avoid-unsafe-collection-methods": 1
@@ -125,17 +107,8 @@
   "packages/cadence/lib/src/trace/dev_activity.dart": {
     "avoid-unsafe-collection-methods": 1
   },
-  "packages/cadence/lib/src/trace/trace_sampling.dart": {
-    "avoid-default-tostring": 1
-  },
   "packages/cadence/lib/src/trace/trace_store.dart": {
     "avoid-unsafe-collection-methods": 1
-  },
-  "packages/cadence/test/dev_tool_routes_test.dart": {
-    "avoid-default-tostring": 1
-  },
-  "packages/cadence/test/route_table_test.dart": {
-    "avoid-default-tostring": 1
   },
   "packages/cadence_auth/lib/src/api_keys.dart": {
     "avoid-unsafe-collection-methods": 1
@@ -225,7 +198,6 @@
     "avoid-unsafe-collection-methods": 5
   },
   "packages/cadence_contract_gen/lib/src/contract_generator.dart": {
-    "avoid-default-tostring": 3,
     "avoid-unsafe-collection-methods": 5
   },
   "packages/cadence_contract_gen/lib/src/type_rules.dart": {
@@ -297,35 +269,17 @@
   "packages/cadence_test/lib/src/expect_secure_defaults.dart": {
     "avoid-unsafe-collection-methods": 2
   },
-  "packages/cadence_test/lib/src/handler_probe.dart": {
-    "avoid-default-tostring": 1
-  },
   "packages/cadence_test/lib/src/in_memory_keyset.dart": {
     "avoid-unsafe-collection-methods": 2
   },
   "packages/cadence_test/lib/src/issue_coverage.dart": {
     "avoid-unsafe-collection-methods": 1
   },
-  "packages/cadence_test/lib/src/issue_matchers.dart": {
-    "avoid-default-tostring": 1
-  },
-  "packages/cadence_test/lib/src/job_matchers.dart": {
-    "avoid-default-tostring": 1
-  },
   "packages/cadence_test/lib/src/job_store_conformance.dart": {
     "avoid-unsafe-collection-methods": 7
   },
-  "packages/cadence_test/lib/src/lambda_adapters.dart": {
-    "avoid-default-tostring": 1
-  },
   "packages/cadence_test/lib/src/mk_events.dart": {
     "avoid-unsafe-collection-methods": 7
-  },
-  "packages/cadence_test/lib/src/mk_logger.dart": {
-    "avoid-default-tostring": 3
-  },
-  "packages/cadence_test/lib/src/mk_queue.dart": {
-    "avoid-default-tostring": 7
   },
   "packages/cadence_test/lib/src/mk_rate_limits.dart": {
     "avoid-unsafe-collection-methods": 1
@@ -342,41 +296,11 @@
   "packages/cadence_test/lib/src/strict_check.dart": {
     "avoid-unsafe-collection-methods": 1
   },
-  "packages/cadence_test/test/issue_matchers_test.dart": {
-    "avoid-default-tostring": 1
-  },
-  "packages/cadence_test/test/mk_jobs_test.dart": {
-    "avoid-default-tostring": 4
-  },
-  "packages/cadence_test/test/mk_logger_test.dart": {
-    "avoid-default-tostring": 1
-  },
-  "packages/cadence_test/test/mk_metrics_test.dart": {
-    "avoid-default-tostring": 2
-  },
-  "packages/cadence_test/test/mk_queue_test.dart": {
-    "avoid-default-tostring": 7
-  },
-  "packages/cadence_test/test/mk_reply_test.dart": {
-    "avoid-default-tostring": 4
-  },
-  "packages/cadence_test/test/response_matchers_test.dart": {
-    "avoid-default-tostring": 1
-  },
-  "packages/cadence_test/test/trace_matchers_test.dart": {
-    "avoid-default-tostring": 1
-  },
   "packages/cadence_test_gen/lib/builder.dart": {
     "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_test_gen/lib/src/mk_generator.dart": {
     "avoid-unsafe-collection-methods": 3
-  },
-  "packages/cadence_test_gen/test/mk_calls_test.dart": {
-    "avoid-default-tostring": 1
-  },
-  "packages/cadence_test_gen/test/mk_fake_test.dart": {
-    "avoid-default-tostring": 2
   },
   "packages/cadence_uploads/lib/src/local_disk_upload_store.dart": {
     "avoid-unsafe-collection-methods": 1

@@ -62,6 +62,11 @@ sealed class MkReply<A> {
   );
 
   FutureOr<A> _answer(Object? call);
+
+  @override
+  // The declaration tells DCM that each subclass gives a text. It is not a new implementation.
+  // ignore: avoid-unnecessary-overrides
+  String toString();
 }
 
 final class _ValueReply<A> extends MkReply<A> {
@@ -421,6 +426,8 @@ final class MkQueue<Q, A> {
 
   static String _condition(Matcher matcher) {
     try {
+      // A `StringDescription` gives the text of its description.
+      // ignore: avoid-default-tostring
       return matcher.describe(StringDescription()).toString();
     } on Object catch (error) {
       return '<the condition cannot be described: $error>';

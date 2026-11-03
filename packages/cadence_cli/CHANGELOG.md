@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: give the name of a type in place of the default text
 - fix: clear the small DCM rules
 - feature: make issues from a list that can be empty
 - fix: show no answer in the report of a queue

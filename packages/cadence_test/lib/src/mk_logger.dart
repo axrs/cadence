@@ -106,9 +106,15 @@ final class _HasLog extends Matcher {
   @override
   Description describe(Description description) {
     final parts = [
+      // A `StringDescription` gives the text of its description.
+      // ignore: avoid-default-tostring
       if (level case final level?) StringDescription('level ').addDescriptionOf(level).toString(),
+      // A `StringDescription` gives the text of its description.
+      // ignore: avoid-default-tostring
       if (message case final message?) StringDescription('message ').addDescriptionOf(message).toString(),
       for (final MapEntry(:key, :value) in fields.entries)
+        // A `StringDescription` gives the text of its description.
+        // ignore: avoid-default-tostring
         StringDescription('$key ').addDescriptionOf(value).toString(),
     ];
     return description.add('a log record with ${parts.isEmpty ? 'any value' : parts.join(', ')}');

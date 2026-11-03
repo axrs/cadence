@@ -52,6 +52,8 @@ base class LambdaEventAdapter implements AdapterUnderTest {
     await LambdaRuntime(api).serve(init: () => Pass(app));
     return switch (api.takeResponse()) {
       Pass(:final value) => responseOf(value, listHeaders: listHeaders),
+      // A list of codes gives the text of each code.
+      // ignore: avoid-default-tostring
       Fail(:final issues) => fail('$kind gave no response: ${issues.map((issue) => issue.code).toList()}'),
     };
   }

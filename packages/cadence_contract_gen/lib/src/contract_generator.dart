@@ -642,14 +642,14 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
       final csv = annotations['Query']?.$1.getField('csv')?.toBoolValue() ?? false;
       final inferred = rules.ruleOf(valueType, csv: csv);
       if (inferred == null) {
-        _error('the generator finds no rule for the type `$valueType` of `$name`. Add a `@Rule`.');
+        _error('the generator finds no rule for the type `${valueType.getDisplayString()}` of `$name`. Add a `@Rule`.');
         return null;
       }
       if (TypeRules.isSet(valueType)) _sets.add(name);
       rule0 = inferred;
     }
     if (kind != .incomingRequest && rules.dataOf(valueType, 'value') == null) {
-      _error('the field `$name` has the type `$valueType`. The generator cannot make its Data.');
+      _error('the field `$name` has the type `${valueType.getDisplayString()}`. The generator cannot make its Data.');
       return null;
     }
     var rule = rule0;
@@ -758,7 +758,9 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
         valueType.isDartCoreSet &&
         types.isAssignableTo(output.typeArguments.single, valueType.typeArguments.single);
     if (output == null || !(listForSet || types.isAssignableTo(output, valueType))) {
-      _error('the `@Rule` of `$name` gives `${output ?? 'nothing'}`, but the field has the type `$valueType`.');
+      _error(
+        'the `@Rule` of `$name` gives `${output ?? 'nothing'}`, but the field has the type `${valueType.getDisplayString()}`.',
+      );
       return false;
     }
     return true;

@@ -225,6 +225,8 @@ final class _HasProblem extends Matcher {
     }
     return switch (item.data) {
       final Map<Object?, Object?> body when body['issues'] is List<Object?> => (body, ''),
+      // The body is decoded JSON, and each JSON value gives a text.
+      // ignore: avoid-default-tostring
       _ => (null, 'has a body that is not a problem: ${item.decoded}'),
     };
   }
