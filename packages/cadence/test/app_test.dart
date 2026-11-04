@@ -84,6 +84,17 @@ void main() {
       );
     });
 
+    test('a SimpleApp is an App with one type, and build finds the types', () {
+      final Checked<SimpleApp<String>> result = App.build(
+        routes: shop,
+        root: 'root',
+        work: const UnitOfWork.none(reason: 'the test has no transaction'),
+      );
+      final built = result.valueOrNull!;
+      expect(built, isA<App<String, String>>());
+      expect(built.warnings, isEmpty);
+    });
+
     test('uses the codecs of the app', () {
       final codecs = CodecRegistry(const [FormCodec(), JsonCodec()], fallback: const JsonCodec());
       final built = App.build<String, String>(routes: shop, root: 'root', codecs: codecs).valueOrNull!;

@@ -78,6 +78,12 @@ import 'security_policy.dart';
 import 'startup_issues.dart';
 import 'system_policy.dart';
 
+/// An app whose root and dependencies of one request have the same type [D].
+///
+/// Most apps with no transaction use this type, for example `Checked<SimpleApp<NotesDeps>>`. It is the same type as
+/// `App<D, D>`. `App.build` finds the types from its `root` and its `routes`, so you do not write them.
+typedef SimpleApp<D> = App<D, D>;
+
 /// A service with its routes and settings. Every adapter gives each request to [call].
 ///
 /// [R] is the type of the root dependencies, which the app makes one time for each process. [D] is the type of the

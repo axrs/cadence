@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: add the type of a simple app
 - feature: remove the call of a field
 - feature: read a field with value
 - fix: start dart with no shell on Windows
