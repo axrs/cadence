@@ -7,3 +7,9 @@ analyzer:
 
 formatter:
   page_width: 120
+
+# The rules of cadence, for example no `throw` in a handler. The IDE shows them while you type.
+# Restart the analysis server after you change the plugins.
+plugins:
+  cadence_lints:
+    version: ^{{cadence_lints}}

@@ -24,4 +24,20 @@ void main() {
       expect(renderTemplate(shelfTemplate, name).issuesOrNull?.single.kind, isA<InvalidFormat>(), reason: name);
     }
   });
+
+  test('the starter turns on cadence_lints with its version, or with the path of an override', () {
+    final version = RegExp(
+      r'^version: (\S+)',
+      multiLine: true,
+    ).firstMatch(File('../cadence_lints/pubspec.yaml').readAsStringSync())?.group(1);
+    final plain = renderTemplate(shelfTemplate, 'my_notes').valueOrNull!['analysis_options.yaml'];
+    expect(plain, contains('plugins:\n  cadence_lints:\n    version: ^$version\n'));
+    final local = renderTemplate(
+      shelfTemplate,
+      'my_notes',
+      overrides: {'cadence_lints': '/checkout/packages/cadence_lints'},
+    ).valueOrNull!['analysis_options.yaml'];
+    expect(local, contains('plugins:\n  cadence_lints:\n    path: /checkout/packages/cadence_lints\n'));
+    expect(local, isNot(contains('version:')));
+  });
 }

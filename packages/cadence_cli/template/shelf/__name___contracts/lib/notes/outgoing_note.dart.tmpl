@@ -20,6 +20,9 @@ final class OutgoingNote {
   final String text;
 
   /// The contract of a note.
+  // The starter writes this contract by hand, so that you see what the generator writes. For a new contract, use the
+  // generator.
+  // ignore: cadence_lints/prefer_generated_contracts
   static const contract = Contract<OutgoingNote>(name: 'OutgoingNote', schema: ObjectRule(_read), toData: _toData);
 
   static Checked<OutgoingNote> _read(ObjectReader f) {

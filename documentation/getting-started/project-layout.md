@@ -23,7 +23,7 @@ client sees; a change to a contract shows in the snapshot test.
 | File | What it has |
 |---|---|
 | `pubspec.yaml` | The workspace, with the two packages |
-| `analysis_options.yaml` | The lints of the project |
+| `analysis_options.yaml` | The lints of the project, and the plugin `cadence_lints` |
 | `.github/workflows/ci.yaml` | A GitHub Actions workflow that runs `dart analyze`, `dart format`, `cadence check` and `dart test` |
 | `.gitignore` | The files that git ignores |
 | `README.md` | How to run and check the service |
@@ -172,6 +172,12 @@ cadence check
 The command builds the app with the tooling root, and writes every startup issue and lint. Then it compares the
 contracts with `test/contracts/v1.snapshot.json`. It gives 0 if all is correct, and 1 if there is a problem. Run it
 before each commit; the workflow of the project runs it on each push.
+
+`analysis_options.yaml` turns on the plugin `cadence_lints`, so your IDE and `dart analyze` show the same rules while
+you type, for example a `throw` in a handler. The first analysis compiles the plugin, which takes about 30 seconds.
+Restart the analysis server after you change the plugins. The two contracts of the starter ignore
+`prefer_generated_contracts`, because they show the long way on purpose. [Lint rules](../reference/lints.md) lists
+each rule.
 
 `cadence check --samples` also makes a sample request for each endpoint, and checks that the rules of each
 contract of a response agree with its samples, as `expectRulesAgree` does. If a rule has a pattern with no

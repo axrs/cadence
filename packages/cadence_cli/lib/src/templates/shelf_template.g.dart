@@ -71,6 +71,9 @@ import 'note_rules.dart';
 import 'outgoing_note.dart';
 
 /// A request for one note: the public id of the note.
+// The starter writes this contract by hand, so that you see what the generator writes. For a new contract, use the
+// generator.
+// ignore: cadence_lints/prefer_generated_contracts
 const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _read);
 
 Checked<String> _read(RequestReader r) {
@@ -135,6 +138,9 @@ final class OutgoingNote {
   final String text;
 
   /// The contract of a note.
+  // The starter writes this contract by hand, so that you see what the generator writes. For a new contract, use the
+  // generator.
+  // ignore: cadence_lints/prefer_generated_contracts
   static const contract = Contract<OutgoingNote>(name: 'OutgoingNote', schema: ObjectRule(_read), toData: _toData);
 
   static Checked<OutgoingNote> _read(ObjectReader f) {
@@ -555,6 +561,12 @@ analyzer:
 
 formatter:
   page_width: 120
+
+# The rules of cadence, for example no `throw` in a handler. The IDE shows them while you type.
+# Restart the analysis server after you change the plugins.
+plugins:
+  cadence_lints:
+    version: ^0.1.0
 ''',
   'gitignore': r'''
 .dart_tool/
@@ -643,6 +655,9 @@ import 'note_rules.dart';
 import 'outgoing_note.dart';
 
 /// A request for one note: the public id of the note.
+// The starter writes this contract by hand, so that you see what the generator writes. For a new contract, use the
+// generator.
+// ignore: cadence_lints/prefer_generated_contracts
 const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _read);
 
 Checked<String> _read(RequestReader r) {
@@ -707,6 +722,9 @@ final class OutgoingNote {
   final String text;
 
   /// The contract of a note.
+  // The starter writes this contract by hand, so that you see what the generator writes. For a new contract, use the
+  // generator.
+  // ignore: cadence_lints/prefer_generated_contracts
   static const contract = Contract<OutgoingNote>(name: 'OutgoingNote', schema: ObjectRule(_read), toData: _toData);
 
   static Checked<OutgoingNote> _read(ObjectReader f) {
@@ -1318,6 +1336,12 @@ analyzer:
 
 formatter:
   page_width: 120
+
+# The rules of cadence, for example no `throw` in a handler. The IDE shows them while you type.
+# Restart the analysis server after you change the plugins.
+plugins:
+  cadence_lints:
+    version: ^0.1.0
 ''',
   'compose.yaml': r'''
 # A database for the dev loop, if you have Docker or Podman. The service does not need this file: it runs in memory
@@ -1442,6 +1466,9 @@ import 'note_rules.dart';
 import 'outgoing_note.dart';
 
 /// A request for one note: the public id of the note.
+// The starter writes this contract by hand, so that you see what the generator writes. For a new contract, use the
+// generator.
+// ignore: cadence_lints/prefer_generated_contracts
 const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _read);
 
 Checked<String> _read(RequestReader r) {
@@ -1506,6 +1533,9 @@ final class OutgoingNote {
   final String text;
 
   /// The contract of a note.
+  // The starter writes this contract by hand, so that you see what the generator writes. For a new contract, use the
+  // generator.
+  // ignore: cadence_lints/prefer_generated_contracts
   static const contract = Contract<OutgoingNote>(name: 'OutgoingNote', schema: ObjectRule(_read), toData: _toData);
 
   static Checked<OutgoingNote> _read(ObjectReader f) {
@@ -2119,6 +2149,12 @@ analyzer:
 
 formatter:
   page_width: 120
+
+# The rules of cadence, for example no `throw` in a handler. The IDE shows them while you type.
+# Restart the analysis server after you change the plugins.
+plugins:
+  cadence_lints:
+    version: ^0.1.0
 ''',
   'compose.yaml': r'''
 # Makes the SQLite file of the dev loop with Flyway, if you have Docker or Podman. The service does not need this
@@ -2237,6 +2273,9 @@ import 'note_rules.dart';
 import 'outgoing_note.dart';
 
 /// A request for one note: the public id of the note.
+// The starter writes this contract by hand, so that you see what the generator writes. For a new contract, use the
+// generator.
+// ignore: cadence_lints/prefer_generated_contracts
 const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _read);
 
 Checked<String> _read(RequestReader r) {
@@ -2301,6 +2340,9 @@ final class OutgoingNote {
   final String text;
 
   /// The contract of a note.
+  // The starter writes this contract by hand, so that you see what the generator writes. For a new contract, use the
+  // generator.
+  // ignore: cadence_lints/prefer_generated_contracts
   static const contract = Contract<OutgoingNote>(name: 'OutgoingNote', schema: ObjectRule(_read), toData: _toData);
 
   static Checked<OutgoingNote> _read(ObjectReader f) {
@@ -2825,6 +2867,12 @@ analyzer:
 
 formatter:
   page_width: 120
+
+# The rules of cadence, for example no `throw` in a handler. The IDE shows them while you type.
+# Restart the analysis server after you change the plugins.
+plugins:
+  cadence_lints:
+    version: ^0.1.0
 ''',
   'gitignore': r'''
 .dart_tool/
@@ -2927,6 +2975,9 @@ import 'note_rules.dart';
 import 'outgoing_note.dart';
 
 /// A request for one note: the public id of the note.
+// The starter writes this contract by hand, so that you see what the generator writes. For a new contract, use the
+// generator.
+// ignore: cadence_lints/prefer_generated_contracts
 const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _read);
 
 Checked<String> _read(RequestReader r) {
@@ -2991,6 +3042,9 @@ final class OutgoingNote {
   final String text;
 
   /// The contract of a note.
+  // The starter writes this contract by hand, so that you see what the generator writes. For a new contract, use the
+  // generator.
+  // ignore: cadence_lints/prefer_generated_contracts
   static const contract = Contract<OutgoingNote>(name: 'OutgoingNote', schema: ObjectRule(_read), toData: _toData);
 
   static Checked<OutgoingNote> _read(ObjectReader f) {
@@ -3467,6 +3521,12 @@ analyzer:
 
 formatter:
   page_width: 120
+
+# The rules of cadence, for example no `throw` in a handler. The IDE shows them while you type.
+# Restart the analysis server after you change the plugins.
+plugins:
+  cadence_lints:
+    version: ^0.1.0
 ''',
   'gitignore': r'''
 .dart_tool/
@@ -3568,6 +3628,9 @@ import 'note_rules.dart';
 import 'outgoing_note.dart';
 
 /// A request for one note: the public id of the note.
+// The starter writes this contract by hand, so that you see what the generator writes. For a new contract, use the
+// generator.
+// ignore: cadence_lints/prefer_generated_contracts
 const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _read);
 
 Checked<String> _read(RequestReader r) {
@@ -3632,6 +3695,9 @@ final class OutgoingNote {
   final String text;
 
   /// The contract of a note.
+  // The starter writes this contract by hand, so that you see what the generator writes. For a new contract, use the
+  // generator.
+  // ignore: cadence_lints/prefer_generated_contracts
   static const contract = Contract<OutgoingNote>(name: 'OutgoingNote', schema: ObjectRule(_read), toData: _toData);
 
   static Checked<OutgoingNote> _read(ObjectReader f) {
@@ -4075,6 +4141,12 @@ analyzer:
 
 formatter:
   page_width: 120
+
+# The rules of cadence, for example no `throw` in a handler. The IDE shows them while you type.
+# Restart the analysis server after you change the plugins.
+plugins:
+  cadence_lints:
+    version: ^0.1.0
 ''',
   'gitignore': r'''
 .dart_tool/
@@ -4166,6 +4238,9 @@ import 'note_rules.dart';
 import 'outgoing_note.dart';
 
 /// A request for one note: the public id of the note.
+// The starter writes this contract by hand, so that you see what the generator writes. For a new contract, use the
+// generator.
+// ignore: cadence_lints/prefer_generated_contracts
 const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _read);
 
 Checked<String> _read(RequestReader r) {
@@ -4230,6 +4305,9 @@ final class OutgoingNote {
   final String text;
 
   /// The contract of a note.
+  // The starter writes this contract by hand, so that you see what the generator writes. For a new contract, use the
+  // generator.
+  // ignore: cadence_lints/prefer_generated_contracts
   static const contract = Contract<OutgoingNote>(name: 'OutgoingNote', schema: ObjectRule(_read), toData: _toData);
 
   static Checked<OutgoingNote> _read(ObjectReader f) {
@@ -4670,6 +4748,12 @@ analyzer:
 
 formatter:
   page_width: 120
+
+# The rules of cadence, for example no `throw` in a handler. The IDE shows them while you type.
+# Restart the analysis server after you change the plugins.
+plugins:
+  cadence_lints:
+    version: ^0.1.0
 ''',
   'gitignore': r'''
 .dart_tool/

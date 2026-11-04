@@ -120,6 +120,8 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
 /// The input of the job `__Job__`: a text.
+// The input is a text, not a class, so the generator cannot write this contract.
+// ignore: cadence_lints/prefer_generated_contracts
 const __jobCamel__Input = Contract<String>(name: '__Job__Input', schema: TextRule(minLength: 1), toData: _same);
 
 Object? _same(String value) => value;
@@ -182,6 +184,9 @@ Checked<IncomingStripeEvent> _read(RequestReader r) {
 const stripeWebhook = Endpoint<IncomingStripeEvent>.post(
   '/webhooks/stripe',
   name: 'StripeWebhook',
+  // The body is the event of `cadence_webhooks`, not a class of the service.
+  // Thus the generator cannot write this contract.
+  // ignore: cadence_lints/prefer_generated_contracts
   incoming: RequestContract(name: 'IncomingStripeWebhook', read: _read, body: BodyRule.required),
   authentication: Authentication.required,
   access: Access(credentials: {CredentialKind.webhook}),

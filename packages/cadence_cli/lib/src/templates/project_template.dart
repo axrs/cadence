@@ -19,6 +19,9 @@ final class ProjectTemplate {
   final Map<String, String> files;
 }
 
+/// The version of the plugin `cadence_lints` in `analysis_options.yaml`, with its indent in group 1.
+final _pluginVersion = RegExp(r'(?<=  cadence_lints:\n)(\s+)version: \S+');
+
 /// The pattern of the name of a service: snake case that starts with a letter.
 final _namePattern = RegExp(r'^[a-z][a-z0-9]*(_[a-z0-9]+)*$');
 
@@ -26,7 +29,8 @@ final _namePattern = RegExp(r'^[a-z][a-z0-9]*(_[a-z0-9]+)*$');
 ///
 /// The file `gitignore` becomes `.gitignore`. If you give [overrides], the `pubspec.yaml` of the workspace gets a
 /// `dependency_overrides` section with a path for each package. Use it to try a template against packages that
-/// are not on pub.dev.
+/// are not on pub.dev. If [overrides] has `cadence_lints`, the plugin in `analysis_options.yaml` gets its path in
+/// place of its version.
 ///
 /// If [name] is not snake case, the result is a `Fail` with `InvalidFormat`. This function does not throw.
 Checked<Map<String, String>> renderTemplate(
@@ -60,6 +64,12 @@ Checked<Map<String, String>> renderTemplate(
       '',
     ];
     files['pubspec.yaml'] = '${files['pubspec.yaml']!.trimRight()}\n${lines.join('\n')}';
+  }
+  if ((overrides['cadence_lints'], files['analysis_options.yaml']) case (final path?, final options?)) {
+    files['analysis_options.yaml'] = options.replaceFirstMapped(
+      _pluginVersion,
+      (match) => '${match[1] ?? ''}path: $path',
+    );
   }
   return Pass(files);
 }
