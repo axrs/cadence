@@ -41,7 +41,7 @@ final class Report {
   static Checked<Report> _read(ObjectReader f) {
     final id = f.required('id', const Described(TextRule(), 'The public id of the report.'));
     final title = f.required('title', const Described(TextRule(), 'The title of the report.'));
-    return f.build(() => Report(id: id(), tenant: '', title: title()));
+    return f.build(() => Report(id: id.value, tenant: '', title: title.value));
   }
 
   static Object? _toData(Report report) => {'id': report.id, 'title': report.title};
@@ -64,7 +64,7 @@ final class ReportsRoot {
 
 Checked<String> _readReportId(RequestReader r) {
   final id = r.path('reportId', const Described(TextRule(maxLength: 40), 'The id of the report.'));
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// `GET /reports/:reportId`: a report of the tenant of the caller. The limits of the app apply.

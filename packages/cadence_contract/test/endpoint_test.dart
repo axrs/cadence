@@ -13,7 +13,7 @@ final class OutgoingProduct {
 
   static Checked<OutgoingProduct> _read(ObjectReader f) {
     final id = f.required('id', const TextRule());
-    return f.build(() => OutgoingProduct(id()));
+    return f.build(() => OutgoingProduct(id.value));
   }
 
   static Object? _toData(OutgoingProduct p) => {'id': p.id};
@@ -21,7 +21,7 @@ final class OutgoingProduct {
 
 Checked<String> readProductId(RequestReader r) {
   final id = r.path('productId', const TextRule(pattern: r'^prd_', patternName: 'product_id'));
-  return r.build(id.call);
+  return r.build(() => id.value);
 }
 
 const incomingGetProduct = RequestContract<String>(name: 'IncomingGetProduct', read: readProductId);

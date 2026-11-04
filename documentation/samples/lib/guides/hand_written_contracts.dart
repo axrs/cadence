@@ -43,7 +43,9 @@ final class HandWrittenNote {
       'created_at',
       const Described(Timestamp(), 'The time when the service made the note.'),
     );
-    return f.build(() => HandWrittenNote(id: id(), title: title(), colour: colour(), createdAt: createdAt()));
+    return f.build(
+      () => HandWrittenNote(id: id.value, title: title.value, colour: colour.value, createdAt: createdAt.value),
+    );
   }
 
   static Object? _toData(HandWrittenNote note) => {

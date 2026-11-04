@@ -35,7 +35,7 @@ const putLocalUpload = Endpoint(
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('uploadId', const TextRule(minLength: 1, maxLength: 100));
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// Keeps the uploads in a directory of the local disk, and takes their bytes through the app.

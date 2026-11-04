@@ -88,8 +88,8 @@ final class OutgoingPage<T> {
       final items = r.required('items', Many(item.schema));
       final page = r.required('page', const ObjectRule(_readPage));
       return r.build(() {
-        final (limit, next, prev, total, offset) = page();
-        return OutgoingPage(items: items(), limit: limit, next: next, prev: prev, total: total, offset: offset);
+        final (limit, next, prev, total, offset) = page.value;
+        return OutgoingPage(items: items.value, limit: limit, next: next, prev: prev, total: total, offset: offset);
       });
     }),
     toData: (page) => {
@@ -110,7 +110,7 @@ final class OutgoingPage<T> {
     final prev = r.nullable('prev', const TextRule());
     final total = r.optional('total', const Integer(min: 0));
     final offset = r.optional('offset', const Integer(min: 0));
-    return r.build(() => (limit(), next(), prev(), total(), offset()));
+    return r.build(() => (limit.value, next.value, prev.value, total.value, offset.value));
   }
 
   @override

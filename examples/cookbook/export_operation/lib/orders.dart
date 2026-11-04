@@ -97,7 +97,9 @@ final class OrderExport {
     final month = f.required('month', const Described(TextRule(), 'The month, for example 2026-11.'));
     final count = f.required('order_count', const Described(Integer(min: 0), 'The number of orders.'));
     final total = f.required('total_cents', const Described(Integer(min: 0), 'The total of the orders, in cents.'));
-    return f.build(() => OrderExport(id: id(), month: month(), orderCount: count(), totalCents: total()));
+    return f.build(
+      () => OrderExport(id: id.value, month: month.value, orderCount: count.value, totalCents: total.value),
+    );
   }
 
   static Map<String, Object?> _toData(OrderExport export) => {
@@ -172,12 +174,12 @@ String _same(String value) => value;
 
 Checked<String> _readStart(RequestReader r) {
   final body = r.body(const ObjectRule<({String month})>(_startBody));
-  return r.build(() => body().month);
+  return r.build(() => body.value.month);
 }
 
 Checked<({String month})> _startBody(ObjectReader f) {
   final month = f.required('month', Orders.month);
-  return f.build(() => (month: month()));
+  return f.build(() => (month: month.value));
 }
 
 ClientRequestParts _startParts(String month) => .new(body: {'month': month});
@@ -186,7 +188,7 @@ ClientRequestParts _exportParts(String id) => .new(path: {'exportId': id});
 
 Checked<String> _readExportId(RequestReader r) {
   final id = r.path('exportId', const Described(TextRule(maxLength: 40), 'The id of the export.'));
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 // #docregion start

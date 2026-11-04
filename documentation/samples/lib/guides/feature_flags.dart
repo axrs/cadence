@@ -53,7 +53,7 @@ final class Results {
 
   static Checked<Results> _read(ObjectReader f) {
     final order = f.required('order', const TextRule());
-    return f.build(() => Results(order()));
+    return f.build(() => Results(order.value));
   }
 
   static Map<String, Object?> _toData(Results results) => {'order': results.order};

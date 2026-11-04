@@ -54,7 +54,7 @@ const _count = Contract<int>(name: 'NoteCount', schema: ObjectRule(_readCount), 
 
 Checked<int> _readCount(ObjectReader f) {
   final count = f.required('count', const Integer(min: 0));
-  return f.build(() => count());
+  return f.build(() => count.value);
 }
 
 Object? _countData(int count) => {'count': count};

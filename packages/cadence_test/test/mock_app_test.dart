@@ -14,19 +14,19 @@ abstract final class MockAppTest {
   static Checked<MockProduct> _read(ObjectReader f) {
     final id = f.required('id', const TextRule(minLength: 1, maxLength: 20));
     final name = f.required('name', const TextRule(minLength: 1, maxLength: 40));
-    return f.build(() => (id: id(), name: name()));
+    return f.build(() => (id: id.value, name: name.value));
   }
 
   static Map<String, Object?> _toData(MockProduct value) => {'id': value.id, 'name': value.name};
 
   static Checked<String> _readId(RequestReader r) {
     final id = r.path('productId', const TextRule(minLength: 1, maxLength: 20));
-    return r.build(() => id());
+    return r.build(() => id.value);
   }
 
   static Checked<MockProduct> _readCreate(RequestReader r) {
     final body = r.body(const ObjectRule<MockProduct>(_read));
-    return r.build(() => body());
+    return r.build(() => body.value);
   }
 
   /// `GET /products/:productId`, with a named example.

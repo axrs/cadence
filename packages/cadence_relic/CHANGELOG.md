@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: remove the call of a field
 - fix: clear the small DCM rules
 
 ## 0.3.0

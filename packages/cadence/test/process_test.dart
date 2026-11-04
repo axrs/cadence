@@ -12,7 +12,7 @@ final class Greeting {
 
   static Checked<Greeting> _read(ObjectReader f) {
     final text = f.required('text', const TextRule(pattern: '^Hello', patternName: 'greeting'));
-    return f.build(() => Greeting(text()));
+    return f.build(() => Greeting(text.value));
   }
 
   static Object? _toData(Greeting g) => {'text': g.text};
@@ -20,7 +20,7 @@ final class Greeting {
 
 Checked<String> readName(RequestReader r) {
   final name = r.path('name', const TextRule());
-  return r.build(() => name());
+  return r.build(() => name.value);
 }
 
 /// Says hello to the name in the path. The name `nobody` gives `404`, and the name `broken` gives a greeting that

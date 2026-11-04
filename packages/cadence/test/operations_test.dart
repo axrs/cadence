@@ -34,7 +34,7 @@ abstract final class OperationsTest {
 
   static Checked<String> _readMonth(RequestReader r) {
     final value = r.path('month', const TextRule());
-    return r.build(() => value());
+    return r.build(() => value.value);
   }
 
   /// Makes an app with the [operations] store, the status resource and the [authenticator].

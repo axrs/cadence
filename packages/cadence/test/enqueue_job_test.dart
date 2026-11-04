@@ -24,7 +24,7 @@ final unregistered = Job<String, Deps>(name: 'Unregistered', incoming: fileKey, 
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// Records jobs. The id changes what it does:

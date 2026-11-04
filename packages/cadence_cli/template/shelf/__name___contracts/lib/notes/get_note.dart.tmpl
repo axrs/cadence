@@ -11,7 +11,7 @@ const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _
 
 Checked<String> _read(RequestReader r) {
   final noteId = r.path('noteId', NoteRules.id);
-  return r.build(() => noteId());
+  return r.build(() => noteId.value);
 }
 
 /// `GET /notes/:noteId`: gets one note.

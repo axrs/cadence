@@ -45,7 +45,7 @@ final class OutgoingProduct {
     final id = f.required('id', ProductRules.id);
     final name = f.required('name', ProductRules.name);
     final priceCents = f.required('priceCents', ProductRules.priceCents);
-    return f.build(() => OutgoingProduct(id: id(), name: name(), priceCents: priceCents()));
+    return f.build(() => OutgoingProduct(id: id.value, name: name.value, priceCents: priceCents.value));
   }
 
   static Object? _toData(OutgoingProduct product) => {
@@ -60,7 +60,7 @@ final class OutgoingProduct {
 /// Reads the id of the product from the path.
 Checked<String> _readGetProduct(RequestReader r) {
   final productId = r.path('productId', ProductRules.id);
-  return r.build(() => productId());
+  return r.build(() => productId.value);
 }
 
 /// `GET /products/:productId`: gets one product.
@@ -116,10 +116,10 @@ final class IncomingSearchProducts {
     r.rejectUnknownQuery();
     return r.build(
       () => IncomingSearchProducts(
-        text: text(),
-        minPriceCents: minPriceCents(),
-        maxPriceCents: maxPriceCents(),
-        limit: limit(),
+        text: text.value,
+        minPriceCents: minPriceCents.value,
+        maxPriceCents: maxPriceCents.value,
+        limit: limit.value,
       ),
     );
   }
@@ -142,7 +142,7 @@ final class OutgoingProductList {
 
   static Checked<OutgoingProductList> _read(ObjectReader f) {
     final items = f.required('items', Many(OutgoingProduct.contract.schema, maxItems: 50));
-    return f.build(() => OutgoingProductList(items()));
+    return f.build(() => OutgoingProductList(items.value));
   }
 
   static Object? _toData(OutgoingProductList list) => {
@@ -188,14 +188,14 @@ final class IncomingCreateProduct {
 
   static Checked<IncomingCreateProduct> _read(RequestReader r) {
     final body = r.body(_body);
-    return r.build(() => body());
+    return r.build(() => body.value);
   }
 
   /// Reads the fields of the body. An issue of a field has its pointer, for example `/body/priceCents`.
   static Checked<IncomingCreateProduct> _readBody(ObjectReader f) {
     final name = f.required('name', ProductRules.name);
     final priceCents = f.required('priceCents', ProductRules.priceCents);
-    return f.build(() => IncomingCreateProduct(name: name(), priceCents: priceCents()));
+    return f.build(() => IncomingCreateProduct(name: name.value, priceCents: priceCents.value));
   }
 }
 
@@ -267,7 +267,7 @@ final class IncomingListProducts {
 
   static Checked<IncomingListProducts> _read(RequestReader r) {
     final page = r.page(paging);
-    return r.build(() => IncomingListProducts(page()));
+    return r.build(() => IncomingListProducts(page.value));
   }
 }
 
@@ -310,7 +310,7 @@ final class IncomingUpdateProduct {
     final productId = r.path('productId', ProductRules.id);
     final body = r.body(IncomingCreateProduct._body);
     return r.build(
-      () => IncomingUpdateProduct(productId: productId(), name: body().name, priceCents: body().priceCents),
+      () => IncomingUpdateProduct(productId: productId.value, name: body.value.name, priceCents: body.value.priceCents),
     );
   }
 }

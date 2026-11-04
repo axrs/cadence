@@ -17,7 +17,7 @@ final class Product {
   static Checked<Product> _read(ObjectReader f) {
     final id = f.required('id', const TextRule(pattern: r'^prd_', patternName: 'product_id'));
     final name = f.required('name', const TextRule());
-    return f.build(() => Product(id(), name()));
+    return f.build(() => Product(id.value, name.value));
   }
 
   static Object? _toData(Product p) => {'id': p.id, 'name': p.name};
@@ -26,7 +26,7 @@ final class Product {
 Checked<({String id, int limit})> readProduct(RequestReader r) {
   final id = r.path('id', const TextRule(pattern: r'^prd_', patternName: 'product_id'));
   final limit = r.queryOr('limit', const Integer(max: 10), 5);
-  return r.build(() => (id: id(), limit: limit()));
+  return r.build(() => (id: id.value, limit: limit.value));
 }
 
 /// `prd_1` is found, `prd_404` is missing, and `prd_500` is a broken row.

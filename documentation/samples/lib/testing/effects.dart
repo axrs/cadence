@@ -20,7 +20,7 @@ final class NoteAdded {
 
   static Checked<NoteAdded> _read(ObjectReader f) {
     final text = f.required('text', const TextRule());
-    return f.build(() => NoteAdded(text()));
+    return f.build(() => NoteAdded(text.value));
   }
 
   static Object? _toData(NoteAdded event) => {'text': event.text};
@@ -46,7 +46,7 @@ final inboxEffects = EffectRegistry<InboxDeps>([
 
 Checked<Note> _readNote(RequestReader r) {
   final body = r.body(Note.contract.schema);
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 /// `POST /notes`: adds a note, and records the event.

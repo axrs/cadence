@@ -10,7 +10,7 @@ final class Money {
 
   static Checked<Money> _read(ObjectReader f) {
     final amount = f.required('amount', const Integer(min: 0));
-    return f.build(() => Money(amount()));
+    return f.build(() => Money(amount.value));
   }
 
   static Object? _toData(Money m) => {'amount': m.amount};

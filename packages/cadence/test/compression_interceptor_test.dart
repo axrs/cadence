@@ -7,7 +7,7 @@ import 'package:test/test.dart';
 
 Checked<String> readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// Answers with a text of 2000 characters. The id `small` gives 10 characters, and `png` gives image bytes.

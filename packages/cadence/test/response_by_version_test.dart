@@ -13,7 +13,7 @@ final class NoteV1 {
 
   static Checked<NoteV1> _read(ObjectReader f) {
     final text = f.required('text', const TextRule());
-    return f.build(() => NoteV1(text()));
+    return f.build(() => NoteV1(text.value));
   }
 
   static Object? _toData(NoteV1 note) => {'text': note.text};
@@ -30,7 +30,7 @@ final class Note {
   static Checked<Note> _read(ObjectReader f) {
     final title = f.required('title', const TextRule());
     final body = f.required('body', const TextRule());
-    return f.build(() => Note(title(), body()));
+    return f.build(() => Note(title.value, body.value));
   }
 
   static Object? _toData(Note note) => {'title': note.title, 'body': note.body};

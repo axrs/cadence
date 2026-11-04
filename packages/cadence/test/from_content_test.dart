@@ -11,7 +11,7 @@ typedef Refund = ({String paymentId, int amount, int limit, String? trace, Strin
 Checked<({int amount, String? reason})> readBody(ObjectReader f) {
   final amount = f.required('amount', const Integer(min: 1));
   final reason = f.optional('reason', const TextRule(maxLength: 10));
-  return f.build(() => (amount: amount(), reason: reason()));
+  return f.build(() => (amount: amount.value, reason: reason.value));
 }
 
 /// The values that the contract made, in the sequence of the requests.
@@ -25,11 +25,11 @@ Checked<Refund> readRefund(RequestReader r) {
   final body = r.body(const ObjectRule(readBody));
   final result = r.build(
     () => (
-      paymentId: paymentId(),
-      amount: body().amount,
-      limit: limit(),
-      trace: trace(),
-      session: session(),
+      paymentId: paymentId.value,
+      amount: body.value.amount,
+      limit: limit.value,
+      trace: trace.value,
+      session: session.value,
     ),
   );
   if (result case Pass(:final value)) parsed.add(value);

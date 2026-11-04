@@ -37,7 +37,7 @@ abstract final class LongRunningOperations {
 
   static Checked<String> _readMonth(RequestReader r) {
     final value = r.path('month', const TextRule(minLength: 7));
-    return r.build(() => value());
+    return r.build(() => value.value);
   }
 
   // #docregion routes

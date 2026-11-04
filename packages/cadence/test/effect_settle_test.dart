@@ -24,7 +24,7 @@ final class Shop {
 
 Checked<String> readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// Records effects. The id changes what it does:

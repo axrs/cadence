@@ -5,7 +5,7 @@ import 'package:test/test.dart';
 
 Checked<String> readName(RequestReader r) {
   final name = r.path('name', const TextRule());
-  return r.build(() => name());
+  return r.build(() => name.value);
 }
 
 const greet = Endpoint<String>(

@@ -45,7 +45,7 @@ final class StoredTrace {
     final requestId = f.required('requestId', const TextRule(minLength: 1));
     final status = f.required('status', const Integer(min: 100, max: 599));
     final startedAt = f.required('startedAt', const Timestamp());
-    return f.build(() => (requestId: requestId(), status: status(), startedAt: startedAt()));
+    return f.build(() => (requestId: requestId.value, status: status.value, startedAt: startedAt.value));
   }
 
   /// The JSON Data of the trace. See `DecisionTrace.toData`.

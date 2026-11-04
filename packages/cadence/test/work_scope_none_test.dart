@@ -37,7 +37,7 @@ UnitOfWork<Root, Deps> memoryWork({bool withUnbound = true}) => TransactionUnitO
 
 Checked<String> readName(RequestReader r) {
   final name = r.path('name', const TextRule());
-  return r.build(() => name());
+  return r.build(() => name.value);
 }
 
 /// Logs its dependencies, and records `Exported`. The name `missing` gives a 404.

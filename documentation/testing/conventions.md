@@ -26,12 +26,12 @@ typedef IncomingAddCard = ({String cardToken, String label});
 Checked<IncomingAddCard> _readCard(ObjectReader f) {
   final token = f.required('cardToken', const SensitiveField(TextRule(minLength: 16, maxLength: 64)));
   final label = f.required('label', const TextRule(minLength: 1, maxLength: 40));
-  return f.build(() => (cardToken: token(), label: label()));
+  return f.build(() => (cardToken: token.value, label: label.value));
 }
 
 Checked<IncomingAddCard> _readAddCard(RequestReader r) {
   final body = r.body(const ObjectRule<IncomingAddCard>(_readCard));
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 /// `POST /cards`: saves a card. A retry with the same key gets the same answer.

@@ -64,9 +64,9 @@ final class IncomingUpdateProduct {
     final productId = r.path('productId', ProductRules.id);
     final body = r.body(_body);
     return r.build(() {
-      final (:name, :description, :price, :status) = body();
+      final (:name, :description, :price, :status) = body.value;
       return IncomingUpdateProduct(
-        productId: productId(),
+        productId: productId.value,
         name: name,
         description: description,
         price: price,
@@ -81,7 +81,7 @@ final class IncomingUpdateProduct {
     final description = f.optional('description', ProductRules.description);
     final price = f.required('price', IncomingMoney.rule);
     final status = f.required('status', const Choice(IncomingUpdateStatus.values));
-    return f.build(() => (name: name(), description: description(), price: price(), status: status()));
+    return f.build(() => (name: name.value, description: description.value, price: price.value, status: status.value));
   }
 
   /// Gives the parts of the request that a client sends for [v]. The test of the contract parses them again.

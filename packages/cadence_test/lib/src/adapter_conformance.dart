@@ -298,7 +298,7 @@ final _streamRoute = Route<String, Object?>.of(
 
 Checked<String> _readKind(RequestReader r) {
   final kind = r.path('kind', const TextRule());
-  return r.build(() => kind());
+  return r.build(() => kind.value);
 }
 
 /// The contract of an item of the stream: an object with the number `n` and a text.
@@ -307,7 +307,7 @@ const _item = Contract<int>(name: 'OutgoingStreamItem', schema: ObjectRule(_read
 Checked<int> _readItem(ObjectReader r) {
   final n = r.required('n', const Integer(min: 0));
   r.required('text', const TextRule());
-  return r.build(() => n());
+  return r.build(() => n.value);
 }
 
 Object? _itemData(int n) => {'n': n, 'text': 'item, "$n"'};

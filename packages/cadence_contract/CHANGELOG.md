@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: remove the call of a field
 - feature: read a field with value
 - fix: clear the small DCM rules
 - feature: make issues from a list that can be empty

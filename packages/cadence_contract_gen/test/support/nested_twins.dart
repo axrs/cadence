@@ -14,7 +14,7 @@ const incomingAddress = Contract<IncomingAddress>(
 Checked<IncomingAddress> _readAddress(ObjectReader f) {
   final line1 = f.required('line1', const Described(TextRule(minLength: 1, maxLength: 100), 'The first line.'));
   final postcode = f.optional('postcode', const Described(TextRule(), 'The postcode, or `null`.'));
-  return f.build(() => IncomingAddress(line1: line1(), postcode: postcode()));
+  return f.build(() => IncomingAddress(line1: line1.value, postcode: postcode.value));
 }
 
 Object? _addressData(IncomingAddress a) => {'line1': a.line1, 'postcode': a.postcode};
@@ -29,7 +29,7 @@ const incomingOrderLine = Contract<IncomingOrderLine>(
 Checked<IncomingOrderLine> _readLine(ObjectReader f) {
   final sku = f.required('sku', const Described(TextRule(), 'The stock keeping unit.'));
   final quantity = f.required('quantity', const Described(Integer(min: 1), 'The quantity.'));
-  return f.build(() => IncomingOrderLine(sku: sku(), quantity: quantity()));
+  return f.build(() => IncomingOrderLine(sku: sku.value, quantity: quantity.value));
 }
 
 Object? _lineData(IncomingOrderLine l) => {'sku': l.sku, 'quantity': l.quantity};
@@ -47,7 +47,7 @@ const incomingPaymentMethod = Contract<IncomingPaymentMethod>(
 Checked<CardPayment> _readCard(ObjectReader f) {
   final token = f.required('token', const TextRule().sensitive().described('The token of the card.'));
   final last4 = f.optional('last4', const Described(TextRule(), 'The last four digits, or `null`.'));
-  return f.build(() => CardPayment(token: token(), last4: last4()));
+  return f.build(() => CardPayment(token: token.value, last4: last4.value));
 }
 
 Checked<InvoicePayment> _readInvoice(ObjectReader f) => f.build(() => const InvoicePayment());
@@ -72,7 +72,7 @@ const incomingShape = Contract<IncomingShape>(
 
 Checked<Circle> _readCircle(ObjectReader f) {
   final radius = f.required('radius', const Described(Number(min: 0), 'The radius.'));
-  return f.build(() => Circle(radius: radius()));
+  return f.build(() => Circle(radius: radius.value));
 }
 
 Object? _shapeData(IncomingShape s) => s.toData();
@@ -95,11 +95,11 @@ Checked<IncomingCreateOrder> _readOrder(ObjectReader f) {
   final shapes = f.optional('shapes', MapOf(incomingShape.schema).described('The shapes, by name, or `null`.'));
   return f.build(
     () => IncomingCreateOrder(
-      shipping: shipping(),
-      billing: billing(),
-      lines: lines(),
-      payment: payment(),
-      shapes: shapes(),
+      shipping: shipping.value,
+      billing: billing.value,
+      lines: lines.value,
+      payment: payment.value,
+      shapes: shapes.value,
     ),
   );
 }
@@ -122,12 +122,12 @@ const outgoingReceipt = Contract<OutgoingReceipt>(
 Checked<OutgoingReceipt> _readReceipt(ObjectReader f) {
   final lines = f.required('lines', const Described(Many(ObjectRule(_readReceiptLine)), 'The lines.'));
   final payment = f.nullable('payment', incomingPaymentMethod.schema.described('The payment, or `null`.'));
-  return f.build(() => OutgoingReceipt(lines: lines(), payment: payment()));
+  return f.build(() => OutgoingReceipt(lines: lines.value, payment: payment.value));
 }
 
 Checked<OutgoingReceiptLine> _readReceiptLine(ObjectReader f) {
   final sku = f.required('sku', const Described(TextRule(), 'The stock keeping unit.'));
-  return f.build(() => OutgoingReceiptLine(sku: sku()));
+  return f.build(() => OutgoingReceiptLine(sku: sku.value));
 }
 
 Object? _receiptData(OutgoingReceipt r) => {
@@ -147,5 +147,5 @@ const incomingCreateOrderRequest = RequestContract<IncomingCreateOrderRequest>(
 Checked<IncomingCreateOrderRequest> _readRequest(RequestReader r) {
   final shopId = r.path('shopId', const Described(TextRule(), 'The shop.'));
   final body = r.body(incomingCreateOrder.schema.described('The order.'));
-  return r.build(() => IncomingCreateOrderRequest(shopId: shopId(), body: body()));
+  return r.build(() => IncomingCreateOrderRequest(shopId: shopId.value, body: body.value));
 }

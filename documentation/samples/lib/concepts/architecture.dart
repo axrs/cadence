@@ -18,7 +18,7 @@ final class Note {
 
   static Checked<Note> _read(ObjectReader f) {
     final text = f.required('text', const TextRule());
-    return f.build(() => Note(text()));
+    return f.build(() => Note(text.value));
   }
 
   static Object? _toData(Note note) => {'text': note.text};
@@ -27,7 +27,7 @@ final class Note {
 /// Reads the id of the note from the path.
 Checked<String> readNoteId(RequestReader r) {
   final id = r.path('noteId', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// `GET /notes/:noteId`.

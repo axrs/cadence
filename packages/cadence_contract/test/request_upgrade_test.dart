@@ -10,12 +10,12 @@ typedef Product = ({String sku, String title, String? subtitle});
 Checked<ProductV1> readV1Body(ObjectReader f) {
   final sku = f.required('sku', const TextRule(minLength: 1));
   final name = f.required('name', const TextRule(minLength: 1));
-  return f.build(() => (sku: sku(), name: name()));
+  return f.build(() => (sku: sku.value, name: name.value));
 }
 
 Checked<ProductV1> readV1(RequestReader r) {
   final body = r.body(const ObjectRule(readV1Body));
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 ClientRequestParts toV1Request(ProductV1 value) => ClientRequestParts(body: {'sku': value.sku, 'name': value.name});

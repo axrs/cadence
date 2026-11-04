@@ -38,7 +38,7 @@ final class IncomingMoney {
   static Checked<IncomingMoney> _read(ObjectReader f) {
     final amount = f.required('amount', MoneyRules.amount);
     final currency = f.required('currency', MoneyRules.currency);
-    return f.build(() => IncomingMoney(amount: amount(), currency: currency()));
+    return f.build(() => IncomingMoney(amount: amount.value, currency: currency.value));
   }
 
   /// The data of this amount.
@@ -66,7 +66,7 @@ final class IncomingImage {
   static Checked<IncomingImage> _read(ObjectReader f) {
     final url = f.required('url', const TextRule.uri(schemes: {'https'}, maxLength: 2048));
     final alt = f.required('alt', const TextRule(minLength: 1, maxLength: 200));
-    return f.build(() => IncomingImage(url: url(), alt: alt()));
+    return f.build(() => IncomingImage(url: url.value, alt: alt.value));
   }
 
   /// The data of this image.
@@ -121,7 +121,7 @@ final class IncomingCreateProduct {
   /// Reads the request. If the body is not valid, `build` gives each issue of the body.
   static Checked<IncomingCreateProduct> _read(RequestReader r) {
     final body = r.body(_body);
-    return r.build(() => body());
+    return r.build(() => body.value);
   }
 
   /// Reads the fields of the body. An issue of a field has its pointer, for example `/body/price/amount`.
@@ -135,13 +135,13 @@ final class IncomingCreateProduct {
     final images = f.withDefault('images', IncomingImage.many, const <IncomingImage>[]);
     return f.build(
       () => IncomingCreateProduct(
-        sku: sku(),
-        name: name(),
-        description: description(),
-        price: price(),
-        supplierId: supplierId(),
-        status: status(),
-        images: images(),
+        sku: sku.value,
+        name: name.value,
+        description: description.value,
+        price: price.value,
+        supplierId: supplierId.value,
+        status: status.value,
+        images: images.value,
       ),
     );
   }

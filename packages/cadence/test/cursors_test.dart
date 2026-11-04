@@ -55,7 +55,7 @@ final listProducts = Endpoint<ListRequest>.get(
     name: 'IncomingListProducts',
     read: (r) {
       final page = r.page(const Paging.cursor(sorts: ProductSort.values, defaultSort: '-createdAt', tieBreaker: 'id'));
-      return r.build(() => page());
+      return r.build(() => page.value);
     },
   ),
   authentication: .optional,

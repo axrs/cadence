@@ -13,7 +13,7 @@ final class Created {
 
   static Checked<Created> _read(ObjectReader f) {
     final id = f.required('id', const TextRule(minLength: 1));
-    return f.build(() => Created(id()));
+    return f.build(() => Created(id.value));
   }
 
   static Object? _toData(Created e) => {'id': e.id};
@@ -21,7 +21,7 @@ final class Created {
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// Records two `Created` effects: the id, and `second`.

@@ -12,7 +12,7 @@ final class Product {
 Checked<Product> readProduct(ObjectReader f) {
   final name = f.required('name', const TextRule());
   final old = f.optional('title', title);
-  return f.build(() => Product(name(), old()));
+  return f.build(() => Product(name.value, old.value));
 }
 
 void main() {

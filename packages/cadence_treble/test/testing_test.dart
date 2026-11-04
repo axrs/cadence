@@ -18,12 +18,12 @@ final class IncomingCreate {
 
   static Checked<IncomingCreate> _readBody(ObjectReader f) {
     final name = f.required('name', const TextRule(minLength: 1));
-    return f.build(() => IncomingCreate(name()));
+    return f.build(() => IncomingCreate(name.value));
   }
 
   static Checked<IncomingCreate> _read(RequestReader r) {
     final body = r.body(_body);
-    return r.build(() => body());
+    return r.build(() => body.value);
   }
 
   static ClientRequestParts _toRequest(IncomingCreate v) => ClientRequestParts(body: {'name': v.name});

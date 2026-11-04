@@ -18,7 +18,7 @@ final class Note {
     final title = f.required('title', const TextRule(trim: true, maxLength: 10));
     final at = f.required('at', const Timestamp());
     final count = f.optional('count', const Integer(min: 0));
-    return f.build(() => Note(title(), at(), count()));
+    return f.build(() => Note(title.value, at.value, count.value));
   }
 
   static Object? _toData(Note n) => {'title': n.title, 'at': DataTimestamp(n.at), 'count': ?n.count};

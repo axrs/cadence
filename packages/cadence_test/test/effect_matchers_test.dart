@@ -12,7 +12,7 @@ final class NoteSaved {
 
   static Checked<NoteSaved> _read(ObjectReader f) {
     final id = f.required('noteId', const TextRule(minLength: 1));
-    return f.build(() => NoteSaved(id()));
+    return f.build(() => NoteSaved(id.value));
   }
 
   static Object? _toData(NoteSaved e) => {'noteId': e.noteId};
@@ -27,7 +27,7 @@ final class NoteIndexed {
 
   static Checked<NoteIndexed> _read(ObjectReader f) {
     final id = f.required('noteId', const TextRule(minLength: 1));
-    return f.build(() => NoteIndexed(id()));
+    return f.build(() => NoteIndexed(id.value));
   }
 
   static Object? _toData(NoteIndexed e) => {'noteId': e.noteId};
@@ -41,7 +41,7 @@ final class Purged {
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// Records three effects. If the id is `missing`, gives `404`. If the id is `quiet`, records no effect.

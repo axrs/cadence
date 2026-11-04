@@ -64,13 +64,13 @@ sealed class RefundScope {
   /// Reads the variant `lines`: 1 to 100 lines, each with a line id and a quantity.
   static Checked<RefundScope> _lines(ObjectReader f) {
     final lines = f.required('lines', const Many(IncomingRefundLine.rule, minItems: 1, maxItems: 100));
-    return f.build(() => LinesRefund(lines()));
+    return f.build(() => LinesRefund(lines.value));
   }
 
   /// Reads the variant `amount`: one amount of money.
   static Checked<RefundScope> _amount(ObjectReader f) {
     final amount = f.required('amount', IncomingMoney.rule);
-    return f.build(() => AmountRefund(amount()));
+    return f.build(() => AmountRefund(amount.value));
   }
 
   /// The data of this scope.
@@ -131,7 +131,7 @@ final class IncomingRefundLine {
   static Checked<IncomingRefundLine> _read(ObjectReader f) {
     final lineId = f.required('lineId', RefundRules.lineId);
     final quantity = f.required('quantity', const Integer(min: 1));
-    return f.build(() => IncomingRefundLine(lineId: lineId(), quantity: quantity()));
+    return f.build(() => IncomingRefundLine(lineId: lineId.value, quantity: quantity.value));
   }
 
   /// The data of this line.
@@ -165,7 +165,7 @@ final class IncomingRefundBody {
     final note = f.optional('note', RefundRules.note);
     final restock = f.withDefault('restock', const Flag(), true);
     f.check(
-      () => reason() == .other && note() == null
+      () => reason.value == .other && note.value == null
           ? Fail(
               Issues.single(
                 const Required(),
@@ -176,7 +176,9 @@ final class IncomingRefundBody {
           : Checked.ok,
       fields: ['reason', 'note'],
     );
-    return f.build(() => IncomingRefundBody(scope: scope(), reason: reason(), note: note(), restock: restock()));
+    return f.build(
+      () => IncomingRefundBody(scope: scope.value, reason: reason.value, note: note.value, restock: restock.value),
+    );
   }
 
   /// The data of this body.
@@ -215,7 +217,7 @@ final class IncomingCreateRefund {
     final shopId = r.path('shopId', RefundRules.shopId);
     final orderId = r.path('orderId', RefundRules.orderId);
     final body = r.body(IncomingRefundBody.rule);
-    return r.build(() => IncomingCreateRefund(shopId: shopId(), orderId: orderId(), body: body()));
+    return r.build(() => IncomingCreateRefund(shopId: shopId.value, orderId: orderId.value, body: body.value));
   }
 
   /// Gives the parts of the request that a client sends for [v]. The test of the contract parses them again.

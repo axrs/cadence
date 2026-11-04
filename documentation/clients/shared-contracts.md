@@ -79,7 +79,7 @@ final class PinnedNote {
   static Checked<PinnedNote> _read(ObjectReader f) {
     final text = f.required('text', const TextRule());
     final pinned = f.required('pinned', const Flag());
-    return f.build(() => PinnedNote(text(), pinned: pinned()));
+    return f.build(() => PinnedNote(text.value, pinned: pinned.value));
   }
 
   static Object? _toData(PinnedNote note) => {'text': note.text, 'pinned': note.pinned};

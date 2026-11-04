@@ -48,13 +48,13 @@ final class IncomingRefund {
 
   static Checked<IncomingRefund> _read(RequestReader r) {
     final body = r.body(const ObjectRule<IncomingRefund>(_body));
-    return r.build(() => body());
+    return r.build(() => body.value);
   }
 
   static Checked<IncomingRefund> _body(ObjectReader f) {
     final orderId = f.required('orderId', const TextRule(minLength: 1));
     final amountCents = f.required('amountCents', const Integer(min: 1));
-    return f.build(() => IncomingRefund(orderId(), amountCents()));
+    return f.build(() => IncomingRefund(orderId.value, amountCents.value));
   }
 
   /// The contract of the response: the same fields.
@@ -146,7 +146,7 @@ final class OutgoingEmployee {
     final id = f.required('id', const TextRule());
     final name = f.required('name', const TextRule());
     final salaryCents = f.optional('salaryCents', const Integer());
-    return f.build(() => OutgoingEmployee(id(), name(), salaryCents()));
+    return f.build(() => OutgoingEmployee(id.value, name.value, salaryCents.value));
   }
 
   static Object? _toData(OutgoingEmployee e) => {'id': e.id, 'name': e.name, 'salaryCents': ?e.salaryCents};
@@ -166,7 +166,7 @@ const getEmployee = Endpoint<String>(
 
 Checked<String> _readEmployeeId(RequestReader r) {
   final id = r.path('employeeId', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 // #docregion employee-handler

@@ -19,10 +19,10 @@ Checked<String> readTitle(RequestReader r) {
   final body = r.body(
     ObjectRule((f) {
       final title = f.required('title', const TextRule());
-      return f.build(() => title());
+      return f.build(() => title.value);
     }),
   );
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 /// Answers `204`.

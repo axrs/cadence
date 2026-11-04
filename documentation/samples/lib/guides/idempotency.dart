@@ -25,7 +25,7 @@ final class Transfer {
     final id = f.required('id', const TextRule());
     final to = f.required('to', const TextRule());
     final amountCents = f.required('amountCents', const Integer());
-    return f.build(() => Transfer(id(), to: to(), amountCents: amountCents()));
+    return f.build(() => Transfer(id.value, to: to.value, amountCents: amountCents.value));
   }
 
   static Object? _toData(Transfer t) => {'id': t.id, 'to': t.to, 'amountCents': t.amountCents};
@@ -36,13 +36,13 @@ typedef IncomingTransfer = ({String to, int amountCents});
 
 Checked<IncomingTransfer> _readTransfer(RequestReader r) {
   final body = r.body(const ObjectRule<IncomingTransfer>(_body));
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 Checked<IncomingTransfer> _body(ObjectReader f) {
   final to = f.required('to', const TextRule(minLength: 1));
   final amountCents = f.required('amountCents', const Integer(min: 1));
-  return f.build(() => (to: to(), amountCents: amountCents()));
+  return f.build(() => (to: to.value, amountCents: amountCents.value));
 }
 
 /// The transfers that the bank did, in sequence. The tests count them.

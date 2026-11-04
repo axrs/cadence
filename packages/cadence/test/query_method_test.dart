@@ -7,12 +7,12 @@ import 'package:test/test.dart';
 /// Reads the text `q` from the body.
 Checked<String> readSearch(RequestReader r) {
   final body = r.body(const ObjectRule(_readQ));
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 Checked<String> _readQ(ObjectReader f) {
   final q = f.required('q', const TextRule(minLength: 1));
-  return f.build(() => q());
+  return f.build(() => q.value);
 }
 
 final class Found {
@@ -23,7 +23,7 @@ final class Found {
 
   static Checked<Found> _read(ObjectReader f) {
     final q = f.required('q', const TextRule());
-    return f.build(() => Found(q()));
+    return f.build(() => Found(q.value));
   }
 
   static Object? _toData(Found found) => {'q': found.q};

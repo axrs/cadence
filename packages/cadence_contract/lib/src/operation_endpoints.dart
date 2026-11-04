@@ -40,6 +40,6 @@ abstract final class OperationEndpoints {
   /// Reads the id of the operation from the path.
   static Checked<String> readId(RequestReader r) {
     final id = r.path('operationId', const TextRule(minLength: 1));
-    return r.build(() => id());
+    return r.build(() => id.value);
   }
 }

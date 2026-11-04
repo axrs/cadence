@@ -4,7 +4,7 @@ import 'package:test/test.dart';
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// Answers `204`, and keeps the path that the handler saw.

@@ -22,7 +22,7 @@ final class Note {
 
   static Checked<Note> _read(ObjectReader f) {
     final text = f.required('text', const TextRule(minLength: 1));
-    return f.build(() => Note(text()));
+    return f.build(() => Note(text.value));
   }
 
   static Object? _toData(Note note) => {'text': note.text};
@@ -30,7 +30,7 @@ final class Note {
 
 Checked<String> _readNoteId(RequestReader r) {
   final id = r.path('noteId', const TextRule(maxLength: 40));
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// `GET /notes/:noteId`: one note, or a problem with `404`.

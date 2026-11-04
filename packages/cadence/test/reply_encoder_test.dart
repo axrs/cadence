@@ -15,7 +15,7 @@ final class Product {
   static Checked<Product> _read(ObjectReader f) {
     final id = f.required('id', const TextRule(pattern: r'^prd_', patternName: 'product_id'));
     final updatedAt = f.required('updatedAt', const Timestamp());
-    return f.build(() => Product(id(), updatedAt()));
+    return f.build(() => Product(id.value, updatedAt.value));
   }
 
   static Object? _toData(Product p) => {'id': p.id, 'updatedAt': DataTimestamp(p.updatedAt)};

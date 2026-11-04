@@ -42,7 +42,7 @@ final class IncomingRenameNote {
     final noteId = r.path('noteId', const Described(RenameRules.noteId, 'The id of the note, from the path.'));
     final notify = r.queryOr('notify', const Described(Flag(), 'Whether to tell the other users of the note.'), false);
     final body = r.body(Described(IncomingRenameBody.contract.schema, 'The new title.'));
-    return r.build(() => IncomingRenameNote(noteId: noteId(), notify: notify(), body: body()));
+    return r.build(() => IncomingRenameNote(noteId: noteId.value, notify: notify.value, body: body.value));
   }
 }
 ```
@@ -66,7 +66,7 @@ final class IncomingRenameBody {
 
   static Checked<IncomingRenameBody> _read(ObjectReader f) {
     final title = f.required('title', const Described(RenameRules.title, 'The new title of the note.'));
-    return f.build(() => IncomingRenameBody(title: title()));
+    return f.build(() => IncomingRenameBody(title: title.value));
   }
 
   static Object? _toData(IncomingRenameBody body) => {'title': body.title};

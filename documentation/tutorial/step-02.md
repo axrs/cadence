@@ -63,10 +63,10 @@ final class IncomingSearchProducts {
     r.rejectUnknownQuery();
     return r.build(
       () => IncomingSearchProducts(
-        text: text(),
-        minPriceCents: minPriceCents(),
-        maxPriceCents: maxPriceCents(),
-        limit: limit(),
+        text: text.value,
+        minPriceCents: minPriceCents.value,
+        maxPriceCents: maxPriceCents.value,
+        limit: limit.value,
       ),
     );
   }
@@ -89,7 +89,7 @@ final class OutgoingProductList {
 
   static Checked<OutgoingProductList> _read(ObjectReader f) {
     final items = f.required('items', Many(OutgoingProduct.contract.schema, maxItems: 50));
-    return f.build(() => OutgoingProductList(items()));
+    return f.build(() => OutgoingProductList(items.value));
   }
 
   static Object? _toData(OutgoingProductList list) => {

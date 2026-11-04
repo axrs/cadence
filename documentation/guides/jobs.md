@@ -26,7 +26,7 @@ typedef IncomingWelcome = ({String email});
 
 Checked<IncomingWelcome> _readWelcome(ObjectReader f) {
   final email = f.required('email', const TextRule(minLength: 3, maxLength: 254));
-  return f.build(() => (email: email()));
+  return f.build(() => (email: email.value));
 }
 
 /// Sends the welcome email. The input goes into the queue as Data, so the job has a contract.

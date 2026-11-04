@@ -18,7 +18,7 @@ final class ProductCreated {
 
   static Checked<ProductCreated> _read(ObjectReader f) {
     final id = f.required('productId', const TextRule(minLength: 1));
-    return f.build(() => ProductCreated(id()));
+    return f.build(() => ProductCreated(id.value));
   }
 
   static Object? _toData(ProductCreated e) => {'productId': e.productId};

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: remove the call of a field
 - fix: clear the small DCM rules
 - feature: make issues from a list that can be empty
 - fix: show no null in the texts of the other packages

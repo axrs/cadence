@@ -14,7 +14,7 @@ final class OutgoingMoney {
   static Checked<OutgoingMoney> _read(ObjectReader f) {
     final amount = f.required('amount', const DecimalRule(maxScale: 2));
     final currency = f.required('currency', const TextRule(pattern: r'^[A-Z]{3}$', patternName: 'currency'));
-    return f.build(() => OutgoingMoney(amount: amount().text, currency: currency()));
+    return f.build(() => OutgoingMoney(amount: amount.value.text, currency: currency.value));
   }
 
   static Object? _toData(OutgoingMoney m) => {'amount': m.amount, 'currency': m.currency};
@@ -52,12 +52,12 @@ final class OutgoingProduct {
     final updatedAt = f.required('updatedAt', const Timestamp());
     return f.build(
       () => OutgoingProduct(
-        id: id(),
-        name: name(),
-        description: description(),
-        price: price(),
-        tags: tags(),
-        updatedAt: updatedAt(),
+        id: id.value,
+        name: name.value,
+        description: description.value,
+        price: price.value,
+        tags: tags.value,
+        updatedAt: updatedAt.value,
       ),
     );
   }
@@ -147,7 +147,7 @@ void main() {
 
 Checked<int> readCount(ObjectReader f) {
   final count = f.required('count', const Integer(min: 0));
-  return f.build(count.call);
+  return f.build(() => count.value);
 }
 
 void describeAndRows() {

@@ -12,7 +12,7 @@ const orderRef = Contract<String>(name: 'IncomingOrderRef', schema: ObjectRule(_
 
 Checked<String> _readRef(ObjectReader f) {
   final id = f.required('orderId', const TextRule(minLength: 1));
-  return f.build(() => id());
+  return f.build(() => id.value);
 }
 
 Object? _refData(String orderId) => {'orderId': orderId};

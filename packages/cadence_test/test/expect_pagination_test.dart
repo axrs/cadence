@@ -18,7 +18,7 @@ final class Product {
     final id = r.required('id', const TextRule());
     final name = r.required('name', const TextRule());
     final price = r.nullable('price', const Integer());
-    return r.build(() => Product(id(), name(), price()));
+    return r.build(() => Product(id.value, name.value, price.value));
   }
 
   static Object? _toData(Product product) => {'id': product.id, 'name': product.name, 'price': product.price};
@@ -54,7 +54,7 @@ Endpoint<PageRequest<ProductSort>> listProducts(Paging<ProductSort> paging) => E
     name: 'IncomingListProducts',
     read: (r) {
       final page = r.page(paging);
-      return r.build(() => page());
+      return r.build(() => page.value);
     },
   ),
   authentication: .none,

@@ -34,7 +34,7 @@ final class IncomingUploadRequest {
 
   static Checked<IncomingUploadRequest> _read(RequestReader r) {
     final body = r.body(_body);
-    return r.build(() => body());
+    return r.build(() => body.value);
   }
 
   static Checked<IncomingUploadRequest> _readBody(ObjectReader f) {
@@ -50,7 +50,12 @@ final class IncomingUploadRequest {
       ),
     );
     return f.build(
-      () => IncomingUploadRequest(purpose: purpose(), contentType: contentType(), size: size(), sha256: sha256()),
+      () => IncomingUploadRequest(
+        purpose: purpose.value,
+        contentType: contentType.value,
+        size: size.value,
+        sha256: sha256.value,
+      ),
     );
   }
 }
@@ -60,7 +65,7 @@ const uploadIdContract = RequestContract<String>(name: 'IncomingUploadId', read:
 
 Checked<String> _readUploadId(RequestReader r) {
   final id = r.path('uploadId', const TextRule(minLength: 1, maxLength: 100));
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// The outgoing contract of a ticket.
@@ -81,12 +86,12 @@ Checked<UploadTicket> _readTicket(ObjectReader f) {
   final maxBytes = f.required('maxBytes', const Integer(min: 0));
   return f.build(
     () => UploadTicket(
-      uploadId: id(),
-      url: Uri.parse(url()),
-      method: method(),
-      headers: headers(),
-      expiresAt: expiresAt(),
-      maxBytes: maxBytes(),
+      uploadId: id.value,
+      url: Uri.parse(url.value),
+      method: method.value,
+      headers: headers.value,
+      expiresAt: expiresAt.value,
+      maxBytes: maxBytes.value,
     ),
   );
 }
@@ -107,15 +112,15 @@ Checked<Upload> _readUpload(ObjectReader f) {
   // The wire form has no subject and no time of the ticket. A client does not need them.
   return f.build(
     () => Upload(
-      id: id(),
-      purpose: purpose(),
+      id: id.value,
+      purpose: purpose.value,
       subject: '',
-      contentType: contentType(),
-      size: size(),
-      createdAt: expiresAt(),
-      expiresAt: expiresAt(),
-      state: state(),
-      reason: reason(),
+      contentType: contentType.value,
+      size: size.value,
+      createdAt: expiresAt.value,
+      expiresAt: expiresAt.value,
+      state: state.value,
+      reason: reason.value,
     ),
   );
 }

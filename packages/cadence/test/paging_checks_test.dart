@@ -17,7 +17,7 @@ final class Product {
   static Checked<Product> _read(ObjectReader r) {
     final id = r.required('id', const TextRule());
     final name = r.required('name', const TextRule());
-    return r.build(() => Product(id(), name()));
+    return r.build(() => Product(id.value, name.value));
   }
 
   static Object? _toData(Product product) => {'id': product.id, 'name': product.name};
@@ -28,7 +28,7 @@ RequestContract<PageRequest<ProductSort>> paged({List<ProductSort> sorts = const
       name: 'IncomingListProducts',
       read: (r) {
         final page = r.page(Paging.cursor(sorts: sorts, defaultSort: first ?? sorts.first.name, tieBreaker: 'id'));
-        return r.build(() => page());
+        return r.build(() => page.value);
       },
     );
 

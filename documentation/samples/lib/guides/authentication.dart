@@ -22,7 +22,7 @@ final class Member {
   static Checked<Member> _read(ObjectReader f) {
     final name = f.required('name', const TextRule());
     final plan = f.required('plan', const TextRule());
-    return f.build(() => Member(name(), plan()));
+    return f.build(() => Member(name.value, plan.value));
   }
 
   static Object? _toData(Member member) => {'name': member.name, 'plan': member.plan};

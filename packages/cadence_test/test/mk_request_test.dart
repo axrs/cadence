@@ -9,7 +9,7 @@ typedef Incoming = ({String orderId, List<String> tags, String? note, String nam
 
 Checked<String> readName(ObjectReader f) {
   final name = f.required('name', const TextRule());
-  return f.build(name.call);
+  return f.build(() => name.value);
 }
 
 Checked<Incoming> readOrder(RequestReader r) {
@@ -17,7 +17,7 @@ Checked<Incoming> readOrder(RequestReader r) {
   final tags = r.queryOr('tag', const Many(TextRule()), const <String>[]);
   final note = r.header('x-note', const TextRule());
   final name = r.body(const ObjectRule(readName));
-  return r.build(() => (orderId: orderId(), tags: tags(), note: note(), name: name()));
+  return r.build(() => (orderId: orderId.value, tags: tags.value, note: note.value, name: name.value));
 }
 
 ClientRequestParts toOrder(Incoming v) => ClientRequestParts(

@@ -75,7 +75,7 @@ const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _
 
 Checked<String> _read(RequestReader r) {
   final noteId = r.path('noteId', NoteRules.id);
-  return r.build(() => noteId());
+  return r.build(() => noteId.value);
 }
 
 /// `GET /notes/:noteId`: gets one note.
@@ -138,7 +138,7 @@ final class OutgoingNote {
     final id = f.required('id', const Described(NoteRules.id, 'The public id of the note.'));
     final title = f.required('title', const Described(NoteRules.title, 'The title of the note.'));
     final text = f.required('text', const Described(NoteRules.text, 'The text of the note.'));
-    return f.build(() => OutgoingNote(id: id(), title: title(), text: text()));
+    return f.build(() => OutgoingNote(id: id.value, title: title.value, text: text.value));
   }
 
   static Object? _toData(OutgoingNote note) => {'id': note.id, 'title': note.title, 'text': note.text};
@@ -644,7 +644,7 @@ const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _
 
 Checked<String> _read(RequestReader r) {
   final noteId = r.path('noteId', NoteRules.id);
-  return r.build(() => noteId());
+  return r.build(() => noteId.value);
 }
 
 /// `GET /notes/:noteId`: gets one note.
@@ -707,7 +707,7 @@ final class OutgoingNote {
     final id = f.required('id', const Described(NoteRules.id, 'The public id of the note.'));
     final title = f.required('title', const Described(NoteRules.title, 'The title of the note.'));
     final text = f.required('text', const Described(NoteRules.text, 'The text of the note.'));
-    return f.build(() => OutgoingNote(id: id(), title: title(), text: text()));
+    return f.build(() => OutgoingNote(id: id.value, title: title.value, text: text.value));
   }
 
   static Object? _toData(OutgoingNote note) => {'id': note.id, 'title': note.title, 'text': note.text};
@@ -1440,7 +1440,7 @@ const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _
 
 Checked<String> _read(RequestReader r) {
   final noteId = r.path('noteId', NoteRules.id);
-  return r.build(() => noteId());
+  return r.build(() => noteId.value);
 }
 
 /// `GET /notes/:noteId`: gets one note.
@@ -1503,7 +1503,7 @@ final class OutgoingNote {
     final id = f.required('id', const Described(NoteRules.id, 'The public id of the note.'));
     final title = f.required('title', const Described(NoteRules.title, 'The title of the note.'));
     final text = f.required('text', const Described(NoteRules.text, 'The text of the note.'));
-    return f.build(() => OutgoingNote(id: id(), title: title(), text: text()));
+    return f.build(() => OutgoingNote(id: id.value, title: title.value, text: text.value));
   }
 
   static Object? _toData(OutgoingNote note) => {'id': note.id, 'title': note.title, 'text': note.text};
@@ -2232,7 +2232,7 @@ const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _
 
 Checked<String> _read(RequestReader r) {
   final noteId = r.path('noteId', NoteRules.id);
-  return r.build(() => noteId());
+  return r.build(() => noteId.value);
 }
 
 /// `GET /notes/:noteId`: gets one note.
@@ -2295,7 +2295,7 @@ final class OutgoingNote {
     final id = f.required('id', const Described(NoteRules.id, 'The public id of the note.'));
     final title = f.required('title', const Described(NoteRules.title, 'The title of the note.'));
     final text = f.required('text', const Described(NoteRules.text, 'The text of the note.'));
-    return f.build(() => OutgoingNote(id: id(), title: title(), text: text()));
+    return f.build(() => OutgoingNote(id: id.value, title: title.value, text: text.value));
   }
 
   static Object? _toData(OutgoingNote note) => {'id': note.id, 'title': note.title, 'text': note.text};
@@ -2919,7 +2919,7 @@ const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _
 
 Checked<String> _read(RequestReader r) {
   final noteId = r.path('noteId', NoteRules.id);
-  return r.build(() => noteId());
+  return r.build(() => noteId.value);
 }
 
 /// `GET /notes/:noteId`: gets one note.
@@ -2982,7 +2982,7 @@ final class OutgoingNote {
     final id = f.required('id', const Described(NoteRules.id, 'The public id of the note.'));
     final title = f.required('title', const Described(NoteRules.title, 'The title of the note.'));
     final text = f.required('text', const Described(NoteRules.text, 'The text of the note.'));
-    return f.build(() => OutgoingNote(id: id(), title: title(), text: text()));
+    return f.build(() => OutgoingNote(id: id.value, title: title.value, text: text.value));
   }
 
   static Object? _toData(OutgoingNote note) => {'id': note.id, 'title': note.title, 'text': note.text};
@@ -3557,7 +3557,7 @@ const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _
 
 Checked<String> _read(RequestReader r) {
   final noteId = r.path('noteId', NoteRules.id);
-  return r.build(() => noteId());
+  return r.build(() => noteId.value);
 }
 
 /// `GET /notes/:noteId`: gets one note.
@@ -3620,7 +3620,7 @@ final class OutgoingNote {
     final id = f.required('id', const Described(NoteRules.id, 'The public id of the note.'));
     final title = f.required('title', const Described(NoteRules.title, 'The title of the note.'));
     final text = f.required('text', const Described(NoteRules.text, 'The text of the note.'));
-    return f.build(() => OutgoingNote(id: id(), title: title(), text: text()));
+    return f.build(() => OutgoingNote(id: id.value, title: title.value, text: text.value));
   }
 
   static Object? _toData(OutgoingNote note) => {'id': note.id, 'title': note.title, 'text': note.text};
@@ -4152,7 +4152,7 @@ const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _
 
 Checked<String> _read(RequestReader r) {
   final noteId = r.path('noteId', NoteRules.id);
-  return r.build(() => noteId());
+  return r.build(() => noteId.value);
 }
 
 /// `GET /notes/:noteId`: gets one note.
@@ -4215,7 +4215,7 @@ final class OutgoingNote {
     final id = f.required('id', const Described(NoteRules.id, 'The public id of the note.'));
     final title = f.required('title', const Described(NoteRules.title, 'The title of the note.'));
     final text = f.required('text', const Described(NoteRules.text, 'The text of the note.'));
-    return f.build(() => OutgoingNote(id: id(), title: title(), text: text()));
+    return f.build(() => OutgoingNote(id: id.value, title: title.value, text: text.value));
   }
 
   static Object? _toData(OutgoingNote note) => {'id': note.id, 'title': note.title, 'text': note.text};

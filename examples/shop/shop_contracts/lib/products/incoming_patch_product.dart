@@ -52,8 +52,8 @@ final class IncomingPatchProduct {
     final productId = r.path('productId', ProductRules.id);
     final body = r.body(_body);
     return r.build(() {
-      final (:name, :description, :price) = body();
-      return IncomingPatchProduct(productId: productId(), name: name, description: description, price: price);
+      final (:name, :description, :price) = body.value;
+      return IncomingPatchProduct(productId: productId.value, name: name, description: description, price: price);
     });
   }
 
@@ -63,10 +63,10 @@ final class IncomingPatchProduct {
     final price = f.patch('price', _price);
     return f.build(
       () => (
-        name: name(),
-        description: description(),
+        name: name.value,
+        description: description.value,
         // An empty price changes nothing.
-        price: price().fold(
+        price: price.value.fold(
           absent: Patch<IncomingMoney>.absent,
           cleared: Patch<IncomingMoney>.absent,
           set: (money) => money == null ? const .absent() : .set(money),
@@ -81,7 +81,7 @@ final class IncomingPatchProduct {
     final currency = f.patch('currency', MoneyRules.currency);
     f.together(const ['amount', 'currency']);
     return f.build(() {
-      if ((amount(), currency()) case (PatchSet(value: final decimal), PatchSet(value: final code))) {
+      if ((amount.value, currency.value) case (PatchSet(value: final decimal), PatchSet(value: final code))) {
         return IncomingMoney(amount: decimal, currency: code);
       }
       return null;

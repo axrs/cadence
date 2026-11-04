@@ -22,7 +22,7 @@ final class PaymentDeps {
 
 Checked<IncomingStripeEvent> _readWebhook(RequestReader r) {
   final body = r.body(IncomingStripeEvent.contract.schema);
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 // #docregion endpoint

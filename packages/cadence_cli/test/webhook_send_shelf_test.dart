@@ -9,7 +9,7 @@ import 'package:test/test.dart';
 
 Checked<IncomingStripeEvent> _readWebhook(RequestReader r) {
   final body = r.body(IncomingStripeEvent.contract.schema);
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 const _stripeWebhook = Endpoint<IncomingStripeEvent>.post(

@@ -22,7 +22,7 @@ final class IncomingNote {
   static Checked<IncomingNote> _read(ObjectReader f) {
     final text = f.required('text', const TextRule(trim: true, minLength: 1, maxLength: 280));
     final tags = f.withDefault('tags', const Many(TextRule(maxLength: 20), maxItems: 5, unique: true), <String>[]);
-    return f.build(() => IncomingNote(text: text(), tags: tags()));
+    return f.build(() => IncomingNote(text: text.value, tags: tags.value));
   }
 }
 

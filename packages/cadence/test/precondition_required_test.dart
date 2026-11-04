@@ -8,7 +8,7 @@ import 'support/fake_handler.dart';
 
 Checked<String> readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(id.call);
+  return r.build(() => id.value);
 }
 
 const incoming = RequestContract<String>(name: 'Incoming', read: readId);
@@ -126,5 +126,5 @@ void main() {
 
 Checked<String> readStrict(RequestReader r) {
   final id = r.path('id', const TextRule(pattern: r'^prd_', patternName: 'product_id'));
-  return r.build(id.call);
+  return r.build(() => id.value);
 }

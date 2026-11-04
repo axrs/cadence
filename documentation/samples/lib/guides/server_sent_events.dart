@@ -31,7 +31,7 @@ final class NoteChanged implements SseEvent {
   static Checked<NoteChanged> _read(ObjectReader f) {
     final id = f.required('id', const TextRule());
     final text = f.required('text', const TextRule());
-    return f.build(() => NoteChanged(id(), text()));
+    return f.build(() => NoteChanged(id.value, text.value));
   }
 
   static Object? _toData(NoteChanged change) => {'id': change.eventId, 'text': change.text};

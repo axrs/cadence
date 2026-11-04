@@ -26,7 +26,7 @@ final class IncomingGetProduct {
   static Checked<IncomingGetProduct> _read(RequestReader r) {
     final productId = r.path('productId', ProductRules.id);
     final include = r.queryOr('include', includes, const <ProductInclude>{});
-    return r.build(() => IncomingGetProduct(productId: productId(), include: include()));
+    return r.build(() => IncomingGetProduct(productId: productId.value, include: include.value));
   }
 
   static ClientRequestParts _toRequest(IncomingGetProduct v) => ClientRequestParts(
@@ -112,7 +112,7 @@ void main() {
     test('a missing path parameter is Required at its pointer', () {
       final result = readWith((r) {
         final id = r.path('id', const TextRule());
-        return r.build(id.call);
+        return r.build(() => id.value);
       }, const RequestParts());
       expect(found(result), [('/path/id', 'cadence.required')]);
     });
@@ -141,7 +141,7 @@ void main() {
           final tags = r.query('tag', const Many(TextRule()));
           final one = r.query('one', const Many(TextRule()));
           final missing = r.query('missing', const Integer());
-          return r.build(() => (page(), tags(), one(), missing()));
+          return r.build(() => (page.value, tags.value, one.value, missing.value));
         },
         const RequestParts(
           query: {
@@ -161,7 +161,7 @@ void main() {
       final result = readWith(
         (r) {
           final page = r.query('page', const Integer());
-          return r.build(page.call);
+          return r.build(() => page.value);
         },
         const RequestParts(
           query: {
@@ -177,7 +177,7 @@ void main() {
         (r) {
           final version = r.header('X-Api-Version', const Integer(min: 2));
           final missing = r.header('x-missing', const TextRule());
-          return r.build(() => (version(), missing()));
+          return r.build(() => (version.value, missing.value));
         },
         const RequestParts(
           headers: {
@@ -192,12 +192,12 @@ void main() {
       final result = readWith((r) {
         final session = r.cookie('session', const TextRule(minLength: 4));
         final other = r.cookie('other', const TextRule());
-        return r.build(() => (session(), other()));
+        return r.build(() => (session.value, other.value));
       }, const RequestParts(cookies: {'session': 'abcd'}));
       expect(result.valueOrNull, ('abcd', null));
       final bad = readWith((r) {
         final session = r.cookie('session', const TextRule(minLength: 4));
-        return r.build(session.call);
+        return r.build(() => session.value);
       }, const RequestParts(cookies: {'session': 'ab'}));
       expect(found(bad), [('/cookie/session', 'cadence.too_small')]);
     });
@@ -207,7 +207,7 @@ void main() {
         (r) {
           final page = r.query('page', const Integer());
           r.rejectUnknownQuery();
-          return r.build(page.call);
+          return r.build(() => page.value);
         },
         const RequestParts(
           query: {
@@ -262,13 +262,12 @@ void main() {
     test('a builder that throws gives Unexpected, and parse does not throw', () {
       final result = readWith((r) {
         final id = r.path('id', const TextRule());
-        return r.build(() => id());
+        return r.build(() => id.value);
       }, const RequestParts());
       expect(result.issuesOrNull!.single.code, 'cadence.required');
       final thrown = readWith((r) {
-        final id = r.path('id', const TextRule());
-        id();
-        return r.build(() => null);
+        // The value of a field that did not pass throws.
+        return Pass(r.path('id', const TextRule()).value);
       }, const RequestParts());
       expect((thrown.issuesOrNull!.single.kind as Unexpected).error, isA<StateError>());
     });
@@ -356,7 +355,7 @@ void main() {
         name: 'IncomingEarly',
         read: (r) {
           final id = r.path('id', const TextRule());
-          final upper = id().toUpperCase();
+          final upper = id.value.toUpperCase();
           r.query('never', const TextRule());
           return r.build(() => upper);
         },

@@ -198,5 +198,5 @@ Object? _pathOf(Purged purged) => {'path': purged.path};
 
 Checked<Purged> _readPurged(ObjectReader f) {
   final path = f.required('path', const TextRule());
-  return f.build(() => Purged(path()));
+  return f.build(() => Purged(path.value));
 }

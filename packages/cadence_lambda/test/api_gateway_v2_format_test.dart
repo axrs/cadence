@@ -33,7 +33,7 @@ Checked<Map<String, Object?>> readEcho(RequestReader r) {
   final q = r.query('q', const TextRule());
   final tag = r.header('x-tag', const TextRule());
   final session = r.cookie('session', const TextRule());
-  return r.build(() => {'name': name(), 'q': q(), 'tag': tag(), 'session': session()});
+  return r.build(() => {'name': name.value, 'q': q.value, 'tag': tag.value, 'session': session.value});
 }
 
 Checked<Map<String, Object?>> readNothing(RequestReader r) => r.build(() => const {});

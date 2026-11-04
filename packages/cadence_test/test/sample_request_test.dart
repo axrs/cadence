@@ -36,12 +36,12 @@ Checked<SampleRequestTest> _read(RequestReader r) {
   final limit = r.queryOr('limit', const Integer(min: 1, max: 5), 1);
   final tag = r.header('x-tag', const TextRule(minLength: 1, maxLength: 10));
   final quantity = r.body(const ObjectRule(_quantity));
-  return r.build(() => SampleRequestTest(cart(), sku(), limit(), tag(), quantity()));
+  return r.build(() => SampleRequestTest(cart.value, sku.value, limit.value, tag.value, quantity.value));
 }
 
 Checked<int> _quantity(ObjectReader f) {
   final quantity = f.required('quantity', const Integer(min: 1, max: 99));
-  return f.build(() => quantity());
+  return f.build(() => quantity.value);
 }
 
 Checked<SampleRequestTest> _line(ObjectReader f) {
@@ -50,14 +50,14 @@ Checked<SampleRequestTest> _line(ObjectReader f) {
   final limit = f.required('limit', const Integer(min: 1, max: 5));
   final tag = f.optional('tag', const TextRule(minLength: 1, maxLength: 10));
   final quantity = f.required('quantity', const Integer(min: 1, max: 99));
-  return f.build(() => SampleRequestTest(cart(), sku(), limit(), tag(), quantity()));
+  return f.build(() => SampleRequestTest(cart.value, sku.value, limit.value, tag.value, quantity.value));
 }
 
 Map<String, Object?> _data(SampleRequestTest line) => line.toData();
 
 Checked<String> _readCode(RequestReader r) {
   final code = r.path('code', const TextRule(pattern: r'^[A-Z]{3}$', patternName: 'code'));
-  return r.build(() => code());
+  return r.build(() => code.value);
 }
 
 /// Gives the line that it reads.

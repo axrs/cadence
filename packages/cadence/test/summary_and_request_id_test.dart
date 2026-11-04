@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 
 Checked<String> readId(RequestReader r) {
   final id = r.path('id', const TextRule(pattern: r'^prd_', patternName: 'product_id'));
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// `prd_404` is missing, and `prd_409` is a conflict. Each other id gives `204`.

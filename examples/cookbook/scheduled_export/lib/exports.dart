@@ -41,7 +41,8 @@ final class Sale {
     final amount = f.required('amount_cents', const Described(Integer(min: 0), 'The price, in cents.'));
     final soldAt = f.required('sold_at', const Described(Timestamp(), 'The time of the sale, in UTC.'));
     return f.build(
-      () => Sale(id: id(), sku: sku(), quantity: quantity(), amountCents: amount(), soldAt: soldAt()),
+      () =>
+          Sale(id: id.value, sku: sku.value, quantity: quantity.value, amountCents: amount.value, soldAt: soldAt.value),
     );
   }
 
@@ -84,7 +85,7 @@ final class SalesExport {
     f.required('rows', const Described(TextRule(), 'The path of the rows, as NDJSON or CSV.'));
     final madeAt = f.required('made_at', const Described(Timestamp(), 'The time when the job made the export.'));
     // A client reads only the summary. The rows come from the path in `rows`.
-    return f.build(() => SalesExport(id: id(), day: day(), rows: const [], madeAt: madeAt()));
+    return f.build(() => SalesExport(id: id.value, day: day.value, rows: const [], madeAt: madeAt.value));
   }
 
   static Object? _toData(SalesExport export) => {
@@ -150,7 +151,7 @@ final class DailySalesExportHandler extends JobHandler<DateTime> {
 
 Checked<String> _readExportId(RequestReader r) {
   final id = r.path('exportId', const Described(TextRule(maxLength: 40), 'The id of the export.'));
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 // #docregion endpoints

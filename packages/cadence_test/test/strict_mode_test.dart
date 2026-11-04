@@ -23,7 +23,7 @@ final class Unknown {
 
 Checked<String> readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// The id of the request decides the reply.

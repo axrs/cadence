@@ -9,12 +9,12 @@ const _key = '8e03978e-40d5-43e8-bc93-6894a57f9324';
 
 Checked<int> _readAmount(RequestReader r) {
   final body = r.body(const ObjectRule(_amount));
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 Checked<int> _amount(ObjectReader f) {
   final amount = f.required('amount', const Integer(min: 1));
-  return f.build(() => amount());
+  return f.build(() => amount.value);
 }
 
 const _endpoint = Endpoint<int>(

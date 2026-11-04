@@ -5,13 +5,13 @@ import 'package:test/test.dart';
 
 Checked<String> readNote(ObjectReader f) {
   final title = f.required('title', const TextRule(maxLength: 200));
-  return f.build(() => title());
+  return f.build(() => title.value);
 }
 
 Checked<String> readSave(RequestReader r) {
   r.path('id', const TextRule());
   final title = r.body(const ObjectRule(readNote));
-  return r.build(() => title());
+  return r.build(() => title.value);
 }
 
 /// A handler that does what the title tells: `forbidden`, `unpaid`, `conflict` and `throws` stop the request at

@@ -23,7 +23,7 @@ Checked<PatchSamplesTest> _read(ObjectReader f) {
   final amount = f.patch('amount', const Integer(min: 0), clearable: true);
   final currency = f.patch('currency', const TextRule(minLength: 3, maxLength: 3), clearable: true);
   f.together(const ['amount', 'currency']);
-  return f.build(() => PatchSamplesTest(name(), note(), amount(), currency()));
+  return f.build(() => PatchSamplesTest(name.value, note.value, amount.value, currency.value));
 }
 
 Map<String, Object?> _write(PatchSamplesTest value) => {

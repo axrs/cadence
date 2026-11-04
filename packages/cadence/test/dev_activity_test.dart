@@ -15,7 +15,7 @@ final class Created {
 
   static Checked<Created> _read(ObjectReader f) {
     final id = f.required('id', const TextRule(minLength: 1));
-    return f.build(() => Created(id()));
+    return f.build(() => Created(id.value));
   }
 
   static Object? _toData(Created e) => {'id': e.id};

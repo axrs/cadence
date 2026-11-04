@@ -46,12 +46,12 @@ final class Deps {
 
 Checked<String> readText(ObjectReader f) {
   final text = f.required('text', const TextRule());
-  return f.build(() => text());
+  return f.build(() => text.value);
 }
 
 Checked<String> readName(RequestReader r) {
   final body = r.body(const ObjectRule(readText));
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 /// Counts the names, waits at the barrier, and adds the name with the count. Each request reads what the other

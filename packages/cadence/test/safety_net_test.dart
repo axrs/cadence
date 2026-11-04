@@ -7,7 +7,7 @@ import 'package:test/test.dart';
 
 Checked<String> readMode(RequestReader r) {
   final mode = r.path('mode', const TextRule());
-  return r.build(() => mode());
+  return r.build(() => mode.value);
 }
 
 /// A handler that fails in the way that the path tells.

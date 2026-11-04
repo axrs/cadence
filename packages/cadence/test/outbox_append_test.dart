@@ -16,7 +16,7 @@ final class ProductCreated {
 
   static Checked<ProductCreated> _read(ObjectReader f) {
     final id = f.required('productId', const TextRule(minLength: 1));
-    return f.build(() => ProductCreated(id()));
+    return f.build(() => ProductCreated(id.value));
   }
 
   static Object? _toData(ProductCreated e) => {'productId': e.productId};
@@ -30,7 +30,7 @@ final class Purged {
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// Records effects. The id changes what it does:

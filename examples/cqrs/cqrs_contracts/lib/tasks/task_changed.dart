@@ -54,7 +54,13 @@ final class TaskChanged {
     final title = f.optional('title', TaskRules.title);
     final done = f.optional('done', const Flag());
     return f.build(
-      () => TaskChanged(taskId: taskId(), change: change(), version: version(), title: title(), done: done()),
+      () => TaskChanged(
+        taskId: taskId.value,
+        change: change.value,
+        version: version.value,
+        title: title.value,
+        done: done.value,
+      ),
     );
   }
 

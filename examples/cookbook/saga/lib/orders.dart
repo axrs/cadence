@@ -69,7 +69,7 @@ final class Order {
     final sku = f.required('sku', const Described(TextRule(), 'The SKU of the item.'));
     final quantity = f.required('quantity', const Described(Integer(min: 1), 'The number of items.'));
     final state = f.required('state', const Described(Choice(OrderState.values), 'The state of the saga.'));
-    return f.build(() => Order(id: id(), owner: '', sku: sku(), quantity: quantity(), state: state()));
+    return f.build(() => Order(id: id.value, owner: '', sku: sku.value, quantity: quantity.value, state: state.value));
   }
 
   static Object? _toData(Order order) => {
@@ -112,18 +112,18 @@ typedef IncomingPlaceOrder = ({String sku, int quantity});
 
 Checked<IncomingPlaceOrder> _readPlace(RequestReader r) {
   final body = r.body(const ObjectRule<IncomingPlaceOrder>(_placeBody));
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 Checked<IncomingPlaceOrder> _placeBody(ObjectReader f) {
   final sku = f.required('sku', const Described(TextRule(minLength: 1, maxLength: 40), 'The SKU of the item.'));
   final quantity = f.required('quantity', const Described(Integer(min: 1, max: 100), 'The number of items.'));
-  return f.build(() => (sku: sku(), quantity: quantity()));
+  return f.build(() => (sku: sku.value, quantity: quantity.value));
 }
 
 Checked<String> _readOrderId(RequestReader r) {
   final id = r.path('orderId', const Described(TextRule(maxLength: 40), 'The id of the order.'));
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// `POST /orders`: places an order and starts the saga. The response is `202`, before the payment.

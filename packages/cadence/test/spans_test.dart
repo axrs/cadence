@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('productId', const TextRule(minLength: 2));
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 const _getProduct = Endpoint<String>.get(

@@ -39,7 +39,7 @@ final class IncomingFetchNote {
 
   static Checked<IncomingFetchNote> _read(RequestReader r) {
     final noteId = r.path('noteId', const TextRule(minLength: 1));
-    return r.build(() => IncomingFetchNote(noteId()));
+    return r.build(() => IncomingFetchNote(noteId.value));
   }
 
   static ClientRequestParts _toRequest(IncomingFetchNote v) => ClientRequestParts(path: {'noteId': v.noteId});
@@ -62,7 +62,7 @@ final class IncomingCreateNote {
 
   static Checked<IncomingCreateNote> _read(RequestReader r) {
     final note = r.body(Note.contract.schema);
-    return r.build(() => IncomingCreateNote(note()));
+    return r.build(() => IncomingCreateNote(note.value));
   }
 
   static ClientRequestParts _toRequest(IncomingCreateNote v) => ClientRequestParts(body: Note.contract.toData(v.note));

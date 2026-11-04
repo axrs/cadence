@@ -24,9 +24,6 @@ typedef ObjectBuilder<T> = Checked<T> Function(ObjectReader f);
 abstract interface class Field<T> {
   /// The value of the field.
   T get value;
-
-  /// Gives the [value] of the field.
-  T call();
 }
 
 /// Reads the fields of one object, and collects the issues of all fields.
@@ -340,7 +337,4 @@ final class _Field<T> implements Field<T> {
     if (!_passed) throw StateError('The field "$key" did not pass. Read it only after it passed.');
     return _value as T;
   }
-
-  @override
-  T call() => value;
 }

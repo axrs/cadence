@@ -88,18 +88,18 @@ final class OperationStatus {
     final problem = f.optional('problem', const ObjectRule(_readProblem));
     return f.build(
       () => OperationStatus(
-        id: id(),
-        name: name(),
-        state: state(),
-        createdAt: createdAt(),
-        updatedAt: updatedAt(),
-        progress: progress(),
-        message: message(),
-        location: switch (location()) {
+        id: id.value,
+        name: name.value,
+        state: state.value,
+        createdAt: createdAt.value,
+        updatedAt: updatedAt.value,
+        progress: progress.value,
+        message: message.value,
+        location: switch (location.value) {
           final text? => Uri.parse(text),
           null => null,
         },
-        problem: problem(),
+        problem: problem.value,
       ),
     );
   }
@@ -149,7 +149,7 @@ final class OperationStatus {
     final title = f.required('title', const TextRule());
     final status = f.required('status', const Integer(min: 400, max: 599));
     final issues = f.required('issues', const Many(ObjectRule(_readIssue)));
-    return f.build(() => {'type': type(), 'title': title(), 'status': status(), 'issues': issues()});
+    return f.build(() => {'type': type.value, 'title': title.value, 'status': status.value, 'issues': issues.value});
   }
 
   static Checked<Map<String, Object?>> _readIssue(ObjectReader f) {
@@ -157,7 +157,9 @@ final class OperationStatus {
     final source = f.required('source', const TextRule());
     final pointer = f.optional('pointer', const TextRule());
     final message = f.optional('message', const TextRule());
-    return f.build(() => {'code': code(), 'source': source(), 'pointer': ?pointer(), 'message': ?message()});
+    return f.build(
+      () => {'code': code.value, 'source': source.value, 'pointer': ?pointer.value, 'message': ?message.value},
+    );
   }
 
   /// Gives the [problem] with only the keys of the status: the keys of [problem] and of each issue that the

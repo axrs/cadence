@@ -51,8 +51,7 @@ const _sources = {
 ///   `body` and `toRequest`. Each function is a static method of `C`.
 /// - The `read` method has one parameter `r`. Each statement before the last is `final x = r.m(…)`, where `m` is
 ///   `path`, `query`, `queryOr`, `header`, `cookie`, `body` or `bodyOr`.
-/// - The last statement is `return r.build(() => C(field: x.value, …))`. A value can also be `x.value.toSet()`, or
-///   the older form `x()`.
+/// - The last statement is `return r.build(() => C(field: x.value, …))`. A value can also be `x.value.toSet()`.
 ///
 /// The changes add `@IncomingRequest` to `C`, and to each field its source, its `@Rule` and its `@Default`. They make
 /// the value of the field `_$CContract`, remove the `read` and the `toRequest` methods, and add the `part` file. The
@@ -186,13 +185,10 @@ Map<String, (String, List<Expression>, bool)>? _reads(MethodDeclaration read, Cl
   return locals.isEmpty ? reads : null;
 }
 
-/// The name of the local field that [value] reads: `x` for `x.value` or `x()`. Else `null`.
+/// The name of the local field that [value] reads: `x` for `x.value`. Else `null`.
 String? _fieldOf(Expression value) => switch (value) {
   PrefixedIdentifier(:final prefix, identifier: SimpleIdentifier(name: 'value')) => prefix.name,
   PropertyAccess(target: SimpleIdentifier(:final name), propertyName: SimpleIdentifier(name: 'value')) => name,
-  FunctionExpressionInvocation(function: SimpleIdentifier(:final name), :final argumentList)
-      when argumentList.arguments.isEmpty =>
-    name,
   _ => null,
 };
 

@@ -10,7 +10,7 @@ import 'lambda_runtime_test.dart' show ScriptedClient;
 
 Checked<Map<String, Object?>> readSize(RequestReader r) {
   final size = r.path('size', const TextRule());
-  return r.build(() => {'size': size()});
+  return r.build(() => {'size': size.value});
 }
 
 /// Answers with a text of the number of bytes in the path.

@@ -5,17 +5,17 @@ import 'package:test/test.dart';
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 Checked<String> _readNote(RequestReader r) {
   final body = r.body(
     ObjectRule((f) {
       final text = f.required('text', const TextRule());
-      return f.build(() => text());
+      return f.build(() => text.value);
     }),
   );
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 const _note = Contract<String>(name: 'OutgoingNote', schema: TextRule(), toData: _same);

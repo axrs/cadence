@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: remove the call of a field
 - feature: make issues from a list that can be empty
 
 ## 0.3.0

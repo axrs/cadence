@@ -26,15 +26,15 @@ Checked<Address> readAddress(ObjectReader f) {
   final lines = f.required('lines', const Many(TextRule(maxLength: 20), minItems: 1, maxItems: 3));
   final postcode = f.required('postcode', const TextRule(maxLength: 10));
   final country = f.required('country', const TextRule(minLength: 2, maxLength: 2));
-  f.check(() => postcodeMatchesCountry(country(), postcode()), fields: ['postcode', 'country']);
-  return f.build(() => Address(lines(), postcode(), country()));
+  f.check(() => postcodeMatchesCountry(country.value, postcode.value), fields: ['postcode', 'country']);
+  return f.build(() => Address(lines.value, postcode.value, country.value));
 }
 
 Checked<Order> readOrder(ObjectReader f) {
   final customer = f.required('customer', const Email());
   final shipping = f.required('shipping', const ObjectRule(readAddress));
   final quantity = f.required('quantity', const Integer(min: 1));
-  return f.build(() => Order(customer(), shipping(), quantity()));
+  return f.build(() => Order(customer.value, shipping.value, quantity.value));
 }
 
 const order = ObjectRule(readOrder);
@@ -119,7 +119,7 @@ void main() {
             runs++;
             return .ok;
           });
-          return f.build(a.call);
+          return f.build(() => a.value);
         }
 
         ObjectRule(reader)
@@ -132,7 +132,7 @@ void main() {
     test('reading a field that did not pass throws, and the parse gives Unexpected', () {
       Checked<int> wrong(ObjectReader f) {
         final a = f.required('a', const Integer());
-        return Pass(a());
+        return Pass(a.value);
       }
 
       expect(causeOf(ObjectRule(wrong).parse({'a': 'x'})), isA<StateError>());
@@ -161,7 +161,7 @@ void main() {
       (Checked<Object?>, Checked<Object?>, Checked<Object?>) read(Field<Object?> Function(ObjectReader f) field) {
         final rule = ObjectRule<Object?>((f) {
           final value = field(f);
-          return f.build(value.call);
+          return f.build(() => value.value);
         });
         return (rule.parse({'a': 7}), rule.parse({'a': null}), rule.parse(<String, Object?>{}));
       }
@@ -202,7 +202,11 @@ void main() {
           (f) => f.optional('a', const Integer(max: 1)),
           (f) => f.withDefault('a', const Integer(max: 1), 0),
         ]) {
-          final issue = ObjectRule<Object?>((f) => f.build(read(f).call)).parse({'a': 7}).issuesOrNull!.single;
+          final rule = ObjectRule<Object?>((f) {
+            final field = read(f);
+            return f.build(() => field.value);
+          });
+          final issue = rule.parse({'a': 7}).issuesOrNull!.single;
           expect((issue.at, issue.code), (const IssuePath([FieldKey('a')]), 'cadence.too_large'));
         }
       });
@@ -250,7 +254,7 @@ void main() {
       test('a rule that is not strict ignores other keys', () {
         Checked<int> reader(ObjectReader f) {
           final a = f.required('a', const Integer());
-          return f.build(a.call);
+          return f.build(() => a.value);
         }
 
         expect(ObjectRule(reader, strict: false).parse({'a': 1, 'b': 2}).valueOrNull, 1);
@@ -350,7 +354,7 @@ void main() {
           runs++;
           return .ok;
         });
-        final value = a();
+        final value = a.value;
         f.required('b', const Integer());
         return Pass(value);
       }

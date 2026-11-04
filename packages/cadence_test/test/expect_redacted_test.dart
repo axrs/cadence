@@ -16,18 +16,18 @@ final class Login {
     r.optional('email', const TextRule());
     final password = r.required('password', const SensitiveField(TextRule(minLength: 1)));
     final card = r.optional('card', const ObjectRule(_readCard));
-    return r.build(() => Login(password(), card()));
+    return r.build(() => Login(password.value, card.value));
   }
 
   static Checked<String> _readCard(ObjectReader r) {
     final token = r.required('token', const SensitiveField(TextRule(minLength: 1)));
-    return r.build(() => token());
+    return r.build(() => token.value);
   }
 }
 
 Checked<Login> _login(RequestReader r) {
   final body = r.body(Login.rule);
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 Checked<String> _nothing(RequestReader r) => r.build(() => '');

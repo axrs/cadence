@@ -14,7 +14,7 @@ final class Indexed {
 
   static Checked<Indexed> _read(ObjectReader f) {
     final key = f.required('key', const TextRule(minLength: 1));
-    return f.build(() => Indexed(key()));
+    return f.build(() => Indexed(key.value));
   }
 
   static Object? _toData(Indexed e) => {'key': e.key};

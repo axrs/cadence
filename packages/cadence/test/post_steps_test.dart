@@ -12,7 +12,7 @@ final class Note {
 
   static Checked<Note> _read(ObjectReader f) {
     final text = f.required('text', const TextRule());
-    return f.build(() => Note(text()));
+    return f.build(() => Note(text.value));
   }
 
   static Object? _toData(Note n) => {'text': n.text};
@@ -20,7 +20,7 @@ final class Note {
 
 Checked<String> readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// Answers with a note and its own `X-Request-Id`. The id `throws` makes the handler throw.

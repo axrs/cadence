@@ -151,7 +151,7 @@ void main() {
     Checked<({int count, String name})> readBody(ObjectReader f) {
       final count = f.required('count', const Integer(min: 1));
       final name = f.required('name', const TextRule());
-      return f.build(() => (count: count(), name: name()));
+      return f.build(() => (count: count.value, name: name.value));
     }
 
     final app = App.build<String, String>(
@@ -166,7 +166,7 @@ void main() {
               body: .required,
               read: (r) {
                 final body = r.body(ObjectRule(readBody));
-                return r.build(() => '${body().name}:${body().count}');
+                return r.build(() => '${body.value.name}:${body.value.count}');
               },
             ),
             authentication: .none,

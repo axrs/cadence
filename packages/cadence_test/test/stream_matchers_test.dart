@@ -9,7 +9,7 @@ const item = Contract<int>(name: 'OutgoingNumber', schema: ObjectRule(_read), to
 
 Checked<int> _read(ObjectReader r) {
   final n = r.required('n', const Integer(min: 0));
-  return r.build(() => n());
+  return r.build(() => n.value);
 }
 
 Object? _toData(int n) => {'n': n};
@@ -24,7 +24,7 @@ const numbers = Endpoint<String>.get(
 
 Checked<String> _kind(RequestReader r) {
   final kind = r.path('kind', const TextRule());
-  return r.build(() => kind());
+  return r.build(() => kind.value);
 }
 
 final class _Numbers extends ActionHandler<String> {

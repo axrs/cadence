@@ -14,7 +14,7 @@ Checked<Object?> _read(RequestReader r) {
   final key = r.header('idempotency-key', const TextRule());
   // The fingerprint reads only the description of the contract, so the body rule is not important here.
   final body = r.body(const TextRule());
-  return r.build(() => (orderId(), notify(), reason(), key(), body()));
+  return r.build(() => (orderId.value, notify.value, reason.value, key.value, body.value));
 }
 
 const _incoming = RequestContract<Object?>(name: 'IncomingRefund', read: _read, body: .required);

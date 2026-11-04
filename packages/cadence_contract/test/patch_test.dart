@@ -20,7 +20,7 @@ final class PatchTest {
 Checked<PatchTest> _read(ObjectReader f) {
   final name = f.patch('name', const TextRule(minLength: 1, maxLength: 20));
   final note = f.patch('note', const TextRule(maxLength: 50), clearable: true);
-  return f.build(() => PatchTest(name(), note()));
+  return f.build(() => PatchTest(name.value, note.value));
 }
 
 /// The codes and pointers of the issues of [result].

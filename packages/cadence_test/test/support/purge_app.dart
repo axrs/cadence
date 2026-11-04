@@ -25,7 +25,7 @@ final class PurgeHandler extends ActionHandler<String> {
 
 Checked<String> readPath(RequestReader r) {
   final path = r.path('path', const TextRule());
-  return r.build(() => path());
+  return r.build(() => path.value);
 }
 
 /// `GET /purge/:path`. The dependencies are the log.

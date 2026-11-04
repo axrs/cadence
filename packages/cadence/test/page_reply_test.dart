@@ -12,7 +12,7 @@ typedef ListTags = ({PageRequest<TagSort> page, Filter<String>? prefix});
 
 final tagFilter = FilterSet<Filter<String>?>('TagFilter', (f) {
   final name = f.field('name', const TextRule(), ops: {.prefix});
-  return f.build(name.call);
+  return f.build(() => name.value);
 });
 
 final listTags = Endpoint<ListTags>.get(
@@ -25,7 +25,7 @@ final listTags = Endpoint<ListTags>.get(
         const Paging.cursor(sorts: TagSort.values, defaultSort: 'name', tieBreaker: 'name', limit: 2),
       );
       final prefix = r.filters(tagFilter);
-      return r.build(() => (page: page(), prefix: prefix()));
+      return r.build(() => (page: page.value, prefix: prefix.value));
     },
   ),
   authentication: .none,

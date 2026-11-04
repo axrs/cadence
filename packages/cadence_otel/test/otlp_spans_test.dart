@@ -57,7 +57,7 @@ final class Indexed {
 
   static Checked<Indexed> _read(ObjectReader f) {
     final key = f.required('key', const TextRule(minLength: 1));
-    return f.build(() => Indexed(key()));
+    return f.build(() => Indexed(key.value));
   }
 
   static Object? _toData(Indexed e) => {'key': e.key};
@@ -65,7 +65,7 @@ final class Indexed {
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// Records one outbox effect.

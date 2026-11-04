@@ -37,7 +37,7 @@ final class Task {
     final title = f.required('title', const Described(TextRule(), 'The title of the task.'));
     final status = f.required('status', const Described(Choice(TaskStatus.values), 'The state of the task.'));
     final priority = f.required('priority', const Described(Integer(min: 1, max: 5), 'The priority, 1 is high.'));
-    return f.build(() => Task(id: id(), title: title(), status: status(), priority: priority()));
+    return f.build(() => Task(id: id.value, title: title.value, status: status.value, priority: priority.value));
   }
 
   static Object? _toData(Task task) => {
@@ -79,7 +79,7 @@ final class TaskFilter {
     final status = f.field('status', const Choice(TaskStatus.values), ops: const {.eq, .in_});
     final priority = f.field('priority', const Integer(min: 1, max: 5), ops: const {.gte, .lte});
     final title = f.field('title', const TextRule(minLength: 1, maxLength: 64), ops: const {.prefix});
-    return f.build(() => TaskFilter(status: status(), priority: priority(), title: title()));
+    return f.build(() => TaskFilter(status: status.value, priority: priority.value, title: title.value));
   }
 }
 // #enddocregion filters
@@ -111,7 +111,7 @@ final class IncomingListTasks {
   static Checked<IncomingListTasks> _read(RequestReader r) {
     final page = r.page(paging);
     final filter = r.filters(TaskFilter.set);
-    return r.build(() => IncomingListTasks(page(), filter()));
+    return r.build(() => IncomingListTasks(page.value, filter.value));
   }
 }
 

@@ -9,12 +9,12 @@ Checked<void> _readNothing(RequestReader r) => r.build(() {});
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 Checked<IncomingNote> _readNote(RequestReader r) {
   final note = r.body(IncomingNote.rule);
-  return r.build(() => note());
+  return r.build(() => note.value);
 }
 
 const _nothing = RequestContract<void>(name: 'IncomingNothing', read: _readNothing);

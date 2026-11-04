@@ -14,7 +14,7 @@ final class Price {
   static Checked<Price> _read(ObjectReader f) {
     final amount = f.required('amount', const DecimalRule(maxScale: 2));
     final currency = f.required('currency', const TextRule(pattern: r'^[A-Z]{3}$', patternName: 'currency'));
-    return f.build(() => Price(amount(), currency()));
+    return f.build(() => Price(amount.value, currency.value));
   }
 
   static Object? _toData(Price p) => {'amount': p.amount, 'currency': p.currency};
@@ -42,7 +42,7 @@ final class Item {
     );
     final note = f.nullable('note', const TextRule());
     final discount = f.optional('discount', Price.contract.schema);
-    return f.build(() => Item(name(), price(), colour(), parts(), note(), discount()));
+    return f.build(() => Item(name.value, price.value, colour.value, parts.value, note.value, discount.value));
   }
 
   static Object? _toData(Item i) => {'name': i.name};
@@ -263,7 +263,7 @@ Checked<Object> _empty(ObjectReader f) => f.build(Object.new);
 
 Checked<Object> _amount(ObjectReader f) {
   final value = f.required('value', const Integer());
-  return f.build(() => value());
+  return f.build(() => value.value);
 }
 
 /// An object with two groups that share the key `currency`.
@@ -274,5 +274,5 @@ Checked<Object?> _readGroups(ObjectReader f) {
   f
     ..together(const ['amount', 'currency'])
     ..together(const ['currency', 'rate']);
-  return f.build(() => (amount(), currency(), rate()));
+  return f.build(() => (amount.value, currency.value, rate.value));
 }

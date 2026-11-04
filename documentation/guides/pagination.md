@@ -56,7 +56,7 @@ final class BookFilter {
     final genre = f.field('genre', const TextRule(maxLength: 32), ops: const {.eq, .in_});
     final year = f.field('year', const Integer(min: 0, max: 3000), ops: const {.gte, .lt});
     final title = f.field('title', const TextRule(minLength: 1, maxLength: 64), ops: const {.prefix});
-    return f.build(() => BookFilter(genre: genre(), year: year(), title: title()));
+    return f.build(() => BookFilter(genre: genre.value, year: year.value, title: title.value));
   }
 
   /// Whether the [book] agrees with each condition. A store of SQL makes a `WHERE` from the conditions instead.
@@ -95,7 +95,7 @@ final class IncomingListBooks {
   static Checked<IncomingListBooks> _read(RequestReader r) {
     final page = r.page(paging);
     final filter = r.filters(BookFilter.set);
-    return r.build(() => IncomingListBooks(page(), filter()));
+    return r.build(() => IncomingListBooks(page.value, filter.value));
   }
 }
 

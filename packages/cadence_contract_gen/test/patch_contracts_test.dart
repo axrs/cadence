@@ -30,8 +30,13 @@ Checked<IncomingProductPatch> _read(ObjectReader f) {
   );
   f.together(const ['amount', 'currency_code']);
   return f.build(
-    () =>
-        IncomingProductPatch(name: name(), note: note(), amount: amount(), currency: currency(), remindAt: remindAt()),
+    () => IncomingProductPatch(
+      name: name.value,
+      note: note.value,
+      amount: amount.value,
+      currency: currency.value,
+      remindAt: remindAt.value,
+    ),
   );
 }
 

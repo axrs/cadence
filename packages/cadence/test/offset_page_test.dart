@@ -23,7 +23,7 @@ final listNames = Endpoint<PageRequest<NameSort>>.get(
       final page = r.page(
         const Paging.offset(sorts: NameSort.values, defaultSort: 'name', tieBreaker: 'name', limit: 2, maxOffset: 4),
       );
-      return r.build(() => page());
+      return r.build(() => page.value);
     },
   ),
   authentication: .none,

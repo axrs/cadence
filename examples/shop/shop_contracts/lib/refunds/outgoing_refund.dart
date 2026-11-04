@@ -97,16 +97,16 @@ final class OutgoingRefund {
     final createdAt = f.required('createdAt', const Timestamp());
     return f.build(
       () => OutgoingRefund(
-        id: id(),
-        orderId: orderId(),
-        status: status(),
-        total: total(),
-        lines: lines(),
-        reason: reason(),
-        restock: restock(),
-        requestedBy: requestedBy(),
-        approval: approval(),
-        createdAt: createdAt(),
+        id: id.value,
+        orderId: orderId.value,
+        status: status.value,
+        total: total.value,
+        lines: lines.value,
+        reason: reason.value,
+        restock: restock.value,
+        requestedBy: requestedBy.value,
+        approval: approval.value,
+        createdAt: createdAt.value,
       ),
     );
   }

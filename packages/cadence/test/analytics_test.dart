@@ -15,7 +15,7 @@ final class ProductViewed {
 
   static Checked<ProductViewed> _read(ObjectReader f) {
     final id = f.required('productId', const TextRule(minLength: 1));
-    return f.build(() => ProductViewed(id()));
+    return f.build(() => ProductViewed(id.value));
   }
 
   static Object? _toData(ProductViewed e) => {'productId': e.productId};
@@ -23,7 +23,7 @@ final class ProductViewed {
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 const _view = Endpoint<String>.get(
@@ -196,7 +196,7 @@ final class Shared {
   static Checked<Shared> _read(ObjectReader f) {
     final actor = f.required('actor', const PersonalField(TextRule()));
     final emails = f.required('emails', const Many(PersonalField(TextRule())));
-    return f.build(() => Shared(actor(), emails()));
+    return f.build(() => Shared(actor.value, emails.value));
   }
 
   static Object? _toData(Shared e) => {'actor': e.actor, 'emails': e.emails};
@@ -211,7 +211,7 @@ final class Paid {
 
   static Checked<Paid> _read(ObjectReader f) {
     final token = f.required('token', const SensitiveField(TextRule()));
-    return f.build(() => Paid(token()));
+    return f.build(() => Paid(token.value));
   }
 
   static Object? _toData(Paid e) => {'token': e.token};

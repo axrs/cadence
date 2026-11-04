@@ -29,7 +29,7 @@ final class Expense {
     final id = f.required('id', const Described(TextRule(), 'The public id of the expense.'));
     final title = f.required('title', const Described(TextRule(), 'The title of the expense.'));
     final receipt = f.nullable('receipt', const Described(TextRule(), 'The upload of the receipt, or null.'));
-    return f.build(() => Expense(id: id(), owner: '', title: title(), receipt: receipt()));
+    return f.build(() => Expense(id: id.value, owner: '', title: title.value, receipt: receipt.value));
   }
 
   static Object? _toData(Expense expense) => {'id': expense.id, 'title': expense.title, 'receipt': expense.receipt};
@@ -73,7 +73,7 @@ final class IncomingExpenseId {
 
   static Checked<IncomingExpenseId> _read(RequestReader r) {
     final expenseId = r.path('expenseId', const Described(TextRule(maxLength: 40), 'The id of the expense.'));
-    return r.build(() => IncomingExpenseId(expenseId()));
+    return r.build(() => IncomingExpenseId(expenseId.value));
   }
 }
 
@@ -98,12 +98,12 @@ final class IncomingAttachReceipt {
   static Checked<IncomingAttachReceipt> _read(RequestReader r) {
     final expenseId = r.path('expenseId', const Described(TextRule(maxLength: 40), 'The id of the expense.'));
     final uploadId = r.body(const ObjectRule<String>(_uploadId));
-    return r.build(() => IncomingAttachReceipt(expenseId(), uploadId()));
+    return r.build(() => IncomingAttachReceipt(expenseId.value, uploadId.value));
   }
 
   static Checked<String> _uploadId(ObjectReader f) {
     final id = f.required('uploadId', const Described(TextRule(minLength: 1, maxLength: 100), 'The ready upload.'));
-    return f.build(() => id());
+    return f.build(() => id.value);
   }
 }
 

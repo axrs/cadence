@@ -23,12 +23,12 @@ final class IncomingAddNote {
 
   static Checked<IncomingAddNote> _read(RequestReader r) {
     final text = r.body(const ObjectRule<String>(_text));
-    return r.build(() => IncomingAddNote(text()));
+    return r.build(() => IncomingAddNote(text.value));
   }
 
   static Checked<String> _text(ObjectReader f) {
     final text = f.required('text', const TextRule(maxLength: 2000));
-    return f.build(() => text());
+    return f.build(() => text.value);
   }
 }
 

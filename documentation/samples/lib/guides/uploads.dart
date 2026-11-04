@@ -25,12 +25,12 @@ typedef IncomingSetAvatar = ({String uploadId});
 
 Checked<IncomingSetAvatar> _readSetAvatar(RequestReader r) {
   final body = r.body(const ObjectRule<IncomingSetAvatar>(_setAvatar));
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 Checked<IncomingSetAvatar> _setAvatar(ObjectReader f) {
   final uploadId = f.required('uploadId', const TextRule(minLength: 1, maxLength: 100));
-  return f.build(() => (uploadId: uploadId()));
+  return f.build(() => (uploadId: uploadId.value));
 }
 
 /// `POST /me/avatar`: uses a ready upload as the avatar of the caller.

@@ -7,7 +7,7 @@ import 'package:test/test.dart';
 
 Checked<String> readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// The notes that are there: `p1` with a strong tag and a time, `weak` with a weak tag, `plain` with neither.

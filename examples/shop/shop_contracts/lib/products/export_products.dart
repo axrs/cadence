@@ -103,7 +103,7 @@ final class OutgoingProductExport {
   /// Reads the export from its Data, for example in a client or a test.
   static Checked<OutgoingProductExport> _read(ObjectReader f) {
     final items = f.required('items', Many(OutgoingExportedProduct.contract.schema, maxItems: 10000));
-    return f.build(() => OutgoingProductExport(items: items()));
+    return f.build(() => OutgoingProductExport(items: items.value));
   }
 
   /// Gives the Data of the export. The codec of the response encodes it.

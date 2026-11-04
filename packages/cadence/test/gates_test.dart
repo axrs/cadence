@@ -9,7 +9,7 @@ typedef Incoming = ({String orderId, String plan});
 Checked<Incoming> readOrder(RequestReader r) {
   final orderId = r.path('orderId', const TextRule());
   final plan = r.queryOr('plan', const TextRule(), 'pro');
-  return r.build(() => (orderId: orderId(), plan: plan()));
+  return r.build(() => (orderId: orderId.value, plan: plan.value));
 }
 
 /// The dependencies of a request: the members of each order, and the orders with a payment.

@@ -7,16 +7,14 @@ import 'support/fake_handler.dart';
 
 Checked<int> _readAmount(RequestReader r) {
   final body = r.body(const ObjectRule(_amount));
-  final client = r.header('x-client-id', const TextRule());
-  return r.build(() {
-    client();
-    return body();
-  });
+  // The contract reads the header, so the description of the request has it. The value is not used.
+  r.header('x-client-id', const TextRule());
+  return r.build(() => body.value);
 }
 
 Checked<int> _amount(ObjectReader f) {
   final amount = f.required('amount', const Integer(min: 1));
-  return f.build(() => amount());
+  return f.build(() => amount.value);
 }
 
 String _clientId(RequestParts parts) => parts.headers['x-client-id']?.first ?? 'none';

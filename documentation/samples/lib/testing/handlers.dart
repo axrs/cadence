@@ -21,7 +21,7 @@ typedef NoteRepoDeps = ({NoteRepo notes, IdGenerator ids});
 
 Checked<Note> _readNewNote(RequestReader r) {
   final body = r.body(Note.contract.schema);
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 /// `POST /notes`: adds a note for the caller.

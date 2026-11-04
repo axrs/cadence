@@ -17,26 +17,26 @@ Checked<Line> _line(ObjectReader f) {
   final quantity = f.required('quantity', const Integer(min: 1, max: 9));
   final note = f.optional('note', const TextRule(maxLength: 20));
   final gift = f.withDefault('gift', const Flag(), false);
-  return f.build(() => (sku: sku(), quantity: quantity(), note: note(), gift: gift()));
+  return f.build(() => (sku: sku.value, quantity: quantity.value, note: note.value, gift: gift.value));
 }
 
 const line = ObjectRule(_line);
 
 Checked<String?> _named(ObjectReader f) {
   final nickname = f.nullable('nickname', const TextRule(minLength: 1));
-  return f.build(() => nickname());
+  return f.build(() => nickname.value);
 }
 
 const lines = Many(line, minItems: 1, maxItems: 4, uniqueBy: 'sku');
 
 Checked<int> _card(ObjectReader f) {
   final last4 = f.required('last4', const Integer(min: 0, max: 9999));
-  return f.build(() => last4());
+  return f.build(() => last4.value);
 }
 
 Checked<int> _invoice(ObjectReader f) {
   final days = f.required('days', const Integer(min: 7, max: 60));
-  return f.build(() => -days());
+  return f.build(() => -days.value);
 }
 
 const payment = Union<int>('type', {'card': ObjectRule(_card), 'invoice': ObjectRule(_invoice)});
@@ -55,7 +55,7 @@ final class Category {
 Checked<Category> _category(ObjectReader f) {
   final name = f.required('name', const TextRule(minLength: 1, maxLength: 5));
   final children = f.withDefault('children', const Many(Lazy(category, name: 'Category', maxDepth: 6)), <Category>[]);
-  return f.build(() => Category(name(), children()));
+  return f.build(() => Category(name.value, children.value));
 }
 
 Schema<Category> category() => const ObjectRule(_category);

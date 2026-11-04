@@ -121,12 +121,12 @@ sealed class IncomingStripeEvent {
     final id = f.required('id', _id);
     final created = f.required('created', const Integer(min: 0));
     final data = f.required('data', ObjectRule((d) => _object(d, object), strict: false));
-    return f.build(() => make(id(), _time(created()), data()));
+    return f.build(() => make(id.value, _time(created.value), data.value));
   }
 
   static Checked<Object?> _object(ObjectReader d, Schema<Object?> object) {
     final value = d.required('object', object);
-    return d.build(() => value());
+    return d.build(() => value.value);
   }
 
   static DateTime _time(int seconds) => .fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true);
@@ -167,7 +167,9 @@ final class StripePaymentIntent {
     final amount = f.required('amount', const Integer(min: 0));
     final currency = f.required('currency', const TextRule(minLength: 3, maxLength: 3));
     final metadata = f.withDefault<Map<String, String>>('metadata', const MapOf(TextRule()), const {});
-    return f.build(() => StripePaymentIntent(id: id(), amount: amount(), currency: currency(), metadata: metadata()));
+    return f.build(
+      () => StripePaymentIntent(id: id.value, amount: amount.value, currency: currency.value, metadata: metadata.value),
+    );
   }
 
   /// The payment intent as Data.
@@ -201,17 +203,17 @@ final class StripeCharge {
     final id = f.required('id', const TextRule(minLength: 1));
     final amountRefunded = f.required('amount_refunded', const Integer(min: 0));
     final refunds = f.withDefault<List<String>>('refunds', const ObjectRule(_refundIds, strict: false), const []);
-    return f.build(() => StripeCharge(id: id(), amountRefunded: amountRefunded(), refundIds: refunds()));
+    return f.build(() => StripeCharge(id: id.value, amountRefunded: amountRefunded.value, refundIds: refunds.value));
   }
 
   static Checked<List<String>> _refundIds(ObjectReader f) {
     final data = f.withDefault<List<String>>('data', const Many(ObjectRule(_refundId, strict: false)), const []);
-    return f.build(() => data());
+    return f.build(() => data.value);
   }
 
   static Checked<String> _refundId(ObjectReader f) {
     final id = f.required('id', const TextRule(minLength: 1));
-    return f.build(() => id());
+    return f.build(() => id.value);
   }
 
   /// The charge as Data.

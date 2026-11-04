@@ -16,19 +16,31 @@ Checked<Object?> _line(ObjectReader f) {
   final id = f.optional('id', const Uuid());
   final photo = f.optional('photo', const Bytes(minLength: 1, maxLength: 4));
   final gift = f.withDefault('gift', const Flag(), false);
-  return f.build(() => [sku(), quantity(), price(), colour(), note(), at(), id(), photo(), gift()]);
+  return f.build(
+    () => [
+      sku.value,
+      quantity.value,
+      price.value,
+      colour.value,
+      note.value,
+      at.value,
+      id.value,
+      photo.value,
+      gift.value,
+    ],
+  );
 }
 
 const line = ObjectRule(_line);
 
 Checked<int> _card(ObjectReader f) {
   final last4 = f.required('last4', const Integer(min: 0, max: 9999));
-  return f.build(() => last4());
+  return f.build(() => last4.value);
 }
 
 Checked<int> _invoice(ObjectReader f) {
   final days = f.required('days', const Number(min: 7, max: 60));
-  return f.build(() => -days().round());
+  return f.build(() => -days.value.round());
 }
 
 Checked<Object?> _order(ObjectReader f) {
@@ -41,7 +53,7 @@ Checked<Object?> _order(ObjectReader f) {
   final metadata = f.optional('metadata', const MapOf(Integer(min: 0, max: 5)));
   final email = f.optional('email', const Email());
   final step = f.optional('step', const Integer(min: 0, max: 100, multipleOf: 5));
-  return f.build(() => [lines(), tags(), payment(), metadata(), email(), step()]);
+  return f.build(() => [lines.value, tags.value, payment.value, metadata.value, email.value, step.value]);
 }
 
 const order = ObjectRule(_order);
@@ -53,7 +65,7 @@ Checked<Object?> _category(ObjectReader f) {
     const Many(Lazy(category, name: 'Category', maxDepth: 6)),
     const <Object?>[],
   );
-  return f.build(() => [name(), children()]);
+  return f.build(() => [name.value, children.value]);
 }
 
 Schema<Object?> category() => const ObjectRule(_category);

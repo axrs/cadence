@@ -100,7 +100,7 @@ final class NotesConfig {
     final port = f.withDefault('PORT', const Integer(min: 1, max: 65535), 8080);
     final cursorKey = f.required('CURSOR_KEY', const TextRule(minLength: 32));
     final databaseUrl = f.optional('DATABASE_URL', const TextRule(minLength: 1));
-    return f.build(() => NotesConfig(port: port(), cursorKey: cursorKey(), databaseUrl: databaseUrl()));
+    return f.build(() => NotesConfig(port: port.value, cursorKey: cursorKey.value, databaseUrl: databaseUrl.value));
   }
 
   /// Reads the configuration from the [environment], for example `Platform.environment`.

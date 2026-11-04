@@ -40,7 +40,7 @@ final class _PriceChanged implements SseEvent {
   static Checked<_PriceChanged> _read(ObjectReader r) {
     final id = r.required('id', const TextRule());
     final cents = r.required('cents', const Integer(min: 0));
-    return r.build(() => _PriceChanged(id(), cents()));
+    return r.build(() => _PriceChanged(id.value, cents.value));
   }
 
   static Map<String, Object?> _toData(_PriceChanged value) => {'id': value.eventId, 'cents': value.cents};

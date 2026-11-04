@@ -54,7 +54,7 @@ const nightly = ScheduledJob<String>(name: 'Nightly', schedule: Schedule.cron('0
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 final class _Upload extends ActionHandler<String> {

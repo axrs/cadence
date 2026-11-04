@@ -11,7 +11,7 @@ Checked<void> _readNothing(RequestReader r) => r.build(() {});
 
 Checked<IncomingNote> _readNote(RequestReader r) {
   final note = r.body(IncomingNote.rule);
-  return r.build(() => note());
+  return r.build(() => note.value);
 }
 
 const _nothing = RequestContract<void>(name: 'IncomingNothing', read: _readNothing);
@@ -32,7 +32,7 @@ final class NoteSaved {
 
   static Checked<NoteSaved> _read(ObjectReader f) {
     final title = f.required('title', const TextRule());
-    return f.build(() => NoteSaved(title()));
+    return f.build(() => NoteSaved(title.value));
   }
 
   static Object? _toData(NoteSaved event) => {'title': event.title};

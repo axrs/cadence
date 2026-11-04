@@ -51,14 +51,14 @@ final class IncomingCreateProduct {
 
   static Checked<IncomingCreateProduct> _read(RequestReader r) {
     final body = r.body(_body);
-    return r.build(() => body());
+    return r.build(() => body.value);
   }
 
   /// Reads the fields of the body. An issue of a field has its pointer, for example `/body/priceCents`.
   static Checked<IncomingCreateProduct> _readBody(ObjectReader f) {
     final name = f.required('name', ProductRules.name);
     final priceCents = f.required('priceCents', ProductRules.priceCents);
-    return f.build(() => IncomingCreateProduct(name: name(), priceCents: priceCents()));
+    return f.build(() => IncomingCreateProduct(name: name.value, priceCents: priceCents.value));
   }
 }
 

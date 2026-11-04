@@ -138,13 +138,13 @@ Checked<Object?> _readNothing(RequestReader r) => r.build(() => null);
 
 Checked<Object?> _readOnly(RequestReader r) {
   final only = r.query('only', const TextRule(minLength: 1));
-  return r.build(() => only());
+  return r.build(() => only.value);
 }
 
 Checked<Object?> _readFilter(RequestReader r) {
   final filter = r.queryOr('filter', const TextRule(), '');
   final admin = r.queryOr('admin', const Flag(), false);
-  return r.build(() => (filter(), admin()));
+  return r.build(() => (filter.value, admin.value));
 }
 
 Reply _json(Object? data) => .ok(

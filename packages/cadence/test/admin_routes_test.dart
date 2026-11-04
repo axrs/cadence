@@ -9,7 +9,7 @@ import 'package:test/test.dart';
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('productId', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 final class _Empty extends ActionHandler<String> {

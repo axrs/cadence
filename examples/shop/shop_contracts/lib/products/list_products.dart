@@ -37,7 +37,7 @@ final class ProductFilter {
   static Checked<ProductFilter> _read(FilterReader f) {
     final currency = f.field('currency', MoneyRules.currency, ops: const {.eq, .in_});
     final name = f.field('name', ProductRules.name, ops: const {.prefix});
-    return f.build(() => ProductFilter(currency: currency(), name: name()));
+    return f.build(() => ProductFilter(currency: currency.value, name: name.value));
   }
 }
 
@@ -67,7 +67,7 @@ final class IncomingListProducts {
   static Checked<IncomingListProducts> _read(RequestReader r) {
     final page = r.page(paging);
     final filter = r.filters(ProductFilter.set);
-    return r.build(() => IncomingListProducts(page: page(), filter: filter()));
+    return r.build(() => IncomingListProducts(page: page.value, filter: filter.value));
   }
 }
 

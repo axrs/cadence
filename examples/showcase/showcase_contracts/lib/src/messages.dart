@@ -20,7 +20,7 @@ final class OutgoingMessage {
 
   static Checked<OutgoingMessage> _read(ObjectReader f) {
     final message = f.required('message', const TextRule());
-    return f.build(() => OutgoingMessage(message()));
+    return f.build(() => OutgoingMessage(message.value));
   }
 
   static Object? _toData(OutgoingMessage value) => {'message': value.message};
@@ -39,6 +39,6 @@ final class IncomingNote {
 
   static Checked<IncomingNote> _read(ObjectReader f) {
     final title = f.required('title', const TextRule(minLength: 1, maxLength: 40));
-    return f.build(() => IncomingNote(title()));
+    return f.build(() => IncomingNote(title.value));
   }
 }

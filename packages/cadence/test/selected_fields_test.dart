@@ -30,19 +30,19 @@ Checked<Map<String, Object?>> _readNote(ObjectReader f) {
   final title = f.required('title', const TextRule());
   final price = f.required('price', const ObjectRule(_readPrice));
   final tags = f.required('tags', const Many(ObjectRule(_readTag)));
-  return f.build(() => {'id': id(), 'title': title(), 'price': price(), 'tags': tags()});
+  return f.build(() => {'id': id.value, 'title': title.value, 'price': price.value, 'tags': tags.value});
 }
 
 Checked<Map<String, Object?>> _readPrice(ObjectReader f) {
   final amount = f.required('amount', const TextRule());
   final currency = f.required('currency', const TextRule());
-  return f.build(() => {'amount': amount(), 'currency': currency()});
+  return f.build(() => {'amount': amount.value, 'currency': currency.value});
 }
 
 Checked<Map<String, Object?>> _readTag(ObjectReader f) {
   final name = f.required('name', const TextRule());
   final colour = f.required('colour', const TextRule());
-  return f.build(() => {'name': name(), 'colour': colour()});
+  return f.build(() => {'name': name.value, 'colour': colour.value});
 }
 
 Map<String, Object?> _same(Map<String, Object?> value) => value;
@@ -50,7 +50,7 @@ Map<String, Object?> _same(Map<String, Object?> value) => value;
 Checked<String> readId(RequestReader r) {
   final id = r.path('id', const TextRule());
   r.rejectUnknownQuery();
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// Finds each note, with the strong tag `"n1.1"`.
@@ -108,7 +108,7 @@ final MkApp<String> app = MkApp(
             final page = r.page(
               const Paging.cursor(sorts: NoteSort.values, defaultSort: 'id', tieBreaker: 'id', limit: 2),
             );
-            return r.build(page.call);
+            return r.build(() => page.value);
           },
         ),
         authentication: .none,

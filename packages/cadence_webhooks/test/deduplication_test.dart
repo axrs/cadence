@@ -11,7 +11,7 @@ const secret = 'whsec_test';
 
 Checked<IncomingStripeEvent> readWebhook(RequestReader r) {
   final body = r.body(IncomingStripeEvent.contract.schema);
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 const stripeWebhook = Endpoint<IncomingStripeEvent>.post(

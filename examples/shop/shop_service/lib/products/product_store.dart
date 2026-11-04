@@ -193,18 +193,18 @@ final class MemoryProductStore implements ProductStore {
     final images = f.withDefault('images', const Many(_image), const <ProductImage>[]);
     return f.build(
       () => Product(
-        id: id(),
-        sku: sku(),
-        name: name(),
-        description: description(),
-        price: Money.minor(price(), currency()),
-        costPrice: Money.minor(cost(), currency()),
-        supplierId: supplierId(),
-        status: status(),
-        images: images(),
-        version: version(),
-        createdAt: createdAt(),
-        updatedAt: updatedAt(),
+        id: id.value,
+        sku: sku.value,
+        name: name.value,
+        description: description.value,
+        price: Money.minor(price.value, currency.value),
+        costPrice: Money.minor(cost.value, currency.value),
+        supplierId: supplierId.value,
+        status: status.value,
+        images: images.value,
+        version: version.value,
+        createdAt: createdAt.value,
+        updatedAt: updatedAt.value,
       ),
     );
   }
@@ -216,7 +216,7 @@ final class MemoryProductStore implements ProductStore {
   static Checked<ProductImage> _readImage(ObjectReader f) {
     final url = f.required('url', const TextRule.uri(schemes: {'https'}));
     final alt = f.nullable('alt', const TextRule());
-    return f.build(() => ProductImage(url: url(), alt: alt()));
+    return f.build(() => ProductImage(url: url.value, alt: alt.value));
   }
 
   /// The row of [product]. The images are in the row, in the column `images`. A database keeps them in an other

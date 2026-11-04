@@ -4,7 +4,7 @@ import 'package:test/test.dart';
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('id', const TextRule(minLength: 2));
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 const _incoming = RequestContract<String>(name: 'IncomingId', read: _readId);

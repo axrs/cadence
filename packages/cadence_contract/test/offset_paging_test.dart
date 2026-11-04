@@ -17,7 +17,7 @@ final listStaff = RequestContract<PageRequest<StaffSort>>(
   read: (r) {
     r.rejectUnknownQuery();
     final page = r.page(paging);
-    return r.build(() => page());
+    return r.build(() => page.value);
   },
 );
 
@@ -108,7 +108,7 @@ void main() {
       read: (r) {
         r.rejectUnknownQuery();
         final page = r.page(const Paging.cursor(sorts: StaffSort.values, defaultSort: 'name', tieBreaker: 'id'));
-        return r.build(() => page());
+        return r.build(() => page.value);
       },
     );
     final issues = cursorOnly

@@ -76,12 +76,12 @@ UnitOfWork<Root, Deps> failingWork(Root root, {RetryPolicy retry = const RetryPo
 
 Checked<String> readText(ObjectReader f) {
   final text = f.required('text', const TextRule());
-  return f.build(() => text());
+  return f.build(() => text.value);
 }
 
 Checked<String> readNote(RequestReader r) {
   final body = r.body(const ObjectRule(readText));
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 /// Logs the text and its transaction, notes it and records `Noted`. A store conflict gives a 409.

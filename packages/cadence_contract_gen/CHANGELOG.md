@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: remove the call of a field
 - feature: read a field with value
 - fix: give the name of a type in place of the default text
 - fix: clear the small DCM rules

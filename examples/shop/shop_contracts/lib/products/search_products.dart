@@ -94,13 +94,13 @@ final class IncomingSearchProducts {
     r.rejectUnknownQuery();
     return r.build(
       () => IncomingSearchProducts(
-        text: text(),
-        minPrice: minPrice(),
-        maxPrice: maxPrice(),
-        currency: currency(),
-        sort: sort(),
-        limit: limit(),
-        include: include().toSet(),
+        text: text.value,
+        minPrice: minPrice.value,
+        maxPrice: maxPrice.value,
+        currency: currency.value,
+        sort: sort.value,
+        limit: limit.value,
+        include: include.value.toSet(),
       ),
     );
   }
@@ -137,7 +137,7 @@ final class OutgoingProductList {
   /// Reads the result from its Data, for example in a client or a test.
   static Checked<OutgoingProductList> _read(ObjectReader f) {
     final items = f.required('items', Many(OutgoingProduct.contract.schema, maxItems: 50));
-    return f.build(() => OutgoingProductList(items: items()));
+    return f.build(() => OutgoingProductList(items: items.value));
   }
 
   /// Gives the Data of the result. The codec of the response encodes it.

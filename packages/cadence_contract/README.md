@@ -72,7 +72,7 @@ final class IncomingNoteBody {
     final color = f.withDefault('color', const Choice(NoteColor.values), NoteColor.plain);
     final remindAt = f.optional('remindAt', const Timestamp());
     return f.build(
-      () => IncomingNoteBody(text: text(), tags: tags(), color: color(), remindAt: remindAt()),
+      () => IncomingNoteBody(text: text.value, tags: tags.value, color: color.value, remindAt: remindAt.value),
     );
   }
 }

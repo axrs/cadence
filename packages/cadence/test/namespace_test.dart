@@ -30,7 +30,7 @@ final class ShopNotFound extends DomainIssue {
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('id', const TextRule(maxLength: 5));
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// The id of the request decides the reply.

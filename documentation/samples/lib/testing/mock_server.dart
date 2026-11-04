@@ -15,14 +15,14 @@ abstract final class MockServer {
   static Checked<MockNote> _read(ObjectReader f) {
     final id = f.required('id', const TextRule(minLength: 1, maxLength: 20, examples: ['nte_1']));
     final text = f.required('text', const TextRule(minLength: 1, maxLength: 200));
-    return f.build(() => (id: id(), text: text()));
+    return f.build(() => (id: id.value, text: text.value));
   }
 
   static Map<String, Object?> _toData(MockNote value) => {'id': value.id, 'text': value.text};
 
   static Checked<String> _readId(RequestReader r) {
     final id = r.path('noteId', const TextRule(minLength: 1, maxLength: 20));
-    return r.build(() => id());
+    return r.build(() => id.value);
   }
 
   // #docregion endpoint

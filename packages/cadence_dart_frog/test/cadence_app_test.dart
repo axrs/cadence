@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('productId', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// Answers the product as JSON.

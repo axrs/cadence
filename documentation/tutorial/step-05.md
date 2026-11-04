@@ -68,7 +68,7 @@ final class IncomingUpdateProduct {
     final productId = r.path('productId', ProductRules.id);
     final body = r.body(IncomingCreateProduct._body);
     return r.build(
-      () => IncomingUpdateProduct(productId: productId(), name: body().name, priceCents: body().priceCents),
+      () => IncomingUpdateProduct(productId: productId.value, name: body.value.name, priceCents: body.value.priceCents),
     );
   }
 }

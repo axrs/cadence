@@ -38,13 +38,13 @@ final class IncomingCreateTask {
   /// Reads the request. If the body is not valid, `build` gives each issue of the body.
   static Checked<IncomingCreateTask> _read(RequestReader r) {
     final title = r.body(_body);
-    return r.build(() => IncomingCreateTask(title: title()));
+    return r.build(() => IncomingCreateTask(title: title.value));
   }
 
   /// Reads the fields of the body. An issue of a field has its pointer, for example `/body/title`.
   static Checked<String> _readBody(ObjectReader f) {
     final title = f.required('title', TaskRules.title);
-    return f.build(title.call);
+    return f.build(() => title.value);
   }
 }
 
@@ -90,14 +90,14 @@ final class IncomingUpdateTask {
   static Checked<IncomingUpdateTask> _read(RequestReader r) {
     final taskId = r.path('taskId', TaskRules.id);
     final body = r.body(_body);
-    return r.build(() => IncomingUpdateTask(taskId: taskId(), title: body().title, done: body().done));
+    return r.build(() => IncomingUpdateTask(taskId: taskId.value, title: body.value.title, done: body.value.done));
   }
 
   /// Reads the fields of the body. An issue of a field has its pointer, for example `/body/done`.
   static Checked<({String title, bool done})> _readBody(ObjectReader f) {
     final title = f.required('title', TaskRules.title);
     final done = f.required('done', const Flag());
-    return f.build(() => (title: title(), done: done()));
+    return f.build(() => (title: title.value, done: done.value));
   }
 }
 

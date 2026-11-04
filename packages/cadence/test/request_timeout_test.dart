@@ -8,7 +8,7 @@ import 'support/memory_work.dart' show Deps, Root, memoryWork;
 
 Checked<String> readMode(RequestReader r) {
   final mode = r.path('mode', const TextRule());
-  return r.build(() => mode());
+  return r.build(() => mode.value);
 }
 
 /// The wait of a slow handler. It is longer than each timeout of the tests.

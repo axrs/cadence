@@ -12,7 +12,7 @@ Checked<Object?> decode(String text, {String? charset}) => codec.decode(utf8.enc
 Checked<String> readName(ObjectReader f) {
   final name = f.required('name', const TextRule());
   f.required('age', const Integer(min: 0));
-  return f.build(name.call);
+  return f.build(() => name.value);
 }
 
 void main() {

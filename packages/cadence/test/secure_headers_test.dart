@@ -17,7 +17,7 @@ final class SubjectAuthenticator implements Authenticator<String> {
 
 Checked<String> readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 /// Gives a 204 with the headers that a careless handler sets. The id `nope` gives a 404.

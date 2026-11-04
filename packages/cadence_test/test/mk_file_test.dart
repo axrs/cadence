@@ -21,12 +21,12 @@ Checked<Avatar> readAvatarBody(ObjectReader f) {
     ),
   );
   final alt = f.optional('alt', const TextRule(maxLength: 200));
-  return f.build(() => (image: image(), alt: alt()));
+  return f.build(() => (image: image.value, alt: alt.value));
 }
 
 Checked<Avatar> readAvatar(RequestReader r) {
   final body = r.body(const ObjectRule(readAvatarBody));
-  return r.build(body.call);
+  return r.build(() => body.value);
 }
 
 /// Adds each uploaded avatar to the log, and gives a 204.

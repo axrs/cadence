@@ -5,7 +5,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 const _incoming = RequestContract<String>(name: 'IncomingNote', read: _readId);

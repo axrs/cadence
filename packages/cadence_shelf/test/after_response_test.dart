@@ -26,7 +26,7 @@ final class PurgeHandler extends ActionHandler<String> {
 
 Checked<String> readPath(RequestReader r) {
   final path = r.path('path', const TextRule());
-  return r.build(() => path());
+  return r.build(() => path.value);
 }
 
 App<List<String>, List<String>> purgeApp(List<String> log) => App.build<List<String>, List<String>>(

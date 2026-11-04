@@ -21,23 +21,23 @@ Checked<String?> read(
 
 Checked<int> readAmount(RequestReader r) {
   final body = r.body(const ObjectRule(_amount));
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 Checked<int> _amount(ObjectReader f) {
   final amount = f.required('amount', const Integer(min: 1));
-  return f.build(() => amount());
+  return f.build(() => amount.value);
 }
 
 Checked<String> readEvent(RequestReader r) {
   final body = r.body(const ObjectRule(_event));
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 Checked<String> _event(ObjectReader f) {
   final id = f.required('id', const TextRule());
   final amount = f.required('amount', const Integer(min: 1));
-  return f.build(() => '${id()}:${amount()}');
+  return f.build(() => '${id.value}:${amount.value}');
 }
 
 /// The scope of the keys of the test app. The endpoints have no authentication, so the scope gives one subject.

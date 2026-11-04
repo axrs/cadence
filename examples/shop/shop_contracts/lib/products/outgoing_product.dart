@@ -64,13 +64,13 @@ final class OutgoingProduct {
     final updatedAt = f.required('updatedAt', const Timestamp());
     return f.build(
       () => OutgoingProduct(
-        id: id(),
-        sku: sku(),
-        name: name(),
-        description: description(),
-        price: price(),
-        images: images(),
-        updatedAt: updatedAt(),
+        id: id.value,
+        sku: sku.value,
+        name: name.value,
+        description: description.value,
+        price: price.value,
+        images: images.value,
+        updatedAt: updatedAt.value,
       ),
     );
   }

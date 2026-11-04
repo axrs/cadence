@@ -14,7 +14,7 @@ final class Broken {
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 const _purge = Endpoint<String>.get(

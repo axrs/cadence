@@ -6,7 +6,7 @@ typedef Refund = ({String paymentId, int amount, String? reason});
 Checked<({int amount, String? reason})> readBody(ObjectReader f) {
   final amount = f.required('amount', const Integer(min: 1));
   final reason = f.optional('reason', const TextRule(maxLength: 200));
-  return f.build(() => (amount: amount(), reason: reason()));
+  return f.build(() => (amount: amount.value, reason: reason.value));
 }
 
 const refundBody = ObjectRule(readBody);
@@ -14,7 +14,7 @@ const refundBody = ObjectRule(readBody);
 Checked<Refund> readRefund(RequestReader r) {
   final paymentId = r.path('paymentId', const TextRule(pattern: r'^pay_', patternName: 'payment_id'));
   final body = r.body(refundBody);
-  return r.build(() => (paymentId: paymentId(), amount: body().amount, reason: body().reason));
+  return r.build(() => (paymentId: paymentId.value, amount: body.value.amount, reason: body.value.reason));
 }
 
 const createRefund = RequestContract<Refund>(name: 'IncomingCreateRefund', read: readRefund, body: .required);
@@ -96,15 +96,15 @@ void main() {
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(id.call);
+  return r.build(() => id.value);
 }
 
 Checked<int> _readAmount(RequestReader r) {
   final body = r.body(refundBody);
-  return r.build(() => body().amount);
+  return r.build(() => body.value.amount);
 }
 
 Checked<int> _readOptional(RequestReader r) {
   final body = r.bodyOr(refundBody, (amount: 1, reason: null));
-  return r.build(() => body().amount);
+  return r.build(() => body.value.amount);
 }

@@ -18,14 +18,14 @@ Checked<String> readNote(RequestReader r) {
         Many(
           ObjectRule((g) {
             final name = g.optional('name', const TextRule().deprecated(since: '2026-06-15'));
-            return g.build(() => name());
+            return g.build(() => name.value);
           }),
         ),
       );
-      return f.build(() => '${title()}${text()}${tags()}');
+      return f.build(() => '${title.value}${text.value}${tags.value}');
     }),
   );
-  return r.build(() => '${old()}${body()}');
+  return r.build(() => '${old.value}${body.value}');
 }
 
 /// Answers `204`.

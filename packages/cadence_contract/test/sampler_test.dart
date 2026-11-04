@@ -11,17 +11,17 @@ Checked<Line> _line(ObjectReader f) {
   final quantity = f.required('quantity', const Integer(min: 1, max: 9));
   final note = f.optional('note', const TextRule(maxLength: 20));
   final gift = f.withDefault('gift', const Flag(), false);
-  return f.build(() => (sku: sku(), quantity: quantity(), note: note(), gift: gift()));
+  return f.build(() => (sku: sku.value, quantity: quantity.value, note: note.value, gift: gift.value));
 }
 
 Checked<int> _card(ObjectReader f) {
   final last4 = f.required('last4', const Integer(min: 0, max: 9999));
-  return f.build(() => last4());
+  return f.build(() => last4.value);
 }
 
 Checked<int> _invoice(ObjectReader f) {
   final days = f.required('days', const Integer(min: 7, max: 60));
-  return f.build(() => -days());
+  return f.build(() => -days.value);
 }
 
 /// The rules of the tests.
@@ -50,7 +50,7 @@ final class Category {
 Checked<Category> _category(ObjectReader f) {
   final name = f.required('name', const TextRule(minLength: 1, maxLength: 5));
   final children = f.withDefault('children', const Many(Lazy(category, name: 'Category', maxDepth: 6)), <Category>[]);
-  return f.build(() => Category(name(), children()));
+  return f.build(() => Category(name.value, children.value));
 }
 
 Schema<Category> category() => const ObjectRule(_category);
@@ -143,7 +143,7 @@ void main() {
     Checked<(String, String)> two(ObjectReader f) {
       final code = f.required('code', const TextRule(pattern: r'^[A-Z]{3}$', patternName: 'code'));
       final shape = f.required('shape', const Lazy(category, name: 'Missing'));
-      return f.build(() => (code(), shape().name));
+      return f.build(() => (code.value, shape.value.name));
     }
 
     final result = ObjectRule(two).samples();

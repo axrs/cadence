@@ -54,12 +54,12 @@ final class Book {
     final title = f.required('title', const TextRule());
     final author = f.required('author', const ObjectRule(_readAuthor));
     final price = f.required('price', const Integer(min: 0));
-    return f.build(() => Book(id(), title(), author(), price()));
+    return f.build(() => Book(id.value, title.value, author.value, price.value));
   }
 
   static Checked<String> _readAuthor(ObjectReader f) {
     final name = f.required('name', const TextRule());
-    return f.build(() => name());
+    return f.build(() => name.value);
   }
 
   static Map<String, Object?> _toData(Book book) => {
@@ -91,5 +91,5 @@ final class GetBookHandler extends ResourceHandler<String, Book> {
 
 Checked<String> _readId(RequestReader r) {
   final id = r.path('id', const TextRule(minLength: 1));
-  return r.build(() => id());
+  return r.build(() => id.value);
 }

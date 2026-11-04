@@ -10,12 +10,12 @@ Checked<String> _nothing(RequestReader r) => r.build(() => '');
 
 Checked<String> _readLogin(ObjectReader r) {
   final email = r.required('email', const TextRule());
-  return r.build(() => email());
+  return r.build(() => email.value);
 }
 
 Checked<String> _email(RequestReader r) {
   final email = r.body(const ObjectRule(_readLogin));
-  return r.build(() => email());
+  return r.build(() => email.value);
 }
 
 String? emailOf(RequestParts parts) => switch (parts.body?.data) {

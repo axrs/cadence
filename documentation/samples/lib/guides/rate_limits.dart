@@ -9,13 +9,13 @@ typedef IncomingSignIn = ({String email, String password});
 
 Checked<IncomingSignIn> _readSignIn(RequestReader r) {
   final body = r.body(const ObjectRule<IncomingSignIn>(_signIn));
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 Checked<IncomingSignIn> _signIn(ObjectReader f) {
   final email = f.required('email', const TextRule(minLength: 3, maxLength: 254));
   final password = f.required('password', const TextRule(minLength: 1, maxLength: 200));
-  return f.build(() => (email: email(), password: password()));
+  return f.build(() => (email: email.value, password: password.value));
 }
 
 // #docregion endpoint

@@ -42,7 +42,7 @@ final class IncomingNoteBody {
     final color = f.withDefault('color', const Choice(NoteColor.values), NoteColor.plain);
     final remindAt = f.optional('remindAt', const Timestamp());
     return f.build(
-      () => IncomingNoteBody(text: text(), tags: tags(), color: color(), remindAt: remindAt()),
+      () => IncomingNoteBody(text: text.value, tags: tags.value, color: color.value, remindAt: remindAt.value),
     );
   }
 }
@@ -74,7 +74,7 @@ final class IncomingPutNote {
     final noteId = r.path('noteId', const TextRule(pattern: r'^nte_[0-9]+$', patternName: 'note_id'));
     final notify = r.queryOr('notify', const Flag(), false);
     final body = r.body(IncomingNoteBody.schema);
-    return r.build(() => IncomingPutNote(noteId: noteId(), notify: notify(), body: body()));
+    return r.build(() => IncomingPutNote(noteId: noteId.value, notify: notify.value, body: body.value));
   }
 }
 // #enddocregion request
@@ -95,7 +95,7 @@ sealed class IncomingAfterReminder {
 
   static Checked<IncomingAfterReminder> _snooze(ObjectReader f) {
     final minutes = f.required('minutes', const Integer(min: 5, max: 1440));
-    return f.build(() => SnoozeAfter(minutes()));
+    return f.build(() => SnoozeAfter(minutes.value));
   }
 }
 
@@ -137,7 +137,7 @@ final class OutgoingNote {
     final id = f.required('id', const Described(TextRule(), 'The id of the note, for example `nte_1`.'));
     final text = f.required('text', const TextRule(minLength: 1));
     final tags = f.required('tags', const Many(TextRule()));
-    return f.build(() => OutgoingNote(id: id(), text: text(), tags: tags()));
+    return f.build(() => OutgoingNote(id: id.value, text: text.value, tags: tags.value));
   }
 
   static Object? _toData(OutgoingNote note) => {'id': note.id, 'text': note.text, 'tags': note.tags};
@@ -177,14 +177,19 @@ final class IncomingNotePatch {
     final longitude = f.patch('longitude', const Number(min: -180, max: 180), clearable: true);
     f.together(const ['latitude', 'longitude']);
     return f.build(
-      () => IncomingNotePatch(text: text(), remindAt: remindAt(), latitude: latitude(), longitude: longitude()),
+      () => IncomingNotePatch(
+        text: text.value,
+        remindAt: remindAt.value,
+        latitude: latitude.value,
+        longitude: longitude.value,
+      ),
     );
   }
 
   static Checked<(String, IncomingNotePatch)> _readEndpoint(RequestReader r) {
     final id = r.path('noteId', const TextRule(minLength: 1));
     final patch = r.body(schema);
-    return r.build(() => (id(), patch()));
+    return r.build(() => (id.value, patch.value));
   }
 
   /// `PATCH /notes/:noteId`. The endpoint accepts `application/merge-patch+json` and `application/json`.

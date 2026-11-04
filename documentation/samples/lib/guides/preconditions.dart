@@ -29,7 +29,7 @@ final class WikiPage {
   static Checked<WikiPage> _read(ObjectReader f) {
     final slug = f.required('slug', const TextRule());
     final text = f.required('text', const TextRule());
-    return f.build(() => WikiPage(slug(), text(), version: 0, updatedAt: DateTime.utc(2000)));
+    return f.build(() => WikiPage(slug.value, text.value, version: 0, updatedAt: DateTime.utc(2000)));
   }
 
   static Object? _toData(WikiPage page) => {'slug': page.slug, 'text': page.text};
@@ -43,18 +43,18 @@ typedef IncomingPutPage = ({String slug, String text});
 
 Checked<String> _readSlug(RequestReader r) {
   final slug = r.path('slug', const TextRule(minLength: 1, maxLength: 64));
-  return r.build(() => slug());
+  return r.build(() => slug.value);
 }
 
 Checked<IncomingPutPage> _readPut(RequestReader r) {
   final slug = r.path('slug', const TextRule(minLength: 1, maxLength: 64));
   final text = r.body(const ObjectRule<String>(_text));
-  return r.build(() => (slug: slug(), text: text()));
+  return r.build(() => (slug: slug.value, text: text.value));
 }
 
 Checked<String> _text(ObjectReader f) {
   final text = f.required('text', const TextRule(maxLength: 10000));
-  return f.build(() => text());
+  return f.build(() => text.value);
 }
 
 // #docregion endpoints

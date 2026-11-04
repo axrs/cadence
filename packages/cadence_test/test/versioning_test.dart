@@ -37,7 +37,7 @@ Contract<Object?> noteContract(String name, {bool withCount = true}) => Contract
   schema: ObjectRule((f) {
     final title = f.required('title', const TextRule());
     if (withCount) f.optional('count', const Integer(min: 0));
-    return f.build(() => title());
+    return f.build(() => title.value);
   }),
   toData: (value) => value,
 );

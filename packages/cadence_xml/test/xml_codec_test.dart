@@ -137,6 +137,13 @@ Checked<Map<String, Object?>> _read(ObjectReader f) {
   final tags = f.required('tags', const Many(TextRule()));
   final name = f.required('name', const TextRule());
   return f.build(
-    () => {'count': count(), 'ratio': ratio(), 'on': on(), 'note': note(), 'tags': tags(), 'name': name()},
+    () => {
+      'count': count.value,
+      'ratio': ratio.value,
+      'on': on.value,
+      'note': note.value,
+      'tags': tags.value,
+      'name': name.value,
+    },
   );
 }

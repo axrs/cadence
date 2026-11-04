@@ -47,25 +47,25 @@ Checked<Address> readAddress(ObjectReader f) {
   final lines = f.required('lines', const Many(TextRule(maxLength: 80), minItems: 1, maxItems: 3));
   final postcode = f.required('postcode', const TextRule(maxLength: 10));
   final country = f.required('country', const TextRule(minLength: 2, maxLength: 2));
-  f.check(() => postcodeMatchesCountry(country(), postcode()), fields: ['postcode', 'country']);
-  return f.build(() => (lines: lines(), postcode: postcode(), country: country()));
+  f.check(() => postcodeMatchesCountry(country.value, postcode.value), fields: ['postcode', 'country']);
+  return f.build(() => (lines: lines.value, postcode: postcode.value, country: country.value));
 }
 
 Checked<String> readCustomer(ObjectReader f) {
   final email = f.required('email', const Email());
   f.required('name', const TextRule(minLength: 1));
-  return f.build(email.call);
+  return f.build(() => email.value);
 }
 
 Checked<Address> readShipping(ObjectReader f) {
   final address = f.required('address', const ObjectRule(readAddress));
-  return f.build(address.call);
+  return f.build(() => address.value);
 }
 
 Checked<String> readOption(ObjectReader f) {
   final name = f.required('name', const TextRule(maxLength: 20));
   f.required('value', const TextRule(maxLength: 20));
-  return f.build(name.call);
+  return f.build(() => name.value);
 }
 
 Checked<Line> readLine(ObjectReader f) {
@@ -76,17 +76,17 @@ Checked<Line> readLine(ObjectReader f) {
     const Many(ObjectRule(readOption), maxItems: 5, uniqueBy: 'name'),
     const <String>[],
   );
-  return f.build(() => (productId: productId(), quantity: quantity(), options: options()));
+  return f.build(() => (productId: productId.value, quantity: quantity.value, options: options.value));
 }
 
 Checked<Payment> readCard(ObjectReader f) {
   final token = f.required('token', const SensitiveField(TextRule(minLength: 8)));
-  return f.build(() => CardPayment(token()));
+  return f.build(() => CardPayment(token.value));
 }
 
 Checked<Payment> readInvoice(ObjectReader f) {
   final terms = f.required('terms', const Integer(min: 7, max: 60));
-  return f.build(() => InvoicePayment(terms()));
+  return f.build(() => InvoicePayment(terms.value));
 }
 
 Checked<Order> readOrder(ObjectReader f) {
@@ -108,7 +108,7 @@ Checked<Order> readOrder(ObjectReader f) {
     const <String, String>{},
   );
   f.check(
-    () => payment() is InvoicePayment && billing() == null
+    () => payment.value is InvoicePayment && billing.value == null
         ? Fail(
             Issues.of(
               Issue(
@@ -123,12 +123,12 @@ Checked<Order> readOrder(ObjectReader f) {
   );
   return f.build(
     () => (
-      email: email(),
-      shipping: shipping(),
-      billing: billing(),
-      lines: lines(),
-      payment: payment(),
-      metadata: metadata(),
+      email: email.value,
+      shipping: shipping.value,
+      billing: billing.value,
+      lines: lines.value,
+      payment: payment.value,
+      metadata: metadata.value,
     ),
   );
 }

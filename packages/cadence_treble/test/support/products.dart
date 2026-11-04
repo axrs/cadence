@@ -9,7 +9,7 @@ final class IncomingProduct {
 
   static Checked<IncomingProduct> _read(RequestReader r) {
     final id = r.path('id', const TextRule());
-    return r.build(() => IncomingProduct(id()));
+    return r.build(() => IncomingProduct(id.value));
   }
 
   static ClientRequestParts _toRequest(IncomingProduct v) => ClientRequestParts(
@@ -41,7 +41,7 @@ final class OutgoingProduct {
   static Checked<OutgoingProduct> _read(ObjectReader f) {
     final id = f.required('id', const TextRule(minLength: 1));
     final name = f.required('name', const TextRule());
-    return f.build(() => OutgoingProduct(id(), name()));
+    return f.build(() => OutgoingProduct(id.value, name.value));
   }
 
   static Object? _toData(OutgoingProduct p) => {'id': p.id, 'name': p.name};

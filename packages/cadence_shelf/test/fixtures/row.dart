@@ -23,7 +23,7 @@ final class Row {
   static Checked<Row> _read(ObjectReader r) {
     final id = r.required('id', const Integer(min: 0));
     final text = r.required('text', const TextRule());
-    return r.build(() => Row(id(), text()));
+    return r.build(() => Row(id.value, text.value));
   }
 
   static Map<String, Object?> _toData(Row row) => {'id': row.id, 'text': row.text};

@@ -18,7 +18,7 @@ final class Row {
     final id = r.required('id', const TextRule());
     final note = r.required('note', const TextRule());
     final amount = r.required('amount', const Integer(min: 0));
-    return r.build(() => Row(id(), note(), amount: amount()));
+    return r.build(() => Row(id.value, note.value, amount: amount.value));
   }
 
   static Object? _toData(Row row) => {'id': row.id, 'note': row.note, 'amount': row.amount};

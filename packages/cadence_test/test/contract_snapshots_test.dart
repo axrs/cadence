@@ -12,14 +12,14 @@ Contract<Object?> noteContract({bool withCount = true}) => Contract<Object?>(
   schema: ObjectRule((f) {
     final title = f.required('title', const TextRule());
     if (withCount) f.optional('count', const Integer(min: 0));
-    return f.build(() => title());
+    return f.build(() => title.value);
   }),
   toData: (value) => value,
 );
 
 Checked<String> readId(RequestReader r) {
   final id = r.path('id', const TextRule());
-  return r.build(() => id());
+  return r.build(() => id.value);
 }
 
 Route<Object?, Object?> getNote({bool withCount = true}) => Route.of(
@@ -137,7 +137,7 @@ void main() {
       name: 'NoteArchived',
       schema: ObjectRule((f) {
         final id = f.required('noteId', const TextRule());
-        return f.build(() => id());
+        return f.build(() => id.value);
       }),
       toData: (id) => {'noteId': id},
     );

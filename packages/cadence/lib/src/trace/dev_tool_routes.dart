@@ -207,17 +207,17 @@ Checked<Object?> _readNothing(RequestReader r) => r.build(() => null);
 
 Checked<Object?> _readLimit(RequestReader r) {
   final limit = r.queryOr('limit', const Integer(min: 1, max: 1000), 50);
-  return r.build(limit.call);
+  return r.build(() => limit.value);
 }
 
 Checked<Object?> _readRequestId(RequestReader r) {
   final requestId = r.path('requestId', const TextRule(minLength: 1, maxLength: 200));
-  return r.build(requestId.call);
+  return r.build(() => requestId.value);
 }
 
 Checked<Object?> _readName(RequestReader r) {
   final name = r.path('name', const TextRule(minLength: 1, maxLength: 200));
-  return r.build(name.call);
+  return r.build(() => name.value);
 }
 
 /// A request that the explain route runs as a dry run.
@@ -233,7 +233,7 @@ final class _Explained {
 Checked<(String, String)> _readHeader(ObjectReader f) {
   final name = f.required('name', const TextRule(minLength: 1, maxLength: 200));
   final value = f.required('value', const TextRule(maxLength: 8000));
-  return f.build(() => (name(), value()));
+  return f.build(() => (name.value, value.value));
 }
 
 Checked<_Explained> _readExplained(ObjectReader f) {
@@ -245,12 +245,12 @@ Checked<_Explained> _readExplained(ObjectReader f) {
     const <(String, String)>[],
   );
   final body = f.optional('body', const TextRule(maxLength: 1000000));
-  return f.build(() => _Explained(method(), target(), headers(), body()));
+  return f.build(() => _Explained(method.value, target.value, headers.value, body.value));
 }
 
 Checked<Object?> _readExplain(RequestReader r) {
   final body = r.body(const ObjectRule(_readExplained));
-  return r.build(body.call);
+  return r.build(() => body.value);
 }
 
 Reply _json(Object? data) {

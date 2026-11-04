@@ -9,7 +9,7 @@ Checked<void> _readNothing(RequestReader r) => r.build(() {});
 
 Checked<IncomingNote> _readNote(RequestReader r) {
   final note = r.body(IncomingNote.rule);
-  return r.build(() => note());
+  return r.build(() => note.value);
 }
 
 /// The sorts of the list of colours.
@@ -23,7 +23,7 @@ typedef ColourPage = PageRequest<ColourSort>;
 
 Checked<ColourPage> _readColourPage(RequestReader r) {
   final page = r.page(const Paging.cursor(sorts: ColourSort.values, defaultSort: 'name', tieBreaker: 'name', limit: 3));
-  return r.build(() => page());
+  return r.build(() => page.value);
 }
 
 Object? _colourData(String colour) => colour;

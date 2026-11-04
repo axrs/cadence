@@ -27,7 +27,7 @@ Checked<ExpectRulesAgreeTest> _read(ObjectReader f) {
   final sku = f.required('sku', const TextRule(minLength: 1, maxLength: 8));
   final quantity = f.required('quantity', const Integer(min: 1));
   final note = f.optional('note', const TextRule(maxLength: 20));
-  return f.build(() => ExpectRulesAgreeTest(sku(), quantity(), note()));
+  return f.build(() => ExpectRulesAgreeTest(sku.value, quantity.value, note.value));
 }
 
 Map<String, Object?> _write(ExpectRulesAgreeTest line) => {
@@ -44,7 +44,7 @@ Map<String, Object?> _drift(ExpectRulesAgreeTest line) => {'sku': line.sku, 'qua
 
 Checked<String> _code(ObjectReader f) {
   final code = f.required('code', const TextRule(pattern: r'^[A-Z]{3}$', patternName: 'code'));
-  return f.build(() => code());
+  return f.build(() => code.value);
 }
 
 /// A test failure whose message contains each of [parts].

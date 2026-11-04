@@ -12,7 +12,7 @@ final productFilter = FilterSet<ProductFilter>('ProductFilter', (f) {
   final price = f.field('price', const Integer(min: 0), ops: {.gte, .lte});
   final tag = f.field('tag', const TextRule(maxLength: 8), ops: {.in_, .exists});
   final name = f.field('name', const TextRule(minLength: 2), ops: {.prefix});
-  return f.build(() => (status: status(), price: price(), tag: tag(), name: name()));
+  return f.build(() => (status: status.value, price: price.value, tag: tag.value, name: name.value));
 });
 
 const paging = Paging<ProductSort>.cursor(
@@ -31,7 +31,7 @@ final listProducts = RequestContract<ListProducts>(
     r.rejectUnknownQuery();
     final page = r.page(paging);
     final filter = r.filters(productFilter);
-    return r.build(() => (page: page(), filter: filter()));
+    return r.build(() => (page: page.value, filter: filter.value));
   },
 );
 

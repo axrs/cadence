@@ -119,7 +119,7 @@ final class IncomingListTasks {
   /// Reads the paging parameters of the query: the sort, the limit and the cursor.
   static Checked<IncomingListTasks> _read(RequestReader r) {
     final page = r.page(paging);
-    return r.build(() => IncomingListTasks(page: page()));
+    return r.build(() => IncomingListTasks(page: page.value));
   }
 }
 

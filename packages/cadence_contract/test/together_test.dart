@@ -26,12 +26,12 @@ Checked<TogetherTest> _read(ObjectReader f) {
     clearable: true,
   );
   f.together(const ['amount', 'currency']);
-  return f.build(() => TogetherTest(amount(), currency()));
+  return f.build(() => TogetherTest(amount.value, currency.value));
 }
 
 Checked<TogetherTest> _product(ObjectReader f) {
   final price = f.required('price', TogetherTest.price);
-  return f.build(() => price());
+  return f.build(() => price.value);
 }
 
 /// The code, the pointer and the params of each issue of [result].

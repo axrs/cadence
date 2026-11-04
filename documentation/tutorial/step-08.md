@@ -61,7 +61,7 @@ final class IncomingListProducts {
 
   static Checked<IncomingListProducts> _read(RequestReader r) {
     final page = r.page(paging);
-    return r.build(() => IncomingListProducts(page()));
+    return r.build(() => IncomingListProducts(page.value));
   }
 }
 
