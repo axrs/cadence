@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: make a route from a function
 - feature: turn on the lints in the starter
 - fix: load the plugin in the analysis server of Dart 3.14
 - feature: use the type of a simple app in the starters

@@ -5,6 +5,8 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import '../auth/authenticator.dart';
 import '../handler/api_handler.dart';
+import '../handler/request_context.dart';
+import '../reply/reply.dart';
 import '../work/settlement.dart';
 import '../work/work_options.dart';
 
@@ -14,6 +16,12 @@ import '../work/work_options.dart';
 /// it fail when the app makes [D], not for each request.
 typedef HandlerFactory<I, D> = ApiHandler<I> Function(D dependencies);
 
+/// Answers one request of the incoming type [I] with the [dependencies] of the request.
+///
+/// The incoming value comes first, the context second and the dependencies third. Do not throw. Give a `Reject` for
+/// a failure. If the function throws, the safety net gives `500`.
+typedef HandlerFunction<I, D> = Future<Reply> Function(I incoming, RequestContext ctx, D dependencies);
+
 /// A route of an app: the public [endpoint], the [create] factory for the handler, and an optional [authenticator].
 ///
 /// The type [I] is the incoming value of the endpoint. The type [D] is the dependency type of the app.
@@ -21,6 +29,8 @@ typedef HandlerFactory<I, D> = ApiHandler<I> Function(D dependencies);
 /// ```dart
 /// Route.of(getProduct, (deps) => GetProductHandler(deps.products));
 /// ```
+///
+/// For a short handler, give a function with [Route.handle].
 final class Route<I, D> {
   /// Makes the route for the [endpoint] with the factory [create].
   ///
@@ -40,20 +50,54 @@ final class Route<I, D> {
   /// when the environment is production.
   const Route.of(
     this.endpoint,
-    this.create, {
+    HandlerFactory<I, D> create, {
     this.authenticator,
     this.commitWhen,
     this.work,
     this.writesBecause,
     this.hidden = false,
     this.devOnly = false,
-  });
+  }) : _factory = create,
+       _function = null;
+
+  /// Makes the route for the [endpoint] with the function [handle], which answers each request.
+  ///
+  /// Use it for a short handler with no gates. For `ensureAuthorized`, `ensurePaid` or a resource with `load`, make
+  /// a handler class and use [Route.of]. A route with a top-level or a static function is `const`:
+  ///
+  /// ```dart
+  /// Future<Reply> _getNote(String id, RequestContext ctx, NotesDeps deps) async => …;
+  ///
+  /// const getNoteRoute = Route.handle(getNote, _getNote);
+  /// ```
+  ///
+  /// The other parameters are the same as for [Route.of].
+  const Route.handle(
+    this.endpoint,
+    HandlerFunction<I, D> handle, {
+    this.authenticator,
+    this.commitWhen,
+    this.work,
+    this.writesBecause,
+    this.hidden = false,
+    this.devOnly = false,
+  }) : _factory = null,
+       _function = handle;
 
   /// The public description of the route.
   final Endpoint<I> endpoint;
 
-  /// Makes the handler for one request.
-  final HandlerFactory<I, D> create;
+  final HandlerFactory<I, D>? _factory;
+
+  final HandlerFunction<I, D>? _function;
+
+  /// Makes the handler for one request with the [dependencies] of the request.
+  ApiHandler<I> create(D dependencies) => switch ((_factory, _function)) {
+    (final factory?, _) => factory(dependencies),
+    (null, final function?) => _FunctionHandler(function, dependencies),
+    // Each constructor sets one of the two functions. Thus this case does not occur.
+    (null, null) => _FunctionHandler(_noHandler, dependencies),
+  };
 
   /// The authenticator of this route, or `null` for the authenticator of the app. Only the server uses it.
   final Authenticator<D>? authenticator;
@@ -79,4 +123,19 @@ final class Route<I, D> {
 
   @override
   String toString() => 'Route(${endpoint.name}, ${endpoint.routeKey})';
+}
+
+Future<Reply> _noHandler(Object? incoming, RequestContext ctx, Object? dependencies) async =>
+    Reply.fail(const Unexpected('the route has no handler'));
+
+/// The handler of a route that [Route.handle] made: it gives each request to the function.
+final class _FunctionHandler<I, D> extends ActionHandler<I> {
+  const _FunctionHandler(this._function, this._dependencies);
+
+  final HandlerFunction<I, D> _function;
+
+  final D _dependencies;
+
+  @override
+  Future<Reply> handle(I incoming, RequestContext ctx) => _function(incoming, ctx, _dependencies);
 }
