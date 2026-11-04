@@ -21,7 +21,7 @@ Checked<IncomingGetProduct> _$IncomingGetProductRead(RequestReader r) {
     const Described(IncomingGetProduct.includeRule, 'The optional parts to include in the response.'),
     const <ProductInclude>{}.toList(),
   );
-  return r.build(() => IncomingGetProduct(productId: productId(), include: include().toSet()));
+  return r.build(() => IncomingGetProduct(productId: productId.value, include: include.value.toSet()));
 }
 
 /// Gives the parts of a request for [value], for a client.

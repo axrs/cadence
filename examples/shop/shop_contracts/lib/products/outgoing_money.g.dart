@@ -17,7 +17,7 @@ Checked<OutgoingMoney> _$OutgoingMoneyRead(ObjectReader f) {
     'currency',
     const Described(MoneyRules.currency, 'The ISO 4217 currency code, for example `EUR`.'),
   );
-  return f.build(() => OutgoingMoney(amount: amount(), currency: currency()));
+  return f.build(() => OutgoingMoney(amount: amount.value, currency: currency.value));
 }
 
 Object? _$OutgoingMoneyToData(OutgoingMoney value) => {

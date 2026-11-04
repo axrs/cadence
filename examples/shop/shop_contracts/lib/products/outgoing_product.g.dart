@@ -20,7 +20,7 @@ Checked<OutgoingImage> _$OutgoingImageRead(ObjectReader f) {
     'alt',
     const Described(TextRule(maxLength: 300), 'The text that describes the image, or `null`.'),
   );
-  return f.build(() => OutgoingImage(url: url(), alt: alt()));
+  return f.build(() => OutgoingImage(url: url.value, alt: alt.value));
 }
 
 Object? _$OutgoingImageToData(OutgoingImage value) => {

@@ -15,13 +15,17 @@ import 'rule_support.dart';
 /// [ObjectReader.build].
 typedef ObjectBuilder<T> = Checked<T> Function(ObjectReader f);
 
-/// The value of one field of an object. Call it to get the value.
+/// The result of one read: a box that holds the value of a field after the read passed.
 ///
-/// Read a field only in [ObjectReader.build] or in an [ObjectReader.check] rule that names the field. Then the field
-/// passed, and its value is available. Do not read a field that did not pass. It throws a `StateError`, because
-/// this is an error in the code.
+/// A read does not give the value at once, because the reader must continue after an issue and collect every issue.
+/// Read [value] only in the function of `build`, or in an [ObjectReader.check] rule that names the field. The reader
+/// calls these functions only if the reads passed. Do not read the value of a field that did not pass. It throws a
+/// `StateError`, because this is an error in the code.
 abstract interface class Field<T> {
-  /// Gives the value of the field.
+  /// The value of the field.
+  T get value;
+
+  /// Gives the [value] of the field.
   T call();
 }
 
@@ -332,8 +336,11 @@ final class _Field<T> implements Field<T> {
   final bool _passed;
 
   @override
-  T call() {
+  T get value {
     if (!_passed) throw StateError('The field "$key" did not pass. Read it only after it passed.');
     return _value as T;
   }
+
+  @override
+  T call() => value;
 }

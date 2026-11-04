@@ -138,6 +138,25 @@ void main() {
       expect(causeOf(ObjectRule(wrong).parse({'a': 'x'})), isA<StateError>());
     });
 
+    test('build gives the value of each field that passed', () {
+      final rule = ObjectRule<(int, String)>((f) {
+        final a = f.required('a', const Integer());
+        final b = f.required('b', const TextRule());
+        return f.build(() => (a.value, b.value));
+      });
+      expect(rule.parse({'a': 7, 'b': 'x'}).valueOrNull, (7, 'x'));
+      expect(
+        rule.parse({'a': 'x', 'b': 1}),
+        isA<Fail<(int, String)>>().having((fail) => fail.issues.length, 'issues', 2),
+      );
+    });
+
+    test('the value of a field that did not pass throws, and the parse gives Unexpected', () {
+      Checked<int> wrong(ObjectReader f) => Pass(f.required('a', const Integer()).value);
+
+      expect(causeOf(ObjectRule(wrong).parse({'a': 'x'})), isA<StateError>());
+    });
+
     group('absent and null', () {
       (Checked<Object?>, Checked<Object?>, Checked<Object?>) read(Field<Object?> Function(ObjectReader f) field) {
         final rule = ObjectRule<Object?>((f) {

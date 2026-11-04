@@ -199,7 +199,7 @@ final class _ClassWriter {
     final groups = _together(fields);
     final arguments = [
       for (final parameter in constructor.formalParameters)
-        '${parameter.isNamed ? '${parameter.displayName}: ' : ''}${parameter.displayName}()${_toSet(parameter.name)}',
+        '${parameter.isNamed ? '${parameter.displayName}: ' : ''}${parameter.displayName}.value${_toSet(parameter.name)}',
     ];
     if (kind == .incomingRequest) _checkBody(fields);
     if (reads.length != fields.length) return null;

@@ -14,7 +14,7 @@ const _$IncomingAddressContract = Contract<IncomingAddress>(
 Checked<IncomingAddress> _$IncomingAddressRead(ObjectReader f) {
   final line1 = f.required('line1', const Described(TextRule(minLength: 1, maxLength: 100), 'The first line.'));
   final postcode = f.optional('postcode', const Described(TextRule(), 'The postcode, or `null`.'));
-  return f.build(() => IncomingAddress(line1: line1(), postcode: postcode()));
+  return f.build(() => IncomingAddress(line1: line1.value, postcode: postcode.value));
 }
 
 Object? _$IncomingAddressToData(IncomingAddress value) => {
@@ -58,7 +58,7 @@ const _$IncomingOrderLineContract = Contract<IncomingOrderLine>(
 Checked<IncomingOrderLine> _$IncomingOrderLineRead(ObjectReader f) {
   final sku = f.required('sku', const Described(TextRule(), 'The stock keeping unit.'));
   final quantity = f.required('quantity', const Described(Integer(min: 1), 'The quantity.'));
-  return f.build(() => IncomingOrderLine(sku: sku(), quantity: quantity()));
+  return f.build(() => IncomingOrderLine(sku: sku.value, quantity: quantity.value));
 }
 
 Object? _$IncomingOrderLineToData(IncomingOrderLine value) => {
@@ -112,7 +112,7 @@ Object? _$IncomingPaymentMethodToData(IncomingPaymentMethod value) => switch (va
 Checked<CardPayment> _$CardPaymentRead(ObjectReader f) {
   final token = f.required('token', const Described(SensitiveField(TextRule()), 'The token of the card.'));
   final last4 = f.optional('last4', const Described(TextRule(), 'The last four digits, or `null`.'));
-  return f.build(() => CardPayment(token: token(), last4: last4()));
+  return f.build(() => CardPayment(token: token.value, last4: last4.value));
 }
 
 /// Gives the Data of the variant [CardPayment], with no discriminator.
@@ -194,7 +194,7 @@ Object? _$IncomingShapeToData(IncomingShape value) => switch (value) {
 /// Reads the variant [Circle] of a union.
 Checked<Circle> _$CircleRead(ObjectReader f) {
   final radius = f.required('radius', const Described(Number(min: 0), 'The radius.'));
-  return f.build(() => Circle(radius: radius()));
+  return f.build(() => Circle(radius: radius.value));
 }
 
 /// Gives the Data of the variant [Circle], with no discriminator.
@@ -248,11 +248,11 @@ Checked<IncomingCreateOrder> _$IncomingCreateOrderRead(ObjectReader f) {
   );
   return f.build(
     () => IncomingCreateOrder(
-      shipping: shipping(),
-      billing: billing(),
-      lines: lines(),
-      payment: payment(),
-      shapes: shapes(),
+      shipping: shipping.value,
+      billing: billing.value,
+      lines: lines.value,
+      payment: payment.value,
+      shapes: shapes.value,
     ),
   );
 }
@@ -318,7 +318,7 @@ const _$OutgoingReceiptLineContract = Contract<OutgoingReceiptLine>(
 
 Checked<OutgoingReceiptLine> _$OutgoingReceiptLineRead(ObjectReader f) {
   final sku = f.required('sku', const Described(TextRule(), 'The stock keeping unit.'));
-  return f.build(() => OutgoingReceiptLine(sku: sku()));
+  return f.build(() => OutgoingReceiptLine(sku: sku.value));
 }
 
 Object? _$OutgoingReceiptLineToData(OutgoingReceiptLine value) => {
@@ -357,7 +357,7 @@ const _$OutgoingReceiptContract = Contract<OutgoingReceipt>(
 Checked<OutgoingReceipt> _$OutgoingReceiptRead(ObjectReader f) {
   final lines = f.required('lines', Described(Many(OutgoingReceiptLine.contract.schema), 'The lines.'));
   final payment = f.nullable('payment', Described(IncomingPaymentMethod.contract.schema, 'The payment, or `null`.'));
-  return f.build(() => OutgoingReceipt(lines: lines(), payment: payment()));
+  return f.build(() => OutgoingReceipt(lines: lines.value, payment: payment.value));
 }
 
 Object? _$OutgoingReceiptToData(OutgoingReceipt value) => {
@@ -402,7 +402,7 @@ const _$IncomingCreateOrderRequestContract = RequestContract<IncomingCreateOrder
 Checked<IncomingCreateOrderRequest> _$IncomingCreateOrderRequestRead(RequestReader r) {
   final shopId = r.path('shopId', const Described(TextRule(), 'The shop.'));
   final body = r.body(Described(IncomingCreateOrder.contract.schema, 'The order.'));
-  return r.build(() => IncomingCreateOrderRequest(shopId: shopId(), body: body()));
+  return r.build(() => IncomingCreateOrderRequest(shopId: shopId.value, body: body.value));
 }
 
 /// Gives the parts of a request for [value], for a client.

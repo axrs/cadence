@@ -172,7 +172,7 @@ import 'package:cadence_webhooks/cadence_webhooks.dart';
 
 Checked<IncomingStripeEvent> _read(RequestReader r) {
   final body = r.body(IncomingStripeEvent.contract.schema);
-  return r.build(() => body());
+  return r.build(() => body.value);
 }
 
 /// `POST /webhooks/stripe`: an event from Stripe.

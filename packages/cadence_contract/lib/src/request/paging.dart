@@ -552,8 +552,11 @@ final class _FilterField<T> implements Field<T> {
   final String? _name;
 
   @override
-  T call() {
+  T get value {
     if (!_passed) throw StateError('The filter "${_name ?? ''}" did not pass. Read it only after it passed.');
     return _value as T;
   }
+
+  @override
+  T call() => value;
 }

@@ -19,7 +19,9 @@ Checked<RefundRequested> _$RefundRequestedRead(ObjectReader f) {
   final shopId = f.required('shopId', const Described(RefundRules.shopId, 'The id of the shop.'));
   final orderId = f.required('orderId', const Described(RefundRules.orderId, 'The id of the order.'));
   final total = f.required('total', Described(OutgoingMoney.contract.schema, 'The total of the refund.'));
-  return f.build(() => RefundRequested(refundId: refundId(), shopId: shopId(), orderId: orderId(), total: total()));
+  return f.build(
+    () => RefundRequested(refundId: refundId.value, shopId: shopId.value, orderId: orderId.value, total: total.value),
+  );
 }
 
 Object? _$RefundRequestedToData(RefundRequested value) => {
@@ -83,7 +85,12 @@ Checked<RefundApprovalRequested> _$RefundApprovalRequestedRead(ObjectReader f) {
     ),
   );
   return f.build(
-    () => RefundApprovalRequested(refundId: refundId(), shopId: shopId(), orderId: orderId(), reasons: reasons()),
+    () => RefundApprovalRequested(
+      refundId: refundId.value,
+      shopId: shopId.value,
+      orderId: orderId.value,
+      reasons: reasons.value,
+    ),
   );
 }
 

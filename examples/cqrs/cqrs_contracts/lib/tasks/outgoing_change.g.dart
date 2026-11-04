@@ -20,7 +20,7 @@ Checked<OutgoingChange> _$OutgoingChangeRead(ObjectReader f) {
       'The version of the task after the change. The event of the change has the same version.',
     ),
   );
-  return f.build(() => OutgoingChange(taskId: taskId(), version: version()));
+  return f.build(() => OutgoingChange(taskId: taskId.value, version: version.value));
 }
 
 Object? _$OutgoingChangeToData(OutgoingChange value) => {

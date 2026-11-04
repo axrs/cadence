@@ -15,7 +15,7 @@ Checked<SkuTaken> _$SkuTakenFromParams(Map<String, Object?> params) =>
 
 Checked<SkuTaken> _$SkuTakenRead(ObjectReader f) {
   final sku = f.required('sku', const Described(TextRule(), 'The SKU that is already used.'));
-  return f.build(() => SkuTaken(sku()));
+  return f.build(() => SkuTaken(sku.value));
 }
 
 /// The members of the issue kind [SkuTaken]: `descriptor` and `params`. Only [SkuTaken] mixes in this mixin.
@@ -49,7 +49,7 @@ Checked<StockTooLow> _$StockTooLowRead(ObjectReader f) {
   final available = f.required('available', const Described(Integer(), 'The number of items in stock.'));
   final skus = f.required('skus', const Described(Many(TextRule()), 'The SKUs with too little stock.'));
   final warehouse = f.optional('warehouse', const Described(TextRule(), 'The warehouse, if the order names one.'));
-  return f.build(() => StockTooLow(available: available(), skus: skus(), warehouse: warehouse()));
+  return f.build(() => StockTooLow(available: available.value, skus: skus.value, warehouse: warehouse.value));
 }
 
 /// The members of the issue kind [StockTooLow]: `descriptor` and `params`. Only [StockTooLow] mixes in this mixin.

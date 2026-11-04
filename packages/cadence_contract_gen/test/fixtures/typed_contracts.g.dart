@@ -38,18 +38,18 @@ Checked<OutgoingItem> _$OutgoingItemRead(ObjectReader f) {
   );
   return f.build(
     () => OutgoingItem(
-      name: name(),
-      count: count(),
-      ratio: ratio(),
-      live: live(),
-      updatedAt: updatedAt(),
-      image: image(),
-      availability: availability(),
-      tags: tags(),
-      includes: includes().toSet(),
-      counts: counts(),
-      times: times(),
-      states: states(),
+      name: name.value,
+      count: count.value,
+      ratio: ratio.value,
+      live: live.value,
+      updatedAt: updatedAt.value,
+      image: image.value,
+      availability: availability.value,
+      tags: tags.value,
+      includes: includes.value.toSet(),
+      counts: counts.value,
+      times: times.value,
+      states: states.value,
     ),
   );
 }
@@ -156,7 +156,7 @@ Checked<IncomingItem> _$IncomingItemRead(ObjectReader f) {
     const <ItemInclude>{}.toList(),
   );
   final when = f.optional('when', const Described(Timestamp(), 'A time, or `null`.'));
-  return f.build(() => IncomingItem(code: code(), include: include().toSet(), when: when()));
+  return f.build(() => IncomingItem(code: code.value, include: include.value.toSet(), when: when.value));
 }
 
 Object? _$IncomingItemToData(IncomingItem value) => {
@@ -214,7 +214,7 @@ Checked<IncomingListItems> _$IncomingListItemsRead(RequestReader r) {
     const <ItemInclude>{}.toList(),
   );
   final since = r.query('since', const Described(Timestamp(), 'The time of the oldest change, or `null`.'));
-  return r.build(() => IncomingListItems(storeId: storeId(), include: include().toSet(), since: since()));
+  return r.build(() => IncomingListItems(storeId: storeId.value, include: include.value.toSet(), since: since.value));
 }
 
 /// Gives the parts of a request for [value], for a client.

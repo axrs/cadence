@@ -117,6 +117,23 @@ void main() {
       expect(found(result), [('/path/id', 'cadence.required')]);
     });
 
+    test('build gives the value of each read that passed', () {
+      final result = readWith(
+        (r) {
+          final id = r.path('id', const TextRule());
+          final page = r.queryOr('page', const Integer(min: 1), 1);
+          return r.build(() => (id.value, page.value));
+        },
+        const RequestParts(
+          path: {'id': 'nte_1'},
+          query: {
+            'page': ['2'],
+          },
+        ),
+      );
+      expect(result.valueOrNull, ('nte_1', 2));
+    });
+
     test('a query parameter reads its text with fromText, and a repeated parameter is a list', () {
       final result = readWith(
         (r) {

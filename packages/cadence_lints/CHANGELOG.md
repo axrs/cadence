@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: read a field with value
 - fix: clear the small DCM rules
 
 ## 0.1.0

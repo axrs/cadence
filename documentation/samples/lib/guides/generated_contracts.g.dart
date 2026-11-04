@@ -25,7 +25,7 @@ Checked<IncomingCreateNoteBody> _$IncomingCreateNoteBodyRead(ObjectReader f) {
     'pinned',
     const Described(Flag(), 'Whether the note stays at the top. The key can be absent.'),
   );
-  return f.build(() => IncomingCreateNoteBody(title: title(), colour: colour(), pinned: pinned()));
+  return f.build(() => IncomingCreateNoteBody(title: title.value, colour: colour.value, pinned: pinned.value));
 }
 
 Object? _$IncomingCreateNoteBodyToData(IncomingCreateNoteBody value) => {
@@ -82,7 +82,7 @@ Checked<IncomingCreateNote> _$IncomingCreateNoteRead(RequestReader r) {
     false,
   );
   final body = r.body(Described(IncomingCreateNoteBody.contract.schema, 'The note.'));
-  return r.build(() => IncomingCreateNote(boardId: boardId(), dryRun: dryRun(), body: body()));
+  return r.build(() => IncomingCreateNote(boardId: boardId.value, dryRun: dryRun.value, body: body.value));
 }
 
 /// Gives the parts of a request for [value], for a client.
@@ -143,7 +143,9 @@ Checked<OutgoingNote> _$OutgoingNoteRead(ObjectReader f) {
     const Described(Choice(NoteColour.values, wire: _$NoteColourWireName), 'The colour of the note.'),
   );
   final createdAt = f.required('created_at', const Described(Timestamp(), 'The time when the service made the note.'));
-  return f.build(() => OutgoingNote(id: id(), title: title(), colour: colour(), createdAt: createdAt()));
+  return f.build(
+    () => OutgoingNote(id: id.value, title: title.value, colour: colour.value, createdAt: createdAt.value),
+  );
 }
 
 Object? _$OutgoingNoteToData(OutgoingNote value) => {
@@ -217,7 +219,12 @@ Checked<IncomingNoteChange> _$IncomingNoteChangeRead(ObjectReader f) {
   );
   f.together(const ['latitude', 'longitude']);
   return f.build(
-    () => IncomingNoteChange(title: title(), colour: colour(), latitude: latitude(), longitude: longitude()),
+    () => IncomingNoteChange(
+      title: title.value,
+      colour: colour.value,
+      latitude: latitude.value,
+      longitude: longitude.value,
+    ),
   );
 }
 

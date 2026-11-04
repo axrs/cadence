@@ -22,7 +22,9 @@ Checked<ProductCreated> _$ProductCreatedRead(ObjectReader f) {
     'status',
     const Described(Choice(EventProductStatus.values), 'The state of the product when the shop made it.'),
   );
-  return f.build(() => ProductCreated(productId: productId(), sku: sku(), name: name(), status: status()));
+  return f.build(
+    () => ProductCreated(productId: productId.value, sku: sku.value, name: name.value, status: status.value),
+  );
 }
 
 Object? _$ProductCreatedToData(ProductCreated value) => {

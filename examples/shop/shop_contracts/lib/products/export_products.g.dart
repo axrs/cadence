@@ -53,13 +53,13 @@ Checked<OutgoingExportedProduct> _$OutgoingExportedProductRead(ObjectReader f) {
   final updatedAt = f.required('updatedAt', const Described(Timestamp(), 'The time of the last change.'));
   return f.build(
     () => OutgoingExportedProduct(
-      id: id(),
-      sku: sku(),
-      name: name(),
-      status: status(),
-      price: price(),
-      version: version(),
-      updatedAt: updatedAt(),
+      id: id.value,
+      sku: sku.value,
+      name: name.value,
+      status: status.value,
+      price: price.value,
+      version: version.value,
+      updatedAt: updatedAt.value,
     ),
   );
 }

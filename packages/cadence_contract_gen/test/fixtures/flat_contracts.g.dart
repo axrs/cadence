@@ -19,7 +19,9 @@ Checked<OutgoingPrice> _$OutgoingPriceRead(ObjectReader f) {
   final currency = f.required('currency_code', const Described(TextRule(minLength: 3, maxLength: 3), 'The currency.'));
   final note = f.nullable('note', const Described(NoteRules.title, 'A note, or `null`.'));
   final count = f.required('count', const Described(Integer(min: 0), 'The count.'));
-  return f.build(() => OutgoingPrice(amount: amount(), currency: currency(), note: note(), count: count()));
+  return f.build(
+    () => OutgoingPrice(amount: amount.value, currency: currency.value, note: note.value, count: count.value),
+  );
 }
 
 Object? _$OutgoingPriceToData(OutgoingPrice value) => {
@@ -85,7 +87,15 @@ Checked<IncomingNote> _$IncomingNoteRead(ObjectReader f) {
   final comment = f.optional('comment', const Described(TextRule(maxLength: 500), 'A comment. The key can be absent.'));
   final secret = f.optional('secret', const Described(SensitiveField(TextRule()), 'A secret value.'));
   return f
-      .build(() => IncomingNote(title(), quantity: quantity(), parent: parent(), comment: comment(), secret: secret()))
+      .build(
+        () => IncomingNote(
+          title.value,
+          quantity: quantity.value,
+          parent: parent.value,
+          comment: comment.value,
+          secret: secret.value,
+        ),
+      )
       .andThen((value) => Checked.every([IncomingNote.quantityFitsTitle(value)]).map((_) => value));
 }
 
@@ -146,7 +156,7 @@ const _$IncomingPingContract = Contract<IncomingPing>(
 Checked<IncomingPing> _$IncomingPingRead(ObjectReader f) {
   final id = f.required('id', const Described(TextRule(), 'The id.'));
   final live = f.required('live', const Described(Flag(), 'Whether the event is live.'));
-  return f.build(() => IncomingPing(id: id(), live: live()));
+  return f.build(() => IncomingPing(id: id.value, live: live.value));
 }
 
 Object? _$IncomingPingToData(IncomingPing value) => {
@@ -190,7 +200,7 @@ Checked<PriceRow> _$PriceRowRead(ObjectReader f) {
   final id = f.required('id', const Described(TextRule(), 'The id.'));
   final priceMinor = f.required('price_minor', const Described(Integer(min: 0), 'The price in minor units.'));
   final ratio = f.nullable('ratio', const Described(Number(), 'The ratio, or `null`.'));
-  return f.build(() => PriceRow(id: id(), priceMinor: priceMinor(), ratio: ratio()));
+  return f.build(() => PriceRow(id: id.value, priceMinor: priceMinor.value, ratio: ratio.value));
 }
 
 Object? _$PriceRowToData(PriceRow value) => {
@@ -247,12 +257,12 @@ Checked<IncomingUpdateNote> _$IncomingUpdateNoteRead(RequestReader r) {
   final body = r.body(const Described(MapOf(TextRule()), 'The body.'));
   return r.build(
     () => IncomingUpdateNote(
-      noteId: noteId(),
-      limit: limit(),
-      search: search(),
-      ifMatch: ifMatch(),
-      session: session(),
-      body: body(),
+      noteId: noteId.value,
+      limit: limit.value,
+      search: search.value,
+      ifMatch: ifMatch.value,
+      session: session.value,
+      body: body.value,
     ),
   );
 }

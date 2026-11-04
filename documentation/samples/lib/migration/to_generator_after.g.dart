@@ -13,7 +13,7 @@ const _$IncomingRenameBodyContract = Contract<IncomingRenameBody>(
 
 Checked<IncomingRenameBody> _$IncomingRenameBodyRead(ObjectReader f) {
   final title = f.required('title', const Described(RenameRules.title, 'The new title of the note.'));
-  return f.build(() => IncomingRenameBody(title: title()));
+  return f.build(() => IncomingRenameBody(title: title.value));
 }
 
 Object? _$IncomingRenameBodyToData(IncomingRenameBody value) => {
@@ -55,7 +55,7 @@ Checked<IncomingRenameNote> _$IncomingRenameNoteRead(RequestReader r) {
   final noteId = r.path('noteId', const Described(RenameRules.noteId, 'The id of the note, from the path.'));
   final notify = r.queryOr('notify', const Described(Flag(), 'Whether to tell the other users of the note.'), false);
   final body = r.body(Described(IncomingRenameBody.contract.schema, 'The new title.'));
-  return r.build(() => IncomingRenameNote(noteId: noteId(), notify: notify(), body: body()));
+  return r.build(() => IncomingRenameNote(noteId: noteId.value, notify: notify.value, body: body.value));
 }
 
 /// Gives the parts of a request for [value], for a client.

@@ -18,7 +18,7 @@ Checked<OutgoingRefundLine> _$OutgoingRefundLineRead(ObjectReader f) {
     'amount',
     Described(OutgoingMoney.contract.schema, 'The amount of the line in the refund.'),
   );
-  return f.build(() => OutgoingRefundLine(lineId: lineId(), quantity: quantity(), amount: amount()));
+  return f.build(() => OutgoingRefundLine(lineId: lineId.value, quantity: quantity.value, amount: amount.value));
 }
 
 Object? _$OutgoingRefundLineToData(OutgoingRefundLine value) => {
@@ -81,7 +81,7 @@ Checked<OutgoingApproval> _$OutgoingApprovalRead(ObjectReader f) {
       'The permission that a supervisor needs to approve the refund, for example `refunds.approve`.',
     ),
   );
-  return f.build(() => OutgoingApproval(reasons: reasons(), requiredPermission: requiredPermission()));
+  return f.build(() => OutgoingApproval(reasons: reasons.value, requiredPermission: requiredPermission.value));
 }
 
 Object? _$OutgoingApprovalToData(OutgoingApproval value) => {

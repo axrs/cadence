@@ -13,7 +13,7 @@ const _$IncomingDeleteTaskContract = RequestContract<IncomingDeleteTask>(
 
 Checked<IncomingDeleteTask> _$IncomingDeleteTaskRead(RequestReader r) {
   final taskId = r.path('taskId', const Described(TaskRules.id, 'The public id of the task.'));
-  return r.build(() => IncomingDeleteTask(taskId: taskId()));
+  return r.build(() => IncomingDeleteTask(taskId: taskId.value));
 }
 
 /// Gives the parts of a request for [value], for a client.

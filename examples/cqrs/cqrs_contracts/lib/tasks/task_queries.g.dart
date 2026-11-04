@@ -19,7 +19,9 @@ Checked<OutgoingTask> _$OutgoingTaskRead(ObjectReader f) {
     'version',
     const Described(TaskRules.version, 'The version of the task that the read model has.'),
   );
-  return f.build(() => OutgoingTask(taskId: taskId(), title: title(), done: done(), version: version()));
+  return f.build(
+    () => OutgoingTask(taskId: taskId.value, title: title.value, done: done.value, version: version.value),
+  );
 }
 
 Object? _$OutgoingTaskToData(OutgoingTask value) => {
@@ -80,7 +82,7 @@ Checked<IncomingGetTask> _$IncomingGetTaskRead(RequestReader r) {
       'The oldest version that the client accepts, or `null` for each version. A command gives this version.',
     ),
   );
-  return r.build(() => IncomingGetTask(taskId: taskId(), minVersion: minVersion()));
+  return r.build(() => IncomingGetTask(taskId: taskId.value, minVersion: minVersion.value));
 }
 
 /// Gives the parts of a request for [value], for a client.

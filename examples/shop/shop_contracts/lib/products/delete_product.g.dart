@@ -13,7 +13,7 @@ const _$IncomingDeleteProductContract = RequestContract<IncomingDeleteProduct>(
 
 Checked<IncomingDeleteProduct> _$IncomingDeleteProductRead(RequestReader r) {
   final productId = r.path('productId', const Described(ProductRules.id, 'The public id of the product.'));
-  return r.build(() => IncomingDeleteProduct(productId: productId()));
+  return r.build(() => IncomingDeleteProduct(productId: productId.value));
 }
 
 /// Gives the parts of a request for [value], for a client.

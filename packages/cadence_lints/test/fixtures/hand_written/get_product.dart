@@ -39,7 +39,7 @@ final class IncomingGetProduct {
   static Checked<IncomingGetProduct> _read(RequestReader r) {
     final productId = r.path('productId', ProductRules.id);
     final include = r.queryOr('include', includeRule, const <ProductInclude>[]);
-    return r.build(() => IncomingGetProduct(productId: productId(), include: include().toSet()));
+    return r.build(() => IncomingGetProduct(productId: productId.value, include: include.value.toSet()));
   }
 
   static ClientRequestParts _toRequest(IncomingGetProduct v) => ClientRequestParts(
