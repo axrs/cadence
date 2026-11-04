@@ -141,6 +141,12 @@ final class PgProductStore implements ProductStore {
 A **unit of work** begins a transaction before the handler runs, and ends it after the handler replies. The default
 commits a reply with a status below 400, and rolls back each other reply. A handler never commits or rolls back.
 
+An app has two types of dependencies. The **root** (`R`) is made one time for each process, for example the pool. The
+**dependencies of one request** (`D`) are bound to the transaction of that request. Here both are `ShopDeps`: the
+unit of work makes a new `ShopDeps` with a store in the transaction. Thus the app is still a `SimpleApp<ShopDeps>`.
+An app whose root has a different type, for example a pool and settings, uses `App<R, D>`, and its unit of work
+turns an `R` into a `D`. [Units of work](../concepts/units-of-work.md) explains this.
+
 `ShopDeps` gets the pool, and `ShopDeps.bound` makes the dependencies of one request: a store in the transaction of
 that request. The root has no pool in the tests, so `ShopUnitOfWork` uses the root as it is:
 
