@@ -1,9 +1,0 @@
-# The image of the container test. It has a program that the test compiled for Linux, so it needs no `dart` image.
-#
-# The test runs: docker build -f documentation/samples/container/Dockerfile.test -t notes-test <folder of server>
-FROM debian:bookworm-slim
-COPY server /server
-ENV PORT=8080
-EXPOSE 8080
-USER 65534
-ENTRYPOINT ["/server"]

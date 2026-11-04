@@ -2,8 +2,9 @@
 ///
 /// The test is slow, so it runs only if `CADENCE_CONTAINER` has one of these values:
 ///
-/// - `host`: compile the server for this host, and run the program.
-/// - `docker`: compile the server for Linux on x64, build an image from `debian:bookworm-slim`, and run a container.
+/// - `host`: build the server for this host with `dart build cli`, and run the program.
+/// - `docker`: build the image of `container/Dockerfile` from the root of the repository, and run a container with a
+///   read-only file system, no capabilities and no new privileges, as the guide does.
 ///
 /// ```sh
 /// CADENCE_CONTAINER=docker dart test test/runtimes_container_test.dart
@@ -25,21 +26,34 @@ void main() {
   test('the compiled server answers its health check ($target)', () async {
     final folder = await Directory.systemTemp.createTemp('notes_container');
     final docker = target == 'docker';
-    final program = '${folder.path}/server${!docker && Platform.isWindows ? '.exe' : ''}';
-    await _run('dart', [
-      'compile',
-      'exe',
-      if (docker) ...['--target-os', 'linux', '--target-arch', 'x64'],
-      'bin/notes_server.dart',
-      '-o',
-      program,
-    ]);
     final port = await _freePort();
     final Process server;
     if (docker) {
-      await _run('docker', ['build', '-q', '-f', 'container/Dockerfile.test', '-t', 'notes-test', folder.path]);
-      server = await Process.start('docker', ['run', '--rm', '--name', 'notes-test', '-p', '$port:8080', 'notes-test']);
+      final root = Directory.current.parent.parent.path;
+      await _run('docker', [
+        'build',
+        '-q',
+        '-f',
+        File('container/Dockerfile').absolute.path,
+        '-t',
+        'notes-test',
+        root,
+      ]);
+      server = await Process.start('docker', [
+        'run',
+        '--rm',
+        '--name',
+        'notes-test',
+        '--read-only',
+        '--cap-drop=ALL',
+        '--security-opt=no-new-privileges',
+        '-p',
+        '$port:8080',
+        'notes-test',
+      ]);
     } else {
+      await _run('dart', ['build', 'cli', '--target', 'bin/notes_server.dart', '--output', folder.path]);
+      final program = '${folder.path}/bundle/bin/notes_server${Platform.isWindows ? '.exe' : ''}';
       server = await Process.start(program, [], environment: {'HOST': '127.0.0.1', 'PORT': '$port'});
     }
     addTearDown(() async {
