@@ -29,8 +29,8 @@ change the plugins. The plugins need Dart 3.10 or later.
 
 | Rule | Finds |
 |---|---|
-| `avoid_throw_in_handler` | a `throw` or a `rethrow` in a handler (`ActionHandler`, `ResourceHandler`), or in a class with `@noThrow` |
-| `avoid_null_assertion_in_handler` | a `!` in an expression or a pattern, in a handler or in a class with `@noThrow` |
+| `avoid_throw_in_handler` | a `throw` or a `rethrow` in a handler (`ActionHandler`, `ResourceHandler`), in a function that answers a request (it takes a `RequestContext` and gives a `Future<Reply>`, for example for `Route.handle`), or in a class with `@noThrow` |
+| `avoid_null_assertion_in_handler` | a `!` in an expression or a pattern, in a handler, in a function that answers a request, or in a class with `@noThrow` |
 | `prefer_checked_store` | a public method of a class `…Store` that gives a `Future<T>`, not a `Future<Checked<T>>` |
 | `rules_must_be_const` | a rule (a `Schema`) that is not `const`: a constructor, a class with no constructor, or a top-level or static variable. An annotation such as `@Rule(…)` accepts only a constant |
 | `unsafe_methods_declare_idempotency` | a `POST` or a `PATCH` `Endpoint` with no `idempotency`, or with `Idempotency.none`. `App.build` fails for it |

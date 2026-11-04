@@ -3,15 +3,40 @@ library;
 
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/type.dart';
 
-/// Gives `true` if the code of [node] is in a class that must not throw.
+/// Gives `true` if the code of [node] must not throw.
 ///
-/// Such a class is a handler of cadence (a subclass of `ApiHandler`), or a class with the annotation `@noThrow`.
-/// The code of a function or a closure in the class is also in the class.
+/// The code must not throw in these places:
+///
+/// - A handler of cadence (a subclass of `ApiHandler`), or a class with the annotation `@noThrow`. The code of a
+///   function or a closure in the class is also in the class.
+/// - A function that answers a request: it has a `RequestContext` parameter, and gives a `Future<Reply>`. For
+///   example, the function of `Route.handle`. The code of a closure in the function is also in the function.
 bool isInNoThrowScope(AstNode node) {
   final declaration = node.thisOrAncestorOfType<ClassDeclaration>();
   final element = declaration?.declaredFragment?.element;
-  return element != null && isNoThrowClass(element);
+  if (element != null && isNoThrowClass(element)) return true;
+  for (AstNode? parent = node; parent != null; parent = parent.parent) {
+    final function = switch (parent) {
+      FunctionExpression(declaredFragment: final ExecutableFragment fragment) ||
+      MethodDeclaration(declaredFragment: final ExecutableFragment fragment) => fragment.element,
+      _ => null,
+    };
+    if (function != null && isRequestFunction(function)) return true;
+  }
+  return false;
+}
+
+/// Gives `true` if [function] answers a request: it has a `RequestContext` parameter, and gives a `Future<Reply>`.
+bool isRequestFunction(ExecutableElement function) {
+  final result = function.returnType;
+  final givesReply =
+      result is InterfaceType &&
+      result.isDartAsyncFuture &&
+      result.typeArguments.any((argument) => isCadenceElement(argument.element, 'Reply'));
+  return givesReply &&
+      function.formalParameters.any((parameter) => isCadenceElement(parameter.type.element, 'RequestContext'));
 }
 
 /// Gives `true` if [element] is a handler of cadence, or has the annotation `@noThrow`.

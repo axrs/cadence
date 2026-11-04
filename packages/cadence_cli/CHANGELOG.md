@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: examine the functions that answer a request
 - feature: make a route from a function
 - feature: turn on the lints in the starter
 - fix: load the plugin in the analysis server of Dart 3.14

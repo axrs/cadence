@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: examine the functions that answer a request
 - fix: load the plugin in the analysis server of Dart 3.14
 - feature: remove the call of a field
 - feature: read a field with value

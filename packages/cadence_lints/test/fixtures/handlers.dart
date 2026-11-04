@@ -75,3 +75,36 @@ final class NoteHandlerHelper {
 int topLevel(String? text) => text!.length;
 
 void throwsAtTopLevel() => throw StateError('top level');
+
+// A function that answers a request, for example for `Route.handle`. The rules examine it. The rules find it by its
+// `RequestContext` parameter, so the fixture keeps the parameter.
+// ignore: avoid-unused-parameters
+Future<Reply> deleteNote(String id, RequestContext ctx, Map<String, String?> notes) async {
+  // expect_lint: avoid_throw_in_handler
+  if (id.isEmpty) throw ArgumentError.value(id);
+  // expect_lint: avoid_null_assertion_in_handler
+  return Reply.fail(NotFound(notes[id]!));
+}
+
+final getNoteRoute = Route<String, Map<String, String?>>.handle(
+  const Endpoint<String>.get(
+    '/notes/:id',
+    name: 'GetNote',
+    incoming: RequestContract(name: 'IncomingGetNote', read: readId),
+    authentication: .none,
+    responses: {},
+  ),
+  (id, ctx, _) async {
+    // expect_lint: avoid_throw_in_handler
+    if (id.isEmpty) throw StateError(id);
+    return Reply.fail(NotFound(id));
+  },
+);
+
+Checked<String> readId(RequestReader r) {
+  final id = r.path('id', const TextRule());
+  return r.build(() => id.value);
+}
+
+// A function with no `RequestContext`. The rules do not examine it.
+Future<Reply> notARequest(String id) async => id.isEmpty ? throw StateError(id) : Reply.fail(NotFound(id));
