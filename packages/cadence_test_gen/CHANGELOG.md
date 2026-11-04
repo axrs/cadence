@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: load the plugin in the analysis server of Dart 3.14
 - fix: clear the small DCM rules
 - fix: show no null in the texts of the test packages
 

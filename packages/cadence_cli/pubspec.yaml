@@ -13,7 +13,7 @@ executables:
   cadence: cadence
 
 dependencies:
-  analyzer: ^13.0.0
+  analyzer: ^14.2.0
   cadence: ^0.9.0
   cadence_auth: ^0.1.0
   cadence_aws: ^0.1.0
