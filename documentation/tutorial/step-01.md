@@ -49,7 +49,10 @@ abstract final class ProductRules {
 }
 ```
 
-The contract of a response gives the fields of a product and how to read and write them:
+The contract of a response gives the fields of a product and how to read and write them. Each read, such as
+`f.required('id', …)`, gives a `Field`: a box that gets the value if the field passes. `f.build` runs its function
+only after every field passed, so `id.value` is safe there, and a bad object reports the issues of all its fields at
+once. [Contracts](../concepts/contracts.md#an-object) explains more.
 
 <!-- sample: ../../examples/tutorial/step_01/lib/contracts/products.dart#outgoing -->
 ```dart

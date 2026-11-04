@@ -24,6 +24,10 @@ contract snapshots all read the same values.
 
 An `ObjectRule` reads each field with a reader `f`, and `f.build` makes the value only if each field passed:
 
+> **Why `build` takes a function.** A read such as `f.required('text', …)` does not stop at a bad field: it records
+> the issue and gives a `Field`, a box for the value. `build` calls its function only after every field passed, so
+> `text.value` is safe there, and a bad request gets the issues of all its fields at once.
+
 <!-- sample: lib/concepts/contracts.dart#incoming -->
 ```dart
 /// The color of a note.

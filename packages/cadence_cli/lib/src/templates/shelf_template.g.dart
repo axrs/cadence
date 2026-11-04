@@ -74,6 +74,9 @@ import 'outgoing_note.dart';
 const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _read);
 
 Checked<String> _read(RequestReader r) {
+  // A read gives a `Field`. If a read fails, the reader keeps the issue and continues.
+  // Thus the response gives all the issues together.
+  // `build` calls its function only if each read passed. Read `.value` only in that function.
   final noteId = r.path('noteId', NoteRules.id);
   return r.build(() => noteId.value);
 }
@@ -643,6 +646,9 @@ import 'outgoing_note.dart';
 const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _read);
 
 Checked<String> _read(RequestReader r) {
+  // A read gives a `Field`. If a read fails, the reader keeps the issue and continues.
+  // Thus the response gives all the issues together.
+  // `build` calls its function only if each read passed. Read `.value` only in that function.
   final noteId = r.path('noteId', NoteRules.id);
   return r.build(() => noteId.value);
 }
@@ -1439,6 +1445,9 @@ import 'outgoing_note.dart';
 const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _read);
 
 Checked<String> _read(RequestReader r) {
+  // A read gives a `Field`. If a read fails, the reader keeps the issue and continues.
+  // Thus the response gives all the issues together.
+  // `build` calls its function only if each read passed. Read `.value` only in that function.
   final noteId = r.path('noteId', NoteRules.id);
   return r.build(() => noteId.value);
 }
@@ -2231,6 +2240,9 @@ import 'outgoing_note.dart';
 const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _read);
 
 Checked<String> _read(RequestReader r) {
+  // A read gives a `Field`. If a read fails, the reader keeps the issue and continues.
+  // Thus the response gives all the issues together.
+  // `build` calls its function only if each read passed. Read `.value` only in that function.
   final noteId = r.path('noteId', NoteRules.id);
   return r.build(() => noteId.value);
 }
@@ -2918,6 +2930,9 @@ import 'outgoing_note.dart';
 const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _read);
 
 Checked<String> _read(RequestReader r) {
+  // A read gives a `Field`. If a read fails, the reader keeps the issue and continues.
+  // Thus the response gives all the issues together.
+  // `build` calls its function only if each read passed. Read `.value` only in that function.
   final noteId = r.path('noteId', NoteRules.id);
   return r.build(() => noteId.value);
 }
@@ -3556,6 +3571,9 @@ import 'outgoing_note.dart';
 const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _read);
 
 Checked<String> _read(RequestReader r) {
+  // A read gives a `Field`. If a read fails, the reader keeps the issue and continues.
+  // Thus the response gives all the issues together.
+  // `build` calls its function only if each read passed. Read `.value` only in that function.
   final noteId = r.path('noteId', NoteRules.id);
   return r.build(() => noteId.value);
 }
@@ -4151,6 +4169,9 @@ import 'outgoing_note.dart';
 const incomingGetNote = RequestContract<String>(name: 'IncomingGetNote', read: _read);
 
 Checked<String> _read(RequestReader r) {
+  // A read gives a `Field`. If a read fails, the reader keeps the issue and continues.
+  // Thus the response gives all the issues together.
+  // `build` calls its function only if each read passed. Read `.value` only in that function.
   final noteId = r.path('noteId', NoteRules.id);
   return r.build(() => noteId.value);
 }
