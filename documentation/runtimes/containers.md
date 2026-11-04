@@ -71,6 +71,25 @@ If a package of the server has native code, as `sqlite3` has, use `dart build cl
 to `bundle/bin` and its native libraries to `bundle/lib`. If no package has native code, `dart compile exe` gives one
 program. In a workspace, copy the root `pubspec.yaml` and each package that the server needs before `dart pub get`.
 
+### Time zones
+
+The runtime files of the `dart` image have the certificates of the certificate authorities, `nsswitch.conf` and the
+libraries of DNS. Thus TLS and the names of hosts work in the empty image. The image has no data for time zones:
+
+- The local time of the process is UTC. `DateTime.now()` and `toLocal()` give UTC.
+- The variable `TZ` has no effect, and gives no error. With `TZ=Australia/Sydney`, the offset is still 0.
+
+cadence uses UTC for responses, logs, traces and stores. A schedule with a zone, for example
+`Schedule.cron('0 3 * * *', zone: 'Australia/Brisbane')`, uses `package:timezone`, which has its own data in the
+program. Thus [jobs](../guides/jobs.md) run at the correct local time in this image.
+
+If your own code needs a local time, use `package:timezone` as the schedules do. Else copy the data of the build
+image into the empty image. It adds about 2 MB:
+
+```dockerfile
+COPY --from=build /usr/share/zoneinfo /usr/share/zoneinfo
+```
+
 ## Health checks
 
 | Check | Path | What it tells |

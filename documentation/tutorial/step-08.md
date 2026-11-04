@@ -206,6 +206,11 @@ Give the same settings to your orchestrator. In Kubernetes, they are `readOnlyRo
 `capabilities: {drop: [ALL]}`, `allowPrivilegeEscalation: false` and `runAsNonRoot: true` in the `securityContext`.
 Give `CURSOR_KEY` and `DATABASE_URL` from a store of secrets, not in the image.
 
+The image has the certificates of the certificate authorities and the files that DNS needs, so TLS and the names of
+hosts work. It has no data for time zones: the local time is UTC, and the variable `TZ` has no effect. The service
+uses UTC only, so this is not a problem. See [Containers](../runtimes/containers.md#time-zones) if your code needs
+a local time.
+
 > **Warning:** Do not deploy this container as it is. `bin/server.dart` uses `StaffAuthenticator`, which has fixed
 > tokens. Replace it with a preset of `cadence_auth`, for example `BearerJwtAuthenticator`, before the service is
 > on a network that other people use.
