@@ -29,23 +29,22 @@ final class ShopDeps {
 /// Builds the app on the SQLite [database]. Each request runs in one transaction.
 ///
 /// The stores of the idempotency keys, the outbox and the jobs use the transaction of the request.
-Checked<App<ShopDeps, ShopDeps>> buildShopApp(SqliteDatabase database, List<Route<Object?, ShopDeps>> routes) =>
-    App.build<ShopDeps, ShopDeps>(
-      routes: routes,
-      root: ShopDeps(database),
-      work: SqliteUnitOfWork<ShopDeps, ShopDeps>(database: (root) => root.database, bind: ShopDeps.bound),
-      idempotency: (deps) => SqliteIdempotencyStore(deps.tx!, work: deps.work),
-      outbox: (deps) => SqliteOutboxStore(deps.tx!, work: deps.work),
-      jobStore: (deps) => SqliteJobStore(deps.tx!, work: deps.work),
-      outboxRelay: null,
-    );
+Checked<SimpleApp<ShopDeps>> buildShopApp(SqliteDatabase database, List<Route<Object?, ShopDeps>> routes) => App.build(
+  routes: routes,
+  root: ShopDeps(database),
+  work: SqliteUnitOfWork<ShopDeps, ShopDeps>(database: (root) => root.database, bind: ShopDeps.bound),
+  idempotency: (deps) => SqliteIdempotencyStore(deps.tx!, work: deps.work),
+  outbox: (deps) => SqliteOutboxStore(deps.tx!, work: deps.work),
+  jobStore: (deps) => SqliteJobStore(deps.tx!, work: deps.work),
+  outboxRelay: null,
+);
 // #enddocregion app
 
 // #docregion open
 /// Opens the database file of the service at [path], and makes its app.
 ///
 /// Apply the files of `lib/sql/sqlite` of `cadence_sqlite`, and the migrations of the service, before the start.
-Future<Checked<App<ShopDeps, ShopDeps>>> openShop(String path, List<Route<Object?, ShopDeps>> routes) async =>
+Future<Checked<SimpleApp<ShopDeps>>> openShop(String path, List<Route<Object?, ShopDeps>> routes) async =>
     switch (await SqliteDatabase.open(path)) {
       Fail(:final issues) => Fail(issues),
       Pass(value: final database) => buildShopApp(database, routes),

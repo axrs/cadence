@@ -253,12 +253,12 @@ const serviceNamespace = 'cadence';
 /// - [auth]: the authenticator. The routes of the template need none.
 /// - [security]: the security policy. The default is strict.
 /// - [logs]: the log policy. `cadence dev` gives a text log.
-Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
+Checked<SimpleApp<__Name__Deps>> build__Name__App(
   __Name__Deps root, {
   Authenticator<__Name__Deps>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
-}) => App.build<__Name__Deps, __Name__Deps>(
+}) => App.build(
   routes: [
     ...serviceRoutes,
     // The OpenAPI document is at `/openapi.json`, and a page that shows it in a browser is at `/openapi`.
@@ -853,12 +853,12 @@ const serviceNamespace = 'cadence';
 /// - [auth]: the authenticator. The routes of the template need none.
 /// - [security]: the security policy. The default is strict.
 /// - [logs]: the log policy. `cadence dev` gives a text log.
-Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
+Checked<SimpleApp<__Name__Deps>> build__Name__App(
   __Name__Deps root, {
   Authenticator<__Name__Deps>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
-}) => App.build<__Name__Deps, __Name__Deps>(
+}) => App.build(
   routes: [
     ...serviceRoutes,
     // The OpenAPI document is at `/openapi.json`, and a page that shows it in a browser is at `/openapi`.
@@ -1654,12 +1654,12 @@ const serviceNamespace = 'cadence';
 /// - [auth]: the authenticator. The routes of the template need none.
 /// - [security]: the security policy. The default is strict.
 /// - [logs]: the log policy. `cadence dev` gives a text log.
-Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
+Checked<SimpleApp<__Name__Deps>> build__Name__App(
   __Name__Deps root, {
   Authenticator<__Name__Deps>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
-}) => App.build<__Name__Deps, __Name__Deps>(
+}) => App.build(
   routes: [
     ...serviceRoutes,
     // The OpenAPI document is at `/openapi.json`, and a page that shows it in a browser is at `/openapi`.
@@ -2403,12 +2403,12 @@ const serviceNamespace = 'cadence';
 /// - [auth]: the authenticator. The routes of the template need none.
 /// - [security]: the security policy. The default is strict.
 /// - [logs]: the log policy. `cadence dev` gives a text log.
-Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
+Checked<SimpleApp<__Name__Deps>> build__Name__App(
   __Name__Deps root, {
   Authenticator<__Name__Deps>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
-}) => App.build<__Name__Deps, __Name__Deps>(
+}) => App.build(
   routes: [
     ...serviceRoutes,
     // The OpenAPI document is at `/openapi.json`, and a page that shows it in a browser is at `/openapi`.
@@ -3129,12 +3129,12 @@ const serviceNamespace = 'cadence';
 /// - [auth]: the authenticator. The routes of the template need none.
 /// - [security]: the security policy. The default is strict.
 /// - [logs]: the log policy. `cadence dev` gives a text log.
-Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
+Checked<SimpleApp<__Name__Deps>> build__Name__App(
   __Name__Deps root, {
   Authenticator<__Name__Deps>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
-}) => App.build<__Name__Deps, __Name__Deps>(
+}) => App.build(
   routes: [
     ...serviceRoutes,
     // The OpenAPI document is at `/openapi.json`, and a page that shows it in a browser is at `/openapi`.
@@ -3753,12 +3753,12 @@ const serviceNamespace = 'cadence';
 /// - [auth]: the authenticator. The routes of the template need none.
 /// - [security]: the security policy. The default is strict.
 /// - [logs]: the log policy. `cadence dev` gives a text log.
-Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
+Checked<SimpleApp<__Name__Deps>> build__Name__App(
   __Name__Deps root, {
   Authenticator<__Name__Deps>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
-}) => App.build<__Name__Deps, __Name__Deps>(
+}) => App.build(
   routes: [
     ...serviceRoutes,
     // The OpenAPI document is at `/openapi.json`, and a page that shows it in a browser is at `/openapi`.
@@ -4348,12 +4348,12 @@ const serviceNamespace = 'cadence';
 /// - [auth]: the authenticator. The routes of the template need none.
 /// - [security]: the security policy. The default is strict.
 /// - [logs]: the log policy. `cadence dev` gives a text log.
-Checked<App<__Name__Deps, __Name__Deps>> build__Name__App(
+Checked<SimpleApp<__Name__Deps>> build__Name__App(
   __Name__Deps root, {
   Authenticator<__Name__Deps>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
-}) => App.build<__Name__Deps, __Name__Deps>(
+}) => App.build(
   routes: [
     ...serviceRoutes,
     // The OpenAPI document is at `/openapi.json`, and a page that shows it in a browser is at `/openapi`.

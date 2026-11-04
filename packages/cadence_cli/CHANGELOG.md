@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: use the type of a simple app in the starters
 - feature: add the type of a simple app
 - feature: remove the call of a field
 - feature: read a field with value

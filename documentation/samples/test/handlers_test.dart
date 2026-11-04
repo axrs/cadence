@@ -15,7 +15,7 @@ RawRequest put(String id, {String? ifMatch}) => RawRequest(
 
 void main() {
   late NoteRows notes;
-  late App<NoteRows, NoteRows> app;
+  late SimpleApp<NoteRows> app;
 
   setUp(() {
     notes = {

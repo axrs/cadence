@@ -99,7 +99,7 @@ Future<Checked<ShelfServer>> startNotes(NoteStore store, {int port = 0, int? adm
 <!-- sample: ../samples/lib/runtimes/shelf.dart#mount -->
 ```dart
 /// Puts the notes in front of a shelf handler of a website. A `404` or `405` of the notes goes to the website.
-shelf.Handler withWebsite(App<NotesDeps, NotesDeps> app, shelf.Handler website) =>
+shelf.Handler withWebsite(SimpleApp<NotesDeps> app, shelf.Handler website) =>
     shelf.Cascade().add(toShelf(app)).add(website).handler;
 ```
 

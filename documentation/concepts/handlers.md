@@ -166,7 +166,7 @@ encodes it with the codec that the client accepts.
 <!-- sample: lib/concepts/handlers.dart#route -->
 ```dart
 /// Builds the app with the route of [putNote]. The route factory gets the dependencies, and gives the handler.
-Checked<App<NoteRows, NoteRows>> buildPutNoteApp(NoteRows notes) => App.build<NoteRows, NoteRows>(
+Checked<SimpleApp<NoteRows>> buildPutNoteApp(NoteRows notes) => App.build(
   routes: const [Route.of(putNote, PutNoteHandler.new)],
   root: notes,
   work: const UnitOfWork.none(reason: 'the notes are in memory'),

@@ -146,12 +146,12 @@ final orderRoutes = <Route<Object?, OrdersRoot>>[
 final orderJobs = JobRegistry([Orders.exportOrders]);
 
 /// Builds the app from the [root]. The function does no I/O. The routes need no [auth].
-Checked<App<OrdersRoot, OrdersRoot>> buildOrdersApp(
+Checked<SimpleApp<OrdersRoot>> buildOrdersApp(
   OrdersRoot root, {
   Authenticator<OrdersRoot>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
-}) => App.build<OrdersRoot, OrdersRoot>(
+}) => App.build(
   routes: orderRoutes,
   root: root,
   work: ordersWork,

@@ -228,12 +228,12 @@ issue. `cadence check` calls it with `auth`, so it takes the parameter now:
 /// - [auth]: the authenticator. The routes of this step need none.
 /// - [security]: the security policy. The default is strict. `cadence dev` gives a relaxed policy.
 /// - [logs]: the log policy. `cadence dev` gives a text log.
-Checked<App<ShopDeps, ShopDeps>> buildShopApp(
+Checked<SimpleApp<ShopDeps>> buildShopApp(
   ShopDeps root, {
   Authenticator<ShopDeps>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
-}) => App.build<ShopDeps, ShopDeps>(
+}) => App.build(
   routes: serviceRoutes,
   root: root,
   work: const UnitOfWork.none(reason: 'the products are in memory'),

@@ -72,13 +72,12 @@ const clubRoutes = <Route<Object?, ClubDeps>>[Route<void, ClubDeps>.of(getMe, _g
 GetMeHandler _getMe(ClubDeps deps) => const GetMeHandler();
 
 /// Builds the app with the authenticator [auth].
-Checked<App<ClubDeps, ClubDeps>> buildClubApp(ClubDeps root, {Authenticator<ClubDeps>? auth}) =>
-    App.build<ClubDeps, ClubDeps>(
-      routes: clubRoutes,
-      root: root,
-      work: const UnitOfWork.none(reason: 'the members are in memory'),
-      authenticator: auth,
-    );
+Checked<SimpleApp<ClubDeps>> buildClubApp(ClubDeps root, {Authenticator<ClubDeps>? auth}) => App.build(
+  routes: clubRoutes,
+  root: root,
+  work: const UnitOfWork.none(reason: 'the members are in memory'),
+  authenticator: auth,
+);
 
 // #docregion production
 /// Makes the authenticator of the server for the OpenID Connect [issuer].

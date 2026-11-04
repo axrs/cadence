@@ -68,7 +68,7 @@ const movedPaths = ['notes/'];
 /// Sends each request of a moved path to the cadence app, and each other request to the old handler.
 ///
 /// The app gives each response of a moved path, also a `404` for a note that does not exist.
-shelf.Handler duringMove(App<NotesDeps, NotesDeps> app, shelf.Handler old) {
+shelf.Handler duringMove(SimpleApp<NotesDeps> app, shelf.Handler old) {
   final cadence = toShelf(app);
   return (request) => movedPaths.any(request.url.path.startsWith) ? cadence(request) : old(request);
 }

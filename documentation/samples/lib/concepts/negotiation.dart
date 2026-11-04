@@ -48,7 +48,7 @@ final class GermanMessages extends EnglishIssueMessages {
 /// - A `406` if the client accepts no media type of the app.
 /// - English messages by default, and German messages for `Accept-Language: de`.
 /// - `gzip` for a body of 1024 bytes or more, if the client accepts it.
-Checked<App<NotesDeps, NotesDeps>> buildNegotiatedNotesApp(NotesDeps root) => App.build<NotesDeps, NotesDeps>(
+Checked<SimpleApp<NotesDeps>> buildNegotiatedNotesApp(NotesDeps root) => App.build(
   routes: [Route.of(getNote, (deps) => GetNoteHandler(deps.notes))],
   root: root,
   work: const UnitOfWork.none(reason: 'the notes are in memory'),

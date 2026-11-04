@@ -48,12 +48,12 @@ const orderRoutes = <Route<Object?, OrdersRoot>>[
 ];
 
 /// Builds the app from the [root]. The function does no I/O. The default [auth] is [LocalAuthenticator].
-Checked<App<OrdersRoot, OrdersRoot>> buildOrdersApp(
+Checked<SimpleApp<OrdersRoot>> buildOrdersApp(
   OrdersRoot root, {
   Authenticator<OrdersRoot>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
-}) => App.build<OrdersRoot, OrdersRoot>(
+}) => App.build(
   routes: orderRoutes,
   root: root,
   work: ordersWork,

@@ -78,10 +78,9 @@ const serverSecurity = SecurityPolicy.strict(
 // #enddocregion policy
 
 /// Builds the app with the [security] policy.
-Checked<App<NotesDeps, NotesDeps>> buildSecuredApp(NotesDeps root, {SecurityPolicy security = serverSecurity}) =>
-    App.build<NotesDeps, NotesDeps>(
-      routes: securedRoutes,
-      root: root,
-      work: const UnitOfWork.none(reason: 'the notes are in memory'),
-      security: security,
-    );
+Checked<SimpleApp<NotesDeps>> buildSecuredApp(NotesDeps root, {SecurityPolicy security = serverSecurity}) => App.build(
+  routes: securedRoutes,
+  root: root,
+  work: const UnitOfWork.none(reason: 'the notes are in memory'),
+  security: security,
+);

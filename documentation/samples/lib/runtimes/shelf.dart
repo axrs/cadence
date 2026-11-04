@@ -18,7 +18,7 @@ final _routes = <Route<Object?, NotesDeps>>[
 ];
 
 /// Builds the app of the notes.
-Future<Checked<App<NotesDeps, NotesDeps>>> buildNotes(NoteStore store) async => App.build<NotesDeps, NotesDeps>(
+Future<Checked<SimpleApp<NotesDeps>>> buildNotes(NoteStore store) async => App.build(
   routes: _routes,
   root: (notes: store),
   work: const UnitOfWork.none(reason: 'the notes are in memory'),
@@ -44,6 +44,6 @@ Future<Checked<ShelfServer>> startNotes(NoteStore store, {int port = 0, int? adm
 
 // #docregion mount
 /// Puts the notes in front of a shelf handler of a website. A `404` or `405` of the notes goes to the website.
-shelf.Handler withWebsite(App<NotesDeps, NotesDeps> app, shelf.Handler website) =>
+shelf.Handler withWebsite(SimpleApp<NotesDeps> app, shelf.Handler website) =>
     shelf.Cascade().add(toShelf(app)).add(website).handler;
 // #enddocregion mount

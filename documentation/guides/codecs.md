@@ -25,7 +25,7 @@ Give the codecs to `App.build`, in the order of the server:
 /// Builds the app with four codecs and `gzip`.
 ///
 /// The order of the codecs is the order of the server: with no `Accept`, or with `*/*`, the response is JSON.
-Checked<App<NotesDeps, NotesDeps>> buildMultiFormatApp(NotesDeps root) => App.build<NotesDeps, NotesDeps>(
+Checked<SimpleApp<NotesDeps>> buildMultiFormatApp(NotesDeps root) => App.build(
   routes: codecRoutes,
   root: root,
   work: const UnitOfWork.none(reason: 'the notes are in memory'),

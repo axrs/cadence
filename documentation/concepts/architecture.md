@@ -138,7 +138,7 @@ final class GetNoteHandler extends ActionHandler<String> {
 
 Because the handler takes a `NoteStore` and not `D`, a unit test builds it directly. `D` can be a record, a class,
 a `get_it` container or a riverpod `ProviderContainer`: cadence does not mind. An app that wants one type uses
-`App<D, D>`, as this sample does.
+`SimpleApp<D>`, the same type as `App<D, D>`, as this sample does.
 
 Interceptors run before the unit of work begins, so they see `R` and not `D`.
 
@@ -149,7 +149,7 @@ Interceptors run before the unit of work begins, so they see `R` and not `D`.
 <!-- sample: lib/concepts/architecture.dart#build -->
 ```dart
 /// Builds the app from the [root]. `App.build` does no I/O. If a check fails, the `Fail` lists each issue.
-Checked<App<NotesDeps, NotesDeps>> buildNotesApp(NotesDeps root) => App.build<NotesDeps, NotesDeps>(
+Checked<SimpleApp<NotesDeps>> buildNotesApp(NotesDeps root) => App.build(
   routes: [Route.of(getNote, (deps) => GetNoteHandler(deps.notes))],
   root: root,
   work: const UnitOfWork.none(reason: 'the notes are in memory'),
@@ -169,7 +169,7 @@ adapter. A test can call the app directly, with no server:
 <!-- sample: lib/concepts/architecture.dart#call -->
 ```dart
 /// Sends `GET /notes/[id]` to the [app], with no server. Each adapter makes a `RawRequest` in the same way.
-Future<RawResponse> getNoteOf(App<NotesDeps, NotesDeps> app, String id) => app(
+Future<RawResponse> getNoteOf(SimpleApp<NotesDeps> app, String id) => app(
   RawRequest(
     method: HttpMethod.get,
     uri: Uri.parse('/notes/$id'),

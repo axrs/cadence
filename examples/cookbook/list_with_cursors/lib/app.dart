@@ -84,12 +84,12 @@ final taskRoutes = <Route<Object?, TasksDeps>>[
 /// Builds the app from the [root]. The runtimes, the tests and the `cadence` command use this function.
 ///
 /// The function does no I/O. If the root has no cursor key, the result is a `Fail`. The routes need no [auth].
-Checked<App<TasksDeps, TasksDeps>> buildTasksApp(
+Checked<SimpleApp<TasksDeps>> buildTasksApp(
   TasksDeps root, {
   Authenticator<TasksDeps>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
-}) => App.build<TasksDeps, TasksDeps>(
+}) => App.build(
   routes: taskRoutes,
   root: root,
   work: const UnitOfWork.none(reason: 'the tasks are in memory'),

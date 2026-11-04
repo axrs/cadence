@@ -62,7 +62,7 @@ Give the app a unit of work and a store. The engine claims the key when the requ
 in the same unit of work as the operation, so both commit or neither does:
 
 ```dart
-App.build<ShopDeps, ShopDeps>(
+App.build(
   routes: serviceRoutes,
   root: root,
   work: const ShopUnitOfWork(),

@@ -80,12 +80,12 @@ const reportRoutes = <Route<Object?, ReportsRoot>>[
 ///
 /// The counts are in the memory of the process. If you run more than one instance, give a shared store, for
 /// example `DynamoRateLimitStore` of `cadence_aws`.
-Checked<App<ReportsRoot, ReportsRoot>> buildReportsApp(
+Checked<SimpleApp<ReportsRoot>> buildReportsApp(
   ReportsRoot root, {
   Authenticator<ReportsRoot>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
-}) => App.build<ReportsRoot, ReportsRoot>(
+}) => App.build(
   routes: reportRoutes,
   root: root,
   work: const UnitOfWork.none(reason: 'the reports are read only'),

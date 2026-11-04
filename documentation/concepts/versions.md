@@ -95,14 +95,13 @@ both versions.
 <!-- sample: lib/concepts/versions.dart#app -->
 ```dart
 /// Builds the app with the versions of `GetNote`. The [clock] decides if version 1 is retired.
-Checked<App<NotesDeps, NotesDeps>> buildVersionedNotesApp(NotesDeps root, {Clock clock = const Clock.system()}) =>
-    App.build<NotesDeps, NotesDeps>(
-      routes: [Route.of(getVersionedNote, (deps) => GetVersionedNoteHandler(deps.notes))],
-      root: root,
-      work: const UnitOfWork.none(reason: 'the notes are in memory'),
-      versions: notesVersions,
-      clock: clock,
-    );
+Checked<SimpleApp<NotesDeps>> buildVersionedNotesApp(NotesDeps root, {Clock clock = const Clock.system()}) => App.build(
+  routes: [Route.of(getVersionedNote, (deps) => GetVersionedNoteHandler(deps.notes))],
+  root: root,
+  work: const UnitOfWork.none(reason: 'the notes are in memory'),
+  versions: notesVersions,
+  clock: clock,
+);
 ```
 
 ## What a client sees

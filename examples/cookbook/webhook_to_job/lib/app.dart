@@ -26,13 +26,13 @@ final paymentJobs = JobRegistry([markOrderPaid]);
 /// The jobs need a unit of work, an outbox and a job store: the engine adds each job to the outbox in the
 /// transaction of the request, and the relay moves it to the queue. The webhook route has its own authenticator,
 /// so the app needs no [auth].
-Checked<App<PaymentsRoot, PaymentsRoot>> buildPaymentsApp(
+Checked<SimpleApp<PaymentsRoot>> buildPaymentsApp(
   PaymentsRoot root, {
   Authenticator<PaymentsRoot>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
   Clock clock = const Clock.system(),
-}) => App.build<PaymentsRoot, PaymentsRoot>(
+}) => App.build(
   routes: [stripeRoute(clock: clock)],
   root: root,
   work: paymentsWork,

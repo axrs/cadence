@@ -25,12 +25,12 @@ const exportRoutes = <Route<Object?, ExportsRoot>>[
 final exportJobs = JobRegistry([dailySalesExport]);
 
 /// Builds the app from the [root]. The function does no I/O. The routes need no [auth].
-Checked<App<ExportsRoot, ExportsRoot>> buildExportsApp(
+Checked<SimpleApp<ExportsRoot>> buildExportsApp(
   ExportsRoot root, {
   Authenticator<ExportsRoot>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
-}) => App.build<ExportsRoot, ExportsRoot>(
+}) => App.build(
   routes: exportRoutes,
   root: root,
   work: exportsWork,

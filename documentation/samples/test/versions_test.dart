@@ -15,7 +15,7 @@ RawRequest get(String target, [Map<String, String> headers = const {}]) => RawRe
 );
 
 /// The app at the time [now].
-App<NotesDeps, NotesDeps> appAt(DateTime now) => buildVersionedNotesApp((
+SimpleApp<NotesDeps> appAt(DateTime now) => buildVersionedNotesApp((
   notes: NoteStore({'nte_1': const Note('Buy milk')}),
 ), clock: FixedClock(now)).valueOrNull!;
 

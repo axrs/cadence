@@ -35,12 +35,12 @@ final class LocalAuthenticator implements Authenticator<ReceiptsDeps> {
 ///
 /// If the root has a store on the local disk, the app also has its route and its interceptor, which take the
 /// bytes of an upload. That route is for development only: `App.build` fails for it in production.
-Checked<App<ReceiptsDeps, ReceiptsDeps>> buildReceiptsApp(
+Checked<SimpleApp<ReceiptsDeps>> buildReceiptsApp(
   ReceiptsDeps root, {
   Authenticator<ReceiptsDeps>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
-}) => App.build<ReceiptsDeps, ReceiptsDeps>(
+}) => App.build(
   routes: [
     ...receiptUploads.routes,
     const Route<IncomingExpenseId, ReceiptsDeps>.of(getExpense, GetExpenseHandler.new),

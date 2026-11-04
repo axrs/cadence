@@ -1,7 +1,7 @@
 /// The samples of the guide to relic.
 library;
 
-import 'package:cadence/cadence.dart' show App;
+import 'package:cadence/cadence.dart' show SimpleApp;
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_io/cadence_io.dart';
 import 'package:cadence_relic/cadence_relic.dart';
@@ -28,7 +28,7 @@ Future<Checked<RelicCadenceServer>> startNotesOnRelic(NoteStore store) =>
 // #docregion mount
 /// A `RelicApp` that serves a home page, and the notes under `/api`. cadence matches the paths under `/api`
 /// itself, and gives its own `404` and `405` there.
-relic.RelicApp websiteWithNotes(App<NotesDeps, NotesDeps> notes) => relic.RelicApp()
+relic.RelicApp websiteWithNotes(SimpleApp<NotesDeps> notes) => relic.RelicApp()
   ..mountCadence('/api', notes)
   ..get('/', (request) => relic.Response.ok(body: relic.Body.fromString('Welcome')));
 // #enddocregion mount

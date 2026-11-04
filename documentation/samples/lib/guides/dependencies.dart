@@ -44,11 +44,11 @@ final class NotesConfig {
 /// Builds the app from the [root]. The runtimes, the tests and the `cadence` command all use this function.
 ///
 /// The function does no I/O. `cadence check` and `cadence dev` give [auth] and [security].
-Checked<App<NotesDeps, NotesDeps>> buildConfiguredApp(
+Checked<SimpleApp<NotesDeps>> buildConfiguredApp(
   NotesDeps root, {
   Authenticator<NotesDeps>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
-}) => App.build<NotesDeps, NotesDeps>(
+}) => App.build(
   routes: [Route.of(getNote, (deps) => GetNoteHandler(deps.notes))],
   root: root,
   work: const UnitOfWork.none(reason: 'the notes are in memory'),

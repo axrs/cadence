@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: use the type of a simple app in the starters
 - fix: clear the small DCM rules
 
 ## 0.2.0

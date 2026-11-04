@@ -67,7 +67,7 @@ work did not finish in the time.
 ```dart
 /// A `RelicApp` that serves a home page, and the notes under `/api`. cadence matches the paths under `/api`
 /// itself, and gives its own `404` and `405` there.
-relic.RelicApp websiteWithNotes(App<NotesDeps, NotesDeps> notes) => relic.RelicApp()
+relic.RelicApp websiteWithNotes(SimpleApp<NotesDeps> notes) => relic.RelicApp()
   ..mountCadence('/api', notes)
   ..get('/', (request) => relic.Response.ok(body: relic.Body.fromString('Welcome')));
 ```

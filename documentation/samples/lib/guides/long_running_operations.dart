@@ -51,14 +51,13 @@ abstract final class LongRunningOperations {
   ];
 
   /// Builds the app. The engine adds each pending operation to the store, in the work of the request.
-  static Checked<App<ReportDeps, ReportDeps>> build(ReportDeps root, UnitOfWork<ReportDeps, ReportDeps> work) =>
-      App.build(
-        routes: routes,
-        root: root,
-        work: work,
-        jobs: JobRegistry([buildReport]),
-        operations: (deps) => deps.operations,
-      );
+  static Checked<SimpleApp<ReportDeps>> build(ReportDeps root, UnitOfWork<ReportDeps, ReportDeps> work) => App.build(
+    routes: routes,
+    root: root,
+    work: work,
+    jobs: JobRegistry([buildReport]),
+    operations: (deps) => deps.operations,
+  );
   // #enddocregion routes
 
   // #docregion client

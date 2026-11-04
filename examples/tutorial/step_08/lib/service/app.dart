@@ -102,12 +102,12 @@ final serviceRoutes = <Route<Object?, ShopDeps>>[
 /// - [auth]: the authenticator. The writes need a caller. `cadence dev` gives the authenticator of `auth.dev`.
 /// - [security]: the security policy. The default is strict. `cadence dev` gives a relaxed policy.
 /// - [logs]: the log policy. `cadence dev` gives a text log.
-Checked<App<ShopDeps, ShopDeps>> buildShopApp(
+Checked<SimpleApp<ShopDeps>> buildShopApp(
   ShopDeps root, {
   Authenticator<ShopDeps>? auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
   LogPolicy? logs,
-}) => App.build<ShopDeps, ShopDeps>(
+}) => App.build(
   routes: serviceRoutes,
   root: root,
   work: const ShopUnitOfWork(),

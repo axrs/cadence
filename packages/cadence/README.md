@@ -41,7 +41,7 @@ Build an app from its routes. `App.build` does no I/O:
 <!-- sample: ../../documentation/samples/lib/concepts/architecture.dart#build -->
 ```dart
 /// Builds the app from the [root]. `App.build` does no I/O. If a check fails, the `Fail` lists each issue.
-Checked<App<NotesDeps, NotesDeps>> buildNotesApp(NotesDeps root) => App.build<NotesDeps, NotesDeps>(
+Checked<SimpleApp<NotesDeps>> buildNotesApp(NotesDeps root) => App.build(
   routes: [Route.of(getNote, (deps) => GetNoteHandler(deps.notes))],
   root: root,
   work: const UnitOfWork.none(reason: 'the notes are in memory'),
@@ -53,7 +53,7 @@ Call the app with no server. Each adapter makes a `RawRequest` in the same way:
 <!-- sample: ../../documentation/samples/lib/concepts/architecture.dart#call -->
 ```dart
 /// Sends `GET /notes/[id]` to the [app], with no server. Each adapter makes a `RawRequest` in the same way.
-Future<RawResponse> getNoteOf(App<NotesDeps, NotesDeps> app, String id) => app(
+Future<RawResponse> getNoteOf(SimpleApp<NotesDeps> app, String id) => app(
   RawRequest(
     method: HttpMethod.get,
     uri: Uri.parse('/notes/$id'),

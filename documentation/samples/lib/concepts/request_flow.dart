@@ -8,7 +8,7 @@ import 'architecture.dart';
 
 // #docregion path
 /// Gives the nodes that the engine visited for one request, each with its answer, for example `route_matched: yes`.
-Future<List<String>> pathOf(App<NotesDeps, NotesDeps> app, RawRequest request) async {
+Future<List<String>> pathOf(SimpleApp<NotesDeps> app, RawRequest request) async {
   final handled = await app.handle(request);
   return [
     for (final step in handled.trace.steps)
@@ -38,7 +38,7 @@ final class TimingInterceptor<R> implements Interceptor<R> {
 }
 
 /// Builds the app of the notes with the [TimingInterceptor]. The first interceptor of the list is the outer one.
-Checked<App<NotesDeps, NotesDeps>> buildTimedNotesApp(NotesDeps root) => App.build<NotesDeps, NotesDeps>(
+Checked<SimpleApp<NotesDeps>> buildTimedNotesApp(NotesDeps root) => App.build(
   routes: [Route.of(getNote, (deps) => GetNoteHandler(deps.notes))],
   root: root,
   work: const UnitOfWork.none(reason: 'the notes are in memory'),

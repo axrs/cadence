@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: use the type of a simple app in the starters
 - feature: remove the call of a field
 - fix: clear the small DCM rules
 - fix: show no null in the texts of the other packages
