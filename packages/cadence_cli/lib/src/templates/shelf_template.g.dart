@@ -196,9 +196,6 @@ Future<void> main() => serveShelf(
   '__name___service/cadence.yaml': r'''
 # The configuration of the __name__ service for the `cadence` command.
 app: package:__name___service/build___name___app.dart#build__Name__App
-# The namespace takes the place of `cadence` in the issue codes of the framework, the OpenAPI extensions and the
-# paths of `cadence dev`. Give the same value to `serviceNamespace` in lib/build___name___app.dart.
-namespace: cadence
 roots:
   tooling: package:__name___service/roots.dart#toolingRoot
   dev: package:__name___service/roots.dart#devRoot
@@ -247,10 +244,10 @@ import '__name___deps.dart';
 import 'routes.dart';
 
 /// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
-/// OpenAPI extensions and the paths of `cadence dev`, for example `cadence.not_found`.
+/// OpenAPI extensions and the paths of `cadence dev`, for example `__name__.not_found`.
 ///
-/// Keep it the same as the key `namespace` of `cadence.yaml`. `cadence check` fails if the two values differ.
-const serviceNamespace = 'cadence';
+/// This is the only place that gives the namespace. Each build of the app records it for the `cadence` command.
+const serviceNamespace = '__name__';
 
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
 ///
@@ -530,7 +527,7 @@ void main() {
   });
 
   test('422 if the id is not a note id', () async {
-    expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: 'cadence.invalid_format', pointer: '/path/noteId'));
+    expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: '__name__.invalid_format', pointer: '/path/noteId'));
   });
 }
 ''',
@@ -548,8 +545,11 @@ import 'package:cadence_test/cadence_test.dart';
 ///
 /// - [routes]: the default is all routes, `serviceRoutes`. Give fewer routes to test one route alone.
 /// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) =>
-    MkApp(routes: routes ?? serviceRoutes, dependencies: dependencies ?? __Name__Deps.fake());
+MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) => MkApp(
+  routes: routes ?? serviceRoutes,
+  dependencies: dependencies ?? __Name__Deps.fake(),
+  namespace: serviceNamespace,
+);
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -784,9 +784,6 @@ Future<void> main() => serveShelf(
   '__name___service/cadence.yaml': r'''
 # The configuration of the __name__ service for the `cadence` command.
 app: package:__name___service/build___name___app.dart#build__Name__App
-# The namespace takes the place of `cadence` in the issue codes of the framework, the OpenAPI extensions and the
-# paths of `cadence dev`. Give the same value to `serviceNamespace` in lib/build___name___app.dart.
-namespace: cadence
 roots:
   tooling: package:__name___service/roots.dart#toolingRoot
   dev: package:__name___service/roots.dart#devRoot
@@ -859,10 +856,10 @@ import '__name___deps.dart';
 import 'routes.dart';
 
 /// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
-/// OpenAPI extensions and the paths of `cadence dev`, for example `cadence.not_found`.
+/// OpenAPI extensions and the paths of `cadence dev`, for example `__name__.not_found`.
 ///
-/// Keep it the same as the key `namespace` of `cadence.yaml`. `cadence check` fails if the two values differ.
-const serviceNamespace = 'cadence';
+/// This is the only place that gives the namespace. Each build of the app records it for the `cadence` command.
+const serviceNamespace = '__name__';
 
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
 ///
@@ -1278,7 +1275,7 @@ void main() {
   });
 
   test('422 if the id is not a note id', () async {
-    expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: 'cadence.invalid_format', pointer: '/path/noteId'));
+    expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: '__name__.invalid_format', pointer: '/path/noteId'));
   });
 }
 ''',
@@ -1323,8 +1320,11 @@ import 'package:cadence_test/cadence_test.dart';
 ///
 /// - [routes]: the default is all routes, `serviceRoutes`. Give fewer routes to test one route alone.
 /// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) =>
-    MkApp(routes: routes ?? serviceRoutes, dependencies: dependencies ?? __Name__Deps.fake());
+MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) => MkApp(
+  routes: routes ?? serviceRoutes,
+  dependencies: dependencies ?? __Name__Deps.fake(),
+  namespace: serviceNamespace,
+);
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -1597,9 +1597,6 @@ Future<void> main() => serveShelf(
   '__name___service/cadence.yaml': r'''
 # The configuration of the __name__ service for the `cadence` command.
 app: package:__name___service/build___name___app.dart#build__Name__App
-# The namespace takes the place of `cadence` in the issue codes of the framework, the OpenAPI extensions and the
-# paths of `cadence dev`. Give the same value to `serviceNamespace` in lib/build___name___app.dart.
-namespace: cadence
 roots:
   tooling: package:__name___service/roots.dart#toolingRoot
   dev: package:__name___service/roots.dart#devRoot
@@ -1672,10 +1669,10 @@ import '__name___deps.dart';
 import 'routes.dart';
 
 /// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
-/// OpenAPI extensions and the paths of `cadence dev`, for example `cadence.not_found`.
+/// OpenAPI extensions and the paths of `cadence dev`, for example `__name__.not_found`.
 ///
-/// Keep it the same as the key `namespace` of `cadence.yaml`. `cadence check` fails if the two values differ.
-const serviceNamespace = 'cadence';
+/// This is the only place that gives the namespace. Each build of the app records it for the `cadence` command.
+const serviceNamespace = '__name__';
 
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
 ///
@@ -2070,7 +2067,7 @@ void main() {
   });
 
   test('422 if the id is not a note id', () async {
-    expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: 'cadence.invalid_format', pointer: '/path/noteId'));
+    expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: '__name__.invalid_format', pointer: '/path/noteId'));
   });
 }
 ''',
@@ -2136,8 +2133,11 @@ import 'package:cadence_test/cadence_test.dart';
 ///
 /// - [routes]: the default is all routes, `serviceRoutes`. Give fewer routes to test one route alone.
 /// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) =>
-    MkApp(routes: routes ?? serviceRoutes, dependencies: dependencies ?? __Name__Deps.fake());
+MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) => MkApp(
+  routes: routes ?? serviceRoutes,
+  dependencies: dependencies ?? __Name__Deps.fake(),
+  namespace: serviceNamespace,
+);
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -2381,9 +2381,6 @@ dependencies:
   '__name___service/cadence.yaml': r'''
 # The configuration of the __name__ service for the `cadence` command.
 app: package:__name___service/build___name___app.dart#build__Name__App
-# The namespace takes the place of `cadence` in the issue codes of the framework, the OpenAPI extensions and the
-# paths of `cadence dev`. Give the same value to `serviceNamespace` in lib/build___name___app.dart.
-namespace: cadence
 roots:
   tooling: package:__name___service/roots.dart#toolingRoot
   dev: package:__name___service/roots.dart#devRoot
@@ -2433,10 +2430,10 @@ import '__name___deps.dart';
 import 'routes.dart';
 
 /// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
-/// OpenAPI extensions and the paths of `cadence dev`, for example `cadence.not_found`.
+/// OpenAPI extensions and the paths of `cadence dev`, for example `__name__.not_found`.
 ///
-/// Keep it the same as the key `namespace` of `cadence.yaml`. `cadence check` fails if the two values differ.
-const serviceNamespace = 'cadence';
+/// This is the only place that gives the namespace. Each build of the app records it for the `cadence` command.
+const serviceNamespace = '__name__';
 
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
 ///
@@ -2778,7 +2775,7 @@ void main() {
   });
 
   test('422 if the id is not a note id', () async {
-    expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: 'cadence.invalid_format', pointer: '/path/noteId'));
+    expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: '__name__.invalid_format', pointer: '/path/noteId'));
   });
 }
 ''',
@@ -2854,8 +2851,11 @@ import 'package:cadence_test/cadence_test.dart';
 ///
 /// - [routes]: the default is all routes, `serviceRoutes`. Give fewer routes to test one route alone.
 /// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) =>
-    MkApp(routes: routes ?? serviceRoutes, dependencies: dependencies ?? __Name__Deps.fake());
+MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) => MkApp(
+  routes: routes ?? serviceRoutes,
+  dependencies: dependencies ?? __Name__Deps.fake(),
+  namespace: serviceNamespace,
+);
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -3120,9 +3120,6 @@ Future<void> main() async {
   '__name___service/cadence.yaml': r'''
 # The configuration of the __name__ service for the `cadence` command.
 app: package:__name___service/build___name___app.dart#build__Name__App
-# The namespace takes the place of `cadence` in the issue codes of the framework, the OpenAPI extensions and the
-# paths of `cadence dev`. Give the same value to `serviceNamespace` in lib/build___name___app.dart.
-namespace: cadence
 roots:
   tooling: package:__name___service/roots.dart#toolingRoot
   dev: package:__name___service/roots.dart#devRoot
@@ -3171,10 +3168,10 @@ import '__name___deps.dart';
 import 'routes.dart';
 
 /// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
-/// OpenAPI extensions and the paths of `cadence dev`, for example `cadence.not_found`.
+/// OpenAPI extensions and the paths of `cadence dev`, for example `__name__.not_found`.
 ///
-/// Keep it the same as the key `namespace` of `cadence.yaml`. `cadence check` fails if the two values differ.
-const serviceNamespace = 'cadence';
+/// This is the only place that gives the namespace. Each build of the app records it for the `cadence` command.
+const serviceNamespace = '__name__';
 
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
 ///
@@ -3455,7 +3452,7 @@ void main() {
   });
 
   test('422 if the id is not a note id', () async {
-    expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: 'cadence.invalid_format', pointer: '/path/noteId'));
+    expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: '__name__.invalid_format', pointer: '/path/noteId'));
   });
 }
 ''',
@@ -3508,8 +3505,11 @@ import 'package:cadence_test/cadence_test.dart';
 ///
 /// - [routes]: the default is all routes, `serviceRoutes`. Give fewer routes to test one route alone.
 /// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) =>
-    MkApp(routes: routes ?? serviceRoutes, dependencies: dependencies ?? __Name__Deps.fake());
+MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) => MkApp(
+  routes: routes ?? serviceRoutes,
+  dependencies: dependencies ?? __Name__Deps.fake(),
+  namespace: serviceNamespace,
+);
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -3756,9 +3756,6 @@ Future<void> main(List<String> args) => serveCadence(
   '__name___service/cadence.yaml': r'''
 # The configuration of the __name__ service for the `cadence` command.
 app: package:__name___service/build___name___app.dart#build__Name__App
-# The namespace takes the place of `cadence` in the issue codes of the framework, the OpenAPI extensions and the
-# paths of `cadence dev`. Give the same value to `serviceNamespace` in lib/build___name___app.dart.
-namespace: cadence
 roots:
   tooling: package:__name___service/roots.dart#toolingRoot
   dev: package:__name___service/roots.dart#devRoot
@@ -3807,10 +3804,10 @@ import '__name___deps.dart';
 import 'routes.dart';
 
 /// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
-/// OpenAPI extensions and the paths of `cadence dev`, for example `cadence.not_found`.
+/// OpenAPI extensions and the paths of `cadence dev`, for example `__name__.not_found`.
 ///
-/// Keep it the same as the key `namespace` of `cadence.yaml`. `cadence check` fails if the two values differ.
-const serviceNamespace = 'cadence';
+/// This is the only place that gives the namespace. Each build of the app records it for the `cadence` command.
+const serviceNamespace = '__name__';
 
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
 ///
@@ -4090,7 +4087,7 @@ void main() {
   });
 
   test('422 if the id is not a note id', () async {
-    expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: 'cadence.invalid_format', pointer: '/path/noteId'));
+    expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: '__name__.invalid_format', pointer: '/path/noteId'));
   });
 }
 ''',
@@ -4128,8 +4125,11 @@ import 'package:cadence_test/cadence_test.dart';
 ///
 /// - [routes]: the default is all routes, `serviceRoutes`. Give fewer routes to test one route alone.
 /// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) =>
-    MkApp(routes: routes ?? serviceRoutes, dependencies: dependencies ?? __Name__Deps.fake());
+MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) => MkApp(
+  routes: routes ?? serviceRoutes,
+  dependencies: dependencies ?? __Name__Deps.fake(),
+  namespace: serviceNamespace,
+);
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -4363,9 +4363,6 @@ Future<void> main() => serveRelic(
   '__name___service/cadence.yaml': r'''
 # The configuration of the __name__ service for the `cadence` command.
 app: package:__name___service/build___name___app.dart#build__Name__App
-# The namespace takes the place of `cadence` in the issue codes of the framework, the OpenAPI extensions and the
-# paths of `cadence dev`. Give the same value to `serviceNamespace` in lib/build___name___app.dart.
-namespace: cadence
 roots:
   tooling: package:__name___service/roots.dart#toolingRoot
   dev: package:__name___service/roots.dart#devRoot
@@ -4414,10 +4411,10 @@ import '__name___deps.dart';
 import 'routes.dart';
 
 /// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
-/// OpenAPI extensions and the paths of `cadence dev`, for example `cadence.not_found`.
+/// OpenAPI extensions and the paths of `cadence dev`, for example `__name__.not_found`.
 ///
-/// Keep it the same as the key `namespace` of `cadence.yaml`. `cadence check` fails if the two values differ.
-const serviceNamespace = 'cadence';
+/// This is the only place that gives the namespace. Each build of the app records it for the `cadence` command.
+const serviceNamespace = '__name__';
 
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
 ///
@@ -4697,7 +4694,7 @@ void main() {
   });
 
   test('422 if the id is not a note id', () async {
-    expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: 'cadence.invalid_format', pointer: '/path/noteId'));
+    expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: '__name__.invalid_format', pointer: '/path/noteId'));
   });
 }
 ''',
@@ -4735,8 +4732,11 @@ import 'package:cadence_test/cadence_test.dart';
 ///
 /// - [routes]: the default is all routes, `serviceRoutes`. Give fewer routes to test one route alone.
 /// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) =>
-    MkApp(routes: routes ?? serviceRoutes, dependencies: dependencies ?? __Name__Deps.fake());
+MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) => MkApp(
+  routes: routes ?? serviceRoutes,
+  dependencies: dependencies ?? __Name__Deps.fake(),
+  namespace: serviceNamespace,
+);
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.

@@ -50,7 +50,7 @@ The command serves the app on port 8080, with the notes of the dev root. It list
 <!-- output: cadence dev -->
 ```text
 Listening on http://localhost:8080
-Explorer: http://localhost:8080/_cadence
+Explorer: http://localhost:8080/_my_notes
 ```
 
 Set the environment variable `PORT` to use another port. Press Ctrl+C to stop the server.
@@ -154,7 +154,7 @@ content-type: application/problem+json
   "requestId": "req_6835af5571b8e714b7f21597",
   "issues": [
     {
-      "code": "cadence.not_found",
+      "code": "my_notes.not_found",
       "source": "resource",
       "message": "The note does not exist",
       "params": {"resource": "note", "id": "nte_9"}
@@ -164,6 +164,8 @@ content-type: application/problem+json
 ```
 
 Each failure is a problem document (RFC 9457) with a list of issues. The request id is different for each request.
+The codes of the framework start with the namespace of the service, `my_notes`: `cadence create` gives the name
+of the project to `serviceNamespace` in `lib/build_my_notes_app.dart`.
 Now give an id that is not a note id:
 
 ```sh
@@ -182,7 +184,7 @@ content-type: application/problem+json
   "requestId": "req_010b2e8b1c24f0933c2be422",
   "issues": [
     {
-      "code": "cadence.invalid_format",
+      "code": "my_notes.invalid_format",
       "source": "path",
       "pointer": "/path/noteId",
       "message": "Must be a note id",
@@ -206,11 +208,11 @@ serve only the document, give `ui: .none` to `openApiRoutes` in `my_notes_servic
 
 ## Read the trace
 
-Open `http://localhost:8080/_cadence` in a browser. The explorer lists the requests. For a response with a status
+Open `http://localhost:8080/_my_notes` in a browser. The explorer lists the requests. For a response with a status
 of 400 or more, `cadence dev` also writes the link to the trace in the terminal:
 
 ```text
-GET /notes/nte_9 404: http://localhost:8080/_cadence/traces/req_6835af5571b8e714b7f21597
+GET /notes/nte_9 404: http://localhost:8080/_my_notes/traces/req_6835af5571b8e714b7f21597
 ```
 
 The trace gives each node of the [request flow](../concepts/request-flow.md) that the request visited, with its

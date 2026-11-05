@@ -21,6 +21,6 @@ void main() {
   });
 
   test('422 if the id is not a note id', () async {
-    expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: 'cadence.invalid_format', pointer: '/path/noteId'));
+    expect(await app.send(MkRequest.get('/notes/lamp')), hasIssue(code: '__name__.invalid_format', pointer: '/path/noteId'));
   });
 }

@@ -129,8 +129,8 @@ void main() {
         }
 
         // The trace of the 404 stops at handle, and cadence dev writes its link.
-        expect('$log', contains('GET /notes/nte_9 404: http://localhost:$port/_cadence/traces/$notFoundId'));
-        final trace = await (await client.get('localhost', port, '/_cadence/api/traces/$notFoundId')).close();
+        expect('$log', contains('GET /notes/nte_9 404: http://localhost:$port/_my_notes/traces/$notFoundId'));
+        final trace = await (await client.get('localhost', port, '/_my_notes/api/traces/$notFoundId')).close();
         final traced = jsonDecode(await trace.transform(utf8.decoder).join()) as Map<String, Object?>;
         expect((traced['status'], traced['terminalNode']), (404, 'handle'));
       } finally {

@@ -9,10 +9,10 @@ import '__name___deps.dart';
 import 'routes.dart';
 
 /// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
-/// OpenAPI extensions and the paths of `cadence dev`, for example `cadence.not_found`.
+/// OpenAPI extensions and the paths of `cadence dev`, for example `__name__.not_found`.
 ///
-/// Keep it the same as the key `namespace` of `cadence.yaml`. `cadence check` fails if the two values differ.
-const serviceNamespace = 'cadence';
+/// This is the only place that gives the namespace. Each build of the app records it for the `cadence` command.
+const serviceNamespace = '__name__';
 
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
 ///

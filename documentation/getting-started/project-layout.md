@@ -94,17 +94,15 @@ const serviceRoutes = <Route<Object?, MyNotesDeps>>[GetNoteHandler.route];
 ```yaml
 # The configuration of the my_notes service for the `cadence` command.
 app: package:my_notes_service/build_my_notes_app.dart#buildMyNotesApp
-# The namespace takes the place of `cadence` in the issue codes of the framework, the OpenAPI extensions and the
-# paths of `cadence dev`. Give the same value to `serviceNamespace` in lib/build_my_notes_app.dart.
-namespace: cadence
 roots:
   tooling: package:my_notes_service/roots.dart#toolingRoot
   dev: package:my_notes_service/roots.dart#devRoot
 ```
 
 - `app` is the function that builds the app.
-- `namespace` takes the place of `cadence` in the names that a client sees, for example `cadence.not_found`. Keep
-  it the same as `serviceNamespace` in `lib/build_my_notes_app.dart`: `cadence check` fails if they differ.
+- The file has no `namespace`. The namespace is `serviceNamespace` in `lib/build_my_notes_app.dart`, which
+  `cadence create` sets to the name of the project. It takes the place of `cadence` in the names that a client
+  sees, for example `my_notes.not_found` and `/_my_notes`. Each build of the app records it for `cadence trace`.
 - `roots.tooling` makes the root of `cadence check`, `cadence routes` and the other commands that only read the
   app. It does no I/O, so the commands work without a database.
 - `roots.dev` makes the root of `cadence dev`, with data to try.
@@ -124,8 +122,11 @@ fixture gives a store in memory for the others:
 ///
 /// - [routes]: the default is all routes, `serviceRoutes`. Give fewer routes to test one route alone.
 /// - [dependencies]: the default is `MyNotesDeps.fake()`, with an empty store in memory for each store.
-MkApp<MyNotesDeps> myNotesApp({List<Route<Object?, MyNotesDeps>>? routes, MyNotesDeps? dependencies}) =>
-    MkApp(routes: routes ?? serviceRoutes, dependencies: dependencies ?? MyNotesDeps.fake());
+MkApp<MyNotesDeps> myNotesApp({List<Route<Object?, MyNotesDeps>>? routes, MyNotesDeps? dependencies}) => MkApp(
+  routes: routes ?? serviceRoutes,
+  dependencies: dependencies ?? MyNotesDeps.fake(),
+  namespace: serviceNamespace,
+);
 ```
 
 A test sends a request with `MkRequest` and checks the response with matchers such as `hasStatus` and `hasIssue`.
@@ -153,7 +154,7 @@ void main() {
   test('422 if the id is not a note id', () async {
     expect(
       await app.send(MkRequest.get('/notes/lamp')),
-      hasIssue(code: 'cadence.invalid_format', pointer: '/path/noteId'),
+      hasIssue(code: 'my_notes.invalid_format', pointer: '/path/noteId'),
     );
   });
 }
