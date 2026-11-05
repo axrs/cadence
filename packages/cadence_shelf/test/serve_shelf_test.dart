@@ -26,6 +26,7 @@ void main() {
       addTearDown(server.close);
       expect(out.toString(), allOf(contains('GET     /hello  Hello'), contains('Listening on ${server.url}')));
       expect(await statusOf(server.url.resolve('/hello')), 204);
+      expect(server.port, allOf(isNot(0), server.url.port));
       expect(await statusOf(server.url.resolve('/missing')), 404);
     });
 

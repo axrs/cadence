@@ -61,7 +61,8 @@ void main() {
   test('one worker serves GetProduct of the shop over HTTP, and a bad id is a problem', () async {
     final worker = (await ServerWorker.start(await shopApp(), port: 0)).valueOrNull!;
     addTearDown(worker.close);
-    expect(worker.url.port, isNot(0));
+    expect(worker.port, isNot(0));
+    expect(worker.port, worker.url.port);
 
     final (status, type, product) = await getJson(worker.url.resolve('/products/prd_1'));
     expect((status, type), (200, 'application/json'));
@@ -90,7 +91,7 @@ void main() {
   test('if the port is in use, start gives a Fail with Unavailable', () async {
     final first = (await ServerWorker.start(notesApp(), port: 0)).valueOrNull!;
     addTearDown(first.close);
-    final second = await ServerWorker.start(notesApp(), port: first.url.port);
+    final second = await ServerWorker.start(notesApp(), port: first.port);
     expect(second.issuesOrNull?.single.kind, isA<Unavailable>());
   });
 }

@@ -60,7 +60,7 @@ void main() {
     final server = (await startRelic(() async => Pass(app), port: 0, out: StringBuffer())).valueOrNull!;
     addTearDown(server.close);
 
-    final (text, elapsed) = await stall(server.url.port, '{"text":');
+    final (text, elapsed) = await stall(server.port, '{"text":');
     expect(text, startsWith('HTTP/1.1 408'));
     expect(text.toLowerCase(), contains('connection: close'));
     expect(text, contains('cadence.request_timed_out'));

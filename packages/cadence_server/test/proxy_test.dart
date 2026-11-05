@@ -70,14 +70,14 @@ void main() {
   test('the connections on the one public port go to each worker in turn', () async {
     final pids = <String>{};
     for (var i = 0; i < 4; i++) {
-      final (_, body) = await whoAmI(proxy.url.port);
+      final (_, body) = await whoAmI(proxy.port);
       pids.add(body.split(' ').first);
     }
     expect(pids, hasLength(2));
   });
 
   test('the worker sees the address and the port of the real client, not of the supervisor', () async {
-    final (local, body) = await whoAmI(proxy.url.port);
+    final (local, body) = await whoAmI(proxy.port);
     expect(body.split(' ').skip(1), ['127.0.0.1', '$local']);
   });
 

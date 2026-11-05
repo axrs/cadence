@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the port of a server
 - fix: clear the small DCM rules
 
 ## 0.2.0

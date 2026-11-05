@@ -63,7 +63,7 @@ void main() {
       out: StringBuffer(),
     )).valueOrNull!;
     addTearDown(server.stop);
-    port = server.url.port;
+    port = server.port;
   });
 
   test('closes a kept-alive connection that waits for the next request', () async {

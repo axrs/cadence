@@ -57,7 +57,8 @@ void main() {
     final app = _app();
     final server = (await startRelic(() async => Pass(app), port: 0, timeouts: idle, out: StringBuffer())).valueOrNull!;
     addTearDown(server.close);
-    port = server.url.port;
+    port = server.port;
+    expect(port, allOf(isNot(0), server.url.port));
   });
 
   test('closes a kept-alive connection that waits for the next request', () async {

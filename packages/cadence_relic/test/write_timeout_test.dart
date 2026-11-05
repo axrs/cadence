@@ -75,7 +75,7 @@ void main() {
     final server = (await startRelic(() async => Pass(app), port: 0, out: StringBuffer())).valueOrNull!;
     addTearDown(server.close);
 
-    final length = await readLate(server.url.port);
+    final length = await readLate(server.port);
     // The server closed the connection after the write time, so the client did not get the whole body.
     expect(length, lessThan(WriteTimeoutTest.chunks * 64 * 1024));
   });

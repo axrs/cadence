@@ -75,7 +75,7 @@ void main() {
     final worker = (await ServerWorker.start(app, host: InternetAddress.loopbackIPv4, port: 0)).valueOrNull!;
     addTearDown(worker.close);
 
-    final length = await readLate(worker.url.port);
+    final length = await readLate(worker.port);
     // The server closed the connection after the write time, so the client did not get the whole body.
     expect(length, lessThan(WriteTimeoutTest.chunks * 64 * 1024));
   });

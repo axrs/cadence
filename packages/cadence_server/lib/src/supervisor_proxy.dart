@@ -49,6 +49,9 @@ final class SupervisorProxy {
   /// The public address, for example `http://localhost:8080`.
   final Uri url;
 
+  /// The public port, for example `8080`. If the proxy got port 0, this is the port that it opened.
+  int get port => url.port;
+
   var _next = 0;
 
   /// Starts to accept the connections.

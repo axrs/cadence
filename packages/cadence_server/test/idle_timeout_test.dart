@@ -62,7 +62,7 @@ void main() {
       timeouts: idle,
     )).valueOrNull!;
     addTearDown(worker.close);
-    port = worker.url.port;
+    port = worker.port;
   });
 
   test('closes a kept-alive connection that waits for the next request', () async {

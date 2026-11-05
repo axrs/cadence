@@ -146,6 +146,9 @@ final class ServerWorker {
   /// The address of the worker, for example `http://localhost:8080`. It stays the same after [close].
   final Uri url;
 
+  /// The port of the worker, for example `8080`. If the worker got port 0, this is the port that it opened.
+  int get port => url.port;
+
   final Set<Future<void>> _open = {};
 
   final TrackedServerSocket _connections;

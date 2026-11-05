@@ -50,6 +50,9 @@ final class RelicCadenceServer {
   /// The address of the server, for example `http://127.0.0.1:8080`.
   final Uri url;
 
+  /// The port of the server, for example `8080`. If the server got port 0, this is the port that it opened.
+  int get port => url.port;
+
   /// The address of the admin server, for example `http://127.0.0.1:8081`, or `null` if there is no admin server.
   final Uri? adminUrl;
 
