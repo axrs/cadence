@@ -53,7 +53,8 @@ Matcher hasStreamProblem({Object? code, Object? status}) => _Feature(
 /// Matches an [MkResponse] whose values of the header [name] match [valuesMatcher].
 ///
 /// The values are a `List<String>`, in the order of the response. A header that is not there gives an empty list.
-/// The name is not case-sensitive. The header `Content-Type` comes from the body.
+/// The name is not case-sensitive. The matcher reads `MkResponse.allHeaders`, so it also sees the headers of the body:
+/// `Content-Type`, `Content-Encoding` and `Content-Length`.
 ///
 /// ```dart
 /// expect(res, hasHeader('etag', ['"prd_1.1"']));
@@ -62,10 +63,7 @@ Matcher hasStreamProblem({Object? code, Object? status}) => _Feature(
 Matcher hasHeader(String name, Object valuesMatcher) => _Feature(
   'header $name',
   wrapMatcher(valuesMatcher),
-  (res) => Pass([
-    ...res.headers.values(name),
-    if (name.toLowerCase() == 'content-type') ?res.response.body.contentType,
-  ]),
+  (res) => Pass(res.allHeaders.values(name)),
 );
 
 /// A matcher that reads one feature of an [MkResponse], and gives it to an inner matcher.

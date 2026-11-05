@@ -51,6 +51,30 @@ void main() {
     expect(full.single.code, 'cadence.contract_violation');
   });
 
+  test('allHeaders adds the headers of the body, as a client gets them', () async {
+    final res = await send(MkRequest.get('/products/prd_1'));
+    expect(res.headers.contains('content-type'), isFalse);
+    expect(res.headers['x-request-id'], 'req_test');
+    expect(res.allHeaders['x-request-id'], 'req_test');
+    expect(res.allHeaders['content-type'], startsWith('application/json'));
+    expect(res.allHeaders['content-length'], '${res.bytes.length}');
+  });
+
+  test('expectPass gives the value of a Pass, and fails the test with each issue of a Fail', () {
+    expect(expectPass(const Pass(3)), 3);
+    final failed = Fail<int>(Issues.of(Issue(const Required(), at: IssuePath.body / 'name')));
+    expect(
+      () => expectPass(failed, reason: 'the build'),
+      throwsA(
+        isA<TestFailure>().having(
+          (failure) => failure.message,
+          'message',
+          allOf(contains('Expected a Pass (the build)'), contains('cadence.required at /body/name')),
+        ),
+      ),
+    );
+  });
+
   test('a stream body is read one time, and a body with no codec gives a Fail in decoded', () async {
     final res = await send(MkRequest.get('/products/prd_raw'));
     expect(utf8.decode(res.bytes), 'a,b');

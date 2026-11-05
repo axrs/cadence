@@ -52,6 +52,7 @@ export 'src/expect_conventions.dart';
 export 'src/expect_idempotent.dart';
 export 'src/expect_operation.dart';
 export 'src/expect_pagination.dart';
+export 'src/expect_pass.dart';
 export 'src/expect_redacted.dart';
 export 'src/expect_rules_agree.dart';
 export 'src/expect_secure_defaults.dart';

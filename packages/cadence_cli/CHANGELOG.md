@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: show all the headers of a response, and expect a pass
 - feature: give the port of a server
 - feature: read a header with an index, and export the HTTP dates
 - feature: give the name of the project as the namespace of the starter

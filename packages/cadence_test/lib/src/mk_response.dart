@@ -65,8 +65,29 @@ final class MkResponse {
   /// The status.
   int get status => response.status;
 
-  /// The headers, without the headers of the body.
+  /// The headers that the handler and the engine set. These do not include the headers of the body.
+  ///
+  /// Use [allHeaders] to see each header that a client gets, with `Content-Type` and `Content-Length`.
   Headers get headers => response.headers;
+
+  /// Each header that a client gets: [headers], and the headers of the body.
+  ///
+  /// The headers of the body are:
+  ///
+  /// - `Content-Type`, as the adapters decide it with `EncodedBody.contentTypeFor`.
+  /// - `Content-Encoding`, if the body is compressed.
+  /// - `Content-Length`, if the length of the body is known. A stream with no known length has none, because a server
+  ///   sends it with chunked transfer encoding.
+  Headers get allHeaders {
+    final body = response.body;
+    var all = response.headers.reset('content-type');
+    if (body.contentTypeFor(response.headers.first('content-type')) case final type?) {
+      all = all.add('content-type', type);
+    }
+    if (body.contentEncoding case final encoding?) all = all.add('content-encoding', encoding);
+    if (body.length case final length?) all = all.add('content-length', length);
+    return all;
+  }
 
   /// The media type of the body, or `null` if the body has no `Content-Type`.
   MediaType? get contentType => switch (response.body.contentType) {
