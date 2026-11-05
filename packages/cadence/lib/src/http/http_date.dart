@@ -1,4 +1,6 @@
 /// The date format of HTTP headers, for example `Last-Modified`.
+///
+/// Use these functions in place of `HttpDate` of `dart:io`. They operate on each runtime, also without `dart:io`.
 library;
 
 const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

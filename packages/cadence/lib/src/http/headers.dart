@@ -55,6 +55,11 @@ final class Headers {
       if (_same(entry.key, name)) entry.value,
   ];
 
+  /// Returns the first value of the header [name], or `null`. The same as [first].
+  ///
+  /// The name is not case-sensitive, so `headers['content-type']` also finds `Content-Type`.
+  String? operator [](String name) => first(name);
+
   /// Returns the first value of the header [name], or `null`.
   String? first(String name) {
     for (final entry in _entries) {

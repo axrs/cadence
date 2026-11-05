@@ -33,6 +33,21 @@ void main() {
       expect(headers.values('x-missing'), isEmpty);
     });
 
+    test('the index operator gives the first value, and ignores the case of the name', () {
+      final headers = Headers.of({
+        'Set-Cookie': ['a=1', 'b=2'],
+      });
+      expect(headers['set-cookie'], 'a=1');
+      expect(headers['SET-COOKIE'], headers.first('set-cookie'));
+      expect(headers['etag'], isNull);
+    });
+
+    test('the HTTP date functions are part of the public API', () {
+      final time = DateTime.utc(1994, 11, 6, 8, 49, 37);
+      expect(formatHttpDate(time), 'Sun, 06 Nov 1994 08:49:37 GMT');
+      expect(parseHttpDate('Sun, 06 Nov 1994 08:49:37 GMT'), time);
+    });
+
     test('keeps repeated values in order', () {
       final cookies = const Headers.empty().add('Set-Cookie', 'a=1').add('set-cookie', 'b=2');
       expect(cookies.values('Set-Cookie'), ['a=1', 'b=2']);

@@ -206,10 +206,10 @@ void main() {
   test('a GET gives the validators and the cache rule, and a GET again with them gives 304', () async {
     final res = await app.send(MkRequest.get('/pages/home'));
     expect(res, hasHeader('etag', ['"home.1"']));
-    expect(res, hasHeader('last-modified', [HttpDate.format(created)]));
+    expect(res, hasHeader('last-modified', [formatHttpDate(created)]));
     expect(res, hasHeader('cache-control', ['private, max-age=60']));
     expect(await app.send(MkRequest.get('/pages/home').header('if-none-match', '"home.1"')), hasStatus(304));
-    final since = MkRequest.get('/pages/home').header('if-modified-since', HttpDate.format(created));
+    final since = MkRequest.get('/pages/home').header('if-modified-since', formatHttpDate(created));
     expect(await app.send(since), hasStatus(304));
   });
 

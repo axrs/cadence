@@ -1,8 +1,6 @@
 /// The samples of the guide to preconditions, ETags and caching.
 library;
 
-import 'dart:io' show HttpDate;
-
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
@@ -96,7 +94,7 @@ String _etag(WikiPage page) => '"${page.slug}.${page.version}"';
 // #enddocregion validators
 
 Headers _validators(WikiPage page) =>
-    Headers.of({'etag': _etag(page), 'last-modified': HttpDate.format(page.updatedAt)});
+    Headers.of({'etag': _etag(page), 'last-modified': formatHttpDate(page.updatedAt)});
 
 // #docregion get
 /// Gives one page. The engine compares `If-None-Match` and `If-Modified-Since` with [etag] and [lastModified],

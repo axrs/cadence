@@ -4,8 +4,6 @@
 /// the engine calls `load`, checks an `If-Match` if the request has one, and only then calls `handleFound`.
 library;
 
-import 'dart:io' show HttpDate;
-
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:shop_contracts/shop_contracts.dart';
@@ -59,7 +57,7 @@ final class PatchProductHandler extends ResourceHandler<IncomingPatchProduct, Pr
           OutgoingProduct.contract.of(toOutgoingProduct(product, include: const {})),
           headers: const Headers.empty()
               .add('etag', etagOf(product))
-              .add('last-modified', HttpDate.format(product.updatedAt)),
+              .add('last-modified', formatHttpDate(product.updatedAt)),
         ),
       };
 }
