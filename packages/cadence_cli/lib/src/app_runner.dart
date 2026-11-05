@@ -12,6 +12,7 @@ import 'dart_program.dart';
 import 'dev_server.dart';
 import 'explorer_assets.dart';
 import 'local_issuer_seed.dart';
+import 'recorded_namespace.dart';
 
 /// Runs a generated Dart file in the package of a service, and gives the JSON result of the file.
 abstract interface class AppRunner {
@@ -72,7 +73,10 @@ final class DartAppRunner implements AppRunner {
         return _failed('the runner stopped with the exit code ${process.exitCode} and gave no result:\n$output');
       }
       final decoded = jsonDecode(await result.readAsString());
-      if (decoded is Map<String, Object?>) return Pass(decoded);
+      if (decoded is Map<String, Object?>) {
+        if (decoded['namespace'] case final String namespace) await recordNamespace(service, namespace);
+        return Pass(decoded);
+      }
       return _failed('the result of the runner is not a JSON object');
     } on Object catch (error) {
       return _failed('the runner did not run: $error');
@@ -595,6 +599,7 @@ Future<void> _serve<R, D>(
     case Pass(:final value):
       app = value;
   }
+  _recordNamespace(app.namespace);
   stdout
     ..writeln(app.describe())
     ..writeln();
@@ -622,6 +627,7 @@ Future<void> _serve<R, D>(
         _writeIssues(issues);
         return ServiceExtensionResponse.result(jsonEncode({'built': false}));
       case Pass(:final value):
+        _recordNamespace(value.namespace);
         handler = _handlerOf(value, queue);
         await workers?.stop();
         workers = _work(value);
@@ -631,6 +637,17 @@ Future<void> _serve<R, D>(
   stdout
     ..writeln('Listening on http://localhost:\${server.port}')
     ..writeln('Explorer: http://localhost:\${server.port}/_\${app.namespace}');
+}
+
+/// Writes the [namespace] of the app to `$namespaceRecordPath`, for `cadence trace` and `cadence explain`.
+void _recordNamespace(String namespace) {
+  try {
+    File('$namespaceRecordPath')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(namespace);
+  } on Object catch (_) {
+    // The record is only a help.
+  }
 }
 
 /// Starts the workers of the jobs of the [app], or gives `null` if the app has no jobs.

@@ -25,6 +25,7 @@ import 'lints.dart';
 import 'mock_command.dart';
 import 'openapi_command.dart';
 import 'outbox_env_command.dart';
+import 'recorded_namespace.dart';
 import 'routes_command.dart';
 import 'suggest_issues.dart';
 import 'token_command.dart';
@@ -266,7 +267,7 @@ Future<int> runCli(
             out: output,
             err: errors,
             port: options.port,
-            namespace: config.namespace,
+            namespace: await namespaceOf(directory ?? .current, config),
           );
   }
   if (command == 'outbox') {
@@ -352,11 +353,11 @@ Future<int> runCli(
     }
   }
   if (command == 'explain' || command == 'trace') {
-    // These commands need no cadence.yaml. If the file is there, its namespace gives the path of the dev API.
-    final namespace = switch (await CadenceConfig.load(directory)) {
-      Pass(:final value) => value.namespace,
-      Fail() => 'cadence',
-    };
+    // These commands need no cadence.yaml. The namespace gives the path of the dev API.
+    final namespace = await namespaceOf(
+      directory ?? .current,
+      (await CadenceConfig.load(directory)).valueOrNull,
+    );
     final options = TraceOptions.parse(command, rest, namespace: namespace);
     if (options == null) {
       errors

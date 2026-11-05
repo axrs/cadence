@@ -85,7 +85,7 @@ final class CadenceConfig {
     this.environments = const {},
     this.lambdaFunctions = const {},
     this.indexes = const {},
-    this.namespace = Problem.defaultNamespace,
+    this.namespace,
   });
 
   /// The name of the file.
@@ -133,11 +133,12 @@ final class CadenceConfig {
   /// A sort field with no column uses its name in snake case, for example `createdAt` gives `created_at`.
   final Map<String, IndexTable> indexes;
 
-  /// The namespace of the app: it takes the place of `cadence` in the names that a client or an operator
-  /// sees, for example `shop.not_found` and `/_shop`. The default is `cadence`.
+  /// The namespace of the app, or `null` if the file does not give it.
   ///
-  /// Give the same value to `App.build(namespace:)`. `cadence check` fails if the two values differ.
-  final String namespace;
+  /// The app gives its namespace in `App.build(namespace:)`, so a new project does not write this key. If the file
+  /// gives the key, `cadence check` fails if the two values differ. The commands that do not build the app read the
+  /// namespace with `namespaceOf`.
+  final String? namespace;
 
   /// Reads `cadence.yaml` in [directory]. The default is the current directory.
   ///
@@ -306,12 +307,12 @@ final class CadenceConfig {
     );
   }
 
-  /// Reads `namespace`, and adds an issue if it is not a lowercase name. If there is no value, gives `cadence`.
-  static String _namespace(Object? value, List<Issue> issues) {
+  /// Reads `namespace`, and adds an issue if it is not a lowercase name. If there is no value, gives `null`.
+  static String? _namespace(Object? value, List<Issue> issues) {
     const at = IssuePath.root;
     switch (value) {
       case null:
-        return Problem.defaultNamespace;
+        return null;
       case final String text when Problem.namespacePattern.hasMatch(text):
         return text;
       case String _:
@@ -331,7 +332,7 @@ final class CadenceConfig {
           ),
         );
     }
-    return Problem.defaultNamespace;
+    return null;
   }
 
   /// Reads `indexes: {<endpoint>: {table: <name>, columns: {<field>: <column>}}}`, and adds an issue for each

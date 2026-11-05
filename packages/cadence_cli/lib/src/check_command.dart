@@ -78,11 +78,12 @@ Future<int> check(
     out.writeln('App.build: the app builds.');
   }
   final built = result['namespace'];
-  final namespaceProblem = issues.isEmpty && built is String && built != config.namespace;
+  final given = config.namespace;
+  final namespaceProblem = issues.isEmpty && built is String && given != null && built != given;
   if (namespaceProblem) {
     out.writeln(
       'The namespace of App.build is "$built", but the namespace of ${CadenceConfig.fileName} is '
-      '"${config.namespace}". Give the same value to App.build(namespace:) and to the key namespace.',
+      '"$given". Give the same value to App.build(namespace:) and to the key namespace, or remove the key.',
     );
   }
   if (warnings.isNotEmpty) {

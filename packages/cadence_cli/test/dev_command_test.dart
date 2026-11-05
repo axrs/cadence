@@ -42,6 +42,8 @@ void main() {
     final source = runner.runs.single.$2;
     expect(source, contains(r"final base = '_${app.namespace}';"));
     expect(source, contains('namespace: app.namespace,'));
+    expect(source, contains('_recordNamespace(app.namespace);'));
+    expect(source, contains("File('.dart_tool/cadence/namespace')"));
   });
 
   test('with no auth.dev, makes each caller anonymous', () async {

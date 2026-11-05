@@ -103,6 +103,7 @@ void main() {
     });
 
     test('if the namespace of App.build is not the namespace of cadence.yaml, gives 1', () async {
+      await File('${dir.path}/cadence.yaml').writeAsString('$shop\nnamespace: cadence\n');
       final code = await cli(const ['check'], const {'issues': [], 'namespace': 'shop', 'snapshots': []});
       expect(code, exitProblem);
       expect(
@@ -110,6 +111,12 @@ void main() {
         contains('The namespace of App.build is "shop", but the namespace of cadence.yaml is "cadence".'),
       );
       expect(out.toString(), contains('cadence check: 1 build issue(s)'));
+    });
+
+    test('if cadence.yaml gives no namespace, the check takes the namespace of App.build', () async {
+      final code = await cli(const ['check'], const {'issues': [], 'namespace': 'shop', 'snapshots': []});
+      expect(code, exitOk, reason: '$out');
+      expect(out.toString(), isNot(contains('The namespace of App.build')));
     });
 
     test('if the two namespaces are the same, the check passes', () async {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: read the namespace that the build of the app records
 - feature: examine the functions that answer a request
 - feature: make a route from a function
 - feature: turn on the lints in the starter

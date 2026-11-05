@@ -132,8 +132,8 @@ extra: true
   });
 
   group('CadenceConfig namespace', () {
-    test('the default is cadence', () {
-      expect(CadenceConfig.parse(shop).valueOrNull!.namespace, 'cadence');
+    test('without the key, the namespace is null', () {
+      expect(CadenceConfig.parse(shop).valueOrNull!.namespace, isNull);
     });
 
     test('reads a lowercase name', () {
