@@ -50,7 +50,7 @@ App<String, String> app({Map<String, IssueMessages> languages = const {'de': Ger
       ],
       root: 'root',
       work: const UnitOfWork.none(reason: 'no store'),
-      languages: languages,
+      languages: Languages(others: languages),
       observability: Observability(logs: LogPolicy.json(write: (_) {})),
     ).valueOrNull!;
 

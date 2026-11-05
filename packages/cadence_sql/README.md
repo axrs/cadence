@@ -71,7 +71,7 @@ final class ShopDeps {
 ## Its place in the packages
 
 - It depends on `cadence`, `cadence_contract` and `postgres`.
-- An app gives an `SqlUnitOfWork` to `App.build`, and the stores to `App.build(idempotency:, outbox:, jobStore:)`.
+- An app gives an `SqlUnitOfWork` to `App.build`, and the stores to `App.build` in `IdempotencyKeys`, `EffectHandling` and `Jobs`.
 - The tests start Postgres in a container. Without a container runtime, they skip.
 
 `dart run tool/check_imports.dart` checks the rules of the packages. See

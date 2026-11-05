@@ -45,14 +45,16 @@ App<List<String>, List<String>> purgeApp(List<String> log) => App.build<List<Str
   ],
   root: log,
   work: const UnitOfWork.none(reason: 'a test of the shelf adapter'),
-  effects: EffectRegistry([
-    EffectRoute.afterCommit<Purged, List<String>>(
-      handle: (effect, ctx, log) async {
-        log.add('purge ${effect.path}');
-        return Checked.ok;
-      },
-    ),
-  ]),
+  effects: EffectHandling(
+    registry: EffectRegistry([
+      EffectRoute.afterCommit<Purged, List<String>>(
+        handle: (effect, ctx, log) async {
+          log.add('purge ${effect.path}');
+          return Checked.ok;
+        },
+      ),
+    ]),
+  ),
   observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
 ).valueOrNull!;
 

@@ -62,10 +62,12 @@ App<String, String> _app(MetricExport export) => App.build<String, String>(
     commit: (_) async => Checked.ok,
     rollback: (_) async => Checked.ok,
   ),
-  effects: EffectRegistry<String>([
-    EffectRoute.afterCommit<Purged, String>(handle: (_, _, _) async => Checked.ok),
-    EffectRoute.afterCommit<Broken, String>(handle: (_, _, _) async => Fail(Issues.single(const Unavailable()))),
-  ]),
+  effects: EffectHandling(
+    registry: EffectRegistry<String>([
+      EffectRoute.afterCommit<Purged, String>(handle: (_, _, _) async => Checked.ok),
+      EffectRoute.afterCommit<Broken, String>(handle: (_, _, _) async => Fail(Issues.single(const Unavailable()))),
+    ]),
+  ),
   observability: Observability(
     logs: LogPolicy.json(write: (_) {}),
     metrics: export,

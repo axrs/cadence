@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the settings of an app in groups
 - feature: add the groups of the settings of an app
 - feature: show all the headers of a response, and expect a pass
 - feature: give the port of a server

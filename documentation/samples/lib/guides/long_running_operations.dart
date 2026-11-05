@@ -55,7 +55,7 @@ abstract final class LongRunningOperations {
     routes: routes,
     root: root,
     work: work,
-    jobs: JobRegistry([buildReport]),
+    jobs: Jobs(registry: JobRegistry([buildReport])),
     operations: (deps) => deps.operations,
   );
   // #enddocregion routes

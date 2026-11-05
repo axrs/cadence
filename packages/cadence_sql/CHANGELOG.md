@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the settings of an app in groups
 - feature: remove the call of a field
 - feature: make issues from a list that can be empty
 - fix: show no null in the texts of the other packages

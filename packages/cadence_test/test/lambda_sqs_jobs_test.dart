@@ -42,9 +42,8 @@ App<String, String> jobsApp() => App.build<String, String>(
   routes: const [],
   root: 'deps',
   work: FakeUnitOfWork<String>(),
-  outbox: (_) => FakeOutboxStore(),
-  jobs: JobRegistry([_reindex]),
-  jobStore: (_) => FakeJobStore(),
+  effects: EffectHandling(outbox: (_) => FakeOutboxStore()),
+  jobs: Jobs(registry: JobRegistry([_reindex]), store: (_) => FakeJobStore()),
   observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
 ).valueOrNull!;
 

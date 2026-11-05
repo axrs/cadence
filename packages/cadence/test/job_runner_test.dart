@@ -126,10 +126,8 @@ void main() {
       routes: const [],
       root: 'deps',
       work: work,
-      outbox: (_) => outbox,
-      effects: _effects,
-      jobs: JobRegistry([reindex, direct]),
-      jobStore: (_) => MemoryJobStore(),
+      effects: EffectHandling(registry: _effects, outbox: (_) => outbox),
+      jobs: Jobs(registry: JobRegistry([reindex, direct]), store: (_) => MemoryJobStore()),
     ).valueOrNull!;
     runner = JobRunner.of(app, clock: MkClock(DateTime.utc(2026, 12, 8, 10)), maxEffects: 2);
   });
@@ -266,10 +264,8 @@ void main() {
       routes: const [],
       root: 'deps',
       work: FakeUnitOfWork<String>(),
-      outbox: (_) => FakeOutboxStore(),
-      effects: _effects,
-      jobs: JobRegistry([reindex]),
-      jobStore: (_) => MemoryJobStore(),
+      effects: EffectHandling(registry: _effects, outbox: (_) => FakeOutboxStore()),
+      jobs: Jobs(registry: JobRegistry([reindex]), store: (_) => MemoryJobStore()),
       observability: Observability(logs: LogPolicy.json(write: lines.add)),
     ).valueOrNull!;
     final logged = JobRunner.of(app, clock: MkClock(DateTime.utc(2026, 12, 8, 10)));

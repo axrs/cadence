@@ -50,19 +50,20 @@ void main() {
       routes: const [],
       root: 'deps',
       work: FakeUnitOfWork<String>(),
-      outbox: (_) => outbox,
-      effects: EffectRegistry<String>([
-        EffectRoute.outbox<Created, String>(
-          Created.contract,
-          handle: (e, ctx, deps) async {
-            delivered.add(e.id);
-            return Checked.ok;
-          },
-        ),
-      ]),
-      jobs: JobRegistry([_tickJob]),
-      jobStore: (_) => store,
-      outboxRelay: const RelayJobOptions(batch: 10),
+      effects: EffectHandling(
+        registry: EffectRegistry<String>([
+          EffectRoute.outbox<Created, String>(
+            Created.contract,
+            handle: (e, ctx, deps) async {
+              delivered.add(e.id);
+              return Checked.ok;
+            },
+          ),
+        ]),
+        outbox: (_) => outbox,
+        relay: const RelayJobOptions(batch: 10),
+      ),
+      jobs: Jobs(registry: JobRegistry([_tickJob]), store: (_) => store),
     ).valueOrNull!;
   });
 

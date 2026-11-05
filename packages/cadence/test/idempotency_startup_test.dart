@@ -52,8 +52,7 @@ List<Issue> _issuesOf(
     root: 'root',
     work: work ? FakeUnitOfWork<String>() : const UnitOfWork.none(reason: 'a test'),
     authenticator: MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
-    idempotency: store ? (_) => FakeIdempotencyStore() : null,
-    idempotencyPolicy: policy,
+    idempotency: IdempotencyKeys(store: store ? (_) => FakeIdempotencyStore() : null, policy: policy),
   );
   return [...?built.issuesOrNull];
 }

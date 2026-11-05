@@ -121,14 +121,16 @@ App<Root, Deps> appWith(Root root, UnitOfWork<Root, Deps> work) => App.build<Roo
   ],
   root: root,
   work: work,
-  effects: EffectRegistry<Deps>([
-    EffectRoute.afterCommit<Noted, Deps>(
-      handle: (effect, ctx, deps) async {
-        deps.root.log.add('deliver ${effect.text}');
-        return Checked.ok;
-      },
-    ),
-  ]),
+  effects: EffectHandling(
+    registry: EffectRegistry<Deps>([
+      EffectRoute.afterCommit<Noted, Deps>(
+        handle: (effect, ctx, deps) async {
+          deps.root.log.add('deliver ${effect.text}');
+          return Checked.ok;
+        },
+      ),
+    ]),
+  ),
   observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
 ).valueOrNull!;
 

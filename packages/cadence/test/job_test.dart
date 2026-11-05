@@ -40,9 +40,8 @@ Checked<App<List<String>, List<String>>> build(JobRegistry<List<String>> jobs) =
   routes: const [],
   root: [],
   work: FakeUnitOfWork<List<String>>(),
-  outbox: (_) => FakeOutboxStore(),
-  jobs: jobs,
-  jobStore: (_) => MemoryJobStore(),
+  effects: EffectHandling(outbox: (_) => FakeOutboxStore()),
+  jobs: Jobs(registry: jobs, store: (_) => MemoryJobStore()),
 );
 
 /// Each issue as text: the pointer, the code and the reason.
@@ -218,7 +217,7 @@ void main() {
         routes: const [],
         root: 'root',
         work: const UnitOfWork.none(reason: 'test'),
-        jobs: JobRegistry([job('A')]),
+        jobs: Jobs(registry: JobRegistry([job('A')])),
       );
       expect(
         lines(result.issuesOrNull!),

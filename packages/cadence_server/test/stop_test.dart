@@ -50,15 +50,17 @@ App<Gates, Gates> slowApp(Gates gates) => App.build<Gates, Gates>(
   ],
   root: gates,
   work: const UnitOfWork.none(reason: 'a test of the stop'),
-  effects: EffectRegistry([
-    EffectRoute.afterCommit<Purged, Gates>(
-      handle: (_, _, gates) async {
-        await gates.afterResponse.future;
-        gates.log.add('purged');
-        return Checked.ok;
-      },
-    ),
-  ]),
+  effects: EffectHandling(
+    registry: EffectRegistry([
+      EffectRoute.afterCommit<Purged, Gates>(
+        handle: (_, _, gates) async {
+          await gates.afterResponse.future;
+          gates.log.add('purged');
+          return Checked.ok;
+        },
+      ),
+    ]),
+  ),
   observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
 ).valueOrNull!;
 

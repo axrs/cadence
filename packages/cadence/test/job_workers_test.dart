@@ -66,10 +66,11 @@ void main() {
     routes: const [],
     root: 'deps',
     work: FakeUnitOfWork<String>(),
-    outbox: (_) => FakeOutboxStore(),
-    jobs: JobRegistry(jobs, queues: {const JobQueue('emails'): const QueueOptions(concurrency: 2)}),
-    jobStore: (_) => store,
-    outboxRelay: relay ? const RelayJobOptions() : null,
+    effects: EffectHandling(outbox: (_) => FakeOutboxStore(), relay: relay ? const RelayJobOptions() : null),
+    jobs: Jobs(
+      registry: JobRegistry(jobs, queues: {const JobQueue('emails'): const QueueOptions(concurrency: 2)}),
+      store: (_) => store,
+    ),
   );
 
   JobWorkers<String, String> workersOf(

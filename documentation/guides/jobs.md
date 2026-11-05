@@ -107,7 +107,7 @@ final class CleanupHandler extends JobHandler<DateTime> {
 Give each job to the app:
 
 ```dart
-App.build(jobs: mailJobs, …);
+App.build(jobs: Jobs(registry: mailJobs), …);
 ```
 
 On a shelf server, `serveShelf(build, jobs: true)` runs the workers and the scheduler in the server process. On

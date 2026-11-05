@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the settings of an app in groups
 - feature: show all the headers of a response, and expect a pass
 - feature: remove the call of a field
 - fix: give the name of a type in place of the default text

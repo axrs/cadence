@@ -51,10 +51,8 @@ void main() {
       routes: const [],
       root: 'deps',
       work: work,
-      outbox: (_) => FakeOutboxStore(),
-      jobs: JobRegistry(jobs),
-      jobStore: (_) => store,
-      outboxRelay: null,
+      effects: EffectHandling(outbox: (_) => FakeOutboxStore(), relay: null),
+      jobs: Jobs(registry: JobRegistry(jobs), store: (_) => store),
     ).valueOrNull!;
     return JobRunner.of(app, clock: clock);
   }
@@ -184,9 +182,11 @@ void main() {
       routes: const [],
       root: 'deps',
       work: work,
-      outbox: (_) => FakeOutboxStore(),
-      jobs: JobRegistry([nightly(schedule: const Schedule.cron('0 3 * *', zone: 'Mars/Base'), maxCatchUp: 0)]),
-      jobStore: (_) => store,
+      effects: EffectHandling(outbox: (_) => FakeOutboxStore()),
+      jobs: Jobs(
+        registry: JobRegistry([nightly(schedule: const Schedule.cron('0 3 * *', zone: 'Mars/Base'), maxCatchUp: 0)]),
+        store: (_) => store,
+      ),
     ).issuesOrNull!;
     expect(
       [for (final issue in issues) issue.code],

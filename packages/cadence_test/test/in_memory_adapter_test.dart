@@ -27,7 +27,7 @@ App<Object?, Object?> recordingApp(Recorder recorder) => App.build<Object?, Obje
   root: null,
   work: const UnitOfWork.none(reason: 'a test of the adapter'),
   // The interceptor answers each request, so the declarations of the routes do not matter here.
-  idempotencyPolicy: const IdempotencyPolicy(requireDeclaration: false),
+  idempotency: const IdempotencyKeys(policy: IdempotencyPolicy(requireDeclaration: false)),
   interceptors: [recorder],
   observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
 ).valueOrNull!;
@@ -101,11 +101,13 @@ void main() {
           routes: [Route<Object?, Object?>.of(purgeRoute.endpoint, (_) => PurgeHandler(log))],
           root: log,
           work: const UnitOfWork.none(reason: 'a test of the adapter'),
-          effects: EffectRegistry<Object?>([
-            EffectRoute.afterCommit<Purged, Object?>(
-              handle: (effect, ctx, _) => purgeEffects.routes.single.handle(effect, ctx, log),
-            ),
-          ]),
+          effects: EffectHandling(
+            registry: EffectRegistry<Object?>([
+              EffectRoute.afterCommit<Purged, Object?>(
+                handle: (effect, ctx, _) => purgeEffects.routes.single.handle(effect, ctx, log),
+              ),
+            ]),
+          ),
           observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
         ).valueOrNull!,
       );

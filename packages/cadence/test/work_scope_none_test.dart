@@ -89,7 +89,7 @@ App<Root, Deps> appWith(Root root, {WorkOptions workDefaults = const WorkOptions
   root: root,
   work: memoryWork(),
   workDefaults: workDefaults,
-  effects: effects,
+  effects: EffectHandling(registry: effects),
   observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
 ).valueOrNull!;
 
@@ -167,7 +167,7 @@ void main() {
         ],
         root: root,
         work: memoryWork(withUnbound: false),
-        idempotency: (_) => FakeIdempotencyStore(),
+        idempotency: IdempotencyKeys(store: (_) => FakeIdempotencyStore()),
       );
       final issues = built.issuesOrNull!;
       expect(issues.map((issue) => (issue.pointer, issue.code)), [

@@ -81,6 +81,8 @@ final class MkApp<D> {
   ///
   /// The app gives each recorded effect the time of the [clock]. The default outbox store also uses the [clock].
   ///
+  /// The [languages] go to `App.build`: the messages of the problems in each language, as `Languages` gives them.
+  ///
   /// The [namespace] goes to `App.build`. It takes the place of `cadence` in the codes of the framework in a
   /// problem, so a test of an app with the namespace `shop` expects `shop.not_found`.
   factory MkApp({
@@ -102,7 +104,7 @@ final class MkApp<D> {
     PagingPolicy paging = MkApp.testPaging,
     SecurityPolicy security = const SecurityPolicy.strict(),
     OutgoingPolicy outgoing = .fail,
-    IssueMessages messages = const EnglishIssueMessages(),
+    Languages languages = const Languages(),
     Observability? observability,
     List<Interceptor<D>> interceptors = const [],
     MkRateLimits? rateLimits,
@@ -128,19 +130,16 @@ final class MkApp<D> {
       versions: versions,
       work: work ?? (usesKeys || usesOutbox ? FakeUnitOfWork<D>() : null),
       commitWhen: commitWhen,
-      idempotency: store == null ? null : (_) => store,
-      outbox: outboxStore == null ? null : (_) => outboxStore,
-      idempotencyPolicy: idempotencyPolicy,
-      effects: effects,
-      jobs: jobs,
-      jobStore: hasJobs ? (_) => jobStore0 : null,
+      idempotency: IdempotencyKeys(store: store == null ? null : (_) => store, policy: idempotencyPolicy),
+      effects: EffectHandling(registry: effects, outbox: outboxStore == null ? null : (_) => outboxStore),
+      jobs: Jobs(registry: jobs, store: hasJobs ? (_) => jobStore0 : null),
       authenticator: authenticator,
       codecs: codecs,
       system: system,
       paging: paging,
       security: security,
       outgoing: strict ? .fail : outgoing,
-      messages: messages,
+      languages: languages,
       observability: observability ?? Observability(logs: LogPolicy(outputs: [logs.output])),
       interceptors: interceptors,
       rateLimits: limits.withClock(time),

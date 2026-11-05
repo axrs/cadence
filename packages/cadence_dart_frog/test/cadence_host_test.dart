@@ -82,10 +82,8 @@ void main() {
     routes: const [],
     root: 'deps',
     work: FakeUnitOfWork<String>(),
-    effects: _effects,
-    outbox: (_) => outbox,
-    jobs: JobRegistry([_job]),
-    jobStore: (_) => jobStore,
+    effects: EffectHandling(registry: _effects, outbox: (_) => outbox),
+    jobs: Jobs(registry: JobRegistry([_job]), store: (_) => jobStore),
   );
 
   Future<int> statusOf(HttpServer server) async {

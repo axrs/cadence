@@ -83,9 +83,8 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   root: root,
   work: shopWork,
   unbound: ShopDeps.unbound,
-  idempotency: (deps) => deps.idempotency,
-  outbox: (deps) => deps.outbox,
-  effects: shopEffects,
+  idempotency: IdempotencyKeys(store: (deps) => deps.idempotency),
+  effects: EffectHandling(registry: shopEffects, outbox: (deps) => deps.outbox),
   authenticator: auth,
   observability: metrics == null && logs == null
       ? observability
@@ -97,7 +96,7 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
           traces: observability.traces,
         ),
   security: security,
-  messages: const ShopIssueMessages(),
+  languages: const Languages(messages: ShopIssueMessages()),
   paging: paging ?? PagingPolicy(keys: [_randomKey]),
   codecs: codecs,
   interceptors: [

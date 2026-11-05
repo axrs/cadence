@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the settings of an app in groups
 - feature: add the groups of the settings of an app
 - feature: read a header with an index, and export the HTTP dates
 - feature: make a route from a function

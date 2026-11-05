@@ -41,7 +41,7 @@ final class FakeAuthenticator implements Authenticator<String> {
 final shop = App.build<String, String>(
   authenticator: FakeAuthenticator(),
   work: FakeUnitOfWork<String>(),
-  idempotency: (_) => FakeIdempotencyStore(),
+  idempotency: IdempotencyKeys(store: (_) => FakeIdempotencyStore()),
   routes: [
     route('GetProduct', HttpMethod.get, '/products/:productId', authentication: .none),
     route(
@@ -156,7 +156,7 @@ Warnings:
       routes: [],
       root: 'root',
       work: FakeUnitOfWork<String>(),
-      idempotency: (_) => FakeIdempotencyStore(),
+      idempotency: IdempotencyKeys(store: (_) => FakeIdempotencyStore()),
     ).valueOrNull!;
     expect(empty.describe().toString(), 'METHOD  PATH  ENDPOINT  AUTH  SCOPES  IDEMPOTENCY');
     expect(empty.describe().routes, isEmpty);

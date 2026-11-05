@@ -117,7 +117,7 @@ void main() {
     work: work,
     commitWhen: commitWhen,
     authenticator: authenticator ?? MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
-    idempotency: (_) => override ?? store,
+    idempotency: IdempotencyKeys(store: (_) => override ?? store),
     observability: Observability(logs: LogPolicy.json(write: (_) {})),
   ).valueOrNull!;
 

@@ -71,6 +71,7 @@ import '../version/version_resolution.dart';
 import '../work/settlement.dart';
 import '../work/unit_of_work.dart';
 import '../work/work_options.dart';
+import 'app_groups.dart';
 import 'cors.dart';
 import 'method_policy.dart';
 import 'route_listing.dart';
@@ -147,17 +148,10 @@ final class App<R, D> {
   /// - [unbound]: makes the dependencies of a request from [root], if the app has no [work]. If you do not give it,
   ///   [root] must be a [D], and each request gets [root]. If [root] is not a [D] and there is no [work], the
   ///   build fails.
-  /// - [effects]: the delivery of each type of effect that a handler records. An effect handler gets the
-  ///   dependencies from [unbound], from [root] if it is a [D], or from the `unbound` function of [work]. If the
-  ///   registry has routes and there is no such function, the build fails.
-  /// - [jobs]: the background jobs of the app and the options of their queues. A job handler gets the
-  ///   dependencies as an effect handler does. The build fails for each problem of `JobRegistry.problems`. If
-  ///   [jobs] is not empty, the build adds the built-in outbox route of `EnqueueJob` to [effects], so the app needs
-  ///   a [work], an [outbox] and a [jobStore].
-  /// - [jobStore]: gives the job store from the dependencies of a work. The `EnqueueJob` route gives each job to it.
-  /// - [outboxRelay]: the options of the built-in job that runs the outbox relay. If the app has [jobs], a
-  ///   [jobStore], an [outbox] and a [work], the build adds this job, with its own queue. Give `null` to not add
-  ///   the job.
+  /// - [effects]: the routes of the effects, the outbox store and the options of the outbox relay. See
+  ///   [EffectHandling].
+  /// - [jobs]: the background jobs and the job store. See [Jobs]. If the app has jobs, the build adds the
+  ///   built-in outbox route of `EnqueueJob`, so the app needs a [work], an outbox store and a job store.
   /// - [authenticator]: finds the caller of each request. A route can replace it. The default is
   ///   [NoAuthenticator]. A route with `Authentication.required` and a [NoAuthenticator] is a startup error.
   /// - [codecs]: the codecs of the app. The default is JSON only.
@@ -172,21 +166,12 @@ final class App<R, D> {
   /// - [rateLimits]: the limits of each endpoint, the hooks of the limits, and what to do if the store fails. An
   ///   endpoint adds its own limits, or removes the defaults with `RateLimit.exempt`. The build fails for a hook with
   ///   no function, and for a limit by subject or tenant on an endpoint that does not authenticate the caller.
-  /// - [idempotencyPolicy]: the settings of the idempotency keys, for example if a key with no quotes is correct.
-  /// - [idempotency]: gives the idempotency store from the dependencies of a request. The engine calls it with the
-  ///   bound dependencies, so the store can use the transaction of the request.
-  /// - [outbox]: gives the outbox store from the dependencies of a request. The engine calls it with the bound
-  ///   dependencies, and adds the outbox effects in the unit of work. An outbox route in [effects] needs it.
+  /// - [idempotency]: the idempotency store and the policy of the keys. See [IdempotencyKeys].
   /// - [security]: the security settings. The default is `SecurityPolicy.strict()`. The build fails if a setting is
   ///   not safe for the environment, and gives a warning for `SecurityPolicy.relaxed()`.
   /// - [outgoing]: what the engine does when a payload does not agree with its outgoing contract. The default is
   ///   `OutgoingPolicy.fail`. The limits of a parse come from `SecurityPolicy.limits`.
-  /// - [messages]: the messages and the titles of the problems in the [defaultLanguage].
-  /// - [languages]: the messages of each other language, by its language tag, for example `de` or `pt-BR`. The
-  ///   engine chooses the language from `Accept-Language`, and never gives a 406 for it. If the header agrees with no
-  ///   language, a problem uses [messages]. If [languages] is not empty, each response has `Vary: Accept-Language`,
-  ///   and each problem has `Content-Language`.
-  /// - [defaultLanguage]: the language tag of [messages]. The default is `en`.
+  /// - [languages]: the messages of the problems in each language. See [Languages].
   /// - [observability]: the logs of the app. The default writes JSON logs to the standard output.
   /// - [interceptors]: the code that runs around the engine for each request with a route. The first interceptor is
   ///   the outer one.
@@ -208,10 +193,8 @@ final class App<R, D> {
     WorkOptions workDefaults = const WorkOptions(),
     CommitWhen? commitWhen,
     D Function(R root)? unbound,
-    EffectRegistry<D> effects = const EffectRegistry.none(),
-    JobRegistry<D> jobs = const JobRegistry.none(),
-    JobStore Function(D dependencies)? jobStore,
-    RelayJobOptions? outboxRelay = const RelayJobOptions(),
+    EffectHandling<D> effects = const EffectHandling(),
+    Jobs<D> jobs = const Jobs(),
     Authenticator<D>? authenticator,
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
@@ -219,14 +202,10 @@ final class App<R, D> {
     MethodPolicy methods = const MethodPolicy(),
     PagingPolicy paging = const PagingPolicy.none(),
     RateLimits rateLimits = const RateLimits(),
-    IdempotencyPolicy idempotencyPolicy = const IdempotencyPolicy(),
-    IdempotencyStore Function(D dependencies)? idempotency,
-    OutboxStore Function(D dependencies)? outbox,
+    IdempotencyKeys<D> idempotency = const IdempotencyKeys(),
     SecurityPolicy security = const SecurityPolicy.strict(),
     OutgoingPolicy outgoing = .fail,
-    IssueMessages messages = const EnglishIssueMessages(),
-    Map<String, IssueMessages> languages = const {},
-    String defaultLanguage = 'en',
+    Languages languages = const Languages(),
     Observability observability = const Observability.stdout(),
     List<Interceptor<R>> interceptors = const [],
     Clock clock = const Clock.system(),
@@ -235,11 +214,15 @@ final class App<R, D> {
     OperationStore Function(D dependencies)? operations,
   }) {
     final startup = StartupIssues();
+    final (outbox, outboxRelay) = (effects.outbox, effects.relay);
+    final (jobStore, idempotencyPolicy, idempotencyStore) = (jobs.store, idempotency.policy, idempotency.store);
+    final (messages, defaultLanguage) = (languages.messages, languages.defaultLanguage);
+    var jobRegistry = jobs.registry;
     _checkNamespace(namespace, routes, startup);
     final table = startup.take(RouteTable.build(routes));
-    final allEffects = jobs.jobs.isEmpty || jobStore == null
-        ? effects
-        : EffectRegistry<D>([...effects.routes, enqueueJobRoute(jobs, jobStore)]);
+    final allEffects = jobRegistry.jobs.isEmpty || jobStore == null
+        ? effects.registry
+        : EffectRegistry<D>([...effects.registry.routes, enqueueJobRoute(jobRegistry, jobStore)]);
     for (final route in allEffects.routes) {
       final described = route.describeAnalytics();
       if (described == null) continue;
@@ -253,7 +236,7 @@ final class App<R, D> {
       }
     }
     if (outboxRelay != null &&
-        jobs.jobs.isNotEmpty &&
+        jobRegistry.jobs.isNotEmpty &&
         jobStore != null &&
         outbox != null &&
         work != null &&
@@ -265,16 +248,16 @@ final class App<R, D> {
         effects: allEffects,
         options: outboxRelay,
       );
-      jobs = JobRegistry<D>(
-        [...jobs.jobs, relay],
-        queues: {RelayJobOptions.queue: const QueueOptions(), ...jobs.queues},
+      jobRegistry = JobRegistry<D>(
+        [...jobRegistry.jobs, relay],
+        queues: {RelayJobOptions.queue: const QueueOptions(), ...jobRegistry.queues},
       );
     }
-    if (jobs.jobs.isNotEmpty && jobStore == null) {
+    if (jobRegistry.jobs.isNotEmpty && jobStore == null) {
       startup.setting(
-        'jobStore',
+        'jobs.store',
         const Required(),
-        'the app has jobs, but no job store. Give App.build a jobStore function',
+        'the app has jobs, but no job store. Give Jobs a store function',
       );
     }
     for (final (_, problem) in paging.problems()) {
@@ -328,7 +311,7 @@ final class App<R, D> {
             'App.build an unbound function, or give the work one',
       );
     }
-    if (jobs.jobs.isNotEmpty && effectDependencies == null) {
+    if (jobRegistry.jobs.isNotEmpty && effectDependencies == null) {
       startup.setting(
         'unbound',
         const Required(),
@@ -336,7 +319,7 @@ final class App<R, D> {
             'App.build an unbound function, or give the work one',
       );
     }
-    for (final (kind, reason) in jobs.problems()) {
+    for (final (kind, reason) in jobRegistry.problems()) {
       startup.setting('jobs', kind, reason);
     }
     if (workDefaults.scope == .attempt) {
@@ -354,9 +337,9 @@ final class App<R, D> {
       }
       if (outbox == null) {
         startup.setting(
-          'outbox',
+          'effects.outbox',
           const Required(),
-          'the effects have an outbox route, but the app has no outbox store. Give App.build an outbox function',
+          'the effects have an outbox route, but the app has no outbox store. Give EffectHandling an outbox function',
         );
       }
     }
@@ -393,7 +376,7 @@ final class App<R, D> {
         idempotencyPolicy,
         security,
         startup,
-        hasStore: idempotency != null,
+        hasStore: idempotencyStore != null,
         hasWork: hasWork,
       );
       if (route.endpoint.cache.scope == .public && route.endpoint.authentication == .required) {
@@ -446,7 +429,7 @@ final class App<R, D> {
         commitWhen ?? Commit.statusBelow(400),
         dependencies,
         allEffects,
-        jobs,
+        jobRegistry,
         jobStore,
         effectDependencies,
         table!,
@@ -455,7 +438,7 @@ final class App<R, D> {
         system,
         versions,
         idempotencyPolicy,
-        idempotency,
+        idempotencyStore,
         outbox,
         security,
         ContractPolicy(
@@ -476,7 +459,7 @@ final class App<R, D> {
         observability,
         List.unmodifiable(interceptors),
         messages,
-        Map.unmodifiable(languages),
+        Map.unmodifiable(languages.others),
         defaultLanguage,
         paging,
         rateLimits,
@@ -2682,7 +2665,7 @@ final class App<R, D> {
     if (policy.lease <= timeout) {
       startup.route(
         name,
-        const Inconsistent(['idempotencyPolicy.lease', 'timeout'], 'lease_not_longer_than_timeout'),
+        const Inconsistent(['idempotency.policy.lease', 'timeout'], 'lease_not_longer_than_timeout'),
         'the lease of a claim (${policy.lease}) must be longer than the timeout of the endpoint ($timeout). If '
         'not, a retry can claim the key while the first request still runs',
       );

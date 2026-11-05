@@ -66,7 +66,7 @@ App.build(
   routes: serviceRoutes,
   root: root,
   work: const ShopUnitOfWork(),
-  idempotency: (deps) => deps.keys, // PgIdempotencyStore(tx, work: work) in the bound dependencies
+  idempotency: IdempotencyKeys(store: (deps) => deps.keys), // PgIdempotencyStore(tx, work: work) in the bound dependencies
 );
 ```
 

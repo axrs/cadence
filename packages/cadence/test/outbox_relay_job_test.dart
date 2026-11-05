@@ -63,20 +63,21 @@ void main() {
     routes: const [],
     root: 'deps',
     work: work,
-    outbox: (_) => _FlakyOutbox(outbox),
-    effects: EffectRegistry<String>([
-      EffectRoute.outbox<ProductCreated, String>(
-        ProductCreated.contract,
-        handle: (e, ctx, deps) async {
-          clock.advance(slow);
-          handled.add(e.productId);
-          return Checked.ok;
-        },
-      ),
-    ]),
-    jobs: JobRegistry([nothing]),
-    jobStore: (_) => store,
-    outboxRelay: relay,
+    effects: EffectHandling(
+      registry: EffectRegistry<String>([
+        EffectRoute.outbox<ProductCreated, String>(
+          ProductCreated.contract,
+          handle: (e, ctx, deps) async {
+            clock.advance(slow);
+            handled.add(e.productId);
+            return Checked.ok;
+          },
+        ),
+      ]),
+      outbox: (_) => _FlakyOutbox(outbox),
+      relay: relay,
+    ),
+    jobs: Jobs(registry: JobRegistry([nothing]), store: (_) => store),
   );
 
   Future<void> append(List<String> ids) => outbox.append([
@@ -155,12 +156,14 @@ void main() {
       routes: const [],
       root: 'deps',
       work: work,
-      outbox: (_) => outbox,
-      jobs: JobRegistry([
-        nothing,
-        const Job<String, String>(name: RelayJobOptions.name, incoming: _input, create: _create),
-      ]),
-      jobStore: (_) => store,
+      effects: EffectHandling(outbox: (_) => outbox),
+      jobs: Jobs(
+        registry: JobRegistry([
+          nothing,
+          const Job<String, String>(name: RelayJobOptions.name, incoming: _input, create: _create),
+        ]),
+        store: (_) => store,
+      ),
     ).issuesOrNull!;
     expect(issues.single.code, 'cadence.duplicate_item');
   });

@@ -81,7 +81,7 @@ Checked<SimpleApp<NotesDeps>> buildNegotiatedNotesApp(NotesDeps root) => App.bui
   work: const UnitOfWork.none(reason: 'the notes are in memory'),
   codecs: CodecRegistry(const [JsonCodec(), FormCodec()], fallback: const JsonCodec()),
   system: const SystemPolicy(strictAccept: true),
-  languages: const {'de': GermanMessages()},
+  languages: const Languages(others: {'de': GermanMessages()}),
   interceptors: const [
     CompressionInterceptor([Compressor('gzip', _gzip)]),
   ],

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the settings of an app in groups
 - feature: give the port of a server
 - fix: clear the small DCM rules
 

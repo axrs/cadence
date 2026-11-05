@@ -40,7 +40,7 @@ final class FakeJob {
 ///
 /// ```dart
 /// final store = FakeJobStore(now: clock.now);
-/// App.build(jobs: …, jobStore: (_) => store, …);
+/// App.build(jobs: Jobs(registry: …, store: (_) => store), …);
 /// ```
 ///
 /// The store has no transaction. A rollback of a work does not undo a call. Use [failNext] to make a call fail.

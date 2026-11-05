@@ -93,7 +93,7 @@ Checked<App<NotesDb, NoteTx>> buildNotesWorkApp(NotesDb db) => App.build<NotesDb
   routes: const [Route.of(putNote, WriteNoteHandler.new)],
   root: db,
   work: notesWork,
-  effects: notesEffects,
+  effects: EffectHandling(registry: notesEffects),
   commitWhen: Commit.statusBelow(400),
 );
 // #enddocregion handler

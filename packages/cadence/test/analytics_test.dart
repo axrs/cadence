@@ -57,12 +57,14 @@ App<List<String>, List<String>> _app(List<String> lines, {MetricExport metrics =
         commit: (_) async => Checked.ok,
         rollback: (_) async => Checked.ok,
       ),
-      effects: EffectRegistry<List<String>>([
-        EffectRoute.analytics<ProductViewed, List<String>>(
-          ProductViewed.contract,
-          sink: (lines) => AnalyticsSink.stdout(write: lines.add),
-        ),
-      ]),
+      effects: EffectHandling(
+        registry: EffectRegistry<List<String>>([
+          EffectRoute.analytics<ProductViewed, List<String>>(
+            ProductViewed.contract,
+            sink: (lines) => AnalyticsSink.stdout(write: lines.add),
+          ),
+        ]),
+      ),
       observability: Observability(
         logs: LogPolicy.json(write: (_) {}),
         metrics: metrics,
@@ -275,9 +277,11 @@ void personalTests() {
     final built = App.build<Object?, Object?>(
       routes: const [],
       root: null,
-      effects: EffectRegistry<Object?>([
-        EffectRoute.analytics<Paid, Object?>(Paid.contract, sink: (_) => const AnalyticsSink.none()),
-      ]),
+      effects: EffectHandling(
+        registry: EffectRegistry<Object?>([
+          EffectRoute.analytics<Paid, Object?>(Paid.contract, sink: (_) => const AnalyticsSink.none()),
+        ]),
+      ),
       observability: Observability(logs: LogPolicy.json(write: (_) {})),
     );
     final issue = built.issuesOrNull!.where((issue) => issue.code == 'cadence.inconsistent').single;

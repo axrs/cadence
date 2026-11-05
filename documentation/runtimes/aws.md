@@ -92,8 +92,8 @@ Give the stores to `App.build`:
 App.build<AwsNotesRoot, AwsNotesDeps>(
   root: root,
   work: notesWork,
-  outbox: (deps) => deps.outbox,
-  idempotency: (deps) => deps.idempotency,
+  effects: EffectHandling(outbox: (deps) => deps.outbox),
+  idempotency: IdempotencyKeys(store: (deps) => deps.idempotency),
   routes: [...],
 );
 ```

@@ -81,9 +81,8 @@ void main() {
       routes: [_route],
       root: store,
       work: FakeUnitOfWork<Deps>(),
-      outbox: (_) => outbox,
-      jobs: JobRegistry([thumbnails]),
-      jobStore: (deps) => deps,
+      effects: EffectHandling(outbox: (_) => outbox),
+      jobs: Jobs(registry: JobRegistry([thumbnails]), store: (deps) => deps),
       observability: Observability(logs: LogPolicy.json(write: (_) {})),
       clock: clock,
     ).valueOrNull!;
@@ -197,10 +196,10 @@ void main() {
         routes: const [],
         root: store,
         work: FakeUnitOfWork<Deps>(),
-        outbox: (_) => outbox,
-        jobs: JobRegistry([thumbnails]),
+        effects: EffectHandling(outbox: (_) => outbox),
+        jobs: Jobs(registry: JobRegistry([thumbnails])),
       );
-      expect(result.issuesOrNull!.map((issue) => issue.at.pointer), ['/settings/jobStore']);
+      expect(result.issuesOrNull!.map((issue) => issue.at.pointer), ['/settings/jobs.store']);
     });
 
     test('needs an outbox and a work for the jobs', () {
@@ -208,10 +207,9 @@ void main() {
         routes: const [],
         root: store,
         work: const UnitOfWork.none(reason: 'test'),
-        jobs: JobRegistry([thumbnails]),
-        jobStore: (deps) => deps,
+        jobs: Jobs(registry: JobRegistry([thumbnails]), store: (deps) => deps),
       );
-      expect(result.issuesOrNull!.map((issue) => issue.at.pointer), ['/settings/work', '/settings/outbox']);
+      expect(result.issuesOrNull!.map((issue) => issue.at.pointer), ['/settings/work', '/settings/effects.outbox']);
     });
 
     test('adds no route if the app has no jobs', () {

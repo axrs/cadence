@@ -55,7 +55,7 @@ void main() {
       root: 'root',
       work: work,
       authenticator: MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
-      idempotency: (_) => store,
+      idempotency: IdempotencyKeys(store: (_) => store),
       observability: Observability(logs: LogPolicy.json(write: (_) {})),
     ).valueOrNull!;
   });

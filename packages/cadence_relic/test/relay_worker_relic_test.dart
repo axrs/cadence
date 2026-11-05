@@ -57,8 +57,10 @@ Checked<App<String, String>> build(OutboxStore outbox, {bool withOutbox = true})
   routes: const [],
   root: 'deps',
   work: FakeUnitOfWork<String>(),
-  effects: withOutbox ? effects : const EffectRegistry.none(),
-  outbox: withOutbox ? (_) => outbox : null,
+  effects: EffectHandling(
+    registry: withOutbox ? effects : const EffectRegistry.none(),
+    outbox: withOutbox ? (_) => outbox : null,
+  ),
 );
 
 /// Waits until [done] is `true`, for two seconds at most.
@@ -129,20 +131,18 @@ void main() {
         out: StringBuffer(),
         err: err,
       );
-      expect(started.issuesOrNull!.map((issue) => issue.at.pointer), ['/settings/outbox']);
+      expect(started.issuesOrNull!.map((issue) => issue.at.pointer), ['/settings/effects.outbox']);
       expect('$err', contains('The outbox relay did not start. Issues: 1.'));
     });
 
     test('if the jobs run the built-in relay job, the server runs no second relay', () async {
       final out = StringBuffer();
-      final app = App.build(
+      final app = App.build<String, String>(
         routes: const [],
         root: 'deps',
         work: FakeUnitOfWork<String>(),
-        effects: effects,
-        outbox: (_) => outbox,
-        jobs: JobRegistry([_job]),
-        jobStore: (_) => FakeJobStore(),
+        effects: EffectHandling(registry: effects, outbox: (_) => outbox),
+        jobs: Jobs(registry: JobRegistry([_job]), store: (_) => FakeJobStore()),
       );
       final server = (await startRelic(() async => app, port: 0, jobs: true, relay: fast, out: out)).valueOrNull!;
       expect(server.relay, isNull);

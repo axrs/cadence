@@ -214,7 +214,7 @@ void main() {
       root: root,
       work: shopWork,
       unbound: ShopDeps.unbound,
-      idempotency: (deps) => deps.idempotency,
+      idempotency: IdempotencyKeys(store: (deps) => deps.idempotency),
       authenticator: staffAuthenticator(),
       observability: Observability(logs: LogPolicy.json(write: (_) {})),
     ).valueOrNull!;

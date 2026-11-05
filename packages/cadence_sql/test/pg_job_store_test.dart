@@ -67,16 +67,20 @@ App<PgPool, Deps> instance(String name, PgPool pool, MkClock clock) => App.build
     rollback: (tx) => tx.rollback(),
     unbound: (_) => Deps(null, null),
   ),
-  outbox: (deps) => PgOutboxStore(deps.tx!, work: deps.work, clock: clock),
-  jobs: JobRegistry([
-    ScheduledJob<Deps>(
-      name: 'Report',
-      schedule: const Schedule.every(Duration(minutes: 1)),
-      create: (_) => ReportHandler(name),
-    ),
-  ]),
-  jobStore: (deps) => PgJobStore(deps.tx!, work: deps.work, clock: clock),
-  outboxRelay: null,
+  effects: EffectHandling(
+    outbox: (deps) => PgOutboxStore(deps.tx!, work: deps.work, clock: clock),
+    relay: null,
+  ),
+  jobs: Jobs(
+    registry: JobRegistry([
+      ScheduledJob<Deps>(
+        name: 'Report',
+        schedule: const Schedule.every(Duration(minutes: 1)),
+        create: (_) => ReportHandler(name),
+      ),
+    ]),
+    store: (deps) => PgJobStore(deps.tx!, work: deps.work, clock: clock),
+  ),
 ).valueOrNull!;
 
 void main() {

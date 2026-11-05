@@ -89,7 +89,7 @@ final class OutboxRelay<R, D> {
 
   /// Makes a relay with the root, the work, the outbox and the effects of [app].
   ///
-  /// If the app has no outbox, gives `Fail` with `Required` at `/settings/outbox`. If the app has no unit of work,
+  /// If the app has no outbox, gives `Fail` with `Required` at `/settings/effects.outbox`. If the app has no unit of work,
   /// gives `Fail` with `Required` at `/settings/work`.
   static Checked<OutboxRelay<R, D>> of<R, D>(
     App<R, D> app, {
@@ -100,7 +100,7 @@ final class OutboxRelay<R, D> {
     Clock clock = const Clock.system(),
   }) {
     final startup = StartupIssues();
-    if (app.outbox == null) startup.setting('outbox', const Required(), 'the app has no outbox store');
+    if (app.outbox == null) startup.setting('effects.outbox', const Required(), 'the app has no outbox store');
     if (app.work == null) startup.setting('work', const Required(), 'the app has no unit of work');
     return startup.finish(
       () => OutboxRelay<R, D>(

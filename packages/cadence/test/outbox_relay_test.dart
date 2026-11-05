@@ -308,8 +308,7 @@ void main() {
         routes: const [],
         root: 'deps',
         work: work,
-        outbox: (_) => outbox,
-        effects: effects(),
+        effects: EffectHandling(registry: effects(), outbox: (_) => outbox),
       ).valueOrNull!;
       await outbox.append([_envelope('a')]);
       final relay = OutboxRelay.of(app, clock: clock).valueOrNull!;
@@ -322,7 +321,10 @@ void main() {
       expect(
         OutboxRelay.of(app),
         isFail(
-          allOf(hasIssue(code: 'cadence.required', pointer: '/settings/outbox'), hasIssue(pointer: '/settings/work')),
+          allOf(
+            hasIssue(code: 'cadence.required', pointer: '/settings/effects.outbox'),
+            hasIssue(pointer: '/settings/work'),
+          ),
         ),
       );
     });

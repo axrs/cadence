@@ -172,12 +172,13 @@ void main() {
         routes: const [],
         root: 'deps',
         work: FakeUnitOfWork<String>(),
-        outbox: (_) => outbox,
-        effects: EffectRegistry<String>([
-          EffectRoute.outbox<Indexed, String>(Indexed.contract, handle: (e, ctx, _) async => Checked.ok),
-        ]),
-        jobs: JobRegistry([_reindex]),
-        jobStore: (_) => MemoryJobStore(),
+        effects: EffectHandling(
+          registry: EffectRegistry<String>([
+            EffectRoute.outbox<Indexed, String>(Indexed.contract, handle: (e, ctx, _) async => Checked.ok),
+          ]),
+          outbox: (_) => outbox,
+        ),
+        jobs: Jobs(registry: JobRegistry([_reindex]), store: (_) => MemoryJobStore()),
         observability: Observability(
           logs: LogPolicy.json(write: (_) {}),
           spans: keep,

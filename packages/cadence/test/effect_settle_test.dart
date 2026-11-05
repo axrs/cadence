@@ -102,7 +102,7 @@ App<Shop, Shop> workApp(Shop shop, {List<String>? logs, CommitWhen? commitWhen})
     },
   ),
   commitWhen: commitWhen,
-  effects: registry,
+  effects: EffectHandling(registry: registry),
   observability: Observability(logs: LogPolicy.json(write: logs?.add ?? (_) {}, summary: false)),
 ).valueOrNull!;
 
@@ -111,7 +111,7 @@ App<Shop, Shop> noWorkApp(Shop shop) => App.build<Shop, Shop>(
   routes: [Route.of(endpoint, (Shop shop) => PurgeHandler(shop.log))],
   root: shop,
   work: const UnitOfWork.none(reason: 'a test of the effects'),
-  effects: registry,
+  effects: EffectHandling(registry: registry),
   observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
 ).valueOrNull!;
 
@@ -234,9 +234,11 @@ void main() {
         routes: [Route.of(endpoint, (Shop shop) => PurgeHandler(shop.log))],
         root: shop,
         work: const UnitOfWork.none(reason: 'a test of the effects'),
-        effects: EffectRegistry<Shop>([
-          EffectRoute.afterCommit<Purged, Shop>(handle: (_, _, _) => throw StateError('no cdn')),
-        ]),
+        effects: EffectHandling(
+          registry: EffectRegistry<Shop>([
+            EffectRoute.afterCommit<Purged, Shop>(handle: (_, _, _) => throw StateError('no cdn')),
+          ]),
+        ),
         observability: Observability(logs: LogPolicy.json(write: logs.add, summary: false)),
       ).valueOrNull!;
       final handled = await app.handle(get('/purge/ok'));
@@ -270,7 +272,7 @@ void main() {
         routes: [Route.of(endpoint, (Shop shop) => PurgeHandler(shop.log))],
         root: shop,
         work: const UnitOfWork.none(reason: 'a test of the effects'),
-        effects: registry,
+        effects: EffectHandling(registry: registry),
         interceptors: const [Replace()],
         observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
       ).valueOrNull!;
@@ -304,7 +306,7 @@ void main() {
         ],
         root: shop,
         work: const UnitOfWork.none(reason: 'a test of the effects'),
-        effects: registry,
+        effects: EffectHandling(registry: registry),
         observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
       ).valueOrNull!;
       final handled = await app.handle(head);
@@ -322,7 +324,7 @@ void main() {
         commit: (_) async => Checked.ok,
         rollback: (_) async => Checked.ok,
       ),
-      effects: registry,
+      effects: EffectHandling(registry: registry),
     );
     final issue = built.issuesOrNull!.single;
     expect((issue.code, issue.at.pointer), ('cadence.required', '/settings/unbound'));
@@ -339,7 +341,7 @@ void main() {
         rollback: (_) async => Checked.ok,
         unbound: (_) => Shop(),
       ),
-      effects: registry,
+      effects: EffectHandling(registry: registry),
     );
     expect(built, isA<Pass<App<Object, Shop>>>());
   });

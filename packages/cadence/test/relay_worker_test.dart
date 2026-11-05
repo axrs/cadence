@@ -45,8 +45,10 @@ Checked<App<String, String>> build(OutboxStore outbox, {bool withOutbox = true})
   routes: const [],
   root: 'deps',
   work: FakeUnitOfWork<String>(),
-  effects: withOutbox ? effects : const EffectRegistry.none(),
-  outbox: withOutbox ? (_) => outbox : null,
+  effects: EffectHandling(
+    registry: withOutbox ? effects : const EffectRegistry.none(),
+    outbox: withOutbox ? (_) => outbox : null,
+  ),
 );
 
 /// Waits until [done] is `true`, for two seconds at most.

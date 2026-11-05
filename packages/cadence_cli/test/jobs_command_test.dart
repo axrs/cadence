@@ -146,10 +146,9 @@ Checked<App<ShopRoot, ShopDeps>> buildJobsApp(ShopRoot root, {required Authentic
       root: root,
       work: shopWork,
       unbound: ShopDeps.unbound,
-      idempotency: (deps) => deps.idempotency,
-      outbox: (deps) => deps.outbox,
-      effects: shopEffects,
-      jobs: JobRegistry(
+      idempotency: IdempotencyKeys(store: (deps) => deps.idempotency),
+      effects: EffectHandling(registry: shopEffects, outbox: (deps) => deps.outbox),
+      jobs: Jobs(registry: JobRegistry(
         [
           ScheduledJob<ShopDeps>(
             name: 'Nightly',
@@ -159,8 +158,7 @@ Checked<App<ShopRoot, ShopDeps>> buildJobsApp(ShopRoot root, {required Authentic
           ),
         ],
         queues: {const JobQueue('reports'): const QueueOptions(concurrency: 2)},
-      ),
-      jobStore: (_) => _store,
+      ), store: (_) => _store),
       authenticator: auth,
       paging: MkApp.testPaging,
     );

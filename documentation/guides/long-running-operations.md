@@ -114,7 +114,7 @@ static Checked<SimpleApp<ReportDeps>> build(ReportDeps root, UnitOfWork<ReportDe
   routes: routes,
   root: root,
   work: work,
-  jobs: JobRegistry([buildReport]),
+  jobs: Jobs(registry: JobRegistry([buildReport])),
   operations: (deps) => deps.operations,
 );
 ```

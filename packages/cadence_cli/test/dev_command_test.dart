@@ -577,13 +577,11 @@ Checked<App<ShopRoot, ShopDeps>> buildJobsApp(
   root: root,
   work: shopWork,
   unbound: ShopDeps.unbound,
-  idempotency: (deps) => deps.idempotency,
-  outbox: (deps) => deps.outbox,
-  effects: shopEffects,
-  jobs: JobRegistry([
+  idempotency: IdempotencyKeys(store: (deps) => deps.idempotency),
+  effects: EffectHandling(registry: shopEffects, outbox: (deps) => deps.outbox),
+  jobs: Jobs(registry: JobRegistry([
     ScheduledJob<ShopDeps>(name: 'tick', schedule: const Schedule.every(Duration(minutes: 1)), create: (_) => const _Tick()),
-  ]),
-  jobStore: (_) => _store,
+  ]), store: (_) => _store),
   authenticator: auth,
   security: security,
   paging: MkApp.testPaging,

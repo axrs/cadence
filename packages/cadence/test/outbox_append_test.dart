@@ -359,8 +359,7 @@ void main() {
                 routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
                 root: 'root',
                 work: hasWork ? FakeUnitOfWork<String>() : const UnitOfWork.none(reason: 'a test'),
-                outbox: store ? (_) => FakeOutboxStore() : null,
-                effects: _effects,
+                effects: EffectHandling(registry: _effects, outbox: store ? (_) => FakeOutboxStore() : null),
               ).issuesOrNull ??
               const <Issue>[])
         (issue.code, issue.pointer),
@@ -371,7 +370,7 @@ void main() {
     });
 
     test('fails for an outbox route with no store, or with no work', () {
-      expect(issuesOf(store: false), [('cadence.required', '/settings/outbox')]);
+      expect(issuesOf(store: false), [('cadence.required', '/settings/effects.outbox')]);
       expect(issuesOf(hasWork: false), [('cadence.inconsistent', '/settings/work')]);
     });
   });

@@ -54,9 +54,11 @@ void main() {
       routes: const [],
       root: 'deps',
       work: work,
-      outbox: (_) => FakeOutboxStore(),
-      jobs: JobRegistry([reindex, email], queues: {const JobQueue('emails'): const QueueOptions()}),
-      jobStore: (_) => store,
+      effects: EffectHandling(outbox: (_) => FakeOutboxStore()),
+      jobs: Jobs(
+        registry: JobRegistry([reindex, email], queues: {const JobQueue('emails'): const QueueOptions()}),
+        store: (_) => store,
+      ),
     ).valueOrNull!;
     runner = JobRunner.of(app, clock: clock);
   });

@@ -62,10 +62,9 @@ Checked<SimpleApp<ShopDeps>> buildShopApp(SqliteDatabase database, List<Route<Ob
   routes: routes,
   root: ShopDeps(database),
   work: SqliteUnitOfWork<ShopDeps, ShopDeps>(database: (root) => root.database, bind: ShopDeps.bound),
-  idempotency: (deps) => SqliteIdempotencyStore(deps.tx!, work: deps.work),
-  outbox: (deps) => SqliteOutboxStore(deps.tx!, work: deps.work),
-  jobStore: (deps) => SqliteJobStore(deps.tx!, work: deps.work),
-  outboxRelay: null,
+  idempotency: IdempotencyKeys(store: (deps) => SqliteIdempotencyStore(deps.tx!, work: deps.work)),
+  effects: EffectHandling(outbox: (deps) => SqliteOutboxStore(deps.tx!, work: deps.work), relay: null),
+  jobs: Jobs(store: (deps) => SqliteJobStore(deps.tx!, work: deps.work)),
 );
 ```
 

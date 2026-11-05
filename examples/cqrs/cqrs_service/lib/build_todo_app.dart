@@ -81,8 +81,7 @@ Checked<App<TodoDatabase, TodoDeps>> buildTodoApp(
   root: database,
   work: todoWork,
   unbound: _unbound,
-  outbox: (deps) => deps.outbox,
-  effects: todoEffects,
+  effects: EffectHandling(registry: todoEffects, outbox: (deps) => deps.outbox),
   observability: logs == null
       ? observability
       : Observability(

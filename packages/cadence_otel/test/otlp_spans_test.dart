@@ -292,10 +292,12 @@ void main() {
         routes: [_route],
         root: 'deps',
         work: FakeUnitOfWork<String>(),
-        outbox: (_) => outbox,
-        effects: EffectRegistry<String>([
-          EffectRoute.outbox<Indexed, String>(Indexed.contract, handle: (e, ctx, _) async => Checked.ok),
-        ]),
+        effects: EffectHandling(
+          registry: EffectRegistry<String>([
+            EffectRoute.outbox<Indexed, String>(Indexed.contract, handle: (e, ctx, _) async => Checked.ok),
+          ]),
+          outbox: (_) => outbox,
+        ),
         observability: Observability(
           logs: LogPolicy.json(write: (_) {}),
           spans: export,
