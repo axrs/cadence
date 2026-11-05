@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the key and the arguments of the message of each kind
 - feature: give the settings of an app in groups
 - feature: add the groups of the settings of an app
 - feature: show all the headers of a response, and expect a pass

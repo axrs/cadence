@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the key and the arguments of the message of each kind
 - feature: remove the call of a field
 - feature: read a field with value
 - fix: clear the small DCM rules
