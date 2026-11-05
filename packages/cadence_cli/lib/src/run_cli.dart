@@ -22,6 +22,7 @@ import 'job_enqueue_command.dart';
 import 'job_env_command.dart';
 import 'jobs_command.dart';
 import 'lints.dart';
+import 'messages_command.dart';
 import 'mock_command.dart';
 import 'openapi_command.dart';
 import 'outbox_env_command.dart';
@@ -97,6 +98,11 @@ Commands:
            the queue names. The AWS variables give the credentials.
   jobs     List the jobs, their queues and the next slots of each schedule, in the zone of the schedule and in UTC.
            --json        Write the listing as JSON.
+  messages init
+           Write the English messages of the problems to lib/i18n/cadence_en.i18n.json, a translation file of
+           Slang, with an entry for each domain kind of the app. Change the text, and add a file for each locale.
+           --out <file>    The path of the file.
+           --force         Write the file again if it exists.
   mock     Serve a mock of the app on localhost: each handler gives a documented response, and each request goes
            through its contract. A request chooses a response with Prefer: code=<status> or Prefer: example=<name>.
            --port <port>       The port. The default is PORT, or 8080.
@@ -149,6 +155,7 @@ const _options = {
   'infra': <String>{},
   'invoke': <String>{},
   'jobs': {'--json'},
+  'messages': {'--force'},
   'mock': <String>{},
   'diff': <String>{},
   'openapi': {'--asyncapi'},
@@ -382,6 +389,7 @@ Future<int> runCli(
   String? eventFile;
   InfraFormat? infraFormat;
   String? infraOut;
+  String? messagesOut;
   String? sqlFile;
   int? mockPort;
   int? mockSeed;
@@ -439,6 +447,13 @@ Future<int> runCli(
       wrong = true;
     }
     rest = const [];
+  } else if (command == 'messages') {
+    if (rest case ['init', ...final more]) {
+      (messagesOut, rest) = _value(more, '--out');
+      wrong = messagesOut == '';
+    } else {
+      wrong = true;
+    }
   } else if (command == 'invoke') {
     if (rest case [final value] when !value.startsWith('-')) eventFile = value;
     wrong = eventFile == null;
@@ -529,6 +544,15 @@ Future<int> runCli(
       err: errors,
       format: infraFormat!,
       outDirectory: infraOut,
+    ),
+    'messages' => messagesInit(
+      config,
+      directory: service,
+      runner: runner,
+      out: output,
+      err: errors,
+      path: messagesOut,
+      force: options.contains('--force'),
     ),
     'invoke' => invoke(config, eventFile!, directory: service, runner: runner, out: output, err: errors),
     'routes' when uses != null => routeUses(config, uses, directory: service, runner: runner, out: output, err: errors),

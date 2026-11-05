@@ -104,6 +104,15 @@ List the jobs, their queues and the next slots of each schedule, in the zone of 
 |---|---|
 | `--json` | Write the listing as JSON. |
 
+## `cadence messages init`
+
+Write the English messages of the problems to lib/i18n/cadence_en.i18n.json, a translation file of Slang, with an entry for each domain kind of the app. Change the text, and add a file for each locale.
+
+| Option | What it does |
+|---|---|
+| `--out <file>` | The path of the file. |
+| `--force` | Write the file again if it exists. |
+
 ## `cadence mock`
 
 Serve a mock of the app on localhost: each handler gives a documented response, and each request goes through its contract. A request chooses a response with Prefer: code=`<status>` or Prefer: example=`<name>`.
