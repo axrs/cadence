@@ -1,0 +1,114 @@
+/// The groups of the settings of `App.build`. Each group keeps the settings of one task together.
+library;
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import '../effect/effect_registry.dart';
+import '../effect/outbox_store.dart';
+import '../idempotency/idempotency_key.dart';
+import '../idempotency/idempotency_store.dart';
+import '../job/job.dart';
+import '../job/job_store.dart';
+import '../job/outbox_relay_job.dart';
+
+/// The idempotency keys of an app: the store of the keys and the policy of the keys.
+///
+/// ```dart
+/// idempotency: IdempotencyKeys(store: (deps) => deps.idempotency),
+/// ```
+final class IdempotencyKeys<D> {
+  /// Makes the group. The default has no store and the default policy.
+  const IdempotencyKeys({this.store, this.policy = const IdempotencyPolicy()});
+
+  /// Gives the idempotency store from the dependencies of a request, or `null` if the app has no store.
+  ///
+  /// The engine calls it with the bound dependencies, so the store can use the transaction of the request. An
+  /// endpoint that uses idempotency keys needs a store.
+  final IdempotencyStore Function(D dependencies)? store;
+
+  /// The settings of the idempotency keys, for example if a key with no quotes is correct.
+  final IdempotencyPolicy policy;
+}
+
+/// The delivery of the effects of an app: the routes of the effects, the outbox store and the relay.
+///
+/// ```dart
+/// effects: EffectHandling(
+///   registry: EffectRegistry([EffectRoute.outbox<NoteAdded>(handle: notifyIndex)]),
+///   outbox: (deps) => deps.outbox,
+/// ),
+/// ```
+final class EffectHandling<D> {
+  /// Makes the group. The default has no routes, no outbox store, and the default options of the relay.
+  const EffectHandling({
+    this.registry = const EffectRegistry.none(),
+    this.outbox,
+    this.relay = const RelayJobOptions(),
+  });
+
+  /// The delivery of each type of effect that a handler records.
+  ///
+  /// An effect handler gets the dependencies from `unbound` of `App.build`, from the root if it is a `D`, or from the
+  /// `unbound` function of the work. If the registry has routes and there is no such function, the build fails.
+  final EffectRegistry<D> registry;
+
+  /// Gives the outbox store from the dependencies of a request, or `null` if the app has no outbox.
+  ///
+  /// The engine calls it with the bound dependencies, and adds the outbox effects in the unit of work. An outbox route
+  /// in [registry] needs it. The jobs of an app also need it, because `EnqueueJob` goes through the outbox.
+  final OutboxStore Function(D dependencies)? outbox;
+
+  /// The options of the built-in job that runs the outbox relay, or `null` to not add the job.
+  ///
+  /// If the app has jobs, a job store, an [outbox] and a work, the build adds this job, with its own queue.
+  final RelayJobOptions? relay;
+}
+
+/// The background jobs of an app: the jobs and the job store.
+///
+/// ```dart
+/// jobs: Jobs(registry: JobRegistry([sendDigest]), store: (deps) => deps.jobs),
+/// ```
+final class Jobs<D> {
+  /// Makes the group. The default has no jobs and no store.
+  const Jobs({this.registry = const JobRegistry.none(), this.store});
+
+  /// The background jobs of the app and the options of their queues.
+  ///
+  /// A job handler gets the dependencies as an effect handler does. The build fails for each problem of
+  /// `JobRegistry.problems`. If the registry is not empty, the build adds the built-in outbox route of `EnqueueJob`,
+  /// so the app needs a work, an outbox store and a [store].
+  final JobRegistry<D> registry;
+
+  /// Gives the job store from the dependencies of a work, or `null` if the app has no store.
+  ///
+  /// The `EnqueueJob` route gives each job to it.
+  final JobStore Function(D dependencies)? store;
+}
+
+/// The languages of the problems of an app.
+///
+/// ```dart
+/// languages: Languages(others: {'de': GermanMessages()}),
+/// ```
+final class Languages {
+  /// Makes the group. The default is English only.
+  const Languages({
+    this.messages = const EnglishIssueMessages(),
+    this.others = const {},
+    this.defaultLanguage = 'en',
+  });
+
+  /// The messages and the titles of the problems in the [defaultLanguage].
+  final IssueMessages messages;
+
+  /// The messages of each other language, by its language tag, for example `de` or `pt-BR`.
+  ///
+  /// The engine chooses the language from `Accept-Language`, and never gives a 406 for it. If the header agrees with
+  /// no language, a problem uses [messages]. If this map is not empty, each response has `Vary: Accept-Language`, and
+  /// each problem has `Content-Language`.
+  final Map<String, IssueMessages> others;
+
+  /// The language tag of [messages]. The default is `en`.
+  final String defaultLanguage;
+}
