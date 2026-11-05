@@ -132,13 +132,22 @@ final class App<R, D> {
   /// its setting (see `StartupIssues`). This method does no I/O, so a tool can make the app with fake
   /// dependencies.
   ///
-  /// The parameters are:
+  /// The parameters are in four groups, by task.
+  ///
+  /// Each app gives these settings:
   ///
   /// - [routes]: the routes of the app.
   /// - [root]: the root dependencies.
   /// - [work]: begins one unit of work for each request with a route, and binds the dependencies of the request to
   ///   it. The work begins after the interceptors and before the authentication. If you do not give it, the build
   ///   gives a warning. Give `UnitOfWork.none(reason:)` if the app has no unit of work on purpose.
+  /// - [namespace]: takes the place of `cadence` in the codes of the framework in a problem, for example
+  ///   `shop.not_found` for the namespace `shop`. The default is `cadence`, and `cadence create` gives the name of the
+  ///   project. The build fails if the namespace is not a lowercase name, or if a code of the framework in the
+  ///   namespace is the same as the code of a domain kind of a route.
+  ///
+  /// An app with a database or other stores gives these settings:
+  ///
   /// - [workDefaults]: the options of the work of each request. `Route.work` replaces each option for one route.
   ///   The scope `WorkScope.attempt` is for jobs only, so the build fails if a route or [workDefaults] uses it. A
   ///   route with the scope `WorkScope.none` gets its dependencies from the `unbound` function of [work], or else
@@ -148,10 +157,16 @@ final class App<R, D> {
   /// - [unbound]: makes the dependencies of a request from [root], if the app has no [work]. If you do not give it,
   ///   [root] must be a [D], and each request gets [root]. If [root] is not a [D] and there is no [work], the
   ///   build fails.
+  /// - [idempotency]: the idempotency store and the policy of the keys. See [IdempotencyKeys].
   /// - [effects]: the routes of the effects, the outbox store and the options of the outbox relay. See
   ///   [EffectHandling].
   /// - [jobs]: the background jobs and the job store. See [Jobs]. If the app has jobs, the build adds the
   ///   built-in outbox route of `EnqueueJob`, so the app needs a [work], an outbox store and a job store.
+  /// - [operations]: gives the store of the long-running operations from the dependencies of a work. A handler that
+  ///   calls `ctx.effects.startOperation` needs it. The engine adds the pending operation in the work.
+  ///
+  /// These settings control the requests and the responses:
+  ///
   /// - [authenticator]: finds the caller of each request. A route can replace it. The default is
   ///   [NoAuthenticator]. A route with `Authentication.required` and a [NoAuthenticator] is a startup error.
   /// - [codecs]: the codecs of the app. The default is JSON only.
@@ -166,26 +181,22 @@ final class App<R, D> {
   /// - [rateLimits]: the limits of each endpoint, the hooks of the limits, and what to do if the store fails. An
   ///   endpoint adds its own limits, or removes the defaults with `RateLimit.exempt`. The build fails for a hook with
   ///   no function, and for a limit by subject or tenant on an endpoint that does not authenticate the caller.
-  /// - [idempotency]: the idempotency store and the policy of the keys. See [IdempotencyKeys].
   /// - [security]: the security settings. The default is `SecurityPolicy.strict()`. The build fails if a setting is
   ///   not safe for the environment, and gives a warning for `SecurityPolicy.relaxed()`.
   /// - [outgoing]: what the engine does when a payload does not agree with its outgoing contract. The default is
   ///   `OutgoingPolicy.fail`. The limits of a parse come from `SecurityPolicy.limits`.
   /// - [languages]: the messages of the problems in each language. See [Languages].
+  ///
+  /// These settings are for operations and tests:
+  ///
   /// - [observability]: the logs of the app. The default writes JSON logs to the standard output.
   /// - [interceptors]: the code that runs around the engine for each request with a route. The first interceptor is
   ///   the outer one.
   /// - [clock]: gives the time of each effect that a handler records. The outbox and the job store use this time.
   ///   The default is the clock of the system. A test gives an `MkClock`, so the time of an effect agrees with the
   ///   clock of the relay and of the jobs.
-  /// - [namespace]: takes the place of `cadence` in the codes of the framework in a problem, for example
-  ///   `shop.not_found` for the namespace `shop`. The default is `cadence`. Give the `namespace` of `cadence.yaml`
-  ///  . The build fails if the namespace is not a lowercase name, or if a code of the framework in the
-  ///   namespace is the same as the code of a domain kind of a route.
   /// - [flags]: the source of the feature flags. The engine reads a snapshot for each request, and gives it to the
   ///   handler as `ctx.flags`. With no source, each flag has its fallback.
-  /// - [operations]: gives the store of the long-running operations from the dependencies of a work. A handler that
-  ///   calls `ctx.effects.startOperation` needs it. The engine adds the pending operation in the work.
   static Checked<App<R, D>> build<R, D>({
     required List<Route<Object?, D>> routes,
     required R root,

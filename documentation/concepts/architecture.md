@@ -161,6 +161,20 @@ authenticator when there is none, a store that a feature needs, and more. If a c
 issue at once, each with the route or the setting that it is about. Because it does no I/O, the `cadence` command
 builds the app from a root of fakes to list its routes and to write its OpenAPI document.
 
+### The settings of an app
+
+Most settings of `App.build` have a default, so a first app gives only `routes`, `root`, `work` and `namespace`. The
+other settings are in groups by task. A setting with more than one part takes one value that holds the parts:
+
+| Task | Settings |
+|---|---|
+| Each app | `routes`, `root`, `work`, `namespace` |
+| Stores and background work | `workDefaults`, `commitWhen`, `unbound`, `idempotency: IdempotencyKeys(store:, policy:)`, `effects: EffectHandling(registry:, outbox:, relay:)`, `jobs: Jobs(registry:, store:)`, `operations` |
+| Requests and responses | `authenticator`, `codecs`, `system`, `versions`, `methods`, `paging`, `rateLimits`, `security`, `outgoing`, `languages: Languages(messages:, others:, defaultLanguage:)` |
+| Operations and tests | `observability`, `interceptors`, `clock`, `flags` |
+
+A startup issue names the part of a group, for example `/settings/effects.outbox` or `/settings/jobs.store`.
+
 ## The transport-neutral core
 
 The app takes a `RawRequest` and gives a `RawResponse`. Nothing else crosses the boundary between the app and the
