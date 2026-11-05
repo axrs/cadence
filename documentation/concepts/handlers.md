@@ -161,6 +161,13 @@ A handler gives a `Reply`:
 A payload is `Contract.of(value)`: the value and its contract. The engine checks it against the contract, then
 encodes it with the codec that the client accepts.
 
+`Reply` has no type argument, but `Endpoint<I>` and `ActionHandler<I>` do. The type argument `I` is the one
+incoming value of a request. An endpoint has many responses: each status can have its own contract (200 with a
+note, 202 with an operation), and any reply can be a problem. One type argument on `Reply` cannot say "one of
+these". So each payload carries its own contract, and the engine checks the value against it when it encodes the
+response. The responses of the endpoint go to the OpenAPI document and to `cadence check`. In a test,
+`hasContract(OutgoingNote.contract)` checks that a response has the contract that the endpoint declares.
+
 ## Routes
 
 <!-- sample: lib/concepts/handlers.dart#route -->
