@@ -50,4 +50,17 @@ void main() {
     expect(await send(put('nte_2', ifMatch: '"nte_2.1"')), (409, 'is_forbidden'));
     expect(notes['nte_1']!.version, 3);
   });
+
+  test('the route of a function deletes the note, and gives 404 for a note that is not there', () async {
+    RawRequest delete(String id) => RawRequest(
+      method: HttpMethod.delete,
+      uri: Uri.parse('/notes/$id'),
+      headers: Headers.of({'accept': 'application/json'}),
+      body: RequestBody.empty(),
+      meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+    );
+    expect((await send(delete('nte_1'))).$1, 204);
+    expect(notes.keys, ['nte_2']);
+    expect((await send(delete('nte_9'))).$1, 404);
+  });
 }

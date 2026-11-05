@@ -92,10 +92,39 @@ final class PutNoteHandler extends ResourceHandler<IncomingPutNote, StoredNote> 
 }
 // #enddocregion handler
 
+// #docregion function
+Checked<String> _readNoteId(RequestReader r) {
+  final noteId = r.path('noteId', const TextRule(minLength: 1));
+  return r.build(() => noteId.value);
+}
+
+/// `DELETE /notes/:noteId`: deletes a note.
+const deleteNote = Endpoint<String>.delete(
+  '/notes/:noteId',
+  name: 'DeleteNote',
+  incoming: RequestContract(name: 'IncomingDeleteNote', read: _readNoteId),
+  responses: {204: ResponseSpec.empty()},
+  issues: {NotFound.info},
+  authentication: .none,
+  description: 'Deletes a note.',
+);
+
+/// Deletes the note [noteId] from the [notes]. The incoming value comes first, the context second and the
+/// dependencies third.
+Future<Reply> removeNote(String noteId, RequestContext ctx, NoteRows notes) async {
+  if (notes.remove(noteId) == null) return Reply.fail(NotFound('note', noteId));
+  return const Reply.noContent();
+}
+
+/// The route of [deleteNote]: a function, with no handler class.
+const deleteNoteRoute = Route<String, NoteRows>.handle(deleteNote, removeNote);
+// #enddocregion function
+
 // #docregion route
-/// Builds the app with the route of [putNote]. The route factory gets the dependencies, and gives the handler.
+/// Builds the app with the routes of [putNote] and [deleteNote]. The route factory gets the dependencies, and gives
+/// the handler.
 Checked<SimpleApp<NoteRows>> buildPutNoteApp(NoteRows notes) => App.build(
-  routes: const [Route.of(putNote, PutNoteHandler.new)],
+  routes: const [Route.of(putNote, PutNoteHandler.new), deleteNoteRoute],
   root: notes,
   work: const UnitOfWork.none(reason: 'the notes are in memory'),
 );

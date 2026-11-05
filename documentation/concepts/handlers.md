@@ -165,9 +165,10 @@ encodes it with the codec that the client accepts.
 
 <!-- sample: lib/concepts/handlers.dart#route -->
 ```dart
-/// Builds the app with the route of [putNote]. The route factory gets the dependencies, and gives the handler.
+/// Builds the app with the routes of [putNote] and [deleteNote]. The route factory gets the dependencies, and gives
+/// the handler.
 Checked<SimpleApp<NoteRows>> buildPutNoteApp(NoteRows notes) => App.build(
-  routes: const [Route.of(putNote, PutNoteHandler.new)],
+  routes: const [Route.of(putNote, PutNoteHandler.new), deleteNoteRoute],
   root: notes,
   work: const UnitOfWork.none(reason: 'the notes are in memory'),
 );
@@ -180,6 +181,47 @@ the notes, so the factory is the constructor. In a larger app, the factory takes
 
 A route can also give its own authenticator, its own `commitWhen`, its own unit of work options, and `hidden` or
 `devOnly`.
+
+### A handler as a function
+
+A short handler needs no class. `Route.handle` takes the endpoint and a function. The function gets the incoming
+value first, the context second, and the dependencies of the request third:
+
+<!-- sample: lib/concepts/handlers.dart#function -->
+```dart
+Checked<String> _readNoteId(RequestReader r) {
+  final noteId = r.path('noteId', const TextRule(minLength: 1));
+  return r.build(() => noteId.value);
+}
+
+/// `DELETE /notes/:noteId`: deletes a note.
+const deleteNote = Endpoint<String>.delete(
+  '/notes/:noteId',
+  name: 'DeleteNote',
+  incoming: RequestContract(name: 'IncomingDeleteNote', read: _readNoteId),
+  responses: {204: ResponseSpec.empty()},
+  issues: {NotFound.info},
+  authentication: .none,
+  description: 'Deletes a note.',
+);
+
+/// Deletes the note [noteId] from the [notes]. The incoming value comes first, the context second and the
+/// dependencies third.
+Future<Reply> removeNote(String noteId, RequestContext ctx, NoteRows notes) async {
+  if (notes.remove(noteId) == null) return Reply.fail(NotFound('note', noteId));
+  return const Reply.noContent();
+}
+
+/// The route of [deleteNote]: a function, with no handler class.
+const deleteNoteRoute = Route<String, NoteRows>.handle(deleteNote, removeNote);
+```
+
+A route with a top-level or a static function is `const`, so it can go in a `const` list of routes. The no-throw
+rules of `cadence_lints` examine the function as they examine a handler class.
+
+Use a handler class when the handler has gates (`ensureAuthorized`, `ensurePaid`), when it is a `ResourceHandler`
+with `load`, or when it has several helpers. A unit test of a function calls it with a fake context and fake
+dependencies, as for the `handle` method of a class.
 
 ## How it fits
 
