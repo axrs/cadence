@@ -44,10 +44,12 @@ final class Violation {
 
 /// Returns the imports that [package] must not use.
 ///
-/// Only `cadence_treble` can import `treble`. A `<app>_contracts` package must not import `<app>_service`.
+/// Only `cadence_treble` can import `treble`, and only `cadence_slang` can import `slang`. A `<app>_contracts` package
+/// must not import `<app>_service`.
 List<String> forbiddenFor(String package) => [
   ...?forbiddenImports[package],
   if (package.startsWith('cadence') && package != 'cadence_treble') 'package:treble/',
+  if (package.startsWith('cadence') && package != 'cadence_slang') 'package:slang/',
   if (package.endsWith('_contracts')) 'package:${package.substring(0, package.length - '_contracts'.length)}_service/',
 ];
 

@@ -22,6 +22,7 @@ workspace:
   - packages/cadence_relic
   - packages/cadence_server
   - packages/cadence_shelf
+  - packages/cadence_slang
   - packages/cadence_sql
   - packages/cadence_sqlite
   - packages/cadence_test

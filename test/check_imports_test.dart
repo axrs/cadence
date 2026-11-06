@@ -47,6 +47,15 @@ import 'package:aws_common/aws_common.dart';
       expect(broken('shop_service', source), isEmpty);
     });
 
+    test('only cadence_slang can import slang', () {
+      const source = "import 'package:slang/slang.dart';\n";
+      expect(broken('cadence', source), [
+        'cadence must not import package:slang/slang.dart (rule: package:slang/)',
+      ]);
+      expect(broken('cadence_slang', source), isEmpty);
+      expect(broken('shop_service', source), isEmpty);
+    });
+
     test('an app contracts package must not import its service package', () {
       expect(broken('shop_contracts', "import 'package:shop_service/products.dart';\n"), hasLength(1));
     });
