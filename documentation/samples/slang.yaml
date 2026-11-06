@@ -1,0 +1,10 @@
+# The configuration of Slang for the guide "Change the messages of the problems". The file names give the namespace
+# `cadence`, and the placeholders use braces, as `cadence messages init` writes them.
+base_locale: en
+fallback_strategy: base_locale
+input_directory: lib/guides/i18n
+output_directory: lib/guides/i18n
+output_file_name: strings.g.dart
+namespaces: true
+string_interpolation: braces
+flutter_integration: false

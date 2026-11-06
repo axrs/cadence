@@ -17,6 +17,7 @@ For: A user with a task. This section describes cadence 0.1, a pre-release. Back
 | [CBOR, XML, forms and compression](codecs.md) | Accept and send more formats than JSON, and compress large responses |
 | [Pagination, filters and sorts](pagination.md) | Give a list one page at a time, with filters and sorts that a client chooses |
 | [Sparse fieldsets](sparse-fieldsets.md) | Let a client ask for only some fields of a response with `?fields=` |
+| [The messages of the problems](messages.md) | Change the text of the messages, and add languages, with the translation files of Slang |
 | [Feature flags](feature-flags.md) | Turn an endpoint or a branch of a handler on and off, with flags from a source that the app gives |
 | [Rate limits and quotas](rate-limits.md) | Limit the requests of an address, an account, a caller or a tenant |
 | [Uploads and upload tickets](uploads.md) | Take a large file with a ticket, and claim it in a request of the app |

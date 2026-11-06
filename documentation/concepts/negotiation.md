@@ -120,6 +120,9 @@ With `Accept-Language: de`, a 404 has the German title and message, and `Content
 language, each response has `Vary: Accept-Language`. The code, the pointer and the params of an issue do not change
 with the language: a client reads those, and a person reads the message. A language never gives 406.
 
+To keep the text of each message in translation files, with no Dart code for each kind, see
+[The messages of the problems](../guides/messages.md).
+
 ## Compression
 
 `CompressionInterceptor` compresses a response for `Accept-Encoding`. The core has no `dart:io`, so the app gives

@@ -1,0 +1,6 @@
+{
+  "notFound": "Die {resource} gibt es nicht",
+  "required": "Erforderlich",
+  "title404": "Die Ressource wurde nicht gefunden",
+  "title400": "Die Anfrage ist ungültig"
+}

@@ -1,0 +1,203 @@
+{
+  "malformed": "The {format} is not well formed",
+  "malformedAtByte": "The {format} is not well formed at byte {offset}",
+  "fieldNotSelectable": "The field {path} cannot be selected. Select some of: {allowed}",
+  "payloadTooLarge": {
+    "one": "Must be at most {n} byte",
+    "other": "Must be at most {n} bytes"
+  },
+  "requestTimedOut": {
+    "one": "The body stopped for more than {n} millisecond. Send the body without a long pause",
+    "other": "The body stopped for more than {n} milliseconds. Send the body without a long pause"
+  },
+  "responseTooLarge": {
+    "one": "The response is larger than {n} byte",
+    "other": "The response is larger than {n} bytes"
+  },
+  "mediaTypeRequired": "A media type is required",
+  "unsupportedMediaType": "The media type {received} is not supported",
+  "notAcceptable": "No media type in the Accept header is available",
+  "notImplemented": "The method {method} is not implemented",
+  "methodNotAllowed": "The method {method} is not allowed. Use {allowed}",
+  "authenticationRequired": "Authentication is required",
+  "authenticationInvalid": "The credentials are not valid",
+  "insufficientUserAuthentication": {
+    "one": "Authenticate again. The authentication must be at most {n} second old",
+    "other": "Authenticate again. The authentication must be at most {n} seconds old"
+  },
+  "identityUnresolvable": "The identity cannot be resolved",
+  "insufficientScope": "Requires the scope {required}",
+  "forbidden": "You do not have permission",
+  "forbiddenPermission": "Requires the permission {permission}",
+  "paymentRequired": "A payment is required",
+  "paymentRequiredPlan": "Requires the {plan} plan",
+  "rateLimited": {
+    "one": "Too many requests. Try again in {n} second",
+    "other": "Too many requests. Try again in {n} seconds"
+  },
+  "quotaExceeded": "The quota {policy} is used. It starts again at {resetsAt}",
+  "required": "Required",
+  "unknownField": "Unknown field",
+  "typeMismatchString": "Must be a string",
+  "typeMismatchInteger": "Must be an integer",
+  "typeMismatchNumber": "Must be a number",
+  "typeMismatchBoolean": "Must be a boolean",
+  "typeMismatchObject": "Must be an object",
+  "typeMismatchArray": "Must be an array",
+  "typeMismatchBytes": "Must be bytes",
+  "typeMismatchNullValue": "Must be null",
+  "nullNotAllowed": "Must not be null",
+  "tooSmallValueAtLeast": "Must be at least {limit}",
+  "tooSmallLengthAtLeast": {
+    "one": "Must be at least {n} character",
+    "other": "Must be at least {n} characters"
+  },
+  "tooSmallBytesAtLeast": {
+    "one": "Must be at least {n} byte",
+    "other": "Must be at least {n} bytes"
+  },
+  "tooSmallPixelsAtLeast": {
+    "one": "Must be at least {n} pixel",
+    "other": "Must be at least {n} pixels"
+  },
+  "tooSmallItemsAtLeast": {
+    "one": "Must have at least {n} item",
+    "other": "Must have at least {n} items"
+  },
+  "tooSmallScaleAtLeast": {
+    "one": "Must have at least {n} decimal place",
+    "other": "Must have at least {n} decimal places"
+  },
+  "tooSmallValueMoreThan": "Must be more than {limit}",
+  "tooSmallLengthMoreThan": {
+    "one": "Must be more than {n} character",
+    "other": "Must be more than {n} characters"
+  },
+  "tooSmallBytesMoreThan": {
+    "one": "Must be more than {n} byte",
+    "other": "Must be more than {n} bytes"
+  },
+  "tooSmallPixelsMoreThan": {
+    "one": "Must be more than {n} pixel",
+    "other": "Must be more than {n} pixels"
+  },
+  "tooSmallItemsMoreThan": {
+    "one": "Must have more than {n} item",
+    "other": "Must have more than {n} items"
+  },
+  "tooSmallScaleMoreThan": {
+    "one": "Must have more than {n} decimal place",
+    "other": "Must have more than {n} decimal places"
+  },
+  "tooLargeValueAtMost": "Must be at most {limit}",
+  "tooLargeLengthAtMost": {
+    "one": "Must be at most {n} character",
+    "other": "Must be at most {n} characters"
+  },
+  "tooLargeBytesAtMost": {
+    "one": "Must be at most {n} byte",
+    "other": "Must be at most {n} bytes"
+  },
+  "tooLargePixelsAtMost": {
+    "one": "Must be at most {n} pixel",
+    "other": "Must be at most {n} pixels"
+  },
+  "tooLargeItemsAtMost": {
+    "one": "Must have at most {n} item",
+    "other": "Must have at most {n} items"
+  },
+  "tooLargeScaleAtMost": {
+    "one": "Must have at most {n} decimal place",
+    "other": "Must have at most {n} decimal places"
+  },
+  "tooLargeValueLessThan": "Must be less than {limit}",
+  "tooLargeLengthLessThan": {
+    "one": "Must be less than {n} character",
+    "other": "Must be less than {n} characters"
+  },
+  "tooLargeBytesLessThan": {
+    "one": "Must be less than {n} byte",
+    "other": "Must be less than {n} bytes"
+  },
+  "tooLargePixelsLessThan": {
+    "one": "Must be less than {n} pixel",
+    "other": "Must be less than {n} pixels"
+  },
+  "tooLargeItemsLessThan": {
+    "one": "Must have less than {n} item",
+    "other": "Must have less than {n} items"
+  },
+  "tooLargeScaleLessThan": {
+    "one": "Must have less than {n} decimal place",
+    "other": "Must have less than {n} decimal places"
+  },
+  "notMultipleOf": "Must be a multiple of {step}",
+  "invalidFormatPattern": "Must be {aName}",
+  "invalidFormatEmail": "Must be an email address",
+  "invalidFormatUuid": "Must be a UUID",
+  "invalidFormatUri": "Must be an absolute URI",
+  "invalidFormatTimestamp": "Must be an RFC 3339 timestamp",
+  "invalidFormatDate": "Must be a date in the form YYYY-MM-DD",
+  "invalidFormatDecimal": "Must be a decimal number",
+  "invalidFormatBase64url": "Must be base64url text",
+  "invalidFormatApiVersion": "Must be an API version",
+  "invalidFormat": "Must be a {name}",
+  "notOneOf": "Must be one of: {allowed}",
+  "noVariantMatched": "Does not match any variant",
+  "duplicateItem": "Duplicates item {index}",
+  "duplicateItemBy": "Duplicates the {by} of item {index}",
+  "inconsistent": "The fields {fields} break the rule {rule}",
+  "fileTypeNotAllowed": "The file type {received} is not allowed. Use {allowed}",
+  "fileTypeMismatch": "The file is {sniffed}, not {declared}",
+  "invalidImage": "The image cannot be read",
+  "tooDeep": {
+    "one": "Must be nested at most {n} level",
+    "other": "Must be nested at most {n} levels"
+  },
+  "invalidCursor": "The cursor is not valid. Start again from the first page",
+  "cursorMismatch": "The cursor is for a different {part}",
+  "cursorExpired": "The cursor expired. Start again from the first page",
+  "tooManyIssues": {
+    "one": "There are more than {n} issue. Only the first are shown",
+    "other": "There are more than {n} issues. Only the first are shown"
+  },
+  "notFound": "There is no {resource} with this id",
+  "gone": "The {resource} no longer exists",
+  "conflict": "Conflicts with the current state",
+  "conflictReason": "{reason}",
+  "preconditionRequired": "The {header} header is required",
+  "preconditionFailed": "The {header} condition failed",
+  "idempotencyInProgress": "A request with this idempotency key is in progress",
+  "idempotencyKeyReused": "The idempotency key was used for a different request",
+  "upstreamFailed": "The upstream service {service} failed",
+  "upstreamTimedOut": "The upstream service {service} did not respond in time",
+  "deadlineExceeded": "The request took too long",
+  "unavailable": "The service is unavailable",
+  "versionRequired": "An API version is required. Give it in {sources}",
+  "unsupportedVersion": "The API version {requested} is not supported. Use {supported}",
+  "versionConflict": "The API versions in {sources} do not agree",
+  "versionRetired": "The API version {version} was retired on {sunset}",
+  "internal": "An internal error occurred",
+  "title400": "The request is invalid",
+  "title401": "Authentication is required",
+  "title402": "A payment is required",
+  "title403": "The request is forbidden",
+  "title404": "The resource was not found",
+  "title405": "The method is not allowed",
+  "title406": "No acceptable media type is available",
+  "title409": "The request conflicts with the current state",
+  "title410": "The resource is gone",
+  "title412": "A precondition failed",
+  "title413": "The content is too large",
+  "title415": "The media type is not supported",
+  "title422": "The request cannot be processed",
+  "title428": "A precondition is required",
+  "title429": "Too many requests",
+  "title500": "An internal error occurred",
+  "title501": "The method is not implemented",
+  "title502": "An upstream service failed",
+  "title503": "The service is unavailable",
+  "title504": "An upstream service timed out",
+  "titleServer": "The server failed",
+  "titleClient": "The request failed"
+}
