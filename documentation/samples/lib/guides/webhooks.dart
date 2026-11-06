@@ -105,7 +105,8 @@ WebhookSignature? readAcmeSignature(RawRequest request, Uint8List body) {
   };
   final t = int.tryParse(parts['t'] ?? '');
   final v1 = hexBytes(parts['v1'] ?? '');
-  if (t == null || v1.isEmpty) return null;
+  // A `DateTime` holds at most 8,640,000,000,000 seconds from the epoch. A larger `t` is not a time.
+  if (t == null || t < 0 || t > 8640000000000 || v1.isEmpty) return null;
   return WebhookSignature(
     payload: [...utf8.encode('$t.'), ...body],
     signatures: [v1],

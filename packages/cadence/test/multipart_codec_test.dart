@@ -82,6 +82,15 @@ void main() {
     expect(decoded, {'title': 'Holiday'});
   });
 
+  test('a json part deeper than the limit of the JSON codec is malformed', () {
+    final deep = '${'[' * 100000}${']' * 100000}';
+    final json = ['Content-Disposition: form-data; name="json"', 'Content-Type: application/json'];
+    expect(codeOf(decode(body([part(json, deep)]))), 'cadence.malformed');
+    final allowed = '${'[' * JsonCodec.maxDepth}${']' * JsonCodec.maxDepth}';
+    expect(decode(body([part(json, allowed)])), isA<Pass<Object?>>());
+    expect(codeOf(decode(body([part(json, '{"a":')]))), 'cadence.malformed');
+  });
+
   test('a preamble, an epilogue and a part with CRLF in its content are allowed', () {
     final bytes = Uint8List.fromList(
       utf8.encode(

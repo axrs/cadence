@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a timestamp out of range, and limit the depth of a JSON part
 - fix: read only the forwarded header that the proxy writes
 - feature: give the settings of an app in groups
 - feature: add the groups of the settings of an app

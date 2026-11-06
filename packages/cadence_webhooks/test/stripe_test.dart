@@ -79,6 +79,13 @@ void main() {
       expect(kind.reason, 'timestamp');
     });
 
+    test('a t out of the range of a DateTime is refused, and does not throw', () async {
+      for (final huge in ['99999999999999', '-1']) {
+        final outcome = await stripe.authenticate(request(body, 't=$huge,v1=${v1(body)}'), [secret]);
+        expect(outcome, isA<Refused>(), reason: huge);
+      }
+    });
+
     test('WebhookAuthenticator.stripe makes the same preset, with a tolerance of 300 seconds', () {
       final preset = WebhookAuthenticator<List<String>>.stripe(secrets: (secrets) => secrets);
       expect(preset, isA<StripeWebhookAuthenticator<List<String>>>());

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a timestamp out of range, and limit the depth of a JSON part
 - fix: read only the forwarded header that the proxy writes
 - feature: list the messages that fall back
 - feature: write the messages of cadence to a translation file

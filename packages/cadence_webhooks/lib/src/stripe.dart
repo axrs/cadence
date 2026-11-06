@@ -60,7 +60,8 @@ final class StripeWebhookAuthenticator<D> extends WebhookAuthenticator<D> {
           if (hexBytes(value) case final bytes when bytes.isNotEmpty) signatures.add(bytes);
       }
     }
-    if (t == null || signatures.isEmpty) return null;
+    // A `DateTime` holds at most 8,640,000,000,000 seconds from the epoch. A larger `t` is not a time.
+    if (t == null || t < 0 || t > 8640000000000 || signatures.isEmpty) return null;
     return WebhookSignature(
       payload: [...utf8.encode('$t.'), ...body],
       signatures: signatures,

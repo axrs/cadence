@@ -1,7 +1,7 @@
 /// The codec of `multipart/form-data` request bodies (RFC 7578).
 library;
 
-import 'dart:convert';
+import 'dart:convert' hide JsonCodec;
 import 'dart:typed_data';
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -9,6 +9,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '../http/encoded_body.dart';
 import '../http/media_type.dart';
 import 'codec.dart';
+import 'json_codec.dart';
 
 /// Decodes a `multipart/form-data` body into Data. It does not encode.
 ///
@@ -139,12 +140,15 @@ final class MultipartCodec implements Codec {
         ),
       );
     }
+    if (name == 'json' && declared != null && declared.type == 'application' && declared.subtype == 'json') {
+      // The JSON codec refuses arrays and objects deeper than `JsonCodec.maxDepth`, as for a body of JSON.
+      return switch (const JsonCodec().decode(Uint8List.fromList(content))) {
+        Pass(:final value) => Pass(value),
+        Fail() => Fail(Issues.single(const Malformed('json'))),
+      };
+    }
     try {
-      final text = utf8.decode(content);
-      if (name == 'json' && declared != null && declared.type == 'application' && declared.subtype == 'json') {
-        return Pass(jsonDecode(text));
-      }
-      return Pass(text);
+      return Pass(utf8.decode(content));
     } on FormatException {
       return Fail(Issues.single(Malformed(name == 'json' ? 'json' : 'multipart')));
     }
