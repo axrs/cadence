@@ -78,7 +78,7 @@ Give `at:` the path of the field, so an issue points at it.
 
 | Store | Package | Notes |
 |---|---|---|
-| `S3UploadStore` | `cadence_aws` | A presigned `PUT` that fixes the key, the type, the length and the checksum |
+| `S3UploadStore` | `cadence_aws` | A presigned `PUT` that fixes the key, the type and the length, and the checksum if the client gives `sha256`. When the bytes are there, the store copies them to a key that the URL cannot write |
 | `LocalDiskUploadStore` | `cadence_uploads` | A directory on the server, for a server with no cloud storage |
 | `MkUploadStore` | `cadence_uploads/testing.dart` | In memory, for tests |
 

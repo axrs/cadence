@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: close the upload of S3 to the uploader after it completes
 - feature: make issues from a list that can be empty
 - fix: show no null in the texts of the other packages
 

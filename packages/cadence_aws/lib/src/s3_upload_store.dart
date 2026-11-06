@@ -10,12 +10,17 @@ import 's3_client.dart';
 
 /// Keeps the uploads in an S3 bucket. The client sends the bytes straight to S3 with a presigned `PUT`.
 ///
-/// - The bytes of an upload go to `<prefix>pending/<uploadId>`.
+/// - The client sends the bytes of an upload to `<prefix>pending/<uploadId>`.
+/// - When the bytes are there, [received] copies them to `<prefix>objects/<uploadId>`, the [objectKey], and deletes
+///   the pending object. No presigned URL writes to that key.
 /// - The record of an upload is JSON at `<prefix>records/<uploadId>.json`.
 ///
 /// The presigned URL signs the `content-type`, the `content-length` and, if the ticket has a SHA-256, the
 /// `x-amz-checksum-sha256` header. Thus S3 refuses a different type, size or content. The URL expires with the
-/// ticket, and at most after seven days. [received] checks that the object is there with the size of the ticket.
+/// ticket, and at most after seven days.
+///
+/// S3 accepts a presigned URL more than one time, until it expires. A second `PUT` after the copy writes only to
+/// the pending key, so the bytes that the app checked and claims do not change.
 final class S3UploadStore implements UploadStore {
   /// Makes the store on the [bucket]. The [prefix] goes before each key, for example `shop/`.
   const S3UploadStore({required this.client, required this.bucket, this.prefix = '', DateTime Function()? clock})
@@ -32,8 +37,11 @@ final class S3UploadStore implements UploadStore {
 
   final DateTime Function()? _clock;
 
-  /// The key of the bytes of the upload [uploadId].
-  String objectKey(String uploadId) => '${prefix}pending/$uploadId';
+  /// The key of the bytes of the upload [uploadId] after [received] gives `true`. Read the bytes from this key.
+  String objectKey(String uploadId) => '${prefix}objects/$uploadId';
+
+  /// The key that the presigned URL of the upload [uploadId] writes.
+  String _pendingKey(String uploadId) => '${prefix}pending/$uploadId';
 
   String _recordKey(String uploadId) => '${prefix}records/$uploadId.json';
 
@@ -51,7 +59,7 @@ final class S3UploadStore implements UploadStore {
     final url = client.presign(
       'PUT',
       bucket,
-      objectKey(upload.id),
+      _pendingKey(upload.id),
       expires: expires,
       headers: {...headers, 'content-length': '${upload.size}'},
     );
@@ -87,12 +95,38 @@ final class S3UploadStore implements UploadStore {
       case Pass(value: final found?):
         upload = found;
     }
-    return switch (await client.send('HEAD', bucket, objectKey(uploadId))) {
-      Fail(:final issues) => Fail(issues),
-      Pass(value: S3Response(status: 404)) => const Pass(false),
-      Pass(value: final response) => Pass(response.headers['content-length'] == '${upload.size}'),
-    };
+    switch (await _sizeOf(objectKey(uploadId))) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(value: final size?):
+        return Pass(size == '${upload.size}');
+      case Pass(value: null):
+    }
+    switch (await _sizeOf(_pendingKey(uploadId))) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(value: final size) when size != '${upload.size}':
+        return const Pass(false);
+      case Pass():
+    }
+    // Copy the bytes to a key that no presigned URL writes. Then a second `PUT` cannot change them.
+    final copied = await client.send(
+      'PUT',
+      bucket,
+      objectKey(uploadId),
+      headers: {'x-amz-copy-source': Uri.encodeFull('/$bucket/${_pendingKey(uploadId)}')},
+    );
+    if (copied case Fail(:final issues)) return Fail(issues);
+    if (await client.send('DELETE', bucket, _pendingKey(uploadId)) case Fail(:final issues)) return Fail(issues);
+    return const Pass(true);
   }
+
+  /// Gives the `content-length` of the object at [key], or `null` if there is no object.
+  Future<Checked<String?>> _sizeOf(String key) async => switch (await client.send('HEAD', bucket, key)) {
+    Fail(:final issues) => Fail(issues),
+    Pass(value: S3Response(status: 404)) => const Pass(null),
+    Pass(value: final response) => Pass(response.headers['content-length'] ?? ''),
+  };
 
   @override
   Future<Checked<void>> save(Upload upload) async {

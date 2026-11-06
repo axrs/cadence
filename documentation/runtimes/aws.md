@@ -131,7 +131,7 @@ For paging with the keys of DynamoDB, see `DynamoPage` in the
 
 | Store | Keys | Notes |
 |---|---|---|
-| `S3UploadStore(client:, bucket:, prefix:)` | `<prefix>pending/<uploadId>` and `<prefix>records/<uploadId>.json` | The presigned `PUT` signs the type, the length and the SHA-256, so S3 refuses other bytes. See [uploads](../guides/uploads.md) |
+| `S3UploadStore(client:, bucket:, prefix:)` | `<prefix>pending/<uploadId>`, then `<prefix>objects/<uploadId>`, and `<prefix>records/<uploadId>.json` | The presigned `PUT` signs the type, the length and, if the client gives it, the SHA-256, so S3 refuses other bytes. When the bytes are there, the store copies them to `objects/`, which no URL writes. See [uploads](../guides/uploads.md) |
 | `S3TraceStore(client:, bucket:, prefix:)` | One object for each trace | Give it to `TracePolicy(store:)`. `cadence trace --env` reads it. See [traces](../operations/traces.md) |
 
 Add a lifecycle rule to the bucket, so that S3 deletes the old pending uploads and the old traces.

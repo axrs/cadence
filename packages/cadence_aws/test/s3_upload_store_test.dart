@@ -85,6 +85,20 @@ void main() {
       expect(stored.valueOrNull!.bytes, bytes);
     });
 
+    test('a second PUT to the URL after received does not change the bytes of the upload', () async {
+      final ticket = (await store.open(
+        upload('upl_9'),
+        expiresAt: DateTime.now().add(const Duration(minutes: 15)),
+      )).valueOrNull!;
+      expect(await put(ticket, bytes), 200);
+      expect(await store.received('upl_9'), isPass(true));
+      final other = List.generate(bytes.length, (i) => 255 - i % 256);
+      expect(await put(ticket, other), 200, reason: 'S3 accepts a presigned URL until it expires');
+      expect(await store.received('upl_9'), isPass(true));
+      final stored = await client.send('GET', bucket, store.objectKey('upl_9'));
+      expect(stored.valueOrNull!.bytes, bytes);
+    });
+
     test('S3 refuses a different content type and a different size', () async {
       final ticket = (await store.open(
         upload('upl_2'),
