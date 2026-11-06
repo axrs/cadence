@@ -103,6 +103,11 @@ Commands:
            Slang, with an entry for each domain kind of the app. Change the text, and add a file for each locale.
            --out <file>    The path of the file.
            --force         Write the file again if it exists.
+  messages check
+           List the messages that do not come from Slang: for each locale, the keys that fall back to the base
+           locale, and the keys with no entry in the base file. Gives 1 if a message falls back.
+           --dir <folder>  The folder of the files cadence_<locale>.i18n.json. The default is lib/i18n.
+           --base <locale> The base locale. The default is en.
   mock     Serve a mock of the app on localhost: each handler gives a documented response, and each request goes
            through its contract. A request chooses a response with Prefer: code=<status> or Prefer: example=<name>.
            --port <port>       The port. The default is PORT, or 8080.
@@ -390,6 +395,9 @@ Future<int> runCli(
   InfraFormat? infraFormat;
   String? infraOut;
   String? messagesOut;
+  String? messagesDir;
+  String? messagesBase;
+  var messagesCheckMode = false;
   String? sqlFile;
   int? mockPort;
   int? mockSeed;
@@ -451,6 +459,11 @@ Future<int> runCli(
     if (rest case ['init', ...final more]) {
       (messagesOut, rest) = _value(more, '--out');
       wrong = messagesOut == '';
+    } else if (rest case ['check', ...final more]) {
+      messagesCheckMode = true;
+      (messagesDir, rest) = _value(more, '--dir');
+      (messagesBase, rest) = _value(rest, '--base');
+      wrong = messagesDir == '' || messagesBase == '' || rest.contains('--force');
     } else {
       wrong = true;
     }
@@ -544,6 +557,15 @@ Future<int> runCli(
       err: errors,
       format: infraFormat!,
       outDirectory: infraOut,
+    ),
+    'messages' when messagesCheckMode => messagesCheck(
+      config,
+      directory: service,
+      runner: runner,
+      out: output,
+      err: errors,
+      folder: messagesDir,
+      base: messagesBase,
     ),
     'messages' => messagesInit(
       config,

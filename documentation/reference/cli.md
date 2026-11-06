@@ -113,6 +113,15 @@ Write the English messages of the problems to lib/i18n/cadence_en.i18n.json, a t
 | `--out <file>` | The path of the file. |
 | `--force` | Write the file again if it exists. |
 
+## `cadence messages check`
+
+List the messages that do not come from Slang: for each locale, the keys that fall back to the base locale, and the keys with no entry in the base file. Gives 1 if a message falls back.
+
+| Option | What it does |
+|---|---|
+| `--dir <folder>` | The folder of the files cadence_`<locale>`.i18n.json. The default is lib/i18n. |
+| `--base <locale> The base locale. The default is en.` |  |
+
 ## `cadence mock`
 
 Serve a mock of the app on localhost: each handler gives a documented response, and each request goes through its contract. A request chooses a response with Prefer: code=`<status>` or Prefer: example=`<name>`.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: list the messages that fall back
 - feature: write the messages of cadence to a translation file
 - feature: give the key and the arguments of the message of each kind
 - feature: give the settings of an app in groups

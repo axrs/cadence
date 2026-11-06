@@ -111,6 +111,84 @@ void main() {
     expect(entries['shop'], isA<Map<String, Object?>>().having((map) => map.keys, 'keys', isNotEmpty));
   });
 
+  group('messages check', () {
+    Future<void> file(String locale, Map<String, Object?> entries) async {
+      final file = File('${dir.path}/lib/i18n/cadence_$locale.i18n.json');
+      await file.parent.create(recursive: true);
+      await file.writeAsString(jsonEncode(entries));
+    }
+
+    Future<Map<String, Object?>> full() async {
+      expect(await cli(['messages', 'init']), exitOk);
+      out.clear();
+      return jsonDecode(File('${dir.path}/$messagesFilePath').readAsStringSync()) as Map<String, Object?>;
+    }
+
+    test('each message has an entry in each locale', () async {
+      final english = await full();
+      await file('en-pirate', english);
+      expect(await cli(['messages', 'check']), exitOk, reason: '$out$err');
+      expect('$out', contains('en: each of the'));
+      expect('$out', contains('en-pirate: each message of en has an entry.'));
+    });
+
+    test('lists the keys that another locale does not give, and gives 1', () async {
+      await full();
+      await file('en-pirate', {
+        'required': 'Ye must give it',
+        'payloadTooLarge': {'one': 'Arr, {n} byte', 'other': 'Arr, {n} bytes'},
+        'shop': {'sku_taken': 'That SKU be taken'},
+      });
+      expect(await cli(['messages', 'check']), exitProblem);
+      expect('$out', contains('en-pirate: '));
+      expect('$out', contains('fall back to en:'));
+      expect('$out', contains('  - notFound\n'));
+      expect('$out', isNot(contains('  - required\n')));
+      expect('$out', isNot(contains('  - payloadTooLarge\n')));
+      expect('$out', isNot(contains('  - shop.sku_taken\n')));
+    });
+
+    test('lists the messages with no entry in the base file, and the keys that no message uses', () async {
+      final english = await full()
+        ..remove('required')
+        ..['retired(rich)'] = 'Old';
+      (english['shop']! as Map<String, Object?>).remove('out_of_stock');
+      await file('en', english);
+      expect(await cli(['messages', 'check']), exitProblem);
+      expect('$out', contains('en: 2 message(s) have no entry'));
+      expect('$out', contains('  - required\n'));
+      expect('$out', contains('  - shop.out_of_stock\n'));
+      expect('$out', contains('en: 1 key(s) that no message uses:\n  - retired\n'));
+    });
+
+    test('reads another folder and another base locale', () async {
+      final english = await full();
+      final german = File('${dir.path}/i18n/cadence_de.i18n.json');
+      await german.parent.create(recursive: true);
+      await german.writeAsString(jsonEncode(english));
+      expect(await cli(['messages', 'check', '--dir', 'i18n', '--base', 'de']), exitOk, reason: '$out$err');
+      expect('$out', contains('de: each of the'));
+    });
+
+    test('needs a base file', () async {
+      expect(await cli(['messages', 'check']), exitProblem);
+      expect('$err', contains('There is no file lib/i18n/cadence_en.i18n.json'));
+    });
+
+    test('a file that is not JSON gives 1', () async {
+      final bad = File('${dir.path}/lib/i18n/cadence_en.i18n.json');
+      await bad.parent.create(recursive: true);
+      await bad.writeAsString('{');
+      expect(await cli(['messages', 'check']), exitProblem);
+      expect('$err', contains('is not JSON'));
+    });
+
+    test('takes no --force, and --dir needs a value', () async {
+      expect(await cli(['messages', 'check', '--force']), exitUsage);
+      expect(await cli(['messages', 'check', '--dir']), exitUsage);
+    });
+  });
+
   test('needs init, and --out needs a value', () async {
     expect(await cli(['messages']), exitUsage);
     expect(await cli(['messages', 'init', '--out']), exitUsage);

@@ -130,3 +130,152 @@ bool _put(Map<String, Object> entries, List<String> parts, String text) {
   }
   return false;
 }
+
+/// The plural forms of Slang. A map with only these keys is one entry.
+const _pluralForms = {'zero', 'one', 'two', 'few', 'many', 'other'};
+
+/// Lists the messages that fall back, and gives the exit code.
+///
+/// The command reads each file `cadence_<locale>.i18n.json` in [folder]. The default folder is `lib/i18n`, and the
+/// default [base] locale is `en`. It writes:
+///
+/// - The keys of cadence and the domain kinds of the app that the base file does not give. These messages do not
+///   come from Slang: they use the English text of cadence, or the title of their status.
+/// - For each other locale, the keys that it does not give. These messages fall back to the base locale.
+/// - The keys of each file that no message uses.
+///
+/// The exit code is:
+///
+/// - [exitOk] if each message comes from Slang in each locale.
+/// - [exitProblem] if a message falls back, there is no base file, a file is not a JSON object, the build has
+///   issues, or the runner gives no result.
+/// - [exitConfig] if a function of the configuration does not agree with its contract.
+///
+/// This method does not throw.
+Future<int> messagesCheck(
+  CadenceConfig config, {
+  required Directory directory,
+  required AppRunner runner,
+  required StringSink out,
+  required StringSink err,
+  String? folder,
+  String? base,
+}) async {
+  final folderPath = folder ?? 'lib/i18n';
+  final baseLocale = base ?? 'en';
+  final files = <String, Set<String>>{};
+  final source = Directory.fromUri(directory.uri.resolve(folderPath.endsWith('/') ? folderPath : '$folderPath/'));
+  final names = source.existsSync()
+      ? [
+          for (final entity in source.listSync())
+            if (entity is File) entity.uri.pathSegments.lastOrNull ?? '',
+        ]
+      : <String>[];
+  for (final name in names..sort()) {
+    final match = RegExp(r'^cadence_(.+)\.i18n\.json$').firstMatch(name);
+    if (match == null) continue;
+    final locale = match[1] ?? '';
+    try {
+      final decoded = jsonDecode(await File.fromUri(source.uri.resolve(name)).readAsString());
+      if (decoded is! Map<String, Object?>) {
+        err.writeln('The file $folderPath/$name is not a JSON object.');
+        return exitProblem;
+      }
+      files[locale] = _keysOf(decoded, '');
+    } on FormatException catch (error) {
+      err.writeln('The file $folderPath/$name is not JSON: ${error.message}.');
+      return exitProblem;
+    } on FileSystemException catch (error) {
+      err.writeln('The file $folderPath/$name cannot be read: ${error.message}.');
+      return exitProblem;
+    }
+  }
+  final baseKeys = files[baseLocale];
+  if (baseKeys == null) {
+    err.writeln('There is no file $folderPath/cadence_$baseLocale.i18n.json. Run cadence messages init.');
+    return exitProblem;
+  }
+  final (result, code) = await runRunner(
+    'messages',
+    messagesRunnerSource(config),
+    config,
+    directory: directory,
+    runner: runner,
+    err: err,
+  );
+  if (result == null) return code;
+  final issues = objectsOf(result['issues']);
+  if (issues.isNotEmpty) {
+    err.writeln('App.build found ${issues.length} issue(s), so there is no check:');
+    writeIssues(err, issues);
+    return exitProblem;
+  }
+  final kinds = switch (result['kinds']) {
+    final Map<String, Object?> kinds => kinds.keys,
+    _ => const <String>[],
+  };
+  final used = {...englishMessageTemplates.keys, ...kinds};
+  var fallsBack = false;
+  final missing = [
+    for (final key in used)
+      if (!baseKeys.contains(key)) key,
+  ]..sort();
+  if (missing.isEmpty) {
+    out.writeln('$baseLocale: each of the ${used.length} messages has an entry.');
+  } else {
+    fallsBack = true;
+    out.writeln(
+      '$baseLocale: ${missing.length} message(s) have no entry, so they use the text of cadence or the title of '
+      'their status:',
+    );
+    for (final key in missing) {
+      out.writeln('  - $key');
+    }
+  }
+  for (final MapEntry(key: locale, value: keys) in files.entries) {
+    if (locale == baseLocale) continue;
+    final falling = [
+      for (final key in baseKeys)
+        if (used.contains(key) && !keys.contains(key)) key,
+    ]..sort();
+    if (falling.isEmpty) {
+      out.writeln('$locale: each message of $baseLocale has an entry.');
+    } else {
+      fallsBack = true;
+      out.writeln('$locale: ${falling.length} message(s) fall back to $baseLocale:');
+      for (final key in falling) {
+        out.writeln('  - $key');
+      }
+    }
+  }
+  for (final MapEntry(key: locale, value: keys) in files.entries) {
+    final unused = [
+      for (final key in keys)
+        if (!used.contains(key)) key,
+    ]..sort();
+    if (unused.isEmpty) continue;
+    out.writeln('$locale: ${unused.length} key(s) that no message uses:');
+    for (final key in unused) {
+      out.writeln('  - $key');
+    }
+  }
+  return fallsBack ? exitProblem : exitOk;
+}
+
+/// Gives the path of each entry of [map], with the parts that the dots join. A map of plural forms is one entry.
+Set<String> _keysOf(Map<String, Object?> map, String prefix) => {
+  for (final MapEntry(:key, :value) in map.entries)
+    ...switch (value) {
+      final Map<String, Object?> child when child.isNotEmpty && child.keys.every(_pluralForms.contains) => {
+        '$prefix${_name(key)}',
+      },
+      final Map<String, Object?> child => _keysOf(child, '$prefix${_name(key)}.'),
+      _ => {'$prefix${_name(key)}'},
+    },
+};
+
+/// Gives the [key] without the modifiers of Slang, for example `apple` for `apple(param=count)`.
+String _name(String key) => switch (key.indexOf('(')) {
+  -1 => key,
+  final index => key.substring(0, index),
+};
