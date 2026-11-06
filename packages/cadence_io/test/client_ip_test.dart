@@ -19,11 +19,54 @@ void main() {
     final request = view('10.0.0.1', {
       'forwarded': ['for=198.51.100.9;proto=http, for="[2001:db8::1]:4711";proto=https'],
     });
-    const strategy = ClientIp.fromForwarded(trustedHops: 1);
+    const strategy = ClientIp.fromForwarded(trustedHops: 1, header: .forwarded);
     expect(strategy.addressOf(request), '2001:db8::1');
     expect(strategy.httpsOf(request), isTrue);
     expect(strategy.uriFrom(request), Uri.parse('https://shop.example:443/products'));
-    expect(const ClientIp.fromForwarded(trustedHops: 2).addressOf(request), '198.51.100.9');
+    expect(const ClientIp.fromForwarded(trustedHops: 2, header: .forwarded).addressOf(request), '198.51.100.9');
+  });
+
+  test('ClientIp.fromForwarded reads X-Forwarded-For by default', () {
+    final request = view('10.0.0.1', {
+      'x-forwarded-for': ['198.51.100.9, 203.0.113.7'],
+      'x-forwarded-proto': ['http, https'],
+    });
+    const strategy = ClientIp.fromForwarded(trustedHops: 1);
+    expect(strategy.addressOf(request), '203.0.113.7');
+    expect(strategy.httpsOf(request), isTrue);
+    expect(strategy.toString(), 'ClientIp.fromForwarded(trustedHops: 1)');
+  });
+
+  test('a Forwarded header of the client does not change the address behind a proxy of X-Forwarded-For', () {
+    // An AWS load balancer adds the address of its peer to X-Forwarded-For, and passes Forwarded unchanged.
+    final request = view('10.0.0.1', {
+      'forwarded': ['for=6.6.6.6;proto=https'],
+      'x-forwarded-for': ['203.0.113.7'],
+      'x-forwarded-proto': ['http'],
+    });
+    const strategy = ClientIp.fromForwarded(trustedHops: 1);
+    expect(strategy.addressOf(request), '203.0.113.7');
+    expect(strategy.httpsOf(request), isFalse);
+    final hidden = view('10.0.0.1', {
+      'forwarded': ['for=unknown'],
+      'x-forwarded-for': ['203.0.113.7'],
+    });
+    expect(strategy.addressOf(hidden), '203.0.113.7');
+  });
+
+  test('with ForwardedHeader.forwarded, X-Forwarded-For of the client does not change the address', () {
+    final request = view('10.0.0.1', {
+      'forwarded': ['for=203.0.113.7;proto=http'],
+      'x-forwarded-for': ['6.6.6.6'],
+      'x-forwarded-proto': ['https'],
+    });
+    const strategy = ClientIp.fromForwarded(trustedHops: 1, header: .forwarded);
+    expect(strategy.addressOf(request), '203.0.113.7');
+    expect(strategy.httpsOf(request), isFalse);
+    final noForwarded = view('10.0.0.1', {
+      'x-forwarded-for': ['6.6.6.6'],
+    });
+    expect(strategy.addressOf(noForwarded), '10.0.0.1');
   });
 
   test('connectionUri takes no scheme and no host from a forwarded header', () {

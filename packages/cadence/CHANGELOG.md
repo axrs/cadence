@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: read only the forwarded header that the proxy writes
 - feature: give the settings of an app in groups
 - feature: add the groups of the settings of an app
 - feature: read a header with an index, and export the HTTP dates

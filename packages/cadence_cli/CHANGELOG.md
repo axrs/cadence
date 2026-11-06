@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: read only the forwarded header that the proxy writes
 - feature: list the messages that fall back
 - feature: write the messages of cadence to a translation file
 - feature: give the key and the arguments of the message of each kind

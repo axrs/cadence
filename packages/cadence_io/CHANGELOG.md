@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: read only the forwarded header that the proxy writes
 - fix: clear the small DCM rules
 
 ## 0.3.0

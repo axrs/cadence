@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: read only the forwarded header that the proxy writes
 - feature: give the settings of an app in groups
 - feature: show all the headers of a response, and expect a pass
 - feature: remove the call of a field

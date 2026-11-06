@@ -18,7 +18,10 @@ bool checksEarly(RateLimit limit) => (limit.key == .ip || limit.key == .apiKeyId
 /// Gives the check of each limit in [limits] for one request, with the limit.
 ///
 /// The [parts] and the [ctx] are necessary for a limit that is not early. If a limit has no value for its key, for
-/// example a request with no client address, the limit does not count the request.
+/// example a request with no tenant, the limit does not count the request.
+///
+/// A request with no client address is the exception. Its limits by address share one counter, `ip:unknown`. A
+/// client that hides its address thus shares one limit with each client that hides its address.
 ///
 /// A default limit of [app] uses one counter for all endpoints. A limit of the endpoint uses a counter for the
 /// endpoint only. For an anonymous caller, a limit by subject counts by the client address.
@@ -31,7 +34,7 @@ List<(RateLimit, RateLimitCheck)> rateLimitChecks(
   RequestContext? ctx,
 }) {
   String? as(String prefix, String? value) => value == null ? null : '$prefix:$value';
-  final ip = as('ip', request.meta.clientIp);
+  final ip = 'ip:${request.meta.clientIp ?? 'unknown'}';
   return [
     for (final limit in limits)
       if (switch (limit.key!) {

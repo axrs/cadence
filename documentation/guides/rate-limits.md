@@ -127,6 +127,9 @@ example `serveShelf(build, clientIp: ClientIp.fromForwarded(trustedHops: 1))`, o
 limit. A wrong `trustedHops` lets a client choose its own address. On AWS Lambda, the adapter reads the address
 that API Gateway sets.
 
+A request with no address still counts. Its limits by address share one counter, `ip:unknown`, so a client that
+hides its address does not skip the limit.
+
 ## Issues and statuses
 
 | Issue | Status | When |

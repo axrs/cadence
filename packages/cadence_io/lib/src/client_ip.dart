@@ -25,16 +25,19 @@ sealed class ClientIp {
   /// The client is the address that is [trustedHops] places to the left of the socket. If the chain is shorter,
   /// the client is the first address of the chain.
   ///
-  /// The `Forwarded` header (RFC 7239) has priority. If it is not there, the strategy reads `X-Forwarded-For`.
-  /// If [trustedHops] is `0`, the strategy is the same as [ClientIp.socket].
+  /// The strategy reads only the [header] that your proxies write. The default is
+  /// [ForwardedHeader.xForwardedFor], because most load balancers write it. The strategy ignores the other header,
+  /// because a client can write it. If [trustedHops] is `0`, the strategy is the same as [ClientIp.socket].
   ///
   /// The protocol comes from the same proxy as the client address: the proxy that is farthest from the server and
-  /// that you trust. The `proto` of `Forwarded` has priority. If `Forwarded` is not there, the strategy reads
-  /// `X-Forwarded-Proto`.
+  /// that you trust. It comes from `X-Forwarded-Proto` with [ForwardedHeader.xForwardedFor], and from the `proto`
+  /// of `Forwarded` with [ForwardedHeader.forwarded].
   ///
   /// Warning: Set [trustedHops] to the number of proxies that you control. If the number is too large, a client
-  /// can choose its own address and its own protocol.
-  const factory ClientIp.fromForwarded({required int trustedHops}) = _Forwarded;
+  /// can choose its own address and its own protocol. Also make sure that the proxy nearest to the client
+  /// replaces the [header], or adds to it. A proxy that passes the header of the client unchanged lets the
+  /// client choose its address.
+  const factory ClientIp.fromForwarded({required int trustedHops, ForwardedHeader header}) = _Forwarded;
 
   /// Gives the IP address of the client of [request], or `null` if the strategy cannot find a valid address.
   ///
@@ -109,14 +112,27 @@ final class _Socket extends ClientIp {
   String toString() => 'ClientIp.socket()';
 }
 
+/// The header that a proxy writes to tell the address and the protocol of its peer.
+enum ForwardedHeader {
+  /// `X-Forwarded-For` for the address and `X-Forwarded-Proto` for the protocol. AWS load balancers, nginx,
+  /// HAProxy, Traefik and most CDNs write these headers.
+  xForwardedFor,
+
+  /// `Forwarded` (RFC 7239), with its parameters `for` and `proto`. Envoy and some CDNs can write it.
+  forwarded,
+}
+
 final class _Forwarded extends ClientIp {
-  const _Forwarded({required this.trustedHops}) : assert(trustedHops >= 0, 'trustedHops must not be negative');
+  const _Forwarded({required this.trustedHops, this.header = .xForwardedFor})
+    : assert(trustedHops >= 0, 'trustedHops must not be negative');
 
   final int trustedHops;
 
+  final ForwardedHeader header;
+
   @override
   String? addressOf(ConnectionView request) {
-    final chain = [..._forwardedOf(request), _socketOf(request)];
+    final chain = [..._forwardedOf(request, header), _socketOf(request)];
     final index = chain.length - 1 - trustedHops;
     // The check above keeps the index in the range of the list.
     // ignore: avoid-unsafe-collection-methods
@@ -127,7 +143,7 @@ final class _Forwarded extends ClientIp {
   bool httpsOf(ConnectionView request) {
     if (super.httpsOf(request)) return true;
     if (trustedHops == 0) return false;
-    final protocols = _protocolsOf(request);
+    final protocols = _protocolsOf(request, header);
     if (protocols.isEmpty) return false;
     final index = protocols.length - trustedHops;
     // The check above keeps the index in the range of the list.
@@ -136,39 +152,40 @@ final class _Forwarded extends ClientIp {
   }
 
   @override
-  String toString() => 'ClientIp.fromForwarded(trustedHops: $trustedHops)';
+  String toString() => switch (header) {
+    .xForwardedFor => 'ClientIp.fromForwarded(trustedHops: $trustedHops)',
+    .forwarded => 'ClientIp.fromForwarded(trustedHops: $trustedHops, header: ForwardedHeader.forwarded)',
+  };
 }
 
 /// The address of the socket of [request], or `null` if shelf does not give it.
 String? _socketOf(ConnectionView request) => request.socketAddress;
 
-/// The forwarded addresses of [request], from left to right. A value that is not an address stays in the list,
-/// so that it keeps its place in the chain.
-List<String?> _forwardedOf(ConnectionView request) {
-  if (request.headers['forwarded'] case final values? when values.isNotEmpty) {
-    return [
-      for (final element in values.expand((value) => value.split(','))) _forParameter(element),
-    ];
-  }
-  return [
+/// The forwarded addresses of [request] in the [header], from left to right. A value that is not an address stays
+/// in the list, so that it keeps its place in the chain.
+List<String?> _forwardedOf(ConnectionView request, ForwardedHeader header) => switch (header) {
+  .forwarded => [
+    for (final element in (request.headers['forwarded'] ?? const <String>[]).expand((value) => value.split(',')))
+      _forParameter(element),
+  ],
+  .xForwardedFor => [
     for (final value in request.headers['x-forwarded-for'] ?? const <String>[])
       for (final item in value.split(',')) item.trim(),
-  ];
-}
+  ],
+};
 
-/// The forwarded protocols of [request], from left to right. Each proxy adds one. An element of `Forwarded` with no
-/// `proto` stays in the list as `null`, so that it keeps its place in the chain.
-List<String?> _protocolsOf(ConnectionView request) {
-  if (request.headers['forwarded'] case final values? when values.isNotEmpty) {
-    return [
-      for (final element in values.expand((value) => value.split(','))) _parameter(element, 'proto'),
-    ];
-  }
-  return [
+/// The forwarded protocols of [request] for the [header], from left to right. Each proxy adds one. An element of
+/// `Forwarded` with no `proto` stays in the list as `null`, so that it keeps its place in the chain.
+List<String?> _protocolsOf(ConnectionView request, ForwardedHeader header) => switch (header) {
+  .forwarded => [
+    for (final element in (request.headers['forwarded'] ?? const <String>[]).expand((value) => value.split(',')))
+      _parameter(element, 'proto'),
+  ],
+  .xForwardedFor => [
     for (final value in request.headers['x-forwarded-proto'] ?? const <String>[])
       for (final item in value.split(',')) item.trim(),
-  ];
-}
+  ],
+};
 
 /// The value of the `for` parameter of one element of a `Forwarded` header, or `null`.
 String? _forParameter(String element) => _parameter(element, 'for');

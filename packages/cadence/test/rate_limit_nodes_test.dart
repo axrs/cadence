@@ -319,19 +319,15 @@ void main() {
     expect(await failing(.local).statuses(2, () => MkRequest.get('/a')), [204, 429]);
   });
 
-  test('a request with no client address, or limits that are off, is not counted, and the trace says so', () async {
+  test('requests with no client address share one counter, and limits that are off do not count', () async {
     final f = Fixture([
       get(
         '/a',
-        limits: const [RateLimit.perIp(1, per: minute, name: 'per-ip')],
+        limits: const [RateLimit.perIp(2, per: minute, name: 'per-ip')],
       ),
     ], RateLimits(clock: clock));
-    expect(await f.statuses(3, () => MkRequest.get('/a'), ip: null), [204, 204, 204]);
-    final noIp = await f.send(MkRequest.get('/a'), ip: null);
-    expect(
-      noIp.trace.steps.whereType<NodeVisited>().where((step) => step.node == .isRateLimited).map((step) => step.answer),
-      [Answer.skipped],
-    );
+    expect(await f.statuses(3, () => MkRequest.get('/a'), ip: null), [204, 204, 429]);
+    expect(await f.statuses(1, () => MkRequest.get('/a')), [204]);
     final off = Fixture([
       get(
         '/a',

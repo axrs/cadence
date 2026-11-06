@@ -77,8 +77,13 @@ that you control tell the truth:
 | `ClientIp.fromForwarded(trustedHops: 1)` | One load balancer that you control is in front of the server |
 | `ClientIp.fromForwarded(trustedHops: 2)` | A CDN and then a load balancer, both yours |
 
-The same strategy tells whether the client used HTTPS, from `proto` in `Forwarded` or `X-Forwarded-Proto`. The
-rate limits by IP use this address.
+The strategy reads only one header. The default is `X-Forwarded-For`, which AWS load balancers, nginx, HAProxy and
+most CDNs write. If your proxies write `Forwarded` (RFC 7239), give `header: ForwardedHeader.forwarded`. Your proxy
+must add to the header that the app reads, or replace it. A client can send the other header, so the app never reads
+it.
+
+The same strategy tells whether the client used HTTPS, from `X-Forwarded-Proto`, or from `proto` in `Forwarded`.
+The rate limits by IP use this address.
 
 ## A running server
 

@@ -66,13 +66,14 @@ void main() {
     }
   });
 
-  test('a request with no client address is not counted by a limit by IP', () async {
+  test('requests with no client address share one counter of a limit by IP', () async {
     final app = appWith([
       get('/a', limits: const [perIp]),
     ]);
-    for (var i = 0; i < 4; i++) {
-      expect(await app.send(MkRequest.get('/a').from(null)), hasStatus(204));
-    }
+    final statuses = [
+      for (var i = 0; i < 4; i++) (await app.send(MkRequest.get('/a').from(null))).status,
+    ];
+    expect(statuses, contains(429));
   });
 
   test('expectRateLimitHeaders fails if the app sent no response for an endpoint with limits', () async {
