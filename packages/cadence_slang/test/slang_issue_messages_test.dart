@@ -1,3 +1,4 @@
+import 'package:cadence/cadence.dart' show Languages;
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_slang/cadence_slang.dart';
 import 'package:slang/generated.dart' show Node;
@@ -72,7 +73,8 @@ final class _SkuTaken extends DomainIssue {
 }
 
 void main() {
-  final english = SlangIssueMessages.of(_Locale.en);
+  late SlangIssueMessages english;
+  setUpAll(() async => english = await SlangIssueMessages.of(_Locale.en));
   const cadence = EnglishIssueMessages();
 
   test('an entry with no arguments gives its text', () {
@@ -107,13 +109,14 @@ void main() {
     expect(english.title(404), 'Nothing here');
   });
 
-  test('the prefix is the namespace of the entries', () {
-    final root = SlangIssueMessages.of(_Locale.en, prefix: '');
+  test('the prefix is the namespace of the entries', () async {
+    final root = await SlangIssueMessages.of(_Locale.en, prefix: '');
     expect(root.message(Issue(const Required())), cadence.message(Issue(const Required())));
   });
 
   group('slangLanguages', () {
-    final languages = slangLanguages(_Locale.values, base: _Locale.en);
+    late Languages languages;
+    setUpAll(() async => languages = await slangLanguages(_Locale.values, base: _Locale.en));
 
     test('the base locale gives the default messages and the default language', () {
       expect(languages.defaultLanguage, 'en');

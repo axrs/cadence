@@ -26,13 +26,12 @@ final class SlangIssueMessages implements IssueMessages {
 
   /// Makes the messages from the translations of the [locale], as `SlangIssueMessages.new` tells.
   ///
-  /// This method builds the translations with `buildSync`. Do not use it with the deferred loading of Slang on the
-  /// web.
-  static SlangIssueMessages of<E extends BaseAppLocale<E, T>, T extends BaseTranslations<E, T>>(
+  /// This method loads the translations with `build`, so it works with the lazy loading of Slang.
+  static Future<SlangIssueMessages> of<E extends BaseAppLocale<E, T>, T extends BaseTranslations<E, T>>(
     E locale, {
     String prefix = 'cadence.',
     IssueMessages fallback = const EnglishIssueMessages(),
-  }) => .new(locale.buildSync().$meta.getTranslation, prefix: prefix, fallback: fallback);
+  }) async => .new((await locale.build()).$meta.getTranslation, prefix: prefix, fallback: fallback);
 
   /// The text before each key, for example `cadence.`.
   final String prefix;
@@ -96,18 +95,20 @@ final class SlangIssueMessages implements IssueMessages {
 /// falls back to the [base] locale, then to the English messages. The engine chooses a locale by its language tag,
 /// for example `de` or `en-US`, from `Accept-Language`.
 ///
-/// This function builds each locale with `buildSync`. Do not use it with the deferred loading of Slang on the web.
-Languages slangLanguages<E extends BaseAppLocale<E, T>, T extends BaseTranslations<E, T>>(
+/// This function loads each locale with `build`, so it works with the lazy loading of Slang. Call it before
+/// `App.build`, and give the result to `languages`.
+Future<Languages> slangLanguages<E extends BaseAppLocale<E, T>, T extends BaseTranslations<E, T>>(
   Iterable<E> locales, {
   required E base,
   String prefix = 'cadence.',
-}) {
-  final messages = SlangIssueMessages.of<E, T>(base, prefix: prefix);
+}) async {
+  final messages = await SlangIssueMessages.of<E, T>(base, prefix: prefix);
   return Languages(
     messages: messages,
     others: {
       for (final locale in locales)
-        if (locale != base) locale.languageTag: SlangIssueMessages.of<E, T>(locale, prefix: prefix, fallback: messages),
+        if (locale != base)
+          locale.languageTag: await SlangIssueMessages.of<E, T>(locale, prefix: prefix, fallback: messages),
     },
     defaultLanguage: base.languageTag,
   );

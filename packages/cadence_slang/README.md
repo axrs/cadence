@@ -27,8 +27,9 @@ dependencies:
 1. Run `cadence messages init`. It writes `lib/i18n/cadence_en.i18n.json` with the English text of each key, and an
    entry for each domain kind of the app.
 2. Change the text. Add a file for each other locale, for example `cadence_de.i18n.json`.
-3. Give Slang `namespaces: true` and `string_interpolation: braces` in `slang.yaml`, then run `dart run slang`.
-4. Give `slangLanguages(AppLocale.values, base: AppLocale.en)` to `App.build(languages:)`.
+3. Give Slang `namespaces: true`, `string_interpolation: braces` and `flutter_integration: false` in `slang.yaml`,
+   then run `dart run slang`.
+4. Give the result of `await slangLanguages(AppLocale.values, base: AppLocale.en)` to `App.build(languages:)`.
 
 ## Its place in the packages
 
