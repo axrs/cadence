@@ -46,17 +46,21 @@ TransactionUnitOfWork<String, String, String> _work({bool begins = true, bool ro
       rollback: (transaction) async => rollsBack ? Checked.ok : Fail(Issues.single(const Conflict(reason: 'gone'))),
     );
 
-App<String, String> _app(List<Route<Object?, String>> routes, {MetricRegistry? registry, bool signedIn = false}) =>
-    App.build<String, String>(
-      routes: [_getProduct, ...routes],
-      root: 'root',
-      work: const UnitOfWork.none(reason: 'test'),
-      authenticator: signedIn ? MkAuthenticator<String>.as('ops') : MkAuthenticator<String>.anonymous(),
-      observability: Observability(
-        logs: LogPolicy.json(write: (_) {}),
-        metrics: registry ?? const MetricExport.none(),
-      ),
-    ).valueOrNull!;
+App<String, String> _app(
+  List<Route<Object?, String>> routes, {
+  MetricRegistry? registry,
+  bool signedIn = false,
+  Set<String> scopes = const {'cadence:admin'},
+}) => App.build<String, String>(
+  routes: [_getProduct, ...routes],
+  root: 'root',
+  work: const UnitOfWork.none(reason: 'test'),
+  authenticator: signedIn ? MkAuthenticator<String>.as('ops', scopes: scopes) : MkAuthenticator<String>.anonymous(),
+  observability: Observability(
+    logs: LogPolicy.json(write: (_) {}),
+    metrics: registry ?? const MetricExport.none(),
+  ),
+).valueOrNull!;
 
 Future<RawResponse> _get(App<String, String> app, String target) async => (await app.handle(
   RawRequest(
@@ -134,6 +138,18 @@ void main() {
       expect((await _get(anonymous, '/_admin/info')).status, 401);
       expect((await _get(_app(routes, signedIn: true), '/_admin/info')).status, 200);
       expect(routes.every((route) => route.hidden), isTrue);
+    });
+
+    test('a signed-in user without the scope cadence:admin gets 403 from a closed route', () async {
+      final routes = adminRoutes<String>(info: info, open: {.ping});
+      final user = _app(routes, signedIn: true, scopes: const {'orders:read'});
+      expect((await _get(user, '/_admin/info')).status, 403);
+      expect((await _get(user, '/_admin/ping')).status, 200);
+      final custom = adminRoutes<String>(
+        info: info,
+        access: const Access(scopes: {'ops'}),
+      );
+      expect((await _get(_app(custom, signedIn: true, scopes: const {'ops'}), '/_admin/info')).status, 200);
     });
 
     test('ping gives pong, and info gives the uptime', () async {

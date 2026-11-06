@@ -8,10 +8,12 @@ import 'dart:io';
 import 'package:test/test.dart';
 
 /// The status, the `Content-Type` and the decoded JSON body of a `GET` to [url].
-Future<(int, String?, Object?)> getJson(Uri url) async {
+Future<(int, String?, Object?)> getJson(Uri url, {String? token}) async {
   final client = HttpClient();
   try {
-    final response = await (await client.getUrl(url)).close();
+    final request = await client.getUrl(url);
+    if (token != null) request.headers.set('authorization', 'Bearer $token');
+    final response = await request.close();
     final body = await response.transform(utf8.decoder).join();
     return (response.statusCode, response.headers.contentType?.mimeType, jsonDecode(body));
   } finally {
@@ -66,7 +68,10 @@ void main() {
       final (scriptStatus, scriptType, _) = await getText(url.resolve('/openapi/viewer.js'));
       expect((scriptStatus, scriptType), (200, 'text/javascript'));
 
-      final (metricsStatus, _, metrics) = await getJson(admin.resolve('/_admin/metrics?filter=http.'));
+      final (metricsStatus, _, metrics) = await getJson(
+        admin.resolve('/_admin/metrics?filter=http.'),
+        token: 'local-admin',
+      );
       expect(metricsStatus, 200);
       final timers = (metrics! as Map)['timers'] as Map;
       expect(timers.keys, contains(startsWith('http.server.request.duration{method=GET,route=/products/:productId')));

@@ -116,7 +116,8 @@ export.
 | `prefix` | `/_admin` | The start of each path |
 | `registry`, `checks`, `info` | None | Leave one out to leave out its route |
 | `open` | None | The routes that each caller can use. Each other route needs authentication |
-| `authenticator`, `access` | The authenticator of the app | A static key for the admin routes, or scopes |
+| `authenticator` | The authenticator of the app | A static key for the admin routes, for example |
+| `access` | `adminAccess`: the scope `cadence:admin` | The scopes that a caller needs for a closed route. An ordinary user of the app does not have `cadence:admin`, so the user gets `403` |
 
 The admin routes are hidden: the OpenAPI document and the contract snapshot do not have them.
 
@@ -167,7 +168,7 @@ test('a failed check gives 503 with one issue for each failed check', () async {
 });
 
 test('an operator reads the metrics as JSON', () async {
-  final app = appOf(MkAuthenticator.as('ops'));
+  final app = appOf(MkAuthenticator.as('ops', scopes: {'cadence:admin'}));
   await app.send(MkRequest.get('/notes/nte_1'));
   final res = await app.send(MkRequest.get('/_admin/metrics'));
   expect(res, hasData(containsPair('gauges', containsPair('notes.count', {'value': 1}))));

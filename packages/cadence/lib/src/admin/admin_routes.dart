@@ -46,6 +46,9 @@ final class AppInfo {
   final List<String> apiVersions;
 }
 
+/// The default access of a closed admin route: the scope `cadence:admin`.
+const adminAccess = Access(scopes: {'cadence:admin'});
+
 /// Gives the admin routes. Add them to the routes of the app. The app serves nothing of this until you add them.
 ///
 /// ```dart
@@ -64,9 +67,10 @@ final class AppInfo {
 /// If [registry], [checks] or [info] is `null`, the function does not give that route. Each route is hidden, so
 /// the OpenAPI document and the contract snapshot do not have it.
 ///
-/// Each route requires authentication. Put a route in [open] to let each caller use it, for example
-/// `{AdminRoute.ping, AdminRoute.health}` for a load balancer. Give an [authenticator] for the admin routes only,
-/// for example a static key, and an [access] with scopes.
+/// Each route requires authentication and the scope `cadence:admin`, the default [access]. An ordinary user of the
+/// app does not have this scope, so the user cannot read the metrics or the info. Put a route in [open] to let each
+/// caller use it, for example `{AdminRoute.ping, AdminRoute.health}` for a load balancer. Give an [authenticator]
+/// for the admin routes only, for example a static key, and an [access] with other scopes if you need them.
 List<Route<Object?, D>> adminRoutes<D>({
   String prefix = '/_admin',
   MetricRegistry? registry,
@@ -74,7 +78,7 @@ List<Route<Object?, D>> adminRoutes<D>({
   AppInfo? info,
   Set<AdminRoute> open = const {},
   Authenticator<D>? authenticator,
-  Access access = .none,
+  Access access = adminAccess,
   Clock clock = const Clock.system(),
 }) {
   final started = clock.now();

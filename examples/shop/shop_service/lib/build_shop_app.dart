@@ -77,7 +77,9 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
         registry: metrics,
         checks: shopHealthChecks(root),
         info: const AppInfo(name: 'shop_service', apiVersions: ['1']),
-        open: AdminRoute.values.toSet(),
+        // A load balancer calls ping and health with no credential. The metrics and the info need the scope
+        // `cadence:admin`.
+        open: const {.ping, .health},
       ),
   ],
   root: root,

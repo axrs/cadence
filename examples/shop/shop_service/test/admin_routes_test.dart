@@ -11,12 +11,12 @@ import 'package:postgres/postgres.dart' as pg;
 import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';
 
-/// Sends a `GET` of [target] to the [app], and gives the raw response.
+/// Sends a `GET` of [target] to the [app] as the catalog admin, and gives the raw response.
 Future<RawResponse> _get(App<ShopRoot, ShopDeps> app, String target) async => (await app.handle(
   RawRequest(
     method: HttpMethod.get,
     uri: Uri.parse(target),
-    headers: const Headers.empty(),
+    headers: Headers.of({'authorization': 'Bearer local-admin'}),
     body: RequestBody.empty(),
     meta: const RequestMeta(requestId: 'req_1', source: 'test'),
   ),

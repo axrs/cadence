@@ -127,7 +127,12 @@ final class StaffAuthenticator implements Authenticator<ShopDeps> {
         subject: user.id,
         issuer: 'shop-local',
         kind: .user,
-        scopes: {if (user.catalogRole != null) 'products:write', if (user.memberships.isNotEmpty) 'refunds:write'},
+        scopes: {
+          if (user.catalogRole != null) 'products:write',
+          if (user.memberships.isNotEmpty) 'refunds:write',
+          // A catalog admin can read the metrics and the info of the admin routes.
+          if (user.catalogRole == .admin) 'cadence:admin',
+        },
         user: user,
       ),
     );

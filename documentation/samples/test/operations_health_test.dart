@@ -39,7 +39,7 @@ void main() {
   });
 
   test('an operator reads the metrics as JSON', () async {
-    final app = appOf(MkAuthenticator.as('ops'));
+    final app = appOf(MkAuthenticator.as('ops', scopes: {'cadence:admin'}));
     await app.send(MkRequest.get('/notes/nte_1'));
     final res = await app.send(MkRequest.get('/_admin/metrics'));
     expect(res, hasData(containsPair('gauges', containsPair('notes.count', {'value': 1}))));
