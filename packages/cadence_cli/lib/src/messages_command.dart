@@ -16,18 +16,14 @@ const messagesFilePath = 'lib/i18n/cadence_en.i18n.json';
 
 /// Gives the source of the runner of `cadence messages init` for the [config].
 ///
-/// The runner builds the app as [runnerSource] tells. The result has `issues`, and `kinds`: the status of each
-/// domain kind that a route declares, by its code.
+/// The runner builds the app as [runnerSource] tells. The result has `issues`, and `kinds`: `App.domainKinds`, the
+/// status of each domain kind that a route documents, by its code. A kind of a `ResponseSpec.problem` counts.
 String messagesRunnerSource(CadenceConfig config) => runnerSource(
   config,
   body: r'''
 Map<String, Object?> _run(App<Object?, Object?> app) => {
   'issues': const <Object?>[],
-  'kinds': {
-    for (final route in app.routes)
-      for (final info in route.endpoint.issues)
-        if (!info.code.startsWith('cadence.')) info.code: info.status,
-  },
+  'kinds': app.domainKinds,
 };
 ''',
 );

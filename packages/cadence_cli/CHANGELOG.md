@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: list the documented issues of each endpoint in the messages
 - fix: refuse a step of a cron field that is too large
 - fix: give a message for each typed placeholder, and use English when the messages throw
 - fix: read the settings groups when the type of the dependencies is inferred

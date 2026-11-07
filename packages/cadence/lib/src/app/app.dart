@@ -773,6 +773,17 @@ final class App<R, D> {
   /// The routes of the app, in the sequence that [build] got them.
   List<Route<Object?, D>> get routes => _table.routes;
 
+  /// The status of each domain kind that a route documents, by its code, for example `{'shop.sku_taken': 409}`.
+  ///
+  /// The map has the kinds of `Endpoint.documentedIssues`: the issues of each endpoint, and the issues of each
+  /// `ResponseSpec.problem`. It has no kind of cadence. `cadence messages` uses it to find the entries to translate.
+  Map<String, int> get domainKinds => {
+    for (final route in routes)
+      for (final infos in route.endpoint.documentedIssues.values)
+        for (final info in infos)
+          if (!info.code.startsWith('cadence.')) info.code: info.status,
+  };
+
   /// Gives an app that has the settings of this app, and only the [routes].
   ///
   /// An adapter uses it when the runtime does the routing, for example a file route of dart_frog. The engine then
