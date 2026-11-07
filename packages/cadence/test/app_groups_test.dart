@@ -75,6 +75,32 @@ void main() {
     expect(deps.log, ['typed', 'purged']);
   });
 
+  test('a group function of another type gives an error that names the setting and the two types', () {
+    final deps = _Deps();
+    final idempotency = IdempotencyKeys(store: (_Deps deps) => deps.store).storeOf<Object?>()!;
+    final outbox = EffectHandling<_Deps>(outbox: (deps) => deps.outbox).outboxOf<Object?>()!;
+    final jobs = Jobs(store: (_Deps deps) => deps.jobs).storeOf<Object?>()!;
+    expect(idempotency(deps), same(deps.store));
+    expect(outbox(deps), same(deps.outbox));
+    expect(jobs(deps), same(deps.jobs));
+    for (final (setting, call) in [
+      ('idempotency.store', () => idempotency('a text')),
+      ('effects.outbox', () => outbox('a text')),
+      ('jobs.store', () => jobs('a text')),
+    ]) {
+      expect(
+        call,
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            allOf(contains('`$setting`'), contains('`_Deps`'), contains('`String`')),
+          ),
+        ),
+      );
+    }
+  });
+
   test('each group of App.build has a const default with nothing set', () {
     const idempotency = IdempotencyKeys<String>();
     expect(idempotency.store, isNull);

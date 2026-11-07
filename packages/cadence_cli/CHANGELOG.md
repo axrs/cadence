@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: keep preconditions with compression, empty list elements and vendor media types
 - fix: cap the issues of a field selection, and neutralise formulas in CSV
 - fix: guard the dev tools, and keep the seed of the local issuer out of the runner
 - fix: refuse access checks on an endpoint that does not require authentication

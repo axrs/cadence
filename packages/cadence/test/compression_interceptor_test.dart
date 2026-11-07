@@ -67,13 +67,13 @@ Future<Handled> send(String id, {String? acceptEncoding}) async {
 }
 
 void main() {
-  test('a large text body is compressed with the coding of Accept-Encoding, and the ETag becomes weak', () async {
+  test('a large text body is compressed with the coding of Accept-Encoding, and the ETag gets the coding', () async {
     final handled = await send('big', acceptEncoding: 'gzip');
     final response = handled.response;
     expect(response.body.contentEncoding, 'gzip');
     expect(response.body.contentType, 'text/plain; charset=utf-8');
     expect(utf8.decode(gzip.decode(response.body.bytes!)), 'a' * 2000);
-    expect(response.headers.first('etag'), 'W/"v1"');
+    expect(response.headers.first('etag'), '"v1-gzip"');
     expect(response.headers.values('vary'), contains('Accept-Encoding'));
     expect(
       handled.trace.steps.whereType<NoteRecorded>().map((note) => (note.key, note.value)),

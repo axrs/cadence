@@ -81,7 +81,8 @@ compare them.
 
 `CompressionInterceptor` compresses a response if the client accepts the coding, the body is 1024 bytes or more,
 and the content type is text, JSON, XML or CBOR. It does not compress a stream. Each response gets
-`Vary: Accept-Encoding`, and a compressed response with a strong `ETag` gets a weak one, because the bytes differ.
+`Vary: Accept-Encoding`, and a compressed response with a strong `ETag` gets a tag with the coding, for example
+`"v1-gzip"`. The engine accepts that tag in a precondition.
 Give the compressors in your order of choice, for example Brotli first and `gzip` second.
 
 ## Options

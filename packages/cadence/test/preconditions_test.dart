@@ -128,6 +128,12 @@ void main() {
       expect(await put('p1', {'if-match': '"a,b", "p1.3"'}), hasStatus(204));
     });
 
+    test('an empty element of the list is skipped', () async {
+      for (final list in ['"p1.3", ', ', "p1.3"', '"x",,"p1.3"']) {
+        expect(await put('p1', {'if-match': list}), hasStatus(204), reason: list);
+      }
+    });
+
     test('a tag that does not match gives 412', () async {
       expect(await put('p1', {'if-match': '"p1.2"'}), failed('if-match', .hasIfMatch));
     });
@@ -259,13 +265,33 @@ void main() {
     });
   });
 
+  test('the tag of a compressed body matches in If-Match and If-None-Match, and an unknown suffix does not', () async {
+    expect(await put('p1', {'if-match': '"p1.3-gzip"'}), hasStatus(204));
+    expect(await put('p1', {'if-match': '"p1.3-custom"'}), hasStatus(412));
+    expect(await put('p1', {'if-match': 'W/"p1.3-gzip"'}), hasStatus(412), reason: 'If-Match is strong');
+    expect(await get('p1', {'if-none-match': '"p1.3-br"'}), hasStatus(304));
+    expect(await get('p1', {'if-none-match': 'W/"p1.3-gzip"'}), hasStatus(304));
+    expect(await get('p1', {'if-none-match': '"p1.3-custom"'}), hasStatus(200));
+  });
+
   group('EntityTag', () {
     test('parses strong and weak tags, and lists', () {
       expect('${EntityTag.parse('W/"a"')}', 'W/"a"');
       expect([for (final tag in EntityTag.parseList(' "a" ,W/"b,c"')!) '$tag'], ['"a"', 'W/"b,c"']);
       expect(EntityTag.parse('a'), isNull);
       expect(EntityTag.parseList('"a" "b"'), isNull);
-      expect(EntityTag.parseList('"a",'), isNull);
+      for (final list in ['"a",', ',"a"', '"a",,"b"', ' , "a" , , ']) {
+        expect(EntityTag.parseList(list)?.first.opaque, 'a', reason: list);
+      }
+      expect([for (final tag in EntityTag.parseList('"a",,"b"')!) tag.opaque], ['a', 'b']);
+      expect(EntityTag.parseList(','), isNull);
+      expect(EntityTag.parseList(''), isNull);
+    });
+
+    test('a strong tag gets a known content coding, and a weak tag or another coding gets no coded tag', () {
+      expect('${const EntityTag('v1').withCoding('gzip')}', '"v1-gzip"');
+      expect(const EntityTag('v1').withCoding('custom'), isNull);
+      expect(const EntityTag('v1', weak: true).withCoding('gzip'), isNull);
     });
 
     test('the strong comparison needs two strong tags, and the weak comparison does not', () {

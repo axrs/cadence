@@ -132,8 +132,14 @@ the function of each coding, such as `gzip.encode`. The interceptor compresses o
 - a content type that it can compress: text, JSON, XML and CBOR by default;
 - a response that has no `Content-Encoding` yet.
 
-Each response gets `Vary: Accept-Encoding`. A compressed response with a strong `ETag` gets a weak `ETag`, because
-its bytes are different.
+Each response gets `Vary: Accept-Encoding`. A compressed response is another representation, so a strong `ETag`
+gets the coding, for example `"v1-gzip"` for `"v1"`. The engine accepts that tag in `If-Match` and `If-None-Match`,
+so a client of a compressed body can still update the resource. A coding that is not a standard HTTP coding gives a
+weak `ETag`.
+
+A range with a structured suffix, for example `application/vnd.shop.v2+json`, chooses the codec of the suffix when no
+codec has that exact type. Thus `VersionSource.vendorMediaType` also works with `SystemPolicy(strictAccept: true)`.
+The response has the media type of the codec.
 
 ## How it fits
 

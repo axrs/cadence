@@ -20,7 +20,9 @@ final class EntityTag {
 
   /// Parses a list of tags with commas between them, as in `If-Match`. Gives `null` if [text] is not a list of tags.
   ///
-  /// A comma can be in a tag, so the parser reads each tag to its closing quote.
+  /// A comma can be in a tag, so the parser reads each tag to its closing quote. The parser skips an empty element,
+  /// for example in `"a",,"b"` or `"a",`, as RFC 9110 section 5.6.1 tells a recipient to do. A list with no tag
+  /// gives `null`.
   static List<EntityTag>? parseList(String text) {
     final tags = <EntityTag>[];
     var i = 0;
@@ -32,6 +34,11 @@ final class EntityTag {
 
     while (true) {
       skipSpace();
+      if (i < text.length && text[i] == ',') {
+        i++;
+        continue;
+      }
+      if (i == text.length) return tags.isEmpty ? null : tags;
       final weak = text.startsWith('W/', i);
       if (weak) i += 2;
       if (i >= text.length || text[i] != '"') return null;
@@ -45,6 +52,26 @@ final class EntityTag {
       i++;
     }
   }
+
+  /// The content codings that `CompressionInterceptor` puts in a strong tag, for example `"v1-gzip"`.
+  static const contentCodings = {'gzip', 'x-gzip', 'br', 'deflate', 'zstd', 'compress'};
+
+  /// Gives the strong tag of the body with the content [coding], for example `"v1-gzip"` for `"v1"`. A body with a
+  /// coding is another representation, so it needs another strong tag (RFC 9110, section 8.8.3.3).
+  ///
+  /// If this tag is weak, or [coding] is not in [contentCodings], gives `null`.
+  EntityTag? withCoding(String coding) => weak || !contentCodings.contains(coding) ? null : .new('$opaque-$coding');
+
+  /// The strong comparison, which also accepts the tag of this tag with a content coding.
+  ///
+  /// The [other] tag matches if it is this tag, or this tag with a coding of [contentCodings], for example `"v1-gzip"`
+  /// for `"v1"`. Thus a client that got a compressed body can send its tag in `If-Match`.
+  bool strongMatchAnyCoding(EntityTag other) => strongMatch(other) || !weak && !other.weak && _coded(other.opaque);
+
+  /// The weak comparison, which also accepts the tag of this tag with a content coding.
+  bool weakMatchAnyCoding(EntityTag other) => weakMatch(other) || _coded(other.opaque);
+
+  bool _coded(String text) => text.startsWith('$opaque-') && contentCodings.contains(text.substring(opaque.length + 1));
 
   /// The strong comparison: the two tags are not weak, and they have the same [opaque] text.
   bool strongMatch(EntityTag other) => !weak && !other.weak && opaque == other.opaque;

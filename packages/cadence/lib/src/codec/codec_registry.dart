@@ -75,7 +75,10 @@ final class CodecRegistry {
   ///    `problemType`, and the response has the `problemType`.
   /// 2. Choose the codec with the highest quality. Then choose the most specific range. Then use the order of the
   ///    server.
-  /// 3. If no codec agrees and [strict] is `true`, return a `Fail` with `NotAcceptable` (406). If [strict] is
+  /// 3. If no codec agrees, a range with a structured suffix chooses the codec of the suffix. For example,
+  ///    `application/vnd.shop.v2+json` chooses the codec of `application/json`, as the decoding does for `*+json`.
+  ///    The response has the media type of the codec.
+  /// 4. If no codec agrees and [strict] is `true`, return a `Fail` with `NotAcceptable` (406). If [strict] is
   ///    `false`, use the [fallback].
   Checked<Negotiation> negotiate(AcceptHeader accept, {bool problem = false, bool strict = false}) {
     Negotiation? best;
@@ -91,8 +94,31 @@ final class CodecRegistry {
       }
     }
     if (best != null) return Pass(best);
+    if (_bySuffix(accept, problem: problem) case final suffixed?) return Pass(suffixed);
     if (strict) return Fail(Issues.single(NotAcceptable(accept.text, available)));
     return Pass(Negotiation(fallback, problem ? fallback.problemType : fallback.mediaType, matched: false));
+  }
+
+  /// Chooses a codec for the range with a structured suffix and the highest quality, or gives `null`.
+  ///
+  /// A codec agrees with the suffix `json` if its media type is `application/json` or has the suffix `+json`.
+  Negotiation? _bySuffix(AcceptHeader accept, {required bool problem}) {
+    Negotiation? best;
+    var bestQ = 0.0;
+    for (final range in accept.ranges) {
+      final suffix = range.type.suffix;
+      if (suffix == null || range.q <= bestQ) continue;
+      for (final codec in codecs) {
+        final type = codec.mediaType;
+        if (!codec.canEncode || type.type != range.type.type) continue;
+        if (type.subtype == suffix || type.suffix == suffix) {
+          best = Negotiation(codec, problem ? codec.problemType : type, matched: true);
+          bestQ = range.q;
+          break;
+        }
+      }
+    }
+    return best;
   }
 
   /// Whether the [accepted] type of a codec agrees with the [received] type. A subtype `*+json` agrees with each

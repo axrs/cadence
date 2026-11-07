@@ -2,6 +2,7 @@
 library;
 
 import '../http/encoded_body.dart';
+import '../http/entity_tag.dart';
 import '../http/raw_response.dart';
 import 'interceptor.dart';
 
@@ -36,8 +37,10 @@ final class Compressor {
 /// - The response has no `Content-Encoding`.
 /// - [compressible] accepts the content type. The default accepts text, JSON, XML and CBOR.
 ///
-/// Each response gets `Vary: Accept-Encoding`. A compressed response with a strong `ETag` gets a weak `ETag`,
-/// because the bytes are not the same as the bytes of the uncompressed response.
+/// Each response gets `Vary: Accept-Encoding`. The bytes of a compressed response are another representation, so a
+/// strong `ETag` gets the coding, for example `"v1-gzip"` (RFC 9110, section 8.8.3.3). The engine accepts that tag in
+/// `If-Match` and `If-None-Match`, so a client of a compressed body can still send a precondition. A coding that is
+/// not in `EntityTag.contentCodings` gives a weak `ETag` in place of the coded tag.
 ///
 /// The interceptor records the node `has_accept_encoding` in the trace, and the note `compression` with the
 /// coding that it used.
@@ -85,10 +88,12 @@ final class CompressionInterceptor<R> implements Interceptor<R> {
       return RawResponse(status: response.status, headers: headers, body: body);
     }
     exchange.trace.note('compression', compressor.name);
-    final etag = headers.first('etag');
     return RawResponse(
       status: response.status,
-      headers: etag != null && !etag.startsWith('W/') ? headers.set('etag', 'W/$etag') : headers,
+      headers: switch (headers.first('etag')) {
+        null => headers,
+        final etag => headers.set('etag', _codedTag(etag, compressor.name)),
+      },
       body: EncodedBody.bytes(
         compressor.encode(body.bytes!),
         contentType: body.contentType,
@@ -97,6 +102,14 @@ final class CompressionInterceptor<R> implements Interceptor<R> {
       ),
     );
   }
+
+  /// Gives the `ETag` of the body with the content [coding]: the strong tag with the coding, or a weak tag.
+  ///
+  /// A weak tag, or a value that does not parse, does not change.
+  static String _codedTag(String etag, String coding) => switch (EntityTag.parse(etag)) {
+    final tag? when !tag.weak => '${tag.withCoding(coding.toLowerCase()) ?? EntityTag(tag.opaque, weak: true)}',
+    _ => etag,
+  };
 
   /// The compressor that the value of `Accept-Encoding` prefers, or `null` if it accepts none of them.
   ///

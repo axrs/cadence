@@ -60,7 +60,11 @@ const v1 = ApiVersion.major(1);
 const v2 = ApiVersion.major(2);
 const v3 = ApiVersion.major(3);
 
-App<String, String> app({bool wrong = false}) => App.build<String, String>(
+App<String, String> app({
+  bool wrong = false,
+  List<VersionSource> sources = const [VersionSource.path(), VersionSource.header('api-version')],
+  SystemPolicy system = const SystemPolicy(),
+}) => App.build<String, String>(
   routes: [
     Route.of(
       const Endpoint<String>.get(
@@ -77,8 +81,10 @@ App<String, String> app({bool wrong = false}) => App.build<String, String>(
   ],
   root: 'root',
   work: const UnitOfWork.none(reason: 'no store'),
+  system: system,
   versions: VersionPolicy(
     scheme: .major,
+    sources: sources,
     versions: [
       for (final version in [v1, v2, v3]) VersionInfo(version, released: DateTime.utc(2026)),
     ],
@@ -86,11 +92,11 @@ App<String, String> app({bool wrong = false}) => App.build<String, String>(
   observability: Observability(logs: LogPolicy.json(write: (_) {})),
 ).valueOrNull!;
 
-Future<Handled> send(App<String, String> app, String path) => app.handle(
+Future<Handled> send(App<String, String> app, String path, {Headers headers = const Headers.empty()}) => app.handle(
   RawRequest(
     method: HttpMethod.get,
     uri: Uri.parse(path),
-    headers: const Headers.empty(),
+    headers: headers,
     body: RequestBody.empty(),
     meta: const RequestMeta(requestId: 'req_1', source: 'test'),
   ),
@@ -109,6 +115,22 @@ void main() {
     final handled = await send(app(), '/v3/note');
     expect(handled.response.status, 200);
     expect(bodyOf(handled), {'title': 'Hello', 'body': 'World'});
+  });
+
+  test('a vendor media type gives the version, also with strictAccept', () async {
+    for (final strict in [false, true]) {
+      final notes = app(
+        sources: const [VersionSource.vendorMediaType(vendor: 'shop')],
+        system: SystemPolicy(strictAccept: strict),
+      );
+      final handled = await send(
+        notes,
+        '/note',
+        headers: Headers.of({'accept': 'application/vnd.shop.v2+json'}),
+      );
+      expect(handled.response.status, 200, reason: 'strictAccept: $strict');
+      expect(bodyOf(handled), {'title': 'Hello', 'body': 'World'});
+    }
   });
 
   test('a payload with the contract of a different version gives 500 with contract_violation', () async {

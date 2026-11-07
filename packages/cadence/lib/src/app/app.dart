@@ -2955,7 +2955,8 @@ final class App<R, D> {
   ///
   /// The method records the nodes that do not fail. If a precondition fails, it gives the node and the `412` issues.
   ///
-  /// - `If-Match` uses the strong comparison. `*` matches each resource. A value that does not parse fails.
+  /// - `If-Match` uses the strong comparison. `*` matches each resource. A value that does not parse fails. The tag of
+  ///   a compressed body, for example `"v1-gzip"`, also matches `"v1"`.
   /// - If there is no `If-Match`, `If-Unmodified-Since` fails if the resource changed after the date. A date that
   ///   does not parse, or a resource with no [lastModified] time, makes the engine ignore the header.
   static (Node, Issues)? _ifMatch(RawRequest request, String? etag, DateTime? lastModified, TraceRecorder trace) {
@@ -2965,7 +2966,7 @@ final class App<R, D> {
       final matches =
           value == '*' ||
           switch (EntityTag.parseList(value)) {
-            final tags? => current != null && tags.any(current.strongMatch),
+            final tags? => current != null && tags.any(current.strongMatchAnyCoding),
             null => false,
           };
       if (!matches) return (Node.hasIfMatch, _preconditionFailed('If-Match'));
@@ -2999,7 +3000,8 @@ final class App<R, D> {
   /// - the `412` issues, if the method is not `GET` or `HEAD`.
   /// - `null` issues for a `304`.
   ///
-  /// `If-None-Match` uses the weak comparison. `*` matches each resource. If the request has `If-None-Match`, the
+  /// `If-None-Match` uses the weak comparison, and the tag of a compressed body also matches. `*` matches each
+  /// resource. If the request has `If-None-Match`, the
   /// engine ignores `If-Modified-Since`. The engine uses `If-Modified-Since` only for `GET` and `HEAD`.
   static (Node, Issues?)? _ifNoneMatch(
     RawRequest request,
@@ -3014,7 +3016,7 @@ final class App<R, D> {
       final matches =
           value == '*' ||
           switch (EntityTag.parseList(value)) {
-            final tags? => current != null && tags.any(current.weakMatch),
+            final tags? => current != null && tags.any(current.weakMatchAnyCoding),
             null => false,
           };
       if (matches) return (Node.hasIfNoneMatch, read ? null : _preconditionFailed('If-None-Match'));

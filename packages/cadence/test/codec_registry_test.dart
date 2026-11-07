@@ -90,6 +90,11 @@ void main() {
       ('application/x-www-form-urlencoded', 'application/json (fallback)'),
       ('application/json;q=0, application/cbor;q=0', 'application/json (fallback)'),
       ('', 'application/json'),
+      ('application/vnd.shop.v2+json', 'application/json'),
+      ('application/vnd.shop.v2+cbor', 'application/cbor'),
+      ('application/vnd.shop.v2+json;q=0.2, application/vnd.shop.v2+cbor', 'application/cbor'),
+      ('application/vnd.shop.v2+json;q=0', 'application/json (fallback)'),
+      ('text/vnd.shop+json', 'application/json (fallback)'),
     ];
 
     for (final (accept, expected) in table) {
@@ -104,6 +109,8 @@ void main() {
         'available': ['application/json', 'application/cbor'],
       });
       expect(chosen('application/json', strict: true), 'application/json');
+      expect(chosen('application/vnd.shop.v2+json', strict: true), 'application/json');
+      expect(chosen('application/vnd.shop.v2+xml', strict: true), 'cadence.not_acceptable');
     });
 
     // Each row: the Accept header, and the media type of a problem response.
