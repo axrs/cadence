@@ -2432,7 +2432,7 @@ final class App<R, D> {
     }
 
     final _KeyClaim? claim;
-    switch (await _checkIdempotency(endpoint, content, identity, dependencies, trace)) {
+    switch (await _checkIdempotency(endpoint, content, identity, dependencies, trace, version: '${exchange.version}')) {
       case (final issues?, _, _):
         final rejected = halt(.checkIdempotency, .fail, issues);
         if (issues.first.kind is! IdempotencyInProgress) return rejected;
@@ -2727,14 +2727,16 @@ final class App<R, D> {
   /// The `check_idempotency` node. Claims the idempotency key of the request in the store.
   ///
   /// The result has issues for a `409` or a `422`, a stored response for a replay, or neither if the request
-  /// continues. The node records its answer, except a `fail`. The caller records the `fail` with the issues.
+  /// continues. The node records its answer, except a `fail`. The caller records the `fail` with the issues. The
+  /// fingerprint has the API [version] of the exchange.
   Future<(Issues?, StoredResponse?, _KeyClaim?)> _checkIdempotency(
     Endpoint<Object?> endpoint,
     _Content content,
     Identity? identity,
     D dependencies,
-    TraceRecorder trace,
-  ) async {
+    TraceRecorder trace, {
+    required String version,
+  }) async {
     final key = content.key;
     if (key == null) {
       trace.visit(.checkIdempotency, .skipped);
@@ -2746,7 +2748,8 @@ final class App<R, D> {
       // `App.build` makes sure that a store and a subject exist. Thus this is an error of the app.
       return (Issues.single(const Internal()), null, null);
     }
-    final fingerprint = idempotencyFingerprint(endpoint, content.parts);
+    // The version is a part of the request. A retry with an other version is an other request, so it gets `422`.
+    final fingerprint = idempotencyFingerprint(endpoint, content.parts, version: version);
     final claim = await store.claim(scoped, fingerprint, lease: idempotencyPolicy.lease);
     final at = endpoint.idempotency.key.at;
     switch (claim) {

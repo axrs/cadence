@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: put the API version in the idempotency fingerprint
 - fix: keep a cancel of an operation, and write the progress of a job without a wait
 - fix: change a job or an outbox entry only with the attempt of its claim
 - fix: stop a batch of the job runner at the end of the lease of its claim

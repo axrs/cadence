@@ -104,6 +104,7 @@ void main() {
     Authenticator<String>? authenticator,
     IdempotencyStore? override,
     CommitWhen? commitWhen,
+    VersionPolicy versions = const VersionPolicy.single(),
   }) => App.build<String, String>(
     routes: [
       for (final (name, idempotency) in [
@@ -118,6 +119,7 @@ void main() {
     commitWhen: commitWhen,
     authenticator: authenticator ?? MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
     idempotency: IdempotencyKeys(store: (_) => override ?? store),
+    versions: versions,
     observability: Observability(logs: LogPolicy.json(write: (_) {})),
   ).valueOrNull!;
 
@@ -189,6 +191,23 @@ void main() {
       expect(res, hasIssue(code: 'cadence.idempotency_key_reused', pointer: '/header/idempotency-key'));
       expect(res.headers.contains('retry-after'), isFalse);
       expect(calls, [5]);
+    });
+
+    test('the same key and body with an other API version is 422 IdempotencyKeyReused', () async {
+      final a = app(
+        versions: VersionPolicy(
+          scheme: .major,
+          versions: [
+            for (final version in [const ApiVersion.major(1), const ApiVersion.major(2)])
+              VersionInfo(version, released: DateTime.utc(2026)),
+          ],
+        ),
+      );
+      expect(await send(a, path: '/v1/refund'), hasStatus(201));
+      final res = await send(a, path: '/v2/refund');
+      expect(res, hasStatus(422));
+      expect(res, hasIssue(code: 'cadence.idempotency_key_reused', pointer: '/header/idempotency-key'));
+      expect(calls, [5], reason: 'the handler ran one time');
     });
 
     test('a failure of the store is the response, and the handler does not run', () async {
