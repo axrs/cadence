@@ -5,6 +5,7 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'any_of.dart';
+import 'credential_scheme.dart';
 import 'jwks_cache.dart';
 import 'jwt_verifier.dart';
 
@@ -81,7 +82,7 @@ base class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
   /// with a dot between them.
   @override
   bool recognises(RawRequest request) => switch (request.headers.values('authorization')) {
-    [final value] => _scheme.firstMatch(value)?.group(1)?.split('.').length == 3,
+    [final value] => credentialOf(value, 'bearer')?.split('.').length == 3,
     _ => false,
   };
 
@@ -94,8 +95,7 @@ base class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
   Future<AuthOutcome> authenticate(RawRequest request, D dependencies) async {
     final values = request.headers.values('authorization');
     final bearer = [
-      for (final value in values)
-        if (_scheme.firstMatch(value) case final match?) match.group(1) ?? '',
+      for (final value in values) ?credentialOf(value, 'bearer'),
     ];
     if (bearer.isEmpty) return Anonymous(challenges: challenges);
     if (values.length > 1 || !_token68.hasMatch(bearer.single)) return _refuse(JwtFailure.malformed.issues);
@@ -145,9 +145,6 @@ base class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
   @override
   String toString() => 'BearerJwtAuthenticator(${rules.issuer})';
 }
-
-/// The `Bearer` scheme and its credential. The name of the scheme ignores the case (RFC 9110, section 11.1).
-final _scheme = RegExp(r'^\s*bearer(?:\s+(.*?))?\s*$', caseSensitive: false);
 
 /// The syntax of a `token68` credential (RFC 9110, section 11.2).
 final _token68 = RegExp(r'^[A-Za-z0-9\-._~+/]+=*$');

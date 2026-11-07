@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: read the scheme of a credential in linear time
+
 ## 0.2.0
 
 - fix: clear the small DCM rules

@@ -7,6 +7,7 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'any_of.dart';
+import 'credential_scheme.dart';
 import 'passwords.dart';
 
 /// The record of a user name and its password hash in a store. It does not contain the password.
@@ -70,14 +71,13 @@ final class BasicAuthenticator<D> implements RecognisingAuthenticator<D> {
 
   @override
   bool recognises(RawRequest request) =>
-      request.headers.values('authorization').any((value) => _scheme.hasMatch(value));
+      request.headers.values('authorization').any((value) => credentialOf(value, 'basic') != null);
 
   @override
   Future<AuthOutcome> authenticate(RawRequest request, D dependencies) async {
     final values = request.headers.values('authorization');
     final basic = [
-      for (final value in values)
-        if (_scheme.firstMatch(value) case final match?) match.group(1) ?? '',
+      for (final value in values) ?credentialOf(value, 'basic'),
     ];
     if (basic.isEmpty) return Anonymous(challenges: challenges);
     final credentials = values.length == 1 ? _decode(basic.single) : null;
@@ -118,9 +118,6 @@ final class BasicAuthenticator<D> implements RecognisingAuthenticator<D> {
   @override
   String toString() => 'BasicAuthenticator($realm)';
 }
-
-/// The `Basic` scheme and its credential. The name of the scheme ignores the case.
-final _scheme = RegExp(r'^\s*basic(?:\s+(.*?))?\s*$', caseSensitive: false);
 
 /// The syntax of base64 with padding.
 final _base64 = RegExp(r'^[A-Za-z0-9+/]+={0,2}$');
