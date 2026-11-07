@@ -61,16 +61,16 @@ RETURNING $_columns, ready_at, attempts, issues''';
 
   static const _finish = '''
 UPDATE cadence_jobs SET state = ?2, note = ?3, lease_until = NULL
-WHERE job_id = ?1 RETURNING 1 AS done''';
+WHERE job_id = ?1 AND (?4 IS NULL OR (state = 'claimed' AND attempts = ?4)) RETURNING 1 AS done''';
 
   static const _requeue = '''
 UPDATE cadence_jobs SET state = 'queued', ready_at = ?2, lease_until = NULL,
   issues = coalesce(?3, issues), attempts = attempts - ?4
-WHERE job_id = ?1 RETURNING 1 AS done''';
+WHERE job_id = ?1 AND (?5 IS NULL OR (state = 'claimed' AND attempts = ?5)) RETURNING 1 AS done''';
 
   static const _dead = '''
 UPDATE cadence_jobs SET state = 'dead', lease_until = NULL, issues = ?2
-WHERE job_id = ?1 RETURNING 1 AS done''';
+WHERE job_id = ?1 AND (?3 IS NULL OR (state = 'claimed' AND attempts = ?3)) RETURNING 1 AS done''';
 
   static const _lastScheduled = '''
 SELECT scheduled_for, state,
@@ -137,27 +137,34 @@ LIMIT 1''';
   /// Records that the job [jobId] is `JobState.done` or `JobState.cancelled`, with an optional [note]. If there is
   /// no job [jobId], gives `Fail` with `NotFound`.
   @override
-  Future<Checked<void>> finish(String jobId, {required JobState state, String? note}) =>
-      _change(_finish, jobId, [state.name, note]);
+  Future<Checked<void>> finish(String jobId, {required JobState state, String? note, int? attempt}) =>
+      _change(_finish, jobId, [state.name, note, attempt], attempt: attempt);
 
   /// Makes the job [jobId] queued again, and ready [at]. If there is no job [jobId], gives `Fail` with `NotFound`.
   ///
   /// If [issues] is `null`, the job keeps the issues of its last failed attempt.
   @override
-  Future<Checked<void>> requeue(String jobId, {required DateTime at, Issues? issues, bool countsAttempt = true}) =>
-      _change(_requeue, jobId, [
-        _us(at),
-        switch (issues) {
-          final Issues some => _issuesText(some),
-          null => null,
-        },
-        if (countsAttempt) 0 else 1,
-      ]);
+  Future<Checked<void>> requeue(
+    String jobId, {
+    required DateTime at,
+    Issues? issues,
+    bool countsAttempt = true,
+    int? attempt,
+  }) => _change(_requeue, jobId, [
+    _us(at),
+    switch (issues) {
+      final Issues some => _issuesText(some),
+      null => null,
+    },
+    if (countsAttempt) 0 else 1,
+    attempt,
+  ], attempt: attempt);
 
   /// Records that the job [jobId] is dead, with its [issues]. If there is no job [jobId], gives `Fail` with
   /// `NotFound`.
   @override
-  Future<Checked<void>> dead(String jobId, {required Issues issues}) => _change(_dead, jobId, [_issuesText(issues)]);
+  Future<Checked<void>> dead(String jobId, {required Issues issues, int? attempt}) =>
+      _change(_dead, jobId, [_issuesText(issues), attempt], attempt: attempt);
 
   @override
   Future<Checked<ScheduledRun?>> lastScheduled(String name) async {
@@ -176,11 +183,15 @@ LIMIT 1''';
     );
   }
 
-  Future<Checked<void>> _change(String statement, String jobId, List<Object?> parameters) async {
+  /// Runs the [statement] that changes the job [jobId]. If it changes no row, gives `Fail`: with `Conflict` if the
+  /// change had an [attempt], else with `NotFound`.
+  Future<Checked<void>> _change(String statement, String jobId, List<Object?> parameters, {int? attempt}) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final changed = await tx.execute(statement, [jobId, ...parameters]);
     return changed.andThen(
-      (result) => result.rows.isEmpty ? Fail(Issues.single(NotFound('job', jobId))) : Checked.ok,
+      (result) => result.rows.isNotEmpty
+          ? Checked.ok
+          : Fail(Issues.single(attempt == null ? NotFound('job', jobId) : const Conflict(reason: 'claim_lost'))),
     );
   }
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: change a job or an outbox entry only with the attempt of its claim
 - fix: check the bytes of a held upload, and save the state of an upload only if it did not change
 
 ## 0.2.0

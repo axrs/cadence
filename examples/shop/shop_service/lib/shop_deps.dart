@@ -220,12 +220,16 @@ final class _NoOutboxStore implements OutboxStore {
   }) async => _noWork('outbox');
 
   @override
-  Future<Checked<void>> delivered(String effectId) async => _noWork('outbox');
+  Future<Checked<void>> delivered(String effectId, {int? attempt}) async => _noWork('outbox');
 
   @override
-  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) async =>
-      _noWork('outbox');
+  Future<Checked<void>> retryLater(
+    String effectId, {
+    required DateTime at,
+    required Issues issues,
+    int? attempt,
+  }) async => _noWork('outbox');
 
   @override
-  Future<Checked<void>> dead(String effectId, {required Issues issues}) async => _noWork('outbox');
+  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) async => _noWork('outbox');
 }

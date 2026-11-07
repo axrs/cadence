@@ -131,20 +131,31 @@ final class TodoOutboxStore implements OutboxStore {
   }
 
   @override
-  Future<Checked<void>> delivered(String effectId) async => _change(effectId, (row) => row._with(status: .delivered));
+  Future<Checked<void>> delivered(String effectId, {int? attempt}) async =>
+      _change(effectId, attempt, (row) => row._with(status: .delivered));
 
   @override
-  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) async =>
-      _change(effectId, (row) => row._with(status: .pending, dueAt: at, issues: issues));
+  Future<Checked<void>> retryLater(
+    String effectId, {
+    required DateTime at,
+    required Issues issues,
+    int? attempt,
+  }) async => _change(effectId, attempt, (row) => row._with(status: .pending, dueAt: at, issues: issues));
 
   @override
-  Future<Checked<void>> dead(String effectId, {required Issues issues}) async =>
-      _change(effectId, (row) => row._with(status: .dead, issues: issues));
+  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) async =>
+      _change(effectId, attempt, (row) => row._with(status: .dead, issues: issues));
 
   /// Puts the result of [change] in place of the row [effectId]. If there is no row, gives `NotFound`.
-  Checked<void> _change(String effectId, OutboxRow Function(OutboxRow row) change) {
+  ///
+  /// If [attempt] is not `null` and the row is not claimed with that attempt, gives `Conflict`: another relay holds
+  /// the entry.
+  Checked<void> _change(String effectId, int? attempt, OutboxRow Function(OutboxRow row) change) {
     final row = _tables.read<OutboxRow>(table, effectId);
     if (row == null) return Fail(Issues.single(NotFound('outbox entry', effectId)));
+    if (attempt != null && (row.status != .claimed || row.attempts != attempt)) {
+      return Fail(Issues.single(const Conflict(reason: 'claim_lost')));
+    }
     _tables.write(table, effectId, change(row));
     return .ok;
   }

@@ -125,8 +125,9 @@ final class FakeJobStore implements JobStore {
   }
 
   @override
-  Future<Checked<void>> finish(String jobId, {required JobState state, String? note}) => _change(
+  Future<Checked<void>> finish(String jobId, {required JobState state, String? note, int? attempt}) => _change(
     jobId,
+    attempt,
     'finish $jobId ${state.name}',
     (job) => job
       ..state = state
@@ -134,18 +135,24 @@ final class FakeJobStore implements JobStore {
   );
 
   @override
-  Future<Checked<void>> requeue(String jobId, {required DateTime at, Issues? issues, bool countsAttempt = true}) =>
-      _change(jobId, 'requeue $jobId${countsAttempt ? '' : ' free'}', (job) {
-        job
-          ..state = .queued
-          ..dueAt = at
-          ..issues = issues ?? job.issues;
-        if (!countsAttempt) job.attempts -= 1;
-      });
+  Future<Checked<void>> requeue(
+    String jobId, {
+    required DateTime at,
+    Issues? issues,
+    bool countsAttempt = true,
+    int? attempt,
+  }) => _change(jobId, attempt, 'requeue $jobId${countsAttempt ? '' : ' free'}', (job) {
+    job
+      ..state = .queued
+      ..dueAt = at
+      ..issues = issues ?? job.issues;
+    if (!countsAttempt) job.attempts -= 1;
+  });
 
   @override
-  Future<Checked<void>> dead(String jobId, {required Issues issues}) => _change(
+  Future<Checked<void>> dead(String jobId, {required Issues issues, int? attempt}) => _change(
     jobId,
+    attempt,
     'dead $jobId',
     (job) => job
       ..state = .dead
@@ -170,10 +177,13 @@ final class FakeJobStore implements JobStore {
     });
   }
 
-  Future<Checked<void>> _change(String jobId, String entry, void Function(FakeJob job) change) async {
+  Future<Checked<void>> _change(String jobId, int? attempt, String entry, void Function(FakeJob job) change) async {
     if (_failure() case final failure?) return failure;
     final job = jobs[jobId];
     if (job == null) return Fail(Issues.single(NotFound('job', jobId)));
+    if (attempt != null && (job.state != .claimed || job.attempts != attempt)) {
+      return Fail(Issues.single(const Conflict(reason: 'claim_lost')));
+    }
     change(job);
     log.add(entry);
     return Checked.ok;

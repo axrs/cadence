@@ -85,15 +85,16 @@ final class PgOutboxStoreUnderTest implements OutboxStoreUnderTest, OutboxStore 
   }) => _in((store) => store.claim(limit: limit, lease: lease, eagerGrace: eagerGrace));
 
   @override
-  Future<Checked<void>> delivered(String effectId) => _in((store) => store.delivered(effectId));
+  Future<Checked<void>> delivered(String effectId, {int? attempt}) =>
+      _in((store) => store.delivered(effectId, attempt: attempt));
 
   @override
-  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) =>
-      _in((store) => store.retryLater(effectId, at: at, issues: issues));
+  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt}) =>
+      _in((store) => store.retryLater(effectId, at: at, issues: issues, attempt: attempt));
 
   @override
-  Future<Checked<void>> dead(String effectId, {required Issues issues}) =>
-      _in((store) => store.dead(effectId, issues: issues));
+  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) =>
+      _in((store) => store.dead(effectId, issues: issues, attempt: attempt));
 }
 
 void main() {

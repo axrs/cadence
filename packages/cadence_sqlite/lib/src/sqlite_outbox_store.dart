@@ -66,15 +66,16 @@ WHERE effect_id IN (
 RETURNING $_columns, attempts, issues''';
 
   static const _delivered =
-      "UPDATE cadence_outbox SET status = 'delivered', lease_until = NULL WHERE effect_id = ?1 RETURNING 1 AS done";
+      "UPDATE cadence_outbox SET status = 'delivered', lease_until = NULL "
+      "WHERE effect_id = ?1 AND (?2 IS NULL OR (status = 'claimed' AND attempts = ?2)) RETURNING 1 AS done";
 
   static const _retryLater = '''
 UPDATE cadence_outbox SET status = 'pending', due_at = ?2, lease_until = NULL, issues = ?3
-WHERE effect_id = ?1 RETURNING 1 AS done''';
+WHERE effect_id = ?1 AND (?4 IS NULL OR (status = 'claimed' AND attempts = ?4)) RETURNING 1 AS done''';
 
   static const _dead = '''
 UPDATE cadence_outbox SET status = 'dead', lease_until = NULL, issues = ?2
-WHERE effect_id = ?1 RETURNING 1 AS done''';
+WHERE effect_id = ?1 AND (?3 IS NULL OR (status = 'claimed' AND attempts = ?3)) RETURNING 1 AS done''';
 
   /// Adds the [envelopes] as pending entries in the transaction.
   ///
@@ -139,25 +140,34 @@ WHERE effect_id = ?1 RETURNING 1 AS done''';
 
   /// Records that the effect [effectId] was delivered. If there is no entry [effectId], gives `Fail` with `NotFound`.
   @override
-  Future<Checked<void>> delivered(String effectId) => _finish(_delivered, effectId, const []);
+  Future<Checked<void>> delivered(String effectId, {int? attempt}) =>
+      _finish(_delivered, effectId, [attempt], attempt: attempt);
 
   /// Makes the entry [effectId] pending again, and due [at]. If there is no entry [effectId], gives `Fail` with
   /// `NotFound`.
   @override
-  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) =>
-      _finish(_retryLater, effectId, [_us(at), _issuesText(issues)]);
+  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt}) =>
+      _finish(_retryLater, effectId, [_us(at), _issuesText(issues), attempt], attempt: attempt);
 
   /// Records that the entry [effectId] is dead, with its [issues]. If there is no entry [effectId], gives `Fail` with
   /// `NotFound`.
   @override
-  Future<Checked<void>> dead(String effectId, {required Issues issues}) =>
-      _finish(_dead, effectId, [_issuesText(issues)]);
+  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) =>
+      _finish(_dead, effectId, [_issuesText(issues), attempt], attempt: attempt);
 
-  Future<Checked<void>> _finish(String statement, String effectId, List<Object?> parameters) async {
+  /// Runs the [statement] that changes the entry [effectId]. If it changes no row, gives `Fail`: with `Conflict` if
+  /// the change had an [attempt], else with `NotFound`.
+  Future<Checked<void>> _finish(String statement, String effectId, List<Object?> parameters, {int? attempt}) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final finished = await tx.execute(statement, [effectId, ...parameters]);
     return finished.andThen(
-      (result) => result.rows.isEmpty ? Fail(Issues.single(NotFound('outbox entry', effectId))) : Checked.ok,
+      (result) => result.rows.isNotEmpty
+          ? Checked.ok
+          : Fail(
+              Issues.single(
+                attempt == null ? NotFound('outbox entry', effectId) : const Conflict(reason: 'claim_lost'),
+              ),
+            ),
     );
   }
 

@@ -63,16 +63,19 @@ RETURNING c.effect_id, c.type, c.data, c.eager, c.request_id, c.endpoint, c.reco
   c.trace_id, c.traceparent, c.subject, c.version, c.attempts, c.issues''');
 
   static final _delivered = Sql.named(
-    "UPDATE cadence_outbox SET status = 'delivered', lease_until = NULL WHERE effect_id = @effectId RETURNING 1",
+    "UPDATE cadence_outbox SET status = 'delivered', lease_until = NULL WHERE effect_id = @effectId "
+    "AND (@attempt::int IS NULL OR (status = 'claimed' AND attempts = @attempt::int)) RETURNING 1",
   );
 
   static final _retryLater = Sql.named('''
 UPDATE cadence_outbox SET status = 'pending', due_at = @at, lease_until = NULL, issues = @issues:jsonb
-WHERE effect_id = @effectId RETURNING 1''');
+WHERE effect_id = @effectId AND (@attempt::int IS NULL OR (status = 'claimed' AND attempts = @attempt::int))
+RETURNING 1''');
 
   static final _dead = Sql.named('''
 UPDATE cadence_outbox SET status = 'dead', lease_until = NULL, issues = @issues:jsonb
-WHERE effect_id = @effectId RETURNING 1''');
+WHERE effect_id = @effectId AND (@attempt::int IS NULL OR (status = 'claimed' AND attempts = @attempt::int))
+RETURNING 1''');
 
   /// Adds the [envelopes] as pending entries in the transaction.
   ///
@@ -143,25 +146,42 @@ WHERE effect_id = @effectId RETURNING 1''');
 
   /// Records that the effect [effectId] was delivered. If there is no entry [effectId], gives `Fail` with `NotFound`.
   @override
-  Future<Checked<void>> delivered(String effectId) => _finish(_delivered, effectId, const {});
+  Future<Checked<void>> delivered(String effectId, {int? attempt}) =>
+      _finish(_delivered, effectId, const {}, attempt: attempt);
 
   /// Makes the entry [effectId] pending again, and due [at]. If there is no entry [effectId], gives `Fail` with
   /// `NotFound`.
   @override
-  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) =>
-      _finish(_retryLater, effectId, {'at': at.toUtc(), 'issues': StoredIssue.toJson(issues)});
+  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt}) =>
+      _finish(_retryLater, effectId, {'at': at.toUtc(), 'issues': StoredIssue.toJson(issues)}, attempt: attempt);
 
   /// Records that the entry [effectId] is dead, with its [issues]. If there is no entry [effectId], gives `Fail` with
   /// `NotFound`.
   @override
-  Future<Checked<void>> dead(String effectId, {required Issues issues}) =>
-      _finish(_dead, effectId, {'issues': StoredIssue.toJson(issues)});
+  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) =>
+      _finish(_dead, effectId, {'issues': StoredIssue.toJson(issues)}, attempt: attempt);
 
-  Future<Checked<void>> _finish(Sql statement, String effectId, Map<String, Object?> parameters) async {
+  /// Runs the [statement] that changes the entry [effectId]. If it changes no row, gives `Fail`: with `Conflict` if
+  /// the change had an [attempt], else with `NotFound`.
+  Future<Checked<void>> _finish(
+    Sql statement,
+    String effectId,
+    Map<String, Object?> parameters, {
+    int? attempt,
+  }) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
-    final finished = await tx.execute(statement, parameters: {'effectId': effectId, ...parameters});
+    final finished = await tx.execute(
+      statement,
+      parameters: {'effectId': effectId, 'attempt': attempt, ...parameters},
+    );
     return finished.andThen(
-      (rows) => rows.isEmpty ? Fail(Issues.single(NotFound('outbox entry', effectId))) : Checked.ok,
+      (rows) => rows.isNotEmpty
+          ? Checked.ok
+          : Fail(
+              Issues.single(
+                attempt == null ? NotFound('outbox entry', effectId) : const Conflict(reason: 'claim_lost'),
+              ),
+            ),
     );
   }
 

@@ -185,20 +185,38 @@ abstract interface class JobStore {
   /// Records that the job [jobId] is `JobState.done` or `JobState.cancelled`, with an optional [note].
   ///
   /// If the store has no job [jobId], gives `Fail` with `NotFound`.
-  Future<Checked<void>> finish(String jobId, {required JobState state, String? note});
+  ///
+  /// If [attempt] is not `null`, the store changes the job only if the job is claimed with that attempt. Else it gives
+  /// `Fail` with `Conflict` and the reason `claim_lost`: the lease ended, and another worker claimed the job. A
+  /// worker gives the attempt of its claim, so it cannot change a job that it does not hold.
+  Future<Checked<void>> finish(String jobId, {required JobState state, String? note, int? attempt});
 
   /// Puts the job [jobId] in the queue again, due [at].
   ///
   /// If [countsAttempt] is `false`, the next claim keeps the number of this attempt: the handler asked for more
   /// time, and the attempt did not fail. The [issues] are the issues of a failed attempt, or `null`. If the store
   /// has no job [jobId], gives `Fail` with `NotFound`.
-  Future<Checked<void>> requeue(String jobId, {required DateTime at, Issues? issues, bool countsAttempt = true});
+  ///
+  /// If [attempt] is not `null`, the store changes the job only if the job is claimed with that attempt. Else it gives
+  /// `Fail` with `Conflict` and the reason `claim_lost`: the lease ended, and another worker claimed the job. A
+  /// worker gives the attempt of its claim, so it cannot change a job that it does not hold.
+  Future<Checked<void>> requeue(
+    String jobId, {
+    required DateTime at,
+    Issues? issues,
+    bool countsAttempt = true,
+    int? attempt,
+  });
 
   /// Records that the job [jobId] failed with [issues], and must not run again.
   ///
   /// The job stays in the store with its input and its issues, so an operator can examine it and retry it. If the
   /// store has no job [jobId], gives `Fail` with `NotFound`.
-  Future<Checked<void>> dead(String jobId, {required Issues issues});
+  ///
+  /// If [attempt] is not `null`, the store changes the job only if the job is claimed with that attempt. Else it gives
+  /// `Fail` with `Conflict` and the reason `claim_lost`: the lease ended, and another worker claimed the job. A
+  /// worker gives the attempt of its claim, so it cannot change a job that it does not hold.
+  Future<Checked<void>> dead(String jobId, {required Issues issues, int? attempt});
 
   /// Gives the job with the name [name] that has the latest `scheduledFor`, or `null` if there is no such job.
   ///

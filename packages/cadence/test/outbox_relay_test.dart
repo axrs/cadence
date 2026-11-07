@@ -377,19 +377,24 @@ final class _AllAtOnce implements OutboxStore {
   }) async => Pass([for (final envelope in _envelopes) OutboxEntry(envelope, attempt: 1)]);
 
   @override
-  Future<Checked<void>> delivered(String effectId) async {
+  Future<Checked<void>> delivered(String effectId, {int? attempt}) async {
     log.add('delivered $effectId');
     return Checked.ok;
   }
 
   @override
-  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) async {
+  Future<Checked<void>> retryLater(
+    String effectId, {
+    required DateTime at,
+    required Issues issues,
+    int? attempt,
+  }) async {
     log.add('retry_later $effectId');
     return Checked.ok;
   }
 
   @override
-  Future<Checked<void>> dead(String effectId, {required Issues issues}) async {
+  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) async {
     log.add('dead $effectId');
     return Checked.ok;
   }

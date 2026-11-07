@@ -203,6 +203,26 @@ void runOutboxStoreConformance(String name, Future<OutboxStoreUnderTest> Functio
       expect(await claimIds(), isEmpty);
     });
 
+    test('a relay whose lease went to another relay cannot change the entry', () async {
+      await append([envelope('a')]);
+      expect(await claimIds(), ['a#1']);
+      underTest.advance(lease);
+      expect(await claimIds(), ['a#2']);
+      final issues = Issues.single(const UpstreamFailed('payments'));
+      final lost = failsWith(equals(const Conflict(reason: 'claim_lost')));
+      expect(await underTest.store.delivered('a', attempt: 1), lost);
+      expect(await underTest.store.retryLater('a', at: start, issues: issues, attempt: 1), lost);
+      expect(await underTest.store.dead('a', issues: issues, attempt: 1), lost);
+      await passes(underTest.store.delivered('a', attempt: 2));
+      expect(
+        await underTest.store.retryLater('a', at: start, issues: issues, attempt: 2),
+        lost,
+        reason: 'a delivered entry is not claimed',
+      );
+      underTest.advance(lease * 2);
+      expect(await claimIds(), isEmpty, reason: 'the late relay did not change the delivered entry');
+    });
+
     test('an unknown entry is NotFound', () async {
       final issues = Issues.single(const UpstreamFailed('payments'));
       final notFound = failsWith(isA<NotFound>());

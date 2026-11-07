@@ -62,15 +62,16 @@ final class SqliteOutboxStoreTest implements OutboxStoreUnderTest, OutboxStore {
   }) => _in((inner) => inner.claim(limit: limit, lease: lease, eagerGrace: eagerGrace));
 
   @override
-  Future<Checked<void>> delivered(String effectId) => _in((inner) => inner.delivered(effectId));
+  Future<Checked<void>> delivered(String effectId, {int? attempt}) =>
+      _in((inner) => inner.delivered(effectId, attempt: attempt));
 
   @override
-  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) =>
-      _in((inner) => inner.retryLater(effectId, at: at, issues: issues));
+  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt}) =>
+      _in((inner) => inner.retryLater(effectId, at: at, issues: issues, attempt: attempt));
 
   @override
-  Future<Checked<void>> dead(String effectId, {required Issues issues}) =>
-      _in((inner) => inner.dead(effectId, issues: issues));
+  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) =>
+      _in((inner) => inner.dead(effectId, issues: issues, attempt: attempt));
 }
 
 void main() {

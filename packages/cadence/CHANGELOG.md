@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: change a job or an outbox entry only with the attempt of its claim
 - fix: stop a batch of the job runner at the end of the lease of its claim
 - fix: limit the wait for an unread body, and close both sockets of the proxy
 - fix: stop a batch of the relay at the end of the lease of its claim

@@ -143,13 +143,13 @@ final class FakeOutboxStore implements OutboxStore {
   }
 
   @override
-  Future<Checked<void>> delivered(String effectId) => _finish(effectId, 'delivered', (record) {
+  Future<Checked<void>> delivered(String effectId, {int? attempt}) => _finish(effectId, attempt, 'delivered', (record) {
     record._status = .delivered;
   });
 
   @override
-  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) =>
-      _finish(effectId, 'retry_later', (record) {
+  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt}) =>
+      _finish(effectId, attempt, 'retry_later', (record) {
         record
           .._status = .pending
           .._dueAt = at
@@ -157,11 +157,12 @@ final class FakeOutboxStore implements OutboxStore {
       });
 
   @override
-  Future<Checked<void>> dead(String effectId, {required Issues issues}) => _finish(effectId, 'dead', (record) {
-    record
-      .._status = .dead
-      .._issues = issues;
-  });
+  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) =>
+      _finish(effectId, attempt, 'dead', (record) {
+        record
+          .._status = .dead
+          .._issues = issues;
+      });
 
   static int _bySequence(FakeOutboxRecord a, FakeOutboxRecord b) {
     final order = a.envelope.recordedAt.compareTo(b.envelope.recordedAt);
@@ -177,10 +178,18 @@ final class FakeOutboxStore implements OutboxStore {
     .delivered || .dead => false,
   };
 
-  Future<Checked<void>> _finish(String effectId, String name, void Function(FakeOutboxRecord record) change) async {
+  Future<Checked<void>> _finish(
+    String effectId,
+    int? attempt,
+    String name,
+    void Function(FakeOutboxRecord record) change,
+  ) async {
     if (_failure() case final failure?) return failure;
     final record = _records[effectId];
     if (record == null) return Fail(Issues.single(NotFound('outbox entry', effectId)));
+    if (attempt != null && (record.status != .claimed || record.attempts != attempt)) {
+      return Fail(Issues.single(const Conflict(reason: 'claim_lost')));
+    }
     change(record);
     _log.add('$name $effectId');
     return Checked.ok;

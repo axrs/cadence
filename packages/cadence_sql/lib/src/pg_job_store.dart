@@ -61,16 +61,16 @@ RETURNING j.job_id, j.name, j.input, j.queue, j.dedupe_key, j.request_id, j.trac
 
   static final _finish = Sql.named('''
 UPDATE cadence_jobs SET state = @state, note = @note::text, lease_until = NULL
-WHERE job_id = @jobId RETURNING 1''');
+WHERE job_id = @jobId AND (@attempt::int IS NULL OR (state = 'claimed' AND attempts = @attempt::int)) RETURNING 1''');
 
   static final _requeue = Sql.named('''
 UPDATE cadence_jobs SET state = 'queued', ready_at = @at, lease_until = NULL,
   issues = coalesce(@issues:jsonb, issues), attempts = attempts - @free
-WHERE job_id = @jobId RETURNING 1''');
+WHERE job_id = @jobId AND (@attempt::int IS NULL OR (state = 'claimed' AND attempts = @attempt::int)) RETURNING 1''');
 
   static final _dead = Sql.named('''
 UPDATE cadence_jobs SET state = 'dead', lease_until = NULL, issues = @issues:jsonb
-WHERE job_id = @jobId RETURNING 1''');
+WHERE job_id = @jobId AND (@attempt::int IS NULL OR (state = 'claimed' AND attempts = @attempt::int)) RETURNING 1''');
 
   static final _lastScheduled = Sql.named('''
 SELECT scheduled_for, state,
@@ -138,25 +138,30 @@ LIMIT 1''');
   /// Records that the job [jobId] is `JobState.done` or `JobState.cancelled`, with an optional [note]. If there is
   /// no job [jobId], gives `Fail` with `NotFound`.
   @override
-  Future<Checked<void>> finish(String jobId, {required JobState state, String? note}) =>
-      _change(_finish, jobId, {'state': state.name, 'note': note});
+  Future<Checked<void>> finish(String jobId, {required JobState state, String? note, int? attempt}) =>
+      _change(_finish, jobId, {'state': state.name, 'note': note}, attempt: attempt);
 
   /// Makes the job [jobId] queued again, and ready [at]. If there is no job [jobId], gives `Fail` with `NotFound`.
   ///
   /// If [issues] is `null`, the job keeps the issues of its last failed attempt.
   @override
-  Future<Checked<void>> requeue(String jobId, {required DateTime at, Issues? issues, bool countsAttempt = true}) =>
-      _change(_requeue, jobId, {
-        'at': at.toUtc(),
-        'issues': issues == null ? null : StoredIssue.toJson(issues),
-        'free': countsAttempt ? 0 : 1,
-      });
+  Future<Checked<void>> requeue(
+    String jobId, {
+    required DateTime at,
+    Issues? issues,
+    bool countsAttempt = true,
+    int? attempt,
+  }) => _change(_requeue, jobId, {
+    'at': at.toUtc(),
+    'issues': issues == null ? null : StoredIssue.toJson(issues),
+    'free': countsAttempt ? 0 : 1,
+  }, attempt: attempt);
 
   /// Records that the job [jobId] is dead, with its [issues]. If there is no job [jobId], gives `Fail` with
   /// `NotFound`.
   @override
-  Future<Checked<void>> dead(String jobId, {required Issues issues}) =>
-      _change(_dead, jobId, {'issues': StoredIssue.toJson(issues)});
+  Future<Checked<void>> dead(String jobId, {required Issues issues, int? attempt}) =>
+      _change(_dead, jobId, {'issues': StoredIssue.toJson(issues)}, attempt: attempt);
 
   @override
   Future<Checked<ScheduledRun?>> lastScheduled(String name) async {
@@ -173,10 +178,16 @@ LIMIT 1''');
     });
   }
 
-  Future<Checked<void>> _change(Sql statement, String jobId, Map<String, Object?> parameters) async {
+  /// Runs the [statement] that changes the job [jobId]. If it changes no row, gives `Fail`: with `Conflict` if the
+  /// change had an [attempt], else with `NotFound`.
+  Future<Checked<void>> _change(Sql statement, String jobId, Map<String, Object?> parameters, {int? attempt}) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
-    final changed = await tx.execute(statement, parameters: {'jobId': jobId, ...parameters});
-    return changed.andThen((rows) => rows.isEmpty ? Fail(Issues.single(NotFound('job', jobId))) : Checked.ok);
+    final changed = await tx.execute(statement, parameters: {'jobId': jobId, 'attempt': attempt, ...parameters});
+    return changed.andThen(
+      (rows) => rows.isNotEmpty
+          ? Checked.ok
+          : Fail(Issues.single(attempt == null ? NotFound('job', jobId) : const Conflict(reason: 'claim_lost'))),
+    );
   }
 
   /// Gives the claimed job of the [row], with its ready time for the sequence.

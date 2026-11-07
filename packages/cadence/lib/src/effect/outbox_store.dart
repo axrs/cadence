@@ -109,16 +109,25 @@ abstract interface class OutboxStore {
   /// Records that the effect [effectId] was delivered. The entry is not claimed again.
   ///
   /// If the store has no entry [effectId], gives `Fail` with `NotFound`.
-  Future<Checked<void>> delivered(String effectId);
+  ///
+  /// If [attempt] is not `null`, the store changes the entry only if it is claimed with that attempt. Else it gives
+  /// `Fail` with `Conflict` and the reason `claim_lost`: the lease ended, and another relay claimed the entry.
+  Future<Checked<void>> delivered(String effectId, {int? attempt});
 
   /// Records that the delivery of [effectId] failed with [issues]. The entry is pending again, and due [at].
   ///
   /// If the store has no entry [effectId], gives `Fail` with `NotFound`.
-  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues});
+  ///
+  /// If [attempt] is not `null`, the store changes the entry only if it is claimed with that attempt. Else it gives
+  /// `Fail` with `Conflict` and the reason `claim_lost`: the lease ended, and another relay claimed the entry.
+  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt});
 
   /// Records that the delivery of [effectId] failed with [issues], and must not be tried again.
   ///
   /// The entry stays in the store with its issues, so an operator can examine it. If the store has no entry
   /// [effectId], gives `Fail` with `NotFound`.
-  Future<Checked<void>> dead(String effectId, {required Issues issues});
+  ///
+  /// If [attempt] is not `null`, the store changes the entry only if it is claimed with that attempt. Else it gives
+  /// `Fail` with `Conflict` and the reason `claim_lost`: the lease ended, and another relay claimed the entry.
+  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt});
 }

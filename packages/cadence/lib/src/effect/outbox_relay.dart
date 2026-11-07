@@ -212,12 +212,12 @@ final class OutboxRelay<R, D> {
         final at = clock.now().add(policy.backoff.delay(entry.attempt));
         await _inWork(
           envelope.requestId,
-          (deps) => outbox(deps).retryLater(envelope.effectId, at: at, issues: issues),
+          (deps) => outbox(deps).retryLater(envelope.effectId, at: at, issues: issues, attempt: entry.attempt),
         );
       } else {
         final recorded = await _inWork(
           envelope.requestId,
-          (deps) => outbox(deps).dead(envelope.effectId, issues: issues),
+          (deps) => outbox(deps).dead(envelope.effectId, issues: issues, attempt: entry.attempt),
         );
         if (recorded is Pass) dead.add(envelope.effectId);
       }
@@ -295,7 +295,8 @@ final class OutboxRelay<R, D> {
         thrown = true;
         rethrow;
       }
-      return outbox(deps).delivered(envelope.effectId);
+      // If another relay claimed the entry after the lease ended, the store refuses, and the work rolls back.
+      return outbox(deps).delivered(envelope.effectId, attempt: entry.attempt);
     });
     _recordSpan(span, envelope, entry.attempt, started, failed: result is Fail);
     return switch (result) {

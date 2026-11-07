@@ -194,12 +194,13 @@ final class _FlakyOutbox implements OutboxStore {
   }
 
   @override
-  Future<Checked<void>> delivered(String effectId) => inner.delivered(effectId);
+  Future<Checked<void>> delivered(String effectId, {int? attempt}) => inner.delivered(effectId, attempt: attempt);
 
   @override
-  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) =>
-      inner.retryLater(effectId, at: at, issues: issues);
+  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt}) =>
+      inner.retryLater(effectId, at: at, issues: issues, attempt: attempt);
 
   @override
-  Future<Checked<void>> dead(String effectId, {required Issues issues}) => inner.dead(effectId, issues: issues);
+  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) =>
+      inner.dead(effectId, issues: issues, attempt: attempt);
 }

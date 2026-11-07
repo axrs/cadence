@@ -84,6 +84,13 @@ void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() bu
 
     Future<void> passes(Future<Checked<void>> call) async => expect(await call, isA<Pass<void>>());
 
+    Future<ClaimedJob> claimOne({String by = 'a worker'}) async => switch (await claim()) {
+      [final only] => only,
+      final other => fail('$by expected one claimed job, got $other'),
+    };
+
+    List<IssueKind> kindsOf(Checked<void> result) => [...?result.issuesOrNull?.map((issue) => issue.kind)];
+
     test('a claim gives the job with each field, the input as Data, and the attempt 1', () async {
       final slot = DateTime.utc(2026, 12, 8, 10);
       final queued = QueuedJob(
@@ -195,6 +202,32 @@ void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() bu
       await passes(store().dead('job_1', issues: Issues.single(const UpstreamFailed('mail'))));
       underTest.advance(lease * 2);
       expect(await claim(), isEmpty);
+    });
+
+    test('a worker whose lease went to another worker cannot change the job', () async {
+      await enqueue(job('job_1'));
+      final first = await claimOne();
+      underTest.advance(lease * 2);
+      // After the lease, another worker claims the job.
+      final second = await claimOne(by: 'another worker');
+      expect((first.attempt, second.attempt), (1, 2));
+      final issues = Issues.single(const UpstreamFailed('mail'));
+      final late = [
+        store().finish('job_1', state: .done, attempt: first.attempt),
+        store().requeue('job_1', at: underTest.now, issues: issues, attempt: first.attempt),
+        store().dead('job_1', issues: issues, attempt: first.attempt),
+      ];
+      for (final call in late) {
+        expect(kindsOf(await call), [const Conflict(reason: 'claim_lost')]);
+      }
+      await passes(store().finish('job_1', state: .done, attempt: second.attempt));
+      expect(
+        kindsOf(await store().finish('job_1', state: .done, attempt: second.attempt)),
+        [const Conflict(reason: 'claim_lost')],
+        reason: 'a finished job is not claimed',
+      );
+      underTest.advance(lease * 2);
+      expect(await claim(), isEmpty, reason: 'the late worker did not change the finished job');
     });
 
     test('finish, requeue and dead give NotFound for a job that is not there', () async {

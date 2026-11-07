@@ -216,22 +216,28 @@ final class _ObservedJobs implements JobStore {
   }
 
   @override
-  Future<Checked<void>> finish(String jobId, {required JobState state, String? note}) async {
-    final result = await _inner.finish(jobId, state: state, note: note);
+  Future<Checked<void>> finish(String jobId, {required JobState state, String? note, int? attempt}) async {
+    final result = await _inner.finish(jobId, state: state, note: note, attempt: attempt);
     if (result is Pass) _activity._change(jobId, state.name, note: note);
     return result;
   }
 
   @override
-  Future<Checked<void>> requeue(String jobId, {required DateTime at, Issues? issues, bool countsAttempt = true}) async {
-    final result = await _inner.requeue(jobId, at: at, issues: issues, countsAttempt: countsAttempt);
+  Future<Checked<void>> requeue(
+    String jobId, {
+    required DateTime at,
+    Issues? issues,
+    bool countsAttempt = true,
+    int? attempt,
+  }) async {
+    final result = await _inner.requeue(jobId, at: at, issues: issues, countsAttempt: countsAttempt, attempt: attempt);
     if (result is Pass) _activity._change(jobId, 'queued', issues: issues, dueAt: at);
     return result;
   }
 
   @override
-  Future<Checked<void>> dead(String jobId, {required Issues issues}) async {
-    final result = await _inner.dead(jobId, issues: issues);
+  Future<Checked<void>> dead(String jobId, {required Issues issues, int? attempt}) async {
+    final result = await _inner.dead(jobId, issues: issues, attempt: attempt);
     if (result is Pass) _activity._change(jobId, 'dead', issues: issues);
     return result;
   }
@@ -272,22 +278,27 @@ final class _ObservedOutbox implements OutboxStore {
   }
 
   @override
-  Future<Checked<void>> delivered(String effectId) async {
-    final result = await _inner.delivered(effectId);
+  Future<Checked<void>> delivered(String effectId, {int? attempt}) async {
+    final result = await _inner.delivered(effectId, attempt: attempt);
     if (result is Pass) _activity._entry(effectId, 'delivered');
     return result;
   }
 
   @override
-  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) async {
-    final result = await _inner.retryLater(effectId, at: at, issues: issues);
+  Future<Checked<void>> retryLater(
+    String effectId, {
+    required DateTime at,
+    required Issues issues,
+    int? attempt,
+  }) async {
+    final result = await _inner.retryLater(effectId, at: at, issues: issues, attempt: attempt);
     if (result is Pass) _activity._entry(effectId, 'pending', issues: issues);
     return result;
   }
 
   @override
-  Future<Checked<void>> dead(String effectId, {required Issues issues}) async {
-    final result = await _inner.dead(effectId, issues: issues);
+  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) async {
+    final result = await _inner.dead(effectId, issues: issues, attempt: attempt);
     if (result is Pass) _activity._entry(effectId, 'dead', issues: issues);
     return result;
   }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: change a job or an outbox entry only with the attempt of its claim
 - fix: skip each slot while an older run is open
 
 ## 0.2.0

@@ -119,21 +119,28 @@ final class MemoryOutboxStore implements OutboxStore {
   }
 
   @override
-  Future<Checked<void>> delivered(String effectId) => _change(effectId, {'status': 'delivered'});
+  Future<Checked<void>> delivered(String effectId, {int? attempt}) =>
+      _change(effectId, attempt, {'status': 'delivered'});
 
   @override
-  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) =>
-      _change(effectId, {'status': 'pending', 'dueAt': at, 'issues': issues});
+  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt}) =>
+      _change(effectId, attempt, {'status': 'pending', 'dueAt': at, 'issues': issues});
 
   @override
-  Future<Checked<void>> dead(String effectId, {required Issues issues}) =>
-      _change(effectId, {'status': 'dead', 'issues': issues});
+  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) =>
+      _change(effectId, attempt, {'status': 'dead', 'issues': issues});
 
   /// Puts the [values] in the row of [effectId]. If the row is not there, gives `Fail` with `NotFound`.
-  Future<Checked<void>> _change(String effectId, Map<String, Object?> values) async {
+  ///
+  /// If [attempt] is not `null` and the row is not claimed with that attempt, gives `Conflict`: another relay holds
+  /// the entry.
+  Future<Checked<void>> _change(String effectId, int? attempt, Map<String, Object?> values) async {
     if (_refused() case final refused?) return refused;
     final row = _rows[effectId];
     if (row == null) return Fail(Issues.single(NotFound('outbox entry', effectId)));
+    if (attempt != null && (row['status'] != 'claimed' || row['attempts'] != attempt)) {
+      return Fail(Issues.single(const Conflict(reason: 'claim_lost')));
+    }
     _rows[effectId] = {...row, ...values};
     return Checked.ok;
   }

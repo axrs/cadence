@@ -230,39 +230,51 @@ final class DynamoOutboxStore implements OutboxStore {
   }
 
   @override
-  Future<Checked<void>> delivered(String effectId) =>
-      _close(effectId, 'SET #status = :status REMOVE #open, leaseUntil', {':status': _s('delivered')});
+  Future<Checked<void>> delivered(String effectId, {int? attempt}) =>
+      _close(effectId, 'SET #status = :status REMOVE #open, leaseUntil', {':status': _s('delivered')}, attempt);
 
   @override
-  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues}) => _close(
-    effectId,
-    'SET #status = :status, due = :due, issues = :issues REMOVE leaseUntil',
-    {
-      ':status': _s('pending'),
-      ':due': _n(at.toUtc().millisecondsSinceEpoch),
-      ':issues': _s(jsonEncode(StoredIssue.toJson(issues))),
-    },
-  );
+  Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt}) =>
+      _close(
+        effectId,
+        'SET #status = :status, due = :due, issues = :issues REMOVE leaseUntil',
+        {
+          ':status': _s('pending'),
+          ':due': _n(at.toUtc().millisecondsSinceEpoch),
+          ':issues': _s(jsonEncode(StoredIssue.toJson(issues))),
+        },
+        attempt,
+      );
 
   @override
-  Future<Checked<void>> dead(String effectId, {required Issues issues}) => _close(
+  Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt}) => _close(
     effectId,
     'SET #status = :status, issues = :issues REMOVE #open, leaseUntil',
     {':status': _s('dead'), ':issues': _s(jsonEncode(StoredIssue.toJson(issues)))},
+    attempt,
   );
 
-  Future<Checked<void>> _close(String effectId, String update, Map<String, Object?> values) async {
+  /// Changes the entry [effectId] with the [update]. If [attempt] is not `null`, the entry must be claimed with that
+  /// attempt, else the result is `Fail` with `Conflict`.
+  Future<Checked<void>> _close(String effectId, String update, Map<String, Object?> values, int? attempt) async {
     if (batch?.check() case Fail(:final issues)) return Fail(issues);
     final result = await client('UpdateItem', {
       'TableName': table,
       'Key': {'pk': _s(effectId)},
       'UpdateExpression': update,
-      'ConditionExpression': 'attribute_exists(pk)',
+      'ConditionExpression': attempt == null
+          ? 'attribute_exists(pk)'
+          : 'attribute_exists(pk) AND #status = :fenceClaimed AND attempts = :fenceAttempt',
       'ExpressionAttributeNames': {'#status': 'status', if (update.contains('#open')) '#open': 'open'},
-      'ExpressionAttributeValues': values,
+      'ExpressionAttributeValues': {
+        ...values,
+        if (attempt != null) ...{':fenceClaimed': _s('claimed'), ':fenceAttempt': _n(attempt)},
+      },
     });
     return switch (result) {
-      Fail(:final issues) when _conditionFailed(issues) => Fail(Issues.single(NotFound('outbox entry', effectId))),
+      Fail(:final issues) when _conditionFailed(issues) => Fail(
+        Issues.single(attempt == null ? NotFound('outbox entry', effectId) : const Conflict(reason: 'claim_lost')),
+      ),
       Pass() || Fail() => _done(result),
     };
   }
