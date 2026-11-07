@@ -112,6 +112,34 @@ void main() {
     expect(ctx.deadline, _start.add(const Duration(minutes: 2)));
   });
 
+  test('the relay does not start an entry after the end of the lease of its claim', () async {
+    await outbox.append([_envelope('a'), _envelope('b'), _envelope('c')]);
+    final slow = OutboxRelay<String, String>(
+      root: 'deps',
+      work: work,
+      outbox: (_) => outbox,
+      effects: EffectRegistry<String>([
+        EffectRoute.outbox<ProductCreated, String>(
+          ProductCreated.contract,
+          handle: (e, ctx, deps) async {
+            contexts.add(ctx);
+            handled.add(e.productId);
+            clock.advance(const Duration(seconds: 70));
+            return Checked.ok;
+          },
+        ),
+      ]),
+      clock: clock,
+    );
+    final report = (await slow.runOnce()).valueOrNull!;
+    expect(handled, ['prd_a', 'prd_b'], reason: 'the lease of 2 minutes ends before c');
+    expect((report.claimed, report.delivered), (3, 2));
+    expect([for (final ctx in contexts) ctx.deadline], everyElement(_start.add(const Duration(minutes: 2))));
+    final again = (await slow.runOnce()).valueOrNull!;
+    expect((again.claimed, again.delivered), (1, 1));
+    expect(handled, ['prd_a', 'prd_b', 'prd_c'], reason: 'each entry goes out one time');
+  });
+
   test('runOnce claims a maximum of batch entries', () async {
     await outbox.append([_envelope('a'), _envelope('b'), _envelope('c')]);
     expect((await relay(batch: 2).runOnce()).valueOrNull!.claimed, 2);

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: stop a batch of the relay at the end of the lease of its claim
 - fix: refuse a response header with CR, LF or NUL
 - fix: compare a CORS origin with no wildcard without a suffix
 - fix: list the documented issues of each endpoint in the messages

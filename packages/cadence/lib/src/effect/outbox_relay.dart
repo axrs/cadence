@@ -171,8 +171,13 @@ final class OutboxRelay<R, D> {
   /// work. If an entry with an `orderingKey` fails, the relay does not deliver the next entries with that key in the
   /// batch. Their lease ends, and a relay claims them again.
   ///
+  /// The lease starts at the claim. If the lease ends before the relay starts an entry, the relay does not deliver
+  /// the entry or the entries after it, because another relay can claim them. The report does not count them. Each
+  /// handler gets the end of the lease as its deadline.
+  ///
   /// If the claim fails, gives `Fail` with its issues. Else gives `Pass` with the report. This method does not throw.
   Future<Checked<RelayReport>> runOnce() async {
+    final leaseEnds = clock.now().add(lease);
     final claimed = await _inWork(
       'outbox_relay',
       (deps) => outbox(deps).claim(limit: batch, lease: lease, eagerGrace: eagerGrace),
@@ -189,10 +194,12 @@ final class OutboxRelay<R, D> {
     final dead = <String>{};
     final stopped = <String>{};
     for (final entry in entries) {
+      // After the end of the lease, another relay can claim the entry. Stop, so no entry goes out two times.
+      if (!clock.now().isBefore(leaseEnds)) break;
       final envelope = entry.envelope;
       if (envelope.orderingKey case final key? when stopped.contains(key)) continue;
       final route = effects.routeNamed(envelope.type);
-      final outcome = await _deliver(entry, route);
+      final outcome = await _deliver(entry, route, deadline: leaseEnds);
       if (outcome == null) {
         delivered++;
         continue;
@@ -254,7 +261,7 @@ final class OutboxRelay<R, D> {
   /// Delivers the [entry] with the [route]. Gives `null` if the delivery passed.
   ///
   /// Else gives the issues, and whether a later attempt can pass.
-  Future<(Issues, bool)?> _deliver(OutboxEntry entry, EffectRoute<D>? route) async {
+  Future<(Issues, bool)?> _deliver(OutboxEntry entry, EffectRoute<D>? route, {required DateTime deadline}) async {
     final envelope = entry.envelope;
     if (route == null || route.delivery != .outbox) {
       final missing = StateError('No outbox route has the name ${envelope.type}. Register the effect.');
@@ -277,7 +284,7 @@ final class OutboxRelay<R, D> {
       traceId: envelope.traceId,
       traceparent: span.traceparent,
       recordedAt: envelope.recordedAt,
-      deadline: clock.now().add(lease),
+      deadline: deadline,
       logger: logger,
     );
     var thrown = false;
