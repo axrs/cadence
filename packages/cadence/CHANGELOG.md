@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: stop a batch of the job runner at the end of the lease of its claim
 - fix: limit the wait for an unread body, and close both sockets of the proxy
 - fix: stop a batch of the relay at the end of the lease of its claim
 - fix: refuse a response header with CR, LF or NUL

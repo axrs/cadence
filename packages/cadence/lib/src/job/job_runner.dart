@@ -169,9 +169,13 @@ final class JobRunner<R, D> {
 
   /// Claims a maximum of [limit] due jobs of [queue], and runs one attempt of each, one after the other.
   ///
-  /// If the runner has no [store], or the claim fails, gives `Fail`. Else gives the result of each job. This method
-  /// does not throw.
+  /// The lease starts at the claim. If the lease ends before the runner starts a job, the runner does not run that
+  /// job or the jobs after it, because another worker can claim them. The report does not have them.
+  ///
+  /// If the runner has no [store], or the claim fails, gives `Fail`. Else gives the result of each job that ran. This
+  /// method does not throw.
   Future<Checked<JobReport>> runOnce({JobQueue queue = .standard, int limit = 10}) async {
+    final leaseEnds = clock.now().add(lease);
     final List<ClaimedJob> claimed;
     switch (await _inWork(
       'job_worker',
@@ -182,7 +186,13 @@ final class JobRunner<R, D> {
       case Pass(:final value):
         claimed = value;
     }
-    return Pass(JobReport([for (final job in claimed) await run(job)]));
+    final results = <JobResult>[];
+    for (final job in claimed) {
+      // After the end of the lease, another worker can claim the job. Stop, so no job runs two times at once.
+      if (!clock.now().isBefore(leaseEnds)) break;
+      results.add(await run(job));
+    }
+    return Pass(JobReport(results));
   }
 
   /// Enqueues the due slots of each scheduled job, in one work.

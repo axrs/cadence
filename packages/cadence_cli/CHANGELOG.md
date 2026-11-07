@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: stop a batch of the job runner at the end of the lease of its claim
 - fix: limit the wait for an unread body, and close both sockets of the proxy
 - fix: refuse base64 with bits after the end, and a time out of range, in the authenticators
 - fix: stop a batch of the relay at the end of the lease of its claim

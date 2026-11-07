@@ -20,8 +20,17 @@ final class CommandHandler extends JobHandler<String> {
     'throw' => throw StateError('broken'),
     'later' => const Pass(JobOutcome.retryLater(after: Duration(minutes: 1), reason: 'next page')),
     'cancel' => const Pass(JobOutcome.cancelled(reason: 'file deleted')),
+    'tick' => _tick(ctx),
     _ => Pass(JobOutcome.done(note: 'attempt ${ctx.attempt}')),
   };
+}
+
+/// The `tick` job calls this, for example to move the clock.
+void Function() onTick = () {};
+
+Checked<JobOutcome> _tick(JobContext ctx) {
+  onTick();
+  return Pass(JobOutcome.done(note: 'attempt ${ctx.attempt}'));
 }
 
 JobHandler<String> _create(String _) => const CommandHandler();
@@ -80,6 +89,22 @@ void main() {
   );
 
   Future<JobReport> runOnce({JobQueue queue = .standard}) async => (await runner.runOnce(queue: queue)).valueOrNull!;
+
+  test('runOnce does not start a job after the end of the lease of its claim', () async {
+    for (final id in ['j1', 'j2', 'j3']) {
+      await enqueue('tick', id: id);
+    }
+    final ran = <String>[];
+    onTick = () => clock.advance(const Duration(seconds: 70));
+    addTearDown(() => onTick = () {});
+    final leased = JobRunner.of(app, clock: clock, lease: const Duration(minutes: 2));
+    final first = (await leased.runOnce()).valueOrNull!;
+    ran.addAll([for (final result in first.results) result.attempt.job.jobId]);
+    expect(ran, ['j1', 'j2'], reason: 'the lease of 2 minutes ends before j3');
+    final second = (await leased.runOnce()).valueOrNull!;
+    ran.addAll([for (final result in second.results) result.attempt.job.jobId]);
+    expect(ran, ['j1', 'j2', 'j3'], reason: 'each job runs one time');
+  });
 
   test('a done job is finished in the work of its attempt', () async {
     await enqueue('ok');
