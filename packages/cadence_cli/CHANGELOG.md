@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse access checks on an endpoint that does not require authentication
 - fix: put the API version in the idempotency fingerprint
 - fix: keep a cancel of an operation, and write the progress of a job without a wait
 - fix: change a job or an outbox entry only with the attempt of its claim

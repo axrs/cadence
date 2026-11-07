@@ -120,6 +120,10 @@ Authenticator<ClubDeps> jwtOrApiKey(BearerJwtAuthenticator<ClubDeps> jwt, ApiKey
 maximum age of the sign-in). `permissions` and `feature` are for the gates of the handler; see
 declaring what an endpoint needs.
 
+The engine checks `scopes`, `credentials` and `freshAuth` only for a caller with an identity. Thus an endpoint that
+has one of them must use `Authentication.required`. If it uses `optional` or `none`, `App.build` fails with
+`access_without_authentication`, because an anonymous caller would skip the checks that a signed-in caller gets.
+
 ## Issues and statuses
 
 | Issue | Status | When |

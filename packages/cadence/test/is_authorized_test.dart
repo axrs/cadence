@@ -94,6 +94,42 @@ Answer? answerOf(DecisionTrace trace) => [
 ].singleOrNull;
 
 void main() {
+  test('App.build refuses scopes, credential kinds or a fresh authentication on a route that is not required', () {
+    const needs = [
+      Access(scopes: {'orders:read'}),
+      Access(credentials: {.machine}),
+      Access(freshAuth: Duration(minutes: 5)),
+    ];
+    for (final authentication in [Authentication.optional, Authentication.none]) {
+      for (final access in needs) {
+        final built = App.build<Root, String>(
+          routes: [route('/loose', authentication, access: access)],
+          root: const Root('shop'),
+          unbound: (root) => 'deps',
+          work: const UnitOfWork.none(reason: 'a test'),
+          authenticator: FakeAuthenticator(const Anonymous()),
+        );
+        expect(
+          [...?built.issuesOrNull?.map((issue) => issue.kind)],
+          [
+            const Inconsistent(['access', 'authentication'], 'access_without_authentication'),
+          ],
+          reason: '$authentication with $access',
+        );
+      }
+    }
+    final permissions = App.build<Root, String>(
+      routes: [
+        route('/loose', .optional, access: const Access(permissions: {'orders.read'})),
+      ],
+      root: const Root('shop'),
+      unbound: (root) => 'deps',
+      work: const UnitOfWork.none(reason: 'a test'),
+      authenticator: FakeAuthenticator(const Anonymous()),
+    );
+    expect(permissions, isA<Pass<Object?>>(), reason: 'the gates of the handler check the permissions');
+  });
+
   test('Authentication.none does not call the authenticator', () async {
     final authenticator = FakeAuthenticator(Refused(Issues.single(const AuthenticationInvalid('expired'))));
     final handled = await app(authenticator).handle(get('/open'));

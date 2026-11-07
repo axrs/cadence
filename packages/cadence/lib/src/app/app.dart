@@ -404,6 +404,16 @@ final class App<R, D> {
           'cache keep them. Use CachePolicy.private',
         );
       }
+      final access = route.endpoint.access;
+      if (route.endpoint.authentication != .required &&
+          (access.scopes.isNotEmpty || access.credentials.isNotEmpty || access.freshAuth != null)) {
+        startup.route(
+          route.endpoint.name,
+          const Inconsistent(['access', 'authentication'], 'access_without_authentication'),
+          'the access of the route needs scopes, credential kinds or a fresh authentication, but an anonymous caller '
+          'skips these checks. Give the route authentication: .required',
+        );
+      }
       if (route.endpoint.authentication == .required && (route.authenticator ?? appAuthenticator) is NoAuthenticator) {
         startup.route(
           route.endpoint.name,

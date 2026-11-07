@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse access checks on an endpoint that does not require authentication
 - fix: limit the length of the text of a number, and give each Slang argument its form
 - fix: give a message for each typed placeholder, and use English when the messages throw
 

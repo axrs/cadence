@@ -46,6 +46,9 @@ final class Access {
   static const none = Access();
 
   /// The scopes that the identity must have, all of them. If one is missing, the response is `403`.
+  ///
+  /// The engine checks [scopes], [credentials] and [freshAuth] only for an authenticated caller. Thus an endpoint
+  /// with one of them must have the authentication `required`. Else `App.build` gives an issue.
   final Set<String> scopes;
 
   /// The kinds of credential that can call the endpoint. If the set is empty, each kind can call it.
