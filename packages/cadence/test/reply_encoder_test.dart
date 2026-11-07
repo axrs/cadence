@@ -156,12 +156,12 @@ void main() {
     });
   });
 
-  test('if the messages throw, the result is a 500 with no body, and encode does not throw', () {
+  test('if the messages throw, the problem uses the English messages, and encode does not throw', () {
     final broken = ReplyEncoder(encoder.codecs, messages: const _Throwing());
     final encoded = broken.encode(Reply.fail(const NotFound('product')));
-    expect(encoded.response.status, 500);
-    expect(encoded.response.body.length, 0);
-    expect((encoded.issues!.single.kind as Unexpected).error, isA<StateError>());
+    expect(encoded.response.status, 404);
+    final problem = jsonDecode(utf8.decode(encoded.response.body.bytes!)) as Map<String, Object?>;
+    expect(problem['title'], const EnglishIssueMessages().title(404));
   });
 
   test('a ProblemCodec writes a problem with encodeProblem, and a body with encode', () {

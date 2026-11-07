@@ -72,6 +72,19 @@ final class _SkuTaken extends DomainIssue {
   Map<String, Object?> get params => {'sku': sku};
 }
 
+/// A domain kind with eight params.
+final class _Many extends DomainIssue {
+  const _Many();
+
+  static const info = IssueInfo<_Many>('shop.many', status: 409);
+
+  @override
+  IssueInfo<_Many> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => {for (final name in 'abcdefgh'.split('')) name: '${name.codeUnitAt(0) - 96}'};
+}
+
 void main() {
   late SlangIssueMessages english;
   setUpAll(() async => english = await SlangIssueMessages.of(_Locale.en));
@@ -103,6 +116,31 @@ void main() {
 
   test('a domain kind uses its code and its params', () {
     expect(english.message(Issue(const _SkuTaken('A-1'))), 'The SKU A-1 is taken');
+  });
+
+  test('an entry with a typed placeholder gets a number, and a wrong type uses the fallback', () {
+    final entries = <String, Object>{
+      'cadence.tooSmallValueAtLeast': ({required num limit}) => 'Mindestens $limit',
+      'cadence.required': ({required DateTime at}) => 'Never',
+    };
+    final typed = SlangIssueMessages((path) => entries[path]);
+    expect(typed.message(Issue(const TooSmall(Bound(measure: .value, limit: 5)))), 'Mindestens 5');
+    final required = Issue(const Required());
+    expect(typed.message(required), cadence.message(required));
+  });
+
+  test('a domain kind with many params calls its entry a small number of times', () {
+    var calls = 0;
+    final entries = <String, Object>{
+      'shop.many': ({required String a}) {
+        calls++;
+        return 'Only $a';
+      },
+    };
+    final messages = SlangIssueMessages((path) => entries[path], prefix: '');
+    final issue = Issue(const _Many());
+    expect(messages.message(issue), 'Only 1');
+    expect(calls, 1);
   });
 
   test('a title uses the key of its status', () {

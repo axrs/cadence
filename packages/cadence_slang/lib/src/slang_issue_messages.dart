@@ -65,27 +65,51 @@ final class SlangIssueMessages implements IssueMessages {
   }
 
   /// Calls the [function] of an entry with the largest part of [args] that it takes.
+  ///
+  /// For each part, the method gives the arguments as they are, then with each number as a `num`. Thus a typed
+  /// placeholder such as `{limit: num}` works. If no part works, the method gives `null`, and the message uses the
+  /// fallback. This method does not throw.
   // The type of the function comes from the entry, so it has no fixed parameter list.
   // ignore: prefer-explicit-function-type
   static String? _call(Function function, Map<String, Object> args) {
-    final names = args.keys.toList();
-    // Try each part of the arguments, the largest first. A key has three arguments or less.
-    final parts = [
+    final numbers = {
+      for (final MapEntry(:key, :value) in args.entries) key: value is String ? (num.tryParse(value) ?? value) : value,
+    };
+    for (final part in _parts(args.keys.toList())) {
+      for (final values in [args, numbers]) {
+        try {
+          final result = Function.apply(function, const [], {for (final name in part) Symbol(name): values[name]});
+          if (result is String) return result;
+        } on Object {
+          // The function does not take this part of the arguments, or not with these types. Try the next part.
+        }
+      }
+    }
+    return null;
+  }
+
+  /// The largest number of arguments for which [_parts] gives each subset. A larger key gives fewer parts.
+  static const _allSubsetsUpTo = 4;
+
+  /// Gives the parts of the [names] to try, the largest first.
+  ///
+  /// For four names or less, gives each subset. For more names, gives all the names, then each name alone, then no
+  /// name. Thus the number of calls stays small for a `DomainIssue` with many params.
+  static List<List<String>> _parts(List<String> names) {
+    if (names.length > _allSubsetsUpTo) {
+      return [
+        names,
+        for (final name in names) [name],
+        const [],
+      ];
+    }
+    return [
       for (var mask = (1 << names.length) - 1; mask >= 0; mask--)
         [
           for (var index = 0; index < names.length; index++)
             if (mask & (1 << index) != 0) names[index],
         ],
     ]..sort((a, b) => b.length.compareTo(a.length));
-    for (final part in parts) {
-      try {
-        final result = Function.apply(function, const [], {for (final name in part) Symbol(name): args[name]});
-        if (result is String) return result;
-      } on NoSuchMethodError {
-        // The function does not take this part of the arguments. Try the next part.
-      }
-    }
-    return null;
   }
 }
 

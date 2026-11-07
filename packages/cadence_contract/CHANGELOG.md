@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: give a message for each typed placeholder, and use English when the messages throw
+
 ## 0.10.0
 
 - feature: give the key and the arguments of the message of each kind

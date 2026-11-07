@@ -114,6 +114,16 @@ void main() {
     expect(handled.response.headers.first('content-language'), 'en');
   });
 
+  test('messages that throw give the English problem, with the status of the issue', () async {
+    final handled = await send(
+      language: 'de',
+      to: app(languages: const {'de': _Throwing()}),
+    );
+    expect(handled.response.status, 422);
+    expect(problem(handled)['title'], const EnglishIssueMessages().title(422));
+    expect(message(handled), isNotEmpty);
+  });
+
   test('a problem before the route also uses the language', () async {
     final handled = await send(language: 'de', path: '/nothing');
     expect(handled.response.status, 404);
@@ -151,4 +161,15 @@ void main() {
     expect(handled.response.headers.first('content-language'), isNull);
     expect(handled.response.headers.values('vary'), isNot(contains('Accept-Language')));
   });
+}
+
+/// Messages that throw, as an entry of a translation with a wrong type.
+final class _Throwing implements IssueMessages {
+  const _Throwing();
+
+  @override
+  String message(Issue issue) => throw StateError('a wrong entry');
+
+  @override
+  String title(int status) => throw StateError('a wrong entry');
 }

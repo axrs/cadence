@@ -141,6 +141,13 @@ void main() {
       expect((data['issues']! as List<Object?>).first, containsPair('message', 'CADENCE.TOO_SMALL'));
     });
 
+    test('uses the English messages if the messages of the caller throw', () {
+      final data = Problem.toData(invalid, messages: const _Throwing());
+      expect(data['title'], const EnglishIssueMessages().title(422));
+      final english = const EnglishIssueMessages().message(invalid.first);
+      expect((data['issues']! as List<Object?>).first, containsPair('message', english));
+    });
+
     test('takes the status from the issues unless the caller gives one', () {
       expect(Problem.toData(invalid)['status'], 422);
       expect(Problem.toData(invalid, status: 400)['status'], 400);
@@ -257,4 +264,14 @@ final class _Shouting implements IssueMessages {
 
   @override
   String title(int status) => 'TITLE $status';
+}
+
+final class _Throwing implements IssueMessages {
+  const _Throwing();
+
+  @override
+  String message(Issue issue) => throw StateError('a wrong entry');
+
+  @override
+  String title(int status) => throw StateError('a wrong entry');
 }

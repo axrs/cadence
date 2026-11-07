@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: give a message for each typed placeholder, and use English when the messages throw
 - fix: read the settings groups when the type of the dependencies is inferred
 - fix: skip each slot while an older run is open
 

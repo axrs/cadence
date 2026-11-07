@@ -59,13 +59,37 @@ abstract final class Problem {
     final shown = showInternal && !identical(public, issues) ? [Issue(const Internal(), causes: issues)] : public;
     return {
       'type': type,
-      'title': title ?? messages.title(resolved),
+      'title': title ?? _titleOf(messages, resolved),
       'status': resolved,
       'requestId': ?requestId,
       'issues': [
         for (final issue in shown) issueToData(issue, messages: messages, forClient: true, namespace: namespace),
       ],
     };
+  }
+
+  /// Gives the title of the [status] from [messages].
+  ///
+  /// If [messages] throws, for example an entry of a translation with a wrong type, gives the English title. Thus
+  /// the client still gets the problem, not an empty `500`.
+  static String _titleOf(IssueMessages messages, int status) {
+    try {
+      return messages.title(status);
+    } on Object {
+      return const EnglishIssueMessages().title(status);
+    }
+  }
+
+  /// Gives the message of the [issue] from [messages], or `null` if there are no [messages].
+  ///
+  /// If [messages] throws, gives the English message.
+  static String? _messageOf(IssueMessages? messages, Issue issue) {
+    if (messages == null) return null;
+    try {
+      return messages.message(issue);
+    } on Object {
+      return const EnglishIssueMessages().message(issue);
+    }
   }
 
   /// Returns the Data of one [issue] in a problem.
@@ -93,7 +117,7 @@ abstract final class Problem {
       'code': publicCode(issue.code, namespace: namespace),
       'source': issue.source.name,
       'pointer': ?issue.pointer,
-      'message': ?messages?.message(issue),
+      'message': ?_messageOf(messages, issue),
       if (params.isNotEmpty) 'params': params,
       if (issue.received case Recorded(:final value) when !forClient || !_private.contains(issue.source))
         'received': forClient ? _bounded(value) : (Data.isData(value) ? value : Data.debug(value)),
