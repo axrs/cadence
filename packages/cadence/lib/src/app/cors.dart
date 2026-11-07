@@ -97,9 +97,13 @@ final class Cors {
       final wildcard = allowed.contains('://*.');
       final pattern = _Origin.parse(allowed.replaceFirst('://*.', '://wildcard.'));
       if (pattern == null || pattern.scheme != received.scheme || pattern.port != received.port) continue;
-      if (!wildcard && pattern.host == received.host) return true;
+      if (!wildcard) {
+        if (pattern.host == received.host) return true;
+        continue;
+      }
+      // Only a wildcard pattern has the host `wildcard.<suffix>`, so only it has a suffix.
       final suffix = pattern.host.substring('wildcard'.length);
-      if (wildcard && received.host.endsWith(suffix) && received.host.length > suffix.length) return true;
+      if (received.host.endsWith(suffix) && received.host.length > suffix.length) return true;
     }
     return false;
   }

@@ -100,6 +100,27 @@ void main() {
     });
   });
 
+  group('a short host with no wildcard', () {
+    const short = Cors.allow(origins: {'https://x.com'});
+
+    test('refuses another origin, and does not throw', () {
+      expect(short.allows('https://x.com'), isTrue);
+      expect(short.allows('https://evil.example'), isFalse);
+    });
+
+    test('a preflight from another origin gets 204 with no allowed origin', () async {
+      final handled = await send(HttpMethod.options, cors: short, origin: 'https://evil.example', requestMethod: 'PUT');
+      expect(handled.response.status, 204);
+      expect(handled.response.headers.first('access-control-allow-origin'), isNull);
+    });
+
+    test('a GET from another origin keeps the security headers', () async {
+      final handled = await send(HttpMethod.get, cors: short, origin: 'https://evil.example');
+      expect(handled.response.status, 204);
+      expect(handled.response.headers.first('x-content-type-options'), 'nosniff');
+    });
+  });
+
   group('a preflight', () {
     test('from an allowed origin gets the methods of the route and the CORS headers', () async {
       final handled = await send(HttpMethod.options, requestMethod: 'PUT');
