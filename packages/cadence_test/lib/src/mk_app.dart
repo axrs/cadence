@@ -343,12 +343,30 @@ final class MkApp<D> {
         fail(
           'Strict mode: $request gave ${handled.response.status}, and ${problems.length} problem(s):\n'
           '${problems.map((problem) => '  - $problem').join('\n')}\n'
+          '${_thrown(handled.trace.requestId)}'
           'Give MkApp(strict: false) only to test a response that the app must not give.',
         );
       }
     }
     return MkResponse.read(handled, codecs: app.codecs, namespace: app.namespace);
   }
+
+  /// Gives the message and the first frames of the stack of each exception that the request [requestId] threw.
+  ///
+  /// The text comes from the error lines of [logs]. If the request threw no exception, the text is empty.
+  String _thrown(String requestId) => [
+    for (final record in logs)
+      if (record.fields case {'requestId': final String id, 'error': final String error} when id == requestId)
+        [
+          '  The exception: $error',
+          if (record.fields['stackTrace'] case final String stack)
+            for (final frame in stack.split('\n').where((line) => line.trim().isNotEmpty).take(_frames))
+              '    ${frame.trim()}',
+        ].join('\n'),
+  ].map((text) => '$text\n').join();
+
+  /// The number of the frames of a stack that a failure of strict mode shows.
+  static const _frames = 5;
 
   /// Sends all [requests] at the same time, and gives the responses in the sequence of [requests].
   ///

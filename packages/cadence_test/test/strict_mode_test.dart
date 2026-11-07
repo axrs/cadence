@@ -150,6 +150,8 @@ void main() {
       final message = await failure(() => mkApp().send(MkRequest.get('/items/throws')));
       expect(message, contains('the internal issue cadence.unexpected'));
       expect(message, contains('the safety net caught a StateError'));
+      expect(message, contains('  The exception: Bad state: broken\n    #0 '));
+      expect(message, contains('strict_mode_test.dart'));
     });
 
     test('for an outgoing contract violation, also if the app sends with logAndSend', () async {

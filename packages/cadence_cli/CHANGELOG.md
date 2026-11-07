@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: show the exception in the failure of strict mode
 - fix: give the reason phrase, and fix the small papercuts
 - feature: give the help of one command and the version
 - fix: print the lines of cadence add that compile

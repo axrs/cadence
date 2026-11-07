@@ -274,6 +274,10 @@ final app = MkApp.of(expectPass(buildMyNotesApp(MyNotesDeps.fake(notes: store)))
 In strict mode, a response with a status or an issue that the endpoint does not declare fails the test. The
 message gives the line to add to the endpoint. A strict test thus keeps the documents of the API correct.
 
+If a handler or a store throws, the safety net gives a `500`, and strict mode fails the test. The message gives the
+type, the message and the first five frames of the stack of the exception, from the error line of the request in
+`app.logs`. Thus you see the line that threw without `strict: false`.
+
 ## Limits
 
 - `MkApp` does not open a port. To test an adapter, use `runAdapterConformance`.

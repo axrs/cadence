@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: show the exception in the failure of strict mode
 - feature: give the test app the groups of App.build
 - feature: write each issue in one form
 - feature: show the codes of the namespace, and test the app that runs
