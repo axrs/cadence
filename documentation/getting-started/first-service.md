@@ -24,8 +24,10 @@ The service my_notes is ready. Next:
   cadence dev
 ```
 
-`--cadence-path` makes the project use the packages of your checkout. When the packages are on pub.dev, leave it
-out. The project has two packages: `my_notes_contracts`, with the public contracts, and `my_notes_service`, with
+`--cadence-path` makes the project use the packages of your checkout. The paths of your machine go in
+`pubspec_overrides.yaml`, which git ignores. The CI workflow of the project checks out cadence next to the project
+and writes its own paths, and the `README.md` of the project tells a colleague how to do the same. When the packages
+are on pub.dev, leave the option out. The project has two packages: `my_notes_contracts`, with the public contracts, and `my_notes_service`, with
 the handlers and the app. [The project layout](project-layout.md) describes each file.
 
 ## Check it

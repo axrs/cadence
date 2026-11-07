@@ -22,15 +22,85 @@ final class ProjectTemplate {
 /// The version of the plugin `cadence_lints` in `analysis_options.yaml`, with its indent in group 1.
 final _pluginVersion = RegExp(r'(?<=  cadence_lints:\n)(\s+)version: \S+');
 
+/// The path of the CI workflow of a project.
+const _workflow = '.github/workflows/ci.yaml';
+
+/// The GitHub repository of cadence, which the CI workflow of a project on a checkout checks out.
+const cadenceRepository = 'axrs/cadence';
+
+/// The section of `README.md` of a project on the packages of a checkout of cadence.
+const _checkoutReadme =
+    '''## The packages of cadence
+
+The cadence packages are not on pub.dev yet. `cadence create --cadence-path` wrote `pubspec_overrides.yaml` with the
+paths of the checkout of cadence on this machine, and the path of the plugin `cadence_lints` in
+`analysis_options.yaml`. Git ignores `pubspec_overrides.yaml`.
+
+On another machine, clone https://github.com/$cadenceRepository. Then write `pubspec_overrides.yaml` with the paths of
+that checkout, and change the path of the plugin. The CI workflow does the same with a checkout next to the project.
+''';
+
+/// Gives the CI workflow of the project [name] on a checkout of cadence, with an override for each of the [packages].
+///
+/// The workflow checks out the repository [cadenceRepository] next to the project, and writes `pubspec_overrides.yaml`
+/// with the paths of that checkout. It also changes the path of the plugin `cadence_lints`, and activates
+/// `cadence_cli` from the checkout.
+String checkoutWorkflow(String name, Iterable<String> packages) =>
+    '''
+# Runs the checks of the $name service on each push and pull request.
+#
+# The cadence packages are not on pub.dev yet. The workflow checks out cadence next to the project, and uses its
+# packages. If the repository of cadence is private, give the checkout a token.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: $cadenceRepository
+          path: .cadence
+      - name: Use the packages of the checkout of cadence
+        run: |
+          mv .cadence ../cadence
+          {
+            echo 'dependency_overrides:'
+            for package in ${(packages.toList()..sort()).join(' ')}; do
+              printf '  %s:\\n    path: ../cadence/packages/%s\\n' "\$package" "\$package"
+            done
+          } > pubspec_overrides.yaml
+          sed -i "s#path: .*/packages/cadence_lints#path: \$(dirname "\$PWD")/cadence/packages/cadence_lints#" analysis_options.yaml
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub get
+      - run: dart analyze
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: dart pub global activate --source path ../cadence/packages/cadence_cli
+      - run: cadence check
+        working-directory: ${name}_service
+      - run: dart test
+        working-directory: ${name}_service
+''';
+
 /// The pattern of the name of a service: snake case that starts with a letter.
 final _namePattern = RegExp(r'^[a-z][a-z0-9]*(_[a-z0-9]+)*$');
 
 /// Fills in the [template] with the service [name], and gives the text of each file by its path.
 ///
-/// The file `gitignore` becomes `.gitignore`. If you give [overrides], the `pubspec.yaml` of the workspace gets a
-/// `dependency_overrides` section with a path for each package. Use it to try a template against packages that
-/// are not on pub.dev. If [overrides] has `cadence_lints`, the plugin in `analysis_options.yaml` gets its path in
-/// place of its version.
+/// The file `gitignore` becomes `.gitignore`. If you give [overrides], the project uses the packages of a checkout
+/// of cadence, not the packages of pub.dev:
+///
+/// - The file `pubspec_overrides.yaml` gets a path for each package. Git ignores the file, because the paths are
+///   paths of this machine.
+/// - If [overrides] has `cadence_lints`, the plugin in `analysis_options.yaml` gets its path in place of its version.
+/// - The CI workflow checks out cadence next to the project, and writes its own `pubspec_overrides.yaml` with the
+///   paths of that checkout.
+/// - The `README.md` tells a person on another machine to do the same.
 ///
 /// If [name] is not snake case, the result is a `Fail` with `InvalidFormat`. This function does not throw.
 Checked<Map<String, String>> renderTemplate(
@@ -57,13 +127,17 @@ Checked<Map<String, String>> renderTemplate(
     files[target] = fill(text);
   }
   if (overrides.isNotEmpty) {
-    final lines = [
-      '',
+    files['pubspec_overrides.yaml'] = [
+      '# The packages of the checkout of cadence on this machine. Git ignores this file. See README.md.',
       'dependency_overrides:',
       for (final MapEntry(key: package, value: path) in overrides.entries) ...['  $package:', '    path: $path'],
       '',
-    ];
-    files['pubspec.yaml'] = '${files['pubspec.yaml']!.trimRight()}\n${lines.join('\n')}';
+    ].join('\n');
+    if (files['.gitignore'] case final ignored?) {
+      files['.gitignore'] = '${ignored.trimRight()}\npubspec_overrides.yaml\n';
+    }
+    if (files.containsKey(_workflow)) files[_workflow] = checkoutWorkflow(name, overrides.keys);
+    if (files['README.md'] case final readme?) files['README.md'] = '${readme.trimRight()}\n\n$_checkoutReadme';
   }
   if ((overrides['cadence_lints'], files['analysis_options.yaml']) case (final path?, final options?)) {
     files['analysis_options.yaml'] = options.replaceFirstMapped(

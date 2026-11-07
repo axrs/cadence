@@ -23,8 +23,9 @@ client sees; a change to a contract shows in the snapshot test.
 | File | What it has |
 |---|---|
 | `pubspec.yaml` | The workspace, with the two packages |
+| `pubspec_overrides.yaml` | With `--cadence-path` only: the paths of the packages of the checkout on this machine. Git ignores it |
 | `analysis_options.yaml` | The lints of the project, and the plugin `cadence_lints` |
-| `.github/workflows/ci.yaml` | A GitHub Actions workflow that runs `dart analyze`, `dart format`, `cadence check` and `dart test` |
+| `.github/workflows/ci.yaml` | A GitHub Actions workflow that runs `dart analyze`, `dart format`, `cadence check` and `dart test`. With `--cadence-path`, it first checks out cadence next to the project |
 | `.gitignore` | The files that git ignores |
 | `README.md` | How to run and check the service |
 | `my_notes_contracts/pubspec.yaml` | The contracts package. It depends on `cadence_contract` only |

@@ -85,9 +85,22 @@ void main() {
         err: err,
       );
       expect(code, exitOk, reason: '$err');
-      final workspace = File('${directory.path}/my_notes/pubspec.yaml').readAsStringSync();
-      expect(workspace, contains('dependency_overrides:'));
+      String read(String path) => File('${directory.path}/my_notes/$path').readAsStringSync();
+      // The paths of this machine are in pubspec_overrides.yaml, which git ignores, and not in pubspec.yaml.
+      expect(read('pubspec.yaml'), isNot(contains('dependency_overrides')));
+      final workspace = read('pubspec_overrides.yaml');
       expect(workspace, contains(RegExp(r'cadence_shelf:\n    path: .*/packages/cadence_shelf')));
+      expect(read('.gitignore'), contains('pubspec_overrides.yaml'));
+      // The CI checks out cadence and writes its own overrides, and the README tells a colleague to do the same.
+      expect(
+        read('.github/workflows/ci.yaml'),
+        allOf(
+          contains('repository: axrs/cadence'),
+          contains('path: ../cadence/packages/%s'),
+          contains('cadence_shelf'),
+        ),
+      );
+      expect(read('README.md'), contains('## The packages of cadence'));
       // The project overrides only the packages that it uses.
       expect(workspace, isNot(contains('cadence_test_gen:')));
       expect(workspace, isNot(contains('cadence_aws:')));

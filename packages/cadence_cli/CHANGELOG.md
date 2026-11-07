@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: write a starter CI that finds the packages of cadence
 - feature: show the exception in the failure of strict mode
 - fix: give the reason phrase, and fix the small papercuts
 - feature: give the help of one command and the version
