@@ -71,7 +71,7 @@ final class LocalDiskUploadStore implements UploadStore {
       try {
         await child.create(recursive: true);
       } on Object catch (error) {
-        return Fail(Issues.single(const Unavailable(), hint: Because('${child.path} was not made: $error')));
+        return Fail(Issues.single(Unexpected('${child.path} was not made: $error')));
       }
       if (await ownerOnlyDirectory(child) case Fail(:final issues)) return Fail(issues);
     }
@@ -131,7 +131,7 @@ final class LocalDiskUploadStore implements UploadStore {
         Fail(:final issues) => Fail(issues),
       };
     } on Object catch (error) {
-      return Fail(Issues.single(const Unavailable(), hint: Because('The record of $uploadId was not read: $error')));
+      return Fail(Issues.single(Unexpected('The record of $uploadId was not read: $error')));
     }
   }
 
@@ -141,7 +141,7 @@ final class LocalDiskUploadStore implements UploadStore {
     try {
       return Pass(await _object(uploadId).exists());
     } on Object catch (error) {
-      return Fail(Issues.single(const Unavailable(), hint: Because('The bytes of $uploadId were not read: $error')));
+      return Fail(Issues.single(Unexpected('The bytes of $uploadId were not read: $error')));
     }
   }
 
@@ -208,7 +208,7 @@ final class LocalDiskUploadStore implements UploadStore {
       await temporary.rename(target.path);
       return Checked.ok;
     } on Object catch (error) {
-      return Fail(Issues.single(const Unavailable(), hint: Because('${target.path} was not written: $error')));
+      return Fail(Issues.single(Unexpected('${target.path} was not written: $error')));
     }
   }
 

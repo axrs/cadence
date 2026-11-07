@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: keep the errors of the local upload store internal, and name SVG
 - feature: remove the call of a field
 - feature: make issues from a list that can be empty
 

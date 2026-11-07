@@ -85,6 +85,14 @@ void main() {
     }
   });
 
+  test('a record that cannot be read gives an internal issue, with no path for the client', () async {
+    File('${temporary.path}/operator/uploads/records/upl_bad.json').writeAsStringSync('{not json');
+    final found = await store.find('upl_bad');
+    expect(found, isFail(hasIssue(code: 'cadence.unexpected')));
+    expect(found.issuesOrNull!.single.hint, isNull);
+    expect(found.issuesOrNull!.single.kind.visibility, Visibility.internal);
+  });
+
   test('a short secret gives a Fail and makes nothing', () async {
     final created = await LocalDiskUploadStore.create(
       directory: '${temporary.path}/other',

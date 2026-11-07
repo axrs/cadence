@@ -36,10 +36,9 @@ Future<Checked<void>> _run(String command, List<String> arguments) async {
   try {
     final result = await Process.run(command, arguments);
     if (result.exitCode == 0) return Checked.ok;
-    return Fail(
-      Issues.single(const Unavailable(), hint: Because('$command ${arguments.first} failed: ${result.stderr}'.trim())),
-    );
+    // The error is internal: the client sees only `cadence.internal`, and the log gets the text.
+    return Fail(Issues.single(Unexpected('$command ${arguments.first} failed: ${result.stderr}'.trim())));
   } on Object catch (error) {
-    return Fail(Issues.single(const Unavailable(), hint: Because('$command did not run: $error')));
+    return Fail(Issues.single(Unexpected('$command did not run: $error')));
   }
 }

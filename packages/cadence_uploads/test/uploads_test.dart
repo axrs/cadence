@@ -74,9 +74,11 @@ void main() {
       expect(store.uploads, isEmpty);
     });
 
-    test('a type family with a star accepts each type of the family', () {
+    test('a type family with a star accepts each type of the family, except SVG', () {
       expect(purposes['evidence']!.accepts('image/webp; q=1'), isTrue);
       expect(purposes['evidence']!.accepts('text/plain'), isFalse);
+      expect(purposes['evidence']!.accepts('image/svg+xml'), isFalse);
+      expect(const UploadPurpose(types: {'image/svg+xml'}, maxBytes: 1000).accepts('IMAGE/SVG+XML'), isTrue);
     });
 
     test('the check of the purpose can refuse the caller', () async {

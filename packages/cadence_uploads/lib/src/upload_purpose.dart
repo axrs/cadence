@@ -20,7 +20,10 @@ final class UploadPurpose {
     this.hold = false,
   });
 
-  /// The media types that the purpose accepts.
+  /// The media types that the purpose accepts, for example `image/png` or `image/*`.
+  ///
+  /// A family such as `image/*` does not accept `image/svg+xml`. An SVG file can contain a script, so give
+  /// `image/svg+xml` in [types] if the purpose accepts it. cadence does not compare the type with the bytes.
   final Set<String> types;
 
   /// The largest upload in bytes.
@@ -41,6 +44,8 @@ final class UploadPurpose {
   bool accepts(String contentType) {
     final type = contentType.split(';').first.trim().toLowerCase();
     final family = type.split('/').first;
+    // An SVG file can contain a script, so only its own name accepts it.
+    if (type == 'image/svg+xml') return types.contains(type);
     return types.any((allowed) => allowed == type || allowed == '$family/*');
   }
 }

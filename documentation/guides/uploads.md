@@ -107,7 +107,7 @@ inherited access rule. Give the app `store.route()` and `store.interceptor()`, w
 
 | `UploadPurpose` option | Default | What it does |
 |---|---|---|
-| `types` | Required | The media types, for example `image/png` or `image/*` |
+| `types` | Required | The media types, for example `image/png` or `image/*`. `image/*` does not accept `image/svg+xml`, because an SVG file can contain a script. Name it if the purpose accepts SVG, and serve the file with `Content-Disposition: attachment` or from another origin |
 | `maxBytes` | Required | The largest file |
 | `who` | Each authenticated caller | A check of the caller, for example a permission |
 | `ttl` | 24 hours | After this time, an upload that nobody claimed expires |
