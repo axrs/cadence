@@ -58,6 +58,11 @@ void main() {
     test('a wrong expression or zone has problems, and no slots', () {
       List<String> codes(Schedule schedule) => [for (final (kind, _) in schedule.problems()) kind.code];
       expect(codes(const Schedule.cron('0 3 * *')), ['cadence.invalid_format']);
+      // A step that is too large for an `int`, or larger than the range of the field, is an issue, not an exception.
+      expect(codes(const Schedule.cron('*/99999999999999999999 * * * *')), ['cadence.invalid_format']);
+      expect(codes(const Schedule.cron('59/9223372036854775807 * * * *')), ['cadence.invalid_format']);
+      expect(codes(const Schedule.cron('*/61 * * * *')), ['cadence.invalid_format']);
+      expect(codes(const Schedule.cron('*/59 * * * *')), isEmpty);
       expect(codes(const Schedule.cron('61 24 0 13 8')), hasLength(5));
       expect(codes(const Schedule.cron('*/0 5-1 * * *')), hasLength(2));
       expect(codes(const Schedule.cron('0 3 * * *', zone: 'Mars/Base')), ['cadence.invalid_format']);

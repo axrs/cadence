@@ -430,8 +430,10 @@ final class _Field {
     for (final item in text.split(',')) {
       final match = _item.firstMatch(item);
       if (match == null) return null;
-      final step = match[4] == null ? 1 : int.parse(match[4]!);
-      if (step < 1) return null;
+      // A step is from 1 to the size of the range of the field. A larger step does not fit in an `int`, or makes
+      // the loop below overflow.
+      final step = match[4] == null ? 1 : int.tryParse(match[4]!);
+      if (step == null || step < 1 || step > max - min + 1) return null;
       final int from;
       final int to;
       if (match[1] == '*') {
