@@ -97,6 +97,29 @@ void main() {
     expect(keep.named(StandardMetrics.issues), isEmpty);
   });
 
+  test('each method that the app does not know is _OTHER, so a client cannot make new metrics', () async {
+    final keep = _Keep();
+    final app = _app(keep);
+    for (var i = 0; i < 50; i++) {
+      final response = await app.handle(
+        RawRequest(
+          method: HttpMethod('X$i'),
+          uri: Uri.parse('/purge/none'),
+          headers: const Headers.empty(),
+          body: RequestBody.empty(),
+          meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+        ),
+      );
+      expect(response.response.status, 501);
+    }
+    expect(
+      {for (final dimensions in keep.named(StandardMetrics.duration)) dimensions['method']},
+      {
+        StandardMetrics.otherMethod,
+      },
+    );
+  });
+
   test('a request with no route gives the duration with no raw path, and its issue', () async {
     final keep = _Keep();
     await _app(keep).handle(get('/orders/ord_1'));

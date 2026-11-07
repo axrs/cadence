@@ -12,7 +12,7 @@ import 'metrics.dart';
 /// The app gives each measurement to `Observability.metrics` after each request. Each dimension has a bounded set
 /// of values: a route template, an endpoint name, an issue code, a version or an outcome.
 abstract final class StandardMetrics {
-  /// The duration of each request, a histogram in milliseconds.
+  /// The duration of each request, a histogram in milliseconds. An unknown method is [otherMethod].
   static const duration = 'http.server.request.duration';
 
   /// The issues of the node that decided the status, a counter.
@@ -47,6 +47,12 @@ abstract final class StandardMetrics {
 
   /// The responses that do not agree with their contract, a counter.
   static const contractViolations = 'cadence.contract_violations';
+
+  /// The value of the `method` dimension for a method that is not in `SystemPolicy.knownMethods`.
+  ///
+  /// The name comes from the semantic conventions of OpenTelemetry. A client chooses the method, so the app does not
+  /// put an unknown method in a dimension.
+  static const otherMethod = '_OTHER';
 
   /// The value of the `route` dimension for a request with no route.
   static const unmatched = 'unmatched';

@@ -75,7 +75,8 @@ The engine records these metrics after each request, with no code of the app:
 | `cadence.contract_violations` | Counter | contract, direction |
 
 A dimension never has a raw path, an id, a subject or a tenant: only a route template, an endpoint name, an issue
-code, a version or an outcome. `expectBoundedCardinality` checks your own metrics against the same rule. The
+code, a version or an outcome. A method that the app does not know (`SystemPolicy.knownMethods`) is `_OTHER`, so a
+client cannot add a series with a new method. `expectBoundedCardinality` checks your own metrics against the same rule. The
 issue codes are also product signals: a dashboard of the top codes by endpoint shows where clients have problems.
 
 ## Exports

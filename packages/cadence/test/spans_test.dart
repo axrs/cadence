@@ -75,6 +75,21 @@ void main() {
     });
   });
 
+  test('a method that the app does not know gives a span named _OTHER, not the method of the client', () async {
+    final keep = _Keep();
+    await _app(keep).handle(
+      RawRequest(
+        method: const HttpMethod('X42'),
+        uri: Uri.parse('/products/prd_1'),
+        headers: const Headers.empty(),
+        body: RequestBody.empty(),
+        meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+      ),
+    );
+    final server = keep.spans.first;
+    expect((server.name, server.attributes['http.request.method']), (StandardMetrics.otherMethod, '_OTHER'));
+  });
+
   test('a traceparent header puts the server span in the trace of the caller, as its child', () async {
     final keep = _Keep();
     const caller = '00f067aa0ba902b7';

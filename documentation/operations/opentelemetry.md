@@ -69,7 +69,8 @@ A delivery and a job have a link to the request, not a parent: they can run minu
 The outbox and the job store keep the `traceparent` of the request for this.
 
 The server span has the attributes of the HTTP conventions of OpenTelemetry (`http.request.method`,
-`http.route`, `http.response.status_code`) and these attributes of cadence:
+`http.route`, `http.response.status_code`) and these attributes of cadence. A method that the app does not know is
+`_OTHER` in the name and in `http.request.method`, as the conventions say:
 
 | Attribute | Example |
 |---|---|

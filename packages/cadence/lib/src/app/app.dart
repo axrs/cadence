@@ -1047,7 +1047,8 @@ final class App<R, D> {
   /// Returns [result].
   ///
   /// If [result] has work after the response, the returned result measures each delivery of an effect after that
-  /// work. This method does not throw. If the export throws, the app drops the measurement.
+  /// work. A method that is not in `SystemPolicy.knownMethods` is `_OTHER` in each metric and span. This method does
+  /// not throw. If the export throws, the app drops the measurement.
   Handled _measure(RawRequest request, Handled result) {
     final export = observability.metrics;
     void record(Metric metric) {
@@ -1063,16 +1064,19 @@ final class App<R, D> {
       final effect => '${effect.runtimeType}',
     };
     String modeOf(SettledEffect settled) => settled.eager ? 'eager' : (settled.delivery?.name ?? 'none');
+    // A client can send any method. A method that the app does not know is `_OTHER` in the metrics and the spans, as
+    // the semantic conventions of OpenTelemetry say. Else each new method makes a new metric and a new span name.
+    final method = system.knownMethods.contains(request.method) ? request.method.value : StandardMetrics.otherMethod;
     try {
       final spans = observability.spans;
-      for (final span in requestSpans(result.trace, request.method.value, namespace: namespace)) {
+      for (final span in requestSpans(result.trace, method, namespace: namespace)) {
         spans.record(span);
       }
     } on Object {
       // Drop the spans. A span must not change the response.
     }
     try {
-      StandardMetrics.ofRequest(result.trace, request.method.value, namespace: namespace).forEach(record);
+      StandardMetrics.ofRequest(result.trace, method, namespace: namespace).forEach(record);
       for (final settled in result.effects) {
         final outcome = settled.status == .discarded ? 'dropped' : 'recorded';
         record(StandardMetrics.effect(type: typeOf(settled), mode: modeOf(settled), outcome: outcome));
