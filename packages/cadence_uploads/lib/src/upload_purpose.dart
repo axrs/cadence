@@ -41,8 +41,11 @@ final class UploadPurpose {
   final bool hold;
 
   /// Whether the purpose accepts the media type [contentType]. The parameters of the type do not count.
+  ///
+  /// If [contentType] is not one media type, the result is `false`. See [mediaTypeOf].
   bool accepts(String contentType) {
-    final type = contentType.split(';').first.trim().toLowerCase();
+    final type = mediaTypeOf(contentType);
+    if (type == null) return false;
     final family = type.split('/').first;
     // An SVG file can contain a script, so only its own name accepts it.
     if (type == 'image/svg+xml') return types.contains(type);
@@ -61,3 +64,22 @@ final class UploadPurposes {
   /// The purpose with the [name], or `null`.
   UploadPurpose? operator [](String name) => byName[name];
 }
+
+/// The form of one media type: a token, `/`, a token, and parameters with a token name and a token value.
+final _mediaType = RegExp(
+  r"^([!#$%&'*+.^_`|~0-9A-Za-z-]+)/([!#$%&'*+.^_`|~0-9A-Za-z-]+)"
+  r"(?:[ \t]*;[ \t]*[!#$%&'*+.^_`|~0-9A-Za-z-]+=[!#$%&'*+.^_`|~0-9A-Za-z-]+)*[ \t]*$",
+);
+
+/// Gives the type and the subtype of the media type [text] in lower case, for example `image/png`, or `null`.
+///
+/// The text must be one media type, with optional parameters. A parameter value must be a token. If the text has a
+/// comma, a quote, a control character or an other character that a token does not allow, the result is `null`.
+/// For example, `image/x,text/html` is a list of two types. A browser uses the last type of a list, so the upload
+/// could become an HTML page.
+///
+/// The result has no parameters. Store and sign only the result.
+String? mediaTypeOf(String text) => switch (_mediaType.firstMatch(text.trim())) {
+  final match? => '${match.group(1)!.toLowerCase()}/${match.group(2)!.toLowerCase()}',
+  null => null,
+};

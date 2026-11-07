@@ -78,7 +78,7 @@ Give `at:` the path of the field, so an issue points at it.
 
 | Store | Package | Notes |
 |---|---|---|
-| `S3UploadStore` | `cadence_aws` | A presigned `PUT` that fixes the key, the type and the length, and the checksum if the client gives `sha256`. When the bytes are there, the store copies them to a key that the URL cannot write |
+| `S3UploadStore` | `cadence_aws` | A presigned `PUT` that fixes the key, the type and the length, and the checksum if the client gives `sha256`. When the bytes are there, the store copies them to a key that the URL cannot write. The copy replaces the metadata: the object has the checked type, and no header that the uploader added |
 | `LocalDiskUploadStore` | `cadence_uploads` | A directory on the server, for a server with no cloud storage |
 | `MkUploadStore` | `cadence_uploads/testing.dart` | In memory, for tests |
 
@@ -107,7 +107,7 @@ inherited access rule. Give the app `store.route()` and `store.interceptor()`, w
 
 | `UploadPurpose` option | Default | What it does |
 |---|---|---|
-| `types` | Required | The media types, for example `image/png` or `image/*`. `image/*` does not accept `image/svg+xml`, because an SVG file can contain a script. Name it if the purpose accepts SVG, and serve the file with `Content-Disposition: attachment` or from another origin |
+| `types` | Required | The media types, for example `image/png` or `image/*`. `image/*` does not accept `image/svg+xml`, because an SVG file can contain a script. Name it if the purpose accepts SVG, and serve the file with `Content-Disposition: attachment` or from another origin. The `contentType` of a request must be one media type: a list such as `image/x,text/html` gets `cadence.file_type_not_allowed`. The ticket keeps only the type and the subtype, for example `image/png` |
 | `maxBytes` | Required | The largest file |
 | `who` | Each authenticated caller | A check of the caller, for example a permission |
 | `ttl` | 24 hours | After this time, an upload that nobody claimed expires |

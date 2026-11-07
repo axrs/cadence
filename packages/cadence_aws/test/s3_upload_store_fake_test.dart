@@ -37,6 +37,9 @@ final class FakeS3 {
   /// The version of each object. It is the ETag.
   final _versions = <String, int>{};
 
+  /// The headers of the last copy.
+  HttpHeaders? copyHeaders;
+
   /// If `true`, a copy answers `200` with an error in the body, and copies nothing.
   bool brokenCopy = false;
 
@@ -65,6 +68,7 @@ final class FakeS3 {
         if (request.headers.value('if-match') case final match? when match != '"${_versions[path]}"') {
           response.statusCode = 412;
         } else if (request.headers.value('x-amz-copy-source') case final source?) {
+          copyHeaders = request.headers;
           if (brokenCopy) {
             response.write('<Error><Code>InternalError</Code></Error>');
           } else {
@@ -113,6 +117,11 @@ void main() {
     s3.brokenCopy = false;
     expect(await store.received('upl_1'), isPass(true));
     expect(s3.objects['/b/objects/upl_1'], bytes);
+    final headers = s3.copyHeaders!;
+    expect(
+      (headers.value('x-amz-metadata-directive'), headers.value('content-type')),
+      ('REPLACE', 'image/png'),
+    );
   });
 
   test('a record that is not JSON, or not a JSON object, gives Fail, and find does not throw', () async {

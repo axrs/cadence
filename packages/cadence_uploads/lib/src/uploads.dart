@@ -168,8 +168,9 @@ final class _TicketHandler<D> extends ActionHandler<IncomingUploadRequest> {
       );
     }
     if (purpose.who?.call(ctx) case Fail(:final issues)) return Reply.reject(issues);
+    final contentType = mediaTypeOf(incoming.contentType);
     final issues = [
-      if (!purpose.accepts(incoming.contentType))
+      if (contentType == null || !purpose.accepts(contentType))
         Issue(
           FileTypeNotAllowed(incoming.contentType, purpose.types.toList()),
           at: IssuePath.body / 'contentType',
@@ -186,7 +187,7 @@ final class _TicketHandler<D> extends ActionHandler<IncomingUploadRequest> {
       id: _uploads._newId(),
       purpose: incoming.purpose,
       subject: ctx.identity!.subject,
-      contentType: incoming.contentType,
+      contentType: contentType!,
       size: incoming.size,
       sha256: incoming.sha256,
       createdAt: now,

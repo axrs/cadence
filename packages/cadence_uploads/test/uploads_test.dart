@@ -81,6 +81,35 @@ void main() {
       expect(const UploadPurpose(types: {'image/svg+xml'}, maxBytes: 1000).accepts('IMAGE/SVG+XML'), isTrue);
     });
 
+    test('a list of types, a quote or a control character is not a media type', () {
+      for (final text in [
+        'image/x,text/html',
+        'image/x,image/svg+xml',
+        'image/png;a=b,text/html',
+        'image/png; a="b"',
+        'image/png\r\nx: y',
+        'image',
+        'image/',
+        '/png',
+      ]) {
+        expect(mediaTypeOf(text), isNull, reason: text);
+        expect(purposes['evidence']!.accepts(text), isFalse, reason: text);
+      }
+      expect(mediaTypeOf(' Image/PNG ; Q=1 '), 'image/png');
+    });
+
+    test('the ticket keeps only the type and the subtype, so the store signs no other text', () async {
+      final res = await appFor('ann').send(
+        MkRequest.post('/uploads', data: {'purpose': 'evidence', 'contentType': 'IMAGE/PNG; q=1', 'size': 10}),
+      );
+      expect(res, hasStatus(201));
+      expect(store.uploads.values.single.contentType, 'image/png');
+      final list = await appFor('ann').send(
+        MkRequest.post('/uploads', data: {'purpose': 'evidence', 'contentType': 'image/x,text/html', 'size': 10}),
+      );
+      expect(list, hasIssue(code: 'cadence.file_type_not_allowed', pointer: '/body/contentType'));
+    });
+
     test('the check of the purpose can refuse the caller', () async {
       final res = await appFor('ann').send(
         MkRequest.post('/uploads', data: {'purpose': 'staff-only', 'contentType': 'text/plain', 'size': 1}),

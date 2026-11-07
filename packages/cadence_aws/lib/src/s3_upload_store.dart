@@ -124,12 +124,18 @@ final class S3UploadStore implements UploadStore {
         return const Pass(false);
       case Pass():
     }
-    // Copy the bytes to a key that no presigned URL writes. Then a second `PUT` cannot change them.
+    // Copy the bytes to a key that no presigned URL writes. Then a second `PUT` cannot change them. The copy
+    // replaces the metadata. Thus the object has the type that the server checked, and no header that the uploader
+    // added with no signature, for example `Content-Disposition`.
     final copied = await client.send(
       'PUT',
       bucket,
       objectKey(uploadId),
-      headers: {'x-amz-copy-source': Uri.encodeFull('/$bucket/${_pendingKey(uploadId)}')},
+      headers: {
+        'x-amz-copy-source': Uri.encodeFull('/$bucket/${_pendingKey(uploadId)}'),
+        'x-amz-metadata-directive': 'REPLACE',
+        'content-type': upload.contentType,
+      },
     );
     if (copied case Fail(:final issues)) return Fail(issues);
     // S3 can answer a copy with `200` and an error in the body. Delete the pending bytes only after a check of the
