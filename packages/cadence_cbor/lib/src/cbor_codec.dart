@@ -321,8 +321,13 @@ final class _Reader {
   /// Gives the Data value of the tag [number] with the [content]. An unknown tag gives its content.
   Object? tag(BigInt number, Object? content, int start) {
     switch ((number.toInt(), content)) {
+      // Read the text with the RFC 3339 rule of `Timestamp`, which needs an offset. `DateTime.tryParse` reads a time
+      // with no offset in the time zone of the server.
       case (0, final String text):
-        return DataTimestamp(DateTime.tryParse(text) ?? (throw _Malformed(start)));
+        return switch (const Timestamp().parse(text)) {
+          Pass(:final value) => DataTimestamp(value),
+          Fail() => throw _Malformed(start),
+        };
       // A `DateTime` holds at most 8,640,000,000,000 seconds from the epoch. Check the range before the multiply,
       // so that a large time does not overflow to a wrong date.
       case (1, final num seconds) when seconds.isFinite && seconds.abs() <= maxEpochSeconds:

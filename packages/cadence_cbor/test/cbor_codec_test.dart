@@ -136,6 +136,13 @@ void main() {
       ('a chunk of an other type', '5f6161ff', 1),
       ('a reserved additional information', '1c', 0),
       ('tag 0 on a number', 'c001', 0),
+      (
+        'tag 0 with no offset, which a server reads in its own time zone',
+        'c073323032362d30312d30315430303a30303a3030',
+        0,
+      ),
+      ('tag 0 with a date only', 'c06a323032362d30312d3031', 0),
+      ('tag 0 with a space as the separator', 'c074323032362d30312d30312030303a30303a30305a', 0),
       ('tag 4 with one item', 'c48101', 0),
       ('tag 4 with an exponent of 3,000,000', 'c4821a002dc6c001', 0),
       ('tag 4 with an exponent of -3,000,000', 'c4823a002dc6bf01', 0),
