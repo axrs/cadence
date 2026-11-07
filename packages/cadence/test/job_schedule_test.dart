@@ -129,6 +129,29 @@ void main() {
       expect(skipped.note, 'skipped: the run for 2026-12-09T03:00:00.000Z is not finished');
     });
 
+    test('skip continues to skip while the old run is open, also after a skipped slot', () async {
+      final runner = runnerOf([nightly()]);
+      moveTo(utc(9, 3));
+      await runner.schedule();
+      for (final day in [10, 11, 12]) {
+        moveTo(utc(day, 3));
+        expect(await schedule(runner), [ScheduledSlot('Nightly', utc(day, 3), .skipped)]);
+      }
+      expect(store.jobs['Nightly@2026-12-12T03:00:00.000Z']!.note, contains('2026-12-09T03:00:00.000Z'));
+    });
+
+    test('a catch-up of each slot enqueues nothing while the old run is open', () async {
+      final runner = runnerOf([nightly(catchUp: .all)]);
+      moveTo(utc(9, 3));
+      await runner.schedule();
+      moveTo(utc(10, 3));
+      await runner.schedule();
+      moveTo(utc(13, 10));
+      final slots = await schedule(runner);
+      expect(slots.map((slot) => slot.action), everyElement(ScheduleAction.skipped));
+      expect(slots, hasLength(3));
+    });
+
     test('queue enqueues the slot after the last run is finished', () async {
       expect(await whileRunning(.queue), [ScheduledSlot('Nightly', utc(10, 3), .deferred)]);
       expect(store.jobs, hasLength(1));

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: skip each slot while an older run is open
+
 ## 0.2.0
 
 - feature: filter lists in SQLite

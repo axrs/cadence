@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: skip each slot while an older run is open
+
 ## 0.10.0
 
 - fix: check the gateway trust of each authenticator, and keep the issuer seed private

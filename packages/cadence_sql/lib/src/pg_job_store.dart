@@ -73,7 +73,10 @@ UPDATE cadence_jobs SET state = 'dead', lease_until = NULL, issues = @issues:jso
 WHERE job_id = @jobId RETURNING 1''');
 
   static final _lastScheduled = Sql.named('''
-SELECT scheduled_for, state FROM cadence_jobs
+SELECT scheduled_for, state,
+  (SELECT min(scheduled_for) FROM cadence_jobs
+   WHERE name = @name AND scheduled_for IS NOT NULL AND state IN ('queued', 'claimed')) AS open_slot
+FROM cadence_jobs
 WHERE name = @name AND scheduled_for IS NOT NULL
 ORDER BY scheduled_for DESC
 LIMIT 1''');
@@ -161,8 +164,12 @@ LIMIT 1''');
     final found = await tx.execute(_lastScheduled, parameters: {'name': name});
     return found.map((rows) {
       if (rows.isEmpty) return null;
-      final [slot, state] = rows.single;
-      return ScheduledRun((slot! as DateTime).toUtc(), JobState.values.byName(state! as String));
+      final [slot, state, openSlot] = rows.single;
+      return ScheduledRun(
+        (slot! as DateTime).toUtc(),
+        JobState.values.byName(state! as String),
+        openSlot: (openSlot as DateTime?)?.toUtc(),
+      );
     });
   }
 

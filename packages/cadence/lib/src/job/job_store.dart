@@ -126,7 +126,7 @@ final class ClaimedJob {
 /// The latest slot of a scheduled job in the store, and the state of its run.
 final class ScheduledRun {
   /// Makes the run.
-  const ScheduledRun(this.slot, this.state);
+  const ScheduledRun(this.slot, this.state, {this.openSlot});
 
   /// The slot, in UTC.
   final DateTime slot;
@@ -134,17 +134,27 @@ final class ScheduledRun {
   /// The state of the run of the slot.
   final JobState state;
 
+  /// The oldest slot of the job whose run is not finished, in UTC, or `null` if each run is finished.
+  ///
+  /// This slot can be older than [slot]. For example, `Overlap.skip` records a slot as cancelled while the run of
+  /// an older slot continues.
+  final DateTime? openSlot;
+
   /// Whether the run is not finished: it is queued or claimed.
   bool get open => state == .queued || state == .claimed;
 
-  @override
-  bool operator ==(Object other) => other is ScheduledRun && other.slot == slot && other.state == state;
+  /// Whether a run of the job is not finished: this run, or the run of [openSlot].
+  bool get busy => open || openSlot != null;
 
   @override
-  int get hashCode => Object.hash(slot, state);
+  bool operator ==(Object other) =>
+      other is ScheduledRun && other.slot == slot && other.state == state && other.openSlot == openSlot;
 
   @override
-  String toString() => 'ScheduledRun($slot, ${state.name})';
+  int get hashCode => Object.hash(slot, state, openSlot);
+
+  @override
+  String toString() => 'ScheduledRun($slot, ${state.name}${openSlot == null ? '' : ', open: $openSlot'})';
 }
 
 /// The queue of the jobs of an app.
@@ -192,6 +202,8 @@ abstract interface class JobStore {
 
   /// Gives the job with the name [name] that has the latest `scheduledFor`, or `null` if there is no such job.
   ///
-  /// The scheduler of the `JobRunner` calls this method to find the slots that it must enqueue.
+  /// The `ScheduledRun.openSlot` is the oldest `scheduledFor` of a job with the name [name] that is queued or
+  /// claimed. The scheduler of the `JobRunner` calls this method to find the slots that it must enqueue, and to
+  /// apply the overlap rule. If the store gives no `openSlot`, the scheduler sees only the state of the latest slot.
   Future<Checked<ScheduledRun?>> lastScheduled(String name);
 }

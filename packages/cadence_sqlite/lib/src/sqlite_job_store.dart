@@ -73,7 +73,10 @@ UPDATE cadence_jobs SET state = 'dead', lease_until = NULL, issues = ?2
 WHERE job_id = ?1 RETURNING 1 AS done''';
 
   static const _lastScheduled = '''
-SELECT scheduled_for, state FROM cadence_jobs
+SELECT scheduled_for, state,
+  (SELECT min(scheduled_for) FROM cadence_jobs
+   WHERE name = ?1 AND scheduled_for IS NOT NULL AND state IN ('queued', 'claimed')) AS open_slot
+FROM cadence_jobs
 WHERE name = ?1 AND scheduled_for IS NOT NULL
 ORDER BY scheduled_for DESC
 LIMIT 1''';
@@ -162,10 +165,12 @@ LIMIT 1''';
     final found = await tx.execute(_lastScheduled, [name]);
     return found.map(
       (result) => switch (result.rows.firstOrNull) {
-        {'scheduled_for': final int slot, 'state': final String state} => ScheduledRun(
-          _time(slot),
-          JobState.values.byName(state),
-        ),
+        {'scheduled_for': final int slot, 'state': final String state, 'open_slot': final int? openSlot} =>
+          ScheduledRun(
+            _time(slot),
+            JobState.values.byName(state),
+            openSlot: openSlot == null ? null : _time(openSlot),
+          ),
         _ => null,
       },
     );

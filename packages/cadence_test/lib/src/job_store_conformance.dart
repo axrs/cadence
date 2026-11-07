@@ -208,7 +208,7 @@ void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() bu
       }
     });
 
-    test('lastScheduled gives the latest slot of the name, and the state of its run', () async {
+    test('lastScheduled gives the latest slot of the name, the state of its run, and the oldest open slot', () async {
       expect((await store().lastScheduled('Report')).valueOrNull, isNull);
       final first = DateTime.utc(2026, 12, 8, 9);
       final second = DateTime.utc(2026, 12, 8, 10);
@@ -216,9 +216,12 @@ void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() bu
       await enqueue(job('Report@10', name: 'Report', scheduledFor: second, due: const Duration(hours: 1)));
       await enqueue(job('Other@11', name: 'Other', scheduledFor: DateTime.utc(2026, 12, 8, 11)));
       await enqueue(job('plain', name: 'Report'));
-      expect((await store().lastScheduled('Report')).valueOrNull, ScheduledRun(second, .queued));
-      await passes(store().finish('Report@10', state: .done));
-      expect((await store().lastScheduled('Report')).valueOrNull, ScheduledRun(second, .done));
+      expect((await store().lastScheduled('Report')).valueOrNull, ScheduledRun(second, .queued, openSlot: first));
+      // A cancelled latest slot does not hide the run of an older slot that is not finished.
+      await passes(store().finish('Report@10', state: .cancelled, note: 'skipped'));
+      expect((await store().lastScheduled('Report')).valueOrNull, ScheduledRun(second, .cancelled, openSlot: first));
+      await passes(store().finish('Report@09', state: .done));
+      expect((await store().lastScheduled('Report')).valueOrNull, ScheduledRun(second, .cancelled));
     });
 
     test('a slot that two schedulers enqueue with the same jobId runs one time', () async {

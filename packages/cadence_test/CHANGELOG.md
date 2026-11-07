@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: skip each slot while an older run is open
+
 ## 0.10.0
 
 - fix: read only the forwarded header that the proxy writes

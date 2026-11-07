@@ -218,7 +218,8 @@ final class JobRunner<R, D> {
             .latestOnly => job.schedule.slots(since, now, limit: 1),
             .all => job.schedule.slots(since, now, limit: job.maxCatchUp),
           }.reversed;
-          final busy = last != null && last.open;
+          // The latest slot can be a cancelled skip, so the store also gives the oldest run that is not finished.
+          final busy = last?.busy ?? false;
           for (final slot in due) {
             final action = switch (job.overlap) {
               .skip when busy => ScheduleAction.skipped,
@@ -238,7 +239,7 @@ final class JobRunner<R, D> {
             );
             if (await store.enqueue(queued) case Fail(:final issues)) return Fail(issues);
             if (action == .skipped) {
-              final note = 'skipped: the run for ${last!.slot.toIso8601String()} is not finished';
+              final note = 'skipped: the run for ${(last!.openSlot ?? last.slot).toIso8601String()} is not finished';
               if (await store.finish(queued.jobId, state: .cancelled, note: note) case Fail(:final issues)) {
                 return Fail(issues);
               }

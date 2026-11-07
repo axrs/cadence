@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: skip each slot while an older run is open
+
 ## 0.4.0
 
 - feature: give the settings of an app in groups

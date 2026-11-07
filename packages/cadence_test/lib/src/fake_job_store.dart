@@ -155,14 +155,19 @@ final class FakeJobStore implements JobStore {
   @override
   Future<Checked<ScheduledRun?>> lastScheduled(String name) async {
     if (_failure() case final failure?) return failure;
-    ScheduledRun? last;
+    (DateTime, JobState)? last;
+    DateTime? openSlot;
     for (final job in jobs.values) {
       final slot = job.job.scheduledFor;
-      if (job.job.name == name && slot != null && (last == null || slot.isAfter(last.slot))) {
-        last = ScheduledRun(slot, job.state);
-      }
+      if (job.job.name != name || slot == null) continue;
+      if (last == null || slot.isAfter(last.$1)) last = (slot, job.state);
+      final open = job.state == .queued || job.state == .claimed;
+      if (open && (openSlot == null || slot.isBefore(openSlot))) openSlot = slot;
     }
-    return Pass(last);
+    return Pass(switch (last) {
+      (final slot, final state) => ScheduledRun(slot, state, openSlot: openSlot),
+      null => null,
+    });
   }
 
   Future<Checked<void>> _change(String jobId, String entry, void Function(FakeJob job) change) async {
