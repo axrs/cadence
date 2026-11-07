@@ -149,6 +149,16 @@ final class IncomingCreateNote with _$IncomingCreateNoteMembers {
 }
 ```
 
+An endpoint that reads only a body, for example a create endpoint, needs no `@IncomingRequest` class. Give the
+contract of the `@IncomingBody` class to `RequestContract.body`. The body is required, and the value of the request
+is the body, so the handler reads `incoming.title`:
+
+<!-- sample: ../samples/lib/guides/generated_contracts.dart#body-only -->
+```dart
+/// The request of an endpoint that reads only a body. Its value is the body, an `IncomingCreateNoteBody`.
+const incomingCreateInboxNote = RequestContract.body(IncomingCreateNoteBody.contract, name: 'IncomingCreateInboxNote');
+```
+
 A response uses `@WireKey` for a key that is not the name of the field:
 
 <!-- sample: ../samples/lib/guides/generated_contracts.dart#outgoing -->

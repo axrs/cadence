@@ -2,6 +2,7 @@
 library;
 
 import '../checked.dart';
+import '../contract.dart';
 import '../data.dart';
 import '../issue.dart';
 import '../issue_kind.dart';
@@ -153,23 +154,66 @@ final class RequestContract<I> {
   /// Makes the contract [name] with the [read] function, and the [toRequest] function for a client.
   ///
   /// The [body] rule tells if the request can have a body. The default is [BodyRule.none].
-  const RequestContract({required this.name, required this.read, this.body = BodyRule.none, this.toRequest})
-    : upgradedFrom = null;
+  const RequestContract({
+    required this.name,
+    required RequestBuilder<I> read,
+    this.body = BodyRule.none,
+    ClientRequestParts Function(I value)? toRequest,
+  }) : _read = read,
+       _toRequest = toRequest,
+       _bodyContract = null,
+       upgradedFrom = null;
 
-  RequestContract._upgraded(this.name, this.read, this.body, RequestContract<Object?> this.upgradedFrom)
-    : toRequest = null;
+  /// Makes the contract [name] of a request that has only a body: the [contract] reads and writes the body.
+  ///
+  /// The request has no path value, no query, no header and no cookie that the handler reads. The body is
+  /// required. Use this form for a create endpoint, with the contract that `@IncomingBody` writes:
+  ///
+  /// ```dart
+  /// const incomingCreateNote = RequestContract.body(IncomingNoteBody.contract, name: 'IncomingCreateNote');
+  /// ```
+  ///
+  /// The value of the request is the value of the body.
+  const RequestContract.body(Contract<I> contract, {required this.name})
+    : _read = null,
+      _toRequest = null,
+      _bodyContract = contract,
+      body = BodyRule.required,
+      upgradedFrom = null;
+
+  RequestContract._upgraded(this.name, RequestBuilder<I> read, this.body, RequestContract<Object?> this.upgradedFrom)
+    : _read = read,
+      _toRequest = null,
+      _bodyContract = null;
+
+  final RequestBuilder<I>? _read;
+
+  final ClientRequestParts Function(I value)? _toRequest;
+
+  final Contract<I>? _bodyContract;
 
   /// The name of the contract, for example `IncomingGetProduct`.
   final String name;
 
   /// Reads a request on the server.
-  final RequestBuilder<I> read;
+  RequestBuilder<I> get read => _read ?? _readBody;
 
   /// What the contract permits for the body.
   final BodyRule body;
 
   /// Makes the parts of a request on a client, or `null` if the contract is for the server only.
-  final ClientRequestParts Function(I value)? toRequest;
+  ClientRequestParts Function(I value)? get toRequest => _bodyContract == null ? _toRequest : _bodyRequest;
+
+  // The two functions of a contract of `RequestContract.body`. The other constructors do not use them.
+  Checked<I> _readBody(RequestReader r) {
+    if (_bodyContract case final contract?) {
+      final value = r.body<I>(contract.schema);
+      return r.build(() => value.value);
+    }
+    return Fail(Issues.single(Unexpected(StateError('The request contract $name has no read function.'))));
+  }
+
+  ClientRequestParts _bodyRequest(I value) => .new(body: _bodyContract?.toData(value));
 
   /// Reads [parts] with [read]. The issues of all parts come back in one `Fail`.
   ///

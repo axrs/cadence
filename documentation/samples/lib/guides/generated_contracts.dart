@@ -79,6 +79,11 @@ final class IncomingCreateNote with _$IncomingCreateNoteMembers {
 }
 // #enddocregion request
 
+// #docregion body-only
+/// The request of an endpoint that reads only a body. Its value is the body, an `IncomingCreateNoteBody`.
+const incomingCreateInboxNote = RequestContract.body(IncomingCreateNoteBody.contract, name: 'IncomingCreateInboxNote');
+// #enddocregion body-only
+
 // #docregion outgoing
 /// A note in a response.
 @OutgoingContract(name: 'OutgoingNote')

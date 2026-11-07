@@ -273,6 +273,32 @@ void main() {
     });
   });
 
+  group('RequestContract.body', () {
+    const name = Contract<String>(name: 'Name', schema: TextRule(minLength: 1), toData: _same);
+    const contract = RequestContract.body(name, name: 'IncomingName');
+
+    test('reads the body with the contract, and the body is required', () {
+      expect(contract.parse(const RequestParts(body: DecodedBody('Ada'))).valueOrNull, 'Ada');
+      expect(contract.body, BodyRule.required);
+      expect(
+        [for (final issue in contract.parse(const RequestParts()).issuesOrNull ?? const <Issue>[]) issue.code],
+        ['cadence.required'],
+      );
+      expect(
+        [
+          for (final issue in contract.parse(const RequestParts(body: DecodedBody(''))).issuesOrNull ?? const <Issue>[])
+            issue.pointer,
+        ],
+        ['/body'],
+      );
+    });
+
+    test('makes the body of a client request, and describes the body', () {
+      expect(contract.toRequest?.call('Ada').body, 'Ada');
+      expect(contract.describe().children.keys, ['body']);
+    });
+  });
+
   group('describe', () {
     test('describes the path and the query of GetProduct', () {
       expect(IncomingGetProduct.contract.describe().toData(), {
@@ -365,3 +391,5 @@ void main() {
     });
   });
 }
+
+Object? _same(String value) => value;

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: read a request that has only a body
 - feature: write each issue in one form
 - fix: need Dart 3.11 in each package and starter
 - fix: cap the issues of a field selection, and neutralise formulas in CSV

@@ -40,6 +40,24 @@ void main() {
     );
   });
 
+  test('a request of a body only reads the body, needs it, and makes the parts of a client', () {
+    expect(
+      incomingCreateInboxNote.parse(const RequestParts(body: DecodedBody({'title': 'Milk'}))).valueOrNull,
+      const IncomingCreateNoteBody(title: 'Milk'),
+    );
+    expect(
+      [
+        for (final issue in incomingCreateInboxNote.parse(const RequestParts()).issuesOrNull ?? const <Issue>[])
+          issue.pointer,
+      ],
+      ['/body'],
+    );
+    expect(
+      incomingCreateInboxNote.toRequest?.call(const IncomingCreateNoteBody(title: 'Milk')).body,
+      containsPair('title', 'Milk'),
+    );
+  });
+
   test('the request contract gives each issue at once', () {
     final parsed = IncomingCreateNote.contract.parse(
       const RequestParts(
