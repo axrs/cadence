@@ -49,7 +49,8 @@ typedef ReadSignature = WebhookSignature? Function(RawRequest request, Uint8List
 /// 4. If [tolerance] is not `null`, the signed time must be in the tolerance of [clock], before or after. Else it
 ///    gives `Refused` with `AuthenticationInvalid('timestamp')`.
 /// 5. It compares the HMAC-SHA256 of the payload with each secret and each signature, in constant time. If no pair
-///    agrees, it gives `Refused` with `AuthenticationInvalid('signature')`.
+///    agrees, it gives `Refused` with `AuthenticationInvalid('signature')`. It ignores each secret whose key has
+///    fewer than [minSecretBytes] bytes. If no secret is left, it gives `Refused` with `Unavailable` (`503`).
 /// 6. If [replay] is not `null`, it records the signed payload in the log of the window. If the log has the same
 ///    payload already, it gives `Refused` with `AuthenticationInvalid('replay')`.
 ///
@@ -97,6 +98,12 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
     int maxBodyBytes,
   }) = StripeWebhookAuthenticator<D>;
 
+  /// The minimum number of bytes in the HMAC key of a secret: 16.
+  ///
+  /// The authenticator ignores a shorter secret. An empty secret is known to all persons, so a caller could sign a
+  /// webhook with it. This occurs, for example, if a variable of the environment exists but has no value.
+  static const minSecretBytes = 16;
+
   /// The default limit of the body: 512 KiB.
   static const defaultMaxBodyBytes = 512 * 1024;
 
@@ -140,13 +147,18 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
       case Pass(:final value):
         body = value;
     }
+    final keys = [
+      for (final secret in secrets(dependencies))
+        if (keyOf(secret) case final key when key.length >= minSecretBytes) key,
+    ];
+    if (keys.isEmpty) return Refused(Issues.single(const Unavailable()));
     final signature = signatureOf(request, body);
     if (signature == null || signature.signatures.isEmpty) return _invalid('signature');
     if (tolerance case final tolerance?) {
       final signedAt = signature.signedAt;
       if (signedAt == null || clock.now().difference(signedAt).abs() > tolerance) return _invalid('timestamp');
     }
-    if (!_verifies(signature, secrets(dependencies))) return _invalid('signature');
+    if (!_verifies(signature, keys)) return _invalid('signature');
     if (replay case final window?) {
       final first = await window._first('$provider:${_digest(signature.payload)}', clock.now());
       if (first case Fail(:final issues)) return Refused(issues);
@@ -165,11 +177,11 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
     );
   }
 
-  /// Gives `true` if the HMAC of one secret agrees with one signature. Each comparison takes the same time.
-  bool _verifies(WebhookSignature signature, List<String> secrets) {
+  /// Gives `true` if the HMAC of one key agrees with one signature. Each comparison takes the same time.
+  bool _verifies(WebhookSignature signature, List<List<int>> keys) {
     var found = false;
-    for (final secret in secrets) {
-      final mac = Hmac(sha256, keyOf(secret)).convert(signature.payload).bytes;
+    for (final key in keys) {
+      final mac = Hmac(sha256, key).convert(signature.payload).bytes;
       for (final candidate in signature.signatures) {
         // Do not stop at the first match. The time must not tell which secret agrees.
         if (constantTimeEquals(mac, candidate)) found = true;

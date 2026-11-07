@@ -7,7 +7,7 @@ import 'package:cadence_webhooks/cadence_webhooks.dart';
 import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
 
-const secret = 'whsec_test';
+const secret = 'whsec_test_signing_key';
 
 Checked<IncomingStripeEvent> readWebhook(RequestReader r) {
   final body = r.body(IncomingStripeEvent.contract.schema);

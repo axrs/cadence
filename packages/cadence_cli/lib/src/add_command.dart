@@ -294,7 +294,7 @@ import 'package:test/test.dart';
 void main() {
   final clock = MkClock(DateTime.utc(2026, 12, 9, 12));
   final app = MkApp<Object?>(
-    routes: [stripeWebhookRoute<Object?>((_) => const ['whsec_new', 'whsec_test'], clock: clock)],
+    routes: [stripeWebhookRoute<Object?>((_) => const ['whsec_new_signing_key', 'whsec_test_signing_key'], clock: clock)],
     dependencies: null,
     jobs: Jobs(registry: JobRegistry([processStripeEventJob<Object?>()])),
     clock: clock,
@@ -311,9 +311,9 @@ void main() {
     await expectWebhookConvention(
       app,
       stripeWebhook,
-      signer: MkWebhook.stripe(secret: 'whsec_test', clock: clock),
+      signer: MkWebhook.stripe(secret: 'whsec_test_signing_key', clock: clock),
       sample: StripeSamples.paymentIntentSucceeded(),
-      rotatedSecret: 'whsec_new',
+      rotatedSecret: 'whsec_new_signing_key',
     );
   });
 }

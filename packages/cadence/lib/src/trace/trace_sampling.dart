@@ -35,7 +35,8 @@ final class KeepWhen {
   ///
   /// Give the [namespace] of `App.build`. The default is `cadence`, so the header is `cadence-debug`.
   /// The app never trusts a header that is not signed. Make a value with `DebugHeader.sign`. Put this rule before
-  /// the rules with a rate, so that it keeps each such request. If [keys] is empty, the rule is never true.
+  /// the rules with a rate, so that it keeps each such request. The rule ignores each key with fewer than
+  /// `DebugHeader.minKeyBytes` bytes. If no key is left, the rule is never true.
   static KeepWhen debugHeader({
     required List<String> keys,
     Clock clock = const Clock.system(),

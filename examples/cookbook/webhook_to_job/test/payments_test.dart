@@ -13,7 +13,7 @@ void main() {
 
   setUp(() {
     clock = MkClock(DateTime.utc(2026, 12, 9, 12));
-    root = PaymentsRoot(secrets: ['whsec_new', 'whsec_test'], orders: {'ord_1': .open});
+    root = PaymentsRoot(secrets: ['whsec_new_signing_key', 'whsec_test_signing_key'], orders: {'ord_1': .open});
     app = MkApp(
       routes: [stripeRoute(clock: clock)],
       dependencies: root,
@@ -24,7 +24,7 @@ void main() {
 
   // #docregion test
   test('a signed event gets 202 and records one job; the job marks the order as paid', () async {
-    final stripe = MkWebhook.stripe(secret: 'whsec_test', clock: clock);
+    final stripe = MkWebhook.stripe(secret: 'whsec_test_signing_key', clock: clock);
     final res = await app.send(stripe.sign(StripeSamples.paymentIntentSucceeded(orderId: 'ord_1')));
     expect(res, hasStatus(202));
     expect(root.orders['ord_1'], OrderState.open, reason: 'the webhook only records the job');
@@ -34,7 +34,7 @@ void main() {
   });
 
   test('a second delivery of the same event gets the stored 202 and records no second job', () async {
-    final stripe = MkWebhook.stripe(secret: 'whsec_test', clock: clock);
+    final stripe = MkWebhook.stripe(secret: 'whsec_test_signing_key', clock: clock);
     final event = stripe.sign(StripeSamples.paymentIntentSucceeded(id: 'evt_1', orderId: 'ord_1'));
     expect(await app.send(event), hasStatus(202));
     expect(await app.send(event), hasStatus(202));
@@ -48,15 +48,15 @@ void main() {
     await expectWebhookConvention(
       app,
       stripeWebhook,
-      signer: MkWebhook.stripe(secret: 'whsec_new', clock: clock),
+      signer: MkWebhook.stripe(secret: 'whsec_new_signing_key', clock: clock),
       sample: StripeSamples.paymentIntentSucceeded(),
-      rotatedSecret: 'whsec_test',
+      rotatedSecret: 'whsec_test_signing_key',
     );
   });
   // #enddocregion convention
 
   test('the job of an unknown order is cancelled, and a second run of a paid order changes nothing', () async {
-    final stripe = MkWebhook.stripe(secret: 'whsec_test', clock: clock);
+    final stripe = MkWebhook.stripe(secret: 'whsec_test_signing_key', clock: clock);
     await app.send(stripe.sign(StripeSamples.paymentIntentSucceeded(id: 'evt_9', orderId: 'ord_9')));
     final report = await app.jobs.runDue();
     final decision = report.ran(markOrderPaid).single.decision;

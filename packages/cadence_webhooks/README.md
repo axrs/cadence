@@ -70,7 +70,7 @@ switch (incoming.body) {                          // an IncomingStripeEvent
 ```dart
 import 'package:cadence_webhooks/testing.dart';
 
-final stripe = MkWebhook.stripe(secret: 'whsec_test', clock: clock);
+final stripe = MkWebhook.stripe(secret: 'whsec_test_signing_key', clock: clock);
 final res = await app.send(stripe.sign(StripeSamples.paymentIntentSucceeded(orderId: 'ord_1')));
 
 test('the whole convention', () => expectWebhookConvention(
@@ -78,7 +78,7 @@ test('the whole convention', () => expectWebhookConvention(
   stripeWebhook,
   signer: stripe,
   sample: StripeSamples.paymentIntentSucceeded(),
-  rotatedSecret: 'whsec_new',
+  rotatedSecret: 'whsec_new_signing_key',
 ));
 ```
 

@@ -36,39 +36,46 @@ void main() {
 
   group('DebugHeader', () {
     test('a signed value is correct until it expires', () {
-      final value = DebugHeader.sign('key-1', clock: clock, lifetime: const Duration(minutes: 5));
+      final value = DebugHeader.sign('debug-key-1-0123456', clock: clock, lifetime: const Duration(minutes: 5));
       expect(value, startsWith('${DateTime.utc(2026, 12, 8, 12, 5).millisecondsSinceEpoch ~/ 1000}.'));
-      expect(DebugHeader.verify(value, ['key-1'], clock: clock), isTrue);
+      expect(DebugHeader.verify(value, ['debug-key-1-0123456'], clock: clock), isTrue);
       clock.time = clock.time.add(const Duration(minutes: 5));
-      expect(DebugHeader.verify(value, ['key-1'], clock: clock), isFalse);
+      expect(DebugHeader.verify(value, ['debug-key-1-0123456'], clock: clock), isFalse);
     });
 
     test('a value with an other key, a changed expiry or no signature is not correct', () {
-      final value = DebugHeader.sign('key-1', clock: clock);
+      final value = DebugHeader.sign('debug-key-1-0123456', clock: clock);
       final expiry = value.split('.').first;
-      expect(DebugHeader.verify(value, ['key-2'], clock: clock), isFalse);
+      expect(DebugHeader.verify(value, ['debug-key-2-0123456'], clock: clock), isFalse);
       expect(
-        DebugHeader.verify('${int.parse(expiry) - 60}.${value.split('.').last}', ['key-1'], clock: clock),
+        DebugHeader.verify('${int.parse(expiry) - 60}.${value.split('.').last}', ['debug-key-1-0123456'], clock: clock),
         isFalse,
       );
-      expect(DebugHeader.verify(expiry, ['key-1'], clock: clock), isFalse);
-      expect(DebugHeader.verify('$expiry.', ['key-1'], clock: clock), isFalse);
-      expect(DebugHeader.verify('yes', ['key-1'], clock: clock), isFalse);
-      expect(DebugHeader.verify(null, ['key-1'], clock: clock), isFalse);
+      expect(DebugHeader.verify(expiry, ['debug-key-1-0123456'], clock: clock), isFalse);
+      expect(DebugHeader.verify('$expiry.', ['debug-key-1-0123456'], clock: clock), isFalse);
+      expect(DebugHeader.verify('yes', ['debug-key-1-0123456'], clock: clock), isFalse);
+      expect(DebugHeader.verify(null, ['debug-key-1-0123456'], clock: clock), isFalse);
       expect(DebugHeader.verify(value, const [], clock: clock), isFalse);
     });
 
-    test('the old key works while the key changes, and a value is correct for 15 minutes at most', () {
-      final old = DebugHeader.sign('key-1', clock: clock);
-      expect(DebugHeader.verify(old, ['key-2', 'key-1'], clock: clock), isTrue);
+    test('a key with fewer than 16 bytes is ignored, so an empty key signs nothing', () {
+      expect(DebugHeader.verify(DebugHeader.sign('', clock: clock), [''], clock: clock), isFalse);
+      expect(DebugHeader.verify(DebugHeader.sign('short-key', clock: clock), ['short-key'], clock: clock), isFalse);
+      final value = DebugHeader.sign('debug-key-1-0123456', clock: clock);
+      expect(DebugHeader.verify(value, ['', 'debug-key-1-0123456'], clock: clock), isTrue);
+    });
 
-      final long = DebugHeader.sign('key-1', clock: clock, lifetime: const Duration(days: 1));
+    test('the old key works while the key changes, and a value is correct for 15 minutes at most', () {
+      final old = DebugHeader.sign('debug-key-1-0123456', clock: clock);
+      expect(DebugHeader.verify(old, ['debug-key-2-0123456', 'debug-key-1-0123456'], clock: clock), isTrue);
+
+      final long = DebugHeader.sign('debug-key-1-0123456', clock: clock, lifetime: const Duration(days: 1));
       expect(long, old, reason: 'the lifetime is cut to 15 minutes');
       final later = DateTime.utc(2026, 12, 8, 13).millisecondsSinceEpoch ~/ 1000;
       final forged =
-          '$later.${DebugHeader.sign('key-1', clock: _Clock()..time = DateTime.utc(2026, 12, 8, 12, 45)).split('.').last}';
+          '$later.${DebugHeader.sign('debug-key-1-0123456', clock: _Clock()..time = DateTime.utc(2026, 12, 8, 12, 45)).split('.').last}';
       expect(
-        DebugHeader.verify(forged, ['key-1'], clock: clock),
+        DebugHeader.verify(forged, ['debug-key-1-0123456'], clock: clock),
         isFalse,
         reason: 'it expires in more than 15 minutes',
       );
@@ -97,14 +104,14 @@ void main() {
         traces: TracePolicy(
           store: store,
           keep: TraceSampling.rules([
-            KeepWhen.debugHeader(keys: ['key-1'], clock: clock),
+            KeepWhen.debugHeader(keys: ['debug-key-1-0123456'], clock: clock),
             KeepWhen.any(rate: 0),
           ]),
         ),
       ),
     ).valueOrNull!;
     for (final (id, debug) in [
-      ('req_signed', DebugHeader.sign('key-1', clock: clock)),
+      ('req_signed', DebugHeader.sign('debug-key-1-0123456', clock: clock)),
       ('req_unsigned', '${clock.time.millisecondsSinceEpoch ~/ 1000 + 60}.forged'),
       ('req_none', null),
     ]) {
@@ -137,15 +144,15 @@ void main() {
         traces: TracePolicy(
           store: store,
           keep: TraceSampling.rules([
-            KeepWhen.debugHeader(keys: ['key-1'], clock: clock, namespace: 'shop'),
+            KeepWhen.debugHeader(keys: ['debug-key-1-0123456'], clock: clock, namespace: 'shop'),
             KeepWhen.any(rate: 0),
           ]),
         ),
       ),
     ).valueOrNull!;
     for (final (id, debug, header) in [
-      ('req_signed', DebugHeader.sign('key-1', clock: clock), 'shop-debug'),
-      ('req_default', DebugHeader.sign('key-1', clock: clock), 'cadence-debug'),
+      ('req_signed', DebugHeader.sign('debug-key-1-0123456', clock: clock), 'shop-debug'),
+      ('req_default', DebugHeader.sign('debug-key-1-0123456', clock: clock), 'cadence-debug'),
     ]) {
       final handled = await app.handle(_get(id, debug: debug, header: header));
       expect(handled.response.status, 204);
@@ -161,7 +168,10 @@ void main() {
   test('the name of the header has the namespace', () {
     expect(DebugHeader.nameIn('cadence'), DebugHeader.name);
     expect(DebugHeader.nameIn('shop'), 'shop-debug');
-    expect(KeepWhen.debugHeader(keys: const ['key-1'], namespace: 'shop').description, 'signed shop-debug header');
+    expect(
+      KeepWhen.debugHeader(keys: const ['debug-key-1-0123456'], namespace: 'shop').description,
+      'signed shop-debug header',
+    );
   });
 
   test('the standard redaction hides the debug header of each namespace', () {

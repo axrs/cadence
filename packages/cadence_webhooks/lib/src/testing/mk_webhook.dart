@@ -14,7 +14,7 @@ var _ids = 0;
 /// provider.
 ///
 /// ```dart
-/// final stripe = MkWebhook.stripe(secret: 'whsec_test', clock: app.clock);
+/// final stripe = MkWebhook.stripe(secret: 'whsec_test_signing_key', clock: app.clock);
 /// final res = await app.send(stripe.sign(StripeSamples.paymentIntentSucceeded(orderId: 'ord_1')));
 /// ```
 abstract base class MkWebhook {
@@ -66,8 +66,11 @@ abstract base class MkWebhook {
 }
 
 final class _MkStripeWebhook extends MkWebhook {
-  _MkStripeWebhook({super.secret = 'whsec_test', super.path = '/webhooks/stripe', super.clock = const Clock.system()})
-    : super(provider: 'stripe');
+  _MkStripeWebhook({
+    super.secret = 'whsec_test_signing_key',
+    super.path = '/webhooks/stripe',
+    super.clock = const Clock.system(),
+  }) : super(provider: 'stripe');
 
   @override
   bool get signsTime => true;

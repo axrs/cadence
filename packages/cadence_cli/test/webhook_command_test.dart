@@ -99,7 +99,7 @@ void main() {
     final code = await send(
       const ['send', 'stripe', 'payment_intent.succeeded', '--id', 'evt_9'],
       post,
-      environment: {'CADENCE_WEBHOOK_SECRET': 'whsec_dev', 'PORT': '9090'},
+      environment: {'CADENCE_WEBHOOK_SECRET': 'whsec_dev_signing_key', 'PORT': '9090'},
     );
     expect(code, exitOk);
     final (url, headers, body) = post.sent.single;
@@ -107,7 +107,7 @@ void main() {
     expect(headers['content-type'], 'application/json');
     final event = jsonDecode(utf8.decode(body)) as Map<String, Object?>;
     expect((event['id'], event['type']), ('evt_9', 'payment_intent.succeeded'));
-    expect(await verify(headers, body, 'whsec_dev'), isA<Authenticated>());
+    expect(await verify(headers, body, 'whsec_dev_signing_key'), isA<Authenticated>());
     expect(out.toString(), 'POST http://localhost:9090/webhooks/stripe payment_intent.succeeded evt_9: 202\n');
   });
 
@@ -115,14 +115,22 @@ void main() {
     final post = FakePost();
     for (var i = 0; i < 2; i++) {
       await send(
-        const ['send', 'stripe', 'charge.refunded', '--secret', 'whsec_flag', '--to', 'https://shop.test/hooks'],
+        const [
+          'send',
+          'stripe',
+          'charge.refunded',
+          '--secret',
+          'whsec_flag_signing_key',
+          '--to',
+          'https://shop.test/hooks',
+        ],
         post,
-        environment: {'CADENCE_WEBHOOK_SECRET': 'whsec_env'},
+        environment: {'CADENCE_WEBHOOK_SECRET': 'whsec_env_signing_key'},
       );
     }
     final [(url, headers, body), (_, _, second)] = post.sent;
     expect(url, Uri.parse('https://shop.test/hooks'));
-    expect(await verify(headers, body, 'whsec_flag'), isA<Authenticated>());
+    expect(await verify(headers, body, 'whsec_flag_signing_key'), isA<Authenticated>());
     Object? idOf(List<int> bytes) => (jsonDecode(utf8.decode(bytes)) as Map<String, Object?>)['id'];
     expect(idOf(body), isNot(idOf(second)));
   });
@@ -177,7 +185,7 @@ void main() {
       final body = [for (final chunk in await request.toList()) ...chunk];
       final headers = <String, String>{};
       request.headers.forEach((name, values) => headers[name] = values.join(', '));
-      final outcome = await StripeWebhookAuthenticator<String>(secrets: (_) => ['whsec_dev']).authenticate(
+      final outcome = await StripeWebhookAuthenticator<String>(secrets: (_) => ['whsec_dev_signing_key']).authenticate(
         RawRequest(
           method: HttpMethod.post,
           uri: request.uri,
@@ -201,7 +209,7 @@ void main() {
       ])!,
       out: out,
       err: err,
-      environment: const {'CADENCE_WEBHOOK_SECRET': 'whsec_dev'},
+      environment: const {'CADENCE_WEBHOOK_SECRET': 'whsec_dev_signing_key'},
     );
     expect(err.toString(), isEmpty);
     expect(code, exitOk);

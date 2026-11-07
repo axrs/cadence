@@ -69,7 +69,8 @@ Each store keeps the trace after the redaction pass, so a stored trace has no se
 `KeepWhen.debugHeader(keys:)` keeps the trace of a request with a `cadence-debug` header that one of the keys
 signed. A value is correct for 15 minutes or less. Make it with `DebugHeader.sign(key)`, for example in a tool of
 the support team. The app never trusts a header that is not signed, and the redaction removes the header from each
-trace and log.
+trace and log. The rule ignores a key with fewer than 16 bytes, so an empty variable of the environment signs
+nothing.
 
 > **Warning:** A debug value signs only its expiry time. It is not bound to a customer, a path or a method. A
 > person with a copy can make the app keep the traces of their own requests until it expires. They cannot read the

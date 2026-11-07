@@ -15,7 +15,7 @@ final class FixedClock implements Clock {
 
 final now = DateTime.utc(2026, 12, 8, 12);
 final t = now.millisecondsSinceEpoch ~/ 1000;
-const secret = 'whsec_test';
+const secret = 'whsec_test_signing_key';
 
 String v1(String body, {String key = secret, int? at}) =>
     Hmac(sha256, utf8.encode(key)).convert(utf8.encode('${at ?? t}.$body')).toString();
@@ -65,7 +65,7 @@ void main() {
     });
 
     test('any v1 value can agree, and a v0 value is ignored', () async {
-      final header = 't=$t,v0=${v1(body)},v1=${v1(body, key: 'whsec_old')},v1=${v1(body)}';
+      final header = 't=$t,v0=${v1(body)},v1=${v1(body, key: 'whsec_old_signing_key')},v1=${v1(body)}';
       expect(await stripe.authenticate(request(body, header), [secret]), isA<Authenticated>());
       final onlyV0 = 't=$t,v0=${v1(body)}';
       expect(await stripe.authenticate(request(body, onlyV0), [secret]), isA<Refused>());

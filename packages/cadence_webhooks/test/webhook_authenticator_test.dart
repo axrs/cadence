@@ -81,8 +81,8 @@ void main() {
 
   test('a correct signature gives the identity of the provider, with the kind webhook', () async {
     final outcome = await authenticator().authenticate(
-      request(body, signature: signed('whsec_1', body), headers: {'x-test-delivery': 'd_1'}),
-      ['whsec_1'],
+      request(body, signature: signed('whsec_1_signing_key', body), headers: {'x-test-delivery': 'd_1'}),
+      ['whsec_1_signing_key'],
     );
     final identity = (outcome as Authenticated).identity;
     expect(identity.subject, 'webhook:test');
@@ -92,17 +92,17 @@ void main() {
   });
 
   test('without the header of the scheme, the credential is required', () async {
-    final outcome = await authenticator().authenticate(request(body), ['whsec_1']);
+    final outcome = await authenticator().authenticate(request(body), ['whsec_1_signing_key']);
     expect(kindOf(outcome), isA<AuthenticationRequired>().having((kind) => kind.scheme, 'scheme', 'x-test-signature'));
   });
 
   test('a signature in a wrong form, a wrong secret or a changed body is an invalid signature', () async {
     for (final (name, req) in [
       ('wrong form', request(body, signature: 'nonsense')),
-      ('wrong secret', request(body, signature: signed('whsec_other', body))),
-      ('changed body', request('$body ', signature: signed('whsec_1', body))),
+      ('wrong secret', request(body, signature: signed('whsec_other_signing_key', body))),
+      ('changed body', request('$body ', signature: signed('whsec_1_signing_key', body))),
     ]) {
-      final kind = kindOf(await authenticator().authenticate(req, ['whsec_1']));
+      final kind = kindOf(await authenticator().authenticate(req, ['whsec_1_signing_key']));
       expect(kind, isA<AuthenticationInvalid>().having((kind) => kind.reason, 'reason', 'signature'), reason: name);
     }
   });
@@ -110,13 +110,17 @@ void main() {
   test('a signed time out of the tolerance, before or after, is an invalid timestamp', () async {
     for (final at in [now.subtract(const Duration(minutes: 6)), now.add(const Duration(minutes: 6))]) {
       final kind = kindOf(
-        await authenticator().authenticate(request(body, signature: signed('w', body, at: at)), ['w']),
+        await authenticator().authenticate(request(body, signature: signed('whsec_w_signing_key', body, at: at)), [
+          'whsec_w_signing_key',
+        ]),
       );
       expect(kind, isA<AuthenticationInvalid>().having((kind) => kind.reason, 'reason', 'timestamp'));
     }
     final edge = now.subtract(const Duration(minutes: 5));
     expect(
-      await authenticator().authenticate(request(body, signature: signed('w', body, at: edge)), ['w']),
+      await authenticator().authenticate(request(body, signature: signed('whsec_w_signing_key', body, at: edge)), [
+        'whsec_w_signing_key',
+      ]),
       isA<Authenticated>(),
     );
   });
@@ -124,28 +128,44 @@ void main() {
   test('with no tolerance, an old signature is correct', () async {
     final old = now.subtract(const Duration(days: 30));
     final outcome = await authenticator(tolerance: null).authenticate(
-      request(body, signature: signed('w', body, at: old)),
-      ['w'],
+      request(body, signature: signed('whsec_w_signing_key', body, at: old)),
+      ['whsec_w_signing_key'],
     );
     expect(outcome, isA<Authenticated>());
   });
 
+  test('a secret with fewer than 16 bytes is ignored; with no secret left, the outcome is Unavailable', () async {
+    for (final secrets in [
+      <String>[],
+      [''],
+      ['short'],
+    ]) {
+      final req = request(body, signature: signed(secrets.firstOrNull ?? '', body));
+      expect(kindOf(await authenticator().authenticate(req, secrets)), isA<Unavailable>(), reason: '$secrets');
+    }
+    final req = request(body, signature: signed('whsec_new_signing_key', body));
+    expect(await authenticator().authenticate(req, ['', 'whsec_new_signing_key']), isA<Authenticated>());
+  });
+
   test('each secret of the list verifies, so a secret can change with no downtime', () async {
-    final req = request(body, signature: signed('whsec_old', body));
-    expect(await authenticator().authenticate(req, ['whsec_new', 'whsec_old']), isA<Authenticated>());
+    final req = request(body, signature: signed('whsec_old_signing_key', body));
+    expect(
+      await authenticator().authenticate(req, ['whsec_new_signing_key', 'whsec_old_signing_key']),
+      isA<Authenticated>(),
+    );
   });
 
   test('a body larger than the limit is PayloadTooLarge, before the signature is read', () async {
     final outcome = await authenticator(max: 8).authenticate(
-      request(body, signature: signed('w', body), stream: true),
-      ['w'],
+      request(body, signature: signed('whsec_w_signing_key', body), stream: true),
+      ['whsec_w_signing_key'],
     );
     expect(kindOf(outcome), isA<PayloadTooLarge>());
   });
 
   test('the engine can read the body again after the authenticator', () async {
-    final req = request(body, signature: signed('w', body), stream: true);
-    expect(await authenticator().authenticate(req, ['w']), isA<Authenticated>());
+    final req = request(body, signature: signed('whsec_w_signing_key', body), stream: true);
+    expect(await authenticator().authenticate(req, ['whsec_w_signing_key']), isA<Authenticated>());
     expect(utf8.decode((await req.body.bytes(limit: 1024)).valueOrNull!), body);
   });
 
@@ -163,28 +183,31 @@ void main() {
   group('ReplayWindow', () {
     test('refuses a copy of an accepted delivery as an invalid replay', () async {
       final auth = authenticator(replay: ReplayWindow(const Duration(minutes: 5)));
-      final header = signed('w', body);
-      expect(await auth.authenticate(request(body, signature: header), ['w']), isA<Authenticated>());
-      final copy = kindOf(await auth.authenticate(request(body, signature: header), ['w']));
+      final header = signed('whsec_w_signing_key', body);
+      expect(await auth.authenticate(request(body, signature: header), ['whsec_w_signing_key']), isA<Authenticated>());
+      final copy = kindOf(await auth.authenticate(request(body, signature: header), ['whsec_w_signing_key']));
       expect(copy, isA<AuthenticationInvalid>().having((kind) => kind.reason, 'reason', 'replay'));
     });
 
     test('accepts a delivery signed again at a new time, as a Stripe retry is', () async {
       final auth = authenticator(replay: ReplayWindow(const Duration(minutes: 5)));
       final later = now.add(const Duration(seconds: 1));
-      expect(await auth.authenticate(request(body, signature: signed('w', body)), ['w']), isA<Authenticated>());
-      final retry = request(body, signature: signed('w', body, at: later));
-      expect(await auth.authenticate(retry, ['w']), isA<Authenticated>());
+      expect(
+        await auth.authenticate(request(body, signature: signed('whsec_w_signing_key', body)), ['whsec_w_signing_key']),
+        isA<Authenticated>(),
+      );
+      final retry = request(body, signature: signed('whsec_w_signing_key', body, at: later));
+      expect(await auth.authenticate(retry, ['whsec_w_signing_key']), isA<Authenticated>());
     });
 
     test('accepts the copy again after the window', () async {
       final clock = FixedClock(now);
       final auth = authenticator(tolerance: null, replay: ReplayWindow(const Duration(minutes: 5)), clock: clock);
-      final header = signed('w', body);
+      final header = signed('whsec_w_signing_key', body);
       final outcomes = <AuthOutcome>[];
       for (final at in [now, now.add(const Duration(minutes: 5))]) {
         clock.time = at;
-        outcomes.add(await auth.authenticate(request(body, signature: header), ['w']));
+        outcomes.add(await auth.authenticate(request(body, signature: header), ['whsec_w_signing_key']));
       }
       expect(outcomes, everyElement(isA<Authenticated>()));
     });
@@ -192,15 +215,20 @@ void main() {
     test('does not record a delivery with a wrong signature', () async {
       final log = InMemoryDeliveryLog();
       final auth = authenticator(replay: ReplayWindow(const Duration(minutes: 5), log: log));
-      await auth.authenticate(request(body, signature: signed('wrong', body)), ['w']);
+      await auth.authenticate(request(body, signature: signed('wrong', body)), ['whsec_w_signing_key']);
       expect(log.size, 0);
-      expect(await auth.authenticate(request(body, signature: signed('w', body)), ['w']), isA<Authenticated>());
+      expect(
+        await auth.authenticate(request(body, signature: signed('whsec_w_signing_key', body)), ['whsec_w_signing_key']),
+        isA<Authenticated>(),
+      );
       expect(log.size, 1);
     });
 
     test('refuses the request with the issues of a log that fails', () async {
       final auth = authenticator(replay: ReplayWindow(const Duration(minutes: 5), log: const _FailingLog()));
-      final outcome = await auth.authenticate(request(body, signature: signed('w', body)), ['w']);
+      final outcome = await auth.authenticate(request(body, signature: signed('whsec_w_signing_key', body)), [
+        'whsec_w_signing_key',
+      ]);
       expect(kindOf(outcome), isA<Unavailable>());
     });
 

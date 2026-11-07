@@ -70,18 +70,19 @@ void main() {
   late MkClock clock;
   late MkApp<ShopDeps> app;
 
-  MkApp<ShopDeps> example({List<String> secrets = const ['whsec_new', 'whsec_test']}) => MkApp<ShopDeps>(
-    routes: [
-      Route.of(
-        stripeWebhook,
-        (_) => const StripeWebhookHandler(),
-        authenticator: WebhookAuthenticator<ShopDeps>.stripe(secrets: (deps) => deps.secrets, clock: clock),
-      ),
-    ],
-    dependencies: ShopDeps(secrets),
-    jobs: Jobs(registry: JobRegistry([processStripeEvent])),
-    clock: clock,
-  );
+  MkApp<ShopDeps> example({List<String> secrets = const ['whsec_new_signing_key', 'whsec_test_signing_key']}) =>
+      MkApp<ShopDeps>(
+        routes: [
+          Route.of(
+            stripeWebhook,
+            (_) => const StripeWebhookHandler(),
+            authenticator: WebhookAuthenticator<ShopDeps>.stripe(secrets: (deps) => deps.secrets, clock: clock),
+          ),
+        ],
+        dependencies: ShopDeps(secrets),
+        jobs: Jobs(registry: JobRegistry([processStripeEvent])),
+        clock: clock,
+      );
 
   setUp(() {
     clock = MkClock(DateTime.utc(2026, 12, 8, 12));
@@ -109,9 +110,9 @@ void main() {
     await expectWebhookConvention(
       app,
       stripeWebhook,
-      signer: MkWebhook.stripe(secret: 'whsec_test', clock: clock),
+      signer: MkWebhook.stripe(secret: 'whsec_test_signing_key', clock: clock),
       sample: StripeSamples.paymentIntentSucceeded(),
-      rotatedSecret: 'whsec_new',
+      rotatedSecret: 'whsec_new_signing_key',
     );
   });
 
@@ -124,7 +125,7 @@ void main() {
           authenticator: WebhookAuthenticator<ShopDeps>.stripe(secrets: (deps) => deps.secrets, clock: clock),
         ),
       ],
-      dependencies: ShopDeps(const ['whsec_test']),
+      dependencies: ShopDeps(const ['whsec_test_signing_key']),
       jobs: Jobs(registry: JobRegistry([processStripeEvent])),
       clock: clock,
     );

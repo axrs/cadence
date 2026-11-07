@@ -23,6 +23,11 @@ abstract final class DebugHeader {
   /// The name of the header in the [namespace] of the app, for example `shop-debug`.
   static String nameIn(String namespace) => '$namespace-debug';
 
+  /// The minimum number of bytes in a key: 16.
+  ///
+  /// [verify] ignores a shorter key. An empty key is known to all persons, so a value signed with it proves nothing.
+  static const minKeyBytes = 16;
+
   /// The maximum time from now to the expiry of a correct value: 15 minutes.
   static const maxLifetime = Duration(minutes: 15);
 
@@ -38,9 +43,14 @@ abstract final class DebugHeader {
   /// Whether the [value] is signed with one of the [keys], and is correct now.
   ///
   /// Give more than one key to change the key with no downtime: the new key first, and the old key until each old
-  /// value expires. If [value] is `null` or [keys] is empty, gives `false`. This method does not throw.
+  /// value expires. This method ignores each key with fewer than [minKeyBytes] bytes. If [value] is `null` or no key
+  /// is left, gives `false`. This method does not throw.
   static bool verify(String? value, List<String> keys, {Clock clock = const Clock.system()}) {
-    if (value == null || keys.isEmpty) return false;
+    final strong = [
+      for (final key in keys)
+        if (utf8.encode(key).length >= minKeyBytes) key,
+    ];
+    if (value == null || strong.isEmpty) return false;
     final dot = value.indexOf('.');
     if (dot <= 0) return false;
     final expiry = value.substring(0, dot);
@@ -50,7 +60,7 @@ abstract final class DebugHeader {
     if (seconds <= now || seconds > now + maxLifetime.inSeconds) return false;
     final given = utf8.encode(value.substring(dot + 1));
     var matched = false;
-    for (final key in keys) {
+    for (final key in strong) {
       // Examine each key, so the time does not tell which key matched.
       if (_same(utf8.encode(_signature(key, expiry)), given)) matched = true;
     }

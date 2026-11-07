@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: ignore a webhook secret or a debug key of fewer than 16 bytes
 - fix: count a limit by API key id only for a verified key
 - fix: write a starter CI that finds the packages of cadence
 - feature: show the exception in the failure of strict mode

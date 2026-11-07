@@ -54,7 +54,7 @@ void main() {
         Route.of(
           _stripeWebhook,
           (_) => const _Handler(),
-          authenticator: WebhookAuthenticator<String>.stripe(secrets: (_) => ['whsec_dev']),
+          authenticator: WebhookAuthenticator<String>.stripe(secrets: (_) => ['whsec_dev_signing_key']),
         ),
       ],
       dependencies: 'deps',
@@ -75,12 +75,12 @@ void main() {
       ])!,
       out: out,
       err: err,
-      environment: const {'CADENCE_WEBHOOK_SECRET': 'whsec_dev'},
+      environment: const {'CADENCE_WEBHOOK_SECRET': 'whsec_dev_signing_key'},
     );
 
     expect(await send(const ['--id', 'evt_local_1']), exitOk);
     expect(await send(const ['--id', 'evt_local_1']), exitOk);
-    expect(await send(const ['--secret', 'whsec_wrong']), exitProblem);
+    expect(await send(const ['--secret', 'whsec_wrong_signing_key']), exitProblem);
     await server.stop();
     expect(err.toString(), isEmpty);
     expect(out.toString(), contains('evt_local_1: 202'));

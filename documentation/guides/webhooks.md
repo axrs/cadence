@@ -102,6 +102,10 @@ Route<Object?, PaymentDeps> stripeRoute({Clock clock = const Clock.system()}) =>
 The secrets come from the dependencies, newest first. To change a secret with no downtime, add the new secret,
 change the secret at the provider, then remove the old secret.
 
+The authenticator ignores a secret with fewer than 16 bytes (`WebhookAuthenticator.minSecretBytes`). The HMAC of an
+empty secret is known to all persons, so a caller could sign a webhook with it. If no secret is left, each webhook
+gets `503`. Treat an empty variable of the environment as no secret.
+
 ## Providers
 
 | Authenticator | Headers | Signed payload | Tolerance |
@@ -116,7 +120,7 @@ signed bytes, the time and the delivery id from the request.
 
 | Option | Default | What it does |
 |---|---|---|
-| `secrets` | Required | The signing secrets, newest first |
+| `secrets` | Required | The signing secrets, newest first. A secret with fewer than 16 bytes is ignored |
 | `tolerance` | 300 seconds for Stripe | The largest difference between the signed time and the clock, in each direction |
 | `replay` | None | A `ReplayWindow`: the authenticator refuses a copy of a delivery that it accepted in the window |
 | `maxBodyBytes` | 512 KiB | The largest body that the authenticator reads |
@@ -225,14 +229,14 @@ void main() {
     clock = MkClock(DateTime.utc(2026, 12, 9, 12));
     app = MkApp(
       routes: [stripeRoute(clock: clock)],
-      dependencies: PaymentDeps(['whsec_new', 'whsec_test']),
+      dependencies: PaymentDeps(['whsec_new_signing_key', 'whsec_test_signing_key']),
       jobs: Jobs(registry: JobRegistry([processStripeEvent])),
       clock: clock,
     );
   });
 
   test('a signed event records one job and gets 202; the job marks the order as paid', () async {
-    final stripe = MkWebhook.stripe(secret: 'whsec_test', clock: clock);
+    final stripe = MkWebhook.stripe(secret: 'whsec_test_signing_key', clock: clock);
     final res = await app.send(stripe.sign(StripeSamples.paymentIntentSucceeded(orderId: 'ord_1')));
     expect(res, hasStatus(202));
     await app.jobs.runDue();
@@ -243,9 +247,9 @@ void main() {
     await expectWebhookConvention(
       app,
       stripeWebhook,
-      signer: MkWebhook.stripe(secret: 'whsec_new', clock: clock),
+      signer: MkWebhook.stripe(secret: 'whsec_new_signing_key', clock: clock),
       sample: StripeSamples.paymentIntentSucceeded(),
-      rotatedSecret: 'whsec_test',
+      rotatedSecret: 'whsec_test_signing_key',
     );
   });
 }
