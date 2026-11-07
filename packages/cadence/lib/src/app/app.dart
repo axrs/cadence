@@ -225,8 +225,14 @@ final class App<R, D> {
     OperationStore Function(D dependencies)? operations,
   }) {
     final startup = StartupIssues();
-    final (outbox, outboxRelay) = (effects.outbox, effects.relay);
-    final (jobStore, idempotencyPolicy, idempotencyStore) = (jobs.store, idempotency.policy, idempotency.store);
+    // Read each function through a method of its group. A direct read throws if Dart inferred `D` wider than the
+    // type of the function, for example `Object?` (B2-2).
+    final (outbox, outboxRelay) = (effects.outboxOf<D>(), effects.relay);
+    final (jobStore, idempotencyPolicy, idempotencyStore) = (
+      jobs.storeOf<D>(),
+      idempotency.policy,
+      idempotency.storeOf<D>(),
+    );
     final (messages, defaultLanguage) = (languages.messages, languages.defaultLanguage);
     var jobRegistry = jobs.registry;
     _checkNamespace(namespace, routes, startup);

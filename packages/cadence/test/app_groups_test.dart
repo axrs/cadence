@@ -3,7 +3,78 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
+/// The dependencies of the routes that need them.
+final class _Deps {
+  final store = FakeIdempotencyStore();
+  final outbox = FakeOutboxStore();
+  final jobs = FakeJobStore();
+  final log = <String>[];
+}
+
+/// An effect of the test.
+final class _Purged {
+  const _Purged();
+}
+
+Endpoint<Object?> _endpoint(String name) => Endpoint<Object?>.get(
+  '/${name.toLowerCase()}',
+  name: name,
+  incoming: RequestContract<Object?>(name: 'Incoming$name', read: (r) => r.build(() => null)),
+  authentication: .none,
+  responses: const {204: ResponseSpec.empty()},
+);
+
+/// Sends a `GET` of [path] to the [app], runs the work after the response, and gives the status.
+Future<int> _status(App<Object?, Object?> app, String path) async {
+  final handled = await app.handle(
+    RawRequest(
+      method: HttpMethod.get,
+      uri: Uri.parse(path),
+      headers: const Headers.empty(),
+      body: RequestBody.empty(),
+      meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+    ),
+  );
+  await handled.afterResponse?.call();
+  return handled.response.status;
+}
+
 void main() {
+  test('App.build reads each group when Dart infers the type of the dependencies as Object?', () async {
+    // A route that needs nothing has the dependencies `Object?`, so Dart infers `D = Object?` for the app. Each
+    // group still has the functions of `_Deps`.
+    final deps = _Deps();
+    final typed = Route<Object?, _Deps>.handle(_endpoint('Typed'), (_, ctx, deps) async {
+      deps.log.add('typed');
+      ctx.effects.record(const _Purged());
+      return const Reply.noContent();
+    });
+    final health = Route<Object?, Object?>.handle(_endpoint('Health'), (_, _, _) async => const Reply.noContent());
+    final built = App.build(
+      routes: [typed, health],
+      root: deps,
+      work: const UnitOfWork<_Deps, Object?>.none(reason: 'a test'),
+      idempotency: IdempotencyKeys(store: (_Deps deps) => deps.store),
+      effects: EffectHandling(
+        registry: EffectRegistry<_Deps>([
+          EffectRoute.afterCommit<_Purged, _Deps>(
+            handle: (_, _, deps) async {
+              deps.log.add('purged');
+              return Checked.ok;
+            },
+          ),
+        ]),
+        outbox: (_Deps deps) => deps.outbox,
+      ),
+      jobs: Jobs(store: (_Deps deps) => deps.jobs),
+    );
+    final app = expectPass(built);
+    expect(app.jobStore!(deps), same(deps.jobs));
+    expect(await _status(app, '/typed'), 204);
+    expect(await _status(app, '/health'), 204);
+    expect(deps.log, ['typed', 'purged']);
+  });
+
   test('each group of App.build has a const default with nothing set', () {
     const idempotency = IdempotencyKeys<String>();
     expect(idempotency.store, isNull);

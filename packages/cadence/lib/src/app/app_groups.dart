@@ -26,6 +26,16 @@ final class IdempotencyKeys<D> {
   /// endpoint that uses idempotency keys needs a store.
   final IdempotencyStore Function(D dependencies)? store;
 
+  /// Gives [store] as a function of the dependencies [A] of the app, or `null` if [store] is `null`.
+  ///
+  /// `App.build` calls this method. If Dart infers a wider type for the dependencies of the app, for example
+  /// `Object?`, a read of [store] from outside the class throws a `TypeError`. The function of this method reads [store]
+  /// in the class, and casts the dependencies to [D] when it runs.
+  IdempotencyStore Function(A dependencies)? storeOf<A>() => switch (store) {
+    final store? => (dependencies) => store(dependencies as D),
+    null => null,
+  };
+
   /// The settings of the idempotency keys, for example if a key with no quotes is correct.
   final IdempotencyPolicy policy;
 }
@@ -58,6 +68,16 @@ final class EffectHandling<D> {
   /// in [registry] needs it. The jobs of an app also need it, because `EnqueueJob` goes through the outbox.
   final OutboxStore Function(D dependencies)? outbox;
 
+  /// Gives [outbox] as a function of the dependencies [A] of the app, or `null` if [outbox] is `null`.
+  ///
+  /// `App.build` calls this method. If Dart infers a wider type for the dependencies of the app, for example
+  /// `Object?`, a read of [outbox] from outside the class throws a `TypeError`. The function of this method reads [outbox]
+  /// in the class, and casts the dependencies to [D] when it runs.
+  OutboxStore Function(A dependencies)? outboxOf<A>() => switch (outbox) {
+    final outbox? => (dependencies) => outbox(dependencies as D),
+    null => null,
+  };
+
   /// The options of the built-in job that runs the outbox relay, or `null` to not add the job.
   ///
   /// If the app has jobs, a job store, an [outbox] and a work, the build adds this job, with its own queue.
@@ -84,6 +104,16 @@ final class Jobs<D> {
   ///
   /// The `EnqueueJob` route gives each job to it.
   final JobStore Function(D dependencies)? store;
+
+  /// Gives [store] as a function of the dependencies [A] of the app, or `null` if [store] is `null`.
+  ///
+  /// `App.build` calls this method. If Dart infers a wider type for the dependencies of the app, for example
+  /// `Object?`, a read of [store] from outside the class throws a `TypeError`. The function of this method reads [store]
+  /// in the class, and casts the dependencies to [D] when it runs.
+  JobStore Function(A dependencies)? storeOf<A>() => switch (store) {
+    final store? => (dependencies) => store(dependencies as D),
+    null => null,
+  };
 }
 
 /// The languages of the problems of an app.

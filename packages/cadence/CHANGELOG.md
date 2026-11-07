@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: read the settings groups when the type of the dependencies is inferred
 - fix: skip each slot while an older run is open
 
 ## 0.10.0
