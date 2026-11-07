@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -155,6 +156,28 @@ void main() {
     timeout: const Timeout(Duration(minutes: 2)),
   );
 
+  test(
+    'a runner that does not compile stops cadence dev with its exit code, and no error escapes',
+    tags: 'e2e',
+    () async {
+      final script = File('${dir.path}/broken.dart');
+      await script.writeAsString('void main() { this is not dart }');
+      for (var run = 0; run < 3; run++) {
+        final escaped = <Object>[];
+        final code = await runZonedGuarded(
+          () =>
+              DevServer(script, dir, dart: Platform.resolvedExecutable, out: StringBuffer(), err: StringBuffer()).run(),
+          (error, _) => escaped.add(error),
+        );
+        // Wait for the connection to the VM service, which can fail after the runner stops.
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        expect(code, isNot(0), reason: 'run $run');
+        expect(escaped, isEmpty, reason: 'run $run');
+      }
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
   test('with no dev root, gives 78', () async {
     final runner = FakeAppRunner(const Pass(<String, Object?>{}));
     const yaml =
@@ -179,7 +202,9 @@ void main() {
     final source = runner.runs.single.$2;
     final seed = (await localIssuerSeed(dir)).valueOrNull!;
     expect(source, contains("import 'package:cadence_auth/cadence_auth.dart' as cadence_auth;"));
-    expect(source, contains("audience: 'cadence-dev', seed: const $seed"));
+    expect(source, contains("audience: 'cadence-dev', seed: _localSeed()"));
+    expect(source, contains(jsonEncode(localIssuerFile(dir).absolute.path)));
+    expect(source, isNot(contains('$seed')), reason: 'the source of the runner does not hold the seed');
     expect(source, contains('auth: (root) => auth_library.localAuthenticator(root, _issuer)'));
   });
 
@@ -410,10 +435,10 @@ $marker
     () async {
       final service = shopDirectory.absolute;
       final config = (await CadenceConfig.load(service)).valueOrNull!;
-      final seed = (await localIssuerSeed(service)).valueOrNull!;
+      expect(await localIssuerSeed(service), isA<Pass<List<int>>>());
       final script = File('${service.path}/.dart_tool/cadence/dev_local_test.dart');
       await script.parent.create(recursive: true);
-      await script.writeAsString(devRunnerSource(config, localSeed: seed));
+      await script.writeAsString(devRunnerSource(config, localSeedFile: localIssuerFile(service)));
       final socket = await ServerSocket.bind('localhost', 0);
       final port = socket.port;
       await socket.close();

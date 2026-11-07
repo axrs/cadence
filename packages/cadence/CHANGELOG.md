@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: guard the dev tools, and keep the seed of the local issuer out of the runner
 - fix: refuse access checks on an endpoint that does not require authentication
 - fix: put the API version in the idempotency fingerprint
 - fix: keep a cancel of an operation, and write the progress of a job without a wait

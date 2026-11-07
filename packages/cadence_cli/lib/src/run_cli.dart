@@ -137,7 +137,8 @@ Commands:
            --sub <id>          The subject. Required.
            --scope <scope>     A scope. Give it one or more times.
            --tenant <id>       The tenant.
-           --expires-in <t>    The time until the token expires, for example 30m or 2h. The default is 1h.
+           --expires-in <t>    The time until the token expires, for example 30m or 2h. The default is 1h, and the
+                               maximum is 365d.
   trace <requestId>
            Write the trace of a request that cadence dev kept.
            --url <url>         The URL of cadence dev. The default is http://localhost:PORT (8080).

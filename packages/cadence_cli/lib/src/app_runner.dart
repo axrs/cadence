@@ -501,6 +501,9 @@ $body''';
 /// to serve the requests.
 const rebuildExtension = 'ext.cadence.rebuild';
 
+/// Gives the [text] as a Dart string literal, with each special character escaped.
+String _dartString(String text) => jsonEncode(text).replaceAll(r'$', r'\$');
+
 /// Gives the source of the runner of `cadence dev` for the [config]. The [config] must have a dev root.
 ///
 /// The runner calls the dev root, and builds the app with these arguments:
@@ -518,15 +521,16 @@ const rebuildExtension = 'ext.cadence.rebuild';
 /// runner calls the dev root as `devRoot(clock: clock)`, and the workers use the same clock. If the dev root has no
 /// `clock` parameter, the app does not build.
 ///
-/// If [localSeed] is not `null`, the runner makes the `LocalIssuer` with the seed. It gives the dev root and
+/// If [localSeedFile] is not `null`, the runner reads the seed from the file when it starts, and makes the
+/// `LocalIssuer` with it. The source of the runner does not hold the seed. The runner gives the dev root and
 /// the issuer to the function of `auth.local`, and uses the result in place of the authenticator of `auth.dev`. The
 /// [config] must then have `auth.local`, and the package of the service must have `cadence_auth`.
 ///
 /// If the app does not build at the start, the runner writes each issue, and stops with 78. If the port does not
 /// open, the runner stops with 1.
-String devRunnerSource(CadenceConfig config, {num? clockSpeed, List<int>? localSeed}) {
+String devRunnerSource(CadenceConfig config, {num? clockSpeed, File? localSeedFile}) {
   final dev = config.dev!;
-  final local = localSeed == null ? null : config.localAuth!;
+  final local = localSeedFile == null ? null : config.localAuth!;
   final auth = local ?? config.devAuth;
   final authArgument = switch ((local, auth)) {
     (final local?, _) => ', auth: (root) => auth_library.${local.name}(root, _issuer)',
@@ -537,7 +541,19 @@ String devRunnerSource(CadenceConfig config, {num? clockSpeed, List<int>? localS
       ? ''
       : '''
 
-final _issuer = cadence_auth.LocalIssuer(issuer: '$localIssuerUrl', audience: '$localAudience', seed: const ${localSeed ?? const <int>[]});
+final _issuer = cadence_auth.LocalIssuer(issuer: '$localIssuerUrl', audience: '$localAudience', seed: _localSeed());
+
+/// Reads the seed of the local issuer from the file that cadence dev wrote. This source does not hold the seed.
+List<int> _localSeed() {
+  try {
+    final data = jsonDecode(File(${_dartString(localSeedFile?.absolute.path ?? '')}).readAsStringSync());
+    if (data case {'seed': final String text}) return base64Url.decode(text);
+    stderr.writeln('The file of the local issuer has no seed.');
+  } on Object catch (error) {
+    stderr.writeln('The runner did not read the key of the local issuer: \$error');
+  }
+  exit(1);
+}
 ''';
   final issuerLine = local == null
       ? ''

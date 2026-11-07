@@ -597,6 +597,7 @@ const headerNotes = {
   'cross-origin-resource-policy': ('Response', 'From `SecurityPolicy`'),
   'deprecation': ('Response', 'The endpoint, a field or the version is deprecated'),
   'etag': ('Response', 'The entity tag of a resource'),
+  'host': ('Request', 'The dev tools accept only `localhost`, `127.0.0.1` or `[::1]`, against DNS rebinding'),
   'idempotency-key': ('Request', 'The key of `Endpoint.idempotency`. `IdempotencyPolicy` can change the name'),
   'idempotent-replayed': ('Response', 'The response is a replay of an earlier response'),
   'last-event-id': (
@@ -615,6 +616,7 @@ const headerNotes = {
   'ratelimit-policy': ('Response', 'The policies of the rate limits of the endpoint'),
   'referrer-policy': ('Response', 'From `SecurityPolicy`'),
   'retry-after': ('Response', 'When to try again, with `429` or `503`'),
+  'sec-fetch-site': ('Request', 'The dev tools refuse `cross-site`, so a page of another site cannot call them'),
   'strict-transport-security': ('Response', 'HSTS, for an HTTPS request to a host that is not local'),
   'sunset': ('Response', 'The date after which the version or the field stops'),
   'traceparent': ('Request', 'The W3C trace of the caller. The spans of the request join it'),

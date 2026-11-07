@@ -47,6 +47,7 @@ void main() {
       expect(options.expiresIn, const Duration(minutes: 30));
       expect(TokenOptions.parse(['--sub', 'a'])!.expiresIn, const Duration(hours: 1));
       expect(TokenOptions.parse(['--sub', 'a', '--expires-in', '7d'])!.expiresIn, const Duration(days: 7));
+      expect(TokenOptions.parse(['--sub', 'a', '--expires-in', '365d'])!.expiresIn, TokenOptions.maxExpiresIn);
     });
 
     test('refuses arguments that are not correct', () {
@@ -57,6 +58,9 @@ void main() {
         ['--sub='],
         ['--sub', 'a', '--sub', 'b'],
         ['--sub', 'a', '--expires-in', '1w'],
+        ['--sub', 'a', '--expires-in', '99999999999999999999d'],
+        ['--sub', 'a', '--expires-in', '200000000d'],
+        ['--sub', 'a', '--expires-in', '366d'],
         ['--sub', 'a', '--json'],
       ]) {
         expect(TokenOptions.parse(arguments), isNull, reason: '$arguments');
@@ -94,6 +98,8 @@ void main() {
   test('cadence token with arguments that are not correct gives 64', () async {
     expect(await cli(['token']), exitUsage);
     expect(await cli(['token', '--sub', 'a', '--expires-in', 'soon']), exitUsage);
+    expect(await cli(['token', '--sub', 'a', '--expires-in', '99999999999999999999d']), exitUsage);
+    expect(await cli(['token', '--sub', 'a', '--expires-in', '200000000d']), exitUsage);
     expect(out.toString(), isEmpty);
   });
 }

@@ -44,12 +44,17 @@ Checked<App<String, String>> _build(TraceStore store, Environment environment) =
   ),
 );
 
-Future<RawResponse> _get(App<String, String> app, String target, String requestId) async {
+Future<RawResponse> _get(
+  App<String, String> app,
+  String target,
+  String requestId, {
+  Headers headers = const Headers.empty(),
+}) async {
   final handled = await app.handle(
     RawRequest(
       method: HttpMethod.get,
       uri: Uri.parse(target),
-      headers: const Headers.empty(),
+      headers: headers,
       body: RequestBody.empty(),
       meta: RequestMeta(requestId: requestId, source: 'test'),
     ),
@@ -94,6 +99,31 @@ void main() {
     final contracts = _json(await _get(app, '/_cadence/api/contracts', 'req_2'))! as Map<String, Object?>;
     expect(contracts.keys, contains('GetNote'));
     expect(contracts.keys.where((name) => name.startsWith('GetDev')), isEmpty);
+  });
+
+  test('a dev route accepts only a request from this computer, and not from a page of another site', () async {
+    Future<int> status(Map<String, String> values) async {
+      final headers = Headers.of({for (final MapEntry(:key, :value) in values.entries) key: value});
+      return (await _get(app, '/_cadence/api/routes', 'req_${values.hashCode}', headers: headers)).status;
+    }
+
+    for (final local in ['localhost', 'localhost:8080', '127.0.0.1:8080', '[::1]:8080', 'LOCALHOST']) {
+      expect(await status({'host': local}), 200, reason: local);
+    }
+    expect(await status({}), 200, reason: 'a client that is not a browser can send no Host');
+    expect(await status({'host': 'localhost:8080', 'origin': 'http://localhost:8080'}), 200);
+    expect(await status({'host': 'localhost:8080', 'sec-fetch-site': 'same-origin'}), 200);
+    final refused = [
+      {'host': 'attacker.example:8080'},
+      {'host': 'localhost.attacker.example'},
+      {'host': 'localhost:8080', 'origin': 'https://attacker.example'},
+      {'host': 'localhost:8080', 'origin': 'null'},
+      {'host': 'localhost:8080', 'origin': 'http://localhost:9999'},
+      {'host': 'localhost:8080', 'sec-fetch-site': 'cross-site'},
+    ];
+    for (final headers in refused) {
+      expect(await status(headers), 403, reason: '$headers');
+    }
   });
 
   test('the dev routes are hidden and dev-only', () {

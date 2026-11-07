@@ -14,19 +14,26 @@ const localIssuerUrl = 'http://localhost:8787';
 /// The `aud` of the tokens of the local issuer.
 const localAudience = 'cadence-dev';
 
+/// Gives the file of the seed of the local issuer: `.dart_tool/cadence/local_issuer.json` in [directory].
+File localIssuerFile(Directory directory) => .new('${directory.absolute.path}/.dart_tool/cadence/local_issuer.json');
+
 /// Reads the seed of the key of the local issuer from `.dart_tool/cadence/local_issuer.json` in [directory].
 ///
 /// If the file does not exist, writes a new random seed of 32 bytes to it. The same seed gives the same key. Thus a
 /// token of `cadence token` stays valid after `cadence dev` starts again. If the file cannot be read or written,
 /// gives `Fail` with `Unavailable`. This method does not throw.
 ///
-/// On Linux and macOS, only the owner can read or write the file (mode `600`). The method makes the file empty,
-/// changes its mode, and then writes the seed. Another user of the machine thus cannot read the seed and make
+/// On Linux and macOS, only the owner can open the folder `.dart_tool/cadence` (mode `700`), and only the owner can
+/// read or write the file (mode `600`). The method sets the mode of the folder before it makes the file, and it sets
+/// the mode of a file that an older version wrote. Another user of the machine thus cannot read the seed and make
 /// tokens that the dev server accepts. On Windows, the folder of the user keeps the file private.
 Future<Checked<List<int>>> localIssuerSeed(Directory directory) async {
-  final file = File('${directory.absolute.path}/.dart_tool/cadence/local_issuer.json');
+  final file = localIssuerFile(directory);
   try {
+    await file.parent.create(recursive: true);
+    if (await _ownerOnly('700', file.parent.path) case final failed?) return failed;
     if (await file.exists()) {
+      if (await _ownerOnly('600', file.path) case final failed?) return failed;
       final data = jsonDecode(await file.readAsString());
       if (data case {'seed': final String text}) {
         final seed = base64Url.decode(text);
@@ -35,18 +42,10 @@ Future<Checked<List<int>>> localIssuerSeed(Directory directory) async {
     }
     final random = Random.secure();
     final seed = [for (var i = 0; i < 32; i++) random.nextInt(256)];
-    await file.parent.create(recursive: true);
     await file.writeAsString('');
-    if (!Platform.isWindows) {
-      final changed = await Process.run('chmod', ['600', file.path]);
-      if (changed.exitCode != 0) {
-        await file.delete();
-        return Fail(
-          Issues.of(
-            Issue(const Unavailable(), hint: Because('only the owner can read ${file.path}: ${changed.stderr}')),
-          ),
-        );
-      }
+    if (await _ownerOnly('600', file.path) case final failed?) {
+      await file.delete();
+      return failed;
     }
     await file.writeAsString(jsonEncode({'seed': base64Url.encode(seed)}));
     return Pass(seed);
@@ -55,6 +54,16 @@ Future<Checked<List<int>>> localIssuerSeed(Directory directory) async {
       Issues.of(Issue(const Unavailable(), hint: Because('the key of the local issuer in ${file.path}: $error'))),
     );
   }
+}
+
+/// Gives the [mode] to the file or folder at [path], so only the owner can use it. On Windows, does nothing.
+///
+/// If `chmod` fails, gives `Fail` with `Unavailable`. Else gives `null`.
+Future<Fail<Never>?> _ownerOnly(String mode, String path) async {
+  if (Platform.isWindows) return null;
+  final changed = await Process.run('chmod', [mode, path]);
+  if (changed.exitCode == 0) return null;
+  return Fail(Issues.of(Issue(const Unavailable(), hint: Because('only the owner can use $path: ${changed.stderr}'))));
 }
 
 /// Makes the local issuer with the [seed]. The tokens of the issuer have [localIssuerUrl] and [localAudience].

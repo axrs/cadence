@@ -43,7 +43,7 @@ Future<int> dev(
     );
     return exitConfig;
   }
-  List<int>? seed;
+  File? seedFile;
   if (localAuth) {
     if (config.localAuth == null) {
       err.writeln(
@@ -58,10 +58,11 @@ Future<int> dev(
           if (issue.hint case Because(:final reason)) err.writeln(reason);
         }
         return exitProblem;
-      case Pass(:final value):
-        seed = value;
+      case Pass():
+        // The runner reads the seed from the file. Thus its source does not hold the seed.
+        seedFile = localIssuerFile(directory);
     }
   }
-  final source = devRunnerSource(config, clockSpeed: clockSpeed, localSeed: seed);
+  final source = devRunnerSource(config, clockSpeed: clockSpeed, localSeedFile: seedFile);
   return runner.serve('dev', source, directory);
 }

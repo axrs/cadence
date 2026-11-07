@@ -174,7 +174,7 @@ Write a token of the local issuer of dev --auth local.
 | `--sub <id>` | The subject. Required. |
 | `--scope <scope>` | A scope. Give it one or more times. |
 | `--tenant <id>` | The tenant. |
-| `--expires-in <t>` | The time until the token expires, for example 30m or 2h. The default is 1h. |
+| `--expires-in <t>` | The time until the token expires, for example 30m or 2h. The default is 1h, and the maximum is 365d. |
 
 ## `cadence trace <requestId>`
 

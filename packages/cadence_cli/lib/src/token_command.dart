@@ -29,10 +29,14 @@ final class TokenOptions {
 
   static final _duration = RegExp(r'^(\d+)(s|m|h|d)$');
 
+  /// The longest time until a token expires: 365 days.
+  static const maxExpiresIn = Duration(days: 365);
+
   /// Reads the options from the [arguments] of the command.
   ///
   /// The options are `--sub <id>` (required), `--scope <scope>` (zero or more times, or with scopes that a space
-  /// separates), `--tenant <id>`, and `--expires-in <time>`, for example `90s`, `30m`, `2h` or `7d`. Each option
+  /// separates), `--tenant <id>`, and `--expires-in <time>`, for example `90s`, `30m`, `2h` or `7d`, to a maximum of
+  /// [maxExpiresIn]. Each option
   /// can also have the form `--name=value`. If an argument is not correct, gives `null`.
   static TokenOptions? parse(List<String> arguments) {
     String? subject;
@@ -64,13 +68,17 @@ final class TokenOptions {
         case '--expires-in' when expiresIn == null:
           final match = _duration.firstMatch(value);
           if (match == null) return null;
-          final count = int.parse(match[1]!);
-          expiresIn = switch (match[2]) {
+          // A count that is too large for a time gives `null`, as a value that is not correct does.
+          final count = int.tryParse(match[1]!);
+          if (count == null || count > maxExpiresIn.inSeconds) return null;
+          final time = switch (match[2]) {
             's' => Duration(seconds: count),
             'm' => Duration(minutes: count),
             'h' => Duration(hours: count),
             _ => Duration(days: count),
           };
+          if (time > maxExpiresIn) return null;
+          expiresIn = time;
         default:
           return null;
       }

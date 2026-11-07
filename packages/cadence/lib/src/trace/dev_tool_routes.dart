@@ -7,6 +7,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import '../app/app.dart';
 import '../app/route_listing.dart';
+import '../auth/authenticator.dart';
 import '../handler/api_handler.dart';
 import '../handler/lookup.dart';
 import '../handler/request_context.dart';
@@ -52,7 +53,10 @@ import 'trace_store.dart';
 /// - `GET <path>/api/outbox`: the recorded outbox entries.
 ///
 /// Each route is hidden and dev-only. `App.build` fails if the app has a dev-only route and the environment is
-/// production, so the app never gives traces to a caller in production. The routes have no authentication.
+/// production, so the app never gives traces to a caller in production. The routes need no credential, but they
+/// accept only a request from this computer. A request with another `Host`, an `Origin` of another site, or
+/// `Sec-Fetch-Site: cross-site` gets `403`. Thus a page of another site cannot read the traces or run a job, also
+/// with DNS rebinding.
 ///
 /// Give the [namespace] of `App.build`. The codes in the contract snapshot are in the namespace, and the default
 /// [path] is `/_<namespace>`, for example `/_cadence`.
@@ -68,7 +72,7 @@ List<Route<Object?, D>> devToolRoutes<D>(
   final base = path ?? '/_$namespace';
   final listed = List<Route<Object?, D>>.unmodifiable(routes);
   Route<Object?, D> route(Endpoint<Object?> endpoint, ApiHandler<Object?> handler) =>
-      .of(endpoint, (_) => handler, hidden: true, devOnly: true);
+      .of(endpoint, (_) => handler, hidden: true, devOnly: true, authenticator: _LocalOnly<D>());
   return [
     route(
       Endpoint.get(
@@ -76,7 +80,7 @@ List<Route<Object?, D>> devToolRoutes<D>(
         name: devRequestsEndpoint,
         incoming: const RequestContract(name: 'IncomingDevRequests', read: _readLimit),
         responses: const {200: ResponseSpec.empty()},
-        authentication: .none,
+        authentication: .optional,
         description: 'The newest kept traces, as summaries. Dev-only.',
       ),
       _RequestsHandler(traces),
@@ -87,7 +91,7 @@ List<Route<Object?, D>> devToolRoutes<D>(
         name: devTraceEndpoint,
         incoming: const RequestContract(name: 'IncomingDevTrace', read: _readRequestId),
         responses: const {200: ResponseSpec.empty()},
-        authentication: .none,
+        authentication: .optional,
         issues: {NotFound.info},
         description: 'One kept trace. Dev-only.',
       ),
@@ -99,7 +103,7 @@ List<Route<Object?, D>> devToolRoutes<D>(
         name: devRoutesEndpoint,
         incoming: const RequestContract(name: 'IncomingDevRoutes', read: _readNothing),
         responses: const {200: ResponseSpec.empty()},
-        authentication: .none,
+        authentication: .optional,
         description: 'The routes of the app. Dev-only.',
       ),
       _DataHandler(
@@ -114,7 +118,7 @@ List<Route<Object?, D>> devToolRoutes<D>(
         name: devContractsEndpoint,
         incoming: const RequestContract(name: 'IncomingDevContracts', read: _readNothing),
         responses: const {200: ResponseSpec.empty()},
-        authentication: .none,
+        authentication: .optional,
         description: 'The contract snapshot of the API version of the request. Dev-only.',
       ),
       _DataHandler((ctx) => contractSnapshotData(listed, version: ctx.version, namespace: namespace)),
@@ -130,7 +134,7 @@ List<Route<Object?, D>> devToolRoutes<D>(
             body: .required,
           ),
           responses: const {200: ResponseSpec.empty()},
-          authentication: .none,
+          authentication: .optional,
           idempotency: const Idempotency.notApplicable(reason: 'a dry run changes no data'),
           description: 'A dry run of a request. Dev-only.',
         ),
@@ -143,7 +147,7 @@ List<Route<Object?, D>> devToolRoutes<D>(
           name: devJobsEndpoint,
           incoming: const RequestContract(name: 'IncomingDevJobs', read: _readNothing),
           responses: const {200: ResponseSpec.empty()},
-          authentication: .none,
+          authentication: .optional,
           description: 'The jobs of the app, and the jobs that the workers changed. Dev-only.',
         ),
         _DataHandler((_) => {'jobs': activity.registry, 'runs': activity.jobs}),
@@ -154,7 +158,7 @@ List<Route<Object?, D>> devToolRoutes<D>(
           name: devRunJobEndpoint,
           incoming: const RequestContract(name: 'IncomingDevRunJob', read: _readName),
           responses: const {200: ResponseSpec.empty()},
-          authentication: .none,
+          authentication: .optional,
           idempotency: const Idempotency.notApplicable(reason: 'a dev tool that runs a job one more time'),
           issues: {NotFound.info},
           description: 'Runs one attempt of a scheduled job now. Dev-only.',
@@ -167,7 +171,7 @@ List<Route<Object?, D>> devToolRoutes<D>(
           name: devOutboxEndpoint,
           incoming: const RequestContract(name: 'IncomingDevOutbox', read: _readNothing),
           responses: const {200: ResponseSpec.empty()},
-          authentication: .none,
+          authentication: .optional,
           description: 'The outbox entries that the relay changed. Dev-only.',
         ),
         _DataHandler((_) => {'entries': activity.outbox}),
@@ -354,4 +358,49 @@ final class _DataHandler extends ActionHandler<Object?> {
 
   @override
   Future<Reply> handle(Object? incoming, RequestContext ctx) async => _json(data(ctx));
+}
+
+/// Accepts a request only from this computer, and not from a page of another site.
+///
+/// The dev tools need no credential. A page of another site can send a request to `localhost`, and a host name that
+/// the page controls can point to `127.0.0.1` (DNS rebinding). Thus the guard refuses a request with `403` if one of
+/// these is true:
+///
+/// 1. The `Host` header is not `localhost`, `127.0.0.1` or `[::1]`, with or without a port.
+/// 2. The `Origin` header is there, and it is not the origin of the `Host` header.
+/// 3. The `Sec-Fetch-Site` header is `cross-site`.
+///
+/// A request with no `Host` header passes. A browser always sends the header.
+final class _LocalOnly<D> implements Authenticator<D> {
+  const _LocalOnly();
+
+  static const _hosts = {'localhost', '127.0.0.1', '[::1]'};
+
+  @override
+  Future<AuthOutcome> authenticate(RawRequest request, D dependencies) async {
+    final headers = request.headers;
+    final host = headers.first('host')?.trim().toLowerCase();
+    if (host != null && !_hosts.contains(_withoutPort(host))) return _refused('not_local');
+    final origin = headers.first('origin')?.trim().toLowerCase();
+    if (origin != null && (host == null || origin != 'http://$host' && origin != 'https://$host')) {
+      return _refused('cross_origin');
+    }
+    if (headers.first('sec-fetch-site')?.trim().toLowerCase() == 'cross-site') return _refused('cross_site');
+    return const Anonymous();
+  }
+
+  /// Gives the [host] with no port, for example `localhost` for `localhost:8080`, and `[::1]` for `[::1]:8080`.
+  static String _withoutPort(String host) {
+    if (host.startsWith('[')) {
+      final end = host.indexOf(']');
+      return end < 0 ? host : host.substring(0, end + 1);
+    }
+    final colon = host.indexOf(':');
+    return colon < 0 ? host : host.substring(0, colon);
+  }
+
+  static Refused _refused(String reason) => .new(Issues.single(Forbidden(reason: reason)));
+
+  @override
+  String toString() => '_LocalOnly';
 }

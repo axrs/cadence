@@ -133,6 +133,9 @@ final class DevServer {
   Future<void> _start() async {
     final service = Completer<VmService>();
     _service = service.future;
+    // Only a hot reload waits for the VM service. If the runner stops first, or the connection fails, the error must
+    // not escape. A hot reload still gets the error when it waits.
+    service.future.ignore();
     final process = await Process.start(
       dart,
       argumentsOf(script),
