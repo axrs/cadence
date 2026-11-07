@@ -994,6 +994,13 @@ final class App<R, D> {
   /// The write timeout of a request that no route matched.
   late final Duration? _writeTimeout = security.limits.timeouts.over(.standard).write;
 
+  /// The longest time that a server waits for the rest of a body that the engine did not read.
+  ///
+  /// For example, the engine gives `404` or `401` and does not read the body. The time is the `bodyIdle` time of the
+  /// security policy, or 30 seconds if it has none. After this time, the server sends the response and closes the
+  /// connection.
+  late final Duration unreadBodyWait = security.limits.timeouts.over(.standard).bodyIdle ?? const Duration(seconds: 30);
+
   /// Gives [result] with one more step after the response: the app keeps the trace in `Observability.traces`.
   ///
   /// If the policy has no store, or if its rules do not keep the trace, gives [result]. If the trace is not JSON or

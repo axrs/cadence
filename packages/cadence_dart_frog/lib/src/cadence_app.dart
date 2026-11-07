@@ -65,8 +65,8 @@ Future<Response> serveWith(
         ),
       ),
     );
-    await body.finish(wait: GuardedBody.waitAfter(handled.response.status));
+    final whole = await body.finish(wait: GuardedBody.waitAfter(handled.response.status, limit: app.unreadBodyWait));
     if (handled.afterResponse case final work?) provided.afterResponse.schedule(work);
-    return toShelfResponse(handled.response);
+    return toShelfResponse(whole ? handled.response : handled.response.closing());
   })(context);
 }

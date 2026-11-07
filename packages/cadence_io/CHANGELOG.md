@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: limit the wait for an unread body, and close both sockets of the proxy
+
 ## 0.3.1
 
 - fix: read only the forwarded header that the proxy writes

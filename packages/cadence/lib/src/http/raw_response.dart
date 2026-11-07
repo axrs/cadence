@@ -21,6 +21,12 @@ final class RawResponse {
   /// The bytes and the content type that a codec made.
   final EncodedBody body;
 
+  /// Gives the response with the header `Connection: close`.
+  ///
+  /// A server sends it when the client did not send the whole body in time. Then the server closes the connection
+  /// after the response, and does not read the rest of the body as a next request.
+  RawResponse closing() => .new(status: status, headers: headers.set('connection', 'close'), body: body);
+
   /// The class of the status.
   StatusClass get statusClass => StatusClass.of(status);
 

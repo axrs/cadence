@@ -31,6 +31,7 @@ final class ShelfServer {
     this.onError,
     TrackedServerSocket? connections,
     TrackedServerSocket? adminConnections,
+    this.unreadWait = GuardedBody.defaultUnreadWait,
   }) : _sockets = [?connections, ?adminConnections],
        url = _urlOf(server),
        adminUrl = adminServer == null ? null : _urlOf(adminServer) {
@@ -45,6 +46,7 @@ final class ShelfServer {
     answer = handleHttpRequest(
       request,
       handler,
+      unreadWait: unreadWait,
       onError: onError,
       connections: connections,
     ).whenComplete(() => _open.remove(answer));
@@ -52,6 +54,9 @@ final class ShelfServer {
   });
 
   final Set<Future<void>> _open = {};
+
+  /// The longest time that the server waits for the rest of a body that the app did not read.
+  final Duration unreadWait;
 
   final List<TrackedServerSocket> _sockets;
 
@@ -304,6 +309,7 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
       ..writeln(stackTrace),
     connections: connections,
     adminConnections: adminConnections,
+    unreadWait: app.unreadBodyWait,
   );
   output.writeln('Client IP: $clientIp');
   if (workers != null) {

@@ -89,8 +89,14 @@ final class GuardedBody extends Stream<List<int>> {
     return rest.future.timeout(wait, onTimeout: () => false);
   }
 
-  /// The time that [finish] waits after a response with the [status]: zero after a `408`, else no limit.
-  static Duration? waitAfter(int status) => status == 408 ? .zero : null;
+  /// The default time that [finish] waits for the rest of a body that the engine did not read: 30 seconds.
+  static const defaultUnreadWait = Duration(seconds: 30);
+
+  /// The time that [finish] waits after a response with the [status]: zero after a `408`, else [limit].
+  ///
+  /// A client can send the headers and then no more bytes. Thus the wait has a limit, so that the client does not
+  /// keep the connection open with no response.
+  static Duration waitAfter(int status, {Duration limit = defaultUnreadWait}) => status == 408 ? .zero : limit;
 }
 
 /// The subscription that the handler gets. A cancel discards the rest of the body, and does not close the

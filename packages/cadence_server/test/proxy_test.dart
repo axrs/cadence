@@ -81,6 +81,20 @@ void main() {
     expect(body.split(' ').skip(1), ['127.0.0.1', '$local']);
   });
 
+  test('when the worker ends a connection, the proxy closes both sockets, also if the client does not', () async {
+    final socket = await Socket.connect(InternetAddress.loopbackIPv4, proxy.port);
+    addTearDown(socket.destroy);
+    socket.write('GET /whoami HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n');
+    // Read to the end, but do not close the socket of the client.
+    final response = await utf8.decoder.bind(socket).join().timeout(const Duration(seconds: 20));
+    expect(response, startsWith('HTTP/1.1 200'));
+    final deadline = DateTime.now().add(const Duration(seconds: 10));
+    while (proxy.connections > 0 && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(proxy.connections, 0);
+  });
+
   test('a worker closes a connection with no first line, or with a wrong secret', () async {
     final worker = supervisor.urls[0]!;
     expect(await straightTo(worker, 'GET /whoami HTTP/1.1'), isEmpty);

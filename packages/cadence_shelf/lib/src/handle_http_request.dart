@@ -22,7 +22,8 @@ import 'package:shelf/shelf.dart' as shelf;
 /// read the body, or cancels its subscription before the end, the function discards the rest. For example, the
 /// engine stops at the limit of the body and gives a `413`. After a cancel, `dart:io` closes the connection, and the
 /// client does not see the response. If the rest is larger than [unreadLimit] bytes, the function stops and closes
-/// the connection. Then the client possibly does not see the response.
+/// the connection. Then the client possibly does not see the response. If the rest does not come in [unreadWait],
+/// the function sends the response and closes the connection.
 ///
 /// The response gets a `Date` header if it has none. If the length of the body is not known, the body goes in
 /// chunks.
@@ -44,6 +45,7 @@ Future<void> handleHttpRequest(
   HttpRequest request,
   shelf.Handler handler, {
   int unreadLimit = 1 << 20,
+  Duration unreadWait = GuardedBody.defaultUnreadWait,
   void Function(Object error, StackTrace stackTrace)? onError,
   TrackedServerSocket? connections,
 }) async {
@@ -75,7 +77,10 @@ Future<void> handleHttpRequest(
       response = shelf.Response.internalServerError();
     }
   }
-  if (!await body.finish(limit: unreadLimit, wait: GuardedBody.waitAfter(response.statusCode))) {
+  if (!await body.finish(
+    limit: unreadLimit,
+    wait: GuardedBody.waitAfter(response.statusCode, limit: unreadWait),
+  )) {
     request.response.persistentConnection = false;
   }
   final info = request.connectionInfo;

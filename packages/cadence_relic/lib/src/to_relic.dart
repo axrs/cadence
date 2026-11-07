@@ -42,14 +42,14 @@ relic.Handler cadenceHandler(
   return (request) async {
     final body = GuardedBody(request.read());
     final handled = await app.handle(fromRelic(request, mountPath: mountPath, clientIp: clientIp, body: body));
-    await body.finish(wait: GuardedBody.waitAfter(handled.response.status));
+    final whole = await body.finish(wait: GuardedBody.waitAfter(handled.response.status, limit: app.unreadBodyWait));
     if (handled.afterResponse case final work?) queue.schedule(work);
     final remote = request.connectionInfo.remote;
     final guard = switch ((handled.writeTimeout, connections)) {
       (final limit?, final sockets?) => WriteGuard(limit, () => sockets.destroy('${remote.address}', remote.port)),
       _ => null,
     };
-    return toRelicResponse(handled.response, guard: guard);
+    return toRelicResponse(whole ? handled.response : handled.response.closing(), guard: guard);
   };
 }
 

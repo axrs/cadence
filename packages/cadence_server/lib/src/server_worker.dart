@@ -49,7 +49,10 @@ Future<void> answerHttpRequest(
   } on Object {
     response = const RawResponse(status: 500);
   }
-  if (!await body.finish(limit: unreadLimit, wait: GuardedBody.waitAfter(response.status))) {
+  if (!await body.finish(
+    limit: unreadLimit,
+    wait: GuardedBody.waitAfter(response.status, limit: app.unreadBodyWait),
+  )) {
     request.response.persistentConnection = false;
   }
   if (work != null) afterResponse.schedule(work);

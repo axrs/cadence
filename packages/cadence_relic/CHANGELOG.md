@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: limit the wait for an unread body, and close both sockets of the proxy
+
 ## 0.4.0
 
 - fix: check the gateway trust of each authenticator, and keep the issuer seed private

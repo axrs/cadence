@@ -60,19 +60,44 @@ final class SupervisorProxy {
   /// Stops to accept connections. The connections that are open continue.
   Future<void> close() => socket.close();
 
+  var _connections = 0;
+
+  /// The number of client connections that the proxy copies now.
+  int get connections => _connections;
+
   /// Copies the bytes of [client] to a worker, and the bytes of the worker to [client].
+  ///
+  /// When the worker ends the connection, the proxy sends the last bytes to [client], and then closes both sockets.
+  /// Thus a client that does not close its side does not keep the sockets of the proxy open.
   Future<void> _copy(Socket client) async {
     final worker = await _connect();
     if (worker == null) return client.destroy();
-    void destroyBoth(Object _) {
+    _connections++;
+    var ended = false;
+    void end([Object? _]) {
+      if (ended) return;
+      ended = true;
+      _connections--;
       client.destroy();
       worker.destroy();
     }
 
     worker.add(connectionLine(secret, client.remoteAddress, client.remotePort));
-    unawaited(worker.addStream(client).then((_) => worker.close(), onError: destroyBoth));
-    unawaited(client.addStream(worker).then((_) => client.close(), onError: destroyBoth));
+    unawaited(worker.addStream(client).then((_) => worker.close(), onError: end));
+    unawaited(
+      client.addStream(worker).then((_) async {
+        try {
+          await client.close().timeout(_closeWait);
+        } on Object {
+          // The client does not take the last bytes. Close both sockets now.
+        }
+        end();
+      }, onError: end),
+    );
   }
+
+  /// The longest time that the proxy waits to send the last bytes to a client.
+  static const _closeWait = Duration(seconds: 5);
 
   /// Connects to the next ready worker. If a worker does not accept, tries the next one. Gives `null` if no worker
   /// accepts.

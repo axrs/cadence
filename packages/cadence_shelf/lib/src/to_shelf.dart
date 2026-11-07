@@ -29,9 +29,10 @@ shelf.Handler toShelf(
   return (request) async {
     final body = GuardedBody(request.read());
     final handled = await app.handle(fromShelf(request.change(body: body), clientIp: clientIp));
-    await body.finish(wait: GuardedBody.waitAfter(handled.response.status));
+    final whole = await body.finish(wait: GuardedBody.waitAfter(handled.response.status, limit: app.unreadBodyWait));
     if (handled.afterResponse case final work?) queue.schedule(work);
-    return toShelfResponse(handled.response, writeTimeout: handled.writeTimeout);
+    final response = whole ? handled.response : handled.response.closing();
+    return toShelfResponse(response, writeTimeout: handled.writeTimeout);
   };
 }
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: limit the wait for an unread body, and close both sockets of the proxy
 - fix: refuse a response header with CR, LF or NUL
 
 ## 0.10.0

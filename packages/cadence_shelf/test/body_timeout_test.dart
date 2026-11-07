@@ -40,13 +40,13 @@ App<Object?, Object?> _app() => App.build<Object?, Object?>(
   observability: const Observability(logs: LogPolicy(outputs: [])),
 ).valueOrNull!;
 
-/// Sends the headers of a `POST` with a body of 100 bytes, then only [sent] of the body. Then the client stops and
+/// Sends the headers of a `POST` to [path] with a body of 100 bytes, then only [sent] of the body. Then the client stops and
 /// reads the response. Gives the response as text and the time until it came.
-Future<(String, Duration)> stall(int port, String sent) async {
+Future<(String, Duration)> stall(int port, String sent, {String path = '/notes'}) async {
   final socket = await Socket.connect(InternetAddress.loopbackIPv4, port);
   final watch = Stopwatch()..start();
   socket.write(
-    'POST /notes HTTP/1.1\r\nhost: localhost\r\ncontent-type: application/json\r\ncontent-length: 100\r\n\r\n$sent',
+    'POST $path HTTP/1.1\r\nhost: localhost\r\ncontent-type: application/json\r\ncontent-length: 100\r\n\r\n$sent',
   );
   await socket.flush();
   final text = await utf8.decodeStream(socket).timeout(const Duration(seconds: 10));
@@ -68,6 +68,23 @@ void main() {
     expect(text.toLowerCase(), contains('connection: close'));
     expect(text, contains('cadence.request_timed_out'));
     // The socket stream ends, so the server closed the connection. The time is the idle time, not the request time.
+    expect(elapsed, lessThan(const Duration(seconds: 5)));
+  });
+
+  test('a request that the engine does not read, with no body, gets its response after bodyIdle', () async {
+    final app = _app();
+    expect(app.unreadBodyWait, const Duration(milliseconds: 200));
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final handler = toShelf(app);
+    final subscription = server.listen(
+      (request) => handleHttpRequest(request, handler, unreadWait: app.unreadBodyWait),
+    );
+    addTearDown(subscription.cancel);
+
+    final (text, elapsed) = await stall(server.port, '', path: '/missing');
+    expect(text, startsWith('HTTP/1.1 404'));
+    expect(text.toLowerCase(), contains('connection: close'));
     expect(elapsed, lessThan(const Duration(seconds: 5)));
   });
 }
