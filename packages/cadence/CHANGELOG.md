@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: show the codes of the namespace, and test the app that runs
 - fix: need Dart 3.11 in each package and starter
 - fix: keep preconditions with compression, empty list elements and vendor media types
 - fix: cap the issues of a field selection, and neutralise formulas in CSV

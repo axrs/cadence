@@ -151,6 +151,17 @@ final class Observability {
   /// The app gives each kept trace to the store after the response, with the [redaction].
   final TracePolicy traces;
 
+  /// Returns a copy of the telemetry whose [redaction] gives the issue codes in the [namespace].
+  ///
+  /// `App.build` calls this method with the namespace of the app.
+  Observability withNamespace(String namespace) => .new(
+    logs: logs,
+    redaction: redaction.withNamespace(namespace),
+    metrics: metrics,
+    spans: spans,
+    traces: traces,
+  );
+
   /// Returns a logger that writes with [logs] and applies [redaction]. Each record has the [context].
   Logger logger({Map<String, Object?> context = const {}, DateTime Function()? clock}) =>
       logs.logger(context: context, clock: clock, redaction: redaction);

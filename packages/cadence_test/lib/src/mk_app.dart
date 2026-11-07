@@ -164,6 +164,74 @@ final class MkApp<D> {
     };
   }
 
+  /// Makes a test app from the [app] that your service builds, for example
+  /// `MkApp.of(expectPass(buildMyNotesApp(toolingRoot())))`.
+  ///
+  /// The test app has the settings of the [app]: the routes, the root, the versions, the authenticator, the
+  /// security, the codecs, the languages, the interceptors, the rate limits, the effects, the jobs and the
+  /// namespace. Thus a setting that you add to the builder of the service is also in the tests.
+  ///
+  /// `MkApp.of` adds the parts of a test, the same as [MkApp.new]: the log lines in [logs], the [clock], strict mode,
+  /// and a fake store for each store that the routes need. Give [work] to replace the unit of work of the [app], for
+  /// example a `FakeUnitOfWork` in place of a work on a database. The other parameters have the same meaning as in
+  /// [MkApp.new].
+  factory MkApp.of(
+    App<D, D> app, {
+    UnitOfWork<D, D>? work,
+    IdempotencyStore? idempotency,
+    OutboxStore? outbox,
+    FakeJobStore? jobStore,
+    MkClock? clock,
+    Observability? observability,
+    MkRateLimits? rateLimits,
+    AfterResponseMode afterResponse = .beforeSendReturns,
+    bool strict = true,
+    IssueCoverage? coverage,
+    OperationStore? operations,
+  }) {
+    final limits = app.rateLimits;
+    return MkApp(
+      routes: app.routes,
+      dependencies: app.root,
+      versions: app.versions,
+      authenticator: app.authenticator,
+      work: work ?? app.work,
+      commitWhen: app.commitWhen,
+      idempotency: idempotency,
+      idempotencyPolicy: app.idempotencyPolicy,
+      outbox: outbox,
+      effects: app.effects,
+      jobs: app.jobs,
+      jobStore: jobStore,
+      clock: clock,
+      codecs: app.codecs,
+      system: app.system,
+      paging: app.paging,
+      security: app.security,
+      outgoing: app.contracts.outgoing,
+      languages: Languages(messages: app.messages, others: app.languages, defaultLanguage: app.defaultLanguage),
+      observability: observability,
+      interceptors: app.interceptors,
+      rateLimits:
+          rateLimits ??
+          switch (limits.offReason) {
+            final reason? => MkRateLimits.none(reason: reason),
+            null => MkRateLimits(
+              defaults: limits.defaults,
+              hooks: limits.hooks,
+              onStoreFailure: limits.onStoreFailure,
+              apiKeyIdOf: limits.apiKeyIdOf,
+            ),
+          },
+      afterResponse: afterResponse,
+      strict: strict,
+      coverage: coverage,
+      namespace: app.namespace,
+      flags: app.flags,
+      operations: operations,
+    );
+  }
+
   MkApp._(
     this.app,
     this.logs,
@@ -252,7 +320,12 @@ final class MkApp<D> {
     }
     if (strict) {
       coverage?.record(handled, app.routes);
-      final problems = strictProblems(handled, app.routes, rateLimits: app.rateLimits);
+      final problems = strictProblems(
+        handled,
+        app.routes,
+        rateLimits: app.rateLimits,
+        namespace: app.namespace,
+      );
       if (problems.isNotEmpty) {
         fail(
           'Strict mode: $request gave ${handled.response.status}, and ${problems.length} problem(s):\n'

@@ -246,7 +246,8 @@ import 'routes.dart';
 /// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
 /// OpenAPI extensions and the paths of `cadence dev`, for example `__name__.not_found`.
 ///
-/// This is the only place that gives the namespace. Each build of the app records it for the `cadence` command.
+/// Change the namespace only here. `build__Name__App` gives it to `App.build` and to `openApiRoutes`. The tests,
+/// the logs, the traces and the `cadence` command read it from the app.
 const serviceNamespace = '__name__';
 
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
@@ -537,20 +538,19 @@ void main() {
 library;
 
 import 'package:__name___service/__name___service.dart';
-import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
 
-/// Makes an `MkApp` of the service, with all parts connected.
+/// Makes an `MkApp` of the app that the service runs, from `build__Name__App`.
+///
+/// The test app has each setting of the builder: the routes, the authenticator, the security and the namespace.
+/// Thus a setting that you add to `build__Name__App` is also in the tests. `MkApp.of` adds the parts of a test: the
+/// logs, the clock, strict mode, and a fake store for each store that the routes need.
 ///
 /// Each test starts with one call, for example `__nameCamel__App(dependencies: __Name__Deps.fake(notes: store))`.
 ///
-/// - [routes]: the default is all routes, `serviceRoutes`. Give fewer routes to test one route alone.
 /// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) => MkApp(
-  routes: routes ?? serviceRoutes,
-  dependencies: dependencies ?? __Name__Deps.fake(),
-  namespace: serviceNamespace,
-);
+MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? dependencies}) =>
+    MkApp.of(expectPass(build__Name__App(dependencies ?? __Name__Deps.fake())));
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -1313,20 +1313,19 @@ void main() {
 library;
 
 import 'package:__name___service/__name___service.dart';
-import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
 
-/// Makes an `MkApp` of the service, with all parts connected.
+/// Makes an `MkApp` of the app that the service runs, from `build__Name__App`.
+///
+/// The test app has each setting of the builder: the routes, the authenticator, the security and the namespace.
+/// Thus a setting that you add to `build__Name__App` is also in the tests. `MkApp.of` adds the parts of a test: the
+/// logs, the clock, strict mode, and a fake store for each store that the routes need.
 ///
 /// Each test starts with one call, for example `__nameCamel__App(dependencies: __Name__Deps.fake(notes: store))`.
 ///
-/// - [routes]: the default is all routes, `serviceRoutes`. Give fewer routes to test one route alone.
 /// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) => MkApp(
-  routes: routes ?? serviceRoutes,
-  dependencies: dependencies ?? __Name__Deps.fake(),
-  namespace: serviceNamespace,
-);
+MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? dependencies}) =>
+    MkApp.of(expectPass(build__Name__App(dependencies ?? __Name__Deps.fake())));
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -2127,20 +2126,19 @@ void main() {
 library;
 
 import 'package:__name___service/__name___service.dart';
-import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
 
-/// Makes an `MkApp` of the service, with all parts connected.
+/// Makes an `MkApp` of the app that the service runs, from `build__Name__App`.
+///
+/// The test app has each setting of the builder: the routes, the authenticator, the security and the namespace.
+/// Thus a setting that you add to `build__Name__App` is also in the tests. `MkApp.of` adds the parts of a test: the
+/// logs, the clock, strict mode, and a fake store for each store that the routes need.
 ///
 /// Each test starts with one call, for example `__nameCamel__App(dependencies: __Name__Deps.fake(notes: store))`.
 ///
-/// - [routes]: the default is all routes, `serviceRoutes`. Give fewer routes to test one route alone.
 /// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) => MkApp(
-  routes: routes ?? serviceRoutes,
-  dependencies: dependencies ?? __Name__Deps.fake(),
-  namespace: serviceNamespace,
-);
+MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? dependencies}) =>
+    MkApp.of(expectPass(build__Name__App(dependencies ?? __Name__Deps.fake())));
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -2435,7 +2433,8 @@ import 'routes.dart';
 /// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
 /// OpenAPI extensions and the paths of `cadence dev`, for example `__name__.not_found`.
 ///
-/// This is the only place that gives the namespace. Each build of the app records it for the `cadence` command.
+/// Change the namespace only here. `build__Name__App` gives it to `App.build` and to `openApiRoutes`. The tests,
+/// the logs, the traces and the `cadence` command read it from the app.
 const serviceNamespace = '__name__';
 
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
@@ -2846,20 +2845,19 @@ void main() {
 library;
 
 import 'package:__name___service/__name___service.dart';
-import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
 
-/// Makes an `MkApp` of the service, with all parts connected.
+/// Makes an `MkApp` of the app that the service runs, from `build__Name__App`.
+///
+/// The test app has each setting of the builder: the routes, the authenticator, the security and the namespace.
+/// Thus a setting that you add to `build__Name__App` is also in the tests. `MkApp.of` adds the parts of a test: the
+/// logs, the clock, strict mode, and a fake store for each store that the routes need.
 ///
 /// Each test starts with one call, for example `__nameCamel__App(dependencies: __Name__Deps.fake(notes: store))`.
 ///
-/// - [routes]: the default is all routes, `serviceRoutes`. Give fewer routes to test one route alone.
 /// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) => MkApp(
-  routes: routes ?? serviceRoutes,
-  dependencies: dependencies ?? __Name__Deps.fake(),
-  namespace: serviceNamespace,
-);
+MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? dependencies}) =>
+    MkApp.of(expectPass(build__Name__App(dependencies ?? __Name__Deps.fake())));
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -3174,7 +3172,8 @@ import 'routes.dart';
 /// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
 /// OpenAPI extensions and the paths of `cadence dev`, for example `__name__.not_found`.
 ///
-/// This is the only place that gives the namespace. Each build of the app records it for the `cadence` command.
+/// Change the namespace only here. `build__Name__App` gives it to `App.build` and to `openApiRoutes`. The tests,
+/// the logs, the traces and the `cadence` command read it from the app.
 const serviceNamespace = '__name__';
 
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
@@ -3501,20 +3500,19 @@ void main() {
 library;
 
 import 'package:__name___service/__name___service.dart';
-import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
 
-/// Makes an `MkApp` of the service, with all parts connected.
+/// Makes an `MkApp` of the app that the service runs, from `build__Name__App`.
+///
+/// The test app has each setting of the builder: the routes, the authenticator, the security and the namespace.
+/// Thus a setting that you add to `build__Name__App` is also in the tests. `MkApp.of` adds the parts of a test: the
+/// logs, the clock, strict mode, and a fake store for each store that the routes need.
 ///
 /// Each test starts with one call, for example `__nameCamel__App(dependencies: __Name__Deps.fake(notes: store))`.
 ///
-/// - [routes]: the default is all routes, `serviceRoutes`. Give fewer routes to test one route alone.
 /// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) => MkApp(
-  routes: routes ?? serviceRoutes,
-  dependencies: dependencies ?? __Name__Deps.fake(),
-  namespace: serviceNamespace,
-);
+MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? dependencies}) =>
+    MkApp.of(expectPass(build__Name__App(dependencies ?? __Name__Deps.fake())));
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -3811,7 +3809,8 @@ import 'routes.dart';
 /// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
 /// OpenAPI extensions and the paths of `cadence dev`, for example `__name__.not_found`.
 ///
-/// This is the only place that gives the namespace. Each build of the app records it for the `cadence` command.
+/// Change the namespace only here. `build__Name__App` gives it to `App.build` and to `openApiRoutes`. The tests,
+/// the logs, the traces and the `cadence` command read it from the app.
 const serviceNamespace = '__name__';
 
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
@@ -4122,20 +4121,19 @@ void main() {
 library;
 
 import 'package:__name___service/__name___service.dart';
-import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
 
-/// Makes an `MkApp` of the service, with all parts connected.
+/// Makes an `MkApp` of the app that the service runs, from `build__Name__App`.
+///
+/// The test app has each setting of the builder: the routes, the authenticator, the security and the namespace.
+/// Thus a setting that you add to `build__Name__App` is also in the tests. `MkApp.of` adds the parts of a test: the
+/// logs, the clock, strict mode, and a fake store for each store that the routes need.
 ///
 /// Each test starts with one call, for example `__nameCamel__App(dependencies: __Name__Deps.fake(notes: store))`.
 ///
-/// - [routes]: the default is all routes, `serviceRoutes`. Give fewer routes to test one route alone.
 /// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) => MkApp(
-  routes: routes ?? serviceRoutes,
-  dependencies: dependencies ?? __Name__Deps.fake(),
-  namespace: serviceNamespace,
-);
+MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? dependencies}) =>
+    MkApp.of(expectPass(build__Name__App(dependencies ?? __Name__Deps.fake())));
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -4419,7 +4417,8 @@ import 'routes.dart';
 /// The namespace of the service. It takes the place of `cadence` in the issue codes of the framework, the
 /// OpenAPI extensions and the paths of `cadence dev`, for example `__name__.not_found`.
 ///
-/// This is the only place that gives the namespace. Each build of the app records it for the `cadence` command.
+/// Change the namespace only here. `build__Name__App` gives it to `App.build` and to `openApiRoutes`. The tests,
+/// the logs, the traces and the `cadence` command read it from the app.
 const serviceNamespace = '__name__';
 
 /// Builds the app of the service from the [root]. Each runtime and the `cadence` command use this function.
@@ -4730,20 +4729,19 @@ void main() {
 library;
 
 import 'package:__name___service/__name___service.dart';
-import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
 
-/// Makes an `MkApp` of the service, with all parts connected.
+/// Makes an `MkApp` of the app that the service runs, from `build__Name__App`.
+///
+/// The test app has each setting of the builder: the routes, the authenticator, the security and the namespace.
+/// Thus a setting that you add to `build__Name__App` is also in the tests. `MkApp.of` adds the parts of a test: the
+/// logs, the clock, strict mode, and a fake store for each store that the routes need.
 ///
 /// Each test starts with one call, for example `__nameCamel__App(dependencies: __Name__Deps.fake(notes: store))`.
 ///
-/// - [routes]: the default is all routes, `serviceRoutes`. Give fewer routes to test one route alone.
 /// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({List<Route<Object?, __Name__Deps>>? routes, __Name__Deps? dependencies}) => MkApp(
-  routes: routes ?? serviceRoutes,
-  dependencies: dependencies ?? __Name__Deps.fake(),
-  namespace: serviceNamespace,
-);
+MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? dependencies}) =>
+    MkApp.of(expectPass(build__Name__App(dependencies ?? __Name__Deps.fake())));
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.

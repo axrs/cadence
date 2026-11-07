@@ -15,19 +15,22 @@ import 'package:cadence_contract/cadence_contract.dart';
 ///   in the documents. The `429` issues of the limits of the app are in the documents of each endpoint that they
 ///   apply to.
 ///
-/// A request with no endpoint (the SYSTEM phase) and a response of an interceptor get only the first check.
+/// A request with no endpoint (the SYSTEM phase) and a response of an interceptor get only the first check. Each
+/// code in a message is the code that a client sees, in the [namespace].
 List<String> strictProblems(
   Handled handled,
   List<Route<Object?, Object?>> routes, {
   RateLimits rateLimits = const RateLimits(),
+  String namespace = Problem.defaultNamespace,
 }) {
+  String public(Issue issue) => Problem.publicCode(issue.code, namespace: namespace);
   final trace = handled.trace;
   final status = handled.response.status;
   final issues = terminalIssues(trace);
   final problems = <String>[
     for (final issue in issues)
       if (issue.kind.visibility == .internal)
-        'the app gave the internal issue ${issue.code}${issue.pointer == null ? '' : ' at ${issue.pointer}'}'
+        'the app gave the internal issue ${public(issue)}${issue.pointer == null ? '' : ' at ${issue.pointer}'}'
             '${_detail(issue, trace)}. Fix the app; do not document this issue',
   ];
   final name = trace.endpoint;
@@ -51,8 +54,8 @@ List<String> strictProblems(
     final type = '${issue.kind.runtimeType}.info';
     problems.add(
       issue.kind.status == status
-          ? 'the issue ${issue.code} ($status) is not documented: add $type to $name.issues'
-          : 'the issue ${issue.code} is not documented at $status: add '
+          ? 'the issue ${public(issue)} ($status) is not documented: add $type to $name.issues'
+          : 'the issue ${public(issue)} is not documented at $status: add '
                 '$status: ResponseSpec.problem(issues: {$type}) to $name.responses',
     );
   }

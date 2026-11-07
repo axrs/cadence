@@ -1,6 +1,8 @@
 /// The standard metrics that the app records for each request, with no code of the app.
 library;
 
+import 'package:cadence_contract/cadence_contract.dart';
+
 import '../trace/decision_trace.dart';
 import '../trace/trace_facts.dart';
 import 'metrics.dart';
@@ -50,9 +52,10 @@ abstract final class StandardMetrics {
   static const unmatched = 'unmatched';
 
   /// Returns the standard measurements of one request, from its [trace]. The [method] is the method of the request.
+  /// The `code` dimension gives the code that a client sees, in the [namespace].
   ///
   /// The effects are not in the result. Use [effect] for each effect.
-  static List<Metric> ofRequest(DecisionTrace trace, String method) {
+  static List<Metric> ofRequest(DecisionTrace trace, String method, {String namespace = Problem.defaultNamespace}) {
     final endpoint = trace.endpoint;
     Iterable<Object?> valuesOf(String key) => trace.notesOf(key);
     final version = trace.apiVersion;
@@ -66,7 +69,11 @@ abstract final class StandardMetrics {
         dimensions: {'method': method, 'route': trace.routeTemplate ?? unmatched, 'status': status, 'version': version},
       ),
       for (final issue in trace.terminalIssues)
-        _count(issues, {'code': issue.code, 'source': issue.source.name, 'status': status}),
+        _count(issues, {
+          'code': Problem.publicCode(issue.code, namespace: namespace),
+          'source': issue.source.name,
+          'status': status,
+        }),
       if (endpoint != null) ...[
         _count(versionUsed, {'endpoint': endpoint, 'version': version}),
         _count(settle, {

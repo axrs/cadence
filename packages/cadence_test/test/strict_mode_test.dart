@@ -127,6 +127,17 @@ void main() {
       );
     });
 
+    test('with the code of the namespace of the app', () async {
+      final app = MkApp<Object?>(
+        routes: [route()],
+        dependencies: null,
+        work: const UnitOfWork.none(reason: 'a test of strict mode'),
+        namespace: 'shop',
+      );
+      final message = await failure(() => app.send(MkRequest.get('/items/missing')));
+      expect(message, contains('the issue shop.not_found (404) is not documented'));
+    });
+
     test('for an issue at a status other than its own, with the ResponseSpec.problem to add', () async {
       final message = await failure(() => mkApp().send(MkRequest.get('/items/unprocessable')));
       expect(

@@ -70,6 +70,8 @@ List<Route<Object?, D>> devToolRoutes<D>(
   String? path,
 }) {
   final base = path ?? '/_$namespace';
+  // The codes of the traces are in the namespace of the app, as a client sees them.
+  final redacted = redaction.namespace == Problem.defaultNamespace ? redaction.withNamespace(namespace) : redaction;
   final listed = List<Route<Object?, D>>.unmodifiable(routes);
   Route<Object?, D> route(Endpoint<Object?> endpoint, ApiHandler<Object?> handler) =>
       .of(endpoint, (_) => handler, hidden: true, devOnly: true, authenticator: _LocalOnly<D>());
@@ -138,7 +140,7 @@ List<Route<Object?, D>> devToolRoutes<D>(
           idempotency: const Idempotency.notApplicable(reason: 'a dry run changes no data'),
           description: 'A dry run of a request. Dev-only.',
         ),
-        _ExplainHandler(explain, redaction),
+        _ExplainHandler(explain, redacted),
       ),
     if (activity != null) ...[
       route(

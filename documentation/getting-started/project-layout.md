@@ -111,22 +111,22 @@ The [reference](../reference/README.md) gives the other keys, for example `auth`
 
 ## The test fixture
 
-`test/support/my_notes_app.dart` makes the app of a test. A test gives the dependencies that it needs, and the
-fixture gives a store in memory for the others:
+`test/support/my_notes_app.dart` makes the app of a test from the app that the service runs, with `MkApp.of`. A
+test gives the dependencies that it needs, and the fixture gives a store in memory for the others:
 
 <!-- template: my_notes_service/test/support/my_notes_app.dart -->
 ```dart
-/// Makes an `MkApp` of the service, with all parts connected.
+/// Makes an `MkApp` of the app that the service runs, from `buildMyNotesApp`.
+///
+/// The test app has each setting of the builder: the routes, the authenticator, the security and the namespace.
+/// Thus a setting that you add to `buildMyNotesApp` is also in the tests. `MkApp.of` adds the parts of a test: the
+/// logs, the clock, strict mode, and a fake store for each store that the routes need.
 ///
 /// Each test starts with one call, for example `myNotesApp(dependencies: MyNotesDeps.fake(notes: store))`.
 ///
-/// - [routes]: the default is all routes, `serviceRoutes`. Give fewer routes to test one route alone.
 /// - [dependencies]: the default is `MyNotesDeps.fake()`, with an empty store in memory for each store.
-MkApp<MyNotesDeps> myNotesApp({List<Route<Object?, MyNotesDeps>>? routes, MyNotesDeps? dependencies}) => MkApp(
-  routes: routes ?? serviceRoutes,
-  dependencies: dependencies ?? MyNotesDeps.fake(),
-  namespace: serviceNamespace,
-);
+MkApp<MyNotesDeps> myNotesApp({MyNotesDeps? dependencies}) =>
+    MkApp.of(expectPass(buildMyNotesApp(dependencies ?? MyNotesDeps.fake())));
 ```
 
 A test sends a request with `MkRequest` and checks the response with matchers such as `hasStatus` and `hasIssue`.

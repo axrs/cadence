@@ -3,6 +3,8 @@ library;
 
 import 'dart:convert';
 
+import 'package:cadence_contract/cadence_contract.dart';
+
 import '../trace/decision_trace.dart';
 import '../trace/node.dart';
 import '../trace/span_context.dart';
@@ -210,15 +212,16 @@ final class _CompositeSpans extends SpanExport {
 }
 
 /// Returns the spans of one request, from its finished [trace]: the server span, then one span for each phase.
+/// The issue codes of the server span are the codes that a client sees, in the [namespace].
 ///
 /// The [method] is the method of the request. The server span has the name `<method> <route template>`, or only
 /// the method if no route matched. Each phase span is a child of the server span, and has a node visit of its
 /// phase as an event.
-List<Span> requestSpans(DecisionTrace trace, String method) {
+List<Span> requestSpans(DecisionTrace trace, String method, {String namespace = Problem.defaultNamespace}) {
   final traceId = trace.span.traceId;
   final serverId = trace.span.spanId;
   final start = trace.startedAt;
-  final issues = [for (final issue in trace.terminalIssues) issue.code];
+  final issues = [for (final issue in trace.terminalIssues) Problem.publicCode(issue.code, namespace: namespace)];
   final idempotency = trace.notesOf('idempotency').lastOrNull;
   final server = Span(
     name: trace.routeTemplate == null ? method : '$method ${trace.routeTemplate}',

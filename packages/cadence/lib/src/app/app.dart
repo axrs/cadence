@@ -483,7 +483,7 @@ final class App<R, D> {
           problems: security.problems,
           namespace: namespace,
         ),
-        observability,
+        observability.withNamespace(namespace),
         List.unmodifiable(interceptors),
         messages,
         Map.unmodifiable(languages.others),
@@ -1064,14 +1064,14 @@ final class App<R, D> {
     String modeOf(SettledEffect settled) => settled.eager ? 'eager' : (settled.delivery?.name ?? 'none');
     try {
       final spans = observability.spans;
-      for (final span in requestSpans(result.trace, request.method.value)) {
+      for (final span in requestSpans(result.trace, request.method.value, namespace: namespace)) {
         spans.record(span);
       }
     } on Object {
       // Drop the spans. A span must not change the response.
     }
     try {
-      StandardMetrics.ofRequest(result.trace, request.method.value).forEach(record);
+      StandardMetrics.ofRequest(result.trace, request.method.value, namespace: namespace).forEach(record);
       for (final settled in result.effects) {
         final outcome = settled.status == .discarded ? 'dropped' : 'recorded';
         record(StandardMetrics.effect(type: typeOf(settled), mode: modeOf(settled), outcome: outcome));
@@ -2008,7 +2008,7 @@ final class App<R, D> {
         _logger.log(.error, 'The work of a stream did not settle.', {
           'requestId': request.meta.requestId,
           'workId': work.id,
-          'issues': [for (final issue in issues) issue.code],
+          'issues': _logger.redaction.codes(issues),
         });
       }
     }
@@ -2157,7 +2157,7 @@ final class App<R, D> {
       try {
         switch (await unit.begin(root, requestId: request.meta.requestId)) {
           case Fail(:final issues):
-            failure = [for (final issue in issues) issue.code];
+            failure = _logger.redaction.codes(issues);
           case Pass(value: final begun):
             open = begun;
             final ctx = EffectContext(
@@ -2177,11 +2177,11 @@ final class App<R, D> {
               return _outbox!(begun.dependencies).delivered(record.effectId);
             }, onRefused: (work, refusal) => _logRefused(request, work, refusal));
             if (done case Fail(:final issues)) {
-              failure = [for (final issue in issues) issue.code];
+              failure = _logger.redaction.codes(issues);
             } else {
               // A work that tried to commit does not roll back.
               open = null;
-              if (await begun.commit() case Fail(:final issues)) failure = [for (final issue in issues) issue.code];
+              if (await begun.commit() case Fail(:final issues)) failure = _logger.redaction.codes(issues);
             }
         }
       } on Object catch (error) {
@@ -2236,7 +2236,7 @@ final class App<R, D> {
       Object failure;
       try {
         if (await route.handle(record.effect, ctx, dependencies) case Fail(:final issues)) {
-          failure = [for (final issue in issues) issue.code];
+          failure = _logger.redaction.codes(issues);
         } else {
           effect._status = .delivered;
           continue;
@@ -2283,7 +2283,7 @@ final class App<R, D> {
       _logger.log(.error, 'The unit of work did not roll back. The response does not change.', {
         'requestId': request.meta.requestId,
         'workId': begun.id,
-        'issues': [for (final issue in issues) issue.code],
+        'issues': _logger.redaction.codes(issues),
       });
     }
   }
@@ -2849,10 +2849,10 @@ final class App<R, D> {
     var decided = await _rateStore.consume(list, now: now);
     if (decided case Fail(:final issues)) {
       final modes = {for (final (limit, _) in checks) limit.onStoreFailure ?? rateLimits.onStoreFailure};
-      trace.note('rate_limit.store_failed', issues.first.code);
+      trace.note('rate_limit.store_failed', _logger.redaction.codes(issues).first);
       _logger.log(.warn, 'The rate limit store failed.', {
         'requestId': request.meta.requestId,
-        'issues': [for (final issue in issues) issue.code],
+        'issues': _logger.redaction.codes(issues),
       });
       if (modes.contains(RateLimitFailure.deny)) {
         // The client can try again after the shortest window.

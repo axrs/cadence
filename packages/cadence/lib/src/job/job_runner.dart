@@ -353,7 +353,7 @@ final class JobRunner<R, D> {
         } else {
           logger.log(.warn, 'The runner did not write the progress of an operation.', {
             'jobId': jobId,
-            'issues': [for (final issue in issues) issue.code],
+            'issues': logger.redaction.codes(issues),
           });
         }
       }
@@ -541,7 +541,7 @@ final class JobRunner<R, D> {
     if (finished case Fail(:final issues)) {
       logger.log(.error, 'The runner did not write the state of an operation.', {
         'jobId': job.jobId,
-        'issues': [for (final issue in issues) issue.code],
+        'issues': logger.redaction.codes(issues),
       });
     }
     return result;
@@ -575,7 +575,7 @@ final class JobRunner<R, D> {
             'cadence.attempt': attempt,
             'cadence.queue': job.queue,
             'cadence.request_id': ?job.requestId,
-            if (result.issues case final issues?) 'cadence.issue_codes': [for (final issue in issues) issue.code],
+            if (result.issues case final issues?) 'cadence.issue_codes': logger.redaction.codes(issues),
           },
           links: [if (link != null) SpanLink(link.traceId, link.spanId)],
         ),
@@ -806,7 +806,7 @@ final class JobRunner<R, D> {
           make(root),
         );
         if (result case Fail(:final issues)) {
-          failure = [for (final issue in issues) issue.code];
+          failure = logger.redaction.codes(issues);
         } else {
           continue;
         }

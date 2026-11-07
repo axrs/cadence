@@ -38,6 +38,7 @@ final class Redaction {
     this.headerMatchers = const [],
     this.queryParamMatchers = const [],
     this.maxValueLength = 256,
+    this.namespace = Problem.defaultNamespace,
   });
 
   /// The headers that the standard rule redacts. The names are in lowercase.
@@ -87,11 +88,33 @@ final class Redaction {
   /// The maximum number of characters of a text. A longer text is cut.
   final int maxValueLength;
 
+  /// The namespace of the issue codes of the framework. Each issue gets the code that a client sees, for example
+  /// `shop.not_found` in place of `cadence.not_found`.
+  ///
+  /// `App.build` sets the namespace of the app, so you do not give it.
+  final String namespace;
+
+  /// Returns a copy of this rule with the [namespace].
+  Redaction withNamespace(String namespace) => .standard(
+    headers: headers,
+    queryParams: queryParams,
+    headerMatchers: headerMatchers,
+    queryParamMatchers: queryParamMatchers,
+    maxValueLength: maxValueLength,
+    namespace: namespace,
+  );
+
+  /// Returns the code that a client sees for each issue of [issues], in the [namespace].
+  List<String> codes(Iterable<Issue> issues) => [
+    for (final issue in issues) Problem.publicCode(issue.code, namespace: namespace),
+  ];
+
   /// Returns [value] without secrets and with each text bounded.
   ///
   /// The result is Data. These values change:
   ///
-  /// * An `Issue` or `Issues` becomes the Data of a problem issue, after [issue] applies.
+  /// * An `Issue` or `Issues` becomes the Data of a problem issue, after [issue] applies. The code is in the
+  ///   [namespace].
   /// * A `DecisionTrace` or a `TraceStep` becomes its Data, after this rule applies.
   /// * A text longer than [maxValueLength] is cut.
   /// * A value that is not Data becomes its debug form, then the pass bounds it.
@@ -100,8 +123,8 @@ final class Redaction {
   Object? apply(Object? value) => switch (value) {
     null || bool() || num() || BigInt() || DataTimestamp() || DataBytes() || DataDecimal() => value,
     String() => text(value),
-    Issue() => Problem.issueToData(issue(value)),
-    Issues() => [for (final item in value) Problem.issueToData(issue(item))],
+    Issue() => Problem.issueToData(issue(value), namespace: namespace),
+    Issues() => [for (final item in value) Problem.issueToData(issue(item), namespace: namespace)],
     DecisionTrace() => value.toData(redaction: this),
     TraceStep() => value.toData(redaction: this),
     List<Object?>() => [for (final item in value) apply(item)],

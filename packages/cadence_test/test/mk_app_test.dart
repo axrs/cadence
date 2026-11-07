@@ -52,6 +52,22 @@ void main() {
     expect(await app.send(MkRequest.get('/products/nope')), hasIssue(code: 'cadence.invalid_format'));
   });
 
+  test('MkApp.of tests the app that the service builds, with its settings and its namespace', () async {
+    final built = App.build<Object?, Object?>(
+      routes: [productRoute],
+      root: null,
+      work: const UnitOfWork.none(reason: 'a test'),
+      namespace: 'shop',
+      rateLimits: const RateLimits.none(reason: 'a test'),
+    ).valueOrNull!;
+    final app = MkApp.of(built);
+    expect(app.app.namespace, 'shop');
+    expect(app.app.routes.map((route) => route.endpoint.name), ['GetProduct']);
+    expect(app.app.rateLimits.isOff, isTrue);
+    expect((await app.send(MkRequest.get('/products/prd_1'))).status, 200);
+    expect(await app.send(MkRequest.get('/products/nope')), hasIssue(code: 'shop.invalid_format'));
+  });
+
   test('send does the after-response work before it returns', () async {
     final log = <String>[];
     final app = MkApp<List<String>>(

@@ -34,6 +34,34 @@ void main() {
     });
   });
 
+  group('Redaction.namespace', () {
+    final issues = Issues.of(Issue(const NotFound('note', 'nte_1')));
+
+    test('the standard rule gives the codes of the framework with cadence', () {
+      expect(standard.codes(issues), ['cadence.not_found']);
+      expect((standard.apply(issues)! as List).single, containsPair('code', 'cadence.not_found'));
+    });
+
+    test('a rule with a namespace gives the code that a client sees, and keeps the other settings', () {
+      final shop = const Redaction.standard(maxValueLength: 9).withNamespace('shop');
+      expect(shop.namespace, 'shop');
+      expect(shop.maxValueLength, 9);
+      expect(shop.codes(issues), ['shop.not_found']);
+      expect((shop.apply(issues)! as List).single, containsPair('code', 'shop.not_found'));
+      expect(const Observability.stdout().withNamespace('shop').redaction.namespace, 'shop');
+    });
+
+    test('App.build gives the namespace of the app to the redaction of its telemetry', () {
+      final app = App.build<Object?, Object?>(
+        routes: const [],
+        root: null,
+        work: const UnitOfWork.none(reason: 'a test'),
+        namespace: 'shop',
+      ).valueOrNull!;
+      expect(app.observability.redaction.namespace, 'shop');
+    });
+  });
+
   group('Redaction.issue', () {
     test('redacts the standard headers, and keeps the name of the header in the pointer', () {
       for (final name in ['Authorization', 'cookie', 'set-cookie', 'x-api-key', 'proxy-authorization']) {

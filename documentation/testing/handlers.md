@@ -260,6 +260,15 @@ test('a probe runs one handler with no routes, and with no request', () async {
 
 Each other option has the same meaning as in `App.build`.
 
+To test the app that your service runs, give it to `MkApp.of`. The test app keeps each setting of the app (the
+routes, the authenticator, the security, the languages, the interceptors and the namespace), and adds the parts of
+a test: the logs, the clock, strict mode and the fake stores. Thus a setting that you add to the builder is also in
+the tests:
+
+```dart
+final app = MkApp.of(expectPass(buildMyNotesApp(MyNotesDeps.fake(notes: store))));
+```
+
 ## Issues and statuses
 
 In strict mode, a response with a status or an issue that the endpoint does not declare fails the test. The
