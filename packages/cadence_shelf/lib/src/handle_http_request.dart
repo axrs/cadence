@@ -89,6 +89,21 @@ Future<void> handleHttpRequest(
   await _write(response, request.response, guard);
 }
 
+/// Writes a `500` with no body to [out] in place of a response that `dart:io` did not accept. This does not throw.
+Future<void> _writeError(HttpResponse out) async {
+  try {
+    out
+      ..statusCode = HttpStatus.internalServerError
+      ..persistentConnection = false;
+    out.headers
+      ..clear()
+      ..contentLength = 0;
+    await out.close();
+  } on Object {
+    // The connection is already closed.
+  }
+}
+
 void _report(void Function(Object error, StackTrace stackTrace)? onError, Object error, StackTrace stackTrace) {
   try {
     onError?.call(error, stackTrace);
@@ -102,9 +117,16 @@ Future<void> _write(shelf.Response response, HttpResponse out, WriteGuard? guard
     ..statusCode = response.statusCode
     ..headers.chunkedTransferEncoding = false
     ..headers.removeAll(HttpHeaders.contentTypeHeader);
-  for (final MapEntry(key: name, value: values) in response.headersAll.entries) {
-    if (values.length > 1) out.headers.noFolding(name);
-    out.headers.set(name, values);
+  try {
+    for (final MapEntry(key: name, value: values) in response.headersAll.entries) {
+      if (values.length > 1) out.headers.noFolding(name);
+      out.headers.set(name, values);
+    }
+  } on Object {
+    // `dart:io` refuses a header with CR or LF. The engine refuses such a header first, so this is a safety net:
+    // send a `500` with no body, and keep the server up.
+    await _writeError(out);
+    return;
   }
   final status = response.statusCode;
   if (response.contentLength == null && status >= 200 && status != 204 && status != 304) {

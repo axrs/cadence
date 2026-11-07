@@ -60,6 +60,14 @@ void main() {
     expect((response.headers.chunkedTransferEncoding, body), (true, 'hello'));
   });
 
+  test('gives a 500 with no body, and keeps the server up, if a header has CR or LF', () async {
+    final (response, body) = await fetch(
+      (_) => shelf.Response.ok('secret', headers: {'content-disposition': 'attachment; filename="a\r\nb.txt"'}),
+    );
+    expect((response.statusCode, body), (500, ''));
+    expect(response.headers.value('content-disposition'), isNull);
+  });
+
   test('gives a 500 if the handler throws', () async {
     final (response, _) = await fetch((_) => throw StateError('broken'));
     expect(response.statusCode, 500);

@@ -25,6 +25,8 @@ final class BrokenHandler extends ActionHandler<String> {
         unawaited(Future<void>.delayed(const Duration(milliseconds: 5), () => throw StateError('late error')));
       case 'no-text':
         throw NoText();
+      case 'split':
+        return Reply.noContent(headers: Headers.of({'content-disposition': 'attachment; filename="a\r\nb.txt"'}));
     }
     return const Reply.noContent();
   }
@@ -73,6 +75,14 @@ List<Object?> codesOf(RawResponse response) => [
 void main() {
   late List<String> lines;
   setUp(() => lines = []);
+
+  test('a response header with CR or LF gives a 500, not a split response', () async {
+    final handled = await app(lines).handle(get('/break/split'));
+    expect(handled.response.status, 500);
+    expect(codesOf(handled.response), ['cadence.internal']);
+    expect(handled.response.headers.first('content-disposition'), isNull);
+    expect(lines.join(), contains('content-disposition'));
+  });
 
   test('a handler that throws gives a 500 that shows only cadence.internal', () async {
     final handled = await app(lines).handle(get('/break/throws'));

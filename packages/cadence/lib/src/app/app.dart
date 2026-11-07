@@ -952,7 +952,14 @@ final class App<R, D> {
           if (!done.isCompleted) done.complete(_safetyNet(request, trace, error, stackTrace));
           return;
         }
-        if (!done.isCompleted) done.complete(handled);
+        if (done.isCompleted) return;
+        // A header with CR, LF or NUL can split the response, and a server refuses it. Give a `500` in its place.
+        if (_unsafeHeader(handled.response.headers) case final name?) {
+          final error = StateError('the response header $name has CR, LF or NUL');
+          done.complete(_safetyNet(request, trace, error, .current));
+          return;
+        }
+        done.complete(handled);
       },
       (error, stackTrace) {
         if (done.isCompleted) {
@@ -1383,6 +1390,16 @@ final class App<R, D> {
       streamed: handled.streamed,
     );
   }
+
+  /// Gives the name of the first header of [headers] whose name or value has CR, LF or NUL, or `null`.
+  static String? _unsafeHeader(Headers headers) {
+    for (final MapEntry(:key, :value) in headers.entries) {
+      if (_unsafeText.hasMatch(key) || _unsafeText.hasMatch(value)) return key;
+    }
+    return null;
+  }
+
+  static final _unsafeText = RegExp('[\r\n\x00]');
 
   /// Gives the `500` response for an exception, records it in the [trace], and writes it to the log.
   Handled _safetyNet(RawRequest request, TraceRecorder trace, Object error, StackTrace stackTrace) {

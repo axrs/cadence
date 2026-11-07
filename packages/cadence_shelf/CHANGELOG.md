@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: refuse a response header with CR, LF or NUL
+
 ## 0.10.0
 
 - fix: check the gateway trust of each authenticator, and keep the issuer seed private

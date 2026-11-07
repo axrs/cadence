@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a response header with CR, LF or NUL
 - fix: limit the length of the text of a number, and give each Slang argument its form
 - fix: compare a CORS origin with no wildcard without a suffix
 - fix: list the documented issues of each endpoint in the messages
