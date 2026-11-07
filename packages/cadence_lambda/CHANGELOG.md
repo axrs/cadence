@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: write each issue in one form
 - fix: refuse base64 with bits after the end, and a time out of range, in the authenticators
 
 ## 0.3.0

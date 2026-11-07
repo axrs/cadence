@@ -248,8 +248,4 @@ Future<Checked<ServerWorker>> runWorker<R, D>(
   return started;
 }
 
-String _line(Issue issue) => [
-  '  - ${issue.code}',
-  ' at ${issue.at.pointer}',
-  if (issue.hint case Because(:final reason)) ': $reason',
-].join();
+String _line(Issue issue) => '  - ${issue.describe()}';

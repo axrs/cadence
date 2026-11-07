@@ -178,6 +178,6 @@ void main() {
     expect(await started.process.exitCode.timeout(const Duration(seconds: 60)), 78);
     await Future<void>.delayed(.zero);
     expect(started.errors.where((line) => line == 'The app did not build. Issues: 1.'), hasLength(1));
-    expect(started.errors, contains('  - cadence.inconsistent at : no database'));
+    expect(started.errors, contains('  - cadence.inconsistent: no database'));
   });
 }

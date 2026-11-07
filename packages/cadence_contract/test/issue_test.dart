@@ -161,4 +161,24 @@ void main() {
     expect(Issue(const SkuTaken('A'), at: IssuePath.body / 'sku').toString(), 'Issue(shop.sku_taken at /body/sku)');
     expect(Issue(const SkuTaken('A')).toString(), 'Issue(shop.sku_taken)');
   });
+
+  test('describe gives the code, the pointer if it is not empty, the hint, and a label for a warning', () {
+    expect(
+      Issue(const Required(), at: IssuePath.body / 'title', hint: const Because('a note needs a title')).describe(),
+      'cadence.required at /body/title: a note needs a title',
+    );
+    expect(Issue(const Required()).describe(), 'cadence.required', reason: 'an empty path gives no " at "');
+    expect(Issue(const SkuTaken('A')).describe(), 'shop.sku_taken', reason: 'no pointer, so no " at "');
+    expect(Issue(const SkuTaken('A'), severity: .warning).describe(), 'warning: shop.sku_taken');
+    expect(Issue(const Required()).describe(namespace: 'my_notes'), 'my_notes.required');
+    expect(
+      Issue(const Required(), hint: const DidYouMean('title')).describe(),
+      'cadence.required: did you mean title?',
+    );
+    expect(
+      Issue(const Required(), hint: const Because('why')).toString(),
+      'Issue(cadence.required at /body: why)',
+      reason: 'toString keeps the reason',
+    );
+  });
 }

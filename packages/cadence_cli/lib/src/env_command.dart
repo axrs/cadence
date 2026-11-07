@@ -186,11 +186,7 @@ Future<int> explorerFromEnvironment(
 void _writeReasons(Issues issues, StringSink err) {
   for (final issue in issues) {
     err.writeln(
-      [
-        '  - ${issue.code}',
-        if (issue.at.pointer.isNotEmpty) ' at ${issue.at.pointer}',
-        if (issue.hint case Because(:final reason)) ': $reason',
-      ].join(),
+      '  - ${issue.describe()}',
     );
   }
 }

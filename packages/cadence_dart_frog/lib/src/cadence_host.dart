@@ -236,11 +236,7 @@ final class CadenceHost<R, D> {
   void _writeIssues(Issues issues) {
     for (final issue in issues) {
       _errors.writeln(
-        [
-          '  - ${issue.code}',
-          if (issue.at.pointer.isNotEmpty) ' at ${issue.at.pointer}',
-          if (issue.hint case Because(:final reason)) ': $reason',
-        ].join(),
+        '  - ${issue.describe()}',
       );
     }
   }

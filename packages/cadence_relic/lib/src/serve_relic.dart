@@ -380,11 +380,7 @@ Stream<ProcessSignal> _stopSignals() {
   return controller.stream;
 }
 
-String _line(Issue issue) => [
-  '  - ${issue.code}',
-  ' at ${issue.at.pointer}',
-  if (issue.hint case Because(:final reason)) ': $reason',
-].join();
+String _line(Issue issue) => '  - ${issue.describe()}';
 
 /// Writes a line to [out] for a batch with entries. Writes the issues of a failed claim or delivery to [err].
 void _writeBatch(Checked<RelayReport> result, StringSink out, StringSink err) {

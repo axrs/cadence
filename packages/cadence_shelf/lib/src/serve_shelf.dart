@@ -419,8 +419,4 @@ void _writeBatch(Checked<RelayReport> result, StringSink out, StringSink err) {
   }
 }
 
-String _line(Issue issue) => [
-  '  - ${issue.code}',
-  ' at ${issue.at.pointer}',
-  if (issue.hint case Because(:final reason)) ': $reason',
-].join();
+String _line(Issue issue) => '  - ${issue.describe()}';

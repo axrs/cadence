@@ -19,6 +19,6 @@ T expectPass<T>(Checked<T> checked, {String? reason}) => switch (checked) {
   Pass(:final value) => value,
   Fail(:final issues) => fail(
     'Expected a Pass${reason == null ? '' : ' ($reason)'}, but the result is a Fail with these issues:\n'
-    '${[for (final issue in issues) '  ${issue.code} at ${issue.at.pointer.isEmpty ? '/' : issue.at.pointer}'].join('\n')}',
+    '${issues.describe(prefix: '  ')}',
   ),
 };

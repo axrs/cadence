@@ -675,7 +675,7 @@ JobWorkers<R, D>? _work<R, D>(App<R, D> app) {
     onFail: (where, issues) {
       stderr.writeln('A job \$where failed. Issues: \${issues.length}.');
       for (final issue in issues) {
-        stderr.writeln('  - \${issue.code}');
+        stderr.writeln('  - \${issue.describe()}');
       }
     },
   )..start();
@@ -817,11 +817,7 @@ shelf.Handler _explorerOf<R, D>(App<R, D> app) {
 void _writeIssues(Issues issues) {
   stderr.writeln('The app did not build. Issues: \${issues.length}.');
   for (final issue in issues) {
-    stderr.writeln([
-      '  - \${issue.code}',
-      if (issue.at.pointer.isNotEmpty) ' at \${issue.at.pointer}',
-      if (issue.hint case Because(:final reason)) ': \$reason',
-    ].join());
+    stderr.writeln('  - \${issue.describe()}');
   }
 }
 

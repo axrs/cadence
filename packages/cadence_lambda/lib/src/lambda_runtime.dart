@@ -345,16 +345,14 @@ final class LambdaRuntime {
       '$stackTrace'.split('\n').where((line) => line.trim().isNotEmpty).toList();
 }
 
-/// Gives one line for each issue of [issues]: the code, the pointer and the hint.
+/// Gives one line for each issue of [issues]: the code, the pointer in the request, and the hint.
+///
+/// The issues are of an invocation, so the pointer starts with the part of the request, for example `/body`.
 String describeIssues(Issues issues) => [
   for (final issue in issues)
     [
       issue.code,
       if (issue.pointer case final pointer?) ' at $pointer',
-      switch (issue.hint) {
-        Because(:final reason) => ': $reason',
-        final hint? => ': $hint',
-        null => '',
-      },
+      if (issue.hint case final hint?) ': ${Issue.describeHint(hint)}',
     ].join(),
 ].join('\n');

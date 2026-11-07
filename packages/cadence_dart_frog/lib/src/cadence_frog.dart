@@ -92,11 +92,7 @@ void _writeIssues(contract.Issues issues) {
   );
   for (final issue in issues) {
     stderr.writeln(
-      [
-        '  - ${issue.code}',
-        if (issue.at.pointer.isNotEmpty) ' at ${issue.at.pointer}',
-        if (issue.hint case contract.Because(:final reason)) ': $reason',
-      ].join(),
+      '  - ${issue.describe()}',
     );
   }
 }

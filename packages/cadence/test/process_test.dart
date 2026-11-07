@@ -151,7 +151,7 @@ void main() {
       expect(log, containsPair('requestId', 'req_1'));
       expect(log, containsPair('endpoint', 'SayHello'));
       expect(log, containsPair('contract', 'Greeting'));
-      expect(log['causes'], ['Issue(cadence.invalid_format at /body/text)']);
+      expect(log['causes'], [startsWith('Issue(cadence.invalid_format at /body/text')]);
       expect(lines.single, isNot(contains('Bye')));
     });
   });

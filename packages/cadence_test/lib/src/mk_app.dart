@@ -380,18 +380,7 @@ final class MkApp<D> {
     }
   }
 
-  static String _list(Issues issues) => [
-    for (final issue in issues)
-      [
-        '  - ${issue.code}',
-        if (issue.pointer case final pointer?) ' at $pointer',
-        switch (issue.hint) {
-          Because(:final reason) => ': $reason',
-          final hint? => ': $hint',
-          null => '',
-        },
-      ].join(),
-  ].join('\n');
+  static String _list(Issues issues) => issues.describe(prefix: '  - ');
 
   @override
   String toString() => 'MkApp(${app.routes.length} routes)';

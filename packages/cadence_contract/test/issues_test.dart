@@ -96,7 +96,14 @@ void main() {
     });
   });
 
-  test('toString shows the codes', () {
-    expect(Issues.of(name, [typo]).toString(), 'Issues(cadence.too_small, cadence.unknown_field)');
+  test('toString shows the line of each issue', () {
+    expect(Issues.of(name, [typo]).toString(), 'Issues(${name.describe()}; ${typo.describe()})');
+  });
+
+  test('describe gives one line for each issue, with the prefix and the namespace', () {
+    final issues = Issues.of(name, [typo]);
+    expect(issues.describe(), '- ${name.describe()}\n- ${typo.describe()}');
+    expect(issues.describe(prefix: '  '), '  ${name.describe()}\n  ${typo.describe()}');
+    expect(issues.describe(namespace: 'shop').split('\n').first, startsWith('- shop.too_small'));
   });
 }

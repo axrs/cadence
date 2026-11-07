@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: write each issue in one form
 - fix: serve an async app function in cadence dev
 - feature: show the codes of the namespace, and test the app that runs
 - feature: check the snapshots of the app that runs

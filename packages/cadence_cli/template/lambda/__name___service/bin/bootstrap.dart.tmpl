@@ -27,9 +27,7 @@ Future<void> main() async {
     _ => runtime.serve(init: () => build__Name__App(devRoot())),
   };
   if (await served case Fail(:final issues)) {
-    for (final issue in issues) {
-      stderr.writeln('${issue.code} ${issue.at.pointer}');
-    }
+    stderr.writeln(issues.describe());
     exit(1);
   }
 }

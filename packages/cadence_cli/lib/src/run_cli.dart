@@ -624,12 +624,8 @@ String? _packageName(Directory directory) {
   return null;
 }
 
-/// Gives one line for the [issue]: the code, the path, and the reason, if there is one.
-String issueLine(Issue issue) => [
-  '  - ${issue.code}',
-  ' at ${issue.at.pointer}',
-  if (issue.hint case Because(:final reason)) ': $reason',
-].join();
+/// Gives one line for the [issue], with `Issue.describe`: the code, the path, and the hint, if there is one.
+String issueLine(Issue issue) => '  - ${issue.describe()}';
 
 /// Takes the option [name] and its value from [arguments], in the form `--name value` or `--name=value`.
 ///

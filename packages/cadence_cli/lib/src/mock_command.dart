@@ -66,11 +66,7 @@ Future<void> _serve<R, D>(
     case Fail(:final issues):
       stderr.writeln('The mock did not build. Issues: \${issues.length}.');
       for (final issue in issues) {
-        stderr.writeln([
-          '  - \${issue.code}',
-          if (issue.at.pointer.isNotEmpty) ' at \${issue.at.pointer}',
-          if (issue.hint case Because(:final reason)) ': \$reason',
-        ].join());
+        stderr.writeln('  - \${issue.describe()}');
       }
       exit(78);
     case Pass(:final value):

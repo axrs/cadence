@@ -102,11 +102,7 @@ void _writeIssues(Issues issues) {
   stderr.writeln('The cadence app did not build, so each request gets 503. Issues: ${issues.length}.');
   for (final issue in issues) {
     stderr.writeln(
-      [
-        '  - ${issue.code}',
-        if (issue.at.pointer.isNotEmpty) ' at ${issue.at.pointer}',
-        if (issue.hint case Because(:final reason)) ': $reason',
-      ].join(),
+      '  - ${issue.describe()}',
     );
   }
 }

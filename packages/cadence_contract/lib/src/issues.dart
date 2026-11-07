@@ -4,6 +4,7 @@ library;
 import 'issue.dart';
 import 'issue_kind.dart';
 import 'issue_path.dart';
+import 'problem.dart';
 
 /// The issues of a failed operation. There is always one issue or more.
 ///
@@ -189,6 +190,16 @@ final class Issues extends Iterable<Issue> {
 
   Issues _map(Issue Function(Issue issue) f) => ._(List.unmodifiable(_items.map(f)));
 
+  /// Gives one line for each issue, with [Issue.describe], in the [namespace]. Each line starts with [prefix].
+  ///
+  /// ```text
+  /// - cadence.duplicate_item at /routes/GetNote: the route GET /notes/{noteId} has the same name
+  /// - warning: cadence.inconsistent at /settings/work: give a work, or UnitOfWork.none
+  /// ```
+  String describe({String namespace = Problem.defaultNamespace, String prefix = '- '}) => [
+    for (final issue in _items) '$prefix${issue.describe(namespace: namespace)}',
+  ].join('\n');
+
   @override
-  String toString() => 'Issues(${_items.map((i) => i.code).join(', ')})';
+  String toString() => 'Issues(${_items.map((i) => i.describe()).join('; ')})';
 }

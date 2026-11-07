@@ -5,6 +5,7 @@ import 'api_version.dart';
 import 'issue_kind.dart';
 import 'issue_path.dart';
 import 'issues.dart';
+import 'problem.dart';
 
 /// How serious an issue is.
 enum Severity {
@@ -277,6 +278,42 @@ final class Issue {
   static IssuePath _join(IssueSource? source, List<PathSegment> segments) =>
       segments.fold(source == null ? IssuePath.root : IssuePath.from(source), (path, s) => path.append(s));
 
+  /// Gives one line that describes the issue for a person: the code, the pointer, and the hint.
+  ///
+  /// The pointer is the path of [at], as the check gave it, for example `/settings/namespace` of a startup issue.
+  /// The line has no pointer if the path is empty. A warning starts with `warning: `. The code is in the
+  /// [namespace], as a client sees it. For example:
+  ///
+  /// ```text
+  /// cadence.duplicate_item at /routes/GetNote: the route GET /notes/{noteId} has the same name
+  /// warning: cadence.inconsistent at /settings/work: give a work, or UnitOfWork.none
+  /// ```
+  ///
+  /// Use this line in each output of a startup issue: a log, a test failure or the output of a command.
+  String describe({String namespace = Problem.defaultNamespace}) => [
+    if (severity == .warning) 'warning: ',
+    Problem.publicCode(code, namespace: namespace),
+    if (at.pointer.isNotEmpty) ' at ${at.pointer}',
+    if (hint case final hint?) ': ${describeHint(hint)}',
+  ].join();
+
+  /// Gives the text of the [hint] for a person, for example `did you mean title?`.
+  static String describeHint(Hint hint) => switch (hint) {
+    Because(:final reason) => reason,
+    DidYouMean(:final candidate) => 'did you mean $candidate?',
+    Expected(:final example?) => 'expected $example',
+    Expected() => 'expected no value',
+    AllowedValues(:final values) => 'the allowed values are ${values.join(', ')}',
+    AvailableIn(:final versions) => 'available in ${versions.join(', ')}',
+    RetryAfter(:final after) => 'retry after ${after.inSeconds} s',
+  };
+
   @override
-  String toString() => 'Issue($code${pointer == null ? '' : ' at $pointer'})';
+  String toString() => [
+    'Issue(',
+    code,
+    if (pointer case final pointer?) ' at $pointer',
+    if (hint case final hint?) ': ${describeHint(hint)}',
+    ')',
+  ].join();
 }
