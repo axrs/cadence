@@ -41,10 +41,54 @@ void main() {
       expect(out.toString(), contains('Usage: cadence <command>'));
     });
 
-    test('an unknown command writes the usage, and gives 64', () async {
+    test('an unknown command names the command, does not write the usage, and gives 64', () async {
       expect(await cli(const ['deploy'], const {}), exitUsage);
-      expect(err.toString(), contains('unknown command or option: deploy'));
+      expect('$err', 'cadence: there is no command deploy. Run cadence --help to see the commands.\n');
     });
+
+    test('-h, help <command> and <command> --help write the help, and --version writes the versions', () async {
+      expect(await cli(const ['-h'], const {}), exitOk);
+      expect('$out', contains('Usage: cadence <command>'));
+      for (final arguments in [
+        ['help', 'create'],
+        ['create', '--help'],
+        ['create', 'my_notes', '-h'],
+      ]) {
+        out.clear();
+        expect(await cli(arguments, const {}), exitOk, reason: '$arguments');
+        expect('$out', allOf(startsWith('Usage of cadence create:\n  create <name>'), isNot(contains('  dev '))));
+      }
+      out.clear();
+      expect(await cli(const ['help', 'job'], const {}), exitOk);
+      expect('$out', allOf(contains('job enqueue'), contains('job discard'), isNot(contains('  jobs '))));
+      expect(await cli(const ['help', 'deploy'], const {}), exitUsage);
+      expect('$err', contains('there is no command deploy'));
+      out.clear();
+      expect(await cli(const ['--version'], const {}), exitOk);
+      expect('$out', startsWith('cadence_cli $cliVersion'));
+      expect(
+        versionText(const {'cadence': '0.1.1', 'cadence_cli': '9.9.9'}),
+        'cadence_cli $cliVersion\ncadence 0.1.1 (pubspec.lock)',
+      );
+    });
+
+    test(
+      'a command with no argument gives an example, and a wrong option writes the help of its command only',
+      () async {
+        expect(await cli(const ['create'], const {}), exitUsage);
+        expect(
+          '$err',
+          startsWith(
+            'cadence create needs an argument, for example cadence create my_notes.\nUsage of cadence create:',
+          ),
+        );
+        expect('$err', isNot(contains('Usage: cadence <command>')));
+        err.clear();
+        expect(await cli(const ['routes', '--sideways'], const {}), exitUsage);
+        expect('$err', allOf(startsWith('cadence routes: the option --sideways is unknown'), contains('  routes ')));
+        expect('$err', isNot(contains('  create <name>')));
+      },
+    );
 
     test('an unknown option, or an option two times, gives 64', () async {
       for (final arguments in [

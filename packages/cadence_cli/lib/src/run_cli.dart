@@ -29,6 +29,7 @@ import 'outbox_env_command.dart';
 import 'recorded_namespace.dart';
 import 'routes_command.dart';
 import 'suggest_issues.dart';
+import 'templates/shelf_template.g.dart' show cliVersion;
 import 'token_command.dart';
 import 'trace_command.dart';
 import 'upgrade_command.dart';
@@ -37,6 +38,9 @@ import 'webhook_command.dart';
 /// The text that tells how to use the command.
 const usage = '''
 Usage: cadence <command> [options]
+
+Write the help of one command with cadence <command> --help, or cadence help <command>.
+Write the version of cadence_cli and of the cadence packages of the service with cadence --version.
 
 Commands:
   add job <Name>
@@ -153,6 +157,93 @@ Commands:
            --secret <secret>   The secret of the dev root. The default is CADENCE_WEBHOOK_SECRET.
            --id <event id>     The id of the event. The default is a new id.''';
 
+/// The commands of [usage].
+const _commands = {
+  'add',
+  'check',
+  'contracts',
+  'create',
+  'dev',
+  'diff',
+  'explain',
+  'explorer',
+  'infra',
+  'invoke',
+  'job',
+  'jobs',
+  'messages',
+  'mock',
+  'openapi',
+  'outbox',
+  'routes',
+  'token',
+  'trace',
+  'upgrade',
+  'webhook',
+};
+
+/// The example of each command that needs an argument.
+const _examples = {
+  'add': 'cadence add job SendReminder',
+  'create': 'cadence create my_notes',
+  'diff': 'cadence diff main',
+  'explain': 'cadence explain GET /notes/nte_1',
+  'explorer': 'cadence explorer --env prod',
+  'infra': 'cadence infra export --format json',
+  'invoke': 'cadence invoke event.json',
+  'job': 'cadence job retry job_1 --env prod',
+  'messages': 'cadence messages init',
+  'outbox': 'cadence outbox --env prod',
+  'token': 'cadence token --sub usr_1',
+  'trace': 'cadence trace req_1',
+  'webhook': 'cadence webhook send stripe payment_intent.succeeded',
+};
+
+/// Gives the lines of [usage] for the [command]: each block that starts with the name of the command.
+///
+/// Gives `null` if [usage] has no block for the command.
+String? commandUsage(String command) {
+  final lines = <String>[];
+  var inside = false;
+  for (final line in usage.split('\n')) {
+    // A line with two spaces and a word starts the block of a command. The other lines continue the block.
+    if (RegExp(r'^  (\S+)').firstMatch(line) case final start?) inside = start[1] == command;
+    if (inside) lines.add(line);
+  }
+  return lines.isEmpty ? null : ['Usage of cadence $command:', ...lines].join('\n');
+}
+
+/// Gives the text of `cadence --version`: the version of `cadence_cli` and of each cadence package in [locked].
+String versionText(Map<String, String> locked) => [
+  'cadence_cli $cliVersion',
+  for (final MapEntry(key: name, value: version) in locked.entries.toList()..sort((a, b) => a.key.compareTo(b.key)))
+    if (name != 'cadence_cli') '$name $version (pubspec.lock)',
+].join('\n');
+
+/// Writes the help of the [topic] to [out], and gives the exit code.
+int _helpOf(String topic, StringSink out, StringSink err) {
+  if (commandUsage(topic) case final text?) {
+    out.writeln(text);
+    return exitOk;
+  }
+  err.writeln('cadence: there is no command $topic. Run cadence --help to see the commands.');
+  return exitUsage;
+}
+
+/// Writes why the arguments [rest] of the [command] are wrong, and the help of the command, to [err].
+void _wrongArguments(String command, List<String> rest, StringSink err) {
+  final example = _examples[command];
+  final firstOption = rest.where((argument) => argument.startsWith('-')).firstOrNull;
+  if (rest.every((argument) => argument.startsWith('-')) && example != null) {
+    err.writeln('cadence $command needs an argument, for example $example.');
+  } else if (firstOption != null) {
+    err.writeln('cadence $command: the option $firstOption is unknown, or its value is wrong.');
+  } else {
+    err.writeln('cadence $command: the arguments ${rest.join(' ')} are wrong.');
+  }
+  if (commandUsage(command) case final text?) err.writeln(text);
+}
+
 /// The options of each command.
 const _options = {
   'check': {'--suggest-issues', '--issues', '--fail', '--samples'},
@@ -204,17 +295,28 @@ Future<int> runCli(
   final output = out ?? stdout;
   final errors = err ?? stderr;
   final command = arguments.firstOrNull;
-  if (command == null || command == 'help' || command == '--help') {
+  if (command == null || command == 'help' || command == '--help' || command == '-h') {
+    final topic = command == 'help' ? arguments.elementAtOrNull(1) : null;
+    if (topic != null) return _helpOf(topic, output, errors);
     output.writeln(usage);
     return exitOk;
+  }
+  if (command == '--version') {
+    output.writeln(versionText(lockedVersions(directory ?? .current)));
+    return exitOk;
+  }
+  if (!_commands.contains(command)) {
+    errors.writeln('cadence: there is no command $command. Run cadence --help to see the commands.');
+    return exitUsage;
+  }
+  if (arguments.skip(1).any((argument) => argument == '--help' || argument == '-h')) {
+    return _helpOf(command, output, errors);
   }
   var rest = arguments.skip(1).toList();
   if (command == 'add') {
     final options = AddOptions.parse(rest);
     if (options == null) {
-      errors
-        ..writeln('cadence: unknown command or option: ${arguments.join(' ')}')
-        ..writeln(usage);
+      _wrongArguments(command, rest, errors);
       return exitUsage;
     }
     final service = directory ?? .current;
@@ -228,9 +330,7 @@ Future<int> runCli(
   if (command == 'create') {
     final options = CreateOptions.parse(rest);
     if (options == null) {
-      errors
-        ..writeln('cadence: unknown command or option: ${arguments.join(' ')}')
-        ..writeln(usage);
+      _wrongArguments(command, rest, errors);
       return exitUsage;
     }
     return create(options, directory: directory ?? .current, out: output, err: errors);
@@ -238,9 +338,7 @@ Future<int> runCli(
   if (command == 'explorer' || (command == 'trace' && rest.contains('--env'))) {
     final options = EnvOptions.parse(command, rest);
     if (options == null) {
-      errors
-        ..writeln('cadence: unknown command or option: ${arguments.join(' ')}')
-        ..writeln(usage);
+      _wrongArguments(command, rest, errors);
       return exitUsage;
     }
     final CadenceConfig config;
@@ -286,9 +384,7 @@ Future<int> runCli(
   if (command == 'outbox') {
     final options = OutboxOptions.parse(rest);
     if (options == null) {
-      errors
-        ..writeln('cadence: unknown command or option: ${arguments.join(' ')}')
-        ..writeln(usage);
+      _wrongArguments(command, rest, errors);
       return exitUsage;
     }
     final CadenceConfig config;
@@ -320,9 +416,7 @@ Future<int> runCli(
   if (command == 'job') {
     final options = JobEnvOptions.parse(rest);
     if (options == null) {
-      errors
-        ..writeln('cadence: unknown command or option: ${arguments.join(' ')}')
-        ..writeln(usage);
+      _wrongArguments(command, rest, errors);
       return exitUsage;
     }
     final CadenceConfig config;
@@ -373,9 +467,7 @@ Future<int> runCli(
     );
     final options = TraceOptions.parse(command, rest, namespace: namespace);
     if (options == null) {
-      errors
-        ..writeln('cadence: unknown command or option: ${arguments.join(' ')}')
-        ..writeln(usage);
+      _wrongArguments(command, rest, errors);
       return exitUsage;
     }
     return command == 'explain'
@@ -489,9 +581,7 @@ Future<int> runCli(
   final options = rest.toSet();
   final known = _options[command];
   if (wrong || known == null || !known.containsAll(options) || options.length != rest.length) {
-    errors
-      ..writeln('cadence: unknown command or option: ${arguments.join(' ')}')
-      ..writeln(usage);
+    _wrongArguments(command, arguments.skip(1).toList(), errors);
     return exitUsage;
   }
 

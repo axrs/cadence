@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the help of one command and the version
 - fix: print the lines of cadence add that compile
 - feature: give the test app the groups of App.build
 - feature: write each issue in one form

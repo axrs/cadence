@@ -2,6 +2,9 @@
 
 import 'project_template.dart';
 
+/// The version of `cadence_cli`, from its `pubspec.yaml`. `cadence --version` writes it.
+const cliVersion = '0.8.0';
+
 /// The template of a service on shelf, for `cadence create --runtime shelf`.
 const shelfTemplate = ProjectTemplate('shelf', {
   '.github/workflows/ci.yaml': r'''

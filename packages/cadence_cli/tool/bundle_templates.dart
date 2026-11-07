@@ -38,6 +38,9 @@ String bundleTemplate(Directory templates, Directory packages) {
     ..writeln()
     ..writeln("import 'project_template.dart';")
     ..writeln()
+    ..writeln('/// The version of `cadence_cli`, from its `pubspec.yaml`. `cadence --version` writes it.')
+    ..writeln("const cliVersion = '${_versionOf(packages, 'cadence_cli')}';")
+    ..writeln()
     ..writeln('/// The template of a service on shelf, for `cadence create --runtime shelf`.')
     ..writeln("const shelfTemplate = ProjectTemplate('shelf', {");
   _writeFiles(out, shelf);

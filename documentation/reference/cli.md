@@ -4,6 +4,8 @@ Each command of `cadence` and its options. `tool/gen_reference.dart` writes this
 
 Run each command in the folder of the service. Most commands read [`cadence.yaml`](cadence-yaml.md). The exit code is 0 for success, 1 for a problem, 64 for a wrong command or option, and 78 for a problem in `cadence.yaml`.
 
+`cadence <command> --help`, `cadence <command> -h` and `cadence help <command>` write the help of one command. `cadence --help` writes the help of each command. `cadence --version` writes the version of `cadence_cli`, and the version of each cadence package in the `pubspec.lock` of the service.
+
 Commands such as `create`, `dev` and `upgrade` start `dart`. They use the `dart` that runs `cadence`, else the variable `DART`, else the first `dart` on the `PATH`. On Windows, they start `dart.exe` with no shell, also behind the `dart.bat` of Flutter. If they find only a batch file, they refuse an argument with `&`, `|`, `<`, `>`, `^`, `%` or `"`, because `cmd.exe` reads it. Then set `DART` to the path of `dart.exe`.
 
 ## `cadence add job <Name>`
