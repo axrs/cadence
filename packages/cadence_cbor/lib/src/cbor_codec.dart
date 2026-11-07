@@ -323,13 +323,19 @@ final class _Reader {
     switch ((number.toInt(), content)) {
       case (0, final String text):
         return DataTimestamp(DateTime.tryParse(text) ?? (throw _Malformed(start)));
-      case (1, final num seconds) when seconds.isFinite:
+      // A `DateTime` holds at most 8,640,000,000,000 seconds from the epoch. Check the range before the multiply,
+      // so that a large time does not overflow to a wrong date.
+      case (1, final num seconds) when seconds.isFinite && seconds.abs() <= maxEpochSeconds:
         return DataTimestamp(DateTime.fromMicrosecondsSinceEpoch((seconds * 1000000).round(), isUtc: true));
-      case (2 || 3, final DataBytes magnitude):
-        final value = magnitude.bytes.fold(BigInt.zero, (sum, byte) => (sum << 8) | BigInt.from(byte));
+      // A bignum of more than [maxBignumBytes] is refused, so a large body does not make slow work.
+      case (2 || 3, final DataBytes magnitude) when magnitude.bytes.length <= maxBignumBytes:
+        final hex = [for (final byte in magnitude.bytes) byte.toRadixString(16).padLeft(2, '0')].join();
+        final value = hex.isEmpty ? BigInt.zero : BigInt.parse(hex, radix: 16);
         final result = number == .two ? value : -BigInt.one - value;
         return result.abs() <= _maxInt ? result.toInt() : result;
-      case (4, [final int exponent, final Object mantissa]) when mantissa is int || mantissa is BigInt:
+      // The exponent of a decimal fraction makes a power of 10. A large exponent makes slow work, so it is refused.
+      case (4, [final int exponent, final Object mantissa])
+          when (mantissa is int || mantissa is BigInt) && exponent.abs() <= maxDecimalExponent:
         return DataDecimal(mantissa is int ? BigInt.from(mantissa) : mantissa as BigInt, -exponent);
       case (0 || 1 || 2 || 3 || 4, _):
         throw _Malformed(start);
@@ -338,6 +344,15 @@ final class _Reader {
     }
   }
 }
+
+/// The largest time of tag 1, in seconds from the epoch: the range of a `DateTime`.
+const maxEpochSeconds = 8640000000000;
+
+/// The largest number of bytes of a bignum (tags 2 and 3). A larger bignum is `Malformed`.
+const maxBignumBytes = 64;
+
+/// The largest exponent of a decimal fraction (tag 4), positive or negative. A larger exponent is `Malformed`.
+const maxDecimalExponent = 1000;
 
 final _breakMark = Object();
 

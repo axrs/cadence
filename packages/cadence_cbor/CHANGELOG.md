@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: limit the exponent of a CBOR decimal, the size of a bignum, and the range of a time
+
 ## 0.3.0
 
 - feature: use the type of a simple app in the starters

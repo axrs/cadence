@@ -137,6 +137,10 @@ void main() {
       ('a reserved additional information', '1c', 0),
       ('tag 0 on a number', 'c001', 0),
       ('tag 4 with one item', 'c48101', 0),
+      ('tag 4 with an exponent of 3,000,000', 'c4821a002dc6c001', 0),
+      ('tag 4 with an exponent of -3,000,000', 'c4823a002dc6bf01', 0),
+      ('tag 1 out of the range of a date', 'c11b7fffffffffffffff', 0),
+      ('a bignum of 65 bytes', 'c25841${'01' * 65}', 0),
     ]) {
       test(name, () {
         final checked = codec.decode(hex(bytes));
@@ -146,6 +150,15 @@ void main() {
         expect((issue.kind as Malformed).offset, offset);
       });
     }
+
+    test('the largest bignum, exponent and time pass, fast', () {
+      final watch = Stopwatch()..start();
+      expect(codec.decode(hex('c25840${'ff' * 64}')).valueOrNull, BigInt.parse('ff' * 64, radix: 16));
+      final decimal = codec.decode(hex('c48219${maxDecimalExponent.toRadixString(16).padLeft(4, '0')}01'));
+      expect(decimal.valueOrNull, isA<DataDecimal>());
+      expect(codec.decode(hex('c11b00000007dbaf1000')).valueOrNull, isA<DataTimestamp>());
+      expect(watch.elapsedMilliseconds, lessThan(200));
+    });
 
     test('arrays deeper than maxDepth', () {
       final deep = Uint8List.fromList([...List.filled(CborCodec.maxDepth + 1, 0x81), 0]);
