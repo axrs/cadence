@@ -3,7 +3,7 @@ description: A recipe of the cadence cookbook. A saga across two effects, with a
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 

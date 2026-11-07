@@ -23,7 +23,7 @@ plugins:
 ```
 
 When the package is on pub.dev, give its version: `cadence_lints: ^0.1.0`. Restart the analysis server after you
-change the plugins. The plugins need Dart 3.10 or later.
+change the plugins. The plugins need Dart 3.11 or later.
 
 ## The rules
 
@@ -58,7 +58,7 @@ plugins:
       prefer_checked_store: false
 ```
 
-Restart the analysis server after you change the plugins. The plugins need Dart 3.10 or later.
+Restart the analysis server after you change the plugins. The plugins need Dart 3.11 or later.
 
 ## Its place in the packages
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: need Dart 3.11 in each package and starter
+
 ## 0.2.0
 
 - feature: give the settings of an app in groups

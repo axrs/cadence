@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: need Dart 3.11 in each package and starter
 - fix: limit the wait for an unread body, and close both sockets of the proxy
 
 ## 0.3.1

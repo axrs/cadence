@@ -88,12 +88,48 @@ void main() {
       final workspace = File('${directory.path}/my_notes/pubspec.yaml').readAsStringSync();
       expect(workspace, contains('dependency_overrides:'));
       expect(workspace, contains(RegExp(r'cadence_shelf:\n    path: .*/packages/cadence_shelf')));
+      // The project overrides only the packages that it uses.
+      expect(workspace, isNot(contains('cadence_test_gen:')));
+      expect(workspace, isNot(contains('cadence_aws:')));
       final tested = await dartStep(['test'], '${directory.path}/my_notes/my_notes_service');
       expect(tested.valueOrNull?.$1, 0, reason: '${tested.valueOrNull?.$2}');
     },
     tags: 'e2e',
     timeout: const Timeout(Duration(minutes: 5)),
   );
+
+  test('neededPackages keeps the packages that the project names, and the packages that they depend on', () {
+    final paths = checkoutPackages('../..').valueOrNull!;
+    final files = renderTemplate(shelfTemplate, 'my_notes').valueOrNull!;
+    final needed = neededPackages(files, paths);
+    expect(needed.keys, containsAll(['cadence', 'cadence_contract', 'cadence_shelf', 'cadence_test', 'cadence_lints']));
+    expect(needed.keys, isNot(contains('cadence_test_gen')));
+    expect(needed.keys, isNot(contains('cadence_aws')));
+    expect(needed['cadence'], paths['cadence']);
+    // The packages of a dependency are needed too: cadence_shelf needs cadence_io.
+    expect(needed.keys, contains('cadence_io'));
+    // A package that `cadence add` can add is needed too.
+    expect(needed.keys, contains('cadence_webhooks'));
+  });
+
+  test('cadence create on a Dart that is too old gives 1 with the versions, and writes no file', () async {
+    expect(dartTooOld('3.10.7 (stable) (Tue Dec 2 2025) on "windows_x64"'), contains('this is 3.10.7'));
+    expect(dartTooOld('3.11.0 (stable)'), isNull);
+    expect(dartTooOld('3.14.2 (stable)'), isNull);
+    expect(dartTooOld('4.0.0'), isNull);
+    expect(dartTooOld('2.19.6'), contains('needs Dart 3.11 or later'));
+    expect(dartTooOld('unknown'), isNull);
+    final code = await create(
+      const CreateOptions(name: 'my_notes'),
+      directory: directory,
+      out: out,
+      err: err,
+      dartVersion: '3.10.7 (stable)',
+    );
+    expect(code, exitProblem);
+    expect('$err', contains('cadence create: cadence needs Dart 3.11 or later; this is 3.10.7.'));
+    expect(directory.listSync(), isEmpty);
+  });
 
   test('a folder that is not empty, or a step that fails, gives 1', () async {
     File('${directory.path}/notes/keep.txt').createSync(recursive: true);

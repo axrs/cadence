@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: need Dart 3.11 in each package and starter
 - fix: cap the issues of a field selection, and neutralise formulas in CSV
 - fix: refuse access checks on an endpoint that does not require authentication
 - fix: limit the length of the text of a number, and give each Slang argument its form

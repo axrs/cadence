@@ -3,7 +3,7 @@ description: A recipe of the cadence cookbook. A file upload with a ticket, clai
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 

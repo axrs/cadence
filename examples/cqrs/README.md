@@ -24,7 +24,7 @@ The write side and the read side keep different models of a task. A command chan
 
 ## Setup
 
-You need the **Dart SDK 3.10.7 or later** and **curl**. Nothing else: the database is in memory.
+You need the **Dart SDK 3.11 or later** and **curl**. Nothing else: the database is in memory.
 
 The repository is a [pub workspace](https://dart.dev/tools/pub/workspaces). Run `dart pub get` once, at the root of your clone:
 

@@ -3,7 +3,7 @@ description: Step 5 of the cadence tutorial. Update and delete with ETags.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 

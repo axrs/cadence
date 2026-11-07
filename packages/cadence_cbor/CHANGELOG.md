@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: need Dart 3.11 in each package and starter
 - fix: limit the exponent of a CBOR decimal, the size of a bignum, and the range of a time
 
 ## 0.3.0

@@ -3,7 +3,7 @@ description: A recipe of the cadence cookbook. An export of the orders that runs
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: need Dart 3.11 in each package and starter
+
 ## 0.3.0
 
 - feature: use the type of a simple app in the starters

@@ -5,12 +5,15 @@ pre-release.
 
 ## The Dart SDK
 
-cadence needs Dart 3.11 or later. Install it from [dart.dev](https://dart.dev/get-dart), or use the SDK of
-Flutter. Then check the version:
+cadence needs Dart 3.11 or later. Each cadence package and each project of `cadence create` says
+`sdk: ^3.11.0`. Install Dart from [dart.dev](https://dart.dev/get-dart), or use the SDK of Flutter. Then check the
+version:
 
 ```sh
 dart --version
 ```
+
+If the Dart is older, `cadence create` stops before it writes a file, and tells the version that it found.
 
 ## The cadence command
 

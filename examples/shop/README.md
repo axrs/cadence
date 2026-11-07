@@ -25,7 +25,7 @@ Status: the service has six endpoints, with a database in memory. Only `CreatePr
 
 You need:
 
-- The **Dart SDK 3.10.7 or later**. The packages say `sdk: ^3.10.7`. A Flutter SDK that includes Dart 3.10.7 or later also works. Check with `dart --version`.
+- The **Dart SDK 3.11 or later**. The packages say `sdk: ^3.11.0`. A Flutter SDK that includes Dart 3.11 or later also works. Check with `dart --version`.
 - **curl**, to try the requests below. Any HTTP client works.
 - Nothing else: no database server, no Docker and no cloud account. The database is in memory.
 

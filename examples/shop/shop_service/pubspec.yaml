@@ -3,7 +3,7 @@ description: The internal models, stores and handlers of the example shop servic
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 

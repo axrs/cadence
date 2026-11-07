@@ -3,7 +3,7 @@ description: The write model, the read model and the handlers of the example CQR
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 

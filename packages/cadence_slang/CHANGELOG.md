@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: need Dart 3.11 in each package and starter
 - fix: limit the length of the text of a number, and give each Slang argument its form
 - fix: give a message for each typed placeholder, and use English when the messages throw
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: need Dart 3.11 in each package and starter
 - fix: check the bytes of a held upload, and save the state of an upload only if it did not change
 
 ## 0.4.0

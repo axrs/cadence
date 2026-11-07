@@ -169,7 +169,7 @@ description: The public contracts of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 
@@ -392,7 +392,7 @@ description: The handlers, the stores and the app of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 
@@ -578,7 +578,7 @@ description: The workspace of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 workspace:
   - __name___contracts
@@ -753,7 +753,7 @@ description: The public contracts of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 
@@ -1138,7 +1138,7 @@ description: The handlers, the stores and the app of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 
@@ -1389,7 +1389,7 @@ description: The workspace of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 workspace:
   - __name___contracts
@@ -1564,7 +1564,7 @@ description: The public contracts of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 
@@ -1931,7 +1931,7 @@ description: The handlers, the stores and the app of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 
@@ -2189,7 +2189,7 @@ description: The workspace of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 workspace:
   - __name___contracts
@@ -2371,7 +2371,7 @@ description: The public contracts of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 
@@ -2604,7 +2604,7 @@ description: The handlers, the stores and the app of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 
@@ -2885,7 +2885,7 @@ description: The workspace of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 workspace:
   - __name___contracts
@@ -3073,7 +3073,7 @@ description: The public contracts of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 
@@ -3316,7 +3316,7 @@ description: The handlers, the stores and the app of the __name__ service, on AW
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 
@@ -3538,7 +3538,7 @@ description: The workspace of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 workspace:
   - __name___contracts
@@ -3726,7 +3726,7 @@ description: The public contracts of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 
@@ -3952,7 +3952,7 @@ description: The handlers, the stores and the app of the __name__ service, on th
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 
@@ -4158,7 +4158,7 @@ description: The workspace of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 workspace:
   - __name___contracts
@@ -4336,7 +4336,7 @@ description: The public contracts of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 
@@ -4559,7 +4559,7 @@ description: The handlers, the stores and the app of the __name__ service, on re
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 
@@ -4765,7 +4765,7 @@ description: The workspace of the __name__ service.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 workspace:
   - __name___contracts

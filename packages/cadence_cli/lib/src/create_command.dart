@@ -141,6 +141,89 @@ Checked<Map<String, String>> checkoutPackages(String folder) {
   }
 }
 
+/// Gives the packages of [paths] that the project of the [files] needs, with their paths.
+///
+/// The project needs each package that a `pubspec.yaml` of the [files] names in `dependencies` or
+/// `dev_dependencies`, `cadence_lints` if `analysis_options.yaml` names it, and each package of
+/// [addablePackages]. It also needs each package that the
+/// `dependencies` of a needed package name, read from the `pubspec.yaml` at its path. Thus the project gets no
+/// override for a package that it does not use. An override takes part in the resolution, so an unused package
+/// could make `pub get` fail. If a `pubspec.yaml` of a path cannot be read, the function keeps the package and does
+/// not follow its dependencies. This function does not throw.
+Map<String, String> neededPackages(Map<String, String> files, Map<String, String> paths) {
+  final needed = {...addablePackages.where(paths.containsKey)};
+  for (final MapEntry(key: path, value: text) in files.entries) {
+    if (path.endsWith('pubspec.yaml')) {
+      needed.addAll(_named(text, paths.keys.toSet(), const {'dependencies', 'dev_dependencies'}));
+    }
+    if (path.endsWith('analysis_options.yaml') &&
+        text.contains('cadence_lints') &&
+        paths.containsKey('cadence_lints')) {
+      needed.add('cadence_lints');
+    }
+  }
+  final queue = [...needed];
+  while (queue.isNotEmpty) {
+    final path = paths[queue.removeLast()];
+    if (path == null) continue;
+    final String text;
+    try {
+      text = File('$path/pubspec.yaml').readAsStringSync();
+    } on Object {
+      continue;
+    }
+    for (final dependency in _named(text, paths.keys.toSet(), const {'dependencies'})) {
+      if (needed.add(dependency)) queue.add(dependency);
+    }
+  }
+  return {
+    for (final MapEntry(:key, :value) in paths.entries)
+      if (needed.contains(key)) key: value,
+  };
+}
+
+/// The packages that a command of `cadence add` tells you to add, for example `cadence_webhooks` for a webhook.
+///
+/// A project of a checkout gets an override for each of them. Thus `dart pub add` finds the package of the checkout.
+const addablePackages = {'cadence_webhooks'};
+
+/// Gives each package of [known] that a section of [sections] of the [pubspec] names.
+Set<String> _named(String pubspec, Set<String> known, Set<String> sections) {
+  final names = <String>{};
+  String? section;
+  for (final line in pubspec.split('\n')) {
+    if (line.trim().isEmpty || line.trimLeft().startsWith('#')) continue;
+    if (!line.startsWith(' ')) {
+      final colon = line.indexOf(':');
+      section = (colon < 0 ? line : line.substring(0, colon)).trim();
+      continue;
+    }
+    if (!sections.contains(section)) continue;
+    final match = RegExp(r'^  ([a-z_][a-z0-9_]*):').firstMatch(line);
+    if (match != null && known.contains(match[1])) names.add(match[1]!);
+  }
+  return names;
+}
+
+/// The lowest version of Dart that cadence and its starters need.
+const minimumDart = (3, 11, 0);
+
+/// Gives a problem if the Dart of [version] is older than [minimumDart], or else `null`.
+///
+/// The [version] has the form of `Platform.version`, for example `3.10.7 (stable) (...)`. If the text does not start
+/// with a version, gives `null`.
+String? dartTooOld(String version) {
+  final match = RegExp(r'^(\d+)\.(\d+)\.(\d+)').firstMatch(version);
+  if (match == null) return null;
+  final (major, minor, patch) = (int.parse(match[1]!), int.parse(match[2]!), int.parse(match[3]!));
+  final (needMajor, needMinor, needPatch) = minimumDart;
+  final older =
+      major < needMajor || major == needMajor && (minor < needMinor || minor == needMinor && patch < needPatch);
+  if (!older) return null;
+  return 'cadence needs Dart $needMajor.$needMinor or later; this is $major.$minor.$patch. '
+      'Install a newer Dart from https://dart.dev/get-dart';
+}
+
 /// The templates of `cadence create`, by their runtime and their database.
 const _templates = {
   ('shelf', null): shelfTemplate,
@@ -165,8 +248,10 @@ const _templates = {
 /// - [exitUsage] if the name is not snake case, or the runtime has no template.
 /// - [exitProblem] if the folder is not empty, a file cannot be written, or a step fails.
 ///
-/// If the options have `cadencePath`, the workspace gets a path for each package of the checkout. If the
-/// checkout has no packages, the exit code is [exitUsage].
+/// If the options have `cadencePath`, the workspace gets a path for each package of the checkout that the project
+/// uses. If the checkout has no packages, the exit code is [exitUsage]. If the Dart that runs the command is
+/// older than [minimumDart], the exit code is [exitProblem]. A test gives [dartVersion] in place of
+/// `Platform.version`.
 ///
 /// If you give [overrides], the workspace gets a path for each package. Give [offline] to run `pub get` with
 /// `--offline`. A test uses both, because the cadence packages are not on pub.dev. This method does not throw.
@@ -179,7 +264,12 @@ Future<int> create(
   Map<String, String> overrides = const {},
   bool offline = false,
   AppRunner runner = const DartAppRunner(),
+  String? dartVersion,
 }) async {
+  if (dartTooOld(dartVersion ?? Platform.version) case final problem?) {
+    err.writeln('cadence create: $problem.');
+    return exitProblem;
+  }
   final template = _templates[(options.runtime, options.db)];
   if (template == null) {
     final known = [for (final (runtime, db) in _templates.keys) db == null ? runtime : '$runtime with --db $db'];
@@ -199,6 +289,10 @@ Future<int> create(
       case Pass(:final value):
         paths = {...value, ...overrides};
     }
+  }
+  if (paths.isNotEmpty) {
+    // Override only the packages that the project uses. An unused package could make `pub get` fail.
+    if (renderTemplate(template, options.name) case Pass(:final value)) paths = neededPackages(value, paths);
   }
   final Map<String, String> files;
   switch (renderTemplate(template, options.name, overrides: paths)) {

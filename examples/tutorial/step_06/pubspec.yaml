@@ -3,7 +3,7 @@ description: Step 6 of the cadence tutorial. Authentication and permissions.
 publish_to: none
 
 environment:
-  sdk: ^3.10.7
+  sdk: ^3.11.0
 
 resolution: workspace
 
