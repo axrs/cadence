@@ -98,7 +98,7 @@ final class CadenceHost<R, D> {
     }
     // Refuse an authenticator that trusts a gateway. dart_frog has no gateway that verifies the claims.
     if (built case Pass(value: final app)) {
-      if (refuseGatewayTrust(app.authenticator, runtime: 'dart_frog') case Fail(:final issues)) {
+      if (refuseGatewayTrustOf(app, runtime: 'dart_frog') case Fail(:final issues)) {
         built = Fail<App<R, D>>(issues);
       }
     }

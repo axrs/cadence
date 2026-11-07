@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: check the gateway trust of each authenticator, and keep the issuer seed private
 - fix: give the admin routes a scope by default
 - fix: refuse a timestamp out of range, and limit the depth of a JSON part
 - fix: read only the forwarded header that the proxy writes

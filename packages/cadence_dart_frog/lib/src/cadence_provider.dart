@@ -82,7 +82,7 @@ Future<Checked<App<R, D>>> _build<R, D>(
   }
   // Refuse an authenticator that trusts a gateway. dart_frog has no gateway that verifies the claims.
   if (result case Pass(value: final app)) {
-    if (refuseGatewayTrust(app.authenticator, runtime: 'dart_frog') case Fail(:final issues)) {
+    if (refuseGatewayTrustOf(app, runtime: 'dart_frog') case Fail(:final issues)) {
       result = Fail<App<R, D>>(issues);
     }
   }

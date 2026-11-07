@@ -19,6 +19,10 @@ const localAudience = 'cadence-dev';
 /// If the file does not exist, writes a new random seed of 32 bytes to it. The same seed gives the same key. Thus a
 /// token of `cadence token` stays valid after `cadence dev` starts again. If the file cannot be read or written,
 /// gives `Fail` with `Unavailable`. This method does not throw.
+///
+/// On Linux and macOS, only the owner can read or write the file (mode `600`). The method makes the file empty,
+/// changes its mode, and then writes the seed. Another user of the machine thus cannot read the seed and make
+/// tokens that the dev server accepts. On Windows, the folder of the user keeps the file private.
 Future<Checked<List<int>>> localIssuerSeed(Directory directory) async {
   final file = File('${directory.absolute.path}/.dart_tool/cadence/local_issuer.json');
   try {
@@ -32,6 +36,18 @@ Future<Checked<List<int>>> localIssuerSeed(Directory directory) async {
     final random = Random.secure();
     final seed = [for (var i = 0; i < 32; i++) random.nextInt(256)];
     await file.parent.create(recursive: true);
+    await file.writeAsString('');
+    if (!Platform.isWindows) {
+      final changed = await Process.run('chmod', ['600', file.path]);
+      if (changed.exitCode != 0) {
+        await file.delete();
+        return Fail(
+          Issues.of(
+            Issue(const Unavailable(), hint: Because('only the owner can read ${file.path}: ${changed.stderr}')),
+          ),
+        );
+      }
+    }
     await file.writeAsString(jsonEncode({'seed': base64Url.encode(seed)}));
     return Pass(seed);
   } on Object catch (error) {

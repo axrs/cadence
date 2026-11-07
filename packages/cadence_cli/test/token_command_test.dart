@@ -82,8 +82,13 @@ void main() {
     expect(jwt.claims, containsPair('iss', localIssuerUrl));
     expect(jwt.claims, containsPair('aud', localAudience));
     expect(JwtVerifier(issuer.rules).verify(second, keys).valueOrNull!.subject, 'usr_viewer');
-    final file = jsonDecode(await File('${dir.path}/.dart_tool/cadence/local_issuer.json').readAsString());
+    final seedFile = File('${dir.path}/.dart_tool/cadence/local_issuer.json');
+    final file = jsonDecode(await seedFile.readAsString());
     expect(base64Url.decode((file as Map<String, Object?>)['seed']! as String), seed);
+    if (!Platform.isWindows) {
+      // Only the owner can read or write the seed.
+      expect(seedFile.statSync().mode & 0x1ff, 0x180);
+    }
   });
 
   test('cadence token with arguments that are not correct gives 64', () async {

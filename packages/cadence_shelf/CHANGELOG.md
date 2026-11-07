@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: check the gateway trust of each authenticator, and keep the issuer seed private
 - fix: read only the forwarded header that the proxy writes
 - feature: give the settings of an app in groups
 - feature: give the port of a server

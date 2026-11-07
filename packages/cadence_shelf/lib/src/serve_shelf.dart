@@ -207,7 +207,7 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
   }
   // Refuse an authenticator that trusts a gateway. shelf has no gateway that verifies the claims.
   if (built case Pass(value: final app)) {
-    if (refuseGatewayTrust(app.authenticator, runtime: 'shelf') case Fail(:final issues)) {
+    if (refuseGatewayTrustOf(app, runtime: 'shelf') case Fail(:final issues)) {
       built = Fail<App<R, D>>(issues);
     }
   }

@@ -3,6 +3,7 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../app/app.dart';
 import '../http/raw_request.dart';
 import 'identity.dart';
 
@@ -88,18 +89,46 @@ abstract interface class TrustsGateway {}
 /// An adapter with no gateway calls this method at startup, for example shelf, relic or dart_frog. The [runtime]
 /// is the name of the adapter. The issue is `Inconsistent` at `/settings/authenticator`. This method does not
 /// throw.
-Checked<void> refuseGatewayTrust(Authenticator<Object?> authenticator, {required String runtime}) {
+Checked<void> refuseGatewayTrust(Authenticator<Object?> authenticator, {required String runtime}) =>
+    switch (_gatewayTrustIssue(authenticator, runtime: runtime, at: const IssuePath.from(.internal) / 'settings')) {
+      final issue? => Fail(Issues.of(issue)),
+      null => .ok,
+    };
+
+/// Gives a `Fail` if an authenticator of the [app] trusts the claims of a gateway ([TrustsGateway]).
+///
+/// The method examines the authenticator of the app and the authenticator of each route. The issue of a route is at
+/// `/settings/routes/<name>/authenticator`, with the name of its endpoint. Each adapter with no gateway calls this
+/// method at startup. This method does not throw.
+Checked<void> refuseGatewayTrustOf(App<Object?, Object?> app, {required String runtime}) {
+  final settings = const IssuePath.from(.internal) / 'settings';
+  final issues = [
+    ?_gatewayTrustIssue(app.authenticator, runtime: runtime, at: settings),
+    for (final route in app.routes)
+      if (route.authenticator case final authenticator?)
+        ?_gatewayTrustIssue(
+          authenticator,
+          runtime: runtime,
+          at: settings / 'routes' / route.endpoint.name,
+        ),
+  ];
+  return switch (Issues.tryOf(issues)) {
+    final found? => Fail(found),
+    null => .ok,
+  };
+}
+
+/// Gives the issue of an [authenticator] that trusts a gateway, at `<at>/authenticator`, or `null`.
+Issue? _gatewayTrustIssue(Authenticator<Object?> authenticator, {required String runtime, required IssuePath at}) {
   // An authenticator of an other package can implement `TrustsGateway`.
   // ignore: avoid-unnecessary-type-assertions
-  if (authenticator is! TrustsGateway) return .ok;
-  return Fail(
-    Issues.single(
-      const Inconsistent(['authenticator', 'runtime'], 'gateway_claims_need_gateway'),
-      at: const IssuePath.from(.internal) / 'settings' / 'authenticator',
-      hint: Because(
-        'authenticator: ${authenticator.runtimeType} trusts claims that a gateway verified, but $runtime has no gateway. '
-        'Verify the token in the app, for example with BearerJwtAuthenticator.',
-      ),
+  if (authenticator is! TrustsGateway) return null;
+  return Issue(
+    const Inconsistent(['authenticator', 'runtime'], 'gateway_claims_need_gateway'),
+    at: at / 'authenticator',
+    hint: Because(
+      'authenticator: ${authenticator.runtimeType} trusts claims that a gateway verified, but $runtime has no gateway. '
+      'Verify the token in the app, for example with BearerJwtAuthenticator.',
     ),
   );
 }

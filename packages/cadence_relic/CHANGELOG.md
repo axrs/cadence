@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: check the gateway trust of each authenticator, and keep the issuer seed private
 - feature: give the settings of an app in groups
 - feature: give the port of a server
 - feature: use the type of a simple app in the starters

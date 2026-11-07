@@ -218,6 +218,14 @@ Future<Checked<ServerWorker>> runWorker<R, D>(
     case Pass(:final value):
       app = value;
   }
+  // The server has no gateway, so an authenticator that trusts the claims of a gateway is a mistake.
+  if (refuseGatewayTrustOf(app, runtime: 'cadence_server') case Fail(:final issues)) {
+    errors.writeln('The app cannot run on cadence_server. Issues: ${issues.length}.');
+    for (final issue in issues) {
+      errors.writeln(_line(issue));
+    }
+    return Fail(issues);
+  }
   if (index == 0) {
     output
       ..writeln(app.describe())
