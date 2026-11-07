@@ -1,5 +1,9 @@
 part of '../issue_kind.dart';
 
+// The constructors of the kinds use one rule. The thing that the issue is about is positional, for example the
+// resource and the id of `NotFound('note', id)`. A reason or a qualifier is named, for example
+// `Conflict(reason: 'concurrent_update')` and `Forbidden(permission: 'notes.write')`.
+
 /// The base of the kinds for the state of a resource. The source is resource.
 sealed class _ResourceKind extends IssueKind {
   const _ResourceKind();

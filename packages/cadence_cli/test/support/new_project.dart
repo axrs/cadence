@@ -44,7 +44,7 @@ Future<Directory> newProject(Directory directory, {String runtime = 'shelf', Str
     step: projectStep,
   );
   expect(code, exitOk, reason: '$err');
-  expect('$out', allOf(contains('Ran dart pub get --offline.'), contains('cd my_notes/my_notes_service')));
+  expect('$out', allOf(contains('Ran `dart pub get --offline`.'), contains('cd my_notes/my_notes_service')));
   return Directory('${directory.path}/my_notes/my_notes_service');
 }
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: give the reason phrase, and fix the small papercuts
 - feature: read a request that has only a body
 - feature: write each issue in one form
 - fix: need Dart 3.11 in each package and starter

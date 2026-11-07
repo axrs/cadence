@@ -335,7 +335,7 @@ Future<int> create(
           ..writeln(output.trim());
         return exitProblem;
       case Pass():
-        out.writeln('Ran $command.');
+        out.writeln('Ran `$command`.');
     }
   }
   if (options.infra case final infra?) {

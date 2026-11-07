@@ -5,8 +5,12 @@ cadence 0.1, a pre-release.
 
 The tutorial builds one service, a small shop, in eight steps. Each step is a folder in
 [`examples/tutorial`](../../examples/tutorial/), and each folder passes `cadence check` and `dart test`. To
-follow along, start from a project of [`cadence create`](../getting-started/first-service.md), or copy the folder
-of the step before.
+follow along, copy the folder of the step before.
+
+The steps are not a project of [`cadence create`](../getting-started/first-service.md), which has two packages
+and a namespace. A step is one package, and gives no namespace, so the codes of its issues start with `cadence`, for
+example `cadence.required`. In a project of `cadence create my_notes`, the same codes start with the name of the
+project: `my_notes.required`.
 
 ## The files
 
@@ -244,7 +248,9 @@ Checked<SimpleApp<ShopDeps>> buildShopApp(
 ```
 
 `SimpleApp<ShopDeps>` is an app that gives the same `ShopDeps` to each request. `App.build` finds the type from the
-`root` and the `routes`, so you do not write it. The products are in memory, so there is no transaction yet:
+`root` and the `routes`, so you do not write it in a function with a return type. In a local variable with no type,
+for example `final app = App.build(...)` in a test, write the types: `App.build<ShopDeps, ShopDeps>(...)`. Else the
+`strict-inference` of the analysis gives a warning, and Dart can find the wrong type of the dependencies. The products are in memory, so there is no transaction yet:
 `UnitOfWork.none` says so. Without a `work`, the build gives a warning, so that an app with a database does not run
 with no transaction by mistake. [Step 4](step-04.md) adds the transaction.
 

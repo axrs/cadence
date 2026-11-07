@@ -112,6 +112,9 @@ The handler, in `my_notes_service/lib/notes/get_note_handler.dart`, gets the not
 ///
 /// If the store fails, the reply has the issues of the store. If there is no note with the id, the reply is `404`.
 /// The handler does not throw.
+///
+/// This handler is a class, to show each part of a handler: the route, the function that gets the dependencies, and
+/// `handle`. A short handler with no gates can also be a function with `Route.handle`. See the page Handlers.
 final class GetNoteHandler extends ActionHandler<String> {
   /// Makes the handler with the store of the notes.
   GetNoteHandler(this._notes);
@@ -174,7 +177,7 @@ curl -i http://localhost:8080/notes/x
 
 <!-- response: GET /notes/x -->
 ```http
-HTTP/1.1 422 Unprocessable Entity
+HTTP/1.1 422 Unprocessable Content
 content-type: application/problem+json
 
 {

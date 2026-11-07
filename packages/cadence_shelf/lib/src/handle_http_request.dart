@@ -3,6 +3,7 @@ library;
 
 import 'dart:io';
 
+import 'package:cadence/cadence.dart' show reasonPhraseOf;
 import 'package:cadence_io/cadence_io.dart';
 import 'package:shelf/shelf.dart' as shelf;
 
@@ -118,8 +119,9 @@ void _report(void Function(Object error, StackTrace stackTrace)? onError, Object
 }
 
 Future<void> _write(shelf.Response response, HttpResponse out, WriteGuard? guard) async {
+  out.statusCode = response.statusCode;
+  if (reasonPhraseOf(response.statusCode) case final phrase?) out.reasonPhrase = phrase;
   out
-    ..statusCode = response.statusCode
     ..headers.chunkedTransferEncoding = false
     ..headers.removeAll(HttpHeaders.contentTypeHeader);
   try {

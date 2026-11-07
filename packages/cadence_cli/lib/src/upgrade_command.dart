@@ -66,7 +66,10 @@ final class RenameIdentifier implements Codemod {
   }
 }
 
-/// The codemods of the cadence packages. There are none yet: the first renamed API adds its codemod here.
+/// The codemods of the cadence packages. There are none.
+///
+/// Before 1.0.0, a renamed or removed API has a line in the `CHANGELOG.md` of its package, and no codemod. For
+/// example, `Field.call` became `Field.value`. From 1.0.0, each breaking rename adds its codemod here.
 const List<Codemod> codemods = [];
 
 /// Compares two versions of semver, for example `0.1.9` and `0.1.10-dev.2`.

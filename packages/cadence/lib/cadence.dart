@@ -77,6 +77,7 @@ export 'src/http/media_type.dart';
 export 'src/http/query.dart';
 export 'src/http/raw_request.dart';
 export 'src/http/raw_response.dart';
+export 'src/http/reason_phrase.dart';
 export 'src/http/request_body.dart';
 export 'src/http/status_class.dart';
 export 'src/idempotency/idempotency_fingerprint.dart';

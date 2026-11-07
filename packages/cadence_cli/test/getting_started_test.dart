@@ -119,6 +119,7 @@ void main() {
           final [head, expected] = block.split('\n\n');
           final [statusLine, ...headers] = head.split('\n');
           expect(response.statusCode, int.parse(statusLine.split(' ')[1]), reason: request);
+          expect('HTTP/1.1 ${response.statusCode} ${response.reasonPhrase}', statusLine, reason: request);
           for (final header in headers) {
             final colon = header.indexOf(':');
             expect(response.headers.value(header.substring(0, colon)), header.substring(colon + 1).trim());

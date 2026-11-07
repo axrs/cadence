@@ -40,8 +40,9 @@ Future<void> writeRawResponse(RawResponse response, HttpResponse out, {WriteGuar
   final status = response.status;
   final hasBody = status >= 200 && status != 204 && status != 304;
   try {
+    out.statusCode = status;
+    if (reasonPhraseOf(status) case final phrase?) out.reasonPhrase = phrase;
     out
-      ..statusCode = status
       ..headers.chunkedTransferEncoding = false
       ..headers.removeAll(HttpHeaders.contentTypeHeader);
     for (final MapEntry(key: name, value: values) in headers.entries) {
