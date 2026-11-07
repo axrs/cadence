@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: refuse base64 with bits after the end, and a time out of range, in the authenticators
+
 ## 0.3.0
 
 - feature: remove the call of a field

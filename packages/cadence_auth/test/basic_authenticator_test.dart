@@ -38,6 +38,15 @@ void main() {
       expect(const PasswordHasher().verify('pw', hash), isTrue);
     });
 
+    test('a stored salt or hash with bits after the end of the base64 does not verify, and does not throw', () {
+      final hash = fast.hash('pw');
+      final parts = hash.split(r'$');
+      final badSalt = [...parts.take(4), 'AB', parts.last].join(r'$');
+      expect(fast.verify('pw', badSalt), isFalse);
+      final badHash = [...parts.take(5), '${parts.last.substring(0, parts.last.length - 2)}AB'].join(r'$');
+      expect(fast.verify('pw', badHash), isFalse);
+    });
+
     test('two hashes of one password have different salts', () {
       expect(fast.hash('pw'), isNot(fast.hash('pw')));
     });

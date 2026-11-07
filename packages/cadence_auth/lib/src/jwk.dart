@@ -246,9 +246,16 @@ Checked<Jwk?> _parseKey(Map<String, Object?> data, IssuePath at) {
 final _base64UrlText = RegExp(r'^[A-Za-z0-9_-]*$');
 
 /// Decodes base64url text without padding (RFC 7515, section 2). Gives `null` if the text is not correct.
+///
+/// This function does not throw. For example, the last character of `AB` has bits that are not 0, so `AB` gives
+/// `null`.
 Uint8List? decodeBase64Url(String text) {
   if (!_base64UrlText.hasMatch(text) || text.length % 4 == 1) return null;
-  return base64Url.decode(base64Url.normalize(text));
+  try {
+    return base64Url.decode(base64Url.normalize(text));
+  } on FormatException {
+    return null;
+  }
 }
 
 BigInt _unsigned(List<int> bytes) => bytes.fold(BigInt.zero, (value, byte) => (value << 8) | BigInt.from(byte));

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:cadence_auth/cadence_auth.dart';
 import 'package:cadence_contract/cadence_contract.dart';
@@ -76,9 +77,15 @@ void main() {
         },
       ),
       rs256.token(claims({'pad': 'x' * JwtVerifier.maxLength})),
+      'AB.AB.AB',
+      '${good[0]}.${good[1]}.AB',
     ];
     for (final token in tokens) {
-      expect(reasonOf(verifier().verify(token, rs256.set)), 'malformed', reason: token.substring(0, 20));
+      expect(
+        reasonOf(verifier().verify(token, rs256.set)),
+        'malformed',
+        reason: token.substring(0, min(20, token.length)),
+      );
     }
   });
 

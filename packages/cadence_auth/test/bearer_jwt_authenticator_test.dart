@@ -68,6 +68,12 @@ void main() {
     expect(identity.claims['org_id'], 't_42');
   });
 
+  test('an auth_time out of the range of a date gives no time, and does not throw', () async {
+    final token = key.token(claims({'auth_time': 99999999999999}));
+    final outcome = await authenticator().authenticate(request(['Bearer $token']), 'deps');
+    expect((outcome as Authenticated).identity.authenticatedAt, isNull);
+  });
+
   test('the scopes can be a list in an other claim, and the scheme ignores the case', () async {
     final token = key.token(
       claims({

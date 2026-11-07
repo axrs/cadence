@@ -87,9 +87,14 @@ final class PasswordHasher {
   /// Encodes with the base64 alphabet of PHC strings, without padding.
   static String _encode(List<int> bytes) => base64.encode(bytes).replaceAll('=', '');
 
+  /// Decodes the base64 text of a PHC string. Gives `null` if the text is not correct. This method does not throw.
   static Uint8List? _decode(String text) {
     if (text.length % 4 == 1) return null;
-    return base64.decode(text.padRight((text.length + 3) ~/ 4 * 4, '='));
+    try {
+      return base64.decode(text.padRight((text.length + 3) ~/ 4 * 4, '='));
+    } on FormatException {
+      return null;
+    }
   }
 
   @override

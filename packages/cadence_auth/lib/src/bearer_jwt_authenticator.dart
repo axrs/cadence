@@ -133,7 +133,10 @@ base class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
           if (groupsClaim case final groups?) ..._scopes(jwt.claims[groups]),
         },
         tenant: tenantClaim == null ? null : _text(jwt.claims[tenantClaim]),
-        authenticatedAt: authTime is int ? DateTime.fromMillisecondsSinceEpoch(authTime * 1000, isUtc: true) : null,
+        // A time out of the range of a `DateTime` gives no time, so the authenticator does not throw.
+        authenticatedAt: authTime is int && authTime.abs() <= _maxSeconds
+            ? .fromMillisecondsSinceEpoch(authTime * 1000, isUtc: true)
+            : null,
         claims: jwt.claims,
         user: user,
       ),
@@ -157,3 +160,6 @@ Set<String> _scopes(Object? value) => switch (value) {
 };
 
 String? _text(Object? value) => value is String && value.isNotEmpty ? value : null;
+
+/// The largest number of seconds from the epoch that a `DateTime` can show.
+const _maxSeconds = 8640000000000;

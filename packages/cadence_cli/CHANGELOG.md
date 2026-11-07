@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse base64 with bits after the end, and a time out of range, in the authenticators
 - fix: stop a batch of the relay at the end of the lease of its claim
 - fix: refuse a response header with CR, LF or NUL
 - fix: limit the length of the text of a number, and give each Slang argument its form

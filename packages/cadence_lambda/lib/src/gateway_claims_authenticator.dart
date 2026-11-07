@@ -73,9 +73,13 @@ final class GatewayClaimsAuthenticator<D> implements Authenticator<D>, TrustsGat
           user = value;
       }
     }
+    // A time out of the range of a `DateTime` gives no time, so the authenticator does not throw.
     final authTime = switch (claims['auth_time']) {
-      final int seconds => seconds,
-      final String text => int.tryParse(text),
+      final int seconds when seconds.abs() <= 8640000000000 => seconds,
+      final String text => switch (int.tryParse(text)) {
+        final int seconds when seconds.abs() <= 8640000000000 => seconds,
+        _ => null,
+      },
       _ => null,
     };
     return Authenticated(

@@ -55,6 +55,8 @@ Future<void> expectJwtHardening<D>(
 
   final attacks = {
     'alg none': ('${encodePart({'alg': 'none', 'typ': 'JWT'})}.$payload.', 'malformed'),
+    'base64url with bits after the end': ('AB.AB.AB', 'malformed'),
+    'a signature of two characters': ('$header.$payload.AB', 'malformed'),
     'HS256 with the public key': ('$hsInput.${base64Url.encode(hsSignature).replaceAll('=', '')}', 'algorithm'),
     'a forged kid': (issuer.sign(all, header: {'kid': 'forged'}), 'unknown_key'),
     'a wrong iss': (signed({'iss': '${issuer.issuer}/other'}), 'issuer'),

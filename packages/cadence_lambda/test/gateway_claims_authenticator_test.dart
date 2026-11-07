@@ -150,6 +150,22 @@ void main() {
     expect(identity.scopes, {'jobs:run'});
   });
 
+  test('an auth_time out of the range of a date gives no time, and does not throw', () async {
+    final identity = await identityOf(
+      auth,
+      decode(
+        v2Event(
+          authorizer: {
+            'jwt': {
+              'claims': {'sub': 'usr_1', 'auth_time': '99999999999999'},
+            },
+          },
+        ),
+      ),
+    );
+    expect(identity!.authenticatedAt, isNull);
+  });
+
   test('a request with no claims, or not from Lambda, is anonymous', () async {
     expect(await auth.authenticate(decode(v2Event()), null), isA<Anonymous>());
     final request = decode(

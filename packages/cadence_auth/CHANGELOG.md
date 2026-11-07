@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse base64 with bits after the end, and a time out of range, in the authenticators
 - fix: read the scheme of a credential in linear time
 
 ## 0.2.0
