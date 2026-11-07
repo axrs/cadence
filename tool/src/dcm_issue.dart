@@ -27,6 +27,13 @@ final _head = RegExp(r'^([A-Z]+)\s+(\S.*)$');
 final _at = RegExp(r'^\s+at (.+):(\d+):(\d+)\s*$');
 final _rule = RegExp(r'^\s+([a-z0-9-]+) : https://dcm\.dev/');
 
+/// Whether the console [report] of a shell tells that the command `dcm` does not exist.
+///
+/// On Windows, the script starts DCM in a shell. If `dcm` is not on the `PATH`, the shell writes an error, and the
+/// report has no issues. Then the script must not tell the person that the issues of the baseline are fixed.
+bool dcmMissing(String report) =>
+    RegExp(r"'dcm' is not recognized|dcm: (command )?not found|dcm: No such file").hasMatch(report);
+
 /// Whether the console [report] tells that DCM did not complete the analysis.
 bool dcmFailed(String report) => RegExp('Oops|not available for your license|Unhandled exception').hasMatch(report);
 

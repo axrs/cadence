@@ -51,6 +51,16 @@ void main() {
     ]);
   });
 
+  test('dcmMissing finds the error of a shell with no dcm command', () {
+    expect(
+      dcmMissing("'dcm' is not recognized as an internal or external command,\r\noperable program or batch file."),
+      isTrue,
+    );
+    expect(dcmMissing('sh: dcm: command not found'), isTrue);
+    expect(dcmMissing('/bin/sh: 1: dcm: not found'), isTrue);
+    expect(dcmMissing(kReport), isFalse);
+  });
+
   test('dcmFailed finds a report of a stopped analysis', () {
     expect(dcmFailed('Oops! Something went wrong'), isTrue);
     expect(dcmFailed(kReport), isFalse);

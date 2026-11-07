@@ -9,8 +9,12 @@
 #   task analyze
 #   task test:package PACKAGE=packages/cadence
 #
+# Lint with DCM only when you want it. It needs a license, and "task check" does not run it:
+#
+#   task lint
+#
 # GitHub Actions calls one task for each job with --concurrency 1, so the steps run one after the other. A failed
-# task does not stop the other tasks. Each task gives its result.
+# task does not stop the other tasks. Each task gives its result. CI never runs DCM.
 version: '3'
 
 output: prefixed
@@ -62,7 +66,7 @@ tasks:
       - dart run tool/check_docs.dart
 
   lint:
-    desc: Lint with DCM, and fail on an issue that tool/dcm_baseline.json does not have. Needs a license; not on CI. "task lint -- --update" writes the baseline.
+    desc: Lint with DCM, and fail on an issue that tool/dcm_baseline.json does not have. Runs only when you call it; "task check" and CI do not run it, because DCM needs a license. "task lint -- --update" writes the baseline.
     cmds:
       - dart run tool/check_dcm.dart {{.CLI_ARGS}}
 

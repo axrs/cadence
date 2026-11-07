@@ -15,6 +15,11 @@ const kTaskOptionsWithValue = {
   '--output-group-end',
 };
 
+/// The tasks that run only on a local machine, when a person asks for them. A workflow must not call them.
+///
+/// `lint` runs DCM, which needs a license. CI has no license, so CI never runs DCM.
+const kLocalOnlyTasks = {'lint'};
+
 /// Gives the names of the tasks of the [taskfile] text that a person can call: the tasks that are not internal.
 Set<String> publicTasks(String taskfile) {
   final tasks = switch (loadYaml(taskfile)) {
@@ -30,8 +35,8 @@ Set<String> publicTasks(String taskfile) {
 
 /// Gives the problems of the `run:` lines of the GitHub workflow [yaml], with the [tasks] of the Taskfile.
 ///
-/// A `run:` line must be one call of `task`, with options of `task` and the names of tasks that exist. The [file]
-/// is the name of the workflow in each problem.
+/// A `run:` line must be one call of `task`, with options of `task` and the names of tasks that exist. It must not
+/// call a task of [kLocalOnlyTasks]. The [file] is the name of the workflow in each problem.
 List<String> checkWorkflow(String file, String yaml, Set<String> tasks) {
   final problems = <String>[];
   final jobs = switch (loadYaml(yaml)) {
@@ -92,6 +97,10 @@ String? _checkRun(String run, Set<String> tasks) {
     }
   }
   if (called.isEmpty) return 'the run line calls no task.';
+  final local = called.where(kLocalOnlyTasks.contains).toList();
+  if (local.isNotEmpty) {
+    return 'the task ${local.join(', ')} runs only on a local machine, when a person asks for it. CI does not run DCM.';
+  }
   final missing = [
     for (final name in called)
       if (!tasks.contains(name)) name,

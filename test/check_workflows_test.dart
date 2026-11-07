@@ -38,14 +38,14 @@ void main() {
     expect(checkWorkflow('checks.yaml', workflow(run), tasks), isEmpty);
   });
 
-  test('an inline command, a task that does not exist, an internal task, or no task fails', () {
+  test('an inline command, the DCM task, a task that does not exist, an internal task, or no task fails', () {
     final problems = [
       for (final run in ['dart test', 'task lint', 'task test:each', 'task --concurrency 1'])
         ...checkWorkflow('checks.yaml', workflow(run), tasks),
     ];
     expect(problems, [
       contains('must only call task'),
-      contains('no task lint'),
+      contains('the task lint runs only on a local machine'),
       contains('no task test:each'),
       contains('calls no task'),
     ]);

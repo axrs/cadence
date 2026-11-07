@@ -1,7 +1,7 @@
 /// Lints the code with DCM, and fails if there is an issue that the baseline does not have.
 ///
-/// The rules are the presets in the `dcm` section of `analysis_options.yaml`. DCM runs only on a local machine,
-/// because CI has no license. The baseline `tool/dcm_baseline.json` gives, for each file, the number of issues of
+/// The rules are the presets in the `dcm` section of `analysis_options.yaml`. DCM runs only on a local machine, and
+/// only when a person asks for it: `task check` does not run it, and CI never runs it, because CI has no license. The baseline `tool/dcm_baseline.json` gives, for each file, the number of issues of
 /// each rule. The script counts the issues again and compares the counts:
 ///
 /// - If a file has more issues of a rule than the baseline, the script writes these issues and fails.
@@ -34,6 +34,11 @@ Future<void> main(List<String> args) async {
     return;
   }
   final report = '${run.stdout}\n${run.stderr}';
+  if (dcmMissing(report)) {
+    stderr.writeln('DCM is not installed. Install it from https://dcm.dev, and activate a license.');
+    exitCode = 1;
+    return;
+  }
   if (dcmFailed(report)) {
     stderr
       ..writeln(report)
