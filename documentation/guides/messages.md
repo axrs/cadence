@@ -121,4 +121,6 @@ removed.
 - The text of a message must not contain secrets or personal data. A client sees it.
 - The file gives a text, not a code: a client must not read the message.
 - `slangLanguages` loads each locale at the start, so all languages are in memory.
+- The app function is then `async`. `cadence dev`, `cadence check` and the other commands await it. In a test, write
+  `expectPass(await buildTranslatedNotesApp(root))`.
 

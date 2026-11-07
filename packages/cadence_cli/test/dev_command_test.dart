@@ -33,7 +33,7 @@ void main() {
     expect(source, contains('_serve(app_library.buildShopApp, auth: auth_library.devAuthenticator);'));
     expect(source, contains('const security = SecurityPolicy.relaxed(environment: Environment.local);'));
     expect(source, contains("registerExtension('ext.cadence.rebuild'"));
-    expect(source, contains('if (build is _BuildWithLogs<R, D>) return build('));
+    expect(source, contains('if (build is _BuildWithLogs<R, D>) return await build('));
     expect(source, contains('For text logs, give buildShopApp the argument LogPolicy? logs.'));
   });
 
@@ -234,12 +234,16 @@ void main() {
     late HttpClient client;
 
     // The app function of the test. Only this test imports the file, so a change does not break other tests.
-    Future<void> writeApp(String body, {String marker = 'class DevTestMarker {}'}) => appFile.writeAsString('''
+    Future<void> writeApp(
+      String body, {
+      String marker = 'class DevTestMarker {}',
+      String returns = 'Checked<App<ShopRoot, ShopDeps>>',
+    }) => appFile.writeAsString('''
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:shop_service/shop_service.dart';
 
-Checked<App<ShopRoot, ShopDeps>> buildDevTestApp(
+$returns buildDevTestApp(
   ShopRoot root, {
   required Authenticator<ShopDeps> auth,
   SecurityPolicy security = const SecurityPolicy.strict(),
@@ -310,6 +314,22 @@ $marker
         // The app function takes the log policy of cadence dev, so the summary lines are text.
         await until(' GET /products/prd_1 ');
         expect(out.toString(), isNot(contains('For text logs')));
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+
+    test(
+      'serves an async app function, for example one that loads the messages of the languages',
+      () async {
+        await until('Listening on');
+        final mark = out.length;
+        await writeApp(
+          'async => buildShopApp(root, auth: auth, security: security, logs: logs);',
+          returns: 'Future<Checked<App<ShopRoot, ShopDeps>>>',
+        );
+        await until('cadence dev: reloaded.', from: mark);
+        expect(out.toString().substring(mark), isNot(contains('does not compile')));
+        expect(await status('GET', '/products/prd_1'), 200);
       },
       timeout: const Timeout(Duration(minutes: 2)),
     );

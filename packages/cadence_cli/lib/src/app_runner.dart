@@ -604,7 +604,7 @@ $issuer
 Future<void> main() => _serve(app_library.${config.app.name}$authArgument);
 
 Future<void> _serve<R, D>(
-  Checked<App<R, D>> Function(R root, {required Authenticator<D> auth, required SecurityPolicy security}) build, {
+  FutureOr<Checked<App<R, D>>> Function(R root, {required Authenticator<D> auth, required SecurityPolicy security}) build, {
   Authenticator<D> Function(R root)? auth,
 }) async {
   final App<R, D> app;
@@ -686,7 +686,7 @@ JobWorkers<R, D>? _work<R, D>(App<R, D> app) {
 }
 
 Future<Checked<App<R, D>>> _build<R, D>(
-  Checked<App<R, D>> Function(R root, {required Authenticator<D> auth, required SecurityPolicy security}) build,
+  FutureOr<Checked<App<R, D>>> Function(R root, {required Authenticator<D> auth, required SecurityPolicy security}) build,
   Authenticator<D> Function(R root)? auth,
 ) async {
   try {
@@ -706,17 +706,18 @@ Future<Checked<App<R, D>>> _build<R, D>(
     }
     const security = SecurityPolicy.relaxed(environment: Environment.local);
     final authenticator = auth?.call(root) ?? const _Anonymous();
-    if (build is _BuildWithLogs<R, D>) return build(root, auth: authenticator, security: security, logs: _devLogs);
-    return build(root, auth: authenticator, security: security);
+    // The app function can be async, for example to load the messages of the languages.
+    if (build is _BuildWithLogs<R, D>) return await build(root, auth: authenticator, security: security, logs: _devLogs);
+    return await build(root, auth: authenticator, security: security);
   } on Object catch (error, stackTrace) {
     stderr.writeln('cadence dev could not build the app with ${config.app} and $dev: \$error');
     return Fail(Issues.single(Unexpected(error, stackTrace)));
   }
 }
 
-/// An app function that also takes the log policy of `cadence dev`.
+/// An app function that also takes the log policy of `cadence dev`. It can be async.
 typedef _BuildWithLogs<R, D> =
-    Checked<App<R, D>> Function(
+    FutureOr<Checked<App<R, D>>> Function(
       R root, {
       required Authenticator<D> auth,
       required SecurityPolicy security,

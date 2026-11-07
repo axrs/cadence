@@ -35,7 +35,7 @@ is an issue.
 
 | Key | Required | What it is |
 |---|---|---|
-| `app` | Yes | The function that builds the app from a root, for example `(NotesRoot root) => Checked<App>`. Each runtime uses the same function |
+| `app` | Yes | The function that builds the app from a root, for example `(NotesRoot root) => Checked<App>`. It can be `async` and give a `Future<Checked<App>>`, for example to load the messages of the languages. Each runtime uses the same function |
 | `roots.tooling` | Yes | The function that makes the root of `check`, `routes`, `openapi`, `contracts`, `jobs`, `infra` and `invoke`. It must do no I/O: give it fakes |
 | `roots.dev` | No | The function that makes the root of `cadence dev`, for example with local stores or Postgres |
 | `auth.dev` | No | The function that gives the authenticator of `cadence dev` from the dev root. Without it, each caller of `cadence dev` is anonymous |

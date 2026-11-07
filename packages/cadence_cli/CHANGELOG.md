@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: serve an async app function in cadence dev
 - feature: show the codes of the namespace, and test the app that runs
 - feature: check the snapshots of the app that runs
 - fix: need Dart 3.11 in each package and starter
