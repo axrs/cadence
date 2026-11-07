@@ -66,26 +66,62 @@ final class SlangIssueMessages implements IssueMessages {
 
   /// Calls the [function] of an entry with the largest part of [args] that it takes.
   ///
-  /// For each part, the method gives the arguments as they are, then with each number as a `num`. Thus a typed
-  /// placeholder such as `{limit: num}` works. If no part works, the method gives `null`, and the message uses the
-  /// fallback. This method does not throw.
+  /// For each part, the method tries the forms of the arguments that [_forms] gives: each argument as it is, as a
+  /// number, or as a date. Thus a typed placeholder such as `{limit: num}` or `{resetsAt: DateTime}` works, also next
+  /// to a placeholder of text. If no form works, the method gives `null`, and the message uses the fallback. This
+  /// method does not throw.
   // The type of the function comes from the entry, so it has no fixed parameter list.
   // ignore: prefer-explicit-function-type
   static String? _call(Function function, Map<String, Object> args) {
-    final numbers = {
-      for (final MapEntry(:key, :value) in args.entries) key: value is String ? (num.tryParse(value) ?? value) : value,
-    };
+    final forms = _forms(args);
     for (final part in _parts(args.keys.toList())) {
-      for (final values in [args, numbers]) {
+      for (final values in forms) {
         try {
           final result = Function.apply(function, const [], {for (final name in part) Symbol(name): values[name]});
           if (result is String) return result;
         } on Object {
-          // The function does not take this part of the arguments, or not with these types. Try the next part.
+          // The function does not take this part of the arguments, or not with these types. Try the next form.
         }
       }
     }
     return null;
+  }
+
+  /// The largest number of forms of the arguments that [_forms] gives.
+  static const _maxForms = 16;
+
+  /// Gives the forms of the [args] to try, the arguments as they are first.
+  ///
+  /// A text that is a number can also be a `num`, and a text that is a date can also be a `DateTime`. Each argument
+  /// changes on its own. If there are more than [_maxForms] forms, gives the arguments as they are and with each
+  /// change.
+  static List<Map<String, Object>> _forms(Map<String, Object> args) {
+    final choices = {
+      for (final MapEntry(:key, :value) in args.entries)
+        key: [
+          value,
+          if (value is String) ...[?num.tryParse(value), ?DateTime.tryParse(value)],
+        ],
+    };
+    var forms = [<String, Object>{}];
+    for (final MapEntry(:key, value: options) in choices.entries) {
+      forms = [
+        for (final form in forms)
+          for (final option in options) {...form, key: option},
+      ];
+      if (forms.length > _maxForms) {
+        return [
+          args,
+          {
+            for (final MapEntry(:key, value: options) in choices.entries)
+              // Each list of options has the argument as it is, so it is not empty.
+              // ignore: avoid-unsafe-collection-methods
+              key: options.last,
+          },
+        ];
+      }
+    }
+    return forms;
   }
 
   /// The largest number of arguments for which [_parts] gives each subset. A larger key gives fewer parts.

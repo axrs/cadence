@@ -49,6 +49,14 @@ void main() {
       expect(decimal.text, '19.95');
     });
 
+    test('parse refuses a text of more than maxTextLength characters, fast', () {
+      final watch = Stopwatch()..start();
+      final long = DataDecimal.parse('0.${'1' * 1000000}');
+      expect(long.issuesOrNull!.single.kind, isA<TooLarge>());
+      expect(watch.elapsedMilliseconds, lessThan(100));
+      expect(DataDecimal.parse('1' * DataDecimal.maxTextLength), isA<Pass<DataDecimal>>());
+    });
+
     test('text and parse round-trip', () {
       for (final text in ['0', '-0.5', '0.05', '19.90', '-123', '123456789012345678901234567890.123']) {
         expect(DataDecimal.parse(text).valueOrNull!.text, text, reason: text);

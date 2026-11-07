@@ -110,4 +110,9 @@ void main() {
     expect(MessageKey.of(Issue(const PayloadTooLarge(3))), const MessageKey('payloadTooLarge', {'n': 3}));
     expect(MessageKey.of(Issue(const TooSmall(Bound(measure: .length, limit: 3.0)))).args, {'n': 3});
   });
+
+  test('a large whole limit is not clamped to the range of an int', () {
+    final key = MessageKey.of(Issue(const TooLarge(Bound(measure: .value, limit: 1e21))));
+    expect(key.args.values.single, isNot(contains('9223372036854775807')));
+  });
 }

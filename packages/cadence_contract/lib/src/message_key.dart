@@ -169,7 +169,10 @@ String _camel(String name) => name.split('_').map(_upperFirst).join();
 String _withArticle(String name) =>
     '${'aeiou'.contains(name.isEmpty ? 'x' : name[0].toLowerCase()) ? 'an' : 'a'} $name';
 
-num _whole(num value) => value is double && value == value.truncateToDouble() && value.isFinite ? value.toInt() : value;
+/// Gives a whole [value] as an `int` if it is in the exact range of a `double` (±2^53). Thus a large limit is not
+/// clamped to the range of an `int`.
+num _whole(num value) =>
+    value is double && value == value.truncateToDouble() && value.abs() <= 9007199254740992 ? value.toInt() : value;
 
 String _number(num value) => '${_whole(value)}';
 

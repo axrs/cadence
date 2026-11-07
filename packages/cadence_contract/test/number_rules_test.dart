@@ -27,6 +27,13 @@ void main() {
       expect(quantity.parse('5').issuesOrNull!.single.params, {'expected': 'integer', 'received': 'string'});
     });
 
+    test('refuses a text of more than 1,000 characters before the parse, fast', () {
+      final watch = Stopwatch()..start();
+      final long = quantity.parse('1' * 1000000, context: fromText);
+      expect(codes(long), ['cadence.too_large']);
+      expect(watch.elapsedMilliseconds, lessThan(100));
+    });
+
     test('reads a text of digits under fromText', () {
       expect(quantity.parse('+42', context: fromText).valueOrNull, 42);
       expect(quantity.parse('-0', context: fromText).valueOrNull, isNull);

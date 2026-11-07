@@ -5,6 +5,7 @@ import '../checked.dart';
 import '../data_values.dart';
 import '../issue.dart';
 import '../issue_kind.dart';
+import '../issues.dart';
 import '../schema.dart';
 import 'rule_support.dart';
 
@@ -43,6 +44,17 @@ final class Integer extends Schema<int> {
 
   @override
   Checked<int> check(Object? data, ParseContext context) {
+    // The parse of a long number takes a time that grows with the square of its length, so refuse a long text first.
+    if (data is String && context.coercion == .fromText && data.length > DataDecimal.maxTextLength) {
+      return Fail(
+        Issues.of(
+          Issue(
+            const TooLarge(Bound(measure: .length, limit: DataDecimal.maxTextLength)),
+            received: Recorded(data),
+          ),
+        ),
+      );
+    }
     final value = switch ((data, context.coercion)) {
       (final int i, _) => BigInt.from(i),
       (final BigInt i, _) => i,

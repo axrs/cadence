@@ -72,6 +72,37 @@ final class _SkuTaken extends DomainIssue {
   Map<String, Object?> get params => {'sku': sku};
 }
 
+/// A domain kind with a text and a number.
+final class _Stock extends DomainIssue {
+  const _Stock(this.sku, this.left);
+
+  final String sku;
+  final int left;
+
+  static const info = IssueInfo<_Stock>('shop.stock', status: 409);
+
+  @override
+  IssueInfo<_Stock> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => {'sku': sku, 'left': '$left'};
+}
+
+/// A domain kind with a date.
+final class _Later extends DomainIssue {
+  const _Later(this.at);
+
+  final String at;
+
+  static const info = IssueInfo<_Later>('shop.later', status: 429);
+
+  @override
+  IssueInfo<_Later> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => {'at': at};
+}
+
 /// A domain kind with eight params.
 final class _Many extends DomainIssue {
   const _Many();
@@ -127,6 +158,16 @@ void main() {
     expect(typed.message(Issue(const TooSmall(Bound(measure: .value, limit: 5)))), 'Mindestens 5');
     final required = Issue(const Required());
     expect(typed.message(required), cadence.message(required));
+  });
+
+  test('each argument takes its own form: a text, a number or a date', () {
+    final entries = <String, Object>{
+      'shop.stock': ({required String sku, required int left}) => 'SKU $sku: $left left',
+      'shop.later': ({required DateTime at}) => 'Again at ${at.hour}h',
+    };
+    final messages = SlangIssueMessages((path) => entries[path], prefix: '');
+    expect(messages.message(Issue(const _Stock('007', 3))), 'SKU 007: 3 left');
+    expect(messages.message(Issue(const _Later('2026-12-12T09:00:00.000Z'))), 'Again at 9h');
   });
 
   test('a domain kind with many params calls its entry a small number of times', () {

@@ -71,10 +71,27 @@ final class DataDecimal {
 
   const DataDecimal._(this.unscaled, this.scale);
 
+  /// The largest number of characters in the text of a decimal that [parse] reads.
+  ///
+  /// The parse of a long number takes a time that grows with the square of its length. Thus a longer text is
+  /// refused before the parse.
+  static const maxTextLength = 1000;
+
   /// Reads a decimal from [text], for example `19.95` or `-0.5`.
   ///
-  /// If [text] is not a decimal, returns a [Fail] with an `InvalidFormat` issue. This function does not throw.
+  /// If [text] is not a decimal, returns a [Fail] with an `InvalidFormat` issue. If [text] is longer than
+  /// [maxTextLength], returns a [Fail] with `TooLarge` of the length. This function does not throw.
   static Checked<DataDecimal> parse(String text) {
+    if (text.length > maxTextLength) {
+      return Fail(
+        Issues.of(
+          Issue(
+            const TooLarge(Bound(measure: .length, limit: maxTextLength)),
+            received: Recorded(text),
+          ),
+        ),
+      );
+    }
     final match = _pattern.firstMatch(text);
     if (match == null) {
       return Fail(Issues.of(Issue(const InvalidFormat(.decimal), received: Recorded(text))));
