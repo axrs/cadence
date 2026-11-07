@@ -139,6 +139,16 @@ test('a new field in a response is not breaking, but a removed field is', () {
 | A changed method or path, a new issue code | Yes |
 | A change that the diff cannot classify | Yes |
 
+In a service, test the app that runs: `expectAppSnapshots(app)` reads the routes, the versions, the effects and the
+namespace from the built app, the same as `cadence check`. Thus the test and `cadence check` agree on the codes:
+
+```dart
+expectAppSnapshots(expectPass(buildMyNotesApp(toolingRoot())));
+```
+
+If you call `expectContractSnapshots` with the routes, give the `namespace:` of `App.build`. If the snapshot differs
+only by the namespace of its codes, the failure says so.
+
 `contractSnapshot(routes, version:)` gives the text of one snapshot, and `ContractDiff.of(before, after)` sorts the
 changes between two snapshots into `breaking` and `nonBreaking`. Give `effects:` to include the event contracts,
 which the snapshot keeps under `eventsKey`.

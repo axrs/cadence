@@ -168,6 +168,43 @@ void main() {
     expect(file.readAsStringSync(), contractSnapshot([getNote()]));
   });
 
+  test('a snapshot of another namespace fails with a message about the namespace', () {
+    final notFound = Route<Object?, Object?>.of(
+      Endpoint<String>(
+        name: 'GetNote',
+        method: HttpMethod.get,
+        path: '/notes/:id',
+        incoming: const RequestContract<String>(name: 'IncomingGetNote', read: readId),
+        authentication: .none,
+        responses: {
+          200: ResponseSpec.of(noteContract()),
+          404: const ResponseSpec.problem(issues: {NotFound.info}),
+        },
+      ),
+      (_) => throw StateError('The snapshot does not call a handler.'),
+    );
+    expectContractSnapshots([notFound], dir: dir.path, acceptBreaking: true);
+    final message = failure(
+      () => expectContractSnapshots([notFound], dir: dir.path, acceptBreaking: false, namespace: 'my_notes'),
+    );
+    expect(message, contains('has the codes of the namespace `cadence`, but the check uses the namespace `my_notes`'));
+    expect(message, contains('expectAppSnapshots(app)'));
+  });
+
+  test('expectAppSnapshots reads the routes, the versions, the effects and the namespace of the app', () {
+    final app = expectPass(
+      App.build<String, Object?>(
+        routes: [getNote()],
+        root: 'root',
+        work: const UnitOfWork.none(reason: 'a test'),
+        namespace: 'my_notes',
+      ),
+    );
+    expect(failure(() => expectAppSnapshots(app, dir: dir.path)), contains('there was no snapshot'));
+    expect(file.readAsStringSync(), contractSnapshot(app.routes, namespace: 'my_notes'));
+    expectAppSnapshots(app, dir: dir.path);
+  });
+
   test('if all changes are not breaking, the check writes the snapshot and passes', () {
     check([getNote(withCount: false)], acceptBreaking: true);
     check([getNote(), archiveNote()]);

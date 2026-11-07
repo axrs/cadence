@@ -499,7 +499,8 @@ import 'package:test/test.dart';
 
 void main() {
   test('the contracts of the service agree with the snapshot in test/contracts', () {
-    expectContractSnapshots(serviceRoutes);
+    // The check reads the routes, the versions and the namespace from the app, the same as `cadence check`.
+    expectAppSnapshots(expectPass(build__Name__App(toolingRoot())));
   });
 }
 ''',
@@ -1247,7 +1248,8 @@ import 'package:test/test.dart';
 
 void main() {
   test('the contracts of the service agree with the snapshot in test/contracts', () {
-    expectContractSnapshots(serviceRoutes);
+    // The check reads the routes, the versions and the namespace from the app, the same as `cadence check`.
+    expectAppSnapshots(expectPass(build__Name__App(toolingRoot())));
   });
 }
 ''',
@@ -2039,7 +2041,8 @@ import 'package:test/test.dart';
 
 void main() {
   test('the contracts of the service agree with the snapshot in test/contracts', () {
-    expectContractSnapshots(serviceRoutes);
+    // The check reads the routes, the versions and the namespace from the app, the same as `cadence check`.
+    expectAppSnapshots(expectPass(build__Name__App(toolingRoot())));
   });
 }
 ''',
@@ -2747,7 +2750,8 @@ import 'package:test/test.dart';
 
 void main() {
   test('the contracts of the service agree with the snapshot in test/contracts', () {
-    expectContractSnapshots(serviceRoutes);
+    // The check reads the routes, the versions and the namespace from the app, the same as `cadence check`.
+    expectAppSnapshots(expectPass(build__Name__App(toolingRoot())));
   });
 }
 ''',
@@ -3424,7 +3428,8 @@ import 'package:test/test.dart';
 
 void main() {
   test('the contracts of the service agree with the snapshot in test/contracts', () {
-    expectContractSnapshots(serviceRoutes);
+    // The check reads the routes, the versions and the namespace from the app, the same as `cadence check`.
+    expectAppSnapshots(expectPass(build__Name__App(toolingRoot())));
   });
 }
 ''',
@@ -4059,7 +4064,8 @@ import 'package:test/test.dart';
 
 void main() {
   test('the contracts of the service agree with the snapshot in test/contracts', () {
-    expectContractSnapshots(serviceRoutes);
+    // The check reads the routes, the versions and the namespace from the app, the same as `cadence check`.
+    expectAppSnapshots(expectPass(build__Name__App(toolingRoot())));
   });
 }
 ''',
@@ -4666,7 +4672,8 @@ import 'package:test/test.dart';
 
 void main() {
   test('the contracts of the service agree with the snapshot in test/contracts', () {
-    expectContractSnapshots(serviceRoutes);
+    // The check reads the routes, the versions and the namespace from the app, the same as `cadence check`.
+    expectAppSnapshots(expectPass(build__Name__App(toolingRoot())));
   });
 }
 ''',

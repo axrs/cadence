@@ -24,6 +24,7 @@ the scope `products:write`, and a delete also needs the role `admin`.
 | `test/create_product_test.dart` | Changed | The authenticator, and a token for each write |
 | `test/update_product_test.dart` | Changed | The authenticator, and a token for each write |
 | `test/pg_product_store_test.dart` | Changed | The authenticator, and a token for each write |
+| `test/contracts_test.dart` | Changed | The authenticator of the app that the snapshot test builds |
 
 ## Who the caller is
 

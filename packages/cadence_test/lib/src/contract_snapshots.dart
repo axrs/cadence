@@ -44,7 +44,8 @@ const acceptBreakingVariable = 'CADENCE_ACCEPT_BREAKING';
 /// `1` is the same as `true`. The check examines all versions, and then gives one failure for all of them.
 ///
 /// Give the [namespace] of `App.build`. The snapshot gives the codes of the framework in the namespace, as the
-/// client sees them.
+/// client sees them. If the snapshot differs only by the namespace of its codes, the failure says so. To read the
+/// namespace, the versions and the effects from the app, use [expectAppSnapshots].
 void expectContractSnapshots(
   Iterable<Route<Object?, Object?>> routes, {
   VersionPolicy versions = const VersionPolicy.single(),
@@ -62,6 +63,7 @@ void expectContractSnapshots(
         File('$dir/v$version.snapshot.json'),
         contractSnapshot(routes, version: version, effects: effects, namespace: namespace),
         version: version,
+        namespace: namespace,
         accept: accept,
         frozen: switch (versions.infoOf(version)) {
           final info? => !time.isBefore(info.released),
@@ -73,7 +75,14 @@ void expectContractSnapshots(
 }
 
 /// Checks the snapshot [text] of the [version] against the [file]. Returns the message of the failure, or `null`.
-String? _check(File file, String text, {required ApiVersion version, required bool accept, required bool frozen}) {
+String? _check(
+  File file,
+  String text, {
+  required ApiVersion version,
+  required String namespace,
+  required bool accept,
+  required bool frozen,
+}) {
   if (accept && !frozen) {
     _write(file, text);
     return null;
@@ -92,11 +101,55 @@ String? _check(File file, String text, {required ApiVersion version, required bo
     return null;
   }
   String lines(Iterable<ContractChange> changes) => changes.map((change) => '  - $change\n').join();
+  if (_otherNamespace(kept, text, namespace) case final other?) {
+    return 'expectContractSnapshots: the snapshot ${file.path} has the codes of the namespace `$other`, but the '
+        'check uses the namespace `$namespace`. Give the namespace of the app, or use expectAppSnapshots(app), which '
+        'reads it from the app. cadence check uses the namespace of the app.';
+  }
   return 'expectContractSnapshots: ${diff.breaking.length} breaking change(s) from ${file.path}:\n'
       '${lines(diff.breaking)}'
       '${diff.nonBreaking.isEmpty ? '' : 'Changes that are not breaking:\n${lines(diff.nonBreaking)}'}'
       '${frozen ? 'The version $version is released, so its snapshot is frozen. Add a version for a breaking change.' : 'If the breaking changes are correct, run the tests again with $acceptBreakingVariable=1.'}';
 }
+
+/// Gives the namespace of the codes in the [kept] snapshot, if the [kept] snapshot is the [text] with the codes of
+/// that namespace in place of the codes of [namespace]. Else gives `null`.
+String? _otherNamespace(String kept, String text, String namespace) {
+  final prefix = '"$namespace.';
+  for (final match in _codePrefix.allMatches(kept)) {
+    final other = match[1]!;
+    if (other == namespace) continue;
+    if (kept.replaceAll('"$other.', prefix) == text) return other;
+  }
+  return null;
+}
+
+/// The start of a code in a snapshot, for example `"my_notes.` of `"my_notes.not_found"`.
+final _codePrefix = RegExp(r'"([a-z][a-z0-9_]*)\.[a-z][a-z0-9_]*"');
+
+/// Checks the contract snapshots of the built [app], the same as `cadence check`.
+///
+/// The check reads the routes, the versions, the effects and the namespace from the [app]. Thus the snapshot has
+/// the codes that a client gets, and `cadence check` agrees with the test. See [expectContractSnapshots] for the
+/// steps, [dir], [acceptBreaking] and [now].
+///
+/// ```dart
+/// expectAppSnapshots(expectPass(buildMyNotesApp(toolingRoot())));
+/// ```
+void expectAppSnapshots(
+  App<Object?, Object?> app, {
+  String dir = 'test/contracts',
+  bool? acceptBreaking,
+  DateTime? now,
+}) => expectContractSnapshots(
+  app.routes,
+  versions: app.versions,
+  effects: app.effects,
+  dir: dir,
+  acceptBreaking: acceptBreaking,
+  now: now,
+  namespace: app.namespace,
+);
 
 /// Returns the text of the contract snapshot of the [routes] and the [effects] in the [version], as JSON with an
 /// indent of two spaces.

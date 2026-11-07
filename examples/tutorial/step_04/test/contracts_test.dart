@@ -4,6 +4,6 @@ import 'package:tutorial_step_04/service/app.dart';
 
 void main() {
   test('the contracts of the service agree with the snapshot in test/contracts', () {
-    expectContractSnapshots(serviceRoutes);
+    expectAppSnapshots(expectPass(buildShopApp(toolingRoot())));
   });
 }

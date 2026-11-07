@@ -306,7 +306,8 @@ void main() {
 }
 ```
 
-`test/contracts_test.dart` calls `expectContractSnapshots(serviceRoutes)`. The first run writes
+`test/contracts_test.dart` calls `expectAppSnapshots(expectPass(buildShopApp(toolingRoot())))`. The check reads the
+routes, the versions and the namespace from the app, the same as `cadence check`. The first run writes
 `test/contracts/v1.snapshot.json` and fails, so that you look at the file before you commit it. After that, a
 change to a contract that can break a client fails the test.
 

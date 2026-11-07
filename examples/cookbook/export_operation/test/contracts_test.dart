@@ -4,6 +4,6 @@ import 'package:test/test.dart';
 
 void main() {
   test('the contracts of the recipe agree with the snapshot in test/contracts', () {
-    expectContractSnapshots(orderRoutes);
+    expectAppSnapshots(expectPass(buildOrdersApp(toolingRoot())));
   });
 }

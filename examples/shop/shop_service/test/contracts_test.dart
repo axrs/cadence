@@ -11,7 +11,7 @@ import 'package:test/test.dart';
 
 void main() {
   test('the contracts and the events of the shop agree with the snapshot in test/contracts', () {
-    expectContractSnapshots(shopRoutes, effects: shopEffects);
+    expectAppSnapshots(expectPass(buildShopApp(toolingRoot(), auth: StaffAuthenticator.local())));
   });
 
   test('if GetProduct does not send an outgoing field, the change is breaking', () {
