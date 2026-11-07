@@ -63,7 +63,9 @@ extension EndpointClient<I> on Endpoint<I> {
     }
     final path = _fill(parts.path);
     if (path == null) {
-      return treble.Err(treble.InvalidRequestFailure('A parameter of the path $routeKey has no value.'));
+      return treble.Err(
+        treble.InvalidRequestFailure('A parameter of the path $routeKey has no value, or its value has a dot segment.'),
+      );
     }
     var headers = treble.Headers.of(parts.headers).set('accept', accept ?? client.accept);
     if (client.apiVersion case final version?) headers = headers.set('api-version', version);
@@ -123,7 +125,23 @@ extension EndpointClient<I> on Endpoint<I> {
     }
   }
 
-  /// Puts the values of [values] into the parameters of the path, or gives `null` if a value is missing.
+  static final _separator = RegExp(r'[/\\]');
+
+  /// Whether the [piece] is `.` or `..`, also with a path parameter, for example `..;x`.
+  static bool _isDotSegment(String piece) {
+    final name = switch (piece.indexOf(';')) {
+      -1 => piece,
+      final semicolon => piece.substring(0, semicolon),
+    };
+    return name == '.' || name == '..';
+  }
+
+  /// Puts the values of [values] into the parameters of the path.
+  ///
+  /// If a value is missing or empty, or a piece of the value between `/` or `\` is a dot segment, gives `null`. A dot
+  /// segment is `.`, `..`, or one of them with a path parameter, for example `..;x`. treble removes such a piece, and
+  /// some servers decode `%2F`. Thus the request would go to another endpoint of the upstream, with the credentials of
+  /// the service.
   String? _fill(Map<String, String> values) {
     final segments = <String>[];
     for (final segment in path.split('/')) {
@@ -132,7 +150,7 @@ extension EndpointClient<I> on Endpoint<I> {
         continue;
       }
       final value = values[segment.substring(1)];
-      if (value == null) return null;
+      if (value == null || value.isEmpty || value.split(_separator).any(_isDotSegment)) return null;
       segments.add(Uri.encodeComponent(value));
     }
     return segments.join('/');

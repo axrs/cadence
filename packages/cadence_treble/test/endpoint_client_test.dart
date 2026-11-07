@@ -177,6 +177,18 @@ void main() {
     expect(deprecated, ['GetProduct Sat, 01 Jan 2028 00:00:00 GMT']);
   });
 
+  test('a path value that is empty or has a dot segment gives InvalidRequestFailure, and sends no request', () async {
+    for (final id in ['', '.', '..', '../orders', 'a/../b', r'..\orders', '..;x', '.;x/y']) {
+      final result = await getProduct(client, IncomingProduct(id));
+      expect((result as treble.Err).failure, isA<treble.InvalidRequestFailure>(), reason: "id '$id'");
+    }
+    expect(wire.take(), isA<treble.Err<MkQuery>>(), reason: 'no request was sent');
+    // A value with a slash and no dot segment stays in one segment.
+    wire.next(MkAnswer.json(200, {'id': 'a/b', 'name': 'Lamp'}));
+    expect(await getProduct(client, const IncomingProduct('a/b')), isA<treble.Ok<EndpointResponse>>());
+    expect(wire.take().valueOrNull!.uri.path, '/v1/products/a%2Fb');
+  });
+
   test('a failure of the wire is the Err of the call', () async {
     final offline = CadenceClient(
       api: treble.Api(base: Uri.parse('https://shop.test'), wire: const _FailingWire(treble.TimeoutFailure('slow'))),

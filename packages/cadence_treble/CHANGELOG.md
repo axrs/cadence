@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: refuse a dot segment in a path value of the treble bridge
+
 ## 0.4.0
 
 - feature: remove the call of a field
