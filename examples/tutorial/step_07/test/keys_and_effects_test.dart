@@ -1,3 +1,4 @@
+import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 import 'package:tutorial_step_07/service/app.dart';
@@ -15,7 +16,7 @@ void main() {
     app = MkApp(
       routes: serviceRoutes,
       authenticator: const StaffAuthenticator(),
-      effects: shopEffects,
+      effects: EffectHandling(registry: shopEffects),
       dependencies: ShopDeps.fake(feed: feed),
     );
   });

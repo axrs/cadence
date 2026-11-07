@@ -1,3 +1,4 @@
+import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_doc_samples/guides/jobs.dart';
 import 'package:cadence_test/cadence_test.dart';
@@ -26,7 +27,7 @@ void main() {
   MkApp<MailDeps> appOf(Mailer mailer, {DateTime? now}) => MkApp(
     routes: memberRoutes,
     dependencies: MailDeps(mailer),
-    jobs: mailJobs,
+    jobs: Jobs(registry: mailJobs),
     clock: MkClock(now ?? DateTime.utc(2026, 12, 9, 12)),
   );
 

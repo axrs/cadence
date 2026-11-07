@@ -75,7 +75,7 @@ void main() {
     routes: [Route<int, String>.of(_createRefund, (_) => _RefundHandler(calls))],
     dependencies: 'deps',
     authenticator: MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
-    idempotency: store,
+    idempotency: IdempotencyKeys(store: store == null ? null : (_) => store),
   );
 
   test('passes for an endpoint that keeps the contract, and the handler runs once for each new key', () async {

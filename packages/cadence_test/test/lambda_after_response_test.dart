@@ -53,18 +53,20 @@ void main() {
       routes: [Route<String, String>.of(_endpoint, (_) => _CreateTwo())],
       dependencies: 'deps',
       work: FakeUnitOfWork<String>(),
-      outbox: outbox,
-      effects: EffectRegistry<String>([
-        EffectRoute.outbox<Created, String>(
-          Created.contract,
-          handle: (e, ctx, _) async {
-            if (e.id == 'slow') await Future<void>.delayed(const Duration(seconds: 1));
-            handled.add(e.id);
-            return Checked.ok;
-          },
-          eager: true,
-        ),
-      ]),
+      effects: EffectHandling(
+        registry: EffectRegistry<String>([
+          EffectRoute.outbox<Created, String>(
+            Created.contract,
+            handle: (e, ctx, _) async {
+              if (e.id == 'slow') await Future<void>.delayed(const Duration(seconds: 1));
+              handled.add(e.id);
+              return Checked.ok;
+            },
+            eager: true,
+          ),
+        ]),
+        outbox: (_) => outbox,
+      ),
       strict: false,
     );
     final api = FakeRuntimeApi()

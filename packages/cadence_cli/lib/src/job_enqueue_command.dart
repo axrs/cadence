@@ -25,9 +25,9 @@ String enqueueRunnerSource(CadenceConfig config, String name, String input) => r
       '''
 Map<String, Object?> _run(App<Object?, Object?> app) {
   const name = ${_literal(name)};
-  final job = [for (final job in app.jobs.jobs) if (job.name == name) job].firstOrNull;
+  final job = [for (final job in app.jobRegistry.jobs) if (job.name == name) job].firstOrNull;
   if (job == null || job is ScheduledJob<Object?>) {
-    final names = [for (final job in app.jobs.jobs) if (job is! ScheduledJob<Object?>) job.name];
+    final names = [for (final job in app.jobRegistry.jobs) if (job is! ScheduledJob<Object?>) job.name];
     return _refused('cadence.required', '/job', job == null
         ? 'The app has no job \$name. Its queued jobs are: \${names.isEmpty ? 'none' : names.join(', ')}.'
         : 'The job \$name runs at the slots of its schedule. It is not enqueued.');

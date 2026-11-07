@@ -66,16 +66,18 @@ void main() {
       ],
       dependencies: 'deps',
       work: FakeUnitOfWork<String>(),
-      outbox: outbox,
-      effects: EffectRegistry<String>([
-        EffectRoute.outbox<Created, String>(
-          Created.contract,
-          handle: (e, ctx, _) async {
-            published.add(e.id);
-            return Checked.ok;
-          },
-        ),
-      ]),
+      effects: EffectHandling(
+        registry: EffectRegistry<String>([
+          EffectRoute.outbox<Created, String>(
+            Created.contract,
+            handle: (e, ctx, _) async {
+              published.add(e.id);
+              return Checked.ok;
+            },
+          ),
+        ]),
+        outbox: (_) => outbox,
+      ),
       strict: false,
     );
     // The HTTP Lambda committed two entries. The relay Lambda delivers them.

@@ -218,7 +218,7 @@ Map<String, Object?> _snapshot(App<Object?, Object?> app, ApiVersion version) {
   final found = {'version': '$version', 'file': path};
   final file = File(path);
   if (!file.existsSync()) return {...found, 'state': 'missing'};
-  final text = contractSnapshot(app.routes, version: version, effects: app.effects, namespace: app.namespace);
+  final text = contractSnapshot(app.routes, version: version, effects: app.effectRegistry, namespace: app.namespace);
   final kept = file.readAsStringSync().replaceAll('\r\n', '\n');
   if (kept == text) return {...found, 'state': 'current'};
   final diff = ContractDiff.of(jsonDecode(kept), jsonDecode(text));
@@ -268,10 +268,10 @@ Map<String, Object?> _run(App<Object?, Object?> app) => {
   'routes': app.describe().toData()['routes'],
   'versions': {
     for (final version in app.versions.known)
-      '$version': jsonDecode(contractSnapshot(app.routes, version: version, effects: app.effects, namespace: app.namespace)),
+      '$version': jsonDecode(contractSnapshot(app.routes, version: version, effects: app.effectRegistry, namespace: app.namespace)),
   },
   'events': [
-    for (final route in app.effects.routes)
+    for (final route in app.effectRegistry.routes)
       if (route.describe() ?? route.describeAnalytics() case final schema?)
         {
           'name': route.name,
@@ -303,7 +303,7 @@ const _count = $count;
 Map<String, Object?> _run(App<Object?, Object?> app) {
   tz_data.initializeTimeZones();
   final now = DateTime.now().toUtc();
-  final registry = app.jobs;
+  final registry = app.jobRegistry;
   final queues = <String, int>{
     for (final job in registry.jobs) job.queue.name: registry.optionsOf(job.queue).concurrency,
     for (final MapEntry(:key, :value) in registry.queues.entries) key.name: value.concurrency,
@@ -391,7 +391,7 @@ Map<String, Object?> _run(App<Object?, Object?> app) {
   }
   final after = {
     for (final version in app.versions.known)
-      '\$version': jsonDecode(contractSnapshot(app.routes, version: version, effects: app.effects, namespace: app.namespace)),
+      '\$version': jsonDecode(contractSnapshot(app.routes, version: version, effects: app.effectRegistry, namespace: app.namespace)),
   };
   return {
     'issues': const <Object?>[],
@@ -669,7 +669,7 @@ void _recordNamespace(String namespace) {
 /// Starts the workers of the jobs of the [app], or gives `null` if the app has no jobs.
 JobWorkers<R, D>? _work<R, D>(App<R, D> app) {
   final runner = _activity.observe(JobRunner.of(app, clock: _clock));
-  if (app.jobs.jobs.isEmpty) return null;
+  if (app.jobRegistry.jobs.isEmpty) return null;
   final workers = JobWorkers<R, D>(
     runner,$maxSleepLine
     onFail: (where, issues) {

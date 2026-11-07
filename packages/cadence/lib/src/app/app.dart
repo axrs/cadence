@@ -96,8 +96,8 @@ final class App<R, D> {
     this.workDefaults,
     this.commitWhen,
     this._unbound,
-    this.effects,
-    this.jobs,
+    this.effectRegistry,
+    this.jobRegistry,
     this._jobStore,
     this._effectDependencies,
     this._table,
@@ -764,11 +764,12 @@ final class App<R, D> {
 
   final Logger _logger;
 
-  /// The delivery of each type of effect.
-  final EffectRegistry<D> effects;
+  /// The delivery of each type of effect: the registry of the `EffectHandling` of `App.build`, and the route that
+  /// adds a job, if the app has jobs.
+  final EffectRegistry<D> effectRegistry;
 
-  /// The background jobs and the options of their queues.
-  final JobRegistry<D> jobs;
+  /// The background jobs and the options of their queues: the registry of the `Jobs` of `App.build`.
+  final JobRegistry<D> jobRegistry;
 
   final JobStore Function(D dependencies)? _jobStore;
 
@@ -853,8 +854,8 @@ final class App<R, D> {
     workDefaults,
     commitWhen,
     _unbound,
-    effects,
-    jobs,
+    effectRegistry,
+    jobRegistry,
     _jobStore,
     _effectDependencies,
     table,
@@ -2041,7 +2042,7 @@ final class App<R, D> {
   /// an `afterCommit` effect waits for the work after the response.
   List<SettledEffect> _settled(List<RecordedEffect> records, {required bool committed}) => [
     for (final record in records)
-      if (effects.routeFor(record.effect) case final route)
+      if (effectRegistry.routeFor(record.effect) case final route)
         SettledEffect._(
           record,
           route?.delivery,
@@ -2054,11 +2055,11 @@ final class App<R, D> {
         ),
   ];
 
-  /// Gives an `UnregisteredEffect` for each type in [records] that has no route in [effects], or `null`.
+  /// Gives an `UnregisteredEffect` for each type in [records] that has no route in [effectRegistry], or `null`.
   Issues? _unregistered(List<RecordedEffect> records) {
     final types = <Type>{
       for (final record in records)
-        if (effects.routeFor(record.effect) == null) record.effect.runtimeType,
+        if (effectRegistry.routeFor(record.effect) == null) record.effect.runtimeType,
     };
     if (types.isEmpty) return null;
     final issues = [for (final type in types) Issue(UnregisteredEffect(type))];
@@ -2067,7 +2068,7 @@ final class App<R, D> {
 
   /// Gives an `Unexpected` issue if a route with no unit of work recorded an outbox effect, or `null`.
   Issues? _outboxWithNoWork(List<RecordedEffect> records) {
-    if (!records.any((record) => effects.routeFor(record.effect)!.delivery == .outbox)) return null;
+    if (!records.any((record) => effectRegistry.routeFor(record.effect)!.delivery == .outbox)) return null;
     return Issues.single(
       Unexpected(StateError('The route has no unit of work, so it cannot add an outbox effect. Give it a work.')),
     );
@@ -2086,7 +2087,7 @@ final class App<R, D> {
     final envelopes = <EffectEnvelope>[];
     final issues = <Issue>[];
     for (final record in records) {
-      final route = effects.routeFor(record.effect)!;
+      final route = effectRegistry.routeFor(record.effect)!;
       if (route.delivery != .outbox) continue;
       switch (route.encode(record.effect)) {
         case Fail(issues: final failed):
@@ -2151,7 +2152,7 @@ final class App<R, D> {
         return;
       }
       final record = effect.record;
-      final route = effects.routeFor(record.effect)!;
+      final route = effectRegistry.routeFor(record.effect)!;
       Work<D>? open;
       Object? failure;
       try {
@@ -2222,7 +2223,7 @@ final class App<R, D> {
     }
     for (final effect in settled) {
       final record = effect.record;
-      final route = effects.routeFor(record.effect)!;
+      final route = effectRegistry.routeFor(record.effect)!;
       final ctx = EffectContext(
         effectId: record.effectId,
         type: route.name,

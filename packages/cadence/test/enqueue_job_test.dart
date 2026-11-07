@@ -171,7 +171,7 @@ void main() {
   });
 
   test('the route decodes only correct Data', () {
-    final route = app.effects.routeNamed(EnqueueJob.routeName)!;
+    final route = app.effectRegistry.routeNamed(EnqueueJob.routeName)!;
     final data = route.encode(EnqueueJob.of(thumbnails, 'files/1', dedupeKey: 'k')).valueOrNull;
     expect(data, {'job': 'GenerateThumbnails', 'input': 'files/1', 'delayMs': 0, 'dedupeKey': 'k'});
     expect(route.decode(data).valueOrNull, EnqueueJob.of(thumbnails, 'files/1', dedupeKey: 'k'));
@@ -218,7 +218,7 @@ void main() {
         root: store,
         work: const UnitOfWork.none(reason: 't'),
       );
-      expect(result.valueOrNull!.effects.routes, isEmpty);
+      expect(result.valueOrNull!.effectRegistry.routes, isEmpty);
     });
   });
 }

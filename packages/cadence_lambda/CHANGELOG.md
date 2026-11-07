@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the test app the groups of App.build
 - feature: write each issue in one form
 - fix: refuse base64 with bits after the end, and a time out of range, in the authenticators
 

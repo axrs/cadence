@@ -1,4 +1,4 @@
-import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 import 'package:tutorial_step_08/service/app.dart';
@@ -14,7 +14,7 @@ void main() {
     app = MkApp(
       routes: serviceRoutes,
       authenticator: const StaffAuthenticator(),
-      effects: shopEffects,
+      effects: EffectHandling(registry: shopEffects),
       dependencies: ShopDeps.fake(
         products: MemoryProductStore(const [
           Product(id: 'prd_1', name: 'Desk lamp', priceCents: 4500),

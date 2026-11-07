@@ -95,7 +95,7 @@ final class PostNoteHandler extends ActionHandler<Note> {
 const inboxRoutes = <Route<Object?, InboxDeps>>[Route<Note, InboxDeps>.of(postNote, PostNoteHandler.new)];
 ```
 
-`MkApp(effects:)` with an outbox route gets a `FakeOutboxStore` and a `FakeUnitOfWork` if you do not give them.
+`MkApp(effects: EffectHandling(registry: ))` with an outbox route gets a `FakeOutboxStore` and a `FakeUnitOfWork` if you do not give them.
 Give the store yourself to read it in the test:
 
 <!-- sample: ../samples/test/testing_effects_test.dart#effects -->
@@ -103,8 +103,7 @@ Give the store yourself to read it in the test:
 MkApp<InboxDeps> appOf({AfterResponseMode afterResponse = .beforeSendReturns}) => MkApp(
   routes: inboxRoutes,
   dependencies: (notes: <String>[], inbox: inbox),
-  effects: inboxEffects,
-  outbox: outbox,
+  effects: EffectHandling(registry: inboxEffects, outbox: (_) => outbox),
   afterResponse: afterResponse,
 );
 
@@ -180,7 +179,7 @@ relay when the database fails.
 
 ## Jobs
 
-`MkApp(jobs:)` gets a `FakeJobStore` and a `FakeOutboxStore`. The [guide to jobs](../guides/jobs.md#tests) has a
+`MkApp(jobs: Jobs(registry: ))` gets a `FakeJobStore` and a `FakeOutboxStore`. The [guide to jobs](../guides/jobs.md#tests) has a
 complete test.
 
 | Helper | What it does |

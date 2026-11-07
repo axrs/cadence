@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the test app the groups of App.build
 - fix: need Dart 3.11 in each package and starter
 
 ## 0.4.0

@@ -144,7 +144,7 @@ void expectAppSnapshots(
 }) => expectContractSnapshots(
   app.routes,
   versions: app.versions,
-  effects: app.effects,
+  effects: app.effectRegistry,
   dir: dir,
   acceptBreaking: acceptBreaking,
   now: now,

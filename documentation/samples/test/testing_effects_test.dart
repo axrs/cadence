@@ -25,8 +25,7 @@ void main() {
   MkApp<InboxDeps> appOf({AfterResponseMode afterResponse = .beforeSendReturns}) => MkApp(
     routes: inboxRoutes,
     dependencies: (notes: <String>[], inbox: inbox),
-    effects: inboxEffects,
-    outbox: outbox,
+    effects: EffectHandling(registry: inboxEffects, outbox: (_) => outbox),
     afterResponse: afterResponse,
   );
 

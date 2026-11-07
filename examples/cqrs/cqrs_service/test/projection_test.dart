@@ -23,7 +23,7 @@ void main() {
     app = MkApp(
       routes: todoRoutes,
       dependencies: TodoDeps.on(database, now: database.now),
-      effects: todoEffects,
+      effects: EffectHandling(registry: todoEffects),
       afterResponse: .deferred,
     );
   });

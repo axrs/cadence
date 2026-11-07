@@ -58,7 +58,7 @@ void main() {
         ),
       ],
       dependencies: 'deps',
-      jobs: JobRegistry([_process]),
+      jobs: Jobs(registry: JobRegistry([_process])),
     );
     final server = (await startShelf(() async => Pass(app.app), port: 0, out: StringBuffer())).valueOrNull!;
     addTearDown(server.close);

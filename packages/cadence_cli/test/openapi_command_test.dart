@@ -49,7 +49,7 @@ void main() {
     expect(source, contains("'routes': app.describe().toData()['routes']"));
     expect(
       source,
-      contains('contractSnapshot(app.routes, version: version, effects: app.effects, namespace: app.namespace)'),
+      contains('contractSnapshot(app.routes, version: version, effects: app.effectRegistry, namespace: app.namespace)'),
     );
   });
 

@@ -105,8 +105,8 @@ final class JobRunner<R, D> {
     Duration? lease,
   }) => .new(
     root: app.root,
-    jobs: app.jobs,
-    effects: app.effects,
+    jobs: app.jobRegistry,
+    effects: app.effectRegistry,
     work: app.work,
     outbox: app.outbox,
     unbound: app.unbound,
@@ -118,7 +118,10 @@ final class JobRunner<R, D> {
     spans: app.observability.spans,
     lease:
         lease ??
-        (app.jobs.jobs.fold<Duration>(Duration.zero, (longest, job) => job.timeout > longest ? job.timeout : longest) +
+        (app.jobRegistry.jobs.fold<Duration>(
+              Duration.zero,
+              (longest, job) => job.timeout > longest ? job.timeout : longest,
+            ) +
             const Duration(minutes: 1)),
   );
 

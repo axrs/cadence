@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:cookbook_scheduled_export/app.dart';
 import 'package:cookbook_scheduled_export/exports.dart';
@@ -20,7 +21,7 @@ void main() {
     app = MkApp(
       routes: exportRoutes,
       dependencies: root,
-      jobs: exportJobs,
+      jobs: Jobs(registry: exportJobs),
       clock: MkClock(DateTime.utc(2026, 12, 9, 1, 30)),
     );
   });

@@ -49,7 +49,7 @@ abstract final class OperationsTest {
     return .new(
       routes: [Route.of(startExport, (_) => const StartExportHandler()), ...status.routes],
       dependencies: 'deps',
-      jobs: JobRegistry([export]),
+      jobs: Jobs(registry: JobRegistry([export])),
       operations: operations,
       authenticator: authenticator,
       clock: clock,

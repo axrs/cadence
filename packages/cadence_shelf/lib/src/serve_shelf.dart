@@ -227,8 +227,8 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
     case Pass(:final value):
       app = value;
   }
-  final runJobs = jobs && app.jobs.jobs.isNotEmpty;
-  final relayJob = runJobs && app.jobs.jobs.any((job) => job.name == RelayJobOptions.name);
+  final runJobs = jobs && app.jobRegistry.jobs.isNotEmpty;
+  final relayJob = runJobs && app.jobRegistry.jobs.any((job) => job.name == RelayJobOptions.name);
   RelayWorker<R, D>? relayWorker;
   if (relay != null && !relayJob) {
     switch (OutboxRelay.of(

@@ -194,7 +194,12 @@ void main() {
   });
 
   test('a runner with no store cannot claim or run', () async {
-    final bare = JobRunner<String, String>(root: 'deps', jobs: app.jobs, effects: app.effects, work: work);
+    final bare = JobRunner<String, String>(
+      root: 'deps',
+      jobs: app.jobRegistry,
+      effects: app.effectRegistry,
+      work: work,
+    );
     expect((await bare.runOnce()).issuesOrNull!.single.at.pointer, '/store');
     final orphan = QueuedJob(jobId: 'j', name: 'Reindex', input: 'ok', enqueuedAt: clock.now(), dueAt: clock.now());
     final result = await bare.run(ClaimedJob(orphan, attempt: 1));

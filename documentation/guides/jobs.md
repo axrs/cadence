@@ -163,7 +163,7 @@ A job has no HTTP status. The request that records it gets its own status, and t
 
 ## Tests
 
-`MkApp(jobs:)` keeps the jobs in memory. `app.jobs.runQueued()` runs each job one time, `runUntilSettled()`
+`MkApp(jobs: Jobs(registry: ))` keeps the jobs in memory. `app.jobs.runQueued()` runs each job one time, `runUntilSettled()`
 moves the clock through each backoff, and `runDue()` runs the scheduler first:
 
 <!-- sample: ../samples/test/jobs_test.dart#test -->
@@ -172,7 +172,7 @@ void main() {
   MkApp<MailDeps> appOf(Mailer mailer, {DateTime? now}) => MkApp(
     routes: memberRoutes,
     dependencies: MailDeps(mailer),
-    jobs: mailJobs,
+    jobs: Jobs(registry: mailJobs),
     clock: MkClock(now ?? DateTime.utc(2026, 12, 9, 12)),
   );
 

@@ -115,7 +115,7 @@ void main() {
     final app = await localApp();
     final routes = [for (final route in app.describe().routes) route.toData()];
     final expected = openApiDocument(
-      contractSnapshotData(app.routes, effects: app.effects),
+      contractSnapshotData(app.routes, effects: app.effectRegistry),
       title: 'shop_service',
       version: '1',
       mediaTypes: [for (final codec in app.codecs.codecs) codec.mediaType.essence],

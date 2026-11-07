@@ -41,7 +41,12 @@ void main() {
 
   setUp(() {
     root = OrdersRoot(orders: _orders);
-    app = MkApp(routes: orderRoutes, dependencies: root, jobs: orderJobs, operations: root.operations);
+    app = MkApp(
+      routes: orderRoutes,
+      dependencies: root,
+      jobs: Jobs(registry: orderJobs),
+      operations: root.operations,
+    );
   });
 
   // #docregion test

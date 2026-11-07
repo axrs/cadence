@@ -1,3 +1,4 @@
+import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:cookbook_saga/app.dart';
 import 'package:cookbook_saga/orders.dart';
@@ -18,7 +19,7 @@ void main() {
     app = MkApp(
       routes: orderRoutes,
       dependencies: root,
-      jobs: sagaJobs,
+      jobs: Jobs(registry: sagaJobs),
       authenticator: MkAuthenticator.as('usr_ana'),
     );
   });

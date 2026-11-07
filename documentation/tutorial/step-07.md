@@ -114,7 +114,7 @@ void main() {
     app = MkApp(
       routes: serviceRoutes,
       authenticator: const StaffAuthenticator(),
-      effects: shopEffects,
+      effects: EffectHandling(registry: shopEffects),
       dependencies: ShopDeps.fake(feed: feed),
     );
   });

@@ -74,7 +74,7 @@ void main() {
       routes: [purgeRoute],
       dependencies: log,
       work: const UnitOfWork.none(reason: 'a test of the effects'),
-      effects: purgeEffects,
+      effects: EffectHandling(registry: purgeEffects),
     );
     expect(await app.send(MkRequest.get('/purge/home')), hasStatus(204));
     expect(log, ['handle home', 'purge home']);
@@ -86,7 +86,7 @@ void main() {
       routes: [purgeRoute],
       dependencies: log,
       work: const UnitOfWork.none(reason: 'a test of the effects'),
-      effects: purgeEffects,
+      effects: EffectHandling(registry: purgeEffects),
       afterResponse: .deferred,
     );
     expect(await app.send(MkRequest.get('/purge/home')), hasStatus(204));
@@ -106,7 +106,7 @@ void main() {
       routes: [purgeRoute],
       dependencies: log,
       work: const UnitOfWork.none(reason: 'a test of the effects'),
-      effects: purgeEffects,
+      effects: EffectHandling(registry: purgeEffects),
     );
     await app.send(MkRequest.get('/purge/home'));
     expect((app.afterResponse, app.pending), (AfterResponseMode.beforeSendReturns, 0));
@@ -197,12 +197,14 @@ void main() {
     final app = MkApp<List<String>>(
       routes: [purgeRoute],
       dependencies: [],
-      effects: EffectRegistry<List<String>>([
-        EffectRoute.outbox<Purged, List<String>>(
-          const Contract<Purged>(name: 'Purged', schema: ObjectRule(_readPurged), toData: _pathOf),
-          handle: (_, _, _) async => Checked.ok,
-        ),
-      ]),
+      effects: EffectHandling(
+        registry: EffectRegistry<List<String>>([
+          EffectRoute.outbox<Purged, List<String>>(
+            const Contract<Purged>(name: 'Purged', schema: ObjectRule(_readPurged), toData: _pathOf),
+            handle: (_, _, _) async => Checked.ok,
+          ),
+        ]),
+      ),
     );
     expect(await app.send(MkRequest.get('/purge/lamp')), hasStatus(204));
     final outbox = app.outbox! as FakeOutboxStore;

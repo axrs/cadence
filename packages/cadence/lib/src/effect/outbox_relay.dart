@@ -107,7 +107,7 @@ final class OutboxRelay<R, D> {
         root: app.root,
         work: app.work!,
         outbox: app.outbox!,
-        effects: app.effects,
+        effects: app.effectRegistry,
         batch: batch,
         lease: lease,
         eagerGrace: eagerGrace,

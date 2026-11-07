@@ -209,7 +209,7 @@ extension ServeJobs on LambdaRuntime {
     Clock clock = const Clock.system(),
   }) => serveInvocations<JobRunner<R, D>>(
     init: () async => switch (await init()) {
-      Pass(value: final app) when app.jobs.jobs.isEmpty => Fail(
+      Pass(value: final app) when app.jobRegistry.jobs.isEmpty => Fail(
         Issues.single(
           const Required(),
           at: const IssuePath.from(.internal) / 'settings' / 'jobs',

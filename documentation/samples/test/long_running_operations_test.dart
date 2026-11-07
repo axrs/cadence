@@ -9,7 +9,7 @@ void main() {
   final app = MkApp(
     routes: LongRunningOperations.routes,
     dependencies: ReportDeps(store),
-    jobs: JobRegistry([LongRunningOperations.buildReport]),
+    jobs: Jobs(registry: JobRegistry([LongRunningOperations.buildReport])),
     operations: store,
   );
 

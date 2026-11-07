@@ -67,7 +67,7 @@ Future<int> add(
     next = [
       'Add the job to the JobRegistry of the app:',
       '  jobs: JobRegistry([${camel}Job<YourDeps>()]),',
-      'Give the same registry to the test fixture: MkApp(jobs: ...).',
+      'Give the same registry to the test fixture: MkApp(jobs: Jobs(registry: ...)).',
     ];
   } else {
     if (!_providers.contains(options.name)) {
@@ -156,7 +156,7 @@ import 'package:test/test.dart';
 void main() {
   test('__Job__ runs, and is done', () async {
     final job = __jobCamel__Job<Object?>();
-    final app = MkApp<Object?>(routes: const [], dependencies: null, jobs: JobRegistry([job]));
+    final app = MkApp<Object?>(routes: const [], dependencies: null, jobs: Jobs(registry: JobRegistry([job])));
     await app.jobs.enqueue(job, 'an input');
     final report = await app.jobs.runDue();
     expect(report.ran(job).single.decision.next, JobNext.done);
@@ -261,7 +261,7 @@ void main() {
   final app = MkApp<Object?>(
     routes: [stripeWebhookRoute<Object?>((_) => const ['whsec_new', 'whsec_test'], clock: clock)],
     dependencies: null,
-    jobs: JobRegistry([processStripeEventJob<Object?>()]),
+    jobs: Jobs(registry: JobRegistry([processStripeEventJob<Object?>()])),
     clock: clock,
   );
 

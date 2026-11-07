@@ -135,7 +135,7 @@ Future<ConventionReport> expectConventions<D>(MkApp<D> app, {ConventionSeeds see
   if (seeds.snapshots case final dir?) {
     await run(
       'expectContractSnapshots',
-      () => expectContractSnapshots(core.routes, versions: core.versions, effects: core.effects, dir: dir),
+      () => expectContractSnapshots(core.routes, versions: core.versions, effects: core.effectRegistry, dir: dir),
     );
   } else {
     skipped.add('expectContractSnapshots: ConventionSeeds.snapshots is null');
@@ -177,7 +177,7 @@ Future<ConventionReport> expectConventions<D>(MkApp<D> app, {ConventionSeeds see
       skipped.add('$name: no seed. Give ConventionSeeds(pages: {${endpoint.name}: PageSeed(…)})');
     }
   }
-  if (core.jobs.jobs.isNotEmpty) await run('expectJobContracts', () => expectJobContracts(core));
+  if (core.jobRegistry.jobs.isNotEmpty) await run('expectJobContracts', () => expectJobContracts(core));
   final report = ConventionReport(List.unmodifiable(ran), List.unmodifiable(skipped));
   print(report);
   return report;

@@ -82,7 +82,7 @@ void main() {
   MkApp<String> shop() => MkApp<String>(
     routes: [_upload],
     dependencies: 'deps',
-    jobs: JobRegistry([thumbnails, nightly]),
+    jobs: Jobs(registry: JobRegistry([thumbnails, nightly])),
     clock: MkClock(DateTime.utc(2026, 12, 8, 10)),
   );
 
@@ -118,7 +118,7 @@ void main() {
     final app = MkApp<String>(
       routes: [_upload],
       dependencies: 'deps',
-      jobs: JobRegistry([thumbnails, chain]),
+      jobs: Jobs(registry: JobRegistry([thumbnails, chain])),
       clock: MkClock(DateTime.utc(2026, 12, 8, 10)),
     );
     await app.jobs.enqueue(chain, 'files/ok');

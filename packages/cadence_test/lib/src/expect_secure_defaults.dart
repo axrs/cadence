@@ -92,7 +92,7 @@ Future<void> expectSecureDefaults<D>(
     work: core.work ?? FakeUnitOfWork<D>(),
     authenticator: core.authenticator,
     idempotency: IdempotencyKeys(store: (_) => FakeIdempotencyStore(), policy: core.idempotencyPolicy),
-    effects: EffectHandling(registry: core.effects, outbox: (_) => FakeOutboxStore()),
+    effects: EffectHandling(registry: core.effectRegistry, outbox: (_) => FakeOutboxStore()),
     codecs: core.codecs,
     system: core.system,
     versions: core.versions,

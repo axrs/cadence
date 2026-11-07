@@ -87,7 +87,7 @@ final class MkJobs<D> {
   Future<MkJobReport> runQueued() async {
     await relay();
     final results = <JobResult>[];
-    final queues = {for (final job in app.jobs.jobs) job.queue};
+    final queues = {for (final job in app.jobRegistry.jobs) job.queue};
     for (final queue in queues) {
       switch (await runner.runOnce(queue: queue, limit: 1 << 20)) {
         case Fail(:final issues):

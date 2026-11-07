@@ -34,7 +34,7 @@ Future<Map<String, Object?>> _run(App<Object?, Object?> app) async {
     payload: event,
   );
   final jobs = event is Map<String, Object?> && (lambda.SchedulerEvent.recognises(event) || lambda.isSqsBatch(event));
-  if (jobs && app.jobs.jobs.isEmpty) {
+  if (jobs && app.jobRegistry.jobs.isEmpty) {
     return {
       'issues': const <Object?>[],
       'refused': [

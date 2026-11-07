@@ -62,16 +62,18 @@ final class MkApp<D> {
   /// In strict mode, [coverage] records the domain issues of each response. The default is `IssueCoverage.shared`,
   /// which writes the records for `cadence check --issues`. Strict mode off records nothing.
   ///
-  /// If a route uses idempotency keys, the default [idempotency] store is a new `FakeIdempotencyStore`, and the
-  /// default [work] is a new `FakeUnitOfWork`. Read the store with [idempotency].
+  /// The groups [idempotency], [effects] and [jobs] have the same types as in `App.build`. If a group gives no
+  /// store, `MkApp` gives a fake store:
   ///
-  /// If [effects] has an outbox route, the default [outbox] store is a new `FakeOutboxStore`, and the default [work]
-  /// is a new `FakeUnitOfWork`. Read the store with [outbox].
+  /// - If a route uses idempotency keys, the default store of [idempotency] is a new `FakeIdempotencyStore`, and the
+  ///   default [work] is a new `FakeUnitOfWork`. Read the store with [MkApp.idempotency].
+  /// - If [effects] has an outbox route, the default outbox store is a new `FakeOutboxStore`, and the default [work]
+  ///   is a new `FakeUnitOfWork`. Read the store with [MkApp.outbox].
   ///
   /// The default [paging] has one fixed key for tests, so a route with paging builds.
   ///
-  /// If [jobs] is not empty, the app gets a new `FakeJobStore`, a new `FakeOutboxStore` and a new `FakeUnitOfWork`,
-  /// if you do not give them. The jobs use the [clock]. The default clock starts at 2026-01-01T00:00:00Z. Run the
+  /// If [jobs] has a job, the app gets a new `FakeJobStore`, a new `FakeOutboxStore` and a new `FakeUnitOfWork`,
+  /// if you do not give them. A store of [jobs] must be a `FakeJobStore`, so that [MkApp.jobs] can run the jobs. The jobs use the [clock]. The default clock starts at 2026-01-01T00:00:00Z. Run the
   /// jobs with [MkApp.jobs].
   ///
   /// The handlers start long-running operations in [operations], for example an `InMemoryOperationStore`.
@@ -92,12 +94,9 @@ final class MkApp<D> {
     Authenticator<D>? authenticator,
     UnitOfWork<D, D>? work,
     CommitWhen? commitWhen,
-    IdempotencyStore? idempotency,
-    IdempotencyPolicy idempotencyPolicy = const IdempotencyPolicy(),
-    OutboxStore? outbox,
-    EffectRegistry<D> effects = const EffectRegistry.none(),
-    JobRegistry<D> jobs = const JobRegistry.none(),
-    FakeJobStore? jobStore,
+    IdempotencyKeys<D> idempotency = const IdempotencyKeys(),
+    EffectHandling<D> effects = const EffectHandling(),
+    Jobs<D> jobs = const Jobs(),
     MkClock? clock,
     CodecRegistry? codecs,
     SystemPolicy system = const SystemPolicy(),
@@ -117,22 +116,36 @@ final class MkApp<D> {
   }) {
     final logs = MkLogger();
     final usesKeys = routes.any((route) => route.endpoint.idempotency.usesKeys);
-    final store = idempotency ?? (usesKeys ? FakeIdempotencyStore() : null);
-    final hasJobs = jobs.jobs.isNotEmpty;
-    final usesOutbox = hasJobs || effects.routes.any((route) => route.delivery == .outbox);
+    final store = idempotency.store?.call(dependencies) ?? (usesKeys ? FakeIdempotencyStore() : null);
+    final hasJobs = jobs.registry.jobs.isNotEmpty;
+    final usesOutbox = hasJobs || effects.registry.routes.any((route) => route.delivery == .outbox);
     final time = clock ?? MkClock(DateTime.utc(2026));
-    final outboxStore = outbox ?? (usesOutbox ? FakeOutboxStore(clock: time) : null);
+    final outboxStore = effects.outbox?.call(dependencies) ?? (usesOutbox ? FakeOutboxStore(clock: time) : null);
     final limits = rateLimits ?? MkRateLimits();
-    final jobStore0 = jobStore ?? FakeJobStore(now: time.now);
+    final FakeJobStore jobStore;
+    switch (jobs.store?.call(dependencies)) {
+      case null:
+        jobStore = FakeJobStore(now: time.now);
+      case final FakeJobStore given:
+        jobStore = given;
+      case final other:
+        fail(
+          'MkApp needs a FakeJobStore in jobs.store, so that MkApp.jobs can run the jobs. It got ${other.runtimeType}.',
+        );
+    }
     final built = App.build<D, D>(
       routes: routes,
       root: dependencies,
       versions: versions,
       work: work ?? (usesKeys || usesOutbox ? FakeUnitOfWork<D>() : null),
       commitWhen: commitWhen,
-      idempotency: IdempotencyKeys(store: store == null ? null : (_) => store, policy: idempotencyPolicy),
-      effects: EffectHandling(registry: effects, outbox: outboxStore == null ? null : (_) => outboxStore),
-      jobs: Jobs(registry: jobs, store: hasJobs ? (_) => jobStore0 : null),
+      idempotency: IdempotencyKeys(store: store == null ? null : (_) => store, policy: idempotency.policy),
+      effects: EffectHandling(
+        registry: effects.registry,
+        outbox: outboxStore == null ? null : (_) => outboxStore,
+        relay: effects.relay,
+      ),
+      jobs: Jobs(registry: jobs.registry, store: hasJobs ? (_) => jobStore : null),
       authenticator: authenticator,
       codecs: codecs,
       system: system,
@@ -154,7 +167,7 @@ final class MkApp<D> {
         logs.records,
         store,
         outboxStore,
-        MkJobs(value, store: jobStore0, clock: time),
+        MkJobs(value, store: jobStore, clock: time),
         limits,
         strict: strict,
         afterResponse: afterResponse,
@@ -197,12 +210,12 @@ final class MkApp<D> {
       authenticator: app.authenticator,
       work: work ?? app.work,
       commitWhen: app.commitWhen,
-      idempotency: idempotency,
-      idempotencyPolicy: app.idempotencyPolicy,
-      outbox: outbox,
-      effects: app.effects,
-      jobs: app.jobs,
-      jobStore: jobStore,
+      idempotency: IdempotencyKeys(
+        store: idempotency == null ? null : (_) => idempotency,
+        policy: app.idempotencyPolicy,
+      ),
+      effects: EffectHandling(registry: app.effectRegistry, outbox: outbox == null ? null : (_) => outbox),
+      jobs: Jobs(registry: app.jobRegistry, store: jobStore == null ? null : (_) => jobStore),
       clock: clock,
       codecs: app.codecs,
       system: app.system,

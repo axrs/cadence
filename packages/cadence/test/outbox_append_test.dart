@@ -118,8 +118,7 @@ void main() {
     routes: routes ?? [Route<String, String>.of(_endpoint(), (_) => _Create())],
     dependencies: 'deps',
     work: work,
-    outbox: outbox,
-    effects: _effects,
+    effects: EffectHandling(registry: _effects, outbox: (_) => outbox),
     authenticator: MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
     strict: false,
   );
@@ -161,8 +160,7 @@ void main() {
         routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
         dependencies: 'deps',
         work: work,
-        outbox: outbox,
-        effects: plain,
+        effects: EffectHandling(registry: plain, outbox: (_) => outbox),
         strict: false,
       ).send(MkRequest.post('/createproduct/prd_1'));
       expect(res.trace, isNot(hasNote('effects.eager')));
@@ -176,8 +174,7 @@ void main() {
         routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
         dependencies: 'deps',
         work: work,
-        outbox: outbox,
-        effects: _effects,
+        effects: EffectHandling(registry: _effects, outbox: (_) => outbox),
         strict: false,
         afterResponse: .deferred,
       );
@@ -202,8 +199,7 @@ void main() {
         routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
         dependencies: 'deps',
         work: work,
-        outbox: outbox,
-        effects: failing,
+        effects: EffectHandling(registry: failing, outbox: (_) => outbox),
         strict: false,
       );
       expect(await mk.send(MkRequest.post('/createproduct/prd_1')), hasStatus(204));
@@ -233,8 +229,7 @@ void main() {
         ],
         dependencies: 'deps',
         work: work,
-        outbox: outbox,
-        effects: slow,
+        effects: EffectHandling(registry: slow, outbox: (_) => outbox),
         strict: false,
       );
       final res = await mk.send(MkRequest.post('/createproduct/prd_1'));
@@ -269,8 +264,7 @@ void main() {
         routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
         dependencies: 'deps',
         work: work,
-        outbox: outbox,
-        effects: refused,
+        effects: EffectHandling(registry: refused, outbox: (_) => outbox),
         strict: false,
       );
       expect(await mk.send(MkRequest.post('/createproduct/prd_1')), hasStatus(204));
@@ -284,8 +278,7 @@ void main() {
         routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
         dependencies: 'deps',
         work: work,
-        outbox: outbox,
-        effects: _effects,
+        effects: EffectHandling(registry: _effects, outbox: (_) => outbox),
         strict: false,
         afterResponse: .deferred,
       );
@@ -343,8 +336,7 @@ void main() {
       routes: [noWork],
       dependencies: 'deps',
       work: FakeUnitOfWork<String>(),
-      outbox: outbox,
-      effects: _effects,
+      effects: EffectHandling(registry: _effects, outbox: (_) => outbox),
       strict: false,
     ).send(MkRequest.post('/export/prd_1'));
     expect(res, hasStatus(500));

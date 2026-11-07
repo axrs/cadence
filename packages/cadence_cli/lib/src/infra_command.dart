@@ -23,7 +23,7 @@ String infraRunnerSource(CadenceConfig config) => runnerSource(
   config,
   body: r'''
 Map<String, Object?> _run(App<Object?, Object?> app) {
-  final registry = app.jobs;
+  final registry = app.jobRegistry;
   final queues = <String, int>{
     for (final job in registry.jobs) job.queue.name: registry.optionsOf(job.queue).concurrency,
     for (final MapEntry(:key, :value) in registry.queues.entries) key.name: value.concurrency,

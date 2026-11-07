@@ -79,7 +79,7 @@ void main() {
       ),
     ],
     dependencies: ShopDeps(secrets),
-    jobs: JobRegistry([processStripeEvent]),
+    jobs: Jobs(registry: JobRegistry([processStripeEvent])),
     clock: clock,
   );
 
@@ -125,7 +125,7 @@ void main() {
         ),
       ],
       dependencies: ShopDeps(const ['whsec_test']),
-      jobs: JobRegistry([processStripeEvent]),
+      jobs: Jobs(registry: JobRegistry([processStripeEvent])),
       clock: clock,
     );
     await expectLater(

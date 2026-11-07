@@ -137,7 +137,7 @@ void main() {
   });
 
   test('the relay job runs with no unit of work of its own, on its own queue', () {
-    final relay = build().valueOrNull!.jobs.named(RelayJobOptions.name)! as ScheduledJob<String>;
+    final relay = build().valueOrNull!.jobRegistry.named(RelayJobOptions.name)! as ScheduledJob<String>;
     expect(relay.scope, WorkScope.none);
     expect(relay.queue, RelayJobOptions.queue);
     expect(relay.schedule, const Schedule.every(Duration(minutes: 1)));
@@ -147,7 +147,9 @@ void main() {
   });
 
   test('the build adds no relay job if the app turns it off', () {
-    List<String> names(Checked<App<String, String>> app) => [for (final job in app.valueOrNull!.jobs.jobs) job.name];
+    List<String> names(Checked<App<String, String>> app) => [
+      for (final job in app.valueOrNull!.jobRegistry.jobs) job.name,
+    ];
     expect(names(build(relay: null)), ['Nothing']);
   });
 

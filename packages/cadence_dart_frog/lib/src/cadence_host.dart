@@ -122,10 +122,10 @@ final class CadenceHost<R, D> {
       case Pass(value: final app):
         value = app;
     }
-    final runJobs = jobs && value.jobs.jobs.isNotEmpty;
+    final runJobs = jobs && value.jobRegistry.jobs.isNotEmpty;
     // The `when` clause of the next statement reads this value.
     // ignore: move-variable-closer-to-its-usage
-    final relayJob = runJobs && value.jobs.jobs.any((job) => job.name == RelayJobOptions.name);
+    final relayJob = runJobs && value.jobRegistry.jobs.any((job) => job.name == RelayJobOptions.name);
     if (relay case final options? when !relayJob) {
       switch (OutboxRelay.of(
         value,

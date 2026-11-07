@@ -199,9 +199,9 @@ void main() {
     test('keeps the jobs of the app, and adds the job of the outbox relay', () {
       final a = job('A');
       final app = build(JobRegistry<List<String>>([a])).valueOrNull!;
-      expect(app.jobs.jobs.first, same(a));
-      expect([for (final job in app.jobs.jobs) job.name], ['A', 'cadence.outbox_relay']);
-      expect(app.jobs.queues.keys, [RelayJobOptions.queue]);
+      expect(app.jobRegistry.jobs.first, same(a));
+      expect([for (final job in app.jobRegistry.jobs) job.name], ['A', 'cadence.outbox_relay']);
+      expect(app.jobRegistry.queues.keys, [RelayJobOptions.queue]);
     });
 
     test('fails for each problem of the jobs, at /settings/jobs', () {

@@ -92,7 +92,7 @@ void main() {
   MkApp<String> app({AfterResponseMode afterResponse = .beforeSendReturns}) => MkApp<String>(
     routes: [_route],
     dependencies: 'deps',
-    effects: effects(),
+    effects: EffectHandling(registry: effects()),
     afterResponse: afterResponse,
     strict: false,
   );

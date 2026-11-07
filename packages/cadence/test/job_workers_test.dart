@@ -81,8 +81,8 @@ void main() {
     final app = build(jobs).valueOrNull!;
     final runner = JobRunner<String, String>(
       root: 'deps',
-      jobs: app.jobs,
-      effects: app.effects,
+      jobs: app.jobRegistry,
+      effects: app.effectRegistry,
       work: FakeUnitOfWork<String>(),
       outbox: (_) => FakeOutboxStore(),
       unbound: app.unbound,

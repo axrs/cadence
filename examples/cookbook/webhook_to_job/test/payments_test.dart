@@ -17,7 +17,7 @@ void main() {
     app = MkApp(
       routes: [stripeRoute(clock: clock)],
       dependencies: root,
-      jobs: paymentJobs,
+      jobs: Jobs(registry: paymentJobs),
       clock: clock,
     );
   });

@@ -107,7 +107,7 @@ final class _AllJobsDone extends Matcher {
 /// A job input goes into the store as Data, and the runner parses it before each attempt. Thus a contract that does
 /// not give the same value back changes the input of a job. The [seed] makes the samples the same on each run.
 void expectJobContracts(App<Object?, Object?> app, {int arbitrary = 20, int seed = 0}) {
-  for (final job in app.jobs.jobs) {
+  for (final job in app.jobRegistry.jobs) {
     expectRoundTrip(job.incoming, const [], arbitrary: arbitrary, seed: seed, codecs: const []);
   }
 }
