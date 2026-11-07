@@ -114,9 +114,11 @@ final class JobContext {
     this.scheduledFor,
     void Function(String key, Object? value)? onNote,
     Future<void> Function(double fraction, String? message)? onProgress,
+    bool Function()? isCancelled,
     Logger? logger,
   }) : _onNote = onNote,
        _onProgress = onProgress,
+       _isCancelled = isCancelled,
        logger = (logger ?? Logger.none()).child({'job': name, 'jobId': jobId, 'attempt': attempt});
 
   /// The id of the job. It does not change across attempts. Use it as the idempotency key of calls to other
@@ -155,13 +157,25 @@ final class JobContext {
 
   final void Function(String key, Object? value)? _onNote;
   final Future<void> Function(double fraction, String? message)? _onProgress;
+  final bool Function()? _isCancelled;
 
   /// Adds a note to the trace of the attempt.
   void note(String key, Object? value) => _onNote?.call(key, value);
 
   /// Tells the progress of a job that a user watches, for example an export. The [fraction] is from 0 to 1.
+  ///
+  /// The runner writes the progress in its own work, and this method does not wait for the write. Thus a store with
+  /// one writer, for example SQLite, does not stop the job. If many calls come before a write, the runner writes
+  /// only the last one. The result of the attempt waits for the last write.
   Future<void> progress(double fraction, {String? message}) async =>
       _onProgress?.call(fraction.clamp(0, 1).toDouble(), message);
+
+  /// Whether the caller cancelled the operation of this job.
+  ///
+  /// The runner finds the cancel when it writes the progress. If this is `true`, stop the work and return
+  /// `JobOutcome.cancelled`. The operation stays `cancelled` in each case, and the result of the job does not change
+  /// it.
+  bool get cancelled => _isCancelled?.call() ?? false;
 
   @override
   String toString() => 'JobContext($name, $jobId, attempt $attempt)';

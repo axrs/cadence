@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
@@ -70,6 +72,12 @@ final class StartExportHandler extends ActionHandler<String> {
   }
 }
 
+/// The job `watch` waits for this gate, so that a test can cancel the operation while the job runs.
+Completer<void>? watchGate;
+
+/// The value of `ctx.cancelled` that the job `watch` saw after its last progress.
+bool? watchSawCancel;
+
 /// Runs the export.
 final class ExportHandler extends JobHandler<String> {
   const ExportHandler();
@@ -78,8 +86,21 @@ final class ExportHandler extends JobHandler<String> {
   Future<Checked<JobOutcome>> run(String job, JobContext ctx) async {
     if (job == 'fail') return Fail(Issues.single(NotFound('month', job)));
     if (job == 'cancel') return const Pass(JobOutcome.cancelled(reason: 'no orders'));
+    if (job == 'watch') return _watch(ctx);
     await ctx.progress(0.5, message: 'half of the orders');
     return Pass(JobOutcome.done(location: Uri.parse('/files/orders-$job.csv')));
+  }
+
+  /// Tells a progress, waits for [watchGate], tells a progress again, and records whether the job saw a cancel.
+  static Future<Checked<JobOutcome>> _watch(JobContext ctx) async {
+    await ctx.progress(0.2);
+    await watchGate?.future;
+    await ctx.progress(0.6);
+    for (var i = 0; i < 100 && !ctx.cancelled; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    watchSawCancel = ctx.cancelled;
+    return Pass(JobOutcome.done(location: Uri.parse('/files/orders-watch.csv')));
   }
 }
 
@@ -216,6 +237,24 @@ void main() {
       expect(statusOf(id).location, isNull);
       expect(statusOf(id).state, OperationState.cancelled);
       expect(await app.send(MkRequest(HttpMethod.delete, '/operations/$id')), hasStatus(409));
+    });
+
+    test('a cancel while the job runs stays cancelled, and the job sees it after its next progress', () async {
+      final gate = Completer<void>();
+      watchGate = gate;
+      addTearDown(() => watchGate = null);
+      final id = await start('watch');
+      final settled = app.jobs.runUntilSettled();
+      for (var i = 0; i < 200 && statusOf(id).progress != 0.2; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expect(statusOf(id).state, OperationState.running);
+      expect(await app.send(MkRequest(HttpMethod.delete, '/operations/$id')), hasStatus(200));
+      gate.complete();
+      await settled;
+      expect(watchSawCancel, isTrue);
+      expect(statusOf(id).state, OperationState.cancelled);
+      expect(statusOf(id).location, isNull);
     });
 
     test('a finished operation is visible until purge removes it', () async {

@@ -307,8 +307,10 @@ final class JobRunner<R, D> {
         if (recorded is Fail<void>) return recorded;
         return _finishOperation(dependencies, operation, decision, outcome);
       },
-      onProgress: _progressOf(job.jobId, operation),
+      operation: operation,
     );
+    // Wait for the last write of the progress, so the result is final when the method ends.
+    await operation?.writing;
     final decision = decide(attempt);
     if (attempt.passed) return JobResult(attempt, decision, recorded: .ok);
     final recorded = await _inWorkWith(job.jobId, (dependencies) async {
@@ -319,16 +321,49 @@ final class JobRunner<R, D> {
     return JobResult(attempt, decision, recorded: recorded);
   }
 
-  /// Gives the function that writes the progress of the [operation] of the job [jobId], or `null` if there is no
+  /// Gives the function that records the progress of the [operation] of the job [jobId], or `null` if there is no
   /// operation.
+  ///
+  /// The function does not wait for the write. One write runs at a time, and it writes the last progress. Thus the
+  /// work of the attempt can hold the only write connection of the store, and the job does not stop.
   Future<void> Function(double fraction, String? message)? _progressOf(String jobId, _Operation? operation) =>
       operation == null
       ? null
       : (fraction, message) async {
+          if (operation.cancelled) return;
           final status = operation.status.to(.running, clock.now(), fraction: fraction, note: message);
           operation.status = status;
-          await _inWorkWith(jobId, (dependencies) => operationsBuilder!(dependencies).update(status));
+          operation.next = status;
+          operation.writing ??= _writeProgress(jobId, operation);
         };
+
+  /// Writes the last progress of the [operation] in a new work, until no progress waits.
+  ///
+  /// If the store keeps a finished state, for example a cancel of the caller, the operation is `cancelled` for the
+  /// handler, and the runner writes no more progress. A failure of the store does not stop the job.
+  Future<void> _writeProgress(String jobId, _Operation operation) async {
+    for (var next = operation.next; next != null; next = operation.next) {
+      operation.next = null;
+      final status = next;
+      final written = await _inWorkWith(jobId, (dependencies) => operationsBuilder!(dependencies).update(status));
+      if (written case Fail(:final issues)) {
+        if (_finishedIn(issues)) {
+          operation.cancelled = true;
+          operation.next = null;
+        } else {
+          logger.log(.warn, 'The runner did not write the progress of an operation.', {
+            'jobId': jobId,
+            'issues': [for (final issue in issues) issue.code],
+          });
+        }
+      }
+    }
+    operation.writing = null;
+  }
+
+  /// Whether the [issues] say that the stored operation is finished.
+  static bool _finishedIn(Issues issues) =>
+      issues.any((issue) => issue.kind == const Conflict(reason: 'operation_finished'));
 
   /// If the job [jobId] runs an operation that is not finished, writes the state `running`, and gives the operation.
   /// If the operation is finished, for example cancelled, gives it with no change. If the job runs no operation,
@@ -373,12 +408,11 @@ final class JobRunner<R, D> {
       .requeued || .retried => null,
     };
     if (next == null) return Checked.ok;
-    final operationStore = operationsBuilder!(dependencies);
-    if (await operationStore.find(next.id) case Pass(value: final stored?) when stored.status.state.finished) {
-      return Checked.ok;
-    }
-    operation.status = next;
-    return operationStore.update(next);
+    // The store keeps a finished state, for example a cancel of the caller. Then the state does not change.
+    final updated = await operationsBuilder!(dependencies).update(next);
+    if (updated case Fail(:final issues) when _finishedIn(issues)) return Checked.ok;
+    if (updated is Pass) operation.status = next;
+    return updated;
   }
 
   /// Decides what the store does after the [attempt].
@@ -497,8 +531,9 @@ final class JobRunner<R, D> {
         outcome: const JobOutcome.cancelled(reason: 'the operation is cancelled'),
       );
     }
-    final result = await _attempt(job, attempt, null, onProgress: _progressOf(job.jobId, operation));
+    final result = await _attempt(job, attempt, null, operation: operation);
     if (operation == null) return result;
+    await operation.writing;
     final finished = await _inWorkWith(
       job.jobId,
       (dependencies) => _finishOperation(dependencies, operation, decide(result), result.outcome),
@@ -518,11 +553,11 @@ final class JobRunner<R, D> {
     QueuedJob job,
     int attempt,
     Future<Checked<void>> Function(D dependencies, JobOutcome outcome)? record, {
-    Future<void> Function(double fraction, String? message)? onProgress,
+    _Operation? operation,
   }) async {
     final span = SpanContext.of(null);
     final started = clock.now();
-    final result = await _attemptIn(job, attempt, record, span, onProgress);
+    final result = await _attemptIn(job, attempt, record, span, operation);
     final link = SpanContext.parse(job.traceparent);
     try {
       spans.record(
@@ -557,7 +592,7 @@ final class JobRunner<R, D> {
     int attempt,
     Future<Checked<void>> Function(D dependencies, JobOutcome outcome)? record,
     SpanContext span,
-    Future<void> Function(double fraction, String? message)? onProgress,
+    _Operation? operation,
   ) async {
     final notes = <String, Object?>{};
     JobAttempt failed(Issues issues, [List<RecordedEffect> effects = const []]) =>
@@ -620,7 +655,8 @@ final class JobRunner<R, D> {
       effects: recorded,
       clock: clock,
       onNote: (key, value) => notes[key] = value,
-      onProgress: onProgress,
+      onProgress: _progressOf(job.jobId, operation),
+      isCancelled: operation == null ? null : () => operation.cancelled,
       logger: logger.child({'requestId': ?job.requestId, 'traceId': ?job.traceId}),
     );
     var committed = false;
@@ -931,6 +967,15 @@ final class _Operation {
   _Operation(this.status);
 
   OperationStatus status;
+
+  /// The progress that waits for its write, or `null`.
+  OperationStatus? next;
+
+  /// The write of the progress that runs, or `null`.
+  Future<void>? writing;
+
+  /// Whether the runner found that the caller cancelled the operation.
+  bool cancelled = false;
 
   @override
   String toString() => '_Operation($status)';

@@ -16,6 +16,10 @@ abstract interface class OperationStore {
 
   /// Replaces the status of the operation `status.id`, and keeps its caller. If the store does not have it, gives a
   /// `Fail` with `NotFound`.
+  ///
+  /// A finished state does not change. If the stored state is finished, the store keeps it and gives a `Fail` with
+  /// `Conflict` and the reason `operation_finished`. The store does the check and the change in one step, so a late
+  /// progress of a job cannot replace a cancel, and a cancel cannot replace the result of a job.
   Future<Checked<void>> update(OperationStatus status);
 
   /// Removes each finished operation whose last change is before [before], and gives the number of operations that
@@ -67,6 +71,7 @@ final class InMemoryOperationStore implements OperationStore {
   Future<Checked<void>> update(OperationStatus status) async {
     final stored = _operations[status.id];
     if (stored == null) return Fail(Issues.single(const NotFound('operation')));
+    if (stored.status.state.finished) return Fail(Issues.single(const Conflict(reason: 'operation_finished')));
     _operations[status.id] = StoredOperation(status, subject: stored.subject, tenant: stored.tenant);
     return Checked.ok;
   }

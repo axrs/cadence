@@ -69,9 +69,24 @@ void runOperationStoreConformance(String name, Future<OperationStoreUnderTest> F
         expect(found?.subject, 'usr_1');
         expect(OperationStatus.toData(found!.status), OperationStatus.toData(status));
       }
-      final succeeded = pending.to(.succeeded, start, fraction: 1, resultAt: Uri.parse('/files/1.csv'));
+      await underTest.store.add(StoredOperation(OperationStatus.pending('op_2', 'ExportOrders', start)));
+      final succeeded = OperationStatus.pending(
+        'op_2',
+        'ExportOrders',
+        start,
+      ).to(.succeeded, start, fraction: 1, resultAt: Uri.parse('/files/1.csv'));
       await underTest.store.update(succeeded);
-      expect((await find('op_1'))?.status.location, Uri.parse('/files/1.csv'));
+      expect((await find('op_2'))?.status.location, Uri.parse('/files/1.csv'));
+    });
+
+    test('update does not change a finished state, and gives Conflict', () async {
+      await underTest.store.add(StoredOperation(pending));
+      final cancelled = pending.to(.cancelled, start.add(const Duration(seconds: 1)), note: 'cancelled by the caller');
+      expect(await underTest.store.update(cancelled), isA<Pass<void>>());
+      final late = pending.to(.running, start.add(const Duration(seconds: 2)), fraction: 0.6);
+      final refused = await underTest.store.update(late);
+      expect([...?refused.issuesOrNull?.map((issue) => issue.kind)], [const Conflict(reason: 'operation_finished')]);
+      expect((await find('op_1'))?.status.state, OperationState.cancelled);
     });
 
     test('update of an unknown operation gives NotFound', () async {

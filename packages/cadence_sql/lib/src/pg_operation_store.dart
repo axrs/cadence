@@ -40,7 +40,7 @@ FROM cadence_operations WHERE id = @id''');
 UPDATE cadence_operations
 SET state = @state, updated_at = @updatedAt, progress = @progress, message = @message, location = @location,
     problem = @problem:jsonb
-WHERE id = @id
+WHERE id = @id AND state NOT IN ('succeeded', 'failed', 'cancelled')
 RETURNING 1''');
 
   static final _purge = Sql.named('''
@@ -76,10 +76,21 @@ WHERE state IN ('succeeded', 'failed', 'cancelled') AND updated_at < @before''')
   @override
   Future<Checked<void>> update(OperationStatus status) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
-    final updated = await tx.execute(_update, parameters: _valuesOf(status));
-    return updated.andThen(
-      (rows) => rows.isEmpty ? Fail(Issues.single(NotFound('operation', status.id))) : Checked.ok,
-    );
+    switch (await tx.execute(_update, parameters: _valuesOf(status))) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(:final value) when value.isNotEmpty:
+        return Checked.ok;
+      case Pass():
+        // No row changed. Either the operation is not there, or its state is finished.
+        return (await find(status.id)).andThen(
+          (found) => Fail(
+            Issues.single(
+              found == null ? NotFound('operation', status.id) : const Conflict(reason: 'operation_finished'),
+            ),
+          ),
+        );
+    }
   }
 
   @override

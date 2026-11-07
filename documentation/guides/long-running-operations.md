@@ -123,6 +123,12 @@ static Checked<SimpleApp<ReportDeps>> build(ReportDeps root, UnitOfWork<ReportDe
   id.
 - With `cancellable: true`, `DELETE /operations/{id}` cancels an operation that is not finished. If the job did not
   start, it does not run. A finished operation gives `409`.
+- If the caller cancels while the job runs, the operation stays `cancelled`: the store never changes a finished
+  state, so a later progress or result of the job does not replace it. The job sees the cancel in `ctx.cancelled`
+  after its next `ctx.progress`. Check it in a long loop, and return `JobOutcome.cancelled` to stop early.
+- `ctx.progress` does not wait for its write. The runner writes the last progress in its own work, one write at a
+  time. A store with one write connection, for example SQLite, writes it after the attempt, so the client sees the
+  final state there.
 - An operation stays in the store until `OperationStore.purge(before)` removes it. Call it in a
   [scheduled job](jobs.md) with the retention that you want, for example 7 days.
 
