@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: check the bytes of a held upload, and save the state of an upload only if it did not change
+
 ## 0.4.0
 
 - fix: keep the errors of the local upload store internal, and name SVG

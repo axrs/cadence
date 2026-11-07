@@ -62,7 +62,18 @@ final class Uploads<D> {
   ];
 
   /// Makes the state of a held upload `ready`. If the upload is not pending, gives a `Fail`.
-  Future<Checked<Upload>> accept(D dependencies, String uploadId) => _move(store(dependencies), uploadId, .ready);
+  Future<Checked<Upload>> accept(D dependencies, String uploadId) async {
+    final uploads = store(dependencies);
+    // Accept only an upload whose bytes came. `received` also moves the bytes to a key that the ticket cannot write.
+    switch (await uploads.received(uploadId)) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(value: false):
+        return Fail(Issues.single(UploadNotReady(uploadId, UploadState.pending.name)));
+      case Pass(value: true):
+    }
+    return _move(uploads, uploadId, .ready);
+  }
 
   /// Makes the state of a held upload `rejected`, with the [reason]. If the upload is not pending, gives a `Fail`.
   Future<Checked<Upload>> reject(D dependencies, String uploadId, String reason) =>
@@ -99,8 +110,12 @@ final class Uploads<D> {
     };
     if (problem != null) return Fail(Issues.single(problem, at: at));
     final claimed = upload.withState(.claimed);
-    return switch (await uploads.save(claimed)) {
+    return switch (await uploads.save(claimed, expected: .ready)) {
       Pass() => Pass(claimed),
+      // An other request changed the state after the read, for example a claim at the same time.
+      Fail(:final issues) when issues.any((issue) => issue.kind is Conflict) => Fail(
+        Issues.single(UploadAlreadyClaimed(uploadId), at: at),
+      ),
       Fail(:final issues) => Fail(issues),
     };
   }
@@ -117,8 +132,11 @@ final class Uploads<D> {
     switch (await uploads.find(uploadId)) {
       case Pass(value: final upload?) when upload.state == .pending:
         final moved = upload.withState(state, reason: reason);
-        return switch (await uploads.save(moved)) {
+        return switch (await uploads.save(moved, expected: .pending)) {
           Pass() => Pass(moved),
+          Fail(:final issues) when issues.any((issue) => issue.kind is Conflict) => Fail(
+            Issues.single(UploadNotReady(uploadId, upload.state.name)),
+          ),
           Fail(:final issues) => Fail(issues),
         };
       case Pass(value: final upload?):
@@ -202,7 +220,9 @@ final class _GetHandler<D> extends ActionHandler<String> {
 /// Tells that the bytes are in the store: `POST /uploads/{uploadId}/complete`.
 ///
 /// If the store has all bytes, a pending upload becomes ready. With a held purpose, it stays pending until the app
-/// calls `Uploads.accept`. If the store does not have all bytes, the reply is `409` with `upload_not_ready`.
+/// calls `Uploads.accept`. If the store does not have all bytes, the reply is `409` with `upload_not_ready`, also
+/// for a held purpose. The store then moves the bytes to `objectKey`, where the URL of the ticket cannot change them.
+/// Thus the app reads the bytes of a held upload from `objectKey` after `complete`.
 final class _CompleteHandler<D> extends ActionHandler<String> {
   _CompleteHandler(this._uploads, this._store);
 
@@ -219,9 +239,7 @@ final class _CompleteHandler<D> extends ActionHandler<String> {
       case Fail(:final issues):
         return Reply.reject(issues, status: 404);
     }
-    if (upload.state != .pending || _uploads.purposes[upload.purpose]?.hold != false) {
-      return Reply.ok(outgoingUpload.of(upload));
-    }
+    if (upload.state != .pending) return Reply.ok(outgoingUpload.of(upload));
     switch (await _store.received(uploadId)) {
       case Pass(value: false):
         return Reply.fail(UploadNotReady(uploadId, upload.state.name), at: at);
@@ -229,9 +247,15 @@ final class _CompleteHandler<D> extends ActionHandler<String> {
         return Reply.reject(issues);
       case Pass(value: true):
     }
+    // A held upload stays pending until the app checks its bytes and calls `Uploads.accept`.
+    if (_uploads.purposes[upload.purpose]?.hold != false) return Reply.ok(outgoingUpload.of(upload));
     final ready = upload.withState(.ready);
-    return switch (await _store.save(ready)) {
+    return switch (await _store.save(ready, expected: .pending)) {
       Pass() => Reply.ok(outgoingUpload.of(ready)),
+      Fail(:final issues) when issues.any((issue) => issue.kind is Conflict) => switch (await _store.find(uploadId)) {
+        Pass(value: final found?) => Reply.ok(outgoingUpload.of(found)),
+        Pass() || Fail() => Reply.reject(issues),
+      },
       Fail(:final issues) => Reply.reject(issues),
     };
   }

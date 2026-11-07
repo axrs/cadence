@@ -145,6 +145,16 @@ void main() {
     );
   });
 
+  test('two PUTs at the same time: the store takes the bytes of one only', () async {
+    final url = await ticket();
+    final other = [0x89, 0x50, 0x4e, 0x47, 9, 9, 9, 9];
+    final results = await Future.wait([put(url), put(url, bytes: other)]);
+    expect([for (final res in results) res.status]..sort(), [200, 404]);
+    final id = url.pathSegments.last;
+    final kept = await File('${store.directory.path}/objects/$id').readAsBytes();
+    expect(kept, results.first.status == 200 ? png : other);
+  });
+
   test('a ticket URL whose query does not decode is refused, and the store does not throw', () async {
     final url = await ticket();
     final id = url.pathSegments.lastOrNull ?? '';

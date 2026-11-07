@@ -77,11 +77,26 @@ final class S3UploadStore implements UploadStore {
       case Pass(value: S3Response(status: 404)):
         return const Pass(null);
       case Pass(value: final response):
-        return switch (Upload.fromRecord(jsonDecode(utf8.decode(response.bytes)) as Map<String, Object?>)) {
-          Pass(:final value) => Pass(value),
-          Fail(:final issues) => Fail(issues),
-        };
+        return _uploadOf(uploadId, response.bytes);
     }
+  }
+
+  /// Reads the record [bytes] of the upload [uploadId]. If the record is not a JSON object, gives a `Fail` with
+  /// `Unexpected`. This method does not throw.
+  static Checked<Upload?> _uploadOf(String uploadId, List<int> bytes) {
+    final Object? record;
+    try {
+      record = jsonDecode(utf8.decode(bytes));
+    } on FormatException catch (error) {
+      return Fail(Issues.single(Unexpected('The record of $uploadId is not JSON: ${error.message}')));
+    }
+    if (record is! Map<String, Object?>) {
+      return Fail(Issues.single(Unexpected('The record of $uploadId is not a JSON object')));
+    }
+    return switch (Upload.fromRecord(record)) {
+      Pass(:final value) => Pass(value),
+      Fail(:final issues) => Fail(issues),
+    };
   }
 
   @override
@@ -117,6 +132,15 @@ final class S3UploadStore implements UploadStore {
       headers: {'x-amz-copy-source': Uri.encodeFull('/$bucket/${_pendingKey(uploadId)}')},
     );
     if (copied case Fail(:final issues)) return Fail(issues);
+    // S3 can answer a copy with `200` and an error in the body. Delete the pending bytes only after a check of the
+    // object.
+    switch (await _sizeOf(objectKey(uploadId))) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(:final value) when value != '${upload.size}':
+        return Fail(Issues.single(UpstreamFailed('s3', cause: 'The copy of $uploadId did not make the object')));
+      case Pass():
+    }
     if (await client.send('DELETE', bucket, _pendingKey(uploadId)) case Fail(:final issues)) return Fail(issues);
     return const Pass(true);
   }
@@ -129,16 +153,35 @@ final class S3UploadStore implements UploadStore {
   };
 
   @override
-  Future<Checked<void>> save(Upload upload) async {
+  Future<Checked<void>> save(Upload upload, {UploadState? expected}) async {
+    String? etag;
+    if (expected != null) {
+      switch (await client.send('GET', bucket, _recordKey(upload.id))) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(value: final response):
+          final state = response.status == 404 ? null : _uploadOf(upload.id, response.bytes).valueOrNull?.state;
+          if (state != expected) return Fail(Issues.single(const Conflict(reason: 'upload_state')));
+          etag = response.headers['etag'];
+      }
+    }
+    // With `If-Match`, S3 keeps the record only if no other request changed it after the read.
     final saved = await client.send(
       'PUT',
       bucket,
       _recordKey(upload.id),
-      headers: const {'content-type': 'application/json'},
+      headers: {'content-type': 'application/json', 'if-match': ?etag},
       body: utf8.encode(jsonEncode(upload.toRecord())),
     );
     return switch (saved) {
       Pass() => Checked.ok,
+      Fail(:final issues)
+          when issues.any(
+            (issue) => issue.kind is UpstreamFailed && (issue.kind as UpstreamFailed).upstreamStatus == 412,
+          ) =>
+        Fail(
+          Issues.single(const Conflict(reason: 'upload_state')),
+        ),
       Fail(:final issues) => Fail(issues),
     };
   }

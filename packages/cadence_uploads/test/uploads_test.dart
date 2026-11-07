@@ -123,6 +123,15 @@ void main() {
       expect(await uploads.reject(store, bad, 'malware'), isPass());
       expect(await appFor('ann').send(MkRequest.get('/uploads/$bad')), hasData(containsPair('reason', 'malware')));
     });
+
+    test('a held upload with no bytes gives 409 on complete, and the app cannot accept it', () async {
+      final held = await ticket(purpose: 'evidence');
+      final res = await appFor('ann').send(MkRequest.post('/uploads/$held/complete'));
+      expect(res, hasStatus(409));
+      expect(res, hasIssue(code: 'cadence.upload_not_ready'));
+      expect(await uploads.accept(store, held), isFail(hasIssue(code: 'cadence.upload_not_ready')));
+      expect(store.uploads[held]!.state, UploadState.pending);
+    });
   });
 
   group('claim', () {
@@ -140,6 +149,16 @@ void main() {
       expect(await claim(id), isPass());
       expect(store.uploads[id]!.state, UploadState.claimed);
       expect(await claim(id), isFail(hasIssue(code: 'cadence.upload_already_claimed', pointer: '/body/uploadId')));
+    });
+
+    test('two claims at the same time: only one passes', () async {
+      final id = await ready();
+      final results = await Future.wait([claim(id), claim(id)]);
+      expect(results.whereType<Pass<Upload>>(), hasLength(1));
+      expect(
+        results.whereType<Fail<Upload>>().single,
+        isFail(hasIssue(code: 'cadence.upload_already_claimed', pointer: '/body/uploadId')),
+      );
     });
 
     test('gives a not found for an other subject, an unknown id and an expired upload', () async {

@@ -76,7 +76,10 @@ final class MkUploadStore implements UploadStore {
   Future<Checked<bool>> received(String uploadId) async => Pass(_received.contains(uploadId));
 
   @override
-  Future<Checked<void>> save(Upload upload) async {
+  Future<Checked<void>> save(Upload upload, {UploadState? expected}) async {
+    if (expected != null && _uploads[upload.id]?.state != expected) {
+      return Fail(Issues.single(const Conflict(reason: 'upload_state')));
+    }
     _uploads[upload.id] = upload;
     return Checked.ok;
   }

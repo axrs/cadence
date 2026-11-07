@@ -20,5 +20,9 @@ abstract interface class UploadStore {
   Future<Checked<bool>> received(String uploadId);
 
   /// Keeps the [upload] in place of the upload with the same id, for example with a new state.
-  Future<Checked<void>> save(Upload upload);
+  ///
+  /// If [expected] is not `null`, the store keeps the [upload] only if the stored upload has the state [expected].
+  /// Else it gives a `Fail` with `Conflict`. The check and the write are one step, so two requests at the same time
+  /// cannot both change the same state.
+  Future<Checked<void>> save(Upload upload, {UploadState? expected});
 }

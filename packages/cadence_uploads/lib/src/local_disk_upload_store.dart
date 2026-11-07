@@ -1,6 +1,7 @@
 /// An upload store on the local disk, for development.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -146,7 +147,37 @@ final class LocalDiskUploadStore implements UploadStore {
   }
 
   @override
-  Future<Checked<void>> save(Upload upload) => _write(_record(upload.id), utf8.encode(jsonEncode(upload.toRecord())));
+  Future<Checked<void>> save(Upload upload, {UploadState? expected}) => _locked(upload.id, () async {
+    if (expected != null) {
+      switch (await find(upload.id)) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(:final value) when value?.state != expected:
+          return Fail(Issues.single(const Conflict(reason: 'upload_state')));
+        case Pass():
+      }
+    }
+    return _write(_record(upload.id), utf8.encode(jsonEncode(upload.toRecord())));
+  });
+
+  /// The last action of each upload id that [_locked] runs.
+  final _locks = <String, Future<void>>{};
+
+  /// Runs [action] after each earlier action of the [uploadId] in this store, so that the actions of one id do not
+  /// run at the same time.
+  Future<T> _locked<T>(String uploadId, Future<T> Function() action) async {
+    final previous = _locks[uploadId];
+    final done = Completer<void>();
+    final turn = done.future;
+    _locks[uploadId] = turn;
+    try {
+      if (previous != null) await previous;
+      return await action();
+    } finally {
+      done.complete();
+      if (identical(_locks[uploadId], turn)) _locks.remove(uploadId)?.ignore();
+    }
+  }
 
   /// Gives the pending upload of the URL of a ticket: the path [uploadId] and the [url] with its expiry time and
   /// its signature.
@@ -191,6 +222,15 @@ final class LocalDiskUploadStore implements UploadStore {
         Issue(const Inconsistent(['sha256'], 'ticket_sha256'), at: .body),
     ];
     if (Issues.tryOf(issues) case final found?) return Fail(found);
+    // Take the bytes one time only. A second `PUT`, also one that started before the first one ended, cannot change
+    // the bytes after the app checked them.
+    final mark = File('${directory.path}/records/${upload.id}.taken');
+    try {
+      await mark.create(exclusive: true);
+    } on Object {
+      return Fail(Issues.single(UploadNotFound(upload.id)));
+    }
+    if (await ownerOnlyFile(mark) case Fail(:final issues)) return Fail(issues);
     return _write(_object(upload.id), bytes);
   }
 

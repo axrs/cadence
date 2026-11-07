@@ -116,6 +116,10 @@ inherited access rule. Give the app `store.route()` and `store.interceptor()`, w
 `Uploads(ticketTtl:)` sets the life of the URL of a ticket: 15 minutes by default. cadence does not check the
 content of a file. Use `hold: true` and your own check, for example for malware.
 
+For a held upload, `complete` also checks that the bytes came, and gives 409 if they did not. The store then moves
+the bytes to `objectKey`, where the URL of the ticket cannot change them. Read the bytes from `objectKey` for your
+check, not from the URL of the ticket. `uploads.accept` refuses an upload whose bytes did not come.
+
 ## Issues and statuses
 
 | Issue | Status | When |

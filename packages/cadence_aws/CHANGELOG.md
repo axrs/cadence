@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: check the bytes of a held upload, and save the state of an upload only if it did not change
+
 ## 0.2.0
 
 - fix: close the upload of S3 to the uploader after it completes
