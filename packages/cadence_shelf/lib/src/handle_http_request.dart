@@ -37,6 +37,8 @@ import 'package:shelf/shelf.dart' as shelf;
 ///
 /// - If shelf does not accept the target of the request, the response is a `400` with the text `Bad Request`. For example, shelf
 ///   does not accept a query with an escape that is not UTF-8, such as `?q=%FF`.
+/// - If `Host`, `X-Forwarded-Host` or `X-Forwarded-Proto` can change the path of the request, the response is also a
+///   `400` with the text `Bad Request`. See `unsafeUriHeaderOf`.
 /// - If [handler] throws, the function gives the error and its stack trace to [onError]. Then the response is a
 ///   `500` with the text `Internal Server Error`. The engine catches its own errors. Thus this error comes from code outside the engine, for
 ///   example a shelf middleware.
@@ -56,17 +58,23 @@ Future<void> handleHttpRequest(
   final body = GuardedBody(request);
   shelf.Response response;
   shelf.Request? incoming;
-  try {
-    incoming = shelf.Request(
-      request.method,
-      request.requestedUri,
-      protocolVersion: request.protocolVersion,
-      headers: headers,
-      body: body,
-      context: {'shelf.io.connection_info': ?request.connectionInfo},
-    );
-  } on ArgumentError {
-    // Shelf did not accept the target of the request. The client sent it, so the response is a 400.
+  // A forwarded header can change the path of `requestedUri`, or make it throw. The client sent it, so the response
+  // is a 400.
+  if (unsafeUriHeaderOf(headers) == null) {
+    try {
+      incoming = shelf.Request(
+        request.method,
+        request.requestedUri,
+        protocolVersion: request.protocolVersion,
+        headers: headers,
+        body: body,
+        context: {'shelf.io.connection_info': ?request.connectionInfo},
+      );
+    } on ArgumentError {
+      // Shelf did not accept the target of the request. The client sent it, so the response is a 400.
+    } on FormatException {
+      // `dart:io` did not parse the URI of the request. The client sent it, so the response is a 400.
+    }
   }
   if (incoming == null) {
     response = shelf.Response.badRequest();

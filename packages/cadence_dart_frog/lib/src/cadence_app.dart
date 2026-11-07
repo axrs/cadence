@@ -34,7 +34,8 @@ Future<Response> cadenceApp(RequestContext context) {
 /// Sends the request of [context] to [app], with the settings of [provided] and the [pathParameters].
 ///
 /// The request has the source `dart_frog`, and the dart_frog request in `meta.raw`. The after-response work goes
-/// to `ProvidedApp.afterResponse`. This function does not throw.
+/// to `ProvidedApp.afterResponse`. If `Host`, `X-Forwarded-Host` or `X-Forwarded-Proto` can change the path of the
+/// request, the response is `400`, and [app] does not get the request. This function does not throw.
 Future<Response> serveWith(
   RequestContext context,
   ProvidedApp provided,
@@ -43,6 +44,10 @@ Future<Response> serveWith(
 }) async {
   final frogRequest = context.request;
   return await fromShelfHandler((request) async {
+    // A forwarded header can change the path of the request. The client sent it, so the response is a 400.
+    if (unsafeUriHeaderOf(connectionViewOf(request).headers) != null) {
+      return toShelfResponse(const RawResponse(status: 400).closing());
+    }
     // Read the body to the end before the response. Else, if the engine stops at the limit of the body, the server
     // closes the connection, and the client does not see the `413`.
     final body = GuardedBody(request.read());

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a forwarded header that changes the routed path
 - feature: give the test app the groups of App.build
 - feature: write each issue in one form
 - fix: need Dart 3.11 in each package and starter

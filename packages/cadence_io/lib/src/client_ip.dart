@@ -76,6 +76,9 @@ sealed class ClientIp {
 /// - If [headers] has `X-Forwarded-Host`, the host and the port come from the `Host` header.
 ///
 /// Otherwise the part of [requestedUri] stays. Then only a hop that [ClientIp] trusts can change the scheme.
+///
+/// This function does not remove a path or a query that a forwarded header added. Before you call it, refuse the
+/// request if [unsafeUriHeaderOf] gives a header.
 Uri connectionUri(Uri requestedUri, Map<String, List<String>> headers, {bool secure = false}) {
   var uri = requestedUri;
   if (headers.containsKey('x-forwarded-proto')) uri = uri.replace(scheme: secure ? 'https' : 'http');
@@ -85,6 +88,35 @@ Uri connectionUri(Uri requestedUri, Map<String, List<String>> headers, {bool sec
     if (parsed != null && parsed.host.isNotEmpty) uri = uri.replace(host: parsed.host, port: parsed.port);
   }
   return uri;
+}
+
+/// The form of a `Host` or `X-Forwarded-Host` value: a name or an IPv6 address in brackets, and an optional port.
+final _hostForm = RegExp(r'^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._-]+)(:[0-9]{1,5})?$');
+
+/// The form of an `X-Forwarded-Proto` value: a URI scheme.
+final _schemeForm = RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*$');
+
+/// Gives the name of a header that can change the path or the query of a `dart:io` URI, or `null`.
+///
+/// `dart:io` makes `HttpRequest.requestedUri` from the text `$scheme://$host$target`. The scheme comes from
+/// `X-Forwarded-Proto`, and the host comes from `X-Forwarded-Host` or `Host`. The client sends these headers. Thus a
+/// value with `/`, `?`, `#` or `@` changes the path that the engine routes. For example, a request for `/public`
+/// with `X-Forwarded-Host: x/_admin/ping?` gets to `/_admin/ping`. A value that does not parse makes `dart:io`
+/// throw.
+///
+/// This function examines each value of the three headers in [headers]. The keys of [headers] must be in lower case.
+/// A `Host` value must be a name or an IPv6 address in brackets, with an optional port. An `X-Forwarded-Proto` value
+/// must be a URI scheme. If a value has a different form, the function gives the name of its header.
+///
+/// If the result is not `null`, give `400` and do not read `requestedUri`. This function does not throw.
+String? unsafeUriHeaderOf(Map<String, List<String>> headers) {
+  for (final name in const ['host', 'x-forwarded-host']) {
+    if (headers[name]?.any((value) => !_hostForm.hasMatch(value.trim())) ?? false) return name;
+  }
+  if (headers['x-forwarded-proto']?.any((value) => !_schemeForm.hasMatch(value.trim())) ?? false) {
+    return 'x-forwarded-proto';
+  }
+  return null;
 }
 
 /// What [ClientIp] reads of a request. Each adapter makes it from the request of its server.

@@ -28,7 +28,8 @@ const serverShutdownTimeout = Duration(seconds: 10);
 ///    `Handled.writeTimeout` of the engine: if the client does not read for that time, the connection closes.
 ///
 /// The [clientIp] strategy decides `RequestMeta.clientIp` and the scheme of the URI. The default trusts no header.
-/// This function does not throw.
+/// If `Host`, `X-Forwarded-Host` or `X-Forwarded-Proto` can change the path of the request, the response is `400`,
+/// and the app does not get the request. See `unsafeUriHeaderOf`. This function does not throw.
 Future<void> answerHttpRequest(
   HttpRequest request,
   App<Object?, Object?> app, {
@@ -41,13 +42,20 @@ Future<void> answerHttpRequest(
   RawResponse response;
   Future<void> Function()? work;
   Duration? writeTimeout;
-  try {
-    final handled = await app.handle(fromHttpRequest(request, body: body, clientIp: clientIp));
-    response = handled.response;
-    work = handled.afterResponse;
-    writeTimeout = handled.writeTimeout;
-  } on Object {
-    response = const RawResponse(status: 500);
+  final headers = <String, List<String>>{};
+  request.headers.forEach((name, values) => headers[name.toLowerCase()] = values);
+  if (unsafeUriHeaderOf(headers) != null) {
+    // A forwarded header can change the path of `requestedUri`, or make it throw. The client sent it.
+    response = const RawResponse(status: 400);
+  } else {
+    try {
+      final handled = await app.handle(fromHttpRequest(request, body: body, clientIp: clientIp));
+      response = handled.response;
+      work = handled.afterResponse;
+      writeTimeout = handled.writeTimeout;
+    } on Object {
+      response = const RawResponse(status: 500);
+    }
   }
   if (!await body.finish(
     limit: unreadLimit,

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a forwarded header that changes the routed path
 - feature: show the exception in the failure of strict mode
 - feature: give the test app the groups of App.build
 - feature: write each issue in one form

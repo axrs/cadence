@@ -81,4 +81,36 @@ void main() {
     final direct = Uri.parse('https://shop.example/a');
     expect(connectionUri(direct, const {}), direct);
   });
+
+  test('unsafeUriHeaderOf names a header that can change the path of the URI of dart:io', () {
+    expect(
+      unsafeUriHeaderOf(const {
+        'host': ['shop.example:8080'],
+        'x-forwarded-host': ['[::1]:443', 'api.shop.example'],
+        'x-forwarded-proto': ['https'],
+      }),
+      isNull,
+    );
+    expect(unsafeUriHeaderOf(const {}), isNull);
+    for (final (name, value) in [
+      ('x-forwarded-host', 'x/_admin/ping?'),
+      ('x-forwarded-host', 'x#a'),
+      ('x-forwarded-host', 'user@x'),
+      ('x-forwarded-host', '[x'),
+      ('host', 'localhost/_admin/ping?'),
+      ('host', 'a b'),
+      ('host', 'a:b:c'),
+      ('x-forwarded-proto', 'http://x/_admin/ping?'),
+      ('x-forwarded-proto', '1x'),
+      ('x-forwarded-proto', 'https, http'),
+    ]) {
+      expect(
+        unsafeUriHeaderOf({
+          name: [value],
+        }),
+        name,
+        reason: value,
+      );
+    }
+  });
 }

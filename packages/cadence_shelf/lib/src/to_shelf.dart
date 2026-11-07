@@ -5,6 +5,7 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_io/cadence_io.dart';
 import 'package:shelf/shelf.dart' as shelf;
 
+import 'client_ip.dart';
 import 'from_shelf.dart';
 
 /// Makes a shelf handler that sends each request to [app].
@@ -20,6 +21,9 @@ import 'from_shelf.dart';
 /// client sees a `413`, also if the engine stops to read a chunked body at the limit.
 ///
 /// The [clientIp] strategy decides `RequestMeta.clientIp`. The default trusts no header.
+///
+/// If `Host`, `X-Forwarded-Host` or `X-Forwarded-Proto` can change the path of the request, the handler gives `400`
+/// and does not call the app. See `unsafeUriHeaderOf`.
 shelf.Handler toShelf(
   App<Object?, Object?> app, {
   AfterResponseQueue? afterResponse,
@@ -27,6 +31,9 @@ shelf.Handler toShelf(
 }) {
   final queue = afterResponse ?? AfterResponseQueue();
   return (request) async {
+    if (unsafeUriHeaderOf(connectionViewOf(request).headers) != null) {
+      return toShelfResponse(const RawResponse(status: 400).closing());
+    }
     final body = GuardedBody(request.read());
     final handled = await app.handle(fromShelf(request.change(body: body), clientIp: clientIp));
     final whole = await body.finish(wait: GuardedBody.waitAfter(handled.response.status, limit: app.unreadBodyWait));

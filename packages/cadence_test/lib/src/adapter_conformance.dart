@@ -178,6 +178,23 @@ void runAdapterConformance(String name, AdapterUnderTest Function() build) {
       expect(simple.headers.first('access-control-expose-headers'), contains('api-version'));
     });
 
+    test('a forwarded header does not change the path that the app routes', () async {
+      // `dart:io` makes the URI from `X-Forwarded-Proto`, `X-Forwarded-Host` and the target. An adapter on
+      // `dart:io` refuses the request. An other adapter routes the path of the request line. The server of
+      // dart_frog gives 500 for a value that `dart:io` cannot parse, before the adapter gets the request.
+      for (final (name, value) in [
+        ('x-forwarded-host', 'x/echo/other?'),
+        ('x-forwarded-proto', 'http://x/echo/other?'),
+        ('x-forwarded-proto', '1x'),
+      ]) {
+        final through = await adapter.send(_raw(MkRequest.get('/echo/plain').header(name, value), 'req_adapter'));
+        final path = through.headers.first('x-echo-path');
+        expect(path, anyOf(isNull, '/echo/plain'), reason: '$name: $value');
+        if (path == null) expect(through.status, anyOf(400, 500), reason: '$name: $value');
+        if (value.contains('/')) expect(through.status, anyOf(400, 200), reason: '$name: $value');
+      }
+    });
+
     test('a HEAD has no body, and a Content-Length is the length of the GET body', () async {
       // A 404 has a problem body. Each adapter gives request ids of one length, so the length does not change.
       final get = await adapter.send(_raw(MkRequest.get('/missing'), 'req_adapter'));

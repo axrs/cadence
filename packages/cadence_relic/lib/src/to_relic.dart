@@ -28,6 +28,9 @@ import 'from_relic.dart';
 ///
 /// The [clientIp] strategy decides `RequestMeta.clientIp` and the scheme of the URI. The default trusts no header.
 ///
+/// If `Host`, `X-Forwarded-Host` or `X-Forwarded-Proto` can change the path of the request, the handler gives `400`
+/// and does not call the app. See `unsafeUriHeaderOf`.
+///
 /// If [connections] is the socket of the server, the body of the response has the `Handled.writeTimeout` of the
 /// engine. If the client does not read the body for that time, the connection closes. Relic writes the end of the
 /// response, so the last bytes have no time limit.
@@ -40,6 +43,9 @@ relic.Handler cadenceHandler(
 }) {
   final queue = afterResponse ?? AfterResponseQueue();
   return (request) async {
+    if (unsafeUriHeaderOf(connectionViewOf(request).headers) != null) {
+      return toRelicResponse(const RawResponse(status: 400).closing());
+    }
     final body = GuardedBody(request.read());
     final handled = await app.handle(fromRelic(request, mountPath: mountPath, clientIp: clientIp, body: body));
     final whole = await body.finish(wait: GuardedBody.waitAfter(handled.response.status, limit: app.unreadBodyWait));
