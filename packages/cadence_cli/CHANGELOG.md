@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: do not run the pattern of a text that is too long
 - fix: refuse a forwarded header that changes the routed path
 - fix: ignore a webhook secret or a debug key of fewer than 16 bytes
 - fix: count a limit by API key id only for a verified key

@@ -56,6 +56,10 @@ final class TextRule extends Schema<String> {
   final int? maxLength;
 
   /// A regular expression that the text must match, or `null`.
+  ///
+  /// The rule does not run the pattern on a text that is longer than [maxLength]. Give a [maxLength] with each
+  /// pattern. Do not use nested quantifiers, for example `^(\w+\s?)+$`. The time of such a pattern grows
+  /// exponentially with the length of the text, and a short text is sufficient to block the isolate.
   final String? pattern;
 
   /// The name of [pattern] in the `InvalidFormat` issue, for example `sku`.
@@ -82,6 +86,10 @@ final class TextRule extends Schema<String> {
     if (lowerCase) text = text.toLowerCase();
     final issues = <Issue>[];
     final length = text.runes.length;
+    final tooLong = switch (maxLength) {
+      final max? => length > max,
+      null => false,
+    };
     if (minLength case final min? when length < min) {
       issues.add(
         Issue(
@@ -98,7 +106,10 @@ final class TextRule extends Schema<String> {
         ),
       );
     }
-    if (pattern case final source? when !_compiled.putIfAbsent(source, () => RegExp(source)).hasMatch(text)) {
+    // Do not run the pattern on a text that is too long. The time of a regular expression can grow faster than the
+    // length of the text, so `maxLength` must stop the text first. The URI check takes linear time, so it still runs.
+    if (pattern case final source?
+        when !tooLong && !_compiled.putIfAbsent(source, () => RegExp(source)).hasMatch(text)) {
       issues.add(Issue(InvalidFormat(Format.pattern(patternName!)), received: Recorded(data)));
     }
     if (isUri) issues.addAll(_checkUri(text));

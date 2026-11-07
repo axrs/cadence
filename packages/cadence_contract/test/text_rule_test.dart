@@ -45,6 +45,16 @@ void main() {
       expect(issues.last.received, recorded('a'));
     });
 
+    test('a text that is too long gets only the length issue, and the pattern does not run', () {
+      // A pattern that takes quadratic time. On a text of 200,000 characters, it takes minutes.
+      const trimmed = TextRule(maxLength: 64, pattern: r'^\s*(.*?)\s*$', patternName: 'trimmed');
+      final long = 'a${' ' * 200000}b\n';
+      final watch = Stopwatch()..start();
+      final issues = trimmed.parse(long).issuesOrNull!;
+      expect(issues.map((i) => i.code), ['cadence.too_large']);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    });
+
     test('the pointer of an issue is the field of the rule', () {
       final issues = sku.parse('a').issuesOrNull!.prefixed(const FieldKey('sku')).under(.body);
       expect(issues.map((i) => i.pointer), ['/body/sku', '/body/sku']);
