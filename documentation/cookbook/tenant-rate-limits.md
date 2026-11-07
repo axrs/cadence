@@ -167,6 +167,7 @@ headers with the sizes of the plan.
   example `RateLimits(store: DynamoRateLimitStore(…))` of `cadence_aws`.
 - **An endpoint with no limits.** A health check takes `RateLimit.exempt(reason: 'the load balancer')`.
 - **A cost for each request.** A limit with `cost: 5` uses 5 for each request on its endpoint.
-- **A limit by API key.** `RateLimit.perApiKeyId` counts before the authenticator verifies the key, so a flood of
-  bad keys does not reach the authenticator.
+- **A limit by API key.** `RateLimit.perApiKeyId` counts after the authenticator verifies the key. A request with a
+  bad key gets `401` and does not count for the owner of the key. To stop a flood of bad keys, add
+  `RateLimit.perIp`.
 

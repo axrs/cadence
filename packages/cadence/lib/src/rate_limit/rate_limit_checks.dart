@@ -11,9 +11,12 @@ import 'rate_limits.dart';
 /// Whether the engine checks [limit] in the first `is_rate_limited` node, before the interceptors and the
 /// authentication.
 ///
-/// A limit by the client address or by the API key id, with no size hook, is early. The engine checks each other
-/// limit in the second node, after it parses the request. That node has the identity, the context and the body.
-bool checksEarly(RateLimit limit) => (limit.key == .ip || limit.key == .apiKeyId) && limit.sizedBy == null;
+/// A limit by the client address, with no size hook, is early. The engine checks each other limit in the second node,
+/// after it parses the request. That node has the identity, the context and the body.
+///
+/// A limit by API key id is not early. The id of a key that is not verified is only a claim of the caller. If the
+/// engine counted it, an anonymous caller could use the limit of the owner of the key.
+bool checksEarly(RateLimit limit) => limit.key == .ip && limit.sizedBy == null;
 
 /// Gives the check of each limit in [limits] for one request, with the limit.
 ///
@@ -24,7 +27,8 @@ bool checksEarly(RateLimit limit) => (limit.key == .ip || limit.key == .apiKeyId
 /// client that hides its address thus shares one limit with each client that hides its address.
 ///
 /// A default limit of [app] uses one counter for all endpoints. A limit of the endpoint uses a counter for the
-/// endpoint only. For an anonymous caller, a limit by subject counts by the client address.
+/// endpoint only. For an anonymous caller, a limit by subject counts by the client address. A limit by API key id
+/// counts only a caller that an API key authenticated.
 List<(RateLimit, RateLimitCheck)> rateLimitChecks(
   Iterable<RateLimit> limits, {
   required RateLimits app,
@@ -39,7 +43,7 @@ List<(RateLimit, RateLimitCheck)> rateLimitChecks(
     for (final limit in limits)
       if (switch (limit.key!) {
             .ip => ip,
-            .apiKeyId => as('key', app.apiKeyIdOf?.call(request)),
+            .apiKeyId => ctx!.identity?.kind == .apiKey ? as('key', app.apiKeyIdOf?.call(request)) : null,
             .request => as('req', limit.read!(parts!)),
             .subject => as('sub', ctx!.identity?.subject) ?? ip,
             .tenant => as('tenant', ctx!.identity?.tenant),

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: count a limit by API key id only for a verified key
 - fix: give the reason phrase, and fix the small papercuts
 - feature: read a request that has only a body
 - feature: write each issue in one form

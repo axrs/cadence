@@ -52,6 +52,8 @@ final class _Handler extends ActionHandler<String> {
 }
 
 /// Reads the subject from `x-user` and the tenant from `x-tenant`. With no `x-user`, the caller is anonymous.
+///
+/// If the request has `x-key-id`, the credential is an API key.
 final class _HeaderAuth implements Authenticator<String> {
   const _HeaderAuth();
 
@@ -60,7 +62,12 @@ final class _HeaderAuth implements Authenticator<String> {
     null => const Anonymous(),
     'bad' => Refused(Issues.single(const AuthenticationInvalid('bad'))),
     final user => Authenticated(
-      Identity(subject: user, issuer: 'test', kind: .user, tenant: request.header('x-tenant')),
+      Identity(
+        subject: user,
+        issuer: 'test',
+        kind: request.header('x-key-id') == null ? .user : .apiKey,
+        tenant: request.header('x-tenant'),
+      ),
     ),
   };
 }
@@ -277,7 +284,7 @@ void main() {
     ]);
   });
 
-  test('a limit by API key id reads the id with apiKeyIdOf, before the key is verified', () async {
+  test('a limit by API key id counts only a verified key, so a refused key does not lock out the owner', () async {
     final f = Fixture(
       [
         get(
@@ -288,8 +295,14 @@ void main() {
       ],
       RateLimits(clock: clock, apiKeyIdOf: (request) => request.header('x-key-id')),
     );
-    expect(await f.statuses(2, () => MkRequest.get('/keys'), headers: {'x-user': 'bad', 'x-key-id': 'k1'}), [401, 429]);
-    expect(await f.statuses(1, () => MkRequest.get('/keys'), headers: {'x-user': 'sam', 'x-key-id': 'k2'}), [204]);
+    expect(await f.statuses(3, () => MkRequest.get('/keys'), headers: {'x-user': 'bad', 'x-key-id': 'k1'}), [
+      401,
+      401,
+      401,
+    ]);
+    expect(await f.statuses(2, () => MkRequest.get('/keys'), headers: {'x-user': 'sam', 'x-key-id': 'k1'}), [204, 429]);
+    expect(await f.statuses(1, () => MkRequest.get('/keys'), headers: {'x-user': 'kim', 'x-key-id': 'k2'}), [204]);
+    expect(await f.statuses(2, () => MkRequest.get('/keys'), headers: {'x-user': 'ann'}), [204, 204]);
   });
 
   test('a failed authentication still counts toward a limit by IP', () async {

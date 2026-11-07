@@ -8,8 +8,8 @@ enum RateLimitKey {
   /// The address of the client, from `RequestMeta.clientIp`.
   ip(afterAuthentication: false),
 
-  /// The id of the API key, before the authenticator verifies the key.
-  apiKeyId(afterAuthentication: false),
+  /// The id of the API key, after the authenticator verified the key.
+  apiKeyId(afterAuthentication: true),
 
   /// A value that a function reads from the `RequestParts`.
   request(afterAuthentication: false),
@@ -117,7 +117,10 @@ final class RateLimit {
        hook = null,
        exemptReason = null;
 
-  /// Counts the requests of each API key id. The authenticator did not verify the key yet.
+  /// Counts the requests of each API key id, after the authenticator verified the key.
+  ///
+  /// A request with a key that is not valid gets `401` before this limit, so it does not count for the owner of the
+  /// key.
   const RateLimit.perApiKeyId(
     int this.limit, {
     required String this.name,

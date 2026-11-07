@@ -91,6 +91,22 @@ void main() {
       ]);
     });
 
+    test('fails for a limit by API key id on an endpoint that does not authenticate', () {
+      final built = build(
+        [
+          endpoint(
+            'Public',
+            authentication: .none,
+            rateLimits: [const RateLimit.perApiKeyId(10, per: Duration(minutes: 1), name: 'per-key')],
+          ),
+        ],
+        RateLimits(apiKeyIdOf: (request) => request.header('x-key-id')),
+      );
+      expect(issuesOf(built), [
+        ('/routes/Public', const Inconsistent(['authentication', 'rateLimits'], 'rate_limit_needs_identity')),
+      ]);
+    });
+
     test('fails for a hook with no function, and for a hook of the wrong kind', () {
       final built = build(
         [

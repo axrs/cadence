@@ -77,7 +77,7 @@ limit that needs the caller on an endpoint that does not authenticate.
 | Constructor | Counts each | Runs |
 |---|---|---|
 | `RateLimit.perIp` | Client address | Before authentication |
-| `RateLimit.perApiKeyId` | API key id, before the key is verified | Before authentication |
+| `RateLimit.perApiKeyId` | API key id, after an API key authenticated the caller | After authentication |
 | `RateLimit.byRequest(name, read, limit)` | Value that `read` gives from the request, for example the email | Before authentication |
 | `RateLimit.perSubject` | Authenticated caller. An anonymous caller counts as its address | After authentication |
 | `RateLimit.perTenant` | Tenant of the caller | After authentication |
@@ -86,6 +86,9 @@ limit that needs the caller on an endpoint that does not authenticate.
 
 A limit before authentication protects the authenticator from a flood. A `read` function that gives `null` does
 not count the request.
+
+A limit by API key id counts only a key that the authenticator verified. The id of a key is not secret, so a caller
+with a bad key must not use the limit of the owner of the key.
 
 ## The response
 

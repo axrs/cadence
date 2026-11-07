@@ -57,8 +57,8 @@ final class RateLimits {
   /// Makes the limits of the app.
   ///
   /// If you do not give a [store], `App.build` uses an `InMemoryRateLimitStore`. The [clock] gives the time of each
-  /// count; give a `MkClock` in tests. The [apiKeyIdOf] function reads the id of the API key from a request, before
-  /// the authenticator verifies the key. A `RateLimit.perApiKeyId` needs it.
+  /// count; give a `MkClock` in tests. The [apiKeyIdOf] function reads the id of the API key from a request. A
+  /// `RateLimit.perApiKeyId` needs it. The engine calls it only after an API key authenticated the caller.
   const RateLimits({
     this.defaults = const [],
     this.hooks = const {},

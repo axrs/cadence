@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: count a limit by API key id only for a verified key
 - fix: give the reason phrase, and fix the small papercuts
 - feature: give the test app the groups of App.build
 - feature: write each issue in one form
