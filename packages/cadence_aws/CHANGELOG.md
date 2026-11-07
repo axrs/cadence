@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - fix: close the upload of S3 to the uploader after it completes
 - feature: make issues from a list that can be empty

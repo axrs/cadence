@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - feature: remove the call of a field
 - fix: clear the small DCM rules

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
 
 - fix: load the plugin in the analysis server of Dart 3.14
 - fix: clear the small DCM rules

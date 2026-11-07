@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - fix: clear the small DCM rules
 - feature: make issues from a list that can be empty

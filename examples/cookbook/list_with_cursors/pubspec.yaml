@@ -8,11 +8,11 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.9.0
-  cadence_contract: ^0.9.0
-  cadence_shelf: ^0.9.0
+  cadence: ^0.10.0
+  cadence_contract: ^0.10.0
+  cadence_shelf: ^0.10.0
   # The store in memory uses `InMemoryKeyset`. A store of SQL uses `Keyset` of `cadence_sql`.
-  cadence_test: ^0.9.0
+  cadence_test: ^0.10.0
 
 dev_dependencies:
   test: ^1.31.1

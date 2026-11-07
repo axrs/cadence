@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - fix: refuse a timestamp out of range, and limit the depth of a JSON part
 - feature: remove the call of a field

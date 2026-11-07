@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - feature: give the settings of an app in groups
 - feature: remove the call of a field

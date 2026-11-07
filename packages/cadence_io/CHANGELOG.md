@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
 - fix: read only the forwarded header that the proxy writes
 - fix: clear the small DCM rules

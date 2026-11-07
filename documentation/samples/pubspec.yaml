@@ -8,24 +8,24 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.9.0
-  cadence_auth: ^0.1.0
-  cadence_aws: ^0.1.0
-  cadence_cbor: ^0.2.0
-  cadence_contract: ^0.9.0
-  cadence_dart_frog: ^0.3.0
+  cadence: ^0.10.0
+  cadence_auth: ^0.2.0
+  cadence_aws: ^0.2.0
+  cadence_cbor: ^0.3.0
+  cadence_contract: ^0.10.0
+  cadence_dart_frog: ^0.4.0
   cadence_io: ^0.3.0
-  cadence_lambda: ^0.2.0
-  cadence_otel: ^0.1.0
-  cadence_relic: ^0.3.0
-  cadence_server: ^0.2.0
-  cadence_shelf: ^0.9.0
-  cadence_slang: ^0.1.0-dev
-  cadence_sqlite: ^0.1.0
-  cadence_treble: ^0.3.0
-  cadence_uploads: ^0.3.0
-  cadence_webhooks: ^0.3.0
-  cadence_xml: ^0.2.0
+  cadence_lambda: ^0.3.0
+  cadence_otel: ^0.2.0
+  cadence_relic: ^0.4.0
+  cadence_server: ^0.3.0
+  cadence_shelf: ^0.10.0
+  cadence_slang: ^0.1.0
+  cadence_sqlite: ^0.2.0
+  cadence_treble: ^0.4.0
+  cadence_uploads: ^0.4.0
+  cadence_webhooks: ^0.4.0
+  cadence_xml: ^0.3.0
   dart_frog: ^1.2.8
   relic: ^2.0.1
   shelf: ^1.4.2
@@ -34,7 +34,7 @@ dependencies:
 
 dev_dependencies:
   build_runner: ^2.15.1
-  cadence_cli: ^0.7.0
-  cadence_contract_gen: ^0.2.0
-  cadence_test: ^0.9.0
+  cadence_cli: ^0.8.0
+  cadence_contract_gen: ^0.3.0
+  cadence_test: ^0.10.0
   test: ^1.31.1

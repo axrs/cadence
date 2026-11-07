@@ -1,6 +1,6 @@
 name: cadence_test_gen
 description: The optional code generator of cadence_test. Writes the call types, the Mk and the Fake of an interface.
-version: 0.1.0
+version: 0.1.1
 # Do not publish until the package name is final.
 publish_to: none
 
@@ -16,7 +16,7 @@ dependencies:
 
 dev_dependencies:
   build_runner: ^2.15.1
-  cadence_contract: ^0.9.0
-  cadence_test: ^0.9.0
+  cadence_contract: ^0.10.0
+  cadence_test: ^0.10.0
   path: ^1.9.0
   test: ^1.31.1

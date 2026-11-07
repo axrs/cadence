@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - fix: keep the errors of the local upload store internal, and name SVG
 - feature: remove the call of a field

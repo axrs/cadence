@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - feature: examine the functions that answer a request
 - fix: load the plugin in the analysis server of Dart 3.14

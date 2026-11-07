@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
 
 - fix: read only the forwarded header that the proxy writes
 - feature: give the settings of an app in groups

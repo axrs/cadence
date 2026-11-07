@@ -8,15 +8,15 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.9.0
-  cadence_contract: ^0.9.0
-  cadence_lambda: ^0.2.0
-  cadence_shelf: ^0.9.0
+  cadence: ^0.10.0
+  cadence_contract: ^0.10.0
+  cadence_lambda: ^0.3.0
+  cadence_shelf: ^0.10.0
   # The stores in memory: `FakeOutboxStore` and `FakeJobStore`. A real app uses the stores of `cadence_sql` or
   # `cadence_aws`.
-  cadence_test: ^0.9.0
+  cadence_test: ^0.10.0
 
 dev_dependencies:
-  cadence_treble: ^0.3.0
+  cadence_treble: ^0.4.0
   test: ^1.31.1
   treble: ^1.0.0

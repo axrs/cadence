@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 - fix: check the gateway trust of each authenticator, and keep the issuer seed private
 - fix: give the admin routes a scope by default

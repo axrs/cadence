@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
 
 - feature: give the key and the arguments of the message of each kind
 - feature: remove the call of a field

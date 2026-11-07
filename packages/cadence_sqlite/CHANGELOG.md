@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - feature: filter lists in SQLite
 - feature: page lists in SQLite

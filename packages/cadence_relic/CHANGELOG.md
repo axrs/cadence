@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - fix: check the gateway trust of each authenticator, and keep the issuer seed private
 - feature: give the settings of an app in groups

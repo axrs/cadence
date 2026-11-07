@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
 
 - fix: check the gateway trust of each authenticator, and keep the issuer seed private
 - fix: read only the forwarded header that the proxy writes

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - feature: use the type of a simple app in the starters
 - fix: clear the small DCM rules

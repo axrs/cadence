@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - fix: load the plugin in the analysis server of Dart 3.14
 - feature: remove the call of a field

@@ -1,6 +1,6 @@
 name: cadence_uploads
 description: Upload tickets for cadence. Purposes, the ticket flow and the upload stores.
-version: 0.3.0
+version: 0.4.0
 # Do not publish until the package name is final.
 publish_to: none
 
@@ -10,11 +10,11 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.9.0
-  cadence_contract: ^0.9.0
+  cadence: ^0.10.0
+  cadence_contract: ^0.10.0
   crypto: ^3.0.6
 
 dev_dependencies:
-  cadence_shelf: ^0.9.0
-  cadence_test: ^0.9.0
+  cadence_shelf: ^0.10.0
+  cadence_test: ^0.10.0
   test: ^1.31.1
