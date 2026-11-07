@@ -62,7 +62,9 @@ The client chooses the format with `Accept`, as for any response:
 | Server-Sent Events | `text/event-stream` | One event: a `data:` line with the JSON of the item | The event `error`, with the problem |
 
 The JSON codec gives NDJSON and the CBOR codec gives a CBOR sequence, so the formats follow the codecs of the app.
-In CSV, the keys of the first item are the columns, and a nested value goes in its cell as JSON.
+In CSV, the keys of the first item are the columns, and a nested value goes in its cell as JSON. A text cell that
+starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a `'` before it. A spreadsheet program then shows the
+text and does not run it as a formula (CSV injection). A number keeps its sign.
 
 ## Server-Sent Events
 

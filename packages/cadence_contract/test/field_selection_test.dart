@@ -47,6 +47,20 @@ void main() {
       expect(issues.status, 400);
     });
 
+    test('a repeated unknown path gives one issue, and more than maxIssues issues stop with TooManyIssues', () {
+      expect(selection.select('cost,cost, cost,-cost').issuesOrNull, hasLength(2));
+      final query = [for (var i = 0; i < 4000; i++) 'x$i'].join(',');
+      final issues = selection.select(query, maxIssues: 5).issuesOrNull!;
+      expect(
+        [for (final issue in issues) issue.code],
+        [
+          ...List.filled(5, 'cadence.field_not_selectable'),
+          'cadence.too_many_issues',
+        ],
+      );
+      expect(selection.select(query).issuesOrNull, hasLength(101), reason: 'the default maximum is 100');
+    });
+
     test('FieldSelection.none allows no path', () {
       expect(FieldSelection.none.isAllowed, isFalse);
       expect(FieldSelection.none.select('name').issuesOrNull, hasLength(1));

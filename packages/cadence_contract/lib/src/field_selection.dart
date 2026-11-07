@@ -43,11 +43,14 @@ final class FieldSelection {
   ///
   /// A path with a `-` before it is excluded. If [query] is `null` or has no path, gives [ChosenFields.whole]. If a
   /// path is not in [paths], gives a `Fail` with `FieldNotSelectable` at `/query/fields` for each such path. A `-`
-  /// with no path is such a path too. This method does not throw.
-  Checked<ChosenFields> select(String? query) {
+  /// with no path is such a path too. A repeated path gives one issue. If there are more than [maxIssues] issues, the
+  /// method keeps the first [maxIssues] issues and adds one `TooManyIssues`. Thus a long query cannot make a very
+  /// large problem. This method does not throw.
+  Checked<ChosenFields> select(String? query, {int maxIssues = 100}) {
     final included = <String>[];
     final excluded = <String>[];
     final issues = <Issue>[];
+    final unknown = <String>{};
     for (final part in query?.split(',') ?? const <String>[]) {
       final text = part.trim();
       if (text.isEmpty) continue;
@@ -57,7 +60,11 @@ final class FieldSelection {
       if (list.contains(path)) continue;
       if (paths.contains(path)) {
         list.add(path);
-      } else {
+      } else if (unknown.add(text)) {
+        if (issues.length == maxIssues) {
+          issues.add(Issue(TooManyIssues(maxIssues), at: IssuePath.query / parameter));
+          break;
+        }
         issues.add(Issue(FieldNotSelectable(text, [...paths]..sort()), at: IssuePath.query / parameter));
       }
     }

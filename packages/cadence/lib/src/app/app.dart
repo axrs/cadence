@@ -3247,7 +3247,7 @@ final class App<R, D> {
       body: body,
     );
     final selection = endpoint.fields.isAllowed
-        ? endpoint.fields.select(query[FieldSelection.parameter]?.join(','))
+        ? endpoint.fields.select(query[FieldSelection.parameter]?.join(','), maxIssues: contracts.maxIssues)
         : const Pass(ChosenFields.whole);
     final parsed = endpoint.incoming.parse(
       parts,

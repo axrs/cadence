@@ -58,6 +58,26 @@ void main() {
       expect(text, 'id,note,amount\r\nr1,"a, ""b""",1\r\nr2,c,2\r\n');
     });
 
+    test('CSV puts a quote mark before a text cell that a spreadsheet reads as a formula', () async {
+      final notes = ['=1+1', '+1', '-1', '@SUM(A1)', '\tx', '\rx', 'a=b', ''];
+      final (_, text) = await encode(
+        rows([for (final (i, note) in notes.indexed) Pass(Row('r$i', note, amount: i))]),
+        accept: 'text/csv',
+      );
+      expect(
+        text,
+        'id,note,amount\r\n'
+        "r0,'=1+1,0\r\n"
+        "r1,'+1,1\r\n"
+        "r2,'-1,2\r\n"
+        "r3,'@SUM(A1),3\r\n"
+        "r4,'\tx,4\r\n"
+        'r5,"\'\rx",5\r\n'
+        'r6,a=b,6\r\n'
+        'r7,,7\r\n',
+      );
+    });
+
     test('a Fail item ends the stream with one problem item', () async {
       final (_, ndjson) = await encode(
         rows([
