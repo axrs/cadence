@@ -50,4 +50,38 @@ void main() {
     expect(await run(['job', 'SendReminder']), exitProblem);
     expect('$err', contains('the file lib/jobs/send_reminder_job.dart is there already'));
   });
+
+  test('dependenciesType reads the type of the dependencies from the app function of cadence.yaml', () async {
+    File('${directory.path}/pubspec.yaml').writeAsStringSync('name: my_service\n');
+    File('${directory.path}/cadence.yaml').writeAsStringSync(
+      'app: package:my_service/app.dart#buildApp\nroots:\n  tooling: package:my_service/app.dart#toolingRoot\n',
+    );
+    final app = File('${directory.path}/lib/app.dart')..createSync(recursive: true);
+    final cases = {
+      'Checked<SimpleApp<NotesDeps>> buildApp(NotesDeps deps) => throw 0;': 'NotesDeps',
+      'Future<Checked<App<ShopRoot, ShopDeps>>> buildApp(ShopRoot root) async => throw 0;': 'ShopDeps',
+      'Object buildApp() => 0;': null,
+    };
+    for (final MapEntry(key: source, value: type) in cases.entries) {
+      app.writeAsStringSync(source);
+      expect(await dependenciesType(directory, 'my_service'), type, reason: source);
+    }
+    expect(await run(['job', 'SendReminder']), exitOk);
+    expect('$out', isNot(contains('NotesDeps')));
+    app.writeAsStringSync(cases.keys.first);
+    File('${directory.path}/lib/jobs/send_reminder_job.dart').deleteSync();
+    File('${directory.path}/test/jobs/send_reminder_job_test.dart').deleteSync();
+    expect(await run(['job', 'SendReminder']), exitOk);
+    expect(
+      '$out',
+      allOf(
+        contains(
+          'jobs: Jobs(registry: JobRegistry([sendReminderJob<NotesDeps>()]), store: (deps) => <the job store>),',
+        ),
+        contains('effects: EffectHandling(outbox: (deps) => <the outbox store>),'),
+        contains('documentation/guides/jobs.md'),
+      ),
+    );
+    expect(File('${directory.path}/lib/jobs/send_reminder_job.dart').readAsStringSync(), contains('<NotesDeps>'));
+  });
 }

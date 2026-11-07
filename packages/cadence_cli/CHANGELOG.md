@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: print the lines of cadence add that compile
 - feature: give the test app the groups of App.build
 - feature: write each issue in one form
 - fix: serve an async app function in cadence dev

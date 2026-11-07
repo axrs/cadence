@@ -3,6 +3,9 @@ library;
 
 import 'dart:io';
 
+import 'package:cadence_contract/cadence_contract.dart';
+
+import 'cadence_config.dart';
 import 'exit_codes.dart';
 
 /// The options of `cadence add`.
@@ -50,6 +53,12 @@ Future<int> add(
 }) async {
   final Map<String, String> files;
   final List<String> next;
+  final deps = await dependenciesType(directory, package) ?? 'YourDeps';
+  final needs = [
+    'The jobs also need a unit of work and an outbox store. Give App.build a work, and',
+    '  effects: EffectHandling(outbox: (deps) => <the outbox store>),',
+    'See the guide documentation/guides/jobs.md. In a test, MkApp gives a fake job store, outbox store and work.',
+  ];
   if (options.kind == 'job') {
     if (!_pascal.hasMatch(options.name)) {
       err.writeln('cadence add: the name ${options.name} is not Pascal case, for example SendReminder.');
@@ -62,12 +71,13 @@ Future<int> add(
         .replaceAll('__package__', package)
         .replaceAll('__jobCamel__', camel)
         .replaceAll('__Job__', pascal)
-        .replaceAll('__job__', snake);
+        .replaceAll('__job__', snake)
+        .replaceAll('YourDeps', deps);
     files = {'lib/jobs/${snake}_job.dart': fill(_jobFile), 'test/jobs/${snake}_job_test.dart': fill(_jobTest)};
     next = [
-      'Add the job to the JobRegistry of the app:',
-      '  jobs: JobRegistry([${camel}Job<YourDeps>()]),',
-      'Give the same registry to the test fixture: MkApp(jobs: Jobs(registry: ...)).',
+      'Add the job to the jobs of the app, in App.build:',
+      '  jobs: Jobs(registry: JobRegistry([${camel}Job<$deps>()]), store: (deps) => <the job store>),',
+      ...needs,
     ];
   } else {
     if (!_providers.contains(options.name)) {
@@ -77,16 +87,16 @@ Future<int> add(
       return exitUsage;
     }
     files = {
-      'lib/webhooks/stripe_webhook.dart': _stripeFile,
+      'lib/webhooks/stripe_webhook.dart': _stripeFile.replaceAll('YourDeps', deps),
       'test/webhooks/stripe_webhook_test.dart': _stripeTest.replaceAll('__package__', package),
     };
     next = [
       'Add the package, if the service does not have it: dart pub add cadence_webhooks',
       'Add the route to the routes of the app, with the signing secrets of the endpoint:',
-      '  stripeWebhookRoute<YourDeps>((deps) => deps.stripeWebhookSecrets),',
-      'Add the job of the events to the JobRegistry of the app:',
-      '  jobs: JobRegistry([processStripeEventJob<YourDeps>()]),',
-      'Give the route and the registry to the test fixture too.',
+      '  stripeWebhookRoute<$deps>((deps) => deps.stripeWebhookSecrets),',
+      'Add the job of the events to the jobs of the app, in App.build:',
+      '  jobs: Jobs(registry: JobRegistry([processStripeEventJob<$deps>()]), store: (deps) => <the job store>),',
+      ...needs,
     ];
   }
   try {
@@ -110,6 +120,31 @@ Future<int> add(
     ..writeln()
     ..writeln(next.join('\n'));
   return exitOk;
+}
+
+/// Gives the type of the dependencies of the app of the service in [directory], or `null` if it is not clear.
+///
+/// The function reads `cadence.yaml`, and then the declaration of the app function in the [package]. It knows the
+/// return types `Checked<SimpleApp<D>>` and `Checked<App<R, D>>`, also in a `Future`. This method does not throw.
+Future<String?> dependenciesType(Directory directory, String package) async {
+  if (await CadenceConfig.load(directory) case Pass(value: CadenceConfig(:final app))) {
+    final prefix = 'package:$package/';
+    final library = '${app.library}';
+    if (!library.startsWith(prefix)) return null;
+    final File file = .new('${directory.path}/lib/${library.substring(prefix.length)}');
+    try {
+      final source = await file.readAsString();
+      final match = RegExp(
+        r'Checked<(?:SimpleApp<(\w+)>|App<\w+,\s*(\w+)>)>>?\s+'
+        '${RegExp.escape(app.name)}'
+        r'\s*[(<]',
+      ).firstMatch(source);
+      return match?[1] ?? match?[2];
+    } on Object {
+      return null;
+    }
+  }
+  return null;
 }
 
 const _jobFile = r'''

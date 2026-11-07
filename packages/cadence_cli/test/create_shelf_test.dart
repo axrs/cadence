@@ -38,6 +38,33 @@ void main() {
       exitOk,
       reason: '$err',
     );
+    // Each line that the command prints for App.build is Dart, with the type of the dependencies of the project.
+    final printed = '$out'.split('\n').map((line) => line.trim());
+    final jobs = printed.firstWhere((line) => line.startsWith('jobs: Jobs(registry: JobRegistry([sendReminderJob'));
+    final effects = printed.firstWhere((line) => line.startsWith('effects: EffectHandling('));
+    String store(String line) =>
+        line.replaceAll('<the job store>', 'FakeJobStore()').replaceAll('<the outbox store>', 'FakeOutboxStore()');
+    File('${service.path}/test/jobs/printed_lines_test.dart').writeAsStringSync('''
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
+import 'package:my_notes_service/jobs/send_reminder_job.dart';
+import 'package:my_notes_service/my_notes_deps.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('the lines of cadence add build an app', () {
+    final app = App.build<MyNotesDeps, MyNotesDeps>(
+      routes: const [],
+      root: MyNotesDeps.fake(),
+      work: FakeUnitOfWork<MyNotesDeps>(),
+      ${store(effects)}
+      ${store(jobs)}
+    );
+    expect(app, isA<Pass<App<MyNotesDeps, MyNotesDeps>>>());
+  });
+}
+''');
     for (final arguments in [
       ['pub', 'add', 'cadence_webhooks', '--offline'],
       ['format', '.'],
