@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: read an empty text as an empty object under fromText
 - fix: need Dart 3.11 in each package and starter
 
 ## 0.3.0

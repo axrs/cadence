@@ -56,6 +56,16 @@ List<(String, String)> found(Checked<Object?> result) => [
 
 void main() {
   group('ObjectRule', () {
+    test('an empty text is an empty object under fromText only, as the XML codec gives for {}', () {
+      final optional = ObjectRule((f) {
+        final note = f.optional('note', const TextRule());
+        return f.build(() => note.value);
+      });
+      expect(optional.parse('', context: const ParseContext(coercion: .fromText)).isPass, isTrue);
+      expect(optional.parse('').issuesOrNull!.single.code, 'cadence.type_mismatch');
+      expect(order.parse('', context: const ParseContext(coercion: .fromText)).isFail, isTrue);
+    });
+
     test('reads typed fields and builds the value', () {
       final value = order.parse(anOrder()).valueOrNull!;
       expect(value.customer, 'ada@example.com');

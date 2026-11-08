@@ -44,6 +44,8 @@ final class MapOf<V> extends Schema<Map<String, V>> {
 
   @override
   Checked<Map<String, V>> check(Object? data, ParseContext context) {
+    // Under `Coercion.fromText`, an empty text is an empty map. XML gives an empty element `<x/>` as an empty text.
+    if (data == '' && context.coercion == .fromText) return check(const <String, Object?>{}, context);
     if (data is! Map<String, Object?>) return mismatch(.object, data);
 
     final backstop = context.policy.maxKeysPerObject;

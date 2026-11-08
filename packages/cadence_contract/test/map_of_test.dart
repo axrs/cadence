@@ -87,6 +87,13 @@ void main() {
       expect(counts.parse({'a': '7'}).issuesOrNull!.single.code, 'cadence.type_mismatch');
     });
 
+    test('an empty text is an empty map under fromText only, as the XML codec gives for {}', () {
+      const counts = MapOf(Integer());
+      expect(counts.parse('', context: const ParseContext(coercion: .fromText)).valueOrNull, <String, int>{});
+      expect(counts.parse('').issuesOrNull!.single.code, 'cadence.type_mismatch');
+      expect(counts.parse('x', context: const ParseContext(coercion: .fromText)).isFail, isTrue);
+    });
+
     test('describes the value, the key and the limit', () {
       expect(const MapOf(Flag(), key: Uuid(), maxKeys: 2, description: 'Flags').describe().toData(), {
         'type': 'map',

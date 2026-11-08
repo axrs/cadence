@@ -23,6 +23,18 @@ void main() {
     expect((codec.canDecode, codec.canEncode, codec.textOnly), (true, true, true));
   });
 
+  test('an empty object and an empty map survive the round trip', () {
+    final data = decoded(encoded({'opts': <String, Object?>{}, 'meta': <String, Object?>{}})).valueOrNull;
+    final rule = ObjectRule((f) {
+      final opts = f.required('opts', const MapOf(TextRule()));
+      final meta = f.required('meta', ObjectRule((m) => m.build(() => 'empty')));
+      return f.build(() => (opts.value, meta.value));
+    });
+    final (opts, meta) = rule.parse(data, context: const ParseContext(coercion: .fromText)).valueOrNull!;
+    expect(opts, isEmpty);
+    expect(meta, 'empty');
+  });
+
   group('encode', () {
     test('a map gives elements, a list gives <i> elements, in the root <data>', () {
       expect(
