@@ -62,7 +62,8 @@ Future<void> expectIdempotent<D>(
   }
   MkRequest withKey(MkRequest request, String key) =>
       header == Idempotency.defaultHeader ? request.idempotencyKey(key) : request.header(header, key);
-  String newKey() => 'expect-idempotent-${++_keys}'.padRight(24, '0');
+  // A fixed width keeps each key different: key 1 and key 10 must not give the same text.
+  String newKey() => 'expect-idempotent-${(++_keys).toString().padLeft(6, '0')}';
 
   // Steps 1 and 2: the first request, and a replay of it.
   final key = newKey();
