@@ -14,7 +14,7 @@ import 'jwks_cache.dart';
 /// The fetch obeys these rules:
 ///
 /// - The location must use `https`. The fetch accepts `http` only for a loopback host, for a local issuer.
-/// - The response must have the status `200`.
+/// - The response must have the status `200`. The fetch does not follow a redirect, so a `3xx` status fails.
 /// - The body must be JSON, and must not be larger than [maxBytes].
 /// - The fetch must end in [timeout].
 ///
@@ -41,6 +41,9 @@ JwksFetch httpJwksFetch({
 
 Future<Checked<JwksResponse>> _get(HttpClient http, Uri uri, int maxBytes) async {
   final request = await http.getUrl(uri);
+  // Do not follow a redirect. A redirect can send the fetch to `http` or to an internal host. Then an attacker can
+  // give the keys that sign the tokens.
+  request.followRedirects = false;
   request.headers.set(HttpHeaders.acceptHeader, 'application/json');
   final response = await request.close();
   if (response.statusCode != HttpStatus.ok) {

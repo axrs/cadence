@@ -37,6 +37,16 @@ void main() {
     expect((issue.code, issue.kind.params['upstreamStatus']), ('cadence.upstream_failed', 503));
   });
 
+  test('the fetch does not follow a redirect, and a 3xx status is upstream_failed', () async {
+    final keys = await serve((response) => response.write(jsonEncode({'keys': <Object?>[]})));
+    final redirect = await serve((response) {
+      response.statusCode = 302;
+      response.headers.set('location', '${uriOf(keys)}');
+    });
+    final issue = (await httpJwksFetch()(uriOf(redirect))).issuesOrNull!.single;
+    expect((issue.code, issue.kind.params['upstreamStatus']), ('cadence.upstream_failed', 302));
+  });
+
   test('a body that is too large or is not JSON is upstream_failed', () async {
     final large = await serve((response) => response.write('x' * 2048));
     expect((await httpJwksFetch(maxBytes: 1024)(uriOf(large))).issuesOrNull!.single.code, 'cadence.upstream_failed');

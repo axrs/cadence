@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: do not follow a redirect in the JWKS fetch
 - fix: need Dart 3.11 in each package and starter
 - fix: refuse base64 with bits after the end, and a time out of range, in the authenticators
 - fix: read the scheme of a credential in linear time
