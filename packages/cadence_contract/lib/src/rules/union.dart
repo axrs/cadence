@@ -1,6 +1,8 @@
 /// The rule for a discriminated union.
 library;
 
+import 'dart:async';
+
 import '../checked.dart';
 import '../issue.dart';
 import '../issue_kind.dart';
@@ -16,8 +18,11 @@ enum UnionFallback {
 
   /// Try each variant in sequence, and use the first that passes.
   ///
-  /// If no variant passes, the issue is `NoVariantMatched`, with the issues of each variant in its causes. Use this
-  /// only for data that you do not control, for example the payloads of an upstream service.
+  /// If no variant passes, the issue is `NoVariantMatched`, with the issues of each variant in its causes. A cause
+  /// does not keep its own causes. Use this only for data that you do not control, for example the payloads of an
+  /// upstream service.
+  ///
+  /// In one parse, the union parses each object one time only, so a recursive union takes linear time.
   tryEach,
 }
 
@@ -112,13 +117,28 @@ final class Union<T> extends Schema<T> {
   }
 
   Checked<T> _tryEach(Map<String, Object?> data, ParseContext context) {
+    // Each variant parses the same nested objects again. In a recursive union, this makes the time exponential. Thus
+    // the outer union keeps each result for the time of its parse, and a nested union uses the kept result.
+    if (Zone.current[_tried] case final Map<Object, Object> tried) {
+      final key = (data, this, context.depth, context.coercion, context.policy, context.ignoreUnknownFields);
+      return switch (tried[key]) {
+        final Checked<T> kept => kept,
+        _ => tried[key] = _tryEachVariant(data, context),
+      };
+    }
+    return runZoned(() => _tryEach(data, context), zoneValues: {_tried: <Object, Object>{}});
+  }
+
+  Checked<T> _tryEachVariant(Map<String, Object?> data, ParseContext context) {
     final causes = <Issue>[];
     for (final variant in variants.values) {
       switch (variant.parse(data, context: context)) {
         case Pass(:final value):
           return Pass(value);
         case Fail(:final issues):
-          causes.addAll(issues);
+          // A cause does not keep its own causes. Else the causes of a recursive union make a tree with an
+          // exponential size.
+          causes.addAll(issues.map((issue) => issue.causes == null ? issue : issue.withoutCauses()));
       }
     }
     return Fail(
@@ -144,3 +164,6 @@ final class Union<T> extends Schema<T> {
     description: description,
   );
 }
+
+/// The key of the zone value that keeps the results of `UnionFallback.tryEach` in one parse.
+const _tried = #cadence.union.tried;

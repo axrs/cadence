@@ -135,6 +135,20 @@ void main() {
         expect(tryEach.parse({'terms': 30}).valueOrNull, isA<Invoice>());
       });
 
+      test('a recursive union takes linear time, and a cause does not keep its own causes', () {
+        Map<String, Object?> nested(int depth) => depth == 0 ? {'bad': 1} : {'child': nested(depth - 1)};
+        final watch = Stopwatch()..start();
+        final issue = _tree.parse(nested(30)).issuesOrNull!.single;
+        expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+        expect(issue.kind, sameKind(const NoVariantMatched('type')));
+        expect(issue.causes!.map((c) => (c.at.pointer, c.code)), [
+          ('/child', 'cadence.no_variant_matched'),
+          ('/child', 'cadence.no_variant_matched'),
+          ('/flag', 'cadence.required'),
+        ]);
+        expect(issue.causes!.every((c) => c.causes == null), isTrue);
+      });
+
       test('if no variant passes, gives NoVariantMatched with the issues of each variant', () {
         final issue = tryEach.parse({'terms': 1}).issuesOrNull!.single;
         expect(issue.kind, sameKind(const NoVariantMatched('type')));
@@ -176,6 +190,16 @@ void main() {
 /// A small object rule for these tests. It requires each field, and refuses a key that it does not know.
 ///
 /// The object readers come later.
+Schema<Payment> _treeOf() => _tree;
+
+/// A recursive union with two variants. Each variant parses the field `child` again.
+const _tree = Union<Payment>('type', {
+  'leaf': _Strict({'child': Lazy(_treeOf, name: 'Tree')}, _node),
+  'flagged': _Strict({'child': Lazy(_treeOf, name: 'Tree'), 'flag': Integer()}, _node),
+}, fallback: .tryEach);
+
+Payment _node(Map<String, Object?> fields) => const Invoice(0);
+
 final class _Strict extends Schema<Payment> {
   const _Strict(this.fields, this.build);
 

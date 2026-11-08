@@ -252,6 +252,17 @@ final class Issue {
     atKey: atKey,
   );
 
+  /// Returns a copy of this issue with no causes.
+  Issue withoutCauses() => .new(
+    kind,
+    source: source,
+    at: at,
+    severity: severity,
+    received: received,
+    hint: hint,
+    atKey: atKey,
+  );
+
   /// Returns a copy of this issue that is about the key of a map. See [atKey].
   Issue keyed() => .new(
     kind,

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: parse each object one time in a tryEach union
 - fix: do not run the pattern of a text that is too long
 - fix: count a limit by API key id only for a verified key
 - fix: give the reason phrase, and fix the small papercuts
