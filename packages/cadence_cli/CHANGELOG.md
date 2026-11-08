@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: send the coded ETag in a 304 under compression
 - fix: let a Rendered or raw endpoint pass the strict Accept step
 - fix: roll back the transaction when bind throws
 - fix: accept an absolute path in cadence messages

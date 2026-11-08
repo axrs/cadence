@@ -3,6 +3,8 @@ library;
 
 import '../http/encoded_body.dart';
 import '../http/entity_tag.dart';
+import '../http/headers.dart';
+import '../http/raw_request.dart';
 import '../http/raw_response.dart';
 import 'interceptor.dart';
 
@@ -79,6 +81,9 @@ final class CompressionInterceptor<R> implements Interceptor<R> {
     final headers = response.headers.add('vary', 'Accept-Encoding');
     final body = response.body;
     final compressor = header == null ? null : choose(header);
+    if (response.status == 304 && compressor != null) {
+      return RawResponse(status: 304, headers: _notModifiedTag(exchange.request, headers, compressor), body: body);
+    }
     if (compressor == null ||
         body.bytes == null ||
         body.bytes!.length < minimumBytes ||
@@ -101,6 +106,19 @@ final class CompressionInterceptor<R> implements Interceptor<R> {
         fixesMediaType: body.fixesMediaType,
       ),
     );
+  }
+
+  /// Gives the [headers] of a `304` with the `ETag` that the `200` sent.
+  ///
+  /// A `304` has no body, so the interceptor does not know if the `200` was compressed. If `If-None-Match` has the
+  /// tag with the coding of the [compressor], the cache keeps that tag. Thus the `304` sends it too (RFC 9110
+  /// §15.4.5). Else the headers do not change.
+  static Headers _notModifiedTag(RawRequest request, Headers headers, Compressor compressor) {
+    final etag = headers.first('etag');
+    final match = request.header('if-none-match');
+    if (etag == null || match == null) return headers;
+    final coded = _codedTag(etag, compressor.name);
+    return coded != etag && match.contains(coded) ? headers.set('etag', coded) : headers;
   }
 
   /// Gives the `ETag` of the body with the content [coding]: the strong tag with the coding, or a weak tag.

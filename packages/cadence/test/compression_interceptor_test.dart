@@ -16,6 +16,7 @@ final class TextHandler extends ActionHandler<String> {
 
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async {
+    if (incoming == 'same') return Reply.status(304, Payload.empty, headers: Headers.of({'etag': '"v1"'}));
     final length = incoming == 'small' ? 10 : 2000;
     final type = incoming == 'png' ? 'image/png' : 'text/plain; charset=utf-8';
     final encoding = incoming == 'zipped' ? 'gzip' : null;
@@ -34,7 +35,7 @@ final compression = CompressionInterceptor<String>([
   Compressor('gzip', gzip.encode),
 ]);
 
-Future<Handled> send(String id, {String? acceptEncoding}) async {
+Future<Handled> send(String id, {String? acceptEncoding, String? ifNoneMatch}) async {
   final app = App.build<String, String>(
     routes: [
       Route.of(
@@ -45,6 +46,7 @@ Future<Handled> send(String id, {String? acceptEncoding}) async {
           authentication: .none,
           responses: {
             200: ResponseSpec.empty(headers: {'etag', 'vary'}),
+            304: ResponseSpec.empty(headers: {'etag', 'vary'}),
           },
         ),
         (_) => const TextHandler(),
@@ -59,7 +61,7 @@ Future<Handled> send(String id, {String? acceptEncoding}) async {
     RawRequest(
       method: HttpMethod.get,
       uri: Uri.parse('/texts/$id'),
-      headers: Headers.of({'accept-encoding': ?acceptEncoding}),
+      headers: Headers.of({'accept-encoding': ?acceptEncoding, 'if-none-match': ?ifNoneMatch}),
       body: RequestBody.empty(),
       meta: const RequestMeta(requestId: 'req_1', source: 'test'),
     ),
@@ -79,6 +81,15 @@ void main() {
       handled.trace.steps.whereType<NoteRecorded>().map((note) => (note.key, note.value)),
       contains(('compression', 'gzip')),
     );
+  });
+
+  test('a 304 sends the ETag with the coding that the cache keeps from the 200', () async {
+    final coded = await send('same', acceptEncoding: 'gzip', ifNoneMatch: '"v1-gzip"');
+    expect((coded.response.status, coded.response.headers.first('etag')), (304, '"v1-gzip"'));
+    final plain = await send('same', acceptEncoding: 'gzip', ifNoneMatch: '"v1"');
+    expect(plain.response.headers.first('etag'), '"v1"', reason: 'the 200 of this cache was not compressed');
+    final identity = await send('same', ifNoneMatch: '"v1-gzip"');
+    expect(identity.response.headers.first('etag'), '"v1"');
   });
 
   test('the highest quality, then the order of the compressors, choose the coding', () async {
