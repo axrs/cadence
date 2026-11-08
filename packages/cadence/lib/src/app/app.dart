@@ -1228,6 +1228,20 @@ final class App<R, D> {
     return uses;
   }
 
+  /// Gives the `204` of an `OPTIONS` request with the [allow] methods. A CORS preflight also gets the CORS headers, if
+  /// the policy allows its origin.
+  Handled _preflight(RawRequest request, TraceRecorder trace, List<String> allow) {
+    var headers = const Headers.empty().add('allow', allow.join(', '));
+    if (_isPreflight(request)) {
+      final origin = request.header('origin')!;
+      final allowed = security.cors!.allows(origin);
+      trace.note('cors.preflight', allowed ? 'allowed' : 'refused');
+      if (allowed) headers = _preflightHeaders(headers, origin, allow);
+    }
+    final response = RawResponse(status: 204, headers: headers);
+    return Handled(response, trace.finish(status: 204, terminalNode: .isMethodOptions));
+  }
+
   /// Whether [request] is a CORS preflight, and the app has CORS: an `OPTIONS` request with the headers `Origin`
   /// and `Access-Control-Request-Method`.
   bool _isPreflight(RawRequest request) =>
@@ -1511,6 +1525,20 @@ final class App<R, D> {
     }
     trace.visit(.areHeadersTooLarge, .no);
 
+    // A browser sends a preflight with no version header, and with `Accept: */*`. Thus answer it before the version
+    // resolution, with the methods of the path in each version.
+    if (_isPreflight(request)) {
+      final methods = _table.allowedMethods(versions.unversionedPath(request.routePath));
+      if (methods.isNotEmpty && !methods.contains(HttpMethod.options)) {
+        trace
+          ..visit(.routeMatched, .yes)
+          ..visit(.isMethodOptions, .yes);
+        return _preflight(request, trace, [
+          for (final allowed in {...methods, HttpMethod.options}) allowed.value,
+        ]);
+      }
+    }
+
     final ResolvedVersion resolved;
     switch (versions.resolve(request, now: clock.now())) {
       case Fail(:final issues):
@@ -1554,15 +1582,7 @@ final class App<R, D> {
 
     if (method == HttpMethod.options && !methods.contains(HttpMethod.options)) {
       trace.visit(.isMethodOptions, .yes);
-      var headers = const Headers.empty().add('allow', allow.join(', '));
-      if (_isPreflight(request)) {
-        final origin = request.header('origin')!;
-        final allowed = security.cors!.allows(origin);
-        trace.note('cors.preflight', allowed ? 'allowed' : 'refused');
-        if (allowed) headers = _preflightHeaders(headers, origin, allow);
-      }
-      final response = RawResponse(status: 204, headers: headers);
-      return Handled(response, trace.finish(status: 204, terminalNode: .isMethodOptions));
+      return _preflight(request, trace, allow);
     }
     trace.visit(.isMethodOptions, .no);
 

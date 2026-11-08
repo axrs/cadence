@@ -144,6 +144,25 @@ void main() {
       expect(handled.response.headers.first('access-control-allow-headers'), contains('api-version'));
     });
 
+    test('needs no version, also when the app requires one or reads it from a header', () async {
+      for (final versions in [
+        VersionPolicy(
+          scheme: .major,
+          versions: [VersionInfo(const ApiVersion.major(1), released: DateTime.utc(2026))],
+          sources: const [VersionSource.header('api-version')],
+          whenMissing: const MissingVersion.required(),
+        ),
+        majors,
+      ]) {
+        final handled = await send(HttpMethod.options, requestMethod: 'PUT', versions: versions);
+        expect(handled.response.status, 204);
+        expect(handled.response.headers.first('access-control-allow-origin'), 'https://shop.example');
+        expect(handled.response.headers.first('allow'), 'GET, PUT, HEAD, OPTIONS');
+      }
+      final pathed = await send(HttpMethod.options, requestMethod: 'PUT', versions: majors, path: '/v1/note');
+      expect(pathed.response.headers.first('access-control-allow-origin'), 'https://shop.example');
+    });
+
     test('from an origin that is not allowed gets only Allow', () async {
       final handled = await send(HttpMethod.options, origin: 'https://evil.test', requestMethod: 'PUT');
       expect(handled.response.status, 204);
