@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:path/path.dart' as p;
 
 import 'app_runner.dart';
 import 'cadence_config.dart';
@@ -51,7 +52,8 @@ Future<int> messagesInit(
   String? path,
   bool force = false,
 }) async {
-  final file = File.fromUri(directory.uri.resolve(path ?? messagesFilePath));
+  // Join the paths as file paths, not as URIs. A URI reads `C:\` as a scheme, and cuts a path at `#` or `?`.
+  final file = File(p.join(directory.path, path ?? messagesFilePath));
   if (!force && file.existsSync()) {
     err.writeln('The file ${path ?? messagesFilePath} exists. Give --force to write it again.');
     return exitProblem;
@@ -160,11 +162,11 @@ Future<int> messagesCheck(
   final folderPath = folder ?? 'lib/i18n';
   final baseLocale = base ?? 'en';
   final files = <String, Set<String>>{};
-  final source = Directory.fromUri(directory.uri.resolve(folderPath.endsWith('/') ? folderPath : '$folderPath/'));
+  final source = Directory(p.join(directory.path, folderPath));
   final names = source.existsSync()
       ? [
           for (final entity in source.listSync())
-            if (entity is File) entity.uri.pathSegments.lastOrNull ?? '',
+            if (entity is File) p.basename(entity.path),
         ]
       : <String>[];
   for (final name in names..sort()) {
@@ -172,7 +174,7 @@ Future<int> messagesCheck(
     if (match == null) continue;
     final locale = match[1] ?? '';
     try {
-      final decoded = jsonDecode(await File.fromUri(source.uri.resolve(name)).readAsString());
+      final decoded = jsonDecode(await File(p.join(source.path, name)).readAsString());
       if (decoded is! Map<String, Object?>) {
         err.writeln('The file $folderPath/$name is not a JSON object.');
         return exitProblem;

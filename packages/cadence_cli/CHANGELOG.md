@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: accept an absolute path in cadence messages
 - fix: refuse a URI with a character that RFC 3986 does not allow
 - fix: reload cadence dev when the contracts package changes
 - fix: continue the Lambda loop when a streamed body fails

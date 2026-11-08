@@ -68,6 +68,12 @@ void main() {
     expect(written('i18n/errors_en.i18n.json'), containsPair('required', 'Required'));
   });
 
+  test('writes to an absolute path of --out, and to a path with # or ?', () async {
+    final absolute = File('${dir.path}${Platform.pathSeparator}abs#1.json').absolute.path;
+    expect(await cli(['messages', 'init', '--out', absolute]), exitOk, reason: '$err');
+    expect(written('abs#1.json'), containsPair('required', 'Required'));
+  });
+
   test('refuses a code of a domain kind that is the same as a key of cadence', () async {
     final result = {
       'issues': <Object?>[],
@@ -168,6 +174,14 @@ void main() {
       await german.writeAsString(jsonEncode(english));
       expect(await cli(['messages', 'check', '--dir', 'i18n', '--base', 'de']), exitOk, reason: '$out$err');
       expect('$out', contains('de: each of the'));
+    });
+
+    test('reads an absolute folder', () async {
+      final english = await full();
+      final file = File('${dir.path}/other/cadence_en.i18n.json');
+      await file.parent.create(recursive: true);
+      await file.writeAsString(jsonEncode(english));
+      expect(await cli(['messages', 'check', '--dir', file.parent.absolute.path]), exitOk, reason: '$out$err');
     });
 
     test('needs a base file', () async {
