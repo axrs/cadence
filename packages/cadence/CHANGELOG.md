@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: roll back the transaction when bind throws
 - fix: do not start a job whose timeout ends after the lease
 - fix: send analytics events with timestamps and decimals
 - fix: answer a CORS preflight before the version resolution

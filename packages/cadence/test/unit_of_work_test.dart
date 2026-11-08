@@ -52,6 +52,27 @@ void main() {
     expect(root.log, ['begin#1']);
   });
 
+  test('a bind that throws rolls back the transaction, and begin gives a Fail', () async {
+    final unit = TransactionUnitOfWork<Root, Deps, MemoryTx>(
+      begin: (root, _) async {
+        final tx = MemoryTx(++root.count, root.log);
+        root.log.add('begin#${tx.number}');
+        return Pass(tx);
+      },
+      bind: (root, tx, work) => throw StateError('bind failed'),
+      commit: (tx) async => Checked.ok,
+      rollback: (tx) async {
+        tx.log.add('rollback#${tx.number}');
+        return Checked.ok;
+      },
+    );
+    for (var i = 0; i < 3; i++) {
+      final begun = await unit.begin(root, requestId: 'req_$i');
+      expect(begun.issuesOrNull!.single.kind, isA<Unexpected>());
+    }
+    expect(root.log, ['begin#1', 'rollback#1', 'begin#2', 'rollback#2', 'begin#3', 'rollback#3']);
+  });
+
   test('each request gets its own work and its own transaction', () async {
     final unit = memoryWork();
     final first = (await unit.begin(root, requestId: 'req_1')).valueOrNull!;

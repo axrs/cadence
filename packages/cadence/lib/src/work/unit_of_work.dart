@@ -167,7 +167,8 @@ final class TransactionUnitOfWork<R, D, T> implements UnitOfWork<R, D> {
   ///
   /// - [begin]: begins a transaction with the options of the work.
   /// - [bind]: makes the request dependencies, with stores that use the transaction. Give the work to each store.
-  ///   The store calls `work.check()` before each call. Do not read `work.dependencies` in [bind].
+  ///   The store calls `work.check()` before each call. Do not read `work.dependencies` in [bind]. If [bind]
+  ///   throws, `begin` rolls back the transaction and gives a `Fail` with `Unexpected`.
   /// - [commit]: commits the transaction.
   /// - [rollback]: rolls back the transaction.
   /// - [unbound]: makes the request dependencies with no transaction. It is optional.
@@ -209,7 +210,17 @@ final class TransactionUnitOfWork<R, D, T> implements UnitOfWork<R, D> {
         return Fail(issues);
       case Pass(value: final transaction):
         final work = _TransactionWork<D, T>(requestId, transaction, _commit, _rollback);
-        work.dependencies = _bind(root, transaction, work);
+        try {
+          work.dependencies = _bind(root, transaction, work);
+        } on Object catch (error, stackTrace) {
+          // Close the open transaction. Else it stays open, and on SQLite it stops each write after it.
+          try {
+            await _rollback(transaction);
+          } on Object {
+            // Give the error of `bind`. It is the cause.
+          }
+          return Fail(Issues.single(Unexpected(error, stackTrace)));
+        }
         return Pass(work);
     }
   }
