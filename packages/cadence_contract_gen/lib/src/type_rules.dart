@@ -4,6 +4,8 @@ library;
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 
+import 'dart_literal.dart';
+
 /// Finds the rule of a Dart type, and the expression that makes the Data of a value of the type.
 ///
 /// | Dart type | Rule |
@@ -112,7 +114,7 @@ final class TypeRules {
     wireFunctions[name] ??= [
       '/// Gives the wire name of a value of [$enumName].',
       'String $name($enumName value) => switch (value) {',
-      for (final (value, wire) in values) "  $enumName.$value => '${wire ?? value}',",
+      for (final (value, wire) in values) '  $enumName.$value => ${dartLiteral(wire ?? value)},',
       '};',
       '',
     ].join('\n');

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: escape the keys and wire names in generated contracts
+
 ## 0.3.0
 
 - fix: load the plugin in the analysis server of Dart 3.14

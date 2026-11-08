@@ -6,6 +6,8 @@ import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:dart_style/dart_style.dart';
 
+import 'dart_literal.dart';
+
 /// The result of the generator of client results for one library.
 final class GeneratedResponses {
   const GeneratedResponses._(this.source, this.errors);
@@ -70,7 +72,12 @@ GeneratedResponses generateClientResponses(LibraryElement library, {required Str
     pageWidth: 120,
     trailingCommas: .preserve,
   );
-  return GeneratedResponses._(formatter.format(text), errors);
+  try {
+    return GeneratedResponses._(formatter.format(text), errors);
+  } on FormatterException catch (error) {
+    // If the source does not parse, give the error, and do not throw.
+    return GeneratedResponses._(null, ['The generated source does not parse: ${error.message()}']);
+  }
 }
 
 /// Gives the `Endpoint` type of `cadence_contract` that [type] is, or `null`.
@@ -152,7 +159,7 @@ final class _EndpointWriter {
         final (type, read) = switch (field) {
           'location' => ('Uri', 'meta.location'),
           'etag' => ('String', 'meta.etag'),
-          _ => ('String', "meta.headers.first('$header')"),
+          _ => ('String', 'meta.headers.first(${dartLiteral(header)})'),
         };
         fields.add((field, type, read, header));
       }

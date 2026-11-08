@@ -7,6 +7,7 @@ import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/dart/element/type_system.dart';
 import 'package:dart_style/dart_style.dart';
 
+import 'dart_literal.dart';
 import 'type_rules.dart';
 
 /// The result of the generator for one library.
@@ -65,7 +66,13 @@ GeneratedContracts generateContracts(LibraryElement library, {required String pa
     pageWidth: 120,
     trailingCommas: .preserve,
   );
-  return GeneratedContracts._(formatter.format(source), errors);
+  try {
+    return GeneratedContracts._(formatter.format(source), errors);
+  } on FormatterException catch (error) {
+    // The generator escapes each text of the user. If the source still does not parse, give the error, and do not
+    // throw.
+    return GeneratedContracts._(null, ['The generated source does not parse: ${error.message()}']);
+  }
 }
 
 /// The name of the value that tells `copyWith` to keep a nullable field.
@@ -319,7 +326,9 @@ mixin _\$${className}Members {
       variants[value] = subclass;
       final written = _ClassWriter(subclass, .variant, types, rules, errors).write();
       if (written != null) parts.add(written);
-      cases.add("final $name variant => {'$discriminator': '$value', ..._\$${name}ToData(variant)},");
+      cases.add(
+        'final $name variant => {${dartLiteral(discriminator)}: ${dartLiteral(value)}, ..._\$${name}ToData(variant)},',
+      );
     }
     if (variants.isEmpty) _error('a union needs a subclass with `@Variant`.');
     final options = [
@@ -328,13 +337,13 @@ mixin _\$${className}Members {
     ];
     final variantRules = [
       for (final MapEntry(:key, :value) in variants.entries)
-        "'$key': ObjectRule<$className>(_\$${value.displayName}Read),",
+        '${dartLiteral(key)}: ObjectRule<$className>(_\$${value.displayName}Read),',
     ];
     return '''
 /// The contract of the union [$className].
 const _\$${className}Contract = Contract<$className>(
   name: '$className',
-  schema: Union<$className>('$discriminator', {
+  schema: Union<$className>(${dartLiteral(discriminator)}, {
 ${variantRules.join('\n')}
   }${options.map((option) => ', $option').join()}),
   toData: _\$${className}ToData,
@@ -372,7 +381,7 @@ ${parts.join('\n')}''';
         ? ''
         : '''
 /// The contract `$contractName` of [$className].
-const _\$${className}Contract = Contract<$className>(name: '$contractName', schema: $schema, toData: _\$${className}ToData);
+const _\$${className}Contract = Contract<$className>(name: ${dartLiteral(contractName)}, schema: $schema, toData: _\$${className}ToData);
 
 ''';
     return '''
@@ -414,12 +423,12 @@ ${data.join('\n')}
   Map<String, Object?> get params {
     final value = this as $className;
     return {
-${[for (final field in fields) "      '${_key(field)}': ${_param(field)},"].join('\n')}
+${[for (final field in fields) "      ${dartLiteral(_key(field))}: ${_param(field)},"].join('\n')}
     };
   }''';
     return '''
 /// The description of the issue kind [$className]: its code, its status and its `fromParams`.
-const _\$${className}Info = IssueInfo<$className>(${_literal(code)}, status: $status, fromParams: _\$${className}FromParams);
+const _\$${className}Info = IssueInfo<$className>(${dartLiteral(code)}, status: $status, fromParams: _\$${className}FromParams);
 
 /// Makes a [$className] from the params of a problem. If a param is missing or not correct, gives a `Fail`.
 ///
@@ -464,7 +473,7 @@ $params
     final toRequestArgument = toRequest == null ? '' : ', toRequest: _\$${className}ToRequest';
     return '''
 /// The request contract `$contractName` of [$className].
-const _\$${className}Contract = RequestContract<$className>(name: '$contractName', read: _\$${className}Read$bodyArgument$toRequestArgument);
+const _\$${className}Contract = RequestContract<$className>(name: ${dartLiteral(contractName)}, read: _\$${className}Read$bodyArgument$toRequestArgument);
 
 Checked<$className> _\$${className}Read(RequestReader $r) {
 ${reads.map((read) => '  ${read.replaceAll(r'$reader', r)}').join('\n')}
@@ -489,17 +498,17 @@ ${toRequest ?? ''}''';
       final annotations = _annotationsOf(field);
       String nameOf(String source) => _string(annotations[source]!.$1, 'name');
       if (annotations.containsKey('Path')) {
-        path.add("'${nameOf('Path')}': RequestText.of($data)!,");
+        path.add("${dartLiteral(nameOf('Path'))}: RequestText.of($data)!,");
       } else if (annotations.containsKey('Query')) {
         final rule = annotations['Rule']?.$1.getField('rule');
         final csv =
             (annotations['Query']!.$1.getField('csv')?.toBoolValue() ?? false) ||
             (rule?.getField('csv')?.toBoolValue() ?? false);
-        query.add("'${nameOf('Query')}': ?RequestText.query($data${csv ? ', csv: true' : ''}),");
+        query.add("${dartLiteral(nameOf('Query'))}: ?RequestText.query($data${csv ? ', csv: true' : ''}),");
       } else if (annotations.containsKey('Header')) {
-        headers.add("'${nameOf('Header')}': ?RequestText.of($data),");
+        headers.add("${dartLiteral(nameOf('Header'))}: ?RequestText.of($data),");
       } else if (annotations.containsKey('CookieParam')) {
-        cookies.add("'${nameOf('CookieParam')}': $data,");
+        cookies.add("${dartLiteral(nameOf('CookieParam'))}: $data,");
       } else {
         body = data;
       }
@@ -563,14 +572,14 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
   String _entry(FieldElement field) {
     final key = _key(field);
     final patch = _patchValue(field.type);
-    if (patch == null) return "'$key': ${_data(field)},";
+    if (patch == null) return '${dartLiteral(key)}: ${_data(field)},';
     final data = rules.dataOf(types.promoteToNonNull(patch), 'item') ?? 'item';
     final toData = switch ((data, patch.nullabilitySuffix == .question)) {
       ('item', _) => '',
       (_, true) => ', toData: (item) => item == null ? null : $data',
       (_, false) => ', toData: (item) => $data',
     };
-    return "...value.${field.name ?? ''}.entry('$key'$toData),";
+    return "...value.${field.name ?? ''}.entry(${dartLiteral(key)}$toData),";
   }
 
   /// Gives a call of `together` for each `@Together` annotation of the class, with the keys of its fields.
@@ -603,7 +612,7 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
       _error('`@Together` needs two or more fields of the class. These names are not fields: ${unknown.join(', ')}.');
       return null;
     }
-    return [for (final name in names) "'${_key(byName[name]!)}'"];
+    return [for (final name in names) dartLiteral(_key(byName[name]!))];
   }
 
   /// Gives the expression that makes the Data of the [field] of `value`.
@@ -655,7 +664,7 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
     var rule = rule0;
     if (annotations.containsKey('Sensitive')) rule = 'SensitiveField($rule)';
     if (field.metadata.hasDeprecated) rule = 'DeprecatedField($rule)';
-    if (_documentation(field) case final text?) rule = 'Described($rule, ${_literal(text)})';
+    if (_documentation(field) case final text?) rule = 'Described($rule, ${dartLiteral(text)})';
     rule = _constant(rule);
     final fallback = annotations['Default'];
     final present = annotations.containsKey('Present');
@@ -676,13 +685,13 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
         return null;
       }
       final clearable = patch.nullabilitySuffix == .question ? ', clearable: true' : '';
-      return "final $name = \$reader.patch('$key', $rule$clearable);";
+      return 'final $name = \$reader.patch(${dartLiteral(key)}, $rule$clearable);';
     }
     final method = switch ((fallback, nullable)) {
-      (final fallback?, _) => "withDefault('$key', $rule, ${_fallback(name, fallback.$2)})",
-      (null, false) => "required('$key', $rule)",
-      (null, true) when present || !incoming => "nullable('$key', $rule)",
-      (null, true) => "optional('$key', $rule)",
+      (final fallback?, _) => 'withDefault(${dartLiteral(key)}, $rule, ${_fallback(name, fallback.$2)})',
+      (null, false) => 'required(${dartLiteral(key)}, $rule)',
+      (null, true) when present || !incoming => 'nullable(${dartLiteral(key)}, $rule)',
+      (null, true) => 'optional(${dartLiteral(key)}, $rule)',
     };
     return 'final $name = \$reader.$method;';
   }
@@ -698,10 +707,6 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
     final text = paragraphs.map((paragraph) => paragraph.split('\n').join(' ').trim()).join('\n\n').trim();
     return text.isEmpty ? null : text;
   }
-
-  /// Gives a Dart string literal of [text].
-  static String _literal(String text) =>
-      "'${text.replaceAll(r'\', r'\\').replaceAll("'", r"\'").replaceAll(r'$', r'\$').replaceAll('\n', r'\n')}'";
 
   /// Gives the source of the `@Default` value of the field [name]. For a set, the value is a list.
   String _fallback(String name, String source) =>
@@ -719,7 +724,7 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
       return null;
     }
     final (source, (value, _)) = sources.single;
-    final parameter = source == 'Body' ? '' : "'${_string(value, 'name')}', ";
+    final parameter = source == 'Body' ? '' : "${dartLiteral(_string(value, 'name'))}, ";
     final fallback = annotations['Default'];
     final defaultValue = fallback == null ? '' : ', ${_fallback(name, fallback.$2)}';
     final method = switch ((source, fallback != null, nullable)) {
