@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: do not start a job whose timeout ends after the lease
 - fix: send analytics events with timestamps and decimals
 - fix: answer a CORS preflight before the version resolution
 - fix: refuse an admin path after a path version on the main port

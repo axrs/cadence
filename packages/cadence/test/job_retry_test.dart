@@ -90,17 +90,21 @@ void main() {
 
   Future<JobReport> runOnce({JobQueue queue = .standard}) async => (await runner.runOnce(queue: queue)).valueOrNull!;
 
-  test('runOnce does not start a job after the end of the lease of its claim', () async {
+  test('runOnce does not start a job whose timeout ends after the lease of its claim', () async {
     for (final id in ['j1', 'j2', 'j3']) {
       await enqueue('tick', id: id);
     }
     final ran = <String>[];
-    onTick = () => clock.advance(const Duration(seconds: 70));
+    onTick = () => clock.advance(const Duration(seconds: 50));
     addTearDown(() => onTick = () {});
-    final leased = JobRunner.of(app, clock: clock, lease: const Duration(minutes: 2));
+    // The timeout of a job is 2 minutes, and the lease is 3 minutes. After j1, 50 seconds are gone, so j2 can run
+    // to its timeout in the lease. After j2, 100 seconds are gone, so j3 cannot.
+    final leased = JobRunner.of(app, clock: clock, lease: const Duration(minutes: 3));
     final first = (await leased.runOnce()).valueOrNull!;
     ran.addAll([for (final result in first.results) result.attempt.job.jobId]);
-    expect(ran, ['j1', 'j2'], reason: 'the lease of 2 minutes ends before j3');
+    expect(ran, ['j1', 'j2'], reason: 'the timeout of j3 ends after the lease');
+    // The claim of j3 holds it until its lease ends.
+    clock.advance(const Duration(minutes: 2));
     final second = (await leased.runOnce()).valueOrNull!;
     ran.addAll([for (final result in second.results) result.attempt.job.jobId]);
     expect(ran, ['j1', 'j2', 'j3'], reason: 'each job runs one time');

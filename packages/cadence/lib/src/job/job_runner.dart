@@ -172,8 +172,9 @@ final class JobRunner<R, D> {
 
   /// Claims a maximum of [limit] due jobs of [queue], and runs one attempt of each, one after the other.
   ///
-  /// The lease starts at the claim. If the lease ends before the runner starts a job, the runner does not run that
-  /// job or the jobs after it, because another worker can claim them. The report does not have them.
+  /// The lease starts at the claim. The runner starts a job after the first only if the timeout of the job ends
+  /// before the lease. Else the runner does not run that job or the jobs after it, because another worker can claim
+  /// them while the job runs. The report does not have them.
   ///
   /// If the runner has no [store], or the claim fails, gives `Fail`. Else gives the result of each job that ran. This
   /// method does not throw.
@@ -190,8 +191,11 @@ final class JobRunner<R, D> {
         claimed = value;
     }
     final results = <JobResult>[];
-    for (final job in claimed) {
-      // After the end of the lease, another worker can claim the job. Stop, so no job runs two times at once.
+    for (final (index, job) in claimed.indexed) {
+      // After the end of the lease, another worker can claim the job. Thus a job must end before the lease ends, or
+      // it can run two times at once. The first job starts at the claim, and the lease is longer than its timeout.
+      final timeout = jobs.named(job.job.name)?.timeout ?? .zero;
+      if (index > 0 && clock.now().add(timeout).isAfter(leaseEnds)) break;
       if (!clock.now().isBefore(leaseEnds)) break;
       results.add(await run(job));
     }
