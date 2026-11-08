@@ -274,7 +274,10 @@ String sniffMediaType(List<int> bytes) {
   if (at(0, const [0x1a, 0x45, 0xdf, 0xa3])) return 'video/webm';
   if (at(0, ascii.encode('OggS'))) return 'audio/ogg';
   if (at(0, ascii.encode('ID3'))) return 'audio/mpeg';
-  if (at(4, ascii.encode('ftyp')) && bytes.length >= 12) return _brand(ascii.decode(bytes.sublist(8, 12)));
+  if (at(4, ascii.encode('ftyp')) && bytes.length >= 12) {
+    // A brand byte can be above `0x7F`. Do not throw for it: an unknown brand gives the default type.
+    return _brand(ascii.decode(bytes.sublist(8, 12), allowInvalid: true));
+  }
   if (at(0, ascii.encode('BM')) && bytes.length >= 26) return 'image/bmp';
   return _isText(bytes) ? 'text/plain' : _unknown;
 }

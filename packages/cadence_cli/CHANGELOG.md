@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: do not throw for an ftyp brand that is not ASCII
 - fix: answer a CORS preflight before the version resolution
 - fix: refuse an admin path after a path version on the main port
 - fix: do not throw for a backoff of more than 72 minutes

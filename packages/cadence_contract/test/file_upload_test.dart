@@ -70,6 +70,15 @@ void main() {
       test('finds $type', () => expect(sniffMediaType(bytes), type));
     }
 
+    test('an ftyp box with a brand that is not ASCII does not throw, and an upload does not give a 500', () {
+      const bytes = [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0xE2, 0x80, 0x99, 0x41, 1, 2, 3, 4];
+      expect(sniffMediaType(bytes), isA<String>());
+      final parsed = const FileUpload(maxBytes: 1000, types: {'video/mp4'}).parse(
+        DataFile.bytes(bytes, declaredType: 'video/mp4'),
+      );
+      expect(parsed.issuesOrNull ?? const <Issue>[], everyElement(predicate<Issue>((issue) => issue.status < 500)));
+    });
+
     test('a text with a control character is not text', () {
       expect(sniffMediaType(utf8.encode('abc\x00def')), 'application/octet-stream');
       expect(sniffMediaType([0x61, 0xc3]), 'application/octet-stream');
