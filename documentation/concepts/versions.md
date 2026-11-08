@@ -141,7 +141,9 @@ static const name = DeprecatedField(TextRule(maxLength: 200), since: '2026-12', 
 ```
 
 The field still accepts its values. A request that uses it gets the same `Deprecation` and `Sunset` headers, the
-trace gets the note `deprecated_used`, and the OpenAPI document marks the field as deprecated.
+trace gets the note `deprecated_used`, and the OpenAPI document marks the field as deprecated. The note has the
+pointer of the field, and also `fieldPattern`, with `*` for each list index and map key. The metric
+`cadence.deprecated_used` uses `fieldPattern`, so a client cannot add a series with new keys.
 
 ## Safe changes
 

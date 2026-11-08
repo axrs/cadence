@@ -70,7 +70,7 @@ The engine records these metrics after each request, with no code of the app:
 | `cadence.idempotency` | Counter | endpoint, outcome |
 | `cadence.rate_limited` | Counter | endpoint, policy |
 | `cadence.version_used` | Counter | endpoint, version |
-| `cadence.deprecated_used` | Counter | endpoint, field or version |
+| `cadence.deprecated_used` | Counter | endpoint, field (`*` for each list index and map key) or version |
 | `cadence.issues.undeclared` | Counter | endpoint, issue code |
 | `cadence.contract_violations` | Counter | contract, direction |
 

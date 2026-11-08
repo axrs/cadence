@@ -36,7 +36,7 @@ abstract final class StandardMetrics {
   /// The API version of each request with a route, a counter.
   static const versionUsed = 'cadence.version_used';
 
-  /// The uses of a deprecated field or version, a counter.
+  /// The uses of a deprecated field or version, a counter. The `field` dimension has `*` for each index and key.
   static const deprecatedUsed = 'cadence.deprecated_used';
 
   /// The issues that an endpoint gives and does not declare, a counter.
@@ -99,7 +99,7 @@ abstract final class StandardMetrics {
         if (use case {'endpoint': final Object name})
           _count(deprecatedUsed, {
             'endpoint': '$name',
-            if (use['field'] case final Object field) 'field': '$field',
+            if (use['fieldPattern'] ?? use['field'] case final Object field) 'field': '$field',
             if (use['version'] case final Object version) 'version': '$version',
           }),
       for (final contract in valuesOf('contract.logged'))

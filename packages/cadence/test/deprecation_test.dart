@@ -139,6 +139,11 @@ void main() {
       expect(headers.first('sunset'), 'Tue, 01 Jun 2027 00:00:00 GMT');
       expect(headers.first('link'), isNull);
       expect(notes(handled).map((note) => (note! as Map)['field']), ['/query/old', '/body/title', '/body/tags/0/name']);
+      expect(notes(handled).map((note) => (note! as Map)['fieldPattern']), [
+        '/query/old',
+        '/body/title',
+        '/body/tags/*/name',
+      ]);
     });
 
     test('that the request does not use gives no header', () async {

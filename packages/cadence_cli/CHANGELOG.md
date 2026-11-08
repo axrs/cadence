@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: write each index and key as * in the deprecated_used metric
 - fix: parse each object one time in a tryEach union
 - fix: take the port of an ALB host, and do not throw on a bad host
 - fix: record an unknown method as _OTHER in the metrics and the spans

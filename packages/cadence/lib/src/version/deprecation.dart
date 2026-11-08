@@ -9,10 +9,16 @@ import '../http/http_date.dart';
 /// One use of a deprecated field or of a deprecated version in a request.
 final class DeprecatedUse {
   /// Makes the use of the field at [field], or of the [version].
-  const DeprecatedUse({this.field, this.version, this.since, this.sunset, this.link});
+  const DeprecatedUse({this.field, this.fieldPattern, this.version, this.since, this.sunset, this.link});
 
   /// The pointer of the field that the request used, for example `/body/title`, or `null` for a version.
   final String? field;
+
+  /// The pointer of the field in the schema, or `null` for a version.
+  ///
+  /// Each list index and each map key is `*`, for example `/body/tags/*/name`. The client chooses the indexes and
+  /// the keys, so the metric `cadence.deprecated_used` uses this pointer, and not [field].
+  final String? fieldPattern;
 
   /// The version that the request used, or `null` for a field.
   final ApiVersion? version;
@@ -29,6 +35,7 @@ final class DeprecatedUse {
   /// The use as Data, for the trace note `deprecated_used`. The keys with no value are not there.
   Map<String, Object?> toData() => {
     'field': ?field,
+    'fieldPattern': ?fieldPattern,
     if (version case final version?) 'version': '$version',
     'since': ?since?.toIso8601String(),
     'sunset': ?sunset?.toIso8601String(),
@@ -68,17 +75,20 @@ List<DeprecatedUse> deprecatedFields(SchemaDescription description, RequestParts
     final child = description.children[source];
     final value = values[source];
     if (child == null || value == null) continue;
-    _walk(child, value, start, found);
+    _walk(child, value, start, start, found);
   }
   return found;
 }
 
-void _walk(SchemaDescription description, Object? data, IssuePath at, List<DeprecatedUse> found) {
+/// Adds each deprecated field of [data] to [found]. The [at] path has the indexes and the keys of [data]. The
+/// [pattern] path has `*` in place of each of them.
+void _walk(SchemaDescription description, Object? data, IssuePath at, IssuePath pattern, List<DeprecatedUse> found) {
   final constraints = description.constraints;
   if (constraints['deprecated'] == true) {
     found.add(
       DeprecatedUse(
         field: at.pointer,
+        fieldPattern: pattern.pointer,
         since: parseIsoDate(constraints['deprecatedSince']),
         sunset: parseIsoDate(constraints['sunset']),
       ),
@@ -88,18 +98,18 @@ void _walk(SchemaDescription description, Object? data, IssuePath at, List<Depre
     case ('object', final Map<Object?, Object?> map):
       for (final MapEntry(:key, value: child) in description.children.entries) {
         final name = map.containsKey(key) ? key : key.toLowerCase();
-        if (map.containsKey(name)) _walk(child, map[name], at / key, found);
+        if (map.containsKey(name)) _walk(child, map[name], at / key, pattern / key, found);
       }
     case ('list', final List<Object?> list):
       if (description.children['item'] case final item?) {
         for (final (index, value) in list.indexed) {
-          _walk(item, value, at / index, found);
+          _walk(item, value, at / index, pattern / '*', found);
         }
       }
     case ('map', final Map<Object?, Object?> map):
       if (description.children['value'] case final value?) {
         for (final MapEntry(:key, value: child) in map.entries) {
-          _walk(value, child, at / '${key ?? 'null'}', found);
+          _walk(value, child, at / '${key ?? 'null'}', pattern / '*', found);
         }
       }
     default:

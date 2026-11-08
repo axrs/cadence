@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: write each index and key as * in the deprecated_used metric
 - fix: record an unknown method as _OTHER in the metrics and the spans
 - fix: ignore a webhook secret or a debug key of fewer than 16 bytes
 - fix: count a limit by API key id only for a verified key

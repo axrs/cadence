@@ -163,6 +163,11 @@ void main() {
         NoteRecorded(.zero, 'version', {'version': '2', 'source': 'header'}),
         NoteRecorded(.zero, 'deprecated_used', {'endpoint': 'CreateRefund', 'field': 'reason'}),
         NoteRecorded(.zero, 'deprecated_used', {'endpoint': 'CreateRefund', 'version': '2'}),
+        NoteRecorded(.zero, 'deprecated_used', {
+          'endpoint': 'CreateRefund',
+          'field': '/body/meta/key_7',
+          'fieldPattern': '/body/meta/*',
+        }),
         NoteRecorded(.zero, 'idempotency', 'replay'),
         NoteRecorded(.zero, 'rate_limit.policy', 'per-caller'),
         WorkEvent(.zero, .begin),
@@ -184,6 +189,7 @@ void main() {
     expect(metrics.where((metric) => metric.name == StandardMetrics.deprecatedUsed).map((m) => m.dimensions), [
       {'endpoint': 'CreateRefund', 'field': 'reason'},
       {'endpoint': 'CreateRefund', 'version': '2'},
+      {'endpoint': 'CreateRefund', 'field': '/body/meta/*'},
     ]);
     expect(
       metrics.every((metric) => metric.kind == .counter || metric.name == StandardMetrics.duration),
