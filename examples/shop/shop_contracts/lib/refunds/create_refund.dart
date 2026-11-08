@@ -61,9 +61,13 @@ sealed class RefundScope {
   /// Reads the variant `full`. It has no other fields.
   static Checked<RefundScope> _full(ObjectReader f) => f.build(() => const FullRefund());
 
-  /// Reads the variant `lines`: 1 to 100 lines, each with a line id and a quantity.
+  /// Reads the variant `lines`: 1 to 100 lines, each with a line id and a quantity. Two lines must not have the same
+  /// line id.
   static Checked<RefundScope> _lines(ObjectReader f) {
-    final lines = f.required('lines', const Many(IncomingRefundLine.rule, minItems: 1, maxItems: 100));
+    final lines = f.required(
+      'lines',
+      const Many(IncomingRefundLine.rule, minItems: 1, maxItems: 100, uniqueBy: 'lineId'),
+    );
     return f.build(() => LinesRefund(lines.value));
   }
 

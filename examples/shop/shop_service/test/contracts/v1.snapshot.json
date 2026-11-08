@@ -349,7 +349,8 @@
                       "type": "list",
                       "constraints": {
                         "minItems": 1,
-                        "maxItems": 100
+                        "maxItems": 100,
+                        "uniqueBy": "lineId"
                       },
                       "children": {
                         "item": {

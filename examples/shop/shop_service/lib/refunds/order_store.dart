@@ -77,12 +77,17 @@ Map<String, Object?> orderRow(Order order) => {
 /// Gives the order of the [draft] after its refund: the next version, and the new refunded quantities.
 Order refundedOrder(RefundDraft draft) {
   final order = draft.order;
-  final quantities = {for (final line in draft.plan.lines) line.line.id: line.quantity};
+  final quantities = <String, int>{};
+  for (final line in draft.plan.lines) {
+    quantities[line.line.id] = (quantities[line.line.id] ?? 0) + line.quantity;
+  }
+  // The order is refunded when no money is left to refund.
+  final refunded = order.refundableTotal.minor - draft.plan.total.minor <= 0;
   return Order(
     id: order.id,
     shopId: order.shopId,
     placedBy: order.placedBy,
-    status: order.status,
+    status: refunded ? OrderStatus.refunded : order.status,
     paidAt: order.paidAt,
     currency: order.currency,
     version: order.version + 1,

@@ -64,6 +64,9 @@ abstract final class RefundPlanner {
   ///    The rules examine each line, and give all bad lines together.
   /// 4. An amount must have the currency of the order (`CurrencyMismatch`), and must be refundable
   ///    (`RefundAmountExceeded`).
+  /// 5. The total of each plan must not be more than the refundable total of the order (`RefundAmountExceeded`).
+  ///    An order with no refundable total is not refundable (`OrderNotRefundable`). An amount refund does not
+  ///    change the quantities, so a later refund of lines can be more than the refundable total.
   static Checked<RefundPlan> plan(Order order, IncomingRefundBody body, {required DateTime now}) {
     if (!order.status.isRefundable) {
       return Fail(Issues.single(OrderNotRefundable(order.status.name), at: _order));
@@ -71,11 +74,20 @@ abstract final class RefundPlanner {
     if (now.difference(order.paidAt) > hardWindow) {
       return Fail(Issues.single(RefundWindowExpired(order.paidAt, hardWindow.inDays), at: _order));
     }
-    return switch (body.scope) {
+    final refundable = order.refundableTotal;
+    if (refundable.minor <= 0) {
+      return Fail(Issues.single(OrderNotRefundable(OrderStatus.refunded.name), at: _order));
+    }
+    final planned = switch (body.scope) {
       FullRefund() => Pass(_full(order)),
       LinesRefund(:final lines) => _lines(order, lines),
       AmountRefund(:final amount) => _amount(order, amount),
     };
+    return planned.andThen((plan) {
+      if (plan.total.minor <= refundable.minor) return Pass(plan);
+      final limit = IncomingMoney(amount: refundable.toDecimalString(), currency: refundable.currency);
+      return Fail(Issues.single(RefundAmountExceeded(limit), at: _scope));
+    });
   }
 
   /// Plans a refund of each quantity that is still refundable.
@@ -91,14 +103,19 @@ abstract final class RefundPlanner {
   static Checked<RefundPlan> _lines(Order order, List<IncomingRefundLine> lines) {
     final planned = <RefundLinePlan>[];
     final issues = <Issue>[];
+    // The contract refuses two lines with the same id. The rules also add the quantities of each id, so that a
+    // caller of the rules with no contract cannot refund a line two times.
+    final used = <String, int>{};
     for (final (i, line) in lines.indexed) {
       final at = _scope / 'lines' / i;
+      final before = used[line.lineId] ?? 0;
       switch (order.lineById(line.lineId)) {
         case null:
           issues.add(Issue(UnknownOrderLine(line.lineId), at: at / 'lineId'));
-        case final found when line.quantity > found.refundableQuantity:
-          issues.add(Issue(RefundQuantityExceeded(found.refundableQuantity), at: at / 'quantity'));
+        case final found when before + line.quantity > found.refundableQuantity:
+          issues.add(Issue(RefundQuantityExceeded(found.refundableQuantity - before), at: at / 'quantity'));
         case final found:
+          used[line.lineId] = before + line.quantity;
           planned.add(RefundLinePlan(found, line.quantity));
       }
     }

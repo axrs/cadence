@@ -92,6 +92,41 @@ void main() {
       });
     });
 
+    test('the same line two times, or lines after an amount refund, cannot refund more than the order', () {
+      const twice = LinesRefund([
+        IncomingRefundLine(lineId: 'lin_1', quantity: 2),
+        IncomingRefundLine(lineId: 'lin_1', quantity: 2),
+      ]);
+      final planned = RefundPlanner.plan(anOrder(), body(twice), now: now);
+      expect(issuesOf(planned), [('shop.refund_quantity_exceeded', '/body/scope/lines/1/quantity')]);
+      expect(planned.issuesOrNull!.single.params, {'refundable': 1});
+
+      // 140.00 of the 150.00 AUD is refunded as an amount. The quantities of the lines do not change.
+      const lines = LinesRefund([IncomingRefundLine(lineId: 'lin_1', quantity: 1)]);
+      final afterAmount = RefundPlanner.plan(anOrder(refundedMinor: 16000), body(lines), now: now);
+      expect(issuesOf(afterAmount), [('shop.refund_amount_exceeded', '/body/scope')]);
+      expect(afterAmount.issuesOrNull!.single.params, {
+        'refundable': {'amount': '10.00', 'currency': 'AUD'},
+      });
+
+      final none = RefundPlanner.plan(anOrder(refundedMinor: 17000), body(const FullRefund()), now: now);
+      expect(issuesOf(none), [('shop.order_not_refundable', null)]);
+    });
+
+    test('the contract refuses two lines with the same id', () {
+      final read = IncomingRefundBody.rule.parse({
+        'scope': {
+          'type': 'lines',
+          'lines': [
+            {'lineId': 'lin_1', 'quantity': 1},
+            {'lineId': 'lin_1', 'quantity': 1},
+          ],
+        },
+        'reason': 'damaged',
+      });
+      expect(read.issuesOrNull?.map((issue) => issue.code), contains('cadence.duplicate_item'));
+    });
+
     test('an order that is not refundable, or that was paid more than 365 days ago, gives 409 for the order', () {
       final cancelled = RefundPlanner.plan(anOrder(status: .cancelled), body(const FullRefund()), now: now);
       expect(issuesOf(cancelled), [('shop.order_not_refundable', null)]);
