@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: do not throw for a backoff of more than 72 minutes
 - fix: refuse a response header that a server cannot send
 - fix: write each index and key as * in the deprecated_used metric
 - fix: record an unknown method as _OTHER in the metrics and the spans

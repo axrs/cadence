@@ -157,4 +157,32 @@ void main() {
     expect(failures, ['claim standard cadence.unavailable']);
     await workers.stop();
   });
+
+  test('a runner that throws goes to onFail, and the worker continues', () async {
+    final failures = <String>[];
+    final throwing = _ThrowingJobStore();
+    final workers = workersOf(
+      [standard],
+      other: throwing,
+      onFail: (where, issues) => failures.add('$where ${issues.single.kind.runtimeType}'),
+    )..start();
+    await until(() => throwing.claims >= 3);
+    expect(failures.first, 'claim standard Unexpected');
+    expect(workers.running, isTrue);
+    await workers.stop();
+  });
+}
+
+/// A job store whose first claim throws. Each later claim gives no job.
+final class _ThrowingJobStore implements JobStore {
+  var claims = 0;
+
+  @override
+  Future<Checked<List<ClaimedJob>>> claim({required String queue, required int limit, required Duration lease}) async {
+    if (claims++ == 0) throw StateError('the store is broken');
+    return const Pass([]);
+  }
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

@@ -93,7 +93,15 @@ final class JobWorkers<R, D> {
 
   Future<void> _work(JobQueue queue) async {
     while (!_stopping.isCompleted) {
-      final result = await runner.runOnce(queue: queue, limit: 1);
+      final Checked<JobReport> result;
+      try {
+        result = await runner.runOnce(queue: queue, limit: 1);
+      } on Object catch (error, stackTrace) {
+        // The runner must not throw. If it throws, the worker continues, so that the other jobs still run.
+        _onFail?.call('claim ${queue.name}', Issues.single(Unexpected(error, stackTrace)));
+        await _sleep(idle);
+        continue;
+      }
       switch (result) {
         case Fail(:final issues):
           _onFail?.call('claim ${queue.name}', issues);
@@ -110,7 +118,12 @@ final class JobWorkers<R, D> {
 
   Future<void> _schedule() async {
     while (!_stopping.isCompleted) {
-      if (await runner.schedule() case Fail(:final issues)) _onFail?.call('schedule', issues);
+      try {
+        if (await runner.schedule() case Fail(:final issues)) _onFail?.call('schedule', issues);
+      } on Object catch (error, stackTrace) {
+        // The scheduler must not throw. If it throws, the scheduler continues.
+        _onFail?.call('schedule', Issues.single(Unexpected(error, stackTrace)));
+      }
       final now = runner.clock.now();
       final next = runner.nextSlot(now);
       var wait = next == null ? maxSleep : next.difference(now);

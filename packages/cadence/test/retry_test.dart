@@ -174,6 +174,16 @@ void main() {
       }
     });
 
+    test('with jitter, a delay of more than 2^32 microseconds does not throw', () {
+      const backoff = Backoff.exponential(first: Duration(hours: 1), max: Duration(hours: 6));
+      final random = Random(7);
+      for (var retry = 1; retry <= 5; retry++) {
+        final delay = backoff.delay(retry, random: random);
+        final full = [1, 2, 4, 6, 6][retry - 1];
+        expect(delay.inMinutes, inInclusiveRange(full * 30, full * 60));
+      }
+    });
+
     test('none does not wait', () {
       expect(const Backoff.none().delay(3), Duration.zero);
     });

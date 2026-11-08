@@ -34,7 +34,10 @@ final class Backoff {
     if (delay > max) delay = max;
     if (!jitter || delay == .zero) return delay;
     final half = delay.inMicroseconds ~/ 2;
-    return Duration(microseconds: half + (random ?? _random).nextInt(half + 1));
+    // `Random.nextInt` accepts a maximum of 2^32, which is about 72 minutes in microseconds. Use a double, so that
+    // a long delay does not throw.
+    final extra = ((random ?? _random).nextDouble() * (half + 1)).floor();
+    return Duration(microseconds: half + (extra > half ? half : extra));
   }
 
   @override
