@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a response header that a server cannot send
 - fix: write each index and key as * in the deprecated_used metric
 - fix: parse each object one time in a tryEach union
 - fix: take the port of an ALB host, and do not throw on a bad host

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a response header that a server cannot send
 - fix: write each index and key as * in the deprecated_used metric
 - fix: record an unknown method as _OTHER in the metrics and the spans
 - fix: ignore a webhook secret or a debug key of fewer than 16 bytes

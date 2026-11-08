@@ -27,6 +27,16 @@ final class BrokenHandler extends ActionHandler<String> {
         throw NoText();
       case 'split':
         return Reply.noContent(headers: Headers.of({'content-disposition': 'attachment; filename="a\r\nb.txt"'}));
+      case 'latin':
+        return Reply.noContent(headers: Headers.of({'content-disposition': 'attachment; filename="résumé.pdf"'}));
+      case 'control':
+        return Reply.noContent(headers: Headers.of({'x-note': 'a\u0001b'}));
+      case 'name':
+        return Reply.noContent(headers: Headers.of({'x bad': 'a'}));
+      case 'encoded':
+        return Reply.noContent(
+          headers: Headers.of({'content-disposition': "attachment; filename*=UTF-8''r%C3%A9sum%C3%A9.pdf\t"}),
+        );
     }
     return const Reply.noContent();
   }
@@ -82,6 +92,15 @@ void main() {
     expect(codesOf(handled.response), ['cadence.internal']);
     expect(handled.response.headers.first('content-disposition'), isNull);
     expect(lines.join(), contains('content-disposition'));
+  });
+
+  test('a header that is not visible ASCII, or a name that is not a token, gives a 500', () async {
+    for (final path in ['/break/latin', '/break/control', '/break/name']) {
+      final handled = await app(lines).handle(get(path));
+      expect(handled.response.status, 500, reason: path);
+      expect(codesOf(handled.response), ['cadence.internal'], reason: path);
+    }
+    expect((await app(lines).handle(get('/break/encoded'))).response.status, 204);
   });
 
   test('a handler that throws gives a 500 that shows only cadence.internal', () async {

@@ -106,6 +106,10 @@ final class PutNoteHandler extends ResourceHandler<IncomingPutNote, StoredNote> 
 }
 ```
 
+A header name must be a token, and a header value must have only visible ASCII, spaces and tabs. A reply with
+another header gives a `500`, because a server cannot send it. For a file name that is not ASCII, use `filename*`
+of RFC 8187: `attachment; filename*=UTF-8''r%C3%A9sum%C3%A9.pdf`.
+
 | Method | Default | What the engine does with it |
 |---|---|---|
 | `load` | (required) | `Lookup.found`, `.missing`, `.moved` (a redirect), `.gone` (410) or `.failed` |

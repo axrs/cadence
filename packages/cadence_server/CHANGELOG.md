@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a response header that a server cannot send
 - fix: refuse a forwarded header that changes the routed path
 - fix: give the reason phrase, and fix the small papercuts
 - feature: write each issue in one form

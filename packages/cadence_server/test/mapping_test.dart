@@ -111,6 +111,26 @@ void main() {
       expect(body, '{"id":"nte_1"}');
     });
 
+    test('a header that dart:io refuses gives an empty 500, not the status with no headers', () async {
+      for (final headers in [
+        Headers.of({'content-disposition': 'attachment; filename="résumé.pdf"'}),
+        Headers.of({'x-note': 'a\u0001b'}),
+        Headers.of({'x bad': 'a'}),
+      ]) {
+        final (server, _) = await serve(
+          (_) => RawResponse(
+            status: 200,
+            headers: headers,
+            body: const EncodedBody.bytes([37, 80, 68, 70], contentType: 'application/pdf'),
+          ),
+        );
+        addTearDown(server.close);
+        final (response, body) = await send(server, 'GET', '/');
+        expect(response.statusCode, 500, reason: '$headers');
+        expect(body, isEmpty);
+      }
+    });
+
     test('sends no default header of dart:io, and no Content-Type for a body with no type', () async {
       final (server, _) = await serve((_) => const RawResponse(status: 204));
       addTearDown(server.close);

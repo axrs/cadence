@@ -964,9 +964,10 @@ final class App<R, D> {
           return;
         }
         if (done.isCompleted) return;
-        // A header with CR, LF or NUL can split the response, and a server refuses it. Give a `500` in its place.
+        // A header with CR, LF or NUL can split the response. A server also refuses a name that is not a token, and a
+        // value with a character that is not visible ASCII. Give a `500` in its place.
         if (_unsafeHeader(handled.response.headers) case final name?) {
-          final error = StateError('the response header $name has CR, LF or NUL');
+          final error = StateError('the response header $name is not a token, or its value is not visible ASCII');
           done.complete(_safetyNet(request, trace, error, .current));
           return;
         }
@@ -1413,15 +1414,19 @@ final class App<R, D> {
     );
   }
 
-  /// Gives the name of the first header of [headers] whose name or value has CR, LF or NUL, or `null`.
+  /// Gives the name of the first header of [headers] that a server cannot send, or `null`.
+  ///
+  /// The name must be a token of RFC 9110. The value must have only visible ASCII, the space and the tab. For a
+  /// file name that is not ASCII, use `filename*` of RFC 8187 in `Content-Disposition`.
   static String? _unsafeHeader(Headers headers) {
     for (final MapEntry(:key, :value) in headers.entries) {
-      if (_unsafeText.hasMatch(key) || _unsafeText.hasMatch(value)) return key;
+      if (!_token.hasMatch(key) || !_fieldValue.hasMatch(value)) return key;
     }
     return null;
   }
 
-  static final _unsafeText = RegExp('[\r\n\x00]');
+  static final _token = RegExp(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$");
+  static final _fieldValue = RegExp(r'^[\x20-\x7E\t]*$');
 
   /// Gives the `500` response for an exception, records it in the [trace], and writes it to the log.
   Handled _safetyNet(RawRequest request, TraceRecorder trace, Object error, StackTrace stackTrace) {

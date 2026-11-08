@@ -24,7 +24,10 @@ import 'package:cadence_io/cadence_io.dart';
 /// If [guard] is not `null`, each write of the body and the end of the response have its time limit.
 ///
 /// A `1xx`, `204` or `304` response has no body. For a `HEAD` request, `dart:io` sends the headers only. If the
-/// client closes the connection, the function stops to write. This function does not throw.
+/// client closes the connection, the function stops to write.
+///
+/// If `dart:io` refuses a header, for example a value that is not ASCII, the result is an empty `500`, and not the
+/// status of [response] with no headers. This function does not throw.
 Future<void> writeRawResponse(RawResponse response, HttpResponse out, {WriteGuard? guard}) async {
   final headers = <String, List<String>>{};
   for (final MapEntry(:key, :value) in response.headers.entries) {
@@ -45,9 +48,22 @@ Future<void> writeRawResponse(RawResponse response, HttpResponse out, {WriteGuar
     out
       ..headers.chunkedTransferEncoding = false
       ..headers.removeAll(HttpHeaders.contentTypeHeader);
-    for (final MapEntry(key: name, value: values) in headers.entries) {
-      if (values.length > 1) out.headers.noFolding(name);
-      out.headers.set(name, values);
+    try {
+      for (final MapEntry(key: name, value: values) in headers.entries) {
+        if (values.length > 1) out.headers.noFolding(name);
+        out.headers.set(name, values);
+      }
+    } on FormatException {
+      // Do not send the status of the response with some of its headers. The client then keeps a body that is not
+      // complete, and sees no error. Send an empty `500` in its place.
+      out
+        ..statusCode = HttpStatus.internalServerError
+        ..reasonPhrase = reasonPhraseOf(HttpStatus.internalServerError) ?? 'Internal Server Error'
+        ..headers.clear()
+        ..headers.date = DateTime.now().toUtc()
+        ..contentLength = 0;
+      await out.close();
+      return;
     }
     if (!headers.containsKey(HttpHeaders.dateHeader)) out.headers.date = DateTime.now().toUtc();
     switch ((body.stream, body.bytes)) {
