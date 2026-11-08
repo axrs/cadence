@@ -5,6 +5,7 @@ import 'package:cadence/cadence.dart' hide RequestContext;
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_dart_frog/cadence_dart_frog.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:dart_frog/dart_frog.dart' as frog show RequestContext, Response;
 import 'package:dart_frog/dart_frog.dart' show HandlerUse;
 import 'package:test/test.dart';
 
@@ -128,6 +129,48 @@ void main() {
     expect(delivered, ['b']);
     expect(await host.stop(), isTrue);
     expect(host.relayWorker!.running, isFalse);
+  });
+
+  test('stop waits for the open requests, so a signal does not cut them', () async {
+    final host = CadenceHost<String, String>(build, out: out, err: err);
+    final gate = Completer<void>();
+    Future<frog.Response> slow(frog.RequestContext context) async {
+      await gate.future;
+      return frog.Response(statusCode: 204);
+    }
+
+    final server = await host.run(slow.use(host.provider), .loopbackIPv4, 0, stopOnSignals: false);
+    addTearDown(() => server.close(force: true));
+    final answer = statusOf(server);
+    await until(() => host.openRequests == 1);
+    var stopped = false;
+    final stopping = host.stop().then((done) {
+      stopped = true;
+      return done;
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(stopped, isFalse);
+    gate.complete();
+    expect(await stopping, isTrue);
+    expect(await answer, 204);
+    expect(host.openRequests, 0);
+  });
+
+  test('stop gives false if a request does not finish in the time', () async {
+    final host = CadenceHost<String, String>(build, out: out, err: err);
+    final gate = Completer<void>();
+    Future<frog.Response> slow(frog.RequestContext context) async {
+      await gate.future;
+      return frog.Response(statusCode: 204);
+    }
+
+    final server = await host.run(slow.use(host.provider), .loopbackIPv4, 0, stopOnSignals: false);
+    addTearDown(() => server.close(force: true));
+    final answer = statusOf(server);
+    await until(() => host.openRequests == 1);
+    expect(await host.stop(timeout: const Duration(milliseconds: 50)), isFalse);
+    gate.complete();
+    expect(await answer, 204);
   });
 
   test('stop waits for the after-response work', () async {

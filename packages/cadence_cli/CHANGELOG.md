@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: wait for the open requests when dart_frog stops
 - fix: send analytics events with timestamps and decimals
 - fix: do not throw for an ftyp brand that is not ASCII
 - fix: answer a CORS preflight before the version resolution

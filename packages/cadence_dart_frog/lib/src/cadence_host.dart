@@ -79,12 +79,46 @@ final class CadenceHost<R, D> {
   RelayWorker<R, D>? get relayWorker => _relayWorker;
 
   /// The middleware that provides the app to each request. Give it to `handler.use` in `routes/_middleware.dart`.
-  late final Middleware provider = cadenceProvider<R, D>(
-    app,
-    onFail: (_) {},
-    afterResponse: afterResponse,
-    clientIp: clientIp,
+  ///
+  /// The host counts the open requests, so that [stop] can wait for them.
+  late final Middleware provider = _counted(
+    cadenceProvider<R, D>(
+      app,
+      onFail: (_) {},
+      afterResponse: afterResponse,
+      clientIp: clientIp,
+    ),
   );
+
+  var _open = 0;
+
+  Completer<void>? _idle;
+
+  /// The number of requests that the [provider] did not answer yet.
+  int get openRequests => _open;
+
+  /// Gives a middleware that counts the open requests of [inner].
+  Middleware _counted(Middleware inner) => (handler) {
+    final served = inner(handler);
+    return (context) async {
+      _open++;
+      try {
+        return await served(context);
+      } finally {
+        _open--;
+        if (_open == 0) {
+          _idle?.complete();
+          _idle = null;
+        }
+      }
+    };
+  };
+
+  /// Completes when no request is open.
+  Future<void> _requestsDone() {
+    if (_open == 0) return Future.value();
+    return (_idle ??= Completer<void>()).future;
+  }
 
   /// Builds the app one time, and gives the result. If the build fails or throws, writes the issues one time.
   ///
@@ -162,8 +196,9 @@ final class CadenceHost<R, D> {
 
   /// Lets the open work finish, and stops the workers:
   ///
-  /// 1. The after-response work of the requests finishes.
-  /// 2. The job workers and the relay stop, and the attempts and the batch that started finish.
+  /// 1. The open requests of the [provider] finish.
+  /// 2. The after-response work of the requests finishes.
+  /// 3. The job workers and the relay stop, and the attempts and the batch that started finish.
   ///
   /// The steps share the [timeout]. Gives `false` if work did not finish in the time. Else gives `true`. This method
   /// does not throw.
@@ -171,6 +206,11 @@ final class CadenceHost<R, D> {
     final watch = Stopwatch()..start();
     Duration left() => timeout - watch.elapsed < .zero ? .zero : timeout - watch.elapsed;
     var finished = true;
+    try {
+      await _requestsDone().timeout(left());
+    } on Object {
+      finished = false;
+    }
     try {
       await afterResponse.drain().timeout(left());
     } on Object {
@@ -201,7 +241,10 @@ final class CadenceHost<R, D> {
     if (stopOnSignals) {
       unawaited(
         _stopSignals().first.then((signal) async {
-          _output.writeln('Stopping on $signal: ${afterResponse.pending} after-response works.');
+          _output.writeln(
+            'Stopping on $signal: $openRequests open requests, ${afterResponse.pending} after-response works.',
+          );
+          // Close the server with no force first. It takes no new connection, and the open requests finish.
           final closing = server.close();
           if (!await stop(timeout: shutdownTimeout)) {
             _errors.writeln('The server stopped work that did not finish in $shutdownTimeout.');

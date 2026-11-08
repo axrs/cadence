@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: wait for the open requests when dart_frog stops
 - fix: refuse a forwarded header that changes the routed path
 - feature: give the test app the groups of App.build
 - feature: write each issue in one form

@@ -34,8 +34,8 @@ Future<HttpServer> run(Handler handler, InternetAddress ip, int port) => notesHo
 ```
 
 With `jobs: true`, the host runs the job workers in the process. With `relay:`, it runs the outbox relay. On
-`SIGTERM`, the server closes, then the after-response work and the workers finish in `shutdownTimeout`, 10 seconds
-by default. Windows has no `SIGTERM`, so there only Ctrl+C stops the server.
+`SIGTERM`, the server closes, then the open requests, the after-response work and the workers finish in
+`shutdownTimeout`, 10 seconds by default. Windows has no `SIGTERM`, so there only Ctrl+C stops the server.
 
 Without a host, `cadenceProvider(build)` in the middleware builds the app at the first request. If the app does
 not build, the server does not stop: each request gets `503`, and the issues go to the standard error one time.
