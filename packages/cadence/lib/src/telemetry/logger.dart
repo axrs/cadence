@@ -3,8 +3,8 @@ library;
 
 import 'dart:convert';
 
-import 'package:cadence_contract/cadence_contract.dart';
 
+import '../support/json_value.dart';
 import 'redaction.dart';
 
 /// Writes one line of text. The default is `print`, which writes to the standard output.
@@ -149,7 +149,7 @@ final class Logger {
         ...context,
         for (final MapEntry(:key, :value) in fields.entries) _isFixed(key) ? 'fields.$key' : key: value,
       };
-      final data = _json(redaction.apply(record))! as Map<String, Object?>;
+      final data = jsonValueOf(redaction.apply(record))! as Map<String, Object?>;
       for (final output in outputs) {
         if (!output.accepts(level)) continue;
         try {
@@ -211,24 +211,6 @@ final class Logger {
 
   /// Writes a record at the level [LogLevel.fatal].
   void fatal(String message, [Map<String, Object?> fields = const {}]) => log(.fatal, message, fields);
-
-  /// Changes [value] into a value that `jsonEncode` accepts.
-  ///
-  /// A timestamp becomes an RFC 3339 text, bytes become base64, and a decimal becomes its text. A `BigInt` becomes a
-  /// number if it is safe, and a text if it is not. A value that is not Data becomes its debug form.
-  static Object? _json(Object? value) => switch (value) {
-    null || bool() || String() => value,
-    double(isFinite: false) => value.toString(),
-    num() => value,
-    BigInt(isValidInt: true) when value.abs() <= BigInt.from(9007199254740991) => value.toInt(),
-    BigInt() => value.toString(),
-    DataTimestamp(:final value) => value.toIso8601String(),
-    DataBytes(:final bytes) => base64.encode(bytes),
-    DataDecimal(:final text) => text,
-    List<Object?>() => [for (final item in value) _json(item)],
-    Map<String, Object?>() => {for (final MapEntry(:key, :value) in value.entries) key: _json(value)},
-    _ => Data.debug(value),
-  };
 }
 
 /// Gives [time] in RFC 3339, in UTC, with milliseconds, for example `2026-12-08T10:15:00.123Z`.

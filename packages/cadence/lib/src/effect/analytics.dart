@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:crypto/crypto.dart';
 
+import '../support/json_value.dart';
 import '../telemetry/logger.dart';
 import 'effects.dart';
 
@@ -108,7 +109,8 @@ final class _LineSink extends AnalyticsSink {
   @override
   Future<Checked<void>> send(AnalyticsEvent event) async {
     try {
-      write(jsonEncode(event.toData()));
+      // An event can have a timestamp, a decimal or bytes. Change them into JSON values first.
+      write(jsonEncode(jsonValueOf(event.toData())));
       return Checked.ok;
     } on Object {
       return Fail(Issues.single(const Unavailable()));
@@ -154,7 +156,7 @@ final class AnalyticsPolicy {
     if (description.constraints['personal'] == true) {
       final key = _key;
       if (key == null) return const _Dropped();
-      final digest = Hmac(sha256, utf8.encode(key)).convert(utf8.encode(jsonEncode(data)));
+      final digest = Hmac(sha256, utf8.encode(key)).convert(utf8.encode(jsonEncode(jsonValueOf(data))));
       return 'p_${base64Url.encode(digest.bytes).replaceAll('=', '')}';
     }
     final children = description.children;

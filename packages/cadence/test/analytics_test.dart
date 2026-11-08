@@ -162,6 +162,16 @@ void main() {
       recordedAt: DateTime.utc(2026),
     );
     expect((await AnalyticsSink.stdout(write: (_) => throw StateError('closed')).send(event)).isFail, isTrue);
+    final lines = <String>[];
+    final timed = AnalyticsEvent(
+      name: 'ProductViewed',
+      data: {'at': DataTimestamp(DateTime.utc(2026, 12, 8)), 'price': DataDecimal(BigInt.from(1250), 2)},
+      effectId: 'eff_1',
+      requestId: 'req_1',
+      recordedAt: DateTime.utc(2026),
+    );
+    expect(await AnalyticsSink.stdout(write: lines.add).send(timed), Checked.ok);
+    expect(lines.single, allOf(contains('"at":"2026-12-08T00:00:00.000Z"'), contains('"price":"12.50"')));
     expect(await const AnalyticsSink.none().send(event), Checked.ok);
     final effects = Effects()..analytics(const ProductViewed('prd_3'));
     expect(effects.recorded.single, isA<Analytics>());
@@ -240,6 +250,13 @@ void personalTests() {
     expect(first['actor'], allOf(startsWith('p_'), isNot(contains('usr_1'))));
     expect((first['emails'] as List).toSet(), hasLength(2));
     expect(other['actor'], isNot(first['actor']));
+  });
+
+  test('pseudonymize changes a personal timestamp or decimal, and does not throw', () {
+    const policy = AnalyticsPolicy.pseudonymize('key-1');
+    final born = policy.apply(DataTimestamp(DateTime.utc(1990)), const PersonalField(Timestamp()).describe());
+    final salary = policy.apply(DataDecimal(BigInt.from(9100000), 2), const PersonalField(DecimalRule()).describe());
+    expect([born, salary], everyElement(startsWith('p_')));
   });
 
   test('a union with a discriminator applies its variant; with none, each variant', () {
