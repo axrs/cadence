@@ -120,6 +120,17 @@ void main() {
     });
   });
 
+  test('unversionedPath removes a path version, as the engine does before it routes', () {
+    final policy = VersionPolicy(
+      scheme: .major,
+      versions: [VersionInfo(const ApiVersion.major(1), released: DateTime.utc(2026))],
+    );
+    expect(policy.unversionedPath('/v1/_admin/info'), '/_admin/info');
+    expect(policy.unversionedPath('/_admin/info'), '/_admin/info');
+    expect(policy.unversionedPath('/videos/1'), '/videos/1');
+    expect(const VersionPolicy.single().unversionedPath('/v1/_admin/info'), '/v1/_admin/info');
+  });
+
   test('VersionInfo is retired at the sunset and after it', () {
     final info = VersionInfo(const ApiVersion.major(1), released: DateTime.utc(2026), sunset: DateTime.utc(2027));
     expect(info.retiredAt(DateTime.utc(2026, 12, 31)), isFalse);

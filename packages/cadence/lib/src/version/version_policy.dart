@@ -331,6 +331,19 @@ final class VersionPolicy {
   /// The name of the header that gives the version in each response, or `null` for no header.
   final String? echoHeader;
 
+  /// Gives the [path] with no version, as the engine routes it. For `/v1/_admin/info`, gives `/_admin/info`.
+  ///
+  /// If a path source gives a version in the first segment, the result has no first segment. Else the result is
+  /// [path]. Use it to decide if a path is an admin path. A check of the raw path does not see `/v1/_admin`.
+  String unversionedPath(String path) {
+    for (final source in sources) {
+      if (source is PathVersion) {
+        if (source.split(path) case (rest: final rest, version: _)) return rest;
+      }
+    }
+    return path;
+  }
+
   /// The names of the request headers that choose the version, for the header `Vary` of each response.
   ///
   /// A header source gives its name. A media type source gives `Accept`. The path and the query give no name,

@@ -39,6 +39,7 @@ final class TrustingAuthenticator implements Authenticator<Object?>, TrustsGatew
 Future<Checked<App<Object?, Object?>>> buildHello({
   bool broken = false,
   bool admin = false,
+  bool versioned = false,
   bool gateway = false,
 }) async => App.build<Object?, Object?>(
   routes: [
@@ -60,6 +61,12 @@ Future<Checked<App<Object?, Object?>>> buildHello({
   ],
   root: null,
   work: const UnitOfWork.none(reason: 'a test app'),
+  versions: versioned
+      ? VersionPolicy(
+          scheme: .major,
+          versions: [VersionInfo(const ApiVersion.major(1), released: DateTime.utc(2026))],
+        )
+      : const VersionPolicy.single(),
   authenticator: gateway ? const TrustingAuthenticator() : const NoAuthenticator<Object?>(),
   observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
 );

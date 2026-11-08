@@ -148,7 +148,8 @@ final class RelicCadenceServer {
 /// `cadence.outbox_relay`, that job delivers the entries, and the server does not run a second relay.
 ///
 /// If you give [adminPort], the server also listens on that port on the same [host]. The admin port serves only the
-/// paths that start with [adminPrefix]. The main port gives `404` for these paths. If the admin port does not open,
+/// paths that start with [adminPrefix]. The main port gives `404` for these paths, also after a path version such as
+/// `/v1/_admin`. If the admin port does not open,
 /// the result is a `Fail` with `Unavailable`. This function does not throw.
 ///
 /// The [timeouts] set the idle time of a kept-alive connection. The default is 60 seconds.
@@ -272,7 +273,8 @@ Future<Checked<RelicCadenceServer>> startRelic<R, D>(
   final handler = cadenceHandler(app, afterResponse: queue, clientIp: clientIp, connections: connections);
   final adminHandler = cadenceHandler(app, afterResponse: queue, clientIp: clientIp, connections: adminConnections);
   bool isAdmin(relic.Request request) {
-    final path = request.url.path;
+    // The engine removes a path version before it routes. Thus `/v1/_admin/info` is an admin path too.
+    final path = app.versions.unversionedPath(request.url.path);
     return path == adminPrefix || path.startsWith('$adminPrefix/');
   }
 

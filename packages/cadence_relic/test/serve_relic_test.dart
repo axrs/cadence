@@ -107,6 +107,21 @@ void main() {
       expect(() => statusOf(admin.resolve('/_admin/ping')), throwsA(isA<SocketException>()));
     });
 
+    test('the main port refuses an admin path after a path version', () async {
+      final started = await startRelic(
+        () => buildHello(admin: true, versioned: true),
+        port: 0,
+        adminPort: 0,
+        out: StringBuffer(),
+      );
+      final server = started.valueOrNull!;
+      addTearDown(server.close);
+      expect(await statusOf(server.url.resolve('/v1/_admin/ping')), 404);
+      expect(await statusOf(server.url.resolve('/v1/hello')), 204);
+      expect(await statusOf(server.adminUrl!.resolve('/v1/_admin/ping')), 200);
+      expect(await server.stop(), isTrue);
+    });
+
     test('with no admin port, the admin routes use the main port', () async {
       final started = await startRelic(() => buildHello(admin: true), port: 0, out: StringBuffer());
       final server = started.valueOrNull!;

@@ -185,8 +185,8 @@ final class ShelfServer {
 ///
 /// If you give [adminPort], the server also listens on that port on the same [host]. The admin port serves only the
 /// paths that start with [adminPrefix], for example the routes of `adminRoutes`. The main port gives `404` for these
-/// paths. Thus a firewall can keep the admin port private. If the admin port does not open, the result is a `Fail`
-/// with `Unavailable`.
+/// paths, also after a path version such as `/v1/_admin`. Thus a firewall can keep the admin port private. If the
+/// admin port does not open, the result is a `Fail` with `Unavailable`.
 ///
 /// The [timeouts] set the idle time of a kept-alive connection. The default is 60 seconds.
 Future<Checked<ShelfServer>> startShelf<R, D>(
@@ -292,7 +292,8 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
       : null;
   final handler = toShelf(app, afterResponse: queue, clientIp: clientIp);
   bool isAdmin(shelf.Request request) {
-    final path = request.requestedUri.path;
+    // The engine removes a path version before it routes. Thus `/v1/_admin/info` is an admin path too.
+    final path = app.versions.unversionedPath(request.requestedUri.path);
     return path == adminPrefix || path.startsWith('$adminPrefix/');
   }
 

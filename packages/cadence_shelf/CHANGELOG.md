@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse an admin path after a path version on the main port
 - fix: refuse a forwarded header that changes the routed path
 - fix: give the reason phrase, and fix the small papercuts
 - feature: give the test app the groups of App.build
