@@ -114,6 +114,40 @@ void main() {
       expect(read.valueOrNull, isNot(contains('Item')));
     });
 
+    test('a request that lost its claim does not commit, and does not release the new claim', () async {
+      const lease = Duration(minutes: 1);
+      final first = await underTest.begin();
+      expect(await first.dependencies.claim(key, 'f1', lease: lease), isPass(isA<Fresh>()));
+      underTest.advance(const Duration(minutes: 2));
+      final second = await underTest.begin();
+      expect(await second.dependencies.claim(key, 'f1', lease: lease), isPass(isA<Fresh>()));
+
+      // The first request runs for longer than its lease. Its completion does not commit over the second claim.
+      await first.dependencies.complete(key, response, retention: const Duration(hours: 1));
+      expect(await first.commit(), isFail(hasIssue(code: 'cadence.conflict')));
+      expect(await first.dependencies.release(key), isPass());
+      expect(await underTest.claim(key, 'f1', lease: lease), isPass(isA<InProgress>()));
+
+      // The second request completes its own claim.
+      await second.dependencies.complete(key, response, retention: const Duration(hours: 1));
+      expect(await second.commit(), isPass());
+      expect(await underTest.claim(key, 'f1', lease: lease), isPass(isA<Replay>()));
+    });
+
+    test('a completion after the end of the lease does not commit, and a release keeps a complete record', () async {
+      await underTest.claim(key, 'f1', lease: const Duration(minutes: 1));
+      underTest.advance(const Duration(minutes: 2));
+      final late = await underTest.begin();
+      await late.dependencies.complete(key, response, retention: const Duration(hours: 1));
+      expect(await late.commit(), isFail(hasIssue(code: 'cadence.conflict')));
+
+      underTest.advance(const Duration(minutes: 2));
+      await underTest.claim(key, 'f1', lease: const Duration(minutes: 1));
+      expect(await underTest.complete(key, response, retention: const Duration(hours: 1)), isPass());
+      expect(await underTest.release(key), isPass());
+      expect(await underTest.claim(key, 'f1', lease: const Duration(minutes: 1)), isPass(isA<Replay>()));
+    });
+
     test('a closed work refuses a completion, and a release still works after the work closes', () async {
       await underTest.claim(key, 'f1', lease: const Duration(minutes: 1));
       final begun = await underTest.begin();

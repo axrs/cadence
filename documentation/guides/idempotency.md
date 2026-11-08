@@ -131,7 +131,7 @@ A key is 16 to 255 printable ASCII characters. Use a UUID version 4 or a ULID.
 | Store | Package | Notes |
 |---|---|---|
 | `PgIdempotencyStore` | `cadence_sql` | In the transaction of the request. Delete the old rows with `deleteExpired(limit:)` in a scheduled job |
-| `DynamoIdempotencyStore` | `cadence_aws` | Rows expire with the TTL of DynamoDB |
+| `DynamoIdempotencyStore` | `cadence_aws` | Rows expire with the TTL of DynamoDB. A request that lost its claim to a later request does not commit |
 | `FakeIdempotencyStore` | `cadence_test` | In memory, for tests. `MkApp` gives one when an endpoint uses keys |
 
 ## Issues and statuses

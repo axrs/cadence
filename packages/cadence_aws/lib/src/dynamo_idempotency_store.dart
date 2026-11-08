@@ -2,6 +2,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
@@ -12,9 +13,12 @@ import 'dynamo_db_client.dart';
 /// Keeps the idempotency keys in a DynamoDB table, with a claim that has a lease.
 ///
 /// - [claim] is its own conditional write. It succeeds if the key is not there, or if the time of the record
-///   ended. A crashed request thus holds the key only until its lease ends.
+///   ended. A crashed request thus holds the key only until its lease ends. The claim has a random token.
 /// - [complete] adds an `Update` to the batch of the work. The response thus commits with the data of the request.
-/// - [release] deletes the record at once. The engine calls it after a rollback, also when the work is closed.
+///   The update needs a claim that is not complete and whose lease did not end. If this store made the claim, the
+///   update also needs its token. Thus a request that lost its claim to a new request does not commit.
+/// - [release] deletes the record at once, if it is still a claim. If this store made the claim, the delete also
+///   needs its token. The engine calls it after a rollback, also when the work is closed.
 ///
 /// The table has the string key `pk`. Make it with [tableDefinition]. Turn on the TTL of DynamoDB for the attribute
 /// `ttl`, so that DynamoDB deletes the old records. A record whose time ended does not count before the deletion.
@@ -51,6 +55,11 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
 
   final Clock _clock;
 
+  /// The token of each claim that this store made, by the key of the record.
+  final _tokens = <String, String>{};
+
+  static final _random = Random.secure();
+
   @override
   Future<Checked<IdempotencyClaim>> claim(
     IdempotencyScopedKey key,
@@ -61,12 +70,14 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
     for (var attempt = 0; attempt < 3; attempt++) {
       final now = _clock.now().toUtc();
       final until = now.add(lease);
+      final token = _newToken();
       final put = await client('PutItem', {
         'TableName': table,
         'Item': {
           'pk': {'S': _pk(key)},
           'fingerprint': {'S': fingerprint},
           'state': {'S': 'claimed'},
+          'token': {'S': token},
           ..._times(until),
         },
         'ConditionExpression': 'attribute_not_exists(pk) OR #until < :now',
@@ -77,6 +88,7 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
       });
       switch (put) {
         case Pass():
+          _tokens[_pk(key)] = token;
           return const Pass(Fresh());
         case Fail(:final issues) when !_conditionFailed(issues):
           return Fail(issues);
@@ -106,7 +118,8 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
   /// Adds the [response] of the claimed [key] to the batch of the work. The store keeps the Data as JSON. Thus a
   /// timestamp, bytes and a decimal become text, the same as in a JSON response.
   ///
-  /// If the record of the claim is not there at the commit, the commit fails with `Conflict`.
+  /// If the claim is not there at the commit, the commit fails with `Conflict`. The claim is not there if it is
+  /// complete, if its lease ended, or if a different claim of this store's key replaced it.
   @override
   Future<Checked<void>> complete(
     IdempotencyScopedKey key,
@@ -128,8 +141,9 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
           'contract': response.contract,
         });
     }
-    final until = _clock.now().toUtc().add(retention);
-    final times = _times(until);
+    final now = _clock.now().toUtc();
+    final times = _times(now.add(retention));
+    final token = _tokens[_pk(key)];
     return batch.add({
       'Update': {
         'TableName': table,
@@ -137,32 +151,61 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
           'pk': {'S': _pk(key)},
         },
         'UpdateExpression': 'SET #state = :completed, #response = :response, #until = :until, #ttl = :ttl',
-        'ConditionExpression': 'attribute_exists(pk)',
-        'ExpressionAttributeNames': {'#state': 'state', '#response': 'response', '#until': 'until', '#ttl': 'ttl'},
+        'ConditionExpression': [
+          '#state = :claimed AND #until >= :now',
+          if (token != null) '#token = :token',
+        ].join(' AND '),
+        'ExpressionAttributeNames': {
+          '#state': 'state',
+          '#response': 'response',
+          '#until': 'until',
+          '#ttl': 'ttl',
+          if (token != null) '#token': 'token',
+        },
         'ExpressionAttributeValues': {
           ':completed': {'S': 'completed'},
+          ':claimed': {'S': 'claimed'},
           ':response': {'S': encoded},
+          ':now': {'N': '${now.millisecondsSinceEpoch}'},
           ':until': times['until'],
           ':ttl': times['ttl'],
+          if (token != null) ':token': {'S': token},
         },
       },
     });
   }
 
-  /// Deletes the record of the [key] at once, with no condition. A key that is not there passes.
+  /// Deletes the claim of the [key] at once. A key that is not there passes.
+  ///
+  /// The store does not delete a complete record. If this store made the claim, it deletes only that claim. Thus a
+  /// request that lost its claim does not delete the claim of a new request.
   @override
   Future<Checked<void>> release(IdempotencyScopedKey key) async {
+    final token = _tokens.remove(_pk(key));
     final deleted = await client('DeleteItem', {
       'TableName': table,
       'Key': {
         'pk': {'S': _pk(key)},
       },
+      'ConditionExpression': ['#state = :claimed', if (token != null) '#token = :token'].join(' AND '),
+      'ExpressionAttributeNames': {'#state': 'state', if (token != null) '#token': 'token'},
+      'ExpressionAttributeValues': {
+        ':claimed': {'S': 'claimed'},
+        if (token != null) ':token': {'S': token},
+      },
     });
     return switch (deleted) {
       Pass() => Checked.ok,
+      // The record is complete, or it is the claim of a different request. Then there is nothing to release.
+      Fail(:final issues) when _conditionFailed(issues) => Checked.ok,
       Fail(:final issues) => Fail(issues),
     };
   }
+
+  /// Gives a new random token of 128 bits, as hexadecimal text.
+  static String _newToken() => [
+    for (var i = 0; i < 4; i++) _random.nextInt(1 << 32).toRadixString(16).padLeft(8, '0'),
+  ].join();
 
   /// The key of the record: the subject, the endpoint and the key, as a JSON list. Thus no part can change an other.
   static String _pk(IdempotencyScopedKey key) => jsonEncode([key.subject, key.endpoint, key.key]);
