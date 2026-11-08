@@ -77,6 +77,22 @@ void main() {
       expect((await request.body.bytes(limit: 10) as Pass).value, isEmpty);
     });
 
+    test('takes a host with a port, and keeps the relative URI for a host that is not valid', () {
+      Uri uriWith(String host) => decoded(
+        albEvent(
+          headers: {
+            'host': [host],
+          },
+        ),
+      ).uri;
+      expect(uriWith('shop.example.com').toString(), 'http://shop.example.com/echo/ann?q=1');
+      expect(uriWith('shop.example.com:8080').toString(), 'http://shop.example.com:8080/echo/ann?q=1');
+      expect(uriWith('[::1]:8443').toString(), 'http://[::1]:8443/echo/ann?q=1');
+      for (final bad in ['a@b', 'a/b', 'a:b:c', 'shop.example.com:99999', '[x']) {
+        expect(uriWith(bad).toString(), '/echo/ann?q=1', reason: bad);
+      }
+    });
+
     test('keeps the query as the client encoded it', () {
       final request = decoded(
         albEvent(

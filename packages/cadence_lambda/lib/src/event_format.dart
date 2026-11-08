@@ -162,12 +162,31 @@ Headers multiValueHeadersOf(Map<String, Object?> event) {
   return Headers.of(values);
 }
 
+/// The form of a host: a name or an IPv6 address in brackets, and an optional port.
+final _hostForm = RegExp(r'^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._-]+)(?::([0-9]{1,5}))?$');
+
 /// Gives the absolute URI of a request of an event, with the [scheme] and the [host].
 ///
-/// The core sends `Strict-Transport-Security` only for an `https` URI with a host. If [host] is `null` or empty,
-/// gives [uri].
-Uri absoluteUri(Uri uri, {required String scheme, required String? host}) =>
-    host == null || host.isEmpty ? uri : uri.replace(scheme: scheme, host: host);
+/// The [host] can have a port, for example `shop.example.com:8080`. A browser sends the port of a listener that does
+/// not use the default port. The core sends `Strict-Transport-Security` only for an `https` URI with a host.
+///
+/// If [host] is `null`, empty or not a valid host, gives [uri]. For example, the client sends the `Host` header of a
+/// load balancer, so the header can be `a@b`. This function does not throw.
+Uri absoluteUri(Uri uri, {required String scheme, required String? host}) {
+  final match = host == null ? null : _hostForm.firstMatch(host.trim());
+  if (match == null) return uri;
+  final port = switch (match[2]) {
+    null => null,
+    final text => int.parse(text),
+  };
+  if (port != null && port > 65535) return uri;
+  try {
+    return uri.replace(scheme: scheme, host: match[1], port: port);
+  } on FormatException {
+    // The host is not valid, for example an IPv6 address with a bad form.
+    return uri;
+  }
+}
 
 /// Gives each value of [map] that is not `null` as a text, for example the path parameters of an event.
 Map<String, String> textsOf(Map<String, Object?>? map) => {

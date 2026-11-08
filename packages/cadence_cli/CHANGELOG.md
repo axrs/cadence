@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: take the port of an ALB host, and do not throw on a bad host
 - fix: record an unknown method as _OTHER in the metrics and the spans
 - fix: do not run the pattern of a text that is too long
 - fix: refuse a forwarded header that changes the routed path
