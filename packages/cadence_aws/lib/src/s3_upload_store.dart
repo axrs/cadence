@@ -56,13 +56,19 @@ final class S3UploadStore implements UploadStore {
       'content-type': upload.contentType,
       if (upload.sha256 case final hex?) 'x-amz-checksum-sha256': base64Encode(_bytesOf(hex)),
     };
-    final url = client.presign(
+    final Uri url;
+    switch (client.presign(
       'PUT',
       bucket,
       _pendingKey(upload.id),
       expires: expires,
       headers: {...headers, 'content-length': '${upload.size}'},
-    );
+    )) {
+      case Pass(:final value):
+        url = value;
+      case Fail(:final issues):
+        return Fail(issues);
+    }
     return Pass(
       UploadTicket(uploadId: upload.id, url: url, headers: headers, expiresAt: expiresAt, maxBytes: upload.size),
     );

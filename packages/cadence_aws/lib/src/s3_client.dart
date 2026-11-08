@@ -77,18 +77,29 @@ final class S3Client {
   final DateTime Function() _clock;
   final HttpClient _http;
 
-  /// The URL of the object [key] in the [bucket].
-  Uri objectUrl(String bucket, String key) {
+  /// Gives the URL of the object [key] in the [bucket].
+  ///
+  /// If a segment of [key] is `.` or `..`, gives a `Fail` with `InvalidFormat` for the format `s3-key`. For S3, `..`
+  /// is a part of the key. But a `Uri` removes it, and the request then goes to a different key or bucket. This
+  /// method does not throw.
+  Checked<Uri> objectUrl(String bucket, String key) {
     final segments = key.isEmpty ? const <String>[] : key.split('/');
-    return pathStyle
-        ? endpoint.replace(pathSegments: [...endpoint.pathSegments.where((s) => s.isNotEmpty), bucket, ...segments])
-        : endpoint.replace(host: '$bucket.${endpoint.host}', pathSegments: segments);
+    if (segments.any((segment) => segment == '.' || segment == '..')) {
+      return Fail(Issues.single(const InvalidFormat(Format.pattern('s3-key'))));
+    }
+    return Pass(
+      pathStyle
+          ? endpoint.replace(pathSegments: [...endpoint.pathSegments.where((s) => s.isNotEmpty), bucket, ...segments])
+          : endpoint.replace(host: '$bucket.${endpoint.host}', pathSegments: segments),
+    );
   }
 
   /// Sends the [method] to the object [key] in the [bucket], with the [headers], the [query] and the [body].
   ///
   /// The result is a `Pass` for a status below 300. It is also a `Pass` for `404` to a `GET`, a `HEAD` or a
-  /// `DELETE`. Each other status gives a `Fail` with `UpstreamFailed('s3')`, and a failed connection too. This method does not throw.
+  /// `DELETE`. Each other status gives a `Fail` with `UpstreamFailed('s3')`, and a failed connection too. A [key] with
+  /// a `.` or `..` segment gives a `Fail` with `InvalidFormat`, and the client sends nothing. This method does not
+  /// throw.
   Future<Checked<S3Response>> send(
     String method,
     String bucket,
@@ -97,7 +108,13 @@ final class S3Client {
     Map<String, String> query = const {},
     List<int>? body,
   }) async {
-    final object = objectUrl(bucket, key);
+    final Uri object;
+    switch (objectUrl(bucket, key)) {
+      case Pass(:final value):
+        object = value;
+      case Fail(:final issues):
+        return Fail(issues);
+    }
     final url = query.isEmpty ? object : object.replace(queryParameters: query);
     final signed = signer.signHeaders(method: method, url: url, at: _clock(), headers: headers, body: body ?? const []);
     try {
@@ -157,14 +174,20 @@ final class S3Client {
 
   /// Gives a presigned URL for the [method] on the object [key] in the [bucket], for [expires] from now.
   ///
-  /// The client must send each of the [headers] with the same value.
-  Uri presign(
+  /// The client must send each of the [headers] with the same value. A [key] with a `.` or `..` segment gives a `Fail`
+  /// with `InvalidFormat`. This method does not throw.
+  Checked<Uri> presign(
     String method,
     String bucket,
     String key, {
     required Duration expires,
     Map<String, String> headers = const {},
-  }) => signer.presign(method: method, url: objectUrl(bucket, key), at: _clock(), expires: expires, headers: headers);
+  }) => switch (objectUrl(bucket, key)) {
+    Pass(value: final url) => Pass(
+      signer.presign(method: method, url: url, at: _clock(), expires: expires, headers: headers),
+    ),
+    Fail(:final issues) => Fail(issues),
+  };
 
   /// Closes the connections of the client. Do not call [send] after this method.
   void close() => _http.close(force: true);

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse an S3 key with a dot segment
 - fix: accept one media type only, and store the checked type in S3
 - fix: need Dart 3.11 in each package and starter
 - fix: change a job or an outbox entry only with the attempt of its claim
