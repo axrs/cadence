@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: reload cadence dev when the contracts package changes
 - fix: continue the Lambda loop when a streamed body fails
 - fix: do not start a job whose timeout ends after the lease
 - fix: wait for the open requests when dart_frog stops

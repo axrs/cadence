@@ -211,7 +211,8 @@ lists only the routes that a caller with no credentials can call.
 cadence dev
 ```
 
-The command serves the app on `localhost:8080` and watches each Dart file of the service. When you save a change:
+The command serves the app on `localhost:8080` and watches each Dart file of the service, and of the `lib` folder of the
+`_contracts` package. When you save a change:
 
 - If the app builds, the new app serves the next request. The server does not restart.
 - If the app does not build, the command writes the issues, and the old app continues to serve.

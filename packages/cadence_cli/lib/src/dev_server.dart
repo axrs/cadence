@@ -5,10 +5,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:vm_service/vm_service.dart';
 import 'package:vm_service/vm_service_io.dart';
 
 import 'app_runner.dart';
+import 'lints.dart';
 
 /// Runs the runner of `cadence dev`, and reloads it when a Dart file in the service changes.
 ///
@@ -95,18 +97,38 @@ final class DevServer {
   ///
   /// This method does not throw.
   Future<int> run() async {
-    final StreamSubscription<FileSystemEvent> watch;
+    final watches = <StreamSubscription<FileSystemEvent>>[];
     try {
       await _start();
-      watch = directory.watch(recursive: true).where(_isSource).listen((_) => _changed());
+      for (final folder in watched) {
+        watches.add(folder.watch(recursive: true).where(_isSource).listen((_) => _changed()));
+      }
     } on Object catch (error) {
       _err.writeln('cadence dev did not start: $error');
+      for (final watch in watches) {
+        await watch.cancel();
+      }
       return 1;
     }
     final code = await _done.future;
     _timer?.cancel();
-    await watch.cancel();
+    for (final watch in watches) {
+      await watch.cancel();
+    }
     return code;
+  }
+
+  /// The folders that the server watches: the [directory] of the service, and the `lib` folder of each local
+  /// package that the service uses, for example the `_contracts` package. See `lintFolders`.
+  ///
+  /// The list does not have a folder that is not there, or a folder in the [directory]. This getter does not throw.
+  List<Directory> get watched {
+    final own = p.normalize(p.absolute(directory.path));
+    return [
+      directory,
+      for (final folder in lintFolders(directory).map(p.normalize))
+        if (!p.equals(folder, own) && !p.isWithin(own, folder) && Directory(folder).existsSync()) Directory(folder),
+    ];
   }
 
   /// Stops the runner and the server. Then [run] gives the exit code of the runner, or 0 if no runner is open.
