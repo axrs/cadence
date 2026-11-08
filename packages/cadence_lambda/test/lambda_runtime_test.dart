@@ -50,7 +50,14 @@ final class ScriptedClient implements LambdaRuntimeClient {
 
   @override
   Future<Checked<void>> stream(String requestId, Stream<List<int>> body, {required String contentType}) async {
-    final bytes = await body.fold<List<int>>([], (all, chunk) => all..addAll(chunk));
+    final List<int> bytes;
+    try {
+      bytes = await body.fold<List<int>>([], (all, chunk) => all..addAll(chunk));
+    } on Object catch (error) {
+      // As the HTTP client: a failed body stops the request, and gives a `Fail`.
+      log.add('stream failed: $requestId');
+      return Fail(Issues.single(const Unavailable(), hint: Because('the body failed: $error')));
+    }
     log.add('stream: $requestId $contentType ${bytes.length}');
     streamed.add(bytes);
     return Checked.ok;
@@ -69,6 +76,15 @@ final class ScriptedClient implements LambdaRuntimeClient {
     errors.add(error);
     return Checked.ok;
   }
+}
+
+/// A client whose Runtime API refuses each streamed response.
+final class _RefusingClient extends ScriptedClient {
+  _RefusingClient(super.events);
+
+  @override
+  Future<Checked<void>> stream(String requestId, Stream<List<int>> body, {required String contentType}) async =>
+      Fail(Issues.single(const Unavailable(), hint: const Because('POST gave 500')));
 }
 
 /// Echoes the `say` of each event. The `say` values `fail` and `throw` fail.
@@ -125,6 +141,45 @@ void main() {
     expect(client.errors.first.message, 'cadence.malformed at /body: a bad event');
     expect(client.errors[1].message, contains('broken'));
     expect(client.errors[1].stackTrace, isNotEmpty);
+  });
+
+  test('a streamed body that fails does not stop the loop, and its work after the response runs', () async {
+    final client = ScriptedClient([{}, {}]);
+    final after = <String>[];
+    Stream<List<int>> broken() async* {
+      yield [1, 2, 3];
+      throw StateError('cursor failed');
+    }
+
+    final result = await LambdaRuntime(client).serveInvocations<void>(
+      init: () => Checked.ok,
+      handle: (_, invocation) async => Pass(
+        LambdaReply.streamed(
+          invocation.requestId == 'inv_1' ? broken() : Stream.value([4]),
+          contentType: 'text/plain',
+          afterResponse: () async => after.add(invocation.requestId),
+        ),
+      ),
+    );
+    expect(client.log, [
+      'next: inv_1',
+      'stream failed: inv_1',
+      'next: inv_2',
+      'stream: inv_2 text/plain 1',
+      'next: none',
+    ]);
+    expect(after, ['inv_1', 'inv_2']);
+    expect((result as Fail).issues.single.hint, isA<Because>().having((b) => b.reason, 'reason', 'no more events'));
+  });
+
+  test('a failure of the Runtime API in a stream stops the loop', () async {
+    final client = _RefusingClient([{}, {}]);
+    final result = await LambdaRuntime(client).serveInvocations<void>(
+      init: () => Checked.ok,
+      handle: (_, _) async => Pass(LambdaReply.streamed(Stream.value([1]), contentType: 'text/plain')),
+    );
+    expect(client.log, ['next: inv_1']);
+    expect((result as Fail).issues.single.kind, isA<Unavailable>());
   });
 
   test('work after the response that throws does not stop the loop', () async {

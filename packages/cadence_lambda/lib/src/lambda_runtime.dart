@@ -257,7 +257,8 @@ final class LambdaRuntime {
   /// The runtime calls [handle] and the work after the response in a zone with the invocation. Use [current] and
   /// [traceId] to read it. `Invocation.meta` gives the deadline and the trace id to the request of the core.
   ///
-  /// The loop stops only if the Runtime API fails. Then the method gives a `Fail` with the issues of the client.
+  /// The loop stops only if the Runtime API fails. Then the method gives a `Fail` with the issues of the client. If
+  /// the streamed body of a reply fails, the runtime writes the error to `stderr`, and the loop continues.
   /// The bootstrap must then stop with an exit code that is not zero. This method does not throw.
   Future<Checked<void>> serveInvocations<S>({required LambdaInit<S> init, required LambdaHandle<S> handle}) async {
     final client = this.client;
@@ -303,15 +304,24 @@ final class LambdaRuntime {
         if (await client.error(invocation.requestId, failure) case Fail(:final issues)) return Fail(issues);
         continue;
       }
+      Object? bodyError;
       final sent = switch (reply) {
         LambdaReply(:final body?, :final contentType?) => client.stream(
           invocation.requestId,
-          body,
+          body.handleError((Object error, StackTrace stackTrace) {
+            bodyError = error;
+            Error.throwWithStackTrace(error, stackTrace);
+          }),
           contentType: contentType,
         ),
         _ => client.respond(invocation.requestId, reply.payload),
       };
-      if (await sent case Fail(:final issues)) return Fail(issues);
+      if (await sent case Fail(:final issues)) {
+        // A failure of the body is a failure of this invocation only, not of the Runtime API. Write it to the log,
+        // and continue the loop. The work after the response still runs, because the handler finished.
+        if (bodyError == null) return Fail(issues);
+        stderr.writeln('cadence: the streamed body of the invocation ${invocation.requestId} failed: $bodyError');
+      }
       if (reply.afterResponse case final work?) await _after(invocation, work);
     }
   }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: continue the Lambda loop when a streamed body fails
 - fix: do not start a job whose timeout ends after the lease
 - fix: wait for the open requests when dart_frog stops
 - fix: send analytics events with timestamps and decimals

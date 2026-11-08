@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: continue the Lambda loop when a streamed body fails
 - fix: take the port of an ALB host, and do not throw on a bad host
 - feature: give the test app the groups of App.build
 - feature: write each issue in one form
