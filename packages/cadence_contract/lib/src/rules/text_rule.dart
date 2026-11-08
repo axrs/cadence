@@ -116,9 +116,16 @@ final class TextRule extends Schema<String> {
     return passOrFail(issues, () => text);
   }
 
+  /// The characters that RFC 3986 does not allow in a URI: a control character, a space, and
+  /// `< > " { } | \ ^` and the backtick.
+  static final _notUri = RegExp(r'[\x00-\x20\x7F<>"{}|\\^`]');
+
   /// Returns the issues of [text] as an absolute URI.
+  ///
+  /// `Uri.tryParse` encodes a character that is not valid, and does not refuse it. Thus the rule refuses each such
+  /// character first. Else a value with CR and LF can go into a header.
   Iterable<Issue> _checkUri(String text) sync* {
-    final uri = Uri.tryParse(text);
+    final uri = _notUri.hasMatch(text) ? null : Uri.tryParse(text);
     final hasHost = uri != null && (uri.host.isNotEmpty || !const {'http', 'https'}.contains(uri.scheme));
     if (uri == null || !uri.hasScheme || !hasHost) {
       yield Issue(const InvalidFormat(.uri), received: Recorded(text));

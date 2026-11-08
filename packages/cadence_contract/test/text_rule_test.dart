@@ -93,6 +93,25 @@ void main() {
       expect(sku.isUri, isFalse);
     });
 
+    test('a character that RFC 3986 does not allow is an InvalidFormat, also with CR and LF', () {
+      for (final text in [
+        'https://a.com/x\r\nSet-Cookie: a=b',
+        'http://a.com/a b',
+        'https://a.com/<script>',
+        'mailto:a b',
+        'https://a.com/"q"',
+        'https://a.com/{x}|^`\\',
+        'https://a.com/\x7F',
+      ]) {
+        expect(
+          const TextRule.uri().parse(text).issuesOrNull!.single.kind,
+          sameKind(const InvalidFormat(.uri)),
+          reason: text,
+        );
+      }
+      expect(const TextRule.uri().parse('https://a.com/a%20b?q=1#f').valueOrNull, 'https://a.com/a%20b?q=1#f');
+    });
+
     test('a relative URI or an http URI without a host is an InvalidFormat', () {
       for (final text in ['/a.png', 'example.com', 'https://', 'https:///a', '']) {
         expect(https.parse(text).issuesOrNull!.single.kind, sameKind(const InvalidFormat(.uri)), reason: text);

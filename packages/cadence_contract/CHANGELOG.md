@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a URI with a character that RFC 3986 does not allow
 - fix: do not throw for an ftyp brand that is not ASCII
 - fix: parse each object one time in a tryEach union
 - fix: do not run the pattern of a text that is too long
