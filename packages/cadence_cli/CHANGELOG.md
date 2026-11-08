@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: let a Rendered or raw endpoint pass the strict Accept step
 - fix: roll back the transaction when bind throws
 - fix: accept an absolute path in cadence messages
 - fix: refuse a URI with a character that RFC 3986 does not allow

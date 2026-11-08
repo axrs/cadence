@@ -2444,6 +2444,12 @@ final class App<R, D> {
         // A stream response has its own forms. The encoder chooses one of them.
         case Fail() when _acceptsStream(endpoint, codecs, accept):
           trace.visit(.acceptMatches, .yes);
+        // The reply does not use a codec: a `Rendered` or a `RawPayload`. The reply encoder then makes the `406`
+        // decision with the media types of the payload.
+        case Fail() when _repliesWithoutCodec(endpoint):
+          trace
+            ..note('accept.deferred', 'the reply does not use a codec')
+            ..visit(.acceptMatches, .skipped);
         case Fail(:final issues):
           return halt(.acceptMatches, .no, issues);
         case Pass(:final value) when value.matched:
@@ -3570,11 +3576,23 @@ final class _RateHeaders {
   static String _name(String name) => '"${name.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
 }
 
+/// Whether the success body of [endpoint] does not use a codec: a `Rendered` or a `RawPayload`.
+///
+/// This is true if no success response has a contract, and the endpoint has a success status with no contract that
+/// is not `204`. A `204` has no body, so it does not count.
+bool _repliesWithoutCodec(Endpoint<Object?> endpoint) {
+  final success = [
+    for (final MapEntry(key: status, :value) in endpoint.responses.entries)
+      if (status >= 200 && status < 300) (status, value),
+  ];
+  final contracted = success.any((entry) => entry.$2.contract != null || entry.$2.versions.isNotEmpty);
+  return !contracted && success.any((entry) => entry.$1 != 204);
+}
+
 /// Whether the [endpoint] has a stream response, and [accept] agrees with a form of the stream.
 ///
 /// The forms are the sequence of each `SequenceCodec` of [codecs], for example NDJSON, CSV and Server-Sent Events.
-/// The encoder of the
-/// response chooses the form.
+/// The encoder of the response chooses the form.
 bool _acceptsStream(Endpoint<Object?> endpoint, CodecRegistry codecs, AcceptHeader accept) =>
     endpoint.responses.values.any((spec) => spec.streams) &&
     [

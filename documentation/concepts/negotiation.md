@@ -66,6 +66,8 @@ problem media type of the same codec. The response has `Vary: Accept`.
 
 If no codec agrees with `Accept`, the engine uses the fallback codec. With `SystemPolicy(strictAccept: true)` the
 response is a 406 instead, with the media types that the app has. The 406 itself uses the fallback codec.
+An endpoint whose success responses have no contract, other than a `204`, replies with a `Rendered` or a
+`RawPayload`. For it, the handler runs first, and the 406 lists the media types of its renderers.
 
 <!-- sample: lib/concepts/negotiation.dart#app -->
 ```dart
