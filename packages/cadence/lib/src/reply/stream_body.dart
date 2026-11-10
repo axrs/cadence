@@ -45,8 +45,9 @@ final class SequenceWriter implements ItemWriter {
 /// Writes the items as CSV (RFC 4180), with a header row.
 ///
 /// The keys of the first item are the columns. A later item that has no value for a column gives an empty cell. A
-/// nested object or list goes in its cell as JSON. An item that is not an object has the one column `value`. The
-/// problem row is `#error,<code>,<requestId>`. Each row ends with CR LF.
+/// nested object or list goes in its cell as JSON. A decimal gives its text, and bytes give base64url, as in JSON.
+/// An item that is not an object has the one column `value`. The problem row is `#error,<code>,<requestId>`. Each
+/// row ends with CR LF.
 final class CsvWriter implements ItemWriter {
   /// Makes the writer.
   CsvWriter();
@@ -91,17 +92,21 @@ final class CsvWriter implements ItemWriter {
   static String _cell(Object? value) => switch (value) {
     null => '',
     String() => _neutral(value),
-    num() || bool() => '$value',
-    DataTimestamp(:final value) => value.toUtc().toIso8601String(),
-    DataDecimal() => '$value',
-    _ => jsonEncode(_plain(value)),
+    Map<Object?, Object?>() || List<Object?>() => jsonEncode(_plain(value)),
+    _ => '${_plain(value)}',
   };
 
+  /// Changes [value] into a value that `jsonEncode` accepts, as the JSON codec does: a decimal gives its text, and
+  /// bytes give base64url. A value of another type gives its text. This function does not call [_cell], so it ends.
   static Object? _plain(Object? value) => switch (value) {
     Map<Object?, Object?>() => {for (final MapEntry(:key, :value) in value.entries) '${key ?? 'null'}': _plain(value)},
     List<Object?>() => [for (final item in value) _plain(item)],
-    null || String() || num() || bool() => value,
-    _ => _cell(value),
+    null || String() || bool() || int() => value,
+    double(isFinite: true) => value,
+    DataTimestamp(:final value) => value.toUtc().toIso8601String(),
+    DataDecimal(:final text) => text,
+    DataBytes(:final bytes) => base64Url.encode(bytes),
+    _ => '$value',
   };
 }
 

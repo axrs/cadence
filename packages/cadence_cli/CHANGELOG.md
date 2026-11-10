@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: write decimals and bytes correctly in CSV streams
 - fix: send one Retry-After when the rate-limit store fails
 - fix: cast the array of an in filter to the element type
 - fix: give each expectIdempotent check its own keys

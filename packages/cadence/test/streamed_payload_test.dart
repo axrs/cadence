@@ -58,6 +58,19 @@ void main() {
       expect(text, 'id,note,amount\r\nr1,"a, ""b""",1\r\nr2,c,2\r\n');
     });
 
+    test('CSV writes a decimal as its text and bytes as base64url, also in a nested map', () {
+      final writer = CsvWriter();
+      final row = writer.item({
+        'price': DataDecimal(BigInt.from(1250), 2),
+        'logo': DataBytes([1, 2, 3]),
+        'meta': {
+          'p': DataDecimal(BigInt.from(15), 1),
+          'b': DataBytes([255]),
+        },
+      });
+      expect(utf8.decode(row.valueOrNull!), 'price,logo,meta\r\n12.50,AQID,"{""p"":""1.5"",""b"":""_w==""}"\r\n');
+    });
+
     test('CSV puts a quote mark before a text cell that a spreadsheet reads as a formula', () async {
       final notes = ['=1+1', '+1', '-1', '@SUM(A1)', '\tx', '\rx', 'a=b', ''];
       final (_, text) = await encode(
