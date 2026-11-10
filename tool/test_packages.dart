@@ -131,7 +131,10 @@ int _summary() {
   final rows = <(String, String, String)>[];
   for (final package in packages()) {
     final file = File('$_kResults/${_name(package)}.txt');
-    final [result, seconds] = file.existsSync() ? file.readAsStringSync().split(' ') : ['no result', '-'];
+    // The result `timed out` has a space. Thus cut the text at the last space, before the seconds.
+    final text = file.existsSync() ? file.readAsStringSync().trim() : 'no result -';
+    final cut = text.lastIndexOf(' ');
+    final (result, seconds) = cut < 0 ? (text, '-') : (text.substring(0, cut), text.substring(cut + 1));
     rows.add((package, result, seconds));
   }
   final width = rows.fold(7, (max, row) => row.$1.length > max ? row.$1.length : max);
