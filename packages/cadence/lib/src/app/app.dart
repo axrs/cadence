@@ -3440,9 +3440,14 @@ final class Handled {
   /// closes the connection if the client does not read for this time.
   final Duration? writeTimeout;
 
-  /// This result with the header [name] added to the response.
-  Handled withHeader(String name, String value) => .new(
-    RawResponse(status: response.status, headers: response.headers.add(name, value), body: response.body),
+  /// This result with the header [name] added to the response. If [replace] is `true`, the value replaces each
+  /// value of the header.
+  Handled withHeader(String name, String value, {bool replace = false}) => .new(
+    RawResponse(
+      status: response.status,
+      headers: replace ? response.headers.set(name, value) : response.headers.add(name, value),
+      body: response.body,
+    ),
     trace,
     afterResponse: afterResponse,
     effects: effects,
@@ -3563,7 +3568,9 @@ final class _RateHeaders {
           .withHeader('ratelimit', '${_name(policy)};r=$remaining;t=${wholeSeconds(reset)}');
     }
     if (retryAfter case final wait? when result.response.status == 429 || result.response.status == 503) {
-      result = result.withHeader('retry-after', '${wholeSeconds(wait)}');
+      // The problem of an `Unavailable` can have `Retry-After` already. A second header gives `30, 30` in an
+      // adapter, and that is not a delay. Thus replace the header.
+      result = result.withHeader('retry-after', '${wholeSeconds(wait)}', replace: true);
     }
     return result;
   }

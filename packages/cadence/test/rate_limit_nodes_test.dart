@@ -404,7 +404,7 @@ void headerTests() {
     ], RateLimits(clock: clock, store: _BrokenStore(), onStoreFailure: .deny));
     final refused = await f.send(MkRequest.get('/a'));
     expect(refused, hasStatus(503));
-    expect(refused.headers.first('retry-after'), '30');
+    expect(refused.headers.values('retry-after'), ['30'], reason: 'one header, not two');
     expect(refused.headers.first('ratelimit'), isNull);
   });
 

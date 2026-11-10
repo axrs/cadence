@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: send one Retry-After when the rate-limit store fails
 - fix: cast the array of an in filter to the element type
 - fix: give each expectIdempotent check its own keys
 - fix: read an empty text as an empty object under fromText
