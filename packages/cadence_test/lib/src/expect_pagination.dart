@@ -105,12 +105,12 @@ Future<void> expectPagination<D>(
     final changed = '${firstNext.substring(0, at)}${firstNext[at] == 'A' ? 'B' : 'A'}${firstNext.substring(at + 1)}';
     expect(
       await app.send(ask(paging.sorts.first, cursor: changed)),
-      hasIssue(code: 'cadence.invalid_cursor', pointer: '/query/cursor'),
+      hasIssue(code: _code(app, 'cadence.invalid_cursor'), pointer: '/query/cursor'),
       reason: 'step 4: a changed cursor is InvalidCursor',
     );
     expect(
       await app.send(ask('-${paging.sorts.first}', cursor: firstNext)),
-      hasIssue(code: 'cadence.cursor_mismatch'),
+      hasIssue(code: _code(app, 'cadence.cursor_mismatch')),
       reason: 'step 5: a cursor with a different sort is CursorMismatch',
     );
   }
@@ -119,7 +119,7 @@ Future<void> expectPagination<D>(
   if (maxLimit is int) {
     expect(
       await app.send(ask(paging.defaultSort, size: maxLimit + 1)),
-      hasIssue(code: 'cadence.too_large', pointer: '/query/limit'),
+      hasIssue(code: _code(app, 'cadence.too_large'), pointer: '/query/limit'),
       reason: 'step 6: a limit over $maxLimit is TooLarge',
     );
   }
@@ -172,3 +172,6 @@ Future<_Walk> _walk(
   }
   return (ids: ids, firstNext: firstNext, lastPrev: lastPrev, lastIds: lastIds);
 }
+
+/// Gives the [code] of the framework as the response of [app] has it: in the namespace of the app.
+String _code(MkApp<Object?> app, String code) => Problem.publicCode(code, namespace: app.app.namespace);

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: compare the codes in the namespace of the app in the checks
 - fix: keep the operations store in DevActivity.observe
 - fix: write decimals and bytes correctly in CSV streams
 - fix: send one Retry-After when the rate-limit store fails

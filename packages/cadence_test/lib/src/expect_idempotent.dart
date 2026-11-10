@@ -62,6 +62,8 @@ Future<void> expectIdempotent<D>(
   }
   MkRequest withKey(MkRequest request, String key) =>
       header == Idempotency.defaultHeader ? request.idempotencyKey(key) : request.header(header, key);
+  // The response has the public codes, in the namespace of the app.
+  String code(String code) => Problem.publicCode(code, namespace: app.app.namespace);
   // A fixed width keeps each key different: key 1 and key 10 must not give the same text.
   String newKey() => 'expect-idempotent-${(++_keys).toString().padLeft(6, '0')}';
 
@@ -89,7 +91,7 @@ Future<void> expectIdempotent<D>(
   // Step 4: the same key with a different request.
   expect(
     await app.send(withKey(mutated, key)),
-    allOf(hasStatus(422), hasIssue(code: IdempotencyKeyReused.info.code)),
+    allOf(hasStatus(422), hasIssue(code: code(IdempotencyKeyReused.info.code))),
     reason: 'step 4: the same key with a different request gives 422',
   );
 
@@ -102,7 +104,7 @@ Future<void> expectIdempotent<D>(
   expect(claimed, 1, reason: 'step 5: one request, and only one, claims a new key');
   for (final res in both) {
     final replayed = res.headers.first('idempotent-replayed') == 'true';
-    final inProgress = res.status == 409 && hasIssue(code: IdempotencyInProgress.info.code).matches(res, {});
+    final inProgress = res.status == 409 && hasIssue(code: code(IdempotencyInProgress.info.code)).matches(res, {});
     final fresh = hasNote('idempotency', 'fresh').matches(res.trace, {});
     expect(fresh || replayed || inProgress, isTrue, reason: 'step 5: a second request gives a replay or 409, not $res');
   }
@@ -128,7 +130,7 @@ Future<void> expectIdempotent<D>(
   if (declaration.mode == .required) {
     expect(
       await app.send(request),
-      allOf(hasStatus(422), hasIssue(code: const Required().code, pointer: '/header/$header')),
+      allOf(hasStatus(422), hasIssue(code: code(const Required().code), pointer: '/header/$header')),
       reason: 'step 7: a request with no key gives 422',
     );
   }

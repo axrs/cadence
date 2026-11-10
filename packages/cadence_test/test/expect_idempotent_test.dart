@@ -71,9 +71,10 @@ void main() {
 
   setUp(() => calls = []);
 
-  MkApp<String> app({IdempotencyStore? store}) => MkApp<String>(
+  MkApp<String> app({IdempotencyStore? store, String namespace = Problem.defaultNamespace}) => MkApp<String>(
     routes: [Route<int, String>.of(_createRefund, (_) => _RefundHandler(calls))],
     dependencies: 'deps',
+    namespace: namespace,
     authenticator: MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
     idempotency: IdempotencyKeys(store: store == null ? null : (_) => store),
   );
@@ -82,6 +83,16 @@ void main() {
     await expectIdempotent(app(), _createRefund, request: _refundOf(5), mutated: _refundOf(6), failing: _refundOf(13));
     // Step 1, one request of step 5, the failure of step 6 and its retry.
     expect(calls, [5, 5, 13, 5]);
+  });
+
+  test('passes for an app with its own namespace', () async {
+    await expectIdempotent(
+      app(namespace: 'shop'),
+      _createRefund,
+      request: _refundOf(5),
+      mutated: _refundOf(6),
+      failing: _refundOf(13),
+    );
   });
 
   test('one app passes many checks: each check uses new keys', () async {

@@ -96,15 +96,22 @@ void main() {
   MkApp<String> app(
     Endpoint<PageRequest<ProductSort>> endpoint, {
     InMemoryKeyset<Product, ProductSort> with_ = keyset,
+    String namespace = Problem.defaultNamespace,
   }) => MkApp<String>(
     routes: [Route.of(endpoint, (_) => ListHandler(store, with_))],
     dependencies: 'deps',
+    namespace: namespace,
     work: const UnitOfWork.none(reason: 'in memory'),
   );
 
   test('passes for cursor paging, with items that the test adds between the pages', () async {
     final endpoint = listProducts(cursor);
     await expectPagination(app(endpoint), endpoint, seed: seed, insert: () => store.addAll(products(6, from: 100)));
+  });
+
+  test('passes for an app with its own namespace', () async {
+    final endpoint = listProducts(cursor);
+    await expectPagination(app(endpoint, namespace: 'shop'), endpoint, seed: seed);
   });
 
   test('passes for offset paging', () async {
