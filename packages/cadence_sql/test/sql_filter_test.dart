@@ -16,6 +16,7 @@ const columns = {
   'name': FilterColumn('name'),
   'note': FilterColumn('note'),
   'tag': FilterColumn.array('tags'),
+  'size': FilterColumn.array('sizes', elementType: 'integer'),
 };
 
 /// The minor units of a money text, for example `'1.50'` gives `150`.
@@ -90,14 +91,20 @@ void main() {
         filter({
           'tag': where(.in_, ['red', 'blue']),
         }).sql,
-        'tags && ARRAY[?, ?]',
+        'tags && ARRAY[?, ?]::text[]',
+      );
+      expect(
+        filter({
+          'size': where(.in_, [1, 2]),
+        }).sql,
+        'sizes && ARRAY[?, ?]::integer[]',
       );
     });
 
     test('a filter with no column, or an operator that an array cannot use, is a Fail', () {
       expect(
         SqlFilter.of({
-          'size': where(.eq, ['s']),
+          'other': where(.eq, ['s']),
         }, columns: columns),
         isFail(hasIssue(code: 'cadence.unexpected')),
       );
@@ -105,6 +112,15 @@ void main() {
         SqlFilter.of({
           'tag': where(.prefix, ['re']),
         }, columns: columns),
+        isFail(hasIssue(code: 'cadence.unexpected')),
+      );
+      expect(
+        SqlFilter.of(
+          {
+            'tag': where(.in_, ['re']),
+          },
+          columns: {'tag': const FilterColumn.array('tags', elementType: 'text[]; DROP TABLE items')},
+        ),
         isFail(hasIssue(code: 'cadence.unexpected')),
       );
     });
@@ -119,12 +135,12 @@ void main() {
       pool = PgPool.endpoint(container.endpoint, maxConnections: 2, sslMode: .disable);
       await pool.pool.execute(
         'CREATE TABLE items (id text PRIMARY KEY, status text NOT NULL, price_minor int NOT NULL, name text NOT NULL, '
-        'note text, tags text[] NOT NULL)',
+        'note text, tags text[] NOT NULL, sizes integer[] NOT NULL)',
       );
       await pool.pool.execute(
-        "INSERT INTO items VALUES ('a', 'draft', 150, '50% off', NULL, '{red}'), "
-        "('b', 'published', 999, '50 percent', 'n', '{red,blue}'), "
-        "('c', 'published', 2000, 'other', NULL, '{}')",
+        "INSERT INTO items VALUES ('a', 'draft', 150, '50% off', NULL, '{red}', '{1}'), "
+        "('b', 'published', 999, '50 percent', 'n', '{red,blue}', '{2,3}'), "
+        "('c', 'published', 2000, 'other', NULL, '{}', '{}')",
       );
     });
     tearDownAll(() async {
@@ -180,6 +196,13 @@ void main() {
           'status': where(.in_, [Status.draft, Status.published]),
         }),
         ['a', 'b', 'c'],
+      );
+      expect(
+        await ids({
+          'size': where(.in_, [3, 9]),
+        }),
+        ['b'],
+        reason: 'in on an integer[] column',
       );
     });
   });

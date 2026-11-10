@@ -11,19 +11,26 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// filter parsed the value before.
 final class FilterColumn {
   /// Makes the column [name] of a single value.
-  const FilterColumn(this.name, {this.param}) : array = false;
+  const FilterColumn(this.name, {this.param}) : array = false, elementType = null;
 
   /// Makes the column [name] of an SQL array, for example `tags text[]`.
   ///
   /// On an array column, `eq` is true if the array contains the value, `ne` is true if it does not, and `in` is
   /// true if the array contains one of the values (`&&`).
-  const FilterColumn.array(this.name, {this.param}) : array = true;
+  ///
+  /// The [elementType] is the SQL type of an item of the array, for example `integer` for `sizes integer[]`. The
+  /// default is `text`. Postgres needs it for `in`. A parameter with no type gives a `text[]`, and `integer[] &&
+  /// text[]` is not a valid operator.
+  const FilterColumn.array(this.name, {this.param, String this.elementType = 'text'}) : array = true;
 
   /// The SQL text of the column.
   final String name;
 
   /// Whether the column is an SQL array.
   final bool array;
+
+  /// The SQL type of an item of an array column, or `null` for a column of a single value.
+  final String? elementType;
 
   /// Changes a value of the filter into a parameter of the query, or `null` for the default.
   final Object? Function(Object? value)? param;
@@ -48,7 +55,7 @@ final class FilterColumn {
 /// |---|---|---|
 /// | `eq`, `ne` | `a = ?`, `a <> ?` | `? = ANY(a)`, `NOT (? = ANY(a))` |
 /// | `gt`, `gte`, `lt`, `lte` | `a > ?`, `a >= ?`, `a < ?`, `a <= ?` | not available |
-/// | `in` | `a IN (?, ?)` | `a && ARRAY[?, ?]` |
+/// | `in` | `a IN (?, ?)` | `a && ARRAY[?, ?]::text[]` |
 /// | `prefix` | `a LIKE ? ESCAPE '\'` | not available |
 /// | `exists` | `a IS NOT NULL`, or `a IS NULL` for `false` | the same |
 final class SqlFilter {
@@ -56,8 +63,8 @@ final class SqlFilter {
 
   /// Makes the condition of the [filters], by the name of the field, with the [columns] of the fields.
   ///
-  /// The result is `Fail` with `Unexpected` if a filter has no column, or if an array column has an operator that
-  /// it cannot use. The result is `Pass` in each other case. This function does not throw.
+  /// The result is `Fail` with `Unexpected` if a filter has no column, if an array column has an operator that it
+  /// cannot use, or if its element type is not an SQL type name. The result is `Pass` in each other case. This function does not throw.
   static Checked<SqlFilter> of(Map<String, Filter<Object?>?> filters, {required Map<String, FilterColumn> columns}) {
     final terms = <String>[];
     final params = <Object?>[];
@@ -71,7 +78,13 @@ final class SqlFilter {
       }
       for (final condition in filter.conditions) {
         final values = [for (final value in condition.values) (column.param ?? _default)(value)];
-        final term = column.array ? _arrayTerm(column.name, condition, values) : _term(column.name, condition, values);
+        if (column.elementType case final type? when !_sqlType.hasMatch(type)) {
+          problems.add('the element type of $field is not an SQL type name: $type');
+          continue;
+        }
+        final term = column.array
+            ? _arrayTerm(column.name, column.elementType ?? 'text', condition, values)
+            : _term(column.name, condition, values);
         if (term == null) {
           problems.add('the array column of $field cannot use ${condition.op.wire}');
           continue;
@@ -107,11 +120,15 @@ final class SqlFilter {
     .exists => _exists(column, condition),
   };
 
-  static String? _arrayTerm(String column, Condition<Object?> condition, List<Object?> values) =>
+  /// The SQL type name of an item of an array: words, with a schema in front if necessary, for example
+  /// `double precision` or `public.mood`.
+  static final _sqlType = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*( [A-Za-z_][A-Za-z0-9_]*)*(\.[A-Za-z_][A-Za-z0-9_]*)?$');
+
+  static String? _arrayTerm(String column, String elementType, Condition<Object?> condition, List<Object?> values) =>
       switch (condition.op) {
         .eq => '? = ANY($column)',
         .ne => 'NOT (? = ANY($column))',
-        .in_ => '$column && ARRAY[${_marks(values.length)}]',
+        .in_ => '$column && ARRAY[${_marks(values.length)}]::$elementType[]',
         .exists => _exists(column, condition),
         .gt || .gte || .lt || .lte || .prefix => null,
       };

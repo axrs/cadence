@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: cast the array of an in filter to the element type
 - fix: give each expectIdempotent check its own keys
 - fix: read an empty text as an empty object under fromText
 - fix: send the coded ETag in a 304 under compression
