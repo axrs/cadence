@@ -135,7 +135,8 @@ Future<ConventionReport> expectConventions<D>(MkApp<D> app, {ConventionSeeds see
   if (seeds.snapshots case final dir?) {
     await run(
       'expectContractSnapshots',
-      () => expectContractSnapshots(core.routes, versions: core.versions, effects: core.effectRegistry, dir: dir),
+      // Read the namespace from the app, as `cadence check` does.
+      () => expectAppSnapshots(core, dir: dir),
     );
   } else {
     skipped.add('expectContractSnapshots: ConventionSeeds.snapshots is null');

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
@@ -10,9 +12,15 @@ import 'expect_pagination_test.dart' show ListHandler, Product, cursor, keyset, 
 const _perIp = RateLimit.perIp(56, per: Duration(minutes: 1), name: 'per-ip');
 
 /// An app with one route with paging, and no authentication.
-MkApp<String> _app(List<Product> store, {List<RateLimit> limits = const [], SecurityPolicy? security}) => MkApp<String>(
+MkApp<String> _app(
+  List<Product> store, {
+  List<RateLimit> limits = const [],
+  SecurityPolicy? security,
+  String namespace = Problem.defaultNamespace,
+}) => MkApp<String>(
   routes: [Route.of(listProducts(cursor), (_) => ListHandler(store, keyset))],
   dependencies: 'deps',
+  namespace: namespace,
   rateLimits: MkRateLimits(defaults: limits),
   security: security ?? const SecurityPolicy.strict(),
 );
@@ -52,6 +60,17 @@ void main() {
       'expectPagination(ListProducts)',
     ]);
     expect(report.skipped, ['expectContractSnapshots: ConventionSeeds.snapshots is null']);
+  });
+
+  test('the snapshots use the namespace of the app, as expectAppSnapshots and cadence check do', () async {
+    final dir = await Directory.systemTemp.createTemp('cadence_conventions_');
+    addTearDown(() => dir.delete(recursive: true));
+    final app = _app(<Product>[], namespace: 'shop');
+    // The first call writes the snapshot, and fails so that a person examines it.
+    expect(() => expectAppSnapshots(app.app, dir: dir.path), throwsA(isA<TestFailure>()));
+    expectAppSnapshots(app.app, dir: dir.path);
+    final report = await expectConventions(app, seeds: ConventionSeeds(snapshots: dir.path));
+    expect(report.ran, contains('expectContractSnapshots'));
   });
 
   test('a check that fails, fails the test', () async {
