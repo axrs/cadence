@@ -481,7 +481,8 @@ final class _FilterReader implements FilterReader {
         Fail(:final issues) => _failed(issues, at),
       };
     }
-    final texts = op == .in_ ? text.split(',') : [text];
+    // Trim each item of `in`, as `Many(csv: true)` and the sort do: `a, b` gives `a` and `b`.
+    final texts = op == .in_ ? [for (final item in text.split(',')) item.trim()] : [text];
     final values = <V>[];
     for (final (index, item) in texts.indexed) {
       switch (schema.parse(item, context: _context)) {

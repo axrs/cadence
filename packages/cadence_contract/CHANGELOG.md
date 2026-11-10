@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: trim the items of a comma list and of the in filter
 - fix: read an empty text as an empty object under fromText
 - fix: refuse a URI with a character that RFC 3986 does not allow
 - fix: do not throw for an ftyp brand that is not ASCII

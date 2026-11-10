@@ -168,7 +168,7 @@ void main() {
         'filter[status]': ['published'],
         'filter[price][gte]': ['10'],
         'filter[price][lte]': ['50'],
-        'filter[tag][in]': ['sale,new'],
+        'filter[tag][in]': ['sale, new'],
         'filter[name][prefix]': ['La'],
       }).valueOrNull!.filter;
       expect('${filter.status}', 'Filter(eq Status.published)');

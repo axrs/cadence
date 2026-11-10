@@ -61,7 +61,7 @@ final class Many<T> extends Schema<List<T>> {
 
   /// Whether a text under `Coercion.fromText` is a list with a comma between the items.
   ///
-  /// An empty text is an empty list. Under the other coercions, a text is a `TypeMismatch`. Without [csv], a text
+  /// The rule trims each item, so `a, b` gives `a` and `b`. An empty text is an empty list. Under the other coercions, a text is a `TypeMismatch`. Without [csv], a text
   /// under `Coercion.fromText` is a list with one item, and an empty text is an empty list.
   final bool csv;
 
@@ -152,7 +152,9 @@ final class Many<T> extends Schema<List<T>> {
     }
   }
 
-  static List<Object?> _split(String text) => text.isEmpty ? const [] : text.split(',');
+  // A list header of HTTP puts a space after each comma (RFC 9110 `#element`). Thus trim each item, as the sort does.
+  static List<Object?> _split(String text) =>
+      text.isEmpty ? const [] : [for (final item in text.split(',')) item.trim()];
 
   static Map<Object?, int> _indexMap() => LinkedHashMap<Object?, int>(equals: Data.equals, hashCode: Data.hash);
 

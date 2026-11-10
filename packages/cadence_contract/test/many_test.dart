@@ -124,6 +124,8 @@ void main() {
       test('the items get the coercion of the list', () {
         const ids = Many(Integer(), csv: true);
         expect(ids.parse('1,2,3', context: fromText).valueOrNull, [1, 2, 3]);
+        expect(ids.parse('1, 2 ,3', context: fromText).valueOrNull, [1, 2, 3], reason: 'a space after a comma');
+        expect(tags.parse(['a, b'], context: fromText).valueOrNull, ['a', 'b'], reason: 'a list header');
         expect(found(ids.parse('1,x', context: fromText)), [('/body/1', 'cadence.type_mismatch')]);
       });
 
