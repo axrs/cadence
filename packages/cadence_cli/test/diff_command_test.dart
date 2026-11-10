@@ -102,7 +102,7 @@ void main() {
     test('reads each snapshot file of the reference, by version', () async {
       await Directory('${dir.path}/test/contracts').create(recursive: true);
       await File('${dir.path}/test/contracts/v1.snapshot.json').writeAsString('{"a": 1}');
-      await File('${dir.path}/test/contracts/v2.snapshot.json').writeAsString('{"b": 2}');
+      await File('${dir.path}/test/contracts/v2.snapshot.json').writeAsString('{"b": "échoué ✓"}');
       await File('${dir.path}/test/contracts/notes.md').writeAsString('no');
       await git(['init', '-q']);
       await git(['add', '.']);
@@ -112,7 +112,10 @@ void main() {
         ...['commit', '-q', '-m', 'one'],
       ]);
       await File('${dir.path}/test/contracts/v1.snapshot.json').writeAsString('{"a": 9}');
-      expect((await gitSnapshots('HEAD', dir) as Pass<Map<String, String>>).value, {'1': '{"a": 1}', '2': '{"b": 2}'});
+      expect((await gitSnapshots('HEAD', dir) as Pass<Map<String, String>>).value, {
+        '1': '{"a": 1}',
+        '2': '{"b": "échoué ✓"}',
+      }, reason: 'the text is UTF-8, not the code page of the system');
       expect(await gitSnapshots('nothing', dir), isA<Fail<Map<String, String>>>());
       expect(await gitSnapshots('--output=x', dir), isA<Fail<Map<String, String>>>());
     });

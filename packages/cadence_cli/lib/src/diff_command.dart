@@ -1,6 +1,7 @@
 /// The command `cadence diff`.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -29,20 +30,33 @@ Future<Checked<Map<String, String>>> gitSnapshots(String ref, Directory director
       Fail(Issues.of(Issue(const Unavailable(), hint: Because(reason))));
   if (ref.isEmpty || ref.startsWith('-')) return failed('$ref is not a git reference');
   try {
-    final list = await Process.run('git', [
-      'ls-tree',
-      '--name-only',
-      ref,
-      '--',
-      'test/contracts/',
-    ], workingDirectory: directory.path);
+    final list = await Process.run(
+      'git',
+      [
+        'ls-tree',
+        '--name-only',
+        ref,
+        '--',
+        'test/contracts/',
+      ],
+      workingDirectory: directory.path,
+      stdoutEncoding: utf8,
+      stderrEncoding: utf8,
+    );
     if (list.exitCode != 0) return failed('git ls-tree $ref: ${'${list.stderr}'.trim()}');
     final snapshots = <String, String>{};
     for (final line in '${list.stdout}'.split('\n')) {
       final name = line.trim();
       final version = _snapshotFile.firstMatch(name)?[1];
       if (version == null) continue;
-      final show = await Process.run('git', ['show', '$ref:./$name'], workingDirectory: directory.path);
+      // Git writes UTF-8. The default is the code page of the system, which changes each other character on Windows.
+      final show = await Process.run(
+        'git',
+        ['show', '$ref:./$name'],
+        workingDirectory: directory.path,
+        stdoutEncoding: utf8,
+        stderrEncoding: utf8,
+      );
       if (show.exitCode != 0) return failed('git show $ref:./$name: ${'${show.stderr}'.trim()}');
       snapshots[version] = '${show.stdout}';
     }
