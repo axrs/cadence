@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: keep the operations store in DevActivity.observe
 - fix: write decimals and bytes correctly in CSV streams
 - fix: send one Retry-After when the rate-limit store fails
 - fix: send the coded ETag in a 304 under compression

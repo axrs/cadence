@@ -65,6 +65,7 @@ final class DevActivity {
       outbox: outbox == null ? null : (dependencies) => _ObservedOutbox(outbox(dependencies), this),
       unbound: runner.unbound,
       store: store == null ? null : (dependencies) => _ObservedJobs(store(dependencies), this),
+      operations: runner.operationsBuilder,
       clock: runner.clock,
       maxEffects: runner.maxEffects,
       lease: runner.lease,

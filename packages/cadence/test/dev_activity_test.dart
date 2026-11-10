@@ -102,6 +102,18 @@ void main() {
     expect(activity.jobs.first['note'], 'ticked');
   });
 
+  test('the observed runner keeps the operations store, so an operation does not stay pending', () {
+    final memory = InMemoryOperationStore();
+    OperationStore operations(String _) => memory;
+    final runner = JobRunner<String, String>(
+      root: 'root',
+      jobs: JobRegistry([_tickJob]),
+      effects: EffectRegistry<String>(const []),
+      operations: operations,
+    );
+    expect(activity.observe(runner).operationsBuilder, same(runner.operationsBuilder));
+  });
+
   test('the registry has each job, and the schedule and the next slot of a scheduled job', () {
     activity.observe(JobRunner.of(app, clock: clock));
     final tick = activity.registry.firstWhere((job) => job['name'] == 'Tick');
