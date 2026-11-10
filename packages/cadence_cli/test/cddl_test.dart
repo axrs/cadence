@@ -15,6 +15,21 @@ void main() {
       ('a text', const TextRule().describe(), 'tstr'),
       ('a text with limits', const TextRule(minLength: 1, maxLength: 8).describe(), 'tstr .size (1..8)'),
       (
+        'a text with a minimum only has both ends of the range',
+        const TextRule(minLength: 1).describe(),
+        'tstr .size (1..18446744073709551615)',
+      ),
+      (
+        'a range with a default is in parentheses',
+        const SchemaDescription('integer', constraints: {'minimum': 1, 'maximum': 100, 'default': 20}),
+        '(1..100) .default 20',
+      ),
+      (
+        'a control operator with a default is in parentheses',
+        const SchemaDescription('string', constraints: {'minLength': 1, 'maxLength': 9, 'default': 'x'}),
+        '(tstr .size (1..9)) .default "x"',
+      ),
+      (
         'a pattern without its anchors',
         const TextRule(pattern: r'^[A-Z]{3}$', patternName: 'currency').describe(),
         'tstr .regexp "[A-Z]{3}"',

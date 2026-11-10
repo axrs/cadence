@@ -58,8 +58,10 @@ final class CddlWriter {
       _ => 'any',
     };
     // The operator `.default` takes a value. A list or a map is not a value of CDDL, so it has no default here.
+    // A type of CDDL takes one operator only (RFC 8610). Thus put a range or a control operator in parentheses.
+    final operand = base.contains(' ') || base.contains('..') ? '($base)' : base;
     final withDefault = switch (c['default']) {
-      String _ || num _ || bool _ => '$base .default ${_literal(c['default'])}',
+      String _ || num _ || bool _ => '$operand .default ${_literal(c['default'])}',
       _ => base,
     };
     return c['nullable'] == true ? '$withDefault / null' : withDefault;
@@ -77,9 +79,12 @@ final class CddlWriter {
     return _sized('tstr', c);
   }
 
+  /// The largest size of CDDL. A range of `.size` needs both ends, so a minimum with no maximum uses it.
+  static const _maxSize = '18446744073709551615';
+
   static String _sized(String base, Map<String, Object?> c) => switch ((c['minLength'], c['maxLength'])) {
     (null, null) => base,
-    (final min, final max) => '$base .size (${min ?? 0}..${max ?? ''})',
+    (final min, final max) => '$base .size (${min ?? 0}..${max ?? _maxSize})',
   };
 
   static String _range(String base, Map<String, Object?> c) => switch ((c['minimum'], c['maximum'])) {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: write valid CDDL for an open size and a default
 - fix: read the git snapshots of cadence diff as UTF-8
 - fix: check the snapshots in the namespace of the app in conventions
 - fix: compare the codes in the namespace of the app in the checks
