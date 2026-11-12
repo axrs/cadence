@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: mark a new outgoing union variant as breaking in ContractDiff
 - fix: serve each version of a route key in the Lambda dispatch
 - fix: remove the path version when another source comes first
 - fix: refuse a request for a token bucket with a size of 0

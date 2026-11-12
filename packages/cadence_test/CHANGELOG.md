@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: mark a new outgoing union variant as breaking in ContractDiff
 - fix: read multipart part headers as UTF-8
 - fix: check the snapshots in the namespace of the app in conventions
 - fix: compare the codes in the namespace of the app in the checks

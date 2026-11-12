@@ -86,7 +86,7 @@ final class ContractDiff {
   bool get isEmpty => changes.isEmpty;
 }
 
-void _walk(Object? before, Object? after, List<String> at, List<ContractChange> changes) {
+void _walk(Object? before, Object? after, List<String> at, List<ContractChange> changes, {bool variants = false}) {
   if (before is Map<String, Object?> && after is Map<String, Object?>) {
     for (final key in {...before.keys, ...after.keys}) {
       final path = [...at, key];
@@ -94,10 +94,15 @@ void _walk(Object? before, Object? after, List<String> at, List<ContractChange> 
         // Compare each constraint, also if all constraints are new or all constraints are gone.
         case _ when key == 'constraints':
           _walk(before[key] ?? const <String, Object?>{}, after[key] ?? const <String, Object?>{}, path, changes);
+        // The children of a union are its variants, not its fields.
+        case (true, true) when key == 'children' && after['type'] == 'union':
+          _walk(before[key], after[key], path, changes, variants: true);
         case (true, true):
           _walk(before[key], after[key], path, changes);
         case (true, false):
           changes.add(_change(.removed, path, before[key], null));
+        case (false, _) when variants:
+          changes.add(_newVariant(path, after[key]));
         case (false, _):
           changes.add(_change(.added, path, null, after[key]));
       }
@@ -111,6 +116,22 @@ ContractChange _change(ContractChangeKind kind, List<String> at, Object? before,
   final (breaking, reason) = _classify(kind, at, before, after);
   final pointer = at.map((key) => '/${key.replaceAll('~', '~0').replaceAll('/', '~1')}').join();
   return ContractChange(kind, pointer, before: before, after: after, breaking: breaking, reason: reason);
+}
+
+/// Gives the change for a new variant of a union at [at].
+///
+/// A client that reads a response or an event does not know the new discriminator value, as for a new value of an
+/// enum. Thus a new outgoing variant is breaking. A new incoming variant is not breaking.
+ContractChange _newVariant(List<String> at, Object? after) {
+  final incoming = at.first != eventsKey && at.elementAtOrNull(1) == 'incoming';
+  final pointer = at.map((key) => '/${key.replaceAll('~', '~0').replaceAll('/', '~1')}').join();
+  return ContractChange(
+    .added,
+    pointer,
+    after: after,
+    breaking: !incoming,
+    reason: incoming ? 'a new incoming variant' : 'a new outgoing variant (a client does not know its value)',
+  );
 }
 
 const _unknown = (true, 'the diff cannot tell if this change is safe');

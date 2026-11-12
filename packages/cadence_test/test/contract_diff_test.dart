@@ -278,4 +278,37 @@ void main() {
       expect([for (final c in changes) c.breaking], everyElement(isTrue));
     });
   });
+
+  test('a new variant of an outgoing union is breaking, and of an incoming union is not', () {
+    Map<String, Object?> pet(List<String> kinds) => {
+      'type': 'union',
+      'constraints': {'discriminator': 'kind'},
+      'children': {
+        for (final kind in kinds) kind: object({'name': title}),
+      },
+    };
+    final before = snapshot(
+      incoming: {
+        'pet': pet(['cat']),
+      },
+      outgoing: {
+        'pet': pet(['cat']),
+      },
+    );
+    final after = snapshot(
+      incoming: {
+        'pet': pet(['cat', 'dog']),
+      },
+      outgoing: {
+        'pet': pet(['cat', 'dog']),
+      },
+    );
+    expect(
+      [for (final change in ContractDiff.of(before, after).changes) (change.pointer.substring(5), change.breaking)],
+      unorderedEquals([
+        ('$inBody/children/pet/children/dog', false),
+        ('$outBody/children/pet/children/dog', true),
+      ]),
+    );
+  });
 }
