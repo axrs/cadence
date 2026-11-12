@@ -1,15 +1,16 @@
+import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_lambda/cadence_lambda.dart';
 import 'package:test/test.dart';
 
 import 'alb_format_test.dart' show albEvent;
 import 'api_gateway_v1_format_test.dart' show v1Event;
-import 'api_gateway_v2_format_test.dart' show echoApp, v2Event;
+import 'api_gateway_v2_format_test.dart' show echoApp, readNothing, v2Event;
 import 'lambda_runtime_test.dart' show ScriptedClient;
 
 /// Answers the [event] with the app of [dispatch], and gives the status of the response.
-Future<Object?> statusOf(Dispatch dispatch, Map<String, Object?> event) async {
-  final app = echoApp();
+Future<Object?> statusOf(Dispatch dispatch, Map<String, Object?> event, {App<Object?, Object?>? served}) async {
+  final app = served ?? echoApp();
   final dispatcher = (dispatch.prepare(app) as Pass<Dispatcher>).value;
   final reply = await LambdaRuntime.answer(
     app,
@@ -43,6 +44,42 @@ void main() {
       expect(await statusOf(dispatch, v2With(routeKey: 'GET /echo/{name}')), 200);
       expect(await statusOf(dispatch, v1Event()), 200);
       expect(await statusOf(dispatch, v2With(routeKey: 'GET /bytes', path: '/echo/ann')), 404);
+    });
+
+    test('serves each version of a route with the same route key', () async {
+      Route<Object?, Object?> items(String name, Versions versions) => Route<Object?, Object?>.of(
+        Endpoint<Map<String, Object?>>(
+          name: name,
+          method: HttpMethod.get,
+          path: '/items',
+          incoming: const RequestContract<Map<String, Object?>>(name: 'IncomingItems', read: readNothing),
+          authentication: .none,
+          responses: const {},
+          versions: versions,
+        ),
+        (_) => _Named(name),
+      );
+      final versioned = App.build<Object?, Object?>(
+        routes: [
+          items('ItemsV1', const Versions.range(from: ApiVersion.major(1), until: ApiVersion.major(2))),
+          items('Items', const Versions.from(ApiVersion.major(2))),
+        ],
+        root: null,
+        work: const UnitOfWork.none(reason: 'a test of the dispatch'),
+        versions: VersionPolicy(
+          scheme: .major,
+          versions: [
+            VersionInfo(const ApiVersion.major(1), released: DateTime.utc(2026)),
+            VersionInfo(const ApiVersion.major(2), released: DateTime.utc(2026, 6)),
+          ],
+          sources: const [VersionSource.header('api-version')],
+        ),
+        observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
+      ).valueOrNull!;
+      for (final version in ['1', '2']) {
+        final event = v2With(routeKey: 'GET /items', path: '/items', headers: {'api-version': version});
+        expect(await statusOf(dispatch, event, served: versioned), 204, reason: 'version $version');
+      }
     });
 
     test(r'without a known route key, finds the route by the path', () async {
@@ -124,4 +161,13 @@ void main() {
       ]);
     });
   });
+}
+
+final class _Named extends ActionHandler<Map<String, Object?>> {
+  const _Named(this.name);
+
+  final String name;
+
+  @override
+  Future<Reply> handle(Map<String, Object?> incoming, RequestContext ctx) async => const Reply.noContent();
 }

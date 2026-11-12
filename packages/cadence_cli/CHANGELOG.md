@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: serve each version of a route key in the Lambda dispatch
 - fix: remove the path version when another source comes first
 - fix: refuse a request for a token bucket with a size of 0
 - fix: accept the Windows type aliases and MP3 frames in FileUpload

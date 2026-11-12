@@ -33,16 +33,16 @@ final class Dispatch {
   /// - API Gateway v2 gives `routeKey`, for example `GET /products/{productId}`.
   /// - API Gateway v1 gives `httpMethod` and `resource`.
   ///
-  /// If a route of the app has the route key of the event, only that route serves the event. API Gateway did the
-  /// routing, so the app does not match the path to a different route. Otherwise, for example for `$default`,
+  /// If routes of the app have the route key of the event, only those routes serve the event. API Gateway did the
+  /// routing, so the app does not match the path to a different route. The versions of one route have the same
+  /// route key, so each version serves its events. Otherwise, for example for `$default`,
   /// `{proxy+}` or a load balancer, the app finds the route by the method and the path.
   factory Dispatch.byRouteKeyOrPath() => Dispatch((app) {
     final only = _Only(app);
     return Pass((event, request) {
       final key = routeKeyOf(event);
       if (key == null) return Pass(app);
-      final route = app.routes.where((route) => route.endpoint.routeKey == key).firstOrNull;
-      return route == null ? Pass(app) : only(route.endpoint.name);
+      return only.byRouteKey(key) ?? Pass(app);
     });
   });
 
@@ -105,8 +105,19 @@ final class _Only {
 
   final App<Object?, Object?> app;
   final Map<String, Checked<App<Object?, Object?>>> _apps = {};
+  final Map<String, Checked<App<Object?, Object?>>?> _keys = {};
 
   Checked<App<Object?, Object?>> call(String name) => _apps[name] ??= _make(name);
+
+  /// Gives the app with each route that has the route [key], or `null` if no route has it. Each version of a route
+  /// has the same key, so the app has all of them.
+  Checked<App<Object?, Object?>>? byRouteKey(String key) => _keys.putIfAbsent(key, () {
+    final routes = [
+      for (final route in app.routes)
+        if (route.endpoint.routeKey == key) route,
+    ];
+    return routes.isEmpty ? null : app.only(routes);
+  });
 
   Checked<App<Object?, Object?>> _make(String name) {
     final route = app.routes.where((route) => route.endpoint.name == name).firstOrNull;
