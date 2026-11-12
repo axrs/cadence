@@ -98,10 +98,12 @@ extension VersionResolution on VersionPolicy {
       return Fail(Issues.single(VersionRetired(version, sunset), source: at.source, at: at));
     }
 
-    final rest = switch (source) {
-      final PathVersion path => path.split(request.routePath)?.rest,
-      HeaderVersion() || MediaTypeParamVersion() || VendorMediaTypeVersion() || QueryVersion() || null => null,
-    };
+    // Remove the segment of a path version that matched, also if another source comes first in the list. All the
+    // sources agree on the version, because a conflict gave a `Fail` above.
+    final rest = [
+      for (final (given, _, _) in given)
+        if (given is PathVersion) given.split(request.routePath)?.rest,
+    ].nonNulls.firstOrNull;
     return Pass(ResolvedVersion(version, path: rest ?? path, source: source, requested: requested));
   }
 

@@ -116,6 +116,17 @@ void main() {
       expect(seen, [v2]);
     });
 
+    test('in the path and in a header that comes first gets the version, and the path loses its segment', () async {
+      final headerFirst = VersionPolicy(
+        scheme: .major,
+        versions: majors.versions,
+        sources: const [VersionSource.header('api-version'), VersionSource.path()],
+      );
+      final handled = await send(headerFirst, '/v2/notes/n_1', headers: {'api-version': '2'});
+      expect(handled.response.status, 204);
+      expect(seen, [v2]);
+    });
+
     test('in two sources that do not agree gets 400 with version_conflict', () async {
       final handled = await send(majors, '/v2/notes/n_1', headers: {'api-version': '1'});
       expect(handled.response.status, 400);

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: remove the path version when another source comes first
 - fix: refuse a request for a token bucket with a size of 0
 - fix: accept the Windows type aliases and MP3 frames in FileUpload
 - fix: read multipart part headers as UTF-8
