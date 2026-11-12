@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: read multipart part headers as UTF-8
 - fix: trim the items of a comma list and of the in filter
 - fix: write valid CDDL for an open size and a default
 - fix: read the git snapshots of cadence diff as UTF-8

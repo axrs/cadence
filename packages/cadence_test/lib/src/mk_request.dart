@@ -319,7 +319,8 @@ final class MkRequest {
   }
 
   /// Escapes the quotes and the backslashes of a parameter of `Content-Disposition`.
-  static String _quote(String value) => value.replaceAllMapped(RegExp(r'["\\]'), (match) => '\\${match[0] ?? ''}');
+  // Write a quote, CR and LF as `%22`, `%0D` and `%0A`, as a browser does (WHATWG). A backslash stays as it is.
+  static String _quote(String value) => value.replaceAll('"', '%22').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
 
   MkRequest _set(String name, String? value) =>
       _with(headers: value == null ? headers.reset(name) : headers.set(name, value));

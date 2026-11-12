@@ -54,17 +54,39 @@ void main() {
     expect(decoded['count'], 2);
   });
 
-  test('a file without a type is application/octet-stream, and the filename keeps escaped quotes', () {
+  test('a file without a type is application/octet-stream, and the filename decodes %22, %0D and %0A', () {
     final decoded =
         decode(
               body([
-                part([r'Content-Disposition: form-data; name="file"; filename="a \"b\".txt"'], ''),
+                part(['Content-Disposition: form-data; name="file"; filename="a %22b%22%0D%0a.txt"'], ''),
               ]),
             ).valueOrNull!
             as Map<String, Object?>;
     final file = decoded['file']! as DataFile;
-    expect((file.filename, file.declaredType), ('a "b".txt', 'application/octet-stream'));
+    expect((file.filename, file.declaredType), ('a "b"\r\n.txt', 'application/octet-stream'));
     expect(file.bytes, isEmpty);
+  });
+
+  test('a name and a filename in UTF-8 keep their text, and a backslash is not an escape', () {
+    final decoded =
+        decode(
+              body([
+                part(['Content-Disposition: form-data; name="café"'], 'x'),
+                part([r'Content-Disposition: form-data; name="f"; filename="C:\dir\naïve 日本.txt"'], ''),
+              ]),
+            ).valueOrNull!
+            as Map<String, Object?>;
+    expect(decoded.keys, ['café', 'f']);
+    expect((decoded['f']! as DataFile).filename, r'C:\dir\naïve 日本.txt');
+  });
+
+  test('a header block that is not UTF-8 is Latin-1', () {
+    final bytes = Uint8List.fromList([
+      ...utf8.encode('--$boundary\r\nContent-Disposition: form-data; name="caf'),
+      0xe9,
+      ...utf8.encode('"\r\n\r\nx\r\n--$boundary--\r\n'),
+    ]);
+    expect((decode(bytes).valueOrNull! as Map<String, Object?>).keys, ['café']);
   });
 
   test('an empty file input of a browser is absent, so an optional file field has no value', () {

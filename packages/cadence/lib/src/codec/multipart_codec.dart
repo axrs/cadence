@@ -103,7 +103,7 @@ final class MultipartCodec implements Codec {
       if (headerEnd - at > maxHeaderBytes) return _malformed(at);
       final contentEnd = _indexOf(bytes, next, contentStart);
       if (contentEnd < 0) return _malformed(contentStart);
-      final headers = _headers(latin1.decode(bytes.sublist(at, headerEnd)));
+      final headers = _headers(_headerText(bytes.sublist(at, headerEnd)));
       final disposition = _disposition(headers['content-disposition']);
       if (disposition == null) return _malformed(at);
       final content = Uint8List.sublistView(bytes, contentStart, contentEnd);
@@ -165,6 +165,18 @@ final class MultipartCodec implements Codec {
     }
   }
 
+  /// Gives the text of the header block of a part.
+  ///
+  /// A browser sends a field name and a file name as UTF-8 (RFC 7578 §5.1). If the bytes are not UTF-8, they are
+  /// Latin-1.
+  static String _headerText(List<int> bytes) {
+    try {
+      return utf8.decode(bytes);
+    } on FormatException {
+      return latin1.decode(bytes);
+    }
+  }
+
   /// Reads the headers of a part. The names are in lower case.
   static Map<String, String> _headers(String block) => {
     for (final line in block.split('\r\n'))
@@ -181,9 +193,14 @@ final class MultipartCodec implements Codec {
     final parameters = <String, String>{};
     for (final parameter in _parameter.allMatches(header.substring(match.end))) {
       final quoted = parameter.group(2);
+      // A browser writes a quote, CR and LF as `%22`, `%0D` and `%0A`, and a backslash as it is (WHATWG). Thus a
+      // backslash is not an escape, and a file name such as `C:\dir\a.txt` keeps it.
       parameters[parameter.group(1)!.toLowerCase()] = quoted == null
           ? parameter.group(3)!
-          : quoted.replaceAllMapped(_escape, (escaped) => escaped.group(1)!);
+          : quoted.replaceAllMapped(
+              _percent,
+              (escaped) => String.fromCharCode(int.parse(escaped.group(1)!, radix: 16)),
+            );
     }
     final name = parameters['name'];
     if (name == null || name.isEmpty) return null;
@@ -191,8 +208,8 @@ final class MultipartCodec implements Codec {
   }
 
   static final _formData = RegExp(r'^\s*form-data\s*', caseSensitive: false);
-  static final _parameter = RegExp(r';\s*([A-Za-z0-9!#$%&*+.^_`|~-]+)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;\s]*))');
-  static final _escape = RegExp(r'\\(.)');
+  static final _parameter = RegExp(r';\s*([A-Za-z0-9!#$%&*+.^_`|~-]+)\s*=\s*(?:"([^"]*)"|([^;\s]*))');
+  static final _percent = RegExp('%(22|0[Dd]|0[Aa])');
   static const _crlf = [0x0d, 0x0a];
   static const _blankLine = [0x0d, 0x0a, 0x0d, 0x0a];
 

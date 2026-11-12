@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: read multipart part headers as UTF-8
 - fix: check the snapshots in the namespace of the app in conventions
 - fix: compare the codes in the namespace of the app in the checks
 - fix: give each expectIdempotent check its own keys
