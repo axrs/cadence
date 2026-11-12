@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a request for a token bucket with a size of 0
 - fix: read multipart part headers as UTF-8
 - fix: keep the operations store in DevActivity.observe
 - fix: write decimals and bytes correctly in CSV streams

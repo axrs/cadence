@@ -105,6 +105,18 @@ abstract final class RateLimitCounting {
   }
 
   static RateLimitStep _bucket(RateLimitCheck check, DateTime now, RateLimitCounter? counter) {
+    // A size hook can give 0, for example for a plan that is suspended. A bucket of 0 has no rate, so do not divide.
+    // Refuse each request, as a window of 0 does.
+    if (check.limit < 1) {
+      return RateLimitStep(
+        allowed: false,
+        next: BucketCounter(0, now, expiresAt: now.add(check.per!)),
+        remaining: 0,
+        resetIn: check.per!,
+        retryAfter: check.per!,
+        window: check.per!,
+      );
+    }
     final length = check.per!.inMicroseconds;
     final rate = check.limit / length;
     final tokens = switch (counter) {

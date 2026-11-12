@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a request for a token bucket with a size of 0
 - fix: accept the Windows type aliases and MP3 frames in FileUpload
 - fix: read multipart part headers as UTF-8
 - fix: trim the items of a comma list and of the in filter

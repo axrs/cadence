@@ -84,6 +84,13 @@ void main() {
     expect(await consume([burst], t0.add(const Duration(seconds: 2))), isA<Limited>());
   });
 
+  test('a token bucket with a size of 0 refuses each request, and does not throw', () async {
+    final none = check('none', 0, per: const Duration(minutes: 1), algorithm: .tokenBucket);
+    final refused = await consume([none], t0);
+    expect(refused, isA<Limited>().having((d) => d.retryAfter, 'retryAfter', const Duration(minutes: 1)));
+    expect(await consume([none], t0.add(const Duration(hours: 1))), isA<Limited>());
+  });
+
   test('the policies of one request are atomic: a refused request is counted by no policy', () async {
     final wide = check('wide', 5);
     final narrow = check('narrow', 1);
