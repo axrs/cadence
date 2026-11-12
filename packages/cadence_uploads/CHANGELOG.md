@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: give the status of the store when an upload route fails
 - fix: accept one media type only, and store the checked type in S3
 - fix: need Dart 3.11 in each package and starter
 - fix: check the bytes of a held upload, and save the state of an upload only if it did not change

@@ -151,7 +151,8 @@ const getUpload = Endpoint.get(
     200: ResponseSpec.of(outgoingUpload),
     404: ResponseSpec.problem(issues: {UploadNotFound.info}),
   },
-  issues: {UploadNotFound.info},
+  // A store that fails gives its own status, so a client can try again.
+  issues: {UploadNotFound.info, UpstreamFailed.info, Unavailable.info},
 );
 
 /// `POST /uploads/{uploadId}/complete`: tells that the bytes are in the store.
@@ -166,5 +167,6 @@ const completeUpload = Endpoint.post(
     200: ResponseSpec.of(outgoingUpload),
     404: ResponseSpec.problem(issues: {UploadNotFound.info}),
   },
-  issues: {UploadNotFound.info, UploadNotReady.info},
+  // A store that fails gives its own status, so a client can try again.
+  issues: {UploadNotFound.info, UploadNotReady.info, UpstreamFailed.info, Unavailable.info},
 );

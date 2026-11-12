@@ -121,6 +121,8 @@ final class Uploads<D> {
   }
 
   /// Gives the upload [uploadId] of the [subject] that did not expire.
+  ///
+  /// If the store fails, gives its issues. Then the reply is not `404`: see `_rejectOwned`.
   Future<Checked<Upload>> _owned(UploadStore uploads, String uploadId, String subject, IssuePath at) async =>
       switch (await uploads.find(uploadId)) {
         Pass(value: final upload?) when upload.subject == subject && clock().isBefore(upload.expiresAt) => Pass(upload),
@@ -214,7 +216,7 @@ final class _GetHandler<D> extends ActionHandler<String> {
   Future<Reply> handle(String uploadId, RequestContext ctx) async =>
       switch (await _uploads._owned(_store, uploadId, ctx.identity!.subject, IssuePath.path / 'uploadId')) {
         Pass(value: final upload) => Reply.ok(outgoingUpload.of(upload)),
-        Fail(:final issues) => Reply.reject(issues, status: 404),
+        Fail(:final issues) => _rejectOwned(issues),
       };
 }
 
@@ -238,7 +240,7 @@ final class _CompleteHandler<D> extends ActionHandler<String> {
       case Pass(:final value):
         upload = value;
       case Fail(:final issues):
-        return Reply.reject(issues, status: 404);
+        return _rejectOwned(issues);
     }
     if (upload.state != .pending) return Reply.ok(outgoingUpload.of(upload));
     switch (await _store.received(uploadId)) {
@@ -261,3 +263,10 @@ final class _CompleteHandler<D> extends ActionHandler<String> {
     };
   }
 }
+
+/// Gives the reply for the issues of `Uploads._owned`.
+///
+/// An upload that is not there gives `404`. A store that fails gives the status of its issues, for example `502`.
+/// Then the client can send the request again.
+Reply _rejectOwned(Issues issues) =>
+    Reply.reject(issues, status: issues.any((issue) => issue.kind is UploadNotFound) ? 404 : null);

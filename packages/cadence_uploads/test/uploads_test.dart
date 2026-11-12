@@ -127,6 +127,21 @@ void main() {
       expect(other, hasIssue(code: 'cadence.upload_not_found', pointer: '/path/uploadId'));
     });
 
+    test('a store that fails gives its own status, not 404, so the client can try again', () async {
+      final id = await ticket();
+      final failing = Uploads<UploadStore>(store: (deps) => deps, purposes: purposes, clock: clock.now);
+      final app = MkApp<UploadStore>(
+        routes: failing.routes,
+        dependencies: _FailingFind(store),
+        authenticator: MkAuthenticator.as('ann'),
+      );
+      for (final request in [MkRequest.get('/uploads/$id'), MkRequest.post('/uploads/$id/complete')]) {
+        final res = await app.send(request);
+        expect(res, hasStatus(502), reason: request.method.value);
+        expect(res, hasIssue(code: 'cadence.upstream_failed'));
+      }
+    });
+
     test('complete makes the upload ready only when the store has the bytes', () async {
       final id = await ticket();
       final early = await appFor('ann').send(MkRequest.post('/uploads/$id/complete'));
@@ -213,4 +228,24 @@ void main() {
       expect(await claim(pending), isFail(hasIssue(code: 'cadence.upload_not_ready')));
     });
   });
+}
+
+/// A store whose `find` fails, as an S3 store that does not answer.
+final class _FailingFind implements UploadStore {
+  _FailingFind(this.inner);
+
+  final UploadStore inner;
+
+  @override
+  Future<Checked<UploadTicket>> open(Upload upload, {required DateTime expiresAt}) =>
+      inner.open(upload, expiresAt: expiresAt);
+
+  @override
+  Future<Checked<Upload?>> find(String uploadId) async => Fail(Issues.single(const UpstreamFailed('s3')));
+
+  @override
+  Future<Checked<bool>> received(String uploadId) => inner.received(uploadId);
+
+  @override
+  Future<Checked<void>> save(Upload upload, {UploadState? expected}) => inner.save(upload, expected: expected);
 }
