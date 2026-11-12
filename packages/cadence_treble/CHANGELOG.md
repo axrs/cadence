@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: stop the doubling of the treble backoff at its maximum
 - fix: need Dart 3.11 in each package and starter
 - fix: refuse a dot segment in a path value of the treble bridge
 

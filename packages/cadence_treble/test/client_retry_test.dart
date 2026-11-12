@@ -71,6 +71,20 @@ void main() {
     waits = [];
   });
 
+  test('Backoff.after doubles to the maximum, and a large attempt does not overflow', () {
+    const backoff = Backoff.exponential(first: Duration(seconds: 1), max: Duration(seconds: 30));
+    expect(
+      [
+        for (final attempt in [1, 2, 3, 5, 6]) backoff.after(attempt).inSeconds,
+      ],
+      [1, 2, 4, 16, 30],
+    );
+    for (final attempt in [44, 45, 64, 1000, 1 << 40]) {
+      expect(backoff.after(attempt), const Duration(seconds: 30), reason: 'attempt $attempt');
+    }
+    expect(const Backoff.exponential(first: Duration.zero).after(1 << 40), Duration.zero);
+  });
+
   test('IdempotencyKey.generate gives a new UUID of version 4 each time', () {
     final key = IdempotencyKey.generate(random: Random(1));
     expect(key.value, matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
