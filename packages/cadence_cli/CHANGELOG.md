@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: use the clock of the app in MkApp.relay
 - fix: mark a new outgoing union variant as breaking in ContractDiff
 - fix: serve each version of a route key in the Lambda dispatch
 - fix: remove the path version when another source comes first

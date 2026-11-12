@@ -381,19 +381,22 @@ final class MkApp<D> {
   ///
   /// Each parameter has the same meaning as in `OutboxRelay`. Give `eagerGrace: Duration.zero` to claim an eager
   /// entry at once. If the app has no outbox, the test fails.
+  ///
+  /// The default [clock] is the [MkClock] of the app, which the `FakeOutboxStore` also uses. Thus a retried effect
+  /// becomes due after `clock.advance`.
   OutboxRelay<D, D> relay({
     int batch = 50,
     Duration lease = const Duration(minutes: 2),
     Duration eagerGrace = const Duration(seconds: 30),
     RetryPolicy retry = OutboxRelay.defaultRetry,
-    Clock clock = const Clock.system(),
+    Clock? clock,
   }) => switch (OutboxRelay.of(
     app,
     batch: batch,
     lease: lease,
     eagerGrace: eagerGrace,
     retry: retry,
-    clock: clock,
+    clock: clock ?? this.clock,
   )) {
     Pass(:final value) => value,
     Fail(:final issues) => fail('MkApp.relay: the app has no relay:\n${_list(issues)}'),

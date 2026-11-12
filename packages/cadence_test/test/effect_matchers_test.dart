@@ -172,6 +172,20 @@ void main() {
       expect(outbox.pending, isEmpty);
     });
 
+    test('uses the clock of the app, so a retried effect becomes due after clock.advance', () async {
+      failing = ['saved'];
+      final mk = app();
+      await mk.send(MkRequest.post('/notes/n_1'));
+      final relay = mk.relay(eagerGrace: .zero);
+      final first = (await relay.runOnce()).valueOrNull!;
+      expect((first.claimed, first.delivered), (2, 1));
+      failing = [];
+      mk.clock.advance(const Duration(days: 1));
+      final second = (await relay.runOnce()).valueOrNull!;
+      expect((second.claimed, second.delivered), (1, 1));
+      expect((mk.outbox! as FakeOutboxStore).pending, isEmpty);
+    });
+
     test('fails the test if the app has no outbox', () {
       final mk = MkApp<String>(routes: [_route], dependencies: 'deps', strict: false);
       expect(mk.relay, throwsA(isA<TestFailure>()));
