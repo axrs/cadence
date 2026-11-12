@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: accept the Windows type aliases and MP3 frames in FileUpload
 - fix: read multipart part headers as UTF-8
 - fix: trim the items of a comma list and of the in filter
 - fix: write valid CDDL for an open size and a default

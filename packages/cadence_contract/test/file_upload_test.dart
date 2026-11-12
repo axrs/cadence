@@ -127,6 +127,30 @@ void main() {
       expect(uploaded.bytes, png(64, 64));
     });
 
+    test('accepts the Windows aliases of ZIP and CSV, and an MP3 with no ID3 tag', () {
+      const documents = FileUpload(maxBytes: 1024, types: {'application/zip', 'text/csv', 'audio/mpeg'});
+      final zip = documents.parse(file([0x50, 0x4b, 0x03, 0x04, 0, 0], type: 'application/x-zip-compressed'));
+      expect(zip.valueOrNull?.sniffedType, 'application/zip');
+      final csv = documents.parse(file(utf8.encode('a,b\n1,2\n'), type: 'application/vnd.ms-excel'));
+      expect(csv.valueOrNull?.sniffedType, 'text/csv');
+      final mp3 = documents.parse(file([0xff, 0xfb, 0x90, 0x64, 0, 0], type: 'audio/mp3'));
+      expect(mp3.valueOrNull?.sniffedType, 'audio/mpeg');
+    });
+
+    test('the MPEG frame sync does not take an AAC stream or a JPEG for MP3', () {
+      expect(sniffMediaType([0xff, 0xf1, 0x50, 0x80]), 'application/octet-stream', reason: 'AAC has the layer 00');
+      expect(sniffMediaType([0xff, 0xd8, 0xff, 0xe0]), 'image/jpeg');
+      expect(sniffMediaType([0xff, 0xf3, 0x44, 0xc4]), 'audio/mpeg', reason: 'MPEG 2 layer III');
+    });
+
+    test('an Excel file that is not text keeps its declared type', () {
+      const sheets = FileUpload(maxBytes: 1024, types: {'application/vnd.ms-excel', 'application/octet-stream'});
+      final xls = sheets.parse(
+        file([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1], type: 'application/vnd.ms-excel'),
+      );
+      expect(xls.valueOrNull?.sniffedType, 'application/octet-stream');
+    });
+
     test('openRead gives the bytes each time', () async {
       final uploaded = avatar.parse(file(png(1, 1))).valueOrNull!;
       expect(await uploaded.openRead().expand((chunk) => chunk).toList(), png(1, 1));

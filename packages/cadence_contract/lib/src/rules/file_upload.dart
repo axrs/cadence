@@ -148,8 +148,13 @@ final class FileUpload extends Schema<UploadedFile> {
     final bytes = data.bytes!;
     if (bytes.isEmpty) return Fail(Issues.single(const TooSmall(Bound(measure: .bytes, limit: 1))));
 
-    final declared = _essence(data.declaredType);
-    final sniffed = _refine(sniffMediaType(bytes), declared);
+    final content = sniffMediaType(bytes);
+    // Excel on Windows declares a CSV file as `application/vnd.ms-excel`. If the content is text, read it as CSV.
+    final declared = switch (_essence(data.declaredType)) {
+      final type? when content == 'text/plain' => _textAliases[type] ?? type,
+      final type => type,
+    };
+    final sniffed = _refine(content, declared);
     final issues = <Issue>[];
     if (bytes.length > maxBytes) issues.add(Issue(PayloadTooLarge(maxBytes)));
     final allowed = {for (final type in types) ?_essence(type)};
@@ -201,13 +206,30 @@ final class FileUpload extends Schema<UploadedFile> {
 /// The media type of a file with content that the sniffer does not know.
 const _unknown = 'application/octet-stream';
 
-/// Gives the type and the subtype of a media type in lower case, without parameters. `image/jpg` becomes
-/// `image/jpeg`.
+/// The other names of a media type that browsers and systems declare, for example Windows for a ZIP file.
+const _aliases = {
+  'image/jpg': 'image/jpeg',
+  'application/x-zip-compressed': 'application/zip',
+  'application/x-zip': 'application/zip',
+  'application/x-gzip': 'application/gzip',
+  'audio/x-wav': 'audio/wav',
+  'audio/wave': 'audio/wav',
+  'audio/x-m4a': 'audio/mp4',
+  'audio/m4a': 'audio/mp4',
+  'audio/mp3': 'audio/mpeg',
+  'audio/x-mp3': 'audio/mpeg',
+};
+
+/// The vendor names of a text type. They apply only if the content is text.
+const _textAliases = {'application/vnd.ms-excel': 'text/csv'};
+
+/// Gives the type and the subtype of a media type in lower case, without parameters. An alias, for example
+/// `image/jpg` or `application/x-zip-compressed`, becomes its usual name.
 String? _essence(String? type) {
   if (type == null) return null;
   final essence = type.split(';').first.trim().toLowerCase();
   if (essence.isEmpty) return null;
-  return essence == 'image/jpg' ? 'image/jpeg' : essence;
+  return _aliases[essence] ?? essence;
 }
 
 /// Gives the [declared] type if it is a more exact name for the [sniffed] content. Otherwise gives [sniffed].
@@ -243,7 +265,7 @@ String _refine(String sniffed, String? declared) {
 /// | `ftyp` box | `image/avif`, `image/heic`, `video/quicktime`, `audio/mp4` or `video/mp4` |
 /// | `1A 45 DF A3` | `video/webm` |
 /// | `OggS` | `audio/ogg` |
-/// | `ID3` | `audio/mpeg` |
+/// | `ID3`, or an MPEG audio frame sync `FF Ex` or `FF Fx` | `audio/mpeg` |
 /// | `%PDF-` | `application/pdf` |
 /// | `PK 03 04` | `application/zip` |
 /// | `1F 8B` | `application/gzip` |
@@ -273,13 +295,23 @@ String sniffMediaType(List<int> bytes) {
   if (at(0, const [0x49, 0x49, 0x2a, 0x00]) || at(0, const [0x4d, 0x4d, 0x00, 0x2a])) return 'image/tiff';
   if (at(0, const [0x1a, 0x45, 0xdf, 0xa3])) return 'video/webm';
   if (at(0, ascii.encode('OggS'))) return 'audio/ogg';
-  if (at(0, ascii.encode('ID3'))) return 'audio/mpeg';
+  if (at(0, ascii.encode('ID3')) || _isFrameSync(bytes)) return 'audio/mpeg';
   if (at(4, ascii.encode('ftyp')) && bytes.length >= 12) {
     // A brand byte can be above `0x7F`. Do not throw for it: an unknown brand gives the default type.
     return _brand(ascii.decode(bytes.sublist(8, 12), allowInvalid: true));
   }
   if (at(0, ascii.encode('BM')) && bytes.length >= 26) return 'image/bmp';
   return _isText(bytes) ? 'text/plain' : _unknown;
+}
+
+/// Whether [bytes] start with the frame sync of MPEG audio, for example an MP3 file with no ID3 tag.
+///
+/// The 11 bits of the sync are set. The version is not the reserved `01`, and the layer is not `00`. Thus the
+/// function does not take an AAC stream (layer `00`) for MP3.
+bool _isFrameSync(List<int> bytes) {
+  if (bytes.length < 2) return false;
+  final [first, second, ...] = bytes;
+  return first == 0xff && second & 0xe0 == 0xe0 && second & 0x18 != 0x08 && second & 0x06 != 0;
 }
 
 /// Gives the media type of an ISO base media file from its major [brand].
