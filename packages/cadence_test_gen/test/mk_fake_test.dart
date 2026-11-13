@@ -57,6 +57,15 @@ void main() {
       expect(await store.delete('arc_1'), isA<Pass<void>>());
       expect(store.mk.take().valueOrNull, isA<archive.DeleteCall>());
     });
+
+    test('a parameter with the name of a member does not hide the member', () async {
+      final store = archive.MkArchiveStore();
+      store.mk.next(MkReply.pass(null));
+      expect(await store.restore('arc_1', answer: 'yes'), isA<Pass<void>>());
+      expect(store.mk.take().valueOrNull, isA<archive.RestoreCall>());
+      final fake = archive.FakeArchiveStore.handler((call) async => const Pass<void>(null));
+      expect(await fake.restore('arc_1', answer: 'yes'), isA<Pass<void>>());
+    });
   });
 
   group('the generated Fake', () {

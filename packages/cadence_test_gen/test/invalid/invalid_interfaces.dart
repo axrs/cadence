@@ -16,4 +16,7 @@ abstract interface class Bad {
 
   /// A generic method.
   Future<T> read<T>();
+
+  /// A method with the name of a member of the test classes.
+  Future<void> describe();
 }

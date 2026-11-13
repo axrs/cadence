@@ -17,9 +17,24 @@ final class DeleteCall extends ArchiveStoreCall {
   String toString() => 'DeleteCall(id: $id)';
 }
 
+/// A call of [ArchiveStore.restore].
+final class RestoreCall extends ArchiveStoreCall {
+  /// Makes the call with the arguments of the method.
+  RestoreCall(this.mk, {required this.answer});
+
+  /// The argument `mk`.
+  final String mk;
+
+  /// The argument `answer`.
+  final String? answer;
+
+  @override
+  String toString() => 'RestoreCall(mk: $mk, answer: $answer)';
+}
+
 /// A [ArchiveStore] that gives the answers of its queues, and records each call.
 final class MkArchiveStore implements ArchiveStore {
-  /// The answers and the calls of the methods that give `Checked<void>`: `delete`.
+  /// The answers and the calls of the methods that give `Checked<void>`: `delete`, `restore`.
   final mk = MkQueue<ArchiveStoreCall, Checked<void>>(name: 'ArchiveStore');
 
   /// The number of answers of all queues that no call used.
@@ -30,6 +45,9 @@ final class MkArchiveStore implements ArchiveStore {
 
   @override
   Future<Checked<void>> delete(String id) => mk.reply(DeleteCall(id));
+
+  @override
+  Future<Checked<void>> restore(String mk, {String? answer}) => this.mk.reply(RestoreCall(mk, answer: answer));
 }
 
 /// A [ArchiveStore] that gives each call to the function [answer], and records nothing.
@@ -43,4 +61,8 @@ final class FakeArchiveStore implements ArchiveStore {
 
   @override
   Future<Checked<void>> delete(String id) async => (await answer(DeleteCall(id))) as Checked<void>;
+
+  @override
+  Future<Checked<void>> restore(String mk, {String? answer}) async =>
+      (await this.answer(RestoreCall(mk, answer: answer))) as Checked<void>;
 }

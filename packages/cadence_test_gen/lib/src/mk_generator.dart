@@ -106,6 +106,10 @@ final class _Interface {
           problems.add('$name.$methodName: the method must give a `Future`.');
           continue;
         }
+        if (_reserved.contains(methodName)) {
+          problems.add('$name.$methodName: the name is a member of the test classes. Use a different name.');
+          continue;
+        }
         methods[methodName] = _Method(method);
       }
     }
@@ -136,7 +140,8 @@ final class _Interface {
   /// The recording mock: one `MkQueue` for each answer type.
   String writeMk() {
     final queues = <String, String>{};
-    final names = <String>{};
+    // A queue does not get the name of a method.
+    final names = {for (final method in methods) method.name};
     for (final method in methods) {
       final answer = method.answer;
       if (queues.containsKey(answer.text)) continue;
@@ -174,7 +179,7 @@ final class _Interface {
         ..writeln('  @override')
         ..writeln(
           '  Future<${method.answer.text}> ${method.name}(${method.signature}) => '
-          '${queues[method.answer.text] ?? 'mk'}.reply(${method.newCall});',
+          '${method.member(queues[method.answer.text] ?? 'mk')}.reply(${method.newCall});',
         )
         ..writeln();
     }
@@ -200,9 +205,10 @@ final class _Interface {
         ..writeln('  @override')
         ..writeln(
           answer == 'void'
-              ? '  Future<void> ${method.name}(${method.signature}) async {\n    await answer(${method.newCall});\n  }'
+              ? '  Future<void> ${method.name}(${method.signature}) async {\n'
+                    '    await ${method.member('answer')}(${method.newCall});\n  }'
               : '  Future<$answer> ${method.name}(${method.signature}) async => '
-                    '(await answer(${method.newCall})) as $answer;',
+                    '(await ${method.member('answer')}(${method.newCall})) as $answer;',
         )
         ..writeln();
     }
@@ -210,6 +216,9 @@ final class _Interface {
     return out.toString();
   }
 }
+
+/// The names of the members of `Mk<I>` and `Fake<I>`. A method of the interface cannot have one of these names.
+const _reserved = {'unused', 'describe', 'answer', 'handler'};
 
 /// The name of the queue of the answer [type]: `Checked<Note?>` gives `mkNoteOrNull`.
 String _queueName(DartType type) {
@@ -251,6 +260,10 @@ final class _Method {
   String get callName => '${name[0].toUpperCase()}${name.substring(1)}Call';
 
   List<FormalParameterElement> get parameters => element.formalParameters;
+
+  /// Gives the text that refers to the member [name] of the test class. If a parameter has the same name, the text
+  /// starts with `this.`.
+  String member(String name) => parameters.any((parameter) => parameter.name == name) ? 'this.$name' : name;
 
   /// The type in the `Future` of the method, and its source.
   ({DartType type, String text}) get answer {

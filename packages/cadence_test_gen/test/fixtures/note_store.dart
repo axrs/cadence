@@ -38,4 +38,7 @@ abstract interface class NoteStore {
 abstract interface class ArchiveStore {
   /// Deletes the archive [id].
   Future<Checked<void>> delete(String id);
+
+  /// Restores the archive [mk]. The names of the parameters are the names of members of the test classes.
+  Future<Checked<void>> restore(String mk, {String? answer});
 }

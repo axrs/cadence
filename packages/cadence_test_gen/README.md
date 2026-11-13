@@ -58,7 +58,8 @@ The generated mock answers each method from the queue of its type. A hand-writte
 one queue and change the answer, as the `MkProductStore` of the example shop does.
 
 Each method of the interface must give a `Future`. A generic method, a getter and a setter are not supported. If two
-interfaces of one library have a method with the same name, put them in two libraries.
+interfaces of one library have a method with the same name, put them in two libraries. A method cannot have the name
+of a member of the test classes: `unused`, `describe`, `answer` or `handler`.
 
 The library of the annotation must import the libraries of the types that the methods use, because the part file
 uses its imports.
