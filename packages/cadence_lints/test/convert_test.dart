@@ -27,7 +27,8 @@ String _read(String path) => File(path).readAsStringSync().replaceAll('\r\n', '\
 
 /// Gives the `RequestContract` that `prefer_generated_contracts` finds in [unit].
 InstanceCreationExpression _requestContract(ResolvedUnitResult unit) => PreferGeneratedContracts.find(unit.unit)
-    .map((name) => name.parent! as InstanceCreationExpression)
+    .map((name) => name.parent)
+    .whereType<InstanceCreationExpression>()
     .singleWhere((creation) => creation.constructorName.type.name.lexeme == 'RequestContract');
 
 void main() {
@@ -58,7 +59,7 @@ void main() {
     final unit = await resolveFile('../../examples/shop/shop_contracts/lib/products/create_product.dart');
     final contracts = PreferGeneratedContracts.find(
       unit.unit,
-    ).map((name) => name.parent! as InstanceCreationExpression);
+    ).map((name) => name.parent).whereType<InstanceCreationExpression>();
     expect(contracts, isNotEmpty);
     for (final contract in contracts) {
       expect(convertRequestContract(contract, content: unit.content, fileName: 'create_product.dart'), isNull);

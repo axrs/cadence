@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: find dot-shorthand constructors in two lints
 - fix: need Dart 3.11 in each package and starter
 
 ## 0.2.0

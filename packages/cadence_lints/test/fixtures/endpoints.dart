@@ -90,3 +90,33 @@ final routes = [
     authentication: .none,
   ),
 ];
+
+// A dot shorthand is an endpoint too.
+const List<Endpoint<String>> shorthands = [
+  .post(
+    '/notes/:id/short',
+    name: 'ShortPost',
+    incoming: _incoming,
+    responses: _responses,
+    authentication: .none,
+    // expect_lint: unsafe_methods_declare_idempotency
+    idempotency: .none,
+  ),
+  // expect_lint: unsafe_methods_declare_idempotency
+  .new(
+    name: 'ShortNew',
+    method: HttpMethod.post,
+    path: '/notes/:id/new',
+    incoming: _incoming,
+    responses: _responses,
+    authentication: .none,
+  ),
+  .new(
+    name: 'ShortGet',
+    method: HttpMethod.get,
+    path: '/notes/:id/get',
+    incoming: _incoming,
+    responses: _responses,
+    authentication: .none,
+  ),
+];

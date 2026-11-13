@@ -13,22 +13,25 @@ const _handlers = 'test/fixtures/handlers.dart';
 const _stores = 'test/fixtures/stores.dart';
 const _rules = 'test/fixtures/rules.dart';
 const _endpoints = 'test/fixtures/endpoints.dart';
+const _contracts = 'test/fixtures/contracts.dart';
 
 void main() {
   late ResolvedUnitResult handlers;
   late ResolvedUnitResult stores;
   late ResolvedUnitResult rules;
   late ResolvedUnitResult endpoints;
+  late ResolvedUnitResult contracts;
 
   setUpAll(() async {
     handlers = await resolveUnit(_handlers);
     stores = await resolveUnit(_stores);
     rules = await resolveUnit(_rules);
     endpoints = await resolveUnit(_endpoints);
+    contracts = await resolveUnit(_contracts);
   });
 
   test('the fixtures have no errors', () {
-    for (final unit in [handlers, stores, rules, endpoints]) {
+    for (final unit in [handlers, stores, rules, endpoints, contracts]) {
       expect(unit.diagnostics.where((d) => d.severity == .error), isEmpty, reason: unit.path);
     }
   });
@@ -67,6 +70,10 @@ void main() {
       'unsafe_methods_declare_idempotency',
       UnsafeMethodsDeclareIdempotency.find(endpoints.unit),
     );
+  });
+
+  test('prefer_generated_contracts finds a hand-written contract, also as a dot shorthand', () {
+    expectFinds(contracts, _contracts, 'prefer_generated_contracts', PreferGeneratedContracts.find(contracts.unit));
   });
 
   test('each POST and PATCH endpoint of the example shop declares its idempotency', () async {

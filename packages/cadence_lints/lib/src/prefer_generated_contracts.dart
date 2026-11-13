@@ -6,6 +6,7 @@ import 'package:analyzer/analysis_rule/rule_context.dart';
 import 'package:analyzer/analysis_rule/rule_visitor_registry.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/error/error.dart';
 
 import 'no_throw_scope.dart';
@@ -32,7 +33,10 @@ final class PreferGeneratedContracts extends AnalysisRule {
   DiagnosticCode get diagnosticCode => code;
 
   /// Gives the constructor name of each hand-written contract in [unit].
-  static List<ConstructorName> find(CompilationUnit unit) {
+  ///
+  /// For a dot shorthand, for example `.new(…)`, the node is the name of the shorthand. Its parent is a
+  /// `DotShorthandConstructorInvocation`, not an `InstanceCreationExpression`.
+  static List<AstNode> find(CompilationUnit unit) {
     final source = unit.declaredFragment?.source;
     if (source == null || source.fullName.endsWith('.g.dart')) return const [];
     final package = source.uri.pathSegments.firstOrNull ?? '';
@@ -60,25 +64,40 @@ final class _Reporter extends SimpleAstVisitor<void> {
 }
 
 final class _Finder extends RecursiveAstVisitor<void> {
-  final List<ConstructorName> found = [];
+  final List<AstNode> found = [];
 
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
-    final type = node.constructorName.element?.enclosingElement;
-    if (isContractElement(type, 'Contract') || isContractElement(type, 'RequestContract')) {
-      found.add(node.constructorName);
-    } else if (isContractElement(type, 'ObjectRule') && !_isInContract(node)) {
-      found.add(node.constructorName);
-    }
+    _check(node, node.constructorName.element?.enclosingElement, node.constructorName);
     super.visitInstanceCreationExpression(node);
   }
 
+  // A dot shorthand, for example `.new(…)`, is not an `InstanceCreationExpression`.
+  @override
+  void visitDotShorthandConstructorInvocation(DotShorthandConstructorInvocation node) {
+    _check(node, node.element?.enclosingElement, node.constructorName);
+    super.visitDotShorthandConstructorInvocation(node);
+  }
+
+  void _check(AstNode node, Element? type, AstNode name) {
+    if (_isContract(type)) {
+      found.add(name);
+    } else if (isContractElement(type, 'ObjectRule') && !_isInContract(node)) {
+      found.add(name);
+    }
+  }
+
+  static bool _isContract(Element? type) =>
+      isContractElement(type, 'Contract') || isContractElement(type, 'RequestContract');
+
   static bool _isInContract(AstNode node) {
     for (var parent = node.parent; parent != null; parent = parent.parent) {
-      if (parent is InstanceCreationExpression) {
-        final type = parent.constructorName.element?.enclosingElement;
-        if (isContractElement(type, 'Contract') || isContractElement(type, 'RequestContract')) return true;
-      }
+      final type = switch (parent) {
+        InstanceCreationExpression(:final constructorName) => constructorName.element?.enclosingElement,
+        DotShorthandConstructorInvocation(:final element) => element?.enclosingElement,
+        _ => null,
+      };
+      if (_isContract(type)) return true;
     }
     return false;
   }

@@ -6,6 +6,7 @@ import 'package:analyzer/analysis_rule/rule_context.dart';
 import 'package:analyzer/analysis_rule/rule_visitor_registry.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/error/error.dart';
 
 import 'no_throw_scope.dart';
@@ -64,23 +65,34 @@ final class _Finder extends RecursiveAstVisitor<void> {
 
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
-    final constructor = node.constructorName.element;
-    if (constructor != null && isContractElement(constructor.enclosingElement, 'Endpoint') && _isUnsafe(node)) {
-      final idempotency = _argument(node, 'idempotency');
-      if (idempotency == null) {
-        found.add(node.constructorName);
-      } else if (_isNone(idempotency)) {
-        found.add(idempotency);
-      }
-    }
+    _check(node.constructorName.element, node.constructorName.name?.name, node.argumentList, node.constructorName);
     super.visitInstanceCreationExpression(node);
   }
 
-  static bool _isUnsafe(InstanceCreationExpression node) {
-    final name = node.constructorName.name?.name;
+  // A dot shorthand, for example `.post(…)` or `.new(…)`, is not an `InstanceCreationExpression`.
+  @override
+  void visitDotShorthandConstructorInvocation(DotShorthandConstructorInvocation node) {
+    _check(node.element, node.constructorName.name, node.argumentList, node.constructorName);
+    super.visitDotShorthandConstructorInvocation(node);
+  }
+
+  /// Checks a call of the [constructor] with the [name] and the [arguments]. If the call has a problem, adds
+  /// [creation] or the argument `idempotency` to [found].
+  void _check(ConstructorElement? constructor, String? name, ArgumentList arguments, AstNode creation) {
+    if (constructor == null || !isContractElement(constructor.enclosingElement, 'Endpoint')) return;
+    if (!_isUnsafe(name, arguments)) return;
+    final idempotency = _argument(arguments, 'idempotency');
+    if (idempotency == null) {
+      found.add(creation);
+    } else if (_isNone(idempotency)) {
+      found.add(idempotency);
+    }
+  }
+
+  static bool _isUnsafe(String? name, ArgumentList arguments) {
     if (name == 'post' || name == 'patch') return true;
     if (name != null && name != 'new') return false;
-    final method = _argument(node, 'method')?.computeConstantValue()?.value?.toStringValue();
+    final method = _argument(arguments, 'method')?.computeConstantValue()?.value?.toStringValue();
     return method == 'POST' || method == 'PATCH';
   }
 
@@ -90,8 +102,8 @@ final class _Finder extends RecursiveAstVisitor<void> {
     return (mode.variable?.name ?? mode.getField('_name')?.toStringValue()) == 'none';
   }
 
-  static Expression? _argument(InstanceCreationExpression node, String name) {
-    for (final argument in node.argumentList.arguments) {
+  static Expression? _argument(ArgumentList arguments, String name) {
+    for (final argument in arguments.arguments) {
       if (argument is NamedArgument && argument.name.lexeme == name) return argument.argumentExpression;
     }
     return null;
