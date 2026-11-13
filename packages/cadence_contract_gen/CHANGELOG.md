@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: report a nested Set as an error in the contract generator
 - fix: escape the keys and wire names in generated contracts
 
 ## 0.3.0

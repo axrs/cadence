@@ -46,6 +46,22 @@ final class IncomingBroken {
   final String body;
 }
 
+/// Each field has a `Set` inside another type. The generator makes only a field of the type `Set`.
+@IncomingBody(name: 'IncomingNestedSets')
+final class IncomingNestedSets {
+  /// Makes the body.
+  const IncomingNestedSets({required this.groups, required this.byName, this.tags = const Patch.absent()});
+
+  /// A list of sets.
+  final List<Set<String>> groups;
+
+  /// A map of sets.
+  final Map<String, Set<String>> byName;
+
+  /// A patch of a set.
+  final Patch<Set<String>> tags;
+}
+
 /// A rule for a `Duration`. The generator cannot make the Data of a `Duration`.
 final class _DurationRule extends Schema<Duration> {
   const _DurationRule();

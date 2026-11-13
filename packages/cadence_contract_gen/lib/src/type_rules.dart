@@ -13,7 +13,7 @@ import 'dart_literal.dart';
 /// | `String`, `int`, `double`, `num`, `bool` | `TextRule`, `Integer`, `Number`, `Number`, `Flag` |
 /// | `DateTime`, `Uint8List` | `Timestamp`, `Bytes` |
 /// | an `enum` | `Choice`, with the `@WireName` of each value |
-/// | `List<T>`, `Set<T>` | `Many`. A `Set` has `unique: true` |
+/// | `List<T>`, `Set<T>` | `Many`. A `Set` has `unique: true`. Only a field can be a `Set` |
 /// | `Map<String, V>` | `MapOf` |
 /// | a class with a contract annotation | the `schema` of its `contract` |
 final class TypeRules {
@@ -72,6 +72,12 @@ final class TypeRules {
 
   /// Gives `true` if [type] is a `Set`. The rule of a set gives a list, so the reader makes the set.
   static bool isSet(DartType type) => type is InterfaceType && type.isDartCoreSet;
+
+  /// Gives `true` if a type argument of [type], at each level, is a `Set`.
+  ///
+  /// The reader makes a set only of the field itself. Thus a set inside a list or a map stays a list.
+  static bool hasNestedSet(DartType type) =>
+      type is InterfaceType && type.typeArguments.any((argument) => isSet(argument) || hasNestedSet(argument));
 
   /// Gives the expression that makes the Data of the [value] of the type [type], or `null` if there is none.
   ///

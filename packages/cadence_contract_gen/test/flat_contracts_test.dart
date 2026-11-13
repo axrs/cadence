@@ -109,6 +109,9 @@ void main() {
       'IncomingBroken: the field `noSource` needs one of `@Path`, `@Query`, `@Header`, `@CookieParam` or `@Body`.',
       'IncomingBroken: the field `page` of `@Query` has a type or a `@Default` that the request reader does not accept.',
       'IncomingBroken: a `@Body()` field needs `body: BodyRule.optional` or `BodyRule.required`.',
+      for (final field in ['groups', 'byName', 'tags'])
+        'IncomingNestedSets: the field `$field` has a `Set` inside another type. The generator makes only a field of '
+            'the type `Set`.',
     ]);
   });
 

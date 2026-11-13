@@ -61,7 +61,7 @@ final class IncomingCreateNoteBody with _$IncomingCreateNoteBodyMembers {
 | `String`, `int`, `double`, `num`, `bool` | `TextRule`, `Integer`, `Number`, `Number`, `Flag` | the value |
 | `DateTime`, `Uint8List` | `Timestamp`, `Bytes` | `DataTimestamp`, `DataBytes` |
 | an `enum` | `Choice`, with the `@WireName` of each value | the wire name |
-| `List<T>`, `Set<T>` | `Many` (`unique: true` for a set, `csv: true` for `@Query(csv: true)`) | a list |
+| `List<T>`, `Set<T>` | `Many` (`unique: true` for a set, `csv: true` for `@Query(csv: true)`) | a list. A `Set` must be the type of the field itself: a `Set` inside a `List`, a `Map` or a `Patch` is an error |
 | `Map<String, V>` | `MapOf` | a map |
 | a class with a contract annotation | the `schema` of its `contract` | the `toData` of its `contract` |
 

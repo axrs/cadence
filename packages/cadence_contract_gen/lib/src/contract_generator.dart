@@ -642,6 +642,10 @@ ClientRequestParts _\$${className}ToRequest($className value) => ${parts.isEmpty
     final patch = _patchValue(field.type);
     final nullable = patch == null && field.type.nullabilitySuffix == .question;
     final valueType = types.promoteToNonNull(patch ?? field.type);
+    if (TypeRules.hasNestedSet(valueType) || (patch != null && TypeRules.isSet(valueType))) {
+      _error('the field `$name` has a `Set` inside another type. The generator makes only a field of the type `Set`.');
+      return null;
+    }
     final String rule0;
     if (ruleAnnotation != null) {
       if (!_ruleFits(ruleAnnotation.$1, valueType, name)) return null;
