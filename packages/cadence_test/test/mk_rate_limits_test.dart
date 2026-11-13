@@ -5,15 +5,16 @@ import 'package:test/test.dart';
 
 Checked<String> _nothing(RequestReader r) => r.build(() => '');
 
-Endpoint<String> get(String path, {List<RateLimit> limits = const []}) => Endpoint<String>(
-  name: 'Get${path.substring(1)}',
-  method: HttpMethod.get,
-  path: path,
-  incoming: const RequestContract<String>(name: 'IncomingNothing', read: _nothing),
-  authentication: .none,
-  responses: const {204: ResponseSpec.empty()},
-  rateLimits: limits,
-);
+Endpoint<String> get(String path, {List<RateLimit> limits = const [], Authentication authentication = .none}) =>
+    Endpoint<String>(
+      name: 'Get${path.substring(1)}',
+      method: HttpMethod.get,
+      path: path,
+      incoming: const RequestContract<String>(name: 'IncomingNothing', read: _nothing),
+      authentication: authentication,
+      responses: const {204: ResponseSpec.empty()},
+      rateLimits: limits,
+    );
 
 final class _Handler extends ActionHandler<String> {
   const _Handler();
@@ -24,10 +25,15 @@ final class _Handler extends ActionHandler<String> {
 
 const perIp = RateLimit.perIp(2, per: Duration(minutes: 1), name: 'per-ip', algorithm: .fixedWindow);
 
-MkApp<String> appWith(List<Endpoint<String>> endpoints, {MkRateLimits? rateLimits}) => MkApp<String>(
+MkApp<String> appWith(
+  List<Endpoint<String>> endpoints, {
+  MkRateLimits? rateLimits,
+  MkAuthenticator<String>? authenticator,
+}) => MkApp<String>(
   routes: [for (final endpoint in endpoints) Route.of(endpoint, (_) => const _Handler())],
   dependencies: 'deps',
   rateLimits: rateLimits,
+  authenticator: authenticator,
 );
 
 void main() {
@@ -84,6 +90,23 @@ void main() {
     await app.send(MkRequest.get('/a'));
     expect(() => expectRateLimitHeaders(app), throwsA(isA<TestFailure>()));
     await app.send(MkRequest.get('/b'));
+    expectRateLimitHeaders(app);
+  });
+
+  test('expectRateLimitHeaders does not require the headers when the engine did not count the request', () async {
+    final app = appWith(
+      [
+        get(
+          '/a',
+          authentication: .required,
+          limits: const [RateLimit.perSubject(5, per: Duration(minutes: 1), name: 'per-subject')],
+        ),
+      ],
+      authenticator: MkAuthenticator.anonymous(),
+    );
+    final denied = await app.send(MkRequest.get('/a'));
+    expect(denied.status, 401);
+    expect(denied.headers.first('ratelimit'), isNull);
     expectRateLimitHeaders(app);
   });
 }

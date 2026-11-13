@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: require rate-limit headers only on a counted request
 - fix: use the clock of the app in MkApp.relay
 - fix: mark a new outgoing union variant as breaking in ContractDiff
 - fix: serve each version of a route key in the Lambda dispatch

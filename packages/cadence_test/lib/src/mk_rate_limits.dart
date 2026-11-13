@@ -78,8 +78,11 @@ final class MkRateLimits {
 ///
 /// The function checks each response that the app sent, for an endpoint with limits:
 ///
-/// - The response has `RateLimit-Policy` and `RateLimit`.
+/// - A response whose request the engine counted has `RateLimit-Policy` and `RateLimit`.
 /// - A `429` has `Retry-After`.
+///
+/// The engine counts a request at `isRateLimited`, after the checks that come first. For example, a `401` on an
+/// endpoint with a limit for each subject, or the `503` of a failed store, has no count and thus no headers.
 ///
 /// If the app sent no response for an endpoint with limits, the test fails, because nothing was checked.
 void expectRateLimitHeaders<D>(MkApp<D> app) {
@@ -99,16 +102,22 @@ void expectRateLimitHeaders<D>(MkApp<D> app) {
 
 /// Gives each break of a rule of the rate-limit headers in the [results], or an empty list.
 ///
-/// Each result must be for an endpoint with limits. It must have `RateLimit-Policy` and `RateLimit`, and a `429`
-/// must have `Retry-After`.
+/// Each result must be for an endpoint with limits. If the engine counted the request, or if the status is `429`,
+/// the result must have `RateLimit-Policy` and `RateLimit`. A `429` must also have `Retry-After`.
 List<String> rateLimitHeaderProblems(Iterable<Handled> results) => [
   for (final response in results) ...[
-    for (final name in ['ratelimit-policy', 'ratelimit'])
-      if (response.response.headers.first(name) == null) '${_label(response)} has no $name header',
+    if (response.response.status == 429 || _counted(response.trace))
+      for (final name in ['ratelimit-policy', 'ratelimit'])
+        if (response.response.headers.first(name) == null) '${_label(response)} has no $name header',
     if (response.response.status == 429 && response.response.headers.first('retry-after') == null)
       '${_label(response)} is a 429 with no retry-after header',
   ],
 ];
+
+/// `true` if the [trace] shows that the engine counted the request against a limit.
+bool _counted(DecisionTrace trace) => trace.steps.any(
+  (step) => step is NodeVisited && step.node == Node.isRateLimited && (step.answer == .yes || step.answer == .no),
+);
 
 String _label(Handled handled) =>
     'the response of ${handled.trace.endpoint ?? 'no endpoint'} (${handled.response.status})';
