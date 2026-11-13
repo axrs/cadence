@@ -129,6 +129,19 @@ void main() {
       expect(skipped.note, 'skipped: the run for 2026-12-09T03:00:00.000Z is not finished');
     });
 
+    test('skip does not cancel a slot that another scheduler enqueued and a worker claimed', () async {
+      final slot = utc(10, 3);
+      final racing = _RacingStore(now: clock.now, slot: slot);
+      store = racing;
+      final runner = runnerOf([nightly()]);
+      moveTo(utc(9, 3));
+      await runner.schedule();
+      moveTo(slot);
+      racing.race = true;
+      expect(await schedule(runner), [ScheduledSlot('Nightly', slot, .enqueued)]);
+      expect(store.jobs['Nightly@2026-12-10T03:00:00.000Z']!.state, JobState.claimed);
+    });
+
     test('skip continues to skip while the old run is open, also after a skipped slot', () async {
       final runner = runnerOf([nightly()]);
       moveTo(utc(9, 3));
@@ -239,4 +252,36 @@ final class _BlindStore extends MemoryJobStore {
 
   @override
   Future<Checked<ScheduledRun?>> lastScheduled(String name) async => const Pass(null);
+}
+
+/// A store where another scheduler enqueues the [slot], and a worker claims it, after this scheduler reads the last
+/// run.
+final class _RacingStore extends MemoryJobStore {
+  _RacingStore({required super.now, required this.slot});
+
+  final DateTime slot;
+  bool race = false;
+
+  @override
+  Future<Checked<ScheduledRun?>> lastScheduled(String name) async {
+    final last = await super.lastScheduled(name);
+    if (race) {
+      race = false;
+      await enqueue(
+        QueuedJob(
+          jobId: '$name@${slot.toIso8601String()}',
+          name: name,
+          input: ScheduledJob.slotData(slot),
+          enqueuedAt: slot,
+          dueAt: slot,
+          queue: 'default',
+          scheduledFor: slot,
+        ),
+      );
+      jobs['$name@${slot.toIso8601String()}']!
+        ..state = JobState.claimed
+        ..attempts = 1;
+    }
+    return last;
+  }
 }

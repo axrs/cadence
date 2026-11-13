@@ -189,6 +189,9 @@ abstract interface class JobStore {
   /// If [attempt] is not `null`, the store changes the job only if the job is claimed with that attempt. Else it gives
   /// `Fail` with `Conflict` and the reason `claim_lost`: the lease ended, and another worker claimed the job. A
   /// worker gives the attempt of its claim, so it cannot change a job that it does not hold.
+  ///
+  /// An [attempt] of 0 changes the job only if the job is queued and has no attempts. A scheduler uses it to cancel a
+  /// slot that no worker claimed.
   Future<Checked<void>> finish(String jobId, {required JobState state, String? note, int? attempt});
 
   /// Puts the job [jobId] in the queue again, due [at].

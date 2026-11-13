@@ -126,7 +126,7 @@ base class MemoryJobStore implements JobStore {
   Future<Checked<void>> _change(String jobId, int? attempt, String entry, void Function(MemoryJob job) change) async {
     final job = jobs[jobId];
     if (job == null) return Fail(Issues.single(NotFound('job', jobId)));
-    if (attempt != null && (job.state != .claimed || job.attempts != attempt)) {
+    if (attempt != null && (job.state != (attempt == 0 ? JobState.queued : JobState.claimed) || job.attempts != attempt)) {
       return Fail(Issues.single(const Conflict(reason: 'claim_lost')));
     }
     change(job);

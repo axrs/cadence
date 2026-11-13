@@ -230,6 +230,18 @@ void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() bu
       expect(await claim(), isEmpty, reason: 'the late worker did not change the finished job');
     });
 
+    test('finish with the attempt 0 changes only a job that is queued and has no attempts', () async {
+      await enqueue(job('job_1'));
+      await enqueue(job('job_2'));
+      await passes(store().finish('job_1', state: .cancelled, attempt: 0));
+      await claimOne();
+      expect(
+        kindsOf(await store().finish('job_2', state: .cancelled, attempt: 0)),
+        [const Conflict(reason: 'claim_lost')],
+        reason: 'a worker claimed the job',
+      );
+    });
+
     test('finish, requeue and dead give NotFound for a job that is not there', () async {
       final calls = [
         store().finish('none', state: .done),

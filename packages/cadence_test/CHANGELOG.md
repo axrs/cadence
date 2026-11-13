@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: cancel a skipped slot only while no worker claimed it
 - fix: require rate-limit headers only on a counted request
 - fix: use the clock of the app in MkApp.relay
 - fix: mark a new outgoing union variant as breaking in ContractDiff

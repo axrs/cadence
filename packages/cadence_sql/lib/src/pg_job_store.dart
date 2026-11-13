@@ -61,16 +61,16 @@ RETURNING j.job_id, j.name, j.input, j.queue, j.dedupe_key, j.request_id, j.trac
 
   static final _finish = Sql.named('''
 UPDATE cadence_jobs SET state = @state, note = @note::text, lease_until = NULL
-WHERE job_id = @jobId AND (@attempt::int IS NULL OR (state = 'claimed' AND attempts = @attempt::int)) RETURNING 1''');
+WHERE job_id = @jobId AND (@attempt::int IS NULL OR (state = CASE WHEN @attempt::int = 0 THEN 'queued' ELSE 'claimed' END AND attempts = @attempt::int)) RETURNING 1''');
 
   static final _requeue = Sql.named('''
 UPDATE cadence_jobs SET state = 'queued', ready_at = @at, lease_until = NULL,
   issues = coalesce(@issues:jsonb, issues), attempts = attempts - @free
-WHERE job_id = @jobId AND (@attempt::int IS NULL OR (state = 'claimed' AND attempts = @attempt::int)) RETURNING 1''');
+WHERE job_id = @jobId AND (@attempt::int IS NULL OR (state = CASE WHEN @attempt::int = 0 THEN 'queued' ELSE 'claimed' END AND attempts = @attempt::int)) RETURNING 1''');
 
   static final _dead = Sql.named('''
 UPDATE cadence_jobs SET state = 'dead', lease_until = NULL, issues = @issues:jsonb
-WHERE job_id = @jobId AND (@attempt::int IS NULL OR (state = 'claimed' AND attempts = @attempt::int)) RETURNING 1''');
+WHERE job_id = @jobId AND (@attempt::int IS NULL OR (state = CASE WHEN @attempt::int = 0 THEN 'queued' ELSE 'claimed' END AND attempts = @attempt::int)) RETURNING 1''');
 
   static final _lastScheduled = Sql.named('''
 SELECT scheduled_for, state,

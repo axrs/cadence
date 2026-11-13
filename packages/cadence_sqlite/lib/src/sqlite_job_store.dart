@@ -61,16 +61,16 @@ RETURNING $_columns, ready_at, attempts, issues''';
 
   static const _finish = '''
 UPDATE cadence_jobs SET state = ?2, note = ?3, lease_until = NULL
-WHERE job_id = ?1 AND (?4 IS NULL OR (state = 'claimed' AND attempts = ?4)) RETURNING 1 AS done''';
+WHERE job_id = ?1 AND (?4 IS NULL OR (state = CASE WHEN ?4 = 0 THEN 'queued' ELSE 'claimed' END AND attempts = ?4)) RETURNING 1 AS done''';
 
   static const _requeue = '''
 UPDATE cadence_jobs SET state = 'queued', ready_at = ?2, lease_until = NULL,
   issues = coalesce(?3, issues), attempts = attempts - ?4
-WHERE job_id = ?1 AND (?5 IS NULL OR (state = 'claimed' AND attempts = ?5)) RETURNING 1 AS done''';
+WHERE job_id = ?1 AND (?5 IS NULL OR (state = CASE WHEN ?5 = 0 THEN 'queued' ELSE 'claimed' END AND attempts = ?5)) RETURNING 1 AS done''';
 
   static const _dead = '''
 UPDATE cadence_jobs SET state = 'dead', lease_until = NULL, issues = ?2
-WHERE job_id = ?1 AND (?3 IS NULL OR (state = 'claimed' AND attempts = ?3)) RETURNING 1 AS done''';
+WHERE job_id = ?1 AND (?3 IS NULL OR (state = CASE WHEN ?3 = 0 THEN 'queued' ELSE 'claimed' END AND attempts = ?3)) RETURNING 1 AS done''';
 
   static const _lastScheduled = '''
 SELECT scheduled_for, state,

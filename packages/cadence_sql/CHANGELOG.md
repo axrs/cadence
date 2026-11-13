@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: cancel a skipped slot only while no worker claimed it
 - fix: cast the array of an in filter to the element type
 - fix: need Dart 3.11 in each package and starter
 - fix: keep a cancel of an operation, and write the progress of a job without a wait

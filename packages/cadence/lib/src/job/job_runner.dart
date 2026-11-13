@@ -257,8 +257,15 @@ final class JobRunner<R, D> {
             if (await store.enqueue(queued) case Fail(:final issues)) return Fail(issues);
             if (action == .skipped) {
               final note = 'skipped: the run for ${(last!.openSlot ?? last.slot).toIso8601String()} is not finished';
-              if (await store.finish(queued.jobId, state: .cancelled, note: note) case Fail(:final issues)) {
-                return Fail(issues);
+              // Cancel the slot only while no worker claimed it. Another scheduler can enqueue the same slot after
+              // the run before it finished, and a worker can then run it.
+              switch (await store.finish(queued.jobId, state: .cancelled, note: note, attempt: 0)) {
+                case Pass():
+                  break;
+                case Fail(:final issues) when issues.any((issue) => issue.kind is Conflict):
+                  slots.last = ScheduledSlot(job.name, slot, .enqueued);
+                case Fail(:final issues):
+                  return Fail(issues);
               }
             }
           }

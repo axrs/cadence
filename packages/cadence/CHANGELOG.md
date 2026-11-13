@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: cancel a skipped slot only while no worker claimed it
 - fix: roll back the work of a streamed body that no client reads
 - fix: remove the path version when another source comes first
 - fix: refuse a request for a token bucket with a size of 0
