@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: roll back the work of a streamed body that no client reads
 - fix: remove the path version when another source comes first
 - fix: refuse a request for a token bucket with a size of 0
 - fix: read multipart part headers as UTF-8

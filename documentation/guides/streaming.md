@@ -179,7 +179,7 @@ complete.
 | Rule | What happens |
 |---|---|
 | The method | `App.build` fails for a stream on a route that is not `GET` (`stream_needs_get`) |
-| The unit of work | It must be read-only (`stream_needs_read_only`). It stays open while the client reads, and ends with the stream |
+| The unit of work | It must be read-only (`stream_needs_read_only`). It stays open while the client reads, and ends with the stream. If an interceptor replaces the body, or the response becomes a `500`, the work rolls back at once |
 | Effects | A handler of a stream must not record an effect. The engine gives 500 before the first byte |
 | Each item | The engine checks it against the item contract, as for each response |
 

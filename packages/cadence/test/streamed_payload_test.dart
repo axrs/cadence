@@ -160,6 +160,25 @@ void main() {
       expect(unit.verify(), isPass());
     });
 
+    test('rolls back the work if no client reads the stream', () async {
+      for (final (label, interceptor) in [
+        ('replaced body', _ReplaceBody()),
+        ('unsafe header', _UnsafeHeader()),
+      ]) {
+        final unit = FakeUnitOfWork<String>();
+        final app = MkApp<String>(
+          routes: [Route.of(stream(), (_) => _Handler(() => Stream.value(const Pass(Row('r1', 'x')))))],
+          dependencies: 'deps',
+          work: unit,
+          interceptors: [interceptor],
+          strict: false,
+        );
+        await app.send(MkRequest.get('/rows'));
+        expect(unit.log.last, startsWith('rollback'), reason: label);
+        expect(unit.works.single.state.name, isNot('open'), reason: label);
+      }
+    });
+
     test('with strictAccept, a stream form passes accept_matches, and an other type gives 406', () async {
       Stream<Checked<Row>> items() => Stream.value(const Pass(Row('r1', 'x')));
       final app = MkApp<String>(
@@ -219,4 +238,29 @@ final class _Handler extends ActionHandler<String> {
 
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => Reply.ok(StreamedPayload(Row.contract, items()));
+}
+
+/// Gives a body of bytes in place of the stream.
+final class _ReplaceBody implements Interceptor<String> {
+  @override
+  Future<RawResponse> intercept(Exchange<String> exchange, Next<String> next) async {
+    final response = await next(exchange);
+    return RawResponse(status: response.status, headers: response.headers, body: const EncodedBody.bytes([1]));
+  }
+}
+
+/// Adds a header with CR and LF, so the safety net replaces the response.
+final class _UnsafeHeader implements Interceptor<String> {
+  @override
+  Future<RawResponse> intercept(Exchange<String> exchange, Next<String> next) async {
+    final response = await next(exchange);
+    return RawResponse(
+      status: response.status,
+      headers: Headers.of({
+        ...response.headers.toMap(),
+        'x-bad': ['a\r\nb'],
+      }),
+      body: response.body,
+    );
+  }
 }

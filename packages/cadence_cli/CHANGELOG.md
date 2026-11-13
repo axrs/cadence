@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: roll back the work of a streamed body that no client reads
 - fix: find dot-shorthand constructors in two lints
 - fix: require rate-limit headers only on a counted request
 - fix: use the clock of the app in MkApp.relay

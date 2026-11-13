@@ -738,6 +738,9 @@ final class App<R, D> {
   /// Whether the request of a trace is a dry run of [explain].
   final Expando<bool> _explaining = Expando('explain');
 
+  /// The open work of a streamed body, by the trace of the request.
+  final Expando<_Held<D>> _held = Expando('held work');
+
   /// The codes of the documented issues of each endpoint, by the name of the endpoint.
   late final Map<String, Set<String>> _documentedCodes = {
     for (final route in routes)
@@ -981,7 +984,7 @@ final class App<R, D> {
         }
       },
     );
-    return done.future.then((handled) {
+    return done.future.then((handled) async {
       Handled result;
       try {
         result = _undeclared(request, _post(request, handled));
@@ -989,6 +992,7 @@ final class App<R, D> {
         // If a post step throws, send the response without the post steps. `handle` does not throw.
         result = handled;
       }
+      await _dropHeld(trace, result.response);
       final logs = observability.logs;
       if (logs.summary) {
         RequestSummary.of(result.trace).writeTo(_requestLogger(request), logBadRequests: logs.logBadRequests);
@@ -1904,12 +1908,13 @@ final class App<R, D> {
           ..note('work.held', 'stream')
           ..visit(.settle, .yes);
         final response = handled.response;
+        final held = _held[trace] = _Held<D>(begun, request);
         handled = Handled(
           RawResponse(
             status: response.status,
             headers: response.headers,
             body: EncodedBody.stream(
-              _heldFor(response.body.stream!, begun, request),
+              held.stream = _heldFor(response.body.stream!, held),
               contentType: response.body.contentType,
               fixesMediaType: response.body.fixesMediaType,
             ),
@@ -2023,25 +2028,44 @@ final class App<R, D> {
     );
   }
 
-  /// Gives the bytes of [body], and settles the [work] when the stream ends.
+  /// Gives the bytes of [body], and settles the work of [held] when the stream ends.
   ///
   /// If the stream ends normally, the work commits. If the client stops the stream, or the stream gives an error,
   /// the work rolls back. A failure of the settle step goes to the log, because the response is sent already.
-  Stream<List<int>> _heldFor(Stream<List<int>> body, Work<D> work, RawRequest request) async* {
+  Stream<List<int>> _heldFor(Stream<List<int>> body, _Held<D> held) async* {
+    held.started = true;
     var complete = false;
     try {
       yield* body;
       complete = true;
     } finally {
-      final settled = complete ? await work.commit() : await work.rollback();
-      if (settled case Fail(:final issues)) {
-        _logger.log(.error, 'The work of a stream did not settle.', {
-          'requestId': request.meta.requestId,
-          'workId': work.id,
-          'issues': _logger.redaction.codes(issues),
-        });
-      }
+      await _settleHeld(held, commit: complete);
     }
+  }
+
+  /// Commits or rolls back the work of [held] one time. A failure goes to the log.
+  Future<void> _settleHeld(_Held<D> held, {required bool commit}) async {
+    if (held.settled) return;
+    held.settled = true;
+    final work = held.work;
+    final settled = commit ? await work.commit() : await work.rollback();
+    if (settled case Fail(:final issues)) {
+      _logger.log(.error, 'The work of a stream did not settle.', {
+        'requestId': held.request.meta.requestId,
+        'workId': work.id,
+        'issues': _logger.redaction.codes(issues),
+      });
+    }
+  }
+
+  /// Rolls back the held work of the request of [trace] if the final [response] does not send its stream.
+  ///
+  /// An interceptor can replace the body, and the safety net replaces a response with an unsafe header. Then no
+  /// client reads the stream, so the work does not settle at the end of the stream.
+  Future<void> _dropHeld(TraceRecorder trace, RawResponse response) async {
+    final held = _held[trace];
+    if (held == null || held.started || identical(response.body.stream, held.stream)) return;
+    await _settleHeld(held, commit: false);
   }
 
   /// Releases the key of [claim] after a rollback or a failed commit. Then the client can send the same key again.
@@ -3608,3 +3632,20 @@ bool _acceptsStream(Endpoint<Object?> endpoint, CodecRegistry codecs, AcceptHead
       CsvWriter.type,
       SseWriter.type,
     ].any((type) => accept.qualityOf(type).$1 > 0);
+
+/// The work of a streamed body. The work stays open until the client reads the stream to its end.
+final class _Held<D> {
+  _Held(this.work, this.request);
+
+  final Work<D> work;
+  final RawRequest request;
+
+  /// The stream that settles the work when it ends.
+  Stream<List<int>>? stream;
+
+  /// `true` after a listener starts to read the [stream].
+  bool started = false;
+
+  /// `true` after the work commits or rolls back.
+  bool settled = false;
+}
