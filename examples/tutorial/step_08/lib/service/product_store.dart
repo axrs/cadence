@@ -141,13 +141,16 @@ final class MemoryProductStore implements ProductStore {
   // #docregion list
   /// Sorts the products by name and id, and keeps the products after the cursor.
   ///
-  /// The catalog has one sort, from A to Z, and no page before. Thus the store compares in one direction only.
+  /// The catalog has one sort, by name, and no page before. `?sort=-name` sorts from Z to A, and the id follows the
+  /// same direction, as in `PgProductStore`.
   @override
   Future<Checked<Page<Product>>> list(PageRequest<ListSort> request) async =>
       Keyset.of(request, columns: listColumns, tieBreaker: listTieBreaker).map((keyset) {
+        final descending = request.sort.firstOrNull?.descending ?? false;
         int compare(String name, String id, Product product) {
           final order = name.compareTo(product.name);
-          return order != 0 ? order : id.compareTo(product.id);
+          final result = order != 0 ? order : id.compareTo(product.id);
+          return descending ? -result : result;
         }
 
         final sorted = [..._products.values]..sort((a, b) => compare(a.name, a.id, b));
