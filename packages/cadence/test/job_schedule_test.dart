@@ -100,6 +100,28 @@ void main() {
       expect(await afterDowntime(.all), [utc(10, 3), utc(11, 3), utc(12, 3)]);
     });
 
+    test('all applies the overlap rule between the missed slots', () async {
+      const cases = <(Overlap, List<ScheduleAction>)>[
+        (.skip, [.enqueued, .skipped, .skipped]),
+        (.queue, [.enqueued, .deferred, .deferred]),
+        (.allow, [.enqueued, .enqueued, .enqueued]),
+      ];
+      for (final (overlap, actions) in cases) {
+        clock = MkClock(utc(8, 10));
+        store = MemoryJobStore(now: clock.now);
+        final runner = runnerOf([nightly(catchUp: .all, overlap: overlap)]);
+        moveTo(utc(9, 3));
+        await runner.schedule();
+        await runner.runOnce();
+        moveTo(utc(12, 10));
+        final slots = await schedule(runner);
+        expect([for (final slot in slots) slot.action], actions, reason: overlap.name);
+        if (overlap == .skip) {
+          expect(store.jobs['Nightly@2026-12-11T03:00:00.000Z']!.note, contains('2026-12-10T03:00:00.000Z'));
+        }
+      }
+    });
+
     test('all keeps the latest slots', () async {
       expect(await afterDowntime(.all, maxCatchUp: 2), [utc(11, 3), utc(12, 3)]);
     });

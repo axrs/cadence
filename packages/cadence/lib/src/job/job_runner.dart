@@ -236,7 +236,9 @@ final class JobRunner<R, D> {
             .all => job.schedule.slots(since, now, limit: job.maxCatchUp),
           }.reversed;
           // The latest slot can be a cancelled skip, so the store also gives the oldest run that is not finished.
-          final busy = last?.busy ?? false;
+          var busy = last?.busy ?? false;
+          // The slot of the run that is not finished, for the note of a skipped slot.
+          var open = busy ? (last!.openSlot ?? last.slot) : null;
           for (final slot in due) {
             final action = switch (job.overlap) {
               .skip when busy => ScheduleAction.skipped,
@@ -245,6 +247,11 @@ final class JobRunner<R, D> {
             };
             slots.add(ScheduledSlot(job.name, slot, action));
             if (action == .deferred) continue;
+            // The overlap rule also applies between the slots of one pass, for example after a catch-up.
+            if (action == .enqueued && job.overlap != .allow) {
+              busy = true;
+              open = slot;
+            }
             final queued = QueuedJob(
               jobId: job.slotId(slot),
               name: job.name,
@@ -256,7 +263,7 @@ final class JobRunner<R, D> {
             );
             if (await store.enqueue(queued) case Fail(:final issues)) return Fail(issues);
             if (action == .skipped) {
-              final note = 'skipped: the run for ${(last!.openSlot ?? last.slot).toIso8601String()} is not finished';
+              final note = 'skipped: the run for ${open!.toIso8601String()} is not finished';
               // Cancel the slot only while no worker claimed it. Another scheduler can enqueue the same slot after
               // the run before it finished, and a worker can then run it.
               switch (await store.finish(queued.jobId, state: .cancelled, note: note, attempt: 0)) {

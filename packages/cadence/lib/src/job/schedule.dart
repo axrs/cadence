@@ -219,6 +219,9 @@ enum CatchUp {
   latestOnly,
 
   /// Run each missed slot, to a maximum of `maxCatchUp` slots. The scheduler keeps the latest slots.
+  ///
+  /// The overlap rule also applies between the missed slots. With `Overlap.skip`, only the oldest slot runs. With
+  /// `Overlap.queue`, the slots run one after the other.
   all,
 }
 

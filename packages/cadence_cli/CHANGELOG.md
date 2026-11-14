@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: apply the overlap rule between the missed slots of a catch-up
 - fix: bind cadence dev and cadence mock to 127.0.0.1
 - fix: wait one second for each receive of cadence job retry and discard
 - fix: keep the supervisor up when a worker writes bytes that are not UTF-8

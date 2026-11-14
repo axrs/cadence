@@ -145,7 +145,7 @@ A dead letter keeps its input and the issues of each attempt. See it in `/_caden
 |---|---|---|
 | `schedule` | Required | `Schedule.cron(expression, zone:)`, `Schedule.every(interval)` or `Schedule.at(times, zone:)` |
 | `overlap` | `Overlap.skip` | If the last run is not finished: `skip`, `queue` (run after it) or `allow` |
-| `catchUp` | `CatchUp.latestOnly` | After downtime: `none`, `latestOnly` (one run) or `all` (up to `maxCatchUp`) |
+| `catchUp` | `CatchUp.latestOnly` | After downtime: `none`, `latestOnly` (one run) or `all` (up to `maxCatchUp`). The overlap rule also applies between the missed slots |
 
 `ctx.effects.enqueue(job, input, delay:, dedupeKey:)` waits before the job runs, and makes a second job with the
 same key do nothing. The id of a scheduled run is the name and the slot, so two schedulers make only one run. A new
