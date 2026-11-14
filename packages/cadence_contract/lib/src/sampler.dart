@@ -158,6 +158,9 @@ final class _Run {
   }
 
   /// The length of a list, a map or a text, from [min] to [max]. A larger depth gives a shorter length.
+  /// Gives the largest length of a text or bytes: [maxLength], but not more than [size] after [minLength].
+  int _upTo(int minLength, int? maxLength) => min(maxLength ?? (minLength + size), minLength + size);
+
   int _length(int min, int? max, int depth) {
     final limit = max ?? (min + Sampler.maxItems);
     final room = (size >> depth).clamp(0, limit - min);
@@ -247,7 +250,7 @@ final class _Run {
       'timestamp' => _time().toIso8601String(),
       'date' => _time().toIso8601String().substring(0, 10),
       'uri' => _uri(constraints, maxLength),
-      _ => _letters(minLength, maxLength ?? (minLength + size), constraints['lowerCase'] == true ? _lower : _alphabet),
+      _ => _letters(minLength, _upTo(minLength, maxLength), constraints['lowerCase'] == true ? _lower : _alphabet),
     };
   }
 
@@ -305,7 +308,7 @@ final class _Run {
 
   List<int> _bytes(Map<String, Object?> constraints) {
     final minLength = constraints['minLength'] as int? ?? 0;
-    final length = minLength + random.nextInt((constraints['maxLength'] as int? ?? (minLength + size)) - minLength + 1);
+    final length = minLength + random.nextInt(_upTo(minLength, constraints['maxLength'] as int?) - minLength + 1);
     return [for (var i = 0; i < length; i++) random.nextInt(256)];
   }
 

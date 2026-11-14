@@ -122,6 +122,13 @@ void main() {
     expect(const Integer(min: 1).nullable().samples(count: 200).valueOrNull, containsAll([isNull, isNotNull]));
   });
 
+  test('the size limits a text and bytes, also when the rule has a larger maxLength', () {
+    final texts = const TextRule(maxLength: 5000).samples(count: 50).valueOrNull!;
+    expect(texts.map((text) => text.length), everyElement(lessThanOrEqualTo(10)));
+    final bytes = const Bytes(maxLength: 5000).samples(count: 50).valueOrNull!;
+    expect(bytes.map((value) => value.length), everyElement(lessThanOrEqualTo(10)));
+  });
+
   test('a refined rule gives only values that pass its test', () {
     final even = const Integer(min: 0, max: 100).refine((value) => value.isEven, (_) => const InvalidFormat(.uuid));
     expect(even.samples(count: 100).valueOrNull, everyElement(predicate<int>((value) => value.isEven)));

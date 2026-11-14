@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: limit a sampled text and bytes to the size
 - fix: round up the waits in the params of Unavailable and RateLimited
 - fix: read a whole number as the value of a double flag
 - fix: drop the samples with no weight from the decaying reservoir
