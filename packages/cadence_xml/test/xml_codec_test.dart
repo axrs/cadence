@@ -107,6 +107,13 @@ void main() {
       });
     });
 
+    test('xsi:nil with 1 or with spaces is also null', () {
+      final data = decoded(
+        '<data xmlns:xsi="${XmlCodec.xsiNamespace}"><a xsi:nil="1"/><b xsi:nil=" true "/><c xsi:nil="0"/></data>',
+      ).valueOrNull;
+      expect(data, {'a': null, 'b': null, 'c': ''});
+    });
+
     test('each Data value comes back after encode, decode and a parse with Coercion.fromText', () {
       final value = {
         'count': 3,

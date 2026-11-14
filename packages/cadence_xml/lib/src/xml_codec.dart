@@ -88,7 +88,8 @@ final class XmlCodec implements ProblemCodec {
   /// Gives the Data of [element], at the [depth].
   static Object? _value(XmlElement element, int depth) {
     if (depth > maxDepth) throw const _Malformed();
-    if (element.getAttribute('nil', namespace: xsiNamespace) == 'true') return null;
+    // The value of `xsi:nil` is an `xs:boolean`. Thus `1` also means true.
+    if (element.getAttribute('nil', namespace: xsiNamespace)?.trim() case 'true' || '1') return null;
     final children = element.childElements.toList();
     if (children.isEmpty) return element.innerText;
     // Mixed content: a text next to elements.
