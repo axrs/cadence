@@ -19,7 +19,9 @@ import 'mk_webhook.dart';
 /// 3. A delivery with a body that changed after the signature gives `401`.
 /// 4. If the signature has a time, a signature 10 minutes old gives `401`.
 /// 5. A correct delivery gives `202`, and the handler records one effect, for example a job.
-/// 6. The same delivery again gives `202` with `Idempotent-Replayed: true`, and records no effect.
+/// 6. The same delivery again gives `202` with `Idempotent-Replayed: true`, and records no effect. If the signature
+///    has a time, the helper signs the same event again at a later time, as a provider does on a retry. Thus a
+///    `ReplayWindow` does not refuse it.
 /// 7. An event of an unknown type gives `202`, and records no effect.
 /// 8. An event with an unknown extra field gives `202`.
 /// 9. A delivery with a bearer token of a user, and no signature, gives `401`.
@@ -80,15 +82,15 @@ Future<void> expectWebhookConvention<D>(
   }
 
   // Step 5: a correct delivery.
-  final delivery = signed(signer.withNewId(sample));
+  final event = signer.withNewId(sample);
+  final delivery = signed(event);
   final first = await app.send(delivery);
   expect(first, hasStatus(202), reason: 'step 5: a correct delivery gives 202');
   expect(first.effects, hasLength(1), reason: 'step 5: the handler records one effect, and processes it later');
 
-  // Step 6: the same delivery again.
-  // The check sends the same delivery again.
-  // ignore: avoid-duplicate-initializers
-  final again = await app.send(delivery);
+  // Step 6: the same event again. A provider signs a retry again, at a new time, if the signature has a time.
+  final retry = signer.signsTime ? signed(event, at: signer.clock.now().add(const Duration(seconds: 1))) : delivery;
+  final again = await app.send(retry);
   expect(again, hasStatus(202), reason: 'step 6: the same delivery again gives 202');
   expect(again, hasHeader('idempotent-replayed', ['true']), reason: 'step 6: the same delivery again is a replay');
   expect(again.effects, isEmpty, reason: 'step 6: the same delivery again records no effect');

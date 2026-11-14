@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: sign the replayed delivery again in expectWebhookConvention
 - fix: ignore a webhook secret or a debug key of fewer than 16 bytes
 - feature: give the test app the groups of App.build
 - fix: need Dart 3.11 in each package and starter
