@@ -226,7 +226,13 @@ final class Unavailable extends IssueKind {
   @override
   IssueSource get defaultSource => .internal;
 
-  /// The `retryAfter` param is in whole seconds.
+  /// The `retryAfter` param is in whole seconds, rounded up, with a minimum of 1. The header `Retry-After` has the
+  /// same value.
   @override
-  Map<String, Object?> get params => {'retryAfter': ?retryAfter?.inSeconds};
+  Map<String, Object?> get params => {
+    'retryAfter': ?switch (retryAfter) {
+      final wait? => wholeSeconds(wait) < 1 ? 1 : wholeSeconds(wait),
+      null => null,
+    },
+  };
 }

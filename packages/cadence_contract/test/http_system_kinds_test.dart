@@ -130,6 +130,20 @@ void main() {
     }
   });
 
+  test('the waits in the params round up to whole seconds, as the header Retry-After does', () {
+    expect(const Unavailable(retryAfter: Duration(milliseconds: 1500)).params, {'retryAfter': 2});
+    expect(const Unavailable(retryAfter: Duration(milliseconds: 400)).params, {'retryAfter': 1});
+    expect(const Unavailable().params, isEmpty);
+    const limited = RateLimited(
+      policy: 'p',
+      limit: 1,
+      window: Duration(milliseconds: 500),
+      retryAfter: Duration(milliseconds: 200),
+    );
+    expect(limited.params, containsPair('window', 'PT1S'));
+    expect(limited.params, containsPair('retryAfter', 1));
+  });
+
   test('every framework code is unique', () {
     final infos = <IssueInfo<IssueKind>>[
       Unexpected.info,

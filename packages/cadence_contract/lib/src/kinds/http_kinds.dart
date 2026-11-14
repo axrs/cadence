@@ -379,13 +379,13 @@ final class RateLimited extends _AccessKind {
   @override
   IssueInfo<RateLimited> get descriptor => info;
 
-  /// The `window` param is an ISO 8601 duration, for example `PT60S`. The `retryAfter` param is in whole seconds,
-  /// rounded up.
+  /// The `window` param is an ISO 8601 duration in whole seconds, rounded up, for example `PT60S`. The `retryAfter`
+  /// param is in whole seconds, rounded up.
   @override
   Map<String, Object?> get params => {
     'policy': policy,
     'limit': limit,
-    'window': 'PT${window.inSeconds}S',
+    'window': 'PT${wholeSeconds(window)}S',
     'retryAfter': wholeSeconds(retryAfter),
   };
 }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: round up the waits in the params of Unavailable and RateLimited
 - fix: accept the Windows type aliases and MP3 frames in FileUpload
 - fix: trim the items of a comma list and of the in filter
 - fix: read an empty text as an empty object under fromText
