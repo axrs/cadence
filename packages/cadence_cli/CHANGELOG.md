@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: read an int first step of withPath as a key of the map
 - fix: compute the decimal bounds of arbitrary with no rounding error
 - fix: read server events in MkServerEvent.parse as a browser does
 - fix: try the next answers when a MkQueue condition throws

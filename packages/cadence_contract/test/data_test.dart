@@ -157,6 +157,14 @@ void main() {
     test('an empty path gives the same map', () {
       expect(order.withPath([], 1), same(order));
     });
+
+    test('an int first step is a key of the map, and does not throw', () {
+      // The test needs the map to call `withPath` on it.
+      // ignore: avoid-unnecessary-collections
+      expect(Data.debug({'a': 1}.withPath([0, 1], 'x')), '{"0": [null, "x"], "a": 1}');
+      // ignore: avoid-unnecessary-collections
+      expect(Data.debug({'a': 1}.withPath([true], 'x')), '{"a": 1, "true": "x"}');
+    });
   });
 
   group('withoutPath', () {

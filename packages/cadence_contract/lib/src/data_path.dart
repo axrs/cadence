@@ -17,10 +17,13 @@ extension DataPath on Map<String, Object?> {
   /// * An [int] step into a value that is not a list makes a new list.
   /// * An [int] step after the end of a list adds `null` items up to the index.
   ///
-  /// A step that is not a [String] or an [int] of 0 or more is a key with the text of the step. This method does not
-  /// throw.
-  Map<String, Object?> withPath(List<Object> path, Object? value) =>
-      path.isEmpty ? this : _set(this, path, value)! as Map<String, Object?>;
+  /// A step that is not a [String] or an [int] of 0 or more is a key with the text of the step. The first step is
+  /// a step into this map, so an [int] first step is also a key with its text. This method does not throw.
+  Map<String, Object?> withPath(List<Object> path, Object? value) => switch (path) {
+    [] => this,
+    [final String _, ...] => _set(this, path, value)! as Map<String, Object?>,
+    [final first, ...final rest] => _set(this, ['$first', ...rest], value)! as Map<String, Object?>,
+  };
 
   /// Returns a copy of this map without the value at [path]. This map does not change.
   ///
