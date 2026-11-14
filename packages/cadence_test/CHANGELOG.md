@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: read server events in MkServerEvent.parse as a browser does
 - fix: try the next answers when a MkQueue condition throws
 - fix: reach the sensitive fields of maps and unions in expectRedacted
 - fix: cancel a skipped slot only while no worker claimed it

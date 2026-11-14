@@ -25,10 +25,18 @@ final class MkServerEvent {
 
   /// Reads each event of the [text] of a `text/event-stream` body.
   ///
-  /// A comment line, which starts with `:`, is not an event. If the data of an event is not JSON, returns a `Fail`.
+  /// The rules are the same as in a browser:
+  ///
+  /// - A comment line, which starts with `:`, is not an event.
+  /// - An empty `event:` value gives the name `message`.
+  /// - A last block with no empty line after it is not an event. The stream did not complete it.
+  /// - `retry:` applies only to a value of digits.
+  ///
+  /// If the data of an event is not JSON, returns a `Fail`.
   static Checked<List<MkServerEvent>> parse(String text) {
     final events = <MkServerEvent>[];
-    for (final block in text.replaceAll('\r\n', '\n').split('\n\n')) {
+    final blocks = text.replaceAll('\r\n', '\n').split('\n\n');
+    for (final block in blocks.take(blocks.length - 1)) {
       String? id;
       var event = 'message';
       Duration? retry;
@@ -42,11 +50,11 @@ final class MkServerEvent {
           case 'id':
             id = value;
           case 'event':
-            event = value;
+            event = value.isEmpty ? 'message' : value;
           case 'data':
             data.add(value);
           case 'retry':
-            if (int.tryParse(value) case final ms?) retry = Duration(milliseconds: ms);
+            if (_digits.hasMatch(value)) retry = Duration(milliseconds: int.parse(value));
         }
       }
       if (data.isEmpty) continue;
@@ -59,6 +67,9 @@ final class MkServerEvent {
     }
     return Pass(events);
   }
+
+  /// A `retry` value: digits only.
+  static final _digits = RegExp(r'^[0-9]{1,15}$');
 
   @override
   String toString() => 'MkServerEvent(${id ?? '-'}, $event, ${Data.debug(data)})';

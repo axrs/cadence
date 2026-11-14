@@ -88,6 +88,12 @@ void main() {
     expect(MkServerEvent.parse('data: {\n\n'), isFail());
   });
 
+  test('MkServerEvent.parse reads an empty name, a last block and retry as a browser does', () {
+    const text = 'event:\nretry: +5\ndata: 1\n\ndata: 2';
+    final [MkServerEvent(:event, :retry)] = MkServerEvent.parse(text).valueOrNull!;
+    expect((event, retry), ('message', null));
+  });
+
   test('a body that is not a stream is a Fail for items', () async {
     final missing = await app.send(MkRequest.get('/none'));
     expect(missing.items(item), isFail());
