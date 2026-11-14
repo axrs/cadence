@@ -13,10 +13,14 @@ library;
 ///    language, for example `de-AT`.
 /// 4. The range `*` takes the first tag of [available].
 ///
+/// A tag that a range with the quality 0 excludes is never the result. The range `fr;q=0` excludes `fr` and
+/// `fr-CA` (RFC 9110, section 12.4.2).
+///
 /// If the header is `null`, or no range finds a tag, the result is `null`. This function does not throw.
 String? chooseLanguage(String? header, List<String> available) {
   if (header == null || available.isEmpty) return null;
   final ranges = <(String, double)>[];
+  final excluded = <String>[];
   for (final part in header.split(',')) {
     final pieces = part.split(';');
     final range = pieces.first.trim();
@@ -26,20 +30,34 @@ String? chooseLanguage(String? header, List<String> available) {
       final [key, ...value] = parameter.split('=');
       if (key.trim().toLowerCase() == 'q') q = (double.tryParse(value.join('=').trim()) ?? 1).clamp(0, 1).toDouble();
     }
-    if (q > 0) ranges.add((range, q));
+    if (q > 0) {
+      ranges.add((range, q));
+    } else if (range != '*') {
+      excluded.add(range.toLowerCase());
+    }
   }
+  bool allowed(String tag) =>
+      !excluded.any((range) => tag.toLowerCase() == range || tag.toLowerCase().startsWith('$range-'));
+  final lower = [
+    for (final tag in available)
+      if (allowed(tag)) tag.toLowerCase(),
+  ];
+  final open = [
+    for (final tag in available)
+      if (allowed(tag)) tag,
+  ];
+  if (open.isEmpty) return null;
   final sorted = [
     for (final (index, (range, q)) in ranges.indexed) (range, q, index),
   ]..sort((a, b) => a.$2 == b.$2 ? a.$3.compareTo(b.$3) : b.$2.compareTo(a.$2));
-  final lower = [for (final tag in available) tag.toLowerCase()];
   for (final (range, _, _) in sorted) {
-    if (range == '*') return available.first;
+    if (range == '*') return open.first;
     var candidate = range.toLowerCase();
     while (true) {
       final index = lower.indexOf(candidate);
       // The lists have the same length, so the index is always in the range.
       // ignore: avoid-unsafe-collection-methods
-      if (index >= 0) return available[index];
+      if (index >= 0) return open[index];
       final cut = candidate.lastIndexOf('-');
       if (cut < 0) break;
       candidate = candidate.substring(0, cut);
@@ -47,7 +65,7 @@ String? chooseLanguage(String? header, List<String> available) {
     final index = lower.indexWhere((tag) => tag.startsWith('${range.toLowerCase()}-'));
     // The lists have the same length, so the index is always in the range.
     // ignore: avoid-unsafe-collection-methods
-    if (index >= 0) return available[index];
+    if (index >= 0) return open[index];
   }
   return null;
 }

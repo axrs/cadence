@@ -86,6 +86,13 @@ void main() {
       expect(chooseLanguage('pt-br', available), 'pt-BR');
     });
 
+    test('a range with the quality 0 excludes its tags, also for *', () {
+      expect(chooseLanguage('fr;q=0, *', ['fr', 'en']), 'en');
+      expect(chooseLanguage('fr;q=0, *', ['fr-CA', 'fr', 'de']), 'de');
+      expect(chooseLanguage('fr;q=0, *', ['fr']), isNull);
+      expect(chooseLanguage('fr-CA, fr;q=0', ['fr-CA', 'en']), isNull);
+    });
+
     test('* takes the first tag, and the quality 0 is not acceptable', () {
       expect(chooseLanguage('fr, *', available), 'en');
       expect(chooseLanguage('de;q=0, fr', available), isNull);

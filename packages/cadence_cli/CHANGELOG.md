@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: keep the languages that the quality 0 excludes out of the choice
 - fix: accept an origin of each scheme with a host in Cors
 - fix: write a typed empty set for a Set default in the conversion
 - fix: quote a cookie value, and leave out a value that adds a cookie

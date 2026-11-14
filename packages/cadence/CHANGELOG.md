@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: keep the languages that the quality 0 excludes out of the choice
 - fix: accept an origin of each scheme with a host in Cors
 - fix: read a whole number as the value of a double flag
 - fix: drop the samples with no weight from the decaying reservoir
