@@ -92,6 +92,13 @@ void main() {
       expect(err.toString(), contains('The server did not open localhost:${taken.port}'));
     });
 
+    test('if the host name does not resolve, gives a Fail with Unavailable, and does not throw', () async {
+      final err = StringBuffer();
+      final started = await startRelic(buildHello, host: 'no-such-host.invalid', out: StringBuffer(), err: err);
+      expect(started.issuesOrNull?.single.kind, isA<Unavailable>());
+      expect(err.toString(), contains('The server did not open no-such-host.invalid'));
+    });
+
     test('an admin port serves only the admin paths, and the main port refuses them', () async {
       final out = StringBuffer();
       final started = await startRelic(() => buildHello(admin: true), port: 0, adminPort: 0, out: out);

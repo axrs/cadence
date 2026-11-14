@@ -220,11 +220,13 @@ Future<Checked<RelicCadenceServer>> startRelic<R, D>(
     ..writeln(app.describe())
     ..writeln();
   final queue = AfterResponseQueue();
-  final address = await _addressOf(host);
   final relicApp = relic.RelicApp();
+  final InternetAddress address;
   final relic.RelicServer server;
   final TrackedServerSocket connections;
   try {
+    // A name that does not resolve gives a `Fail`, as a port that does not open.
+    address = await _addressOf(host);
     // Listen on a tracked socket. Then the server can close the connection of a client that does not read.
     connections = TrackedServerSocket(await ServerSocket.bind(address, port));
     server = await relicApp.run(() => relic.IOAdapter(HttpServer.listenOn(connections)..idleTimeout = timeouts.idle));
