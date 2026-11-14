@@ -15,6 +15,9 @@ const kTaskOptionsWithValue = {
   '--output-group-end',
 };
 
+/// The options of `task` that take no value. Each other option, for example `--taskfile` or `--dir`, is refused.
+const kTaskFlags = {'-p', '--parallel', '-v', '--verbose', '-s', '--silent', '-f', '--force', '--color'};
+
 /// The tasks that run only on a local machine, when a person asks for them. A workflow must not call them.
 ///
 /// `lint` runs DCM, which needs a license. CI has no license, so CI never runs DCM.
@@ -83,6 +86,9 @@ String? _checkRun(String run, Set<String> tasks) {
   if (run.trim().contains('\n')) {
     return 'the run line has more than one line. Call one task, and put the commands in it.';
   }
+  if (_shellCharacter(run.trim()) case final char?) {
+    return 'the run line has the shell character `$char`. Call only task, with its options and the names of tasks.';
+  }
   final words = _words(run.trim());
   if (words.firstOrNull != 'task') {
     return 'the run line must only call task. Put the commands in a task of Taskfile.yml.';
@@ -90,9 +96,18 @@ String? _checkRun(String run, Set<String> tasks) {
   final called = <String>[];
   for (var index = 1; index < words.length; index++) {
     final word = words[index];
+    final option = word.split('=').first;
     if (kTaskOptionsWithValue.contains(word)) {
       index++;
-    } else if (!word.startsWith('-') && !word.contains('=')) {
+    } else if (word.contains('=') && kTaskOptionsWithValue.contains(option)) {
+      continue;
+    } else if (kTaskFlags.contains(word)) {
+      continue;
+    } else if (word.startsWith('-')) {
+      return 'the run line has the option $option of task, which a workflow must not use.';
+    } else if (word.contains('=')) {
+      return 'the run line sets the variable $option. Put the value in Taskfile.yml.';
+    } else {
       called.add(word);
     }
   }
@@ -106,6 +121,29 @@ String? _checkRun(String run, Set<String> tasks) {
       if (!tasks.contains(name)) name,
   ];
   if (missing.isNotEmpty) return 'Taskfile.yml has no task ${missing.join(', ')} that a person can call.';
+  return null;
+}
+
+/// Gives the first character of [line] that a shell reads as a command, or `null` if there is none.
+///
+/// In single quotes, a shell reads each character as text. In double quotes, `$`, a backtick and `\` still operate.
+String? _shellCharacter(String line) {
+  String? quote;
+  for (final char in line.split('')) {
+    if (quote == "'") {
+      if (char == "'") quote = null;
+    } else if (quote == '"') {
+      if (char == '"') {
+        quote = null;
+      } else if (r'$`\'.contains(char)) {
+        return char;
+      }
+    } else if (char == "'" || char == '"') {
+      quote = char;
+    } else if (r';|&$`(){}<>\'.contains(char) || char == '\t') {
+      return char == '\t' ? 'tab' : char;
+    }
+  }
   return null;
 }
 
