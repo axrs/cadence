@@ -26,4 +26,9 @@ void main() {
     expect(RequestText.cookies({'a': '1', 'b': null, 'c': 2}), 'a=1; c=2');
     expect(RequestText.cookies({'a': null}), isNull);
   });
+
+  test('cookies quotes a value with a space, and leaves out a value that can add a cookie', () {
+    expect(RequestText.cookies({'pad': ' v ', 'list': 'a,b', 'plain': 'x'}), 'pad=" v "; list="a,b"; plain=x');
+    expect(RequestText.cookies({'session': 'x; admin=1', 'q': 'a"b', 'b': r'a\b', 'n': 'a\nb'}), isNull);
+  });
 }

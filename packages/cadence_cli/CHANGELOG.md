@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: quote a cookie value, and leave out a value that adds a cookie
 - fix: reach the sensitive fields of maps and unions in expectRedacted
 - fix: limit a sampled text and bytes to the size
 - fix: round up the waits in the params of Unavailable and RateLimited

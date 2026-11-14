@@ -39,11 +39,22 @@ abstract final class RequestText {
   };
 
   /// Gives the value of the header `Cookie` for the [cookies], or `null` if no cookie has a value.
+  ///
+  /// A value with a space, a comma or a character that is not ASCII goes in double quotes, and the reader removes
+  /// them. A value with `;`, `"`, `\` or a control character cannot be in a cookie. The text does not have that
+  /// cookie, so the value cannot add a cookie that the caller did not give.
   static String? cookies(Map<String, Object?> cookies) {
     final parts = [
       for (final MapEntry(:key, :value) in cookies.entries)
-        if (of(value) case final text?) '$key=$text',
+        if (of(value) case final text? when !_notInCookie.hasMatch(text))
+          _cookieOctets.hasMatch(text) ? '$key=$text' : '$key="$text"',
     ];
     return parts.isEmpty ? null : parts.join('; ');
   }
+
+  /// The characters that a cookie value cannot have, also in double quotes.
+  static final _notInCookie = RegExp(r'[;"\\\x00-\x1f\x7f]');
+
+  /// A value of cookie octets only (RFC 6265, section 4.1.1). It needs no quotes.
+  static final _cookieOctets = RegExp(r'^[\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]*$');
 }
