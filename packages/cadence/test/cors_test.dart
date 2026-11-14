@@ -85,6 +85,14 @@ void main() {
     test('* agrees with each origin, but not with null', () {
       const any = Cors.allow(origins: {'*'});
       expect((any.allows('https://a.test'), any.allows('null')), (true, false));
+      expect((any.allows('capacitor://localhost'), any.allows('chrome-extension://abcdef')), (true, true));
+    });
+
+    test('an entry can have a scheme that is not http, for an app in Capacitor or Tauri', () {
+      const app = Cors.allow(origins: {'capacitor://localhost', 'tauri://localhost'});
+      expect(app.isValidOrigin('capacitor://localhost'), isTrue);
+      expect((app.allows('capacitor://localhost'), app.allows('tauri://localhost')), (true, true));
+      expect((app.allows('https://localhost'), app.allows('capacitor://evil.example')), (false, false));
     });
   });
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: accept an origin of each scheme with a host in Cors
 - fix: write a typed empty set for a Set default in the conversion
 - fix: quote a cookie value, and leave out a value that adds a cookie
 - fix: reach the sensitive fields of maps and unions in expectRedacted

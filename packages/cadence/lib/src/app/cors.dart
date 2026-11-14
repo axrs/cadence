@@ -122,11 +122,13 @@ final class _Origin {
 
   /// Parses an origin such as `https://shop.example:8443`. Gives `null` if the text has a path, a query, a user or
   /// no host.
+  ///
+  /// Each scheme with a host is an origin, for example `capacitor://localhost` or `chrome-extension://abcdef`. An
+  /// app in Capacitor, Tauri or a browser extension sends such an origin.
   static _Origin? parse(String text) {
     final uri = Uri.tryParse(text.trim());
     if (uri == null || !uri.hasScheme || uri.host.isEmpty || uri.userInfo.isNotEmpty) return null;
     if ((uri.path.isNotEmpty && uri.path != '/') || uri.hasQuery || uri.hasFragment) return null;
-    if (uri.scheme != 'http' && uri.scheme != 'https') return null;
     return _Origin(uri.scheme.toLowerCase(), uri.host.toLowerCase(), uri.port);
   }
 }
