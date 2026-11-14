@@ -69,6 +69,14 @@ void main() {
       expect(SpanContext.parse('00-4BF92F3577B34DA6A3CE929D0E0E4736-00f067aa0ba902b7-01'), isNull);
     });
 
+    test('parse refuses the version ff and more fields in 00, and reads the first fields of a higher version', () {
+      expect(SpanContext.parse('ff-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'), isNull);
+      expect(SpanContext.parse('${_request.traceparent}-extra'), isNull);
+      expect(SpanContext.parse('01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-extra'), _request);
+      expect(SpanContext.parse('01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'), _request);
+      expect(SpanContext.parse('01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01x'), isNull);
+    });
+
     test('traceIdOf keeps a W3C id, converts an X-Ray id, and makes a new id for another text', () {
       expect(SpanContext.traceIdOf(_request.traceId), _request.traceId);
       expect(

@@ -24,10 +24,14 @@ final class SpanContext {
   String get traceparent => '00-$traceId-$spanId-01';
 
   /// Reads a W3C `traceparent` text. If the text is `null` or not correct, returns `null`.
+  ///
+  /// The version `ff` is not correct. The version `00` has exactly four fields. A higher version can have more
+  /// fields after a `-`: this method reads only the first four fields, as the W3C specification tells.
   static SpanContext? parse(String? traceparent) {
     final match = traceparent == null ? null : _traceparent.firstMatch(traceparent.trim());
-    if (match == null || match[1] == '0' * 32 || match[2] == '0' * 16) return null;
-    return SpanContext(match[1]!, match[2]!);
+    if (match == null || match[2] == '0' * 32 || match[3] == '0' * 16) return null;
+    if (match[1] == 'ff' || (match[1] == '00' && match[4] != null)) return null;
+    return SpanContext(match[2]!, match[3]!);
   }
 
   /// Returns the W3C trace id of [traceId]:
@@ -51,7 +55,7 @@ final class SpanContext {
 
   static final _w3c = RegExp(r'^[0-9a-f]{32}$');
   static final _xray = RegExp(r'(?:^|root=)1-([0-9a-f]{8})-([0-9a-f]{24})(?:;|$)');
-  static final _traceparent = RegExp(r'^[0-9a-f]{2}-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$');
+  static final _traceparent = RegExp(r'^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}(-.*)?$');
   static final _random = Random.secure();
 
   static String _hex(int bytes) =>

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: follow the version rules of W3C Trace Context in SpanContext.parse
 - fix: keep a trace with a note that is not a finite number
 - fix: give a Fail when the host of startRelic does not resolve
 - fix: keep a charset that dart:convert does not know on a relic response

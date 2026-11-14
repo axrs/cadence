@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: follow the version rules of W3C Trace Context in SpanContext.parse
 - fix: keep a trace with a note that is not a finite number
 - fix: drop or pseudonymize a personal key of a map in AnalyticsPolicy
 - fix: make a path parameter only of a whole segment in the OpenAPI export
