@@ -40,6 +40,12 @@ void main() {
       expect((issue.received as Recorded).value, '/a/');
     });
 
+    test('a literal segment with an escape, a query or a fragment is a problem', () {
+      expect(reasons('/files/my%20docs'), [contains('"my%20docs"')]);
+      expect(reasons('/a?b/c#d'), [contains('"a?b"'), contains('"c#d"')]);
+      expect(template('/files/my docs').match('/files/my%20docs'), <String, String>{});
+    });
+
     test('a parameter with no name is a problem', () {
       expect(reasons('/a/:'), ['The parameter name "" is not a Dart identifier.']);
     });

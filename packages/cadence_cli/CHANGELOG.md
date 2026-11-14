@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a percent escape in a literal segment of a path template
 - fix: remove the Arabic letter mark and line separators in cleanFilename
 - fix: refuse control characters in an Email
 - fix: leave null items out of a query parameter in RequestText

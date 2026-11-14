@@ -59,6 +59,8 @@ final class PathTemplate {
   /// * A segment is empty, except in the template `/`.
   /// * A parameter name is not a Dart identifier.
   /// * Two parameters have the same name.
+  /// * A literal segment has `%`, `?` or `#`. The match compares a literal with the decoded segment of the request.
+  ///   Thus write a literal in its decoded form, for example `my docs`, not `my%20docs`.
   ///
   /// Each issue is `InvalidFormat` with the format `path_template`, and a `Because` hint that gives the reason.
   static Checked<PathTemplate> parse(String template) {
@@ -79,6 +81,9 @@ final class PathTemplate {
         }
         segments.add(ParameterSegment(name));
       } else {
+        if (text.contains(RegExp('[%?#]'))) {
+          problems.add('The segment "$text" has "%", "?" or "#". Write the segment in its decoded form.');
+        }
         segments.add(LiteralSegment(text));
       }
     }
