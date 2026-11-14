@@ -20,6 +20,9 @@ void main() {
     expect(RequestText.query(const ['a', 'b'], csv: true), 'a,b');
     expect(RequestText.query(const <Object?>[]), isNull);
     expect(RequestText.query(null), isNull);
+    expect(RequestText.query(const ['a', null], csv: true), 'a');
+    expect(RequestText.query(const ['a', null]), ['a']);
+    expect(RequestText.query(const <Object?>[null]), isNull);
   });
 
   test('cookies gives one header value, with no cookie that has no value', () {

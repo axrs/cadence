@@ -28,13 +28,14 @@ abstract final class RequestText {
   /// Gives the value of a query parameter, or `null` if the client must not send the parameter.
   ///
   /// A list gives a list of texts, one parameter for each item. If [csv] is `true`, a list gives one text with a
-  /// comma between the items. An empty list gives `null`, so the parameter is absent.
+  /// comma between the items. An item that has no text, for example `null`, is not in the result. A list with no
+  /// text gives `null`, so the parameter is absent.
   static Object? query(Object? data, {bool csv = false}) => switch (data) {
-    List<Object?>(isEmpty: true) => null,
-    // The case with `when` must come before the case of each list.
-    // ignore: prefer-specific-cases-first
-    final List<Object?> items when csv => items.map(of).join(','),
-    final List<Object?> items => [for (final item in items) of(item) ?? ''],
+    final List<Object?> items => switch ([for (final item in items) ?of(item)]) {
+      [] => null,
+      final texts when csv => texts.join(','),
+      final texts => texts,
+    },
     _ => of(data),
   };
 
