@@ -18,10 +18,11 @@ final class StoredTrace {
 
   /// Makes the stored form of the [trace]. The [redaction] applies before the store gets a value.
   ///
-  /// If a value of the trace is not JSON, the result is a `Fail`. This method does not throw.
+  /// A number that is not finite, for example `NaN` in a note, becomes its text, as in the log. If another value
+  /// of the trace is not JSON, the result is a `Fail`. This method does not throw.
   static Checked<StoredTrace> of(DecisionTrace trace, {Redaction redaction = const Redaction.standard()}) =>
       const JsonCodec()
-          .encode(trace.toData(redaction: redaction))
+          .encode(_finite(trace.toData(redaction: redaction)))
           .andThen((body) => fromData(jsonDecode(utf8.decode(body.bytes!))));
 
   /// Reads a stored trace from its JSON [data], for example from a file.
@@ -116,3 +117,14 @@ final class RingBufferTraceStore implements TraceStore {
   Future<Checked<List<StoredTrace>>> recent({int limit = 50}) async =>
       Pass(_traces.values.toList().reversed.take(limit < 0 ? 0 : limit).toList());
 }
+
+/// Gives [value] with each number that is not finite changed into its text. JSON cannot write such a number.
+Object? _finite(Object? value) => switch (value) {
+  double(isFinite: false) => value.toString(),
+  List<Object?>() => [for (final item in value) _finite(item)],
+  Map<String, Object?>() => <String, Object?>{
+    for (final MapEntry(:key, :value) in value.entries) key: _finite(value),
+  },
+  Map<Object?, Object?>() => {for (final MapEntry(:key, :value) in value.entries) key: _finite(value)},
+  _ => value,
+};

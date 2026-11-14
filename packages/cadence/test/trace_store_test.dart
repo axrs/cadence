@@ -25,6 +25,16 @@ void main() {
       expect(((stored.data['steps']! as List).single as Map)['value'], 'a long… (11 characters)');
     });
 
+    test('of keeps a trace with a note that is not a finite number, and writes the number as text', () {
+      final stored = StoredTrace.of(
+        _trace(
+          'req_1',
+          steps: const [NoteRecorded(.zero, 'ratio', double.nan), NoteRecorded(.zero, 'max', double.infinity)],
+        ),
+      ).valueOrNull;
+      expect([for (final step in stored!.data['steps']! as List) (step as Map)['value']], ['NaN', 'Infinity']);
+    });
+
     test('fromData reads the Data again, and reports each problem of bad Data', () {
       final stored = _stored('req_1', status: 404);
       final read = StoredTrace.fromData(stored.data).valueOrNull!;

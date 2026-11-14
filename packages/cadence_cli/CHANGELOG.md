@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: keep a trace with a note that is not a finite number
 - fix: give a Fail when the host of startRelic does not resolve
 - fix: keep a charset that dart:convert does not know on a relic response
 - fix: drop or pseudonymize a personal key of a map in AnalyticsPolicy
