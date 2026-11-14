@@ -225,7 +225,8 @@ final class Email extends Schema<String> {
   /// Examples of correct values.
   final List<String> examples;
 
-  static final _pattern = RegExp(r'^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$');
+  // A control character is not in an address. A NUL character also makes some databases fail.
+  static final _pattern = RegExp(r'^[^\s@\x00-\x1f\x7f]+@[^\s@.\x00-\x1f\x7f]+(\.[^\s@.\x00-\x1f\x7f]+)+$');
 
   @override
   Checked<String> check(Object? data, ParseContext context) => switch (data) {

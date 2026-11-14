@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse control characters in an Email
 - fix: leave null items out of a query parameter in RequestText
 - fix: follow the version rules of W3C Trace Context in SpanContext.parse
 - fix: keep a trace with a note that is not a finite number

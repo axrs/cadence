@@ -182,6 +182,9 @@ void main() {
         expect(codes(const Email().parse(text)), ['cadence.invalid_format'], reason: text);
       }
       expect(codes(const Email().parse('${'a' * 250}@b.cd')), ['cadence.invalid_format']);
+      for (final text in ['a\u0000b@x.com', 'a\u0007@x.com', 'a@x\u007f.com', 'a@x.c\u001fom']) {
+        expect(codes(const Email().parse(text)), ['cadence.invalid_format'], reason: text);
+      }
       expect(codes(const Email().parse(7)), ['cadence.type_mismatch']);
     });
   });
