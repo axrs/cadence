@@ -69,11 +69,13 @@ final class UploadedFile {
     return clean.isEmpty || clean == '.' || clean == '..' ? null : clean;
   }
 
-  /// Whether [rune] is a control character or a character that changes the direction of the text.
+  /// Whether [rune] is a control character, a line separator or a character that changes the direction of the text.
   static bool _hidden(int rune) =>
       rune < 0x20 ||
       (rune >= 0x7f && rune <= 0x9f) ||
+      rune == 0x061c ||
       (rune >= 0x200e && rune <= 0x200f) ||
+      (rune >= 0x2028 && rune <= 0x2029) ||
       (rune >= 0x202a && rune <= 0x202e) ||
       (rune >= 0x2066 && rune <= 0x2069);
 

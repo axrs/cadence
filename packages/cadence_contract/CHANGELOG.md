@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: remove the Arabic letter mark and line separators in cleanFilename
 - fix: refuse control characters in an Email
 - fix: leave null items out of a query parameter in RequestText
 - fix: quote a cookie value, and leave out a value that adds a cookie

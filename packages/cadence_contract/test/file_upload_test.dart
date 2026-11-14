@@ -272,6 +272,7 @@ void main() {
         r'C:\Users\me\photo.png': 'photo.png',
         ' tab\tand\nline.png ': 'tabandline.png',
         'evil\u202egnp.exe': 'evilgnp.exe',
+        'a\u061cb\u2028c\u2029.png': 'abc.png',
         '..': null,
         'dir/': null,
         '': null,
