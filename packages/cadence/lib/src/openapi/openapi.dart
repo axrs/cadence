@@ -160,7 +160,8 @@ Map<String, Object?> _fieldsParameter(List<String> paths) => {
       'default': {'description': 'A problem of the request or of the server', 'content': problem},
     },
   };
-  final path = (endpoint['path']! as String).replaceAllMapped(RegExp(r':(\w+)'), (m) => '{${m[1] ?? ''}}');
+  // Only a whole segment that starts with `:` is a parameter. The path `/books:search` has no parameter.
+  final path = (endpoint['path']! as String).replaceAllMapped(_parameter, (m) => '{${m[1] ?? ''}}');
   return (path, operation);
 }
 
@@ -304,3 +305,6 @@ const _problemSchemas = <String, Object?>{
     'required': ['code', 'source'],
   },
 };
+
+/// A segment of a path that is a parameter, for example `:id` in `/books/:id`.
+final _parameter = RegExp(r'(?<=/):(\w+)(?=/|$)');

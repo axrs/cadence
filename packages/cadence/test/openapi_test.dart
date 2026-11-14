@@ -104,6 +104,21 @@ void main() {
     expect(document.toString(), isNot(contains('@events')));
   });
 
+  test('a colon inside a segment is text, not a path parameter', () {
+    final snapshot = shopSnapshot();
+    final get = Map<String, Object?>.of(snapshot['GetProduct']! as Map<String, Object?>);
+    final search = {...get, 'path': '/products/:productId/books:search'};
+    final paths =
+        openApiDocument(
+              {'SearchBooks': search},
+              title: 'Shop',
+              version: '1',
+              mediaTypes: const ['application/json'],
+            )['paths']!
+            as Map<String, Object?>;
+    expect(paths.keys, ['/products/{productId}/books:search']);
+  });
+
   test('the path and query parameters come from the request, and a csv list is not exploded', () {
     final parameters = operation('/products/{productId}', 'get')['parameters']! as List<Object?>;
     expect(parameters.first, {
