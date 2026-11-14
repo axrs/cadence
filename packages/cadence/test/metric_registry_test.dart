@@ -91,6 +91,17 @@ void main() {
     expect(histogram.snapshot().max, 900, reason: 'the rescale keeps the samples');
   });
 
+  test('after a long time with no samples, the reservoir drops the old samples', () {
+    final histogram = registry.histogram('rare');
+    histogram.update(5000);
+    clock.advance(const Duration(days: 2));
+    for (var i = 0; i < 100; i++) {
+      histogram.update(10);
+    }
+    final snapshot = histogram.snapshot();
+    expect((snapshot.max, snapshot.size), (10, 100));
+  });
+
   test('a timer records durations in milliseconds and marks its meter', () {
     final timer = registry.timer('http.server.request.duration');
     timer.update(const Duration(milliseconds: 12));

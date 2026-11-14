@@ -159,8 +159,12 @@ final class DecayingReservoir {
     final entries = _samples.entries.toList();
     _samples.clear();
     for (final MapEntry(:key, :value) in entries) {
+      // After a long time with no samples, the scale can be 0. A sample with a priority of 0 has no weight, and
+      // would keep an old maximum. Thus remove it.
+      final priority = key * scale;
+      if (priority == 0) continue;
       value.weight *= scale;
-      _samples[key * scale] = value;
+      _samples[priority] = value;
     }
     _start = now;
     _nextRescale = now.add(_rescaleInterval);

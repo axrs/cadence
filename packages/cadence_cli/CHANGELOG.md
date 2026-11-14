@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: drop the samples with no weight from the decaying reservoir
 - fix: keep each response body with no name in the CDDL document
 - fix: count the late rate limits one time for each request
 - fix: keep each slot of the grace time with catchUp none
