@@ -114,6 +114,36 @@ void main() {
     expect(writer.text, 'Item = { price: Price, prices: [* Price] }\nPrice = decfrac\n');
   });
 
+  test('two response bodies with no name get a rule each, with the status in the name', () {
+    Map<String, Object?> body(String key) => {
+      'type': 'object',
+      'constraints': {
+        'required': [key],
+      },
+      'children': {
+        key: {'type': 'string'},
+      },
+    };
+    final text = cddlDocument({
+      'Get': {
+        'incoming': {'type': 'request'},
+        'responses': {
+          '200': {'body': body('a')},
+          '201': {'body': body('b')},
+        },
+      },
+      'One': {
+        'incoming': {'type': 'request'},
+        'responses': {
+          '200': {'body': body('c')},
+        },
+      },
+    });
+    expect(text, contains('GetResponse200 = { a: tstr }\n'));
+    expect(text, contains('GetResponse201 = { b: tstr }\n'));
+    expect(text, contains('OneResponse = { c: tstr }\n'));
+  });
+
   test('the CDDL of the example shop has a rule for each body, and the rules Problem and Issue', () {
     final snapshot =
         jsonDecode(File('../../examples/shop/shop_service/test/contracts/v1.snapshot.json').readAsStringSync())

@@ -144,16 +144,23 @@ final class CddlWriter {
 
 /// Gives the CDDL rules of one version of a service, from its contract snapshot.
 ///
-/// Each body of a request is the rule `<Endpoint>Body`, if it has no name. Each body of a response with a name is a
-/// rule. The rule `Problem` is the problem of RFC 9457 with its `issues`.
+/// Each body of a request is the rule `<Endpoint>Body`, if it has no name. Each body of a response is a rule. A
+/// response body with no name is `<Endpoint>Response`, or `<Endpoint>Response<status>` if the endpoint has two or
+/// more of them. The rule `Problem` is the problem of RFC 9457 with its `issues`.
 String cddlDocument(Map<String, Object?> snapshot) {
   final writer = CddlWriter();
   final names = [...snapshot.keys.where((name) => !name.startsWith('@'))]..sort();
   for (final name in names) {
     final endpoint = snapshot[name]! as Map<String, Object?>;
     if (descriptionOf(endpoint['incoming']).children['body'] case final body?) writer.rule(body, name: '${name}Body');
-    for (final response in (endpoint['responses']! as Map<String, Object?>).values) {
-      if ((response! as Map)['body'] case final body?) writer.rule(descriptionOf(body), name: '${name}Response');
+    final bodies = {
+      for (final MapEntry(key: status, value: response) in (endpoint['responses']! as Map<String, Object?>).entries)
+        if ((response! as Map)['body'] case final body?) status: descriptionOf(body),
+    };
+    // Two bodies with no name must not get the same name. Then each name has the status.
+    final unnamed = bodies.values.where((body) => body.name == null).length;
+    for (final MapEntry(key: status, value: body) in bodies.entries) {
+      writer.rule(body, name: unnamed > 1 ? '${name}Response$status' : '${name}Response');
     }
   }
   return '; The bodies of the service, as CborCodec writes them (RFC 8610).\n'
