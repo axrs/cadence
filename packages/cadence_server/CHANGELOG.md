@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: keep the supervisor up when a worker writes bytes that are not UTF-8
 - fix: refuse a response header that a server cannot send
 - fix: refuse a forwarded header that changes the routed path
 - fix: give the reason phrase, and fix the small papercuts

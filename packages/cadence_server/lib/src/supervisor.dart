@@ -117,19 +117,27 @@ final class Supervisor {
     _running[index] = process;
     final up = Stopwatch()..start();
     _out.writeln('Worker $index started with the pid ${process.pid}.');
-    final output = process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen((line) {
-      _out.writeln(line);
-      final prefix = 'Worker $index listening on ';
-      if (line.startsWith(prefix)) {
-        if (Uri.tryParse(line.substring(prefix.length)) case final url?) _urls[index] = url;
-        if (ready != null && !ready.isCompleted) ready.complete(true);
-      }
-    }).asFuture<void>();
+    // A worker can write bytes that are not UTF-8, for example from native code. Do not stop the supervisor for them.
+    const decoder = Utf8Decoder(allowMalformed: true);
+    final output = process.stdout
+        .transform(decoder)
+        .transform(const LineSplitter())
+        .listen((line) {
+          _out.writeln(line);
+          final prefix = 'Worker $index listening on ';
+          if (line.startsWith(prefix)) {
+            if (Uri.tryParse(line.substring(prefix.length)) case final url?) _urls[index] = url;
+            if (ready != null && !ready.isCompleted) ready.complete(true);
+          }
+        })
+        .asFuture<void>()
+        .catchError(_ignore);
     final errors = process.stderr
-        .transform(utf8.decoder)
+        .transform(decoder)
         .transform(const LineSplitter())
         .listen(_err.writeln)
-        .asFuture<void>();
+        .asFuture<void>()
+        .catchError(_ignore);
     unawaited(
       process.exitCode.then((code) async {
         // Write all output of the worker before the supervisor continues. A process that the worker started can
@@ -189,3 +197,6 @@ final class Supervisor {
     if (!_done.isCompleted) _done.complete(code);
   }
 }
+
+/// Ignores an error of the output of a worker. An error of a pipe must not stop the supervisor.
+void _ignore(Object _) {}
