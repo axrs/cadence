@@ -259,6 +259,15 @@ void personalTests() {
     expect([born, salary], everyElement(startsWith('p_')));
   });
 
+  test('a personal key of a map is dropped or changed into a pseudonym', () {
+    final description = const MapOf<int>(Integer(), key: PersonalField(Email())).describe();
+    final counts = {'alice@example.com': 3};
+    expect(const AnalyticsPolicy.drop().apply(counts, description), <Object?, Object?>{});
+    final pseudonyms = const AnalyticsPolicy.pseudonymize('key-1').apply(counts, description)! as Map;
+    expect(pseudonyms.keys.single, startsWith('p_'));
+    expect(pseudonyms.values.single, 3);
+  });
+
   test('a union with a discriminator applies its variant; with none, each variant', () {
     const policy = AnalyticsPolicy.drop();
     const description = SchemaDescription(

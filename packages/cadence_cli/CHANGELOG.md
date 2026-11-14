@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: drop or pseudonymize a personal key of a map in AnalyticsPolicy
 - fix: make a path parameter only of a whole segment in the OpenAPI export
 - fix: keep the languages that the quality 0 excludes out of the choice
 - fix: accept an origin of each scheme with a host in Cors

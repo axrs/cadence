@@ -172,9 +172,14 @@ final class AnalyticsPolicy {
             if (_apply(item, children['item']) case final changed when changed is! _Dropped) changed,
         ];
       case ('map', final Map<Object?, Object?> map):
+        // A personal key also changes. Under `drop`, the entry is not in the result.
         return {
           for (final MapEntry(:key, :value) in map.entries)
-            if (_apply(value, children['value']) case final changed when changed is! _Dropped) key: changed,
+            if ((_apply(key, children['key']), _apply(value, children['value'])) case (
+              final newKey,
+              final changed,
+            ) when newKey is! _Dropped && changed is! _Dropped)
+              newKey: changed,
         };
       case ('union', final Map<Object?, Object?> map):
         final discriminator = description.constraints['discriminator'];
