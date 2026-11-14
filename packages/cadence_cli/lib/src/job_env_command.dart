@@ -143,7 +143,13 @@ Future<int> moveDeadJob(
     SqsMessage? found;
     try {
       while (found == null) {
-        final received = await client.receive(dead, visibility: const Duration(seconds: 60));
+        // Wait for one second, so SQS reads all its servers. Else an empty result does not tell that the queue is
+        // empty.
+        final received = await client.receive(
+          dead,
+          visibility: const Duration(seconds: 60),
+          wait: const Duration(seconds: 1),
+        );
         if (received case Fail(:final issues)) return _failed(err, 'the queue $dead cannot be read', issues);
         final messages = received.valueOrNull!;
         if (messages.isEmpty) break;

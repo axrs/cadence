@@ -120,15 +120,23 @@ final class SqsClient {
         Fail(:final issues) => Fail(issues),
       };
 
-  /// Receives at most [limit] messages (1 to 10) of the queue at [queueUrl]. It does not wait for messages.
+  /// Receives at most [limit] messages (1 to 10) of the queue at [queueUrl].
   ///
   /// Each message stays hidden from other receives for [visibility]. If you do not delete or release a message in
   /// that time, the queue gives it again.
-  Future<Checked<List<SqsMessage>>> receive(String queueUrl, {int limit = 10, Duration? visibility}) async {
+  ///
+  /// If [wait] is zero, the default, the receive does not wait, and SQS reads only some of its servers. Then an empty
+  /// result does not tell that the queue is empty. Give a [wait] of 1 to 20 seconds to read all servers.
+  Future<Checked<List<SqsMessage>>> receive(
+    String queueUrl, {
+    int limit = 10,
+    Duration? visibility,
+    Duration wait = Duration.zero,
+  }) async {
     final received = await call('ReceiveMessage', {
       'QueueUrl': queueUrl,
       'MaxNumberOfMessages': limit,
-      'WaitTimeSeconds': 0,
+      'WaitTimeSeconds': wait.inSeconds.clamp(0, 20),
       'MessageSystemAttributeNames': ['ApproximateReceiveCount'],
       'VisibilityTimeout': ?visibility?.inSeconds,
     });

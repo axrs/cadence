@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: wait one second for each receive of cadence job retry and discard
 - fix: fence a lost claim in the DynamoDB idempotency store
 - fix: refuse an S3 key with a dot segment
 - fix: accept one media type only, and store the checked type in S3

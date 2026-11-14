@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: wait one second for each receive of cadence job retry and discard
 - fix: keep the supervisor up when a worker writes bytes that are not UTF-8
 - fix: cancel a skipped slot only while no worker claimed it
 - fix: roll back the work of a streamed body that no client reads

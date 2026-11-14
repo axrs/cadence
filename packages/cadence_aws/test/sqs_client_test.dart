@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:cadence_aws/cadence_aws.dart';
@@ -33,6 +35,33 @@ void main() {
     );
     expect(await client.queueUrl('jobs'), isFail(hasIssue(code: 'cadence.upstream_failed')));
     client.close();
+  });
+
+  test('receive sends the wait in seconds, from 0 to 20', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final waits = <Object?>[];
+    server.listen((request) async {
+      final body = jsonDecode(await utf8.decodeStream(request)) as Map<String, Object?>;
+      waits.add(body['WaitTimeSeconds']);
+      request.response
+        ..headers.contentType = ContentType('application', 'x-amz-json-1.0')
+        ..write('{}');
+      await request.response.close();
+    });
+    final client = SqsClient(
+      signer: const SigV4(
+        AwsCredentials(accessKeyId: 'a', secretAccessKey: 'b'),
+        region: 'us-east-1',
+        service: 'sqs',
+      ),
+      endpoint: Uri.parse('http://127.0.0.1:${server.port}/'),
+    );
+    for (final wait in [Duration.zero, const Duration(seconds: 1), const Duration(minutes: 1)]) {
+      expect(await client.receive('http://queue', wait: wait), isPass(isEmpty));
+    }
+    expect(waits, [0, 1, 20]);
+    client.close();
+    await server.close();
   });
 
   group('on the AWS Emulator', skip: noEmulator, () {
