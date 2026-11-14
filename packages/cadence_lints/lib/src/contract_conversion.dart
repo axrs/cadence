@@ -3,6 +3,7 @@ library;
 
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/type.dart';
 
 import 'no_throw_scope.dart';
 
@@ -106,7 +107,8 @@ List<SourceChange>? convertRequestContract(
     final lines = [
       if (isBody) '@Body()' else '@$annotation(${content.substring(arguments[0].offset, arguments[0].end)})',
       '@Rule(${_qualified(rule, element, className, content)})',
-      if (fallback != null) '@Default(${_defaultSource(fallback, element, className, content, toSet: toSet)})',
+      if (fallback != null)
+        '@Default(${_defaultSource(fallback, element, className, content, toSet: toSet, field: target.fields.type?.type)})',
     ];
     changes.add(
       SourceChange(target.firstTokenAfterCommentAndMetadata.offset, 0, '${lines.join('\n$indent')}\n$indent'),
@@ -257,11 +259,18 @@ String _defaultSource(
   String className,
   String content, {
   required bool toSet,
+  DartType? field,
 }) {
   if (toSet && fallback is ListLiteral) {
     final types = fallback.typeArguments;
     final items = [for (final item in fallback.elements) _qualified(item as Expression, element, className, content)];
-    return '${types == null ? '' : content.substring(types.offset, types.end)}{${items.join(', ')}}';
+    // An empty `{}` with no type is a map. Thus an empty set gets the item type of the [field].
+    final typeText = switch ((types, field)) {
+      (final types?, _) => content.substring(types.offset, types.end),
+      (null, InterfaceType(typeArguments: [final item])) when items.isEmpty => '<${item.getDisplayString()}>',
+      _ => '',
+    };
+    return '$typeText{${items.join(', ')}}';
   }
   final constKeyword = switch (fallback) {
     TypedLiteral(:final constKeyword?) => constKeyword,

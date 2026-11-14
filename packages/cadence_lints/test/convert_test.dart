@@ -41,6 +41,18 @@ void main() {
     expect(converted, _read(_converted), reason: 'Run the tests with UPDATE_GOLDENS=1.');
   });
 
+  test('an empty list default with no type becomes a typed set, not a map', () async {
+    final shop = await resolveFile(_shop);
+    final untyped = shop.content.replaceAll('const <ProductInclude>[]', 'const []');
+    expect(untyped, isNot(shop.content));
+    final file = File('test/fixtures/hand_written/untyped_default.dart')..writeAsStringSync(untyped);
+    addTearDown(file.deleteSync);
+    final unit = await resolveFile(file.path);
+    final changes = convertRequestContract(_requestContract(unit), content: unit.content, fileName: 'get_product.dart');
+    final converted = SourceChange.applyAll(unit.content, changes!);
+    expect(converted, contains('@Default(<ProductInclude>{})'));
+  });
+
   test('the generator accepts the converted class', () async {
     final library = (await resolveFile(_converted)).libraryElement;
     final generated = generateContracts(library, partOf: 'get_product.dart');
