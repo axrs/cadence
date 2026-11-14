@@ -91,10 +91,22 @@ void main() {
       });
     });
 
-    test('a condition that throws is the same as no match, and names the answer', () async {
+    test('a condition that throws does not agree, and the queue tries the next answer', () async {
       final mk = MkQueue<StoreCall, Checked<String>>()
         ..next(const MkReply.value(Pass('x')), condition: predicate<StoreCall>((_) => throw StateError('boom')))
         ..next(const MkReply.value(Pass('y')));
+      expect((await mk.reply(Find('1'))).valueOrNull, 'y');
+    });
+
+    test('a condition that throws does not stop otherwise', () async {
+      final mk = MkQueue<StoreCall, Checked<String>>(otherwise: const MkReply.value(Pass('fallback')))
+        ..next(const MkReply.value(Pass('x')), condition: predicate<StoreCall>((_) => throw StateError('boom')));
+      expect((await mk.reply(Find('1'))).valueOrNull, 'fallback');
+    });
+
+    test('with no match, the result names the condition that failed', () async {
+      final mk = MkQueue<StoreCall, Checked<String>>()
+        ..next(const MkReply.value(Pass('x')), condition: predicate<StoreCall>((_) => throw StateError('boom')));
       final issue = (await mk.reply(Find('1'))).issuesOrNull!.single;
       expect((issue.kind as Unexpected).error.toString(), contains('The condition of answer #1 failed'));
     });

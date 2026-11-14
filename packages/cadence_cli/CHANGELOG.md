@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: try the next answers when a MkQueue condition throws
 - fix: keep a row with a NULL item for the array ne filter on Postgres
 - fix: complete each close call of a SQLite connection
 - fix: refuse a percent escape in a literal segment of a path template

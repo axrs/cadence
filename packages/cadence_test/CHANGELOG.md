@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: try the next answers when a MkQueue condition throws
 - fix: reach the sensitive fields of maps and unions in expectRedacted
 - fix: cancel a skipped slot only while no worker claimed it
 - fix: require rate-limit headers only on a counted request

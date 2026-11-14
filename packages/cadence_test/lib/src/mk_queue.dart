@@ -253,7 +253,8 @@ final class MkQueue<Q, A> {
   /// Gives the answer for [call]: the first answer that agrees with it and that has a use left.
   ///
   /// The queue records [call] and its answer. If no answer agrees, the result depends on [onNoMatch], and [take]
-  /// does not see the call. If a condition throws, the result is the same as for no match.
+  /// does not see the call. If a condition throws, its answer does not agree, and the queue tries the next answers
+  /// and [otherwise]. If no answer agrees, the result names each condition that failed.
   ///
   /// If the call runs in the zone of a work that is not open, the queue uses no answer. The result is then a `Fail`
   /// with `StoreCalledOutsideWork`, or a `StateError` if [onNoMatch] is [MkNoMatch.throwStateError]. A `FakeWork` records
@@ -268,6 +269,7 @@ final class MkQueue<Q, A> {
       if (work is FakeWork<Object?>) work.recordOutside(outside);
       return _refuse(StateError('The store $scenarioName got $call after the work ${work.id} closed'), outside);
     }
+    final failed = <(int, Object)>[];
     for (final (index, item) in _answers.indexed) {
       final label = 'answer #${index + 1}';
       if (!item.hasUse) {
@@ -279,8 +281,8 @@ final class MkQueue<Q, A> {
         agrees = item.condition.matches(call, <Object?, Object?>{});
       } on Object catch (error) {
         _verbose(() => '  $label condition failed: $error');
-        _history.add(_Event(call, null, 'CONDITION FAILED: $error'));
-        return _noMatch(call, 'The condition of answer #${index + 1} failed: $error');
+        failed.add((index + 1, error));
+        continue;
       }
       if (!agrees) {
         _verbose(() => '  $label does not match');
@@ -305,8 +307,13 @@ final class MkQueue<Q, A> {
       return answer;
     }
     _verbose(() => '  no answer matches');
-    _history.add(_Event(call, null, 'NO MATCH'));
-    return _noMatch(call, 'No answer matches the call');
+    if (failed.isEmpty) {
+      _history.add(_Event(call, null, 'NO MATCH'));
+      return _noMatch(call, 'No answer matches the call');
+    }
+    _history.add(_Event(call, null, 'CONDITION FAILED: ${[for (final (_, error) in failed) error].join('; ')}'));
+    final reasons = [for (final (number, error) in failed) 'The condition of answer #$number failed: $error'];
+    return _noMatch(call, 'No answer matches the call. ${reasons.join('. ')}');
   }
 
   /// Removes the first recorded call whose answer matches [answer], and gives the call.
