@@ -21,7 +21,8 @@ const redactionCanary = 'cadence-canary-';
 /// - each query parameter of `Redaction.queryParams`, for example `token`;
 /// - one name for each exact, prefix and suffix matcher of `Redaction.headerMatchers` and
 ///   `Redaction.queryParamMatchers`. A custom matcher has no sample name, so test it in a unit test;
-/// - each `SensitiveField` of the body, at any depth.
+/// - each `SensitiveField` of the body, at any depth: in an object, a list, the values of a map and the variants of
+///   a union. The check cannot reach a field inside a `Lazy` rule.
 ///
 /// If you give [authenticate], the function sends a second request to each route, with the credentials of
 /// [authenticate]. Then the request also goes past the authentication.
@@ -120,7 +121,22 @@ Object? _sensitive(SchemaDescription? description, [String at = 'body']) {
         null => null,
         final found => [found],
       };
+    case 'map':
+      return switch (_sensitive(description.children['value'], '$at.key')) {
+        null => null,
+        final found => {'key': found},
+      };
+    case 'union':
+      // Send the first variant with a sensitive field. A union with a discriminator also needs its value.
+      final discriminator = description.constraints['discriminator'];
+      for (final MapEntry(key: name, value: variant) in description.children.entries) {
+        if (_sensitive(variant, '$at.$name') case final found?) {
+          return discriminator is String && found is Map<String, Object?> ? {discriminator: name, ...found} : found;
+        }
+      }
+      return null;
     default:
+      // A `Lazy` rule describes only its name, so the check cannot reach a field inside it.
       return null;
   }
 }

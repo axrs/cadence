@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: reach the sensitive fields of maps and unions in expectRedacted
 - fix: cancel a skipped slot only while no worker claimed it
 - fix: require rate-limit headers only on a counted request
 - fix: use the clock of the app in MkApp.relay

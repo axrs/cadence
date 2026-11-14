@@ -5,10 +5,11 @@ import 'package:test/test.dart';
 
 /// A login. The email is optional, so a request with only the sensitive fields reaches the handler.
 final class Login {
-  const Login(this.password, this.cardToken);
+  const Login(this.password, this.cardToken, this.tokens);
 
   final String password;
   final String? cardToken;
+  final Map<String, String>? tokens;
 
   static const rule = ObjectRule(_read);
 
@@ -16,7 +17,8 @@ final class Login {
     r.optional('email', const TextRule());
     final password = r.required('password', const SensitiveField(TextRule(minLength: 1)));
     final card = r.optional('card', const ObjectRule(_readCard));
-    return r.build(() => Login(password.value, card.value));
+    final tokens = r.optional('tokens', const MapOf(SensitiveField(TextRule(minLength: 1))));
+    return r.build(() => Login(password.value, card.value, tokens.value));
   }
 
   static Checked<String> _readCard(ObjectReader r) {
@@ -58,7 +60,7 @@ final class _LoginHandler extends ActionHandler<Login> {
 
   @override
   Future<Reply> handle(Login incoming, RequestContext ctx) async {
-    if (leak) ctx.note('login', '${incoming.password} ${incoming.cardToken}');
+    if (leak) ctx.note('login', '${incoming.password} ${incoming.cardToken} ${incoming.tokens?.values.join(' ')}');
     return const Reply.noContent();
   }
 }
@@ -151,7 +153,11 @@ void main() {
         isA<TestFailure>().having(
           (failure) => failure.message,
           'message',
-          allOf(contains('${redactionCanary}body.password'), contains('${redactionCanary}body.card.token')),
+          allOf(
+            contains('${redactionCanary}body.password'),
+            contains('${redactionCanary}body.card.token'),
+            contains('${redactionCanary}body.tokens.key'),
+          ),
         ),
       ),
     );
