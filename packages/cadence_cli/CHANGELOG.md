@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: keep a charset that dart:convert does not know on a relic response
 - fix: drop or pseudonymize a personal key of a map in AnalyticsPolicy
 - fix: make a path parameter only of a whole segment in the OpenAPI export
 - fix: keep the languages that the quality 0 excludes out of the choice

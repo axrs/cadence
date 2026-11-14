@@ -148,9 +148,11 @@ relic.BodyType? _bodyType(String? contentType) {
   try {
     final header = relic.ContentTypeHeader.parse(contentType);
     // Do not use `BodyType.fromContentType`. It adds `charset=utf-8` to a text type that has no charset.
+    // If `dart:convert` does not know the charset, for example `windows-1252`, keep its name with `_Named`.
+    final charset = header.charset;
     return relic.BodyType(
       mimeType: header.mimeType,
-      encoding: header.charset == null ? null : Encoding.getByName(header.charset),
+      encoding: charset == null ? null : Encoding.getByName(charset) ?? _Named(charset),
       parameters: {
         for (final MapEntry(:key, :value) in header.parameters.entries)
           if (key.toLowerCase() != 'charset') key: value,
@@ -159,4 +161,21 @@ relic.BodyType? _bodyType(String? contentType) {
   } on Object {
     return null;
   }
+}
+
+/// A charset that `dart:convert` does not know. It keeps the name of the charset in the `Content-Type` header.
+///
+/// The body of a response is bytes, and relic does not convert them. The codec is Latin-1. Its decoder accepts each
+/// byte.
+final class _Named extends Encoding {
+  _Named(this.name);
+
+  @override
+  final String name;
+
+  @override
+  Converter<String, List<int>> get encoder => const Latin1Encoder();
+
+  @override
+  Converter<List<int>, String> get decoder => const Latin1Decoder(allowInvalid: true);
 }

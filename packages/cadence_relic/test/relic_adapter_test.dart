@@ -220,6 +220,7 @@ void main() {
       expect(typeOf('text/csv'), 'text/csv');
       expect(typeOf('application/json; charset=utf-8'), 'application/json; charset=utf-8');
       expect(typeOf('multipart/mixed; boundary=b1'), 'multipart/mixed; boundary=b1');
+      expect(typeOf('text/csv; charset=windows-1252'), 'text/csv; charset=windows-1252');
     });
 
     test('gives an empty body to an empty response', () {
