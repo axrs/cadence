@@ -82,6 +82,21 @@ void main() {
     expect(connectionUri(direct, const {}), direct);
   });
 
+  test('connectionUri takes no host from X-Forwarded-Host when the request has no Host header', () {
+    final spoofed = Uri.parse('http://evil.example:8443/hello?a=1');
+    final headers = {
+      'x-forwarded-host': ['evil.example:8443'],
+    };
+    expect(connectionUri(spoofed, headers), Uri.parse('http://localhost/hello?a=1'));
+    expect(
+      connectionUri(spoofed, {
+        ...headers,
+        'host': ['bad host'],
+      }).host,
+      'localhost',
+    );
+  });
+
   test('unsafeUriHeaderOf names a header that can change the path of the URI of dart:io', () {
     expect(
       unsafeUriHeaderOf(const {

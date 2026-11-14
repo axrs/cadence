@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: take no host from X-Forwarded-Host when a request has no Host
 - fix: refuse a forwarded header that changes the routed path
 - fix: need Dart 3.11 in each package and starter
 - fix: limit the wait for an unread body, and close both sockets of the proxy

@@ -73,7 +73,8 @@ sealed class ClientIp {
 /// `X-Forwarded-Host`, if the request has them. A client can send these headers. Thus:
 ///
 /// - If [headers] has `X-Forwarded-Proto`, the scheme comes from [secure], which tells if the connection uses TLS.
-/// - If [headers] has `X-Forwarded-Host`, the host and the port come from the `Host` header.
+/// - If [headers] has `X-Forwarded-Host`, the host and the port come from the `Host` header. If the request has
+///   no correct `Host` header, the host is `localhost` with the default port of the scheme.
 ///
 /// Otherwise the part of [requestedUri] stays. Then only a hop that [ClientIp] trusts can change the scheme.
 ///
@@ -84,8 +85,10 @@ Uri connectionUri(Uri requestedUri, Map<String, List<String>> headers, {bool sec
   if (headers.containsKey('x-forwarded-proto')) uri = uri.replace(scheme: secure ? 'https' : 'http');
   if (headers.containsKey('x-forwarded-host')) {
     final host = headers['host']?.firstOrNull?.trim();
-    final parsed = host == null || host.isEmpty ? null : Uri.tryParse('${uri.scheme}://$host');
-    if (parsed != null && parsed.host.isNotEmpty) uri = uri.replace(host: parsed.host, port: parsed.port);
+    final parsed = host == null || !_hostForm.hasMatch(host) ? null : Uri.tryParse('${uri.scheme}://$host');
+    uri = parsed != null && parsed.host.isNotEmpty
+        ? uri.replace(host: parsed.host, port: parsed.port)
+        : Uri(scheme: uri.scheme, host: 'localhost', path: uri.path, query: uri.hasQuery ? uri.query : null);
   }
   return uri;
 }
