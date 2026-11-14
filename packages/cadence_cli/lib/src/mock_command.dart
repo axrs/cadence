@@ -37,7 +37,8 @@ Future<int> mock(
 /// The runner calls the tooling root, and builds the app with the authenticator of `auth.dev` and
 /// `SecurityPolicy.relaxed(environment: Environment.local)`. If you give [cors], the policy allows this origin, and
 /// the header `Prefer` in a request. Then `mockApp` replaces each handler, with the [seed]. The runner writes the
-/// route listing, and serves the mock on `localhost`. The port is the environment variable `PORT`, or 8080.
+/// route listing, and serves the mock on `127.0.0.1`, also for `localhost`. The port is the environment variable
+/// `PORT`, or 8080.
 String mockRunnerSource(CadenceConfig config, {int seed = 0, String? cors}) {
   final auth = config.devAuth;
   final corsArgument = cors == null
@@ -78,7 +79,7 @@ Future<void> _serve<R, D>(
   final port = int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080;
   final HttpServer server;
   try {
-    server = await HttpServer.bind('localhost', port);
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
   } on Object catch (error) {
     stderr.writeln('The mock did not open localhost:\$port: \$error');
     exit(1);

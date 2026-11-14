@@ -42,6 +42,8 @@ void main() {
       expect(source, contains('Pass(value: final app) => mockApp(app, seed: 7)'));
       expect(source, contains('_serve(app_library.buildShopApp, auth: auth_library.devAuthenticator);'));
       expect(source, contains("cors: Cors.allow(origins: {'http://localhost:3000'}"));
+      // `localhost` can give only `::1`. A client of `127.0.0.1`, for example a container, must also connect.
+      expect(source, contains('HttpServer.bind(InternetAddress.loopbackIPv4, port)'));
     });
 
     test('a wrong port, seed or origin gives 64', () async {

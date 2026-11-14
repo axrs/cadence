@@ -512,9 +512,9 @@ String _dartString(String text) => jsonEncode(text).replaceAll(r'$', r'\$');
 ///   authenticator that makes each caller anonymous.
 /// - `security`: `SecurityPolicy.relaxed(environment: Environment.local)`.
 ///
-/// Then the runner writes the route listing, and serves the app on `localhost`. The port is the environment variable
-/// `PORT`, or 8080. If the app has jobs, the runner also runs them with `JobWorkers`. The service extension
-/// [rebuildExtension] builds the app again after a hot reload. Then the new app serves the next requests, and new
+/// Then the runner writes the route listing, and serves the app on `127.0.0.1`, also for `localhost`. The port is
+/// the environment variable `PORT`, or 8080. If the app has jobs, the runner also runs them with `JobWorkers`. The
+/// service extension [rebuildExtension] builds the app again after a hot reload. Then the new app serves the next requests, and new
 /// workers run its jobs. The package of the service must have `cadence_shelf` as a dependency or as a dev dependency.
 ///
 /// If [clockSpeed] is not `null`, the runner makes a clock where [clockSpeed] seconds pass in each second. The
@@ -630,7 +630,7 @@ Future<void> _serve<R, D>(
   final port = int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080;
   final HttpServer server;
   try {
-    server = await HttpServer.bind('localhost', port);
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
   } on Object catch (error) {
     stderr.writeln('The server did not open localhost:\$port: \$error');
     exit(1);
