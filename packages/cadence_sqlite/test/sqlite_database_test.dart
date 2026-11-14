@@ -109,6 +109,12 @@ void main() {
     expect(results.map((result) => result.isFail), everyElement(isTrue));
   });
 
+  test('two close calls at the same time both complete', () async {
+    final both = Future.wait([db.close(), db.close()]);
+    await expectLater(both.timeout(const Duration(seconds: 10)), completes);
+    expect(db.writer.closed, isTrue);
+  });
+
   test('after close, a statement gives a Fail', () async {
     await db.close();
     expect((await db.writer.execute('SELECT 1')).isFail, isTrue);

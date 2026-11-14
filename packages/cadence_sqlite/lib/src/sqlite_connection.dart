@@ -89,7 +89,14 @@ final class SqliteConnection {
   };
 
   /// Closes the connection and stops its isolate. The statements that wait get a `Fail`.
-  Future<void> close() async {
+  ///
+  /// Each call gives the same future. Thus each caller waits until the isolate stops.
+  Future<void> close() => _closing ??= _close();
+
+  /// The future of the first [close] call, or `null` before it.
+  Future<void>? _closing;
+
+  Future<void> _close() async {
     if (_closed) return;
     final done = Completer<Object?>();
     _waiting[-1] = done;
