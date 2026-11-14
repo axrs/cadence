@@ -738,6 +738,9 @@ final class App<R, D> {
   /// Whether the request of a trace is a dry run of [explain].
   final Expando<bool> _explaining = Expando('explain');
 
+  /// Whether the engine counted the late rate limits of the request of a trace.
+  final Expando<bool> _lateCounted = Expando('late rate limits counted');
+
   /// The open work of a streamed body, by the trace of the request.
   final Expando<_Held<D>> _held = Expando('held work');
 
@@ -2433,8 +2436,13 @@ final class App<R, D> {
       parts: content.parts,
       ctx: ctx,
     );
-    if (await _rateLimit(late, request, trace, declared: lateLimits.isNotEmpty) case (final issues, final answer)?) {
-      return halt(.isRateLimited, answer, issues);
+    // A retry after a concurrent update runs this step again. Count the late limits one time for each request.
+    final counted = _lateCounted[trace] ?? false;
+    _lateCounted[trace] = true;
+    if (!counted) {
+      if (await _rateLimit(late, request, trace, declared: lateLimits.isNotEmpty) case (final issues, final answer)?) {
+        return halt(.isRateLimited, answer, issues);
+      }
     }
 
     if (endpoint.preconditions == .none) {

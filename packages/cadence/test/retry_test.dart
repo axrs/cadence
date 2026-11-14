@@ -104,35 +104,37 @@ final class NoteHandler extends ActionHandler<String> {
   }
 }
 
-App<Root, Deps> appWith(Root root, UnitOfWork<Root, Deps> work) => App.build<Root, Deps>(
-  routes: [
-    const Route.of(
-      Endpoint<String>(
-        name: 'CreateNote',
-        method: HttpMethod.post,
-        path: '/notes',
-        incoming: RequestContract<String>(name: 'IncomingCreateNote', read: readNote, body: .required),
-        authentication: .none,
-        idempotency: Idempotency.notApplicable(reason: 'a test'),
-        responses: {},
+App<Root, Deps> appWith(Root root, UnitOfWork<Root, Deps> work, {RateLimits rateLimits = const RateLimits()}) =>
+    App.build<Root, Deps>(
+      routes: [
+        const Route.of(
+          Endpoint<String>(
+            name: 'CreateNote',
+            method: HttpMethod.post,
+            path: '/notes',
+            incoming: RequestContract<String>(name: 'IncomingCreateNote', read: readNote, body: .required),
+            authentication: .none,
+            idempotency: Idempotency.notApplicable(reason: 'a test'),
+            responses: {},
+          ),
+          NoteHandler.new,
+        ),
+      ],
+      root: root,
+      work: work,
+      rateLimits: rateLimits,
+      effects: EffectHandling(
+        registry: EffectRegistry<Deps>([
+          EffectRoute.afterCommit<Noted, Deps>(
+            handle: (effect, ctx, deps) async {
+              deps.root.log.add('deliver ${effect.text}');
+              return Checked.ok;
+            },
+          ),
+        ]),
       ),
-      NoteHandler.new,
-    ),
-  ],
-  root: root,
-  work: work,
-  effects: EffectHandling(
-    registry: EffectRegistry<Deps>([
-      EffectRoute.afterCommit<Noted, Deps>(
-        handle: (effect, ctx, deps) async {
-          deps.root.log.add('deliver ${effect.text}');
-          return Checked.ok;
-        },
-      ),
-    ]),
-  ),
-  observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
-).valueOrNull!;
+      observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
+    ).valueOrNull!;
 
 /// A `POST /notes` with a body that the engine can read one time only.
 RawRequest post(String text) => RawRequest(
@@ -219,6 +221,23 @@ void main() {
       expect(notes(handled.trace, 'note.text'), ['hello', 'hello'], reason: 'the trace lists each attempt');
     });
 
+    test('counts a late rate limit one time, also when the request runs again', () async {
+      root.conflicts = 1;
+      final app = appWith(
+        root,
+        failingWork(root),
+        rateLimits: RateLimits(
+          defaults: const [RateLimit.byRequest('per-body', _oneKey, 5, per: Duration(minutes: 1))],
+          store: InMemoryRateLimitStore(),
+        ),
+      );
+      final handled = await send(app, 'hello');
+      expect(handled.response.status, 204);
+      expect(handled.trace.attempts, 2);
+      expect(handled.response.headers.values('ratelimit-policy'), ['"per-body";q=5;w=60']);
+      expect(handled.response.headers.first('ratelimit'), startsWith('"per-body";r=4;'));
+    });
+
     test('from a store, as a 409 of the handler, rolls back and runs the request again', () async {
       root.storeConflicts = 2;
       final handled = await send(appWith(root, failingWork(root)), 'hi');
@@ -299,3 +318,5 @@ final class _Taken extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async => Reply.fail(const Conflict(reason: 'sku_taken'));
 }
+
+String? _oneKey(RequestParts parts) => 'one';

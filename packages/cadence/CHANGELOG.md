@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: count the late rate limits one time for each request
 - fix: keep each slot of the grace time with catchUp none
 - fix: apply the overlap rule between the missed slots of a catch-up
 - fix: cancel a skipped slot only while no worker claimed it
