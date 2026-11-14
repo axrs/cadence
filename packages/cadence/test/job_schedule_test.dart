@@ -130,6 +130,17 @@ void main() {
       expect(await afterDowntime(.none), isEmpty);
     });
 
+    test('none runs each slot in the grace time, not only the last', () async {
+      final runner = runnerOf([
+        nightly(catchUp: .none, overlap: .allow, schedule: const Schedule.every(Duration(seconds: 10))),
+      ]);
+      moveTo(utc(9, 3));
+      await runner.schedule();
+      await runner.runOnce();
+      moveTo(utc(9, 3, 0, 50));
+      expect([for (final slot in await schedule(runner)) slot.slot.second], [10, 20, 30, 40, 50]);
+    });
+
     test('none runs the slot of now', () async {
       expect(await afterDowntime(.none, until: utc(12, 3, 0, 30)), [utc(12, 3)]);
     });

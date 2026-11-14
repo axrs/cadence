@@ -231,7 +231,8 @@ final class JobRunner<R, D> {
           }
           final since = last?.slot ?? recent;
           final due = switch (job.catchUp) {
-            .none => job.schedule.slots(since.isAfter(recent) ? since : recent, now, limit: 1),
+            // The grace time limits the slots of `none`.
+            .none => job.schedule.slots(since.isAfter(recent) ? since : recent, now, limit: job.maxCatchUp),
             .latestOnly => job.schedule.slots(since, now, limit: 1),
             .all => job.schedule.slots(since, now, limit: job.maxCatchUp),
           }.reversed;

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: keep each slot of the grace time with catchUp none
 - fix: apply the overlap rule between the missed slots of a catch-up
 - fix: bind cadence dev and cadence mock to 127.0.0.1
 - fix: wait one second for each receive of cadence job retry and discard
