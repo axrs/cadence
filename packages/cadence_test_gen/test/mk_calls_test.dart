@@ -38,6 +38,7 @@ void main() {
       'Bad.now: the method must give a `Future`.',
       'Bad.read: a generic method is not supported.',
       'Bad.describe: the name is a member of the test classes. Use a different name.',
+      'Empty: the interface has no method that gives a `Future`.',
       'ArchiveStore.delete: NoteStore also has a method `delete`. Put the two interfaces in two libraries.',
     ]);
   });

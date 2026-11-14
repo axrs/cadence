@@ -1,5 +1,5 @@
 // Interfaces that the generator refuses, each with a problem.
-@Mk([Bad, NoteStore, ArchiveStore])
+@Mk([Bad, Empty, NoteStore, ArchiveStore])
 library;
 
 import 'package:cadence_test/cadence_test.dart';
@@ -20,3 +20,6 @@ abstract interface class Bad {
   /// A method with the name of a member of the test classes.
   Future<void> describe();
 }
+
+/// An interface with no methods.
+abstract interface class Empty {}

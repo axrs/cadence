@@ -113,6 +113,8 @@ final class _Interface {
         methods[methodName] = _Method(method);
       }
     }
+    // With no method, the test classes have nothing to answer, and the source does not compile.
+    if (methods.isEmpty && problems.isEmpty) problems.add('$name: the interface has no method that gives a `Future`.');
     if (problems.isNotEmpty) {
       errors.addAll(problems);
       return null;
