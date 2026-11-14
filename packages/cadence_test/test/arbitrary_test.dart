@@ -59,6 +59,13 @@ void main() {
     expect(decimals.map((value) => value.scale).toSet(), {2});
   });
 
+  test('a decimal range with min equal to max, or a negative range, has values at its bounds', () {
+    final single = samples(const DecimalRule(maxScale: 2, min: '1.1', max: '1.1').arbitrary);
+    expect(single.map((value) => value.text).toSet(), {'1.10'});
+    final negative = samples(const DecimalRule(maxScale: 2, min: '-0.291', max: '-0.285').arbitrary);
+    expect(negative.map((value) => value.text).toSet(), {'-0.29'});
+  });
+
   test('a nullable rule sometimes gives null', () {
     final values = samples(const Integer(min: 1).nullable().arbitrary);
     expect(values, contains(isNull));

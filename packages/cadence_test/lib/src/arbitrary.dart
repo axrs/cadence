@@ -330,13 +330,37 @@ Generator<Object?> _decimal(Map<String, Object?> constraints) {
   final factor = pow(10, scale);
   final minimum = constraints['minimum'] as String?;
   final maximum = constraints['maximum'] as String?;
-  final low = minimum == null ? null : (num.parse(minimum) * factor).ceil();
-  final high = maximum == null ? null : (num.parse(maximum) * factor).floor();
+  final low = minimum == null ? null : _units(minimum, scale, factor, up: true);
+  final high = maximum == null ? null : _units(maximum, scale, factor, up: false);
   if (low != null && high != null && low > high) {
     return _never('no decimal from ${minimum ?? 'any'} to ${maximum ?? 'any'} has the scale $scale');
   }
   return any.intInRange(low, high == null ? null : high + 1).map((units) => _decimalText(units, scale));
 }
+
+/// Gives the decimal [text] in units of 10 to the power of -[scale], with no rounding error.
+///
+/// If [up] is `true`, a value between two units gives the higher unit. Else it gives the lower unit. The calculation
+/// uses `BigInt`, because `1.1 * 100` with a `double` is `110.00000000000001`. A text in another form, for example
+/// `1e3`, uses the [factor] with a `double`.
+int _units(String text, int scale, num factor, {required bool up}) {
+  final match = _plainDecimal.firstMatch(text.trim());
+  if (match == null) {
+    final scaled = num.parse(text) * factor;
+    return up ? scaled.ceil() : scaled.floor();
+  }
+  final negative = match[1] == '-';
+  final fraction = match[3] ?? '';
+  final kept = fraction.padRight(scale, '0').substring(0, scale);
+  final rest = fraction.length > scale && fraction.substring(scale).contains(RegExp('[1-9]'));
+  var units = BigInt.parse('${match[2]}$kept');
+  // Without the rest, the value moves to zero. Thus a rest moves a positive value up, or a negative value down.
+  if (rest && up != negative) units += BigInt.one;
+  return (negative ? -units : units).toInt();
+}
+
+/// A decimal text with no exponent, for example `-19.95`.
+final _plainDecimal = RegExp(r'^([+-]?)([0-9]+)(?:\.([0-9]*))?$');
 
 /// The decimal text of [units] divided by 10 to the power of [scale], for example `-1995` and `2` give `-19.95`.
 String _decimalText(int units, int scale) {

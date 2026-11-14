@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: compute the decimal bounds of arbitrary with no rounding error
 - fix: read server events in MkServerEvent.parse as a browser does
 - fix: try the next answers when a MkQueue condition throws
 - fix: keep a row with a NULL item for the array ne filter on Postgres
