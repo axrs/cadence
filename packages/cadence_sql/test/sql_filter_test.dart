@@ -85,7 +85,7 @@ void main() {
         filter({
           'tag': where(.ne, ['red']),
         }).sql,
-        'NOT (? = ANY(tags))',
+        'NOT (? = ANY(array_remove(tags, NULL)))',
       );
       expect(
         filter({

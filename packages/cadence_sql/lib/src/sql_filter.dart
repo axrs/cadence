@@ -53,7 +53,7 @@ final class FilterColumn {
 ///
 /// | Operator | SQL | On an array column |
 /// |---|---|---|
-/// | `eq`, `ne` | `a = ?`, `a <> ?` | `? = ANY(a)`, `NOT (? = ANY(a))` |
+/// | `eq`, `ne` | `a = ?`, `a <> ?` | `? = ANY(a)`, `NOT (? = ANY(array_remove(a, NULL)))` |
 /// | `gt`, `gte`, `lt`, `lte` | `a > ?`, `a >= ?`, `a < ?`, `a <= ?` | not available |
 /// | `in` | `a IN (?, ?)` | `a && ARRAY[?, ?]::text[]` |
 /// | `prefix` | `a LIKE ? ESCAPE '\'` | not available |
@@ -127,7 +127,8 @@ final class SqlFilter {
   static String? _arrayTerm(String column, String elementType, Condition<Object?> condition, List<Object?> values) =>
       switch (condition.op) {
         .eq => '? = ANY($column)',
-        .ne => 'NOT (? = ANY($column))',
+        // Remove the `NULL` items first. Else `? = ANY(a)` is `NULL` for a row with a `NULL` item, and the row is lost.
+        .ne => 'NOT (? = ANY(array_remove($column, NULL)))',
         .in_ => '$column && ARRAY[${_marks(values.length)}]::$elementType[]',
         .exists => _exists(column, condition),
         .gt || .gte || .lt || .lte || .prefix => null,

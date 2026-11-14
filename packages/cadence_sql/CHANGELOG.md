@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: keep a row with a NULL item for the array ne filter on Postgres
 - fix: cancel a skipped slot only while no worker claimed it
 - fix: cast the array of an in filter to the element type
 - fix: need Dart 3.11 in each package and starter

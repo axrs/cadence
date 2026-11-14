@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: keep a row with a NULL item for the array ne filter on Postgres
 - fix: complete each close call of a SQLite connection
 - fix: refuse a percent escape in a literal segment of a path template
 - fix: remove the Arabic letter mark and line separators in cleanFilename
