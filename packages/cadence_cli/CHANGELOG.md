@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: read a whole number as the value of a double flag
 - fix: drop the samples with no weight from the decaying reservoir
 - fix: keep each response body with no name in the CDDL document
 - fix: count the late rate limits one time for each request

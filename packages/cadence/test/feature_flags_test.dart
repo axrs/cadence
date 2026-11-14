@@ -67,6 +67,12 @@ void main() {
       expect(snapshot.variant(FeatureFlagsTest.limit, context), 10);
     });
 
+    test('a whole number is a value of a double flag', () async {
+      const ratio = FeatureFlag<double>('ratio', 0.5);
+      final snapshot = (await const FlagSource.fixed({'ratio': 1}).read()).valueOrNull!;
+      expect(snapshot.variant(ratio, context), 1.0);
+    });
+
     test('a value of an other type has the fallback', () async {
       final snapshot = (await const FlagSource.fixed({'new-greeting': 3, 'limit': true}).read()).valueOrNull!;
       expect(snapshot.isOn(FeatureFlagsTest.newGreeting, context), isFalse);

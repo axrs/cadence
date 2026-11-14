@@ -74,6 +74,11 @@ abstract base class FlagSnapshot {
   T? read<T extends Object>(FeatureFlag<T> flag, FlagContext context) {
     final value = lookup(flag.name, context);
     if (value is T) return value;
+    // A JSON source gives `1`, not `1.0`, for a whole number.
+    if (flag.fallback is double && value is int) {
+      final Object number = value.toDouble();
+      return number is T ? number : null;
+    }
     if (value is! String) return null;
     final text = value.trim();
     final Object? parsed = switch (flag.fallback) {

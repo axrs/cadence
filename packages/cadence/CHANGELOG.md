@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: read a whole number as the value of a double flag
 - fix: drop the samples with no weight from the decaying reservoir
 - fix: count the late rate limits one time for each request
 - fix: keep each slot of the grace time with catchUp none
