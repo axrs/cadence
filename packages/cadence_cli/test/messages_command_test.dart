@@ -84,6 +84,16 @@ void main() {
     expect(File('${dir.path}/$messagesFilePath').existsSync(), isFalse);
   });
 
+  test('refuses a code that ends with a plural form, which check would read as a plural', () async {
+    final result = {
+      'issues': <Object?>[],
+      'kinds': {'cart.other': 409, 'stock.few': 422, 'stock.many': 422},
+    };
+    expect(await cli(['messages', 'init'], result), exitProblem);
+    expect('$err', allOf(contains('cart.other ends with the plural form "other"'), contains('stock.many')));
+    expect(File('${dir.path}/$messagesFilePath').existsSync(), isFalse);
+  });
+
   test('writes no file if the app does not build', () async {
     final result = {
       'issues': [

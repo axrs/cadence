@@ -82,7 +82,14 @@ Future<int> messagesInit(
   for (final MapEntry(key: kindCode, :value) in kinds.entries) {
     final status = value is int ? value : 500;
     final title = englishMessageTemplates[MessageKey.title(status).key]! as String;
-    if (!_put(entries, kindCode.split('.'), title)) {
+    final parts = kindCode.split('.');
+    // Slang reads a map of plural forms as one plural entry. Then `check` does not find the key of the code.
+    if (parts.length > 1 && _pluralForms.contains(parts.last)) {
+      problems.add(
+        'The code $kindCode ends with the plural form "${parts.last}", and Slang reads it as a plural. '
+        'Use a different code.',
+      );
+    } else if (!_put(entries, parts, title)) {
       problems.add('The code $kindCode is the same as a key of cadence or of another kind.');
     }
   }
