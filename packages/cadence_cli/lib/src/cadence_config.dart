@@ -275,7 +275,11 @@ final class CadenceConfig {
           }
           environments['${key ?? ''}'] = {
             for (final MapEntry(key: name, value: setting) in value.entries)
-              if (setting is Map || setting is List) ..._wrong(issues, at / '$name', setting) else '$name': '$setting',
+              // An empty setting is `null` in YAML. Do not write it as the text `null`.
+              if (setting == null || setting is Map || setting is List)
+                ..._wrong(issues, at / '$name', setting)
+              else
+                '$name': '$setting',
           };
         }
       case final other:

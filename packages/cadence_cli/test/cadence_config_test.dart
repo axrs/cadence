@@ -100,7 +100,7 @@ roots:
   test: package:shop_service/roots.dart#testRoot
 environments:
   staging: [1, 2]
-  prod: { region: { nested: true } }
+  prod: { region: { nested: true }, AWS_REGION: }
 extra: true
 ''');
       expect(lines(result), [
@@ -111,6 +111,7 @@ extra: true
         '/roots/dev cadence.type_mismatch',
         '/environments/staging cadence.type_mismatch',
         '/environments/prod/region cadence.type_mismatch',
+        '/environments/prod/AWS_REGION cadence.type_mismatch',
       ]);
     });
 
