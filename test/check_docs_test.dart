@@ -9,6 +9,7 @@ void main() {
     test('a heading becomes lower case, with no punctuation, and with - for each space', () {
       expect(slugOf('The `docs` tree, and its checks!'), 'the-docs-tree-and-its-checks');
       expect(slugOf('[Links](x.md) <b>bold</b> under_score'), 'links-bold-under_score');
+      expect(slugOf('`cadence trace <requestId>`'), 'cadence-trace-requestid');
     });
 
     test('a second heading with the same text gets -1, and an <a id> is an anchor', () {

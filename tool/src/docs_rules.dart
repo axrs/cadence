@@ -87,10 +87,17 @@ Set<String> anchorsOf(String text) {
 }
 
 /// Gives the anchor that GitHub makes from the text of a [heading].
+///
+/// GitHub removes an HTML tag, but keeps the text of a code span. Thus `` `trace <requestId>` `` gives
+/// `trace-requestid`.
 String slugOf(String heading) {
   final text = heading
       .replaceAllMapped(RegExp(r'\[([^\]]*)\]\([^)]*\)'), (match) => match[1]!)
-      .replaceAll(RegExp('<[^>]+>'), '')
+      .splitMapJoin(
+        RegExp('`[^`]*`'),
+        onMatch: (match) => match[0]!,
+        onNonMatch: (text) => text.replaceAll(RegExp('<[^>]+>'), ''),
+      )
       .toLowerCase();
   return text.replaceAll(RegExp(r'[^\p{L}\p{N} _-]', unicode: true), '').replaceAll(' ', '-');
 }
