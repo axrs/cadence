@@ -95,7 +95,8 @@ final class TraceOptions {
           positional.add(argument);
       }
     }
-    final port = (environment ?? Platform.environment)['PORT'] ?? '8080';
+    // A `PORT` that is not a number uses 8080, as `cadence dev` and the server do.
+    final port = int.tryParse((environment ?? Platform.environment)['PORT'] ?? '') ?? 8080;
     final server = Uri.tryParse(url ?? 'http://localhost:$port');
     if (server == null || !server.hasScheme) return null;
     return switch ((command, positional)) {

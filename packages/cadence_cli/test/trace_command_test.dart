@@ -60,6 +60,8 @@ void main() {
     expect(options.server, Uri.parse('http://localhost:9000'));
     final traced = TraceOptions.parse('trace', ['req_1', '--json'], environment: const {'PORT': '8181'})!;
     expect((traced.requestId, traced.json, traced.server), ('req_1', true, Uri.parse('http://localhost:8181')));
+    final badPort = TraceOptions.parse('trace', ['req_1'], environment: const {'PORT': 'abc'})!;
+    expect(badPort.server, Uri.parse('http://localhost:8080'));
     for (final (command, arguments) in [
       ('explain', ['GET']),
       ('explain', ['GET', '/', '--other']),

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: use port 8080 for a PORT that is not a number in cadence trace
 - fix: refuse a kind code that ends with a plural form in messages init
 - fix: give InvalidFormat for a bad location of an OperationStatus
 - fix: match the items of two sets one to one in ValueEquality
