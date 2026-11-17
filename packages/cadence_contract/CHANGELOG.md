@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: match the items of two sets one to one in ValueEquality
 - fix: read an int first step of withPath as a key of the map
 - fix: remove the Arabic letter mark and line separators in cleanFilename
 - fix: refuse control characters in an Email

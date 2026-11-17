@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: match the items of two sets one to one in ValueEquality
 - fix: read an int first step of withPath as a key of the map
 - fix: compute the decimal bounds of arbitrary with no rounding error
 - fix: read server events in MkServerEvent.parse as a browser does

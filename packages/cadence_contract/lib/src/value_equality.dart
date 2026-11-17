@@ -18,12 +18,25 @@ abstract final class ValueEquality {
       // The check above keeps the index in the range of the list.
       // ignore: avoid-unsafe-collection-methods
       l.length == r.length && Iterable<int>.generate(l.length).every((i) => equals(l[i], r[i])),
-    (final Set<Object?> l, final Set<Object?> r) =>
-      l.length == r.length && l.every((item) => r.any((other) => equals(item, other))),
+    (final Set<Object?> l, final Set<Object?> r) => l.length == r.length && _sameItems(l, r),
     (final Map<Object?, Object?> l, final Map<Object?, Object?> r) =>
       l.length == r.length && l.keys.every((key) => r.containsKey(key) && equals(l[key], r[key])),
     _ => a == b,
   };
+
+  /// Whether each item of [l] is equal to a different item of [r]. The sets have the same length.
+  ///
+  /// Each item of [r] matches one item of [l] only. Thus `{[1], [1]}` is not equal to `{[1], [2]}`, in the two
+  /// directions.
+  static bool _sameItems(Set<Object?> l, Set<Object?> r) {
+    final open = [...r];
+    for (final item in l) {
+      final index = open.indexWhere((other) => equals(item, other));
+      if (index < 0) return false;
+      open.removeAt(index);
+    }
+    return true;
+  }
 
   /// A hash code for [value] that agrees with [equals].
   static int hash(Object? value) => switch (value) {

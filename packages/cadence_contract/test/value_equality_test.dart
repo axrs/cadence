@@ -14,6 +14,18 @@ void main() {
     expect(ValueEquality.hash({1, 2}), ValueEquality.hash({2, 1}));
   });
 
+  test('set equality matches the items one to one, in the two directions', () {
+    final a = {
+      [1],
+      [1],
+    };
+    final b = {
+      [1],
+      [2],
+    };
+    expect((ValueEquality.equals(a, b), ValueEquality.equals(b, a)), (false, false));
+  });
+
   test('a map is equal to a map with the same keys and equal values, at each depth', () {
     expect(
       ValueEquality.equals(
