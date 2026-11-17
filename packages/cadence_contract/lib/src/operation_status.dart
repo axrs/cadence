@@ -3,12 +3,14 @@ library;
 
 import 'checked.dart';
 import 'contract.dart';
+import 'issue_kind.dart';
 import 'rules/choice.dart';
 import 'rules/many.dart';
 import 'rules/number_rules.dart';
 import 'rules/object_rule.dart';
 import 'rules/text_rule.dart';
 import 'rules/value_rules.dart';
+import 'rules/wrapped_rules.dart';
 
 /// The status of a long-running operation: the body of `202 Accepted` and of the status resource.
 ///
@@ -84,7 +86,7 @@ final class OperationStatus {
     final updatedAt = f.required('updatedAt', const Timestamp());
     final progress = f.optional('progress', const Number(min: 0, max: 1));
     final message = f.optional('message', const TextRule());
-    final location = f.optional('location', const TextRule(minLength: 1, description: 'A URI reference.'));
+    final location = f.optional('location', _location);
     final problem = f.optional('problem', const ObjectRule(_readProblem));
     return f.build(
       () => OperationStatus(
@@ -96,7 +98,8 @@ final class OperationStatus {
         progress: progress.value,
         message: message.value,
         location: switch (location.value) {
-          final text? => Uri.parse(text),
+          // The rule `_location` accepts only a text that `Uri.tryParse` reads.
+          final text? => Uri.tryParse(text),
           null => null,
         },
         problem: problem.value,
@@ -143,6 +146,13 @@ final class OperationStatus {
     location: resultAt ?? location,
     problem: failure ?? problem,
   );
+
+  /// The rule of `location`: a URI reference that `Uri.tryParse` reads.
+  static const _location = Refined(TextRule(minLength: 1, description: 'A URI reference.'), _isUri, _notUri);
+
+  static bool _isUri(String text) => Uri.tryParse(text) != null;
+
+  static IssueKind _notUri(String text) => const InvalidFormat(.uri);
 
   static Checked<Map<String, Object?>> _readProblem(ObjectReader f) {
     final type = f.required('type', const TextRule());
