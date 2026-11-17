@@ -155,6 +155,22 @@ void main() {
     ]);
   });
 
+  test('with --indexes --sql, two long index names with the same start stay different', () async {
+    final table = 'shop.${'a' * 60}';
+    await File('${dir.path}/cadence.yaml').writeAsString(
+      '$shop\nindexes:\n  ListProducts: { table: $table, columns: { id: product_id } }\n',
+    );
+    final path = '${dir.path}/db/indexes.sql';
+    expect(await cli(['routes', '--indexes', '--sql', path], export()), exitOk, reason: '$err');
+    final names = [
+      for (final line in File(path).readAsLinesSync())
+        if (line.startsWith('create index')) line.split(' ')[5],
+    ];
+    expect(names, hasLength(2));
+    expect(names.toSet(), hasLength(2));
+    expect(names.map((name) => name.length), everyElement(63));
+  });
+
   test('with --indexes --sql, an endpoint with no table gets a comment and the exit code 1', () async {
     final path = '${dir.path}/indexes.sql';
     expect(await cli(['routes', '--indexes', '--sql', path], export()), exitProblem);

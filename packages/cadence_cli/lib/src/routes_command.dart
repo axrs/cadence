@@ -184,7 +184,7 @@ Future<int> _writeIndexSql(
     final names = [for (final field in columns) table.columnOf(field)];
     final key = '${table.table}(${names.join(',')})';
     final index = '${table.table.replaceAll('.', '_')}_${names.join('_')}_idx';
-    final shortened = index.length > 63 ? index.substring(0, 63) : index;
+    final shortened = _shortName(index);
     final (:endpoints, sql: _) = statements[key] ??= (
       endpoints: <String>[],
       sql: 'create index if not exists $shortened on ${table.table} (${names.join(', ')});',
@@ -275,4 +275,18 @@ String _table(List<String> headers, List<List<String>> rows) {
       // ignore: avoid-unsafe-collection-methods
       [for (var i = 0; i < row.length; i++) i == row.length - 1 ? row[i] : row[i].padRight(widths[i])].join('  '),
   ].join('\n');
+}
+
+/// Gives the [name] of an index in at most 63 characters, the limit of Postgres.
+///
+/// If the name is longer, the result is the first 54 characters, `_` and a hash of the full name. Thus two long
+/// names with the same start give two different names.
+String _shortName(String name) {
+  if (name.length <= 63) return name;
+  // FNV-1a with 32 bits: a short hash that is the same on each run.
+  var hash = 0x811c9dc5;
+  for (final unit in utf8.encode(name)) {
+    hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
+  }
+  return '${name.substring(0, 54)}_${hash.toRadixString(16).padLeft(8, '0')}';
 }
