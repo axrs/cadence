@@ -122,6 +122,12 @@ abstract interface class ProductStore {
   Future<Checked<List<Product>>> all();
 }
 
+/// The last number of the ids of new rows, as a sequence of a database. A rollback does not change it.
+final class MemoryIdSequence {
+  /// The last number that a new row got. It is 0 before the first row.
+  int last = 0;
+}
+
 /// A [ProductStore] in memory. It keeps each product as a row, the same as a table of a database.
 ///
 /// Each read parses the row with [row], so a bad row gives a `ContractViolation`, the same as a database row.
@@ -133,23 +139,30 @@ final class MemoryProductStore implements ProductStore {
     : _rows = {},
       _now = now ?? DateTime.now,
       _work = null,
-      _guard = null {
+      _guard = null,
+      _ids = MemoryIdSequence() {
     seed.forEach(put);
   }
 
   /// Makes the store on the [rows] of a `MemoryTransaction`. The store writes to [rows].
   ///
   /// If you give [work], the store calls `work.check()` before each read and each write. A closed work refuses them.
-  /// If you give [guard], the store also calls it before each read and each write.
+  /// If you give [guard], the store also calls it before each read and each write. Give the [ids] of the database,
+  /// so that each store of the database uses the same sequence.
   MemoryProductStore.on(
     Map<String, Map<String, Object?>> rows, {
     DateTime Function()? now,
     Work<Object?>? work,
     MemoryGuard? guard,
+    MemoryIdSequence? ids,
   }) : _rows = rows,
        _now = now ?? DateTime.now,
        _work = work,
-       _guard = guard;
+       _guard = guard,
+       _ids = ids ?? MemoryIdSequence();
+
+  /// The last id that a new product got.
+  final MemoryIdSequence _ids;
 
   /// The rows of the table, by id. They are the rows of a transaction, or the committed rows.
   final Map<String, Map<String, Object?>> _rows;
@@ -265,17 +278,22 @@ final class MemoryProductStore implements ProductStore {
     return const Pass(null);
   }
 
-  /// Gives the next id that is free: `prd_1`, `prd_2` and so on. The cost price of a new product is `0`.
+  /// Gives the next id of the sequence that is free: `prd_1`, `prd_2` and so on. The cost price of a new product is
+  /// `0`.
+  ///
+  /// The sequence only increases, as a sequence of a database. Thus a new product never gets the id of a deleted
+  /// product, and an old `ETag` does not agree with it.
   @override
   Future<Checked<Product>> create(NewProduct product) async {
     if (_refused(write: true) case final refused?) return refused;
     if (_rows.values.any((data) => data['sku'] == product.sku.value)) {
       return Fail(Issues.single(SkuTaken(product.sku.value)));
     }
-    var next = 1;
+    var next = _ids.last + 1;
     while (_rows.containsKey('prd_$next')) {
       next++;
     }
+    _ids.last = next;
     final now = _now().toUtc();
     final created = Product(
       id: ProductId('prd_$next'),

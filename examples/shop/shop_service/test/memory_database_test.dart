@@ -64,6 +64,18 @@ void main() {
     expect((await _committed(database, created.id))?.name, 'Standing desk');
   });
 
+  test('a new product never gets the id of a deleted product', () async {
+    final first = await _begin(database);
+    final desk = (await first.dependencies.products.create(_desk())).valueOrNull!;
+    expect(await first.commit(), isPass());
+    final second = await _begin(database);
+    expect(await second.dependencies.products.delete(desk), isPass());
+    expect(await second.commit(), isPass());
+    final third = await _begin(database);
+    final next = (await third.dependencies.products.create(_desk(sku: 'DESK-02'))).valueOrNull!;
+    expect(next.id, isNot(desk.id));
+  });
+
   test('a rollback drops the writes, and no change stays', () async {
     final work = await _begin(database);
     final lamp = (await work.dependencies.products.findById(_lamp)).valueOrNull!;

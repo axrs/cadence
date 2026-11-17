@@ -58,6 +58,9 @@ final class MemoryDatabase {
   /// The committed rows of each table.
   final Map<String, MemoryRows> _tables = {_products: {}, _idempotency: {}, _outbox: {}, _orders: {}, _refunds: {}};
 
+  /// The sequence of the ids of the products. Each transaction uses it.
+  final _productIds = MemoryIdSequence();
+
   /// The stamp of each committed row. A commit compares the stamps to find a concurrent change.
   final Map<_RowId, int> _stamps = {};
   var _lastStamp = 0;
@@ -92,7 +95,7 @@ final class MemoryDatabase {
   );
 
   /// A store that reads and writes the committed rows with no transaction. Use it only for a route with no work.
-  ProductStore get products => MemoryProductStore.on(_tables[_products]!, now: now);
+  ProductStore get products => MemoryProductStore.on(_tables[_products]!, now: now, ids: _productIds);
 
   /// A store of the keys on the committed rows with no transaction. Use it only for a route with no work.
   IdempotencyStore get idempotency => MemoryIdempotencyStore.on(_tables[_idempotency]!, now: now);
@@ -196,8 +199,13 @@ final class MemoryTransaction {
   final Set<String> _readTables = {};
 
   /// A store of the products on the rows of this transaction. It calls `work.check()` before each call.
-  ProductStore products(Work<Object?> work) =>
-      MemoryProductStore.on(_tables[_products]!, now: _database.now, work: work, guard: _guardOf(_products));
+  ProductStore products(Work<Object?> work) => MemoryProductStore.on(
+    _tables[_products]!,
+    now: _database.now,
+    work: work,
+    guard: _guardOf(_products),
+    ids: _database._productIds,
+  );
 
   /// A store of the orders and the refunds on the rows of this transaction. It calls `work.check()` before each call.
   OrderStore orders(Work<Object?> work) => MemoryOrderStore.on(
