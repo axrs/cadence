@@ -106,6 +106,11 @@ void main() {
       ]);
     });
 
+    test('a bad percent escape in a link is a problem, not an exception', () {
+      write('documentation/README.md', '# Home\n\n[bad](a%zz.md)\n');
+      expect(problems(), ['documentation/README.md:3: the link a%zz.md has a percent escape that is not correct']);
+    });
+
     test('the example page of a package is checked too', () {
       write('documentation/README.md', '# Home\n');
       write('packages/a/README.md', '# a\n\n[example](example/README.md)\n');

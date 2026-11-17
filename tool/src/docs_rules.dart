@@ -129,7 +129,11 @@ List<DocProblem> checkDocs(Directory root) {
       final target = link.target;
       if (RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*:').hasMatch(target) || target.startsWith('/')) continue;
       final hash = target.indexOf('#');
-      final filePart = Uri.decodeFull(hash < 0 ? target : target.substring(0, hash));
+      final filePart = _decoded(hash < 0 ? target : target.substring(0, hash));
+      if (filePart == null) {
+        problems.add(DocProblem(path, link.line, 'the link $target has a percent escape that is not correct'));
+        continue;
+      }
       final anchor = hash < 0 ? null : target.substring(hash + 1);
       final resolved = filePart.isEmpty ? file : File(_join(file.parent.path, filePart));
       final exists = filePart.isEmpty || resolved.existsSync() || Directory(resolved.path).existsSync();
@@ -164,9 +168,9 @@ List<DocProblem> checkDocs(Directory root) {
     final indexed =
         index.existsSync() &&
         linksOf(index.readAsStringSync()).any((link) {
-          final filePart = link.target.split('#').first;
-          if (filePart.isEmpty || filePart.contains(':')) return false;
-          final target = _normal(File(_join(index.parent.path, Uri.decodeFull(filePart))).absolute.path);
+          final filePart = _decoded(link.target.split('#').first);
+          if (filePart == null || filePart.isEmpty || filePart.contains(':')) return false;
+          final target = _normal(File(_join(index.parent.path, filePart)).absolute.path);
           return target == page || (name == 'README.md' && target == _normal(file.parent.absolute.path));
         });
     if (!indexed) {
@@ -176,6 +180,15 @@ List<DocProblem> checkDocs(Directory root) {
     }
   }
   return problems;
+}
+
+/// Gives the [text] with its percent escapes decoded, or `null` if an escape is not correct.
+String? _decoded(String text) {
+  try {
+    return Uri.decodeFull(text);
+  } on ArgumentError {
+    return null;
+  }
 }
 
 final _sampleMark = RegExp(r'^\s*<!--\s*sample:\s*(\S+?)#(\S+)\s*-->\s*$');
