@@ -99,6 +99,16 @@ void main() {
       expect(issue.received, recorded('gift'));
     });
 
+    test('uniqueBy does not read two null values as duplicates', () {
+      const lines = Many(_Raw(), uniqueBy: 'name');
+      final result = lines.parse([
+        {'name': null},
+        {'name': null},
+        {'name': 'gift'},
+      ]);
+      expect(result.issuesOrNull, isNull);
+    });
+
     test('uniqueBy also compares an item with other issues', () {
       expect(
         found(

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: do not read two null values as duplicates in Many uniqueBy
 - fix: accept a leap second in Timestamp
 - fix: keep the name of a schema in Nullable, PersonalField and SensitiveField
 - fix: give InvalidFormat for a bad location of an OperationStatus

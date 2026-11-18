@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: do not read two null values as duplicates in Many uniqueBy
 - fix: accept a leap second in Timestamp
 - fix: rank HEAD and GET routes together by specificity
 - fix: add the CORS headers to a preflight that a route OPTIONS answers

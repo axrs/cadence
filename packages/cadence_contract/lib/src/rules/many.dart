@@ -26,7 +26,8 @@ final class Many<T> extends Schema<List<T>> {
   /// * [minItems] and [maxItems] are the limits of the number of items. If the list has more items than the
   ///   `maxItemsPerList` of the policy, the rule gives `TooLarge` and does not parse the items.
   /// * If [unique] is `true`, two items must not have the same parsed value.
-  /// * If [uniqueBy] has a value, two items must not have the same value in the field [uniqueBy].
+  /// * If [uniqueBy] has a value, two items must not have the same value in the field [uniqueBy]. Items with no value
+  ///   or with `null` in the field are not duplicates.
   /// * Under `Coercion.fromText`, one text is a list with one item. A query parameter that occurs one time is one
   ///   text. An empty text is an empty list, for example an empty element of an XML body.
   /// * If [csv] is `true`, a text from the path, the query, a header or a cookie is a list with a comma between the
@@ -111,7 +112,8 @@ final class Many<T> extends Schema<List<T>> {
         case Fail(issues: final itemIssues):
           issues.addAll(itemIssues.prefixed(at));
       }
-      if (uniqueBy case final field? when element is Map<String, Object?> && element.containsKey(field)) {
+      // A `null` value is not a value, as in SQL, so two items with `null` are not duplicates.
+      if (uniqueBy case final field? when element is Map<String, Object?> && element[field] != null) {
         _checkDuplicate(
           issues,
           firstOfField,
