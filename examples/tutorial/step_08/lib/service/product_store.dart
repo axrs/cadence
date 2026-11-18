@@ -86,8 +86,10 @@ final class MemoryProductStore implements ProductStore {
 
   final Map<String, Product> _products;
 
-  /// The number of the next id.
-  late int _next = _products.length + 1;
+  /// The number of the next id: one more than the largest number in an id of the products. Thus a new product
+  /// does not replace a product of the seed, for example a seed with only `prd_2`.
+  late int _next =
+      _products.keys.map((id) => int.tryParse(id.replaceFirst('prd_', '')) ?? 0).fold(0, (a, b) => a > b ? a : b) + 1;
 
   @override
   Future<Checked<Product?>> findById(String id) async => Pass(_products[id]);
