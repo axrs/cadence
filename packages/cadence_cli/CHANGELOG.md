@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: report a cron schedule with a day that no month has
 - fix: drop a row with a NULL JSON array for ne in the SQLite filter
 - fix: reload cadence dev under a parent folder named build
 - fix: keep the name of a schema in Nullable, PersonalField and SensitiveField

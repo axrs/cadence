@@ -72,8 +72,15 @@ void main() {
       expect(reason, contains('Mars/Base'));
     });
 
-    test('a schedule with no slot in five years has no next slot', () {
+    test('a day of the month that no month of the expression has is a problem, and has no next slot', () {
       expect(const Schedule.cron('0 0 30 2 *').next(utc(12, 8)), isNull);
+      final (kind, reason) = const Schedule.cron('0 0 31 2 *').problems().single;
+      expect(kind.code, 'cadence.invalid_format');
+      expect(reason, contains('never runs'));
+      expect(const Schedule.cron('0 0 31 4,6 *').problems(), hasLength(1));
+      expect(const Schedule.cron('0 0 29 2 *').problems(), isEmpty);
+      expect(const Schedule.cron('0 0 31 2 1').problems(), isEmpty);
+      expect(const Schedule.cron('0 0 30,31 2,3 *').problems(), isEmpty);
     });
   });
 

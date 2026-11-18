@@ -392,7 +392,22 @@ final class _Cron {
         fields.add(field);
       }
     }
+    if (problems.isEmpty) problems.addAll(_neverProblems(expression, fields));
     return _Cron._(problems, fields);
+  }
+
+  /// The largest day of each month, from January. February has 29 days in a leap year.
+  static const _monthDays = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+  /// Gives a problem if no month of the [fields] has a day of the month of the [fields], for example `0 0 31 2 *`.
+  ///
+  /// The check applies only if the day of the week is `*`. Else a day of the week can match.
+  static List<String> _neverProblems(String expression, List<_Field> fields) {
+    final (dom, month, dow) = (fields[2], fields[3], fields[4]);
+    if (dom.star || !dow.star) return const [];
+    final possible = month.values.any((m) => dom.values.any((day) => day <= _monthDays[m - 1]));
+    if (possible) return const [];
+    return ['no month of the cron expression "$expression" has its day of the month, so the job never runs'];
   }
 
   List<(int, int)> get times => [
