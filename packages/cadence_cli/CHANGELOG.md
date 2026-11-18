@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: reload cadence dev under a parent folder named build
 - fix: keep the name of a schema in Nullable, PersonalField and SensitiveField
 - fix: refuse an empty setting of an environment in cadence.yaml
 - fix: keep two long index names different in cadence routes --sql

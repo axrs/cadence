@@ -101,7 +101,7 @@ final class DevServer {
     try {
       await _start();
       for (final folder in watched) {
-        watches.add(folder.watch(recursive: true).where(_isSource).listen((_) => _changed()));
+        watches.add(folder.watch(recursive: true).where((event) => isSource(event.path)).listen((_) => _changed()));
       }
     } on Object catch (error) {
       _err.writeln('cadence dev did not start: $error');
@@ -142,9 +142,19 @@ final class DevServer {
     }
   }
 
-  bool _isSource(FileSystemEvent event) {
-    final path = event.path.replaceAll(r'\', '/');
-    return path.endsWith('.dart') && !path.contains('/.dart_tool/') && !path.contains('/build/');
+  /// The absolute paths of the [watched] folders. The server reads them one time.
+  late final List<String> _roots = [for (final folder in watched) p.normalize(p.absolute(folder.path))];
+
+  /// Whether a change of the file at [path] starts a reload: a Dart file that is not in `.dart_tool` or `build`.
+  ///
+  /// The check uses the path in its watched folder. Thus a parent folder of the project with the name `build`
+  /// does not stop the reload.
+  bool isSource(String path) {
+    if (!path.endsWith('.dart')) return false;
+    final absolute = p.normalize(p.absolute(path));
+    final root = _roots.where((folder) => p.isWithin(folder, absolute)).firstOrNull;
+    final parts = p.split(root == null ? absolute : p.relative(absolute, from: root));
+    return !parts.contains('.dart_tool') && !parts.contains('build');
   }
 
   void _changed() {

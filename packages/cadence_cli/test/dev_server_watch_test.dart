@@ -14,6 +14,15 @@ void main() {
     expect(watched, isNot(contains(p.normalize(p.absolute(p.join(service.path, 'lib'))))));
   });
 
+  test('a parent folder with the name build does not stop the reload', () {
+    final service = Directory(p.join(Directory.systemTemp.path, 'build', 'shop'));
+    final server = DevServer(File('dev.dart'), service, dart: 'dart');
+    expect(server.isSource(p.join(service.path, 'lib', 'app.dart')), isTrue);
+    expect(server.isSource(p.join(service.path, 'build', 'app.dart')), isFalse);
+    expect(server.isSource(p.join(service.path, '.dart_tool', 'app.dart')), isFalse);
+    expect(server.isSource(p.join(service.path, 'lib', 'app.txt')), isFalse);
+  });
+
   test('a service with no local package watches only its folder', () {
     final service = Directory('test/fixtures/none');
     final server = DevServer(File('dev.dart'), service, dart: 'dart');
