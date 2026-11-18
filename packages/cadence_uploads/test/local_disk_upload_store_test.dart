@@ -41,6 +41,7 @@ void main() {
       store: (deps) => deps,
       purposes: const UploadPurposes({
         'image': UploadPurpose(types: {'image/png'}, maxBytes: 100),
+        'table': UploadPurpose(types: {'text/csv'}, maxBytes: 100),
       }),
       clock: clock.now,
     );
@@ -162,6 +163,35 @@ void main() {
     expect(await store.ticketOf(id, broken), isFail(contains(hasIssue(code: 'cadence.authentication_invalid'))));
     // The ticket check is the authentication of the route, so it comes before the parse of the query.
     expect(await put(broken), hasStatus(401));
+  });
+
+  test('a content type with parameters agrees with the same type of the ticket', () async {
+    final res = await app.send(
+      MkRequest.post(
+        '/uploads',
+        data: {'purpose': 'table', 'contentType': 'text/csv; charset=utf-8', 'size': 3},
+      ),
+    );
+    expect(res, hasStatus(201), reason: '${res.data}');
+    final url = Uri.parse((res.data! as Map<String, Object?>)['url']! as String);
+    expect(await put(url, type: 'text/plain; charset=utf-8', bytes: utf8.encode('a,b')), hasStatus(415));
+    final ok = await put(url, type: 'TEXT/CSV;charset=UTF-8', bytes: utf8.encode('a,b'));
+    expect(ok, hasStatus(200), reason: '${ok.data}');
+    final second = await app.send(
+      MkRequest.post('/uploads', data: {'purpose': 'table', 'contentType': 'text/csv', 'size': 3}),
+    );
+    final id = Uri.parse((second.data! as Map<String, Object?>)['url']! as String).pathSegments.last;
+    final record = (await store.find(id)).valueOrNull!;
+    final withParameters = Upload(
+      id: record.id,
+      purpose: record.purpose,
+      subject: record.subject,
+      contentType: 'text/csv; charset=utf-8',
+      size: 3,
+      createdAt: record.createdAt,
+      expiresAt: record.expiresAt,
+    );
+    expect(await store.take(withParameters, 'text/csv', utf8.encode('a,b')), isPass());
   });
 
   test('bytes that do not agree with the ticket are refused, and the store keeps nothing', () async {

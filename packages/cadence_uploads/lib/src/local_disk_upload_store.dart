@@ -210,12 +210,18 @@ final class LocalDiskUploadStore implements UploadStore {
     }
   }
 
+  /// Gives the [type] with no parameters, in lower case, for example `text/csv` for `Text/CSV; charset=utf-8`.
+  ///
+  /// The check compares the request and the ticket in this same form. Thus a ticket type with parameters agrees with
+  /// the same type in the request.
+  static String _mediaForm(String type) => type.split(';').first.trim().toLowerCase();
+
   /// Keeps the [bytes] of the [upload] if the [contentType] and the bytes agree with the ticket.
   ///
   /// Call [ticketOf] before, to check the URL. If the bytes do not agree, gives a `Fail` and keeps nothing.
   Future<Checked<void>> take(Upload upload, String? contentType, List<int> bytes) async {
     final issues = [
-      if (contentType?.split(';').first.trim().toLowerCase() != upload.contentType.toLowerCase())
+      if (contentType == null || _mediaForm(contentType) != _mediaForm(upload.contentType))
         Issue(UnsupportedMediaType(contentType, [upload.contentType])),
       if (bytes.length != upload.size) Issue(const Inconsistent(['size'], 'ticket_size'), at: .body),
       if (upload.sha256 case final expected? when '${sha256.convert(bytes)}' != expected)

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: compare the media types of the ticket and the PUT in one form
 - fix: give the status of the store when an upload route fails
 - fix: accept one media type only, and store the checked type in S3
 - fix: need Dart 3.11 in each package and starter
