@@ -1284,6 +1284,19 @@ final class App<R, D> {
     return result;
   }
 
+  /// Adds the headers of an allowed preflight to [headers], the answer of a route with its own `OPTIONS` endpoint.
+  ///
+  /// The allowed methods are the methods of the path in each version. If the policy does not allow the origin, the
+  /// headers do not change, and the browser refuses the request.
+  Headers _routePreflightHeaders(RawRequest request, Headers headers) {
+    final origin = request.header('origin')!;
+    if (!security.cors!.allows(origin)) return headers;
+    final methods = _table.allowedMethods(versions.unversionedPath(request.routePath));
+    return _preflightHeaders(headers, origin, [
+      for (final allowed in {...methods, HttpMethod.options}) allowed.value,
+    ]);
+  }
+
   /// Adds the CORS headers of a response that is not a preflight to [headers].
   ///
   /// If the app has CORS, and the `Origin` of [request] is allowed, the response gets `Access-Control-Allow-Origin`
@@ -1356,7 +1369,12 @@ final class App<R, D> {
     if (secure.hstsFor(request.uri)) headers = headers.set('Strict-Transport-Security', secure.hstsValue);
     headers = _cacheControl(headers, response.status, handled.trace);
     headers = _versionHeaders(headers, handled.trace);
-    if (!_isPreflight(request)) headers = _corsHeaders(request, headers);
+    if (!_isPreflight(request)) {
+      headers = _corsHeaders(request, headers);
+    } else if (headers.first('access-control-allow-origin') == null) {
+      // A route with its own `OPTIONS` endpoint answered the preflight. Add the preflight headers to its answer.
+      headers = _routePreflightHeaders(request, headers);
+    }
     headers = deprecationHeaders(headers, _deprecatedUses(handled.trace), now: clock.now());
     if (languages.isNotEmpty) headers = _addVary(headers, 'Accept-Language');
     return Handled(

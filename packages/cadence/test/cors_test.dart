@@ -15,31 +15,34 @@ final class NoteHandler extends ActionHandler<String> {
 
 const shop = Cors.allow(origins: {'https://shop.example', 'https://*.shop.example'}, credentials: true);
 
-Checked<App<String, String>> build(Cors? cors, {VersionPolicy versions = const VersionPolicy.single()}) =>
-    App.build<String, String>(
-      routes: [
-        for (final method in [HttpMethod.get, HttpMethod.put])
-          Route.of(
-            Endpoint<String>(
-              name: 'Note${method.value}',
-              method: method,
-              path: '/note',
-              incoming: const RequestContract<String>(name: 'IncomingNote', read: readNothing),
-              authentication: .none,
-              preconditions: .none,
-              responses: const {
-                204: ResponseSpec.empty(headers: {'etag'}),
-              },
-            ),
-            (_) => const NoteHandler(),
-          ),
-      ],
-      root: 'root',
-      work: const UnitOfWork.none(reason: 'no store'),
-      versions: versions,
-      security: SecurityPolicy.strict(cors: cors),
-      observability: Observability(logs: LogPolicy.json(write: (_) {})),
-    );
+Checked<App<String, String>> build(
+  Cors? cors, {
+  VersionPolicy versions = const VersionPolicy.single(),
+  bool ownOptions = false,
+}) => App.build<String, String>(
+  routes: [
+    for (final method in [HttpMethod.get, HttpMethod.put, if (ownOptions) HttpMethod.options])
+      Route.of(
+        Endpoint<String>(
+          name: 'Note${method.value}',
+          method: method,
+          path: '/note',
+          incoming: const RequestContract<String>(name: 'IncomingNote', read: readNothing),
+          authentication: .none,
+          preconditions: .none,
+          responses: const {
+            204: ResponseSpec.empty(headers: {'etag'}),
+          },
+        ),
+        (_) => const NoteHandler(),
+      ),
+  ],
+  root: 'root',
+  work: const UnitOfWork.none(reason: 'no store'),
+  versions: versions,
+  security: SecurityPolicy.strict(cors: cors),
+  observability: Observability(logs: LogPolicy.json(write: (_) {})),
+);
 
 Future<Handled> send(
   HttpMethod method, {
@@ -48,7 +51,8 @@ Future<Handled> send(
   String? requestMethod,
   String path = '/note',
   VersionPolicy versions = const VersionPolicy.single(),
-}) => build(cors, versions: versions).valueOrNull!.handle(
+  bool ownOptions = false,
+}) => build(cors, versions: versions, ownOptions: ownOptions).valueOrNull!.handle(
   RawRequest(
     method: method,
     uri: Uri.parse(path),
@@ -145,6 +149,22 @@ void main() {
         handled.trace.steps.whereType<NoteRecorded>().singleWhere((note) => note.key == 'cors.preflight').value,
         'allowed',
       );
+    });
+
+    test('to a route with its own OPTIONS endpoint gets the CORS headers too', () async {
+      final handled = await send(HttpMethod.options, requestMethod: 'PUT', ownOptions: true);
+      final headers = handled.response.headers;
+      expect(handled.response.status, 204);
+      expect(headers.first('etag'), '"n1"', reason: 'the route answered');
+      expect(headers.first('access-control-allow-origin'), 'https://shop.example');
+      expect(headers.first('access-control-allow-methods'), contains('PUT'));
+      final refused = await send(
+        HttpMethod.options,
+        origin: 'https://evil.test',
+        requestMethod: 'PUT',
+        ownOptions: true,
+      );
+      expect(refused.response.headers.first('access-control-allow-origin'), isNull);
     });
 
     test('allows the version header of the policy', () async {

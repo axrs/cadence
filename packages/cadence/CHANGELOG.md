@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: add the CORS headers to a preflight that a route OPTIONS answers
 - fix: report a cron schedule with a day that no month has
 - fix: refuse a percent escape in a literal segment of a path template
 - fix: follow the version rules of W3C Trace Context in SpanContext.parse
