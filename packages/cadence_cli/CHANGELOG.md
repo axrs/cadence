@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: rank HEAD and GET routes together by specificity
 - fix: add the CORS headers to a preflight that a route OPTIONS answers
 - fix: refuse a job name whose handler class is a class of cadence
 - fix: let expectPagination check the order of the items of each sort

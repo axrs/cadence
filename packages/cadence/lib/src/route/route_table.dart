@@ -180,14 +180,23 @@ final class RouteTable<D> {
         if (version == null || match.$1.route.endpoint.versions.contains(version)) match,
     ];
     if (matches.isEmpty) return RouteNotInVersion<D>();
-    for (final wanted in [method, if (method == HttpMethod.head) HttpMethod.get]) {
-      (_Entry<D>, Map<String, String>)? best;
-      for (final match in matches) {
-        if (match.$1.route.endpoint.method != wanted) continue;
-        if (best == null || _moreSpecific(match.$1.template, best.$1.template)) best = match;
+    // A `HEAD` request also matches a `GET` route. The more specific template wins, so `HEAD /p/new` goes to
+    // `GET /p/new`, not to `HEAD /p/:id`. With templates of the same rank, the route of the method itself wins.
+    final wanted = {method, if (method == HttpMethod.head) HttpMethod.get};
+    (_Entry<D>, Map<String, String>)? best;
+    for (final match in matches) {
+      final matchMethod = match.$1.route.endpoint.method;
+      if (!wanted.contains(matchMethod)) continue;
+      final current = best;
+      if (current == null || _moreSpecific(match.$1.template, current.$1.template)) {
+        best = match;
+      } else if (!_moreSpecific(current.$1.template, match.$1.template) &&
+          matchMethod == method &&
+          current.$1.route.endpoint.method != method) {
+        best = match;
       }
-      if (best case (final entry, final parameters)) return RouteMatched(entry.route, parameters);
     }
+    if (best case (final entry, final parameters)) return RouteMatched(entry.route, parameters);
     return RouteMethodNotAllowed(_methodsOf(matches.map((match) => match.$1)));
   }
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: rank HEAD and GET routes together by specificity
 - fix: add the CORS headers to a preflight that a route OPTIONS answers
 - fix: report a cron schedule with a day that no month has
 - fix: refuse a percent escape in a literal segment of a path template

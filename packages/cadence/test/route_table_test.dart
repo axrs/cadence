@@ -31,6 +31,7 @@ final routes = [
   route('GetMine', HttpMethod.get, '/orders/mine/lines/:lineId'),
   route('HeadTag', HttpMethod.head, '/tags/:tag'),
   route('GetTag', HttpMethod.get, '/tags/:tag'),
+  route('GetNewTag', HttpMethod.get, '/tags/new'),
 ];
 
 final table = RouteTable.build(routes).valueOrNull!;
@@ -86,6 +87,11 @@ void main() {
 
     test('a HEAD route wins over the GET route', () {
       expect(find(HttpMethod.head, '/tags/a'), 'HeadTag {tag: a}');
+    });
+
+    test('a more specific GET route wins over a HEAD route with a parameter', () {
+      expect(find(HttpMethod.head, '/tags/new'), 'GetNewTag {}');
+      expect(find(HttpMethod.get, '/tags/new'), 'GetNewTag {}');
     });
   });
 
@@ -275,6 +281,7 @@ void main() {
         'GET /orders/mine/lines/{lineId}',
         'HEAD /tags/{tag}',
         'GET /tags/{tag}',
+        'GET /tags/new',
       ]);
     });
 
