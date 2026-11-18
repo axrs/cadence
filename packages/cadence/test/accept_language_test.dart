@@ -86,6 +86,11 @@ void main() {
       expect(chooseLanguage('pt-br', available), 'pt-BR');
     });
 
+    test('a long range and the ranges after the first 32 are ignored', () {
+      expect(chooseLanguage('${'a-' * 8000}a, fr', ['fr', 'en']), 'fr');
+      expect(chooseLanguage('${List.filled(32, 'xx').join(', ')}, fr', ['fr', 'en']), isNull);
+    });
+
     test('a range with the quality 0 excludes its tags, also for *', () {
       expect(chooseLanguage('fr;q=0, *', ['fr', 'en']), 'en');
       expect(chooseLanguage('fr;q=0, *', ['fr-CA', 'fr', 'de']), 'de');

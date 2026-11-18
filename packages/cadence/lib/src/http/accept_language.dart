@@ -1,6 +1,12 @@
 /// The choice of a language from the `Accept-Language` header.
 library;
 
+/// The most ranges of an `Accept-Language` header that [chooseLanguage] reads.
+const _maxRanges = 32;
+
+/// The longest range that [chooseLanguage] reads. A BCP 47 language tag in common use is shorter.
+const _maxRangeLength = 35;
+
 /// Chooses the language from [available] that the `Accept-Language` [header] prefers, or `null`.
 ///
 /// The steps are:
@@ -13,6 +19,9 @@ library;
 ///    language, for example `de-AT`.
 /// 4. The range `*` takes the first tag of [available].
 ///
+/// The function reads only the first 32 ranges, and ignores a range that is longer than 35 characters. A language
+/// tag is shorter. Thus a long header does not take much time.
+///
 /// A tag that a range with the quality 0 excludes is never the result. The range `fr;q=0` excludes `fr` and
 /// `fr-CA` (RFC 9110, section 12.4.2).
 ///
@@ -21,10 +30,10 @@ String? chooseLanguage(String? header, List<String> available) {
   if (header == null || available.isEmpty) return null;
   final ranges = <(String, double)>[];
   final excluded = <String>[];
-  for (final part in header.split(',')) {
+  for (final part in header.split(',').take(_maxRanges)) {
     final pieces = part.split(';');
     final range = pieces.first.trim();
-    if (range.isEmpty) continue;
+    if (range.isEmpty || range.length > _maxRangeLength) continue;
     var q = 1.0;
     for (final parameter in pieces.skip(1)) {
       final [key, ...value] = parameter.split('=');

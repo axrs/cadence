@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: limit the Accept-Language ranges, and choose the language once
 - fix: do not read two null values as duplicates in Many uniqueBy
 - fix: accept a leap second in Timestamp
 - fix: rank HEAD and GET routes together by specificity

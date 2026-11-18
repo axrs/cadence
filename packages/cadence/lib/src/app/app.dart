@@ -511,14 +511,22 @@ final class App<R, D> {
   /// The language tag and the messages that the `Accept-Language` of [request] chooses.
   ///
   /// If the app has no [languages], or the header agrees with no language, the result is the [defaultLanguage].
+  ///
+  /// The app chooses the language one time for each request, and keeps the result.
   (String, IssueMessages) _languageOf(RawRequest request) {
     if (languages.isEmpty) return (defaultLanguage, messages);
+    if (_chosenLanguages[request] case final (String, IssueMessages) chosen) return chosen;
     final tag = chooseLanguage(request.header('accept-language'), [defaultLanguage, ...languages.keys]);
-    return switch (languages[tag]) {
-      final chosen? => (tag!, chosen),
+    final chosen = switch (languages[tag]) {
+      final found? => (tag!, found),
       null => (defaultLanguage, messages),
     };
+    _chosenLanguages[request] = chosen;
+    return chosen;
   }
+
+  /// The language of each request, after the first call of [_languageOf].
+  final _chosenLanguages = Expando<(String, IssueMessages)>();
 
   /// The root dependencies.
   final R root;
