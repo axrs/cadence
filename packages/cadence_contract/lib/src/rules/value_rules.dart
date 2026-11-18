@@ -45,6 +45,9 @@ final class Flag extends Schema<bool> {
 /// The rule accepts a `DataTimestamp` or an RFC 3339 text with a time zone, for example `2026-12-07T09:30:00Z`.
 /// JSON writes a timestamp as a text, so the rule reads a text under every coercion. Under `Coercion.store`, it also
 /// accepts a `DateTime`. A fraction of a second with more than six digits is cut to microseconds.
+///
+/// RFC 3339 allows the second 60 for a leap second. `DateTime` has no leap second, so the rule gives the last
+/// microsecond of the second 59: `23:59:60Z` becomes `23:59:59.999999Z`. The order of the times stays correct.
 final class Timestamp extends Schema<DateTime> {
   /// Makes a rule for a timestamp.
   const Timestamp({this.description, this.examples = const []});
@@ -71,14 +74,17 @@ final class Timestamp extends Schema<DateTime> {
     final match = _pattern.firstMatch(text);
     if (match == null) return _invalid(.timestamp, text);
     int part(int group) => int.parse(match[group]!);
-    final (year, month, day, hour, minute, second) = (part(1), part(2), part(3), part(4), part(5), part(6));
+    final (year, month, day, hour, minute, parsed) = (part(1), part(2), part(3), part(4), part(5), part(6));
+    // A leap second is the second 60 of the minute 59. With a time zone offset, the hour is not always 23.
+    final leap = parsed == 60 && minute == 59;
+    final second = leap ? 59 : parsed;
     final local = DateTime.utc(year, month, day, hour, minute, second);
     final valid =
         Date(year, month, day).isValid && local.hour == hour && local.minute == minute && local.second == second;
     final offsetHours = match[10] == null ? 0 : part(10);
     final offsetMinutes = match[11] == null ? 0 : part(11);
     if (!valid || offsetHours > 23 || offsetMinutes > 59) return _invalid(.timestamp, text);
-    final fraction = (match[7] ?? '').padRight(6, '0').substring(0, 6);
+    final fraction = leap ? '999999' : (match[7] ?? '').padRight(6, '0').substring(0, 6);
     final offset = Duration(hours: offsetHours, minutes: offsetMinutes) * (match[9] == '-' ? -1 : 1);
     return Pass(local.add(Duration(microseconds: int.parse(fraction))).subtract(offset));
   }

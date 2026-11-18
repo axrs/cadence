@@ -66,6 +66,17 @@ void main() {
       );
     });
 
+    test('a leap second becomes the last microsecond of the second 59', () {
+      expect(
+        const Timestamp().parse('2016-12-31T23:59:60Z').valueOrNull,
+        DateTime.utc(2016, 12, 31, 23, 59, 59, 999, 999),
+      );
+      expect(
+        const Timestamp().parse('2017-01-01T10:59:60+11:00').valueOrNull,
+        DateTime.utc(2016, 12, 31, 23, 59, 59, 999, 999),
+      );
+    });
+
     test('accepts a DataTimestamp, and a DateTime only under store', () {
       final at = DateTime.utc(2026);
       expect(const Timestamp().parse(DataTimestamp(at)).valueOrNull, at);
