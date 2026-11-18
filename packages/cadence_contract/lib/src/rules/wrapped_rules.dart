@@ -33,6 +33,7 @@ final class Nullable<T> extends Schema<T?> {
       children: inner.children,
       description: inner.description,
       examples: inner.examples,
+      name: inner.name,
     );
   }
 }

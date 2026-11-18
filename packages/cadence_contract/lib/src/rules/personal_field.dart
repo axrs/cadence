@@ -32,6 +32,8 @@ final class PersonalField<T> extends Schema<T> {
       constraints: {...inner.constraints, 'personal': true},
       children: inner.children,
       description: inner.description,
+      examples: inner.examples,
+      name: inner.name,
     );
   }
 }

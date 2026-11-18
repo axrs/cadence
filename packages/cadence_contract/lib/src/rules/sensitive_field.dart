@@ -35,6 +35,7 @@ final class SensitiveField<T> extends Schema<T> {
       constraints: {...inner.constraints, 'sensitive': true},
       children: inner.children,
       description: inner.description,
+      name: inner.name,
     );
   }
 }

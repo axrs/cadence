@@ -18,6 +18,8 @@ const productId = Mapped(Uuid(), ProductId.new);
 const evenQuantity = Refined(Integer(min: 2), isEven, oddQuantity);
 
 void main() {
+  group('a named schema in a wrapper', namedWrapperTests);
+
   group('Nullable', () {
     test('accepts null, and parses other values with the inner rule', () {
       expect(note.parse(null).isPass, isTrue);
@@ -102,5 +104,36 @@ void main() {
       expect(const Integer().refine(isEven, oddQuantity).parse(3).issuesOrNull!.single.code, 'shop.odd_quantity');
       expect(const Integer().nullable().map((v) => v ?? 0).parse(null).valueOrNull, 0);
     });
+  });
+}
+
+/// A rule of text with the name `Sku` and an example, as a contract gives.
+final class _NamedSku extends Schema<String> {
+  const _NamedSku();
+
+  @override
+  Checked<String> check(Object? data, ParseContext context) => const TextRule().parse(data, context: context);
+
+  @override
+  SchemaDescription describe() => const SchemaDescription('string', examples: ['SKU-1'], name: 'Sku');
+}
+
+void namedWrapperTests() {
+  test('Nullable, PersonalField and SensitiveField keep the name of the inner schema', () {
+    const sku = _NamedSku();
+    final described = [
+      const Nullable(sku).describe(),
+      const PersonalField(sku).describe(),
+      const SensitiveField(sku).describe(),
+    ];
+    expect([for (final description in described) description.name], ['Sku', 'Sku', 'Sku']);
+    expect(
+      [for (final description in described) description.examples],
+      [
+        ['SKU-1'],
+        ['SKU-1'],
+        <Object?>[],
+      ],
+    );
   });
 }

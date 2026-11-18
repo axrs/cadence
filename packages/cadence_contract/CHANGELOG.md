@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: keep the name of a schema in Nullable, PersonalField and SensitiveField
 - fix: give InvalidFormat for a bad location of an OperationStatus
 - fix: match the items of two sets one to one in ValueEquality
 - fix: read an int first step of withPath as a key of the map

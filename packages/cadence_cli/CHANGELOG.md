@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: keep the name of a schema in Nullable, PersonalField and SensitiveField
 - fix: refuse an empty setting of an environment in cadence.yaml
 - fix: keep two long index names different in cadence routes --sql
 - fix: use port 8080 for a PORT that is not a number in cadence trace
