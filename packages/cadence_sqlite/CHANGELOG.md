@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: drop a row with a NULL JSON array for ne in the SQLite filter
 - fix: complete each close call of a SQLite connection
 - fix: cancel a skipped slot only while no worker claimed it
 - fix: need Dart 3.11 in each package and starter

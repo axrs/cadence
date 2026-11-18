@@ -177,5 +177,17 @@ INSERT INTO items VALUES ('a', 'draft', 150, '50% off', NULL, '["red"]', 1),
         ['b'],
       );
     });
+
+    test('ne on a JSON array column drops a row with a NULL column, as the plain ne does', () async {
+      await db.writer.script(
+        'CREATE TABLE notes (id TEXT PRIMARY KEY, tags TEXT);'
+        ' INSERT INTO notes VALUES (\'x\', NULL), (\'y\', \'["red"]\');',
+      );
+      final parts = filter({
+        'tag': where(.ne, ['blue']),
+      });
+      final result = await db.read('SELECT id FROM notes WHERE ${parts.sql} ORDER BY id', parts.params);
+      expect([for (final row in result.valueOrNull!.rows) row['id']], ['y']);
+    });
   });
 }

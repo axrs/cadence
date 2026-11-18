@@ -94,7 +94,8 @@ final class SqliteFilter {
 
   static String? _jsonTerm(String column, Condition<Object?> condition, List<Object?> values) => switch (condition.op) {
     .eq => 'EXISTS (SELECT 1 FROM json_each($column) WHERE value = ?)',
-    .ne => 'NOT EXISTS (SELECT 1 FROM json_each($column) WHERE value = ?)',
+    // A `NULL` column drops the row, as the plain `ne` and the `ne` of Postgres do.
+    .ne => '$column IS NOT NULL AND NOT EXISTS (SELECT 1 FROM json_each($column) WHERE value = ?)',
     .in_ => 'EXISTS (SELECT 1 FROM json_each($column) WHERE value IN (${_marks(values.length)}))',
     .exists => _exists(column, condition),
     .gt || .gte || .lt || .lte || .prefix => null,
