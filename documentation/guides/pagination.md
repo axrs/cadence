@@ -272,6 +272,9 @@ void main() {
 }
 ```
 
+To also check the order of the items, give `sortValue`, a function that reads the value of a sort from an item,
+for example `sortValue: (item, sort) => item[sort]`. Without it, a store that ignores the sort still passes.
+
 A client can also ask for only some fields of each item, with `?fields=name`. See
 [sparse fieldsets](sparse-fieldsets.md).
 

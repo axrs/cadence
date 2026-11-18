@@ -47,6 +47,15 @@ const broken = InMemoryKeyset<Product, ProductSort>(
 
 Object? _none(Product product) => null;
 
+/// A keyset that ignores the sort: it gives the products in the order of their ids.
+const ignoresSort = InMemoryKeyset<Product, ProductSort>(
+  sorts: {ProductSort.name: _id, ProductSort.price: _id},
+  tieBreaker: _id,
+);
+
+/// Reads the value of the [sort] from an item of the response.
+Object? sortValue(Map<String, Object?> item, String sort) => item[sort];
+
 Endpoint<PageRequest<ProductSort>> listProducts(Paging<ProductSort> paging) => Endpoint.get(
   '/products',
   name: 'ListProducts',
@@ -124,6 +133,20 @@ void main() {
     await expectLater(
       expectPagination(app(endpoint, with_: broken), endpoint, seed: seed),
       throwsA(isA<TestFailure>().having((failure) => failure.message, 'message', contains('step 2'))),
+    );
+  });
+
+  test('with sortValue, passes for a store that sorts, and fails for a store that ignores the sort', () async {
+    final endpoint = listProducts(cursor);
+    await expectPagination(app(endpoint), endpoint, seed: seed, sortValue: sortValue);
+    await expectLater(
+      expectPagination(
+        app(endpoint, with_: ignoresSort),
+        endpoint,
+        seed: seed,
+        sortValue: sortValue,
+      ),
+      throwsA(isA<TestFailure>().having((failure) => failure.message, 'message', contains('not in order'))),
     );
   });
 

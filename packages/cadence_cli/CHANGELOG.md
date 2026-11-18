@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: let expectPagination check the order of the items of each sort
 - fix: report a cron schedule with a day that no month has
 - fix: drop a row with a NULL JSON array for ne in the SQLite filter
 - fix: reload cadence dev under a parent folder named build

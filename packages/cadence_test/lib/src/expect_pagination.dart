@@ -30,6 +30,10 @@ import 'response_matchers.dart';
 /// The check does not examine `CursorExpired`, because the engine uses the time of the system. Each page has
 /// [limit] items. Give the [request] if the endpoint needs more than a `GET` of its path.
 ///
+/// If you give [sortValue], step 2 also checks the order of the items: for each sort, the values that [sortValue]
+/// reads from the items must not go down (or up, for `-sort`). A `null` value comes first. Without [sortValue], the
+/// check does not see a store that ignores the sort.
+///
 /// ```dart
 /// test('ListProducts pages', () => expectPagination(app, listProducts, seed: (n) => store.reset(products(n))));
 /// ```
@@ -41,6 +45,7 @@ Future<void> expectPagination<D>(
   int limit = 4,
   MkRequest? request,
   FutureOr<void> Function()? insert,
+  Object? Function(Map<String, Object?> item, String sort)? sortValue,
 }) async {
   final paging = endpoint.paging;
   if (paging == null || !endpoint.respondsWithPage) {
@@ -72,6 +77,15 @@ Future<void> expectPagination<D>(
       expect(forward.ids, hasLength(count), reason: 'step 2: the next cursors of $sort give each item one time');
       expect(forward.ids.toSet(), hasLength(count), reason: 'step 2: the next cursors of $sort repeat no item');
       firstNext ??= forward.firstNext;
+      if (sortValue != null) {
+        final values = [for (final item in forward.items) sortValue(item, field)];
+        for (var i = 1; i < values.length; i++) {
+          final order = _compare(values[i - 1], values[i]);
+          if (sort.startsWith('-') ? order < 0 : order > 0) {
+            fail('step 2: the items of $sort are not in order: ${values[i - 1]} comes before ${values[i]}');
+          }
+        }
+      }
       final back = await _walk(app, (cursor) => ask(sort, cursor: cursor), tieBreaker, 'prev', forward.lastPrev, count);
       final all = [...back.ids, ...forward.lastIds];
       expect(all.toSet(), forward.ids.toSet(), reason: 'step 2: the prev cursors of $sort give each item again');
@@ -139,8 +153,23 @@ List<String> _idsOf(MkResponse response, String tieBreaker) => [
   for (final item in _pageOf(response).items) '${(item! as Map<String, Object?>)[tieBreaker] ?? 'null'}',
 ];
 
+/// Compares two sort values. A `null` value comes first, and a value that is not `Comparable` compares as text.
+int _compare(Object? a, Object? b) => switch ((a, b)) {
+  (null, null) => 0,
+  (null, _) => -1,
+  (_, null) => 1,
+  (final Comparable<Object?> x, final Object y) when x.runtimeType == y.runtimeType => x.compareTo(y),
+  (final x?, final y?) => '$x'.compareTo('$y'),
+};
+
 /// The result of a walk through the pages.
-typedef _Walk = ({List<String> ids, String? firstNext, String? lastPrev, List<String> lastIds});
+typedef _Walk = ({
+  List<String> ids,
+  List<Map<String, Object?>> items,
+  String? firstNext,
+  String? lastPrev,
+  List<String> lastIds,
+});
 
 /// Follows the [link] cursors (`next` or `prev`) from [start], and collects the tie-breaker values. The walk fails
 /// after more pages than [most] items can fill.
@@ -153,6 +182,7 @@ Future<_Walk> _walk(
   int most,
 ) async {
   final ids = <String>[];
+  final items = <Map<String, Object?>>[];
   String? firstNext;
   String? lastPrev;
   var lastIds = <String>[];
@@ -165,12 +195,14 @@ Future<_Walk> _walk(
     final page = (response.data! as Map<String, Object?>)['page']! as Map<String, Object?>;
     lastIds = _idsOf(response, tieBreaker);
     ids.insertAll(link == 'prev' ? 0 : ids.length, lastIds);
+    final pageItems = [for (final item in _pageOf(response).items) item! as Map<String, Object?>];
+    items.insertAll(link == 'prev' ? 0 : items.length, pageItems);
     firstNext ??= page['next'] as String?;
     lastPrev = page['prev'] as String?;
     cursor = page[link] as String?;
     if (cursor == null) break;
   }
-  return (ids: ids, firstNext: firstNext, lastPrev: lastPrev, lastIds: lastIds);
+  return (ids: ids, items: items, firstNext: firstNext, lastPrev: lastPrev, lastIds: lastIds);
 }
 
 /// Gives the [code] of the framework as the response of [app] has it: in the namespace of the app.
