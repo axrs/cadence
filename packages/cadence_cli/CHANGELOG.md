@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a job name whose handler class is a class of cadence
 - fix: let expectPagination check the order of the items of each sort
 - fix: report a cron schedule with a day that no month has
 - fix: drop a row with a NULL JSON array for ne in the SQLite filter

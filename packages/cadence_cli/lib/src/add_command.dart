@@ -64,6 +64,13 @@ Future<int> add(
       err.writeln('cadence add: the name ${options.name} is not Pascal case, for example SendReminder.');
       return exitUsage;
     }
+    if (cadenceHandlerClasses.contains('${options.name}Handler')) {
+      err.writeln(
+        'cadence add: the job ${options.name} gets the class ${options.name}Handler, which cadence also exports. '
+        'Use a different name, for example Send${options.name}.',
+      );
+      return exitUsage;
+    }
     final pascal = options.name;
     final snake = pascal.replaceAllMapped(RegExp('(?<=[a-z0-9])[A-Z]'), (match) => '_${match[0] ?? ''}').toLowerCase();
     final camel = '${pascal[0].toLowerCase()}${pascal.substring(1)}';
@@ -146,6 +153,10 @@ Future<String?> dependenciesType(Directory directory, String package) async {
   }
   return null;
 }
+
+/// The classes of `cadence` with a name that ends with `Handler`. A job named `Job` gets the class `JobHandler`, the
+/// same as a class of cadence, so the command refuses such a name.
+const cadenceHandlerClasses = {'ActionHandler', 'ApiHandler', 'JobHandler', 'OutboxRelayHandler', 'ResourceHandler'};
 
 const _jobFile = r'''
 /// The job `__Job__`.

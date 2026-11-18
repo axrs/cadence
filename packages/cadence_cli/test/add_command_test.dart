@@ -43,6 +43,9 @@ void main() {
     File('${directory.path}/pubspec.yaml').writeAsStringSync('name: my_service\n');
     expect(await run(['job', 'send_reminder']), exitUsage);
     expect('$err', contains('the name send_reminder is not Pascal case'));
+    expect(await run(['job', 'Job']), exitUsage);
+    expect('$err', contains('the job Job gets the class JobHandler, which cadence also exports'));
+    expect(await run(['job', 'Action']), exitUsage);
     expect(await run(['webhook', 'github']), exitUsage);
     expect('$err', contains('no webhook for the provider github. The providers are: stripe.'));
     expect(await run(['job', 'SendReminder']), exitOk);
@@ -83,5 +86,18 @@ void main() {
       ),
     );
     expect(File('${directory.path}/lib/jobs/send_reminder_job.dart').readAsStringSync(), contains('<NotesDeps>'));
+  });
+
+  test('the list of the handler classes of cadence is complete', () {
+    final declared = {
+      for (final file in Directory('../cadence/lib').listSync(recursive: true).whereType<File>())
+        if (file.path.endsWith('.dart'))
+          for (final match in RegExp(
+            r'^(?:abstract |sealed |final |base |interface )*class ([A-Z]\w*Handler)\b',
+            multiLine: true,
+          ).allMatches(file.readAsStringSync()))
+            match[1]!,
+    };
+    expect(cadenceHandlerClasses, declared);
   });
 }
