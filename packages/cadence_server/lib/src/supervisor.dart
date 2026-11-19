@@ -126,7 +126,11 @@ final class Supervisor {
           _out.writeln(line);
           final prefix = 'Worker $index listening on ';
           if (line.startsWith(prefix)) {
-            if (Uri.tryParse(line.substring(prefix.length)) case final url?) _urls[index] = url;
+            // The worker and the code that it runs share the stdout. Thus take the first URL of each start only, and
+            // only with a loopback host. A later line cannot send the secret of the worker to another host.
+            if (!_urls.containsKey(index)) {
+              if (localUrl(line.substring(prefix.length)) case final url?) _urls[index] = url;
+            }
             if (ready != null && !ready.isCompleted) ready.complete(true);
           }
         })
@@ -200,3 +204,14 @@ final class Supervisor {
 
 /// Ignores an error of the output of a worker. An error of a pipe must not stop the supervisor.
 void _ignore(Object _) {}
+
+/// Gives the URL in [text] if its host is a loopback address or `localhost`. Else gives `null`.
+///
+/// The supervisor sends the secret of a worker to the URL of the worker. Thus it accepts only a URL on this computer.
+Uri? localUrl(String text) {
+  final url = Uri.tryParse(text.trim());
+  if (url == null || !url.hasAuthority) return null;
+  final host = url.host.toLowerCase();
+  if (host == 'localhost') return url;
+  return InternetAddress.tryParse(host)?.isLoopback ?? false ? url : null;
+}

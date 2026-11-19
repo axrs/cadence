@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: take the first loopback URL of a worker only in the supervisor
 - fix: write the relic client address in the form of dart:io
 - fix: count an IPv6 client by its /64 network in a limit by address
 - fix: refuse a JSON object with the same key two times
