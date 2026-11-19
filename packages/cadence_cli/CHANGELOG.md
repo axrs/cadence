@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: scope an idempotency key by the issuer and the tenant too
 - fix: keep the seed of the local issuer private on Windows
 - fix: take the first loopback URL of a worker only in the supervisor
 - fix: write the relic client address in the form of dart:io

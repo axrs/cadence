@@ -12,8 +12,10 @@ import 'idempotency_store.dart';
 /// Gives the scoped key of the idempotency [key] of a request to the [endpoint].
 ///
 /// The subject comes from the scope of the declaration. `IdempotencyScope.by` gives it from the [parts] of the
-/// request. `IdempotencyScope.bySubject` uses the subject of the [identity]. The endpoint part is the name of the
-/// endpoint, not its path. Thus the key is the same in each API version.
+/// request. `IdempotencyScope.bySubject` uses the issuer, the tenant and the subject of the [identity], as the JSON
+/// array `["<issuer>","<tenant>","<subject>"]`. Thus a caller in one tenant, or of one issuer, does not get the
+/// stored response of a caller with the same subject in another tenant or of another issuer. The endpoint part is
+/// the name of the endpoint, not its path. Thus the key is the same in each API version.
 ///
 /// The result is `null` if the scope uses the caller and the [identity] is `null`.
 IdempotencyScopedKey? idempotencyScopedKeyOf(
@@ -21,8 +23,14 @@ IdempotencyScopedKey? idempotencyScopedKeyOf(
   RequestParts parts,
   String key, {
   Identity? identity,
-}) => switch (endpoint.idempotency.scope.subjectOf(parts) ?? identity?.subject) {
+}) => switch (endpoint.idempotency.scope.subjectOf(parts) ?? _callerOf(identity)) {
   final subject? => .new(subject: subject, endpoint: endpoint.name, key: key),
+  null => null,
+};
+
+/// The scope of the caller [identity], or `null` if there is no caller.
+String? _callerOf(Identity? identity) => switch (identity) {
+  final caller? => jsonEncode([caller.issuer, caller.tenant, caller.subject]),
   null => null,
 };
 

@@ -13,7 +13,9 @@ final class IdempotencyScopedKey {
   /// Makes the scoped key.
   const IdempotencyScopedKey({required this.subject, required this.endpoint, required this.key});
 
-  /// The subject of the caller, or the value of the scope rule of the endpoint.
+  /// The scope of the caller, or the value of the scope rule of the endpoint.
+  ///
+  /// For a scope of the caller, the value is the JSON array of the issuer, the tenant and the subject of the caller.
   final String subject;
 
   /// The name of the endpoint, for example `CreateRefund`. The name is the same in each API version.

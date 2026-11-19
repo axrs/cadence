@@ -136,7 +136,8 @@ void main() {
     return MkResponse.read(handled, codecs: app.codecs);
   }
 
-  const scoped = IdempotencyScopedKey(subject: 'usr_1', endpoint: 'Refund', key: _key);
+  // The scope of the caller: the issuer of `MkAuthenticator`, no tenant, and the subject.
+  const scoped = IdempotencyScopedKey(subject: '["mk",null,"usr_1"]', endpoint: 'Refund', key: _key);
 
   group('check_idempotency', () {
     test('a fresh key claims the key, the handler runs, and the commit completes the key', () async {

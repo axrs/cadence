@@ -168,11 +168,27 @@ void main() {
     );
     const identity = Identity(subject: 'usr_1', issuer: 'test', kind: .user);
 
-    test('uses the subject of the identity and the name of the endpoint', () {
+    test('uses the issuer, the tenant and the subject of the identity, and the name of the endpoint', () {
       expect(
         idempotencyScopedKeyOf(_refund, parts, 'k1-0123456789abcdef', identity: identity),
-        const IdempotencyScopedKey(subject: 'usr_1', endpoint: 'CreateRefund', key: 'k1-0123456789abcdef'),
+        const IdempotencyScopedKey(
+          subject: '["test",null,"usr_1"]',
+          endpoint: 'CreateRefund',
+          key: 'k1-0123456789abcdef',
+        ),
       );
+    });
+
+    test('a caller in another tenant or of another issuer gets another key', () {
+      String? subjectOf(Identity caller) =>
+          idempotencyScopedKeyOf(_refund, parts, 'k1-0123456789abcdef', identity: caller)?.subject;
+      final subjects = {
+        subjectOf(identity),
+        subjectOf(const Identity(subject: 'usr_1', issuer: 'test', kind: .user, tenant: 't_a')),
+        subjectOf(const Identity(subject: 'usr_1', issuer: 'test', kind: .user, tenant: 't_b')),
+        subjectOf(const Identity(subject: 'usr_1', issuer: 'other', kind: .user)),
+      };
+      expect(subjects, hasLength(4));
     });
 
     test('is null with no identity, if the scope uses the caller', () {

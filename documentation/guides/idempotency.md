@@ -92,8 +92,9 @@ request and send it again with the same key.
 ## Scope
 
 A key is found only in its scope: the subject, the name of the endpoint and the key. Two callers with the same key
-never see the response of the other. The default subject is the authenticated caller. An endpoint that an anonymous
-caller can call needs a scope of its own:
+never see the response of the other. The default subject is the authenticated caller: its issuer, its tenant and its
+subject. Thus a user in two tenants, or two issuers that give the same subject, do not share keys. An endpoint that an
+anonymous caller can call needs a scope of its own:
 
 <!-- sample: ../samples/lib/guides/idempotency.dart#scope -->
 ```dart
