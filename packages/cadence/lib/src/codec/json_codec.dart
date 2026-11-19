@@ -22,7 +22,8 @@ import 'codec.dart';
 /// For plain JSON values, the bytes are the same as the bytes of `jsonEncode`.
 ///
 /// The [decode] method refuses a body that has arrays and objects deeper than [maxDepth], as the CBOR and XML codecs
-/// do.
+/// do. It also refuses an object with the same key two times, as the CBOR and XML codecs do. `jsonDecode` keeps the
+/// last value, but a gateway can read the first value, and then the two do not agree about the body.
 final class JsonCodec implements SequenceCodec {
   /// Makes the codec.
   const JsonCodec();
@@ -58,7 +59,7 @@ final class JsonCodec implements SequenceCodec {
     if (charset != null && !const {'utf-8', 'utf8'}.contains(charset.toLowerCase())) {
       return Fail(Issues.single(const Malformed('json')));
     }
-    if (_tooDeep(bytes) case final offset?) return Fail(Issues.single(Malformed('json', offset)));
+    if (_scan(bytes) case final offset?) return Fail(Issues.single(Malformed('json', offset)));
     try {
       return Pass(jsonDecode(utf8.decode(bytes)));
     } on FormatException catch (error) {
@@ -110,13 +111,18 @@ final class JsonCodec implements SequenceCodec {
     _ => throw _NotJson('The value at "$at" is a ${value.runtimeType}. JSON cannot write it.'),
   };
 
-  /// Gives the offset of the first array or object deeper than [maxDepth], or `null` if there is none.
+  /// Gives the offset of the first array or object deeper than [maxDepth], or of the first key that occurs two times
+  /// in one object. Gives `null` if there is none.
   ///
   /// The scan reads the bytes one time, before the parse. It ignores the brackets in a string. A byte of a UTF-8
-  /// sequence is never a quote or a bracket, so the scan does not decode the text.
-  static int? _tooDeep(Uint8List bytes) {
-    var depth = 0;
+  /// sequence is never a quote or a bracket, so the scan decodes only the keys. The scan compares the decoded keys,
+  /// so `"n"` and `"\u006e"` are the same key. If the text is not correct JSON, the parse gives the issue.
+  static int? _scan(Uint8List bytes) {
+    // For each open array or object: the keys of an object, or `null` for an array.
+    final open = <Set<String>?>[];
     var inString = false;
+    var expectKey = false;
+    int? keyStart;
     for (var i = 0; i < bytes.length; i++) {
       final byte = bytes[i];
       if (inString) {
@@ -124,16 +130,37 @@ final class JsonCodec implements SequenceCodec {
           i++;
         } else if (byte == 0x22) {
           inString = false;
+          if (keyStart case final start?) {
+            keyStart = null;
+            final key = _key(bytes, start, i);
+            if (key != null && open.lastOrNull?.add(key) == false) return start;
+          }
         }
       } else if (byte == 0x22) {
         inString = true;
+        if (expectKey) keyStart = i;
+        expectKey = false;
       } else if (byte == 0x5B || byte == 0x7B) {
-        if (++depth > maxDepth) return i;
-      } else if ((byte == 0x5D || byte == 0x7D) && depth > 0) {
-        depth--;
+        open.add(byte == 0x7B ? <String>{} : null);
+        if (open.length > maxDepth) return i;
+        expectKey = byte == 0x7B;
+      } else if ((byte == 0x5D || byte == 0x7D) && open.isNotEmpty) {
+        open.removeLast();
+        expectKey = false;
+      } else if (byte == 0x2C) {
+        expectKey = open.isNotEmpty && open.last != null;
       }
     }
     return null;
+  }
+
+  /// Decodes the JSON string from the quote at [start] to the quote at [end]. Gives `null` if it is not correct.
+  static String? _key(Uint8List bytes, int start, int end) {
+    try {
+      return jsonDecode(utf8.decode(Uint8List.sublistView(bytes, start, end + 1))) as String?;
+    } on Object {
+      return null;
+    }
   }
 
   static String _escape(String key) => key.replaceAll('~', '~0').replaceAll('/', '~1');

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a JSON object with the same key two times
 - fix: do not meet a required precondition with a bad If-Unmodified-Since
 - fix: neutralise the CSV header row and full-width formula characters
 - fix: escape control characters in the text of cadence trace

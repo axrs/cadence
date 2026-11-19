@@ -132,6 +132,16 @@ void main() {
       expect(codec.decode(bytesOf('[${'"[",' * 600}1]')).isPass, isTrue);
     });
 
+    test('refuses an object with the same key two times, with the offset of the second key', () {
+      Checked<Object?> decode(String text) => const JsonCodec().decode(utf8.encode(text));
+      final issue = decode('{"n":1,"n":2}').issuesOrNull!.single;
+      expect((issue.code, issue.params['offset']), ('cadence.malformed', 7));
+      expect(decode('{"n":1,"\\u006e":2}').issuesOrNull, isNotNull, reason: 'an escape is the same key');
+      expect(decode('{"a":{"n":1},"b":{"n":2},"c":["n","n"],"d":"n"}').valueOrNull, isNotNull);
+      expect(decode('[{"n":1},{"n":2}]').valueOrNull, isNotNull);
+      expect(decode('{"a,\\"b":1,"a":2}').valueOrNull, {'a,"b': 1, 'a': 2});
+    });
+
     test('a very deep body fails fast, before the parse', () {
       final watch = Stopwatch()..start();
       final issue = codec.decode(bytesOf('[' * 300000)).issuesOrNull!.singleOrNull!;
