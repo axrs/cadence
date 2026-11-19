@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: count an IPv6 client by its /64 network in a limit by address
 - fix: refuse a JSON object with the same key two times
 - fix: do not meet a required precondition with a bad If-Unmodified-Since
 - fix: neutralise the CSV header row and full-width formula characters

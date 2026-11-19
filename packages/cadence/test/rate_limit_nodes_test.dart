@@ -332,6 +332,22 @@ void main() {
     expect(await failing(.local).statuses(2, () => MkRequest.get('/a')), [204, 429]);
   });
 
+  test('a limit by address counts an IPv6 client by its /64 network', () async {
+    final f = Fixture([
+      get(
+        '/a',
+        limits: const [RateLimit.perIp(2, per: minute, name: 'per-ip')],
+      ),
+    ], RateLimits(clock: clock));
+    expect((await f.send(MkRequest.get('/a'), ip: '2001:db8:0:1::1')).status, 204);
+    expect((await f.send(MkRequest.get('/a'), ip: '2001:DB8:0:1:ffff::2')).status, 204);
+    expect((await f.send(MkRequest.get('/a'), ip: '[2001:db8:0:1::3]')).status, 429, reason: 'the same /64');
+    expect((await f.send(MkRequest.get('/a'), ip: '2001:db8:0:2::1')).status, 204, reason: 'another /64');
+    expect((await f.send(MkRequest.get('/a'), ip: '::ffff:198.51.100.7')).status, 204);
+    expect((await f.send(MkRequest.get('/a'), ip: '198.51.100.7')).status, 204);
+    expect((await f.send(MkRequest.get('/a'), ip: '198.51.100.7')).status, 429, reason: 'mapped IPv4 is the same');
+  });
+
   test('requests with no client address share one counter, and limits that are off do not count', () async {
     final f = Fixture([
       get(

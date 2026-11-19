@@ -26,6 +26,9 @@ bool checksEarly(RateLimit limit) => limit.key == .ip && limit.sizedBy == null;
 /// A request with no client address is the exception. Its limits by address share one counter, `ip:unknown`. A
 /// client that hides its address thus shares one limit with each client that hides its address.
 ///
+/// A limit by address counts an IPv6 client by its `/64` prefix. One client usually has a `/64` network, and can send
+/// each request from a different address in it. An IPv4 address mapped to IPv6 counts as the IPv4 address.
+///
 /// A default limit of [app] uses one counter for all endpoints. A limit of the endpoint uses a counter for the
 /// endpoint only. For an anonymous caller, a limit by subject counts by the client address. A limit by API key id
 /// counts only a caller that an API key authenticated.
@@ -38,7 +41,7 @@ List<(RateLimit, RateLimitCheck)> rateLimitChecks(
   RequestContext? ctx,
 }) {
   String? as(String prefix, String? value) => value == null ? null : '$prefix:$value';
-  final ip = 'ip:${request.meta.clientIp ?? 'unknown'}';
+  final ip = 'ip:${addressKey(request.meta.clientIp)}';
   return [
     for (final limit in limits)
       if (switch (limit.key!) {
@@ -64,4 +67,32 @@ List<(RateLimit, RateLimitCheck)> rateLimitChecks(
           ),
         ),
   ];
+}
+
+/// Gives the part of the client address [ip] that a limit by address counts.
+///
+/// * `null` gives `unknown`.
+/// * An IPv6 address gives its `/64` prefix in canonical form, for example `2001:db8:0:1::/64`.
+/// * An IPv4 address mapped to IPv6, for example `::ffff:192.0.2.1`, gives the IPv4 address.
+/// * Another value, for example an IPv4 address, does not change.
+String addressKey(String? ip) {
+  if (ip == null) return 'unknown';
+  if (!ip.contains(':')) return ip;
+  var text = ip.startsWith('[') && ip.endsWith(']') ? ip.substring(1, ip.length - 1) : ip;
+  final zone = text.indexOf('%');
+  if (zone >= 0) text = text.substring(0, zone);
+  final List<int> bytes;
+  try {
+    bytes = Uri.parseIPv6Address(text);
+  } on FormatException {
+    return ip;
+  }
+  final mapped = bytes.take(10).every((byte) => byte == 0) && bytes[10] == 0xff && bytes[11] == 0xff;
+  if (mapped) return bytes.skip(12).join('.');
+  final groups = [for (var i = 0; i < 8; i += 2) (bytes[i] << 8 | bytes[i + 1]).toRadixString(16)];
+  // Remove the zero groups at the end, as the canonical form (RFC 5952) does with `::`.
+  while (groups.isNotEmpty && groups.last == '0') {
+    groups.removeLast();
+  }
+  return '${groups.join(':')}::/64';
 }

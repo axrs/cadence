@@ -133,6 +133,10 @@ that API Gateway sets.
 A request with no address still counts. Its limits by address share one counter, `ip:unknown`, so a client that
 hides its address does not skip the limit.
 
+A limit by address counts an IPv6 client by its `/64` network, not by its full address. One client usually has a
+`/64`, and can send each request from a new address in it. An IPv4 address mapped to IPv6, for example
+`::ffff:192.0.2.1`, counts as the IPv4 address.
+
 ## Issues and statuses
 
 | Issue | Status | When |
