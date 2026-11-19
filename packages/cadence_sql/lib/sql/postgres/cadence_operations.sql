@@ -6,6 +6,7 @@ CREATE TABLE cadence_operations (
   state text NOT NULL,
   subject text,
   tenant text,
+  issuer text,
   created_at timestamptz NOT NULL,
   updated_at timestamptz NOT NULL,
   progress double precision,

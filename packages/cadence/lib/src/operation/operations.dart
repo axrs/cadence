@@ -60,7 +60,11 @@ final class Operations<D> {
         found = value;
     }
     final identity = ctx.identity;
-    final visible = found != null && found.subject == identity?.subject && found.tenant == identity?.tenant;
+    final visible =
+        found != null &&
+        found.subject == identity?.subject &&
+        found.tenant == identity?.tenant &&
+        found.issuer == identity?.issuer;
     if (!visible) return Fail(Issues.single(NotFound('operation', id)));
     return Pass(found);
   }

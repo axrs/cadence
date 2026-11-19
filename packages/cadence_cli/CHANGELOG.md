@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: compare the issuer of the caller for an operation
 - fix: scope an idempotency key by the issuer and the tenant too
 - fix: keep the seed of the local issuer private on Windows
 - fix: take the first loopback URL of a worker only in the supervisor

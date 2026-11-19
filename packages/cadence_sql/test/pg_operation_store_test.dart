@@ -56,10 +56,14 @@ void main() {
     test('a pending operation is visible to an other transaction only after the commit', () async {
       final first = await begin();
       final pending = OperationStatus.pending('op_1', 'ExportOrders', DateTime.utc(2026, 12, 10));
-      expect(await PgOperationStore(first).add(StoredOperation(pending, subject: 'usr_1')), isA<Pass<void>>());
+      expect(
+        await PgOperationStore(first).add(StoredOperation(pending, subject: 'usr_1', issuer: 'https://id.example')),
+        isA<Pass<void>>(),
+      );
       expect(await seen(), isNull);
       await first.commit();
       expect((await seen())?.subject, 'usr_1');
+      expect((await seen())?.issuer, 'https://id.example');
     });
   });
 }

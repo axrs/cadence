@@ -229,6 +229,15 @@ void main() {
       expect(await app.send(MkRequest.get('/operations/op_unknown')), hasStatus(404));
     });
 
+    test('the same subject of another issuer gets 404', () async {
+      final id = await start('2026-11');
+      auth.next(
+        const MkReply.value(Authenticated(Identity(subject: 'usr_ana', issuer: 'other', kind: .user))),
+      );
+      expect(await app.send(MkRequest.get('/operations/$id')), hasStatus(404));
+      expect(await app.send(MkRequest.get('/operations/$id')), hasStatus(200), reason: 'the issuer mk');
+    });
+
     test('DELETE cancels the operation, its job does not run, and a second DELETE gives 409', () async {
       final id = await start('2026-11');
       final cancelled = await app.send(MkRequest(HttpMethod.delete, '/operations/$id'));

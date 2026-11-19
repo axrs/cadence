@@ -27,13 +27,14 @@ final class PgOperationStore implements OperationStore {
 
   static final _add = Sql.named('''
 INSERT INTO cadence_operations
-  (id, name, state, subject, tenant, created_at, updated_at, progress, message, location, problem)
-VALUES (@id, @name, @state, @subject, @tenant, @createdAt, @updatedAt, @progress, @message, @location, @problem:jsonb)
+  (id, name, state, subject, tenant, issuer, created_at, updated_at, progress, message, location, problem)
+VALUES (@id, @name, @state, @subject, @tenant, @issuer, @createdAt, @updatedAt, @progress, @message, @location,
+  @problem:jsonb)
 ON CONFLICT (id) DO NOTHING
 RETURNING 1''');
 
   static final _find = Sql.named('''
-SELECT id, name, state, subject, tenant, created_at, updated_at, progress, message, location, problem
+SELECT id, name, state, subject, tenant, issuer, created_at, updated_at, progress, message, location, problem
 FROM cadence_operations WHERE id = @id''');
 
   static final _update = Sql.named('''
@@ -57,6 +58,7 @@ WHERE state IN ('succeeded', 'failed', 'cancelled') AND updated_at < @before''')
         'name': operation.status.name,
         'subject': operation.subject,
         'tenant': operation.tenant,
+        'issuer': operation.issuer,
         'createdAt': operation.status.createdAt.toUtc(),
       },
     );
@@ -116,7 +118,7 @@ WHERE state IN ('succeeded', 'failed', 'cancelled') AND updated_at < @before''')
 
   /// Makes the operation from a [row] of `_find`.
   static StoredOperation _operationOf(ResultRow row) {
-    final [id, name, state, subject, tenant, createdAt, updatedAt, progress, message, location, problem] = row;
+    final [id, name, state, subject, tenant, issuer, createdAt, updatedAt, progress, message, location, problem] = row;
     return StoredOperation(
       OperationStatus(
         id: id! as String,
@@ -134,6 +136,7 @@ WHERE state IN ('succeeded', 'failed', 'cancelled') AND updated_at < @before''')
       ),
       subject: subject as String?,
       tenant: tenant as String?,
+      issuer: issuer as String?,
     );
   }
 

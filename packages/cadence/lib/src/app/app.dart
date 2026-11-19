@@ -3171,6 +3171,7 @@ final class App<R, D> {
           OperationStatus.pending(record.effectId, job, record.recordedAt),
           subject: context?.identity?.subject,
           tenant: context?.identity?.tenant,
+          issuer: context?.identity?.issuer,
         ),
   ];
 

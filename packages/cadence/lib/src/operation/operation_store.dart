@@ -30,7 +30,7 @@ abstract interface class OperationStore {
 /// An operation as a store keeps it: the [status], and the caller that started it.
 final class StoredOperation {
   /// Makes the stored operation.
-  const StoredOperation(this.status, {this.subject, this.tenant});
+  const StoredOperation(this.status, {this.subject, this.tenant, this.issuer});
 
   /// The status that a client sees.
   final OperationStatus status;
@@ -40,6 +40,11 @@ final class StoredOperation {
 
   /// The tenant of the caller that started the operation, or `null`.
   final String? tenant;
+
+  /// The issuer of the caller that started the operation, or `null` if the caller was anonymous.
+  ///
+  /// Two issuers can give the same subject. Thus the owner of the operation is the issuer and the subject together.
+  final String? issuer;
 
   /// The id of the operation.
   String get id => status.id;
@@ -72,7 +77,12 @@ final class InMemoryOperationStore implements OperationStore {
     final stored = _operations[status.id];
     if (stored == null) return Fail(Issues.single(const NotFound('operation')));
     if (stored.status.state.finished) return Fail(Issues.single(const Conflict(reason: 'operation_finished')));
-    _operations[status.id] = StoredOperation(status, subject: stored.subject, tenant: stored.tenant);
+    _operations[status.id] = StoredOperation(
+      status,
+      subject: stored.subject,
+      tenant: stored.tenant,
+      issuer: stored.issuer,
+    );
     return Checked.ok;
   }
 
