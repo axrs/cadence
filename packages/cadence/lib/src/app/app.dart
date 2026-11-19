@@ -3390,15 +3390,23 @@ final class App<R, D> {
   static Issues? _missingPrecondition(RawRequest request, Preconditions preconditions) {
     bool has(String name) => request.header(name)?.trim().isNotEmpty ?? false;
     final at = IssuePath.header / 'if-match';
+    // The engine ignores an `If-Unmodified-Since` that is not an HTTP date (RFC 9110). Thus such a header does not
+    // meet the requirement.
+    final since = request.header('if-unmodified-since');
+    final hasDate = since != null && parseHttpDate(since) != null;
     return switch (preconditions) {
       .ifMatchRequired when !has('if-match') => Issues.single(
         const PreconditionRequired('If-Match'),
         at: at,
       ),
-      .ifMatchOrUnmodifiedSinceRequired when !has('if-match') && !has('if-unmodified-since') => Issues.single(
+      .ifMatchOrUnmodifiedSinceRequired when !has('if-match') && !hasDate => Issues.single(
         const PreconditionRequired('If-Match'),
         at: at,
-        hint: const Because('Send If-Match or If-Unmodified-Since.'),
+        hint: Because(
+          has('if-unmodified-since')
+              ? 'Send If-Match, or If-Unmodified-Since with an HTTP date, for example Sun, 06 Nov 1994 08:49:37 GMT.'
+              : 'Send If-Match or If-Unmodified-Since.',
+        ),
       ),
       .none || .ifMatchRequired || .ifMatchOrUnmodifiedSinceRequired => null,
     };

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: do not meet a required precondition with a bad If-Unmodified-Since
 - fix: neutralise the CSV header row and full-width formula characters
 - fix: refuse a dev-tool request from a client that is not loopback
 - fix: limit the Accept-Language ranges, and choose the language once

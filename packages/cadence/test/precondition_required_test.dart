@@ -99,6 +99,15 @@ void main() {
       final since = await app.handle(delete('/either/1', {'if-unmodified-since': 'Mon, 07 Dec 2026 09:00:00 GMT'}));
       expect(since.response.status, 204);
     });
+
+    test('an If-Unmodified-Since that is not an HTTP date does not meet the requirement', () async {
+      final handled = await app.handle(delete('/either/1', {'if-unmodified-since': 'x'}));
+      expect(handled.response.status, 428);
+      expect(issueOf(handled.response)['hint'], {
+        'because':
+            'Send If-Match, or If-Unmodified-Since with an HTTP date, for example Sun, 06 Nov 1994 08:49:37 GMT.',
+      });
+    });
   });
 
   test('the contract runs first: a request with a bad path and no If-Match gets 422', () async {

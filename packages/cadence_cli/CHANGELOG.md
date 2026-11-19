@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: do not meet a required precondition with a bad If-Unmodified-Since
 - fix: neutralise the CSV header row and full-width formula characters
 - fix: escape control characters in the text of cadence trace
 - fix: refuse a dev-tool request from a client that is not loopback
