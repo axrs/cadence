@@ -89,7 +89,12 @@ void main() {
     final seedFile = File('${dir.path}/.dart_tool/cadence/local_issuer.json');
     final file = jsonDecode(await seedFile.readAsString());
     expect(base64Url.decode((file as Map<String, Object?>)['seed']! as String), seed);
-    if (!Platform.isWindows) {
+    if (Platform.isWindows) {
+      // The folder has no inherited rule, so the rules of a parent folder do not give access to other users.
+      final rules = Process.runSync('icacls', [seedFile.parent.path]).stdout as String;
+      expect(rules, isNot(contains('(I)')));
+      expect(rules, contains(Platform.environment['USERNAME']));
+    } else {
       // Only the owner can read or write the seed.
       expect(seedFile.statSync().mode & 0x1ff, 0x180);
     }

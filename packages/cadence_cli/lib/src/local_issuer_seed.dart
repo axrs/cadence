@@ -26,7 +26,11 @@ File localIssuerFile(Directory directory) => .new('${directory.absolute.path}/.d
 /// On Linux and macOS, only the owner can open the folder `.dart_tool/cadence` (mode `700`), and only the owner can
 /// read or write the file (mode `600`). The method sets the mode of the folder before it makes the file, and it sets
 /// the mode of a file that an older version wrote. Another user of the machine thus cannot read the seed and make
-/// tokens that the dev server accepts. On Windows, the folder of the user keeps the file private.
+/// tokens that the dev server accepts.
+///
+/// On Windows, the folder gets no inherited access rule, and only the current user gets full control of it
+/// (`icacls /inheritance:r`). The file gets the rule of the folder. A project out of the folder of the user, for
+/// example in `C:\src`, thus also keeps the seed private.
 Future<Checked<List<int>>> localIssuerSeed(Directory directory) async {
   final file = localIssuerFile(directory);
   try {
@@ -56,14 +60,29 @@ Future<Checked<List<int>>> localIssuerSeed(Directory directory) async {
   }
 }
 
-/// Gives the [mode] to the file or folder at [path], so only the owner can use it. On Windows, does nothing.
+/// Gives the [mode] to the file or folder at [path], so only the owner can use it.
 ///
-/// If `chmod` fails, gives `Fail` with `Unavailable`. Else gives `null`.
+/// On Windows, a folder (mode `700`) gets no inherited access rule, and the current user gets full control. Each new
+/// file and folder in it gets the same rule. A file needs no change on Windows.
+///
+/// If `chmod` or `icacls` fails, gives `Fail` with `Unavailable`. Else gives `null`.
 Future<Fail<Never>?> _ownerOnly(String mode, String path) async {
-  if (Platform.isWindows) return null;
-  final changed = await Process.run('chmod', [mode, path]);
+  if (Platform.isWindows && mode != '700') return null;
+  final changed = Platform.isWindows
+      ? await Process.run('icacls', [path, '/inheritance:r', '/grant:r', '${_windowsUser()}:(OI)(CI)F'])
+      : await Process.run('chmod', [mode, path]);
   if (changed.exitCode == 0) return null;
   return Fail(Issues.of(Issue(const Unavailable(), hint: Because('only the owner can use $path: ${changed.stderr}'))));
+}
+
+/// The current user of Windows, with the domain if there is one.
+String _windowsUser() {
+  final environment = Platform.environment;
+  final user = environment['USERNAME'] ?? '';
+  return switch (environment['USERDOMAIN']) {
+    final domain? when domain.isNotEmpty => '$domain\\$user',
+    _ => user,
+  };
 }
 
 /// Makes the local issuer with the [seed]. The tokens of the issuer have [localIssuerUrl] and [localAudience].
