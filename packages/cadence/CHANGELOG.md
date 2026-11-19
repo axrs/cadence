@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: neutralise the CSV header row and full-width formula characters
 - fix: refuse a dev-tool request from a client that is not loopback
 - fix: limit the Accept-Language ranges, and choose the language once
 - fix: rank HEAD and GET routes together by specificity

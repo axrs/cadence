@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: neutralise the CSV header row and full-width formula characters
 - fix: escape control characters in the text of cadence trace
 - fix: refuse a dev-tool request from a client that is not loopback
 - fix: limit the Accept-Language ranges, and choose the language once

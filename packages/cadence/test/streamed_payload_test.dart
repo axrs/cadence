@@ -91,6 +91,14 @@ void main() {
       );
     });
 
+    test('CSV also guards the header row and the full-width formula characters', () {
+      final writer = CsvWriter();
+      final first = writer.item({'=HYPERLINK("x")': 1, 'name': '\uFF1D1+1'});
+      final second = writer.item({'=HYPERLINK("x")': 2, 'name': '\uFF20x'});
+      expect(utf8.decode(first.valueOrNull!), '"\'=HYPERLINK(""x"")",name\r\n1,\'\uFF1D1+1\r\n');
+      expect(utf8.decode(second.valueOrNull!), "2,'\uFF20x\r\n");
+    });
+
     test('a Fail item ends the stream with one problem item', () async {
       final (_, ndjson) = await encode(
         rows([

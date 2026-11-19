@@ -66,7 +66,7 @@ final class CsvWriter implements ItemWriter {
     final text = StringBuffer();
     final columns = _columns ??= () {
       final keys = values.keys.toList();
-      text.write(_row(keys));
+      text.write(_row([for (final key in keys) _neutral(key)]));
       return keys;
     }();
     text.write(_row([for (final column in columns) _cell(values[column])]));
@@ -79,12 +79,15 @@ final class CsvWriter implements ItemWriter {
 
   static String _row(List<String> cells) => '${cells.map(_quote).join(',')}\r\n';
 
-  /// Puts a `'` before a [text] that starts with `=`, `+`, `-`, `@`, a tab or a carriage return.
+  /// Puts a `'` before a [text] that starts with `=`, `+`, `-`, `@`, a tab or a carriage return. The full-width
+  /// forms of `=`, `+`, `-` and `@` also get the `'`, because some spreadsheet programs read them as the ASCII forms.
+  /// The cells of the header row also get the `'`, because a key can come from a client.
   ///
   /// A spreadsheet program reads such a cell as a formula, and a formula can send the values of the cells to another
   /// site (CSV injection). With the `'`, the program shows the text. A number keeps its sign, because a number cell
   /// is not a formula.
-  static String _neutral(String text) => text.startsWith(RegExp('[=+\\-@\t\r]')) ? "'$text" : text;
+  static String _neutral(String text) =>
+      text.startsWith(RegExp('[=+\\-@\t\r\uFF1D\uFF0B\uFF0D\uFF20]')) ? "'$text" : text;
 
   /// Puts the [cell] in quotes if it has a comma, a quote or a line break. A quote in the cell becomes two quotes.
   static String _quote(String cell) => cell.contains(RegExp('[,"\r\n]')) ? '"${cell.replaceAll('"', '""')}"' : cell;
