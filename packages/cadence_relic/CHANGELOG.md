@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: write the relic client address in the form of dart:io
 - fix: give a Fail when the host of startRelic does not resolve
 - fix: keep a charset that dart:convert does not know on a relic response
 - fix: refuse an admin path after a path version on the main port

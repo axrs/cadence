@@ -1,6 +1,7 @@
 /// The change of a relic request into a `RawRequest`.
 library;
 
+import 'dart:io';
 import 'dart:math';
 
 import 'package:cadence/cadence.dart';
@@ -24,9 +25,15 @@ ConnectionView connectionViewOf(relic.Request request, {bool secure = false}) {
   return ConnectionView(
     requestedUri: connectionUri(request.url, headers, secure: secure),
     headers: headers,
-    socketAddress: remote.port == 0 ? null : '${remote.address}',
+    socketAddress: remote.port == 0 ? null : addressText(remote.address),
   );
 }
+
+/// Gives the text of the relic [address] in the form of `dart:io`.
+///
+/// relic writes an IPv4 address mapped to IPv6 as `::ffff:102:304`. `dart:io` writes `::ffff:1.2.3.4`. The tracked
+/// sockets and the client address use the form of `dart:io`, so that the two agree on a dual-stack listener.
+String addressText(relic.IPAddress address) => InternetAddress.fromRawAddress(address.bytes).address;
 
 /// Changes the relic [request] into a `RawRequest`.
 ///

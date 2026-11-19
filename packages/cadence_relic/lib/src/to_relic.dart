@@ -52,7 +52,10 @@ relic.Handler cadenceHandler(
     if (handled.afterResponse case final work?) queue.schedule(work);
     final remote = request.connectionInfo.remote;
     final guard = switch ((handled.writeTimeout, connections)) {
-      (final limit?, final sockets?) => WriteGuard(limit, () => sockets.destroy('${remote.address}', remote.port)),
+      (final limit?, final sockets?) => WriteGuard(
+        limit,
+        () => sockets.destroy(addressText(remote.address), remote.port),
+      ),
       _ => null,
     };
     return toRelicResponse(whole ? handled.response : handled.response.closing(), guard: guard);
