@@ -54,8 +54,8 @@ import 'trace_store.dart';
 ///
 /// Each route is hidden and dev-only. `App.build` fails if the app has a dev-only route and the environment is
 /// production, so the app never gives traces to a caller in production. The routes need no credential, but they
-/// accept only a request from this computer. A request with another `Host`, an `Origin` of another site, or
-/// `Sec-Fetch-Site: cross-site` gets `403`. Thus a page of another site cannot read the traces or run a job, also
+/// accept only a request from this computer. A request from a client address that is not loopback, with another
+/// `Host`, an `Origin` of another site, or `Sec-Fetch-Site: cross-site` gets `403`. Thus a page of another site cannot read the traces or run a job, also
 /// with DNS rebinding.
 ///
 /// Give the [namespace] of `App.build`. The codes in the contract snapshot are in the namespace, and the default
@@ -368,11 +368,14 @@ final class _DataHandler extends ActionHandler<Object?> {
 /// the page controls can point to `127.0.0.1` (DNS rebinding). Thus the guard refuses a request with `403` if one of
 /// these is true:
 ///
-/// 1. The `Host` header is not `localhost`, `127.0.0.1` or `[::1]`, with or without a port.
-/// 2. The `Origin` header is there, and it is not the origin of the `Host` header.
-/// 3. The `Sec-Fetch-Site` header is `cross-site`.
+/// 1. The adapter knows the client address, and it is not a loopback address.
+/// 2. The `Host` header is not `localhost`, `127.0.0.1` or `[::1]`, with or without a port.
+/// 3. The `Origin` header is there, and it is not the origin of the `Host` header.
+/// 4. The `Sec-Fetch-Site` header is `cross-site`.
 ///
-/// A request with no `Host` header passes. A browser always sends the header.
+/// A client on the network can send `Host: localhost`, so the guard also examines the client address. A request with
+/// no `Host` header passes, for example a request in a test. A browser always sends the header. In a container, a
+/// client on the host computer has the address of the bridge, not a loopback address, so the guard refuses it.
 final class _LocalOnly<D> implements Authenticator<D> {
   const _LocalOnly();
 
@@ -380,6 +383,7 @@ final class _LocalOnly<D> implements Authenticator<D> {
 
   @override
   Future<AuthOutcome> authenticate(RawRequest request, D dependencies) async {
+    if (request.meta.clientIp case final ip? when !_isLoopback(ip)) return _refused('not_local');
     final headers = request.headers;
     final host = headers.first('host')?.trim().toLowerCase();
     if (host != null && !_hosts.contains(_withoutPort(host))) return _refused('not_local');
@@ -389,6 +393,15 @@ final class _LocalOnly<D> implements Authenticator<D> {
     }
     if (headers.first('sec-fetch-site')?.trim().toLowerCase() == 'cross-site') return _refused('cross_site');
     return const Anonymous();
+  }
+
+  /// Whether [ip] is a loopback address: `127.0.0.0/8`, `::1`, or `127.0.0.0/8` mapped to IPv6.
+  static bool _isLoopback(String ip) {
+    final address = ip.trim().toLowerCase();
+    if (address == '::1' || address == '0:0:0:0:0:0:0:1') return true;
+    final v4 = address.startsWith('::ffff:') ? address.substring(7) : address;
+    final parts = v4.split('.');
+    return parts.length == 4 && parts.first == '127' && parts.every((part) => int.tryParse(part) != null);
   }
 
   /// Gives the [host] with no port, for example `localhost` for `localhost:8080`, and `[::1]` for `[::1]:8080`.

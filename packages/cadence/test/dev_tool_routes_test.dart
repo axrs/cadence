@@ -49,6 +49,7 @@ Future<RawResponse> _get(
   String target,
   String requestId, {
   Headers headers = const Headers.empty(),
+  String? clientIp,
 }) async {
   final handled = await app.handle(
     RawRequest(
@@ -56,7 +57,7 @@ Future<RawResponse> _get(
       uri: Uri.parse(target),
       headers: headers,
       body: RequestBody.empty(),
-      meta: RequestMeta(requestId: requestId, source: 'test'),
+      meta: RequestMeta(requestId: requestId, source: 'test', clientIp: clientIp),
     ),
   );
   await handled.afterResponse?.call();
@@ -123,6 +124,23 @@ void main() {
     ];
     for (final headers in refused) {
       expect(await status(headers), 403, reason: '$headers');
+    }
+  });
+
+  test('a dev route refuses a client on the network that sends Host: localhost', () async {
+    Future<int> status(String ip) async => (await _get(
+      app,
+      '/_cadence/api/routes',
+      'req_$ip',
+      headers: Headers.of({'host': 'localhost:8080'}),
+      clientIp: ip,
+    )).status;
+
+    for (final ip in ['127.0.0.1', '127.1.2.3', '::1', '::ffff:127.0.0.1']) {
+      expect(await status(ip), 200, reason: ip);
+    }
+    for (final ip in ['192.168.1.20', '172.17.0.1', '10.0.0.1', '::ffff:10.0.0.1', '2001:db8::1']) {
+      expect(await status(ip), 403, reason: ip);
     }
   });
 

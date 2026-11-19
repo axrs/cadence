@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a dev-tool request from a client that is not loopback
 - fix: limit the Accept-Language ranges, and choose the language once
 - fix: do not read two null values as duplicates in Many uniqueBy
 - fix: accept a leap second in Timestamp

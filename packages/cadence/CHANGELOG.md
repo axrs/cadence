@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a dev-tool request from a client that is not loopback
 - fix: limit the Accept-Language ranges, and choose the language once
 - fix: rank HEAD and GET routes together by specificity
 - fix: add the CORS headers to a preflight that a route OPTIONS answers

@@ -96,7 +96,9 @@ machine: `cadence explorer --env prod`.
 
 The explorer needs no credential, but it accepts only a request from your machine. A request whose `Host` is not
 `localhost`, `127.0.0.1` or `[::1]`, whose `Origin` is another site, or that has `Sec-Fetch-Site: cross-site` gets
-`403`. Thus a page of another site that you open cannot read the traces or run a job, also with DNS rebinding.
+`403`. Thus a page of another site that you open cannot read the traces or run a job, also with DNS rebinding. A
+request from a client address that is not loopback also gets `403`, so another machine on the network cannot use the
+explorer. In a container, the explorer thus refuses the browser of the host machine: run `cadence dev` on the host.
 
 If the app has a namespace (the key `namespace` of `cadence.yaml`), each path starts with `/_<namespace>` in place of
 `/_cadence`, for example `/_notes/routes`. `cadence trace` and `cadence explain` read the namespace from
