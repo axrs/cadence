@@ -44,6 +44,23 @@ void main() {
     return Pass((status, jsonEncode(data)));
   };
 
+  test('traceText writes a control character from the client as an escape', () {
+    final text = traceText({
+      'status': 422,
+      'steps': [
+        {
+          'type': 'node',
+          'node': 'from_content',
+          'issues': [
+            {'code': 'cadence.unknown_field', 'pointer': '/\u001b]52;c;eA==\u0007\u009b2J'},
+          ],
+        },
+      ],
+    });
+    expect(text, contains(r'at /\u{1b}]52;c;eA==\u{7}\u{9b}2J'));
+    expect(text, isNot(matches(RegExp('[\x00-\x09\x0B-\x1F\x7F-\x9F]'))));
+  });
+
   test('parse reads the options of explain and trace, and refuses wrong options', () {
     final options = TraceOptions.parse('explain', [
       'post',

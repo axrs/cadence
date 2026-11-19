@@ -332,5 +332,14 @@ String traceText(Map<String, Object?> trace) {
   for (final line in settlement) {
     text.writeln('  $line');
   }
-  return text.toString();
+  return terminalText(text.toString());
 }
+
+/// Gives the [text] with each C0 and C1 control character, except a line feed, as a `\u{..}` escape.
+///
+/// A trace has data from the client, for example the key of an unknown field. A control character in it can
+/// operate the terminal, for example to change the clipboard. Thus write data from a server through this function.
+String terminalText(String text) => text.replaceAllMapped(
+  RegExp('[\x00-\x09\x0B-\x1F\x7F-\x9F]'),
+  (match) => '\\u{${match[0]!.codeUnitAt(0).toRadixString(16)}}',
+);
