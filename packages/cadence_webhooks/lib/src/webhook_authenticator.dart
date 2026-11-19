@@ -160,7 +160,8 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
     }
     if (!_verifies(signature, keys)) return _invalid('signature');
     if (replay case final window?) {
-      final first = await window._first('$provider:${_digest(signature.payload)}', clock.now());
+      final key = '$provider:${_digest(signature.payload)}';
+      final first = await window._first(key, clock.now(), signedAt: signature.signedAt, tolerance: tolerance);
       if (first case Fail(:final issues)) return Refused(issues);
       if (first case Pass(value: false)) return _invalid('replay');
     }
@@ -229,8 +230,9 @@ final class _HmacWebhookAuthenticator<D> extends WebhookAuthenticator<D> {
 /// and send it again. The signature of the copy is correct, so only the window can refuse it.
 ///
 /// The authenticator records the SHA-256 of each signed payload that it accepts, for the [duration]. If the scheme
-/// signs a time, make the [duration] the same as the tolerance or longer. Then the tolerance refuses an older copy,
-/// and the window refuses a newer copy.
+/// signs a time, the window also keeps the payload until the tolerance of the signed time ends, plus one second. Then
+/// the tolerance refuses an older copy, and the window refuses a newer copy, also if the clock of the provider is
+/// ahead.
 ///
 /// A provider that retries a delivery with the same signed payload also gets a refusal in the window. Stripe signs
 /// each retry again with a new time, so its retries pass. For a provider that sends the same bytes again, make the
@@ -249,7 +251,17 @@ final class ReplayWindow {
   final DeliveryLog log;
 
   /// Records the [key] at the time [now]. Gives `true` if the log did not have the [key].
-  Future<Checked<bool>> _first(String key, DateTime now) => log.record(key, now: now, expiresAt: now.add(duration));
+  ///
+  /// The log keeps the [key] for the [duration]. If [signedAt] and [tolerance] have values, the log keeps the [key]
+  /// at a minimum until the tolerance of [signedAt] ends, plus one second. A copy after that time fails the tolerance.
+  Future<Checked<bool>> _first(String key, DateTime now, {DateTime? signedAt, Duration? tolerance}) {
+    var expiresAt = now.add(duration);
+    if ((signedAt, tolerance) case (final signed?, final limit?)) {
+      final end = signed.add(limit).add(const Duration(seconds: 1));
+      if (end.isAfter(expiresAt)) expiresAt = end;
+    }
+    return log.record(key, now: now, expiresAt: expiresAt);
+  }
 
   @override
   String toString() => 'ReplayWindow($duration)';

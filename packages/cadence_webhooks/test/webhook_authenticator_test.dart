@@ -212,6 +212,22 @@ void main() {
       expect(outcomes, everyElement(isA<Authenticated>()));
     });
 
+    test('refuses a copy at the edge of the tolerance, also if the clock of the provider is ahead', () async {
+      final clock = FixedClock(now);
+      final auth = authenticator(replay: ReplayWindow(const Duration(minutes: 5)), clock: clock);
+      // The provider clock is 1 minute ahead. The tolerance accepts the time until 6 minutes after the arrival.
+      final header = signed('whsec_w_signing_key', body, at: now.add(const Duration(minutes: 1)));
+      final outcomes = <AuthOutcome>[];
+      for (final at in [now, now.add(const Duration(minutes: 5)), now.add(const Duration(minutes: 6))]) {
+        clock.time = at;
+        outcomes.add(await auth.authenticate(request(body, signature: header), ['whsec_w_signing_key']));
+      }
+      expect(outcomes.first, isA<Authenticated>());
+      for (final copy in outcomes.skip(1)) {
+        expect(kindOf(copy), isA<AuthenticationInvalid>().having((kind) => kind.reason, 'reason', 'replay'));
+      }
+    });
+
     test('does not record a delivery with a wrong signature', () async {
       final log = InMemoryDeliveryLog();
       final auth = authenticator(replay: ReplayWindow(const Duration(minutes: 5), log: log));

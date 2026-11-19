@@ -172,7 +172,9 @@ final acmeAuthenticator = WebhookAuthenticator<PaymentDeps>.hmac(
 ```
 
 A copy in the window gets `401` with the reason `replay` in the logs. The window keeps the SHA-256 of each signed
-payload, not the body, and records only a delivery with a correct signature.
+payload, not the body, and records only a delivery with a correct signature. If the scheme signs a time, the window
+also keeps the payload until the tolerance of that time ends, plus one second. Thus a provider clock that is ahead of
+the server clock does not open a gap between the window and the tolerance.
 
 A provider that sends a retry with the same signed bytes also gets the `401`. Stripe signs each retry again with a
 new time, so its retries pass. For another provider, make the window shorter than its first retry, or use only
