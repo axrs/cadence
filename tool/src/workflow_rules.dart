@@ -40,20 +40,30 @@ Set<String> publicTasks(String taskfile) {
 ///
 /// A `run:` line must be one call of `task`, with options of `task` and the names of tasks that exist. It must not
 /// call a task of [kLocalOnlyTasks]. The [file] is the name of the workflow in each problem.
+///
+/// The workflow must also have a top-level `permissions:`, so the token of the workflow does not get the default
+/// rights. Each `uses:` of an action must give a full commit SHA, because a tag can move to other code.
 List<String> checkWorkflow(String file, String yaml, Set<String> tasks) {
   final problems = <String>[];
-  final jobs = switch (loadYaml(yaml)) {
+  final document = loadYaml(yaml);
+  final jobs = switch (document) {
     YamlMap(:final nodes) => nodes['jobs'],
     _ => null,
   };
   if (jobs is! YamlMap) return ['$file: the workflow has no jobs.'];
+  if (_field(document, 'permissions') == null) {
+    problems.add('$file: the workflow has no top-level permissions. Add "permissions: contents: read".');
+  }
   for (final MapEntry(key: job, value: body) in jobs.entries) {
     final steps = _field(body, 'steps');
     if (steps is! YamlList) continue;
     for (final (index, step) in steps.indexed) {
+      final where = '$file: the step ${index + 1} of the job $job';
+      if (_field(step, 'uses')?.value case final Object uses when !_pinned('$uses')) {
+        problems.add('$where: the action $uses is not pinned by a full commit SHA.');
+      }
       final run = _field(step, 'run')?.value;
       if (run == null) continue;
-      final where = '$file: the step ${index + 1} of the job $job';
       final problem = _checkRun('$run', tasks);
       if (problem != null) problems.add('$where: $problem');
     }
@@ -78,6 +88,9 @@ List<String> checkWorkflows(Directory root) {
       ),
   ];
 }
+
+/// Whether the action [uses] is pinned: `owner/repo@<40 hexadecimal digits>`, or an action in the repository.
+bool _pinned(String uses) => uses.startsWith('./') || RegExp(r'^[\w.-]+/[\w./-]+@[0-9a-f]{40}$').hasMatch(uses);
 
 /// Gives the node of the [key] of the [map], or `null` if [map] is not a YAML map or has no [key].
 YamlNode? _field(Object? map, String key) => map is YamlMap ? map.nodes[key] : null;

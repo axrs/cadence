@@ -18,11 +18,13 @@ tasks:
 
 String workflow(String run) =>
     '''
+permissions:
+  contents: read
 jobs:
   analyze:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: $run
 ''';
 
@@ -76,6 +78,7 @@ void main() {
 
   test('a run block of more than one line fails', () {
     const yaml = '''
+permissions: {}
 jobs:
   test:
     steps:
@@ -84,6 +87,22 @@ jobs:
           task test
 ''';
     expect(checkWorkflow('checks.yaml', yaml, tasks), [contains('more than one line')]);
+  });
+
+  test('a workflow with no permissions, or an action pinned by a tag, fails', () {
+    const yaml = '''
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./local-action
+      - run: task analysis
+''';
+    expect(checkWorkflow('ci.yaml', yaml, tasks), [
+      'ci.yaml: the workflow has no top-level permissions. Add "permissions: contents: read".',
+      'ci.yaml: the step 1 of the job analyze: the action actions/checkout@v4 is not pinned by a full commit SHA.',
+    ]);
   });
 
   test('the workflows of the repository only call task', () {
