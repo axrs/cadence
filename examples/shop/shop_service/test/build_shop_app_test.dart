@@ -91,18 +91,14 @@ void main() {
     expect(built.valueOrNull!.warnings, isEmpty);
   });
 
-  test('the route listing has each product endpoint, and only CreateProduct needs a caller', () async {
+  test('the route listing has each product endpoint, and only the reads need no caller', () async {
     final listing = (await localApp()).describe();
     expect(
       [for (final route in listing.anonymous) route.endpoint],
       [
         'GetProduct',
-        'UpdateProduct',
-        'PatchProduct',
-        'DeleteProduct',
         'SearchProducts',
         'ListProducts',
-        'ExportProducts',
         'GetOpenApiDocument',
         'GetOpenApiViewer',
         'GetOpenApiViewerScript',

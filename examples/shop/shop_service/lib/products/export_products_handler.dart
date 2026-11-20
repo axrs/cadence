@@ -5,10 +5,12 @@
 library;
 
 import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
 import 'package:shop_contracts/shop_contracts.dart';
 
 import '../shop_deps.dart';
 import 'product.dart';
+import 'product_access.dart';
 import 'product_store.dart';
 
 /// Gives each product, also the drafts and the discontinued products.
@@ -33,6 +35,9 @@ final class ExportProductsHandler extends ActionHandler<IncomingExportProducts> 
 
   /// Makes the handler for each request, with the dependencies of its unit of work.
   static ExportProductsHandler _create(ShopDeps deps) => ExportProductsHandler(deps.products);
+
+  @override
+  Checked<void> ensureAuthorized(IncomingExportProducts incoming, RequestContext ctx) => ensureCanPublish(ctx);
 
   @override
   Future<Reply> handle(IncomingExportProducts incoming, RequestContext ctx) async => Reply.from(

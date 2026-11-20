@@ -10,6 +10,7 @@ import 'package:shop_contracts/shop_contracts.dart';
 
 import '../shop_deps.dart';
 import 'product.dart';
+import 'product_access.dart';
 import 'product_responses.dart';
 import 'product_store.dart';
 
@@ -20,6 +21,7 @@ import 'product_store.dart';
 ///
 /// - If there is no product, the reply is `404`. A draft is found, so the shop can delete a draft.
 /// - If the product is discontinued, the reply is `410`.
+/// - `ensureAuthorizedFor` gives `403` with `Forbidden` if the role does not permit the change. See `ensureCanChange`.
 /// - If an other request changed the product after `load`, the store gives `412`.
 /// - Else the reply is `204`.
 final class DeleteProductHandler extends ResourceHandler<IncomingDeleteProduct, Product> {
@@ -43,6 +45,10 @@ final class DeleteProductHandler extends ResourceHandler<IncomingDeleteProduct, 
         Pass(value: Product(status: ProductStatus.discontinued)) => Lookup.gone(Gone('product', incoming.productId)),
         Pass(value: final Product product) => Lookup.found(product),
       };
+
+  @override
+  Checked<void> ensureAuthorizedFor(IncomingDeleteProduct incoming, Product resource, RequestContext ctx) =>
+      ensureCanChange(resource, ctx);
 
   @override
   String etag(Product resource) => etagOf(resource);

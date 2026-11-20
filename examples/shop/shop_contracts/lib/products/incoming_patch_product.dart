@@ -102,18 +102,22 @@ final class IncomingPatchProduct {
   ///
   /// The body is a JSON merge patch, as `application/merge-patch+json` or `application/json`. A `200` has the
   /// product with its new `ETag`. A missing product is `404`, and a discontinued product is `410`.
+  ///
+  /// The caller must be catalog staff with the scope `products:write`. The role must permit `products.create`, and
+  /// `products.publish` for a published product. Else the response is `403` with `Forbidden`.
   static const endpoint = Endpoint.patch(
     '/products/:productId',
     name: 'PatchProduct',
     incoming: IncomingPatchProduct.contract,
-    authentication: .none,
+    authentication: .required,
+    access: Access(scopes: {'products:write'}, permissions: {'products.create', 'products.publish'}),
     idempotency: Idempotency.notApplicable(reason: 'The same merge patch gives the same product each time.'),
     description: 'Change some fields of a product.',
     responses: {
       200: ResponseSpec.of(OutgoingProduct.contract, headers: {'etag', 'last-modified'}),
     },
     // The update of the store can give these kinds, so the endpoint declares them.
-    issues: {NotFound.info, Gone.info, PreconditionFailed.info, SkuTaken.info},
+    issues: {NotFound.info, Gone.info, PreconditionFailed.info, SkuTaken.info, Forbidden.info},
     untested: {
       PreconditionFailed.info:
           'The store gives PreconditionFailed only if an other request changes the product between the load and the '

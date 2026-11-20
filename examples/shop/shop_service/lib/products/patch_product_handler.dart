@@ -10,6 +10,7 @@ import 'package:shop_contracts/shop_contracts.dart';
 
 import '../shop_deps.dart';
 import 'product.dart';
+import 'product_access.dart';
 import 'product_responses.dart';
 import 'product_store.dart';
 
@@ -41,6 +42,10 @@ final class PatchProductHandler extends ResourceHandler<IncomingPatchProduct, Pr
         Pass(value: Product(status: ProductStatus.discontinued)) => Lookup.gone(Gone('product', incoming.productId)),
         Pass(value: final Product product) => Lookup.found(product),
       };
+
+  @override
+  Checked<void> ensureAuthorizedFor(IncomingPatchProduct incoming, Product resource, RequestContext ctx) =>
+      ensureCanChange(resource, ctx);
 
   @override
   String etag(Product resource) => etagOf(resource);

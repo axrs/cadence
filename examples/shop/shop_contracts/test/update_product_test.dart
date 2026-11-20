@@ -37,9 +37,11 @@ void main() {
     expect([for (final issue in result.issuesOrNull!) issue.pointer], ['/body/status']);
   });
 
-  test('updateProduct is PUT /products/:productId, and it requires If-Match', () {
+  test('updateProduct is PUT /products/:productId, and it requires If-Match and a caller', () {
     expect((updateProduct.method, updateProduct.path), (HttpMethod.put, '/products/:productId'));
     expect(updateProduct.preconditions, Preconditions.ifMatchRequired);
-    expect(updateProduct.issues, {NotFound.info, Gone.info, PreconditionFailed.info, SkuTaken.info});
+    expect(updateProduct.authentication, Authentication.required);
+    expect(updateProduct.access.scopes, {'products:write'});
+    expect(updateProduct.issues, {NotFound.info, Gone.info, PreconditionFailed.info, SkuTaken.info, Forbidden.info});
   });
 }

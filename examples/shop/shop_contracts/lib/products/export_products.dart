@@ -114,13 +114,16 @@ final class OutgoingProductExport {
 
 /// `GET /exports/products`: gives each product, also the drafts and the discontinued products.
 ///
-/// The route of the service reads the committed rows, with no transaction for the request. The endpoint has no
-/// authentication. A later change adds it.
+/// The route of the service reads the committed rows, with no transaction for the request. The export also gives
+/// the drafts, so the caller must be catalog staff with the scope `products:write`, and the role must permit
+/// `products.publish`. Else the response is `403` with `Forbidden`.
 const exportProducts = Endpoint<IncomingExportProducts>.get(
   '/exports/products',
   name: 'ExportProducts',
   incoming: IncomingExportProducts.contract,
-  authentication: .none,
+  authentication: .required,
+  access: Access(scopes: {'products:write'}, permissions: {'products.publish'}),
   description: 'Export each product, with its state and its version.',
   responses: {200: ResponseSpec.of(OutgoingProductExport.contract)},
+  issues: {Forbidden.info},
 );

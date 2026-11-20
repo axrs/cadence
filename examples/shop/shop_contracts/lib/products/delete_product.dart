@@ -29,13 +29,17 @@ final class IncomingDeleteProduct {
 /// The request must have `If-Match` with the current `ETag`, so a client cannot delete a version that it did not
 /// see. If it has no `If-Match`, the response is `428`. If the tag is not current, the response is `412`. A `204`
 /// tells that the product is deleted. After that, `GetProduct` gives `404`.
+///
+/// The caller must be catalog staff with the scope `products:write`. The role must permit `products.create`, and
+/// `products.publish` for a published product. Else the response is `403` with `Forbidden`.
 const deleteProduct = Endpoint<IncomingDeleteProduct>.delete(
   '/products/:productId',
   name: 'DeleteProduct',
   incoming: IncomingDeleteProduct.contract,
-  authentication: .none,
+  authentication: .required,
+  access: Access(scopes: {'products:write'}, permissions: {'products.create', 'products.publish'}),
   preconditions: .ifMatchRequired,
   description: 'Delete a product.',
   responses: {204: ResponseSpec.empty()},
-  issues: {NotFound.info, Gone.info, PreconditionFailed.info},
+  issues: {NotFound.info, Gone.info, PreconditionFailed.info, Forbidden.info},
 );

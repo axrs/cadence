@@ -99,17 +99,22 @@ typedef _Fields = ({String name, String? description, IncomingMoney price, Incom
 /// The request must have `If-Match` with the current `ETag`. If it has no `If-Match`, the response is `428`. If the
 /// tag is not current, the response is `412`, and the product does not change. A `200` has the product with its
 /// new `ETag`. A discontinued product is `410`.
+///
+/// The caller must be catalog staff with the scope `products:write`. The role must permit `products.create`. If the
+/// product is published or discontinued, or the request makes it so, the role must also permit `products.publish`.
+/// Else the response is `403` with `Forbidden`.
 const updateProduct = Endpoint<IncomingUpdateProduct>.put(
   '/products/:productId',
   name: 'UpdateProduct',
   incoming: IncomingUpdateProduct.contract,
-  authentication: .none,
+  authentication: .required,
+  access: Access(scopes: {'products:write'}, permissions: {'products.create', 'products.publish'}),
   description: 'Replace the fields of a product.',
   responses: {
     200: ResponseSpec.of(OutgoingProduct.contract, headers: {'etag', 'last-modified'}),
   },
   // The update of the store can give SkuTaken, so the endpoint declares it.
-  issues: {NotFound.info, Gone.info, PreconditionFailed.info, SkuTaken.info},
+  issues: {NotFound.info, Gone.info, PreconditionFailed.info, SkuTaken.info, Forbidden.info},
   untested: {
     SkuTaken.info:
         'The incoming contract has no SKU, so an update keeps the SKU of the product. No test can make the store '

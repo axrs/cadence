@@ -2,7 +2,7 @@
 
 An example service that uses cadence. It is a small product catalog, and it shows how a cadence app is laid out, served, tested and called.
 
-Status: the service has six endpoints, with a database in memory. Only `CreateProduct` needs a caller: catalog staff with a bearer token. Each request runs in a transaction, except the export:
+Status: the service has six endpoints, with a database in memory. The reads need no caller. A change of a product and the export need catalog staff with a bearer token. Each request runs in a transaction, except the export:
 
 | Endpoint | Request | Shows |
 |---|---|---|
@@ -51,20 +51,17 @@ At startup the server prints its routes, the anonymous routes and how it finds t
 METHOD  PATH                                      ENDPOINT        AUTH      SCOPES          IDEMPOTENCY
 GET     /products/{productId}                     GetProduct      none      -               -
 POST    /products                                 CreateProduct   required  products:write  optional
-PUT     /products/{productId}                     UpdateProduct   none      -               -
-DELETE  /products/{productId}                     DeleteProduct   none      -               -
+PUT     /products/{productId}                     UpdateProduct   required  products:write  -
+DELETE  /products/{productId}                     DeleteProduct   required  products:write  -
 GET     /products                                 SearchProducts  none      -               -
 GET     /catalog                                  ListProducts    none      -               -
-GET     /exports/products                         ExportProducts  none      -               -
+GET     /exports/products                         ExportProducts  required  products:write  -
 POST    /shops/{shopId}/orders/{orderId}/refunds  CreateRefund    required  refunds:write   required
 
 Anonymous routes:
   GET /products/{productId} (none)
-  PUT /products/{productId} (none)
-  DELETE /products/{productId} (none)
   GET /products (none)
   GET /catalog (none)
-  GET /exports/products (none)
 
 Routes with no unit of work:
   GET /exports/products (work: none)
@@ -292,7 +289,7 @@ The store reads one row more than the limit to know if there is a next page. In 
 
 ### Make a product
 
-Only catalog staff can make a product. The local server knows one bearer token for each catalog role. The tokens are fixed texts for a local machine only:
+Only catalog staff can make, change, delete or export a product. The local server knows one bearer token for each catalog role. The tokens are fixed texts for a local machine only:
 
 | Token | Role | Can make a draft | Can publish |
 |---|---|---|---|
@@ -300,6 +297,8 @@ Only catalog staff can make a product. The local server knows one bearer token f
 | `local-editor` | editor | yes | no |
 | `local-publisher` | publisher | yes | yes |
 | `local-admin` | admin | yes | yes |
+
+A role that can make a draft can also change and delete a draft. To change, delete or publish a published product, and to export the products, the role must be able to publish.
 
 `POST /products` with a JSON body. `sku`, `name`, `price` and `supplierId` are required. `description` is optional. `status` is `draft` (the default) or `published`. `images` is a list of ten or fewer HTTPS images, and a published product needs one image or more:
 
@@ -411,7 +410,7 @@ Things to notice:
 The request **must** say which version it changes. Send the `ETag` of your last `GET` in `If-Match`. Without it, the engine answers `428` before it reads the store:
 
 ```sh
-curl -i -X PUT localhost:8080/products/prd_1   -H 'Content-Type: application/json'   -d '{"name":"Desk lamp, brass","price":{"amount":"24.95","currency":"EUR"},"status":"published"}'
+curl -i -X PUT localhost:8080/products/prd_1   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -d '{"name":"Desk lamp, brass","price":{"amount":"24.95","currency":"EUR"},"status":"published"}'
 ```
 
 ```http
@@ -426,7 +425,7 @@ content-type: application/problem+json
 With the current `ETag`, the product changes, and the response has the new `ETag` and `Last-Modified`:
 
 ```sh
-curl -i -X PUT localhost:8080/products/prd_1   -H 'Content-Type: application/json'   -H 'If-Match: "prd_1.1"'   -d '{"name":"Desk lamp, brass","price":{"amount":"24.95","currency":"EUR"},"status":"published"}'
+curl -i -X PUT localhost:8080/products/prd_1   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -H 'If-Match: "prd_1.1"'   -d '{"name":"Desk lamp, brass","price":{"amount":"24.95","currency":"EUR"},"status":"published"}'
 ```
 
 ```http
@@ -459,7 +458,7 @@ Other answers: a missing product is `404`, and a discontinued product is `410`. 
 `DELETE /products/:productId` also requires `If-Match`, so a client cannot delete a version that it did not see. Without it, the answer is `428`, the same as for `PUT`. With the current `ETag`, the product is deleted:
 
 ```sh
-curl -i -X DELETE localhost:8080/products/prd_2 -H 'If-Match: "prd_2.1"'
+curl -i -X DELETE localhost:8080/products/prd_2 -H 'Authorization: Bearer local-publisher' -H 'If-Match: "prd_2.1"'
 ```
 
 ```http
@@ -528,8 +527,8 @@ SHOP_COMMIT_DELAY_MS=2000 dart run bin/server.dart
 On PowerShell, use `$env:SHOP_COMMIT_DELAY_MS = '2000'` first. In a second terminal, send two changes of the lamp at the same time. Both requests have the same `If-Match`:
 
 ```sh
-curl -i -X PUT localhost:8080/products/prd_1   -H 'Content-Type: application/json'   -H 'If-Match: "prd_1.1"'   -d '{"name":"Brass lamp","price":{"amount":"24.95","currency":"EUR"},"status":"published"}' &
-curl -i -X PUT localhost:8080/products/prd_1   -H 'Content-Type: application/json'   -H 'If-Match: "prd_1.1"'   -d '{"name":"Steel lamp","price":{"amount":"24.95","currency":"EUR"},"status":"published"}' &
+curl -i -X PUT localhost:8080/products/prd_1   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -H 'If-Match: "prd_1.1"'   -d '{"name":"Brass lamp","price":{"amount":"24.95","currency":"EUR"},"status":"published"}' &
+curl -i -X PUT localhost:8080/products/prd_1   -H 'Authorization: Bearer local-publisher'   -H 'Content-Type: application/json'   -H 'If-Match: "prd_1.1"'   -d '{"name":"Steel lamp","price":{"amount":"24.95","currency":"EUR"},"status":"published"}' &
 wait
 ```
 
@@ -575,7 +574,7 @@ The second request has a `412` after 2 seconds: the time of the wait at the firs
 `GET /exports/products` gives each product, also the draft and the discontinued product, with its state and its version:
 
 ```sh
-curl -s localhost:8080/exports/products
+curl -s localhost:8080/exports/products -H 'Authorization: Bearer local-publisher'
 ```
 
 ```json
