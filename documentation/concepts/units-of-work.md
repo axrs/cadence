@@ -138,6 +138,19 @@ If the app has jobs, `App.build` adds a job that runs the relay. Else, run `Outb
 
 <!-- sample: lib/concepts/work.dart#handler -->
 ```dart
+/// `PUT /notes/:noteId` for an action. An action has no current version to compare with `If-Match`, so the
+/// endpoint has no preconditions.
+const writeNote = Endpoint<IncomingPutNote>.put(
+  '/notes/:noteId',
+  name: 'WriteNote',
+  incoming: IncomingPutNote.contract,
+  preconditions: Preconditions.none,
+  responses: {204: ResponseSpec.empty()},
+  issues: {Conflict.info},
+  authentication: .none,
+  description: 'Writes the text of a note.',
+);
+
 /// Writes the text of a note, and records `NoteChanged`. If all the notes have more than 250 characters, the
 /// handler refuses the request after the write. The engine then rolls back the write and drops the event.
 final class WriteNoteHandler extends ActionHandler<IncomingPutNote> {
@@ -159,7 +172,7 @@ final class WriteNoteHandler extends ActionHandler<IncomingPutNote> {
 
 /// Builds the app. A response below `400` commits; the default of `commitWhen` is `Commit.statusBelow(400)`.
 Checked<App<NotesDb, NoteTx>> buildNotesWorkApp(NotesDb db) => App.build<NotesDb, NoteTx>(
-  routes: const [Route.of(putNote, WriteNoteHandler.new)],
+  routes: const [Route.of(writeNote, WriteNoteHandler.new)],
   root: db,
   work: notesWork,
   effects: EffectHandling(registry: notesEffects),
