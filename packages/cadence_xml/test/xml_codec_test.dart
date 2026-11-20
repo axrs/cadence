@@ -76,11 +76,28 @@ void main() {
       expect(encoded({'q': 'a < b & "c" >\r'}), '$_head<data><q>a &lt; b &amp; "c" &gt;&#13;</q></data>');
     });
 
+    test('a key that is not an XML name, or that is reserved, gives an entry element, and the decoder reads it', () {
+      final data = {
+        '1st': '1',
+        'my key': {'xmlKey': '2', 'i': '3'},
+        'entry': '4',
+        'tab\tand "quote"': '5',
+      };
+      final text = encoded(data);
+      expect(text, contains('<entry key="1st">1</entry>'));
+      expect(text, contains('<entry key="tab&#9;and &quot;quote&quot;">5</entry>'));
+      expect(text, contains('<entry>4</entry>'));
+      expect(codec.decode(Uint8List.fromList(utf8.encode(text))).valueOrNull, data);
+    });
+
+    test('a character that XML 1.0 does not allow becomes U+FFFD, also in a key', () {
+      final text = encoded({'a': 'x\u0000y\uD800', 'k\u0001': 'z'});
+      expect(text, contains('<a>x\uFFFDy\uFFFD</a>'));
+      expect(text, contains('<entry key="k\uFFFD">z</entry>'));
+      expect(codec.decode(Uint8List.fromList(utf8.encode(text))).valueOrNull, {'a': 'x\uFFFDy\uFFFD', 'k\uFFFD': 'z'});
+    });
+
     for (final (name, data, message) in [
-      ('a key that is not an XML name', {'1st': 1}, '"/1st"'),
-      ('a key that starts with xml', {'xmlKey': 1}, '"/xmlKey"'),
-      ('the key i', {'i': 1}, '"/i"'),
-      ('a character that XML 1.0 does not allow', {'a': 'x\u0000'}, '"/a"'),
       ('a number that is not finite', [double.nan], '"/0"'),
       ('a value that is not Data', {'a': Object()}, '"/a"'),
     ]) {

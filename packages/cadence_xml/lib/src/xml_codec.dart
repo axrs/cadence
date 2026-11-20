@@ -19,7 +19,13 @@ import 'package:xml/xml.dart';
 /// * A `DataTimestamp` gives an RFC 3339 text, a `DataBytes` a base64url text, and a `DataDecimal` its text, as in
 ///   JSON. A number and a `bool` give their text.
 ///
-/// A key must be an XML name. It must not start with `xml`, and it must not be `i`. Else [encode] fails.
+/// A key that is not an XML name, that starts with `xml`, or that is `i` gives the element `<entry key="…">`. The
+/// [decode] method reads such an element back as the key of its attribute. An `<entry>` with no `key` attribute is
+/// the key `entry`.
+///
+/// XML 1.0 cannot hold a control character (except a tab, a line feed and a carriage return), a surrogate with no
+/// pair, U+FFFE or U+FFFF, also not as a character reference. The [encode] method writes U+FFFD in place of each.
+/// Thus the XML text of such a value is not the same as the stored value. The other codecs keep the value.
 ///
 /// XML has no types. Thus [decode] gives texts, lists, maps and `null` only, and [textOnly] is `true`. The engine
 /// parses the Data with `Coercion.fromText`, so `"12"` can become a number, and an empty text an empty list.
@@ -129,8 +135,12 @@ final class XmlCodec implements ProblemCodec {
     }
     final map = <String, Object?>{};
     for (final child in children) {
-      if (map.containsKey(child.localName)) throw const _Malformed();
-      map[child.localName] = _value(child, depth + 1);
+      final key = switch (child.localName) {
+        'entry' => child.getAttribute('key') ?? 'entry',
+        final name => name,
+      };
+      if (map.containsKey(key)) throw const _Malformed();
+      map[key] = _value(child, depth + 1);
     }
     return map;
   }
@@ -178,16 +188,23 @@ final _notXml = RegExp(
 
 String _escape(String text, {bool attribute = false}) {
   final escaped = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-  return attribute ? escaped.replaceAll('"', '&quot;') : escaped.replaceAll('\r', '&#13;');
+  if (!attribute) return escaped.replaceAll('\r', '&#13;');
+  // A parser changes a tab and a line break in an attribute to a space. A character reference keeps them.
+  return escaped.replaceAll('"', '&quot;').replaceAll('\t', '&#9;').replaceAll('\n', '&#10;').replaceAll('\r', '&#13;');
 }
+
+/// Gives [text] with U+FFFD in place of each character that XML 1.0 does not allow.
+String _xmlText(String text) => text.replaceAll(_notXml, '\uFFFD');
 
 /// Writes Data as XML elements.
 final class _Writer {
   final text = StringBuffer();
   var hasNil = false;
 
-  /// Writes [value] in an element with the [name]. The [at] is the JSON pointer of [value], for an error.
-  void element(String name, Object? value, String at) {
+  /// Writes [value] in an element. The [name] is the start tag, with its attributes. The [end] is the name of the
+  /// end tag, if it is not the same as [name]. The [at] is the JSON pointer of [value], for an error.
+  void element(String name, Object? value, String at, {String? end}) {
+    final close = end ?? name;
     switch (value) {
       case null:
         hasNil = true;
@@ -201,21 +218,22 @@ final class _Writer {
         for (var i = 0; i < value.length; i++) {
           element('i', value[i], '$at/$i');
         }
-        text.write('</$name>');
+        text.write('</$close>');
       case Map<String, Object?>():
         text.write('<$name>');
         for (final MapEntry(:key, :value) in value.entries) {
           final pointer = '$at/${key.replaceAll('~', '~0').replaceAll('/', '~1')}';
           if (!_name.hasMatch(key) || key.toLowerCase().startsWith('xml') || key == 'i') {
-            throw _NotXml('The key at "$pointer" is not an XML name, or it is reserved. XML cannot write it.');
+            // The key is not an XML name, or it is reserved. Write it in the attribute of an `<entry>`.
+            element('entry key="${_escape(_xmlText(key), attribute: true)}"', value, pointer, end: 'entry');
+          } else {
+            element(key, value, pointer);
           }
-          element(key, value, pointer);
         }
-        text.write('</$name>');
+        text.write('</$close>');
       default:
-        final scalar = _scalar(value, at);
-        if (_notXml.hasMatch(scalar)) throw _NotXml('The text at "$at" has a character that XML 1.0 does not allow.');
-        text.write(scalar.isEmpty ? '<$name/>' : '<$name>${_escape(scalar)}</$name>');
+        final scalar = _xmlText(_scalar(value, at));
+        text.write(scalar.isEmpty ? '<$name/>' : '<$name>${_escape(scalar)}</$close>');
     }
   }
 

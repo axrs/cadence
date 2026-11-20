@@ -74,8 +74,10 @@ const addNoteFromForm = Endpoint<IncomingAddNote>.post(
 | `FormCodec` | `application/x-www-form-urlencoded` | — | — | Texts only, as the query |
 
 In XML, a map gives one element for each key, a list gives one `<i>` element for each item, and `null` gives
-`xsi:nil="true"`. A key must be an XML name. A CBOR problem has the same members as a JSON problem, so a client can
-compare them.
+`xsi:nil="true"`. A key that is not an XML name, that starts with `xml`, or that is `i` gives `<entry key="…">`,
+and the codec reads it back. XML 1.0 cannot hold a control character other than a tab or a line break, so the codec
+writes U+FFFD in its place: the XML text of such a value is not the same as the stored value. A CBOR problem has the
+same members as a JSON problem, so a client can compare them.
 
 ## Compression
 

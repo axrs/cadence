@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: write any key and any text as XML instead of failing with 500
 - fix: limit the number of values that a codec decodes
 - fix: read xsi:nil="1" as null in the XML decoder
 - fix: read an empty text as an empty object under fromText
