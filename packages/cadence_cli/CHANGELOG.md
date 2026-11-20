@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: pin the starter CI, and check out cadence at a fixed commit
 - fix: compare the issuer of the caller for an operation
 - fix: scope an idempotency key by the issuer and the tenant too
 - fix: keep the seed of the local issuer private on Windows

@@ -9,22 +9,30 @@ const cliVersion = '0.8.0';
 const shelfTemplate = ProjectTemplate('shelf', {
   '.github/workflows/ci.yaml': r'''
 # Runs the checks of the __name__ service on each push and pull request.
+#
+# Each action is pinned by a full commit SHA, because a tag can move to other code. The comment gives the version.
 name: ci
 
 on:
   push:
   pull_request:
 
+# The job only reads the repository.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
       - run: dart pub get
       - run: dart analyze
       - run: dart format --output=none --set-exit-if-changed .
-      - run: dart pub global activate cadence_cli
+      - run: dart pub global activate cadence_cli 0.8.0
       - run: cadence check
         working-directory: __name___service
       - run: dart test
@@ -597,22 +605,30 @@ workspace:
 const shelfPostgresTemplate = ProjectTemplate('shelf', {
   '.github/workflows/ci.yaml': r'''
 # Runs the checks of the __name__ service on each push and pull request.
+#
+# Each action is pinned by a full commit SHA, because a tag can move to other code. The comment gives the version.
 name: ci
 
 on:
   push:
   pull_request:
 
+# The job only reads the repository.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
       - run: dart pub get
       - run: dart analyze
       - run: dart format --output=none --set-exit-if-changed .
-      - run: dart pub global activate cadence_cli
+      - run: dart pub global activate cadence_cli 0.8.0
       - run: cadence check
         working-directory: __name___service
       - run: dart test
@@ -1411,22 +1427,30 @@ workspace:
 const shelfSqliteTemplate = ProjectTemplate('shelf', {
   '.github/workflows/ci.yaml': r'''
 # Runs the checks of the __name__ service on each push and pull request.
+#
+# Each action is pinned by a full commit SHA, because a tag can move to other code. The comment gives the version.
 name: ci
 
 on:
   push:
   pull_request:
 
+# The job only reads the repository.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
       - run: dart pub get
       - run: dart analyze
       - run: dart format --output=none --set-exit-if-changed .
-      - run: dart pub global activate cadence_cli
+      - run: dart pub global activate cadence_cli 0.8.0
       - run: cadence check
         working-directory: __name___service
       - run: dart test
@@ -2214,22 +2238,30 @@ workspace:
 const dartFrogTemplate = ProjectTemplate('dart_frog', {
   '.github/workflows/ci.yaml': r'''
 # Runs the checks of the __name__ service on each push and pull request.
+#
+# Each action is pinned by a full commit SHA, because a tag can move to other code. The comment gives the version.
 name: ci
 
 on:
   push:
   pull_request:
 
+# The job only reads the repository.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
       - run: dart pub get
       - run: dart analyze
       - run: dart format --output=none --set-exit-if-changed .
-      - run: dart pub global activate cadence_cli
+      - run: dart pub global activate cadence_cli 0.8.0
       - run: cadence check
         working-directory: __name___service
       - run: dart test
@@ -2914,22 +2946,30 @@ workspace:
 const lambdaTemplate = ProjectTemplate('lambda', {
   '.github/workflows/ci.yaml': r'''
 # Runs the checks of the __name__ service on each push and pull request.
+#
+# Each action is pinned by a full commit SHA, because a tag can move to other code. The comment gives the version.
 name: ci
 
 on:
   push:
   pull_request:
 
+# The job only reads the repository.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
       - run: dart pub get
       - run: dart analyze
       - run: dart format --output=none --set-exit-if-changed .
-      - run: dart pub global activate cadence_cli
+      - run: dart pub global activate cadence_cli 0.8.0
       - run: cadence check
         working-directory: __name___service
       - run: dart test
@@ -3569,22 +3609,30 @@ workspace:
 const serverTemplate = ProjectTemplate('server', {
   '.github/workflows/ci.yaml': r'''
 # Runs the checks of the __name__ service on each push and pull request.
+#
+# Each action is pinned by a full commit SHA, because a tag can move to other code. The comment gives the version.
 name: ci
 
 on:
   push:
   pull_request:
 
+# The job only reads the repository.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
       - run: dart pub get
       - run: dart analyze
       - run: dart format --output=none --set-exit-if-changed .
-      - run: dart pub global activate cadence_cli
+      - run: dart pub global activate cadence_cli 0.8.0
       - run: cadence check
         working-directory: __name___service
       - run: dart test
@@ -4193,22 +4241,30 @@ workspace:
 const relicTemplate = ProjectTemplate('relic', {
   '.github/workflows/ci.yaml': r'''
 # Runs the checks of the __name__ service on each push and pull request.
+#
+# Each action is pinned by a full commit SHA, because a tag can move to other code. The comment gives the version.
 name: ci
 
 on:
   push:
   pull_request:
 
+# The job only reads the repository.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
       - run: dart pub get
       - run: dart analyze
       - run: dart format --output=none --set-exit-if-changed .
-      - run: dart pub global activate cadence_cli
+      - run: dart pub global activate cadence_cli 0.8.0
       - run: cadence check
         working-directory: __name___service
       - run: dart test

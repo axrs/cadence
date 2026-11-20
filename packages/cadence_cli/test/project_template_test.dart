@@ -14,6 +14,29 @@ void main() {
     );
   });
 
+  test('the CI workflows read only, keep no token, pin each action, and fix the version of cadence', () {
+    final pinned = RegExp(r'uses: [\w./-]+@[0-9a-f]{40} # v');
+    final plain = renderTemplate(shelfTemplate, 'my_notes').valueOrNull!['.github/workflows/ci.yaml']!;
+    expect(plain, allOf(contains('permissions:\n  contents: read'), contains('persist-credentials: false')));
+    expect(plain, contains('dart pub global activate cadence_cli $cliVersion'));
+    expect(RegExp('uses: ').allMatches(plain).length, pinned.allMatches(plain).length);
+    const commit = '0123456789abcdef0123456789abcdef01234567';
+    final checkout = renderTemplate(
+      shelfTemplate,
+      'my_notes',
+      overrides: const {'cadence': '../cadence/packages/cadence'},
+      cadenceRef: commit,
+    ).valueOrNull!['.github/workflows/ci.yaml']!;
+    expect(checkout, allOf(contains('ref: $commit'), contains('permissions:\n  contents: read')));
+    expect(RegExp('persist-credentials: false').allMatches(checkout), hasLength(2));
+    expect(RegExp('uses: ').allMatches(checkout).length, pinned.allMatches(checkout).length);
+    final unknown = checkoutWorkflow('my_notes', const ['cadence']);
+    expect(
+      unknown,
+      allOf(contains('# Add the commit of cadence to use'), isNot(matches(RegExp(r'^\s+ref: ', multiLine: true)))),
+    );
+  });
+
   test('renderTemplate fills in the names, and refuses a name that is not snake case', () {
     final files = renderTemplate(shelfTemplate, 'my_notes').valueOrNull!;
     expect(files.keys, containsAll(['.gitignore', 'my_notes_service/lib/build_my_notes_app.dart']));

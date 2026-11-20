@@ -295,7 +295,11 @@ Future<int> create(
     if (renderTemplate(template, options.name) case Pass(:final value)) paths = neededPackages(value, paths);
   }
   final Map<String, String> files;
-  switch (renderTemplate(template, options.name, overrides: paths)) {
+  final ref = switch (options.cadencePath) {
+    final checkout? => await _commitOf(checkout),
+    null => null,
+  };
+  switch (renderTemplate(template, options.name, overrides: paths, cadenceRef: ref)) {
     case Fail(:final issues):
       final hint = issues.first.hint;
       err.writeln('cadence create: ${hint is Because ? hint.reason : issues.first.code}.');
@@ -365,4 +369,17 @@ Future<int> create(
     ..writeln('  dart test')
     ..writeln('  cadence dev');
   return exitOk;
+}
+
+/// Gives the commit of the git checkout at [path], or `null` if git cannot give it.
+///
+/// The CI workflow of the project checks out cadence at this commit. This function does not throw.
+Future<String?> _commitOf(String path) async {
+  try {
+    final result = await Process.run('git', ['-C', path, 'rev-parse', 'HEAD']);
+    final commit = '${result.stdout}'.trim();
+    return result.exitCode == 0 && RegExp(r'^[0-9a-f]{40}$').hasMatch(commit) ? commit : null;
+  } on Object {
+    return null;
+  }
 }
