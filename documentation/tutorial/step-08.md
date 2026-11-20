@@ -21,6 +21,7 @@ with a signed cursor for the next page, and the service runs as one native progr
 | `Dockerfile` | New | The container: a native program in an empty image |
 | `Dockerfile.dockerignore` | New | The files that the build of the container does not need |
 | `test/list_products_test.dart` | New | The tests of the pages |
+| `test/list_sort_test.dart` | New | A test that the list in memory follows the sort |
 | `test/pg_product_store_test.dart` | Changed | A test of the pages on Postgres |
 | `test/contracts/v1.snapshot.json` | Changed | The snapshot, with `ListProducts` |
 

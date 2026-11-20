@@ -16,6 +16,7 @@ At the start you have [step 2](step-02.md): a service that reads products. At th
 | `lib/service/handlers.dart` | Changed | `CreateProductHandler` |
 | `lib/service/app.dart` | Changed | The new route |
 | `test/create_product_test.dart` | New | The tests of `CreateProduct` |
+| `test/memory_store_test.dart` | New | A test that a new product does not replace a product of the seed |
 | `test/contracts/v1.snapshot.json` | Changed | The snapshot, with the new endpoint |
 
 ## The body and its issue
