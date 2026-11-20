@@ -1614,9 +1614,6 @@
         "allow": [
           "GET, HEAD, OPTIONS"
         ],
-        "api-version": [
-          "1"
-        ],
         "content-security-policy": [
           "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
         ],
