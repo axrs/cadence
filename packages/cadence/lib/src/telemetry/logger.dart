@@ -3,7 +3,6 @@ library;
 
 import 'dart:convert';
 
-
 import '../support/json_value.dart';
 import 'redaction.dart';
 
