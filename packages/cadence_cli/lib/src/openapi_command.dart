@@ -75,6 +75,7 @@ Future<int> openApi(
         routes: export.routes,
         servers: [server ?? '/'],
         namespace: export.namespace,
+        versioning: export.versioning[name] ?? const {},
       ),
   };
   if (file == null) {

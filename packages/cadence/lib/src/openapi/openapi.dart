@@ -3,6 +3,7 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../version/version_policy.dart';
 import 'json_schema.dart';
 
 /// Gives the OpenAPI 3.1 document of one version of a service, as JSON values.
@@ -24,6 +25,10 @@ import 'json_schema.dart';
 ///   body can give 415, authentication can give 401, and scopes can give 403. The response `default` is a problem.
 /// * The summary of an operation is the name of its endpoint in words, for example `Get product`.
 /// * The [servers] are the base URLs of the API. The default `/` is the host of the document.
+/// * The [versioning] tells how a client selects the version of the document. [openApiVersioning] gives it from the
+///   version policy of the app. A path source adds its prefix to each server, for example `/v2`. A header or a
+///   query source adds a parameter with the version to each operation. A deprecated version marks each operation
+///   `deprecated`, with its sunset date in `x-sunset`. The default is empty: an app with one version.
 ///
 /// The [routes] are the entries of `RouteListing.toData` by the name of the endpoint. If an endpoint has an entry,
 /// its operation has `security`. A route with `Authentication.none` has an empty list, and a route with
@@ -40,6 +45,7 @@ Map<String, Object?> openApiDocument(
     'bearer': {'type': 'http', 'scheme': 'bearer'},
   },
   String namespace = Problem.defaultNamespace,
+  Map<String, Object?> versioning = const {},
 }) {
   final writer = JsonSchemaWriter(refPrefix: '#/components/schemas/', extension: 'x-$namespace');
   final paths = <String, Map<String, Object?>>{};
@@ -47,20 +53,93 @@ Map<String, Object?> openApiDocument(
   for (final name in names) {
     final endpoint = snapshot[name]! as Map<String, Object?>;
     final (path, operation) = _operation(name, endpoint, writer, mediaTypes, routes[name], securitySchemes.keys);
-    (paths[path] ??= {})[(endpoint['method']! as String).toLowerCase()] = operation;
+    (paths[path] ??= {})[(endpoint['method']! as String).toLowerCase()] = _versioned(operation, versioning);
   }
+  final prefix = switch (versioning['pathPrefix']) {
+    final String prefix => prefix,
+    _ => '',
+  };
   return {
     'openapi': '3.1.0',
     'info': {'title': title, 'version': version},
     'jsonSchemaDialect': jsonSchemaDialect,
     'servers': [
-      for (final url in servers) {'url': url},
+      for (final url in servers)
+        {'url': prefix.isEmpty ? url : '${url.endsWith('/') ? url.substring(0, url.length - 1) : url}$prefix'},
     ],
     'paths': paths,
     'components': {
       'schemas': {...writer.definitions, ..._problemSchemas},
       if (routes.isNotEmpty && securitySchemes.isNotEmpty) 'securitySchemes': securitySchemes,
     },
+  };
+}
+
+/// Gives the data of the [version] of the [policy] for the `versioning` of [openApiDocument].
+///
+/// The keys are:
+///
+/// - `pathPrefix`: the first segment of a path source with the version, for example `/v2`.
+/// - `header` and `query`: the name of a header source and of a query source.
+/// - `required`: `true` if a request must give the version, and the policy has no path source.
+/// - `value`: the text of the version, for example `2`.
+/// - `deprecated` and `sunset`: the dates of the version, as RFC 3339 texts.
+///
+/// A policy with one version and no source gives an empty map. A media type source adds nothing.
+Map<String, Object?> openApiVersioning(VersionPolicy policy, ApiVersion version) {
+  if (policy.isSingle) return const {};
+  final info = policy.infoOf(version);
+  String? pathPrefix;
+  String? header;
+  String? query;
+  for (final source in policy.sources) {
+    switch (source) {
+      case PathVersion(:final pattern):
+        pathPrefix ??= pattern.replaceAll('{version}', '$version');
+      case HeaderVersion(:final name):
+        header ??= name;
+      case QueryVersion(:final name):
+        query ??= name;
+      case MediaTypeParamVersion() || VendorMediaTypeVersion():
+    }
+  }
+  return {
+    'pathPrefix': ?pathPrefix,
+    'header': ?header,
+    'query': ?query,
+    'required': pathPrefix == null && policy.whenMissing is RequireVersion,
+    'value': '$version',
+    'deprecated': ?info?.deprecated?.toUtc().toIso8601String(),
+    'sunset': ?info?.sunset?.toUtc().toIso8601String(),
+  };
+}
+
+/// Gives the [operation] with the version parameters and the deprecation of the [versioning].
+Map<String, Object?> _versioned(Map<String, Object?> operation, Map<String, Object?> versioning) {
+  if (versioning.isEmpty) return operation;
+  final value = versioning['value'];
+  Map<String, Object?> parameter(String name, String location) => {
+    'name': name,
+    'in': location,
+    'required': versioning['required'] == true,
+    'description': versioning['required'] == true
+        ? 'The API version of this document. A request must give a version.'
+        : 'The API version of this document. A request with no version gets the default version of the app.',
+    'schema': {
+      'type': 'string',
+      'enum': [value],
+    },
+  };
+  final parameters = [
+    ...?operation['parameters'] as List<Object?>?,
+    if (versioning['header'] case final String name) parameter(name, 'header'),
+    if (versioning['query'] case final String name) parameter(name, 'query'),
+  ];
+  return {
+    ...operation,
+    if (parameters.isNotEmpty) 'parameters': parameters,
+    if (versioning['deprecated'] != null) 'deprecated': true,
+    if (versioning['sunset'] case final String sunset) 'x-sunset': sunset,
   };
 }
 

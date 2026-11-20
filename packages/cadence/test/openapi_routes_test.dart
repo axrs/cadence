@@ -37,22 +37,25 @@ final _api = [
   _route('ListOrders', '/orders', .all, authentication: .required),
 ];
 
+/// The versions of the app: a path source and a header source, as the default.
+final _policy = VersionPolicy(
+  scheme: .major,
+  versions: [
+    VersionInfo(v1, released: DateTime.utc(2026)),
+    VersionInfo(v2, released: DateTime.utc(2026, 6)),
+  ],
+);
+
 App<String, String> _app(List<Route<Object?, String>> routes) => App.build<String, String>(
   routes: routes,
   root: 'root',
   work: const UnitOfWork.none(reason: 'no store'),
-  versions: VersionPolicy(
-    scheme: .major,
-    versions: [
-      VersionInfo(v1, released: DateTime.utc(2026)),
-      VersionInfo(v2, released: DateTime.utc(2026, 6)),
-    ],
-  ),
+  versions: _policy,
   authenticator: MkAuthenticator<String>.anonymous(),
   observability: Observability(logs: LogPolicy.json(write: (_) {})),
 ).valueOrNull!;
 
-final _served = _app([..._api, ...openApiRoutes(_api, title: 'shop')]);
+final _served = _app([..._api, ...openApiRoutes(_api, title: 'shop', versions: _policy)]);
 
 Future<RawResponse> _get(App<String, String> app, String target, {Map<String, String> headers = const {}}) async =>
     (await app.handle(
@@ -77,6 +80,7 @@ Map<String, Object?> _cli(App<String, String> app, ApiVersion version) => openAp
     for (final route in app.describe().toData()['routes']! as List<Object?>)
       (route! as Map<String, Object?>)['endpoint']! as String: route as Map<String, Object?>,
   },
+  versioning: openApiVersioning(app.versions, version),
 );
 
 void main() {
@@ -96,6 +100,9 @@ void main() {
     final second = _json(await _get(_served, '/v2/openapi.json'));
     expect(second, _cli(_served, v2));
     expect((second['info']! as Map)['version'], '2');
+    expect(second['servers'], [
+      {'url': '/v2'},
+    ]);
     expect((((second['paths']! as Map)['/search']! as Map)['get']! as Map)['operationId'], 'Search');
   });
 

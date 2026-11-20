@@ -254,7 +254,8 @@ Map<String, Object?> _run(App<Object?, Object?> app) {
 /// The runner builds the app as [runnerSource] tells. The result has `issues`, `namespace`, `mediaTypes`, `routes`,
 /// `versions` and `events`. The `namespace` is the namespace of `App.build`, and the snapshots have the codes in it.
 /// The `mediaTypes` are the media types of the codecs of the app. The `routes` are the entries of `App.describe`. The `versions` have the contract snapshot of each
-/// known version, as Data, by the name of the version. The `events` are the outbox and analytics routes of the
+/// known version, as Data, by the name of the version. The `versioning` has the result of `openApiVersioning` for each
+/// version, by the name of the version. The `events` are the outbox and analytics routes of the
 /// effects, with their name, delivery and schema. The package of the service must have `cadence_test` as a
 /// dependency or as a dev dependency.
 String exportRunnerSource(CadenceConfig config) => runnerSource(
@@ -269,6 +270,9 @@ Map<String, Object?> _run(App<Object?, Object?> app) => {
   'versions': {
     for (final version in app.versions.known)
       '$version': jsonDecode(contractSnapshot(app.routes, version: version, effects: app.effectRegistry, namespace: app.namespace)),
+  },
+  'versioning': {
+    for (final version in app.versions.known) '$version': openApiVersioning(app.versions, version),
   },
   'events': [
     for (final route in app.effectRegistry.routes)

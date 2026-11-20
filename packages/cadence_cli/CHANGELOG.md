@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: give the version of an OpenAPI document in its servers and parameters
 - fix: give the shape of a Lazy rule so its reference resolves
 - fix: meet the preconditions of an endpoint in the mock app
 - fix: limit the number of values that a codec decodes

@@ -61,7 +61,8 @@ void writeIssues(StringSink out, List<Map<String, Object?>> issues) {
 }
 
 /// The contract snapshots of an app, the media types of its codecs, its routes by the name of the endpoint, its
-/// events (the outbox and analytics routes of its effects), and the namespace of `App.build`.
+/// events (the outbox and analytics routes of its effects), and the namespace of `App.build`. The
+/// `versioning` has the data of `openApiVersioning` by the name of the version.
 ///
 /// The [Export] comes from the runner of `exportRunnerSource`.
 typedef Export = ({
@@ -70,6 +71,7 @@ typedef Export = ({
   Map<String, Map<String, Object?>> routes,
   List<Map<String, Object?>> events,
   String namespace,
+  Map<String, Map<String, Object?>> versioning,
 });
 
 /// Runs the runner of `exportRunnerSource` for the [command], and gives the snapshots and the media types.
@@ -121,6 +123,11 @@ Future<(Export?, int)> runExport(
       namespace: switch (result['namespace']) {
         final String namespace => namespace,
         _ => Problem.defaultNamespace,
+      },
+      versioning: <String, Map<String, Object?>>{
+        if (result['versioning'] case final Map<String, Object?> versioning)
+          for (final MapEntry(:key, :value) in versioning.entries)
+            if (value case final Map<String, Object?> data) key: data,
       },
     ),
     exitOk,

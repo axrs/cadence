@@ -234,4 +234,87 @@ void main() {
     final incoming = (shopSnapshot()['GetProduct']! as Map)['incoming'];
     expect(descriptionOf(incoming).toData(), incoming);
   });
+
+  group('versioning', () {
+    final policy = VersionPolicy(
+      scheme: .major,
+      versions: [
+        VersionInfo(
+          const .major(1),
+          released: DateTime.utc(2026),
+          deprecated: DateTime.utc(2026, 6),
+          sunset: DateTime.utc(2027),
+        ),
+        VersionInfo(const .major(2), released: DateTime.utc(2026, 6)),
+      ],
+    );
+
+    test('one version and no source give no versioning, and the document does not change', () {
+      expect(openApiVersioning(const VersionPolicy.single(), const .major(1)), isEmpty);
+    });
+
+    test('a path source adds the prefix of the version to each server', () {
+      final v2 = openApiVersioning(policy, const .major(2));
+      expect(v2, {'pathPrefix': '/v2', 'header': 'api-version', 'required': false, 'value': '2'});
+      final doc = openApiDocument(
+        shopSnapshot(),
+        title: 'Shop',
+        version: '2',
+        servers: const ['/', 'https://api.example.com/', 'https://example.com/api'],
+        versioning: v2,
+      );
+      expect(doc['servers'], [
+        {'url': '/v2'},
+        {'url': 'https://api.example.com/v2'},
+        {'url': 'https://example.com/api/v2'},
+      ]);
+      final get = ((doc['paths']! as Map)['/products/{productId}']! as Map)['get']! as Map<String, Object?>;
+      expect(get['parameters'], contains(containsPair('name', 'api-version')));
+      expect(get, isNot(contains('deprecated')));
+    });
+
+    test('a header source gives a parameter with the version, required if the policy requires a version', () {
+      final headerOnly = VersionPolicy(
+        scheme: .major,
+        versions: policy.versions,
+        sources: const [VersionSource.header('Api-Version')],
+        whenMissing: const MissingVersion.required(),
+      );
+      final versioning = openApiVersioning(headerOnly, const .major(2));
+      final doc = openApiDocument(shopSnapshot(), title: 'Shop', version: '2', versioning: versioning);
+      expect(doc['servers'], [
+        {'url': '/'},
+      ]);
+      final get = ((doc['paths']! as Map)['/products/{productId}']! as Map)['get']! as Map<String, Object?>;
+      expect(
+        (get['parameters']! as List<Object?>).last,
+        allOf(
+          containsPair('name', 'Api-Version'),
+          containsPair('in', 'header'),
+          containsPair('required', true),
+          containsPair('schema', {
+            'type': 'string',
+            'enum': ['2'],
+          }),
+        ),
+      );
+    });
+
+    test('a deprecated version marks each operation deprecated, with its sunset date', () {
+      final doc = openApiDocument(
+        shopSnapshot(),
+        title: 'Shop',
+        version: '1',
+        versioning: openApiVersioning(policy, const .major(1)),
+      );
+      final operations = [
+        for (final item in (doc['paths']! as Map<String, Object?>).values) ...(item! as Map<String, Object?>).values,
+      ];
+      expect(operations, isNotEmpty);
+      expect(
+        operations,
+        everyElement(allOf(containsPair('deprecated', true), containsPair('x-sunset', '2027-01-01T00:00:00.000Z'))),
+      );
+    });
+  });
 }

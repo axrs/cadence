@@ -17,6 +17,7 @@ import '../http/media_type.dart';
 import '../reply/payload.dart';
 import '../reply/reply.dart';
 import '../route/route.dart';
+import '../version/version_policy.dart';
 import 'contract_snapshot.dart';
 import 'open_api_viewer_files.dart';
 import 'openapi.dart';
@@ -34,6 +35,8 @@ import 'openapi.dart';
 /// - [title] is the title of the document. `cadence openapi` uses the name of the package.
 /// - [mediaTypes] are the media types of the codecs of the app.
 /// - [servers] are the base URLs of the API.
+/// - [versions] is the version policy of the app, the same as for `App.build`. The document of a version then has
+///   the prefix of a path source in its servers, and the parameter of a header source. See `openApiVersioning`.
 ///
 /// The document does not have a hidden route. Each route that this function gives is hidden.
 ///
@@ -63,6 +66,7 @@ List<Route<Object?, D>> openApiRoutes<D>(
   CachePolicy cache = .none,
   OpenApiUi ui = .builtIn,
   String namespace = Problem.defaultNamespace,
+  VersionPolicy versions = const VersionPolicy.single(),
 }) {
   final documented = [
     for (final route in routes)
@@ -82,6 +86,7 @@ List<Route<Object?, D>> openApiRoutes<D>(
       servers: servers,
       securitySchemes: securitySchemes,
       namespace: namespace,
+      versioning: openApiVersioning(versions, version),
     ),
   );
   final file = path.split('/').last;

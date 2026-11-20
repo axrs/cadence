@@ -46,6 +46,15 @@ The route gives the document of the API version of the request, with an `ETag`. 
 `access` to change this. In production, `expectSecureDefaults` fails for a document that each caller can read,
 unless the test allows it.
 
+Give `versions:` the same `VersionPolicy` as `App.build`, so the document tells a client how to ask for its version.
+`cadence openapi` reads the policy of the app itself:
+
+| The policy has | The document has |
+|---|---|
+| A path source, for example `/v{version}` | The prefix in each server URL, for example `https://api.example.com/v2` |
+| A header or a query source | A parameter with the version on each operation. It is required if the policy requires a version and has no path source |
+| A deprecated version | `deprecated: true` on each operation, and the sunset date in `x-sunset` |
+
 The same routes serve a page for a person in a browser at `GET /openapi`. The page shows the operations by tag,
 with their parameters, request and response schemas, documented issues and examples, and a box to find an
 operation. It reads `openapi.json` of the same version, so `/v2/openapi` shows version 2. The app serves the script
