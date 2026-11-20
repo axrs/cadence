@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: read a configuration with a contract
+
 ## 0.9.0
 
 - fix: add one queued job for each dedupeKey in Postgres

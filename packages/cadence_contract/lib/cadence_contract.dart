@@ -39,6 +39,7 @@ export 'src/annotations.dart';
 export 'src/api_version.dart';
 export 'src/cache_policy.dart';
 export 'src/checked.dart';
+export 'src/config/config_contract.dart';
 export 'src/contract.dart';
 export 'src/data.dart';
 export 'src/data_path.dart';
