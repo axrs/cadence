@@ -48,17 +48,31 @@ void main() {
       expect(const Lazy(tree, name: 'Tree').maxDepth, 32);
     });
 
-    test('describes a reference, and not the shape again', () {
-      expect(const Lazy(tree, name: 'Tree', maxDepth: 3).describe().toData(), {
+    test('describes the shape one time, and a reference inside the shape has the name only', () {
+      const reference = {
         'type': 'ref',
         'constraints': {'name': 'Tree', 'maxDepth': 3},
+      };
+      expect(const Lazy(tree, name: 'Tree', maxDepth: 3).describe().toData(), {
+        ...reference,
+        'children': {
+          'shape': {
+            'type': 'list',
+            'children': {'item': reference},
+          },
+        },
       });
       expect(tree().describe().toData(), {
         'type': 'list',
         'children': {
           'item': {
-            'type': 'ref',
-            'constraints': {'name': 'Tree', 'maxDepth': 3},
+            ...reference,
+            'children': {
+              'shape': {
+                'type': 'list',
+                'children': {'item': reference},
+              },
+            },
           },
         },
       });

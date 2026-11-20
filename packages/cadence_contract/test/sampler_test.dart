@@ -149,17 +149,19 @@ void main() {
   test('each rule that the sampler does not know gives NoSample at its path, and nothing throws', () {
     Checked<(String, String)> two(ObjectReader f) {
       final code = f.required('code', const TextRule(pattern: r'^[A-Z]{3}$', patternName: 'code'));
-      final shape = f.required('shape', const Lazy(category, name: 'Missing'));
-      return f.build(() => (code.value, shape.value.name));
+      return f.build(() => (code.value, ''));
     }
 
     final result = ObjectRule(two).samples();
-    expect(issuesOf(result), ['cadence.no_sample /code', 'cadence.no_sample /shape']);
+    expect(issuesOf(result), ['cadence.no_sample /code']);
     expect(
       result.issuesOrNull?.firstOrNull?.kind,
       isA<NoSample>().having((kind) => kind.reason, 'reason', contains('Give examples')),
     );
     expect(issuesOf(Sampler(Random(1)).data(const SchemaDescription('something'))), ['cadence.no_sample ']);
+    // A reference with no shape and no named description around it.
+    const missing = SchemaDescription('ref', constraints: {'name': 'Missing'});
+    expect(issuesOf(Sampler(Random(1)).data(missing)), ['cadence.no_sample ']);
   });
 
   test('the filters of a query give no filter, because each filter is optional', () {

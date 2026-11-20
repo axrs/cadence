@@ -58,8 +58,8 @@ change:
 
 `schema.arbitrary`, `contract.arbitrary` and `arbitraryOf(schema, context:)` give a generator of correct values for
 `glados`, which `cadence_test` exports. `arbitraryData(description)` gives the Data that a description accepts, and
-`arbitraryInvalid(schema)` gives the wrong inputs with their issues. For a recursive rule, give the rule of each
-`Lazy` name in `shapes`.
+`arbitraryInvalid(schema)` gives the wrong inputs with their issues. A `Lazy` rule describes its shape, so a
+recursive rule needs nothing more. Give `shapes` only for a description that has a `ref` with no shape.
 
 The samples of a `PATCH` body give each field of the type `Patch` as absent, as set, and as `null` if the field can
 be cleared. A `together` group comes whole: all its keys or none, and all `null` or all with values.

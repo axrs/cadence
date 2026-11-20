@@ -252,6 +252,30 @@ void main() {
     });
   });
 
+  test('a Lazy rule with no contract of its name gives a definition of its shape, so each \$ref resolves', () {
+    final writer = JsonSchemaWriter(refPrefix: '#/components/schemas/');
+    final page = MapOf<Object?>(_tree());
+    expect(writer.schema(page.describe()), {
+      'type': 'object',
+      'additionalProperties': {
+        'type': 'array',
+        'items': {
+          r'$ref': '#/components/schemas/Tree',
+          'x-cadence': {'maxDepth': 4},
+        },
+      },
+    });
+    expect(writer.definitions, {
+      'Tree': {
+        'type': 'array',
+        'items': {
+          r'$ref': '#/components/schemas/Tree',
+          'x-cadence': {'maxDepth': 4},
+        },
+      },
+    });
+  });
+
   test('OpenAPI can give its own prefix for each \$ref', () {
     final writer = JsonSchemaWriter(refPrefix: '#/components/schemas/');
     expect(writer.schema(Price.contract.describe()), {r'$ref': '#/components/schemas/Price'});
@@ -260,6 +284,9 @@ void main() {
 }
 
 Checked<Object> _empty(ObjectReader f) => f.build(Object.new);
+
+/// A tree of lists with no name: each item is a list of the same shape.
+Schema<List<Object?>> _tree() => const Many<Object?>(Lazy(_tree, name: 'Tree', maxDepth: 4));
 
 Checked<Object> _amount(ObjectReader f) {
   final value = f.required('value', const Integer());

@@ -198,8 +198,11 @@ void _collect(
 ) {
   var shape = description;
   if (shape.type == 'ref') {
-    final found = named[shape.constraints['name']];
+    // The first reference has the shape. A reference inside the shape finds it by the name.
+    final found = shape.children['shape'] ?? named[shape.constraints['name']];
     if (found == null) return;
+    final name = shape.constraints['name'];
+    if (name is String) named = {...named, name: found};
     shape = found;
   }
   final inside = shape.name == null ? named : {...named, shape.name!: shape};

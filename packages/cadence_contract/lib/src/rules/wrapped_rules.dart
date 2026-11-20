@@ -131,7 +131,22 @@ final class Lazy<T> extends Schema<T> {
       ? Fail(Issues.single(TooDeep(maxDepth)))
       : schema().parse(data, context: context.deeper());
 
-  /// Returns a reference to the shape [name], with the constraint `maxDepth`. It does not describe the shape again.
+  /// Returns a reference to the shape [name], with the constraint `maxDepth`.
+  ///
+  /// The first reference in a description has the child `shape`, the description of [schema]. A writer makes a
+  /// definition of [name] from it. A reference inside the shape to the same [name] has no child, so the description
+  /// does not repeat without end.
   @override
-  SchemaDescription describe() => .new('ref', constraints: {'name': name, 'maxDepth': maxDepth});
+  SchemaDescription describe() {
+    final reference = <String, Object?>{'name': name, 'maxDepth': maxDepth};
+    if (!_describing.add(name)) return .new('ref', constraints: reference);
+    try {
+      return .new('ref', constraints: reference, children: {'shape': schema().describe()});
+    } finally {
+      _describing.remove(name);
+    }
+  }
 }
+
+/// The names of the `Lazy` rules that [Lazy.describe] describes now. The description of a shape is synchronous.
+final _describing = <String>{};

@@ -52,6 +52,11 @@ void main() {
     }
   });
 
+  test('a Lazy rule adds the rule of its shape one time', () {
+    final writer = CddlWriter()..rule(const Many<Object?>(Lazy(_tree, name: 'Tree')).describe(), name: 'Forest');
+    expect(writer.rules, {'Forest': '[* Tree]', 'Tree': '[* Tree]'});
+  });
+
   test('an object marks the optional keys with ?, and a default of a value with .default', () {
     const description = SchemaDescription(
       'object',
@@ -171,3 +176,6 @@ void main() {
     expect(text, isNot(contains('.default "')));
   });
 }
+
+/// A tree of lists: each item is a list of the same shape.
+Schema<List<Object?>> _tree() => const Many<Object?>(Lazy(_tree, name: 'Tree'));

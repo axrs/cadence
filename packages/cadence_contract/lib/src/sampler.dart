@@ -144,7 +144,11 @@ final class _Run {
       'map' => _map(description, at, inside, depth),
       'object' => _object(description.children, constraints, at, inside, depth),
       'union' => _union(description, at, inside, depth),
-      'ref' => _ref(constraints['name']! as String, at, inside, depth),
+      'ref' => _ref(constraints['name']! as String, at, {
+        ...inside,
+        // The first reference has the shape. A reference inside the shape finds it by the name.
+        constraints['name']! as String: ?description.children['shape'],
+      }, depth),
       'string' => _text(constraints, examples, at),
       'integer' => _integer(constraints, at),
       'number' => _number(constraints),

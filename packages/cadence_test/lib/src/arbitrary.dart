@@ -41,8 +41,8 @@ extension ArbitraryContract<T> on Contract<T> {
 
 /// A generator of values that [schema] accepts. Parse with [context]. The default is a JSON body.
 ///
-/// This function is the same as `schema.arbitrary`, but you can give the [context]. For a recursive rule, give the
-/// rule of each `Lazy` name in [shapes], if the name is not in the description. See [arbitraryData].
+/// This function is the same as `schema.arbitrary`, but you can give the [context]. A `Lazy` rule describes its
+/// shape, so a recursive rule needs no [shapes]. See [arbitraryData].
 Generator<T> arbitraryOf<T>(
   Schema<T> schema, {
   ParseContext context = const ParseContext(),
@@ -78,8 +78,9 @@ Generator<T> _arbitrary<T>(
 /// The Data is the wire form, for example a text for a timestamp. The Data agrees with the constraints of the
 /// description, but not with a test that the description does not show. Use `schema.arbitrary` for typed values.
 ///
-/// A `Lazy` rule is a reference to a shape by its name. A description with the same name that contains the
-/// reference gives the shape, for example a `Contract`. If no description has the name, give the rule in [shapes].
+/// A `Lazy` rule is a reference to a shape by its name. The first reference has the shape. A description with the
+/// same name that contains the reference also gives the shape, for example a `Contract`. If a reference has no
+/// shape, and no description has the name, give the rule in [shapes].
 /// Each level of the recursion halves the size, so the recursion stops.
 Generator<Object?> arbitraryData(SchemaDescription description, {Map<String, Schema<Object?>> shapes = const {}}) =>
     _data(description, {for (final MapEntry(:key, :value) in shapes.entries) key: value.describe()});
@@ -94,7 +95,11 @@ Generator<Object?> _data(SchemaDescription description, Map<String, SchemaDescri
     'map' => _map(description, inside),
     'object' => _object(description.children, constraints, inside),
     'union' => _union(description, inside),
-    'ref' => _ref(constraints['name']! as String, inside),
+    'ref' => _ref(constraints['name']! as String, {
+      ...inside,
+      // The first reference has the shape. A reference inside the shape finds it by the name.
+      constraints['name']! as String: ?description.children['shape'],
+    }),
     _ => _atLeastOne(_scalar(description)),
   };
   return orNull && constraints['nullable'] == true ? _sometimesNull(generator) : generator;

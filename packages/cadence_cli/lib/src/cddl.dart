@@ -10,7 +10,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 ///
 /// A timestamp is `tdate` (tag 0), a decimal is `decfrac` (tag 4), bytes are `bstr`, and a big integer is `int`,
 /// which includes tags 2 and 3. A description with a name is a rule, and each use of it is the name of the rule. A
-/// `Lazy` rule is the name that it has.
+/// `Lazy` rule is the name that it has. The first reference has the shape, and the shape is the rule of the name.
 ///
 /// ```dart
 /// final writer = CddlWriter()..rule(OutgoingProduct.contract.describe());
@@ -36,6 +36,17 @@ final class CddlWriter {
     return ruleName;
   }
 
+  /// Gives the name of the rule of the `Lazy` rule [name]. If there is no rule of the name, adds the rule of [shape].
+  String _reference(String name, SchemaDescription? shape) {
+    final ruleName = _ruleName(name);
+    if (shape != null && !_rules.containsKey(ruleName)) {
+      // Reserve the name before the shape, so a reference inside the shape does not loop.
+      _rules[ruleName] = 'any';
+      _rules[ruleName] = _type(shape);
+    }
+    return ruleName;
+  }
+
   /// Gives the CDDL type of [description]. If the description has a name, the type is the name of its rule.
   String type(SchemaDescription description) => description.name == null ? _type(description) : rule(description);
 
@@ -54,7 +65,7 @@ final class CddlWriter {
             '${d.children['key'] == null ? 'tstr' : type(d.children['key']!)} => ${_child(d, 'value')} }',
       'object' || 'request' => _object(d),
       'union' => _union(d),
-      'ref' => _ruleName('${c['name'] ?? ''}'),
+      'ref' => _reference('${c['name'] ?? ''}', d.children['shape']),
       _ => 'any',
     };
     // The operator `.default` takes a value. A list or a map is not a value of CDDL, so it has no default here.

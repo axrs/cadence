@@ -118,9 +118,14 @@ void main() {
     expect(samples(contract.arbitrary).map((value) => value.depth).reduce(max), greaterThan(1));
   });
 
+  test('a Lazy rule describes its shape, so a rule with no name needs no shapes', () {
+    expect(samples(arbitraryOf(category())).map((value) => value.depth).reduce(max), greaterThan(1));
+  });
+
   test('a reference with no shape fails the test, and tells you to give shapes', () {
+    const missing = SchemaDescription('ref', constraints: {'name': 'Missing'});
     expect(
-      () => arbitraryOf(category())(Random(1), 50),
+      () => arbitraryData(missing)(Random(1), 50),
       throwsA(isA<TestFailure>().having((failure) => failure.message, 'message', contains('Give the rule in shapes'))),
     );
   });

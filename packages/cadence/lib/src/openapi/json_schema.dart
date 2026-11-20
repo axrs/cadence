@@ -11,7 +11,8 @@ const jsonSchemaDialect = 'https://json-schema.org/draft/2020-12/schema';
 /// Changes the description of a schema into JSON Schema 2020-12, as JSON values.
 ///
 /// A description with a name, for example a contract, goes into the definitions one time. Each use of it is a
-/// `$ref` to `#/$defs/<name>`. A `Lazy` rule gives a `$ref` to the name that it has.
+/// `$ref` to `#/$defs/<name>`. A `Lazy` rule gives a `$ref` to the name that it has. The first reference has the
+/// shape, and the shape goes into the definitions with the name of the `Lazy` rule.
 ///
 /// JSON Schema has no form for some constraints of cadence, for example `trim` or the scale of a decimal. They go
 /// into the keyword `x-cadence`, so the export loses no information. A validator ignores this keyword.
@@ -163,7 +164,9 @@ final class JsonSchemaWriter {
             discriminator == null ? this.schema(value) : _variant(discriminator, key, value),
         ];
       case 'ref':
-        schema[r'$ref'] = '$refPrefix${c.remove('name') ?? 'null'}';
+        final name = '${c.remove('name') ?? 'null'}';
+        if (d.children['shape'] case final shape?) _named(name, shape);
+        schema[r'$ref'] = '$refPrefix$name';
       default:
         extra['type'] = d.type;
     }

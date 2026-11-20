@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: give the shape of a Lazy rule so its reference resolves
 - fix: do not read two null values as duplicates in Many uniqueBy
 - fix: accept a leap second in Timestamp
 - fix: keep the name of a schema in Nullable, PersonalField and SensitiveField

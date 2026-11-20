@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: give the shape of a Lazy rule so its reference resolves
 - fix: limit the number of values that a codec decodes
 - fix: refuse preconditions on an action handler
 - fix: compare the issuer of the caller for an operation
