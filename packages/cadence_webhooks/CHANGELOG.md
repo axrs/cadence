@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - fix: keep a webhook payload in the replay window to the tolerance end
 - fix: sign the replayed delivery again in expectWebhookConvention

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - fix: do not follow a redirect in the JWKS fetch
 - fix: need Dart 3.11 in each package and starter

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - fix: drop a row with a NULL JSON array for ne in the SQLite filter
 - fix: complete each close call of a SQLite connection

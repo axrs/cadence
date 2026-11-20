@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
 - fix: report a nested Set as an error in the contract generator
 - fix: escape the keys and wire names in generated contracts

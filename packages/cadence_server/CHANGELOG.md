@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - fix: take the first loopback URL of a worker only in the supervisor
 - fix: keep the supervisor up when a worker writes bytes that are not UTF-8

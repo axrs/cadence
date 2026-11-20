@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - fix: serve each version of a route key in the Lambda dispatch
 - fix: continue the Lambda loop when a streamed body fails

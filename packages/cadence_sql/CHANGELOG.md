@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - fix: add one queued job for each dedupeKey in Postgres
 - fix: compare the issuer of the caller for an operation

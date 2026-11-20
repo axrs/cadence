@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - fix: write the relic client address in the form of dart:io
 - fix: give a Fail when the host of startRelic does not resolve

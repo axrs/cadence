@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 - fix: report an error for a Mk interface with no methods
 - fix: report test-class names that collide in cadence_test_gen

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 
 - fix: give the shape of a Lazy rule so its reference resolves
 - fix: do not read two null values as duplicates in Many uniqueBy

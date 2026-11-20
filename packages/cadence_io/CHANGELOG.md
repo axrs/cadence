@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2
 
 - fix: take no host from X-Forwarded-Host when a request has no Host
 - fix: refuse a forwarded header that changes the routed path

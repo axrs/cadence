@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
 - fix: add one queued job for each dedupeKey in Postgres
 - fix: give the version of an OpenAPI document in its servers and parameters

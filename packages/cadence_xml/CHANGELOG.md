@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
 - fix: write any key and any text as XML instead of failing with 500
 - fix: limit the number of values that a codec decodes

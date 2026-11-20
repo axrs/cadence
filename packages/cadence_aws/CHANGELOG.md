@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - fix: wait one second for each receive of cadence job retry and discard
 - fix: fence a lost claim in the DynamoDB idempotency store

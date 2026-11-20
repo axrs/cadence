@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - fix: need Dart 3.11 in each package and starter
 

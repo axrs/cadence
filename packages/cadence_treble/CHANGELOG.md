@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - fix: stop the doubling of the treble backoff at its maximum
 - fix: need Dart 3.11 in each package and starter

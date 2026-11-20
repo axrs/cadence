@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 
 - fix: refuse an admin path after a path version on the main port
 - fix: refuse a forwarded header that changes the routed path

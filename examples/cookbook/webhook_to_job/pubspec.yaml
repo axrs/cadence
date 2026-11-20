@@ -8,13 +8,13 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.10.0
-  cadence_contract: ^0.10.0
-  cadence_shelf: ^0.10.0
+  cadence: ^0.11.0
+  cadence_contract: ^0.11.0
+  cadence_shelf: ^0.11.0
   # The stores in memory: `FakeIdempotencyStore`, `FakeOutboxStore` and `FakeJobStore`. A real app uses the stores
   # of `cadence_sql` or `cadence_aws`.
-  cadence_test: ^0.10.0
-  cadence_webhooks: ^0.4.0
+  cadence_test: ^0.11.0
+  cadence_webhooks: ^0.5.0
 
 dev_dependencies:
   test: ^1.31.1

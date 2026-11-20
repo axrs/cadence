@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - fix: compare the media types of the ticket and the PUT in one form
 - fix: give the status of the store when an upload route fails

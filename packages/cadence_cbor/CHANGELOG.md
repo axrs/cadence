@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
 - fix: limit the number of values that a codec decodes
 - fix: need an offset in the time of tag 0

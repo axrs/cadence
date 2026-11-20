@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 
 - fix: give the version of an OpenAPI document in its servers and parameters
 - fix: give the shape of a Lazy rule so its reference resolves

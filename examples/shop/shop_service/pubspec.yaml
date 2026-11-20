@@ -8,13 +8,13 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.10.0
+  cadence: ^0.11.0
   cadence_auth: ^0.2.0
-  cadence_contract: ^0.10.0
-  cadence_dart_frog: ^0.4.0
-  cadence_relic: ^0.4.0
-  cadence_server: ^0.3.0
-  cadence_shelf: ^0.10.0
+  cadence_contract: ^0.11.0
+  cadence_dart_frog: ^0.5.0
+  cadence_relic: ^0.5.0
+  cadence_server: ^0.4.0
+  cadence_shelf: ^0.11.0
   cadence_sql: ^0.4.0
   cadence_sqlite: ^0.2.0
   dart_frog: ^1.2.8
@@ -24,8 +24,8 @@ dependencies:
 dev_dependencies:
   build_runner: ^2.15.1
   cadence_cbor: ^0.3.0
-  cadence_lambda: ^0.3.0
-  cadence_test: ^0.10.0
+  cadence_lambda: ^0.4.0
+  cadence_test: ^0.11.0
   cadence_test_gen: ^0.1.0
   cadence_xml: ^0.3.0
   test: ^1.31.1
