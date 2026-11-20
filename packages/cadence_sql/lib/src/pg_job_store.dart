@@ -13,9 +13,11 @@ import 'stored_issue.dart';
 ///
 /// - [enqueue] adds a job in the transaction. A second job with the same `jobId`, or a second slot of a scheduled job
 ///   with the same name and time, is not added. The table has a unique key for each. Thus when two servers
-///   enqueue the same slot, the slot runs one time.
+///   enqueue the same slot, the slot runs one time. Only one queued job can have a name and a `dedupeKey`, also when
+///   two transactions enqueue it at the same time.
 /// - [claim] locks the jobs that it gives with `FOR UPDATE SKIP LOCKED`. Thus two workers do not claim the same job.
-///   Each claim has a lease. If a worker stops, an other worker claims the job when the lease ends.
+///   Each claim has a lease. If a worker stops, an other worker claims the job when the lease ends. A claim clears
+///   the `dedupeKey` in the row, so a new job with the same key can go into the queue while the job runs.
 /// - [finish], [requeue] and [dead] record the result of an attempt.
 ///
 /// Make the table before the first job.
@@ -34,7 +36,8 @@ final class PgJobStore implements JobStore {
   final Work<Object?>? _work;
   final Clock _clock;
 
-  // `ON CONFLICT DO NOTHING` with no target also covers the unique key of a slot.
+  // `ON CONFLICT DO NOTHING` with no target also covers the unique key of a slot and the unique key of a dedupe key.
+  // The `NOT EXISTS` only stops most duplicates early. The unique key stops the duplicates of concurrent transactions.
   static final _enqueue = Sql.named('''
 INSERT INTO cadence_jobs (job_id, name, input, queue, dedupe_key, request_id, trace_id, traceparent,
   scheduled_for, enqueued_at, due_at, ready_at)
@@ -47,16 +50,16 @@ ON CONFLICT DO NOTHING''');
   // A job is free if it is queued and ready, or claimed with an ended lease.
   static final _claim = Sql.named('''
 WITH free AS (
-  SELECT job_id FROM cadence_jobs
+  SELECT job_id, dedupe_key FROM cadence_jobs
   WHERE queue = @queue AND state IN ('queued', 'claimed')
     AND CASE WHEN state = 'queued' THEN ready_at <= @now ELSE lease_until < @now END
   ORDER BY ready_at, job_id
   LIMIT @limit
   FOR UPDATE SKIP LOCKED
 )
-UPDATE cadence_jobs j SET state = 'claimed', lease_until = @leaseUntil, attempts = j.attempts + 1
+UPDATE cadence_jobs j SET state = 'claimed', lease_until = @leaseUntil, attempts = j.attempts + 1, dedupe_key = NULL
 FROM free WHERE j.job_id = free.job_id
-RETURNING j.job_id, j.name, j.input, j.queue, j.dedupe_key, j.request_id, j.trace_id, j.traceparent, j.scheduled_for,
+RETURNING j.job_id, j.name, j.input, j.queue, free.dedupe_key, j.request_id, j.trace_id, j.traceparent, j.scheduled_for,
   j.enqueued_at, j.due_at, j.ready_at, j.attempts, j.issues''');
 
   static final _finish = Sql.named(
@@ -91,8 +94,9 @@ LIMIT 1''');
   ///
   /// If the store has a job with the same `jobId`, or a job with the same name and `scheduledFor`, gives `Pass` and
   /// does not add the job. If a queued job has the same name and `dedupeKey`, also gives `Pass` and does not add the
-  /// job. Two concurrent transactions can each add a job with the same `dedupeKey`. If the input is not Data, gives
-  /// the `Fail` of the JSON codec.
+  /// job. If two concurrent transactions add a job with the same `dedupeKey`, the unique key keeps the first commit.
+  /// The second transaction waits for the first, and then does not add its job. If the input is not Data, gives the
+  /// `Fail` of the JSON codec.
   @override
   Future<Checked<void>> enqueue(QueuedJob job) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);

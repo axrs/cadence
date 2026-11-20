@@ -145,6 +145,57 @@ void main() {
       expect([for (final c in two) c.job.jobId], ['c'], reason: 'the first transaction locked a and b');
     });
 
+    QueuedJob keyed(String id) => QueuedJob(
+      jobId: id,
+      name: 'SendEmail',
+      input: {'id': id},
+      enqueuedAt: start,
+      dueAt: start,
+      dedupeKey: 'ada',
+    );
+
+    Future<List<String>> queuedIds() async {
+      final rows = await pool.pool.execute("SELECT job_id FROM cadence_jobs WHERE state = 'queued' ORDER BY job_id");
+      return [for (final row in rows) row[0]! as String];
+    }
+
+    test('two concurrent transactions with the same dedupeKey add one job', () async {
+      final first = await storeIn();
+      final second = await storeIn();
+      expect((await first.enqueue(keyed('a'))).isPass, isTrue);
+      // The second insert does not see the uncommitted job. It waits for the first transaction, because of the
+      // unique key. Commit the first transaction only when Postgres shows the wait.
+      final waiting = second.enqueue(keyed('b'));
+      var blocked = false;
+      for (var i = 0; i < 50 && !blocked; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        final rows = await pool.pool.execute(
+          "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'INSERT INTO cadence_jobs%'",
+        );
+        blocked = (rows.first[0]! as int) > 0;
+      }
+      expect(blocked, isTrue, reason: 'the second insert waits for the first transaction');
+      expect((await first.tx.commit()).isPass, isTrue);
+      expect((await waiting).isPass, isTrue, reason: 'a duplicate is not an error');
+      expect((await second.tx.commit()).isPass, isTrue);
+      expect(await queuedIds(), ['a']);
+    });
+
+    test('a claim clears the dedupeKey, so a retry does not conflict with a new job of the same key', () async {
+      await enqueue([keyed('a')]);
+      final worker = await storeIn();
+      final [claimed] = (await worker.claim(queue: 'standard', limit: 1, lease: lease)).valueOrNull!;
+      expect(claimed.job.dedupeKey, 'ada', reason: 'the claim gives the key of the job');
+      expect((await worker.tx.commit()).isPass, isTrue);
+      await enqueue([keyed('b')]);
+      final retry = await storeIn();
+      expect((await retry.requeue('a', at: start, attempt: 1)).isPass, isTrue);
+      expect((await retry.tx.commit()).isPass, isTrue);
+      expect(await queuedIds(), ['a', 'b']);
+      await enqueue([keyed('c')]);
+      expect(await queuedIds(), ['a', 'b'], reason: 'the queued job b has the key');
+    });
+
     test('a rolled back claim leaves the job free', () async {
       await enqueue([job('a')]);
       final first = await storeIn();

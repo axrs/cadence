@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: add one queued job for each dedupeKey in Postgres
 - fix: give the version of an OpenAPI document in its servers and parameters
 - fix: give the shape of a Lazy rule so its reference resolves
 - fix: meet the preconditions of an endpoint in the mock app

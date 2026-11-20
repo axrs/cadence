@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: add one queued job for each dedupeKey in Postgres
 - fix: compare the issuer of the caller for an operation
 - fix: keep a row with a NULL item for the array ne filter on Postgres
 - fix: cancel a skipped slot only while no worker claimed it
