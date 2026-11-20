@@ -175,6 +175,17 @@ void main() {
     });
   });
 
+  test('a body with more than maxNodes items gives TooLarge, and the decoder stops at the limit', () {
+    const small = CborCodec(maxNodes: 10);
+    // An array of 9 empty byte strings is 10 items.
+    expect(small.decode(Uint8List.fromList([0x89, ...List.filled(9, 0x40)])).valueOrNull, hasLength(9));
+    final issue = small.decode(Uint8List.fromList([0x8A, ...List.filled(10, 0x40)])).issuesOrNull!.single;
+    expect((issue.code, issue.params['limit']), ('cadence.too_large', 10));
+    // A body of 1 MiB with empty byte strings stops at the default limit.
+    final wide = Uint8List.fromList([0x9F, ...List.filled(1 << 20, 0x40), 0xFF]);
+    expect(codec.decode(wide).issuesOrNull?.single.code, 'cadence.too_large');
+  });
+
   test('a value that CBOR cannot write gives an internal issue with its pointer, not its value', () {
     final checked = codec.encode({
       'a': [Object()],

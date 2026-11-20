@@ -24,9 +24,21 @@ import 'codec.dart';
 /// The [decode] method refuses a body that has arrays and objects deeper than [maxDepth], as the CBOR and XML codecs
 /// do. It also refuses an object with the same key two times, as the CBOR and XML codecs do. `jsonDecode` keeps the
 /// last value, but a gateway can read the first value, and then the two do not agree about the body.
+///
+/// The [decode] method also refuses a body with more than [maxNodes] values, with `TooLarge`. The parse makes an
+/// object for each value before a rule examines the limits of a list or a map. Thus a small body of many empty
+/// values can use much memory. The scan counts the values before the parse.
 final class JsonCodec implements SequenceCodec {
-  /// Makes the codec.
-  const JsonCodec();
+  /// Makes the codec. The decoder reads a maximum of [maxNodes] values in one body.
+  const JsonCodec({this.maxNodes = defaultMaxNodes});
+
+  /// The default of [maxNodes].
+  static const defaultMaxNodes = 100000;
+
+  /// The maximum number of values in one body: each array, object, key and scalar counts as one value.
+  ///
+  /// Make it larger if the app reads large bodies of many values, for example an import of many rows.
+  final int maxNodes;
 
   /// The maximum depth of arrays and objects that [decode] reads. A top-level array or object has the depth 1.
   static const maxDepth = 512;
@@ -59,7 +71,13 @@ final class JsonCodec implements SequenceCodec {
     if (charset != null && !const {'utf-8', 'utf8'}.contains(charset.toLowerCase())) {
       return Fail(Issues.single(const Malformed('json')));
     }
-    if (_scan(bytes) case final offset?) return Fail(Issues.single(Malformed('json', offset)));
+    switch (_scan(bytes, maxNodes)) {
+      case _TooManyNodes():
+        return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxNodes))));
+      case _BadAt(:final offset):
+        return Fail(Issues.single(Malformed('json', offset)));
+      case null:
+    }
     try {
       return Pass(jsonDecode(utf8.decode(bytes)));
     } on FormatException catch (error) {
@@ -112,12 +130,17 @@ final class JsonCodec implements SequenceCodec {
   };
 
   /// Gives the offset of the first array or object deeper than [maxDepth], or of the first key that occurs two times
-  /// in one object. Gives `null` if there is none.
+  /// in one object. Gives [_TooManyNodes] if the body has more than [maxNodes] values. Gives `null` if there is no
+  /// problem.
+  ///
+  /// The scan counts the values: each `[`, `{`, `:` and `,` outside a string starts a new value. The count is a
+  /// little larger than the true count for an empty array or object, but it is never smaller.
   ///
   /// The scan reads the bytes one time, before the parse. It ignores the brackets in a string. A byte of a UTF-8
   /// sequence is never a quote or a bracket, so the scan decodes only the keys. The scan compares the decoded keys,
   /// so `"n"` and `"\u006e"` are the same key. If the text is not correct JSON, the parse gives the issue.
-  static int? _scan(Uint8List bytes) {
+  static _ScanProblem? _scan(Uint8List bytes, int maxNodes) {
+    var nodes = 1;
     // For each open array or object: the keys of an object, or `null` for an array.
     final open = <Set<String>?>[];
     var inString = false;
@@ -133,7 +156,7 @@ final class JsonCodec implements SequenceCodec {
           if (keyStart case final start?) {
             keyStart = null;
             final key = _key(bytes, start, i);
-            if (key != null && open.lastOrNull?.add(key) == false) return start;
+            if (key != null && open.lastOrNull?.add(key) == false) return _BadAt(start);
           }
         }
       } else if (byte == 0x22) {
@@ -142,13 +165,17 @@ final class JsonCodec implements SequenceCodec {
         expectKey = false;
       } else if (byte == 0x5B || byte == 0x7B) {
         open.add(byte == 0x7B ? <String>{} : null);
-        if (open.length > maxDepth) return i;
+        if (open.length > maxDepth) return _BadAt(i);
+        if (++nodes > maxNodes) return const _TooManyNodes();
         expectKey = byte == 0x7B;
       } else if ((byte == 0x5D || byte == 0x7D) && open.isNotEmpty) {
         open.removeLast();
         expectKey = false;
       } else if (byte == 0x2C) {
         expectKey = open.isNotEmpty && open.last != null;
+        if (++nodes > maxNodes) return const _TooManyNodes();
+      } else if (byte == 0x3A) {
+        if (++nodes > maxNodes) return const _TooManyNodes();
       }
     }
     return null;
@@ -176,4 +203,21 @@ final class _NotJson implements Exception {
 
   @override
   String toString() => '_NotJson: $message';
+}
+
+/// A problem that the scan of a JSON body found.
+sealed class _ScanProblem {
+  const _ScanProblem();
+}
+
+/// The body is not correct JSON at the [offset].
+final class _BadAt extends _ScanProblem {
+  const _BadAt(this.offset);
+
+  final int offset;
+}
+
+/// The body has more values than the limit.
+final class _TooManyNodes extends _ScanProblem {
+  const _TooManyNodes();
 }

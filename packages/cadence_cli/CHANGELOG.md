@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: limit the number of values that a codec decodes
 - fix: refuse preconditions on an action handler
 - fix: pin the starter CI, and check out cadence at a fixed commit
 - fix: compare the issuer of the caller for an operation

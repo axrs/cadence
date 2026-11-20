@@ -101,6 +101,7 @@ Give the compressors in your order of choice, for example Brotli first and `gzip
 |---|---|---|
 | `cadence.unsupported_media_type` | 415 | No codec, or not `consumes`, accepts the `Content-Type` |
 | `cadence.malformed` | 400 | The codec cannot decode the bytes, or the arrays, objects or elements of the body are deeper than 512 levels (`JsonCodec.maxDepth`, `CborCodec.maxDepth`, `XmlCodec.maxDepth`). The depth limit of the app, `RequestLimits.depth` (32), then gives `cadence.too_deep` for a smaller depth |
+| `cadence.too_large` | 422 | The body has more values than `maxNodes` of the codec, 100,000 by default. Each array, object, key and scalar counts (each element for XML). The codec counts before it builds the Data, so a small body of many empty values cannot use much memory. For a larger limit, give the codec to the app with your own value, for example `JsonCodec(maxNodes: 500000)` |
 | `cadence.not_acceptable` | 406 | With `strictAccept`, no codec agrees with `Accept` |
 
 ## Tests

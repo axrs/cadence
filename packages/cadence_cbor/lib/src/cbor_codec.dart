@@ -28,7 +28,19 @@ final class CborCodec implements SequenceCodec {
   ///
   /// The default is [problemCbor]. Give `application/cbor` if a client must see one media type for each body. The
   /// problem keeps the shape of RFC 9457. This codec does not write the shape of RFC 9290.
-  const CborCodec({this.problemType = problemCbor});
+  ///
+  /// The decoder reads a maximum of [maxNodes] items in one body.
+  const CborCodec({this.problemType = problemCbor, this.maxNodes = defaultMaxNodes});
+
+  /// The default of [maxNodes].
+  static const defaultMaxNodes = 100000;
+
+  /// The maximum number of items in one body: each array, map, key and scalar counts as one item.
+  ///
+  /// The decoder makes an object for each item before a rule examines the limits of a list or a map. Thus a small
+  /// body of many empty items can use much memory. Above the limit, [decode] gives `TooLarge`. Make the limit larger
+  /// if the app reads large bodies of many items.
+  final int maxNodes;
 
   /// `application/problem+cbor`, the default media type of a problem. IANA does not register it.
   static const problemCbor = MediaType('application', 'problem+cbor');
@@ -62,13 +74,15 @@ final class CborCodec implements SequenceCodec {
 
   @override
   Checked<Object?> decode(Uint8List bytes, {String? charset, Map<String, String> parameters = const {}}) {
-    final reader = _Reader(bytes);
+    final reader = _Reader(bytes, maxNodes);
     try {
       final value = reader.item(0);
       if (reader.offset != bytes.length) throw _Malformed(reader.offset);
       return Pass(value);
     } on _Malformed catch (error) {
       return Fail(Issues.single(Malformed('cbor', error.offset)));
+    } on _TooManyNodes {
+      return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxNodes))));
     } on _Break catch (error) {
       return Fail(Issues.single(Malformed('cbor', error.offset)));
     } on FormatException {
@@ -196,10 +210,12 @@ final class _Writer {
 
 /// Reads CBOR as Data.
 final class _Reader {
-  _Reader(this.bytes);
+  _Reader(this.bytes, this.maxNodes);
 
   final Uint8List bytes;
+  final int maxNodes;
   var offset = 0;
+  var _nodes = 0;
 
   int byte() {
     if (offset >= bytes.length) throw _Malformed(offset);
@@ -230,6 +246,7 @@ final class _Reader {
 
   Object? item(int depth) {
     if (depth > CborCodec.maxDepth) throw _Malformed(offset);
+    if (++_nodes > maxNodes) throw const _TooManyNodes();
     final start = offset;
     final initial = byte();
     final (major, info) = (initial >> 5, initial & 0x1F);
@@ -395,4 +412,11 @@ final class _NotCbor implements Exception {
 
   @override
   String toString() => '_NotCbor: $message';
+}
+
+/// The body has more items than the limit of the codec.
+// The codec catches this exception. It does not leave the codec.
+// ignore: prefer-public-exception-classes
+final class _TooManyNodes implements Exception {
+  const _TooManyNodes();
 }

@@ -132,6 +132,16 @@ void main() {
       expect(codec.decode(bytesOf('[${'"[",' * 600}1]')).isPass, isTrue);
     });
 
+    test('refuses a body with more than maxNodes values with TooLarge, before the parse', () {
+      const small = JsonCodec(maxNodes: 10);
+      expect(small.decode(utf8.encode('[1,2,3,4,5,6,7,8,9]')).valueOrNull, hasLength(9));
+      final issue = small.decode(utf8.encode('[1,2,3,4,5,6,7,8,9,10,11]')).issuesOrNull!.single;
+      expect((issue.code, issue.params['limit']), ('cadence.too_large', 10));
+      expect(small.decode(utf8.encode('{"a,b,c,d,e,f,g,h,i,j,k":1}')).valueOrNull, isNotNull, reason: 'in a string');
+      final wide = utf8.encode('[${List.filled(JsonCodec.defaultMaxNodes, '{}').join(',')}]');
+      expect(const JsonCodec().decode(wide).issuesOrNull?.single.code, 'cadence.too_large');
+    });
+
     test('refuses an object with the same key two times, with the offset of the second key', () {
       Checked<Object?> decode(String text) => const JsonCodec().decode(utf8.encode(text));
       final issue = decode('{"n":1,"n":2}').issuesOrNull!.single;

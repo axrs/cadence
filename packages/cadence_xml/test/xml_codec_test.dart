@@ -91,6 +91,16 @@ void main() {
     }
   });
 
+  test('decode gives TooLarge for a body with more than maxNodes elements, before the parse', () {
+    const small = XmlCodec(maxNodes: 4);
+    Uint8List bytes(String text) => Uint8List.fromList(utf8.encode(text));
+    expect(small.decode(bytes('<?xml version="1.0"?><data><i>1</i><i/><!-- c --></data>')).valueOrNull, ['1', '']);
+    final issue = small.decode(bytes('<data><i/><i/><i/><i/></data>')).issuesOrNull!.single;
+    expect((issue.code, issue.params['limit']), ('cadence.too_large', 4));
+    final wide = bytes('<data>${'<i/>' * (XmlCodec.defaultMaxNodes + 1)}</data>');
+    expect(codec.decode(wide).issuesOrNull?.single.code, 'cadence.too_large');
+  });
+
   group('decode', () {
     test('gives texts, lists, maps and null', () {
       final data = decoded(

@@ -27,8 +27,18 @@ import 'package:xml/xml.dart';
 /// A problem has the root `<problem>` in the namespace [problemNamespace], as in RFC 9457 appendix B. Its `issues`
 /// are `<i>` elements.
 final class XmlCodec implements ProblemCodec {
-  /// Makes the codec.
-  const XmlCodec();
+  /// Makes the codec. The decoder reads a maximum of [maxNodes] elements in one body.
+  const XmlCodec({this.maxNodes = defaultMaxNodes});
+
+  /// The default of [maxNodes].
+  static const defaultMaxNodes = 100000;
+
+  /// The maximum number of elements in one body.
+  ///
+  /// The parser makes an object for each element before a rule examines the limits of a list or a map. Thus a small
+  /// body of many empty elements can use much memory. The codec counts the start tags before the parse, and above
+  /// the limit [decode] gives `TooLarge`. Make the limit larger if the app reads large bodies of many elements.
+  final int maxNodes;
 
   /// The maximum depth of elements that [decode] reads.
   static const maxDepth = 512;
@@ -72,6 +82,9 @@ final class XmlCodec implements ProblemCodec {
     if (charset != null && !const {'utf-8', 'utf8'}.contains(charset.toLowerCase())) {
       return Fail(Issues.single(const Malformed('xml')));
     }
+    if (_startTags(bytes, maxNodes) > maxNodes) {
+      return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxNodes))));
+    }
     try {
       final document = XmlDocument.parse(utf8.decode(bytes));
       // A DTD can declare entities. Refuse it, so that no entity expands.
@@ -83,6 +96,21 @@ final class XmlCodec implements ProblemCodec {
       // Bytes that are not UTF-8, mixed content, or a structure that is too deep.
       return Fail(Issues.single(const Malformed('xml')));
     }
+  }
+
+  /// Counts the start tags in [bytes]: each `<` before the first byte of a name. Stops after [limit] + 1 tags.
+  ///
+  /// An end tag (`</`), a comment, a DTD (`<!`) and an instruction (`<?`) do not count. A `<` in a CDATA section can
+  /// count, so the count can be larger than the true count, but it is never smaller.
+  static int _startTags(Uint8List bytes, int limit) {
+    var count = 0;
+    for (var i = 0; i + 1 < bytes.length && count <= limit; i++) {
+      if (bytes[i] != 0x3C) continue;
+      final next = bytes[i + 1];
+      final letter = (next | 0x20) >= 0x61 && (next | 0x20) <= 0x7A;
+      if (letter || next == 0x5F || next == 0x3A || next >= 0x80) count++;
+    }
+    return count;
   }
 
   /// Gives the Data of [element], at the [depth].

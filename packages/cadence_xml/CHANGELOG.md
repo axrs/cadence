@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: limit the number of values that a codec decodes
 - fix: read xsi:nil="1" as null in the XML decoder
 - fix: read an empty text as an empty object under fromText
 - fix: need Dart 3.11 in each package and starter

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: limit the number of values that a codec decodes
 - fix: refuse preconditions on an action handler
 - fix: compare the issuer of the caller for an operation
 - fix: scope an idempotency key by the issuer and the tenant too
