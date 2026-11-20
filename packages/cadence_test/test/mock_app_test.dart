@@ -66,6 +66,15 @@ abstract final class MockAppTest {
     responses: {204: ResponseSpec.empty()},
   );
 
+  /// `PUT /products/:productId`. A `PUT` needs `If-Match` by default.
+  static const updateProduct = Endpoint.put(
+    '/products/:productId',
+    name: 'UpdateProduct',
+    incoming: RequestContract(name: 'IncomingUpdateProduct', read: _readId),
+    authentication: .none,
+    responses: {204: ResponseSpec.empty()},
+  );
+
   /// A handler that the mock must not call.
   static ApiHandler<I> real<I>(String _) => throw StateError('the real handler ran');
 
@@ -112,6 +121,16 @@ void main() {
 
   test('a response with no body gives its status', () async {
     expect(await MockAppTest.send(mock, MkRequest(HttpMethod.delete, '/products/prd_1')), hasStatus(204));
+  });
+
+  test('an endpoint with preconditions takes the tag of If-Match as the current tag, and needs a tag', () async {
+    const update = MockAppTest.updateProduct;
+    expect(update.preconditions, Preconditions.ifMatchRequired);
+    final app = mockApp(MockAppTest.build([const Route<String, String>.of(update, MockAppTest.real)])).valueOrNull!;
+    final request = MkRequest(HttpMethod.put, '/products/prd_1');
+    expect(await MockAppTest.send(app, request.header('if-match', '"7"')), hasStatus(204));
+    expect(await MockAppTest.send(app, request.header('if-match', '*')), hasStatus(204));
+    expect(await MockAppTest.send(app, request), hasStatus(428));
   });
 
   test('a wrong request gets 422 from its contract, as from the real app', () async {

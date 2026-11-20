@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: meet the preconditions of an endpoint in the mock app
 - fix: let expectPagination check the order of the items of each sort
 - fix: compute the decimal bounds of arbitrary with no rounding error
 - fix: read server events in MkServerEvent.parse as a browser does

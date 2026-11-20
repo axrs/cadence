@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: meet the preconditions of an endpoint in the mock app
 - fix: limit the number of values that a codec decodes
 - fix: refuse preconditions on an action handler
 - fix: pin the starter CI, and check out cadence at a fixed commit

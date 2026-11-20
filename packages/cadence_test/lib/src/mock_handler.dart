@@ -159,7 +159,9 @@ final class _Preference {
 /// A request still goes through its contract, so a wrong request gets the same `422` as from the real app.
 ///
 /// A hidden route keeps its real handler, for example the OpenAPI document and the admin routes. Each other route
-/// uses `WorkScope.none`, so the mock begins no unit of work and changes no store. If an endpoint has no
+/// uses `WorkScope.none`, so the mock begins no unit of work and changes no store. If an endpoint has preconditions,
+/// the mock has no state: the first tag of `If-Match` is the current tag. Thus a request with `If-Match` meets the
+/// preconditions, and a request without it gets `428`. If an endpoint has no
 /// default status, or if the mock cannot make its body, the result is a `Fail` with an issue for each route. This
 /// function does no I/O and does not throw.
 Checked<App<R, D>> mockApp<R, D>(App<R, D> app, {int seed = 0}) {
@@ -191,11 +193,35 @@ Checked<App<R, D>> mockApp<R, D>(App<R, D> app, {int seed = 0}) {
         ? route
         : Route<Object?, D>.of(
             route.endpoint,
-            (_) => MockHandler(route.endpoint, MockHandler.defaultStatusOf(route.endpoint)!, seed: seed),
+            (_) => switch (MockHandler(route.endpoint, MockHandler.defaultStatusOf(route.endpoint)!, seed: seed)) {
+              // The engine refuses preconditions on an action. A resource mock meets them.
+              final mock when route.endpoint.preconditions != .none => _MockResource(mock),
+              final mock => mock,
+            },
             authenticator: route.authenticator,
             work: const WorkOptions(scope: .none),
             hidden: route.hidden,
             devOnly: route.devOnly,
           ),
   );
+}
+
+/// A [MockHandler] for an endpoint with preconditions. The engine compares the tags of a resource handler only.
+final class _MockResource extends ResourceHandler<Object?, String?> {
+  const _MockResource(this.mock);
+
+  final MockHandler mock;
+
+  /// Finds a resource with the first tag of `If-Match` as its tag. If the request has no tag, the tag is `null`.
+  @override
+  Future<Lookup<String?>> load(Object? incoming, RequestContext ctx) async {
+    final first = ctx.headers.values('if-match').expand((value) => value.split(',')).firstOrNull?.trim();
+    return Lookup.found(first == null || first == '*' ? null : first);
+  }
+
+  @override
+  String? etag(String? resource) => resource;
+
+  @override
+  Future<Reply> handleFound(Object? incoming, String? resource, RequestContext ctx) => mock.handle(incoming, ctx);
 }
