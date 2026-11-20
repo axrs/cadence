@@ -168,6 +168,11 @@ not run. A weak tag, `W/"…"`, never matches `If-Match`. A resource that is not
 | `lastModified(resource)` | A time, or `null` | `null` | `Last-Modified`, in whole seconds |
 | `handleMissing` | A reply | 404 | The reply when `load` gives `Lookup.missing()` with no kind |
 
+Give `preconditions` only to an endpoint with a `ResourceHandler`. An `ActionHandler` has no current representation,
+so the engine cannot compare `If-Match`, and a precondition would protect nothing. Thus the engine answers such a
+request with `500`, and `App.build` fails for a `Route.handle` route with preconditions. A `PUT` gets
+`ifMatchRequired` by default, so give a `PUT` action `preconditions: Preconditions.none`.
+
 With `CachePolicy.none`, the engine sends `Cache-Control: no-store` to an authenticated caller. `App.build` fails
 for `CachePolicy.public` on an endpoint that requires authentication, because a shared cache would give one
 caller's response to another.

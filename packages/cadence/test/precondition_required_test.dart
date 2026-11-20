@@ -13,17 +13,33 @@ Checked<String> readId(RequestReader r) {
 
 const incoming = RequestContract<String>(name: 'Incoming', read: readId);
 
+/// A resource with the tag `"v1"`. The engine compares `If-Match` with the tag.
+final class NoteHandler extends ResourceHandler<String, String> {
+  const NoteHandler();
+
+  @override
+  Future<Lookup<String>> load(String incoming, RequestContext ctx) async => Found(incoming);
+
+  @override
+  String? etag(String resource) => '"v1"';
+
+  @override
+  Future<Reply> handleFound(String incoming, String resource, RequestContext ctx) async => const Reply.noContent();
+}
+
+Endpoint<String> endpoint(String path, Preconditions preconditions) => Endpoint<String>(
+  name: 'Delete${path.hashCode}',
+  method: HttpMethod.delete,
+  path: path,
+  incoming: incoming,
+  authentication: .none,
+  preconditions: preconditions,
+  responses: const {},
+);
+
 Route<Object?, String> route(String path, Preconditions preconditions) => Route.of(
-  Endpoint<String>(
-    name: 'Delete${path.hashCode}',
-    method: HttpMethod.delete,
-    path: path,
-    incoming: incoming,
-    authentication: .none,
-    preconditions: preconditions,
-    responses: const {},
-  ),
-  (deps) => FakeHandler(deps),
+  endpoint(path, preconditions),
+  (deps) => const NoteHandler(),
 );
 
 final app = App.build<String, String>(
@@ -53,6 +69,29 @@ Answer? answerOf(DecisionTrace trace) => [
 ].singleOrNull;
 
 void main() {
+  test('an ActionHandler with preconditions gets 500, because the engine has no tag to compare', () async {
+    final actions = App.build<String, String>(
+      routes: [Route.of(endpoint('/action/:id', .ifMatchRequired), (deps) => FakeHandler(deps))],
+      root: 'root',
+    ).valueOrNull!;
+    final handled = await actions.handle(delete('/action/1', {'if-match': '"v1"'}));
+    expect(handled.response.status, 500);
+    expect((handled.trace.terminalNode, answerOf(handled.trace)), (Node.isPreconditionRequired, Answer.fail));
+  });
+
+  test('App.build refuses preconditions on a Route.handle route', () {
+    final built = App.build<String, String>(
+      routes: [
+        Route.handle(
+          endpoint('/function/:id', .ifMatchRequired),
+          (incoming, ctx, deps) async => const Reply.noContent(),
+        ),
+      ],
+      root: 'root',
+    );
+    expect(built.issuesOrNull?.first.params, containsPair('rule', 'preconditions_on_action'));
+  });
+
   test('an endpoint with no preconditions skips the node', () async {
     final handled = await app.handle(delete('/free/1'));
     expect((handled.response.status, answerOf(handled.trace)), (204, Answer.skipped));

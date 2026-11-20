@@ -16,8 +16,15 @@ Checked<String> readSave(RequestReader r) {
 
 /// A handler that does what the title tells: `forbidden`, `unpaid`, `conflict` and `throws` stop the request at
 /// their node. Each other title saves the note.
-final class SaveHandler extends ActionHandler<String> {
+/// A note with the tag `"v1"`. The engine compares `If-Match` with the tag.
+final class SaveHandler extends ResourceHandler<String, String> {
   const SaveHandler();
+
+  @override
+  Future<Lookup<String>> load(String incoming, RequestContext ctx) async => Found(incoming);
+
+  @override
+  String? etag(String resource) => '"v1"';
 
   @override
   Checked<void> ensureAuthorized(String incoming, RequestContext ctx) =>
@@ -28,7 +35,7 @@ final class SaveHandler extends ActionHandler<String> {
       incoming == 'unpaid' ? Fail(Issues.single(const PaymentRequired())) : .ok;
 
   @override
-  Future<Reply> handle(String incoming, RequestContext ctx) async => switch (incoming) {
+  Future<Reply> handleFound(String incoming, String resource, RequestContext ctx) async => switch (incoming) {
     'conflict' => Reply.fail(const Conflict()),
     'throws' => throw StateError('the handler failed'),
     _ => const Reply.noContent(),
@@ -93,7 +100,7 @@ void main() {
     final res = await app(work: work).send(save());
     expect(res, hasStatus(204));
     expect(res.trace, haltedAt(.toContent));
-    expect(res.trace, visited([...requestNodes, ...acceptNodes, .handle, .toContent, .settle]));
+    expect(res.trace, visited([...requestNodes, ...acceptNodes, .handleFound, .toContent, .settle]));
     expect(work.log, ['begin#1', 'commit#1']);
   });
 
@@ -159,7 +166,7 @@ void main() {
     test('has_accept: a request with no Accept goes on, and accept_matches is skipped', () async {
       final res = await app().send(save());
       expect(res, hasStatus(204));
-      expect(res.trace, visited([...requestNodes, ...acceptNodes, .handle]));
+      expect(res.trace, visited([...requestNodes, ...acceptNodes, .handleFound]));
     });
 
     test('accept_matches: with strictAccept, a media type that no codec makes gives 406', () async {
@@ -174,8 +181,8 @@ void main() {
     test('handle: a Reject of the handler gives its status', () async {
       final res = await app().send(save('conflict'));
       expect(res, hasStatus(409));
-      expect(res.trace, haltedAt(.handle));
-      expect(res.trace, visited([...requestNodes, ...acceptNodes, .handle]));
+      expect(res.trace, haltedAt(.handleFound));
+      expect(res.trace, visited([...requestNodes, ...acceptNodes, .handleFound]));
     });
 
     test('safety_net: a handler that throws gives 500', () async {
@@ -190,7 +197,7 @@ void main() {
       final res = await app(work: work).send(save());
       expect(res, hasStatus(500));
       expect(res.trace, haltedAt(.settle));
-      expect(res.trace, visited([...requestNodes, ...acceptNodes, .handle, .toContent, .settle]));
+      expect(res.trace, visited([...requestNodes, ...acceptNodes, .handleFound, .toContent, .settle]));
       expect(work.log, ['begin#1', 'commit#1 failed']);
     });
   });

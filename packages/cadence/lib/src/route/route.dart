@@ -91,6 +91,9 @@ final class Route<I, D> {
 
   final HandlerFunction<I, D>? _function;
 
+  /// Whether the route handles each request with a function, from [Route.handle]. Such a route is an action.
+  bool get isFunction => _function != null;
+
   /// Makes the handler for one request with the [dependencies] of the request.
   ApiHandler<I> create(D dependencies) => switch ((_factory, _function)) {
     (final factory?, _) => factory(dependencies),

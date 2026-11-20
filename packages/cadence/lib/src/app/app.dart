@@ -288,6 +288,14 @@ final class App<R, D> {
       startup.setting('versions', const InvalidFormat(.apiVersion), problem);
     }
     for (final route in routes) {
+      // An action has no current representation, so the engine cannot compare `If-Match` for it.
+      if (route.isFunction && route.endpoint.preconditions != .none) {
+        startup.route(
+          route.endpoint.name,
+          const Inconsistent(['preconditions', 'handler'], 'preconditions_on_action'),
+          'the endpoint has preconditions, but Route.handle makes an action. Use a ResourceHandler with Route.of',
+        );
+      }
       final Versions(:from, :until) = route.endpoint.versions;
       if ([?from, ?until].any((version) => version.scheme != versions.scheme)) {
         startup.route(
@@ -2473,6 +2481,14 @@ final class App<R, D> {
 
     if (endpoint.preconditions == .none) {
       trace.visit(.isPreconditionRequired, .skipped);
+    } else if (handler is ActionHandler) {
+      // An action has no current representation, so the engine cannot compare `If-Match`. A precondition would then
+      // protect nothing. `App.build` cannot see the kind of handler that a factory makes, so the engine refuses it
+      // here.
+      final issue = Unexpected(
+        StateError('The endpoint ${endpoint.name} has preconditions, but its handler is an ActionHandler.'),
+      );
+      return halt(.isPreconditionRequired, .fail, Issues.single(issue), status: 500);
     } else if (_missingPrecondition(request, endpoint.preconditions) case final missing?) {
       return halt(.isPreconditionRequired, .yes, missing);
     } else {
