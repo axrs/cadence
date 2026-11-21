@@ -157,7 +157,8 @@ Checked<SimpleApp<NotesDeps>> buildNotesApp(NotesDeps root) => App.build(
 ```
 
 `App.build` does no I/O. It checks the declarations: two routes with the same method and path, an endpoint that needs an
-authenticator when there is none, a store that a feature needs, and more. If a check fails, the `Fail` lists every
+authenticator when there is none, a path value that the contract reads and the path template does not have, a
+store that a feature needs, and more. If a check fails, the `Fail` lists every
 issue at once, each with the route or the setting that it is about. Because it does no I/O, the `cadence` command
 builds the app from a root of fakes to list its routes and to write its OpenAPI document.
 

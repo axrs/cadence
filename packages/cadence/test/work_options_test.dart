@@ -122,7 +122,7 @@ void main() {
       Endpoint<String>(
         name: name,
         method: HttpMethod.get,
-        path: '/$name',
+        path: '/$name/:id',
         incoming: const RequestContract<String>(name: 'IncomingNote', read: readId),
         authentication: .none,
         responses: const {},

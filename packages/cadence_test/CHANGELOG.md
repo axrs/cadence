@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a path parameter that the template does not have
 - feature: publish an event through a publisher
 
 ## 0.11.0

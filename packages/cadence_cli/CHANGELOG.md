@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse a path parameter that the template does not have
 - fix: plan the Terraform template without a call to STS
 - feature: grant the secrets and the parameters in the infra templates
 - feature: wake the relay with LISTEN and NOTIFY

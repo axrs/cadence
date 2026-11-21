@@ -13,7 +13,7 @@ final brokenRoute = Route.of(
   const Endpoint<({String id, int limit})>(
     name: 'BrokenProduct',
     method: HttpMethod.post,
-    path: '/broken',
+    path: '/broken/:id',
     incoming: RequestContract(name: 'IncomingBroken', read: readProduct),
     authentication: .required,
     consumes: {'text/csv'},

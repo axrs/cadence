@@ -51,6 +51,7 @@ import '../reply/selected_fields.dart';
 import '../reply/sse_writer.dart';
 import '../reply/stream_body.dart';
 import '../route/endpoint_issues.dart';
+import '../route/path_template.dart';
 import '../route/route.dart';
 import '../route/route_table.dart';
 import '../support/clock.dart';
@@ -288,6 +289,7 @@ final class App<R, D> {
       startup.setting('versions', const InvalidFormat(.apiVersion), problem);
     }
     for (final route in routes) {
+      _checkPathParameters(route.endpoint, startup);
       // An action has no current representation, so the engine cannot compare `If-Match` for it.
       if (route.isFunction && route.endpoint.preconditions != .none) {
         startup.route(
@@ -3707,4 +3709,36 @@ final class _Held<D> {
 
   /// `true` after the work commits or rolls back.
   bool settled = false;
+}
+
+/// Compares the parameters of the path template of [endpoint] with the path values that its incoming contract reads.
+///
+/// - A path value that the contract reads and the template does not have is an error. Each request then gets `422`.
+/// - A parameter of the template that the contract does not read is a warning, if the contract reads other path
+///   values. A contract that reads no path value gives no warning: the handler ignores the path on purpose.
+///
+/// A template that does not parse has its issue from `RouteTable.build`, so this function does nothing for it.
+void _checkPathParameters(Endpoint<Object?> endpoint, StartupIssues startup) {
+  if (PathTemplate.parse(endpoint.path) case Pass(value: final template)) {
+    final declared = template.parameters;
+    final read = endpoint.incoming.describe().children['path']?.children.keys.toList() ?? const <String>[];
+    final names = declared.isEmpty ? 'no parameters' : 'the parameters ${declared.join(', ')}';
+    for (final name in read.where((name) => !declared.contains(name))) {
+      startup.route(
+        endpoint.name,
+        Inconsistent(['path', name], 'path_parameter_not_in_template'),
+        'the contract ${endpoint.incoming.name} reads the path value $name, but the template ${endpoint.path} has '
+        '$names. Each request gets 422. Use the same name in the template and in the contract',
+      );
+    }
+    for (final name in read.isEmpty ? const <String>[] : declared.where((name) => !read.contains(name))) {
+      startup.route(
+        endpoint.name,
+        Inconsistent(['path', name], 'path_parameter_not_read'),
+        'the template ${endpoint.path} has the parameter $name, but the contract ${endpoint.incoming.name} does not '
+        'read it',
+        severity: .warning,
+      );
+    }
+  }
 }
