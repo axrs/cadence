@@ -14,8 +14,8 @@ import 'local_issuer_seed.dart';
 /// Runs `cadence dev` for the [config] of the service in [directory], and gives the exit code.
 ///
 /// The command serves the app on `localhost` with the dev root, the authenticator of `auth.dev`, and
-/// `SecurityPolicy.relaxed()`. The server runs until you press Ctrl+C. The port is the environment variable
-/// `PORT`, or 8080. If the app has jobs, the command also runs them in the same process.
+/// `SecurityPolicy.relaxed()`. The server runs until you press Ctrl+C. The port is [port], or the environment
+/// variable `PORT`, or 8080. If the app has jobs, the command also runs them in the same process.
 ///
 /// If [clockSpeed] is not `null`, [clockSpeed] seconds pass in each second for the jobs and the stores of the dev
 /// root. Then the dev root must have a `clock` parameter.
@@ -36,6 +36,7 @@ Future<int> dev(
   required StringSink err,
   num? clockSpeed,
   bool localAuth = false,
+  int? port,
 }) async {
   if (config.dev == null) {
     err.writeln(
@@ -64,5 +65,5 @@ Future<int> dev(
     }
   }
   final source = devRunnerSource(config, clockSpeed: clockSpeed, localSeedFile: seedFile);
-  return runner.serve('dev', source, directory);
+  return runner.serve('dev', source, directory, environment: {if (port != null) 'PORT': '$port'});
 }

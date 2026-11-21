@@ -60,7 +60,7 @@ Map<String, Object?> _refused(String code, String pointer, String reason) => {
 /// Gives a Dart string literal of [text].
 String _literal(String text) => jsonEncode(text).replaceAll(r'$', r'\$');
 
-/// Runs `cadence job enqueue <Job> --json <input> --env <name>`, and gives the exit code.
+/// Runs `cadence job enqueue <Job> --input <input> --env <name>`, and gives the exit code.
 ///
 /// A runner builds the app with the tooling root and checks the input with the contract of the job, as an
 /// `EnqueueJob` effect does. Then the command sends the job to the queue `<prefix>-<queue>` of the environment, with

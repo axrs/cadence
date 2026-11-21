@@ -50,7 +50,7 @@ void main() {
 
   test('runs the jobs runner, and writes the queues, the jobs and the next slots', () async {
     final runner = FakeAppRunner(const Pass(_result));
-    expect(await cli(const ['jobs'], runner), exitOk);
+    expect(await cli(const ['job', 'list'], runner), exitOk);
     final (name, source) = runner.runs.single;
     expect(name, 'jobs');
     expect(source, contains("import 'package:timezone/timezone.dart' as tz;"));
@@ -68,13 +68,13 @@ void main() {
   });
 
   test('with --json, writes the time, the queues and the jobs as JSON', () async {
-    expect(await cli(const ['jobs', '--json'], FakeAppRunner(const Pass(_result))), exitOk);
+    expect(await cli(const ['job', 'list', '--json'], FakeAppRunner(const Pass(_result))), exitOk);
     expect(jsonDecode(out.toString()), {'now': _result['now'], 'queues': _result['queues'], 'jobs': _result['jobs']});
   });
 
   test('says so if the app has no jobs', () async {
     final runner = FakeAppRunner(const Pass({'issues': [], 'now': '', 'queues': [], 'jobs': []}));
-    expect(await cli(const ['jobs'], runner), exitOk);
+    expect(await cli(const ['job', 'list'], runner), exitOk);
     expect(out.toString(), 'The app has no jobs.\n');
   });
 
@@ -86,13 +86,22 @@ void main() {
         ],
       }),
     );
-    expect(await cli(const ['jobs'], runner), exitProblem);
+    expect(await cli(const ['job', 'list'], runner), exitProblem);
     expect(err.toString(), contains('App.build found 1 issue(s), so there is no listing of the jobs:'));
     expect(err.toString(), contains('  - cadence.invalid_format at /jobs/NightlyReport: the zone Mars/Base'));
   });
 
   test('refuses an unknown option', () async {
-    expect(await cli(const ['jobs', '--all'], FakeAppRunner(const Pass(_result))), exitUsage);
+    expect(await cli(const ['job', 'list', '--all'], FakeAppRunner(const Pass(_result))), exitUsage);
+  });
+
+  test('the old command jobs still works for one version, and writes a hint that names job list', () async {
+    expect(await cli(const ['jobs', '--json'], FakeAppRunner(const Pass(_result))), exitOk);
+    expect(jsonDecode(out.toString()), {'now': _result['now'], 'queues': _result['queues'], 'jobs': _result['jobs']});
+    expect(
+      err.toString(),
+      'cadence: cadence jobs is now cadence job list. The old spelling works for one more version only.\n',
+    );
   });
 
   test(

@@ -13,11 +13,11 @@ import 'exit_codes.dart';
 /// The options of `cadence job enqueue`, `cadence job retry` and `cadence job discard`.
 final class JobEnvOptions {
   /// Makes the options.
-  const JobEnvOptions({required this.action, required this.jobId, required this.environment, this.reason, this.json});
+  const JobEnvOptions({required this.action, required this.jobId, required this.environment, this.reason, this.input});
 
   /// Reads the options from [arguments], after `job`, or gives `null` if they are not correct.
   ///
-  /// - `enqueue <Job> --json <input> --env <name>`
+  /// - `enqueue <Job> --input <input> --env <name>`
   /// - `retry <jobId> --env <name>`
   /// - `discard <jobId> --reason <text> --env <name>`
   ///
@@ -27,7 +27,7 @@ final class JobEnvOptions {
     final positional = <String>[];
     String? environment;
     String? reason;
-    String? json;
+    String? input;
     for (var i = 0; i < arguments.length; i++) {
       final argument = arguments[i];
       // The check above keeps the index in the range of the list.
@@ -37,9 +37,9 @@ final class JobEnvOptions {
         case '--env' when environment == null:
           environment = next();
           if (environment == null || environment.isEmpty) return null;
-        case '--json' when json == null:
-          json = next();
-          if (json == null) return null;
+        case '--input' when input == null:
+          input = next();
+          if (input == null) return null;
         case '--reason' when reason == null:
           reason = next();
           if (reason == null || reason.trim().isEmpty) return null;
@@ -51,13 +51,13 @@ final class JobEnvOptions {
     }
     if (environment == null) return null;
     return switch (positional) {
-      ['enqueue', final job] when json != null && reason == null => JobEnvOptions(
+      ['enqueue', final job] when input != null && reason == null => JobEnvOptions(
         action: 'enqueue',
         jobId: job,
         environment: environment,
-        json: json,
+        input: input,
       ),
-      _ when json != null => null,
+      _ when input != null => null,
       ['retry', final jobId] when reason == null => JobEnvOptions(
         action: 'retry',
         jobId: jobId,
@@ -86,7 +86,7 @@ final class JobEnvOptions {
   final String? reason;
 
   /// The input of an enqueue, as JSON text.
-  final String? json;
+  final String? input;
 }
 
 /// Gives the SQS client and the queue prefix of the environment [name] in the [config].

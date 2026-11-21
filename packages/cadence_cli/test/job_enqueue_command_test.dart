@@ -57,10 +57,10 @@ void main() {
 
   test('enqueue needs the input and an environment', () {
     expect(JobEnvOptions.parse(['enqueue', 'SendReceipt', '--env', 'qa']), isNull);
-    expect(JobEnvOptions.parse(['enqueue', 'SendReceipt', '--json', '{}']), isNull);
-    expect(JobEnvOptions.parse(['retry', 'job_1', '--json', '{}', '--env', 'qa']), isNull);
-    final options = JobEnvOptions.parse(['enqueue', 'SendReceipt', '--json', '{"a":1}', '--env', 'qa'])!;
-    expect((options.action, options.jobId, options.json), ('enqueue', 'SendReceipt', '{"a":1}'));
+    expect(JobEnvOptions.parse(['enqueue', 'SendReceipt', '--input', '{}']), isNull);
+    expect(JobEnvOptions.parse(['retry', 'job_1', '--input', '{}', '--env', 'qa']), isNull);
+    final options = JobEnvOptions.parse(['enqueue', 'SendReceipt', '--input', '{"a":1}', '--env', 'qa'])!;
+    expect((options.action, options.jobId, options.input), ('enqueue', 'SendReceipt', '{"a":1}'));
   });
 
   test('the runner checks the input of the job with its contract, after the tooling root builds the app', () {

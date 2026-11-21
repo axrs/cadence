@@ -46,6 +46,21 @@ void main() {
     expect((discard.action, discard.jobId, discard.reason), ('discard', 'job_1', 'a bad input'));
   });
 
+  test('enqueue takes --input, and the old option --json still works for one version with a hint', () async {
+    final input = ['job', 'enqueue', 'Job', '--input', '{}', '--env', 'qa'];
+    expect(await runCli(input, directory: dir, out: out, err: err, environment: keys), exitConfig);
+    expect(err.toString(), isNot(contains('--json')));
+    err.clear();
+    final json = ['job', 'enqueue', 'Job', '--json', '{}', '--env', 'qa'];
+    expect(await runCli(json, directory: dir, out: out, err: err, environment: keys), exitConfig);
+    expect(
+      err.toString().split('\n').first,
+      'cadence: cadence job enqueue --json is now cadence job enqueue --input. The old spelling works for one more '
+      'version only.',
+    );
+    expect(err.toString(), contains('the environment qa has no queues'));
+  });
+
   test('the queues of an environment are its prefix, in its region', () async {
     final config = (await CadenceConfig.load(dir)).valueOrNull!;
     final (client, prefix) = environmentQueues(config, 'prod', keys).valueOrNull!;

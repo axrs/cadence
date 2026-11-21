@@ -70,7 +70,8 @@ Commands:
   contracts [<name>]
            List the contracts and the endpoints that use them. With a name, write the full contract: its uses, its
            JSON Schema and its CDDL.
-  dev      Serve the app on localhost with the dev root. Set PORT to change the port from 8080.
+  dev      Serve the app on localhost with the dev root.
+           --port <port>       The port. The default is PORT, or 8080.
            --clock-speed <n>   Make n seconds pass in each second for the jobs and the stores.
            --auth local        Use the authenticator of auth.local with the local issuer.
   explorer --env <name>
@@ -98,14 +99,14 @@ Commands:
            Give the Lambda event of the file to the app through the Lambda adapter, and write the payload of the
            answer. The formats are API Gateway v1 and v2, Function URL, ALB, SQS jobs and EventBridge
            Scheduler. Each caller is anonymous.
-  job enqueue <Job> --json <input> --env <name>
+  job list List the jobs, their queues and the next slots of each schedule, in the zone of the schedule and in UTC.
+           --json        Write the listing as JSON.
+  job enqueue <Job> --input <input> --env <name>
   job retry <jobId> --env <name>
   job discard <jobId> --reason <text> --env <name>
            Send a job to its queue in the environment in cadence.yaml, after the contract of the job checks the
            input. Or send a dead job to its queue again, or delete it. The environment needs queues: the prefix of
            the queue names. The AWS variables give the credentials.
-  jobs     List the jobs, their queues and the next slots of each schedule, in the zone of the schedule and in UTC.
-           --json        Write the listing as JSON.
   messages init
            Write the English messages of the problems to lib/i18n/cadence_en.i18n.json, a translation file of
            Slang, with an entry for each domain kind of the app. Change the text, and add a file for each locale.
@@ -123,11 +124,11 @@ Commands:
            --cors <origin>     Allow a browser on the origin, for example http://localhost:3000.
   openapi  Write the OpenAPI 3.1 document of each version. With two or more versions, the JSON has each document by
            its version.
-           --version <v>   Write the document of the version v only.
-           --out <file>    Write to the file. With two or more versions, each file has .v<version> before its
-                           extension.
-           --server <url>  The base URL of the API. The default is /.
-           --asyncapi      Write the AsyncAPI 3.0 document of the outbox and analytics events instead.
+           --api-version <v>  Write the document of the API version v only.
+           --out <file>       Write to the file. With two or more versions, each file has .v<version> before its
+                              extension.
+           --server <url>     The base URL of the API. The default is /.
+           --asyncapi         Write the AsyncAPI 3.0 document of the outbox and analytics events instead.
   outbox --env <name>
            Write the open entries of the outbox of the environment in cadence.yaml, oldest first, and the lag. The
            environment needs outbox: the name of the DynamoDB table. The AWS variables give the credentials.
@@ -176,7 +177,6 @@ const _commands = {
   'infra',
   'invoke',
   'job',
-  'jobs',
   'messages',
   'mock',
   'openapi',
@@ -258,7 +258,7 @@ const _options = {
   'dev': <String>{},
   'infra': <String>{},
   'invoke': <String>{},
-  'jobs': {'--json'},
+  'job': {'--json'},
   'messages': {'--force'},
   'mock': <String>{},
   'diff': <String>{},
@@ -273,7 +273,8 @@ const _options = {
 ///
 /// The first argument is the command, and the other arguments are its options. If there is no command, writes
 /// [usage] to [out] and gives [exitOk]. If the command or an option is unknown, writes [usage] to [err] and gives
-/// [exitUsage]. Each option can occur one time only. The value of `--clock-speed` must be a number larger than 0.
+/// [exitUsage]. An old spelling of a command or an option still works for one version, and writes a hint to [err].
+/// Each option can occur one time only. The value of `--clock-speed` must be a number larger than 0.
 ///
 /// The command reads `cadence.yaml` first. If the file has a problem, writes each issue to [err] and gives
 /// [exitConfig]. The [runner] runs the app in the package of the service. The default is a [DartAppRunner].
@@ -301,9 +302,10 @@ Future<int> runCli(
 }) async {
   final output = out ?? stdout;
   final errors = err ?? stderr;
-  final command = arguments.firstOrNull;
+  final current = _currentSpelling(arguments, errors);
+  final command = current.firstOrNull;
   if (command == null || command == 'help' || command == '--help' || command == '-h') {
-    final topic = command == 'help' ? arguments.elementAtOrNull(1) : null;
+    final topic = command == 'help' ? current.elementAtOrNull(1) : null;
     if (topic != null) return _helpOf(topic, output, errors);
     output.writeln(usage);
     return exitOk;
@@ -316,10 +318,10 @@ Future<int> runCli(
     errors.writeln('cadence: there is no command $command. Run cadence --help to see the commands.');
     return exitUsage;
   }
-  if (arguments.skip(1).any((argument) => argument == '--help' || argument == '-h')) {
+  if (current.skip(1).any((argument) => argument == '--help' || argument == '-h')) {
     return _helpOf(command, output, errors);
   }
-  var rest = arguments.skip(1).toList();
+  var rest = current.skip(1).toList();
   if (command == 'add') {
     final options = AddOptions.parse(rest);
     if (options == null) {
@@ -420,7 +422,7 @@ Future<int> runCli(
         }
     }
   }
-  if (command == 'job') {
+  if (command == 'job' && rest.firstOrNull != 'list') {
     final options = JobEnvOptions.parse(rest);
     if (options == null) {
       _wrongArguments(command, rest, errors);
@@ -450,7 +452,7 @@ Future<int> runCli(
             return await enqueueJob(
               config,
               job: options.jobId,
-              input: options.json!,
+              input: options.input!,
               environment: options.environment,
               client: client,
               prefix: prefix,
@@ -499,7 +501,7 @@ Future<int> runCli(
   String? messagesBase;
   var messagesCheckMode = false;
   String? sqlFile;
-  int? mockPort;
+  int? port;
   int? mockSeed;
   String? mockCors;
   var wrong = false;
@@ -511,21 +513,22 @@ Future<int> runCli(
       wrong = clockSpeed == null || clockSpeed <= 0 || clockSpeed.isNaN || clockSpeed.isInfinite;
     }
     (auth, rest) = _value(rest, '--auth');
-    if (auth != null && auth != 'local') wrong = true;
+    final bool wrongPort;
+    (port, wrongPort, rest) = _port(rest);
+    if ((auth != null && auth != 'local') || wrongPort) wrong = true;
   } else if (command == 'mock') {
-    final String? port;
     final String? seed;
-    (port, rest) = _value(rest, '--port');
+    final bool wrongPort;
+    (port, wrongPort, rest) = _port(rest);
     (seed, rest) = _value(rest, '--seed');
     (mockCors, rest) = _value(rest, '--cors');
-    mockPort = port == null ? null : int.tryParse(port);
     mockSeed = seed == null ? null : int.tryParse(seed);
-    wrong =
-        (port != null && (mockPort == null || mockPort < 0 || mockPort > 65535)) ||
-        (seed != null && mockSeed == null) ||
-        (mockCors != null && !_isOrigin(mockCors));
+    wrong = wrongPort || (seed != null && mockSeed == null) || (mockCors != null && !_isOrigin(mockCors));
+  } else if (command == 'job') {
+    // The command is job list. The other actions of job return above.
+    rest = rest.skip(1).toList();
   } else if (command == 'openapi') {
-    (apiVersion, rest) = _value(rest, '--version');
+    (apiVersion, rest) = _value(rest, '--api-version');
     (outFile, rest) = _value(rest, '--out');
     (server, rest) = _value(rest, '--server');
     wrong = apiVersion == '' || outFile == '' || server == '';
@@ -588,7 +591,7 @@ Future<int> runCli(
   final options = rest.toSet();
   final known = _options[command];
   if (wrong || known == null || !known.containsAll(options) || options.length != rest.length) {
-    _wrongArguments(command, arguments.skip(1).toList(), errors);
+    _wrongArguments(command, current.skip(1).toList(), errors);
     return exitUsage;
   }
 
@@ -612,8 +615,9 @@ Future<int> runCli(
       err: errors,
       clockSpeed: clockSpeed,
       localAuth: auth == 'local',
+      port: port,
     ),
-    'mock' => mock(config, directory: service, runner: runner, port: mockPort, seed: mockSeed ?? 0, cors: mockCors),
+    'mock' => mock(config, directory: service, runner: runner, port: port, seed: mockSeed ?? 0, cors: mockCors),
     'openapi' => openApi(
       config,
       directory: service,
@@ -647,7 +651,7 @@ Future<int> runCli(
       err: errors,
       json: options.contains('--json'),
     ),
-    'jobs' => jobs(
+    'job' => jobs(
       config,
       directory: service,
       runner: runner,
@@ -731,6 +735,66 @@ String? _packageName(Directory directory) {
 
 /// Gives one line for the [issue], with `Issue.describe`: the code, the path, and the hint, if there is one.
 String issueLine(Issue issue) => '  - ${issue.describe()}';
+
+/// Takes the option `--port` and its value from [arguments].
+///
+/// Gives three values:
+///
+/// - The port, or `null` if the option is not there.
+/// - `true` if the value is not a port from 0 to 65535.
+/// - The other arguments.
+(int?, bool, List<String>) _port(List<String> arguments) {
+  final (value, rest) = _value(arguments, '--port');
+  final port = value == null ? null : int.tryParse(value);
+  return (port, value != null && (port == null || port < 0 || port > 65535), rest);
+}
+
+/// Gives the [arguments] with the new spelling of each old command and option.
+///
+/// The old spellings work for one version only:
+///
+/// - `cadence jobs` is now `cadence job list`.
+/// - `cadence job enqueue <Job> --json <input>` is now `--input <input>`.
+/// - `cadence openapi --version <v>` is now `--api-version <v>`.
+///
+/// For each old spelling, writes one line to [err] that gives the new spelling.
+List<String> _currentSpelling(List<String> arguments, StringSink err) {
+  void hint(String old, String current) =>
+      err.writeln('cadence: $old is now $current. The old spelling works for one more version only.');
+  switch (arguments) {
+    case ['jobs', ...final rest]:
+      hint('cadence jobs', 'cadence job list');
+      return ['job', 'list', ...rest];
+    case ['help', 'jobs', ...final rest]:
+      hint('cadence jobs', 'cadence job list');
+      return ['help', 'job', ...rest];
+    case ['job', ...final rest] when rest.contains('enqueue'):
+      return ['job', ..._option(rest, 'cadence job enqueue', '--json', '--input', hint)];
+    case ['openapi', ...final rest]:
+      return ['openapi', ..._option(rest, 'cadence openapi', '--version', '--api-version', hint)];
+  }
+  return arguments;
+}
+
+/// Gives the [arguments] of the [command] with the option [current] in place of the option [old].
+///
+/// The option can have the form `--name value` or `--name=value`. If [old] occurs, calls [hint] one time.
+List<String> _option(
+  List<String> arguments,
+  String command,
+  String old,
+  String current,
+  void Function(String old, String current) hint,
+) {
+  final result = [
+    for (final argument in arguments)
+      if (argument == old || argument.startsWith('$old=')) current + argument.substring(old.length) else argument,
+  ];
+  if (arguments.any((argument) => argument == old || argument.startsWith('$old='))) {
+    hint('$command $old', '$command $current');
+  }
+  return result;
+}
 
 /// Takes the option [name] and its value from [arguments], in the form `--name value` or `--name=value`.
 ///

@@ -289,7 +289,7 @@ Map<String, Object?> _run(App<Object?, Object?> app) => {
 ''',
 );
 
-/// Gives the source of the runner of `cadence jobs` for the [config].
+/// Gives the source of the runner of `cadence job list` for the [config].
 ///
 /// The runner builds the app as [runnerSource] tells. The result has `issues`, `now`, `queues` and `jobs`:
 ///

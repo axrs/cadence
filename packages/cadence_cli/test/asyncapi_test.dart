@@ -102,7 +102,7 @@ void main() {
 
   test('--asyncapi with --version and --out writes the document of that version to the file', () async {
     final file = '${dir.path}/asyncapi.json';
-    expect(await cli(['openapi', '--asyncapi', '--version', '1', '--out', file], _export()), exitOk);
+    expect(await cli(['openapi', '--asyncapi', '--api-version', '1', '--out', file], _export()), exitOk);
     final document = jsonDecode(await File(file).readAsString()) as Map<String, Object?>;
     expect((document['info']! as Map)['version'], '1');
     expect(out.toString(), contains('Wrote $file'));

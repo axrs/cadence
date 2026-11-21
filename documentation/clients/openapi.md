@@ -24,7 +24,7 @@ cadence openapi --out openapi.json --server https://api.example.com
 ```
 
 With two or more versions, each file has its version before the extension, for example `openapi.v2.json`. Add
-`--version 2` for one version only.
+`--api-version 2` for one version only.
 
 To serve the document from the app, add the routes. They are hidden: the document and the snapshot do not have
 them:

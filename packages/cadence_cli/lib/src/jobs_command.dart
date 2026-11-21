@@ -1,4 +1,4 @@
-/// The command `cadence jobs`.
+/// The command `cadence job list`.
 library;
 
 import 'dart:convert';
@@ -9,7 +9,7 @@ import 'cadence_config.dart';
 import 'exit_codes.dart';
 import 'runner_result.dart';
 
-/// Runs `cadence jobs` for the [config] of the service in [directory], and gives the exit code.
+/// Runs `cadence job list` for the [config] of the service in [directory], and gives the exit code.
 ///
 /// The command builds the app with the tooling root, and writes its jobs and their queues to [out]. For each job,
 /// the command writes the queue, the timeout and the maximum number of attempts. For a scheduled job, it also writes

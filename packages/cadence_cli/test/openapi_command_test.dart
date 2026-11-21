@@ -82,13 +82,24 @@ void main() {
     expect(((documents['2']! as Map)['info'] as Map)['version'], '2');
   });
 
-  test('with --version, writes the document of that version only', () async {
+  test('with --api-version, writes the document of that version only', () async {
+    expect(await cli(const ['openapi', '--api-version', '2'], export(versions: ['1', '2'])), exitOk);
+    expect((jsonDecode(out.toString()) as Map)['info'], {'title': 'shop_service', 'version': '2'});
+    expect(err.toString(), isEmpty);
+  });
+
+  test('the old option --version still works for one version, and writes a hint that names --api-version', () async {
     expect(await cli(const ['openapi', '--version', '2'], export(versions: ['1', '2'])), exitOk);
     expect((jsonDecode(out.toString()) as Map)['info'], {'title': 'shop_service', 'version': '2'});
+    expect(
+      err.toString(),
+      'cadence: cadence openapi --version is now cadence openapi --api-version. The old spelling works for one more '
+      'version only.\n',
+    );
   });
 
   test('with a version that the app does not have, names the versions, and gives 1', () async {
-    expect(await cli(const ['openapi', '--version=3'], export(versions: ['1', '2'])), exitProblem);
+    expect(await cli(const ['openapi', '--api-version=3'], export(versions: ['1', '2'])), exitProblem);
     expect(err.toString(), contains('The app has no version 3. The versions are: 1, 2.'));
   });
 
@@ -120,7 +131,7 @@ void main() {
   });
 
   for (final arguments in [
-    ['openapi', '--version'],
+    ['openapi', '--api-version'],
     ['openapi', '--json'],
     ['openapi', '--out', 'a', '--out', 'b'],
     ['openapi', '--server'],

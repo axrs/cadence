@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the CLI commands and flags names that do not collide
 - feature: share the startup code of the runtime adapters
 - feature: put the dependencies last in each public API
 - fix: refuse a path parameter that the template does not have

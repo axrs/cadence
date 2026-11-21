@@ -12,7 +12,7 @@ cadence 0.1, a pre-release.
 - **Contracts and clients.** `cadence routes`, `cadence contracts`, `cadence openapi` and `cadence diff`.
 - **Requests.** `cadence explain` shows the path of a request through the diagram, `cadence trace` and
   `cadence explorer` show the traces, and `cadence token` writes a token for a local server.
-- **Jobs, the outbox and webhooks.** `cadence job`, `cadence jobs`, `cadence outbox` and `cadence webhook send`.
+- **Jobs, the outbox and webhooks.** `cadence job`, `cadence outbox` and `cadence webhook send`.
 - **Deployment.** `cadence infra export` writes the CDK or Terraform code of the functions, and `cadence invoke`
   runs a Lambda event through the app on a local machine. `cadence upgrade` changes the code of a service for a new version of cadence.
 
@@ -57,7 +57,7 @@ Run `dart run cadence_cli:cadence routes` to list the routes of the app as a tab
 `--anonymous` for only the routes that an anonymous caller can call.
 
 Run `dart run cadence_cli:cadence dev` to serve the app on `localhost:8080` with the dev root, the authenticator of
-`auth.dev` and `SecurityPolicy.relaxed()`. Set `PORT` for a different port. Press Ctrl+C to stop the server.
+`auth.dev` and `SecurityPolicy.relaxed()`. Add `--port 9000`, or set `PORT`, for a different port. Press Ctrl+C to stop the server.
 
 When a Dart file of the service changes, `cadence dev` reloads the code, and builds the app again with a new dev
 root. Thus the data of a root in memory starts again. If the app does not build or the code does not compile,

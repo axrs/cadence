@@ -53,10 +53,11 @@ List the contracts and the endpoints that use them. With a name, write the full 
 
 ## `cadence dev`
 
-Serve the app on localhost with the dev root. Set PORT to change the port from 8080.
+Serve the app on localhost with the dev root.
 
 | Option | What it does |
 |---|---|
+| `--port <port>` | The port. The default is PORT, or 8080. |
 | `--clock-speed <n>` | Make n seconds pass in each second for the jobs and the stores. |
 | `--auth local` | Use the authenticator of auth.local with the local issuer. |
 
@@ -96,23 +97,21 @@ Write what the infrastructure needs as JSON: the Lambda functions of lambda.func
 
 Give the Lambda event of the file to the app through the Lambda adapter, and write the payload of the answer. The formats are API Gateway v1 and v2, Function URL, ALB, SQS jobs and EventBridge Scheduler. Each caller is anonymous.
 
+## `cadence job list List the jobs, their queues and the next slots of each schedule, in the zone of the schedule and in UTC.`
+
+| Option | What it does |
+|---|---|
+| `--json` | Write the listing as JSON. |
+
 ## `cadence job`
 
 ```sh
-cadence job enqueue <Job> --json <input> --env <name>
+cadence job enqueue <Job> --input <input> --env <name>
 cadence job retry <jobId> --env <name>
 cadence job discard <jobId> --reason <text> --env <name>
 ```
 
 Send a job to its queue in the environment in cadence.yaml, after the contract of the job checks the input. Or send a dead job to its queue again, or delete it. The environment needs queues: the prefix of the queue names. The AWS variables give the credentials.
-
-## `cadence jobs`
-
-List the jobs, their queues and the next slots of each schedule, in the zone of the schedule and in UTC.
-
-| Option | What it does |
-|---|---|
-| `--json` | Write the listing as JSON. |
 
 ## `cadence messages init`
 
@@ -148,7 +147,7 @@ Write the OpenAPI 3.1 document of each version. With two or more versions, the J
 
 | Option | What it does |
 |---|---|
-| `--version <v>` | Write the document of the version v only. |
+| `--api-version <v>` | Write the document of the API version v only. |
 | `--out <file>` | Write to the file. With two or more versions, each file has .v`<version>` before its extension. |
 | `--server <url>` | The base URL of the API. The default is /. |
 | `--asyncapi` | Write the AsyncAPI 3.0 document of the outbox and analytics events instead. |

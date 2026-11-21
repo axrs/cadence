@@ -76,6 +76,21 @@ void main() {
     expect(runner.runs.single.$2, contains('await root_library.devRoot()'));
   });
 
+  test('--port gives the port to the runner, and PORT stays the default', () async {
+    await File('${dir.path}/cadence.yaml').writeAsString(shop);
+    for (final arguments in [
+      ['dev', '--port', '9000'],
+      ['dev', '--port=9000'],
+    ]) {
+      final runner = FakeAppRunner(const Pass(<String, Object?>{}));
+      expect(await runCli(arguments, directory: dir, out: StringBuffer(), err: err, runner: runner), exitOk);
+      expect(runner.environments.single, {'PORT': '9000'});
+    }
+    final runner = FakeAppRunner(const Pass(<String, Object?>{}));
+    expect(await cli(shop, runner), exitOk);
+    expect(runner.environments.single, isEmpty);
+  });
+
   test('a --clock-speed that is not a number larger than 0 gives 64', () async {
     await File('${dir.path}/cadence.yaml').writeAsString(shop);
     for (final arguments in [
@@ -84,6 +99,9 @@ void main() {
       ['dev', '--clock-speed', '0'],
       ['dev', '--clock-speed=-2'],
       ['dev', '--clock-speed', '2', '--clock-speed', '3'],
+      ['dev', '--port', 'x'],
+      ['dev', '--port', '70000'],
+      ['dev', '--port'],
       ['routes', '--clock-speed', '2'],
     ]) {
       final code = await runCli(
