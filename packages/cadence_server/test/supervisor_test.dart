@@ -39,8 +39,12 @@ final class Started {
   final pids = <int>{};
 
   /// Waits for the next line after the lines that [next] gave before, that matches [pattern], and gives its match.
+  ///
+  /// The limit is long, because the workers compile the app when they start. On a busy machine, for example when
+  /// `task check` runs the tests of each package at the same time, that takes more than one minute. The limit stops
+  /// a test that hangs. It does not make a test that passes slower.
   Future<Match> next(RegExp pattern) async {
-    final deadline = DateTime.now().add(const Duration(seconds: 60));
+    final deadline = DateTime.now().add(const Duration(minutes: 3));
     while (true) {
       for (var i = _read; i < _lines.length; i++) {
         if (pattern.firstMatch(_lines[i]) case final match?) {
@@ -77,7 +81,7 @@ void main() {
 
   test(
     'the supervisor starts two workers, and starts a worker again after it exits',
-    timeout: const Timeout(Duration(minutes: 3)),
+    timeout: const Timeout(Duration(minutes: 6)),
     () async {
       final started = Started(await Process.start(Platform.resolvedExecutable, ['test/fixtures/serve_shop.dart']));
       addTearDown(started.kill);
@@ -103,7 +107,7 @@ void main() {
 
   test(
     'if the supervisor is killed, each worker stops',
-    timeout: const Timeout(Duration(minutes: 3)),
+    timeout: const Timeout(Duration(minutes: 6)),
     () async {
       final started = Started(await Process.start(Platform.resolvedExecutable, ['test/fixtures/serve_shop.dart']));
       addTearDown(started.kill);
@@ -129,7 +133,7 @@ void main() {
 
   test(
     'serveCadence stops each worker on SIGTERM, and exits with 0',
-    timeout: const Timeout(Duration(minutes: 3)),
+    timeout: const Timeout(Duration(minutes: 6)),
     () async {
       final started = Started(await Process.start(Platform.resolvedExecutable, ['test/fixtures/serve_shop.dart']));
       addTearDown(started.kill);
@@ -150,7 +154,7 @@ void main() {
 
   test(
     'with PortMode.perWorker, the worker n listens on the port + n, and the supervisor opens no port',
-    timeout: const Timeout(Duration(minutes: 3)),
+    timeout: const Timeout(Duration(minutes: 6)),
     () async {
       final free = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       final port = free.port;
@@ -175,7 +179,7 @@ void main() {
   test('if the app does not build, the supervisor exits with 78 and writes the issues one time', () async {
     final started = Started(await Process.start(Platform.resolvedExecutable, ['test/fixtures/serve_broken.dart']));
     addTearDown(started.kill);
-    expect(await started.process.exitCode.timeout(const Duration(seconds: 60)), 78);
+    expect(await started.process.exitCode.timeout(const Duration(minutes: 3)), 78);
     await Future<void>.delayed(.zero);
     expect(started.errors.where((line) => line == 'The app did not build. Issues: 1.'), hasLength(1));
     expect(started.errors, contains('  - cadence.inconsistent: no database'));

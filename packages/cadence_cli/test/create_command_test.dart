@@ -4,6 +4,8 @@ import 'package:cadence_cli/cadence_cli.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
+import 'support/delete_folder.dart';
+
 void main() {
   late Directory directory;
   late StringBuffer out;
@@ -15,7 +17,7 @@ void main() {
     err = StringBuffer();
   });
 
-  tearDown(() => directory.delete(recursive: true));
+  tearDown(() => deleteFolder(directory));
 
   test('parse reads the name and the runtime, and refuses wrong options', () {
     final options = CreateOptions.parse(['my_notes', '--runtime', 'shelf'])!;

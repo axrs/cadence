@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_lambda/cadence_lambda.dart';
@@ -48,6 +50,10 @@ const _endpoint = Endpoint<String>(
 void main() {
   test('a slow eager effect is cut off at the deadline, and the entries stay pending for the relay', () async {
     final handled = <String>[];
+    // The slow effect waits for `release`, and completes `done`. Thus the test does not depend on the speed of the
+    // machine.
+    final release = Completer<void>();
+    final done = Completer<void>();
     final outbox = FakeOutboxStore();
     final mk = MkApp<String>(
       routes: [Route<String, String>.of(_endpoint, (_) => _CreateTwo())],
@@ -58,8 +64,9 @@ void main() {
           EffectRoute.outbox<Created, String>(
             Created.contract,
             handle: (e, ctx, _) async {
-              if (e.id == 'slow') await Future<void>.delayed(const Duration(seconds: 1));
+              if (e.id == 'slow') await release.future;
               handled.add(e.id);
+              if (e.id == 'slow') done.complete();
               return Checked.ok;
             },
             eager: true,
@@ -69,25 +76,28 @@ void main() {
       ),
       strict: false,
     );
+    // The deadline gives the request time to start the slow effect, also on a slow machine.
+    const timeout = Duration(milliseconds: 1500);
     final api = FakeRuntimeApi()
-      ..enqueue(
-        await MkEvents.apiGatewayV2(MkRequest(HttpMethod.post, '/create/slow')),
-        timeout: const Duration(milliseconds: 400),
-      );
-    final watch = Stopwatch()..start();
+      ..enqueue(await MkEvents.apiGatewayV2(MkRequest(HttpMethod.post, '/create/slow')), timeout: timeout);
+    // The slow effect does not complete before `release`. Thus `serve` returns only if the runtime stops to wait at
+    // the margin before the deadline.
     await LambdaRuntime(api).serve(init: () => Pass(mk.app));
-    watch.stop();
 
     // The runtime sent the response, and stopped to wait at the margin before the deadline.
     expect((api.takeResponse() as Pass<Map<String, Object?>>).value['statusCode'], 204);
-    expect(watch.elapsed, lessThan(const Duration(milliseconds: 900)));
     expect(api.log.last, 'GET /invocation/next');
     expect(outbox.pending, hasLength(2));
     expect(handled, isEmpty);
 
     // Lambda can continue the work in a later invocation. The slow effect then completes, but the next effect does
     // not start after the deadline. The relay delivers it.
-    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    // `serve` returned at the margin before the deadline, or later. Thus after the margin, the deadline is in the past.
+    // A longer wait on a slow machine does not change the result.
+    await Future<void>.delayed(LambdaRuntime.afterResponseMargin + const Duration(milliseconds: 100));
+    release.complete();
+    await done.future;
+    await pumpEventQueue();
     expect(handled, ['slow']);
     expect(outbox.pending.single.envelope.data, {'id': 'second'});
   });

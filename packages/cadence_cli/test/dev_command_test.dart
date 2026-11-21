@@ -6,6 +6,7 @@ import 'package:cadence_cli/cadence_cli.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 
+import 'support/delete_folder.dart';
 import 'support/fake_app_runner.dart';
 
 void main() {
@@ -16,7 +17,7 @@ void main() {
     dir = await Directory.systemTemp.createTemp('cadence_cli_');
     err = StringBuffer();
   });
-  tearDown(() => dir.delete(recursive: true));
+  tearDown(() => deleteFolder(dir));
 
   Future<int> cli(String yaml, FakeAppRunner runner) async {
     await File('${dir.path}/cadence.yaml').writeAsString(yaml);
@@ -101,14 +102,16 @@ void main() {
     tags: 'e2e',
     () async {
       final service = shopDirectory.absolute;
-      final appFile = File('${service.path}/lib/cadence_dev_jobs_test_app.dart');
+      // The app is in a hidden folder of the shop. Thus `dart analyze` and `dart format` of the repository do not see
+      // it while the test runs.
+      final appFile = File('${service.path}/.dart_tool/cadence_test/dev_jobs_app.dart');
       final script = File('${service.path}/.dart_tool/cadence/dev_jobs_test.dart');
+      await appFile.create(recursive: true);
       await appFile.writeAsString(_jobsApp);
-      const library = 'package:shop_service/cadence_dev_jobs_test_app.dart';
       final config = CadenceConfig(
-        app: FunctionRef(Uri.parse(library), 'buildJobsApp'),
+        app: FunctionRef(appFile.absolute.uri, 'buildJobsApp'),
         tooling: FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'toolingRoot'),
-        dev: FunctionRef(Uri.parse(library), 'jobsRoot'),
+        dev: FunctionRef(appFile.absolute.uri, 'jobsRoot'),
       );
       await script.parent.create(recursive: true);
       await script.writeAsString(devRunnerSource(config, clockSpeed: 60));
@@ -119,12 +122,18 @@ void main() {
       final server = DevServer(script, service, dart: Platform.resolvedExecutable, out: out, err: out, port: port);
       final running = server.run();
       try {
-        for (var wait = 0; 'tick '.allMatches(out.toString()).length < 3; wait++) {
-          if (wait > 1200) {
-            fail('Fewer than 3 ticks in:\n$out');
+        // The compile of the runner is slow on a busy machine. Thus the test waits for the start of the server first,
+        // and then gives the ticks their own time.
+        Future<void> until(bool Function() done, Duration limit, String what) async {
+          final watch = Stopwatch()..start();
+          while (!done()) {
+            if (watch.elapsed > limit) fail('$what in ${limit.inSeconds} s:\n$out');
+            await Future<void>.delayed(const Duration(milliseconds: 50));
           }
-          await Future<void>.delayed(const Duration(milliseconds: 50));
         }
+
+        await until(() => '$out'.contains('Clock: 60 seconds pass'), const Duration(minutes: 3), 'No start');
+        await until(() => 'tick '.allMatches('$out').length >= 3, const Duration(seconds: 60), 'Fewer than 3 ticks');
         expect(out.toString(), contains('Clock: 60 seconds pass in each second'));
         expect(out.toString(), contains('Jobs: '));
 
@@ -153,7 +162,7 @@ void main() {
         if (appFile.existsSync()) await appFile.delete();
       }
     },
-    timeout: const Timeout(Duration(minutes: 2)),
+    timeout: const Timeout(Duration(minutes: 5)),
   );
 
   test(

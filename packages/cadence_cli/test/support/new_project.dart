@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cadence_cli/cadence_cli.dart';
 import 'package:test/test.dart';
 
+import 'delete_folder.dart';
 import 'test_pub_cache.dart';
 
 /// The packages of this workspace, by name, with their folders. The cadence packages are not on pub.dev.
@@ -75,7 +76,7 @@ void testNewProject(
 }) {
   test(newProjectTest(runtime, db: db), () async {
     final directory = await Directory.systemTemp.createTemp('cadence_create_');
-    addTearDown(() => directory.delete(recursive: true));
+    addTearDown(() => deleteFolder(directory));
     final service = await newProject(directory, runtime: runtime, db: db, infra: infra);
     await expectProjectPasses(service);
     await more?.call(service.path);

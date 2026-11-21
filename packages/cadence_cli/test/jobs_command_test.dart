@@ -100,14 +100,16 @@ void main() {
     tags: 'e2e',
     () async {
       final service = shopDirectory.absolute;
-      final appFile = File('${service.path}/lib/cadence_jobs_test_app.dart');
+      // The app is in a hidden folder of the shop. Thus `dart analyze` and `dart format` of the repository do not see
+      // it while the test runs.
+      final appFile = File('${service.path}/.dart_tool/cadence_test/jobs_app.dart');
+      await appFile.create(recursive: true);
       await appFile.writeAsString(_jobsApp);
       addTearDown(() async {
         if (appFile.existsSync()) await appFile.delete();
       });
-      const library = 'package:shop_service/cadence_jobs_test_app.dart';
       final config = CadenceConfig(
-        app: FunctionRef(Uri.parse(library), 'buildJobsApp'),
+        app: FunctionRef(appFile.absolute.uri, 'buildJobsApp'),
         tooling: FunctionRef(Uri.parse('package:shop_service/roots.dart'), 'toolingRoot'),
       );
       final code = await jobs(config, directory: service, runner: const DartAppRunner(), out: out, err: err);

@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:cadence_cli/cadence_cli.dart';
 import 'package:test/test.dart';
 
+import 'support/delete_folder.dart';
 import 'support/test_pub_cache.dart';
 
 /// The first-service page of the documentation.
@@ -39,7 +40,7 @@ void main() {
     () async {
       final text = _page.readAsStringSync().replaceAll('\r\n', '\n');
       final directory = await Directory.systemTemp.createTemp('cadence_getting_started_');
-      addTearDown(() => directory.delete(recursive: true));
+      addTearDown(() => deleteFolder(directory));
 
       // cadence create my_notes --cadence-path <checkout>
       final out = StringBuffer();

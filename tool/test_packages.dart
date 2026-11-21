@@ -91,11 +91,26 @@ Future<int> _run(String entry) async {
   final minutes = int.tryParse(Platform.environment['CADENCE_TEST_TIMEOUT_MINUTES'] ?? '') ?? 10;
   final report = File('coverage/packages/${_name(entry)}.info').absolute;
   if (coverage) report.parent.createSync(recursive: true);
+  // A package with a build hook, for example `sqlite3`, gets its own temporary folder. `dart test` copies the native
+  // libraries of the hooks to a folder in the temporary folder, and the name of that folder is the same for each
+  // package of the workspace. Thus, with one temporary folder, a run that stops can delete the libraries of a run
+  // that continues. The other packages keep the temporary folder of the system. Some of their tests make a project
+  // in the temporary folder, and a longer path is more than the limit of a path on Windows.
+  final temporary = _usesHooks(package)
+      ? Directory('${Directory.systemTemp.path}/cadence_tests/${_name(entry)}')
+      : null;
+  if (temporary != null) {
+    if (temporary.existsSync()) temporary.deleteSync(recursive: true);
+    temporary.createSync(recursive: true);
+  }
   final clock = Stopwatch()..start();
   final process = await Process.start(
     Platform.resolvedExecutable,
     ['test', ...tags, if (coverage) '--coverage-path=${report.path}'],
     workingDirectory: package,
+    environment: {
+      if (temporary != null) ...{'TEMP': temporary.path, 'TMP': temporary.path, 'TMPDIR': temporary.path},
+    },
     mode: .inheritStdio,
   );
   final code = await process.exitCode.timeout(
@@ -115,6 +130,39 @@ Future<int> _run(String entry) async {
     ..parent.createSync(recursive: true)
     ..writeAsStringSync('$result ${clock.elapsed.inSeconds}');
   return code;
+}
+
+/// Tells if the [package] uses a package with a build hook, directly or through a package of the workspace.
+///
+/// The packages with a hook are the packages of `.dart_tool/package_config.json` that have `hook/build.dart`.
+bool _usesHooks(String package) {
+  final config = File('.dart_tool/package_config.json');
+  if (!config.existsSync()) return false;
+  final entries = RegExp(r'"name":\s*"([^"]+)",\s*"rootUri":\s*"([^"]+)"').allMatches(config.readAsStringSync());
+  final roots = <String, Directory>{};
+  for (final match in entries) {
+    final uri = Uri.parse(match[2]!);
+    roots[match[1]!] = Directory.fromUri(uri.hasScheme ? uri : config.absolute.parent.uri.resolveUri(uri));
+  }
+  final hooks = {
+    for (final MapEntry(:key, :value) in roots.entries)
+      if (File('${value.path}/hook/build.dart').existsSync()) key,
+  };
+  bool names(Directory folder, Set<String> wanted) {
+    final pubspec = File('${folder.path}/pubspec.yaml');
+    if (!pubspec.existsSync()) return false;
+    final text = pubspec.readAsStringSync();
+    return wanted.any((name) => RegExp('^ +${RegExp.escape(name)}:', multiLine: true).hasMatch(text));
+  }
+
+  // Add each package that names a package of the set, until the set does not change.
+  for (var added = true; added;) {
+    added = false;
+    for (final MapEntry(:key, :value) in roots.entries) {
+      if (!hooks.contains(key) && names(value, hooks)) added = hooks.add(key);
+    }
+  }
+  return names(Directory(package), hooks);
 }
 
 /// Stops the process [pid] and each process that it started.
