@@ -60,6 +60,13 @@ SqsClient emulatorSqs() => SqsClient(
   http: AwsEndpoint.httpClient(emulator!).valueOrNull,
 );
 
+/// Gives a Secrets Manager client of the [emulator].
+SecretsManagerClient emulatorSecrets() => SecretsManagerClient(
+  signer: SigV4(emulatorKeys, region: 'us-east-1', service: 'secretsmanager'),
+  endpoint: AwsEndpoint.of('SECRETS_MANAGER', emulator!)!,
+  http: AwsEndpoint.httpClient(emulator!).valueOrNull,
+);
+
 /// Gives an HTTP client that trusts the certificate authority of the [emulator], for a presigned URL.
 HttpClient emulatorHttp() => AwsEndpoint.httpClient(emulator!).valueOrNull!;
 

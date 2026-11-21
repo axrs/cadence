@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: read the configuration from AWS Secrets Manager
+
 ## 0.2.1
 
 - fix: wait one second for each receive of cadence job retry and discard

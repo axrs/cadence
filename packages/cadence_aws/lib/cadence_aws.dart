@@ -36,5 +36,6 @@ export 'src/emf_metric_export.dart';
 export 'src/s3_client.dart';
 export 'src/s3_trace_store.dart';
 export 'src/s3_upload_store.dart';
+export 'src/secrets_manager.dart';
 export 'src/sig_v4.dart';
 export 'src/sqs_client.dart';

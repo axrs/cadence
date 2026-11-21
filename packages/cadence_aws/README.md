@@ -9,6 +9,7 @@ Version 4 code, and uses no AWS SDK. This package is part of cadence 0.1, a pre-
   `DynamoIdempotencyStore`, `DynamoOutboxStore`, `DynamoRateLimitStore` and `DynamoPage`.
 - **S3.** `S3Client`, `S3UploadStore` for upload tickets, and `S3TraceStore`.
 - **SQS.** `SqsClient`: the operations of SQS that cadence uses, to send, receive, delete and release messages.
+- **Secrets Manager.** `SecretsManagerSource` reads the configuration of the app from a secret, one time at the start. A JSON object gives one variable for each key. Give it to `loadConfig` of `cadence`.
 - **CloudWatch.** `EmfMetricExport` writes the metrics as log lines in the embedded metric format.
 - **Credentials and signatures.** `AwsCredentials` reads the keys from the environment, and `SigV4` signs a
   request or presigns a URL.
