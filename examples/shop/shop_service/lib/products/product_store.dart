@@ -1,6 +1,6 @@
 /// The store of the products.
 ///
-/// The handlers see only the interface `ProductStore`. `MemoryProductStore` keeps the rows in memory, and
+/// The handlers see only the interface `ProductStore`. `InMemoryProductStore` keeps the rows in memory, and
 /// `PgProductStore` in `pg_product_store.dart` keeps them in Postgres.
 library;
 
@@ -131,11 +131,11 @@ final class MemoryIdSequence {
 /// A [ProductStore] in memory. It keeps each product as a row, the same as a table of a database.
 ///
 /// Each read parses the row with [row], so a bad row gives a `ContractViolation`, the same as a database row.
-final class MemoryProductStore implements ProductStore {
+final class InMemoryProductStore implements ProductStore {
   /// Makes the store with the products [seed].
   ///
   /// The store uses [now] for the times of a new product. The default is the clock of the machine.
-  MemoryProductStore([Iterable<Product> seed = const [], DateTime Function()? now])
+  InMemoryProductStore([Iterable<Product> seed = const [], DateTime Function()? now])
     : _rows = {},
       _now = now ?? DateTime.now,
       _work = null,
@@ -149,7 +149,7 @@ final class MemoryProductStore implements ProductStore {
   /// If you give [work], the store calls `work.check()` before each read and each write. A closed work refuses them.
   /// If you give [guard], the store also calls it before each read and each write. Give the [ids] of the database,
   /// so that each store of the database uses the same sequence.
-  MemoryProductStore.on(
+  InMemoryProductStore.on(
     Map<String, Map<String, Object?>> rows, {
     DateTime Function()? now,
     Work<Object?>? work,

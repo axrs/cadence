@@ -43,7 +43,7 @@ client sees; a change to a contract shows in the snapshot test.
 | `my_notes_service/lib/routes.dart` | `serviceRoutes`: the route of each handler |
 | `my_notes_service/lib/notes/get_note_handler.dart` | The handler of `GetNote` |
 | `my_notes_service/lib/notes/note.dart` | `Note`: a note as the service keeps it |
-| `my_notes_service/lib/notes/note_store.dart` | `NoteStore` and `MemoryNoteStore`, a store in memory |
+| `my_notes_service/lib/notes/note_store.dart` | `NoteStore` and `InMemoryNoteStore`, a store in memory |
 | `my_notes_service/test/support/my_notes_app.dart` | The test fixture, `myNotesApp` |
 | `my_notes_service/test/get_note_test.dart` | The tests of `GetNote` |
 | `my_notes_service/test/contracts_test.dart` | The snapshot test of the contracts |
@@ -71,7 +71,7 @@ final class MyNotesDeps {
   const MyNotesDeps({required this.notes});
 
   /// Makes the dependencies of a test. Each store that you do not give is an empty store in memory.
-  factory MyNotesDeps.fake({NoteStore? notes}) => MyNotesDeps(notes: notes ?? MemoryNoteStore());
+  factory MyNotesDeps.fake({NoteStore? notes}) => MyNotesDeps(notes: notes ?? InMemoryNoteStore());
 
   /// The store of the notes.
   final NoteStore notes;
@@ -138,7 +138,7 @@ The request goes through the full request flow, in memory, with no server:
 void main() {
   final app = myNotesApp(
     dependencies: MyNotesDeps.fake(
-      notes: MemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')]),
+      notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')]),
     ),
   );
 

@@ -31,9 +31,9 @@ App<Object?, Object?> helloApp() => App.build<Object?, Object?>(
 ).valueOrNull!;
 
 void main() {
-  late MkRuntimeApiServer server;
+  late FakeRuntimeApiServer server;
   setUp(() async {
-    server = MkRuntimeApiServer();
+    server = FakeRuntimeApiServer();
     expect(await server.start(), isA<Pass<Uri>>());
   });
   tearDown(() => server.stop());

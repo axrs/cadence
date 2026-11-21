@@ -10,8 +10,8 @@ import 'package:test/test.dart';
 import 'support/sql_files.dart';
 
 /// A [PgWebhookStore] on empty tables. [close] empties the tables again.
-final class PgWebhookStoreTest implements WebhookStoreUnderTest {
-  PgWebhookStoreTest(this._pool) : _store = PgWebhookStore(_pool);
+final class PgWebhookStoreUnderTest implements WebhookStoreUnderTest {
+  PgWebhookStoreUnderTest(this._pool) : _store = PgWebhookStore(_pool);
 
   final PgPool _pool;
   final PgWebhookStore _store;
@@ -41,7 +41,7 @@ void main() {
       await container.stop();
     });
 
-    runWebhookStoreConformance('PgWebhookStore', () async => PgWebhookStoreTest(pool));
+    runWebhookStoreConformance('PgWebhookStore', () async => PgWebhookStoreUnderTest(pool));
 
     test('a statement that fails gives UpstreamFailed, and does not throw', () async {
       await pool.pool.execute('ALTER TABLE cadence_webhook_attempts RENAME TO cadence_webhook_attempts_moved');

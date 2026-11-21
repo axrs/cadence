@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the test doubles with one rule
 - feature: name the parts of each runtime adapter the same
 - feature: give the CLI commands and flags names that do not collide
 - feature: share the startup code of the runtime adapters

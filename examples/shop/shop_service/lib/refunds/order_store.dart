@@ -109,12 +109,12 @@ Order refundedOrder(RefundDraft draft) {
 Fail<Never> orderChanged() => Fail(Issues.single(const PreconditionFailed('If-Match')));
 
 /// An [OrderStore] on the rows of a database in memory.
-final class MemoryOrderStore implements OrderStore {
+final class InMemoryOrderStore implements OrderStore {
   /// Makes the store on the rows of the [orders] and the [refunds].
   ///
   /// If you give [work], the store calls `work.check()` before each call. The [guard] and the [refundGuard] of a
   /// transaction refuse a call after the deadline, and a write in a read-only transaction.
-  MemoryOrderStore.on(this.orders, this.refunds, {Work<Object?>? work, MemoryGuard? guard, MemoryGuard? refundGuard})
+  InMemoryOrderStore.on(this.orders, this.refunds, {Work<Object?>? work, MemoryGuard? guard, MemoryGuard? refundGuard})
     : _work = work,
       _guard = guard,
       _refundGuard = refundGuard;

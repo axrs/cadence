@@ -105,7 +105,7 @@ final class ExportHandler extends JobHandler<String> {
 }
 
 /// An [InMemoryOperationStore] in the conformance suite.
-final class InMemoryUnderTest implements OperationStoreUnderTest {
+final class InMemoryOperationStoreUnderTest implements OperationStoreUnderTest {
   @override
   final OperationStore store = InMemoryOperationStore();
 
@@ -114,7 +114,7 @@ final class InMemoryUnderTest implements OperationStoreUnderTest {
 }
 
 void main() {
-  runOperationStoreConformance('InMemoryOperationStore', () async => InMemoryUnderTest());
+  runOperationStoreConformance('InMemoryOperationStore', () async => InMemoryOperationStoreUnderTest());
 
   late InMemoryOperationStore store;
   late MkApp<String> app;

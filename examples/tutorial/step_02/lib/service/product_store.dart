@@ -38,9 +38,9 @@ abstract interface class ProductStore {
 typedef ProductSearch = ({String? text, int? minPriceCents, int? maxPriceCents, int limit});
 
 /// A [ProductStore] in memory.
-final class MemoryProductStore implements ProductStore {
+final class InMemoryProductStore implements ProductStore {
   /// Makes the store with the [products].
-  MemoryProductStore([Iterable<Product> products = const []])
+  InMemoryProductStore([Iterable<Product> products = const []])
     : _products = {for (final product in products) product.id: product};
 
   final Map<String, Product> _products;

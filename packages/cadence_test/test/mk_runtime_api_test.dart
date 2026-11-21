@@ -14,7 +14,7 @@ Future<Checked<LambdaReply>> echo(List<String> after, Invocation invocation) asy
 void main() {
   group('the sequence diagram of the loop (07)', () {
     test('init runs one time, then each invocation is next, response and the work after the response', () async {
-      final api = FakeRuntimeApi()
+      final api = MkRuntimeApi()
         ..enqueue({'say': 'a'})
         ..enqueue({'say': 'b'});
       final after = <String>[];
@@ -44,7 +44,7 @@ void main() {
     });
 
     test('an event that the handle cannot decode goes to /invocation/{id}/error, and the loop goes on', () async {
-      final api = FakeRuntimeApi()
+      final api = MkRuntimeApi()
         ..enqueue('not an object', requestId: 'bad')
         ..enqueue({'say': 'ok'}, requestId: 'good');
       final after = <String>[];
@@ -64,7 +64,7 @@ void main() {
     });
 
     test('an init failure goes to /init/error with every issue, and no invocation runs', () async {
-      final api = FakeRuntimeApi()..enqueue({'say': 'never'});
+      final api = MkRuntimeApi()..enqueue({'say': 'never'});
       final result = await LambdaRuntime(api).serveInvocations<void>(
         init: () => Fail(
           Issues.single(const Unavailable(), hint: const Because('no database')) +
@@ -85,7 +85,7 @@ void main() {
     });
 
     test('each invocation has its deadline and its X-Ray trace header', () async {
-      final api = FakeRuntimeApi()..enqueue({}, timeout: const Duration(seconds: 30), traceId: 'Root=1-a');
+      final api = MkRuntimeApi()..enqueue({}, timeout: const Duration(seconds: 30), traceId: 'Root=1-a');
       final seen = <Invocation>[];
       final start = DateTime.now().toUtc();
       await LambdaRuntime(api).serveInvocations<void>(
@@ -104,23 +104,23 @@ void main() {
     });
   });
 
-  group('FakeRuntimeApi', () {
+  group('MkRuntimeApi', () {
     test('a payload that is not JSON gives a Fail, as the real client does', () async {
-      final api = FakeRuntimeApi();
+      final api = MkRuntimeApi();
       final result = await api.respond('request-1', Object());
       expect((result as Fail<void>).issues.single.kind, isA<Malformed>());
       expect(api.takePayload(), isA<Fail<Object?>>());
     });
 
     test('a payload that is not an object gives a Fail from takeResponse', () async {
-      final api = FakeRuntimeApi();
+      final api = MkRuntimeApi();
       await api.respond('request-1', [1, 2]);
       expect(api.takeResponse(), isA<Fail<Map<String, Object?>>>());
     });
 
     test('the event is a copy, so a later change to the map does not change the invocation', () async {
       final event = <String, Object?>{'say': 'a'};
-      final api = FakeRuntimeApi()..enqueue(event);
+      final api = MkRuntimeApi()..enqueue(event);
       event['say'] = 'b';
       final invocation = (await api.next() as Pass<Invocation>).value;
       expect(invocation.event, {'say': 'a'});
@@ -130,7 +130,7 @@ void main() {
     });
 
     test('a streamed response keeps its content type and every byte, and a failed body gives a Fail', () async {
-      final api = FakeRuntimeApi();
+      final api = MkRuntimeApi();
       await api.stream(
         'request-1',
         Stream.fromIterable([

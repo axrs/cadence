@@ -13,7 +13,7 @@ void main() {
     authenticator: const StaffAuthenticator(),
     effects: EffectHandling(registry: shopEffects),
     dependencies: ShopDeps.fake(
-      products: MemoryProductStore(const [Product(id: 'prd_1', name: 'Desk lamp', priceCents: 4500)]),
+      products: InMemoryProductStore(const [Product(id: 'prd_1', name: 'Desk lamp', priceCents: 4500)]),
     ),
   );
   final create = MkRequest.post('/products', data: {'name': 'Floor lamp', 'priceCents': 12900});

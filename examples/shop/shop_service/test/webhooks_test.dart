@@ -45,7 +45,7 @@ void main() {
     app = MkApp<ShopDeps>(
       routes: shopRoutes,
       dependencies: ShopDeps.fake(
-        products: MemoryProductStore([aProduct()], () => DateTime.utc(2026, 12, 13, 9)),
+        products: InMemoryProductStore([aProduct()], () => DateTime.utc(2026, 12, 13, 9)),
         webhooks: webhooks,
       ),
       work: FakeUnitOfWork<ShopDeps>(),

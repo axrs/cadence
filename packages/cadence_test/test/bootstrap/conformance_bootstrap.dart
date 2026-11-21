@@ -2,7 +2,7 @@
 // ignore_for_file: prefer-correct-test-file-name
 /// The bootstrap of the compiled check: it serves `conformanceApp()` on the custom runtime of Lambda.
 ///
-/// `compiled_bootstrap_test.dart` compiles this file, runs the binary against `MkRuntimeApiServer`, and sends the
+/// `compiled_bootstrap_test.dart` compiles this file, runs the binary against `FakeRuntimeApiServer`, and sends the
 /// conformance requests as events of API Gateway v2.
 library;
 

@@ -80,7 +80,7 @@ Give `at:` the path of the field, so an issue points at it.
 |---|---|---|
 | `S3UploadStore` | `cadence_aws` | A presigned `PUT` that fixes the key, the type and the length, and the checksum if the client gives `sha256`. When the bytes are there, the store copies them to a key that the URL cannot write. The copy replaces the metadata: the object has the checked type, and no header that the uploader added |
 | `LocalDiskUploadStore` | `cadence_uploads` | A directory on the server, for a server with no cloud storage |
-| `MkUploadStore` | `cadence_uploads/testing.dart` | In memory, for tests |
+| `FakeUploadStore` | `cadence_uploads/testing.dart` | In memory, for tests |
 
 The operator of the server chooses the directory of `LocalDiskUploadStore`, for example with an environment
 variable:
@@ -133,17 +133,17 @@ A ticket request for a type or a size that the purpose does not accept gets 422.
 
 ## Tests
 
-`MkUploadStore` keeps the uploads in memory. `complete(id)` acts as the client that sent the bytes, and
+`FakeUploadStore` keeps the uploads in memory. `complete(id)` acts as the client that sent the bytes, and
 `markReady(id)` skips to `ready`:
 
 <!-- sample: ../samples/test/uploads_test.dart#test -->
 ```dart
 void main() {
-  late MkUploadStore store;
+  late FakeUploadStore store;
   late MkApp<ProfileDeps> app;
 
   setUp(() {
-    store = MkUploadStore();
+    store = FakeUploadStore();
     app = MkApp(
       routes: profileRoutes,
       dependencies: (uploads: store, avatars: <String, String>{}),

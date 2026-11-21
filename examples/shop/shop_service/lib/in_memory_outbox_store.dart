@@ -9,7 +9,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'memory_guard.dart';
 
-/// One entry of a [MemoryOutboxStore], as a test or an operator sees it.
+/// One entry of a [InMemoryOutboxStore], as a test or an operator sees it.
 typedef MemoryOutboxEntry = ({String effectId, String type, String status, int attempts, Issues? issues});
 
 /// An [OutboxStore] on the table `outbox` of a `MemoryDatabase`.
@@ -23,12 +23,12 @@ typedef MemoryOutboxEntry = ({String effectId, String type, String status, int a
 /// The engine calls [append] in the transaction of the request, so the entry commits or rolls back with the
 /// product. The relay calls the other methods, each in a transaction of its own. Each write puts a new map in the
 /// row, so the commit finds the change.
-final class MemoryOutboxStore implements OutboxStore {
+final class InMemoryOutboxStore implements OutboxStore {
   /// Makes the store on the [rows] of a table. The store writes to [rows].
   ///
   /// The store uses [now] for the leases and the due times. If you give [work], the store calls `work.check()`
   /// before each call. If you give [guard], the store also calls it before each call.
-  MemoryOutboxStore.on(
+  InMemoryOutboxStore.on(
     Map<String, Map<String, Object?>> rows, {
     DateTime Function()? now,
     Work<Object?>? work,

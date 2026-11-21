@@ -12,7 +12,7 @@ import 'package:postgres/postgres.dart' show Pool;
 
 import 'effects.dart';
 import 'handlers.dart';
-import 'memory_key_store.dart';
+import 'in_memory_key_store.dart';
 import 'pg_product_store.dart';
 import 'product_feed.dart';
 import 'product_store.dart';
@@ -36,8 +36,8 @@ final class ShopDeps {
   ///
   /// The cursor key is a fixed key for tests. Do not use it in production.
   factory ShopDeps.fake({ProductStore? products, ProductFeed? feed}) => ShopDeps(
-    products: products ?? MemoryProductStore(),
-    keys: MemoryKeyStore(),
+    products: products ?? InMemoryProductStore(),
+    keys: InMemoryKeyStore(),
     feed: feed ?? MemoryProductFeed(),
     cursorKeys: const ['tutorial-test-key-for-cursors-only-0000'],
   );
@@ -45,7 +45,7 @@ final class ShopDeps {
   /// Makes the root on the Postgres [pool], with the [feed] and the [cursorKeys].
   factory ShopDeps.postgres(PgPool pool, {required ProductFeed feed, List<String> cursorKeys = const []}) => ShopDeps(
     products: PgProductStore.unbound(pool),
-    keys: MemoryKeyStore(),
+    keys: InMemoryKeyStore(),
     feed: feed,
     cursorKeys: cursorKeys,
     pool: pool,
@@ -194,7 +194,7 @@ Future<Checked<ShopDeps>> _root(List<String> cursorKeys) async {
   const feed = StdoutProductFeed();
   if (url == null || url.isEmpty) {
     return Pass(
-      ShopDeps(products: MemoryProductStore(_seed), keys: MemoryKeyStore(), feed: feed, cursorKeys: cursorKeys),
+      ShopDeps(products: InMemoryProductStore(_seed), keys: InMemoryKeyStore(), feed: feed, cursorKeys: cursorKeys),
     );
   }
   final PgPool pool;

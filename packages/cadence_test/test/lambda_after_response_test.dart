@@ -78,7 +78,7 @@ void main() {
     );
     // The deadline gives the request time to start the slow effect, also on a slow machine.
     const timeout = Duration(milliseconds: 1500);
-    final api = FakeRuntimeApi()
+    final api = MkRuntimeApi()
       ..enqueue(await MkEvents.apiGatewayV2(MkRequest(HttpMethod.post, '/create/slow')), timeout: timeout);
     // The slow effect does not complete before `release`. Thus `serve` returns only if the runtime stops to wait at
     // the margin before the deadline.

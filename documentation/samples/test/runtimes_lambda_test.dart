@@ -12,7 +12,7 @@ import 'package:test/test.dart';
 void main() {
   // #docregion test
   test('each event format goes through the loop to the same app', () async {
-    final api = FakeRuntimeApi()
+    final api = MkRuntimeApi()
       ..enqueue(await MkEvents.apiGatewayV2(MkRequest.get('/notes/nte_1'), routeKey: 'GET /notes/{noteId}'))
       ..enqueue(await MkEvents.apiGatewayV1(MkRequest.get('/notes/nte_1')))
       ..enqueue(await MkEvents.alb(MkRequest.get('/notes/nte_9')));
@@ -24,13 +24,13 @@ void main() {
   });
 
   test('an event that no format knows goes to the error path of the invocation', () async {
-    final api = FakeRuntimeApi()..enqueue({'source': 'aws.events'});
+    final api = MkRuntimeApi()..enqueue({'source': 'aws.events'});
     await serveNotes(LambdaRuntime(api));
     expect(api.log, contains('POST /invocation/request-1/error'));
   });
 
   test('a function for one route reports an unknown route at init', () async {
-    final api = FakeRuntimeApi()..enqueue(await MkEvents.apiGatewayV2(MkRequest.get('/notes/nte_1')));
+    final api = MkRuntimeApi()..enqueue(await MkEvents.apiGatewayV2(MkRequest.get('/notes/nte_1')));
     await serveOneRoute(LambdaRuntime(api), {'CADENCE_ROUTE': 'DeleteNote'});
     expect(api.log, contains('POST /init/error'));
   });
@@ -38,7 +38,7 @@ void main() {
 
   // #docregion stream-test
   test('a streamed response starts with the prelude, then 8 null bytes, then the body', () async {
-    final api = FakeRuntimeApi()..enqueue(await MkEvents.functionUrl(MkRequest.get('/notes:export')));
+    final api = MkRuntimeApi()..enqueue(await MkEvents.functionUrl(MkRequest.get('/notes:export')));
     await serveExports(LambdaRuntime(api), const _Feed([Note('Buy milk'), Note('Call Bo')]));
 
     final stream = api.takeStream().valueOrNull!;

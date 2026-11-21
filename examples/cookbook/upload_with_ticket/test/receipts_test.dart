@@ -6,7 +6,7 @@ import 'package:cookbook_upload_with_ticket/receipts.dart';
 import 'package:test/test.dart';
 
 void main() {
-  late MkUploadStore store;
+  late FakeUploadStore store;
   late ReceiptsDeps deps;
 
   MkApp<ReceiptsDeps> appAs(String subject) => MkApp(
@@ -17,7 +17,7 @@ void main() {
   );
 
   setUp(() {
-    store = MkUploadStore();
+    store = FakeUploadStore();
     deps = ReceiptsDeps(uploads: store, expenses: sampleExpenses());
   });
 

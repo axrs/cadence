@@ -28,7 +28,7 @@ const _welcome = Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from
 /// If the database is not available, the result is a `Fail`. This function does not throw.
 Future<Checked<__Name__Deps>> devRoot() async {
   final url = Platform.environment['DATABASE_URL'];
-  if (url == null || url.isEmpty) return Pass(__Name__Deps(notes: MemoryNoteStore(const [_welcome])));
+  if (url == null || url.isEmpty) return Pass(__Name__Deps(notes: InMemoryNoteStore(const [_welcome])));
   final PgPool pool;
   try {
     pool = PgPool(Pool<Object?>.withUrl(url));

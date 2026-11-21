@@ -24,7 +24,7 @@ abstract interface class NoteStore {
   Future<int> get total;
 }
 
-abstract class MemoryNoteStore implements NoteStore {
+abstract class InMemoryNoteStore implements NoteStore {
   static Future<int> open() async => 1;
 
   @override

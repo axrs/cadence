@@ -64,7 +64,7 @@ CORS applies to each route: the origin `https://app.example` can call the showca
 | `POST /uploads`, `GET /uploads/:uploadId`, `POST /uploads/:uploadId/complete` | The upload tickets of `cadence_uploads`, for the purpose `note-image` |
 
 The showcase has no database. Its stores are in memory: `FakeIdempotencyStore`, `FakeOutboxStore`, `FakeJobStore`
-and `InMemoryKeyset` of `cadence_test`, `MkUploadStore` of `cadence_uploads`, and the default store of `RateLimits`.
+and `FakeKeyset` of `cadence_test`, `FakeUploadStore` of `cadence_uploads`, and the default store of `RateLimits`.
 The fake stores keep a log of each call, so do not run the showcase for a long time. A unit of work with an empty transaction joins them.
 
 ## The scenarios
@@ -78,7 +78,7 @@ changes each cursor, upload id and time to a fixed mark.
 | `scenarios_in_memory_test.dart` | `InMemoryAdapter` of `cadence_test`: the app with no transport |
 | `scenarios_shelf_test.dart` | shelf on a local port, with a real HTTP connection |
 | `scenarios_lambda_test.dart` | The Lambda events of API Gateway v1 and v2, Function URLs and a load balancer, through `LambdaRuntime` |
-| `scenarios_compiled_bootstrap_test.dart` | A compiled bootstrap against `MkRuntimeApiServer`. Set `CADENCE_BOOTSTRAP` to `host`, or to `linux-arm64` with Docker |
+| `scenarios_compiled_bootstrap_test.dart` | A compiled bootstrap against `FakeRuntimeApiServer`. Set `CADENCE_BOOTSTRAP` to `host`, or to `linux-arm64` with Docker |
 | `scenarios_dart_frog_test.dart` | dart_frog mode A (a file route for each path, with `cadenceFrog`) and mode B (`cadenceApp`) |
 | `scenarios_server_test.dart` | `serveCadence` of `cadence_server` in a program with two workers, through the port of the supervisor |
 | `scenarios_relic_test.dart` | relic on a local port with `startRelic`, with a real HTTP connection |

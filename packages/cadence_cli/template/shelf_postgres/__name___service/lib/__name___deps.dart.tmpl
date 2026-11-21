@@ -17,7 +17,7 @@ final class __Name__Deps {
   const __Name__Deps({required this.notes, this.pool});
 
   /// Makes the dependencies of a test. Each store that you do not give is an empty store in memory.
-  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? MemoryNoteStore());
+  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? InMemoryNoteStore());
 
   /// Makes the root on the Postgres [pool]. A request with no transaction uses its stores.
   factory __Name__Deps.postgres(PgPool pool) => __Name__Deps(notes: PgNoteStore.unbound(pool), pool: pool);

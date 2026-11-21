@@ -82,7 +82,7 @@ The note comes from the dev root in `lib/roots.dart`. It keeps the notes in memo
 ```dart
 /// Makes the root of `cadence dev` and of `bin/server.dart`: a store in memory with one note, `nte_1`.
 MyNotesDeps devRoot() => MyNotesDeps(
-  notes: MemoryNoteStore(const [Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from devRoot.')]),
+  notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from devRoot.')]),
 );
 ```
 

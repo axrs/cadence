@@ -11,8 +11,8 @@ import 'package:test/test.dart';
 import 'support/sql_files.dart';
 
 /// A [PgOperationStore] on one open transaction. [close] rolls the transaction back.
-final class PgOperationStoreTest implements OperationStoreUnderTest {
-  PgOperationStoreTest(this._tx) : store = PgOperationStore(_tx);
+final class PgOperationStoreUnderTest implements OperationStoreUnderTest {
+  PgOperationStoreUnderTest(this._tx) : store = PgOperationStore(_tx);
 
   final PgTx _tx;
 
@@ -43,7 +43,7 @@ void main() {
 
     Future<PgTx> begin() async => (await pool.begin(const WorkOptions())).valueOrNull!;
 
-    runOperationStoreConformance('PgOperationStore', () async => PgOperationStoreTest(await begin()));
+    runOperationStoreConformance('PgOperationStore', () async => PgOperationStoreUnderTest(await begin()));
 
     /// Gives the operation `op_1` that a new transaction sees.
     Future<StoredOperation?> seen() async {

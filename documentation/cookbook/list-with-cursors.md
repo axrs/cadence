@@ -105,7 +105,7 @@ final listTasks = Endpoint<IncomingListTasks>.get(
 );
 ```
 
-The store and the handler. The store in memory uses `InMemoryKeyset`, which pages with the same rules as a keyset
+The store and the handler. The store in memory uses `FakeKeyset`, which pages with the same rules as a keyset
 in SQL:
 
 <!-- sample: ../../examples/cookbook/list_with_cursors/lib/app.dart#store -->
@@ -117,14 +117,14 @@ abstract interface class TaskStore {
 }
 
 /// A [TaskStore] in memory. It pages with the same rules as a keyset in SQL.
-final class MemoryTaskStore implements TaskStore {
+final class InMemoryTaskStore implements TaskStore {
   /// Makes the store with the [tasks].
-  MemoryTaskStore([Iterable<Task> tasks = const []]) : tasks = [...tasks];
+  InMemoryTaskStore([Iterable<Task> tasks = const []]) : tasks = [...tasks];
 
   /// The tasks.
   final List<Task> tasks;
 
-  static final _keyset = InMemoryKeyset<Task, TaskSort>(
+  static final _keyset = FakeKeyset<Task, TaskSort>(
     sorts: {TaskSort.title: (task) => task.title, TaskSort.priority: (task) => task.priority},
     tieBreaker: (task) => task.id,
   );

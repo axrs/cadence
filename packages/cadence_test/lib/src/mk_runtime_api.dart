@@ -16,9 +16,9 @@ import 'package:cadence_lambda/cadence_lambda.dart';
 /// If the queue is empty, `next` gives a `Fail` with `Unavailable`. Thus the loop stops after the last event, and
 /// `serveInvocations` gives that `Fail`. [log] keeps each call to the Runtime API in sequence, as the path of the
 /// HTTP request. The fake encodes each response and each error as JSON, as the real Runtime API does.
-final class FakeRuntimeApi implements LambdaRuntimeClient {
+final class MkRuntimeApi implements LambdaRuntimeClient {
   /// Makes the Runtime API with an empty queue.
-  FakeRuntimeApi({this.functionArn = 'arn:aws:lambda:us-east-1:000000000000:function:test'});
+  MkRuntimeApi({this.functionArn = 'arn:aws:lambda:us-east-1:000000000000:function:test'});
 
   /// The ARN of the function in each invocation.
   final String functionArn;
@@ -57,7 +57,7 @@ final class FakeRuntimeApi implements LambdaRuntimeClient {
   Future<Checked<Invocation>> next() async {
     _log.add('GET /invocation/next');
     if (_queue.isEmpty) {
-      return Fail(Issues.single(const Unavailable(), hint: const Because('FakeRuntimeApi has no more events.')));
+      return Fail(Issues.single(const Unavailable(), hint: const Because('MkRuntimeApi has no more events.')));
     }
     final (:requestId, :timeout, :payload, :traceId) = _queue.removeFirst();
     return Pass(
@@ -153,7 +153,7 @@ final class FakeRuntimeApi implements LambdaRuntimeClient {
       .new(error.type, error.message, stackTrace: List.unmodifiable(error.stackTrace));
 }
 
-/// A streamed response that `FakeRuntimeApi` got: the id of the invocation, the content type and every byte.
+/// A streamed response that `MkRuntimeApi` got: the id of the invocation, the content type and every byte.
 typedef StreamedResponse = ({String requestId, String contentType, List<int> bytes});
 
 typedef _Pending = ({String requestId, Duration timeout, Object? payload, String? traceId});

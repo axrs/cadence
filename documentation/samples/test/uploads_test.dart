@@ -8,11 +8,11 @@ import 'package:test/test.dart';
 
 // #docregion test
 void main() {
-  late MkUploadStore store;
+  late FakeUploadStore store;
   late MkApp<ProfileDeps> app;
 
   setUp(() {
-    store = MkUploadStore();
+    store = FakeUploadStore();
     app = MkApp(
       routes: profileRoutes,
       dependencies: (uploads: store, avatars: <String, String>{}),

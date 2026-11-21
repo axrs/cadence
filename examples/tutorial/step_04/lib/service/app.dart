@@ -22,7 +22,7 @@ final class ShopDeps {
   const ShopDeps({required this.products, this.pool});
 
   /// Makes the dependencies of a test. Each store that you do not give is an empty store in memory.
-  factory ShopDeps.fake({ProductStore? products}) => ShopDeps(products: products ?? MemoryProductStore());
+  factory ShopDeps.fake({ProductStore? products}) => ShopDeps(products: products ?? InMemoryProductStore());
 
   /// Makes the root on the Postgres [pool].
   factory ShopDeps.postgres(PgPool pool) => ShopDeps(products: PgProductStore.unbound(pool), pool: pool);
@@ -133,7 +133,7 @@ const _seed = [
 /// If the database is not available, the result is a `Fail`. This function does not throw.
 Future<Checked<ShopDeps>> devRoot() async {
   final url = Platform.environment['DATABASE_URL'];
-  if (url == null || url.isEmpty) return Pass(ShopDeps(products: MemoryProductStore(_seed)));
+  if (url == null || url.isEmpty) return Pass(ShopDeps(products: InMemoryProductStore(_seed)));
   final PgPool pool;
   try {
     pool = PgPool(Pool<Object?>.withUrl(url));

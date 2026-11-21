@@ -25,6 +25,6 @@ const _welcome = Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from
 /// If the file cannot be opened, the result is a `Fail`. This function does not throw.
 Future<Checked<__Name__Deps>> devRoot() async {
   final path = Platform.environment['DATABASE_PATH'];
-  if (path == null || path.isEmpty) return Pass(__Name__Deps(notes: MemoryNoteStore(const [_welcome])));
+  if (path == null || path.isEmpty) return Pass(__Name__Deps(notes: InMemoryNoteStore(const [_welcome])));
   return (await SqliteDatabase.open(path)).map(__Name__Deps.sqlite);
 }

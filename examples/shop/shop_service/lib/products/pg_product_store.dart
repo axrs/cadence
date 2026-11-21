@@ -1,7 +1,7 @@
 /// The store of the products in Postgres.
 ///
 /// `ShopDeps.boundPostgres` makes this store on the transaction of each request. It has the same behavior as
-/// `MemoryProductStore` in `product_store.dart`, so the handlers and their tests do not change.
+/// `InMemoryProductStore` in `product_store.dart`, so the handlers and their tests do not change.
 library;
 
 import 'package:cadence/cadence.dart';
@@ -18,7 +18,7 @@ import 'product_store.dart';
 ///
 /// The file `migrations/V1__products.sql` makes the table. Apply it with Flyway before the first request.
 ///
-/// The store reads each row with the row contract of [MemoryProductStore.row]. Thus a bad row gives a
+/// The store reads each row with the row contract of [InMemoryProductStore.row]. Thus a bad row gives a
 /// `ContractViolation`, the same as in memory.
 final class PgProductStore implements ProductStore {
   /// Makes the store on the transaction [tx] of a work.
@@ -60,7 +60,7 @@ VALUES (@product_id, @sku, @name, @description, @price_minor, @cost_minor, @curr
 ON CONFLICT DO NOTHING
 RETURNING product_id''');
 
-  /// The columns of a product that each read gives. The rule `MemoryProductStore.row` reads them by name.
+  /// The columns of a product that each read gives. The rule `InMemoryProductStore.row` reads them by name.
   static const _columns =
       'product_id, sku, name, description, price_minor, cost_minor, currency, supplier_id, status, version, '
       'created_at, updated_at, images';
@@ -301,6 +301,6 @@ LIMIT @limit''');
       for (final column in ['created_at', 'updated_at'])
         if (row.toColumnMap()[column] case final DateTime time) column: DataTimestamp(time.toUtc()),
     };
-    return MemoryProductStore.row.parse(data, context: const ParseContext.row('products'));
+    return InMemoryProductStore.row.parse(data, context: const ParseContext.row('products'));
   }
 }

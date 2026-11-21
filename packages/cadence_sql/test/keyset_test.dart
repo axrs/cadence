@@ -21,7 +21,7 @@ final columns = <ItemSort, SortColumn<Item>>{
 final tieBreaker = SortColumn<Item>('id', (i) => i.id);
 
 /// The reference store of `cadence_test`, with the same sorts.
-final reference = InMemoryKeyset<Item, ItemSort>(
+final reference = FakeKeyset<Item, ItemSort>(
   sorts: {ItemSort.createdAt: (i) => i.createdAt.toIso8601String(), ItemSort.price: (i) => i.price},
   tieBreaker: (i) => i.id,
 );

@@ -10,9 +10,9 @@ import 'package:cadence_sql/cadence_sql.dart';
 import 'package:cadence_sqlite/cadence_sqlite.dart';
 
 import 'events/event_bus.dart';
+import 'in_memory_idempotency_store.dart';
+import 'in_memory_outbox_store.dart';
 import 'memory_database.dart';
-import 'memory_idempotency_store.dart';
-import 'memory_outbox_store.dart';
 import 'products/pg_product_store.dart';
 import 'products/product_store.dart';
 import 'products/sqlite_product_store.dart';
@@ -35,8 +35,8 @@ final class ShopDeps {
     required this.outbox,
     required this.events,
     required this.orders,
-    this.suppliers = const MemorySupplierStore.local(),
-    this.shops = const MemoryShopStore.local(),
+    this.suppliers = const InMemorySupplierStore.local(),
+    this.shops = const InMemoryShopStore.local(),
     this.clock = const Clock.system(),
     this.webhooks,
   });
@@ -56,13 +56,13 @@ final class ShopDeps {
     Clock? clock,
     ShopWebhooks? webhooks,
   }) => ShopDeps(
-    products: products ?? MemoryProductStore(),
-    idempotency: idempotency ?? MemoryIdempotencyStore.on({}),
-    outbox: outbox ?? MemoryOutboxStore.on({}),
+    products: products ?? InMemoryProductStore(),
+    idempotency: idempotency ?? InMemoryIdempotencyStore.on({}),
+    outbox: outbox ?? InMemoryOutboxStore.on({}),
     events: events ?? LogEventBus(write: (_) {}),
-    suppliers: suppliers ?? const MemorySupplierStore.local(),
-    orders: orders ?? MemoryOrderStore.on({}, {}),
-    shops: shops ?? const MemoryShopStore.local(),
+    suppliers: suppliers ?? const InMemorySupplierStore.local(),
+    orders: orders ?? InMemoryOrderStore.on({}, {}),
+    shops: shops ?? const InMemoryShopStore.local(),
     clock: clock ?? const Clock.system(),
     webhooks: webhooks,
   );

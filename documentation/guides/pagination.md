@@ -207,16 +207,16 @@ to a page by its number: a large offset is slow, and an insert moves the items o
 
 ## Tests
 
-A fake store pages with `InMemoryKeyset` from `cadence_test`, which has the rules of a keyset store:
+A fake store pages with `FakeKeyset` from `cadence_test`, which has the rules of a keyset store:
 
 <!-- sample: ../samples/test/pagination_test.dart#fake -->
 ```dart
-/// A fake store. `InMemoryKeyset` pages the books with the same rules as a keyset store.
+/// A fake store. `FakeKeyset` pages the books with the same rules as a keyset store.
 final class FakeBookStore implements BookStore {
   /// The books.
   var books = <Book>[];
 
-  static final _keyset = InMemoryKeyset<Book, BookSort>(
+  static final _keyset = FakeKeyset<Book, BookSort>(
     sorts: {BookSort.title: (b) => b.title, BookSort.year: (b) => b.year},
     tieBreaker: (b) => b.id,
   );

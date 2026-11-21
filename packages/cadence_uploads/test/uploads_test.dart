@@ -15,12 +15,12 @@ final purposes = UploadPurposes({
 });
 
 void main() {
-  late MkUploadStore store;
+  late FakeUploadStore store;
   late MkClock clock;
-  late Uploads<MkUploadStore> uploads;
+  late Uploads<FakeUploadStore> uploads;
 
-  MkApp<MkUploadStore> appFor(String subject) =>
-      MkApp<MkUploadStore>(routes: uploads.routes, dependencies: store, authenticator: MkAuthenticator.as(subject));
+  MkApp<FakeUploadStore> appFor(String subject) =>
+      MkApp<FakeUploadStore>(routes: uploads.routes, dependencies: store, authenticator: MkAuthenticator.as(subject));
 
   Future<String> ticket({String subject = 'ann', String purpose = 'product-image'}) async {
     final res = await appFor(subject).send(
@@ -31,9 +31,9 @@ void main() {
   }
 
   setUp(() {
-    store = MkUploadStore();
+    store = FakeUploadStore();
     clock = MkClock(DateTime.utc(2026, 12, 9, 10));
-    uploads = Uploads<MkUploadStore>(store: (deps) => deps, purposes: purposes, clock: clock.now);
+    uploads = Uploads<FakeUploadStore>(store: (deps) => deps, purposes: purposes, clock: clock.now);
   });
 
   group('POST /uploads', () {

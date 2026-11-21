@@ -10,7 +10,7 @@ void main() {
     routes: serviceRoutes,
     authenticator: const StaffAuthenticator(),
     dependencies: ShopDeps.fake(
-      products: MemoryProductStore(const [
+      products: InMemoryProductStore(const [
         Product(id: 'prd_1', name: 'Desk lamp', priceCents: 4500),
         Product(id: 'prd_2', name: 'Floor lamp', priceCents: 12900),
         Product(id: 'prd_3', name: 'Desk chair', priceCents: 15900),

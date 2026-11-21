@@ -132,7 +132,7 @@ Future<Checked<ShelfServer>> startLocal({
 
 ## The tests
 
-`MkUploadStore` of `cadence_uploads/testing.dart` keeps the uploads in memory. `complete` and `markReady` act as
+`FakeUploadStore` of `cadence_uploads/testing.dart` keeps the uploads in memory. `complete` and `markReady` act as
 the client and the storage:
 
 <!-- sample: ../../examples/cookbook/upload_with_ticket/test/receipts_test.dart#test -->

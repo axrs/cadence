@@ -10,8 +10,8 @@ import 'package:test/test.dart';
 ///
 /// A relay does not keep its transaction open: in one process, the committed lease of a claim stops an other relay.
 /// Thus [relay] gives a store of the same kind, and two relays that claim at the same time wait in the write queue.
-final class SqliteOutboxStoreTest implements OutboxStoreUnderTest, OutboxStore {
-  SqliteOutboxStoreTest(this._db);
+final class SqliteOutboxStoreUnderTest implements OutboxStoreUnderTest, OutboxStore {
+  SqliteOutboxStoreUnderTest(this._db);
 
   final SqliteDatabase _db;
   final _clock = MkClock(DateTime.utc(2026, 12, 6, 12));
@@ -89,10 +89,10 @@ void main() {
     await dir.delete(recursive: true);
   });
 
-  runOutboxStoreConformance('SqliteOutboxStore', () async => SqliteOutboxStoreTest(db));
+  runOutboxStoreConformance('SqliteOutboxStore', () async => SqliteOutboxStoreUnderTest(db));
 
   test('a record time keeps its microseconds, and the issues of an attempt come back', () async {
-    final outbox = SqliteOutboxStoreTest(db);
+    final outbox = SqliteOutboxStoreUnderTest(db);
     final at = DateTime.utc(2026, 12, 6, 11, 59, 59, 123, 456);
     final appended = await outbox.append([
       EffectEnvelope(

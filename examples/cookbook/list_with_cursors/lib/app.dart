@@ -3,7 +3,7 @@ library;
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
-import 'package:cadence_test/cadence_test.dart' show InMemoryKeyset;
+import 'package:cadence_test/cadence_test.dart' show FakeKeyset;
 
 import 'contracts.dart';
 
@@ -15,14 +15,14 @@ abstract interface class TaskStore {
 }
 
 /// A [TaskStore] in memory. It pages with the same rules as a keyset in SQL.
-final class MemoryTaskStore implements TaskStore {
+final class InMemoryTaskStore implements TaskStore {
   /// Makes the store with the [tasks].
-  MemoryTaskStore([Iterable<Task> tasks = const []]) : tasks = [...tasks];
+  InMemoryTaskStore([Iterable<Task> tasks = const []]) : tasks = [...tasks];
 
   /// The tasks.
   final List<Task> tasks;
 
-  static final _keyset = InMemoryKeyset<Task, TaskSort>(
+  static final _keyset = FakeKeyset<Task, TaskSort>(
     sorts: {TaskSort.title: (task) => task.title, TaskSort.priority: (task) => task.priority},
     tieBreaker: (task) => task.id,
   );
@@ -104,10 +104,10 @@ Checked<SimpleApp<TasksDeps>> buildTasksApp(
 const devCursorKey = 'cookbook-dev-key-for-cursors-only-00000';
 
 /// Makes the root of the tooling commands, for example `cadence check`. It does no I/O.
-TasksDeps toolingRoot() => TasksDeps(tasks: MemoryTaskStore(), cursorKeys: const [devCursorKey]);
+TasksDeps toolingRoot() => TasksDeps(tasks: InMemoryTaskStore(), cursorKeys: const [devCursorKey]);
 
 /// Makes the root of `cadence dev`: 50 tasks in memory.
-TasksDeps devRoot() => TasksDeps(tasks: MemoryTaskStore(sampleTasks()), cursorKeys: const [devCursorKey]);
+TasksDeps devRoot() => TasksDeps(tasks: InMemoryTaskStore(sampleTasks()), cursorKeys: const [devCursorKey]);
 
 /// Gives 50 tasks, for `cadence dev` and `bin/server.dart`.
 List<Task> sampleTasks() => [

@@ -27,7 +27,7 @@ final class ShowcaseRoot {
     : idempotency = FakeIdempotencyStore(),
       outbox = FakeOutboxStore(),
       jobs = FakeJobStore(),
-      uploads = MkUploadStore(),
+      uploads = FakeUploadStore(),
       flagService = ShowcaseFlagService() {
     flags = RefreshedFlags(flagService, every: ShowcaseFlagService.period, clock: clock);
   }
@@ -48,7 +48,7 @@ final class ShowcaseRoot {
   final FakeJobStore jobs;
 
   /// The store of the uploads. The upload URLs of its tickets go to `https://uploads.mk.test`.
-  final MkUploadStore uploads;
+  final FakeUploadStore uploads;
 
   /// The title of each delivered `NoteSaved` event, in sequence.
   final List<String> events = [];

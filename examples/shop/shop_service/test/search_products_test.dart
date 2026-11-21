@@ -22,7 +22,7 @@ void main() {
       // The seed has a lamp (19.95 EUR) and a chair (129.00 EUR) that are published. It also has a draft and a
       // discontinued product. The search finds neither of them.
       // By name, the published products are: Desk lamp, Mug, Oak chair, Standing desk.
-      final store = MemoryProductStore(seedProducts);
+      final store = InMemoryProductStore(seedProducts);
       for (final (sku, name, price) in [
         ('DESK-01', 'Standing desk', const Money.minor(34900, 'EUR')),
         ('MUG-01', 'Mug', const Money.minor(950, 'USD')),

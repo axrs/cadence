@@ -13,11 +13,11 @@ import 'support/a_product.dart';
 import 'support/shop_app.dart';
 
 void main() {
-  late MemoryProductStore store;
+  late InMemoryProductStore store;
   late MkApp<ShopDeps> app;
 
   setUp(() {
-    store = MemoryProductStore([
+    store = InMemoryProductStore([
       aProduct(),
       aProduct(id: 'prd_old', status: .discontinued),
     ], () => DateTime.utc(2026, 12, 10, 9));

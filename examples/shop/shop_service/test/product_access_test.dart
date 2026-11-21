@@ -20,7 +20,7 @@ Map<String, Object?> _body(String status) => {
 };
 
 void main() {
-  late MemoryProductStore store;
+  late InMemoryProductStore store;
 
   /// The app with the caller [user], or with no caller if [user] is `null`.
   MkApp<ShopDeps> appAs(StaffUser? user, {Set<String> scopes = const {'products:write'}}) => shopApp(
@@ -31,7 +31,7 @@ void main() {
   );
 
   setUp(() {
-    store = MemoryProductStore([
+    store = InMemoryProductStore([
       aProduct(),
       aProduct(id: 'prd_draft', status: .draft),
     ], () => DateTime.utc(2026, 12, 7, 10));

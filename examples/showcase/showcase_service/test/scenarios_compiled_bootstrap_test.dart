@@ -1,4 +1,4 @@
-/// Runs the showcase scenarios through a compiled bootstrap and `MkRuntimeApiServer`.
+/// Runs the showcase scenarios through a compiled bootstrap and `FakeRuntimeApiServer`.
 ///
 /// The environment variable `CADENCE_BOOTSTRAP` selects the target:
 ///
@@ -41,7 +41,7 @@ final class _CompiledBootstrapAdapter implements AdapterUnderTest {
   /// `host` or `linux-arm64`.
   final String target;
 
-  final _server = MkRuntimeApiServer();
+  final _server = FakeRuntimeApiServer();
   final _errors = StringBuffer();
   Process? _process;
 

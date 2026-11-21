@@ -50,7 +50,7 @@ final class ShopDeps {
   const ShopDeps({required this.products, this.pool});
 
   /// Makes the dependencies of a test. Each store that you do not give is an empty store in memory.
-  factory ShopDeps.fake({ProductStore? products}) => ShopDeps(products: products ?? MemoryProductStore());
+  factory ShopDeps.fake({ProductStore? products}) => ShopDeps(products: products ?? InMemoryProductStore());
 
   /// Makes the root on the Postgres [pool].
   factory ShopDeps.postgres(PgPool pool) => ShopDeps(products: PgProductStore.unbound(pool), pool: pool);

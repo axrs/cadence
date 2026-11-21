@@ -1,4 +1,4 @@
-/// Tests `MemoryIdempotencyStore` in the transactions of a `MemoryDatabase`: the locks of the keys, the commit and the
+/// Tests `InMemoryIdempotencyStore` in the transactions of a `MemoryDatabase`: the locks of the keys, the commit and the
 /// rollback.
 library;
 
@@ -7,7 +7,7 @@ import 'package:cadence_test/cadence_test.dart';
 import 'package:shop_service/shop_service.dart';
 import 'package:test/test.dart';
 
-/// A [MemoryIdempotencyStore] in one transaction of a new database, with an [MkClock].
+/// A [InMemoryIdempotencyStore] in one transaction of a new database, with an [MkClock].
 final class _MemoryUnderTest implements IdempotencyStoreUnderTest {
   _MemoryUnderTest() : this._(MkClock(DateTime.utc(2026, 12, 7)));
 
@@ -45,9 +45,9 @@ const _desk = NewProduct(
 const _response = StoredResponse(status: 201, data: {'id': 'prd_4'}, contract: 'OutgoingProduct');
 
 void main() {
-  runIdempotencyStoreConformance('MemoryIdempotencyStore', () async => _MemoryUnderTest());
+  runIdempotencyStoreConformance('InMemoryIdempotencyStore', () async => _MemoryUnderTest());
 
-  group('MemoryIdempotencyStore in transactions', () {
+  group('InMemoryIdempotencyStore in transactions', () {
     late MkClock clock;
     late MemoryDatabase database;
 

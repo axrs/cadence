@@ -22,13 +22,13 @@ import 'memory_guard.dart';
 ///
 /// If two transactions claim the same key, the commit of the second transaction gives
 /// `Conflict(reason: 'concurrent_update')`. The engine then runs the request again, and the claim gives `Replay`.
-final class MemoryIdempotencyStore implements IdempotencyStore {
+final class InMemoryIdempotencyStore implements IdempotencyStore {
   /// Makes the store on the [rows] of a table. The store writes to [rows].
   ///
   /// The store uses [now] for the end of a lease and a retention. If you give [work], the store calls
   /// `work.check()` before each claim and each completion. If you give [guard], the store also calls it before each
   /// claim and each completion. If you give [locks], a claim also locks the key.
-  MemoryIdempotencyStore.on(
+  InMemoryIdempotencyStore.on(
     Map<String, Map<String, Object?>> rows, {
     DateTime Function()? now,
     Work<Object?>? work,

@@ -13,13 +13,13 @@ import '../upload_store.dart';
 /// - [reject] makes an upload rejected, as the check of the app does.
 ///
 /// ```dart
-/// final store = MkUploadStore();
+/// final store = FakeUploadStore();
 /// store.add(Upload(…), state: UploadState.ready);
 /// expect(await uploads.claim('upl_1', deps, purpose: 'image', subject: 'ann'), isPass());
 /// ```
-final class MkUploadStore implements UploadStore {
+final class FakeUploadStore implements UploadStore {
   /// Makes an empty store. The URL of each ticket starts with [baseUrl].
-  MkUploadStore({Uri? baseUrl}) : baseUrl = baseUrl ?? Uri.parse('https://uploads.mk.test');
+  FakeUploadStore({Uri? baseUrl}) : baseUrl = baseUrl ?? Uri.parse('https://uploads.mk.test');
 
   /// The start of the URL of each ticket.
   final Uri baseUrl;

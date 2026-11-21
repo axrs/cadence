@@ -1,7 +1,7 @@
 /// The store of the orders and their refunds in Postgres.
 ///
 /// `ShopDeps.boundPostgres` makes this store on the transaction of each request. It has the same behavior as
-/// `MemoryOrderStore` in `order_store.dart`.
+/// `InMemoryOrderStore` in `order_store.dart`.
 library;
 
 import 'package:cadence/cadence.dart';

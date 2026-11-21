@@ -32,7 +32,7 @@ final class MkInvocationResult {
 
 /// A real HTTP server with the Runtime API of AWS Lambda, on the loopback address.
 ///
-/// `FakeRuntimeApi` is a client in memory. This server is for a process that uses HTTP, for example the compiled
+/// `MkRuntimeApi` is a client in memory. This server is for a process that uses HTTP, for example the compiled
 /// bootstrap:
 ///
 /// 1. Call [start], and give [api] to the process as `AWS_LAMBDA_RUNTIME_API`.
@@ -43,9 +43,9 @@ final class MkInvocationResult {
 /// As the real Runtime API does, `GET /invocation/next` waits until there is an event. [stop] answers each waiting
 /// `next` with `503`, so the loop of the runtime stops. [log] keeps each request in sequence. This class does not
 /// throw.
-final class MkRuntimeApiServer {
+final class FakeRuntimeApiServer {
   /// Makes the server. Each invocation has the [functionArn].
-  MkRuntimeApiServer({this.functionArn = 'arn:aws:lambda:us-east-1:000000000000:function:test'});
+  FakeRuntimeApiServer({this.functionArn = 'arn:aws:lambda:us-east-1:000000000000:function:test'});
 
   /// The ARN of the function in each invocation.
   final String functionArn;

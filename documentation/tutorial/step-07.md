@@ -16,7 +16,7 @@ and the team gets one message for each new product.
 | `lib/contracts/products.dart` | Changed | `Idempotency.optional()` for `CreateProduct` |
 | `lib/service/effects.dart` | New | The event `ProductCreated` and the effects of the app |
 | `lib/service/product_feed.dart` | New | `ProductFeed`, in memory and on the standard output |
-| `lib/service/memory_key_store.dart` | New | An idempotency store in memory, for `cadence dev` without a database |
+| `lib/service/in_memory_key_store.dart` | New | An idempotency store in memory, for `cadence dev` without a database |
 | `lib/service/handlers.dart` | Changed | `CreateProductHandler` records `ProductCreated` |
 | `lib/service/app.dart` | Changed | The key store and the feed in `ShopDeps`, and the keys and the effects in `buildShopApp` |
 | `migrations/V3__cadence_idempotency.sql` | New | The table of the keys, a copy of the file of `cadence_sql` |
@@ -53,7 +53,7 @@ factory ShopDeps.bound(ShopDeps root, PgTx tx, Work<ShopDeps> work) => ShopDeps(
 
 `buildShopApp` gets `idempotency: (deps) => deps.keys`. The table of the keys is in the file
 `lib/sql/postgres/cadence_idempotency.sql` of `cadence_sql`. The step copies it to `migrations` as the next version.
-Without a database, `MemoryKeyStore` keeps the keys in the memory of one process.
+Without a database, `InMemoryKeyStore` keeps the keys in the memory of one process.
 
 ## Effects
 

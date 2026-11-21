@@ -13,7 +13,7 @@ List<String> idsOf(MkResponse response) => [
 String? nextOf(MkResponse response) => ((response.data! as Map)['page'] as Map)['next'] as String?;
 
 void main() {
-  final store = MemoryTaskStore();
+  final store = InMemoryTaskStore();
   final app = MkApp<TasksDeps>(
     routes: taskRoutes,
     dependencies: TasksDeps(tasks: store, cursorKeys: const [devCursorKey]),

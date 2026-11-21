@@ -7,9 +7,9 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'in_memory_idempotency_store.dart';
+import 'in_memory_outbox_store.dart';
 import 'memory_guard.dart';
-import 'memory_idempotency_store.dart';
-import 'memory_outbox_store.dart';
 import 'products/product.dart';
 import 'products/product_store.dart';
 import 'refunds/order.dart';
@@ -51,7 +51,7 @@ final class MemoryDatabase {
     DateTime Function()? now,
     this.commitDelay = Duration.zero,
   }) : now = now ?? DateTime.now {
-    MemoryProductStore.on(_tables[_products]!).putAll(products);
+    InMemoryProductStore.on(_tables[_products]!).putAll(products);
     orders.forEach(this.orders.put);
   }
 
@@ -95,16 +95,16 @@ final class MemoryDatabase {
   );
 
   /// A store that reads and writes the committed rows with no transaction. Use it only for a route with no work.
-  ProductStore get products => MemoryProductStore.on(_tables[_products]!, now: now, ids: _productIds);
+  ProductStore get products => InMemoryProductStore.on(_tables[_products]!, now: now, ids: _productIds);
 
   /// A store of the keys on the committed rows with no transaction. Use it only for a route with no work.
-  IdempotencyStore get idempotency => MemoryIdempotencyStore.on(_tables[_idempotency]!, now: now);
+  IdempotencyStore get idempotency => InMemoryIdempotencyStore.on(_tables[_idempotency]!, now: now);
 
   /// The outbox on the committed rows, with no transaction. Use it to read the entries, or for a route with no work.
-  MemoryOutboxStore get outbox => MemoryOutboxStore.on(_tables[_outbox]!, now: now);
+  InMemoryOutboxStore get outbox => InMemoryOutboxStore.on(_tables[_outbox]!, now: now);
 
   /// A store of the orders and the refunds on the committed rows. Use it only with no work.
-  MemoryOrderStore get orders => MemoryOrderStore.on(_tables[_orders]!, _tables[_refunds]!);
+  InMemoryOrderStore get orders => InMemoryOrderStore.on(_tables[_orders]!, _tables[_refunds]!);
 
   /// Applies the changes of [transaction], or gives `Conflict(reason: 'concurrent_update')` if an other commit
   /// changed one of the same rows. The method does not await, so no other commit can run between the check and
@@ -199,7 +199,7 @@ final class MemoryTransaction {
   final Set<String> _readTables = {};
 
   /// A store of the products on the rows of this transaction. It calls `work.check()` before each call.
-  ProductStore products(Work<Object?> work) => MemoryProductStore.on(
+  ProductStore products(Work<Object?> work) => InMemoryProductStore.on(
     _tables[_products]!,
     now: _database.now,
     work: work,
@@ -208,7 +208,7 @@ final class MemoryTransaction {
   );
 
   /// A store of the orders and the refunds on the rows of this transaction. It calls `work.check()` before each call.
-  OrderStore orders(Work<Object?> work) => MemoryOrderStore.on(
+  OrderStore orders(Work<Object?> work) => InMemoryOrderStore.on(
     _tables[_orders]!,
     _tables[_refunds]!,
     work: work,
@@ -220,7 +220,7 @@ final class MemoryTransaction {
   ///
   /// A claim writes a row in the transaction, and locks the key until the commit or the rollback. If you give
   /// [work], the store calls `work.check()` before each claim and each completion.
-  IdempotencyStore idempotency([Work<Object?>? work]) => MemoryIdempotencyStore.on(
+  IdempotencyStore idempotency([Work<Object?>? work]) => InMemoryIdempotencyStore.on(
     _tables[_idempotency]!,
     now: _database.now,
     work: work,
@@ -231,7 +231,7 @@ final class MemoryTransaction {
   /// The outbox on the rows of this transaction. It calls `work.check()` before each call.
   ///
   /// The outbox writes do not count as reads, so a `serializable` request does not conflict with the relay.
-  OutboxStore outbox(Work<Object?> work) => MemoryOutboxStore.on(
+  OutboxStore outbox(Work<Object?> work) => InMemoryOutboxStore.on(
     _tables[_outbox]!,
     now: _database.now,
     work: work,

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: name the test doubles with one rule
+
 ## 0.2.1
 
 - fix: write a typed empty set for a Set default in the conversion

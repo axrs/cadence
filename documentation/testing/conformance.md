@@ -13,7 +13,7 @@ must pass them too. This page describes cadence 0.1, a pre-release.
 | An `OutboxStore` | `runOutboxStoreConformance` |
 | A `JobStore` | `runJobStoreConformance` |
 | A `RateLimitStore` | `runRateLimitStoreConformance` |
-| A handler on AWS Lambda | `FakeRuntimeApi` and `MkEvents` |
+| A handler on AWS Lambda | `MkRuntimeApi` and `MkEvents` |
 
 ## Adapters
 
@@ -138,14 +138,14 @@ and so do the Postgres stores of `cadence_sql` and the DynamoDB stores of `caden
 
 ## AWS Lambda
 
-`FakeRuntimeApi` is the Runtime API of Lambda in memory. Put an event in its queue, run the loop, and read the
+`MkRuntimeApi` is the Runtime API of Lambda in memory. Put an event in its queue, run the loop, and read the
 answer. `MkEvents` makes the event of each integration from an `MkRequest`:
 
 <!-- sample: ../samples/test/testing_conformance_test.dart#lambda -->
 ```dart
 test('an event of API Gateway goes through the Lambda loop to the app', () async {
   final event = await MkEvents.apiGatewayV2(MkRequest.get('/notes/nte_1'));
-  final api = FakeRuntimeApi()..enqueue(event);
+  final api = MkRuntimeApi()..enqueue(event);
   await LambdaRuntime(api).serve(
     init: () => buildNotesApp((notes: NoteStore({'nte_1': const Note('Buy milk')}))),
   );
@@ -160,7 +160,7 @@ test('an event of API Gateway goes through the Lambda loop to the app', () async
 | `MkEvents.apiGatewayV1`, `.apiGatewayV2`, `.functionUrl`, `.alb` | The event of an HTTP integration, as the AWS documentation shows it |
 | `MkEvents.scheduler(job, slot)`, `MkEvents.sqs(jobs)` | The events of EventBridge Scheduler and of an SQS batch of jobs |
 | `api.takeResponse()`, `takeStream()`, `takeError()`, `takeInitError()` | The answers of the function. `StreamedResponse` is a streamed answer |
-| `MkRuntimeApiServer` | A real HTTP server with the Runtime API, for a test of the compiled bootstrap. `result(id)` gives an `MkInvocationResult` |
+| `FakeRuntimeApiServer` | A real HTTP server with the Runtime API, for a test of the compiled bootstrap. `result(id)` gives an `MkInvocationResult` |
 
 ## Limits
 

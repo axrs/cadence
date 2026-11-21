@@ -22,7 +22,7 @@ abstract interface class OperationStoreUnderTest {
 /// id is unique, that `update` keeps the caller, and that `purge` removes only the old finished operations.
 ///
 /// ```dart
-/// runOperationStoreConformance('InMemoryOperationStore', () async => InMemoryUnderTest());
+/// runOperationStoreConformance('InMemoryOperationStore', () async => InMemoryOperationStoreUnderTest());
 /// ```
 void runOperationStoreConformance(String name, Future<OperationStoreUnderTest> Function() build) {
   group('$name operation store conformance', () {

@@ -5,7 +5,7 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_shelf/cadence_shelf.dart';
 import 'package:cadence_uploads/cadence_uploads.dart';
-import 'package:cadence_uploads/testing.dart' show MkUploadStore;
+import 'package:cadence_uploads/testing.dart' show FakeUploadStore;
 
 import 'receipts.dart';
 
@@ -63,7 +63,7 @@ Map<String, Expense> sampleExpenses() => {
 };
 
 /// Makes the root of the tooling commands, for example `cadence check`. It does no I/O.
-ReceiptsDeps toolingRoot() => ReceiptsDeps(uploads: MkUploadStore(), expenses: sampleExpenses());
+ReceiptsDeps toolingRoot() => ReceiptsDeps(uploads: FakeUploadStore(), expenses: sampleExpenses());
 
 // #docregion local
 /// Starts the recipe on `localhost:[port]`, with the uploads in the [directory] that the operator chooses.

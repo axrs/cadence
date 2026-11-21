@@ -11,7 +11,7 @@ package is part of cadence 0.1, a pre-release.
 - **`UploadStore`.** Keeps the uploads and makes the tickets. `S3UploadStore` of `cadence_aws` uses a bucket.
 - **`LocalDiskUploadStore`.** A store for development, in a directory that the operator chooses, with files that
   only the user of the process can open.
-- **Tests.** `MkUploadStore` of `package:cadence_uploads/testing.dart` drives the state of each upload.
+- **Tests.** `FakeUploadStore` of `package:cadence_uploads/testing.dart` drives the state of each upload.
 
 ## Install
 
@@ -83,7 +83,7 @@ cadence has no upload client. The ticket flow is plain HTTP, so each app gives i
 3. `POST /uploads/{uploadId}/complete`, then `GET /uploads/{uploadId}` until the state is `ready` or `rejected`.
 4. Send the `uploadId` in the request that claims the upload.
 
-For a test of a handler, use `MkUploadStore` from `package:cadence_uploads/testing.dart`. A test drives the state
+For a test of a handler, use `FakeUploadStore` from `package:cadence_uploads/testing.dart`. A test drives the state
 of each upload with `complete`, `markReady` and `reject`.
 
 ## Its place in the packages

@@ -85,7 +85,7 @@ void main() {
     expect(await mk.send(MkRequest(HttpMethod.post, '/create/b')), hasStatus(204));
     expect(outbox.pending, hasLength(2));
 
-    final api = FakeRuntimeApi()
+    final api = MkRuntimeApi()
       // The test gives the same value more than one time.
       // ignore: avoid-duplicate-cascades
       ..enqueue(_everyMinute)
@@ -112,14 +112,14 @@ void main() {
       root: 'deps',
       work: const UnitOfWork.none(reason: 'a test'),
     ).valueOrNull!;
-    final api = FakeRuntimeApi()..enqueue(_everyMinute);
+    final api = MkRuntimeApi()..enqueue(_everyMinute);
     expect(
       await LambdaRuntime(api).serveScheduled(init: () => OutboxRelay.of(noOutbox), run: (relay, _) => relay.runOnce()),
       isA<Fail<void>>(),
     );
     expect(api.takeInitError(), isA<Pass<LambdaError>>());
 
-    final failing = FakeRuntimeApi()..enqueue(_everyMinute);
+    final failing = MkRuntimeApi()..enqueue(_everyMinute);
     await LambdaRuntime(failing).serveScheduled<String>(
       init: () => const Pass('state'),
       run: (_, _) async => Fail(Issues.single(const Unavailable())),

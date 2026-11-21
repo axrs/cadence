@@ -36,7 +36,7 @@ void main() {
         res = await send(token == null ? request : request.header('authorization', 'Bearer $token'));
         if (res.status != 401 && res.status != 403) break;
       }
-      expect(res, hasStatus(MockHandler.defaultStatusOf(endpoint)!), reason: '${res?.data ?? 'no response'}');
+      expect(res, hasStatus(MockServerHandler.defaultStatusOf(endpoint)!), reason: '${res?.data ?? 'no response'}');
     });
   }
 }

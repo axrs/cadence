@@ -28,7 +28,7 @@ final class OrderHandler extends ActionHandler<IncomingNote> {
 const colours = ['amber', 'black', 'blue', 'cyan', 'green', 'red', 'white'];
 
 /// The keyset of the colours. It pages the list in memory, with the rules of a database.
-final _keyset = InMemoryKeyset<String, ColourSort>(sorts: {ColourSort.name: (colour) => colour}, tieBreaker: (c) => c);
+final _keyset = FakeKeyset<String, ColourSort>(sorts: {ColourSort.name: (colour) => colour}, tieBreaker: (c) => c);
 
 /// The handler of `GET /conventions/colours`.
 final class ColourHandler extends ActionHandler<ColourPage> {

@@ -154,9 +154,9 @@ abstract interface class ProductStore {
 }
 
 /// A [ProductStore] in memory.
-final class MemoryProductStore implements ProductStore {
+final class InMemoryProductStore implements ProductStore {
   /// Makes the store with the [products].
-  MemoryProductStore([Iterable<Product> products = const []])
+  InMemoryProductStore([Iterable<Product> products = const []])
     : _products = {for (final product in products) product.id: product};
 
   final Map<String, Product> _products;
@@ -207,7 +207,7 @@ final class ShopDeps {
   const ShopDeps({required this.products});
 
   /// Makes the dependencies of a test. Each store that you do not give is an empty store in memory.
-  factory ShopDeps.fake({ProductStore? products}) => ShopDeps(products: products ?? MemoryProductStore());
+  factory ShopDeps.fake({ProductStore? products}) => ShopDeps(products: products ?? InMemoryProductStore());
 
   /// The store of the products.
   final ProductStore products;
@@ -263,7 +263,7 @@ ShopDeps toolingRoot() => ShopDeps.fake();
 
 /// Makes the root of `cadence dev` and of `bin/server.dart`: a store in memory with one product.
 ShopDeps devRoot() => ShopDeps(
-  products: MemoryProductStore(const [Product(id: 'prd_1', name: 'Desk lamp', priceCents: 4500)]),
+  products: InMemoryProductStore(const [Product(id: 'prd_1', name: 'Desk lamp', priceCents: 4500)]),
 );
 ```
 
@@ -296,7 +296,7 @@ void main() {
   final app = MkApp(
     routes: serviceRoutes,
     dependencies: ShopDeps.fake(
-      products: MemoryProductStore(const [Product(id: 'prd_1', name: 'Desk lamp', priceCents: 4500)]),
+      products: InMemoryProductStore(const [Product(id: 'prd_1', name: 'Desk lamp', priceCents: 4500)]),
     ),
   );
 

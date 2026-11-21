@@ -15,7 +15,7 @@ Upload upload(String id) => Upload(
 
 void main() {
   test('open keeps the upload and gives a ticket that is not real', () async {
-    final store = MkUploadStore();
+    final store = FakeUploadStore();
     final ticket = (await store.open(upload('upl_1'), expiresAt: DateTime.utc(2026, 12, 9, 1))).valueOrNull!;
     expect(ticket.url.host, 'uploads.mk.test');
     expect(ticket.maxBytes, 4);
@@ -24,7 +24,7 @@ void main() {
   });
 
   test('a test drives the state of each upload', () async {
-    final store = MkUploadStore()
+    final store = FakeUploadStore()
       ..add(upload('upl_1'))
       ..add(upload('upl_2'))
       ..add(upload('upl_3'), state: .ready, received: true);

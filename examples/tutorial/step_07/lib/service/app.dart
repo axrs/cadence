@@ -10,7 +10,7 @@ import 'package:postgres/postgres.dart' show Pool;
 
 import 'effects.dart';
 import 'handlers.dart';
-import 'memory_key_store.dart';
+import 'in_memory_key_store.dart';
 import 'pg_product_store.dart';
 import 'product_feed.dart';
 import 'product_store.dart';
@@ -26,14 +26,14 @@ final class ShopDeps {
 
   /// Makes the dependencies of a test. Each part that you do not give is an empty part in memory.
   factory ShopDeps.fake({ProductStore? products, ProductFeed? feed}) => ShopDeps(
-    products: products ?? MemoryProductStore(),
-    keys: MemoryKeyStore(),
+    products: products ?? InMemoryProductStore(),
+    keys: InMemoryKeyStore(),
     feed: feed ?? MemoryProductFeed(),
   );
 
   /// Makes the root on the Postgres [pool], with the [feed].
   factory ShopDeps.postgres(PgPool pool, {required ProductFeed feed}) =>
-      ShopDeps(products: PgProductStore.unbound(pool), keys: MemoryKeyStore(), feed: feed, pool: pool);
+      ShopDeps(products: PgProductStore.unbound(pool), keys: InMemoryKeyStore(), feed: feed, pool: pool);
 
   /// Makes the dependencies of one request, in the transaction [tx] of the request.
   ///
@@ -158,7 +158,7 @@ Future<Checked<ShopDeps>> devRoot() async {
   final url = Platform.environment['DATABASE_URL'];
   const feed = StdoutProductFeed();
   if (url == null || url.isEmpty) {
-    return Pass(ShopDeps(products: MemoryProductStore(_seed), keys: MemoryKeyStore(), feed: feed));
+    return Pass(ShopDeps(products: InMemoryProductStore(_seed), keys: InMemoryKeyStore(), feed: feed));
   }
   final PgPool pool;
   try {

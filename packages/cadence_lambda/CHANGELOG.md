@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the test doubles with one rule
 - feature: put the dependencies last in each public API
 
 ## 0.4.0

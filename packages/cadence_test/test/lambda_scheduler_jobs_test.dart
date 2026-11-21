@@ -101,7 +101,7 @@ void main() {
   });
 
   test('serveJobs answers a scheduler event and an SQS batch in the same function', () async {
-    final api = FakeRuntimeApi()
+    final api = MkRuntimeApi()
       ..enqueue(MkEvents.scheduler('NightlyCleanup', slot))
       ..enqueue(MkEvents.sqs([]))
       ..enqueue(MkEvents.scheduler('Nope', slot));

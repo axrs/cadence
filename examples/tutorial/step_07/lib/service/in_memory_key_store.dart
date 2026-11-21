@@ -8,7 +8,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 ///
 /// Warning: Do not use this store with more than one process. Each process has its own keys. Use
 /// `PgIdempotencyStore` in production.
-final class MemoryKeyStore implements IdempotencyStore {
+final class InMemoryKeyStore implements IdempotencyStore {
   final _entries = <IdempotencyScopedKey, ({String fingerprint, DateTime until, StoredResponse? response})>{};
 
   @override

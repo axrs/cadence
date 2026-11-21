@@ -5,12 +5,12 @@ import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
 // #docregion fake
-/// A fake store. `InMemoryKeyset` pages the books with the same rules as a keyset store.
+/// A fake store. `FakeKeyset` pages the books with the same rules as a keyset store.
 final class FakeBookStore implements BookStore {
   /// The books.
   var books = <Book>[];
 
-  static final _keyset = InMemoryKeyset<Book, BookSort>(
+  static final _keyset = FakeKeyset<Book, BookSort>(
     sorts: {BookSort.title: (b) => b.title, BookSort.year: (b) => b.year},
     tieBreaker: (b) => b.id,
   );

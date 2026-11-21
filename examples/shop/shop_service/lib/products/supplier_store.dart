@@ -15,12 +15,12 @@ abstract interface class SupplierStore {
 }
 
 /// A [SupplierStore] in memory with fixed suppliers. The suppliers do not change, so the store needs no transaction.
-final class MemorySupplierStore implements SupplierStore {
+final class InMemorySupplierStore implements SupplierStore {
   /// Makes the store with the [suppliers].
-  const MemorySupplierStore(this.suppliers);
+  const InMemorySupplierStore(this.suppliers);
 
   /// The store of the local server: one active supplier and one supplier that is not active.
-  const MemorySupplierStore.local() : suppliers = localSuppliers;
+  const InMemorySupplierStore.local() : suppliers = localSuppliers;
 
   /// The suppliers of the local server.
   static const localSuppliers = [

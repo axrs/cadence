@@ -93,7 +93,7 @@ void main() {
   // #docregion lambda
   test('an event of API Gateway goes through the Lambda loop to the app', () async {
     final event = await MkEvents.apiGatewayV2(MkRequest.get('/notes/nte_1'));
-    final api = FakeRuntimeApi()..enqueue(event);
+    final api = MkRuntimeApi()..enqueue(event);
     await LambdaRuntime(api).serve(
       init: () => buildNotesApp((notes: NoteStore({'nte_1': const Note('Buy milk')}))),
     );

@@ -117,7 +117,7 @@ void main() {
     expect((await relay.runOnce()).valueOrNull!.claimed, 0, reason: 'the default grace is 30 seconds');
   });
 
-  group('MemoryOutboxStore', () {
+  group('InMemoryOutboxStore', () {
     EffectEnvelope envelope(String id, {String? key, int second = 0}) => EffectEnvelope(
       effectId: id,
       type: 'ProductCreated',

@@ -35,11 +35,11 @@ library;
 
 export 'build_shop_app.dart';
 export 'events/event_bus.dart';
+export 'in_memory_idempotency_store.dart';
+export 'in_memory_outbox_store.dart';
 export 'local_root.dart';
 export 'memory_database.dart';
 export 'memory_guard.dart';
-export 'memory_idempotency_store.dart';
-export 'memory_outbox_store.dart';
 export 'minimum_version_interceptor.dart';
 export 'postgres_root.dart';
 export 'products/create_product_handler.dart';

@@ -7,8 +7,8 @@ import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
 /// A [SqliteIdempotencyStore] on one open transaction that writes. [close] rolls the transaction back.
-final class SqliteIdempotencyStoreTest implements IdempotencyStoreUnderTest {
-  SqliteIdempotencyStoreTest(this._tx, this._clock) : store = SqliteIdempotencyStore(_tx, clock: _clock);
+final class SqliteIdempotencyStoreUnderTest implements IdempotencyStoreUnderTest {
+  SqliteIdempotencyStoreUnderTest(this._tx, this._clock) : store = SqliteIdempotencyStore(_tx, clock: _clock);
 
   final SqliteTx _tx;
   final MkClock _clock;
@@ -47,7 +47,7 @@ void main() {
 
   runIdempotencyStoreConformance(
     'SqliteIdempotencyStore',
-    () async => SqliteIdempotencyStoreTest(await begin(), MkClock(DateTime.utc(2026, 12, 6))),
+    () async => SqliteIdempotencyStoreUnderTest(await begin(), MkClock(DateTime.utc(2026, 12, 6))),
   );
 
   test('a second request with the same key begins after the commit of the first, and replays it', () async {

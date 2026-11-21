@@ -30,7 +30,7 @@ List<Product> products(int count, {int from = 0}) => [
     Product('p${'$i'.padLeft(3, '0')}', ['a', 'b', 'c'][i % 3], i % 4 == 0 ? null : i % 5),
 ];
 
-const keyset = InMemoryKeyset<Product, ProductSort>(
+const keyset = FakeKeyset<Product, ProductSort>(
   sorts: {ProductSort.name: _name, ProductSort.price: _price},
   tieBreaker: _id,
 );
@@ -40,7 +40,7 @@ Object? _price(Product product) => product.price;
 Object? _id(Product product) => product.id;
 
 /// A keyset with no real tie-breaker: products with the same sort value have no order.
-const broken = InMemoryKeyset<Product, ProductSort>(
+const broken = FakeKeyset<Product, ProductSort>(
   sorts: {ProductSort.name: _name, ProductSort.price: _price},
   tieBreaker: _none,
 );
@@ -48,7 +48,7 @@ const broken = InMemoryKeyset<Product, ProductSort>(
 Object? _none(Product product) => null;
 
 /// A keyset that ignores the sort: it gives the products in the order of their ids.
-const ignoresSort = InMemoryKeyset<Product, ProductSort>(
+const ignoresSort = FakeKeyset<Product, ProductSort>(
   sorts: {ProductSort.name: _id, ProductSort.price: _id},
   tieBreaker: _id,
 );
@@ -89,7 +89,7 @@ final class ListHandler extends ActionHandler<PageRequest<ProductSort>> {
   const ListHandler(this.store, this.keyset);
 
   final List<Product> store;
-  final InMemoryKeyset<Product, ProductSort> keyset;
+  final FakeKeyset<Product, ProductSort> keyset;
 
   @override
   Future<Reply> handle(PageRequest<ProductSort> incoming, RequestContext ctx) async =>
@@ -104,7 +104,7 @@ void main() {
 
   MkApp<String> app(
     Endpoint<PageRequest<ProductSort>> endpoint, {
-    InMemoryKeyset<Product, ProductSort> with_ = keyset,
+    FakeKeyset<Product, ProductSort> with_ = keyset,
     String namespace = Problem.defaultNamespace,
   }) => MkApp<String>(
     routes: [Route.of(endpoint, (_) => ListHandler(store, with_))],
@@ -164,7 +164,7 @@ void main() {
     );
   });
 
-  group('InMemoryKeyset', () {
+  group('FakeKeyset', () {
     const request = PageRequest<ProductSort>(limit: 2, sort: [SortKey(ProductSort.price, descending: true)]);
     final items = products(8);
 

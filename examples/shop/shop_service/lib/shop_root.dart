@@ -26,8 +26,8 @@ final class ShopRoot {
   const ShopRoot({
     required MemoryDatabase this.database,
     required this.events,
-    this.suppliers = const MemorySupplierStore.local(),
-    this.shops = const MemoryShopStore.local(),
+    this.suppliers = const InMemorySupplierStore.local(),
+    this.shops = const InMemoryShopStore.local(),
     this.clock = const Clock.system(),
     this.minimumClientVersion,
     this.webhooks,
@@ -38,8 +38,8 @@ final class ShopRoot {
   const ShopRoot.postgres({
     required PgPool this.pool,
     required this.events,
-    this.suppliers = const MemorySupplierStore.local(),
-    this.shops = const MemoryShopStore.local(),
+    this.suppliers = const InMemorySupplierStore.local(),
+    this.shops = const InMemoryShopStore.local(),
     this.clock = const Clock.system(),
     this.minimumClientVersion,
     this.webhooks,
@@ -50,8 +50,8 @@ final class ShopRoot {
   const ShopRoot.sqlite({
     required SqliteDatabase this.sqlite,
     required this.events,
-    this.suppliers = const MemorySupplierStore.local(),
-    this.shops = const MemoryShopStore.local(),
+    this.suppliers = const InMemorySupplierStore.local(),
+    this.shops = const InMemoryShopStore.local(),
     this.clock = const Clock.system(),
     this.minimumClientVersion,
     this.webhooks,

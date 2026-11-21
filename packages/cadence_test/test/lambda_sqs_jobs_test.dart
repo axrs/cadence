@@ -137,7 +137,7 @@ void main() {
 
   group('serveJobs', () {
     test('answers each SQS batch, and an event that is not a batch goes to /invocation/error', () async {
-      final api = FakeRuntimeApi()
+      final api = MkRuntimeApi()
         ..enqueue(MkEvents.sqs([job('ok'), job('flaky')]))
         ..enqueue({'version': '2.0'});
       await LambdaRuntime(api).serveJobs(init: () => Pass(jobsApp()));
@@ -150,7 +150,7 @@ void main() {
     });
 
     test('an app with no jobs goes to /init/error', () async {
-      final api = FakeRuntimeApi()..enqueue(MkEvents.sqs([job('ok')]));
+      final api = MkRuntimeApi()..enqueue(MkEvents.sqs([job('ok')]));
       final app = App.build<String, String>(
         routes: const [],
         root: 'deps',

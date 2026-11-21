@@ -24,7 +24,7 @@ Future<void> _expectLambda(String service) async {
   await Directory('$service/build').create();
   final compiled = await projectStep(['compile', 'exe', 'bin/bootstrap.dart', '-o', binary], service);
   expect(compiled.valueOrNull?.$1, 0, reason: compiled.valueOrNull?.$2 ?? '');
-  final api = MkRuntimeApiServer();
+  final api = FakeRuntimeApiServer();
   final started = await api.start();
   expect(started.isPass, isTrue);
   final process = await Process.start(binary, const [], environment: {'AWS_LAMBDA_RUNTIME_API': api.api!});

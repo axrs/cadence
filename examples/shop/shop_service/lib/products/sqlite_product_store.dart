@@ -1,7 +1,7 @@
 /// The store of the products in SQLite.
 ///
 /// `ShopDeps.boundSqlite` makes this store on the transaction of each request. It has the same behavior as
-/// `MemoryProductStore` in `product_store.dart`, so the handlers and their tests do not change.
+/// `InMemoryProductStore` in `product_store.dart`, so the handlers and their tests do not change.
 library;
 
 import 'dart:convert';
@@ -18,7 +18,7 @@ import 'product_store.dart';
 ///
 /// The file `sqlite/migrations/V1__products.sql` makes the table. Apply it with Flyway before the first request.
 ///
-/// The store reads each row with the row contract of [MemoryProductStore.row]. Thus a bad row gives a
+/// The store reads each row with the row contract of [InMemoryProductStore.row]. Thus a bad row gives a
 /// `ContractViolation`, the same as in memory.
 final class SqliteProductStore implements ProductStore {
   /// Makes the store on the transaction [tx] of a work.
@@ -312,7 +312,7 @@ LIMIT ?5''';
         if (row[column] case final int us) column: DataTimestamp(DateTime.fromMicrosecondsSinceEpoch(us, isUtc: true)),
       if (row['images'] case final String images) 'images': jsonDecode(images),
     };
-    return MemoryProductStore.row.parse(data, context: const ParseContext.row('products'));
+    return InMemoryProductStore.row.parse(data, context: const ParseContext.row('products'));
   }
 }
 

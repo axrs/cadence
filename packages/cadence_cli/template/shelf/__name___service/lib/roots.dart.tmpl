@@ -10,5 +10,5 @@ __Name__Deps toolingRoot() => __Name__Deps.fake();
 
 /// Makes the root of `cadence dev` and of `bin/server.dart`: a store in memory with one note, `nte_1`.
 __Name__Deps devRoot() => __Name__Deps(
-  notes: MemoryNoteStore(const [Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from devRoot.')]),
+  notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from devRoot.')]),
 );

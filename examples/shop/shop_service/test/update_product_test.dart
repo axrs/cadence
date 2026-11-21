@@ -21,11 +21,11 @@ Map<String, Object?> aBody([Map<String, Object?> changes = const {}]) => {
 
 void main() {
   group('UpdateProduct with a store in memory', () {
-    late MemoryProductStore store;
+    late InMemoryProductStore store;
     late MkApp<ShopDeps> app;
 
     setUp(() {
-      store = MemoryProductStore([
+      store = InMemoryProductStore([
         aProduct(),
         aProduct(id: 'prd_draft', status: .draft),
         aProduct(id: 'prd_old', status: .discontinued),

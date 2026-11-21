@@ -9,15 +9,15 @@ import 'package:cadence_lambda/cadence_lambda.dart';
 import 'package:matcher/expect.dart';
 
 import 'adapter_conformance.dart';
-import 'fake_runtime_api.dart';
 import 'mk_events.dart';
+import 'mk_runtime_api.dart';
 
 /// Sends each request as a Lambda event through the invocation loop, and changes the response of the event back.
 ///
 /// For each request, the adapter does these steps:
 ///
 /// 1. It makes the event of the integration with `MkEvents.eventOf`, and encodes it as JSON.
-/// 2. It puts the event in a [FakeRuntimeApi], and runs `LambdaRuntime.serve` with `EventFormats.auto()`.
+/// 2. It puts the event in a [MkRuntimeApi], and runs `LambdaRuntime.serve` with `EventFormats.auto()`.
 /// 3. It reads the response of the event, and changes it into a `RawResponse`.
 ///
 /// The integrations are HTTPS, so the response has `Strict-Transport-Security`. The adapter puts it in
@@ -48,7 +48,7 @@ base class LambdaEventAdapter implements AdapterUnderTest {
   Future<RawResponse> send(RawRequest request) async {
     final app = _app!;
     final event = jsonDecode(jsonEncode(await MkEvents.eventOf(request, kind))) as Map<String, Object?>;
-    final api = FakeRuntimeApi()..enqueue(event, requestId: 'lambda_${++_count}');
+    final api = MkRuntimeApi()..enqueue(event, requestId: 'lambda_${++_count}');
     await LambdaRuntime(api).serve(init: () => Pass(app));
     return switch (api.takeResponse()) {
       Pass(:final value) => responseOf(value, listHeaders: listHeaders),

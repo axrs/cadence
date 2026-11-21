@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: name the test doubles with one rule
+
 ## 0.2.1
 
 - fix: drop a row with a NULL JSON array for ne in the SQLite filter

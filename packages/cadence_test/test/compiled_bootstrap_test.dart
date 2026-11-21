@@ -1,4 +1,4 @@
-/// Runs the conformance suite through a compiled bootstrap and `MkRuntimeApiServer`.
+/// Runs the conformance suite through a compiled bootstrap and `FakeRuntimeApiServer`.
 ///
 /// The check is slow, so it runs only if you set `CADENCE_BOOTSTRAP`:
 ///
@@ -40,7 +40,7 @@ final class _CompiledBootstrapAdapter implements AdapterUnderTest {
   /// `host` or `linux-arm64`.
   final String target;
 
-  final _server = MkRuntimeApiServer();
+  final _server = FakeRuntimeApiServer();
   final _errors = StringBuffer();
   Process? _process;
 

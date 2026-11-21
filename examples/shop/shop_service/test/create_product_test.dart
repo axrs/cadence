@@ -49,11 +49,11 @@ void main() {
   });
 
   group('CreateProduct with a store in memory', () {
-    late MemoryProductStore store;
+    late InMemoryProductStore store;
     late MkApp<ShopDeps> app;
 
     setUp(() {
-      store = MemoryProductStore([aProduct()], () => DateTime.utc(2026, 12, 7, 10));
+      store = InMemoryProductStore([aProduct()], () => DateTime.utc(2026, 12, 7, 10));
       app = shopApp(dependencies: ShopDeps.fake(products: store));
     });
 
@@ -225,7 +225,7 @@ void main() {
     late MkApp<ShopDeps> app;
 
     setUp(() {
-      final store = MemoryProductStore([aProduct()], () => DateTime.utc(2026, 12, 7, 10));
+      final store = InMemoryProductStore([aProduct()], () => DateTime.utc(2026, 12, 7, 10));
       app = shopApp(
         dependencies: ShopDeps.fake(products: store),
         codecs: CodecRegistry(const [JsonCodec(), XmlCodec()], fallback: const JsonCodec()),

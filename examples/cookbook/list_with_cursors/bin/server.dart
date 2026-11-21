@@ -13,7 +13,7 @@ import 'package:cookbook_list_with_cursors/app.dart';
 
 Future<void> main() => serveShelf(
   () async => buildTasksApp(
-    TasksDeps(tasks: MemoryTaskStore(sampleTasks()), cursorKeys: [?Platform.environment['CURSOR_KEY']]),
+    TasksDeps(tasks: InMemoryTaskStore(sampleTasks()), cursorKeys: [?Platform.environment['CURSOR_KEY']]),
   ),
   port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080,
 );

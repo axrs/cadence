@@ -11,7 +11,7 @@ dependencies:
   cadence: ^0.11.0
   cadence_cbor: ^0.3.0
   cadence_contract: ^0.11.0
-  # The stores in memory: the Fake stores, InMemoryKeyset and MkUploadStore.
+  # The stores in memory: the Fake stores, FakeKeyset and FakeUploadStore.
   cadence_test: ^0.11.0
   cadence_uploads: ^0.4.0
   showcase_contracts: any

@@ -94,13 +94,13 @@ If `CADENCE_ROUTE` names no route of the app, the runtime reports it at `init`, 
 
 ## Tests
 
-`FakeRuntimeApi` from `cadence_test` plays the Runtime API, and `MkEvents` makes the event of each integration from
+`MkRuntimeApi` from `cadence_test` plays the Runtime API, and `MkEvents` makes the event of each integration from
 an `MkRequest`:
 
 <!-- sample: ../samples/test/runtimes_lambda_test.dart#test -->
 ```dart
 test('each event format goes through the loop to the same app', () async {
-  final api = FakeRuntimeApi()
+  final api = MkRuntimeApi()
     ..enqueue(await MkEvents.apiGatewayV2(MkRequest.get('/notes/nte_1'), routeKey: 'GET /notes/{noteId}'))
     ..enqueue(await MkEvents.apiGatewayV1(MkRequest.get('/notes/nte_1')))
     ..enqueue(await MkEvents.alb(MkRequest.get('/notes/nte_9')));
@@ -112,13 +112,13 @@ test('each event format goes through the loop to the same app', () async {
 });
 
 test('an event that no format knows goes to the error path of the invocation', () async {
-  final api = FakeRuntimeApi()..enqueue({'source': 'aws.events'});
+  final api = MkRuntimeApi()..enqueue({'source': 'aws.events'});
   await serveNotes(LambdaRuntime(api));
   expect(api.log, contains('POST /invocation/request-1/error'));
 });
 
 test('a function for one route reports an unknown route at init', () async {
-  final api = FakeRuntimeApi()..enqueue(await MkEvents.apiGatewayV2(MkRequest.get('/notes/nte_1')));
+  final api = MkRuntimeApi()..enqueue(await MkEvents.apiGatewayV2(MkRequest.get('/notes/nte_1')));
   await serveOneRoute(LambdaRuntime(api), {'CADENCE_ROUTE': 'DeleteNote'});
   expect(api.log, contains('POST /init/error'));
 });

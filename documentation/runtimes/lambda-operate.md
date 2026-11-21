@@ -74,7 +74,7 @@ body. In buffered mode, the runtime writes a warning to the standard error for e
 <!-- sample: ../samples/test/runtimes_lambda_test.dart#stream-test -->
 ```dart
 test('a streamed response starts with the prelude, then 8 null bytes, then the body', () async {
-  final api = FakeRuntimeApi()..enqueue(await MkEvents.functionUrl(MkRequest.get('/notes:export')));
+  final api = MkRuntimeApi()..enqueue(await MkEvents.functionUrl(MkRequest.get('/notes:export')));
   await serveExports(LambdaRuntime(api), const _Feed([Note('Buy milk'), Note('Call Bo')]));
 
   final stream = api.takeStream().valueOrNull!;
@@ -114,7 +114,7 @@ deadline. The outbox relay delivers the entries that it did not reach.
 
 ## Tests
 
-`FakeRuntimeApi.takeStream()` gives the content type and the bytes of a streamed response. Give `enqueue` a
+`MkRuntimeApi.takeStream()` gives the content type and the bytes of a streamed response. Give `enqueue` a
 `timeout` to make an invocation with a short deadline. See [running on AWS Lambda](lambda.md#tests).
 
 ## Limits

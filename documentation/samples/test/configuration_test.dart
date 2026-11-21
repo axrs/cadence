@@ -50,14 +50,14 @@ void main() {
 
     test('init reads the secret, and the function serves the notes', () async {
       await secret('{"DATABASE_PASSWORD": "correct horse"}');
-      final api = FakeRuntimeApi()..enqueue(await MkEvents.apiGatewayV2(MkRequest.get('/notes/nte_1')));
+      final api = MkRuntimeApi()..enqueue(await MkEvents.apiGatewayV2(MkRequest.get('/notes/nte_1')));
       await serveNotesWithSecrets(LambdaRuntime(api), environment);
       expect(api.takeResponse(), isPass(containsPair('statusCode', 200)));
     });
 
     test('a secret with no DATABASE_PASSWORD goes to /init/error, and the function serves nothing', () async {
       await secret('{"PASSWORD": "correct horse"}');
-      final api = FakeRuntimeApi()..enqueue(await MkEvents.apiGatewayV2(MkRequest.get('/notes/nte_1')));
+      final api = MkRuntimeApi()..enqueue(await MkEvents.apiGatewayV2(MkRequest.get('/notes/nte_1')));
       expect(await serveNotesWithSecrets(LambdaRuntime(api), environment), isFail());
       expect(api.log, contains('POST /init/error'));
       expect(api.takeInitError().valueOrNull!.message, contains('/config/DATABASE_PASSWORD'));

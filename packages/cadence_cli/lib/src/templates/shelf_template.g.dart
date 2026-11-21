@@ -226,7 +226,7 @@ final class __Name__Deps {
   const __Name__Deps({required this.notes});
 
   /// Makes the dependencies of a test. Each store that you do not give is an empty store in memory.
-  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? MemoryNoteStore());
+  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? InMemoryNoteStore());
 
   /// The store of the notes.
   final NoteStore notes;
@@ -363,9 +363,9 @@ abstract interface class NoteStore {
 }
 
 /// A [NoteStore] in memory.
-final class MemoryNoteStore implements NoteStore {
+final class InMemoryNoteStore implements NoteStore {
   /// Makes the store with the [notes].
-  MemoryNoteStore([Iterable<Note> notes = const []]) : _notes = {for (final note in notes) note.id: note};
+  InMemoryNoteStore([Iterable<Note> notes = const []]) : _notes = {for (final note in notes) note.id: note};
 
   final Map<String, Note> _notes;
 
@@ -386,7 +386,7 @@ __Name__Deps toolingRoot() => __Name__Deps.fake();
 
 /// Makes the root of `cadence dev` and of `bin/server.dart`: a store in memory with one note, `nte_1`.
 __Name__Deps devRoot() => __Name__Deps(
-  notes: MemoryNoteStore(const [Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from devRoot.')]),
+  notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from devRoot.')]),
 );
 ''',
   '__name___service/lib/routes.dart': r'''
@@ -529,7 +529,7 @@ import 'support/__name___app.dart';
 
 void main() {
   final app = __nameCamel__App(
-    dependencies: __Name__Deps.fake(notes: MemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
+    dependencies: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
   );
 
   test('200 with the note', () async {
@@ -838,7 +838,7 @@ final class __Name__Deps {
   const __Name__Deps({required this.notes, this.pool});
 
   /// Makes the dependencies of a test. Each store that you do not give is an empty store in memory.
-  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? MemoryNoteStore());
+  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? InMemoryNoteStore());
 
   /// Makes the root on the Postgres [pool]. A request with no transaction uses its stores.
   factory __Name__Deps.postgres(PgPool pool) => __Name__Deps(notes: PgNoteStore.unbound(pool), pool: pool);
@@ -1023,9 +1023,9 @@ abstract interface class NoteStore {
 }
 
 /// A [NoteStore] in memory.
-final class MemoryNoteStore implements NoteStore {
+final class InMemoryNoteStore implements NoteStore {
   /// Makes the store with the [notes].
-  MemoryNoteStore([Iterable<Note> notes = const []]) : _notes = {for (final note in notes) note.id: note};
+  InMemoryNoteStore([Iterable<Note> notes = const []]) : _notes = {for (final note in notes) note.id: note};
 
   final Map<String, Note> _notes;
 
@@ -1119,7 +1119,7 @@ const _welcome = Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from
 /// If the database is not available, the result is a `Fail`. This function does not throw.
 Future<Checked<__Name__Deps>> devRoot() async {
   final url = Platform.environment['DATABASE_URL'];
-  if (url == null || url.isEmpty) return Pass(__Name__Deps(notes: MemoryNoteStore(const [_welcome])));
+  if (url == null || url.isEmpty) return Pass(__Name__Deps(notes: InMemoryNoteStore(const [_welcome])));
   final PgPool pool;
   try {
     pool = PgPool(Pool<Object?>.withUrl(url));
@@ -1288,7 +1288,7 @@ import 'support/__name___app.dart';
 
 void main() {
   final app = __nameCamel__App(
-    dependencies: __Name__Deps.fake(notes: MemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
+    dependencies: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
   );
 
   test('200 with the note', () async {
@@ -1661,7 +1661,7 @@ final class __Name__Deps {
   const __Name__Deps({required this.notes, this.database});
 
   /// Makes the dependencies of a test. Each store that you do not give is an empty store in memory.
-  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? MemoryNoteStore());
+  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? InMemoryNoteStore());
 
   /// Makes the root on the SQLite [database]. A request with no transaction uses its stores.
   factory __Name__Deps.sqlite(SqliteDatabase database) =>
@@ -1847,9 +1847,9 @@ abstract interface class NoteStore {
 }
 
 /// A [NoteStore] in memory.
-final class MemoryNoteStore implements NoteStore {
+final class InMemoryNoteStore implements NoteStore {
   /// Makes the store with the [notes].
-  MemoryNoteStore([Iterable<Note> notes = const []]) : _notes = {for (final note in notes) note.id: note};
+  InMemoryNoteStore([Iterable<Note> notes = const []]) : _notes = {for (final note in notes) note.id: note};
 
   final Map<String, Note> _notes;
 
@@ -1937,7 +1937,7 @@ const _welcome = Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from
 /// If the file cannot be opened, the result is a `Fail`. This function does not throw.
 Future<Checked<__Name__Deps>> devRoot() async {
   final path = Platform.environment['DATABASE_PATH'];
-  if (path == null || path.isEmpty) return Pass(__Name__Deps(notes: MemoryNoteStore(const [_welcome])));
+  if (path == null || path.isEmpty) return Pass(__Name__Deps(notes: InMemoryNoteStore(const [_welcome])));
   return (await SqliteDatabase.open(path)).map(__Name__Deps.sqlite);
 }
 ''',
@@ -2091,7 +2091,7 @@ import 'support/__name___app.dart';
 
 void main() {
   final app = __nameCamel__App(
-    dependencies: __Name__Deps.fake(notes: MemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
+    dependencies: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
   );
 
   test('200 with the note', () async {
@@ -2445,7 +2445,7 @@ final class __Name__Deps {
   const __Name__Deps({required this.notes});
 
   /// Makes the dependencies of a test. Each store that you do not give is an empty store in memory.
-  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? MemoryNoteStore());
+  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? InMemoryNoteStore());
 
   /// The store of the notes.
   final NoteStore notes;
@@ -2599,9 +2599,9 @@ abstract interface class NoteStore {
 }
 
 /// A [NoteStore] in memory.
-final class MemoryNoteStore implements NoteStore {
+final class InMemoryNoteStore implements NoteStore {
   /// Makes the store with the [notes].
-  MemoryNoteStore([Iterable<Note> notes = const []]) : _notes = {for (final note in notes) note.id: note};
+  InMemoryNoteStore([Iterable<Note> notes = const []]) : _notes = {for (final note in notes) note.id: note};
 
   final Map<String, Note> _notes;
 
@@ -2622,7 +2622,7 @@ __Name__Deps toolingRoot() => __Name__Deps.fake();
 
 /// Makes the root of `cadence dev` and of `bin/server.dart`: a store in memory with one note, `nte_1`.
 __Name__Deps devRoot() => __Name__Deps(
-  notes: MemoryNoteStore(const [Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from devRoot.')]),
+  notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from devRoot.')]),
 );
 ''',
   '__name___service/lib/routes.dart': r'''
@@ -2811,7 +2811,7 @@ import 'support/__name___app.dart';
 
 void main() {
   final app = __nameCamel__App(
-    dependencies: __Name__Deps.fake(notes: MemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
+    dependencies: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
   );
 
   test('200 with the note', () async {
@@ -3194,7 +3194,7 @@ final class __Name__Deps {
   const __Name__Deps({required this.notes});
 
   /// Makes the dependencies of a test. Each store that you do not give is an empty store in memory.
-  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? MemoryNoteStore());
+  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? InMemoryNoteStore());
 
   /// The store of the notes.
   final NoteStore notes;
@@ -3331,9 +3331,9 @@ abstract interface class NoteStore {
 }
 
 /// A [NoteStore] in memory.
-final class MemoryNoteStore implements NoteStore {
+final class InMemoryNoteStore implements NoteStore {
   /// Makes the store with the [notes].
-  MemoryNoteStore([Iterable<Note> notes = const []]) : _notes = {for (final note in notes) note.id: note};
+  InMemoryNoteStore([Iterable<Note> notes = const []]) : _notes = {for (final note in notes) note.id: note};
 
   final Map<String, Note> _notes;
 
@@ -3354,7 +3354,7 @@ __Name__Deps toolingRoot() => __Name__Deps.fake();
 
 /// Makes the root of `cadence dev` and of `bin/server.dart`: a store in memory with one note, `nte_1`.
 __Name__Deps devRoot() => __Name__Deps(
-  notes: MemoryNoteStore(const [Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from devRoot.')]),
+  notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from devRoot.')]),
 );
 ''',
   '__name___service/lib/routes.dart': r'''
@@ -3498,7 +3498,7 @@ import 'support/__name___app.dart';
 
 void main() {
   final app = __nameCamel__App(
-    dependencies: __Name__Deps.fake(notes: MemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
+    dependencies: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
   );
 
   test('200 with the note', () async {
@@ -3842,7 +3842,7 @@ final class __Name__Deps {
   const __Name__Deps({required this.notes});
 
   /// Makes the dependencies of a test. Each store that you do not give is an empty store in memory.
-  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? MemoryNoteStore());
+  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? InMemoryNoteStore());
 
   /// The store of the notes.
   final NoteStore notes;
@@ -3979,9 +3979,9 @@ abstract interface class NoteStore {
 }
 
 /// A [NoteStore] in memory.
-final class MemoryNoteStore implements NoteStore {
+final class InMemoryNoteStore implements NoteStore {
   /// Makes the store with the [notes].
-  MemoryNoteStore([Iterable<Note> notes = const []]) : _notes = {for (final note in notes) note.id: note};
+  InMemoryNoteStore([Iterable<Note> notes = const []]) : _notes = {for (final note in notes) note.id: note};
 
   final Map<String, Note> _notes;
 
@@ -4002,7 +4002,7 @@ __Name__Deps toolingRoot() => __Name__Deps.fake();
 
 /// Makes the root of `cadence dev` and of `bin/server.dart`: a store in memory with one note, `nte_1`.
 __Name__Deps devRoot() => __Name__Deps(
-  notes: MemoryNoteStore(const [Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from devRoot.')]),
+  notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from devRoot.')]),
 );
 ''',
   '__name___service/lib/routes.dart': r'''
@@ -4145,7 +4145,7 @@ import 'support/__name___app.dart';
 
 void main() {
   final app = __nameCamel__App(
-    dependencies: __Name__Deps.fake(notes: MemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
+    dependencies: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
   );
 
   test('200 with the note', () async {
@@ -4461,7 +4461,7 @@ final class __Name__Deps {
   const __Name__Deps({required this.notes});
 
   /// Makes the dependencies of a test. Each store that you do not give is an empty store in memory.
-  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? MemoryNoteStore());
+  factory __Name__Deps.fake({NoteStore? notes}) => __Name__Deps(notes: notes ?? InMemoryNoteStore());
 
   /// The store of the notes.
   final NoteStore notes;
@@ -4598,9 +4598,9 @@ abstract interface class NoteStore {
 }
 
 /// A [NoteStore] in memory.
-final class MemoryNoteStore implements NoteStore {
+final class InMemoryNoteStore implements NoteStore {
   /// Makes the store with the [notes].
-  MemoryNoteStore([Iterable<Note> notes = const []]) : _notes = {for (final note in notes) note.id: note};
+  InMemoryNoteStore([Iterable<Note> notes = const []]) : _notes = {for (final note in notes) note.id: note};
 
   final Map<String, Note> _notes;
 
@@ -4621,7 +4621,7 @@ __Name__Deps toolingRoot() => __Name__Deps.fake();
 
 /// Makes the root of `cadence dev` and of `bin/server.dart`: a store in memory with one note, `nte_1`.
 __Name__Deps devRoot() => __Name__Deps(
-  notes: MemoryNoteStore(const [Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from devRoot.')]),
+  notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Welcome', text: 'This note comes from devRoot.')]),
 );
 ''',
   '__name___service/lib/routes.dart': r'''
@@ -4764,7 +4764,7 @@ import 'support/__name___app.dart';
 
 void main() {
   final app = __nameCamel__App(
-    dependencies: __Name__Deps.fake(notes: MemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
+    dependencies: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
   );
 
   test('200 with the note', () async {

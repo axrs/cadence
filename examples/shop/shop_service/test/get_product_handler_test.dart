@@ -16,7 +16,7 @@ void main() {
 
   setUp(() {
     work = FakeUnitOfWork<ShopDeps>();
-    final store = MemoryProductStore([
+    final store = InMemoryProductStore([
       aProduct(),
       aProduct(id: 'prd_draft', status: .draft),
       aProduct(id: 'prd_old', status: .discontinued),

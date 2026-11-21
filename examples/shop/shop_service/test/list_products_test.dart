@@ -11,7 +11,7 @@ import 'support/shop_app.dart';
 
 void main() {
   final rows = <String, Map<String, Object?>>{};
-  final store = MemoryProductStore.on(rows);
+  final store = InMemoryProductStore.on(rows);
   final app = shopApp(dependencies: ShopDeps.fake(products: store));
 
   /// Replaces the products of the store with the [products].

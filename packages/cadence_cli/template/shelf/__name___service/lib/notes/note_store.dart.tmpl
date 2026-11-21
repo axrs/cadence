@@ -14,9 +14,9 @@ abstract interface class NoteStore {
 }
 
 /// A [NoteStore] in memory.
-final class MemoryNoteStore implements NoteStore {
+final class InMemoryNoteStore implements NoteStore {
   /// Makes the store with the [notes].
-  MemoryNoteStore([Iterable<Note> notes = const []]) : _notes = {for (final note in notes) note.id: note};
+  InMemoryNoteStore([Iterable<Note> notes = const []]) : _notes = {for (final note in notes) note.id: note};
 
   final Map<String, Note> _notes;
 

@@ -11,15 +11,15 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// or `null`. A `null` value comes before each other value.
 ///
 /// ```dart
-/// final keyset = InMemoryKeyset<Product, ProductSort>(
+/// final keyset = FakeKeyset<Product, ProductSort>(
 ///   sorts: {ProductSort.name: (p) => p.name, ProductSort.price: (p) => p.priceMinor},
 ///   tieBreaker: (p) => p.id,
 /// );
 /// Page<Product> list(PageRequest<ProductSort> page) => keyset.page(_products.values.toList(), page);
 /// ```
-final class InMemoryKeyset<T, S extends Enum> {
+final class FakeKeyset<T, S extends Enum> {
   /// Makes the keyset with the sort value functions [sorts] and the [tieBreaker].
-  const InMemoryKeyset({required this.sorts, required this.tieBreaker});
+  const FakeKeyset({required this.sorts, required this.tieBreaker});
 
   /// The function that gives the sort value of an item, for each sort.
   final Map<S, Object? Function(T item)> sorts;

@@ -1,4 +1,4 @@
-/// Tests the model of a product and `MemoryProductStore`, with no app.
+/// Tests the model of a product and `InMemoryProductStore`, with no app.
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -20,9 +20,9 @@ void main() {
     });
   });
 
-  group('MemoryProductStore', () {
+  group('InMemoryProductStore', () {
     test('finds a product that it keeps, and gives null for another id', () async {
-      final store = MemoryProductStore([aProduct()]);
+      final store = InMemoryProductStore([aProduct()]);
       final found = (await store.findById(const ProductId('prd_1'))).valueOrNull!;
       expect(
         (found.id, found.sku, found.price, found.costPrice),
@@ -44,15 +44,15 @@ void main() {
     });
 
     test('a row can have more columns', () async {
-      final store = MemoryProductStore()
-        ..putRow(const ProductId('prd_1'), {...MemoryProductStore.toRow(aProduct()), 'warehouse': 'north'});
+      final store = InMemoryProductStore()
+        ..putRow(const ProductId('prd_1'), {...InMemoryProductStore.toRow(aProduct()), 'warehouse': 'north'});
       expect((await store.findById(const ProductId('prd_1'))).valueOrNull?.name, 'Desk lamp');
     });
 
     test('a bad row gives one ContractViolation with all issues of the row as causes', () async {
-      final store = MemoryProductStore()
+      final store = InMemoryProductStore()
         ..putRow(const ProductId('prd_1'), {
-          ...MemoryProductStore.toRow(aProduct()),
+          ...InMemoryProductStore.toRow(aProduct()),
           'price_minor': -1,
           'status': 'hidden',
           'updated_at': null,

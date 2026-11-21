@@ -8,9 +8,9 @@ import 'package:cadence_contract/cadence_contract.dart';
 ///
 /// [mockApp] puts one in each route. The response has the [status]. Its body is the first example of the response,
 /// or a sample of its contract with the [seed]. The same [seed] gives the same body.
-final class MockHandler extends ActionHandler<Object?> {
+final class MockServerHandler extends ActionHandler<Object?> {
   /// Makes the handler that gives the [status] of the [endpoint].
-  const MockHandler(this.endpoint, this.status, {this.seed = 0});
+  const MockServerHandler(this.endpoint, this.status, {this.seed = 0});
 
   /// The endpoint of the route.
   final Endpoint<Object?> endpoint;
@@ -95,23 +95,23 @@ final class MockHandler extends ActionHandler<Object?> {
     final kinds = [...?spec?.issues, ...endpoint.issues.where((info) => info.status == chosen)];
     final info = kinds.firstOrNull;
     if (info == null) return Reply.reject(_prefer('The status $chosen has no issue kind.'));
-    return Reply.reject(Issues.single(MockIssue(info)), status: spec == null ? null : chosen);
+    return Reply.reject(Issues.single(MockServerIssue(info)), status: spec == null ? null : chosen);
   }
 }
 
-/// An issue of a documented kind, with no parameters, that a [MockHandler] gives for `Prefer: code=`.
-final class MockIssue extends DomainIssue {
+/// An issue of a documented kind, with no parameters, that a [MockServerHandler] gives for `Prefer: code=`.
+final class MockServerIssue extends DomainIssue {
   /// Makes the issue of the kind that [info] describes.
-  MockIssue(IssueInfo<IssueKind> info) : descriptor = IssueInfo<MockIssue>(info.code, status: info.status);
+  MockServerIssue(IssueInfo<IssueKind> info) : descriptor = IssueInfo<MockServerIssue>(info.code, status: info.status);
 
   @override
-  final IssueInfo<MockIssue> descriptor;
+  final IssueInfo<MockServerIssue> descriptor;
 
   @override
   Map<String, Object?> get params => const {};
 
   @override
-  String toString() => 'MockIssue($code)';
+  String toString() => 'MockServerIssue($code)';
 }
 
 /// The issues of a header `Prefer` that the mock cannot apply, with the [reason].
@@ -168,7 +168,7 @@ Checked<App<R, D>> mockApp<R, D>(App<R, D> app, {int seed = 0}) {
   final startup = StartupIssues();
   for (final route in app.routes.where((each) => !each.hidden)) {
     final endpoint = route.endpoint;
-    final status = MockHandler.defaultStatusOf(endpoint);
+    final status = MockServerHandler.defaultStatusOf(endpoint);
     if (status == null) {
       startup.route(endpoint.name, NoSample(endpoint.name, 'no status'), 'the endpoint documents no status below 400');
       continue;
@@ -176,7 +176,7 @@ Checked<App<R, D>> mockApp<R, D>(App<R, D> app, {int seed = 0}) {
     final spec = endpoint.responses[status]!;
     final versions = spec.isByVersion ? [for (final (version, _) in spec.versions) version] : app.versions.known;
     for (final version in versions) {
-      if (MockHandler.payloadOf(endpoint, status, version, seed: seed) case Fail(:final issues)) {
+      if (MockServerHandler.payloadOf(endpoint, status, version, seed: seed) case Fail(:final issues)) {
         for (final issue in issues) {
           startup.route(
             endpoint.name,
@@ -193,7 +193,11 @@ Checked<App<R, D>> mockApp<R, D>(App<R, D> app, {int seed = 0}) {
         ? route
         : Route<Object?, D>.of(
             route.endpoint,
-            (_) => switch (MockHandler(route.endpoint, MockHandler.defaultStatusOf(route.endpoint)!, seed: seed)) {
+            (_) => switch (MockServerHandler(
+              route.endpoint,
+              MockServerHandler.defaultStatusOf(route.endpoint)!,
+              seed: seed,
+            )) {
               // The engine refuses preconditions on an action. A resource mock meets them.
               final mock when route.endpoint.preconditions != .none => _MockResource(mock),
               final mock => mock,
@@ -206,11 +210,11 @@ Checked<App<R, D>> mockApp<R, D>(App<R, D> app, {int seed = 0}) {
   );
 }
 
-/// A [MockHandler] for an endpoint with preconditions. The engine compares the tags of a resource handler only.
+/// A [MockServerHandler] for an endpoint with preconditions. The engine compares the tags of a resource handler only.
 final class _MockResource extends ResourceHandler<Object?, String?> {
   const _MockResource(this.mock);
 
-  final MockHandler mock;
+  final MockServerHandler mock;
 
   /// Finds a resource with the first tag of `If-Match` as its tag. If the request has no tag, the tag is `null`.
   @override

@@ -6,8 +6,8 @@ import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
 /// A [SqliteJobStore] on one open transaction that writes. [close] rolls the transaction back.
-final class SqliteJobStoreTest implements JobStoreUnderTest {
-  SqliteJobStoreTest(this._tx, this._clock) : store = SqliteJobStore(_tx, clock: _clock);
+final class SqliteJobStoreUnderTest implements JobStoreUnderTest {
+  SqliteJobStoreUnderTest(this._tx, this._clock) : store = SqliteJobStore(_tx, clock: _clock);
 
   final SqliteTx _tx;
   final MkClock _clock;
@@ -48,7 +48,7 @@ void main() {
 
   runJobStoreConformance(
     'SqliteJobStore',
-    () async => SqliteJobStoreTest(await begin(), MkClock(DateTime.utc(2026, 12, 6, 12))),
+    () async => SqliteJobStoreUnderTest(await begin(), MkClock(DateTime.utc(2026, 12, 6, 12))),
   );
 
   test('two workers at the same time claim each job one time', () async {

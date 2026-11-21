@@ -27,15 +27,15 @@ abstract interface class ShopStore {
 }
 
 /// A fixed set of shops in memory. They do not change, so they are not in the database.
-final class MemoryShopStore implements ShopStore {
+final class InMemoryShopStore implements ShopStore {
   /// Makes the store with the [shops].
-  const MemoryShopStore(this.shops);
+  const InMemoryShopStore(this.shops);
 
   /// The shops of the local server:
   ///
   /// - `shp_1`: the plan `pro`, with the feature `refunds_api`.
   /// - `shp_2`: the plan `basic`, with no features.
-  const MemoryShopStore.local()
+  const InMemoryShopStore.local()
     : shops = const [
         Shop('shp_1', plan: 'pro', features: {'refunds_api'}),
         Shop('shp_2', plan: 'basic'),

@@ -1,6 +1,6 @@
 /// The columns of the product list, and the product list in memory.
 ///
-/// `MemoryProductStore` and `PgProductStore` use the same columns. Thus a cursor gives the same next page on each
+/// `InMemoryProductStore` and `PgProductStore` use the same columns. Thus a cursor gives the same next page on each
 /// database.
 library;
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the test doubles with one rule
 - feature: wake the relay with LISTEN and NOTIFY
 - feature: keep the webhooks in Postgres
 
