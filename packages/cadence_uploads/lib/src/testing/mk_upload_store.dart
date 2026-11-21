@@ -15,7 +15,7 @@ import '../upload_store.dart';
 /// ```dart
 /// final store = MkUploadStore();
 /// store.add(Upload(…), state: UploadState.ready);
-/// expect(await uploads.claim(deps, 'upl_1', purpose: 'image', subject: 'ann'), isPass());
+/// expect(await uploads.claim('upl_1', deps, purpose: 'image', subject: 'ann'), isPass());
 /// ```
 final class MkUploadStore implements UploadStore {
   /// Makes an empty store. The URL of each ticket starts with [baseUrl].

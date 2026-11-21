@@ -62,7 +62,7 @@ final class Uploads<D> {
   ];
 
   /// Makes the state of a held upload `ready`. If the upload is not pending, gives a `Fail`.
-  Future<Checked<Upload>> accept(D dependencies, String uploadId) async {
+  Future<Checked<Upload>> accept(String uploadId, D dependencies) async {
     final uploads = store(dependencies);
     // Accept only an upload whose bytes came. `received` also moves the bytes to a key that the ticket cannot write.
     switch (await uploads.received(uploadId)) {
@@ -76,7 +76,7 @@ final class Uploads<D> {
   }
 
   /// Makes the state of a held upload `rejected`, with the [reason]. If the upload is not pending, gives a `Fail`.
-  Future<Checked<Upload>> reject(D dependencies, String uploadId, String reason) =>
+  Future<Checked<Upload>> reject(String uploadId, String reason, D dependencies) =>
       _move(store(dependencies), uploadId, .rejected, reason: reason);
 
   /// Claims the upload [uploadId] for the [purpose] and the [subject], and gives it.
@@ -88,8 +88,8 @@ final class Uploads<D> {
   /// - `upload_not_ready` if the upload is pending or rejected.
   /// - `upload_already_claimed` if a request claimed it before.
   Future<Checked<Upload>> claim(
-    D dependencies,
-    String uploadId, {
+    String uploadId,
+    D dependencies, {
     required String purpose,
     required String subject,
     IssuePath at = .body,

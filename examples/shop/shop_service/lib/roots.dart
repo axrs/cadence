@@ -47,7 +47,7 @@ Authenticator<ShopDeps> devAuthenticator(ShopRoot root) => StaffAuthenticator.lo
 Authenticator<ShopDeps> localAuthenticator(ShopRoot root, LocalIssuer issuer) => BearerJwtAuthenticator<ShopDeps>(
   rules: issuer.rules,
   jwks: JwksCache(issuer.jwksUri, fetch: issuer.fetch),
-  resolveUser: (dependencies, subject) async => Pass(_localStaff[subject]),
+  resolveUser: (subject, dependencies) async => Pass(_localStaff[subject]),
 );
 
 /// The staff user of each subject of a local token: `usr_<role>` for each `CatalogRole`.

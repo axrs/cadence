@@ -63,7 +63,7 @@ final class GetMeHandler extends ActionHandler<void> {
 
 // #docregion resolve
 /// Finds the member of the [subject] of a token. A subject with no member gets `403`.
-Future<Checked<Object?>> resolveMember(ClubDeps deps, String subject) async => Pass(deps.members[subject]);
+Future<Checked<Object?>> resolveMember(String subject, ClubDeps deps) async => Pass(deps.members[subject]);
 // #enddocregion resolve
 
 /// The routes of the app.

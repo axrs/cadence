@@ -194,7 +194,7 @@ void main() {
       ),
     );
     final found = GatewayClaimsAuthenticator<Map<String, String>>(
-      resolveUser: (users, subject) async => Pass(users[subject]),
+      resolveUser: (subject, users) async => Pass(users[subject]),
     );
     final outcome = await found.authenticate(request, {'user-1': 'Ann'});
     expect((outcome as Authenticated).identity.user, 'Ann');

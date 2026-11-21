@@ -64,7 +64,7 @@ final class GatewayClaimsAuthenticator<D> implements Authenticator<D>, TrustsGat
     if (subject == null) return const Anonymous();
     Object? user;
     if (resolveUser case final resolve?) {
-      switch (await resolve(dependencies, subject)) {
+      switch (await resolve(subject, dependencies)) {
         case Fail(:final issues):
           return Refused(issues);
         case Pass(value: null):

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: put the dependencies last in each public API
 - fix: refuse a path parameter that the template does not have
 - feature: wake the relay with LISTEN and NOTIFY
 - feature: publish an event through a publisher

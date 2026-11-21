@@ -46,7 +46,7 @@ void main() {
         clock: MkClock(now),
       ),
       ApiKeyAuthenticator<String>(
-        lookup: (_, keyId) async {
+        lookup: (keyId, _) async {
           lookups.add(keyId);
           return Pass(keyId == issued.stored.keyId ? issued.stored : null);
         },

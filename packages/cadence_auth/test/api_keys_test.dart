@@ -35,8 +35,8 @@ void main() {
   });
 
   ApiKeyAuthenticator<String> authenticator({String? environment}) => ApiKeyAuthenticator<String>(
-    lookup: (deps, keyId) async => Pass(store[keyId]),
-    touch: (deps, keyId, at) async => touches.add((keyId, at)),
+    lookup: (keyId, deps) async => Pass(store[keyId]),
+    touch: (keyId, at, deps) async => touches.add((keyId, at)),
     environment: environment,
     clock: clock,
   );

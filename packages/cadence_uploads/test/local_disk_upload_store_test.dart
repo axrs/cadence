@@ -110,7 +110,7 @@ void main() {
     final id = url.pathSegments.last;
     expect(await put(url), hasStatus(200));
     expect(await app.send(MkRequest.post('/uploads/$id/complete')), hasData(containsPair('state', 'ready')));
-    expect(await uploads.claim(store, id, purpose: 'image', subject: 'ann'), isPass());
+    expect(await uploads.claim(id, store, purpose: 'image', subject: 'ann'), isPass());
 
     final object = File('${store.directory.path}/objects/$id');
     final record = File('${store.directory.path}/records/$id.json');

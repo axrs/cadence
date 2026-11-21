@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: put the dependencies last in each public API
+
 ## 0.4.0
 
 - fix: serve each version of a route key in the Lambda dispatch

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: put the dependencies last in each public API
+
 ## 0.4.1
 
 - fix: compare the media types of the ticket and the PUT in one form

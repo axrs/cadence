@@ -122,9 +122,9 @@ void main() {
     expect((outcome as Refused).issues.single.code, 'cadence.upstream_timeout');
   });
 
-  test('resolveUser gets the dependencies and the subject, and gives the user', () async {
+  test('resolveUser gets the subject and the dependencies, and gives the user', () async {
     final calls = <(String, String)>[];
-    Future<Checked<Object?>> resolve(String deps, String subject) async {
+    Future<Checked<Object?>> resolve(String subject, String deps) async {
       calls.add((deps, subject));
       return Pass(subject == 'stf_1' ? 'Ada' : null);
     }

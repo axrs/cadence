@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: put the dependencies last in each public API
+
 ## 0.2.1
 
 - fix: do not follow a redirect in the JWKS fetch

@@ -159,12 +159,12 @@ void main() {
       store.complete(held);
       final res = await appFor('ann').send(MkRequest.post('/uploads/$held/complete'));
       expect(res, hasData(containsPair('state', 'pending')));
-      expect(await uploads.accept(store, held), isPass());
+      expect(await uploads.accept(held, store), isPass());
       expect(store.uploads[held]!.state, UploadState.ready);
-      expect(await uploads.reject(store, held, 'too late'), isFail(hasIssue(code: 'cadence.upload_not_ready')));
+      expect(await uploads.reject(held, 'too late', store), isFail(hasIssue(code: 'cadence.upload_not_ready')));
 
       final bad = await ticket(purpose: 'evidence');
-      expect(await uploads.reject(store, bad, 'malware'), isPass());
+      expect(await uploads.reject(bad, 'malware', store), isPass());
       expect(await appFor('ann').send(MkRequest.get('/uploads/$bad')), hasData(containsPair('reason', 'malware')));
     });
 
@@ -173,7 +173,7 @@ void main() {
       final res = await appFor('ann').send(MkRequest.post('/uploads/$held/complete'));
       expect(res, hasStatus(409));
       expect(res, hasIssue(code: 'cadence.upload_not_ready'));
-      expect(await uploads.accept(store, held), isFail(hasIssue(code: 'cadence.upload_not_ready')));
+      expect(await uploads.accept(held, store), isFail(hasIssue(code: 'cadence.upload_not_ready')));
       expect(store.uploads[held]!.state, UploadState.pending);
     });
   });
@@ -186,7 +186,7 @@ void main() {
     }
 
     Future<Checked<Upload>> claim(String id, {String purpose = 'product-image', String subject = 'ann'}) =>
-        uploads.claim(store, id, purpose: purpose, subject: subject, at: IssuePath.body / 'uploadId');
+        uploads.claim(id, store, purpose: purpose, subject: subject, at: IssuePath.body / 'uploadId');
 
     test('claims a ready upload one time', () async {
       final id = await ready();

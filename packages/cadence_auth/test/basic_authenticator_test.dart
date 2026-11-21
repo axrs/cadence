@@ -80,7 +80,7 @@ void main() {
       authenticator = BasicAuthenticator<String>(
         realm: 'shop',
         hasher: fast,
-        lookup: (deps, username) async {
+        lookup: (username, deps) async {
           lookups.add(username);
           return Pass(users[username]);
         },

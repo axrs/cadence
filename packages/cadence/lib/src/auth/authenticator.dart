@@ -58,7 +58,7 @@ abstract interface class Authenticator<D> {
 /// Finds the user of the app for the [subject]. The app writes it with its own dependencies.
 ///
 /// A `Pass(null)` means that the subject has no user. Then the response is `403` with `IdentityUnresolvable`.
-typedef ResolveUser<D> = Future<Checked<Object?>> Function(D dependencies, String subject);
+typedef ResolveUser<D> = Future<Checked<Object?>> Function(String subject, D dependencies);
 
 /// An authenticator that makes each request [Anonymous].
 ///

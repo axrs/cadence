@@ -58,7 +58,7 @@ it makes an `Identity`. If you give `resolveUser`, it also finds the user of the
 <!-- sample: ../samples/lib/guides/authentication.dart#resolve -->
 ```dart
 /// Finds the member of the [subject] of a token. A subject with no member gets `403`.
-Future<Checked<Object?>> resolveMember(ClubDeps deps, String subject) async => Pass(deps.members[subject]);
+Future<Checked<Object?>> resolveMember(String subject, ClubDeps deps) async => Pass(deps.members[subject]);
 ```
 
 The handler reads the user with `ctx.userAs<T>()`, and the identity with `ctx.identity`:

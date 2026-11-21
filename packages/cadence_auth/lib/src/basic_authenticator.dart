@@ -30,7 +30,7 @@ final class StoredPassword {
 }
 
 /// Finds the stored password of the [username], or `Pass(null)` if there is no such user.
-typedef PasswordLookup<D> = Future<Checked<StoredPassword?>> Function(D dependencies, String username);
+typedef PasswordLookup<D> = Future<Checked<StoredPassword?>> Function(String username, D dependencies);
 
 /// Authenticates a caller with `Authorization: Basic <base64(user:password)>`.
 ///
@@ -85,7 +85,7 @@ final class BasicAuthenticator<D> implements RecognisingAuthenticator<D> {
     final (username, password) = credentials;
 
     final StoredPassword? stored;
-    switch (await lookup(dependencies, username)) {
+    switch (await lookup(username, dependencies)) {
       case Fail(:final issues):
         return Refused(issues);
       case Pass(:final value):

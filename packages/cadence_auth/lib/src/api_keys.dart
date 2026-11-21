@@ -133,10 +133,10 @@ final class ApiKeyIssuer {
 }
 
 /// Finds the stored key with the [keyId], or `Pass(null)` if there is no such key.
-typedef ApiKeyLookup<D> = Future<Checked<StoredApiKey?>> Function(D dependencies, String keyId);
+typedef ApiKeyLookup<D> = Future<Checked<StoredApiKey?>> Function(String keyId, D dependencies);
 
 /// Writes the time of the last use of a key. The app writes it outside the unit of work of the request.
-typedef ApiKeyTouch<D> = Future<void> Function(D dependencies, String keyId, DateTime at);
+typedef ApiKeyTouch<D> = Future<void> Function(String keyId, DateTime at, D dependencies);
 
 /// Authenticates a caller with an API key.
 ///
@@ -204,7 +204,7 @@ final class ApiKeyAuthenticator<D> implements RecognisingAuthenticator<D> {
     if (key == null) return _refuse('malformed');
 
     final StoredApiKey? stored;
-    switch (await lookup(dependencies, key.keyId)) {
+    switch (await lookup(key.keyId, dependencies)) {
       case Fail(:final issues):
         return Refused(issues);
       case Pass(:final value):
@@ -250,7 +250,7 @@ final class ApiKeyAuthenticator<D> implements RecognisingAuthenticator<D> {
     final last = _touched[stored.keyId] ?? stored.lastUsedAt;
     if (last != null && now.difference(last) < touchInterval) return;
     _touched[stored.keyId] = now;
-    await write(dependencies, stored.keyId, now);
+    await write(stored.keyId, now, dependencies);
   }
 
   Refused _refuse(String reason) => .new(Issues.single(AuthenticationInvalid(reason)), challenges: challenges);
