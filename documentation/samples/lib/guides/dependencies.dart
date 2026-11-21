@@ -21,8 +21,8 @@ final class NotesConfig {
   /// The URL of the database, or `null` for the stores in memory.
   final String? databaseUrl;
 
-  /// The rule of the environment. The environment has other variables too, so the rule is not strict.
-  static const rule = ObjectRule<NotesConfig>(_read, strict: false);
+  /// The contract of the environment. The environment has other variables too, and the contract ignores them.
+  static const contract = ConfigContract<NotesConfig>(name: 'NotesConfig', read: _read);
 
   static Checked<NotesConfig> _read(ObjectReader f) {
     final port = f.withDefault('PORT', const Integer(min: 1, max: 65535), 8080);
@@ -33,10 +33,9 @@ final class NotesConfig {
 
   /// Reads the configuration from the [environment], for example `Platform.environment`.
   ///
-  /// The values are texts, so the rule changes `"8080"` to `8080`. If a value is not correct, the result is a
+  /// The values are texts, so the contract changes `"8080"` to `8080`. If a value is not correct, the result is a
   /// `Fail` with each issue.
-  static Checked<NotesConfig> read(Map<String, String> environment) =>
-      rule.parse(environment, context: const ParseContext(coercion: .fromText));
+  static Checked<NotesConfig> read(Map<String, String> environment) => contract.parse(environment);
 }
 // #enddocregion config
 

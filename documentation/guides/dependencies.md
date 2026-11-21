@@ -75,7 +75,8 @@ app has no authentication.
 ## Configuration
 
 Read the configuration in the root function, not in the build function and not in a handler. A rule reads the
-environment as it reads a query: the values are texts, and each problem is an issue.
+environment as it reads a query: the values are texts, and each problem is an issue at `/config/<variable>`. See
+[Configuration and secrets](configuration.md) for the sources, the secrets and AWS Lambda.
 
 <!-- sample: ../samples/lib/guides/dependencies.dart#config -->
 ```dart
@@ -93,8 +94,8 @@ final class NotesConfig {
   /// The URL of the database, or `null` for the stores in memory.
   final String? databaseUrl;
 
-  /// The rule of the environment. The environment has other variables too, so the rule is not strict.
-  static const rule = ObjectRule<NotesConfig>(_read, strict: false);
+  /// The contract of the environment. The environment has other variables too, and the contract ignores them.
+  static const contract = ConfigContract<NotesConfig>(name: 'NotesConfig', read: _read);
 
   static Checked<NotesConfig> _read(ObjectReader f) {
     final port = f.withDefault('PORT', const Integer(min: 1, max: 65535), 8080);
@@ -105,10 +106,9 @@ final class NotesConfig {
 
   /// Reads the configuration from the [environment], for example `Platform.environment`.
   ///
-  /// The values are texts, so the rule changes `"8080"` to `8080`. If a value is not correct, the result is a
+  /// The values are texts, so the contract changes `"8080"` to `8080`. If a value is not correct, the result is a
   /// `Fail` with each issue.
-  static Checked<NotesConfig> read(Map<String, String> environment) =>
-      rule.parse(environment, context: const ParseContext(coercion: .fromText));
+  static Checked<NotesConfig> read(Map<String, String> environment) => contract.parse(environment);
 }
 ```
 
@@ -158,7 +158,7 @@ void main() {
     final issues = (NotesConfig.read({'PORT': 'eighty', 'CURSOR_KEY': 'short'}) as Fail<Object?>).issues;
     expect(
       {for (final issue in issues) issue.at.pointer: issue.kind.code},
-      {'/PORT': 'cadence.type_mismatch', '/CURSOR_KEY': 'cadence.too_small'},
+      {'/config/PORT': 'cadence.type_mismatch', '/config/CURSOR_KEY': 'cadence.too_small'},
     );
   });
 

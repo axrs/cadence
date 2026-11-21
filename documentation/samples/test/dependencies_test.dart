@@ -14,7 +14,7 @@ void main() {
     final issues = (NotesConfig.read({'PORT': 'eighty', 'CURSOR_KEY': 'short'}) as Fail<Object?>).issues;
     expect(
       {for (final issue in issues) issue.at.pointer: issue.kind.code},
-      {'/PORT': 'cadence.type_mismatch', '/CURSOR_KEY': 'cadence.too_small'},
+      {'/config/PORT': 'cadence.type_mismatch', '/config/CURSOR_KEY': 'cadence.too_small'},
     );
   });
 
