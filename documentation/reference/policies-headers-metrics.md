@@ -100,6 +100,7 @@ Each setting is a parameter of the constructor. A setting with no default is req
 | `lease` | `Duration(minutes: 2)` | How long a claim holds an entry. |
 | `eagerGrace` | `Duration(seconds: 30)` | How long the relay waits before it claims an eager entry. |
 | `retry` | `OutboxRelay.defaultRetry` | The attempts and the backoff for an effect route that has no `retry` of its own. |
+| `wake` | None | A signal that an entry committed, for example `PgOutboxWake(...).signals` of `cadence_sql`. Each event ends the wait of `idle`. |
 
 ### `LogPolicy`
 

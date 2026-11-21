@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: wake the relay with LISTEN and NOTIFY
 - feature: publish an event through a publisher
 - feature: send a signed sample webhook of Standard Webhooks
 - feature: keep the webhooks in Postgres

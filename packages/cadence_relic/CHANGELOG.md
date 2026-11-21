@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: wake the relay with LISTEN and NOTIFY
+
 ## 0.5.0
 
 - fix: write the relic client address in the form of dart:io

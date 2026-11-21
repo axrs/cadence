@@ -31,6 +31,7 @@ export 'src/pg_idempotency_store.dart';
 export 'src/pg_job_store.dart';
 export 'src/pg_operation_store.dart';
 export 'src/pg_outbox_store.dart';
+export 'src/pg_outbox_wake.dart';
 export 'src/pg_pool.dart' show PgErrors, PgPool, PgTx;
 export 'src/pg_webhook_store.dart';
 export 'src/sql_filter.dart';

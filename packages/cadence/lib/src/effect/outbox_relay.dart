@@ -231,30 +231,55 @@ final class OutboxRelay<R, D> {
   /// the relay claims the next batch at once. The relay gives the result of each batch to [onBatch], for example to
   /// write it to the log. This method does not throw. If [onBatch] throws, the relay stops and the future completes
   /// with the error.
+  ///
+  /// Each event of [wake] ends the wait, for example a notification of the database that an entry committed. An
+  /// event during a batch makes the relay claim again after the batch. If an event is lost, the relay finds the
+  /// entry after [idle].
   Future<void> runForever({
     Duration idle = const Duration(seconds: 2),
     Future<void>? stop,
     void Function(Checked<RelayReport> result)? onBatch,
+    Stream<void>? wake,
   }) async {
     var stopped = false;
+    var woken = false;
     final ended = Completer<void>();
+    Completer<void>? signal;
     unawaited(
       stop?.whenComplete(() {
         stopped = true;
         if (!ended.isCompleted) ended.complete();
       }),
     );
-    while (true) {
-      // Let the stop signal arrive before each batch.
-      await Future<void>.delayed(.zero);
-      if (stopped) break;
-      final result = await runOnce();
-      onBatch?.call(result);
-      final busy = switch (result) {
-        Pass(:final value) => value.claimed > 0,
-        Fail() => false,
-      };
-      if (!busy) await Future.any([Future<void>.delayed(idle), ended.future]);
+    final subscription = wake?.listen(
+      (_) {
+        woken = true;
+        signal?.complete();
+        signal = null;
+      },
+      // A failure of the signal does not stop the relay. The relay then claims after each wait of [idle].
+      onError: (Object _) {},
+    );
+    try {
+      while (true) {
+        // Let the stop signal arrive before each batch.
+        await Future<void>.delayed(.zero);
+        if (stopped) break;
+        woken = false;
+        final result = await runOnce();
+        onBatch?.call(result);
+        final busy = switch (result) {
+          Pass(:final value) => value.claimed > 0,
+          Fail() => false,
+        };
+        if (!busy && !woken) {
+          final next = signal = Completer<void>();
+          await Future.any([Future<void>.delayed(idle), ended.future, next.future]);
+          signal = null;
+        }
+      }
+    } finally {
+      await subscription?.cancel();
     }
   }
 

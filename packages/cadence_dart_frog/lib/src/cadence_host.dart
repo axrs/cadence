@@ -173,7 +173,8 @@ final class CadenceHost<R, D> {
           _writeIssues(issues);
           return Fail(issues);
         case Pass(value: final outbox):
-          _relayWorker = RelayWorker<R, D>(outbox, idle: options.idle, onBatch: _writeBatch)..start();
+          _relayWorker = RelayWorker<R, D>(outbox, idle: options.idle, wake: options.wake, onBatch: _writeBatch)
+            ..start();
           _output.writeln('Outbox relay: batch ${outbox.batch}, idle ${options.idle.inMilliseconds} ms');
       }
     } else if (relay != null) {

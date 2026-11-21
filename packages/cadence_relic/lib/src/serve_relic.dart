@@ -212,6 +212,7 @@ Future<Checked<RelicCadenceServer>> startRelic<R, D>(
         relayWorker = RelayWorker<R, D>(
           value,
           idle: relay.idle,
+          wake: relay.wake,
           onBatch: (result) => _writeBatch(result, output, errors),
         );
     }

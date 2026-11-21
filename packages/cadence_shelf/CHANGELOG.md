@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: wake the relay with LISTEN and NOTIFY
+
 ## 0.11.0
 
 - fix: refuse an admin path after a path version on the main port

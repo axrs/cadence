@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: wake the relay with LISTEN and NOTIFY
 - feature: keep the webhooks in Postgres
 
 ## 0.4.1

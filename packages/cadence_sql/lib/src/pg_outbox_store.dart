@@ -11,7 +11,9 @@ import 'stored_issue.dart';
 
 /// An [OutboxStore] on the table `cadence_outbox`, in the transaction of a work.
 ///
-/// - [append] adds the entries in the transaction of the request. They commit or roll back with the data.
+/// - [append] adds the entries in the transaction of the request. They commit or roll back with the data. It also
+///   sends `NOTIFY cadence_outbox`, which Postgres delivers at the commit. A `PgOutboxWake` gets it, and the relay
+///   claims the entries at once.
 /// - [claim] locks the entries that it gives with `FOR UPDATE SKIP LOCKED`. Thus two relays do not claim the same
 ///   entry. Each claim has a lease. If a relay stops, an other relay claims the entry when the lease ends.
 /// - [delivered], [retryLater] and [dead] record the result of a delivery.
@@ -23,8 +25,16 @@ import 'stored_issue.dart';
 final class PgOutboxStore implements OutboxStore {
   /// Makes the store on the transaction [tx] of a work.
   ///
-  /// If you give [work], the store calls `work.check()` before each call. The [clock] gives the time of a claim.
-  PgOutboxStore(this.tx, {Work<Object?>? work, Clock clock = const Clock.system()}) : _work = work, _clock = clock;
+  /// If you give [work], the store calls `work.check()` before each call. The [clock] gives the time of a claim. If
+  /// [notify] is `false`, [append] does not send `NOTIFY`, and the relay finds the entries at its poll.
+  PgOutboxStore(this.tx, {Work<Object?>? work, Clock clock = const Clock.system(), this.notify = true})
+    : _work = work,
+      _clock = clock;
+
+  /// Whether [append] sends `NOTIFY cadence_outbox` in the transaction.
+  final bool notify;
+
+  static final _notify = Sql.named("SELECT pg_notify('cadence_outbox', '')");
 
   /// The transaction of the work.
   final PgTx tx;
@@ -118,6 +128,8 @@ RETURNING 1''');
         case Pass():
       }
     }
+    // Postgres sends one notification at the commit, also for many calls in one transaction.
+    if (notify && envelopes.isNotEmpty) return (await tx.execute(_notify)).map((_) {});
     return Checked.ok;
   }
 

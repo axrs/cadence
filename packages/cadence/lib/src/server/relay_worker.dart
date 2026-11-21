@@ -14,7 +14,10 @@ final class RelayOptions {
   ///
   /// - [idle]: how long the relay waits after a batch with no entries, or after a failed claim.
   /// - [batch], [lease], [eagerGrace] and [retry]: the options of the `OutboxRelay`.
+  /// - [wake]: a signal that an entry committed, for example `PgOutboxWake` of `cadence_sql`. Each event ends the
+  ///   wait of [idle].
   const RelayOptions({
+    this.wake,
     this.idle = const Duration(seconds: 2),
     this.batch = 50,
     this.lease = const Duration(minutes: 2),
@@ -37,6 +40,9 @@ final class RelayOptions {
   /// The attempts and the backoff for an effect route that has no `retry` of its own.
   final RetryPolicy retry;
 
+  /// The signal that an entry committed, or `null`. Then the relay claims only after each wait of [idle].
+  final Stream<void>? wake;
+
   @override
   String toString() => 'RelayOptions(idle: $idle, batch: $batch, lease: $lease)';
 }
@@ -51,11 +57,12 @@ final class RelayOptions {
 final class RelayWorker<R, D> {
   /// Makes the worker.
   ///
-  /// After a batch with no entries, the relay waits for [idle]. The relay gives the result of each batch to
-  /// [onBatch], for example to write it to the log.
+  /// After a batch with no entries, the relay waits for [idle], or for an event of [wake]. The relay gives the result
+  /// of each batch to [onBatch], for example to write it to the log.
   RelayWorker(
     this.relay, {
     this.idle = const Duration(seconds: 2),
+    this.wake,
     void Function(Checked<RelayReport> result)? onBatch,
   }) : _onBatch = onBatch;
 
@@ -64,6 +71,9 @@ final class RelayWorker<R, D> {
 
   /// How long the relay waits after a batch with no entries.
   final Duration idle;
+
+  /// The signal that an entry committed, or `null`.
+  final Stream<void>? wake;
 
   final void Function(Checked<RelayReport> result)? _onBatch;
   final Completer<void> _stopping = Completer<void>();
@@ -78,7 +88,7 @@ final class RelayWorker<R, D> {
   /// throw.
   bool start() {
     if (_loop != null || _stopping.isCompleted) return false;
-    _loop = relay.runForever(idle: idle, stop: _stopping.future, onBatch: _onBatch);
+    _loop = relay.runForever(idle: idle, stop: _stopping.future, onBatch: _onBatch, wake: wake);
     return true;
   }
 
