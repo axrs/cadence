@@ -90,6 +90,51 @@ Then:
    attempts, with a wait from 30 seconds to 12 hours.
 4. If a subscription has no delivery for 5 days (`disableAfter`), the job disables it and calls `onDisabled`.
 
+## Events with a contract
+
+`ctx.effects.webhook` takes Data, so no tool can show its events. Declare each event with a `WebhookEvent`: its
+type and the contract of its data. `webhooks.effects` gives an outbox route for each event, and a handler records the
+value of the event as an effect:
+
+<!-- sample: ../samples/lib/guides/outgoing_webhooks.dart#events -->
+```dart
+/// The data of the event `order.shipped`.
+final class OrderShipped {
+  /// Makes the event of the order [orderId].
+  const OrderShipped(this.orderId);
+
+  /// The id of the order.
+  final String orderId;
+
+  /// The contract of the data. The AsyncAPI document shows its schema.
+  static const contract = Contract<OrderShipped>(name: 'OrderShipped', schema: ObjectRule(_read), toData: _toData);
+
+  static Checked<OrderShipped> _read(ObjectReader f) {
+    final id = f.required('orderId', const TextRule(minLength: 1, maxLength: 64));
+    return f.build(() => OrderShipped(id.value));
+  }
+
+  static Object? _toData(OrderShipped e) => {'orderId': e.orderId};
+}
+
+/// The event type and the contract of its data.
+const orderShipped = WebhookEvent<OrderShipped>('order.shipped', OrderShipped.contract);
+
+/// The webhooks with their events. A handler records an event with `ctx.effects.record(OrderShipped(id))`.
+final typedWebhooks = OutgoingWebhooks<ShippingDeps>(
+  subscriptions: (deps) => deps.store,
+  deliveries: (deps) => deps.store,
+  events: const [orderShipped],
+);
+
+/// The effects of the app: one outbox route for each event. Give the same job store as the `Jobs` of the app.
+EffectRegistry<ShippingDeps> shippingEffects(JobStore Function(ShippingDeps deps) jobs) =>
+    EffectRegistry(typedWebhooks.effects(store: jobs));
+```
+
+`cadence openapi --asyncapi` then shows each event as a channel, with the event type as its address and the schema
+of its contract. After the commit, the relay enqueues the fan-out job with the id of the effect as the id of the job.
+
 ## Subscriptions and stores
 
 A `WebhookSubscription` has an id, the URL, the secrets, the event types, and its state. Make a secret with
@@ -192,7 +237,7 @@ test('a shipped order goes to each subscription of order.shipped, signed', () as
 
 ## Limits
 
-- The data of an event is Data, not a contract. Thus the AsyncAPI document does not show the webhook events yet.
+- The AsyncAPI document shows only the events of `WebhookEvent`, not the types that `ctx.effects.webhook` sends.
 - No portal for the customers, and no fan-out to more than one region.
 - `DynamoWebhookStore` finds the subscriptions of a type with a `Scan`. It fits some thousands of subscriptions.
 

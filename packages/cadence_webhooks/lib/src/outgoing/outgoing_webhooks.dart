@@ -20,6 +20,54 @@ typedef WebhookPost =
 /// Gives the addresses of the [host].
 typedef ResolveHost = Future<Checked<List<InternetAddress>>> Function(String host);
 
+/// An event that the app sends to the webhook subscriptions of its [type], with the [contract] of its data.
+///
+/// Give each event to `OutgoingWebhooks.events`. Then a handler records a value of the type [E] as an effect, and
+/// the AsyncAPI document of `cadence openapi --asyncapi` shows the event with the schema of its contract:
+///
+/// ```dart
+/// const productChanged = WebhookEvent<ProductChanged>('product.changed', ProductChanged.contract);
+/// ```
+final class WebhookEvent<E extends Object> {
+  /// Makes the event of the [type] with the [contract] of its data.
+  const WebhookEvent(this.type, this.contract);
+
+  /// The event type, for example `product.changed`. The subscriptions choose their events by this type.
+  final String type;
+
+  /// The contract of the data of the event.
+  final Contract<E> contract;
+
+  /// Gives the outbox route of the event. The route enqueues the [fanOut] job in the [store].
+  EffectRoute<D> _route<D>(Job<WebhookMessage, D> fanOut, JobStore Function(D dependencies) store) =>
+      EffectRoute.outbox<E, D>(
+        contract,
+        name: type,
+        handle: (value, ctx, dependencies) async {
+          final Object? data;
+          switch (contract.encode(value)) {
+            case Fail(:final issues):
+              return Fail(issues);
+            case Pass(:final value):
+              data = value;
+          }
+          return store(dependencies).enqueue(
+            QueuedJob(
+              jobId: ctx.effectId,
+              name: fanOut.name,
+              input: WebhookMessage.contract.toData(WebhookMessage(type: type, data: jsonEncode(data))),
+              enqueuedAt: ctx.recordedAt,
+              dueAt: ctx.recordedAt,
+              queue: fanOut.queue.name,
+              requestId: ctx.requestId,
+              traceId: ctx.traceId,
+              traceparent: ctx.traceparent,
+            ),
+          );
+        },
+      );
+}
+
 /// A message to the subscriptions of its [type]. The [data] is the JSON text of the `data` of the payload.
 final class WebhookMessage {
   /// Makes the message.
@@ -138,6 +186,7 @@ final class OutgoingWebhooks<D> {
     this.retry = defaultRetry,
     this.allowPrivateAddresses = false,
     this.onDisabled,
+    this.events = const [],
   }) : post = post ?? httpWebhookPost,
        resolve = resolve ?? lookUpHost;
 
@@ -195,6 +244,21 @@ final class OutgoingWebhooks<D> {
 
   /// The jobs to add to the `JobRegistry` of the app.
   List<Job<Object?, D>> get jobs => [fanOut, deliver];
+
+  /// The events of the app, each with the contract of its data.
+  ///
+  /// The [effects] give an outbox route for each event. An event type that is not in this list can still go out
+  /// with `ctx.effects.webhook`, but no tool can show it.
+  final List<WebhookEvent<Object>> events;
+
+  /// Gives an outbox route for each of the [events]. Add the routes to the `EffectRegistry` of the app.
+  ///
+  /// A handler then records the value of an event with `ctx.effects.record(value)`. After the commit, the relay
+  /// enqueues the fan-out job in the [store], with the effect id as the job id. Thus a second delivery of the effect
+  /// does not send the event two times.
+  List<EffectRoute<D>> effects({required JobStore Function(D dependencies) store}) => [
+    for (final event in events) event._route(fanOut, store),
+  ];
 
   /// Gives `null` if the [url] can get a webhook, or the reason that it cannot.
   Future<String?> refusal(Uri url) async {

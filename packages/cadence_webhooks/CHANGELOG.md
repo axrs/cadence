@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: declare the webhook events
 - feature: send a webhook as an effect
 - feature: keep the subscriptions and the deliveries of webhooks
 - feature: sign and verify Standard Webhooks

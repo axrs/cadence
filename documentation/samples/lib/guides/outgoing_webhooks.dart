@@ -30,6 +30,41 @@ final webhooks = OutgoingWebhooks<ShippingDeps>(
 );
 // #enddocregion setup
 
+// #docregion events
+/// The data of the event `order.shipped`.
+final class OrderShipped {
+  /// Makes the event of the order [orderId].
+  const OrderShipped(this.orderId);
+
+  /// The id of the order.
+  final String orderId;
+
+  /// The contract of the data. The AsyncAPI document shows its schema.
+  static const contract = Contract<OrderShipped>(name: 'OrderShipped', schema: ObjectRule(_read), toData: _toData);
+
+  static Checked<OrderShipped> _read(ObjectReader f) {
+    final id = f.required('orderId', const TextRule(minLength: 1, maxLength: 64));
+    return f.build(() => OrderShipped(id.value));
+  }
+
+  static Object? _toData(OrderShipped e) => {'orderId': e.orderId};
+}
+
+/// The event type and the contract of its data.
+const orderShipped = WebhookEvent<OrderShipped>('order.shipped', OrderShipped.contract);
+
+/// The webhooks with their events. A handler records an event with `ctx.effects.record(OrderShipped(id))`.
+final typedWebhooks = OutgoingWebhooks<ShippingDeps>(
+  subscriptions: (deps) => deps.store,
+  deliveries: (deps) => deps.store,
+  events: const [orderShipped],
+);
+
+/// The effects of the app: one outbox route for each event. Give the same job store as the `Jobs` of the app.
+EffectRegistry<ShippingDeps> shippingEffects(JobStore Function(ShippingDeps deps) jobs) =>
+    EffectRegistry(typedWebhooks.effects(store: jobs));
+// #enddocregion events
+
 // #docregion record
 /// `POST /orders/:orderId/ship`. The handler records the event `order.shipped`.
 const shipOrder = Endpoint<String>.post(

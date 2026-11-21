@@ -18,6 +18,12 @@ void main() {
     expect(app.app.jobRegistry.jobs.map((job) => job.name), containsAll(['WebhookFanOut', 'DeliverWebhook']));
   });
 
+  test('each event of the webhooks gives an outbox route with the schema of its contract', () {
+    final route = shippingEffects((_) => FakeJobStore(now: DateTime.now)).routes.single;
+    expect((route.name, route.delivery), ('order.shipped', EffectDelivery.outbox));
+    expect(route.describe()?.toData(), OrderShipped.contract.describe().toData());
+  });
+
   // #docregion test
   test('a shipped order goes to each subscription of order.shipped, signed', () async {
     final clock = MkClock(DateTime.utc(2026, 12, 13, 9));
