@@ -16,6 +16,7 @@ export 'src/asyncapi.dart';
 export 'src/cadence_config.dart';
 export 'src/cddl.dart';
 export 'src/check_command.dart';
+export 'src/config_command.dart';
 export 'src/contracts_command.dart';
 export 'src/create_command.dart';
 export 'src/dart_program.dart';

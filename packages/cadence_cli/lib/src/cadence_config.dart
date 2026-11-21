@@ -7,6 +7,8 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:yaml/yaml.dart';
 
 /// A reference to a top-level function in a library, in the form `package:shop_service/app.dart#buildShopApp`.
+///
+/// The name can also be a static member of a class, for example `ShopConfig.contract`.
 final class FunctionRef {
   /// Makes the reference to the function [name] in the [library].
   const FunctionRef(this.library, this.name);
@@ -20,7 +22,9 @@ final class FunctionRef {
   /// The name of the package of the [library], for example `shop_service`.
   String get package => library.pathSegments.first;
 
-  static final _pattern = RegExp(r'^(package:[a-z_][a-z0-9_]*/[^#\s]+\.dart)#([A-Za-z_$][A-Za-z0-9_$]*)$');
+  static final _pattern = RegExp(
+    r'^(package:[a-z_][a-z0-9_]*/[^#\s]+\.dart)#([A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)?)$',
+  );
 
   /// The format of a reference, for the issues.
   static const format = Format.pattern('function reference');
@@ -86,12 +90,13 @@ final class CadenceConfig {
     this.lambdaFunctions = const {},
     this.indexes = const {},
     this.namespace,
+    this.config,
   });
 
   /// The name of the file.
   static const fileName = 'cadence.yaml';
 
-  static const _keys = ['app', 'roots', 'auth', 'environments', 'lambda', 'indexes', 'namespace'];
+  static const _keys = ['app', 'roots', 'auth', 'environments', 'lambda', 'indexes', 'namespace', 'config'];
   static const _auth = ['dev', 'local'];
   static const _roots = ['tooling', 'dev'];
 
@@ -139,6 +144,12 @@ final class CadenceConfig {
   /// gives the key, `cadence check` fails if the two values differ. The commands that do not build the app read the
   /// namespace with `namespaceOf`.
   final String? namespace;
+
+  /// The `ConfigContract` of the app for `cadence config`, or `null`.
+  ///
+  /// The reference can name a value, a getter or a function with no arguments, for example
+  /// `package:shop_service/shop_config.dart#ShopConfig.contract`.
+  final FunctionRef? config;
 
   /// Reads `cadence.yaml` in [directory]. The default is the current directory.
   ///
@@ -294,6 +305,7 @@ final class CadenceConfig {
     final lambdaFunctions = _functions(document['lambda'], issues);
     final indexes = _indexes(document['indexes'], issues);
     final namespace = _namespace(document['namespace'], issues);
+    final contract = ref(document['config'], IssuePath.root / 'config', required: false);
 
     if (Issues.tryOf(issues) case final found?) return Fail(found);
     return Pass(
@@ -307,6 +319,7 @@ final class CadenceConfig {
         lambdaFunctions: lambdaFunctions,
         indexes: indexes,
         namespace: namespace,
+        config: contract,
       ),
     );
   }

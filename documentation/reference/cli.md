@@ -39,6 +39,14 @@ Write a new service from a template to the folder `<name>`, then run dart pub ge
 | `--db sqlite` | Keep the notes in a SQLite file, with DATABASE_PATH. For one process only. |
 | `--cadence-path <dir>` | Use the packages of a checkout of cadence in `<dir>`, not the packages of pub.dev. |
 
+## `cadence config`
+
+List the variables of the ConfigContract that config in cadence.yaml names: the name, the type, required or not, the default, secret or not, and the other rules.
+
+| Option | What it does |
+|---|---|
+| `--json` | Write the variables as JSON. |
+
 ## `cadence contracts [<name>]`
 
 List the contracts and the endpoints that use them. With a name, write the full contract: its uses, its JSON Schema and its CDDL.

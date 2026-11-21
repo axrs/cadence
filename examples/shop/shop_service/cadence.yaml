@@ -6,6 +6,8 @@ roots:
 auth:
   dev: package:shop_service/roots.dart#devAuthenticator
   local: package:shop_service/roots.dart#localAuthenticator
+# The contract of the environment variables, for cadence config.
+config: package:shop_service/shop_config.dart#ShopConfig.contract
 # The table and the columns of each sort, for cadence routes --indexes --sql.
 indexes:
   ListProducts: { table: products, columns: { id: product_id } }

@@ -1,0 +1,157 @@
+/// The command `cadence config`.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cadence_contract/cadence_contract.dart';
+
+import 'app_runner.dart';
+import 'cadence_config.dart';
+import 'exit_codes.dart';
+import 'routes_command.dart';
+import 'runner_result.dart';
+
+/// Gives the source of the runner of `cadence config` for the [reference] to a `ConfigContract`.
+///
+/// The reference can name a value, a getter or a function with no arguments, for example
+/// `package:shop_service/shop_config.dart#ShopConfig.contract`. The runner does not build the app. The result has
+/// `name` and `variables`. Each variable has `name`, `type`, `required`, `secret`, `rules` and, if it has one,
+/// `default` and `description`. If the reference is not a `ConfigContract`, the result has the text `error`.
+String configRunnerSource(FunctionRef reference) =>
+    '''
+// The `cadence` command wrote this file. Do not change it. The command writes it again for each run.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cadence_contract/cadence_contract.dart';
+import '${reference.library}' as config_library;
+
+Future<void> main(List<String> arguments) async {
+  Map<String, Object?> result;
+  try {
+    final Object? found = config_library.${reference.name};
+    final Object? contract = found is Function ? Function.apply(found, const []) : found;
+    result = contract is ConfigContract<Object?>
+        ? _describe(contract)
+        : {'error': '$reference is \${contract.runtimeType}, not a ConfigContract'};
+  } on Object catch (error) {
+    result = {'error': '\$error'};
+  }
+  await File(arguments.single).writeAsString(jsonEncode(result));
+  exit(0);
+}
+
+const _shown = {'default', 'sensitive', 'nullable'};
+
+Map<String, Object?> _describe(ConfigContract<Object?> contract) {
+  final description = contract.describe();
+  final required = {...?(description.constraints['required'] as List<Object?>?)};
+  return {
+    'name': contract.name,
+    'variables': [
+      for (final MapEntry(key: name, value: field) in description.children.entries)
+        {
+          'name': name,
+          'type': field.type,
+          'required': required.contains(name),
+          'secret': field.constraints['sensitive'] == true,
+          if (field.constraints.containsKey('default')) 'default': _plain(field.constraints['default']),
+          if (field.description case final String text) 'description': text,
+          'rules': {
+            for (final MapEntry(:key, :value) in field.constraints.entries)
+              if (!_shown.contains(key)) key: _plain(value),
+          },
+        },
+    ],
+  };
+}
+
+Object? _plain(Object? value) => switch (value) {
+  null || num() || bool() || String() => value,
+  final List<Object?> list => [for (final item in list) _plain(item)],
+  final Enum item => item.name,
+  _ => '\$value',
+};
+''';
+
+/// Runs `cadence config` for the [config] of the service in [directory], and gives the exit code.
+///
+/// The command reads the `ConfigContract` that `config` in `cadence.yaml` names. Then it writes each variable of the
+/// contract to [out]: the name, the type, required or not, the default, secret or not, and the other rules. A
+/// secret variable shows no default. If [json] is `true`, writes the variables as JSON.
+///
+/// The exit code is:
+///
+/// - [exitOk] if the command wrote the variables.
+/// - [exitProblem] if the runner gives no result.
+/// - [exitConfig] if `cadence.yaml` has no `config`, or it does not name a `ConfigContract`.
+///
+/// This method does not throw.
+Future<int> configVariables(
+  CadenceConfig config, {
+  required Directory directory,
+  required AppRunner runner,
+  required StringSink out,
+  required StringSink err,
+  bool json = false,
+}) async {
+  final reference = config.config;
+  if (reference == null) {
+    err.writeln(
+      'cadence config: ${CadenceConfig.fileName} has no config. Add the ConfigContract of the app, for example '
+      'config: package:my_service/config.dart#AppConfig.contract.',
+    );
+    return exitConfig;
+  }
+  final Map<String, Object?> result;
+  switch (await runner.run('config', configRunnerSource(reference), directory)) {
+    case Fail(:final issues):
+      err.writeln('cadence config could not read $reference.');
+      for (final issue in issues) {
+        if (issue.hint case Because(:final reason)) err.writeln(reason);
+      }
+      return exitProblem;
+    case Pass(:final value):
+      result = value;
+  }
+  if (result['error'] case final String error) {
+    err
+      ..writeln('cadence config could not read $reference.')
+      ..writeln(error);
+    return exitConfig;
+  }
+  final variables = objectsOf(result['variables']);
+  if (json) {
+    out.writeln(const JsonEncoder.withIndent('  ').convert(variables));
+    return exitOk;
+  }
+  out
+    ..writeln('${result['name']}: ${variables.length} variable(s).')
+    ..writeln(
+      textTable(
+        ['NAME', 'TYPE', 'REQUIRED', 'DEFAULT', 'SECRET', 'RULES'],
+        [
+          for (final variable in variables)
+            [
+              '${variable['name']}',
+              '${variable['type']}',
+              variable['required'] == true ? 'yes' : 'no',
+              if (variable['secret'] == true || !variable.containsKey('default')) '' else _text(variable['default']),
+              variable['secret'] == true ? 'yes' : 'no',
+              [
+                for (final MapEntry(:key, :value) in ((variable['rules'] as Map<String, Object?>?) ?? const {}).entries)
+                  '$key ${_text(value)}',
+              ].join(', '),
+            ],
+        ],
+      ),
+    );
+  return exitOk;
+}
+
+/// Gives the [value] as a short text: a list with commas, and a text with no quotes.
+String _text(Object? value) => switch (value) {
+  final List<Object?> list => list.map(_text).join('|'),
+  _ => '$value',
+};

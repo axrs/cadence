@@ -28,8 +28,8 @@ lambda:
     api: '*'
 ```
 
-A function reference has the form `package:<package>/<path>.dart#<function>`. A key that this page does not name
-is an issue.
+A function reference has the form `package:<package>/<path>.dart#<function>`. The name can also be a static member
+of a class, for example `ShopConfig.contract`. A key that this page does not name is an issue.
 
 ## Keys
 
@@ -40,6 +40,7 @@ is an issue.
 | `roots.dev` | No | The function that makes the root of `cadence dev`, for example with local stores or Postgres |
 | `auth.dev` | No | The function that gives the authenticator of `cadence dev` from the dev root. Without it, each caller of `cadence dev` is anonymous |
 | `auth.local` | No | The function that gives the authenticator of `cadence dev --auth local` from the dev root and the `LocalIssuer` |
+| `config` | No | The `ConfigContract` of the environment variables of the app, for `cadence config`. It can name a value, a getter or a function with no arguments, for example `package:shop_service/shop_config.dart#ShopConfig.contract` |
 | `environments.<name>` | No | The settings of an environment for `--env <name>`. Each setting is a text |
 | `indexes.<Endpoint>` | No | The table and the columns of the sorts of an endpoint, for `cadence routes --indexes --sql` |
 | `lambda.functions` | No | The layout of the Lambda functions for `cadence infra export` |

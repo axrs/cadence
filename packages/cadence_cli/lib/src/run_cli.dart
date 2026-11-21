@@ -10,6 +10,7 @@ import 'add_command.dart';
 import 'app_runner.dart';
 import 'cadence_config.dart';
 import 'check_command.dart';
+import 'config_command.dart';
 import 'contracts_command.dart';
 import 'create_command.dart';
 import 'dev_command.dart';
@@ -63,6 +64,9 @@ Commands:
            --db sqlite         Keep the notes in a SQLite file, with DATABASE_PATH. For one process only.
            --cadence-path <dir>  Use the packages of a checkout of cadence in <dir>, not the packages of
                                pub.dev.
+  config   List the variables of the ConfigContract that config in cadence.yaml names: the name, the type,
+           required or not, the default, secret or not, and the other rules.
+           --json        Write the variables as JSON.
   contracts [<name>]
            List the contracts and the endpoints that use them. With a name, write the full contract: its uses, its
            JSON Schema and its CDDL.
@@ -161,6 +165,7 @@ Commands:
 const _commands = {
   'add',
   'check',
+  'config',
   'contracts',
   'create',
   'dev',
@@ -247,6 +252,7 @@ void _wrongArguments(String command, List<String> rest, StringSink err) {
 /// The options of each command.
 const _options = {
   'check': {'--suggest-issues', '--issues', '--fail', '--samples'},
+  'config': {'--json'},
   'contracts': <String>{},
   'dev': <String>{},
   'infra': <String>{},
@@ -632,6 +638,14 @@ Future<int> runCli(
     ),
     'webhook' => webhookSend(webhookOptions!, out: output, err: errors, post: post),
     'token' => token(tokenOptions!, directory: service, out: output, err: errors),
+    'config' => configVariables(
+      config,
+      directory: service,
+      runner: runner,
+      out: output,
+      err: errors,
+      json: options.contains('--json'),
+    ),
     'jobs' => jobs(
       config,
       directory: service,

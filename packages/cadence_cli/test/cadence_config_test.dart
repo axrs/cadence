@@ -28,6 +28,12 @@ void main() {
       expect(ref, FunctionRef(Uri.parse('package:shop_service/src/app.dart'), 'buildShopApp'));
     });
 
+    test('reads a static member of a class', () {
+      final ref = FunctionRef.parse('package:shop_service/shop_config.dart#ShopConfig.contract').valueOrNull!;
+      expect(ref.name, 'ShopConfig.contract');
+      expect(FunctionRef.parse('package:shop_service/a.dart#A.b.c').issuesOrNull, isNotNull);
+    });
+
     test('refuses a text that is not a reference', () {
       for (final text in [
         'buildShopApp',

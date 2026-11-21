@@ -108,7 +108,7 @@ Future<int> routeUses(
   ];
   out
     ..writeln('$contract gets to ${parts.length} place(s):')
-    ..writeln(_table(['METHOD', 'PATH', 'ENDPOINT', 'USES'], rows));
+    ..writeln(textTable(['METHOD', 'PATH', 'ENDPOINT', 'USES'], rows));
   return exitOk;
 }
 
@@ -154,7 +154,7 @@ Future<int> routeIndexes(
       ],
   ];
   out
-    ..writeln(_table(['ENDPOINT', 'PATH', 'VERSIONS', 'INDEX'], rows))
+    ..writeln(textTable(['ENDPOINT', 'PATH', 'VERSIONS', 'INDEX'], rows))
     ..writeln()
     ..writeln('The names are fields of the contracts. Use the column of each field in the index.');
   return exitOk;
@@ -262,7 +262,7 @@ List<({String endpoint, List<String> columns, List<String> versions})> sortIndex
 }
 
 /// Gives the [rows] as a table with the [headers], with two spaces between the columns.
-String _table(List<String> headers, List<List<String>> rows) {
+String textTable(List<String> headers, List<List<String>> rows) {
   final widths = [
     for (var i = 0; i < headers.length; i++)
       // The lists have the same length, so the index is always in the range.
