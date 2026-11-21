@@ -97,7 +97,9 @@ Write what the infrastructure needs as JSON: the Lambda functions of lambda.func
 
 Give the Lambda event of the file to the app through the Lambda adapter, and write the payload of the answer. The formats are API Gateway v1 and v2, Function URL, ALB, SQS jobs and EventBridge Scheduler. Each caller is anonymous.
 
-## `cadence job list List the jobs, their queues and the next slots of each schedule, in the zone of the schedule and in UTC.`
+## `cadence job list`
+
+List the jobs, their queues and the next slots of each schedule, in the zone of the schedule and in UTC.
 
 | Option | What it does |
 |---|---|

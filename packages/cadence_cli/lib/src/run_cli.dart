@@ -99,7 +99,9 @@ Commands:
            Give the Lambda event of the file to the app through the Lambda adapter, and write the payload of the
            answer. The formats are API Gateway v1 and v2, Function URL, ALB, SQS jobs and EventBridge
            Scheduler. Each caller is anonymous.
-  job list List the jobs, their queues and the next slots of each schedule, in the zone of the schedule and in UTC.
+  job list
+           List the jobs, their queues and the next slots of each schedule, in the zone of the schedule and in
+           UTC.
            --json        Write the listing as JSON.
   job enqueue <Job> --input <input> --env <name>
   job retry <jobId> --env <name>
