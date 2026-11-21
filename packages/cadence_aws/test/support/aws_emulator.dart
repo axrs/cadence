@@ -60,6 +60,20 @@ SqsClient emulatorSqs() => SqsClient(
   http: AwsEndpoint.httpClient(emulator!).valueOrNull,
 );
 
+/// Gives an EventBridge client of the [emulator].
+EventBridgeClient emulatorEvents() => EventBridgeClient(
+  signer: SigV4(emulatorKeys, region: 'us-east-1', service: 'events'),
+  endpoint: AwsEndpoint.of('EVENTBRIDGE', emulator!)!,
+  http: AwsEndpoint.httpClient(emulator!).valueOrNull,
+);
+
+/// Gives an SNS client of the [emulator].
+SnsClient emulatorSns() => SnsClient(
+  signer: SigV4(emulatorKeys, region: 'us-east-1', service: 'sns'),
+  endpoint: AwsEndpoint.of('SNS', emulator!)!,
+  http: AwsEndpoint.httpClient(emulator!).valueOrNull,
+);
+
 /// Gives a Secrets Manager client of the [emulator].
 SecretsManagerClient emulatorSecrets() => SecretsManagerClient(
   signer: SigV4(emulatorKeys, region: 'us-east-1', service: 'secretsmanager'),

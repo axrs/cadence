@@ -1,0 +1,110 @@
+/// Publishers of the events of an app to EventBridge, SNS and SQS.
+library;
+
+import 'dart:convert';
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:crypto/crypto.dart';
+
+import 'event_clients.dart';
+import 'sqs_client.dart';
+
+/// The largest id of deduplication and of a group in a FIFO topic or queue.
+const _fifoLimit = 128;
+
+/// Publishes each event to an event bus of EventBridge with `PutEvents`.
+///
+/// The topic of the route is the name or the ARN of the bus. The entry has the source of the event as `Source`, its
+/// type as `DetailType`, and the whole CloudEvent as `Detail`. Thus a rule can match `detail.id` or `detail.data`.
+/// EventBridge gives each entry its own id; a consumer drops a duplicate with `detail.id`, the id of the effect.
+///
+/// The role must allow `events:PutEvents` on the bus.
+final class EventBridgePublisher implements EventPublisher {
+  /// Makes the publisher with the [client].
+  const EventBridgePublisher(this.client);
+
+  /// The client of EventBridge.
+  final EventBridgeClient client;
+
+  @override
+  Future<Checked<void>> publish(CloudEvent event) async {
+    final entry = {
+      'EventBusName': event.topic,
+      'Source': event.source,
+      'DetailType': event.type,
+      'Detail': jsonEncode(event.toData()),
+      'Time': event.time.millisecondsSinceEpoch ~/ 1000,
+    };
+    return switch (await client('PutEvents', {
+      'Entries': [entry],
+    })) {
+      Fail(:final issues) => Fail(issues),
+      Pass(value: {'FailedEntryCount': final int failed, 'Entries': [final Map<String, Object?> result, ...]})
+          when failed > 0 =>
+        Fail(Issues.single(UpstreamFailed('events', cause: '${result['ErrorCode']}: ${result['ErrorMessage']}'))),
+      Pass() => const Pass(null),
+    };
+  }
+}
+
+/// Publishes each event to a topic of SNS with `Publish`.
+///
+/// The topic of the route is the ARN of the topic. The message is the CloudEvent as JSON. For a FIFO topic (its ARN
+/// ends with `.fifo`), the group is the ordering key of the event, or its type, and the deduplication id is the id of
+/// the effect. Then SNS drops a second attempt of one effect for 5 minutes.
+///
+/// The role must allow `sns:Publish` on the topic.
+final class SnsPublisher implements EventPublisher {
+  /// Makes the publisher with the [client].
+  const SnsPublisher(this.client);
+
+  /// The client of SNS.
+  final SnsClient client;
+
+  @override
+  Future<Checked<void>> publish(CloudEvent event) async {
+    final fifo = event.topic.endsWith('.fifo');
+    return (await client('Publish', {
+      'TopicArn': event.topic,
+      'Message': jsonEncode(event.toData()),
+      if (fifo) ..._fifo(event, 'MessageGroupId', 'MessageDeduplicationId'),
+    })).map((_) {});
+  }
+}
+
+/// Publishes each event to a queue of SQS with `SendMessage`.
+///
+/// The topic of the route is the URL of the queue. The body is the CloudEvent as JSON. For a FIFO queue (its URL ends
+/// with `.fifo`), the group is the ordering key of the event, or its type, and the deduplication id is the id of the
+/// effect.
+///
+/// The role must allow `sqs:SendMessage` on the queue.
+final class SqsPublisher implements EventPublisher {
+  /// Makes the publisher with the [client].
+  const SqsPublisher(this.client);
+
+  /// The client of SQS.
+  final SqsClient client;
+
+  @override
+  Future<Checked<void>> publish(CloudEvent event) async {
+    final fifo = event.topic.endsWith('.fifo');
+    return (await client('SendMessage', {
+      'QueueUrl': event.topic,
+      'MessageBody': jsonEncode(event.toData()),
+      if (fifo) ..._fifo(event, 'MessageGroupId', 'MessageDeduplicationId'),
+    })).map((_) {});
+  }
+}
+
+/// Gives the group and the deduplication id of an [event] in a FIFO topic or queue.
+///
+/// A key that is longer than the limit of 128 characters gives its SHA-256 in hex: the key stays the same for each
+/// attempt.
+Map<String, String> _fifo(CloudEvent event, String group, String deduplication) => {
+  group: _short(event.orderingKey ?? event.type),
+  deduplication: _short(event.id),
+};
+
+String _short(String key) => key.length <= _fifoLimit ? key : '${sha256.convert(utf8.encode(key))}';
