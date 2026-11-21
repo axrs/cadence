@@ -81,7 +81,7 @@ void main() {
       expect(await signalled(() => append(notify: false), within: const Duration(milliseconds: 300)), isFalse);
     });
 
-    test('with a poll of 5 s, the relay publishes a committed event in less than 500 ms', () async {
+    test('with a poll of 5 s, the relay publishes a committed event long before the poll', () async {
       await pool.pool.execute('DELETE FROM cadence_outbox');
       final publisher = FakeEventPublisher();
       final published = Completer<void>();
@@ -112,7 +112,8 @@ void main() {
       await append();
       await published.future.timeout(const Duration(seconds: 4));
       watch.stop();
-      expect(watch.elapsed, lessThan(const Duration(milliseconds: 500)), reason: '${watch.elapsedMilliseconds} ms');
+      // Alone, the test takes about 35 ms. Under the load of `task check`, it took up to 1 s. Each is far below the poll.
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)), reason: '${watch.elapsedMilliseconds} ms');
       expect(publisher.events.single.type, 'Pinged');
     });
   });
