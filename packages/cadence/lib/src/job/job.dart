@@ -7,6 +7,8 @@ import '../effect/effects.dart';
 import '../support/clock.dart';
 import '../support/retry_policy.dart';
 import '../telemetry/logger.dart';
+import '../trace/outbound_context.dart';
+import '../trace/span_context.dart';
 import '../work/work_options.dart';
 import 'schedule.dart';
 
@@ -112,11 +114,13 @@ final class JobContext {
     required this.effects,
     this.clock = const Clock.system(),
     this.scheduledFor,
+    SpanContext? trace,
     void Function(String key, Object? value)? onNote,
     Future<void> Function(double fraction, String? message)? onProgress,
     bool Function()? isCancelled,
     Logger? logger,
-  }) : _onNote = onNote,
+  }) : trace = trace ?? SpanContext.of(null),
+       _onNote = onNote,
        _onProgress = onProgress,
        _isCancelled = isCancelled,
        logger = (logger ?? Logger.none()).child({'job': name, 'jobId': jobId, 'attempt': attempt});
@@ -148,6 +152,12 @@ final class JobContext {
   /// The source of the current time.
   final Clock clock;
 
+  /// The span of this attempt. It is in a new trace, with a link to the span that put the job in the queue.
+  ///
+  /// If you make a context with no span, the context makes a new span. To send the trace to another system, use
+  /// [outboundHeaders].
+  final SpanContext trace;
+
   /// The logger of this attempt.
   ///
   /// Each record has the fields of the logger that the runner gave: `requestId` and `traceId` of the request that
@@ -158,6 +168,21 @@ final class JobContext {
   final void Function(String key, Object? value)? _onNote;
   final Future<void> Function(double fraction, String? message)? _onProgress;
   final bool Function()? _isCancelled;
+
+  /// Gives the headers that send the trace of this attempt to another system, for each HTTP client.
+  ///
+  /// The headers are `traceparent` with a new child span of [trace], and `tracestate` if the trace has it. If
+  /// [requestId] is `true`, the headers also have `x-request-id` with the [jobId]. Call this method one time for each
+  /// call.
+  Map<String, String> outboundHeaders({bool requestId = false}) =>
+      outboundHeadersOf(trace, requestId: requestId ? jobId : null);
+
+  /// Gives the time to the [deadline], less the [margin], for the timeout of a call to another system.
+  ///
+  /// If the time is less than the margin, gives `Duration.zero`. If you do not give a [clock], the method uses the
+  /// [clock] of the context.
+  Duration timeLeft({Duration margin = const Duration(milliseconds: 250), Clock? clock}) =>
+      timeLeftOf(deadline, margin, clock ?? this.clock)!;
 
   /// Adds a note to the trace of the attempt.
   void note(String key, Object? value) => _onNote?.call(key, value);

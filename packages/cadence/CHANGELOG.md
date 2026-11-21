@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the trace context to the handler
 - feature: name the test doubles with one rule
 - feature: put the dependencies last in each public API
 - fix: refuse a path parameter that the template does not have

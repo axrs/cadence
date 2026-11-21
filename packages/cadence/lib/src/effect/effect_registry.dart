@@ -3,8 +3,11 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../support/clock.dart';
 import '../support/retry_policy.dart';
 import '../telemetry/logger.dart';
+import '../trace/outbound_context.dart';
+import '../trace/span_context.dart';
 import 'analytics.dart';
 import 'event_publisher.dart';
 
@@ -19,6 +22,7 @@ final class EffectContext {
     this.attempt = 1,
     this.traceId,
     this.traceparent,
+    this.tracestate,
     this.deadline,
     Logger? logger,
   }) : _logger = logger;
@@ -41,6 +45,15 @@ final class EffectContext {
   /// The W3C `traceparent` of the span that recorded the effect, or `null`. A job that the effect enqueues keeps it.
   final String? traceparent;
 
+  /// The W3C `tracestate` of the trace, or `null`. The engine gives the `tracestate` of the request, if the effect
+  /// runs after the response of the request.
+  final String? tracestate;
+
+  /// The span of this try, from [traceparent] and [tracestate], or `null` if the context has no `traceparent`.
+  ///
+  /// To send the trace to another system, use [outboundHeaders].
+  SpanContext? get trace => SpanContext.parse(traceparent, tracestate: tracestate);
+
   /// The time when the handler recorded the effect.
   final DateTime recordedAt;
 
@@ -50,6 +63,21 @@ final class EffectContext {
   final Logger? _logger;
 
   static final _none = Logger.none();
+
+  /// Gives the headers that send the trace of this try to another system, for each HTTP client.
+  ///
+  /// The headers are `traceparent` with a new child span of [trace], and `tracestate` if the trace has it. If
+  /// [requestId] is `true`, the headers also have `x-request-id` with the [requestId] of the context. Call this
+  /// method one time for each call.
+  Map<String, String> outboundHeaders({bool requestId = false}) =>
+      outboundHeadersOf(trace, requestId: requestId ? this.requestId : null);
+
+  /// Gives the time to the [deadline], less the [margin], for the timeout of a call to another system.
+  ///
+  /// If the time is less than the margin, gives `Duration.zero`. If the context has no deadline, gives `null`. Give
+  /// a [clock] in tests.
+  Duration? timeLeft({Duration margin = const Duration(milliseconds: 250), Clock clock = const Clock.system()}) =>
+      timeLeftOf(deadline, margin, clock);
 
   /// The logger of this try.
   ///

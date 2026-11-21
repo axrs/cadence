@@ -7,8 +7,11 @@ import '../auth/identity.dart';
 import '../effect/effects.dart';
 import '../flags/flag_source.dart';
 import '../http/headers.dart';
+import '../support/clock.dart';
 import '../telemetry/logger.dart';
 import '../trace/decision_trace.dart';
+import '../trace/outbound_context.dart';
+import '../trace/span_context.dart';
 
 /// The context of one request. The engine gives it to the gates and to `handle`, after the incoming value.
 ///
@@ -16,7 +19,8 @@ import '../trace/decision_trace.dart';
 final class RequestContext {
   /// Makes the context of the request [requestId] for the [endpoint].
   ///
-  /// If you give a [trace], [note] records each note in it. A unit test of a handler can make a context with no
+  /// If you give a [trace], [note] records each note in it, and the server span of the trace is the span of the
+  /// context. A unit test of a handler can make a context with no trace: then the context has a new span in a new
   /// trace. If you do not give [effects], the context makes an empty set.
   RequestContext({
     required this.requestId,
@@ -30,6 +34,7 @@ final class RequestContext {
     Logger? logger,
     this.flags = RequestFlags.fallbacks,
   }) : effects = effects ?? Effects(),
+       trace = trace?.span ?? SpanContext.of(null),
        _trace = trace,
        logger = logger ?? Logger.none();
 
@@ -47,6 +52,12 @@ final class RequestContext {
 
   /// The headers of the request. Read a header in the contract of the endpoint if you can.
   final Headers headers;
+
+  /// The server span of the request: its trace id, its span id, and the `tracestate` of the caller.
+  ///
+  /// If the request has a correct `traceparent` header, the span is in the trace of the caller. To send the trace
+  /// to another system, use [outboundHeaders].
+  final SpanContext trace;
 
   /// The API version of the request. If the app has one version, this is the version `1`.
   ///
@@ -90,6 +101,25 @@ final class RequestContext {
   /// A browser sends the id of the last Server-Sent Event that it read when it connects again. A handler of a stream
   /// can continue after that event.
   String? get lastEventId => headers.first('last-event-id');
+
+  /// Gives the headers that send the trace of the request to another system, for each HTTP client.
+  ///
+  /// The headers are `traceparent` with a new child span of [trace], and `tracestate` if the caller sent it. If
+  /// [requestId] is `true`, the headers also have `x-request-id` with the id of this request. Call this method one
+  /// time for each call, because each call has its own span.
+  ///
+  /// ```dart
+  /// final response = await client.get(uri, headers: ctx.outboundHeaders());
+  /// ```
+  Map<String, String> outboundHeaders({bool requestId = false}) =>
+      outboundHeadersOf(trace, requestId: requestId ? this.requestId : null);
+
+  /// Gives the time to the [deadline], less the [margin], for the timeout of a call to another system.
+  ///
+  /// The [margin] is the time that the handler keeps to make its response after the call. If the time is less than
+  /// the margin, gives `Duration.zero`. If the request has no deadline, gives `null`. Give a [clock] in tests.
+  Duration? timeLeft({Duration margin = const Duration(milliseconds: 250), Clock clock = const Clock.system()}) =>
+      timeLeftOf(deadline, margin, clock);
 
   /// Records a decision of a policy, for example `note('refund.approval', 'manager')`, in the trace of the request.
   void note(String key, Object? value) => _trace?.note(key, value);

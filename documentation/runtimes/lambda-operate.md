@@ -10,7 +10,7 @@ the outbound calls inside the deadline of the invocation. This page describes ca
 | To run one event through the app before a deployment | `cadence invoke event.json` |
 | To find the logs of one request | The request id of Lambda in the summary line |
 | A response larger than 6 MB, or the first bytes sooner | `InvokeMode.responseStream` with a Function URL |
-| An outbound call that stops before Lambda stops the function | `ctx.timeouts()` of `cadence_treble` |
+| An outbound call that stops before Lambda stops the function | `ctx.timeLeft()` with any client, or `ctx.timeouts()` of `cadence_treble` |
 
 ## Invoke
 
@@ -108,6 +108,9 @@ treble.Timeouts ratesTimeouts(RequestContext ctx) =>
 Each limit is the smaller of the policy and the time to the deadline, less 250 milliseconds. If the time is
 already less than the margin, each limit is 1 millisecond, and `checked()` gives `UpstreamTimedOut` at once. On a
 server with no deadline, `ctx.timeouts()` gives the policy.
+
+With another HTTP client, use `ctx.timeLeft()`: the time to the deadline less 250 milliseconds. See
+[outbound calls](../operations/opentelemetry.md#outbound-calls).
 
 The work after the response, for example the effects after the commit, also stops 250 milliseconds before the
 deadline. The outbox relay delivers the entries that it did not reach.

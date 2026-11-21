@@ -676,6 +676,7 @@ final class JobRunner<R, D> {
       deadline: deadline,
       effects: recorded,
       clock: clock,
+      trace: span,
       onNote: (key, value) => notes[key] = value,
       onProgress: _progressOf(job.jobId, operation),
       isCancelled: operation == null ? null : () => operation.cancelled,

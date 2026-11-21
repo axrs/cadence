@@ -287,6 +287,7 @@ final class TraceRecorder {
     required this.requestId,
     this.traceId,
     this.parentSpanId,
+    this.tracestate,
     this.maxSteps = 500,
     DateTime? startedAt,
     Duration Function()? clock,
@@ -302,8 +303,11 @@ final class TraceRecorder {
   /// The span id of the caller, or `null`.
   final String? parentSpanId;
 
+  /// The W3C `tracestate` of the caller, or `null`. The [span] keeps it.
+  final String? tracestate;
+
   /// The ids of the server span of the request, made when the request starts.
-  late final SpanContext span = SpanContext.of(traceId);
+  late final SpanContext span = SpanContext.of(traceId, tracestate: tracestate);
 
   /// The maximum number of steps to keep.
   final int maxSteps;

@@ -10,6 +10,7 @@ requests of cadence show in the same traces as the other services. This page des
 | The spans in a collector, for example Jaeger, Grafana Tempo or Honeycomb | `OtlpSpanExport` from `cadence_otel` |
 | The spans in the log, with no collector | `SpanExport.stdout()` from `cadence` |
 | Why one request got its status | The [trace explorer](traces.md). A span has the codes of the issues, but not the path |
+| The trace to go on to the services that a handler calls | `ctx.outboundHeaders()` and `ctx.timeLeft()`, with any HTTP client |
 
 ## Setup
 
@@ -87,7 +88,61 @@ A status of `500` or more marks the server span as an error.
 
 A request with a W3C `traceparent` header joins the trace of the caller: the server span has the trace id of the
 header, and the span of the caller is its parent. With no correct header, the trace id comes from the adapter (the
-X-Ray id on AWS Lambda), or the app makes a new one.
+X-Ray id on AWS Lambda), or the app makes a new one. The engine keeps the `tracestate` header of the caller with a
+correct `traceparent`, if it has 512 characters or fewer.
+
+### Outbound calls
+
+The app brings its own HTTP client. The context gives what any client needs to send the trace on:
+
+| Member | What it gives |
+|---|---|
+| `ctx.trace` | The `SpanContext` of the server span: `traceId`, `spanId` and the `tracestate` of the caller |
+| `ctx.outboundHeaders()` | `traceparent` with a new child span, and `tracestate`. With `requestId: true`, also `x-request-id` |
+| `ctx.timeLeft()` | The time to the deadline less a margin of 250 milliseconds, or `null` with no deadline. Never less than zero |
+
+The headers are a plain `Map<String, String>`. Call `outboundHeaders()` one time for each call, because each call
+has its own span:
+
+<!-- sample: ../samples/lib/operations/outbound_calls.dart#outbound -->
+```dart
+/// Reads a note from the archive service, with the `HttpClient` of `dart:io`.
+///
+/// The call sends the trace of the request. It stops 250 milliseconds before the deadline of the request.
+final class GetArchivedNoteHandler extends ActionHandler<String> {
+  /// Makes the handler.
+  const GetArchivedNoteHandler(this.archive, this.client);
+
+  /// The URL of the archive service.
+  final Uri archive;
+
+  /// The HTTP client of the app.
+  final HttpClient client;
+
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async {
+    final timeout = ctx.timeLeft() ?? const Duration(seconds: 10);
+    try {
+      final request = await client.getUrl(archive.resolve('/notes/$incoming')).timeout(timeout);
+      ctx.outboundHeaders(requestId: true).forEach(request.headers.set);
+      final response = await request.close().timeout(timeout);
+      final text = await utf8.decodeStream(response).timeout(timeout);
+      if (response.statusCode != 200) {
+        return Reply.fail(UpstreamFailed('archive', upstreamStatus: response.statusCode));
+      }
+      return Reply.ok(Note.contract.of(Note(text)));
+    } on TimeoutException {
+      return Reply.fail(const UpstreamTimedOut('archive'));
+    } on IOException catch (error) {
+      return Reply.fail(UpstreamFailed('archive', cause: error));
+    }
+  }
+}
+```
+
+An effect handler has the same members on its `EffectContext`, and a job on its `JobContext`, with the span of the
+delivery or the attempt. After the response of a request, an effect handler has the server span of the request. A
+job uses its `jobId` as the `x-request-id`. In a test, give `timeLeft` a `MkClock`: `ctx.timeLeft(clock: clock)`.
 
 ## Tests
 
@@ -147,7 +202,8 @@ There is no `isSpan` matcher yet, and `MkTelemetry` does not keep spans. Read th
   not call `flush`. Call `flush` after each invocation on AWS Lambda, and before the server stops.
 - There are no `cadence.handler` or `cadence.work` spans, and no `url.scheme`, `server.address` or `enduser.id`
   attributes.
-- The bridge to treble does not make client spans, and it does not send `traceparent` to the upstream services.
+- An outbound call does not make a client span yet, and the trace explorer does not show it. The bridge to treble
+  does not send `traceparent` to the upstream services: give `ctx.outboundHeaders()` to the call.
 - There is no OTLP export of metrics or logs. Use the [metric exports](metrics-and-health.md#exports) and the
   [log outputs](logs.md).
 

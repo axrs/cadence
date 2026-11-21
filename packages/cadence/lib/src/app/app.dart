@@ -971,6 +971,7 @@ final class App<R, D> {
       requestId: request.meta.requestId,
       traceId: request.meta.traceId,
       parentSpanId: parent?.spanId,
+      tracestate: parent?.tracestate,
     );
     if (!identical(request, received)) trace.note('request_id.adapter', received.meta.requestId);
     if (explain) {
@@ -1133,21 +1134,23 @@ final class App<R, D> {
     );
   }
 
-  /// Gives [request] with the request id of its header `X-Request-Id`, if [SystemPolicy.trustRequestIdHeader] is
-  /// `true` and the id agrees with [SystemPolicy.requestIdPattern]. Otherwise gives [request].
   /// Reads the span of the caller from the W3C `traceparent` header of [request], or gives `null`.
   ///
   /// The header wins over the trace id of the adapter, for example the X-Ray id on AWS Lambda. Thus the server span
   /// joins the trace of the caller. A header that is not correct gives `null`.
+  ///
+  /// The result keeps the `tracestate` header of [request], if the header is correct.
   SpanContext? _parentSpan(RawRequest request) {
     try {
-      return SpanContext.parse(request.header('traceparent'));
+      return SpanContext.parse(request.header('traceparent'), tracestate: request.header('tracestate'));
     } on Object {
       // The safety net cannot see this step. Use the trace id of the adapter.
       return null;
     }
   }
 
+  /// Gives [request] with the request id of its header `X-Request-Id`, if [SystemPolicy.trustRequestIdHeader] is
+  /// `true` and the id agrees with [SystemPolicy.requestIdPattern]. Otherwise gives [request].
   RawRequest _withRequestId(RawRequest request) {
     if (!system.trustRequestIdHeader) return request;
     try {
@@ -1768,7 +1771,7 @@ final class App<R, D> {
         return Handled(
           handled.response,
           trace.finish(status: result.status, terminalNode: result.terminalNode),
-          afterResponse: () => _deliver(settled, exchange.root, request, trace.span.traceparent),
+          afterResponse: () => _deliver(settled, exchange.root, request, trace.span),
           effects: settled,
         );
       }
@@ -2058,8 +2061,8 @@ final class App<R, D> {
         afterResponse: eager.isEmpty && delivered.isEmpty
             ? null
             : () async {
-                await _dispatch(eager, unit, exchange.root, request, trace.span.traceparent);
-                if (delivered.isNotEmpty) await _deliver(delivered, exchange.root, request, trace.span.traceparent);
+                await _dispatch(eager, unit, exchange.root, request, trace.span);
+                if (delivered.isNotEmpty) await _deliver(delivered, exchange.root, request, trace.span);
               },
         effects: committed ? settled : discarded,
       ),
@@ -2225,7 +2228,7 @@ final class App<R, D> {
     UnitOfWork<R, D> unit,
     R root,
     RawRequest request,
-    String traceparent,
+    SpanContext span,
   ) async {
     for (final (index, effect) in settled.indexed) {
       if (request.meta.deadline case final deadline? when !DateTime.now().toUtc().isBefore(deadline)) {
@@ -2258,7 +2261,8 @@ final class App<R, D> {
               type: route.name,
               requestId: request.meta.requestId,
               traceId: request.meta.traceId,
-              traceparent: traceparent,
+              traceparent: span.traceparent,
+              tracestate: span.tracestate,
               recordedAt: record.recordedAt,
               deadline: request.meta.deadline,
               logger: _requestLogger(request),
@@ -2302,7 +2306,7 @@ final class App<R, D> {
   ///
   /// This is the after-response work of the request. It is best effort. If a handler gives a `Fail` or throws, the
   /// app writes an error to the log and drops the effect. This method does not throw.
-  Future<void> _deliver(List<SettledEffect> settled, R root, RawRequest request, String traceparent) async {
+  Future<void> _deliver(List<SettledEffect> settled, R root, RawRequest request, SpanContext span) async {
     final D dependencies;
     try {
       dependencies = _effectDependencies!(root);
@@ -2321,7 +2325,8 @@ final class App<R, D> {
         type: route.name,
         requestId: request.meta.requestId,
         traceId: request.meta.traceId,
-        traceparent: traceparent,
+        traceparent: span.traceparent,
+        tracestate: span.tracestate,
         recordedAt: record.recordedAt,
         deadline: request.meta.deadline,
         logger: _requestLogger(request),

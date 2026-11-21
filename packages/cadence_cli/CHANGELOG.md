@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the trace context to the handler
 - fix: give job list its own line in the usage of the CLI
 - feature: name the relic server CadenceRelicServer
 - feature: name the test doubles with one rule
