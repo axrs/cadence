@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: keep the webhooks in DynamoDB
 - feature: read the configuration from SSM Parameter Store
 - feature: read the configuration from AWS Secrets Manager
 
