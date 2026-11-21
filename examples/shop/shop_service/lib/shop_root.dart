@@ -12,6 +12,7 @@ import 'events/event_bus.dart';
 import 'memory_database.dart';
 import 'products/supplier_store.dart';
 import 'refunds/shop_store.dart';
+import 'shop_webhooks.dart';
 
 /// The things that live for the whole process: the database, the bus of the events, and the suppliers.
 ///
@@ -29,6 +30,7 @@ final class ShopRoot {
     this.shops = const MemoryShopStore.local(),
     this.clock = const Clock.system(),
     this.minimumClientVersion,
+    this.webhooks,
   }) : pool = null,
        sqlite = null;
 
@@ -40,6 +42,7 @@ final class ShopRoot {
     this.shops = const MemoryShopStore.local(),
     this.clock = const Clock.system(),
     this.minimumClientVersion,
+    this.webhooks,
   }) : database = null,
        sqlite = null;
 
@@ -51,6 +54,7 @@ final class ShopRoot {
     this.shops = const MemoryShopStore.local(),
     this.clock = const Clock.system(),
     this.minimumClientVersion,
+    this.webhooks,
   }) : database = null,
        pool = null;
 
@@ -79,4 +83,7 @@ final class ShopRoot {
   ///
   /// The `MinimumVersionInterceptor` compares it with the header `Api-Version` of each request.
   final int? minimumClientVersion;
+
+  /// The webhooks of the shop, or `null` for a shop that sends no webhook. A root with webhooks needs a job store.
+  final ShopWebhooks? webhooks;
 }

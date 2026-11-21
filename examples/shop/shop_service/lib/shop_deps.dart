@@ -24,6 +24,7 @@ import 'refunds/refund.dart';
 import 'refunds/shop_store.dart';
 import 'refunds/sqlite_order_store.dart';
 import 'shop_root.dart';
+import 'shop_webhooks.dart';
 
 /// The dependencies that the routes of the shop service get for each request.
 final class ShopDeps {
@@ -37,6 +38,7 @@ final class ShopDeps {
     this.suppliers = const MemorySupplierStore.local(),
     this.shops = const MemoryShopStore.local(),
     this.clock = const Clock.system(),
+    this.webhooks,
   });
 
   /// Makes the dependencies for a test. Each store that you do not give is an empty store in memory.
@@ -52,6 +54,7 @@ final class ShopDeps {
     OrderStore? orders,
     ShopStore? shops,
     Clock? clock,
+    ShopWebhooks? webhooks,
   }) => ShopDeps(
     products: products ?? MemoryProductStore(),
     idempotency: idempotency ?? MemoryIdempotencyStore.on({}),
@@ -61,6 +64,7 @@ final class ShopDeps {
     orders: orders ?? MemoryOrderStore.on({}, {}),
     shops: shops ?? const MemoryShopStore.local(),
     clock: clock ?? const Clock.system(),
+    webhooks: webhooks,
   );
 
   /// Makes the dependencies of a request in the [transaction]. Each store calls `work.check()` before each call.
@@ -73,6 +77,7 @@ final class ShopDeps {
     orders: transaction.orders(work),
     shops: root.shops,
     clock: root.clock,
+    webhooks: root.webhooks,
   );
 
   /// Makes the dependencies of a request in the Postgres transaction [tx]. Each store calls `work.check()` before
@@ -86,6 +91,7 @@ final class ShopDeps {
     orders: PgOrderStore(tx, work: work),
     shops: root.shops,
     clock: root.clock,
+    webhooks: root.webhooks,
   );
 
   /// Makes the dependencies of a request in the SQLite transaction [tx]. Each store calls `work.check()` before
@@ -99,6 +105,7 @@ final class ShopDeps {
     orders: SqliteOrderStore(tx, work: work),
     shops: root.shops,
     clock: root.clock,
+    webhooks: root.webhooks,
   );
 
   /// Makes the dependencies of a request with no transaction.
@@ -116,6 +123,7 @@ final class ShopDeps {
       orders: database.orders,
       shops: root.shops,
       clock: root.clock,
+      webhooks: root.webhooks,
     ),
     (_, final sqlite?, _) => ShopDeps(
       products: SqliteProductStore.unbound(sqlite),
@@ -126,6 +134,7 @@ final class ShopDeps {
       orders: const _NoOrderStore(),
       shops: root.shops,
       clock: root.clock,
+      webhooks: root.webhooks,
     ),
     (_, _, final pool) => ShopDeps(
       products: PgProductStore.unbound(pool!),
@@ -136,6 +145,7 @@ final class ShopDeps {
       orders: const _NoOrderStore(),
       shops: root.shops,
       clock: root.clock,
+      webhooks: root.webhooks,
     ),
   };
 
@@ -162,6 +172,9 @@ final class ShopDeps {
 
   /// The clock of the refund rules.
   final Clock clock;
+
+  /// The webhooks of the shop, or `null` if it sends no webhook. A handler gives it to `recordProductChanged`.
+  final ShopWebhooks? webhooks;
 }
 
 /// The refusal of the stores of a route with no transaction.

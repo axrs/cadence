@@ -630,6 +630,7 @@ Things to notice:
 - **The relay is the safety net.** If the publish after the response fails, the entry stays `pending`. `bin/server.dart` gives `serveShelf` a `relay: RelayOptions(...)`, so an `OutboxRelay` runs in the same process. Every 5 seconds it claims the entries that are due, and it publishes each one in its own transaction. It waits 30 seconds (`eagerGrace`) before it claims an eager entry, so it does not race the publish after the response. When a batch has entries, the relay writes a line `Outbox relay: RelayReport(...)` with the counts. If the server stops in a delivery, the entry keeps its lease, and the relay claims it again after the next start.
 - **At least once.** The relay can publish an event a second time, for example if the process stops after the publish and before the commit. The `eventId` is the same on each try, so a consumer can find a repeated event.
 - **The event has a contract.** [`ProductCreated`](shop_contracts/lib/products/product_created.dart) is in `shop_contracts`, so a consumer can parse it. The contract snapshot keeps it in `@events`. A change that breaks a consumer, or that breaks an entry that is already in the outbox, fails the snapshot test.
+- **Webhooks for the customers.** A root with [`ShopWebhooks`](shop_service/lib/shop_webhooks.dart) also sends `product.changed` to the webhook subscriptions of each changed product, signed as Standard Webhooks. `UpdateProduct` and `PatchProduct` record the event, and the relay gives it to the jobs of `cadence_webhooks`. The servers of the shop have no job store, so they send no webhook. The test gives one.
 
 ### Errors are problems
 
@@ -856,6 +857,7 @@ cd ../shop_service && dart test
 | `shop_service/test/create_product_test.dart` | CreateProduct through `MkApp`: `201`, `409`, every `400` issue, `expectIdempotent`, and what the handler gives the store |
 | `shop_contracts/test/update_product_test.dart` | The UpdateProduct contract, and its required `If-Match` |
 | `shop_service/test/update_product_test.dart` | UpdateProduct through `MkApp`: `200`, `428`, `412` from the engine and from the store, `404`, `410` and `400` |
+| `shop_service/test/webhooks_test.dart` | `product.changed` goes to a subscription, signed, and the customer verifies it; a failing endpoint gets it again and is disabled after 5 days |
 | `shop_contracts/test/delete_product_test.dart` | The DeleteProduct contract, and its required `If-Match` |
 | `shop_service/test/delete_product_test.dart` | DeleteProduct through `MkApp`: `204`, `428`, `412` from the engine and from the store, `404`, `410` and `400` |
 | `shop_contracts/test/search_products_test.dart` | The query string: defaults, types, wire names, every bad parameter at once, and `toRequest` |

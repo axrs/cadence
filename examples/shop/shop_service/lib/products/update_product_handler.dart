@@ -9,6 +9,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:shop_contracts/shop_contracts.dart';
 
 import '../shop_deps.dart';
+import '../shop_webhooks.dart';
 import 'product.dart';
 import 'product_access.dart';
 import 'product_responses.dart';
@@ -30,16 +31,19 @@ import 'product_store.dart';
 /// - Else the reply is `200` with the product and its new validators.
 final class UpdateProductHandler extends ResourceHandler<IncomingUpdateProduct, Product> {
   /// Makes the handler with the store of the products.
-  UpdateProductHandler(this._products);
+  UpdateProductHandler(this._products, [this._webhooks]);
 
   /// The products, in the transaction of the request.
   final ProductStore _products;
+
+  /// The webhooks of the shop, or `null`. The handler records `product.changed` for each changed product.
+  final ShopWebhooks? _webhooks;
 
   /// The route of `UpdateProduct`.
   static const route = Route<IncomingUpdateProduct, ShopDeps>.of(updateProduct, _create);
 
   /// Makes the handler for each request, with the dependencies of its unit of work.
-  static UpdateProductHandler _create(ShopDeps deps) => UpdateProductHandler(deps.products);
+  static UpdateProductHandler _create(ShopDeps deps) => UpdateProductHandler(deps.products, deps.webhooks);
 
   @override
   Future<Lookup<Product>> load(IncomingUpdateProduct incoming, RequestContext ctx) async =>
@@ -61,18 +65,21 @@ final class UpdateProductHandler extends ResourceHandler<IncomingUpdateProduct, 
   DateTime lastModified(Product resource) => resource.updatedAt;
 
   @override
-  Future<Reply> handleFound(IncomingUpdateProduct incoming, Product resource, RequestContext ctx) async =>
-      switch (await _products.update(applyUpdate(resource, incoming))) {
-        Fail(:final issues) => Reply.reject(issues),
-        // The engine does not add validators to a `PUT`, because the loaded product is old now. Thus the reply sets the
-        // validators of the new version.
-        Pass(value: final product) => Reply.ok(
-          OutgoingProduct.contract.of(toOutgoingProduct(product, include: const {})),
-          headers: const Headers.empty()
-              .add('etag', etagOf(product))
-              .add('last-modified', formatHttpDate(product.updatedAt)),
-        ),
-      };
+  Future<Reply> handleFound(IncomingUpdateProduct incoming, Product resource, RequestContext ctx) async {
+    final updated = await _products.update(applyUpdate(resource, incoming));
+    if (updated case Pass(value: final product)) recordProductChanged(ctx, product, _webhooks);
+    return switch (updated) {
+      Fail(:final issues) => Reply.reject(issues),
+      // The engine does not add validators to a `PUT`, because the loaded product is old now. Thus the reply sets the
+      // validators of the new version.
+      Pass(value: final product) => Reply.ok(
+        OutgoingProduct.contract.of(toOutgoingProduct(product, include: const {})),
+        headers: const Headers.empty()
+            .add('etag', etagOf(product))
+            .add('last-modified', formatHttpDate(product.updatedAt)),
+      ),
+    };
+  }
 }
 
 /// Gives [product] with the fields of the [incoming] request. The version stays the same: the store adds one.

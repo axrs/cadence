@@ -53,6 +53,9 @@ import 'shop_root.dart';
 /// The engine keeps the idempotency keys in the same transaction, in the table `idempotency`. It also adds the
 /// outbox effects of [shopEffects] in the table `outbox`, and delivers the eager effects after the response. Run an
 /// `OutboxRelay` with the same app for the effects that the engine did not deliver.
+///
+/// If the [root] has webhooks, the app also has their jobs, and each changed product goes to the subscriptions of
+/// `product.changed`. See `ShopWebhooks`.
 Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   ShopRoot root, {
   required Authenticator<ShopDeps> auth,
@@ -86,7 +89,11 @@ Checked<App<ShopRoot, ShopDeps>> buildShopApp(
   work: shopWork,
   unbound: ShopDeps.unbound,
   idempotency: IdempotencyKeys(store: (deps) => deps.idempotency),
-  effects: EffectHandling(registry: shopEffects, outbox: (deps) => deps.outbox),
+  effects: EffectHandling(registry: root.webhooks?.effects ?? shopEffects, outbox: (deps) => deps.outbox),
+  jobs: switch (root.webhooks) {
+    final webhooks? => Jobs(registry: webhooks.jobRegistry, store: (_) => webhooks.jobs),
+    null => const Jobs(),
+  },
   authenticator: auth,
   observability: metrics == null && logs == null
       ? observability
