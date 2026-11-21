@@ -25,6 +25,7 @@ For: A user with a task. This section describes cadence 0.1, a pre-release. Back
 | [Streamed responses and exports](streaming.md) | Send a large read as NDJSON, a CBOR sequence or CSV |
 | [Incoming webhooks](webhooks.md) | Verify, deduplicate and record the events of a provider, and process them in a job |
 | [Outgoing webhooks](outgoing-webhooks.md) | Send the events of the app to the endpoints of the customers, signed, with retries |
+| [Domain events on a broker](domain-events.md) | Publish the events of the app to EventBridge, SNS, SQS or a broker of your own, after the commit |
 | [Background jobs and schedules](jobs.md) | Do slow work after the response, with retries, and run work at fixed times |
 | [Long-running operations](long-running-operations.md) | Answer `202`, run the work in a job, and let the client read its status |
 | [Generated contracts](generated-contracts.md) | Annotate a class, and let `build_runner` write its contract, its `toData` and its members |
