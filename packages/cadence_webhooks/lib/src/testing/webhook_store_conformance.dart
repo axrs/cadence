@@ -1,0 +1,200 @@
+/// The conformance suite of the stores of outgoing webhooks.
+library;
+
+import 'package:cadence_contract/cadence_contract.dart';
+import 'package:matcher/expect.dart';
+import 'package:test_api/scaffolding.dart' show group, setUp, tearDown, test;
+
+import '../outgoing/webhook_store.dart';
+
+/// A store of outgoing webhooks in a conformance test.
+abstract interface class WebhookStoreUnderTest {
+  /// The store of the subscriptions. Each test gets a new, empty store.
+  SubscriptionStore get subscriptions;
+
+  /// The log of the attempts. Each test gets a new, empty log.
+  DeliveryStore get deliveries;
+
+  /// Removes the data of the store after the test.
+  Future<void> close();
+}
+
+/// Runs the conformance suite on a store that [build] makes. The suite calls [build] one time for each test.
+///
+/// The suite checks these rules:
+///
+/// - A saved subscription comes back with each field, and a second save replaces it.
+/// - `enabledFor` gives the enabled subscriptions of a type or of `*`, in the sequence of the ids.
+/// - `failingSince` is the time of the first failure after the last delivery.
+/// - `disable`, `enable` and `delete` change one subscription, and give `NotFound` for an unknown id.
+/// - The log gives the attempts of one subscription, newest first, and `prune` removes the old attempts.
+///
+/// The times of the suite are whole seconds in UTC.
+///
+/// ```dart
+/// runWebhookStoreConformance('InMemoryWebhookStore', () async => InMemoryWebhookStoreUnderTest());
+/// ```
+void runWebhookStoreConformance(String name, Future<WebhookStoreUnderTest> Function() build) {
+  group('$name webhook store conformance', () {
+    late WebhookStoreUnderTest underTest;
+    late SubscriptionStore store;
+    late DeliveryStore log;
+
+    setUp(() async {
+      underTest = await build();
+      store = underTest.subscriptions;
+      log = underTest.deliveries;
+    });
+    tearDown(() => underTest.close());
+
+    final start = DateTime.utc(2026, 12, 13, 10);
+
+    WebhookSubscription subscription(String id, {Set<String> types = const {'product.changed'}}) => WebhookSubscription(
+      id: id,
+      url: Uri.parse('https://hooks.example.com/$id?a=1'),
+      secrets: const ['whsec_bmV3IHNpZ25pbmcga2V5IDEyMzQ=', 'whsec_b2xkIHNpZ25pbmcga2V5IDEyMzQ='],
+      eventTypes: types,
+    );
+
+    Future<WebhookSubscription> found(String id) async => (await store.find(id)).valueOrNull!;
+
+    String describe(WebhookSubscription? s) => s == null
+        ? 'none'
+        : [
+            s.id,
+            '${s.url}',
+            s.secrets.join(' '),
+            (s.eventTypes.toList()..sort()).join(','),
+            s.state.name,
+            '${s.failingSince?.toUtc()}',
+            '${s.disabledAt?.toUtc()}',
+            '${s.disabledReason}',
+          ].join(' | ');
+
+    test('a saved subscription comes back with each field, and a second save replaces it', () async {
+      final first = subscription('sub_1', types: const {'product.changed', 'product.deleted'});
+      expect(await store.save(first), isA<Pass<void>>());
+      expect(describe(await found('sub_1')), describe(first));
+      expect((await store.find('sub_9')).valueOrNull, isNull);
+      final second = subscription('sub_1', types: const {'*'});
+      await store.save(second);
+      expect(describe(await found('sub_1')), describe(second));
+    });
+
+    test('enabledFor gives the enabled subscriptions of the type or of *, in the sequence of the ids', () async {
+      await store.save(subscription('sub_3'));
+      await store.save(subscription('sub_1', types: const {'*'}));
+      await store.save(subscription('sub_2', types: const {'order.paid'}));
+      await store.save(subscription('sub_4'));
+      await store.disable('sub_4', at: start, reason: 'test');
+      final ids = [for (final s in (await store.enabledFor('product.changed')).valueOrNull!) s.id];
+      expect(ids, ['sub_1', 'sub_3']);
+    });
+
+    test('failingSince is the time of the first failure after the last delivery', () async {
+      await store.save(subscription('sub_1'));
+      final later = start.add(const Duration(hours: 1));
+      expect((await store.recordOutcome('sub_1', delivered: false, at: start)).valueOrNull?.failingSince, start);
+      expect((await store.recordOutcome('sub_1', delivered: false, at: later)).valueOrNull?.failingSince, start);
+      expect((await found('sub_1')).failingSince, start);
+      expect((await store.recordOutcome('sub_1', delivered: true, at: later)).valueOrNull?.failingSince, isNull);
+      expect((await found('sub_1')).failingSince, isNull);
+    });
+
+    test('disable and enable change the state, and keep the other fields', () async {
+      await store.save(subscription('sub_1'));
+      await store.recordOutcome('sub_1', delivered: false, at: start);
+      final at = start.add(const Duration(days: 5));
+      expect(await store.disable('sub_1', at: at, reason: 'failing for 5 days'), isA<Pass<void>>());
+      final disabled = await found('sub_1');
+      expect(
+        [disabled.state, disabled.disabledAt, disabled.disabledReason],
+        [SubscriptionState.disabled, at, 'failing for 5 days'],
+      );
+      expect(disabled.failingSince, start);
+      expect(
+        (await store.recordOutcome('sub_1', delivered: false, at: at)).valueOrNull?.state,
+        SubscriptionState.disabled,
+      );
+      expect(await store.enable('sub_1'), isA<Pass<void>>());
+      expect(describe(await found('sub_1')), describe(subscription('sub_1')));
+    });
+
+    test('an unknown id gives NotFound, and delete removes one subscription', () async {
+      await store.save(subscription('sub_1'));
+      await store.save(subscription('sub_2'));
+      Object? code(Checked<Object?> result) => result.issuesOrNull?.first.code;
+      expect(code(await store.recordOutcome('sub_9', delivered: true, at: start)), 'cadence.not_found');
+      expect(code(await store.disable('sub_9', at: start, reason: 'x')), 'cadence.not_found');
+      expect(code(await store.enable('sub_9')), 'cadence.not_found');
+      expect(code(await store.delete('sub_9')), 'cadence.not_found');
+      expect(await store.delete('sub_1'), isA<Pass<void>>());
+      expect((await store.find('sub_1')).valueOrNull, isNull);
+      expect((await store.find('sub_2')).valueOrNull, isNotNull);
+    });
+
+    WebhookAttempt attempt(String subscriptionId, int number, {AttemptOutcome outcome = .failed}) => WebhookAttempt(
+      subscriptionId: subscriptionId,
+      messageId: 'msg_1',
+      eventType: 'product.changed',
+      attempt: number,
+      at: start.add(Duration(minutes: number)),
+      outcome: outcome,
+      status: outcome == .delivered ? 204 : null,
+      error: outcome == .delivered ? null : 'timeout',
+      duration: const Duration(milliseconds: 250),
+    );
+
+    String row(WebhookAttempt a) => [
+      a.subscriptionId,
+      a.messageId,
+      a.eventType,
+      a.attempt,
+      a.at.toUtc(),
+      a.outcome.name,
+      a.status,
+      a.error,
+      a.duration,
+    ].join(' | ');
+
+    test('the log gives the attempts of one subscription, newest first, with each field', () async {
+      for (final a in [
+        attempt('sub_1', 1),
+        attempt('sub_2', 1),
+        attempt('sub_1', 3, outcome: .delivered),
+        attempt('sub_1', 2),
+      ]) {
+        expect(await log.record(a), isA<Pass<void>>());
+      }
+      final rows = [for (final a in (await log.attempts('sub_1')).valueOrNull!) row(a)];
+      expect(rows, [row(attempt('sub_1', 3, outcome: .delivered)), row(attempt('sub_1', 2)), row(attempt('sub_1', 1))]);
+      expect((await log.attempts('sub_1', limit: 1)).valueOrNull, hasLength(1));
+      expect((await log.attempts('sub_9')).valueOrNull, isEmpty);
+    });
+
+    test('prune removes each attempt before the time, and gives the number', () async {
+      for (var i = 1; i <= 4; i++) {
+        await log.record(attempt('sub_1', i));
+      }
+      expect((await log.prune(before: start.add(const Duration(minutes: 3)))).valueOrNull, 2);
+      expect([for (final a in (await log.attempts('sub_1')).valueOrNull!) a.attempt], [4, 3]);
+    });
+  });
+}
+
+/// The in-memory store in the conformance suite.
+final class InMemoryWebhookStoreUnderTest implements WebhookStoreUnderTest {
+  /// Makes the store.
+  InMemoryWebhookStoreUnderTest() : _store = InMemoryWebhookStore();
+
+  final InMemoryWebhookStore _store;
+
+  @override
+  SubscriptionStore get subscriptions => _store;
+
+  @override
+  DeliveryStore get deliveries => _store;
+
+  @override
+  Future<void> close() async {}
+}

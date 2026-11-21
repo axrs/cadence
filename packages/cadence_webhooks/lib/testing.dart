@@ -5,3 +5,4 @@ library;
 
 export 'src/testing/expect_webhook_convention.dart';
 export 'src/testing/mk_webhook.dart';
+export 'src/testing/webhook_store_conformance.dart';

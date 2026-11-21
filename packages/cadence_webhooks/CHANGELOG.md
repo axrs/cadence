@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: keep the subscriptions and the deliveries of webhooks
 - feature: sign and verify Standard Webhooks
 
 ## 0.5.0
