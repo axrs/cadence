@@ -280,6 +280,7 @@ Map<String, Object?> _run(App<Object?, Object?> app) => {
         {
           'name': route.name,
           'delivery': route.delivery.name,
+          'topic': ?route.topic,
           'analytics': route.describeAnalytics() != null,
           'schema': schema.toData(),
         },

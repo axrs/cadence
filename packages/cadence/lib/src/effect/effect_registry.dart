@@ -6,6 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '../support/retry_policy.dart';
 import '../telemetry/logger.dart';
 import 'analytics.dart';
+import 'event_publisher.dart';
 
 /// The facts that an effect handler gets about the effect.
 final class EffectContext {
@@ -98,6 +99,7 @@ final class EffectRoute<D> {
     SchemaDescription Function()? describe,
     String? Function(Object effect)? orderingKey,
     SchemaDescription Function()? analytics,
+    this.topic,
   }) : _encode = encode,
        _decode = decode,
        _describe = describe,
@@ -151,6 +153,64 @@ final class EffectRoute<D> {
     },
     orderingKey: orderingKey == null ? null : (effect) => orderingKey(effect as E),
   );
+
+  /// Registers the effects of the type [E] for delivery through the outbox to a broker, with the [publisher].
+  ///
+  /// The route gives each effect to the publisher as a [CloudEvent]: the id is the id of the effect, the type is the
+  /// name of the [contract], and the time is the time of the record. The event also has the [source], the [topic],
+  /// the `traceparent` of the request, and the ordering key. The AsyncAPI document shows the [topic].
+  ///
+  /// The other options are the options of [outbox]. Delivery is at least one time, so a consumer must drop an event
+  /// with an id that it saw before.
+  static EffectRoute<D> publish<E extends Object, D>(
+    Contract<E> contract, {
+    required EventPublisher Function(D dependencies) publisher,
+    required String topic,
+    required String source,
+    bool eager = false,
+    String Function(E effect)? orderingKey,
+    RetryPolicy? retry,
+    String? name,
+  }) {
+    Future<Checked<void>> handle(E effect, EffectContext ctx, D dependencies) async =>
+        switch (contract.encode(effect)) {
+          Fail(:final issues) => Fail(issues),
+          Pass(value: final data) => publisher(dependencies).publish(
+            CloudEvent(
+              id: ctx.effectId,
+              type: contract.name,
+              source: source,
+              time: ctx.recordedAt,
+              topic: topic,
+              data: data,
+              traceparent: ctx.traceparent,
+              orderingKey: orderingKey?.call(effect),
+            ),
+          ),
+        };
+
+    final route = outbox<E, D>(
+      contract,
+      handle: handle,
+      eager: eager,
+      orderingKey: orderingKey,
+      retry: retry,
+      name: name,
+    );
+    return ._(
+      route.name,
+      .outbox,
+      route._accepts,
+      route._handle,
+      eager: eager,
+      retry: retry,
+      encode: route._encode,
+      decode: route._decode,
+      describe: route._describe,
+      orderingKey: route._orderingKey,
+      topic: topic,
+    );
+  }
 
   /// Registers the effects of the type [E] for delivery through the outbox, with their own [encode] and [decode].
   ///
@@ -244,6 +304,9 @@ final class EffectRoute<D> {
 
   /// When the engine delivers the effect.
   final EffectDelivery delivery;
+
+  /// The topic of a route of [publish], or `null`. The AsyncAPI document gives it as the address of the channel.
+  final String? topic;
 
   /// Whether the engine also delivers an outbox effect after the response. It is `false` for other routes.
   final bool eager;

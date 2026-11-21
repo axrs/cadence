@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: publish an event through a publisher
 - feature: load the configuration from sources
 
 ## 0.11.0

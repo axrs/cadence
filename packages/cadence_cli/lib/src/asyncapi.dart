@@ -9,7 +9,8 @@ import 'package:cadence_contract/cadence_contract.dart' show Problem;
 /// Each event comes from the runner of `cadence openapi`: its `name`, its `delivery` (`outbox` or `afterCommit`),
 /// whether it is an `analytics` event, and the description of its `schema`. The document has these parts:
 ///
-/// - One channel for each event, with the name of the event as its address.
+/// - One channel for each event. The address is the topic of the broker, or the name of the event if the route has
+///   no topic.
 /// - One `send` operation for each event: the app sends the event.
 /// - One message for each event, with its payload as JSON Schema in `components.schemas`.
 ///
@@ -38,7 +39,7 @@ Map<String, Object?> asyncApiDocument(
       'x-$namespace-analytics': event['analytics'] == true,
     };
     channels[name] = {
-      'address': name,
+      'address': event['topic'] ?? name,
       'messages': {
         name: {r'$ref': '#/components/messages/$name'},
       },

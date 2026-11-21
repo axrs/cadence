@@ -61,6 +61,7 @@ export 'src/config/config_source.dart';
 export 'src/effect/analytics.dart';
 export 'src/effect/effect_registry.dart';
 export 'src/effect/effects.dart';
+export 'src/effect/event_publisher.dart';
 export 'src/effect/outbox_relay.dart';
 export 'src/effect/outbox_store.dart';
 export 'src/flags/flag_source.dart';

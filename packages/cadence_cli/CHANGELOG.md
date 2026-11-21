@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: publish an event through a publisher
 - feature: send a signed sample webhook of Standard Webhooks
 - feature: keep the webhooks in Postgres
 - feature: list the configuration of the app

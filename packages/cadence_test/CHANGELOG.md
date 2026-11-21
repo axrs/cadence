@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: publish an event through a publisher
+
 ## 0.11.0
 
 - fix: give the shape of a Lazy rule so its reference resolves

@@ -56,6 +56,7 @@ export 'src/expect_pass.dart';
 export 'src/expect_redacted.dart';
 export 'src/expect_rules_agree.dart';
 export 'src/expect_secure_defaults.dart';
+export 'src/fake_event_publisher.dart';
 export 'src/fake_idempotency_store.dart';
 export 'src/fake_job_store.dart';
 export 'src/fake_outbox_store.dart';

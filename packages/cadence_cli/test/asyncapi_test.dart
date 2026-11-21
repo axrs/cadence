@@ -108,6 +108,23 @@ void main() {
     expect(out.toString(), contains('Wrote $file'));
   });
 
+  test('the topic of a route of EffectRoute.publish is the address of its channel', () async {
+    final runner = _export();
+    await cli(const ['openapi', '--asyncapi'], runner);
+    expect(runner.runs.single.$2, contains("'topic': ?route.topic"));
+    final document = asyncApiDocument(
+      [
+        {'name': 'ProductCreated', 'delivery': 'outbox', 'topic': 'shop-events', 'schema': _created},
+        {'name': 'ProductViewed', 'delivery': 'afterCommit', 'analytics': true, 'schema': _viewed},
+      ],
+      title: 'shop',
+      version: '1',
+    );
+    final channels = document['channels']! as Map<String, Object?>;
+    expect((channels['ProductCreated']! as Map)['address'], 'shop-events');
+    expect((channels['ProductViewed']! as Map)['address'], 'ProductViewed');
+  });
+
   test('an app with no events gives a document with no channels', () {
     final document = asyncApiDocument(const [], title: 'shop', version: '1');
     expect(document['channels'], isEmpty);
