@@ -264,7 +264,7 @@ void main() {
 ## Limits
 
 - Stripe and Standard Webhooks have a preset. `MkWebhook.standard` signs a test delivery as Standard Webhooks, and
-  `StandardWebhookSigner` signs the webhooks that an app sends. The presets of GitHub and Shopify, and signatures
+  `StandardWebhookSigner` signs the webhooks that an app sends: see [Outgoing webhooks](outgoing-webhooks.md). The presets of GitHub and Shopify, and signatures
   with a public key, are not built.
 - The Stripe contract knows `payment_intent.succeeded` and `charge.refunded`. Each other type is an
   `UnknownStripeEvent`.

@@ -1,0 +1,198 @@
+# Outgoing webhooks
+
+Send the events of your app to the endpoints of your customers: sign each delivery as Standard Webhooks, send it
+in a job, try again with a backoff, and disable an endpoint that fails for days. This page describes cadence 0.1, a
+pre-release.
+
+## When to use it
+
+Use it when your customers want to know about a change at once, and they give you a URL. For the events that the
+services of your own company consume, use the outbox and a broker. To take the webhooks of a provider, see
+[Incoming webhooks](webhooks.md).
+
+A delivery follows the [Standard Webhooks](https://www.standardwebhooks.com) specification. Each request has the
+headers `webhook-id`, `webhook-timestamp` and `webhook-signature`, and the body is the JSON text
+`{"type", "timestamp", "data"}`. Each attempt of one message sends the same id and the same body, so a customer
+can deduplicate on `webhook-id`.
+
+## Setup
+
+Add `cadence_webhooks`. `OutgoingWebhooks` reads the subscriptions and keeps the log of the attempts in the stores
+that your dependencies give:
+
+<!-- sample: ../samples/lib/guides/outgoing_webhooks.dart#setup -->
+```dart
+/// The outgoing webhooks of the app. Add `webhooks.jobs` to the `JobRegistry` of the app.
+final webhooks = OutgoingWebhooks<ShippingDeps>(
+  subscriptions: (deps) => deps.store,
+  deliveries: (deps) => deps.store,
+  // Tell the customer that their endpoint gets no more events.
+  onDisabled: (notice, deps) async {
+    deps.disabled.add(notice.subscription.id);
+    return const Pass(null);
+  },
+);
+```
+
+A handler records the event. The event goes out only if the work of the request commits:
+
+<!-- sample: ../samples/lib/guides/outgoing_webhooks.dart#record -->
+```dart
+/// `POST /orders/:orderId/ship`. The handler records the event `order.shipped`.
+const shipOrder = Endpoint<String>.post(
+  '/orders/:orderId/ship',
+  name: 'ShipOrder',
+  incoming: RequestContract(name: 'IncomingShipOrder', read: _readOrder),
+  authentication: .none,
+  idempotency: Idempotency.notApplicable(reason: 'a second call ships nothing'),
+  responses: {204: ResponseSpec.empty()},
+);
+
+Checked<String> _readOrder(RequestReader r) {
+  final id = r.path('orderId', const TextRule(minLength: 1, maxLength: 64));
+  return r.build(() => id.value);
+}
+
+/// Ships the order. The webhook goes out only if the work commits.
+final class ShipOrderHandler extends ActionHandler<String> {
+  /// Makes the handler that records the events of [webhooks].
+  const ShipOrderHandler(this.webhooks);
+
+  /// The outgoing webhooks of the app.
+  final OutgoingWebhooks<ShippingDeps> webhooks;
+
+  @override
+  Future<Reply> handle(String orderId, RequestContext ctx) async {
+    ctx.effects.webhook(webhooks, 'order.shipped', {'orderId': orderId});
+    return const Reply.noContent();
+  }
+}
+```
+
+Add the two jobs of the webhooks to the jobs of the app:
+
+<!-- sample: ../samples/lib/guides/outgoing_webhooks.dart#app -->
+```dart
+/// The routes of the app.
+final shippingRoutes = [Route<String, ShippingDeps>.of(shipOrder, (_) => ShipOrderHandler(webhooks))];
+
+/// The jobs of the app: the fan-out job and the delivery job of the webhooks, and the other jobs of the app.
+final shippingJobs = JobRegistry<ShippingDeps>([...webhooks.jobs]);
+```
+
+Then:
+
+1. The fan-out job reads the enabled subscriptions of the event type, and records one delivery job for each.
+   A subscription with the type `*` gets each event.
+2. The delivery job signs the body with each secret of the subscription, and sends it with a timeout of 10
+   seconds. It keeps each attempt in the log.
+3. A `2xx` is a delivery. Each other status, a timeout and a redirect are failures. The job tries again: 32
+   attempts, with a wait from 30 seconds to 12 hours.
+4. If a subscription has no delivery for 5 days (`disableAfter`), the job disables it and calls `onDisabled`.
+
+## Subscriptions and stores
+
+A `WebhookSubscription` has an id, the URL, the secrets, the event types, and its state. Make a secret with
+`StandardWebhookSigner.newSecret()`, and show it to the customer one time. During a rotation, give the old secret
+and the new secret: each delivery has a signature for each one.
+
+| Store | Package | Tables |
+|---|---|---|
+| `InMemoryWebhookStore` | `cadence_webhooks` | None. For tests and the local machine. |
+| `PgWebhookStore` | `cadence_sql` | `cadence_webhook_subscriptions.sql` and `cadence_webhook_attempts.sql` in `lib/sql/postgres`. |
+| `DynamoWebhookStore` | `cadence_aws` | `subscriptionsDefinition` and `attemptsDefinition`. |
+
+Each store passes `runWebhookStoreConformance` of `package:cadence_webhooks/testing.dart`. Run the suite on your own
+store too. Delete the old attempts with `prune(before:)` in a scheduled job.
+
+## Security
+
+- The delivery job does not send to a private, loopback, link-local or shared address. Thus a customer cannot
+  make your service call your own network. Give `allowPrivateAddresses: true` only in a test or on the local
+  machine.
+- The job does not follow a redirect.
+- The secrets of the subscriptions are signing secrets. Give access to their table only to the service.
+
+## The receiver
+
+A customer that uses cadence verifies a delivery with the Standard Webhooks preset:
+
+<!-- sample: ../samples/lib/guides/outgoing_webhooks.dart#receive -->
+```dart
+/// The endpoint of a customer that gets the webhooks. The preset verifies the headers of Standard Webhooks.
+StandardWebhookAuthenticator<List<String>> receiver({Clock clock = const Clock.system()}) =>
+    StandardWebhookAuthenticator<List<String>>(
+      provider: 'shop',
+      clock: clock,
+      // The secrets of the subscription, from the dependencies. Give two during a rotation.
+      secrets: (secrets) => secrets,
+    );
+```
+
+`cadence webhook send standard <type> --secret whsec_…` sends a signed sample to an endpoint, so a customer can test
+the receiver on the local machine.
+
+## Tests
+
+Give a fake `post` and a fake `resolve`, and run the jobs with `app.jobs.runUntilSettled()`. The test can verify the
+signature with the receiver:
+
+<!-- sample: ../samples/test/outgoing_webhooks_test.dart#test -->
+```dart
+test('a shipped order goes to each subscription of order.shipped, signed', () async {
+  final clock = MkClock(DateTime.utc(2026, 12, 13, 9));
+  final sent = <(Uri, Map<String, String>, List<int>)>[];
+  final testHooks = OutgoingWebhooks<ShippingDeps>(
+    subscriptions: (deps) => deps.store,
+    deliveries: (deps) => deps.store,
+    // The fake endpoint keeps each request, and answers 204.
+    post: (url, headers, body, timeout) async {
+      sent.add((url, headers, body));
+      return const Pass(204);
+    },
+    resolve: (host) async => Pass([InternetAddress('203.0.113.9')]),
+  );
+  final deps = ShippingDeps(InMemoryWebhookStore());
+  final secret = StandardWebhookSigner.newSecret();
+  await deps.store.save(
+    WebhookSubscription(
+      id: 'sub_1',
+      url: Uri.parse('https://customer.example.com/hooks'),
+      secrets: [secret],
+      eventTypes: const {'order.shipped'},
+    ),
+  );
+  final app = MkApp<ShippingDeps>(
+    routes: [Route<String, ShippingDeps>.of(shipOrder, (_) => ShipOrderHandler(testHooks))],
+    dependencies: deps,
+    jobs: Jobs(registry: JobRegistry(testHooks.jobs)),
+    clock: clock,
+  );
+
+  expect(await app.send(MkRequest.post('/orders/ord_1/ship')), hasStatus(204));
+  await app.jobs.runUntilSettled();
+
+  final (url, headers, body) = sent.single;
+  expect(url.host, 'customer.example.com');
+  expect(jsonDecode(utf8.decode(body)), containsPair('data', {'orderId': 'ord_1'}));
+  expect(headers.keys, containsAll(['webhook-id', 'webhook-timestamp', 'webhook-signature']));
+  final outcome = await receiver(clock: clock).authenticate(
+    RawRequest(
+      method: HttpMethod.post,
+      uri: url,
+      headers: Headers.of(headers),
+      body: RequestBody.bytes(body),
+      meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+    ),
+    [secret],
+  );
+  expect(outcome, isA<Authenticated>());
+});
+```
+
+## Limits
+
+- The data of an event is Data, not a contract. Thus the AsyncAPI document does not show the webhook events yet.
+- No portal for the customers, and no fan-out to more than one region.
+- `DynamoWebhookStore` finds the subscriptions of a type with a `Scan`. It fits some thousands of subscriptions.
+
