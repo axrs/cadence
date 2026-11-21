@@ -6,17 +6,19 @@
 /// admin port and no outbox relay.
 library;
 
-import 'dart:io';
-
 import 'package:cadence_server/cadence_server.dart';
+import 'package:cadence_shelf/cadence_shelf.dart' show configOrExit;
 import 'package:shop_service/shop_service.dart';
 
 import 'server.dart';
 
 /// Starts the supervisor, which starts the workers. Each worker builds the shop with [buildLocalShop].
-Future<void> main(List<String> args) => serveCadence<ShopRoot, ShopDeps>(
-  buildLocalShop,
-  port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080,
-  workers: int.tryParse(Platform.environment['WORKERS'] ?? ''),
-  args: args,
-);
+Future<void> main(List<String> args) {
+  final config = configOrExit(ShopConfig.fromEnvironment());
+  return serveCadence<ShopRoot, ShopDeps>(
+    () => buildLocalShop(config),
+    port: config.port,
+    workers: config.workers,
+    args: args,
+  );
+}

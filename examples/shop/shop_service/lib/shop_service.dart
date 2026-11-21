@@ -69,6 +69,7 @@ export 'refunds/shop_store.dart';
 export 'refunds/sqlite_order_store.dart';
 export 'roots.dart';
 export 'routes.dart';
+export 'shop_config.dart';
 export 'shop_deps.dart';
 export 'shop_effects.dart';
 export 'shop_issue_messages.dart';

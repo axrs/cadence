@@ -72,6 +72,7 @@ Listening on http://localhost:8080
 - **Commit delay.** Set `SHOP_COMMIT_DELAY_MS` to make each commit wait. See [Two requests at the same time](#two-requests-at-the-same-time).
 - **Log format.** Set `SHOP_LOG_FORMAT` to `text` or `logfmt`. The default is `jsonl`.
 - **Minimum client version.** Set `SHOP_MINIMUM_CLIENT_VERSION` to stop older clients. See [Stop old clients](#stop-old-clients).
+- **A bad value.** [`lib/shop_config.dart`](shop_service/lib/shop_config.dart) reads each variable with a contract. A bad value, for example `PORT=80a`, does not start the server: it writes every issue, for example `/config/PORT`, and exits with 78.
 - **Stop.** Press Ctrl+C. The server finishes the open requests, then stops.
 - **Data.** Each start has fresh seed data (see [Seed data](#seed-data)). The products that you make are lost when the server stops.
 - **Logs.** Each request writes one summary line of JSON to stdout: the request id, the method, the path, the endpoint, the status, the node of the decision diagram that decided the status, and the duration. A handler writes its own lines with `ctx.logger`, and each of them has the same request fields. `GetProduct` writes `product.read`, and `CreateProduct` writes `product.created`:

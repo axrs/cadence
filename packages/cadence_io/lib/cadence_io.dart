@@ -1,6 +1,7 @@
 /// The parts of a cadence server that use `dart:io` and no web framework. Each server adapter uses them.
 ///
 /// - [ClientIp]: the address of the client, and whether it used HTTPS. The default trusts no header.
+/// - [configOrExit]: stops the start with each issue of a bad configuration.
 /// - [LogOutputs]: the standard output, the standard error and a file, for the outputs of a `LogPolicy`.
 /// - [FileTraceStore]: keeps the traces of requests as JSON files in a folder.
 /// - [GuardedBody]: a request body that the server reads to the end, also if the handler stops before the end.
@@ -12,6 +13,7 @@ library;
 import 'cadence_io.dart';
 
 export 'src/client_ip.dart';
+export 'src/config_or_exit.dart';
 export 'src/file_trace_store.dart';
 export 'src/guarded_body.dart';
 export 'src/log_outputs.dart';

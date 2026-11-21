@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: stop the start with every issue of the configuration
+
 ## 0.3.2
 
 - fix: take no host from X-Forwarded-Host when a request has no Host

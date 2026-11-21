@@ -4,19 +4,15 @@
 /// `buildShopApp` with the result. The server calls `localRoot`, `postgresRoot` or `sqliteRoot` directly.
 library;
 
-import 'dart:io';
-
 import 'package:cadence/cadence.dart';
 import 'package:cadence_auth/cadence_auth.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'events/event_bus.dart';
-import 'local_root.dart';
 import 'memory_database.dart';
-import 'postgres_root.dart';
+import 'shop_config.dart';
 import 'shop_deps.dart';
 import 'shop_root.dart';
-import 'sqlite_root.dart';
 import 'staff.dart';
 
 /// Makes the root of the tooling commands, for example `cadence check`.
@@ -30,20 +26,13 @@ ShopRoot toolingRoot() => ShopRoot(
 
 /// Makes the root of `cadence dev`. The root writes each published event to the standard output.
 ///
-/// If the environment variable `DATABASE_URL` has a value, the root is a `postgresRoot` on that database. Else, if
-/// `DATABASE_PATH` has a value, the root is a `sqliteRoot` on that file. Else the root is a `localRoot`, with a
-/// database in memory.
-///
-/// If the environment variable `SHOP_MINIMUM_CLIENT_VERSION` is a whole number, the root has that minimum version
-/// of a client. Else the root has no minimum.
-Future<Checked<ShopRoot>> devRoot() {
-  final minimum = int.tryParse(Platform.environment['SHOP_MINIMUM_CLIENT_VERSION'] ?? '');
-  return switch ((Platform.environment['DATABASE_URL'], Platform.environment['DATABASE_PATH'])) {
-    (final url?, _) when url.isNotEmpty => postgresRoot(url, log: stdout.writeln, minimumClientVersion: minimum),
-    (_, final path?) when path.isNotEmpty => sqliteRoot(path, log: stdout.writeln, minimumClientVersion: minimum),
-    _ => localRoot(log: stdout.writeln, minimumClientVersion: minimum),
-  };
-}
+/// The root comes from `ShopConfig.openRoot`, with the configuration of the environment: `DATABASE_URL`,
+/// `DATABASE_PATH` and `SHOP_MINIMUM_CLIENT_VERSION`. If a variable is bad, gives a `Fail` with each issue of the
+/// configuration.
+Future<Checked<ShopRoot>> devRoot() async => switch (ShopConfig.fromEnvironment()) {
+  Pass(value: final config) => config.openRoot(),
+  Fail(:final issues) => Fail(issues),
+};
 
 /// Gives the authenticator of `cadence dev`: the local staff, with one token for each catalog role.
 ///

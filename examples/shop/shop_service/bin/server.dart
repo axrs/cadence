@@ -22,52 +22,33 @@
 /// entry that the engine did not deliver after the response.
 library;
 
-import 'dart:io';
-
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_shelf/cadence_shelf.dart';
 import 'package:shop_service/shop_service.dart';
 
-/// Opens the root, builds the app, and serves it until the process stops.
-Future<void> main() => serveShelf<ShopRoot, ShopDeps>(
-  buildLocalShop,
-  port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080,
-  adminPort: int.tryParse(Platform.environment['SHOP_ADMIN_PORT'] ?? '') ?? 8081,
-  // After a batch with no entries, the relay waits for 5 seconds.
-  relay: const RelayOptions(idle: Duration(seconds: 5)),
-);
+/// Reads the configuration, opens the root, builds the app, and serves it until the process stops.
+///
+/// If a variable of the environment is bad, for example `PORT=80a`, the server writes each issue and exits with 78.
+Future<void> main() {
+  final config = configOrExit(ShopConfig.fromEnvironment());
+  return serveShelf<ShopRoot, ShopDeps>(
+    () => buildLocalShop(config),
+    port: config.port,
+    adminPort: config.adminPort,
+    // After a batch with no entries, the relay waits for 5 seconds.
+    relay: const RelayOptions(idle: Duration(seconds: 5)),
+  );
+}
 
-/// Builds the shop with the local root and the settings of the environment variables. `bin/relic_server.dart` uses
-/// it too.
-Future<Checked<App<ShopRoot, ShopDeps>>> buildLocalShop() => _root().andThen(
+/// Builds the shop with the root and the log format of the [config]. `bin/relic_server.dart` uses it too.
+Future<Checked<App<ShopRoot, ShopDeps>>> buildLocalShop(ShopConfig config) => config.openRoot().andThen(
   (ShopRoot root) => buildShopApp(
     root,
     auth: StaffAuthenticator.local(),
     metrics: MetricRegistry(),
     observability: Observability(
-      logs: LogPolicy(outputs: [LogOutputs.stdout(format: _format(Platform.environment['SHOP_LOG_FORMAT']))]),
+      logs: LogPolicy(outputs: [LogOutputs.stdout(format: config.logFormat)]),
     ),
   ),
 );
-
-/// Opens the root of the database that the environment names.
-///
-/// If `DATABASE_URL` has a value, the root is on that Postgres database. Else, if `DATABASE_PATH` has a value, the
-/// root is on that SQLite file. Else the root has a database in memory, with the delay of `SHOP_COMMIT_DELAY_MS`.
-Future<Checked<ShopRoot>> _root() {
-  final env = Platform.environment;
-  final minimum = int.tryParse(env['SHOP_MINIMUM_CLIENT_VERSION'] ?? '');
-  return switch ((env['DATABASE_URL'], env['DATABASE_PATH'])) {
-    (final url?, _) when url.isNotEmpty => postgresRoot(url, log: stdout.writeln, minimumClientVersion: minimum),
-    (_, final path?) when path.isNotEmpty => sqliteRoot(path, log: stdout.writeln, minimumClientVersion: minimum),
-    _ => localRoot(
-      commitDelay: Duration(milliseconds: int.tryParse(env['SHOP_COMMIT_DELAY_MS'] ?? '') ?? 0),
-      log: stdout.writeln,
-      minimumClientVersion: minimum,
-    ),
-  };
-}
-
-/// The format with the [name], for example `text`. If no format has the name, gives `LogFormat.jsonl`.
-LogFormat _format(String? name) => LogFormat.values.where((format) => format.name == name).firstOrNull ?? .jsonl;

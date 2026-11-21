@@ -33,6 +33,25 @@ Future<(int, String?, String)> getText(Uri url) async {
 }
 
 void main() {
+  test('bin/server.dart does not start with a bad configuration: it lists each issue and exits with 78', () async {
+    final result = await Process.run(
+      Platform.resolvedExecutable,
+      ['bin/server.dart'],
+      environment: {'PORT': '80a', 'SHOP_LOG_FORMAT': 'xml', 'DATABASE_URL': ''},
+    );
+    expect(result.exitCode, 78, reason: '${result.stderr}');
+    expect(
+      '${result.stderr}',
+      allOf(
+        contains('Issues: 3.'),
+        contains('/config/PORT'),
+        contains('/config/SHOP_LOG_FORMAT'),
+        contains('/config/DATABASE_URL'),
+      ),
+    );
+    expect('${result.stdout}', isNot(contains('Listening on')));
+  });
+
   for (final script in ['bin/server.dart', 'bin/relic_server.dart']) {
     test('$script serves GetProduct, a bad id is a problem, and the admin port has the metrics', () async {
       final process = await Process.start(
