@@ -57,8 +57,9 @@ final class NotesConfig {
 }
 ```
 
-On a server, `configOrExit` of `cadence_io` (also exported by `cadence_shelf`) gives the configuration, or writes
-each issue to `stderr` and exits with 78, the exit code of a bad `App.build`:
+On a server, `configOrExit` of `cadence_io` (also exported by `cadence_shelf`, `cadence_relic` and
+`cadence_server`) gives the configuration, or writes each issue to `stderr` and exits with 78, the exit code of a bad
+`App.build`:
 
 <!-- sample: ../samples/lib/guides/configuration.dart#shelf -->
 ```dart

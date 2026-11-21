@@ -10,13 +10,18 @@
 /// - [fromHttpRequest] and [writeRawResponse]: the change of a `dart:io` request into a `RawRequest`, and of a
 ///   `RawResponse` into a `dart:io` response.
 ///
-/// For the address of the client, import `package:cadence_io/cadence_io.dart`, which has `ClientIp`.
+/// - [ClientIp]: where the address of the client comes from, for example the header of a proxy.
+/// - [LogOutputs] and [FileTraceStore]: where the logs and the traces go.
+///
+/// The library exports all of `cadence_io`, and `AfterResponseQueue`, `JobWorkers`, `RelayOptions` and `RelayWorker`
+/// of `cadence`. `cadence_shelf` and `cadence_relic` export the same names.
 library;
 
 // The library imports itself, so that the references in the comment above can name the exported types.
 import 'cadence_server.dart';
 
-export 'package:cadence_io/cadence_io.dart' show ServerTimeouts, TrackedServerSocket, WriteGuard, stopSignals;
+export 'package:cadence/cadence.dart' show AfterResponseQueue, JobWorkers, RelayOptions, RelayWorker;
+export 'package:cadence_io/cadence_io.dart';
 
 export 'src/from_http_request.dart';
 export 'src/proxied_socket.dart';

@@ -8,7 +8,7 @@
 /// - [buildForRuntime], [relayWorkerOf], [startRelayWorker], [writeRelayBatch] and [stopSignals]: the start and the
 ///   stop of a server, with [exitConfig] and [defaultShutdownTimeout].
 ///
-/// `cadence_shelf` exports each type again. An app on relic or on `cadence_server` imports this library for `ClientIp`.
+/// `cadence_shelf`, `cadence_relic` and `cadence_server` export each name again.
 library;
 
 // The library imports itself, so that the references in the comment above can name the exported types.

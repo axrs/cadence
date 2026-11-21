@@ -65,7 +65,7 @@ Future<Checked<App<Gates, Gates>>> buildSlow(Gates gates) async => App.build<Gat
   observability: Observability(logs: LogPolicy.json(write: (_) {}, summary: false)),
 );
 
-Future<RelicCadenceServer> start(Gates gates) async => (await startRelic(
+Future<RelicServer> start(Gates gates) async => (await startRelic(
   () => buildSlow(gates),
   host: InternetAddress.loopbackIPv4,
   port: 0,

@@ -15,6 +15,9 @@
 /// - [fromShelf]: a shelf request as a cadence `RawRequest`.
 /// - [handleHttpRequest]: answers one `HttpRequest` of `dart:io` with a shelf `Handler`. Use it in place of
 ///   `shelf_io.handleRequest`, which changes some headers.
+///
+/// The library exports all of `cadence_io`, and `AfterResponseQueue`, `JobWorkers`, `RelayOptions` and `RelayWorker`
+/// of `cadence`. `cadence_relic` and `cadence_server` export the same names.
 library;
 
 // The library imports itself, so that the references in the comment above can name the exported types.

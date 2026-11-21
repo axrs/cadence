@@ -7,7 +7,6 @@
 library;
 
 import 'package:cadence_server/cadence_server.dart';
-import 'package:cadence_shelf/cadence_shelf.dart' show configOrExit;
 import 'package:shop_service/shop_service.dart';
 
 import 'server.dart';

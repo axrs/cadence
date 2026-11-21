@@ -5,7 +5,6 @@ import 'dart:typed_data';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
-import 'package:cadence_io/cadence_io.dart';
 import 'package:cadence_relic/cadence_relic.dart';
 import 'package:relic/relic.dart' as relic;
 import 'package:test/test.dart';

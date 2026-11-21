@@ -39,6 +39,10 @@ makes a project with this `main`.
 
 ## Options
 
+The three adapters of `dart:io` (`cadence_shelf`, `cadence_relic` and `cadence_server`) export the same names: all
+of `cadence_io`, such as `ClientIp`, `ServerTimeouts` and `configOrExit`, and `AfterResponseQueue`, `JobWorkers`,
+`RelayOptions` and `RelayWorker` of `cadence`. Thus a `main` imports one adapter only.
+
 | Option | Default | What it does |
 |---|---|---|
 | `host` | `localhost` | The address to listen on. Use `0.0.0.0` in a container |

@@ -33,6 +33,10 @@ open, the exit code is 1.
 
 ## Options
 
+The three adapters of `dart:io` (`cadence_shelf`, `cadence_relic` and `cadence_server`) export the same names: all
+of `cadence_io`, such as `ClientIp`, `ServerTimeouts` and `configOrExit`, and `AfterResponseQueue`, `JobWorkers`,
+`RelayOptions` and `RelayWorker` of `cadence`. Thus a `main` imports one adapter only.
+
 `serveRelic` takes the options of `serveShelf`. See [running on shelf](shelf.md#options).
 
 | Option | Default | What it does |
@@ -52,11 +56,11 @@ open, the exit code is 1.
 <!-- sample: ../samples/lib/runtimes/relic.dart#start -->
 ```dart
 /// Starts the notes with relic on a free port, with no signals and no exit. Use it in tests.
-Future<Checked<RelicCadenceServer>> startNotesOnRelic(NoteStore store) =>
+Future<Checked<RelicServer>> startNotesOnRelic(NoteStore store) =>
     startRelic(() async => buildNotesApp((notes: store)), port: 0);
 ```
 
-The server has `url`, `adminUrl`, `stop` and `close`. `stop` lets the open work finish, and gives `false` if the
+The `RelicServer` has `url`, `adminUrl`, `stop` and `close`. `stop` lets the open work finish, and gives `false` if the
 work did not finish in the time.
 
 ## Inside a RelicApp

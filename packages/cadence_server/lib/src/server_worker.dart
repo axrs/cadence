@@ -12,9 +12,8 @@ import 'from_http_request.dart';
 import 'proxied_socket.dart';
 import 'write_raw_response.dart';
 
-/// The default limit of the time to stop: [ServerWorker.stop] waits this long at most.
-///
-/// It is the same value as `defaultShutdownTimeout` of `cadence_io`.
+/// The old name of `defaultShutdownTimeout` of `cadence_io`.
+@Deprecated('Use defaultShutdownTimeout')
 const serverShutdownTimeout = defaultShutdownTimeout;
 
 /// Answers the `dart:io` [request] with [app], and writes the response.
@@ -195,7 +194,7 @@ final class ServerWorker {
   ///
   /// Gives `true` if all work finished before the limit. Gives `false` if the worker stopped work that did not
   /// finish. This method does not throw.
-  Future<bool> stop({Duration timeout = serverShutdownTimeout}) async {
+  Future<bool> stop({Duration timeout = defaultShutdownTimeout}) async {
     final watch = Stopwatch()..start();
     Duration left() => timeout - watch.elapsed < .zero ? .zero : timeout - watch.elapsed;
     var finished = true;

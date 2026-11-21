@@ -67,7 +67,7 @@ Future<void> serveCadence<R, D>(
   ClientIp clientIp = const ClientIp.socket(),
   PortMode portMode = .shared,
   ServerTimeouts timeouts = .standard,
-  Duration shutdownTimeout = serverShutdownTimeout,
+  Duration shutdownTimeout = defaultShutdownTimeout,
   List<String> args = const [],
 }) async {
   if (Platform.environment[workerVariable] case final role?) {

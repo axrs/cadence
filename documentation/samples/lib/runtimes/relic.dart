@@ -3,7 +3,6 @@ library;
 
 import 'package:cadence/cadence.dart' show SimpleApp;
 import 'package:cadence_contract/cadence_contract.dart';
-import 'package:cadence_io/cadence_io.dart';
 import 'package:cadence_relic/cadence_relic.dart';
 import 'package:relic/relic.dart' as relic;
 
@@ -21,7 +20,7 @@ Future<void> serveNotesOnRelic() => serveRelic(
 
 // #docregion start
 /// Starts the notes with relic on a free port, with no signals and no exit. Use it in tests.
-Future<Checked<RelicCadenceServer>> startNotesOnRelic(NoteStore store) =>
+Future<Checked<RelicServer>> startNotesOnRelic(NoteStore store) =>
     startRelic(() async => buildNotesApp((notes: store)), port: 0);
 // #enddocregion start
 

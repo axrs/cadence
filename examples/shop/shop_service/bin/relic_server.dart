@@ -4,9 +4,7 @@
 /// output are the same as for `bin/server.dart`.
 library;
 
-import 'package:cadence/cadence.dart';
 import 'package:cadence_relic/cadence_relic.dart';
-import 'package:cadence_shelf/cadence_shelf.dart' show configOrExit;
 import 'package:shop_service/shop_service.dart';
 
 import 'server.dart';
