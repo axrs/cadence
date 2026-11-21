@@ -91,6 +91,10 @@ header is `shop-debug`. The redaction removes the debug header of each namespace
 | `/_cadence/explain` | A dry run |
 | `/_cadence/jobs`, `/_cadence/outbox` | The jobs, the schedules, the dead letters, and the entries of the outbox |
 
+Each call of a handler with [`ctx.outbound`](opentelemetry.md#outbound-calls) is an `OutboundCall` step: the
+service, the method, the route template, the status and the time. The timeline shows the time of the call, and
+`cadence trace` lists the call under the settlement.
+
 A production app never serves `/_cadence`. It writes its traces to a store, and you run the explorer on your
 machine: `cadence explorer --env prod`.
 

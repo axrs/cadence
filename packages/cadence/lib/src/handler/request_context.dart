@@ -121,6 +121,56 @@ final class RequestContext {
   Duration? timeLeft({Duration margin = const Duration(milliseconds: 250), Clock clock = const Clock.system()}) =>
       timeLeftOf(deadline, margin, clock);
 
+  /// Runs the [call] of the app to the [service], and records it in the trace of the request.
+  ///
+  /// The [call] gets the headers of a new client span: `traceparent`, `tracestate`, and `x-request-id` if
+  /// [requestId] is `true`. Send them with the call. Give the [method] and the template of the [route], for example
+  /// `/rates/{currency}`. Do not give the path of the call: it can hold ids. If you give [status], it gives the
+  /// status of the answer.
+  ///
+  /// The trace gets an `OutboundCall` step. The span export gets a client span, and the metrics get
+  /// `http.client.request.duration` with the dimensions `service`, `method` and `status` (the class of the status).
+  ///
+  /// The result is the answer of the call, for each status. This method does not throw:
+  ///
+  /// - A `TimeoutException` gives a `Fail` with `UpstreamTimedOut`.
+  /// - Another `Exception` gives a `Fail` with `UpstreamFailed`.
+  /// - An `Error` gives a `Fail` with `Unexpected`.
+  ///
+  /// ```dart
+  /// final rate = await ctx.outbound(
+  ///   'rates',
+  ///   method: HttpMethod.get,
+  ///   route: '/rates/{currency}',
+  ///   status: (response) => response.statusCode,
+  ///   (headers) => client.get(uri, headers: headers).timeout(ctx.timeLeft()!),
+  /// );
+  /// ```
+  Future<Checked<T>> outbound<T>(
+    String service,
+    Future<T> Function(Map<String, String> headers) call, {
+    required HttpMethod method,
+    required String route,
+    int? Function(T answer)? status,
+    bool requestId = false,
+  }) async {
+    final recorder = _trace;
+    final watch = Stopwatch()..start();
+    final span = trace.child();
+    final (result, step) = await runOutbound(
+      call,
+      span: span,
+      headers: {...span.headers, if (requestId) 'x-request-id': this.requestId},
+      service: service,
+      method: method,
+      route: route,
+      elapsed: recorder == null ? () => watch.elapsed : () => recorder.elapsed,
+      status: status,
+    );
+    recorder?.outbound(step);
+    return result;
+  }
+
   /// Records a decision of a policy, for example `note('refund.approval', 'manager')`, in the trace of the request.
   void note(String key, Object? value) => _trace?.note(key, value);
 

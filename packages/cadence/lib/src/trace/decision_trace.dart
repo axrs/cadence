@@ -182,6 +182,60 @@ final class SafetyNet extends TraceStep {
   };
 }
 
+/// The code called another system with `ctx.outbound`.
+///
+/// The span export makes a client span from this step, and the metrics get `http.client.request.duration`.
+final class OutboundCall extends TraceStep {
+  /// Makes the step of a call to the [service] with the [method] and the [route] template.
+  const OutboundCall(
+    super.at,
+    this.service, {
+    required this.method,
+    required this.route,
+    required this.spanId,
+    this.took = Duration.zero,
+    this.status,
+    this.issues,
+  });
+
+  /// The name of the other system, for example `rates`.
+  final String service;
+
+  /// The method of the call.
+  final HttpMethod method;
+
+  /// The template of the route of the call, for example `/rates/{currency}`. It is never the path of the call.
+  final String route;
+
+  /// The span id of the client span of the call. The `traceparent` header of the call has it.
+  final String spanId;
+
+  /// The time that the call used.
+  final Duration took;
+
+  /// The status of the answer, or `null` if the call did not give a status.
+  final int? status;
+
+  /// The issues of the call, or `null` if the call passed.
+  final Issues? issues;
+
+  /// Whether the call failed: it has issues, or its status is 400 or more.
+  bool get failed => issues != null || (status ?? 0) >= 400;
+
+  @override
+  Map<String, Object?> toData({Redaction redaction = const Redaction.standard()}) => {
+    'type': 'outbound',
+    'at': at.inMicroseconds,
+    'service': service,
+    'method': method.value,
+    'route': route,
+    'spanId': spanId,
+    'took': took.inMicroseconds,
+    'status': ?status,
+    if (issues case final issues?) 'issues': redaction.apply(issues),
+  };
+}
+
 /// The record of the path of one request through the decision diagram.
 ///
 /// The trace explains the status: [terminalNode] is the node that decided it, and [steps] are all steps in order.
@@ -348,6 +402,9 @@ final class TraceRecorder {
 
   /// Records that the safety net caught the [error] with its [stackTrace].
   void safetyNet(Object error, StackTrace stackTrace) => _add(SafetyNet.of(_clock(), error, stackTrace));
+
+  /// Records the [call] to another system.
+  void outbound(OutboundCall call) => _add(call);
 
   void _add(TraceStep step) {
     if (_steps.length < maxSteps) {

@@ -73,6 +73,7 @@ The engine records these metrics after each request, with no code of the app:
 | `cadence.deprecated_used` | Counter | endpoint, field (`*` for each list index and map key) or version |
 | `cadence.issues.undeclared` | Counter | endpoint, issue code |
 | `cadence.contract_violations` | Counter | contract, direction |
+| `http.client.request.duration` | Histogram, in milliseconds | service, method, status class, for each call with `ctx.outbound` |
 
 A dimension never has a raw path, an id, a subject or a tenant: only a route template, an endpoint name, an issue
 code, a version or an outcome. A method that the app does not know (`SystemPolicy.knownMethods`) is `_OTHER`, so a

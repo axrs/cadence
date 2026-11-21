@@ -190,6 +190,7 @@ Give a `MetricExport` to `Observability(metrics:)`, and the app records these me
 | Metric | Dimensions | What it measures | `StandardMetrics` |
 |---|---|---|---|
 | `http.server.request.duration` | `method`, `route`, `status`, `version` | The duration of each request, a histogram in milliseconds. | `duration` |
+| `http.client.request.duration` | `method`, `service`, `status` | The duration of each call to another system with `ctx.outbound`, a histogram in milliseconds. | `clientDuration` |
 | `cadence.issues` | `code`, `source`, `status` | The issues of the node that decided the status, a counter. | `issues` |
 | `cadence.settle` | `outcome`, `policy` | The result of the unit of work of a request with a route, a counter. | `settle` |
 | `cadence.work.retries` | `endpoint` | The number of times that the engine ran a request again, a counter. | `retries` |

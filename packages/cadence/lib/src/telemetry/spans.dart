@@ -10,6 +10,7 @@ import '../trace/node.dart';
 import '../trace/span_context.dart';
 import '../trace/trace_facts.dart';
 import 'logger.dart';
+import 'standard_metrics.dart';
 
 /// The kind of a span, as in OpenTelemetry.
 enum SpanKind {
@@ -270,5 +271,41 @@ List<Span> requestSpans(DecisionTrace trace, String method, {String namespace = 
             SpanEvent(step.node.wireName, start.add(step.at), attributes: {'cadence.answer': step.answer.name}),
         ],
       ),
+    for (final step in trace.steps)
+      if (step is OutboundCall)
+        clientSpan(step, traceId: traceId, parentSpanId: serverId, start: start, namespace: namespace),
   ];
+}
+
+/// Returns the client span of the [call] to another system. The span is a child of [parentSpanId].
+///
+/// The [start] is the start of the request or the attempt. The name is `<method> <route template>`. The span has the
+/// status `error` if the call failed, or if its status is 400 or more, as the conventions of OpenTelemetry say.
+Span clientSpan(
+  OutboundCall call, {
+  required String traceId,
+  required String parentSpanId,
+  required DateTime start,
+  String namespace = Problem.defaultNamespace,
+}) {
+  final method = StandardMetrics.methodOf(call.method);
+  final issues = call.issues;
+  return Span(
+    name: '$method ${call.route}',
+    kind: .client,
+    traceId: traceId,
+    spanId: call.spanId,
+    parentSpanId: parentSpanId,
+    start: start.add(call.at),
+    end: start.add(call.at + call.took),
+    error: call.failed,
+    attributes: {
+      'http.request.method': method,
+      'url.template': call.route,
+      'peer.service': call.service,
+      'http.response.status_code': ?call.status,
+      if (issues != null)
+        'cadence.issue_codes': [for (final issue in issues) Problem.publicCode(issue.code, namespace: namespace)],
+    },
+  );
 }

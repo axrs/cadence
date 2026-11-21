@@ -279,7 +279,7 @@ String traceText(Map<String, Object?> trace) {
     [
       '${trace['status'] ?? '-'} at ${terminal ?? '-'}',
       trace['endpoint'] ?? 'no route',
-      if (duration is num) '${(duration / 1000).toStringAsFixed(1)} ms',
+      if (duration is num) _millis(duration),
       'request ${trace['requestId'] ?? '-'}',
     ].join(' · '),
   );
@@ -321,6 +321,9 @@ String traceText(Map<String, Object?> trace) {
         'interceptor' =>
           'interceptor ${step['name'] ?? '-'}${step['calledNext'] == false ? ' (stopped the request)' : ''}',
         'safety_net' => 'safety net ${step['errorType'] ?? '-'}',
+        'outbound' =>
+          'outbound ${step['service'] ?? '-'} ${step['method'] ?? '-'} ${step['route'] ?? '-'} '
+              '${step['status'] ?? 'no status'} ${_millis(step['took'])}',
         'note' => 'note ${step['key'] ?? '-'} = ${jsonEncode(step['value'])}',
         _ => null,
       },
@@ -343,3 +346,6 @@ String terminalText(String text) => text.replaceAllMapped(
   RegExp('[\x00-\x09\x0B-\x1F\x7F-\x9F]'),
   (match) => '\\u{${match[0]!.codeUnitAt(0).toRadixString(16)}}',
 );
+
+/// Gives the [micros] as milliseconds, for example `12.5 ms`, or `-` if [micros] is not a number.
+String _millis(Object? micros) => micros is num ? '${(micros / 1000).toStringAsFixed(1)} ms' : '-';

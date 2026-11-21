@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: record an outbound call
 - feature: set cookies with safe defaults
 - feature: give the trace context to the handler
 - feature: name the test doubles with one rule

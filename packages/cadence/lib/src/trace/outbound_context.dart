@@ -1,9 +1,15 @@
-/// The parts of a context that a call to another system uses: the headers of the trace and the time left.
+/// The parts of a context that a call to another system uses: the headers of the trace, the time left and the
+/// record of the call.
 ///
 /// `RequestContext`, `EffectContext` and `JobContext` use these functions. This library is not exported.
 library;
 
+import 'dart:async';
+
+import 'package:cadence_contract/cadence_contract.dart';
+
 import '../support/clock.dart';
+import 'decision_trace.dart';
 import 'span_context.dart';
 
 /// Gives the headers of a call to another system, in a new child span of [span].
@@ -22,4 +28,54 @@ Duration? timeLeftOf(DateTime? deadline, Duration margin, Clock clock) {
   if (deadline == null) return null;
   final left = deadline.difference(clock.now()) - margin;
   return left.isNegative ? Duration.zero : left;
+}
+
+/// Runs the [call] of the app in the client span [span], and gives its result and the step of the call.
+///
+/// The [call] gets [headers]. If [status] is not `null`, it gives the status of the answer. The [elapsed] function
+/// gives the time since the start of the request or the attempt.
+///
+/// This function does not throw. An exception of the [call] gives a `Fail`:
+///
+/// - A `TimeoutException` gives `UpstreamTimedOut`.
+/// - Another `Exception` gives `UpstreamFailed`, with the exception as the cause.
+/// - An `Error` gives `Unexpected`, as the safety net does.
+Future<(Checked<T>, OutboundCall)> runOutbound<T>(
+  Future<T> Function(Map<String, String> headers) call, {
+  required SpanContext span,
+  required Map<String, String> headers,
+  required String service,
+  required HttpMethod method,
+  required String route,
+  required Duration Function() elapsed,
+  int? Function(T answer)? status,
+}) async {
+  final at = elapsed();
+  Checked<T> result;
+  int? code;
+  try {
+    final answer = await call(headers);
+    code = status?.call(answer);
+    result = Pass(answer);
+  } on TimeoutException {
+    result = Fail(Issues.single(UpstreamTimedOut(service)));
+  } on Exception catch (error) {
+    result = Fail(Issues.single(UpstreamFailed(service, cause: error)));
+  } on Object catch (error, stackTrace) {
+    result = Fail(Issues.single(Unexpected(error, stackTrace)));
+  }
+  final step = OutboundCall(
+    at,
+    service,
+    method: method,
+    route: route,
+    spanId: span.spanId,
+    took: elapsed() - at,
+    status: code,
+    issues: switch (result) {
+      Fail(:final issues) => issues,
+      Pass() => null,
+    },
+  );
+  return (result, step);
 }

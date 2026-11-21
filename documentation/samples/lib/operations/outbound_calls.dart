@@ -1,7 +1,6 @@
 /// The samples of the outbound calls on the page about OpenTelemetry.
 library;
 
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -24,7 +23,8 @@ const getArchivedNote = Endpoint<String>(
 // #docregion outbound
 /// Reads a note from the archive service, with the `HttpClient` of `dart:io`.
 ///
-/// The call sends the trace of the request. It stops 250 milliseconds before the deadline of the request.
+/// The call sends the trace of the request, and it stops 250 milliseconds before the deadline of the request. The
+/// trace, the spans and the metrics record the call.
 final class GetArchivedNoteHandler extends ActionHandler<String> {
   /// Makes the handler.
   const GetArchivedNoteHandler(this.archive, this.client);
@@ -38,20 +38,24 @@ final class GetArchivedNoteHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async {
     final timeout = ctx.timeLeft() ?? const Duration(seconds: 10);
-    try {
-      final request = await client.getUrl(archive.resolve('/notes/$incoming')).timeout(timeout);
-      ctx.outboundHeaders(requestId: true).forEach(request.headers.set);
-      final response = await request.close().timeout(timeout);
-      final text = await utf8.decodeStream(response).timeout(timeout);
-      if (response.statusCode != 200) {
-        return Reply.fail(UpstreamFailed('archive', upstreamStatus: response.statusCode));
-      }
-      return Reply.ok(Note.contract.of(Note(text)));
-    } on TimeoutException {
-      return Reply.fail(const UpstreamTimedOut('archive'));
-    } on IOException catch (error) {
-      return Reply.fail(UpstreamFailed('archive', cause: error));
-    }
+    final result = await ctx.outbound(
+      'archive',
+      method: HttpMethod.get,
+      route: '/notes/{noteId}',
+      status: (answer) => answer.status,
+      requestId: true,
+      (headers) async {
+        final request = await client.getUrl(archive.resolve('/notes/$incoming')).timeout(timeout);
+        headers.forEach(request.headers.set);
+        final response = await request.close().timeout(timeout);
+        return (status: response.statusCode, text: await utf8.decodeStream(response).timeout(timeout));
+      },
+    );
+    return switch (result) {
+      Pass(value: (status: 200, :final text)) => Reply.ok(Note.contract.of(Note(text))),
+      Pass(value: (:final status, text: _)) => Reply.fail(UpstreamFailed('archive', upstreamStatus: status)),
+      Fail(:final issues) => Reply.reject(issues),
+    };
   }
 }
 // #enddocregion outbound

@@ -61,6 +61,25 @@ void main() {
     expect(text, isNot(matches(RegExp('[\x00-\x09\x0B-\x1F\x7F-\x9F]'))));
   });
 
+  test('traceText writes an outbound call in the settlement', () {
+    final text = traceText({
+      'status': 200,
+      'steps': [
+        {
+          'type': 'outbound',
+          'service': 'rates',
+          'method': 'GET',
+          'route': '/rates/{currency}',
+          'status': 200,
+          'took': 12500,
+        },
+        {'type': 'outbound', 'service': 'rates', 'method': 'GET', 'route': '/rates/{currency}'},
+      ],
+    });
+    expect(text, contains('outbound rates GET /rates/{currency} 200 12.5 ms'));
+    expect(text, contains('outbound rates GET /rates/{currency} no status -'));
+  });
+
   test('parse reads the options of explain and trace, and refuses wrong options', () {
     final options = TraceOptions.parse('explain', [
       'post',

@@ -10,7 +10,7 @@ requests of cadence show in the same traces as the other services. This page des
 | The spans in a collector, for example Jaeger, Grafana Tempo or Honeycomb | `OtlpSpanExport` from `cadence_otel` |
 | The spans in the log, with no collector | `SpanExport.stdout()` from `cadence` |
 | Why one request got its status | The [trace explorer](traces.md). A span has the codes of the issues, but not the path |
-| The trace to go on to the services that a handler calls | `ctx.outboundHeaders()` and `ctx.timeLeft()`, with any HTTP client |
+| The trace to go on to the services that a handler calls | `ctx.outbound(...)`, or `ctx.outboundHeaders()`, with any HTTP client |
 
 ## Setup
 
@@ -65,6 +65,7 @@ export drops the batch. `SpanExport.composite([...])` sends each span to more th
 | `cadence.phase <PHASE>`, for example `cadence.phase SYSTEM` | Internal | Each phase of the diagram that ran. Each node visit is an event of its phase, with its answer |
 | `cadence.effect.deliver <Effect>` | Producer | Each delivery of an effect, with a link to the span of the request |
 | `cadence.job <name>` | Consumer | Each attempt of a job, with a link to the span that put the job in the queue |
+| `GET /rates/{currency}` | Client | Each call of a handler with `ctx.outbound`. Its name has the route template of the call |
 
 A delivery and a job have a link to the request, not a parent: they can run minutes later, in another process.
 The outbox and the job store keep the `traceparent` of the request for this.
@@ -97,18 +98,20 @@ The app brings its own HTTP client. The context gives what any client needs to s
 
 | Member | What it gives |
 |---|---|
+| `ctx.outbound(service, call, method:, route:)` | Runs the call in a new client span, and records it. See below |
 | `ctx.trace` | The `SpanContext` of the server span: `traceId`, `spanId` and the `tracestate` of the caller |
 | `ctx.outboundHeaders()` | `traceparent` with a new child span, and `tracestate`. With `requestId: true`, also `x-request-id` |
 | `ctx.timeLeft()` | The time to the deadline less a margin of 250 milliseconds, or `null` with no deadline. Never less than zero |
 
-The headers are a plain `Map<String, String>`. Call `outboundHeaders()` one time for each call, because each call
-has its own span:
+`ctx.outbound` gives the call the headers of its client span, as a plain `Map<String, String>`. Give the method and
+the route template of the call, never its path, and a function that reads the status of the answer:
 
 <!-- sample: ../samples/lib/operations/outbound_calls.dart#outbound -->
 ```dart
 /// Reads a note from the archive service, with the `HttpClient` of `dart:io`.
 ///
-/// The call sends the trace of the request. It stops 250 milliseconds before the deadline of the request.
+/// The call sends the trace of the request, and it stops 250 milliseconds before the deadline of the request. The
+/// trace, the spans and the metrics record the call.
 final class GetArchivedNoteHandler extends ActionHandler<String> {
   /// Makes the handler.
   const GetArchivedNoteHandler(this.archive, this.client);
@@ -122,27 +125,46 @@ final class GetArchivedNoteHandler extends ActionHandler<String> {
   @override
   Future<Reply> handle(String incoming, RequestContext ctx) async {
     final timeout = ctx.timeLeft() ?? const Duration(seconds: 10);
-    try {
-      final request = await client.getUrl(archive.resolve('/notes/$incoming')).timeout(timeout);
-      ctx.outboundHeaders(requestId: true).forEach(request.headers.set);
-      final response = await request.close().timeout(timeout);
-      final text = await utf8.decodeStream(response).timeout(timeout);
-      if (response.statusCode != 200) {
-        return Reply.fail(UpstreamFailed('archive', upstreamStatus: response.statusCode));
-      }
-      return Reply.ok(Note.contract.of(Note(text)));
-    } on TimeoutException {
-      return Reply.fail(const UpstreamTimedOut('archive'));
-    } on IOException catch (error) {
-      return Reply.fail(UpstreamFailed('archive', cause: error));
-    }
+    final result = await ctx.outbound(
+      'archive',
+      method: HttpMethod.get,
+      route: '/notes/{noteId}',
+      status: (answer) => answer.status,
+      requestId: true,
+      (headers) async {
+        final request = await client.getUrl(archive.resolve('/notes/$incoming')).timeout(timeout);
+        headers.forEach(request.headers.set);
+        final response = await request.close().timeout(timeout);
+        return (status: response.statusCode, text: await utf8.decodeStream(response).timeout(timeout));
+      },
+    );
+    return switch (result) {
+      Pass(value: (status: 200, :final text)) => Reply.ok(Note.contract.of(Note(text))),
+      Pass(value: (:final status, text: _)) => Reply.fail(UpstreamFailed('archive', upstreamStatus: status)),
+      Fail(:final issues) => Reply.reject(issues),
+    };
   }
 }
 ```
 
-An effect handler has the same members on its `EffectContext`, and a job on its `JobContext`, with the span of the
-delivery or the attempt. After the response of a request, an effect handler has the server span of the request. A
-job uses its `jobId` as the `x-request-id`. In a test, give `timeLeft` a `MkClock`: `ctx.timeLeft(clock: clock)`.
+Each call gives:
+
+- an `OutboundCall` step in the [trace](traces.md), with the service, the method, the route, the status and the
+  time;
+- a client span, the child of the server span, with `http.request.method`, `url.template`, `peer.service` and
+  `http.response.status_code`. A status of `400` or more, or a failed call, marks it as an error;
+- the metric `http.client.request.duration`, with the dimensions `service`, `method` and `status` (the class of
+  the status, or `timeout`, `error` or `none`).
+
+The result is the answer of the call for each status: map a status to an issue in the handler. `ctx.outbound`
+never throws. A `TimeoutException` gives `Fail` with `UpstreamTimedOut`, another exception gives `UpstreamFailed`,
+and an `Error` gives `Unexpected`.
+
+Without `ctx.outbound`, send `ctx.outboundHeaders()` with the call: the trace goes on, but cadence records no span.
+An effect handler has `trace`, `outboundHeaders()` and `timeLeft()` on its `EffectContext`, and a job on its
+`JobContext`, with the span of the delivery or the attempt. After the response of a request, an effect handler has
+the server span of the request. A job uses its `jobId` as the `x-request-id`. In a test, give `timeLeft` a
+`MkClock`: `ctx.timeLeft(clock: clock)`.
 
 ## Tests
 
@@ -202,8 +224,8 @@ There is no `isSpan` matcher yet, and `MkTelemetry` does not keep spans. Read th
   not call `flush`. Call `flush` after each invocation on AWS Lambda, and before the server stops.
 - There are no `cadence.handler` or `cadence.work` spans, and no `url.scheme`, `server.address` or `enduser.id`
   attributes.
-- An outbound call does not make a client span yet, and the trace explorer does not show it. The bridge to treble
-  does not send `traceparent` to the upstream services: give `ctx.outboundHeaders()` to the call.
+- Only a request handler has `ctx.outbound`. An effect handler or a job can send `outboundHeaders()`, but its calls
+  make no client span. The bridge to treble does not send `traceparent`: give `ctx.outboundHeaders()` to the call.
 - There is no OTLP export of metrics or logs. Use the [metric exports](metrics-and-health.md#exports) and the
   [log outputs](logs.md).
 

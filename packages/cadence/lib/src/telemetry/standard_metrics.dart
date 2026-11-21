@@ -3,6 +3,7 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../app/system_policy.dart';
 import '../trace/decision_trace.dart';
 import '../trace/trace_facts.dart';
 import 'metrics.dart';
@@ -14,6 +15,12 @@ import 'metrics.dart';
 abstract final class StandardMetrics {
   /// The duration of each request, a histogram in milliseconds. An unknown method is [otherMethod].
   static const duration = 'http.server.request.duration';
+
+  /// The duration of each call to another system with `ctx.outbound`, a histogram in milliseconds.
+  ///
+  /// The dimensions are `service`, `method` and `status`. The `status` is the class of the status, for example
+  /// `2xx`. A call with no status is `timeout` or `error` if it failed, and `none` if it passed.
+  static const clientDuration = 'http.client.request.duration';
 
   /// The issues of the node that decided the status, a counter.
   static const issues = 'cadence.issues';
@@ -104,8 +111,38 @@ abstract final class StandardMetrics {
           }),
       for (final contract in valuesOf('contract.logged'))
         _count(contractViolations, {'contract': '${contract ?? 'null'}', 'direction': 'outgoing'}),
+      for (final step in trace.steps)
+        if (step is OutboundCall) outbound(step),
     ];
   }
+
+  /// Returns the measurement of the [call] to another system: [clientDuration].
+  ///
+  /// A method that is not in `SystemPolicy.standardMethods` is [otherMethod]. The route of the call is not a
+  /// dimension: the span of the call has it.
+  static Metric outbound(OutboundCall call) => Metric(
+    clientDuration,
+    .histogram,
+    call.took.inMicroseconds / 1000,
+    unit: 'ms',
+    dimensions: {'method': methodOf(call.method), 'service': call.service, 'status': statusClassOf(call)},
+  );
+
+  /// Returns the value of [method] for a dimension: the method, or [otherMethod] if it is not standard.
+  static String methodOf(HttpMethod method) =>
+      SystemPolicy.standardMethods.contains(method) ? method.value : otherMethod;
+
+  /// Returns the class of the status of the [call], for example `2xx`.
+  ///
+  /// A call with no status gives `timeout` for `UpstreamTimedOut`, `error` for another issue, and `none` if it
+  /// passed. A status out of the range 100 to 599 gives `other`.
+  static String statusClassOf(OutboundCall call) => switch (call.status) {
+    final status? when status >= 100 && status < 600 => '${status ~/ 100}xx',
+    _? => 'other',
+    null when call.issues?.any((issue) => issue.kind is UpstreamTimedOut) ?? false => 'timeout',
+    null when call.issues != null => 'error',
+    null => 'none',
+  };
 
   /// Returns the measurement of one effect of the [type], with the [mode] of its delivery and the [outcome].
   ///

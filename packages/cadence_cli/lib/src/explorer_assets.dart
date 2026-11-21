@@ -187,13 +187,16 @@ const explorerScript = r'''"use strict";
 
   function settlementPanel(trace) {
     const rows = trace.steps.filter(function (step) {
-      return step.type === "work" || step.type === "interceptor" || step.type === "safety_net" || step.type === "note";
+      return step.type === "work" || step.type === "interceptor" || step.type === "safety_net" || step.type === "note"
+        || step.type === "outbound";
     }).map(function (step) {
       const row = el("tr");
       row.appendChild(el("td", step.type));
       const text = step.type === "work" ? step.kind + (step.workId ? " " + step.workId : "")
         : step.type === "interceptor" ? step.name + (step.calledNext ? "" : " (stopped the request)")
         : step.type === "safety_net" ? step.errorType
+        : step.type === "outbound" ? step.service + " " + step.method + " " + step.route + " "
+          + (step.status || "no status") + " " + ms(step.took)
         : step.key + " = " + JSON.stringify(step.value);
       row.appendChild(el("td", text));
       return row;
@@ -207,7 +210,8 @@ const explorerScript = r'''"use strict";
     const rows = trace.steps.map(function (step) {
       const row = el("tr");
       row.appendChild(el("td", ms(step.at), "muted"));
-      row.appendChild(el("td", step.node || step.name || step.kind || step.key || step.type));
+      const label = step.type === "outbound" ? step.service + " " + step.method + " " + step.route : null;
+      row.appendChild(el("td", label || step.node || step.name || step.kind || step.key || step.type));
       const cell = el("td");
       const bar = el("div", null, "bar");
       bar.style.marginLeft = (100 * (step.at || 0) / total).toFixed(2) + "%";

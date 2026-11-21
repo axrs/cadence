@@ -365,6 +365,8 @@ DecisionTrace _replay(DecisionTrace trace) {
         recorder.interceptor(name, at, swappedRoot: swappedRoot, calledNext: calledNext);
       case WorkEvent(:final kind, :final workId, :final issues):
         recorder.work(kind, workId: workId, issues: issues);
+      case OutboundCall():
+        recorder.outbound(step);
       case SafetyNet():
         break;
     }
