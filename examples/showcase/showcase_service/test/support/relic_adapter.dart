@@ -10,7 +10,7 @@ import 'package:cadence_test/cadence_test.dart';
 /// The `dart:io` client does not add `accept-encoding` and does not follow a redirect, so the response is the
 /// response of the app.
 final class RelicAdapter implements AdapterUnderTest {
-  RelicServer? _server;
+  CadenceRelicServer? _server;
   final HttpClient _client = HttpClient()..autoUncompress = false;
 
   /// The headers that relic adds to each response.

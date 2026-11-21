@@ -11,13 +11,13 @@ import 'package:relic/relic.dart' as relic;
 
 import 'to_relic.dart';
 
-/// The old name of [RelicServer].
-@Deprecated('Use RelicServer')
-typedef RelicCadenceServer = RelicServer;
+/// The old name of [CadenceRelicServer].
+@Deprecated('Use CadenceRelicServer')
+typedef RelicCadenceServer = CadenceRelicServer;
 
 /// A cadence app that relic serves. [startRelic] makes it.
-final class RelicServer {
-  RelicServer._(
+final class CadenceRelicServer {
+  CadenceRelicServer._(
     this._relicApp,
     this.url,
     this.afterResponse, {
@@ -126,7 +126,7 @@ final class RelicServer {
   };
 
   @override
-  String toString() => 'RelicServer($url)';
+  String toString() => 'CadenceRelicServer($url)';
 }
 
 /// Builds the app with [build] and serves it with relic on [host] and [port].
@@ -154,7 +154,7 @@ final class RelicServer {
 /// the result is a `Fail` with `Unavailable`. This function does not throw.
 ///
 /// The [timeouts] set the idle time of a kept-alive connection. The default is 60 seconds.
-Future<Checked<RelicServer>> startRelic<R, D>(
+Future<Checked<CadenceRelicServer>> startRelic<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
   int port = 8080,
@@ -230,7 +230,7 @@ Future<Checked<RelicServer>> startRelic<R, D>(
       : null;
   final name = host is InternetAddress ? host.address : '$host';
   final url = Uri(scheme: 'http', host: name, port: server.port);
-  final running = RelicServer._(
+  final running = CadenceRelicServer._(
     relicApp,
     url,
     queue,
@@ -274,7 +274,7 @@ Future<Checked<RelicServer>> startRelic<R, D>(
 /// ```
 ///
 /// The function starts the server with [startRelic], with the [clientIp], the [jobs], the [relay], the [adminPort]
-/// and the [adminPrefix]. On a stop signal, it stops the server with `RelicServer.stop`, and lets the open
+/// and the [adminPrefix]. On a stop signal, it stops the server with `CadenceRelicServer.stop`, and lets the open
 /// work finish for [shutdownTimeout] at most. Then the process exits. The [timeouts] set the idle time of a kept-alive connection. The default is 60 seconds.
 ///
 /// The exit code is:
@@ -294,7 +294,7 @@ Future<void> serveRelic<R, D>(
   ServerTimeouts timeouts = .standard,
   Duration shutdownTimeout = defaultShutdownTimeout,
 }) async {
-  final RelicServer server;
+  final CadenceRelicServer server;
   switch (await startRelic(
     build,
     host: host,

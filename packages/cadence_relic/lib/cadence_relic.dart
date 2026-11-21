@@ -3,7 +3,7 @@
 /// ## Serve an app
 ///
 /// - [serveRelic]: builds the app, serves it, and stops on `SIGINT` or `SIGTERM` after the open requests.
-/// - [startRelic] and [RelicServer]: a running server with no signals, for tests.
+/// - [startRelic] and [CadenceRelicServer]: a running server with no signals, for tests.
 /// - [ClientIp]: where the address of the client comes from, for example the header of a proxy.
 /// - [LogOutputs] and [FileTraceStore]: where the logs and the traces go.
 ///

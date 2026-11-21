@@ -56,11 +56,11 @@ of `cadence_io`, such as `ClientIp`, `ServerTimeouts` and `configOrExit`, and `A
 <!-- sample: ../samples/lib/runtimes/relic.dart#start -->
 ```dart
 /// Starts the notes with relic on a free port, with no signals and no exit. Use it in tests.
-Future<Checked<RelicServer>> startNotesOnRelic(NoteStore store) =>
+Future<Checked<CadenceRelicServer>> startNotesOnRelic(NoteStore store) =>
     startRelic(() async => buildNotesApp((notes: store)), port: 0);
 ```
 
-The `RelicServer` has `url`, `adminUrl`, `stop` and `close`. `stop` lets the open work finish, and gives `false` if the
+The `CadenceRelicServer` has `url`, `adminUrl`, `stop` and `close`. `stop` lets the open work finish, and gives `false` if the
 work did not finish in the time.
 
 ## Inside a RelicApp

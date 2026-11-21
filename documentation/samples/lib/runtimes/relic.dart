@@ -20,7 +20,7 @@ Future<void> serveNotesOnRelic() => serveRelic(
 
 // #docregion start
 /// Starts the notes with relic on a free port, with no signals and no exit. Use it in tests.
-Future<Checked<RelicServer>> startNotesOnRelic(NoteStore store) =>
+Future<Checked<CadenceRelicServer>> startNotesOnRelic(NoteStore store) =>
     startRelic(() async => buildNotesApp((notes: store)), port: 0);
 // #enddocregion start
 
