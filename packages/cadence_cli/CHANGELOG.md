@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: load the configuration from sources
 - feature: read a configuration with a contract
 
 ## 0.9.0

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: load the configuration from sources
+
 ## 0.11.0
 
 - fix: give the version of an OpenAPI document in its servers and parameters
