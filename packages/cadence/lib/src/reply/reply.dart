@@ -4,6 +4,7 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../http/headers.dart';
+import '../http/set_cookie.dart';
 import 'payload.dart';
 
 /// What a handler gives back. A handler does not make a `RawResponse`, and it does not throw.
@@ -98,6 +99,22 @@ sealed class Reply {
   static Reply from<T>(Checked<T> checked, Reply Function(T value) onPass) => switch (checked) {
     Pass(:final value) => onPass(value),
     Fail(:final issues) => Reject(issues),
+  };
+
+  /// Returns a copy of this reply that also sets the [cookie] with a `Set-Cookie` header.
+  ///
+  /// Call it one time for each cookie. Each cookie gets its own `Set-Cookie` header on each runtime. Make the cookie
+  /// with `SetCookie.of`, or remove a cookie with `SetCookie.expire`.
+  ///
+  /// A [Reject] does not set cookies, so this method gives a [Reject] back with no change. A failure does not
+  /// change the state of the browser.
+  Reply cookie(SetCookie cookie) => switch (this) {
+    Respond(:final status, :final payload, :final headers) => Respond._(
+      status,
+      payload,
+      headers.add('set-cookie', cookie.header),
+    ),
+    final Reject reject => reject,
   };
 }
 

@@ -623,6 +623,7 @@ const headerNotes = {
   'referrer-policy': ('Response', 'From `SecurityPolicy`'),
   'retry-after': ('Response', 'When to try again, with `429` or `503`'),
   'sec-fetch-site': ('Request', 'The dev tools refuse `cross-site`, so a page of another site cannot call them'),
+  'set-cookie': ('Response', 'One header for each cookie of `Reply.cookie`, from `SetCookie`'),
   'strict-transport-security': ('Response', 'HSTS, for an HTTPS request to a host that is not local'),
   'sunset': ('Response', 'The date after which the version or the field stops'),
   'traceparent': ('Request', 'The W3C trace of the caller. The spans of the request join it'),

@@ -15,6 +15,7 @@ For: A user with a task. This section describes cadence 0.1, a pre-release. Back
 | [Preconditions, ETags and caching](preconditions.md) | Give validators and cache rules, answer 304, and refuse a lost update with 412 |
 | [Idempotency keys](idempotency.md) | Let a client send a `POST` again, and do the operation one time |
 | [Security defaults, CORS and limits](security.md) | Know the safe defaults, allow a browser app, and change a limit |
+| [Cookies](cookies.md) | Set a cookie with safe defaults, and remove it again |
 | [CBOR, XML, forms and compression](codecs.md) | Accept and send more formats than JSON, and compress large responses |
 | [Pagination, filters and sorts](pagination.md) | Give a list one page at a time, with filters and sorts that a client chooses |
 | [Sparse fieldsets](sparse-fieldsets.md) | Let a client ask for only some fields of a response with `?fields=` |
