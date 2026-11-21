@@ -51,6 +51,38 @@ void main() {
     expect(await File('$infra/cadence_infra.tf').readAsString(), startsWith('# The `cadence infra export` command'));
   });
 
+  test('each template gives each function the secrets and the parameters, and the permission to read them', () async {
+    expect(await export('cdk'), exitOk);
+    expect(await export('terraform'), exitOk);
+    final cdkTemplate = await File('${dir.path}/infra/cadence_infra.ts').readAsString();
+    final terraformTemplate = await File('${dir.path}/infra/cadence_infra.tf').readAsString();
+    expect(
+      cdkTemplate,
+      allOf(
+        contains('readonly secrets?: Record<string, secretsmanager.ISecret>;'),
+        contains('readonly parameters?: Record<string, string>;'),
+        contains('secret.grantRead(fn)'),
+        contains("'ssm:GetParametersByPath'"),
+      ),
+    );
+    expect(
+      RegExp('grantConfig\\(').allMatches(cdkTemplate),
+      hasLength(2),
+      reason: 'the jobs function and each HTTP function',
+    );
+    expect(
+      terraformTemplate,
+      allOf(
+        contains('variable "secrets"'),
+        contains('variable "parameters"'),
+        contains('variable "kms_key_arns"'),
+        contains('"secretsmanager:GetSecretValue"'),
+        contains('"ssm:GetParametersByPath"'),
+      ),
+    );
+    expect(RegExp('merge\\(var.environment, local.config,').allMatches(terraformTemplate), hasLength(2));
+  });
+
   test('with --out, json writes the file and not the standard output', () async {
     final code = await runCli(
       ['infra', 'export', '--format', 'json', '--out', '${dir.path}/deploy'],
@@ -115,6 +147,8 @@ module "shop" {
   name          = "shop"
   lambda_zip    = "\${path.root}/function.zip"
   authorizer_id = "abc123"
+  secrets       = { DATABASE_SECRET = "arn:aws:secretsmanager:ap-southeast-2:111122223333:secret:shop/db-AbCdEf" }
+  parameters    = { SHOP_PARAMETERS = "/shop/prod/" }
 }
 ''');
       final init = await run(terraform!, ['init', '-backend=false', '-input=false', '-no-color'], root);
@@ -125,7 +159,9 @@ module "shop" {
       expect(validate.exitCode, 0, reason: '${validate.stdout}${validate.stderr}');
       final plan = await run(terraform!, ['plan', '-refresh=false', '-input=false', '-no-color'], root);
       expect(plan.exitCode, 0, reason: '${plan.stdout}${plan.stderr}');
-      expect(plan.stdout, contains('Plan: 21 to add'));
+      expect(plan.stdout, contains('Plan: 22 to add'));
+      expect(plan.stdout, contains('DATABASE_SECRET'));
+      expect(plan.stdout, contains('"secretsmanager:GetSecretValue"'));
       expect(plan.stdout, contains('cron(0 3 * * ? *)'));
     },
     timeout: const Timeout(Duration(minutes: 5)),
@@ -148,6 +184,7 @@ module "shop" {
 import { App, Stack } from 'aws-cdk-lib';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { CadenceInfra } from './infra/cadence_infra';
 const app = new App({ outdir: 'cdk.out' });
 const stack = new Stack(app, 'Shop');
@@ -156,6 +193,11 @@ new CadenceInfra(stack, 'Cadence', {
   code: lambda.Code.fromAsset('code'),
   authorizer,
   exportFile: 'infra/cadence.infra.json',
+  secrets: {
+    DATABASE_SECRET: secretsmanager.Secret.fromSecretCompleteArn(
+      stack, 'Database', 'arn:aws:secretsmanager:ap-southeast-2:111122223333:secret:shop/db-AbCdEf'),
+  },
+  parameters: { SHOP_PARAMETERS: '/shop/prod/' },
 });
 app.synth();
 ''');
@@ -185,6 +227,14 @@ app.synth();
           if (resource['Type'] == type) resource['Properties']! as Map<String, Object?>,
       ];
       expect(of('AWS::Lambda::Function'), hasLength(3));
+      for (final function in of('AWS::Lambda::Function')) {
+        final variables = (function['Environment']! as Map)['Variables']! as Map;
+        expect(variables['SHOP_PARAMETERS'], '/shop/prod/');
+        expect(variables, contains('DATABASE_SECRET'));
+      }
+      final policies = jsonEncode(of('AWS::IAM::Policy'));
+      expect(policies, allOf(contains('secretsmanager:GetSecretValue'), contains('ssm:GetParametersByPath')));
+      expect(policies, contains(':parameter/shop/prod/*'));
       expect(
         {for (final route in of('AWS::ApiGatewayV2::Route')) route['RouteKey']: route['AuthorizationType']},
         {'GET /products/{productId}': 'NONE', 'POST /products': 'JWT', 'GET /products/export': 'JWT'},

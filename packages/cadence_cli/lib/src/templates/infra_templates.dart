@@ -12,16 +12,20 @@ const cdkTemplate = r'''
 // - one Lambda function for each function of `lambda.functions` in cadence.yaml, with CADENCE_SERVE=http;
 // - one HTTP API, with a route for each route key, and the authorizer on each route that requires authentication;
 // - for each job queue, an SQS queue, a dead-letter queue and an event source on the jobs function;
-// - for each scheduled job, an EventBridge Scheduler schedule that invokes the jobs function (CADENCE_SERVE=jobs).
+// - for each scheduled job, an EventBridge Scheduler schedule that invokes the jobs function (CADENCE_SERVE=jobs);
+// - for each secret of Secrets Manager and each path of SSM Parameter Store in the props, an environment variable
+//   and the permission to read it, on each function.
 import * as fs from 'fs';
 import * as path from 'path';
-import { Duration } from 'aws-cdk-lib';
+import { Duration, Stack } from 'aws-cdk-lib';
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
 import * as integrations from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as iam from 'aws-cdk-lib/aws-iam';
+import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as sources from 'aws-cdk-lib/aws-lambda-event-sources';
 import * as scheduler from 'aws-cdk-lib/aws-scheduler';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
 import { Construct } from 'constructs';
 
@@ -40,6 +44,19 @@ export interface CadenceInfraProps {
   readonly exportFile?: string;
   /** The prefix of the queue names, for example `shop-prod`. `cadence job --env` finds the queues by it. */
   readonly name?: string;
+  /**
+   * The secrets of Secrets Manager that the app reads at the start, with `SecretsManagerSource`: the name of an
+   * environment variable => the secret. Each function gets the variable with the ARN, and can read the secret.
+   */
+  readonly secrets?: Record<string, secretsmanager.ISecret>;
+  /**
+   * The paths of SSM Parameter Store that the app reads at the start, with `ParameterStoreSource`: the name of an
+   * environment variable => a path, for example `/shop/prod`. Each function gets the variable with the path, and
+   * can read each parameter of the path.
+   */
+  readonly parameters?: Record<string, string>;
+  /** The KMS keys of the SecureString parameters, if they are not the AWS managed key `aws/ssm`. */
+  readonly parameterKeys?: kms.IKey[];
 }
 
 interface Route { endpoint: string; method: string; path: string; routeKey: string; authentication: string; scopes: string[]; }
@@ -62,6 +79,25 @@ export class CadenceInfra extends Construct {
     for (const schedule of infra.schedules) {
       if (!schedule.expressions) throw new Error(`EventBridge Scheduler cannot express the schedule of ${schedule.job}.`);
     }
+    const config: Record<string, string> = { ...props.parameters };
+    for (const [name, secret] of Object.entries(props.secrets ?? {})) config[name] = secret.secretArn;
+    const parameterArns = Object.values(props.parameters ?? {}).flatMap((value) => {
+      const name = value.replace(/^\/+|\/+$/g, '');
+      // The path itself is the resource of GetParametersByPath. The parameters of the path are under it.
+      return [name, `${name}/*`].map((resourceName) =>
+        Stack.of(this).formatArn({ service: 'ssm', resource: 'parameter', resourceName }),
+      );
+    });
+    const grantConfig = (fn: lambda.Function) => {
+      for (const secret of Object.values(props.secrets ?? {})) secret.grantRead(fn);
+      if (parameterArns.length > 0) {
+        fn.addToRolePolicy(new iam.PolicyStatement({
+          actions: ['ssm:GetParametersByPath', 'ssm:GetParameters', 'ssm:GetParameter'],
+          resources: parameterArns,
+        }));
+      }
+      for (const key of props.parameterKeys ?? []) key.grantDecrypt(fn);
+    };
     const common = {
       runtime: lambda.Runtime.PROVIDED_AL2023,
       architecture: lambda.Architecture.ARM_64,
@@ -74,8 +110,9 @@ export class CadenceInfra extends Construct {
       this.jobs = new lambda.Function(this, 'Jobs', {
         ...common,
         timeout: Duration.seconds(jobsTimeout),
-        environment: { ...props.environment, CADENCE_SERVE: 'jobs' },
+        environment: { ...props.environment, ...config, CADENCE_SERVE: 'jobs' },
       });
+      grantConfig(this.jobs);
     }
     for (const queue of infra.queues) {
       const dead = new sqs.Queue(this, `${queue.name}-dead`, {
@@ -98,8 +135,9 @@ export class CadenceInfra extends Construct {
       const made = new lambda.Function(this, `${fn.name}-function`, {
         ...common,
         timeout: props.timeout ?? Duration.seconds(29),
-        environment: { ...props.environment, ...queueUrls, CADENCE_SERVE: 'http', CADENCE_FUNCTION: fn.name },
+        environment: { ...props.environment, ...config, ...queueUrls, CADENCE_SERVE: 'http', CADENCE_FUNCTION: fn.name },
       });
+      grantConfig(made);
       this.functions[fn.name] = made;
       for (const queue of Object.values(this.queues)) queue.grantSendMessages(made);
       const integration = new integrations.HttpLambdaIntegration(`${fn.name}-integration`, made);
@@ -149,7 +187,9 @@ const terraformTemplate = r'''
 # - one Lambda function for each function of `lambda.functions` in cadence.yaml, with CADENCE_SERVE=http;
 # - one HTTP API, with a route for each route key, and the authorizer on each route that requires authentication;
 # - for each job queue, an SQS queue, a dead-letter queue and an event source on the jobs function;
-# - for each scheduled job, an EventBridge Scheduler schedule that invokes the jobs function (CADENCE_SERVE=jobs).
+# - for each scheduled job, an EventBridge Scheduler schedule that invokes the jobs function (CADENCE_SERVE=jobs);
+# - for each secret of Secrets Manager and each path of SSM Parameter Store in the variables, an environment variable
+#   and the permission to read it, on each function.
 
 terraform {
   required_providers {
@@ -197,6 +237,24 @@ variable "environment" {
   default     = {}
 }
 
+variable "secrets" {
+  description = "The secrets of Secrets Manager that the app reads at the start: the name of an environment variable => the ARN of the secret. Each function gets the variable, and can read the secret."
+  type        = map(string)
+  default     = {}
+}
+
+variable "parameters" {
+  description = "The paths of SSM Parameter Store that the app reads at the start: the name of an environment variable => a path, for example /shop/prod. Each function gets the variable, and can read each parameter of the path."
+  type        = map(string)
+  default     = {}
+}
+
+variable "kms_key_arns" {
+  description = "The KMS keys of the secrets and the SecureString parameters, if they are not the AWS managed keys."
+  type        = list(string)
+  default     = []
+}
+
 locals {
   infra        = jsondecode(file("${path.module}/cadence.infra.json"))
   functions    = { for fn in local.infra.functions : fn.name => fn }
@@ -210,7 +268,20 @@ locals {
     ]
   ]) : item.key => item }
   queue_urls = { for name, queue in aws_sqs_queue.jobs : "CADENCE_QUEUE_URL_${upper(replace(name, "/[^A-Za-z0-9]/", "_"))}" => queue.url }
+  config     = merge(var.parameters, var.secrets)
+  parameter_arns = flatten([
+    for value in values(var.parameters) : [
+      "arn:${data.aws_partition.current.partition}:ssm:${data.aws_region.current.id}:${data.aws_caller_identity.current.account_id}:parameter/${trim(value, "/")}",
+      "arn:${data.aws_partition.current.partition}:ssm:${data.aws_region.current.id}:${data.aws_caller_identity.current.account_id}:parameter/${trim(value, "/")}/*",
+    ]
+  ])
 }
+
+data "aws_partition" "current" {}
+
+data "aws_region" "current" {}
+
+data "aws_caller_identity" "current" {}
 
 data "aws_iam_policy_document" "lambda_assume" {
   statement {
@@ -246,6 +317,37 @@ resource "aws_iam_role_policy" "queues" {
   policy = data.aws_iam_policy_document.queues[0].json
 }
 
+data "aws_iam_policy_document" "config" {
+  count = length(var.secrets) + length(var.parameters) > 0 ? 1 : 0
+  dynamic "statement" {
+    for_each = length(var.secrets) > 0 ? [1] : []
+    content {
+      actions   = ["secretsmanager:GetSecretValue"]
+      resources = values(var.secrets)
+    }
+  }
+  dynamic "statement" {
+    for_each = length(var.parameters) > 0 ? [1] : []
+    content {
+      actions   = ["ssm:GetParametersByPath", "ssm:GetParameters", "ssm:GetParameter"]
+      resources = local.parameter_arns
+    }
+  }
+  dynamic "statement" {
+    for_each = length(var.kms_key_arns) > 0 ? [1] : []
+    content {
+      actions   = ["kms:Decrypt"]
+      resources = var.kms_key_arns
+    }
+  }
+}
+
+resource "aws_iam_role_policy" "config" {
+  count  = length(var.secrets) + length(var.parameters) > 0 ? 1 : 0
+  role   = aws_iam_role.lambda.id
+  policy = data.aws_iam_policy_document.config[0].json
+}
+
 resource "aws_lambda_function" "http" {
   for_each         = local.functions
   function_name    = "${var.name}-${each.key}"
@@ -258,7 +360,7 @@ resource "aws_lambda_function" "http" {
   memory_size      = var.memory_size
   timeout          = var.timeout
   environment {
-    variables = merge(var.environment, local.queue_urls, { CADENCE_SERVE = "http", CADENCE_FUNCTION = each.key })
+    variables = merge(var.environment, local.config, local.queue_urls, { CADENCE_SERVE = "http", CADENCE_FUNCTION = each.key })
   }
 }
 
@@ -274,7 +376,7 @@ resource "aws_lambda_function" "jobs" {
   memory_size      = var.memory_size
   timeout          = local.jobs_timeout
   environment {
-    variables = merge(var.environment, local.queue_urls, { CADENCE_SERVE = "jobs", CADENCE_QUEUES = join(",", keys(local.queues)) })
+    variables = merge(var.environment, local.config, local.queue_urls, { CADENCE_SERVE = "jobs", CADENCE_QUEUES = join(",", keys(local.queues)) })
   }
 }
 

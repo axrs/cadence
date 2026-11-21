@@ -84,6 +84,9 @@ new CadenceInfra(this, 'Notes', {
 | `timeout` | 29 seconds | The timeout of each HTTP function. 29 seconds is the limit of the HTTP API |
 | `environment` | None | More variables of each function |
 | `name` | None | The prefix of the names of the queues. `cadence job --env` finds the queues by it |
+| `secrets` | None | The secrets of Secrets Manager, by the name of an environment variable. Each function gets the variable with the ARN, and can read the secret |
+| `parameters` | None | The paths of SSM Parameter Store, by the name of an environment variable. Each function gets the variable with the path, and can read each parameter of the path |
+| `parameterKeys` | None | The KMS keys of the SecureString parameters, if they are not the AWS managed key |
 
 ## Terraform
 
@@ -96,7 +99,29 @@ module "notes" {
 ```
 
 The variables are `name`, `lambda_zip`, `authorizer_id`, `authorization_type` (`JWT` or `CUSTOM`), `memory_size`,
-`timeout` and `environment`. The output `api_endpoint` is the URL of the API.
+`timeout`, `environment`, `secrets`, `parameters` and `kms_key_arns`. The output `api_endpoint` is the URL of the API.
+
+## Secrets and parameters
+
+The app reads its configuration at the start with `SecretsManagerSource` and `ParameterStoreSource` (see
+[Configuration](../guides/configuration.md#aws-lambda)). The ARN of a secret is different in each environment, so
+give it to the template, not to `cadence.yaml`:
+
+```hcl
+module "notes" {
+  source     = "./infra"
+  name       = "notes-prod"
+  lambda_zip = "build/function.zip"
+  secrets    = { NOTES_SECRET = aws_secretsmanager_secret.notes.arn }
+  parameters = { NOTES_PARAMETERS = "/notes/prod" }
+}
+```
+
+Each function gets the variables `NOTES_SECRET` (the ARN) and `NOTES_PARAMETERS` (the path), and its role gets
+`secretsmanager:GetSecretValue` on the secret and `ssm:GetParametersByPath` on the path. The app reads them:
+`SecretsManagerSource(environment['NOTES_SECRET']!)`. With a key of your own, give `kms_key_arns`, or
+`parameterKeys` in CDK; CDK grants the key of each secret itself. The template does not make the secrets or the
+parameters.
 
 ## Environments
 
@@ -116,5 +141,6 @@ region. Give each environment the names that the deployment made.
 
 - The templates make an HTTP API (API Gateway payload 2.0). For a REST API or a load balancer, use the JSON export
   with your own template.
-- The templates do not make the database, the secrets or the domain name.
+- The templates do not make the database, the secrets, the parameters or the domain name. They give the functions
+  the permission to read the secrets and the parameters that you name.
 

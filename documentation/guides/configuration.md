@@ -135,7 +135,8 @@ Future<Checked<void>> serveNotesWithSecrets(LambdaRuntime runtime, Map<String, S
 
 The AWS sources call the APIs with SigV4 and the credentials of the role of the function, as `SqsClient` does. They
 need no SDK and no Lambda extension. Give the role `secretsmanager:GetSecretValue` on the secret, or
-`ssm:GetParametersByPath` and `kms:Decrypt` for the parameters.
+`ssm:GetParametersByPath` and `kms:Decrypt` for the parameters. The templates of `cadence infra export` do this for
+you: see [Secrets and parameters](../runtimes/lambda-deploy.md#secrets-and-parameters).
 
 ## Options
 
