@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: send a signed sample webhook of Standard Webhooks
 - feature: keep the webhooks in Postgres
 - feature: list the configuration of the app
 - feature: load the configuration from sources

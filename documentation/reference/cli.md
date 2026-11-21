@@ -206,10 +206,11 @@ Run dart pub upgrade for the cadence packages, run the codemods of the new versi
 
 ## `cadence webhook send <provider> <type>`
 
-Send an example event of the provider, signed as the provider signs it. The providers are: stripe.
+Send an example event of the provider, signed as the provider signs it. The providers are: stripe, standard.
 
 | Option | What it does |
 |---|---|
 | `--to <path or URL>` | The route. The default is /webhooks/`<provider>` on localhost:PORT (8080). |
 | `--secret <secret>` | The secret of the dev root. The default is CADENCE_WEBHOOK_SECRET. |
 | `--id <event id>` | The id of the event. The default is a new id. |
+| `--data <JSON>` | The data of a standard event. The default is {}. |

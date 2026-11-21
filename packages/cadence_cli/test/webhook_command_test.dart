@@ -150,6 +150,61 @@ void main() {
     expect(err.toString(), contains('give the secret with --secret, or set CADENCE_WEBHOOK_SECRET'));
   });
 
+  test('standard sends the payload of OutgoingWebhooks, signed as Standard Webhooks', () async {
+    const secret = 'whsec_c3RhbmRhcmQgc2lnbmluZyBrZXkgb2YgdGhlIGNsaQ==';
+    final post = FakePost(204);
+    final code = await send(
+      const ['send', 'standard', 'product.changed', '--id', 'msg_9', '--data', '{"id":"prd_1"}', '--secret', secret],
+      post,
+    );
+    expect(code, exitOk);
+    final (url, headers, body) = post.sent.single;
+    expect(url, Uri.parse('http://localhost:8080/webhooks/standard'));
+    expect(jsonDecode(utf8.decode(body)), {
+      'type': 'product.changed',
+      'timestamp': '2026-12-08T12:00:00.000Z',
+      'data': {'id': 'prd_1'},
+    });
+    expect(headers['webhook-id'], 'msg_9');
+    final receiver = StandardWebhookAuthenticator<List<String>>(
+      provider: 'standard',
+      secrets: (s) => s,
+      clock: _Fixed(now),
+    );
+    final outcome = await receiver.authenticate(
+      RawRequest(
+        method: HttpMethod.post,
+        uri: url,
+        headers: Headers.of(headers),
+        body: RequestBody.bytes(body),
+        meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+      ),
+      const [secret],
+    );
+    expect(outcome, isA<Authenticated>());
+    expect(out.toString(), 'POST $url product.changed msg_9: 204\n');
+  });
+
+  test('standard refuses a secret that is not whsec_, and data that is not JSON', () async {
+    final post = FakePost();
+    expect(await send(const ['send', 'standard', 'a.b', '--secret', 'plain'], post), exitUsage);
+    expect(
+      await send(const [
+        'send',
+        'standard',
+        'a.b',
+        '--secret',
+        'whsec_c3RhbmRhcmQgc2lnbmluZyBrZXkgb2YgdGhlIGNsaQ==',
+        '--data',
+        '{no',
+      ], post),
+      exitUsage,
+    );
+    expect(post.sent, isEmpty);
+    expect(err.toString(), contains('must be whsec_'));
+    expect(err.toString(), contains('--data must be JSON'));
+  });
+
   test('a status that is not 2xx gives 1', () async {
     expect(
       await send(const ['send', 'stripe', 'charge.refunded', '--secret', 's'], FakePost(401)),

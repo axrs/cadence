@@ -214,6 +214,8 @@ A provider cannot send to `localhost`. Use one of these:
   test secret in the secrets of the development root.
 - `cadence webhook send stripe payment_intent.succeeded`. It signs an example event with `--secret` or
   `CADENCE_WEBHOOK_SECRET`, and sends it to `/webhooks/stripe`.
+- `cadence webhook send standard order.paid --data '{"id":"ord_1"}' --secret whsec_…`. It sends the payload
+  `{type, timestamp, data}`, signed as Standard Webhooks, to `/webhooks/standard`.
 
 `cadence add webhook stripe` writes a webhook endpoint and its test into your app.
 
