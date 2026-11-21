@@ -33,6 +33,7 @@ export 'src/dynamo_outbox_store.dart';
 export 'src/dynamo_page.dart';
 export 'src/dynamo_rate_limit_store.dart';
 export 'src/emf_metric_export.dart';
+export 'src/parameter_store.dart';
 export 'src/s3_client.dart';
 export 'src/s3_trace_store.dart';
 export 'src/s3_upload_store.dart';

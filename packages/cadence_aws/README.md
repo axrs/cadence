@@ -10,6 +10,7 @@ Version 4 code, and uses no AWS SDK. This package is part of cadence 0.1, a pre-
 - **S3.** `S3Client`, `S3UploadStore` for upload tickets, and `S3TraceStore`.
 - **SQS.** `SqsClient`: the operations of SQS that cadence uses, to send, receive, delete and release messages.
 - **Secrets Manager.** `SecretsManagerSource` reads the configuration of the app from a secret, one time at the start. A JSON object gives one variable for each key. Give it to `loadConfig` of `cadence`.
+- **Parameter Store.** `ParameterStoreSource.path` reads each parameter under a path, and `ParameterStoreSource.names` reads the parameters that you name. Each `SecureString` is decrypted.
 - **CloudWatch.** `EmfMetricExport` writes the metrics as log lines in the embedded metric format.
 - **Credentials and signatures.** `AwsCredentials` reads the keys from the environment, and `SigV4` signs a
   request or presigns a URL.
