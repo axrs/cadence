@@ -43,7 +43,10 @@ extension ResultToChecked<T> on treble.Result<T> {
 /// Converts the treble `Result` of an outbound call to a cadence `Checked`.
 ///
 /// ```dart
-/// final product = await api.get('/products/$id').json(readProduct).checked(service: 'catalog');
+/// final product = await api
+///     .get('/products/$id')
+///     .andThen((response) => response.json.decode(readProduct))
+///     .checked(service: 'catalog');
 /// ```
 extension CheckedFromResult<T> on Future<treble.Result<T>> {
   /// Gives `Pass` with the value of `Ok`, or `Fail` with one issue for the failure of `Err`.

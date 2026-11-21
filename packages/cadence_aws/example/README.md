@@ -2,7 +2,7 @@
 
 The dependencies of one request: a store in the unit of work of the request:
 
-<!-- sample: lib/runtimes/aws.dart#deps -->
+<!-- sample: ../../../documentation/samples/lib/runtimes/aws.dart#deps -->
 ```dart
 /// The dependencies of one request. Each store adds its writes to the [batch] of the work.
 final class AwsNotesDeps {

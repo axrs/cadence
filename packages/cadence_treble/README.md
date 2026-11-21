@@ -54,15 +54,18 @@ CadenceClient notesClient(Uri base, treble.Wire wire) => CadenceClient(
 
 A typed call sends an incoming value to an `Endpoint` and reads the response with its contracts:
 
+<!-- sample: ../../documentation/samples/lib/packages/cadence_treble.dart#typed -->
 ```dart
-final client = CadenceClient(api: treble.Api(base: Uri.parse('https://shop.example'), wire: wire));
-final result = await getProduct.call(client, IncomingGetProduct(productId: 'prd_1', include: const {}));
+final client = CadenceClient(
+  api: treble.Api(base: Uri.parse('https://notes.example'), wire: wire),
+);
+final result = await fetchNote.call(client, const IncomingFetchNote('nte_1'));
 switch (result) {
-  case treble.Ok(value: Answered(:final OutgoingProduct body)):
+  case treble.Ok(value: Answered(:final Note body)):
     show(body);
   case treble.Ok(value: ProblemResponse(:final issues)):
     showIssues(issues);
-  case treble.Ok(value: NoBody()):
+  case treble.Ok(value: Answered() || NoBody()):
     break;
   case treble.Err(:final failure):
     offline(failure);
@@ -72,10 +75,11 @@ switch (result) {
 The client gives each issue its typed kind, sends an idempotency key for each idempotent endpoint, and retries
 when a repeat is safe:
 
+<!-- sample: ../../documentation/samples/lib/packages/cadence_treble.dart#options -->
 ```dart
 final client = CadenceClient(
   api: api,
-  issues: IssueCatalog.standard().withDomain([SkuTaken.info]),
+  issues: IssueCatalog.standard().withDomain([TextTaken.info]),
   retry: const ClientRetry.standard(maxAttempts: 3),
   onUnauthorized: () => auth.refresh(),
 );
@@ -83,6 +87,7 @@ final client = CadenceClient(
 
 In a handler, `ctx.timeouts()` ends a call before the deadline of the request:
 
+<!-- sample: ../../documentation/samples/lib/packages/cadence_treble.dart#deadline -->
 ```dart
 final rates = await api.get('/rates', timeouts: ctx.timeouts()).checked(service: 'rates');
 ```
@@ -90,15 +95,22 @@ final rates = await api.get('/rates', timeouts: ctx.timeouts()).checked(service:
 In a test, `package:cadence_treble/testing.dart` runs the client against the real handlers, or gives `MkWire`
 answers that the server can give:
 
+<!-- sample: ../../documentation/samples/test/packages/cadence_treble_test.dart#testing -->
 ```dart
-final client = CadenceClient(api: treble.Api(base: Uri.parse('https://shop.test'), wire: mkApp.wire));
-wire.next(CadenceAnswer.problem(409, [Issue(SkuTaken('ABC-1'), at: IssuePath.body / 'sku')]));
+final client = CadenceClient(
+  api: treble.Api(base: Uri.parse('https://notes.test'), wire: mkApp.wire),
+);
+wire.next(CadenceAnswer.problem(409, [Issue(const TextTaken('Buy milk'), at: IssuePath.body / 'text')]));
 ```
 
 An outbound call gives a `Checked`, with one issue for a failure:
 
+<!-- sample: ../../documentation/samples/lib/packages/cadence_treble.dart#outbound -->
 ```dart
-final Checked<Product> product = await api.get('/products/$id').json(readProduct).checked(service: 'catalog');
+final Checked<Note> note = await api
+    .get('/notes/$id')
+    .andThen((response) => response.json.decode(readNote))
+    .checked(service: 'notes');
 ```
 
 | treble failure | cadence issue | Status |

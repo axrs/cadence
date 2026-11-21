@@ -2,7 +2,7 @@
 
 Test a function with no AWS account. The test sends API Gateway events to the runtime:
 
-<!-- sample: test/runtimes_lambda_test.dart#test -->
+<!-- sample: ../../../documentation/samples/test/runtimes_lambda_test.dart#test -->
 ```dart
 test('each event format goes through the loop to the same app', () async {
   final api = MkRuntimeApi()

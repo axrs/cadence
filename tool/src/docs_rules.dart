@@ -107,8 +107,11 @@ String slugOf(String heading) {
 ///
 /// - A relative link must name a file or a folder that exists.
 /// - An anchor must be a heading or an `<a id>` of its file.
-/// - A block after `<!-- sample: <file>#<region> -->` must be equal to the region of the file in
-///   `documentation/samples` (see [sampleProblems]).
+/// - A block after `<!-- sample: <file>#<region> -->` must be equal to the region of the file (see
+///   [sampleProblems]). In a page of `documentation/`, the file is relative to `documentation/samples`. In a
+///   `README.md` out of `documentation/`, the file is relative to the folder of the `README.md`.
+/// - Each Dart block of the root `README.md`, and of the `README.md` and `example/README.md` of each package,
+///   must have a sample mark (see [unmarkedDartBlocks]). Thus the checks build each Dart block that pub.dev shows.
 /// - Each page in `documentation/` must be in an index: the `README.md` of its folder links to it. The `README.md`
 ///   of a folder must be in the `README.md` of the folder above. `documentation/README.md` is the home page.
 List<DocProblem> checkDocs(Directory root) {
@@ -153,8 +156,23 @@ List<DocProblem> checkDocs(Directory root) {
   final samples = Directory('${root.path}/documentation/samples');
   for (final file in files) {
     final path = _relative(root, file);
-    for (final (:line, :message) in sampleProblems(file.readAsStringSync(), samples)) {
+    final text = file.readAsStringSync();
+    final page = path.startsWith('documentation/');
+    for (final (:line, :message) in sampleProblems(text, page ? samples : file.parent)) {
       problems.add(DocProblem(path, line, message));
+    }
+    // A Dart block of a README that pub.dev shows must come from a sample, as on a page of the documentation.
+    if (path == 'README.md' || path.startsWith('packages/')) {
+      for (final line in unmarkedDartBlocks(text)) {
+        problems.add(
+          DocProblem(
+            path,
+            line,
+            'the Dart block has no sample mark: put its code in a region of documentation/samples, and write '
+            '<!-- sample: <file>#<region> --> before the block',
+          ),
+        );
+      }
     }
   }
   final home = _normal(File('${root.path}/documentation/README.md').absolute.path);
@@ -193,7 +211,8 @@ String? _decoded(String text) {
 
 final _sampleMark = RegExp(r'^\s*<!--\s*sample:\s*(\S+?)#(\S+)\s*-->\s*$');
 
-/// Gives the problems of the samples of the Markdown [text]. The [samples] folder holds the source files.
+/// Gives the problems of the samples of the Markdown [text]. The paths of the source files are relative to the
+/// [samples] folder.
 ///
 /// A sample is a fenced code block after the line `<!-- sample: <file>#<region> -->`, with only blank lines
 /// between. The file is relative to [samples]. In the file, the region starts after `// #docregion <region>` and
@@ -221,7 +240,7 @@ List<({int line, String message})> sampleProblems(String text, Directory samples
     final block = lines.sublist(start + 1, end).join('\n').trimRight();
     final source = File('${samples.path}/$file');
     if (!source.existsSync()) {
-      problems.add((line: i + 1, message: 'the sample $file#$region names no file in documentation/samples'));
+      problems.add((line: i + 1, message: 'the sample $file#$region names no file'));
       continue;
     }
     final expected = regionOf(source.readAsStringSync(), region);
@@ -232,6 +251,31 @@ List<({int line, String message})> sampleProblems(String text, Directory samples
     }
   }
   return problems;
+}
+
+/// Gives the line of each fenced Dart block of the Markdown [text] that has no sample mark before it, from 1.
+///
+/// A block is a Dart block if its fence has the language `dart`. The mark is the line
+/// `<!-- sample: <file>#<region> -->`, with only blank lines between the mark and the block.
+List<int> unmarkedDartBlocks(String text) {
+  final lines = text.split('\n');
+  final unmarked = <int>[];
+  var fenced = false;
+  String? previous;
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i].trim();
+    if (line.startsWith('```') || line.startsWith('~~~')) {
+      if (!fenced && line.substring(3).trim() == 'dart' && !(previous != null && _sampleMark.hasMatch(previous))) {
+        unmarked.add(i + 1);
+      }
+      fenced = !fenced;
+      previous = line;
+      continue;
+    }
+    if (fenced || line.isEmpty) continue;
+    previous = line;
+  }
+  return unmarked;
 }
 
 /// Gives the text of the region [name] of the [source], or `null` if the source has no such region.

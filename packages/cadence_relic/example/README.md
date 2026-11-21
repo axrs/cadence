@@ -2,7 +2,7 @@
 
 Serve the app under `/api` of a `RelicApp`, beside other relic routes:
 
-<!-- sample: lib/runtimes/relic.dart#mount -->
+<!-- sample: ../../../documentation/samples/lib/runtimes/relic.dart#mount -->
 ```dart
 /// A `RelicApp` that serves a home page, and the notes under `/api`. cadence matches the paths under `/api`
 /// itself, and gives its own `404` and `405` there.

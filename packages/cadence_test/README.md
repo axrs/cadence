@@ -73,10 +73,11 @@ The answers are `MkReply.value`, `MkReply.pass`, `MkReply.fail`, `MkReply.later`
 `MkApp` makes the app with `App.build`, and sends each `MkRequest` through the full engine. If the build fails, the
 test fails, and the message lists every startup issue.
 
+<!-- sample: ../../documentation/samples/test/packages/cadence_test_test.dart#app -->
 ```dart
-final app = MkApp(routes: [GetProductHandler.route], dependencies: ShopDeps.fake(products: store));
-final res = await app.send(MkRequest.get('/products/prd_1'));
-expect(res, allOf(hasStatus(200), hasContract(OutgoingProduct.contract)));
+final app = MkApp(routes: [getNoteRoute], dependencies: (notes: store, ids: MkIds(['nte_2'])));
+final res = await app.send(MkRequest.get('/notes/nte_1'));
+expect(res, allOf(hasStatus(200), hasContract(Note.contract)));
 ```
 
 The root and the request dependencies are the same `dependencies`. `MkApp.logs` keeps the log lines of the app.
@@ -85,10 +86,11 @@ The root and the request dependencies are the same `dependencies`. `MkApp.logs` 
 
 Give a `FakeUnitOfWork` to `MkApp(work:)`. Its `log` records each step, and `verify()` checks the scope of each work.
 
+<!-- sample: ../../documentation/samples/test/packages/cadence_test_test.dart#work -->
 ```dart
-final work = FakeUnitOfWork<ShopDeps>();
+final work = FakeUnitOfWork<NoteRepoDeps>();
 final app = MkApp(routes: routes, dependencies: deps, work: work);
-await app.send(MkRequest.get('/products/prd_1'));
+await app.send(MkRequest.get('/notes/nte_1'));
 expect(work.log, ['begin#1', 'commit#1']);
 expect(work.verify(), isPass());
 ```
@@ -120,17 +122,19 @@ The trace matchers accept a `DecisionTrace` or an `MkResponse`:
 | `haltedAt(node)` | Ended at this node, which decided the status. |
 | `hasNote(key, [value])` | Has a note with this key and, if you give it, a value that matches. |
 
+<!-- sample: ../../documentation/samples/test/packages/cadence_test_test.dart#matchers -->
 ```dart
-final res = await MkResponse.read(await app.handle(MkRequest.get('/products/prd_1').toRaw().valueOrNull!));
-expect(res, allOf(hasStatus(200), hasContract(Product.contract), hasHeader('x-request-id', isNotEmpty)));
+final res = await MkResponse.read(await app.handle(MkRequest.get('/notes/nte_1').toRaw().valueOrNull!));
+expect(res, allOf(hasStatus(200), hasContract(Note.contract), hasHeader('x-request-id', isNotEmpty)));
 ```
 
 ## Adapter conformance
 
 Each runtime adapter runs the same suite. Implement `AdapterUnderTest`, and call `runAdapterConformance` in a test file:
 
+<!-- sample: ../../documentation/samples/test/packages/cadence_test_conformance_test.dart#conformance -->
 ```dart
-void main() => runAdapterConformance('ShelfAdapter', ShelfAdapterUnderTest.new);
+void main() => runAdapterConformance('ShelfUnderTest', ShelfUnderTest.new);
 ```
 
 The suite starts the adapter with `conformanceApp()`, an app that echoes each request. It sends each request of
@@ -143,6 +147,7 @@ A fake for an interface needs no code generation. Write it in four steps. [examp
 
 **1. One call class for each method.** Put them under a sealed class, so a condition can match one method with `isA<FindProduct>()`. Give each call a `toString`, because `describe()` shows it.
 
+<!-- sample: example/fake_pattern.dart#calls -->
 ```dart
 sealed class ProductStoreCall {}
 
@@ -157,6 +162,7 @@ final class FindProduct extends ProductStoreCall {
 
 **2. The recording mock, `Mk*`.** Each method gives its call to a queue. One queue has one answer type, so a store whose methods have different answer types has one queue for each type.
 
+<!-- sample: example/fake_pattern.dart#mock -->
 ```dart
 final class MkProductStore implements ProductStore {
   final finds = MkQueue<ProductStoreCall, Checked<Product?>>();
@@ -172,6 +178,7 @@ final class MkProductStore implements ProductStore {
 
 **3. The simple fake, `Fake*`.** An in-memory store with no recording, for tests that do not examine the calls. It can take seed data in its constructor. A `Fake*.handler(fn)` constructor that gives each call to a function is optional.
 
+<!-- sample: example/fake_pattern.dart#fake -->
 ```dart
 final class FakeProductStore implements ProductStore {
   FakeProductStore([Iterable<Product> seed = const []]) : products = {for (final p in seed) p.id: p};
@@ -191,6 +198,7 @@ final class FakeProductStore implements ProductStore {
 
 **4. The test.** Add the answers, run the code, read the calls, and check that every answer was used.
 
+<!-- sample: example/fake_pattern.dart#test -->
 ```dart
 final store = MkProductStore();
 store.finds.next(MkReply.pass(const Product('p1', 'Old')), condition: isA<FindProduct>());

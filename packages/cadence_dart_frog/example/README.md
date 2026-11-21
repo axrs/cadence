@@ -2,7 +2,7 @@
 
 Mode B: one catch-all route sends each request to the app:
 
-<!-- sample: lib/migration/dart_frog_after.dart#catch-all -->
+<!-- sample: ../../../documentation/samples/lib/migration/dart_frog_after.dart#catch-all -->
 ```dart
 /// `routes/[...path].dart`: gives each other request to the app. Use it to move the routes one at a time, or to
 /// give each request to cadence (mode B). dart_frog gives the path as the second argument. The app reads the path

@@ -2,7 +2,7 @@
 
 Claim an upload in the handler of a request of the app:
 
-<!-- sample: lib/guides/uploads.dart#claim -->
+<!-- sample: ../../../documentation/samples/lib/guides/uploads.dart#claim -->
 ```dart
 /// Claims the upload for the avatar. The claim checks the owner, the state and the purpose of the upload.
 final class SetAvatarHandler extends ActionHandler<IncomingSetAvatar> {

@@ -2,7 +2,7 @@
 
 An annotated request: the path, the query and the body in one class:
 
-<!-- sample: lib/guides/generated_contracts.dart#request -->
+<!-- sample: ../../../documentation/samples/lib/guides/generated_contracts.dart#request -->
 ```dart
 /// A request that makes a note in a board.
 @IncomingRequest(name: 'IncomingCreateNote', body: .required)

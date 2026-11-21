@@ -2,7 +2,7 @@
 
 Test a client against the real handlers, with no server:
 
-<!-- sample: test/clients_dart_client_test.dart#app -->
+<!-- sample: ../../../documentation/samples/test/clients_dart_client_test.dart#app -->
 ```dart
 group('against the real handlers', () {
   late CadenceClient client;

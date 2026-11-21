@@ -69,9 +69,16 @@ Checked<AwsNotesRoot> awsRoot([Map<String, String>? environment]) => Checked.bot
 
 ## Signatures
 
+<!-- sample: ../../documentation/samples/lib/packages/cadence_aws.dart#signatures -->
 ```dart
 final signer = SigV4(credentials, region: 'eu-west-1', service: 'dynamodb');
-final headers = signer.signHeaders(method: 'POST', url: endpoint, at: DateTime.now(), headers: {...}, body: body);
+final headers = signer.signHeaders(
+  method: 'POST',
+  url: endpoint,
+  at: DateTime.now(),
+  headers: {'x-amz-target': 'DynamoDB_20120810.GetItem'},
+  body: body,
+);
 
 final s3 = SigV4(credentials, region: 'eu-west-1', service: 's3');
 final url = s3.presign(method: 'PUT', url: objectUrl, at: DateTime.now(), expires: const Duration(minutes: 15));
@@ -82,6 +89,7 @@ documentation.
 
 ## The unit of work of DynamoDB
 
+<!-- sample: ../../documentation/samples/lib/packages/cadence_aws.dart#work -->
 ```dart
 final work = BatchedUnitOfWork<ShopRoot, ShopDeps>(
   client: (root) => root.dynamo, // one DynamoDbClient in the root
@@ -116,10 +124,12 @@ An app uses the emulator through the variables of the AWS SDKs: `AWS_ENDPOINT_UR
 
 ## Idempotency keys
 
+<!-- sample: ../../documentation/samples/lib/packages/cadence_aws.dart#idempotency -->
 ```dart
 bind: (root, batch, work) => ShopDeps.bound(
   root,
   batch,
+  work,
   idempotency: DynamoIdempotencyStore(client: root.dynamo, batch: batch, table: 'cadence_idempotency'),
 ),
 ```
@@ -130,9 +140,10 @@ longer. The response commits with the data of the request.
 
 ## The outbox
 
+<!-- sample: ../../documentation/samples/lib/packages/cadence_aws.dart#outbox -->
 ```dart
 // In a request: the entries go in the batch, and commit with the data.
-outbox: DynamoOutboxStore(client: root.dynamo, table: 'cadence_outbox', batch: batch),
+final requestStore = DynamoOutboxStore(client: root.dynamo, table: 'cadence_outbox', batch: batch);
 
 // In the relay: no batch.
 final relayStore = DynamoOutboxStore(client: root.dynamo, table: 'cadence_outbox');
@@ -143,11 +154,17 @@ pending and claimed entries.
 
 ## Rate limits
 
+<!-- sample: ../../documentation/samples/lib/packages/cadence_aws.dart#rate-limits -->
 ```dart
 // In the root, one store for the process:
-final rateLimitStore = DynamoRateLimitStore(client: dynamo, table: 'cadence_rate_limits');
+final rateLimitStore = DynamoRateLimitStore(client: root.dynamo, table: 'cadence_rate_limits');
 
-App.build(…, rateLimits: RateLimits(store: rateLimitStore, defaults: […]));
+final app = App.build(
+  routes: routes,
+  root: root,
+  work: unitOfWork(),
+  rateLimits: RateLimits(store: rateLimitStore, defaults: appLimits),
+);
 ```
 
 Make the table with `DynamoRateLimitStore.tableDefinition('cadence_rate_limits')`, and turn on the TTL of DynamoDB
@@ -156,16 +173,25 @@ for the attribute `ttl`. All instances of the app share the counts. The store co
 
 ## Paging
 
+<!-- sample: ../../documentation/samples/lib/packages/cadence_aws.dart#paging -->
 ```dart
 // Each step gives a `Checked`: a bad cursor or a failed call gives its `Fail`, and the next step does not run.
 Future<Checked<Page<Product>>> listProducts(PageRequest<ProductSort> page) =>
-    DynamoPage.of(page, sorts: {
-      ProductSort.createdAt: DynamoSort(index: 'byCreatedAt', keys: ['pk', 'sk', 'createdAt']),
-    }, defaultSort: DynamoSort(keys: ['pk', 'sk'])).flatMap(
-      (paging) => dynamo.call('Query', paging.query({'TableName': 'products', …})).map(
-        // The items made from `Items`, in the same order.
-        (output) => paging.page(output, [for (final item in output['Items'] as List<Object?>? ?? const []) productOf(item)]),
-      ),
+    DynamoPage.of(
+      page,
+      sorts: {
+        ProductSort.createdAt: const DynamoSort(index: 'byCreatedAt', keys: ['pk', 'sk', 'createdAt']),
+      },
+      defaultSort: const DynamoSort(keys: ['pk', 'sk']),
+    ).flatMap(
+      (paging) => dynamo
+          .call('Query', paging.query({'TableName': 'products', 'KeyConditionExpression': 'pk = :shop'}))
+          .map(
+            // The items made from `Items`, in the same order.
+            (output) => paging.page(output, [
+              for (final item in output['Items'] as List<Object?>? ?? const []) productOf(item),
+            ]),
+          ),
     );
 ```
 
@@ -174,6 +200,7 @@ DynamoDB applies after the read, so a page can have fewer items than the limit a
 
 ## Uploads on S3
 
+<!-- sample: ../../documentation/samples/lib/packages/cadence_aws.dart#uploads -->
 ```dart
 final s3 = S3Client.fromEnvironment().valueOrNull!; // one client in the root
 final store = S3UploadStore(client: s3, bucket: 'shop-uploads', prefix: 'shop/');

@@ -27,13 +27,16 @@ When the package is on pub.dev, use `dart pub add dev:cadence_test_gen dev:build
 
 Annotate a library of the tests:
 
+<!-- sample: ../../documentation/samples/test/packages/cadence_test_gen/mk_product_store.dart#library -->
 ```dart
 // test/support/mk_product_store.dart
 @Mk([ProductStore])
 library;
 
+import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
-import 'package:shop_service/shop_service.dart';
+
+import 'shop_service.dart';
 
 part 'mk_product_store.mk.g.dart';
 ```

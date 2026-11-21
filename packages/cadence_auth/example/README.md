@@ -2,7 +2,7 @@
 
 Test the endpoints with tokens that a local issuer signs:
 
-<!-- sample: test/authentication_test.dart#test -->
+<!-- sample: ../../../documentation/samples/test/authentication_test.dart#test -->
 ```dart
 void main() {
   final issuer = MkIssuer(audience: 'https://api.club.example');

@@ -2,6 +2,7 @@
 
 Answer the requests of your own `dart:io` server with an app:
 
+<!-- sample: ../../../documentation/samples/lib/packages/cadence_server.dart#own-server -->
 ```dart
 final server = await HttpServer.bind('localhost', 8080);
 final queue = AfterResponseQueue();

@@ -1,6 +1,9 @@
 /// Checks the documentation against the rules in `src/docs_rules.dart`: each relative link and each anchor
-/// resolves, and each page is in an index. It also checks that each page of `src/reference_rules.dart` is equal to
-/// the code, and the API documentation of each package with the rules in `src/api_docs_rules.dart`.
+/// resolves, each page is in an index, and each sample is equal to its region. Each Dart block of the root
+/// `README.md`, and of the `README.md` and `example/README.md` of each package, must have a sample mark.
+///
+/// It also checks that each page of `src/reference_rules.dart` is equal to the code, and the API documentation of
+/// each package with the rules in `src/api_docs_rules.dart`.
 ///
 /// Give the root of the repository as the first argument. The default is the current directory. The check of the
 /// API documentation runs `dart doc` for each package, and takes approximately one minute. To skip `dart doc`, give

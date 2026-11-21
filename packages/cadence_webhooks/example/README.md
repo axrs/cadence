@@ -2,7 +2,7 @@
 
 Test a webhook with a signed sample event:
 
-<!-- sample: test/webhooks_test.dart#test -->
+<!-- sample: ../../../documentation/samples/test/webhooks_test.dart#test -->
 ```dart
 void main() {
   late MkClock clock;

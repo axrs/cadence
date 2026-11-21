@@ -56,32 +56,45 @@ Route<Object?, PaymentDeps> stripeRoute({Clock clock = const Clock.system()}) =>
 
 ## Stripe
 
+<!-- sample: ../../documentation/samples/lib/packages/cadence_webhooks.dart#stripe -->
 ```dart
 final stripe = WebhookAuthenticator<ShopDeps>.stripe(secrets: (deps) => deps.secrets.stripeWebhook);
 
-switch (incoming.body) {                          // an IncomingStripeEvent
-  case PaymentIntentSucceeded(:final paymentIntent): ...
-  case ChargeRefunded(:final charge): ...
-  case UnknownStripeEvent(:final type): ...       // a type that the contract does not know: 202, ignore it
-  case UnreadableStripeEvent(:final issues): ...  // a known type that does not parse: 202, log an error
+switch (incoming) {
+  case PaymentIntentSucceeded(:final paymentIntent):
+    ctx.note('stripe.paid', paymentIntent.id);
+  case ChargeRefunded(:final charge):
+    ctx.note('stripe.refunded', charge.id);
+  case UnknownStripeEvent(:final type): // a type that the contract does not know: 202, ignore it
+    ctx.note('webhook.ignored', type);
+  case UnreadableStripeEvent(:final issues): // a known type that does not parse: 202, log an error
+    ctx.note('webhook.unreadable', issues.length);
 }
 ```
 
 ## Tests
 
+Import the test helpers from `package:cadence_webhooks/testing.dart`.
+
+<!-- sample: ../../documentation/samples/test/packages/cadence_webhooks_test.dart#tests -->
 ```dart
-import 'package:cadence_webhooks/testing.dart';
-
 final stripe = MkWebhook.stripe(secret: 'whsec_test_signing_key', clock: clock);
-final res = await app.send(stripe.sign(StripeSamples.paymentIntentSucceeded(orderId: 'ord_1')));
 
-test('the whole convention', () => expectWebhookConvention(
-  app,
-  stripeWebhook,
-  signer: stripe,
-  sample: StripeSamples.paymentIntentSucceeded(),
-  rotatedSecret: 'whsec_new_signing_key',
-));
+test('a signed event gets 202', () async {
+  final res = await app.send(stripe.sign(StripeSamples.paymentIntentSucceeded(orderId: 'ord_1')));
+  expect(res, hasStatus(202));
+});
+
+test(
+  'the whole convention',
+  () => expectWebhookConvention(
+    app,
+    stripeWebhook,
+    signer: stripe,
+    sample: StripeSamples.paymentIntentSucceeded(),
+    rotatedSecret: 'whsec_new_signing_key',
+  ),
+);
 ```
 
 ## Its place in the packages

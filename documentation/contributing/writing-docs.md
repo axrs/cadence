@@ -171,6 +171,21 @@ file, run its test, and copy the region to the page again.
 A block that is not Dart, such as a shell command, YAML or an HTTP response, has no source file. Keep it short, and
 check it by hand when the behaviour changes.
 
+### Samples in a README
+
+The root `README.md`, and the `README.md` and `example/README.md` of each package, follow the same rule, because
+pub.dev shows them. Each block with the language `dart` needs a sample mark, and the check fails for a Dart block
+with no mark. A sketch with `…` is not a sample: make the code compile, or write the block in prose.
+
+In a README, the file of the mark is relative to the README, not to `documentation/samples`. For example, the
+README of `cadence_aws` has `<!-- sample: ../../documentation/samples/lib/packages/cadence_aws.dart#paging -->`.
+
+The samples of the package READMEs are in `documentation/samples/lib/packages/<package>.dart`, with one region for
+each block. A sample that needs `cadence_test`, or that declares a class with no doc comment, is in
+`documentation/samples/test/packages/`. A README can also take a region of a Dart file of its own package, for
+example `example/fake_pattern.dart` of `cadence_test`. A sample that needs types of an app defines small types of
+its own.
+
 ## When cadence changes
 
 A `feature` or `fix` piece that changes documented behaviour updates the page in the same piece. Search `documentation/` for the names that the piece changes. If a sample changes, change its file
@@ -192,7 +207,8 @@ and example, and the `example/README.md` of each package, which pub.dev shows in
 - a relative link names no file or folder;
 - a `#anchor` names no heading or `<a id>` of its file;
 - a page is in no index;
-- a sample is not equal to its region.
+- a sample is not equal to its region;
+- a Dart block of the root `README.md`, or of a README of a package, has no sample mark.
 
 It also fails when a page that the code makes is not equal to the code, for example
 [the issue kinds](../reference/issues.md). Do not change such a page. After a change to the code, run

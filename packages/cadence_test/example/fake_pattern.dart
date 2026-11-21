@@ -36,6 +36,7 @@ Future<Checked<void>> rename(ProductStore store, String id, String name) async {
 // Step 1. Make one call class for each method of the interface. A sealed class lets a condition match one method.
 // Give each call a `toString`, because `describe()` shows the calls with it.
 
+// #docregion calls
 sealed class ProductStoreCall {}
 
 final class FindProduct extends ProductStoreCall {
@@ -45,6 +46,7 @@ final class FindProduct extends ProductStoreCall {
   @override
   String toString() => 'FindProduct($id)';
 }
+// #enddocregion calls
 
 final class SaveProduct extends ProductStoreCall {
   SaveProduct(this.product);
@@ -57,6 +59,7 @@ final class SaveProduct extends ProductStoreCall {
 // Step 2. The recording mock: each method gives its call to `mk.reply`. If the methods have different answer types,
 // use one queue for each answer type.
 
+// #docregion mock
 final class MkProductStore implements ProductStore {
   final finds = MkQueue<ProductStoreCall, Checked<Product?>>();
   final saves = MkQueue<ProductStoreCall, Checked<void>>();
@@ -67,9 +70,11 @@ final class MkProductStore implements ProductStore {
   @override
   Future<Checked<void>> save(Product product) => saves.reply(SaveProduct(product));
 }
+// #enddocregion mock
 
 // Step 3. The simple fake: an in-memory store with no recording. Use it when a test does not examine the calls.
 
+// #docregion fake
 final class FakeProductStore implements ProductStore {
   FakeProductStore([Iterable<Product> seed = const []]) : products = {for (final p in seed) p.id: p};
 
@@ -84,12 +89,14 @@ final class FakeProductStore implements ProductStore {
     return Checked.ok;
   }
 }
+// #enddocregion fake
 
 // Step 4. In a test: add the answers with `next`, run the code, read the calls with `take`, and check that the test
 // used each answer.
 
 void main() {
   test('the recording mock gives the answers and records the calls', () async {
+    // #docregion test
     final store = MkProductStore();
     store.finds.next(MkReply.pass(const Product('p1', 'Old')), condition: isA<FindProduct>());
     store.saves.next(MkReply.pass(null));
@@ -100,6 +107,7 @@ void main() {
     expect(saved.product.name, 'New');
     expect(store.finds, allAnswersUsed);
     expect(store.saves, allAnswersUsed);
+    // #enddocregion test
   });
 
   test('a failure of the store is an answer, not an exception', () async {

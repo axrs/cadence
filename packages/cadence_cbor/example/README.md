@@ -2,7 +2,7 @@
 
 One request in each format. Each response has the same data:
 
-<!-- sample: test/codecs_test.dart#test -->
+<!-- sample: ../../../documentation/samples/test/codecs_test.dart#test -->
 ```dart
 void main() {
   late MkApp<NotesDeps> app;

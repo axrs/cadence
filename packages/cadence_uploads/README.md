@@ -61,6 +61,7 @@ An upload belongs to the subject that asked for its ticket. The `uploadId` of an
 `LocalDiskUploadStore` keeps the uploads in a directory that the operator of the server chooses. It is for
 development: its route `PUT /_uploads/{uploadId}` is dev-only, and `App.build` refuses it in production.
 
+<!-- sample: ../../documentation/samples/lib/packages/cadence_uploads.dart#local -->
 ```dart
 final store = (await LocalDiskUploadStore.create(
   directory: Platform.environment['SHOP_UPLOAD_DIR'] ?? '.cadence/uploads',
@@ -68,7 +69,11 @@ final store = (await LocalDiskUploadStore.create(
   baseUrl: Uri.parse('http://localhost:8080'),
 )).valueOrNull!;
 
-App.build(routes: [...shopRoutes, ...uploads.routes, store.route()], interceptors: [store.interceptor()], …);
+final app = App.build(
+  routes: [...shopRoutes, ...uploads.routes, store.route<ProfileDeps>()],
+  root: (uploads: store, avatars: <String, String>{}),
+  interceptors: [store.interceptor<ProfileDeps>()],
+);
 ```
 
 Only the user of the process can open the data of the store. On POSIX, its directories have the mode `0700` and

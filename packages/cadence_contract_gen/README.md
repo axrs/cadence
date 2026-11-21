@@ -69,6 +69,7 @@ A `sealed` class with `@UnionContract` becomes a `Union` rule. Mark each subclas
 reads its fields like an incoming body: it is strict, and a nullable field can be absent. A subclass with no
 `@Variant`, for example the value that `unknown` makes, needs a method `toData`.
 
+<!-- sample: ../../documentation/samples/test/packages/cadence_contract_gen/payment_method.dart#union -->
 ```dart
 @UnionContract(discriminator: 'type', unknown: IncomingPaymentMethod.other)
 sealed class IncomingPaymentMethod {
@@ -88,8 +89,11 @@ final class CardPayment extends IncomingPaymentMethod {
 }
 ```
 
+<!-- sample: ../../documentation/samples/test/packages/cadence_contract_gen/outgoing_price.dart#file -->
 ```dart
 import 'package:cadence_contract/cadence_contract.dart';
+
+import 'money_rules.dart';
 
 part 'outgoing_price.g.dart';
 

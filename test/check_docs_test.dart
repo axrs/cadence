@@ -31,6 +31,15 @@ void main() {
     expect(regionOf(source, 'three'), isNull);
   });
 
+  test('unmarkedDartBlocks gives the line of each Dart block with no sample mark before it', () {
+    const text =
+        '<!-- sample: a.dart#r -->\n\n```dart\nint x = 1;\n```\n'
+        'text\n```dart\nint y = 2;\n```\n'
+        '```sh\ndart test\n```\n'
+        '```dart\n```\n';
+    expect(unmarkedDartBlocks(text), [7, 13]);
+  });
+
   test('regionOf reads the marks of a SQL file, which start with --', () {
     const source = '-- #docregion table\nCREATE TABLE t (id text);\n-- #enddocregion table\n';
     expect(regionOf(source, 'table'), 'CREATE TABLE t (id text);');
@@ -63,7 +72,7 @@ void main() {
         ),
         [
           '2 the sample a.dart#r is not equal to its source',
-          '5 the sample b.dart#r names no file in documentation/samples',
+          '5 the sample b.dart#r names no file',
           '8 the sample a.dart#s names no region of the file',
           '11 the sample a.dart#r has no code block after it',
         ],
@@ -116,6 +125,33 @@ void main() {
       write('packages/a/README.md', '# a\n\n[example](example/README.md)\n');
       write('packages/a/example/README.md', '# Example\n\n[home](../../../documentation/README.md) [gone](gone.md)\n');
       expect(problems(), ['packages/a/example/README.md:3: the link gone.md names no file']);
+    });
+
+    test('a sample mark of a README is relative to the README, and a page mark to documentation/samples', () {
+      const region = '// #docregion r\nint x = 1;\n// #enddocregion r\n';
+      write('documentation/samples/lib/a.dart', region);
+      write('documentation/README.md', '# Home\n\n<!-- sample: lib/a.dart#r -->\n```dart\nint x = 1;\n```\n');
+      write(
+        'packages/a/README.md',
+        '# a\n\n<!-- sample: ../../documentation/samples/lib/a.dart#r -->\n```dart\nint x = 1;\n```\n',
+      );
+      write(
+        'packages/a/example/README.md',
+        '# Example\n\n<!-- sample: lib/a.dart#r -->\n```dart\nint x = 1;\n```\n',
+      );
+      expect(problems(), ['packages/a/example/README.md:3: the sample lib/a.dart#r names no file']);
+    });
+
+    test('a Dart block of a README of a package needs a sample mark; a page and other languages do not', () {
+      write('documentation/README.md', '# Home\n\n```dart\nint x = 1;\n```\n');
+      write('packages/a/README.md', '# a\n\n```yaml\na: 1\n```\n\n```dart\nint x = 1;\n```\n');
+      write('packages/a/example/README.md', '# Example\n\n```dart\nint x = 1;\n```\n');
+      expect(problems(), [
+        'packages/a/README.md:7: the Dart block has no sample mark: put its code in a region of '
+            'documentation/samples, and write <!-- sample: <file>#<region> --> before the block',
+        'packages/a/example/README.md:3: the Dart block has no sample mark: put its code in a region of '
+            'documentation/samples, and write <!-- sample: <file>#<region> --> before the block',
+      ]);
     });
 
     test('an index can link to the folder of a section, not to its README.md', () {

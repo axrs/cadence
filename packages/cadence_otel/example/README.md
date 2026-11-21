@@ -2,7 +2,7 @@
 
 Test the spans of a request with a send function that keeps each batch:
 
-<!-- sample: test/operations_otel_test.dart#test -->
+<!-- sample: ../../../documentation/samples/test/operations_otel_test.dart#test -->
 ```dart
 late List<Map<String, Object?>> spans;
 late MkApp<NotesDeps> app;

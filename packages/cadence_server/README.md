@@ -42,6 +42,7 @@ When the package is on pub.dev, use `dart pub add cadence_server`.
 
 Start one worker with an app that `App.build` gave:
 
+<!-- sample: ../../documentation/samples/lib/packages/cadence_server.dart#worker -->
 ```dart
 final worker = (await ServerWorker.start(app, port: 8080)).valueOrNull!;
 print('Listening on ${worker.url}');

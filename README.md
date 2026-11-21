@@ -9,7 +9,7 @@ each response comes from one set of rules, and each request has a trace that tel
 
 ## A service
 
-<!-- sample: lib/front_page/hello_notes.dart#app -->
+<!-- sample: documentation/samples/lib/front_page/hello_notes.dart#app -->
 ```dart
 /// `GET /notes/:noteId`: one note, or a problem with `404`.
 const getNote = Endpoint<String>.get(

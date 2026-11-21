@@ -50,6 +50,7 @@ is `78`; if the port does not open, it is `1`. `startRelic` does the same with n
 
 To use your own `RelicApp`, give the app to `cadenceHandler`:
 
+<!-- sample: ../../documentation/samples/lib/packages/cadence_relic.dart#fallback -->
 ```dart
 await (relic.RelicApp()..fallback = cadenceHandler(app)).serve(port: 8080);
 ```
@@ -71,11 +72,13 @@ treats the two forms as equal for a list header such as `Vary` (RFC 9110, sectio
 To serve the app beside other relic routes, mount it under a path. The routes of the app match the path
 without the mount, and the app gives its own `404` and `405` under it:
 
+<!-- sample: ../../documentation/samples/lib/packages/cadence_relic.dart#mount -->
 ```dart
-final server = await (relic.RelicApp()
-      ..mountCadence('/api', app)
-      ..get('/', serveIndexPage))
-    .serve(port: 8080);
+final server =
+    await (relic.RelicApp()
+          ..mountCadence('/api', app)
+          ..get('/', serveIndexPage))
+        .serve(port: 8080);
 ```
 
 Behind a load balancer, give the strategy for the client address: `serveRelic(build, clientIp:
