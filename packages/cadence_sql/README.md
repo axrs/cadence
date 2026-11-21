@@ -11,6 +11,8 @@ This package is part of cadence 0.1, a pre-release.
   does not throw. A concurrent update gives a `Conflict` that the unit of work can retry.
 - **Stores in the transaction.** `PgIdempotencyStore`, `PgOutboxStore`, `PgJobStore` and `PgOperationStore` write
   in the transaction of the request, so the data of a request, its effects and its operations commit together.
+- **Outgoing webhooks.** `PgWebhookStore` keeps the subscriptions and the log of the attempts of `cadence_webhooks`,
+  outside the transaction of a request.
 - **The tables of the stores.** `lib/sql/postgres` has one SQL file for each store. Copy the files into the
   migrations of your service, and apply them with your migration tool, for example Flyway. cadence does not change
   the schema of your database.

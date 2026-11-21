@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: keep the webhooks in Postgres
 - feature: list the configuration of the app
 - feature: load the configuration from sources
 - feature: read a configuration with a contract

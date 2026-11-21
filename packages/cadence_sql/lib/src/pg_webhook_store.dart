@@ -1,0 +1,168 @@
+/// The subscriptions and the log of outgoing webhooks in Postgres tables.
+library;
+
+import 'package:cadence_contract/cadence_contract.dart' hide Endpoint;
+import 'package:cadence_webhooks/cadence_webhooks.dart';
+import 'package:postgres/postgres.dart';
+
+import 'pg_pool.dart';
+
+/// A [SubscriptionStore] and a [DeliveryStore] on the tables `cadence_webhook_subscriptions` and
+/// `cadence_webhook_attempts`.
+///
+/// Each method runs one statement on the [pool], not in the work of a request. Make the tables with the files
+/// `lib/sql/postgres/cadence_webhook_subscriptions.sql` and `lib/sql/postgres/cadence_webhook_attempts.sql` of this
+/// package. Delete the old attempts with [prune] in a scheduled job.
+final class PgWebhookStore implements SubscriptionStore, DeliveryStore {
+  /// Makes the store on the [pool].
+  const PgWebhookStore(this.pool);
+
+  /// The pool of the database.
+  final PgPool pool;
+
+  static const _columns = 'id, url, secrets, event_types, state, failing_since, disabled_at, disabled_reason';
+
+  static final _save = Sql.named('''
+INSERT INTO cadence_webhook_subscriptions ($_columns)
+VALUES (@id, @url, @secrets:_text, @types:_text, @state, @failingSince, @disabledAt, @disabledReason)
+ON CONFLICT (id) DO UPDATE SET url = EXCLUDED.url, secrets = EXCLUDED.secrets, event_types = EXCLUDED.event_types,
+  state = EXCLUDED.state, failing_since = EXCLUDED.failing_since, disabled_at = EXCLUDED.disabled_at,
+  disabled_reason = EXCLUDED.disabled_reason''');
+
+  static final _find = Sql.named('SELECT $_columns FROM cadence_webhook_subscriptions WHERE id = @id');
+
+  static final _enabledFor = Sql.named('''
+SELECT $_columns FROM cadence_webhook_subscriptions
+WHERE state = 'enabled' AND (event_types @> ARRAY[@type]::text[] OR event_types @> ARRAY['*']::text[])
+ORDER BY id''');
+
+  // The `CASE` keeps the first time of the failures. A delivery clears it.
+  static final _outcome = Sql.named('''
+UPDATE cadence_webhook_subscriptions
+SET failing_since = CASE WHEN @delivered THEN NULL ELSE COALESCE(failing_since, @at) END
+WHERE id = @id
+RETURNING $_columns''');
+
+  static final _disable = Sql.named('''
+UPDATE cadence_webhook_subscriptions SET state = 'disabled', disabled_at = @at, disabled_reason = @reason
+WHERE id = @id RETURNING 1''');
+
+  static final _enable = Sql.named('''
+UPDATE cadence_webhook_subscriptions
+SET state = 'enabled', failing_since = NULL, disabled_at = NULL, disabled_reason = NULL
+WHERE id = @id RETURNING 1''');
+
+  static final _delete = Sql.named('DELETE FROM cadence_webhook_subscriptions WHERE id = @id RETURNING 1');
+
+  static final _record = Sql.named('''
+INSERT INTO cadence_webhook_attempts
+  (subscription_id, message_id, event_type, attempt, started_at, outcome, status, error, duration_ms)
+VALUES (@subscription, @message, @type, @attempt, @at, @outcome, @status, @error, @durationMs)''');
+
+  static final _attempts = Sql.named('''
+SELECT subscription_id, message_id, event_type, attempt, started_at, outcome, status, error, duration_ms
+FROM cadence_webhook_attempts WHERE subscription_id = @subscription
+ORDER BY started_at DESC LIMIT @limit''');
+
+  static final _prune = Sql.named('DELETE FROM cadence_webhook_attempts WHERE started_at < @before');
+
+  @override
+  Future<Checked<void>> save(WebhookSubscription subscription) async => (await _run(_save, {
+    'id': subscription.id,
+    'url': '${subscription.url}',
+    'secrets': subscription.secrets,
+    'types': subscription.eventTypes.toList(),
+    'state': subscription.state.name,
+    'failingSince': subscription.failingSince?.toUtc(),
+    'disabledAt': subscription.disabledAt?.toUtc(),
+    'disabledReason': subscription.disabledReason,
+  })).map((_) {});
+
+  @override
+  Future<Checked<WebhookSubscription?>> find(String id) async =>
+      (await _run(_find, {'id': id})).map((rows) => rows.isEmpty ? null : _subscriptionOf(rows.first));
+
+  @override
+  Future<Checked<List<WebhookSubscription>>> enabledFor(String eventType) async =>
+      (await _run(_enabledFor, {'type': eventType})).map((rows) => [for (final row in rows) _subscriptionOf(row)]);
+
+  @override
+  Future<Checked<WebhookSubscription>> recordOutcome(
+    String id, {
+    required bool delivered,
+    required DateTime at,
+  }) async => (await _run(_outcome, {'id': id, 'delivered': delivered, 'at': at.toUtc()})).andThen(
+    (rows) => rows.isEmpty ? _notFound(id) : Pass(_subscriptionOf(rows.first)),
+  );
+
+  @override
+  Future<Checked<void>> disable(String id, {required DateTime at, required String reason}) async =>
+      _changed(id, await _run(_disable, {'id': id, 'at': at.toUtc(), 'reason': reason}));
+
+  @override
+  Future<Checked<void>> enable(String id) async => _changed(id, await _run(_enable, {'id': id}));
+
+  @override
+  Future<Checked<void>> delete(String id) async => _changed(id, await _run(_delete, {'id': id}));
+
+  @override
+  Future<Checked<void>> record(WebhookAttempt attempt) async => (await _run(_record, {
+    'subscription': attempt.subscriptionId,
+    'message': attempt.messageId,
+    'type': attempt.eventType,
+    'attempt': attempt.attempt,
+    'at': attempt.at.toUtc(),
+    'outcome': attempt.outcome.name,
+    'status': attempt.status,
+    'error': attempt.error,
+    'durationMs': attempt.duration.inMilliseconds,
+  })).map((_) {});
+
+  @override
+  Future<Checked<List<WebhookAttempt>>> attempts(String subscriptionId, {int limit = 50}) async =>
+      (await _run(_attempts, {'subscription': subscriptionId, 'limit': limit})).map(
+        (rows) => [
+          for (final row in rows)
+            WebhookAttempt(
+              subscriptionId: row[0]! as String,
+              messageId: row[1]! as String,
+              eventType: row[2]! as String,
+              attempt: row[3]! as int,
+              at: (row[4]! as DateTime).toUtc(),
+              outcome: AttemptOutcome.values.byName(row[5]! as String),
+              status: row[6] as int?,
+              error: row[7] as String?,
+              duration: Duration(milliseconds: row[8]! as int),
+            ),
+        ],
+      );
+
+  @override
+  Future<Checked<int>> prune({required DateTime before}) async =>
+      (await _run(_prune, {'before': before.toUtc()})).map((result) => result.affectedRows);
+
+  /// Runs one statement on the pool. A failure is a `Fail` with `UpstreamFailed`. This method does not throw.
+  Future<Checked<Result>> _run(Sql statement, Map<String, Object?> parameters) async {
+    try {
+      return Pass(await pool.pool.execute(statement, parameters: parameters));
+    } on Object catch (error) {
+      return Fail(Issues.single(UpstreamFailed('postgres', cause: error)));
+    }
+  }
+
+  static Checked<void> _changed(String id, Checked<Result> result) =>
+      result.andThen((rows) => rows.isEmpty ? _notFound(id) : const Pass(null));
+
+  static Checked<T> _notFound<T>(String id) => Fail(Issues.single(NotFound('subscription', id)));
+
+  static WebhookSubscription _subscriptionOf(ResultRow row) => WebhookSubscription(
+    id: row[0]! as String,
+    url: Uri.parse(row[1]! as String),
+    secrets: (row[2]! as List<Object?>).cast<String>(),
+    eventTypes: (row[3]! as List<Object?>).cast<String>().toSet(),
+    state: SubscriptionState.values.byName(row[4]! as String),
+    failingSince: (row[5] as DateTime?)?.toUtc(),
+    disabledAt: (row[6] as DateTime?)?.toUtc(),
+    disabledReason: row[7] as String?,
+  );
+}

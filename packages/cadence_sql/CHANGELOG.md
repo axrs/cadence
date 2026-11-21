@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: keep the webhooks in Postgres
+
 ## 0.4.1
 
 - fix: add one queued job for each dedupeKey in Postgres

@@ -32,6 +32,7 @@ export 'src/pg_job_store.dart';
 export 'src/pg_operation_store.dart';
 export 'src/pg_outbox_store.dart';
 export 'src/pg_pool.dart' show PgErrors, PgPool, PgTx;
+export 'src/pg_webhook_store.dart';
 export 'src/sql_filter.dart';
 export 'src/sql_unit_of_work.dart';
 export 'src/stored_issue.dart';

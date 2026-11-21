@@ -9,6 +9,8 @@ void main() {
     ('cadence_outbox.sql', 'cadence_outbox'),
     ('cadence_jobs.sql', 'cadence_jobs'),
     ('cadence_operations.sql', 'cadence_operations'),
+    ('cadence_webhook_subscriptions.sql', 'cadence_webhook_subscriptions'),
+    ('cadence_webhook_attempts.sql', 'cadence_webhook_attempts'),
   ]) {
     test('$name makes the table $table, with no statement that changes or drops a table', () {
       final statements = statementsOf(name);
