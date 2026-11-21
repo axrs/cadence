@@ -269,10 +269,11 @@ locals {
   ]) : item.key => item }
   queue_urls = { for name, queue in aws_sqs_queue.jobs : "CADENCE_QUEUE_URL_${upper(replace(name, "/[^A-Za-z0-9]/", "_"))}" => queue.url }
   config     = merge(var.parameters, var.secrets)
+  # The account is `*`: a role reads only the parameters of its own account. Thus plan needs no call to STS.
   parameter_arns = flatten([
     for value in values(var.parameters) : [
-      "arn:${data.aws_partition.current.partition}:ssm:${data.aws_region.current.id}:${data.aws_caller_identity.current.account_id}:parameter/${trim(value, "/")}",
-      "arn:${data.aws_partition.current.partition}:ssm:${data.aws_region.current.id}:${data.aws_caller_identity.current.account_id}:parameter/${trim(value, "/")}/*",
+      "arn:${data.aws_partition.current.partition}:ssm:${data.aws_region.current.id}:*:parameter/${trim(value, "/")}",
+      "arn:${data.aws_partition.current.partition}:ssm:${data.aws_region.current.id}:*:parameter/${trim(value, "/")}/*",
     ]
   ])
 }
@@ -280,8 +281,6 @@ locals {
 data "aws_partition" "current" {}
 
 data "aws_region" "current" {}
-
-data "aws_caller_identity" "current" {}
 
 data "aws_iam_policy_document" "lambda_assume" {
   statement {

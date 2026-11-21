@@ -160,8 +160,9 @@ module "shop" {
       final plan = await run(terraform!, ['plan', '-refresh=false', '-input=false', '-no-color'], root);
       expect(plan.exitCode, 0, reason: '${plan.stdout}${plan.stderr}');
       expect(plan.stdout, contains('Plan: 22 to add'));
-      expect(plan.stdout, contains('DATABASE_SECRET'));
+      // The variables of a function include the queue URLs, so plan shows them only after apply. The policy is known.
       expect(plan.stdout, contains('"secretsmanager:GetSecretValue"'));
+      expect(plan.stdout, contains('arn:aws:ssm:ap-southeast-2:*:parameter/shop/prod/*'));
       expect(plan.stdout, contains('cron(0 3 * * ? *)'));
     },
     timeout: const Timeout(Duration(minutes: 5)),
