@@ -147,7 +147,7 @@ pending and claimed entries.
 // In the root, one store for the process:
 final rateLimitStore = DynamoRateLimitStore(client: dynamo, table: 'cadence_rate_limits');
 
-App.build(…, rateLimits: RateLimits(store: (root) => root.rateLimitStore, defaults: […]));
+App.build(…, rateLimits: RateLimits(store: rateLimitStore, defaults: […]));
 ```
 
 Make the table with `DynamoRateLimitStore.tableDefinition('cadence_rate_limits')`, and turn on the TTL of DynamoDB
@@ -157,11 +157,16 @@ for the attribute `ttl`. All instances of the app share the counts. The store co
 ## Paging
 
 ```dart
-final paging = DynamoPage.of(page, sorts: {
-  ProductSort.createdAt: DynamoSort(index: 'byCreatedAt', keys: ['pk', 'sk', 'createdAt']),
-}, defaultSort: DynamoSort(keys: ['pk', 'sk']));
-final output = await dynamo.call('Query', paging.query({'TableName': 'products', …}));
-return paging.page(output, items); // the items made from output['Items'], in the same order
+// Each step gives a `Checked`: a bad cursor or a failed call gives its `Fail`, and the next step does not run.
+Future<Checked<Page<Product>>> listProducts(PageRequest<ProductSort> page) =>
+    DynamoPage.of(page, sorts: {
+      ProductSort.createdAt: DynamoSort(index: 'byCreatedAt', keys: ['pk', 'sk', 'createdAt']),
+    }, defaultSort: DynamoSort(keys: ['pk', 'sk'])).flatMap(
+      (paging) => dynamo.call('Query', paging.query({'TableName': 'products', …})).map(
+        // The items made from `Items`, in the same order.
+        (output) => paging.page(output, [for (final item in output['Items'] as List<Object?>? ?? const []) productOf(item)]),
+      ),
+    );
 ```
 
 The cursor holds the key of DynamoDB, and the engine signs it, so the wire shape is the same as for SQL. A filter of

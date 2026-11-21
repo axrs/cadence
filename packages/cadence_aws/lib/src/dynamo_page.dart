@@ -21,11 +21,14 @@ final class DynamoSort {
 /// The parts of a DynamoDB `Query` for one page of a [PageRequest], and the [Page] from its output.
 ///
 /// ```dart
-/// final paging = DynamoPage.of(page, sorts: {
-///   ProductSort.createdAt: DynamoSort(index: 'byCreatedAt', keys: ['pk', 'shop', 'createdAt']),
-/// }, defaultSort: DynamoSort(keys: ['pk', 'sk']));
-/// final output = await client.call('Query', paging.query({'TableName': 'products', 'KeyConditionExpression': …}));
-/// return paging.page(output, [for (final item in output['Items']) productOf(item)]);
+/// Future<Checked<Page<Product>>> listProducts(PageRequest<ProductSort> page) =>
+///     DynamoPage.of(page, sorts: {
+///       ProductSort.createdAt: DynamoSort(index: 'byCreatedAt', keys: ['pk', 'shop', 'createdAt']),
+///     }, defaultSort: DynamoSort(keys: ['pk', 'sk'])).flatMap(
+///       (paging) => client.call('Query', paging.query({'TableName': 'products', 'KeyConditionExpression': …})).map(
+///         (output) => paging.page(output, [for (final item in output['Items'] as List<Object?>? ?? const []) productOf(item)]),
+///       ),
+///     );
 /// ```
 ///
 /// The cursor of a page holds the key of DynamoDB, and the engine signs it, so the wire shape is the same as for
