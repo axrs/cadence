@@ -1,7 +1,6 @@
 /// The local server of an app: build, list the routes, and serve.
 library;
 
-import 'dart:async';
 import 'dart:io';
 
 import 'package:cadence/cadence.dart';
@@ -11,12 +10,6 @@ import 'package:shelf/shelf.dart' as shelf;
 
 import 'handle_http_request.dart';
 import 'to_shelf.dart';
-
-/// The exit code for an error in the configuration: `EX_CONFIG` of `sysexits.h`.
-const exitConfig = 78;
-
-/// The default limit of the time to stop: [ShelfServer.stop] waits this long at most.
-const defaultShutdownTimeout = Duration(seconds: 10);
 
 /// A running server of an app.
 final class ShelfServer {
@@ -204,54 +197,20 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
 }) async {
   final output = out ?? stdout;
   final errors = err ?? stderr;
-  Checked<App<R, D>> built;
-  try {
-    built = await build();
-  } on Object catch (error, stackTrace) {
-    built = Fail(Issues.single(Unexpected(error, stackTrace)));
-  }
-  // Refuse an authenticator that trusts a gateway. shelf has no gateway that verifies the claims.
-  if (built case Pass(value: final app)) {
-    if (refuseGatewayTrustOf(app, runtime: 'shelf') case Fail(:final issues)) {
-      built = Fail<App<R, D>>(issues);
-    }
-  }
   final App<R, D> app;
-  switch (built) {
+  switch (await buildForRuntime(build, runtime: 'shelf', errors: errors)) {
     case Fail(:final issues):
-      errors.writeln('The app did not build. Issues: ${issues.length}.');
-      for (final issue in issues) {
-        errors.writeln(_line(issue));
-      }
       return Fail(issues);
     case Pass(:final value):
       app = value;
   }
   final runJobs = jobs && app.jobRegistry.jobs.isNotEmpty;
-  final relayJob = runJobs && app.jobRegistry.jobs.any((job) => job.name == RelayJobOptions.name);
-  RelayWorker<R, D>? relayWorker;
-  if (relay != null && !relayJob) {
-    switch (OutboxRelay.of(
-      app,
-      batch: relay.batch,
-      lease: relay.lease,
-      eagerGrace: relay.eagerGrace,
-      retry: relay.retry,
-    )) {
-      case Fail(:final issues):
-        errors.writeln('The outbox relay did not start. Issues: ${issues.length}.');
-        for (final issue in issues) {
-          errors.writeln(_line(issue));
-        }
-        return Fail(issues);
-      case Pass(:final value):
-        relayWorker = RelayWorker<R, D>(
-          value,
-          idle: relay.idle,
-          wake: relay.wake,
-          onBatch: (result) => _writeBatch(result, output, errors),
-        );
-    }
+  final RelayWorker<R, D>? relayWorker;
+  switch (relayWorkerOf(app, relay: relay, jobs: runJobs, out: output, errors: errors)) {
+    case Fail(:final issues):
+      return Fail(issues);
+    case Pass(:final value):
+      relayWorker = value;
   }
   output
     ..writeln(app.describe())
@@ -320,12 +279,7 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
       'Jobs: ${[for (final MapEntry(:key, :value) in workers.queues.entries) '${key.name} ($value)'].join(', ')}',
     );
   }
-  if (relayWorker != null) {
-    relayWorker.start();
-    output.writeln('Outbox relay: batch ${relayWorker.relay.batch}, idle ${relay!.idle.inMilliseconds} ms');
-  } else if (relay != null) {
-    output.writeln('Outbox relay: the job ${RelayJobOptions.name}');
-  }
+  startRelayWorker(relayWorker, relay: relay, out: output);
   if (running.adminUrl case final adminUrl?) output.writeln('Admin routes on ${adminUrl.resolve(adminPrefix)}');
   output.writeln('Listening on ${running.url}');
   return Pass(running);
@@ -374,7 +328,7 @@ Future<void> serveShelf<R, D>(
     case Pass(:final value):
       server = value;
   }
-  final signal = await _stopSignals().first;
+  final signal = await stopSignals().first;
   stdout.writeln(
     'Stopping on $signal: ${server.openRequests} open requests, ${server.afterResponse.pending} after-response works.',
   );
@@ -383,42 +337,6 @@ Future<void> serveShelf<R, D>(
   }
   stdout.writeln('Stopped.');
   exit(0);
-}
-
-/// The signals that stop the server. Windows has no `SIGTERM`.
-Stream<ProcessSignal> _stopSignals() {
-  final controller = StreamController<ProcessSignal>();
-  final subscriptions = [
-    for (final signal in [ProcessSignal.sigint, if (!Platform.isWindows) ProcessSignal.sigterm])
-      signal.watch().listen(controller.add),
-  ];
-  controller.onCancel = () async {
-    for (final subscription in subscriptions) {
-      await subscription.cancel();
-    }
-  };
-  return controller.stream;
-}
-
-/// Writes a line to [out] for a batch with entries. Writes the issues of a failed claim or delivery to [err].
-void _writeBatch(Checked<RelayReport> result, StringSink out, StringSink err) {
-  switch (result) {
-    case Fail(:final issues):
-      err.writeln('The outbox relay did not claim a batch. Issues: ${issues.length}.');
-      for (final issue in issues) {
-        err.writeln(_line(issue));
-      }
-    case Pass(value: final report) when report.claimed > 0:
-      out.writeln('Outbox relay: $report');
-      for (final MapEntry(key: id, value: issues) in report.failures.entries) {
-        err.writeln('The outbox relay did not deliver $id. Issues: ${issues.length}.');
-        for (final issue in issues) {
-          err.writeln(_line(issue));
-        }
-      }
-    case Pass():
-      break;
-  }
 }
 
 String _line(Issue issue) => '  - ${issue.describe()}';

@@ -74,18 +74,7 @@ Future<Checked<App<R, D>>> _build<R, D>(
   FutureOr<Checked<App<R, D>>> Function() build,
   void Function(Issues issues) onFail,
 ) async {
-  Checked<App<R, D>> result;
-  try {
-    result = await build();
-  } on Object catch (error, stackTrace) {
-    result = Fail(Issues.single(Unexpected(error, stackTrace)));
-  }
-  // Refuse an authenticator that trusts a gateway. dart_frog has no gateway that verifies the claims.
-  if (result case Pass(value: final app)) {
-    if (refuseGatewayTrustOf(app, runtime: 'dart_frog') case Fail(:final issues)) {
-      result = Fail<App<R, D>>(issues);
-    }
-  }
+  final result = await buildForRuntime(build, runtime: 'dart_frog');
   if (result case Fail(:final issues)) onFail(issues);
   return result;
 }

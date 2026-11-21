@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the startup code of the runtime adapters
 - feature: wake the relay with LISTEN and NOTIFY
 
 ## 0.5.0

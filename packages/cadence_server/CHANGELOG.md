@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: share the startup code of the runtime adapters
+
 ## 0.4.0
 
 - fix: take the first loopback URL of a worker only in the supervisor

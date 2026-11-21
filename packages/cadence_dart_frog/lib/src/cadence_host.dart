@@ -123,25 +123,12 @@ final class CadenceHost<R, D> {
   /// Builds the app one time, and gives the result. If the build fails or throws, writes the issues one time.
   ///
   /// This method does not throw.
-  Future<Checked<App<R, D>>> app() => _app ??= () async {
-    Checked<App<R, D>> built;
-    try {
-      built = await _build();
-    } on Object catch (error, stackTrace) {
-      built = Fail(Issues.single(Unexpected(error, stackTrace)));
-    }
-    // Refuse an authenticator that trusts a gateway. dart_frog has no gateway that verifies the claims.
-    if (built case Pass(value: final app)) {
-      if (refuseGatewayTrustOf(app, runtime: 'dart_frog') case Fail(:final issues)) {
-        built = Fail<App<R, D>>(issues);
-      }
-    }
-    if (built case Fail(:final issues)) {
-      _errors.writeln('The cadence app did not build, so each request gets 503. Issues: ${issues.length}.');
-      _writeIssues(issues);
-    }
-    return built;
-  }();
+  Future<Checked<App<R, D>>> app() => _app ??= buildForRuntime(
+    _build,
+    runtime: 'dart_frog',
+    errors: _errors,
+    title: 'The cadence app did not build, so each request gets 503.',
+  );
 
   /// Builds the app, and starts the job workers and the outbox relay.
   ///
@@ -157,28 +144,12 @@ final class CadenceHost<R, D> {
         value = app;
     }
     final runJobs = jobs && value.jobRegistry.jobs.isNotEmpty;
-    // The `when` clause of the next statement reads this value.
-    // ignore: move-variable-closer-to-its-usage
-    final relayJob = runJobs && value.jobRegistry.jobs.any((job) => job.name == RelayJobOptions.name);
-    if (relay case final options? when !relayJob) {
-      switch (OutboxRelay.of(
-        value,
-        batch: options.batch,
-        lease: options.lease,
-        eagerGrace: options.eagerGrace,
-        retry: options.retry,
-      )) {
-        case Fail(:final issues):
-          _errors.writeln('The outbox relay did not start. Issues: ${issues.length}.');
-          _writeIssues(issues);
-          return Fail(issues);
-        case Pass(value: final outbox):
-          _relayWorker = RelayWorker<R, D>(outbox, idle: options.idle, wake: options.wake, onBatch: _writeBatch)
-            ..start();
-          _output.writeln('Outbox relay: batch ${outbox.batch}, idle ${options.idle.inMilliseconds} ms');
-      }
-    } else if (relay != null) {
-      _output.writeln('Outbox relay: the job ${RelayJobOptions.name}');
+    switch (relayWorkerOf(value, relay: relay, jobs: runJobs, out: _output, errors: _errors)) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(value: final worker):
+        _relayWorker = worker;
+        startRelayWorker(worker, relay: relay, out: _output);
     }
     if (runJobs) {
       final workers = _workers = JobWorkers<R, D>(
@@ -203,7 +174,7 @@ final class CadenceHost<R, D> {
   ///
   /// The steps share the [timeout]. Gives `false` if work did not finish in the time. Else gives `true`. This method
   /// does not throw.
-  Future<bool> stop({Duration timeout = const Duration(seconds: 10)}) async {
+  Future<bool> stop({Duration timeout = defaultShutdownTimeout}) async {
     final watch = Stopwatch()..start();
     Duration left() => timeout - watch.elapsed < .zero ? .zero : timeout - watch.elapsed;
     var finished = true;
@@ -234,14 +205,14 @@ final class CadenceHost<R, D> {
     InternetAddress ip,
     int port, {
     bool stopOnSignals = true,
-    Duration shutdownTimeout = const Duration(seconds: 10),
+    Duration shutdownTimeout = defaultShutdownTimeout,
   }) async {
     await start();
     final server = await serve(handler, ip, port);
     _output.writeln('Client IP: $clientIp');
     if (stopOnSignals) {
       unawaited(
-        _stopSignals().first.then((signal) async {
+        stopSignals().first.then((signal) async {
           _output.writeln(
             'Stopping on $signal: $openRequests open requests, ${afterResponse.pending} after-response works.',
           );
@@ -260,23 +231,6 @@ final class CadenceHost<R, D> {
     return server;
   }
 
-  /// Writes a line for a batch with entries. Writes the issues of a failed claim or delivery.
-  void _writeBatch(Checked<RelayReport> result) {
-    switch (result) {
-      case Fail(:final issues):
-        _errors.writeln('The outbox relay did not claim a batch. Issues: ${issues.length}.');
-        _writeIssues(issues);
-      case Pass(value: final report) when report.claimed > 0:
-        _output.writeln('Outbox relay: $report');
-        for (final MapEntry(key: id, value: issues) in report.failures.entries) {
-          _errors.writeln('The outbox relay did not deliver $id. Issues: ${issues.length}.');
-          _writeIssues(issues);
-        }
-      case Pass():
-        break;
-    }
-  }
-
   void _writeIssues(Issues issues) {
     for (final issue in issues) {
       _errors.writeln(
@@ -284,19 +238,4 @@ final class CadenceHost<R, D> {
       );
     }
   }
-}
-
-/// The signals that stop the server. Windows has no `SIGTERM` that a process can watch.
-Stream<ProcessSignal> _stopSignals() {
-  final controller = StreamController<ProcessSignal>();
-  final subscriptions = [
-    for (final signal in [ProcessSignal.sigint, if (!Platform.isWindows) ProcessSignal.sigterm])
-      signal.watch().listen(controller.add),
-  ];
-  controller.onCancel = () async {
-    for (final subscription in subscriptions) {
-      await subscription.cancel();
-    }
-  };
-  return controller.stream;
 }

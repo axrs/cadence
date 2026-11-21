@@ -5,8 +5,10 @@ import 'dart:io' as io;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
-/// The exit code of a bad configuration, `EX_CONFIG` of `sysexits.h`. The servers use it when `App.build` fails.
-const configExitCode = 78;
+import 'runtime_start.dart';
+
+/// The exit code of a bad configuration, `EX_CONFIG` of `sysexits.h`. It is the same value as [exitConfig].
+const configExitCode = exitConfig;
 
 /// Gives the configuration of a `Pass`. On a `Fail`, writes each issue to [errors] and stops the process.
 ///

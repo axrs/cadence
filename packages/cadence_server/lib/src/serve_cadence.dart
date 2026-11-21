@@ -27,9 +27,6 @@ enum PortMode {
   perWorker,
 }
 
-/// The exit code for an error in the configuration: `EX_CONFIG` of `sysexits.h`.
-const _exitConfig = 78;
-
 /// Serves the app that [build] makes, in [workers] processes under one supervisor.
 ///
 /// One program has two roles:
@@ -87,7 +84,7 @@ Future<void> serveCadence<R, D>(
       timeouts: timeouts,
     )) {
       case Fail(:final issues):
-        exit(issues.first.kind is Unavailable ? 1 : _exitConfig);
+        exit(issues.first.kind is Unavailable ? 1 : exitConfig);
       case Pass(:final value):
         worker = value;
     }
@@ -150,21 +147,6 @@ String _secret() {
   return [for (var i = 0; i < 16; i++) random.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
 }
 
-/// The signals that stop a server. Windows has no `SIGTERM`.
-Stream<ProcessSignal> stopSignals() {
-  final controller = StreamController<ProcessSignal>();
-  final subscriptions = [
-    for (final signal in [ProcessSignal.sigint, if (!Platform.isWindows) ProcessSignal.sigterm])
-      signal.watch().listen(controller.add),
-  ];
-  controller.onCancel = () async {
-    for (final subscription in subscriptions) {
-      await subscription.cancel();
-    }
-  };
-  return controller.stream;
-}
-
 /// Gives the arguments that start this program again: the options of the VM and the script, or nothing for a
 /// compiled executable.
 List<String> workerArguments() {
@@ -201,30 +183,12 @@ Future<Checked<ServerWorker>> runWorker<R, D>(
 }) async {
   final output = out ?? stdout;
   final errors = err ?? stderr;
-  Checked<App<R, D>> built;
-  try {
-    built = await build();
-  } on Object catch (error, stackTrace) {
-    built = Fail(Issues.single(Unexpected(error, stackTrace)));
-  }
   final App<R, D> app;
-  switch (built) {
+  switch (await buildForRuntime(build, runtime: 'cadence_server', errors: errors)) {
     case Fail(:final issues):
-      errors.writeln('The app did not build. Issues: ${issues.length}.');
-      for (final issue in issues) {
-        errors.writeln(_line(issue));
-      }
       return Fail(issues);
     case Pass(:final value):
       app = value;
-  }
-  // The server has no gateway, so an authenticator that trusts the claims of a gateway is a mistake.
-  if (refuseGatewayTrustOf(app, runtime: 'cadence_server') case Fail(:final issues)) {
-    errors.writeln('The app cannot run on cadence_server. Issues: ${issues.length}.');
-    for (final issue in issues) {
-      errors.writeln(_line(issue));
-    }
-    return Fail(issues);
   }
   if (index == 0) {
     output

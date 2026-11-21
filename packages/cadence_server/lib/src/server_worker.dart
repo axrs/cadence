@@ -13,7 +13,9 @@ import 'proxied_socket.dart';
 import 'write_raw_response.dart';
 
 /// The default limit of the time to stop: [ServerWorker.stop] waits this long at most.
-const serverShutdownTimeout = Duration(seconds: 10);
+///
+/// It is the same value as `defaultShutdownTimeout` of `cadence_io`.
+const serverShutdownTimeout = defaultShutdownTimeout;
 
 /// Answers the `dart:io` [request] with [app], and writes the response.
 ///

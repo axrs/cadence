@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the startup code of the runtime adapters
 - feature: put the dependencies last in each public API
 - fix: refuse a path parameter that the template does not have
 - fix: plan the Terraform template without a call to STS
