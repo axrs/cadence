@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: sign and verify Standard Webhooks
+
 ## 0.5.0
 
 - fix: keep a webhook payload in the replay window to the tolerance end

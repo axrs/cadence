@@ -10,6 +10,7 @@ library;
 // The library imports itself, so that the references in the comment above can name the exported types.
 import 'cadence_webhooks.dart';
 
+export 'src/standard_webhooks.dart';
 export 'src/stripe.dart';
 export 'src/stripe_samples.dart';
 export 'src/webhook_authenticator.dart';

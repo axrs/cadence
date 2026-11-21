@@ -4,8 +4,11 @@ library;
 import 'dart:convert';
 
 import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:crypto/crypto.dart';
 
+import '../standard_webhooks.dart';
 import '../stripe.dart';
 
 var _ids = 0;
@@ -23,6 +26,13 @@ abstract base class MkWebhook {
 
   /// Makes the signer of Stripe. The default [path] is `/webhooks/stripe`.
   factory MkWebhook.stripe({String secret, String path, Clock clock}) = _MkStripeWebhook;
+
+  /// Makes the signer of a sender that signs as Standard Webhooks. The default [provider] is `standard`, and the
+  /// default [path] is `/webhooks/<provider>`.
+  ///
+  /// The `webhook-id` comes from the SHA-256 of the body. Thus a delivery of the same body again is a retry of the
+  /// same message, and [withNewId] gives a new message.
+  factory MkWebhook.standard({String provider, String secret, String? path, Clock clock}) = _MkStandardWebhook;
 
   /// The name of the provider, for example `stripe`.
   final String provider;
@@ -79,6 +89,39 @@ final class _MkStripeWebhook extends MkWebhook {
   Map<String, String> signatureHeaders(List<int> body, {required String secret, required DateTime at}) => {
     'stripe-signature': StripeWebhookAuthenticator.signatureHeader(secret, body, at),
   };
+
+  @override
+  Map<String, Object?> withNewId(Map<String, Object?> event) => {...event, 'id': 'evt_mk_${++_ids}'};
+
+  @override
+  Map<String, Object?> withUnknownType(Map<String, Object?> event) => {...event, 'type': 'mk.unknown_type'};
+}
+
+final class _MkStandardWebhook extends MkWebhook {
+  _MkStandardWebhook({
+    super.provider = 'standard',
+    super.secret = 'whsec_dGVzdCBzaWduaW5nIGtleSBvZiBjYWRlbmNl',
+    String? path,
+    super.clock = const Clock.system(),
+  }) : super(path: path ?? '/webhooks/$provider');
+
+  @override
+  bool get signsTime => true;
+
+  @override
+  Map<String, String> signatureHeaders(List<int> body, {required String secret, required DateTime at}) {
+    // A retry of a message has the same id. Thus the id comes from the body, and a new body gives a new id.
+    final id = 'msg_${sha256.convert(body).toString().substring(0, 24)}';
+    return switch (StandardWebhookSigner.of([secret])) {
+      Pass(value: final signer) => signer.headers(id: id, at: at, body: body),
+      // A secret that is not correct gives a signature that no receiver accepts.
+      Fail() => {
+        'webhook-id': id,
+        'webhook-timestamp': '${at.millisecondsSinceEpoch ~/ 1000}',
+        'webhook-signature': 'v1,',
+      },
+    };
+  }
 
   @override
   Map<String, Object?> withNewId(Map<String, Object?> event) => {...event, 'id': 'evt_mk_${++_ids}'};

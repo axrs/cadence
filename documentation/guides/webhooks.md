@@ -111,6 +111,7 @@ gets `503`. Treat an empty variable of the environment as no secret.
 | Authenticator | Headers | Signed payload | Tolerance |
 |---|---|---|---|
 | `WebhookAuthenticator.stripe` | `Stripe-Signature: t=…,v1=…` | `"$t.$body"`, HMAC-SHA256 | 300 seconds |
+| `WebhookAuthenticator.standard(provider:)` | `webhook-id`, `webhook-timestamp`, `webhook-signature: v1,…` | `"$id.$timestamp.$body"`, HMAC-SHA256 with the base64 key of `whsec_…` | 300 seconds |
 | `WebhookAuthenticator.hmac(...)` | Your choice | A `ReadSignature` function of the request and the raw body | Your choice |
 
 Use `WebhookAuthenticator.hmac` for a provider with no preset. Its `signature` function reads the signature, the
@@ -121,10 +122,11 @@ signed bytes, the time and the delivery id from the request.
 | Option | Default | What it does |
 |---|---|---|
 | `secrets` | Required | The signing secrets, newest first. A secret with fewer than 16 bytes is ignored |
-| `tolerance` | 300 seconds for Stripe | The largest difference between the signed time and the clock, in each direction |
+| `tolerance` | 300 seconds for Stripe and Standard Webhooks | The largest difference between the signed time and the clock, in each direction |
 | `replay` | None | A `ReplayWindow`: the authenticator refuses a copy of a delivery that it accepted in the window |
 | `maxBodyBytes` | 512 KiB | The largest body that the authenticator reads |
 | `StripeWebhookAuthenticator.idempotency` | — | The key is the `id` of the body, and the engine keeps each answer for 7 days. Stripe retries for 3 days |
+| `StandardWebhookAuthenticator.idempotency` | — | The key is the `webhook-id` header, and the engine keeps each answer for 7 days |
 
 ## Copies of a delivery
 
@@ -259,8 +261,9 @@ void main() {
 
 ## Limits
 
-- Only Stripe has a preset. The presets of GitHub, Shopify and Standard Webhooks, and signatures with a public key,
-  are planned.
+- Stripe and Standard Webhooks have a preset. `MkWebhook.standard` signs a test delivery as Standard Webhooks, and
+  `StandardWebhookSigner` signs the webhooks that an app sends. The presets of GitHub and Shopify, and signatures
+  with a public key, are not built.
 - The Stripe contract knows `payment_intent.succeeded` and `charge.refunded`. Each other type is an
   `UnknownStripeEvent`.
 

@@ -8,6 +8,7 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:crypto/crypto.dart';
 
+import 'standard_webhooks.dart';
 import 'stripe.dart';
 
 /// The signature of a webhook request, as the provider sent it.
@@ -97,6 +98,17 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
     Clock clock,
     int maxBodyBytes,
   }) = StripeWebhookAuthenticator<D>;
+
+  /// Makes the authenticator of webhooks that the sender [provider] signs as Standard Webhooks. See
+  /// [StandardWebhookAuthenticator].
+  factory WebhookAuthenticator.standard({
+    required String provider,
+    required List<String> Function(D dependencies) secrets,
+    Duration? tolerance,
+    ReplayWindow? replay,
+    Clock clock,
+    int maxBodyBytes,
+  }) = StandardWebhookAuthenticator<D>;
 
   /// The minimum number of bytes in the HMAC key of a secret: 16.
   ///

@@ -10,6 +10,8 @@ is part of cadence 0.1, a pre-release.
 - **More than one secret.** A list of secrets lets you change the secret with no lost event.
 - **Stripe.** `WebhookAuthenticator.stripe` and the contract `IncomingStripeEvent`, with an event for each type
   that the contract knows, and one for each other type.
+- **Standard Webhooks.** `WebhookAuthenticator.standard` verifies a sender that signs as Standard Webhooks, and
+  `StandardWebhookSigner` signs the webhooks that an app sends.
 - **Tests.** `MkWebhook` of `package:cadence_webhooks/testing.dart` signs a request, `StripeSamples` gives events,
   and `expectWebhookConvention` checks the whole convention.
 
