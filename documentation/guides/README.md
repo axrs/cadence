@@ -22,6 +22,7 @@ For: A user with a task. This section describes cadence 0.1, a pre-release. Back
 | [The messages of the problems](messages.md) | Change the text of the messages, and add languages, with the translation files of Slang |
 | [Feature flags](feature-flags.md) | Turn an endpoint or a branch of a handler on and off, with flags from a source that the app gives |
 | [Rate limits and quotas](rate-limits.md) | Limit the requests of an address, an account, a caller or a tenant |
+| [Overload protection](overload.md) | Keep a slow endpoint from taking the capacity of the others, and shed load when the process is full |
 | [Uploads and upload tickets](uploads.md) | Take a large file with a ticket, and claim it in a request of the app |
 | [Streamed responses and exports](streaming.md) | Send a large read as NDJSON, a CBOR sequence or CSV, and a download with ranges |
 | [Incoming webhooks](webhooks.md) | Verify, deduplicate and record the events of a provider, and process them in a job |
