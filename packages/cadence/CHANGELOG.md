@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the codec of a stored issue
 - feature: refuse a path with dot segments
 - feature: serve the compressed copy of a file
 - feature: answer a list of ranges

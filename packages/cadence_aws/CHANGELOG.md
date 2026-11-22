@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the codec of a stored issue
 - feature: keep sessions in Postgres, SQLite and DynamoDB
 - feature: publish events to EventBridge, SNS and SQS
 - feature: keep the webhooks in DynamoDB

@@ -6,7 +6,6 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'json_data.dart';
 import 'sqlite_tx.dart';
-import 'stored_issue.dart';
 
 /// A [JobStore] on the table `cadence_jobs`, in the transaction of a work.
 ///

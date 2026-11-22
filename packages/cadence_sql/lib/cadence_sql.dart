@@ -30,6 +30,8 @@ library;
 // The library imports itself, so that the references in the comment above can name the exported types.
 import 'cadence_sql.dart';
 
+// `StoredIssue` is now in `cadence`. This library exports it again, so an import of it from here still operates.
+export 'package:cadence/cadence.dart' show StoredIssue;
 export 'src/keyset.dart';
 export 'src/pg_idempotency_store.dart';
 export 'src/pg_job_store.dart';
@@ -41,4 +43,3 @@ export 'src/pg_session_store.dart';
 export 'src/pg_webhook_store.dart';
 export 'src/sql_filter.dart';
 export 'src/sql_unit_of_work.dart';
-export 'src/stored_issue.dart';

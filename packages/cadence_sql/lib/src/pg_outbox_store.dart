@@ -7,7 +7,6 @@ import 'package:postgres/postgres.dart';
 
 import 'json_data.dart';
 import 'pg_pool.dart';
-import 'stored_issue.dart';
 
 /// An [OutboxStore] on the table `cadence_outbox`, in the transaction of a work.
 ///
@@ -94,43 +93,32 @@ RETURNING 1''');
   @override
   Future<Checked<void>> append(List<EffectEnvelope> envelopes) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
-    if (envelopes.map((envelope) => envelope.effectId).toSet().length != envelopes.length) return _duplicate;
-    for (final envelope in envelopes) {
-      final Object? data;
-      switch (jsonData(envelope.data)) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(:final value):
-          data = value;
-      }
-      final added = await tx.execute(
-        _append,
-        parameters: {
-          'effectId': envelope.effectId,
-          'type': envelope.type,
-          'data': data,
-          'eager': envelope.eager,
-          'requestId': envelope.requestId,
-          'endpoint': envelope.endpoint,
-          'recordedAt': envelope.recordedAt.toUtc(),
-          'orderingKey': envelope.orderingKey,
-          'traceId': envelope.traceId,
-          'traceparent': envelope.traceparent,
-          'subject': envelope.subject,
-          'version': envelope.version,
-        },
-      );
-      switch (added) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(value: final rows) when rows.isEmpty:
-          return _duplicate;
-        case Pass():
-      }
-    }
+    final appended = await OutboxStore.appendEach(
+      envelopes,
+      (envelope) async => switch (jsonData(envelope.data)) {
+        Fail(:final issues) => Fail(issues),
+        Pass(value: final data) => (await tx.execute(
+          _append,
+          parameters: {
+            'effectId': envelope.effectId,
+            'type': envelope.type,
+            'data': data,
+            'eager': envelope.eager,
+            'requestId': envelope.requestId,
+            'endpoint': envelope.endpoint,
+            'recordedAt': envelope.recordedAt.toUtc(),
+            'orderingKey': envelope.orderingKey,
+            'traceId': envelope.traceId,
+            'traceparent': envelope.traceparent,
+            'subject': envelope.subject,
+            'version': envelope.version,
+          },
+        )).map((rows) => rows.isNotEmpty),
+      },
+    );
     // Postgres sends one notification at the commit, also for many calls in one transaction.
-    if (notify && envelopes.isNotEmpty) return (await tx.execute(_notify)).map((_) {});
-    return Checked.ok;
+    if (appended is Fail || !notify || envelopes.isEmpty) return appended;
+    return (await tx.execute(_notify)).map((_) {});
   }
 
   /// Claims a maximum of [limit] free entries, in the sequence of their record time.
@@ -196,8 +184,6 @@ RETURNING 1''');
             ),
     );
   }
-
-  static final _duplicate = Fail<void>(Issues.single(const Conflict(reason: 'duplicate_effect')));
 
   static OutboxEntry _entryOf(ResultRow row) {
     final [

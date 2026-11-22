@@ -6,7 +6,6 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'json_data.dart';
 import 'sqlite_tx.dart';
-import 'stored_issue.dart';
 
 /// An [OutboxStore] on the table `cadence_outbox`, in the transaction of a work.
 ///
@@ -84,38 +83,26 @@ WHERE effect_id = ?1 AND (?3 IS NULL OR (status = 'claimed' AND attempts = ?3)) 
   @override
   Future<Checked<void>> append(List<EffectEnvelope> envelopes) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
-    if (envelopes.map((envelope) => envelope.effectId).toSet().length != envelopes.length) return _duplicate;
-    for (final envelope in envelopes) {
-      final String data;
-      switch (jsonText(envelope.data)) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(:final value):
-          data = value;
-      }
-      final added = await tx.execute(_append, [
-        envelope.effectId,
-        envelope.type,
-        data,
-        if (envelope.eager) 1 else 0,
-        envelope.requestId,
-        envelope.endpoint,
-        _us(envelope.recordedAt),
-        envelope.orderingKey,
-        envelope.traceId,
-        envelope.traceparent,
-        envelope.subject,
-        envelope.version,
-      ]);
-      switch (added) {
-        case Fail(:final issues):
-          return Fail(issues);
-        case Pass(:final value) when value.rows.isEmpty:
-          return _duplicate;
-        case Pass():
-      }
-    }
-    return Checked.ok;
+    return OutboxStore.appendEach(
+      envelopes,
+      (envelope) async => switch (jsonText(envelope.data)) {
+        Fail(:final issues) => Fail(issues),
+        Pass(value: final data) => (await tx.execute(_append, [
+          envelope.effectId,
+          envelope.type,
+          data,
+          if (envelope.eager) 1 else 0,
+          envelope.requestId,
+          envelope.endpoint,
+          _us(envelope.recordedAt),
+          envelope.orderingKey,
+          envelope.traceId,
+          envelope.traceparent,
+          envelope.subject,
+          envelope.version,
+        ])).map((result) => result.rows.isNotEmpty),
+      },
+    );
   }
 
   /// Claims a maximum of [limit] free entries, in the sequence of their record time.
@@ -172,8 +159,6 @@ WHERE effect_id = ?1 AND (?3 IS NULL OR (status = 'claimed' AND attempts = ?3)) 
   }
 
   static String? _issuesText(Issues issues) => jsonText(StoredIssue.toJson(issues)).valueOrNull;
-
-  static final _duplicate = Fail<void>(Issues.single(const Conflict(reason: 'duplicate_effect')));
 
   static int _us(DateTime time) => time.toUtc().microsecondsSinceEpoch;
 

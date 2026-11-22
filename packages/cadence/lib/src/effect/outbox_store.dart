@@ -130,4 +130,34 @@ abstract interface class OutboxStore {
   /// If [attempt] is not `null`, the store changes the entry only if it is claimed with that attempt. Else it gives
   /// `Fail` with `Conflict` and the reason `claim_lost`: the lease ended, and another relay claimed the entry.
   Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt});
+
+  /// Adds each of the [envelopes] with [add], one after the other.
+  ///
+  /// Use this method in [append] if your store writes one row for each envelope. [add] writes the row of one
+  /// envelope. It gives `true` if it added the row, and `false` if a row with the same effect id is already there.
+  ///
+  /// - If two of the [envelopes] have the same effect id, gives `Fail` with `Conflict(reason: 'duplicate_effect')`
+  ///   and does not call [add].
+  /// - If [add] gives `false`, gives the same `Fail`.
+  /// - If [add] gives a `Fail`, stops and gives that `Fail`.
+  ///
+  /// This method does not throw.
+  static Future<Checked<void>> appendEach(
+    List<EffectEnvelope> envelopes,
+    Future<Checked<bool>> Function(EffectEnvelope envelope) add,
+  ) async {
+    if (envelopes.map((envelope) => envelope.effectId).toSet().length != envelopes.length) return _duplicate;
+    for (final envelope in envelopes) {
+      switch (await add(envelope)) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(value: false):
+          return _duplicate;
+        case Pass():
+      }
+    }
+    return Checked.ok;
+  }
+
+  static final _duplicate = Fail<void>(Issues.single(const Conflict(reason: 'duplicate_effect')));
 }

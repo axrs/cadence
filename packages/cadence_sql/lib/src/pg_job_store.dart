@@ -7,7 +7,6 @@ import 'package:postgres/postgres.dart';
 
 import 'json_data.dart';
 import 'pg_pool.dart';
-import 'stored_issue.dart';
 
 /// A [JobStore] on the table `cadence_jobs`, in the transaction of a work.
 ///

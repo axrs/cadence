@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the codec of a stored issue
 - feature: keep sessions in Postgres, SQLite and DynamoDB
 - feature: name the test doubles with one rule
 

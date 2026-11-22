@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the codec of a stored issue
 - fix: give each option of the usage its own column
 - feature: check the dot segments in expectSecureDefaults and the showcase
 - feature: refuse a path with dot segments

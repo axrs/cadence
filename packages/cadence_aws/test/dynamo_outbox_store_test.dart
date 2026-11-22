@@ -113,6 +113,39 @@ void main() {
         expect(item, isNot(contains('open')), reason: 'the index holds only the open entries');
       });
 
+      test('reads the issues of an item in the stored form of an earlier version', () async {
+        expect(await underTest.appendInWork([envelope('a')], commit: true), isPass());
+        await underTest.store.claim(limit: 10, lease: lease, eagerGrace: grace);
+        final issues = Issues.single(const NotFound('note', 'nte_1'));
+        expect(await underTest.store.retryLater('a', at: start, issues: issues), isPass());
+        final updated = await underTest.client('UpdateItem', {
+          'TableName': underTest.table,
+          'Key': {
+            'pk': {'S': 'a'},
+          },
+          'UpdateExpression': 'SET issues = :issues',
+          'ExpressionAttributeValues': {
+            ':issues': {'S': storedForm},
+          },
+        });
+        expect(updated, isPass());
+        final read = (await underTest.store.claim(limit: 10, lease: lease, eagerGrace: grace)).valueOrNull!;
+        expect(
+          [
+            for (final issue in read.single.issues!) [issue.code, issue.kind.status, issue.params, issue.visibility],
+          ],
+          [
+            [
+              'cadence.not_found',
+              404,
+              {'resource': 'note', 'id': 'nte_1'},
+              Visibility.public,
+            ],
+            ['cadence.unexpected', 500, <String, Object?>{}, Visibility.internal],
+          ],
+        );
+      });
+
       test('a closed work refuses each call', () async {
         final begun = await underTest.begin();
         await begun.commit();
@@ -127,3 +160,7 @@ void main() {
     });
   });
 }
+
+/// The issues of a failed attempt, as a store of version 0.2.1 wrote them.
+const storedForm =
+    '[{"code":"cadence.not_found","status":404,"params":{"resource":"note","id":"nte_1"},"internal":false},{"code":"cadence.unexpected","status":500,"params":{},"internal":true}]';

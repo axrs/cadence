@@ -8,7 +8,6 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'batched_unit_of_work.dart';
 import 'dynamo_db_client.dart';
-import 'stored_issue.dart';
 
 /// One entry of the outbox, as [DynamoOutboxStore.inspect] gives it to an operator.
 final class OutboxRecord {
@@ -351,7 +350,7 @@ final class DynamoOutboxStore implements OutboxStore {
       'envelope': _s(
         jsonEncode({
           'type': envelope.type,
-          'data': jsonData(envelope.data),
+          'data': _jsonData(envelope.data),
           'requestId': envelope.requestId,
           'endpoint': envelope.endpoint,
           'traceId': envelope.traceId,
@@ -411,3 +410,9 @@ final class DynamoOutboxStore implements OutboxStore {
     Fail(:final issues) => Fail(issues),
   };
 }
+
+/// Changes the [data] into plain JSON values, with the JSON codec of the engine. Data that is not Data gives `null`.
+Object? _jsonData(Object? data) => switch (const JsonCodec().encode(data)) {
+  Fail() => null,
+  Pass(:final value) => jsonDecode(utf8.decode(value.bytes ?? const [])),
+};

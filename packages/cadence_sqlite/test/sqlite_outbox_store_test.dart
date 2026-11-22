@@ -114,4 +114,50 @@ void main() {
     final second = (await outbox.claim(limit: 2, lease: lease, eagerGrace: .zero)).valueOrNull!;
     expect(second.map((entry) => (entry.attempt, entry.issues?.firstOrNull?.code)), [(2, 'cadence.not_found')]);
   });
+
+  test('reads the issues of a row in the stored form of an earlier version', () async {
+    final outbox = SqliteOutboxStoreUnderTest(db);
+    final recorded = EffectEnvelope(
+      effectId: 'eff_1',
+      type: 'NoteAdded',
+      data: const {'id': 'nte_1'},
+      requestId: 'req_1',
+      eager: false,
+      endpoint: 'AddNote',
+      recordedAt: outbox.now,
+    );
+    expect((await outbox.append([recorded])).isPass, isTrue);
+    const lease = Duration(minutes: 1);
+    await outbox.claim(limit: 1, lease: lease, eagerGrace: .zero);
+    await outbox.retryLater('eff_1', at: outbox.now, issues: Issues.single(const NotFound('note', 'nte_1')));
+    final tx = (await SqliteTx.begin(
+      db,
+      const WorkOptions(readOnly: false),
+      queueTimeout: const Duration(seconds: 5),
+    )).valueOrNull!;
+    expect(
+      (await tx.execute('UPDATE cadence_outbox SET issues = ?1 WHERE effect_id = ?2', [storedForm, 'eff_1'])).isPass,
+      isTrue,
+    );
+    expect((await tx.commit()).isPass, isTrue);
+    final issues = (await outbox.claim(limit: 1, lease: lease, eagerGrace: .zero)).valueOrNull!.single.issues!;
+    expect(
+      [
+        for (final issue in issues) [issue.code, issue.kind.status, issue.params, issue.visibility],
+      ],
+      [
+        [
+          'cadence.not_found',
+          404,
+          {'resource': 'note', 'id': 'nte_1'},
+          Visibility.public,
+        ],
+        ['cadence.unexpected', 500, <String, Object?>{}, Visibility.internal],
+      ],
+    );
+  });
 }
+
+/// The issues of a failed attempt, as a store of version 0.2.1 wrote them.
+const storedForm =
+    '[{"code":"cadence.not_found","status":404,"params":{"resource":"note","id":"nte_1"},"internal":false},{"code":"cadence.unexpected","status":500,"params":{},"internal":true}]';

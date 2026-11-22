@@ -6,6 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart' hide Endpoint;
 import 'package:cadence_sql/cadence_sql.dart';
 import 'package:cadence_sql/testing.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:postgres/postgres.dart' show Sql;
 import 'package:test/test.dart';
 
 import 'support/sql_files.dart';
@@ -132,6 +133,36 @@ void main() {
       expect(StoredIssue.fromJson(json)!.single.visibility, Visibility.internal);
     });
 
+    test('reads the issues of a row in the stored form of an earlier version', () async {
+      final underTest = PgOutboxStoreUnderTest(pool);
+      addTearDown(underTest.close);
+      expect(await underTest.append([envelope('a')]), isPass());
+      await underTest.claim(limit: 10, lease: lease, eagerGrace: grace);
+      expect(
+        await underTest.retryLater('a', at: start, issues: Issues.single(const NotFound('note', 'nte_1'))),
+        isPass(),
+      );
+      await pool.pool.execute(
+        Sql.named("UPDATE cadence_outbox SET issues = CAST(@issues AS jsonb) WHERE effect_id = 'a'"),
+        parameters: {'issues': storedForm},
+      );
+      final issues = (await underTest.claim(limit: 10, lease: lease, eagerGrace: grace)).valueOrNull!.single.issues!;
+      expect(
+        [
+          for (final issue in issues) [issue.code, issue.kind.status, issue.params, issue.visibility],
+        ],
+        [
+          [
+            'cadence.not_found',
+            404,
+            {'resource': 'note', 'id': 'nte_1'},
+            Visibility.public,
+          ],
+          ['cadence.unexpected', 500, <String, Object?>{}, Visibility.internal],
+        ],
+      );
+    });
+
     test('a closed work refuses each call', () async {
       final unit = SqlUnitOfWork<PgPool, PgOutboxStore, PgTx>(
         begin: (pool, options) => pool.begin(options),
@@ -148,3 +179,7 @@ void main() {
     });
   });
 }
+
+/// The issues of a failed attempt, as a store of version 0.4.1 wrote them.
+const storedForm =
+    '[{"code":"cadence.not_found","status":404,"params":{"resource":"note","id":"nte_1"},"internal":false},{"code":"cadence.unexpected","status":500,"params":{},"internal":true}]';
