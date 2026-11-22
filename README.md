@@ -74,27 +74,11 @@ not accept, and it never throws: each failure is a list of issues.
 
 ## Packages
 
-| Package | What it has |
-|---|---|
-| `cadence_contract` | The shared contracts: data, rules, issues, contracts and endpoints. A client can depend on it |
-| `cadence` | The core: the decision engine, routes, codecs, units of work and effects |
-| `cadence_test` | The test kit: `MkApp`, `MkRequest`, fakes, matchers and conformance suites |
-| `cadence_cli` | The `cadence` command |
-| `cadence_shelf` | Serve an app with shelf, on a local machine or in a container |
-| `cadence_lambda` | Serve an app on AWS Lambda |
-| `cadence_dart_frog` | Serve an app from a dart_frog project |
-| `cadence_relic` | Serve an app with relic |
-| `cadence_io` | The parts of a server that use `dart:io`, for each server adapter |
-| `cadence_sql` | Postgres units of work: one transaction for each request |
-| `cadence_aws` | DynamoDB, S3 and CloudWatch stores |
-| `cadence_auth` | JWT, OIDC, API keys and HTTP Basic |
-| `cadence_uploads` | Upload tickets and upload stores |
-| `cadence_webhooks` | Incoming webhooks with signatures and provider presets |
-| `cadence_cbor`, `cadence_xml` | The CBOR and XML codecs |
-| `cadence_otel` | The OpenTelemetry export |
-| `cadence_lints` | Lint rules, for example a handler that throws |
-| `cadence_contract_gen`, `cadence_test_gen` | Code generators for contracts and for `Mk` and `Fake` classes |
-| `cadence_treble` | The optional bridge to the [treble](https://github.com/axrs/treble) HTTP client |
+cadence is a set of packages: `cadence_contract` for the contracts that a client shares, `cadence` for the core,
+`cadence_test` for the tests, `cadence_cli` for the `cadence` command, and one package for each runtime, store,
+codec and convention. [The package reference](documentation/reference/packages.md) lists each package, what it has
+and what it depends on; `tool/gen_reference.dart` writes it from the code. To choose the packages of a service, see
+[Which packages do I need](documentation/getting-started/installation.md#which-packages-do-i-need).
 
 The [examples](examples/) folder has a shop, a CQRS service and a showcase that runs on each runtime.
 

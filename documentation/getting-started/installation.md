@@ -46,6 +46,30 @@ cadence --help
 The command lists its commands, from `add` to `webhook`, with their options. The
 [CLI reference](../reference/README.md) describes each one.
 
+## Which packages do I need
+
+Every service depends on `cadence` and `cadence_contract`, and on `cadence_test` as a dev dependency.
+`cadence create` writes these and the package of its runtime into `pubspec.yaml`. Add the other packages for what
+the service does:
+
+| Use case | Packages | Page |
+|---|---|---|
+| Serve on a local machine or in a container | `cadence_shelf`; or `cadence_server` with no web framework; or `cadence_relic` | [shelf](../runtimes/shelf.md), [cadence_server](../runtimes/server.md), [relic](../runtimes/relic.md) |
+| Serve on AWS Lambda | `cadence_lambda` | [AWS Lambda](../runtimes/lambda.md) |
+| Serve from a dart_frog project | `cadence_dart_frog` | [dart_frog](../runtimes/dart-frog.md) |
+| Keep data in Postgres | `cadence_sql` | [Units of work](../concepts/units-of-work.md) |
+| Keep data in SQLite | `cadence_sqlite` | [SQLite](../runtimes/sqlite.md) |
+| Keep data in DynamoDB, and files on S3 | `cadence_aws` | [DynamoDB, S3 and EMF](../runtimes/aws.md) |
+| Take uploads | `cadence_uploads`; `cadence_aws` for S3 | [Uploads](../guides/uploads.md) |
+| Take or send webhooks | `cadence_webhooks`; `cadence_sql` or `cadence_aws` for the stores of outgoing webhooks | [Webhooks](../guides/webhooks.md), [outgoing webhooks](../guides/outgoing-webhooks.md) |
+| Authenticate callers with JWT, OIDC, API keys or HTTP Basic | `cadence_auth` | [Authentication](../guides/authentication.md) |
+| Test handlers and contracts | `cadence_test` (dev); `cadence_test_gen` (dev) for generated `Mk` and `Fake` classes | [Testing](../testing/README.md) |
+| Run the `cadence` command | `cadence_cli`, activated as a global command, not a dependency | [CLI reference](../reference/cli.md) |
+
+[The package reference](../reference/packages.md) lists every package, with the codecs (`cadence_cbor`,
+`cadence_xml`), the messages (`cadence_slang`), telemetry (`cadence_otel`), lints (`cadence_lints`), the contract
+generator (`cadence_contract_gen`) and the treble bridge (`cadence_treble`).
+
 ## Next
 
 [The first service](first-service.md): make a service, serve it, and send it requests.
