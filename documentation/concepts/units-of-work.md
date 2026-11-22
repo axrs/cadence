@@ -69,7 +69,7 @@ final notesWork = TransactionUnitOfWork<NotesDb, NoteTx, NoteTx>(
 | Unit of work | Package | Use |
 |---|---|---|
 | `TransactionUnitOfWork` | `cadence` | A store with a transaction object, from functions of the app |
-| `SqlUnitOfWork` | `cadence_sql` | A Postgres transaction for each request |
+| `PgUnitOfWork` | `cadence_sql` | A Postgres transaction for each request |
 | `BatchedUnitOfWork` | `cadence_aws` | One DynamoDB batch for each request |
 | `NoUnitOfWork` (`UnitOfWork.none`) | `cadence` | No transaction; give the reason |
 | `FakeUnitOfWork` | `cadence_test` | A test that examines the log of the work |
@@ -133,6 +133,11 @@ idempotency key at the other system. An `orderingKey` delivers the effects of on
 
 If the app has jobs, `App.build` adds a job that runs the relay. Else, run `OutboxRelay.runOnce` or
 `OutboxRelay.runForever` in your own process.
+
+A request or a job attempt can record 1,000 effects at most. Change the limit with `EffectHandling(maxEffects:)`;
+`JobRunner.of` uses the same value. A request with more effects gets a `500`, and its work rolls back. Its trace
+shows `cadence.too_large` at `/effects`. A job attempt with more effects fails with the same issue. To do more work,
+enqueue it in more jobs.
 
 ## The settle step
 

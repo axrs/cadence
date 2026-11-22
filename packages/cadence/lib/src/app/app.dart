@@ -13,6 +13,7 @@ import '../codec/codec_registry.dart';
 import '../codec/json_codec.dart';
 import '../effect/analytics.dart';
 import '../effect/effect_registry.dart';
+import '../effect/effect_settler.dart';
 import '../effect/effects.dart';
 import '../effect/outbox_store.dart';
 import '../flags/flag_source.dart';
@@ -128,6 +129,7 @@ final class App<R, D> {
     this.namespace,
     this.flags,
     this.operationsBuilder,
+    this.maxEffects,
   ) : _logger = observability.logger();
 
   /// Makes the app, and does all startup checks.
@@ -355,6 +357,13 @@ final class App<R, D> {
     if (workDefaults.scope == .attempt) {
       startup.setting('workDefaults', const NotOneOf(_routeScopes), _attemptOnRoute);
     }
+    if (effects.maxEffects < 1) {
+      startup.setting(
+        'effects.maxEffects',
+        const TooSmall(Bound(measure: .items, limit: 1)),
+        'the limit of the effects of a request or a job attempt is ${effects.maxEffects}. Give 1 or more',
+      );
+    }
     final hasWork = work != null && work is! NoUnitOfWork;
     if (allEffects.routes.any((route) => route.delivery == .outbox)) {
       if (!hasWork) {
@@ -508,6 +517,7 @@ final class App<R, D> {
         namespace,
         flags,
         operations,
+        effects.maxEffects,
       ),
     );
   }
@@ -850,6 +860,19 @@ final class App<R, D> {
   /// adds a job, if the app has jobs.
   final EffectRegistry<D> effectRegistry;
 
+  /// The maximum number of effects of one request or one job attempt: `EffectHandling.maxEffects`.
+  ///
+  /// A request with more effects gets `500`, and its work rolls back. `JobRunner.of` uses the same limit.
+  final int maxEffects;
+
+  /// The issues of the response if the effects of a request fail the check of the settler.
+  ///
+  /// The trace keeps the real issues. Too many effects is an error of the app, so the client does not see the limit.
+  static final _settleFailed = Issues.single(const Internal());
+
+  /// Settles the effects of each request. The `JobRunner` uses a settler with the same registry and limit.
+  late final EffectSettler<D> _settler = .new(effectRegistry, maxEffects: maxEffects);
+
   /// The background jobs and the options of their queues: the registry of the `Jobs` of `App.build`.
   final JobRegistry<D> jobRegistry;
 
@@ -964,6 +987,7 @@ final class App<R, D> {
     namespace,
     flags,
     operationsBuilder,
+    maxEffects,
   );
 
   /// Gives the listing of the routes and the startup warnings. Write it to the start log, so a person can see what
@@ -1859,10 +1883,10 @@ final class App<R, D> {
       final discarded = _settled(records, committed: false);
       // With no unit of work, the policy still decides if the effects go out.
       if (!(_explaining[trace] ?? false) && _commits(route, handled, context, trace)) {
-        final issues = _unregistered(records) ?? _outboxWithNoWork(records);
+        final issues = _settler.check(records, .request) ?? _outboxWithNoWork(records);
         if (issues != null) {
           trace.visit(.settle, .fail, issues: issues);
-          return _reject(request, trace, .settle, issues, accept: accept, status: 500).withEffects(discarded);
+          return _reject(request, trace, .settle, _settleFailed, accept: accept, status: 500).withEffects(discarded);
         }
         trace.note('effects.delivered', records.length);
         final result = handled.trace;
@@ -1870,7 +1894,7 @@ final class App<R, D> {
         return Handled(
           handled.response,
           trace.finish(status: result.status, terminalNode: result.terminalNode),
-          afterResponse: () => _deliver(settled, exchange.root, request, trace.span),
+          afterResponse: () => _deliver(settled, exchange.root, request, _originOf(request, route, context, trace)),
           effects: settled,
         );
       }
@@ -2063,16 +2087,16 @@ final class App<R, D> {
           handled.trace,
         );
       } else if (processed != null && !(_explaining[trace] ?? false) && _commits(route, handled, context, trace)) {
-        if (_unregistered(records) case final issues?) {
+        if (_settler.check(records, .request) case final issues?) {
           // A failure in the settle step keeps nothing. The response becomes a 500.
           trace.visit(.settle, .fail, issues: issues);
           return (
-            _reject(request, trace, .settle, issues, accept: accept, status: 500).withEffects(discarded),
+            _reject(request, trace, .settle, _settleFailed, accept: accept, status: 500).withEffects(discarded),
             false,
           );
         }
         // Add the outbox effects in the work, so that they commit with the data.
-        final appended = switch (_envelopes(records, request, route.endpoint, context, trace.span.traceparent)) {
+        final appended = switch (_settler.envelopes(records, _originOf(request, route, context, trace))) {
           Pass(value: final envelopes) when envelopes.isEmpty => Checked.ok,
           Pass(value: final envelopes) => await Work.runIn(begun, () async {
             trace.note('effects.appended', envelopes.length);
@@ -2161,7 +2185,9 @@ final class App<R, D> {
             ? null
             : () async {
                 await _dispatch(eager, unit, exchange.root, request, trace.span);
-                if (delivered.isNotEmpty) await _deliver(delivered, exchange.root, request, trace.span);
+                if (delivered.isNotEmpty) {
+                  await _deliver(delivered, exchange.root, request, _originOf(request, route, context, trace));
+                }
               },
         effects: committed ? settled : discarded,
       ),
@@ -2249,17 +2275,6 @@ final class App<R, D> {
         ),
   ];
 
-  /// Gives an `UnregisteredEffect` for each type in [records] that has no route in [effectRegistry], or `null`.
-  Issues? _unregistered(List<RecordedEffect> records) {
-    final types = <Type>{
-      for (final record in records)
-        if (effectRegistry.routeFor(record.effect) == null) record.effect.runtimeType,
-    };
-    if (types.isEmpty) return null;
-    final issues = [for (final type in types) Issue(UnregisteredEffect(type))];
-    return Issues.tryOf(issues);
-  }
-
   /// Gives an `Unexpected` issue if a route with no unit of work recorded an outbox effect, or `null`.
   Issues? _outboxWithNoWork(List<RecordedEffect> records) {
     if (!records.any((record) => effectRegistry.routeFor(record.effect)!.delivery == .outbox)) return null;
@@ -2268,45 +2283,19 @@ final class App<R, D> {
     );
   }
 
-  /// Gives an envelope for each outbox effect in [records], in the sequence of the records.
-  ///
-  /// If the Data of an effect does not parse with its contract, gives `Fail` with each `ContractViolation`.
-  Checked<List<EffectEnvelope>> _envelopes(
-    List<RecordedEffect> records,
-    RawRequest request,
-    Endpoint<Object?> endpoint,
-    RequestContext? context,
-    String traceparent,
-  ) {
-    final envelopes = <EffectEnvelope>[];
-    final issues = <Issue>[];
-    for (final record in records) {
-      final route = effectRegistry.routeFor(record.effect)!;
-      if (route.delivery != .outbox) continue;
-      switch (route.encode(record.effect)) {
-        case Fail(issues: final failed):
-          issues.addAll(failed);
-        case Pass(value: final data):
-          envelopes.add(
-            EffectEnvelope(
-              effectId: record.effectId,
-              type: route.name,
-              data: data,
-              eager: route.eager,
-              orderingKey: route.orderingKeyOf(record.effect),
-              requestId: request.meta.requestId,
-              traceId: request.meta.traceId,
-              traceparent: traceparent,
-              subject: context?.identity?.subject,
-              endpoint: endpoint.name,
-              recordedAt: record.recordedAt,
-            ),
-          );
-      }
-    }
-    if (Issues.tryOf(issues) case final found?) return Fail(found);
-    return Pass(envelopes);
-  }
+  /// Gives the origin of the effects of [request]: the request, the endpoint of [route], the caller of [context],
+  /// and the span of [trace].
+  EffectOrigin _originOf(RawRequest request, Route<Object?, D> route, RequestContext? context, TraceRecorder trace) =>
+      .request(
+        id: request.meta.requestId,
+        endpoint: route.endpoint.name,
+        logger: _requestLogger(request),
+        traceId: request.meta.traceId,
+        traceparent: trace.span.traceparent,
+        tracestate: trace.span.tracestate,
+        subject: context?.identity?.subject,
+        deadline: request.meta.deadline,
+      );
 
   /// Delivers each eager outbox effect in [settled], one at a time. Each effect gets its own work from [unit].
   ///
@@ -2405,50 +2394,15 @@ final class App<R, D> {
   ///
   /// This is the after-response work of the request. It is best effort. If a handler gives a `Fail` or throws, the
   /// app writes an error to the log and drops the effect. This method does not throw.
-  Future<void> _deliver(List<SettledEffect> settled, R root, RawRequest request, SpanContext span) async {
-    final D dependencies;
-    try {
-      dependencies = _effectDependencies!(root);
-    } on Object catch (error, stackTrace) {
-      for (final effect in settled) {
-        effect._status = .failed;
-      }
-      _logThrown(request, error, stackTrace, afterResponse: true);
-      return;
-    }
-    for (final effect in settled) {
-      final record = effect.record;
-      final route = effectRegistry.routeFor(record.effect)!;
-      final ctx = EffectContext(
-        effectId: record.effectId,
-        type: route.name,
-        requestId: request.meta.requestId,
-        traceId: request.meta.traceId,
-        traceparent: span.traceparent,
-        tracestate: span.tracestate,
-        recordedAt: record.recordedAt,
-        deadline: request.meta.deadline,
-        logger: _requestLogger(request),
-      );
-      Object failure;
-      try {
-        if (await route.handle(record.effect, ctx, dependencies) case Fail(:final issues)) {
-          failure = _logger.redaction.codes(issues);
-        } else {
-          effect._status = .delivered;
-          continue;
-        }
-      } on Object catch (error) {
-        failure = '$error';
-      }
-      effect._status = .failed;
-      _logger.log(.error, 'An effect handler failed after the commit. The app dropped the effect.', {
-        'requestId': request.meta.requestId,
-        'effectId': record.effectId,
-        'type': route.name,
-        'failure': failure,
-      });
-    }
+  Future<void> _deliver(List<SettledEffect> settled, R root, RawRequest request, EffectOrigin origin) {
+    final byId = {for (final effect in settled) effect.record.effectId: effect};
+    return _settler.deliver(
+      [for (final effect in settled) effect.record],
+      origin,
+      dependencies: () => _effectDependencies!(root),
+      thrown: (error, stackTrace) => _logThrown(request, error, stackTrace, afterResponse: true),
+      settled: (record, {required delivered}) => byId[record.effectId]!._status = delivered ? .delivered : .failed,
+    );
   }
 
   /// The issues of the node that decided the status of [trace], or `null` if that node has no issues.

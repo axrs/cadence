@@ -143,6 +143,16 @@ void main() {
     expect((options.isolation, options.timeout), (Isolation.serializable, const Duration(seconds: 3)));
   });
 
+  test('MkApp.of keeps the limit of the effects of the app', () {
+    final built = App.build<Object?, Object?>(
+      routes: [productRoute],
+      root: null,
+      effects: const EffectHandling(maxEffects: 5),
+      rateLimits: const RateLimits.none(reason: 'a test'),
+    ).valueOrNull!;
+    expect(MkApp.of(built).app.maxEffects, 5);
+  });
+
   test('MkApp.of tests an app whose root is not its dependencies', () async {
     final work = RootWork(unbound: Deps.new);
     final tenant = Root('b');

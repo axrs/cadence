@@ -219,6 +219,7 @@ final class MkApp<D> {
         registry: effects.registry,
         outbox: outboxStore == null ? null : (_) => outboxStore,
         relay: effects.relay,
+        maxEffects: effects.maxEffects,
       ),
       jobs: Jobs(registry: jobs.registry, store: hasJobs ? (_) => jobStore : null),
       authenticator: authenticator,
@@ -364,6 +365,7 @@ final class MkApp<D> {
             : app.effectRegistry,
         outbox: outbox == null ? null : (_) => outbox,
         relay: relay,
+        maxEffects: app.maxEffects,
       ),
       jobs: Jobs(
         registry: hasJobs

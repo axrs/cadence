@@ -4,6 +4,7 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../effect/effect_registry.dart';
+import '../effect/effect_settler.dart';
 import '../effect/outbox_store.dart';
 import '../idempotency/idempotency_key.dart';
 import '../idempotency/idempotency_store.dart';
@@ -50,11 +51,13 @@ final class IdempotencyKeys<D> {
 /// ),
 /// ```
 final class EffectHandling<D> {
-  /// Makes the group. The default has no routes, no outbox store, and the default options of the relay.
+  /// Makes the group. The default has no routes, no outbox store, the default options of the relay, and a limit of
+  /// 1,000 effects.
   const EffectHandling({
     this.registry = const EffectRegistry.none(),
     this.outbox,
     this.relay = const RelayJobOptions(),
+    this.maxEffects = EffectSettler.defaultMaxEffects,
   });
 
   /// The delivery of each type of effect that a handler records.
@@ -84,6 +87,13 @@ final class EffectHandling<D> {
   ///
   /// If the app has jobs, a job store, an [outbox] and a work, the build adds this job, with its own queue.
   final RelayJobOptions? relay;
+
+  /// The maximum number of effects that one request or one job attempt can record.
+  ///
+  /// A request with more effects gets `500`, and its work rolls back. A job attempt with more effects fails. The
+  /// issue is `TooLarge` (items) at `/effects`. Thus one request or one attempt does not write a very large
+  /// transaction. `JobRunner.of` uses this limit. If the value is less than 1, `App.build` fails.
+  final int maxEffects;
 }
 
 /// The background jobs of an app: the jobs and the job store.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: settle the effects of a request and a job with one settler
 - feature: share the codec of a stored issue
 - feature: refuse a path with dot segments
 - feature: serve the compressed copy of a file

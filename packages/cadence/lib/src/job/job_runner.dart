@@ -7,6 +7,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import '../app/app.dart';
 import '../effect/effect_registry.dart';
+import '../effect/effect_settler.dart';
 import '../effect/effects.dart';
 import '../effect/outbox_store.dart';
 import '../operation/operation_store.dart';
@@ -101,7 +102,7 @@ final class JobRunner<R, D> {
   static JobRunner<R, D> of<R, D>(
     App<R, D> app, {
     Clock clock = const Clock.system(),
-    int maxEffects = defaultMaxEffects,
+    int? maxEffects,
     Duration? lease,
   }) => .new(
     root: app.root,
@@ -113,7 +114,7 @@ final class JobRunner<R, D> {
     store: app.jobStore,
     operations: app.operationsBuilder,
     clock: clock,
-    maxEffects: maxEffects,
+    maxEffects: maxEffects ?? app.maxEffects,
     logger: app.observability.logger(),
     spans: app.observability.spans,
     lease:
@@ -126,7 +127,7 @@ final class JobRunner<R, D> {
   );
 
   /// The default maximum number of effects of one attempt.
-  static const defaultMaxEffects = 1000;
+  static const defaultMaxEffects = EffectSettler.defaultMaxEffects;
 
   /// The root of the app. Each work begins from it.
   final R root;
@@ -157,6 +158,9 @@ final class JobRunner<R, D> {
 
   /// The maximum number of effects of one attempt.
   final int maxEffects;
+
+  /// Settles the effects of each attempt. The app uses a settler of the same kind for each request.
+  late final EffectSettler<D> _settler = .new(effects, maxEffects: maxEffects);
 
   /// Gives the job store from the dependencies of a work, or `null`.
   final JobStore Function(D dependencies)? store;
@@ -694,33 +698,22 @@ final class JobRunner<R, D> {
         case Pass(:final value):
           outcome = value;
       }
-      if (_check(records) case final issues?) return failed(issues, records);
-      final envelopes = <EffectEnvelope>[];
-      final violations = <Issue>[];
-      for (final record in records) {
-        final route = effects.routeFor(record.effect)!;
-        if (route.delivery != .outbox) continue;
-        switch (route.encode(record.effect)) {
-          case Fail(:final issues):
-            violations.addAll(issues);
-          case Pass(value: final data):
-            envelopes.add(
-              EffectEnvelope(
-                effectId: record.effectId,
-                type: route.name,
-                data: data,
-                eager: route.eager,
-                orderingKey: route.orderingKeyOf(record.effect),
-                requestId: job.jobId,
-                traceId: job.traceId,
-                traceparent: span.traceparent,
-                endpoint: job.name,
-                recordedAt: record.recordedAt,
-              ),
-            );
-        }
+      if (_settler.check(records, .job) case final issues?) return failed(issues, records);
+      final origin = EffectOrigin.job(
+        id: job.jobId,
+        endpoint: job.name,
+        logger: ctx.logger,
+        traceId: job.traceId,
+        traceparent: span.traceparent,
+        deadline: deadline,
+      );
+      final List<EffectEnvelope> envelopes;
+      switch (_settler.envelopes(records, origin)) {
+        case Fail(:final issues):
+          return failed(issues, records);
+        case Pass(:final value):
+          envelopes = value;
       }
-      if (Issues.tryOf(violations) case final found?) return failed(found, records);
       if (envelopes.isNotEmpty) {
         final store = outbox;
         if (begun == null || store == null) {
@@ -752,7 +745,18 @@ final class JobRunner<R, D> {
         committed = true;
         if (await begun.commit() case Fail(:final issues)) return failed(issues, records);
       }
-      await _deliver(records, ctx, span);
+      if (unbound case final make?) {
+        await _settler.deliver(
+          records,
+          origin,
+          dependencies: () => make(root),
+          thrown: (error, _) => ctx.logger.log(
+            .error,
+            'An effect handler failed after the commit. The engine dropped the effect.',
+            {'jobId': job.jobId, 'job': job.name, 'failure': '$error'},
+          ),
+        );
+      }
       return JobAttempt(job: job, attempt: attempt, outcome: outcome, effects: records, notes: notes);
     } on Object catch (error, stackTrace) {
       return failed(Issues.single(Unexpected(error, stackTrace)), recorded.records);
@@ -783,67 +787,6 @@ final class JobRunner<R, D> {
       return await running.timeout(timeout, onTimeout: () => Fail(Issues.single(const DeadlineExceeded())));
     } on Object catch (error, stackTrace) {
       return Fail(Issues.single(Unexpected(error, stackTrace)));
-    }
-  }
-
-  /// Gives the issues of the [records] that the runner cannot keep, or `null`: too many effects, or an effect that
-  /// has no route.
-  Issues? _check(List<RecordedEffect> records) {
-    if (records.length > maxEffects) {
-      return Issues.single(
-        TooLarge(Bound(measure: .items, limit: maxEffects)),
-        at: IssuePath.root / 'effects',
-        hint: Because('the attempt recorded ${records.length} effects. Enqueue the work in more jobs'),
-      );
-    }
-    final types = {
-      for (final record in records)
-        if (effects.routeFor(record.effect) == null) record.effect.runtimeType,
-    };
-    if (types.isEmpty) return null;
-    final issues = [for (final type in types) Issue(UnregisteredEffect(type))];
-    return Issues.tryOf(issues);
-  }
-
-  /// Gives each `afterCommit` effect in [records] to its handler, with the dependencies outside the work. This is
-  /// best effort: a failure drops the effect, and the logger of the attempt writes an `error` record. The request
-  /// side writes the same record.
-  Future<void> _deliver(List<RecordedEffect> records, JobContext job, SpanContext span) async {
-    final make = unbound;
-    if (make == null) return;
-    for (final record in records) {
-      final route = effects.routeFor(record.effect)!;
-      if (route.delivery != .afterCommit) continue;
-      Object failure;
-      try {
-        final result = await route.handle(
-          record.effect,
-          EffectContext(
-            effectId: record.effectId,
-            type: route.name,
-            requestId: job.jobId,
-            traceparent: span.traceparent,
-            recordedAt: record.recordedAt,
-            deadline: job.deadline,
-            logger: job.logger,
-          ),
-          make(root),
-        );
-        if (result case Fail(:final issues)) {
-          failure = logger.redaction.codes(issues);
-        } else {
-          continue;
-        }
-      } on Object catch (error) {
-        failure = '$error';
-      }
-      job.logger.log(.error, 'An effect handler failed after the commit. The runner dropped the effect.', {
-        'jobId': job.jobId,
-        'job': job.name,
-        'effectId': record.effectId,
-        'type': route.name,
-        'failure': failure,
-      });
     }
   }
 
