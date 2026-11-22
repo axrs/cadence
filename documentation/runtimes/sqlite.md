@@ -91,6 +91,7 @@ URL `jdbc:sqlite:<path>`.
 | `SqliteIdempotencyStore` | `cadence_idempotency` | `cadence_idempotency.sql` |
 | `SqliteOutboxStore` | `cadence_outbox` | `cadence_outbox.sql` |
 | `SqliteJobStore` | `cadence_jobs` | `cadence_jobs.sql` |
+| `SqliteSessionStore` | `cadence_sessions` | `cadence_sessions.sql` |
 
 Each store passes the conformance suite of its kind in `cadence_test`. A time in these tables is an integer, the
 microseconds since 1970 in UTC, and Data is JSON text.

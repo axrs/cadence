@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: keep sessions in Postgres, SQLite and DynamoDB
 - feature: give the issue of an upstream answer
 - feature: authenticate with a session cookie
 - feature: record an outbound call

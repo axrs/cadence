@@ -7,6 +7,7 @@
 /// - [DynamoDbClient]: calls the DynamoDB API.
 /// - [BatchedUnitOfWork] and [TransactWrite]: the writes of a request in one `TransactWriteItems` call.
 /// - [DynamoIdempotencyStore], [DynamoOutboxStore] and [DynamoRateLimitStore]: the stores of the conventions.
+/// - [DynamoSessionStore]: the browser sessions of `Sessions` in `cadence_auth`.
 /// - [DynamoPage] and [DynamoSort]: page a `Query` with the signed cursors of cadence.
 ///
 /// ## S3 and SQS
@@ -32,6 +33,7 @@ export 'src/dynamo_idempotency_store.dart';
 export 'src/dynamo_outbox_store.dart';
 export 'src/dynamo_page.dart';
 export 'src/dynamo_rate_limit_store.dart';
+export 'src/dynamo_session_store.dart';
 export 'src/dynamo_webhook_store.dart';
 export 'src/emf_metric_export.dart';
 export 'src/event_clients.dart';

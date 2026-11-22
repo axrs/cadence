@@ -6,6 +6,7 @@
 /// - [SqliteIdempotencyStore] keeps the idempotency keys in the transaction of the request.
 /// - [SqliteOutboxStore] keeps the outbox: the effects of a request, until a relay delivers them.
 /// - [SqliteJobStore] keeps the queue of the jobs.
+/// - [SqliteSessionStore] keeps the browser sessions of `Sessions` in `cadence_auth`.
 /// - [SqliteKeyset] gives the SQL of keyset paging for a list endpoint.
 /// - [SqliteFilter] gives the SQL condition of the filters of a list endpoint.
 ///
@@ -22,6 +23,7 @@ export 'src/sqlite_idempotency_store.dart';
 export 'src/sqlite_job_store.dart';
 export 'src/sqlite_keyset.dart';
 export 'src/sqlite_outbox_store.dart';
+export 'src/sqlite_session_store.dart';
 export 'src/sqlite_tx.dart';
 export 'src/sqlite_unit_of_work.dart';
 export 'src/sqlite_write_queue.dart';

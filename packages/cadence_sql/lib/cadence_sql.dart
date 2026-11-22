@@ -15,6 +15,10 @@
 /// - [PgOutboxStore]: the outbox of the effects.
 /// - [PgJobStore]: the queue of the background jobs.
 ///
+/// ## Stores on the pool
+///
+/// - [PgSessionStore]: the browser sessions of `Sessions` in `cadence_auth`.
+///
 /// ## Lists
 ///
 /// - [Keyset] and [SortColumn]: the order, the boundary and the page of keyset paging.
@@ -33,6 +37,7 @@ export 'src/pg_operation_store.dart';
 export 'src/pg_outbox_store.dart';
 export 'src/pg_outbox_wake.dart';
 export 'src/pg_pool.dart' show PgErrors, PgPool, PgTx;
+export 'src/pg_session_store.dart';
 export 'src/pg_webhook_store.dart';
 export 'src/sql_filter.dart';
 export 'src/sql_unit_of_work.dart';

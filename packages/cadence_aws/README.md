@@ -7,7 +7,8 @@ Version 4 code, and uses no AWS SDK. This package is part of cadence 0.1, a pre-
 
 - **DynamoDB.** `DynamoDbClient`, `BatchedUnitOfWork` (the writes of a request in one `TransactWriteItems`),
   `DynamoIdempotencyStore`, `DynamoOutboxStore`, `DynamoRateLimitStore` and `DynamoPage`. `DynamoWebhookStore` keeps
-  the subscriptions and the attempts of the outgoing webhooks of `cadence_webhooks`.
+  the subscriptions and the attempts of the outgoing webhooks of `cadence_webhooks`. `DynamoSessionStore` keeps the
+  browser sessions of `Sessions` in `cadence_auth`.
 - **S3.** `S3Client`, `S3UploadStore` for upload tickets, and `S3TraceStore`.
 - **SQS.** `SqsClient`: the operations of SQS that cadence uses, to send, receive, delete and release messages.
 - **Events to a broker.** `EventBridgePublisher`, `SnsPublisher` and `SqsPublisher` give the events of

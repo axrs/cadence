@@ -239,6 +239,16 @@ final class SignOutHandler extends ActionHandler<void> {
 | `end(identity)` | Removes the session, and gives the cookie that removes the id |
 | `purge()` | Removes the sessions that ended. Run it from time to time, for example in a scheduled job |
 
+| Store | Package | Table |
+|---|---|---|
+| `InMemorySessionStore` | `cadence` | None. One instance, and tests |
+| `PgSessionStore(pool)` | `cadence_sql` | `lib/sql/postgres/cadence_sessions.sql` |
+| `SqliteSessionStore(database)` | `cadence_sqlite` | `lib/sql/sqlite/cadence_sessions.sql` |
+| `DynamoSessionStore(client:, table:)` | `cadence_aws` | `DynamoSessionStore.tableDefinition`, with the TTL of `DynamoSessionStore.timeToLive` |
+
+Each store keeps only the hash of the id, calls its database outside the work of the request, and passes
+`runSessionStoreConformance`.
+
 The identity of a session has the subject of the session, the kind `user`, `authenticatedAt` at the sign-in, and
 `sessionData`. A request with no cookie, with an id that is not correct, or with a session that ended is
 anonymous: a browser sends an old cookie with each request, so an old cookie does not refuse a public page. An
@@ -357,6 +367,6 @@ example `alg: none`, `HS256` signed with the public key, a forged `kid` and an e
   app signs the user in and starts a session with `Sessions`.
 - cadence does not yet refuse a write from another site for a session cookie. `SameSite=Lax` already keeps the cookie
   out of a `POST` from another site in the browsers that support it.
-- The stores in Postgres, SQLite and DynamoDB come with a later change too. `InMemorySessionStore` keeps the sessions of one
-  instance, and loses them at a restart.
+- `InMemorySessionStore` keeps the sessions of one instance, and loses them at a restart. For more than one
+  instance, use a store in a database (see [Browser sessions](#browser-sessions)).
 

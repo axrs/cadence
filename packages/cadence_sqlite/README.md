@@ -21,6 +21,9 @@ is part of cadence 0.1, a pre-release.
 - **`SqliteJobStore`.** Keeps the queue of the jobs in the table `cadence_jobs`: a request enqueues a job in its
   transaction, and a worker claims it with a lease. A slot of a scheduled job runs one time. Make the table with
   [`lib/sql/sqlite/cadence_jobs.sql`](lib/sql/sqlite/cadence_jobs.sql).
+- **`SqliteSessionStore`.** Keeps the browser sessions of `Sessions` in `cadence_auth` in the table
+  `cadence_sessions`, outside the transaction of a request. Make the table with
+  [`lib/sql/sqlite/cadence_sessions.sql`](lib/sql/sqlite/cadence_sessions.sql).
 - **`SqliteKeyset`.** Gives the `ORDER BY`, the boundary and the page of keyset paging for a list endpoint, with
   `?` placeholders.
 - **`SqliteFilter`.** Gives the `WHERE` condition of the filters of a list endpoint. A JSON array column takes the

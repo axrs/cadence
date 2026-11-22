@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: keep sessions in Postgres, SQLite and DynamoDB
 - feature: publish events to EventBridge, SNS and SQS
 - feature: keep the webhooks in DynamoDB
 - feature: read the configuration from SSM Parameter Store

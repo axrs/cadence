@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: keep sessions in Postgres, SQLite and DynamoDB
 - feature: name the test doubles with one rule
 
 ## 0.2.1

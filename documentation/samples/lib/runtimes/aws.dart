@@ -66,6 +66,7 @@ final notesTables = [
   DynamoOutboxStore.tableDefinition('notes_outbox'),
   DynamoIdempotencyStore.tableDefinition('notes_idempotency'),
   DynamoRateLimitStore.tableDefinition('notes_rate_limits'),
+  DynamoSessionStore.tableDefinition('notes_sessions'),
 ];
 // #enddocregion tables
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: keep sessions in Postgres, SQLite and DynamoDB
 - feature: authenticate with a session cookie
 - feature: put the dependencies last in each public API
 

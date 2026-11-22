@@ -27,7 +27,12 @@ void main() {
   });
 
   test('each table has a name and a key', () {
-    expect(notesTables.map((table) => table['TableName']), ['notes_outbox', 'notes_idempotency', 'notes_rate_limits']);
+    expect(notesTables.map((table) => table['TableName']), [
+      'notes_outbox',
+      'notes_idempotency',
+      'notes_rate_limits',
+      'notes_sessions',
+    ]);
   });
 
   test('a metric becomes one EMF line', () {

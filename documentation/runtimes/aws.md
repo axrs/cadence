@@ -12,6 +12,7 @@ requests and uses no AWS SDK. This page describes cadence 0.1, a pre-release.
 | Effects that commit with the data | `DynamoOutboxStore` |
 | Idempotency keys that all instances share | `DynamoIdempotencyStore` |
 | Rate limits that all instances share | `DynamoRateLimitStore` |
+| Browser sessions that all instances share | `DynamoSessionStore` |
 | Uploads that the client sends straight to S3 | `S3UploadStore` |
 | Decision traces in a bucket | `S3TraceStore` |
 | Metrics on Lambda with no agent and no call | `EmfMetricExport` |
@@ -114,6 +115,7 @@ final notesTables = [
   DynamoOutboxStore.tableDefinition('notes_outbox'),
   DynamoIdempotencyStore.tableDefinition('notes_idempotency'),
   DynamoRateLimitStore.tableDefinition('notes_rate_limits'),
+  DynamoSessionStore.tableDefinition('notes_sessions'),
 ];
 ```
 
@@ -122,6 +124,7 @@ final notesTables = [
 | Outbox | `pk` | The index `open` holds only the pending and claimed entries. The relay reads it in sequence |
 | Idempotency | `pk` | Turn on the TTL of DynamoDB for `ttl`. A claim holds the key only for its lease |
 | Rate limits | `pk` | Turn on the TTL of DynamoDB for `ttl`. The store counts the same as `InMemoryRateLimitStore` |
+| Sessions | `pk` | The hash of the id of a session. Turn on the TTL for `ttl` (`DynamoSessionStore.timeToLive`): it has the absolute end. `purge` removes the sessions that ended earlier |
 
 The relay uses the outbox store with no batch: `DynamoOutboxStore(client: root.dynamo, table: 'notes_outbox')`.
 For paging with the keys of DynamoDB, see `DynamoPage` in the
