@@ -164,6 +164,10 @@ void main() {
     test('for an effect with no route', () async {
       final message = await failure(() => mkApp().send(MkRequest.get('/items/effect')));
       expect(message, contains('the internal issue cadence.unregistered_effect'));
+      expect(
+        message,
+        contains('(Unknown has no route: add an `EffectRoute` for Unknown to `EffectHandling(registry:)`)'),
+      );
     });
   });
 

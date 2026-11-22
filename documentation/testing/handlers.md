@@ -186,6 +186,7 @@ test('a body with a wrong field gives 422 at the pointer of the field', () async
 | `.header`, `.query`, `.accept`, `.contentType`, `.bearer`, `.idempotencyKey`, `.ifMatch`, `.version`, `.from(ip)`, `.raw(bytes)` | Changes one part of a request |
 | `hasStatus`, `hasHeader`, `hasData`, `hasContract` | Check the response. `hasHeader` and `res.allHeaders` include the headers of the body, as a client gets them; `res.headers` does not |
 | `hasProblem(status:, issues:)`, `hasIssue(code:, pointer:, …)`, `hasOnlyIssues` | Check the problem document and its issues |
+| `res.data`, `res.text`, `res.bytes` | The body: the decoded Data, the UTF-8 text, and the bytes. `'$res'` shows the start of a problem body |
 | `isPass`, `isFail` | Check a `Checked` value |
 | `expectPass(checked)` | Gives the value of a `Pass`, for example of `startShelf` or `App.build`. A `Fail` fails the test with each issue |
 | `visited`, `haltedAt`, `hasNote` | Check the nodes of the decision trace in `res.trace` |

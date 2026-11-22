@@ -18,6 +18,26 @@ void main() {
     expect(res.trace.terminalNode, Node.toContent);
   });
 
+  test('text gives the body as UTF-8', () async {
+    expect((await send(MkRequest.get('/products/prd_raw'))).text, 'a,b');
+    expect((await send(MkRequest.get('/products/prd_1'))).text, '{"id":"prd_1","name":"Lamp"}');
+  });
+
+  test('toString shows the start of a problem body, and only the size of another body', () async {
+    final problem = await send(MkRequest.get('/products/prd_404'));
+    expect(
+      '$problem',
+      allOf(
+        startsWith('MkResponse(404, application/problem+json, ${problem.bytes.length} bytes): {'),
+        contains('"status":404'),
+      ),
+    );
+    expect('$problem'.length, lessThan(300));
+    expect('$problem', isNot(contains('\n')));
+    final found = await send(MkRequest.get('/products/prd_1'));
+    expect('$found', 'MkResponse(200, application/json, ${found.bytes.length} bytes)');
+  });
+
   test('as parses the Data with the public contract', () async {
     final res = await send(MkRequest.get('/products/prd_1'));
     final product = res.as(Product.contract).valueOrNull!;

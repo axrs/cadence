@@ -105,7 +105,7 @@ final class _Feature extends Matcher {
   ) {
     if (item is! MkResponse) return mismatchDescription.add('is not an MkResponse');
     if (matchState['issues'] case final Issues issues) {
-      return mismatchDescription.add('does not give $_name, because of the issues ${_codes(issues)}');
+      return mismatchDescription.add('does not give $_name, because of the issues ${_codes(issues, item.namespace)}');
     }
     final value = matchState['value'];
     mismatchDescription.add('has $_name ').addDescriptionOf(value);
@@ -113,16 +113,17 @@ final class _Feature extends Matcher {
     _inner.describeMismatch(value, inner, matchState['state']! as Map<Object?, Object?>, verbose);
     if (inner.length > 0) mismatchDescription.add(', which ').add(inner.toString());
     if (item.issues case final issues? when _name == 'status') {
-      mismatchDescription.add(', with the issues ${_codes(issues)}');
+      mismatchDescription.add(', with the issues ${_codes(issues, item.namespace)}');
     }
     return mismatchDescription;
   }
 
-  static String _codes(Issues issues) => [
+  /// The codes of the [issues] in the [namespace] of the app, as the client sees them, each with its pointer.
+  static String _codes(Issues issues, String namespace) => [
     for (final issue in issues)
-      switch (issue.pointer) {
-        final pointer? when pointer.isNotEmpty => '${issue.code} at $pointer',
-        _ => issue.code,
+      switch ((Problem.publicCode(issue.code, namespace: namespace), issue.pointer)) {
+        (final code, final pointer?) when pointer.isNotEmpty => '$code at $pointer',
+        (final code, _) => code,
       },
   ].toString();
 }

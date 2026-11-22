@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: show the effect type and the app codes in the test messages
 - fix: keep the settings of the app in MkApp.of
 - feature: share the codec of a stored issue
 - fix: give each option of the usage its own column

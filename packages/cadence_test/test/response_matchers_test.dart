@@ -40,6 +40,19 @@ void main() {
       expect(message, contains('[cadence.invalid_format at /path/id, cadence.too_large at /query/limit]'));
     });
 
+    test('the message shows the codes in the namespace of the app, as hasProblem does', () async {
+      final handled = await app.handle(MkRequest.get('/products/nope?limit=99').toRaw().valueOrNull!);
+      final shop = await MkResponse.read(handled, codecs: app.codecs, namespace: 'shop');
+      expect(
+        mismatch(shop, hasStatus(200)),
+        contains('[shop.invalid_format at /path/id, shop.too_large at /query/limit]'),
+      );
+      expect(
+        mismatch(shop, hasContract(Product.contract)),
+        contains('because of the issues [shop.required at /body/id'),
+      );
+    });
+
     test('does not match a value that is not an MkResponse', () {
       expect(mismatch(200, hasStatus(200)), contains('is not an MkResponse'));
     });

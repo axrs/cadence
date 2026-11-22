@@ -214,6 +214,28 @@ final class MkResponse {
     return null;
   }
 
+  /// The body as UTF-8 text.
+  ///
+  /// A byte sequence that is not correct UTF-8 becomes the character U+FFFD. This getter does not throw.
+  String get text => utf8.decode(bytes, allowMalformed: true);
+
+  /// The maximum number of characters of a problem body that [toString] shows.
+  static const _shown = 200;
+
+  /// Gives the status, the content type and the size of the body.
+  ///
+  /// If the body is a problem in a text format, for example `application/problem+json`, the result also shows the
+  /// start of the body, on one line.
   @override
-  String toString() => 'MkResponse($status, ${response.body.contentType ?? 'no content type'}, ${bytes.length} bytes)';
+  String toString() {
+    final type = response.body.contentType;
+    final summary = 'MkResponse($status, ${type ?? 'no content type'}, ${bytes.length} bytes)';
+    final problem = switch (contentType) {
+      MediaType(type: 'application', :final subtype, suffix: 'json' || 'xml') => subtype.startsWith('problem+'),
+      _ => false,
+    };
+    if (!problem) return summary;
+    final body = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return '$summary: ${body.length > _shown ? '${body.substring(0, _shown)}…' : body}';
+  }
 }

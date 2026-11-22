@@ -76,7 +76,11 @@ List<Issue> terminalIssues(DecisionTrace trace) {
   return const [];
 }
 
-/// The type of the exception for an issue of the safety net, or the causes of a `ContractViolation`.
+/// The detail of an internal issue:
+///
+/// - for an issue of the safety net, the type of the exception
+/// - for a `ContractViolation`, the causes
+/// - for an `UnregisteredEffect`, the type of the effect and the fix.
 String _detail(Issue issue, DecisionTrace trace) {
   if (issue.kind is Unexpected) {
     for (final step in trace.steps) {
@@ -86,6 +90,9 @@ String _detail(Issue issue, DecisionTrace trace) {
   if (issue.kind case ContractViolation(:final contract)) {
     final causes = [...?issue.causes];
     return ' (the response does not agree with $contract: ${causes.map((cause) => '$cause').join(', ')})';
+  }
+  if (issue.kind case UnregisteredEffect(:final type)) {
+    return ' ($type has no route: add an `EffectRoute` for $type to `EffectHandling(registry:)`)';
   }
   return '';
 }
