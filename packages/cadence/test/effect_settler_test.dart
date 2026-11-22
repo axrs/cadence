@@ -196,7 +196,7 @@ void main() {
       expect(settler.check(records, .request)!.single.hint, isA<Because>());
       expect(
         (settler.check(records, .job)!.single.hint! as Because).reason,
-        'the attempt recorded 2 effects. Enqueue the work in more jobs',
+        'The attempt recorded 2 effects. Enqueue the work in more jobs.',
       );
       expect(full.check(records, .request)!.single.kind, isA<UnregisteredEffect>());
       expect(full.check([record(const Purged('/a'), 'e1')], .job), isNull);

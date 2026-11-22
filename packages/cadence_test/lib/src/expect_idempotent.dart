@@ -21,7 +21,7 @@ var _keys = 0;
 /// 1. The [request] gives a `2xx`.
 /// 2. The same request with the same key gives the same status and the same Data, with
 ///    `Idempotent-Replayed: true`. The handler does not run again.
-/// 3. If the app has an other codec, the same request with that codec in `Accept` gives the same Data.
+/// 3. If the app has another codec, the same request with that codec in `Accept` gives the same Data.
 /// 4. The [mutated] request with the same key gives `422` with `IdempotencyKeyReused`.
 /// 5. Two requests with one new key at the same time: one request claims the key. Each other request gets a replay
 ///    or `409` with `IdempotencyInProgress`. Thus the handler never runs two times for one key.
@@ -79,7 +79,7 @@ Future<void> expectIdempotent<D>(
   expect(Data.equals(replay.data, first.data), isTrue, reason: 'step 2: a replay gives the Data of the first request');
   expect(replay.trace, haltedAt(.checkIdempotency), reason: 'step 2: the handler must not run again');
 
-  // Step 3: a replay in an other format.
+  // Step 3: a replay in another format.
   final firstType = first.contentType?.essence;
   final other = app.app.codecs.available.where((type) => type != firstType).firstOrNull;
   if (firstType != null && other != null) {

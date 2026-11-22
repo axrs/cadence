@@ -198,8 +198,8 @@ final class CadenceHost<R, D> {
   /// Starts the host with [start], and serves [handler] with the `serve` of dart_frog on [ip] and [port].
   ///
   /// Use it as the `run` function of `main.dart`. If [stopOnSignals] is `true`, the process stops on `SIGINT` or
-  /// `SIGTERM`: the server closes, the open work finishes in [shutdownTimeout] at most, and the process exits with
-  /// the code `0`. Windows has no `SIGTERM`, so there only `SIGINT` (Ctrl+C) stops the server.
+  /// `SIGTERM`. The server closes, and the open work finishes in [shutdownTimeout] at most. Then the process exits
+  /// with the code `0`. Windows has no `SIGTERM`, so there only `SIGINT` (Ctrl+C) stops the server.
   Future<HttpServer> run(
     Handler handler,
     InternetAddress ip,

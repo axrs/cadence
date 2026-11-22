@@ -10,11 +10,11 @@ import 'dynamo_db_client.dart';
 ///
 /// The store reads the counter of each check with one consistent `BatchGetItem`. It decides with
 /// `RateLimitCounting`, so it counts the same as `InMemoryRateLimitStore`. If the request is allowed, it writes
-/// each counter in one `TransactWriteItems`, with a condition on the version of each counter. If an other request
+/// each counter in one `TransactWriteItems`, with a condition on the version of each counter. If another request
 /// changed a counter first, the store reads and decides again, [attempts] times at most.
 ///
-/// A limited request makes no write. Make the table with [tableDefinition], and turn on the TTL of DynamoDB for the
-/// attribute `ttl`.
+/// A limited request makes no write. Make the table with [tableDefinition]. Make the TTL of DynamoDB active for
+/// the attribute `ttl`.
 final class DynamoRateLimitStore implements RateLimitStore {
   /// Makes the store on the [table].
   const DynamoRateLimitStore({required this.client, required this.table, this.attempts = 5});
@@ -93,7 +93,7 @@ final class DynamoRateLimitStore implements RateLimitStore {
           return Pass(decision);
         case Fail(:final issues) when !_raced(issues):
           return Fail(issues);
-        // An other request changed a counter first. Read the counters again.
+        // Another request changed a counter first. Read the counters again.
         case Fail():
       }
     }

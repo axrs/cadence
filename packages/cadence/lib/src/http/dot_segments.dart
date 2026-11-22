@@ -2,7 +2,7 @@
 library;
 
 /// The separators in a segment of a path. A backslash and an encoded slash are separators for some file systems and
-/// some servers, so the check splits a segment on each of them too.
+/// some servers. Thus the check splits a segment on each of them too.
 final _separators = RegExp(r'\\|%5c|%2f', caseSensitive: false);
 
 /// An encoded dot.

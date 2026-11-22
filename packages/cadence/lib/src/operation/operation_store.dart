@@ -18,8 +18,8 @@ abstract interface class OperationStore {
   /// `Fail` with `NotFound`.
   ///
   /// A finished state does not change. If the stored state is finished, the store keeps it and gives a `Fail` with
-  /// `Conflict` and the reason `operation_finished`. The store does the check and the change in one step, so a late
-  /// progress of a job cannot replace a cancel, and a cancel cannot replace the result of a job.
+  /// `Conflict` and the reason `operation_finished`. The store does the check and the change in one step.
+  /// Thus a late progress of a job cannot replace a cancel, and a cancel cannot replace the result of a job.
   Future<Checked<void>> update(OperationStatus status);
 
   /// Removes each finished operation whose last change is before [before], and gives the number of operations that

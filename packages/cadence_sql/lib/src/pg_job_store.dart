@@ -15,7 +15,7 @@ import 'pg_pool.dart';
 ///   enqueue the same slot, the slot runs one time. Only one queued job can have a name and a `dedupeKey`, also when
 ///   two transactions enqueue it at the same time.
 /// - [claim] locks the jobs that it gives with `FOR UPDATE SKIP LOCKED`. Thus two workers do not claim the same job.
-///   Each claim has a lease. If a worker stops, an other worker claims the job when the lease ends. A claim clears
+///   Each claim has a lease. If a worker stops, another worker claims the job when the lease ends. A claim clears
 ///   the `dedupeKey` in the row, so a new job with the same key can go into the queue while the job runs.
 /// - [finish], [requeue] and [dead] record the result of an attempt.
 ///
@@ -91,10 +91,11 @@ LIMIT 1''');
 
   /// Adds the [job] as a queued job in the transaction.
   ///
-  /// If the store has a job with the same `jobId`, or a job with the same name and `scheduledFor`, gives `Pass` and
-  /// does not add the job. If a queued job has the same name and `dedupeKey`, also gives `Pass` and does not add the
-  /// job. If two concurrent transactions add a job with the same `dedupeKey`, the unique key keeps the first commit.
-  /// The second transaction waits for the first, and then does not add its job. If the input is not Data, gives the
+  /// The store can have a job with the same `jobId`, or a job with the same name and `scheduledFor`. Then the method
+  /// gives `Pass` and does not add the job. If a queued job has the same name and `dedupeKey`, also gives `Pass` and
+  /// does not add the job. If two concurrent transactions add a job with the same `dedupeKey`, the unique key keeps the
+  /// first commit. The second transaction waits for the first, and then does not add its job. If the input is not Data,
+  /// gives the
   /// `Fail` of the JSON codec.
   @override
   Future<Checked<void>> enqueue(QueuedJob job) async {
@@ -127,7 +128,7 @@ LIMIT 1''');
 
   /// Claims a maximum of [limit] free jobs of the [queue], in the sequence of the time from which they are ready.
   ///
-  /// The jobs that an other open transaction locked are not in the result. The input of a job is the JSON value of
+  /// The jobs that another open transaction locked are not in the result. The input of a job is the JSON value of
   /// the row. The issues of the last failed attempt have the kind `StoredIssue`.
   @override
   Future<Checked<List<ClaimedJob>>> claim({required String queue, required int limit, required Duration lease}) async {

@@ -35,7 +35,7 @@ final class MkFlags implements FlagSource {
   Future<Checked<FlagSnapshot>> read() async {
     reads++;
     if (failing) {
-      return Fail(Issues.single(const Unavailable(), hint: const Because('MkFlags.failing is true')));
+      return Fail(Issues.single(const Unavailable(), hint: const Because('MkFlags.failing is true.')));
     }
     return FlagSource.fixed({..._values}).read();
   }

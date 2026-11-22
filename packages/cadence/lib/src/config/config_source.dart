@@ -5,7 +5,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 /// Gives the variables of a configuration, for example the environment or a store of secrets.
 ///
-/// Implement [read] for an other store. `cadence_aws` has sources for AWS Secrets Manager and SSM Parameter Store.
+/// Implement [read] for another store. `cadence_aws` has sources for AWS Secrets Manager and SSM Parameter Store.
 abstract interface class ConfigSource {
   /// A source of fixed [values], for example the values of a test.
   const factory ConfigSource.fixed(Map<String, String> values, {String name}) = _FixedSource;

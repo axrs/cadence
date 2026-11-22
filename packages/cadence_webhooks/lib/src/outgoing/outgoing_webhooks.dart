@@ -22,8 +22,8 @@ typedef ResolveHost = Future<Checked<List<InternetAddress>>> Function(String hos
 
 /// An event that the app sends to the webhook subscriptions of its [type], with the [contract] of its data.
 ///
-/// Give each event to `OutgoingWebhooks.events`. Then a handler records a value of the type [E] as an effect, and
-/// the AsyncAPI document of `cadence openapi --asyncapi` shows the event with the schema of its contract:
+/// Give each event to `OutgoingWebhooks.events`. Then a handler records a value of the type [E] as an effect. The
+/// AsyncAPI document of `cadence openapi --asyncapi` shows the event with the schema of its contract:
 ///
 /// ```dart
 /// const productChanged = WebhookEvent<ProductChanged>('product.changed', ProductChanged.contract);

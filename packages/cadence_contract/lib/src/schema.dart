@@ -264,8 +264,8 @@ abstract base class Schema<T> {
 
   /// Parses [data] in the [context]. A subclass implements this method. Call [parse] instead.
   ///
-  /// Collect every issue. To parse a part of [data], call [parse] on the schema of the part, and add the key or
-  /// the index of the part to the paths of its issues with `Issues.prefixed`.
+  /// Collect every issue. To parse a part of [data], call [parse] on the schema of the part. Then add the key or the
+  /// index of the part to the paths of its issues with `Issues.prefixed`.
   Checked<T> check(Object? data, ParseContext context);
 
   /// Returns the structural description of this schema.

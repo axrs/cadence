@@ -129,7 +129,7 @@ Checked<void> refuseGatewayTrustOf(App<Object?, Object?> app, {required String r
 
 /// Gives the issue of an [authenticator] that trusts a gateway, at `<at>/authenticator`, or `null`.
 Issue? _gatewayTrustIssue(Authenticator<Object?> authenticator, {required String runtime, required IssuePath at}) {
-  // An authenticator of an other package can implement `TrustsGateway`.
+  // An authenticator of another package can implement `TrustsGateway`.
   // ignore: avoid-unnecessary-type-assertions
   if (authenticator is! TrustsGateway) return null;
   return Issue(

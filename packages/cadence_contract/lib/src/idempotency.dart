@@ -7,7 +7,7 @@ import 'rules/text_rule.dart';
 
 /// The rules of an idempotency key.
 abstract final class IdempotencyRules {
-  /// A key: 16 to 255 printable ASCII characters. A shorter key can be the same as the key of an other client.
+  /// A key: 16 to 255 printable ASCII characters. A shorter key can be the same as the key of another client.
   ///
   /// Use a UUID version 4 or a ULID. An incoming contract that reads the key, for example for an audit row, uses
   /// this rule too.

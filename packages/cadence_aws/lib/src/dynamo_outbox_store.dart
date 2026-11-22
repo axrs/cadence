@@ -219,7 +219,7 @@ final class DynamoOutboxStore implements OutboxStore {
             );
           case Fail(:final issues) when !_conditionFailed(issues):
             return Fail(issues);
-          // An other relay claimed the entry first.
+          // Another relay claimed the entry first.
           case Fail():
         }
       }

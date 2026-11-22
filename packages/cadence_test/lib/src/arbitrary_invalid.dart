@@ -468,7 +468,7 @@ void _object(
 /// Adds the changes that break a complete [group] of [object]: remove one key, or give `null` to one key.
 ///
 /// The issue is `Inconsistent` at the key. A key that is required, or a `null` for a key that is not nullable,
-/// gives an other issue too, so the function does not change these keys.
+/// gives another issue too. Thus the function does not change these keys.
 void _group(
   SchemaDescription shape,
   List<String> group,

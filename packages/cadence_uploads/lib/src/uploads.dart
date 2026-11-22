@@ -112,7 +112,7 @@ final class Uploads<D> {
     final claimed = upload.withState(.claimed);
     return switch (await uploads.save(claimed, expected: .ready)) {
       Pass() => Pass(claimed),
-      // An other request changed the state after the read, for example a claim at the same time.
+      // Another request changed the state after the read, for example a claim at the same time.
       Fail(:final issues) when issues.any((issue) => issue.kind is Conflict) => Fail(
         Issues.single(UploadAlreadyClaimed(uploadId), at: at),
       ),

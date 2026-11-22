@@ -386,9 +386,9 @@ final class Endpoint<I> {
 
   /// The domain and gate issue kinds that the endpoint can return, by their `IssueInfo`.
   ///
-  /// Each kind is in the documents under its own status. Do not list the issues that the declaration gives, for
-  /// example the validation issues of the incoming contract or `401` for an endpoint that needs authentication. The
-  /// framework adds them.
+  /// Each kind is in the documents under its own status. Do not list the issues that the declaration gives. The
+  /// framework adds them. Examples are the validation issues of the incoming contract, and `401` for an endpoint
+  /// that needs authentication.
   ///
   /// ```dart
   /// issues: {SkuTaken.info, UnknownSupplier.info, Forbidden.info},

@@ -20,7 +20,7 @@ extension OperationWait on CadenceClient {
   /// The result is one of these:
   ///
   /// * `Ok` with the finished status: `succeeded`, `failed` or `cancelled`.
-  /// * `Err` with [OperationProblem] if the server gives a problem, for example `404` for an other caller.
+  /// * `Err` with [OperationProblem] if the server gives a problem, for example `404` for another caller.
   /// * `Err` with `TimeoutFailure` if the total of the waits is more than [timeout].
   /// * `Err` with the failure of a read.
   ///

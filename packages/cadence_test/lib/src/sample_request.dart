@@ -117,7 +117,8 @@ final class _SampleRequest {
     return request;
   }
 
-  /// The text of a value on the wire: a text as it is, a number or a `bool` as its text, and other Data as JSON.
+  /// The text of a value on the wire. A text stays as it is. A number or a `bool` becomes its text. Other Data
+  /// becomes JSON.
   static String _text(Object? value) => switch (value) {
     final String text => text,
     final num number => '$number',

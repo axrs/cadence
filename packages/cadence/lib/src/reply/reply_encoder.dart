@@ -63,11 +63,11 @@ final class EncodedReply {
 /// The steps for a `Respond` are:
 ///
 /// 1. If the payload is empty, send no body. If the payload is a `RawPayload`, send its bytes with no negotiation.
-///    If the payload is `Rendered`, choose a media type of its renderers from `Accept`, and send the body of that
+///    If the payload is `Rendered`, choose a media type of its renderers from `Accept`. Then send the body of that
 ///    renderer.
 /// 2. For a `Contracted` payload, choose the codec from `Accept`.
 /// 3. Make the Data with `contract.encode`. This step makes sure that the Data parses again with the contract.
-///    If the Data does not parse and [outgoing] is `OutgoingPolicy.logAndSend`, send the Data, and give the
+///    If the Data does not parse and [outgoing] is `OutgoingPolicy.logAndSend`, send the Data. Then give the
 ///    `ContractViolation` in `EncodedReply.logged`.
 /// 4. Encode the Data with the codec.
 ///
@@ -157,7 +157,7 @@ final class ReplyEncoder {
         return _stream(reply.status, headers, payload, accept, requestId, messages, streamFailed);
       case Paged():
         // The engine signs the cursors of a page before it calls the encoder.
-        final issue = Issues.single(const Internal(), hint: const Because('the cursors of the page are not signed'));
+        final issue = Issues.single(const Internal(), hint: const Because('The cursors of the page are not signed.'));
         return _problem(issue, null, accept, requestId, messages);
       case final Contracted<Object?> payload:
         final Negotiation negotiation;
@@ -193,8 +193,8 @@ final class ReplyEncoder {
 
   /// Chooses the renderer for [accept], and sends its body.
   ///
-  /// The steps of the choice are the same as for the codecs: the highest quality, then the most specific range,
-  /// then the order of the renderers.
+  /// The steps of the choice are the same as for the codecs. The first step is the highest quality. Then the most
+  /// specific range, then the order of the renderers.
   EncodedReply _render(
     int status,
     Headers headers,

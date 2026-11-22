@@ -208,7 +208,7 @@ void main() {
       final result = build(JobRegistry([job('A'), job('A')]));
       expect(lines(result.issuesOrNull!), [
         '/settings/jobs cadence.duplicate_item jobs: two jobs have the name A. The queue finds a job by its name, so '
-            'each name must be unique',
+            'each name must be unique.',
       ]);
     });
 

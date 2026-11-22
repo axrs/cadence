@@ -6,7 +6,7 @@ import 'dart:math';
 /// The trace id and the span id of one span, and the `tracestate` of the trace.
 ///
 /// The engine makes one for each request when the request starts. The outbox and the job store keep it as a
-/// `traceparent` text, so that the span of a later delivery or job can link to the span of the request.
+/// `traceparent` text. Thus the span of a later delivery or job can link to the span of the request.
 ///
 /// A handler gets the context of its server span in `ctx.trace`. Use [child] and [headers] to send the trace to
 /// another system.

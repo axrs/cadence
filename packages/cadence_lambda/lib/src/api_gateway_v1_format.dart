@@ -66,7 +66,9 @@ final class ApiGatewayV1Format implements EventFormat {
               ].join('&'),
             );
     } on FormatException catch (error) {
-      return Fail(Issues.single(const Malformed('event'), hint: Because('The path is not correct: ${error.message}')));
+      return Fail(
+        Issues.single(const Malformed('event'), hint: Because('The path is not correct (${error.message}).')),
+      );
     }
     final body = eventBody(event['body'], base64: event['isBase64Encoded'] == true);
     final RequestBody bytes;

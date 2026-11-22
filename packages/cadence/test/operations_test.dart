@@ -56,7 +56,7 @@ abstract final class OperationsTest {
     );
   }
 
-  /// The identity of an other caller.
+  /// The identity of another caller.
   static const bob = Identity(subject: 'usr_bob', issuer: 'mk', kind: .user);
 }
 
@@ -222,7 +222,7 @@ void main() {
       expect(OperationStatus.toData(failed)['problem'], containsPair('status', 404));
     });
 
-    test('an other subject, and an unknown id, get 404', () async {
+    test('another subject, and an unknown id, get 404', () async {
       final id = await start('2026-11');
       auth.next(const MkReply.value(Authenticated(OperationsTest.bob)));
       expect(await app.send(MkRequest.get('/operations/$id')), hasStatus(404));

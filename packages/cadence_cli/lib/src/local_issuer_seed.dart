@@ -23,9 +23,9 @@ File localIssuerFile(Directory directory) => .new('${directory.absolute.path}/.d
 /// token of `cadence token` stays valid after `cadence dev` starts again. If the file cannot be read or written,
 /// gives `Fail` with `Unavailable`. This method does not throw.
 ///
-/// On Linux and macOS, only the owner can open the folder `.dart_tool/cadence` (mode `700`), and only the owner can
-/// read or write the file (mode `600`). The method sets the mode of the folder before it makes the file, and it sets
-/// the mode of a file that an older version wrote. Another user of the machine thus cannot read the seed and make
+/// On Linux and macOS, only the owner can open the folder `.dart_tool/cadence` (mode `700`). Only the owner can
+/// read or write the file (mode `600`). The method sets the mode of the folder before it makes the file. It also
+/// sets the mode of a file that an older version wrote. Another user of the machine thus cannot read the seed and make
 /// tokens that the dev server accepts.
 ///
 /// On Windows, the folder gets no inherited access rule, and only the current user gets full control of it
@@ -55,7 +55,12 @@ Future<Checked<List<int>>> localIssuerSeed(Directory directory) async {
     return Pass(seed);
   } on Object catch (error) {
     return Fail(
-      Issues.of(Issue(const Unavailable(), hint: Because('the key of the local issuer in ${file.path}: $error'))),
+      Issues.of(
+        Issue(
+          const Unavailable(),
+          hint: Because('The key of the local issuer in ${file.path} cannot be read or written ($error).'),
+        ),
+      ),
     );
   }
 }
@@ -72,7 +77,14 @@ Future<Fail<Never>?> _ownerOnly(String mode, String path) async {
       ? await Process.run('icacls', [path, '/inheritance:r', '/grant:r', '${_windowsUser()}:(OI)(CI)F'])
       : await Process.run('chmod', [mode, path]);
   if (changed.exitCode == 0) return null;
-  return Fail(Issues.of(Issue(const Unavailable(), hint: Because('only the owner can use $path: ${changed.stderr}'))));
+  return Fail(
+    Issues.of(
+      Issue(
+        const Unavailable(),
+        hint: Because('The access of $path cannot be limited to the owner (${'${changed.stderr}'.trim()}).'),
+      ),
+    ),
+  );
 }
 
 /// The current user of Windows, with the domain if there is one.

@@ -34,7 +34,7 @@ final class SqliteConnection {
   /// Opens the database file at [path] on a new isolate, and runs each statement of [setup] on it.
   ///
   /// If [readOnly] is `true`, the connection cannot write. A statement waits a maximum of [busyTimeout] for a lock
-  /// of an other connection. If the file cannot open, or a statement of [setup] fails, the result is a `Fail`.
+  /// of another connection. If the file cannot open, or a statement of [setup] fails, the result is a `Fail`.
   static Future<Checked<SqliteConnection>> open(
     String path, {
     required String name,
@@ -278,7 +278,7 @@ Object _run(Database db, _Command command, String sql, List<Object?> parameters)
   }
 }
 
-/// Changes a value of SQLite into a value that an other isolate can get.
+/// Changes a value of SQLite into a value that another isolate can get.
 Object? _value(Object? value) => value is List<int> && value is! Uint8List ? Uint8List.fromList(value) : value;
 
 SqliteError _error(SqliteException error, [String? sql]) => .new(

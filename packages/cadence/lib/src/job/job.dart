@@ -162,8 +162,8 @@ final class JobContext {
 
   /// The logger of this attempt.
   ///
-  /// Each record has the fields of the logger that the runner gave: `requestId` and `traceId` of the request that
-  /// enqueued the job, if there is one. Each record also has `job` (the [name]), `jobId` and `attempt`. If the
+  /// Each record has the fields of the logger that the runner gave. These are the `requestId` and the `traceId` of
+  /// the request that enqueued the job, if there is one. Each record also has `job` (the [name]), `jobId` and `attempt`. If the
   /// context has no logger, the logger drops each record.
   final Logger logger;
 
@@ -452,12 +452,12 @@ final class JobRegistry<D> {
     final seen = <String>{};
     for (final job in jobs) {
       if (job.name.trim().isEmpty) {
-        yield (const Required(), 'a job has no name. Give each job a name that does not change');
+        yield (const Required(), 'a job has no name. Give each job a name that does not change.');
       } else if (!seen.add(job.name)) {
         yield (DuplicateItem(jobs.indexWhere((other) => other.name == job.name), by: 'name'), _duplicate(job));
       }
       if (job.scope == .request) {
-        yield (const NotOneOf(['attempt', 'none']), 'the job ${job.name} has the scope request, which is for routes');
+        yield (const NotOneOf(['attempt', 'none']), 'the job ${job.name} has the scope request, which is for routes.');
       }
       if (job.queue != .standard && !queues.containsKey(job.queue)) {
         yield (
@@ -470,7 +470,7 @@ final class JobRegistry<D> {
       if (job.timeout <= .zero) {
         yield (
           const TooSmall(Bound(measure: .value, limit: 0, inclusive: false)),
-          'the job ${job.name} has the timeout ${job.timeout}. Give a time that is more than zero',
+          'the job ${job.name} has the timeout ${job.timeout}. Give a time that is more than zero.',
         );
       }
       if (job is ScheduledJob<D>) {
@@ -480,7 +480,7 @@ final class JobRegistry<D> {
         if (job.maxCatchUp < 1) {
           yield (
             const TooSmall(Bound(measure: .value, limit: 1)),
-            'the job ${job.name} has the maxCatchUp ${job.maxCatchUp}. Give 1 or more',
+            'the job ${job.name} has the maxCatchUp ${job.maxCatchUp}. Give 1 or more.',
           );
         }
       }
@@ -489,18 +489,18 @@ final class JobRegistry<D> {
       if (options.concurrency < 1) {
         yield (
           const TooSmall(Bound(measure: .value, limit: 1)),
-          'the queue ${queue.name} has the concurrency ${options.concurrency}. Give 1 or more',
+          'the queue ${queue.name} has the concurrency ${options.concurrency}. Give 1 or more.',
         );
       }
     }
   }
 
   static String _duplicate(Job<Object?, Object?> job) =>
-      'two jobs have the name ${job.name}. The queue finds a job by its name, so each name must be unique';
+      'two jobs have the name ${job.name}. The queue finds a job by its name, so each name must be unique.';
 
   static String _queue(Job<Object?, Object?> job) =>
       'the job ${job.name} uses the queue ${job.queue.name}, which has no options. Add it to the queues of the '
-      'JobRegistry';
+      'JobRegistry.';
 
   @override
   String toString() => 'JobRegistry(${jobs.map((job) => job.name).join(', ')})';

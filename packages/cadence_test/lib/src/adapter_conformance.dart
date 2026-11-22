@@ -243,7 +243,7 @@ void runAdapterConformance(String name, AdapterUnderTest Function() build) {
 
     test('a forwarded header does not change the path that the app routes', () async {
       // `dart:io` makes the URI from `X-Forwarded-Proto`, `X-Forwarded-Host` and the target. An adapter on
-      // `dart:io` refuses the request. An other adapter routes the path of the request line. The server of
+      // `dart:io` refuses the request. Another adapter routes the path of the request line. The server of
       // dart_frog gives 500 for a value that `dart:io` cannot parse, before the adapter gets the request.
       for (final (name, value) in [
         ('x-forwarded-host', 'x/echo/other?'),

@@ -185,7 +185,7 @@ void main() {
     test('a key with less than 32 bytes is a startup issue at /settings/paging', () {
       final issues = build(paging: const PagingPolicy(keys: [key, 'short'])).issuesOrNull!;
       expect(issues.map((issue) => (issue.code, issue.at.pointer)), [('cadence.too_small', '/settings/paging')]);
-      expect('${issues.single.hint}', '${const Because('paging: the key 1 has 5 bytes. Give 32 bytes or more')}');
+      expect('${issues.single.hint}', '${const Because('paging: the key 1 has 5 bytes. Give 32 bytes or more.')}');
     });
 
     test('the engine verifies the cursor with the endpoint, the version and the subject', () async {

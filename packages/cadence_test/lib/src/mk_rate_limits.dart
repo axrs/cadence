@@ -28,7 +28,7 @@ final class MkRateLimits {
   }) : store = store ?? InMemoryRateLimitStore(),
        offReason = null;
 
-  /// Turns off all limits, for tests that are not about the limits. Give the [reason].
+  /// Stops all limits, for tests that are not about the limits. Give the [reason].
   MkRateLimits.none({required String reason})
     : offReason = reason,
       defaults = const [],
@@ -82,7 +82,8 @@ final class MkRateLimits {
 /// - A `429` has `Retry-After`.
 ///
 /// The engine counts a request at `isRateLimited`, after the checks that come first. For example, a `401` on an
-/// endpoint with a limit for each subject, or the `503` of a failed store, has no count and thus no headers.
+/// endpoint with a limit for each subject has no count, and thus no headers. The `503` of a failed store also has no
+/// count.
 ///
 /// A `concurrent` limit has no window, and thus no header. An endpoint with only `concurrent` limits does not count
 /// as an endpoint with limits here.

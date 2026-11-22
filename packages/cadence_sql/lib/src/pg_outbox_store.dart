@@ -14,7 +14,7 @@ import 'pg_pool.dart';
 ///   sends `NOTIFY cadence_outbox`, which Postgres delivers at the commit. A `PgOutboxWake` gets it, and the relay
 ///   claims the entries at once.
 /// - [claim] locks the entries that it gives with `FOR UPDATE SKIP LOCKED`. Thus two relays do not claim the same
-///   entry. Each claim has a lease. If a relay stops, an other relay claims the entry when the lease ends.
+///   entry. Each claim has a lease. If a relay stops, another relay claims the entry when the lease ends.
 /// - [delivered], [retryLater] and [dead] record the result of a delivery.
 ///
 /// Make the table before the first request.
@@ -123,7 +123,7 @@ RETURNING 1''');
 
   /// Claims a maximum of [limit] free entries, in the sequence of their record time.
   ///
-  /// The entries that an other open transaction locked are not in the result. The Data of an entry is the JSON value
+  /// The entries that another open transaction locked are not in the result. The Data of an entry is the JSON value
   /// of the row. The issues of the last failed attempt have the kind `StoredIssue`.
   @override
   Future<Checked<List<OutboxEntry>>> claim({

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: give each reason one form, and follow the STE check
 - feature: refuse a cross-site write
 - feature: keep sessions in Postgres, SQLite and DynamoDB
 - feature: authenticate with a session cookie

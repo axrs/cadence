@@ -152,7 +152,7 @@ final class JwkSet {
   ///
   /// The result does not have a key that the verifier cannot use. Such keys are:
   ///
-  /// - A key of an other type or curve.
+  /// - A key of another type or curve.
   /// - A key with a `use` that is not `sig`.
   /// - A key with an `alg` that the verifier does not accept.
   ///

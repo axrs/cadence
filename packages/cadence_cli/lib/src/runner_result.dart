@@ -60,9 +60,17 @@ void writeIssues(StringSink out, List<Map<String, Object?>> issues) {
   }
 }
 
-/// The contract snapshots of an app, the media types of its codecs, its routes by the name of the endpoint, its
-/// events (the outbox and analytics routes of its effects), and the namespace of `App.build`. The
-/// `versioning` has the data of `openApiVersioning` by the name of the version.
+/// The data that the tools export from an app.
+///
+/// The export has these parts:
+///
+/// - the contract snapshots of the app;
+/// - the media types of its codecs;
+/// - its routes, by the name of the endpoint;
+/// - its events: the outbox and analytics routes of its effects;
+/// - the namespace of `App.build`.
+///
+/// The `versioning` has the data of `openApiVersioning` by the name of the version.
 ///
 /// The [Export] comes from the runner of `exportRunnerSource`.
 typedef Export = ({

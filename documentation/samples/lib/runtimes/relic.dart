@@ -25,8 +25,9 @@ Future<Checked<CadenceRelicServer>> startNotesOnRelic(NoteStore store) =>
 // #enddocregion start
 
 // #docregion mount
-/// A `RelicApp` that serves a home page, and the notes under `/api`. cadence matches the paths under `/api`
-/// itself, and gives its own `404` and `405` there.
+/// A `RelicApp` that serves a home page, and the notes under `/api`.
+///
+/// cadence matches the paths under `/api` itself, and gives its own `404` and `405` there.
 relic.RelicApp websiteWithNotes(SimpleApp<NotesDeps> notes) => relic.RelicApp()
   ..mountCadence('/api', notes)
   ..get('/', (request) => relic.Response.ok(body: relic.Body.fromString('Welcome')));

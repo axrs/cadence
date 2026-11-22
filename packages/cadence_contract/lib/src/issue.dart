@@ -227,7 +227,8 @@ final class Issue {
   /// Returns a copy of this issue at the path [at]. The old path is not kept.
   ///
   /// If [at] has a source root, the copy has that source. Otherwise the copy keeps the source of this issue. Use it
-  /// to put an issue without a pointer at a field, for example a `SkuTaken` from a store at `IssuePath.body / 'sku'`.
+  /// to put an issue without a pointer at a field. An example is a `SkuTaken` from a store at
+  /// `IssuePath.body / 'sku'`.
   Issue rehome(IssuePath at) => _copy(at.source ?? source, at);
 
   /// Returns a copy of this issue that does not keep the received value. The causes do not keep it too.
@@ -300,7 +301,8 @@ final class Issue {
   /// warning: cadence.inconsistent at /settings/work: give a work, or UnitOfWork.none
   /// ```
   ///
-  /// Use this line in each output of a startup issue: a log, a test failure or the output of a command.
+  /// Use this line in each output of a startup issue. Examples are a log, a test failure and the output of a
+  /// command.
   String describe({String namespace = Problem.defaultNamespace}) => [
     if (severity == .warning) 'warning: ',
     Problem.publicCode(code, namespace: namespace),

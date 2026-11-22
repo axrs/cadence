@@ -187,7 +187,7 @@ void main() {
       }
     });
 
-    test('with strictAccept, a stream form passes accept_matches, and an other type gives 406', () async {
+    test('with strictAccept, a stream form passes accept_matches, and another type gives 406', () async {
       Stream<Checked<Row>> items() => Stream.value(const Pass(Row('r1', 'x')));
       final app = MkApp<String>(
         routes: [Route.of(stream(), (_) => _Handler(items))],

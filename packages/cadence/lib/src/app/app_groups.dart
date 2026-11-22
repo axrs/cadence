@@ -29,10 +29,10 @@ final class IdempotencyKeys<D> {
 
   /// Gives [store] as a function of the dependencies [A] of the app, or `null` if [store] is `null`.
   ///
-  /// `App.build` calls this method. If Dart infers a wider type for the dependencies of the app, for example
-  /// `Object?`, a read of [store] from outside the class throws a `TypeError`. The function of this method reads [store]
-  /// in the class, and checks that the dependencies are a [D] when it runs. If they are not, the error names the
-  /// setting and the two types.
+  /// `App.build` calls this method. Dart can infer a wider type for the dependencies of the app, for example
+  /// `Object?`. Then a read of [store] from outside the class throws a `TypeError`. The function of this method reads
+  /// [store] in the class, and checks that the dependencies are a [D] when it runs. If they are not, the error names
+  /// the setting and the two types.
   IdempotencyStore Function(A dependencies)? storeOf<A>() => switch (store) {
     final store? => (dependencies) => store(_dependenciesFor<D>(dependencies, 'idempotency.store')),
     null => null,
@@ -62,8 +62,8 @@ final class EffectHandling<D> {
 
   /// The delivery of each type of effect that a handler records.
   ///
-  /// An effect handler gets the dependencies from `unbound` of `App.build`, from the root if it is a `D`, or from the
-  /// `unbound` function of the work. If the registry has routes and there is no such function, the build fails.
+  /// An effect handler gets the dependencies from `unbound` of `App.build`, or from the root if it is a `D`. Else it
+  /// gets them from the `unbound` function of the work. If the registry has routes and there is no such function, the build fails.
   final EffectRegistry<D> registry;
 
   /// Gives the outbox store from the dependencies of a request, or `null` if the app has no outbox.
@@ -74,9 +74,9 @@ final class EffectHandling<D> {
 
   /// Gives [outbox] as a function of the dependencies [A] of the app, or `null` if [outbox] is `null`.
   ///
-  /// `App.build` calls this method. If Dart infers a wider type for the dependencies of the app, for example
-  /// `Object?`, a read of [outbox] from outside the class throws a `TypeError`. The function of this method reads [outbox]
-  /// in the class, and checks that the dependencies are a [D] when it runs. If they are not, the error names the
+  /// `App.build` calls this method. Dart can infer a wider type for the dependencies of the app, for example
+  /// `Object?`. Then a read of [outbox] from outside the class throws a `TypeError`. The function of this method reads
+  /// [outbox] in the class, and checks that the dependencies are a [D] when it runs. If they are not, the error names the
   /// setting and the two types.
   OutboxStore Function(A dependencies)? outboxOf<A>() => switch (outbox) {
     final outbox? => (dependencies) => outbox(_dependenciesFor<D>(dependencies, 'effects.outbox')),
@@ -108,8 +108,8 @@ final class Jobs<D> {
   /// The background jobs of the app and the options of their queues.
   ///
   /// A job handler gets the dependencies as an effect handler does. The build fails for each problem of
-  /// `JobRegistry.problems`. If the registry is not empty, the build adds the built-in outbox route of `EnqueueJob`,
-  /// so the app needs a work, an outbox store and a [store].
+  /// `JobRegistry.problems`. If the registry is not empty, the build adds the built-in outbox route of `EnqueueJob`.
+  /// Then the app needs a work, an outbox store and a [store].
   final JobRegistry<D> registry;
 
   /// Gives the job store from the dependencies of a work, or `null` if the app has no store.
@@ -119,10 +119,10 @@ final class Jobs<D> {
 
   /// Gives [store] as a function of the dependencies [A] of the app, or `null` if [store] is `null`.
   ///
-  /// `App.build` calls this method. If Dart infers a wider type for the dependencies of the app, for example
-  /// `Object?`, a read of [store] from outside the class throws a `TypeError`. The function of this method reads [store]
-  /// in the class, and checks that the dependencies are a [D] when it runs. If they are not, the error names the
-  /// setting and the two types.
+  /// `App.build` calls this method. Dart can infer a wider type for the dependencies of the app, for example
+  /// `Object?`. Then a read of [store] from outside the class throws a `TypeError`. The function of this method reads
+  /// [store] in the class, and checks that the dependencies are a [D] when it runs. If they are not, the error names
+  /// the setting and the two types.
   JobStore Function(A dependencies)? storeOf<A>() => switch (store) {
     final store? => (dependencies) => store(_dependenciesFor<D>(dependencies, 'jobs.store')),
     null => null,

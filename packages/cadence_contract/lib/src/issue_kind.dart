@@ -23,7 +23,7 @@ enum Visibility {
 
 /// The public description of a kind of issue: the code, the status and the function that makes the kind again.
 ///
-/// Each kind has a `static const info`. An endpoint lists the kinds that it can return by their [IssueInfo], and a
+/// Each kind has a `static const info`. An endpoint lists the kinds that it can return by their [IssueInfo]. A
 /// client uses the same values to read the issues in a problem response.
 ///
 /// ```dart

@@ -57,8 +57,11 @@ final class Backoff {
 ///
 /// The client sends a request again only if the outcome can change, and if a repeat is safe:
 ///
-/// * The outcome can change: an `Err` whose failure is `retryable`; a 502, 503 or 504; a 429 with a `retry-after`
-///   of at most [maxRetryAfter]; or a 409 with `cadence.idempotency_in_progress` or a `concurrent_update` conflict.
+/// * The outcome can change. This is true for these outcomes:
+///   - an `Err` whose failure is `retryable`;
+///   - a 502, 503 or 504;
+///   - a 429 with a `retry-after` of at most [maxRetryAfter];
+///   - a 409 with `cadence.idempotency_in_progress` or a `concurrent_update` conflict.
 /// * A repeat is safe: the method is `GET`, `HEAD`, `OPTIONS`, `PUT`, `DELETE` or `QUERY`, or the request has an
 ///   idempotency key.
 ///

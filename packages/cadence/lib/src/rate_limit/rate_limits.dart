@@ -68,7 +68,7 @@ final class RateLimits {
     this.apiKeyIdOf,
   }) : offReason = null;
 
-  /// Turns off all limits, also the limits of each endpoint. Give the [reason], for example `'a test'`.
+  /// Stops all limits, also the limits of each endpoint. Give the [reason], for example `'a test'`.
   const RateLimits.none({required String reason})
     : offReason = reason,
       defaults = const [],
@@ -125,7 +125,7 @@ void checkRateLimits(RateLimits limits, List<Route<Object?, Object?>> routes, St
       startup.setting(
         'rateLimits',
         const Inconsistent(['defaults'], 'exempt_in_defaults'),
-        'RateLimit.exempt is for an endpoint. Remove it from the defaults',
+        'RateLimit.exempt is for an endpoint. Remove it from the defaults.',
       );
       continue;
     }
@@ -143,7 +143,7 @@ void checkRateLimits(RateLimits limits, List<Route<Object?, Object?>> routes, St
       'rateLimits',
       const Required(),
       'the limit ${keyed.first.name ?? 'with no name'} counts by API key id, but the app cannot read the id. Give '
-          'RateLimits(apiKeyIdOf:)',
+          'RateLimits(apiKeyIdOf:).',
     );
   }
   _checkNames(limits.defaults, (kind, reason) => startup.setting('rateLimits', kind, reason));
@@ -154,7 +154,7 @@ void checkRateLimits(RateLimits limits, List<Route<Object?, Object?>> routes, St
     if (own.any((limit) => limit.isExempt) && own.length > 1) {
       add(
         const Inconsistent(['rateLimits'], 'exempt_with_limits'),
-        'RateLimit.exempt removes the limits of the endpoint. Do not put other limits with it',
+        'RateLimit.exempt removes the limits of the endpoint. Do not put other limits with it.',
       );
     }
     for (final limit in own) {
@@ -167,7 +167,7 @@ void checkRateLimits(RateLimits limits, List<Route<Object?, Object?>> routes, St
         add(
           const Inconsistent(['authentication', 'rateLimits'], 'rate_limit_needs_identity'),
           'the limit ${limit.name ?? 'with no name'} counts by ${limit.key!.name}, which needs an identity, but the endpoint does '
-          'not authenticate the caller',
+          'not authenticate the caller.',
         );
       }
     }
@@ -185,13 +185,13 @@ void _checkHooks(RateLimit limit, Map<String, RateLimitHook> hooks, void Functio
         add(
           const Required(),
           'the limit ${limit.name ?? 'with no name'} uses the $kind hook ${hook.name}, but the app has no function for it. Give it in '
-          'RateLimits(hooks:)',
+          'RateLimits(hooks:).',
         );
       case KeyHook() when !key:
       case SizeHook() when key:
         add(
           const Inconsistent(['rateLimits', 'hooks'], 'wrong_hook_kind'),
-          'the limit ${limit.name ?? 'with no name'} uses ${hook.name} as a $kind hook. Give RateLimitHook.$kind for it',
+          'the limit ${limit.name ?? 'with no name'} uses ${hook.name} as a $kind hook. Give RateLimitHook.$kind for it.',
         );
       case KeyHook() || SizeHook():
     }
@@ -208,7 +208,7 @@ void _checkNames(List<RateLimit> limits, void Function(IssueKind, String) add) {
     final name = limit.name;
     if (name == null) continue;
     if (seen[name] case final first?) {
-      add(DuplicateItem(first, by: 'name'), 'two limits have the name $name. The name of a policy must be unique');
+      add(DuplicateItem(first, by: 'name'), 'two limits have the name $name. The name of a policy must be unique.');
     } else {
       seen[name] = index;
     }

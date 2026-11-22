@@ -23,9 +23,9 @@ import 'suggest_issues.dart';
 /// 3. It compares the contract snapshots with their files.
 /// 4. If [suggestIssues] is `true`, it finds the issue kinds that the handler of each endpoint can give, with
 ///    [finder]. Then it writes each kind that the endpoint does not document, and the line to add to `issues`.
-/// 5. If [checkIssues] is `true`, it compares the `issues` and the `untested` of each endpoint with the issue
-///    coverage of the tests and with the kinds of step 4. Run `dart test` first: the strict `MkApp` writes the
-///    coverage. Then it writes each finding. With [checkIssues], step 4 writes no separate lines.
+/// 5. If [checkIssues] is `true`, it reads the `issues` and the `untested` of each endpoint. It compares them with
+///    the issue coverage of the tests and with the kinds of step 4. Run `dart test` first: the strict `MkApp` writes
+///    the coverage. Then it writes each finding. With [checkIssues], step 4 writes no separate lines.
 /// 6. If [checkSamples] is `true`, it makes a sample request for each endpoint, and it runs `rulesAgreeProblems` of
 ///    `cadence_test` for each contract of a response. Then it writes each problem.
 ///
@@ -37,10 +37,15 @@ import 'suggest_issues.dart';
 /// The exit code is:
 ///
 /// - [exitOk] if the app builds, no rule finds a problem, and each snapshot is current.
-/// - [exitProblem] if the build has issues, the namespace of `App.build` is not the `namespace` of `cadence.yaml`
-///  , a rule finds a problem, the rules cannot run, a snapshot is missing or
-///   changed, or the runner gives no result. With [checkIssues] and [failOnIssues], also if step 5 has a finding,
-///   or if there is no coverage. With [checkSamples], also if a request or a contract has a problem.
+/// - [exitProblem] if one of these occurs:
+///   - the build has issues;
+///   - the namespace of `App.build` is not the `namespace` of `cadence.yaml`;
+///   - a rule finds a problem, or the rules cannot run;
+///   - a snapshot is missing or changed;
+///   - the runner gives no result.
+///
+///   With [checkIssues] and [failOnIssues], it is also [exitProblem] if step 5 has a finding, or if there is no
+///   coverage. With [checkSamples], it is also [exitProblem] if a request or a contract has a problem.
 /// - [exitConfig] if a function of the configuration does not agree with its contract.
 ///
 /// This method does not throw.

@@ -19,7 +19,7 @@ import 'jwt_verifier.dart';
 /// The key is Ed25519 (EdDSA) by default. Give `JwsAlgorithm.rs256` for a provider that accepts only RS256.
 ///
 /// Use it on a local machine and in tests only. With it, the real verification code runs without an identity
-/// provider. Do not use it in production: it is not an identity provider, and it does not check who asks for a
+/// provider. Do not use it in production. It is not an identity provider, and it does not check who asks for a
 /// token.
 class LocalIssuer {
   /// Makes the issuer.

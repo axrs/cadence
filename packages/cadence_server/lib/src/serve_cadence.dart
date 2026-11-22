@@ -45,7 +45,7 @@ enum PortMode {
 /// With the [portMode] [PortMode.perWorker], the supervisor opens no port. The worker `n` listens on [port] + `n`
 /// on [host], and the [clientIp] strategy sees the load balancer in front, or the client.
 ///
-/// If the app does not build in the worker 0, the worker writes the issues to the standard error, and the
+/// If the app does not build in the worker 0, the worker writes the issues to the standard error. Then the
 /// supervisor exits with the code 78. If a worker exits later, the supervisor starts it again with a
 /// [RestartBackoff]. See [Supervisor].
 ///
@@ -88,7 +88,7 @@ Future<void> serveCadence<R, D>(
       case Pass(:final value):
         worker = value;
     }
-    // Stop on a signal, or when the supervisor ends. The supervisor holds the standard input of the worker, so the
+    // Stop on a signal, or when the supervisor ends. The supervisor holds the standard input of the worker. Thus the
     // end of the standard input tells that the supervisor stopped, also after a kill that it cannot see.
     await Future.any([
       stopSignals().first,

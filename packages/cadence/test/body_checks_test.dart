@@ -160,7 +160,7 @@ void main() {
     expect((issue.code, issue.at.pointer), ('cadence.unsupported_media_type', '/routes/UploadPhoto'));
     expect(
       (issue.hint! as Because).reason,
-      'UploadPhoto: the route consumes image/png, but no codec of the app decodes it',
+      'UploadPhoto: the route consumes image/png, but no codec of the app decodes it.',
     );
   });
 }

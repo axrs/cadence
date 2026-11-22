@@ -133,8 +133,8 @@ final class RequestContext {
   /// `http.client.request.duration` with the dimensions `service`, `method` and `status` (the class of the status).
   ///
   /// If you do not give [accept], the result is the answer of the call, for each status. If you give [accept] and
-  /// [status], the status goes through `upstreamIssueOf`: a `2xx` or a status in [accept] passes, and each other
-  /// status gives a `Fail`. The [retryAfter] function gives the `Retry-After` header of the answer.
+  /// [status], the status goes through `upstreamIssueOf`. A `2xx` or a status in [accept] passes. Each other status
+  /// gives a `Fail`. The [retryAfter] function gives the `Retry-After` header of the answer.
   ///
   /// The [bulkhead] and the [breaker] can refuse the call at once, with `UpstreamUnavailable`. Then the call does
   /// not run. The [breaker] counts the result of the call, after the status check.

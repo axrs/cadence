@@ -3,8 +3,8 @@
 /// `Taskfile.yml` calls this script. The commands are:
 ///
 /// - `list`: writes the path of each package that has a `test` folder, one path on each line. If the
-///   `dart_test.yaml` of a package has the tag `e2e`, the list has two parts of the package: `<path>#e2e` for the
-///   tests with the tag, and `<path>#other` for the other tests. Thus the two parts run at the same time.
+///   `dart_test.yaml` of a package has the tag `e2e`, the list has two parts of the package. `<path>#e2e` has the
+///   tests with the tag, and `<path>#other` has the other tests. Thus the two parts run at the same time.
 /// - `reset`: removes the results and the coverage of an earlier run.
 /// - `run <path>`: runs `dart test` in the package, or in a part of it, with a timeout, and keeps the result. The exit code is the code
 ///   of `dart test`, or 124 if the time is over.
@@ -92,8 +92,8 @@ Future<int> _run(String entry) async {
   final report = File('coverage/packages/${_name(entry)}.info').absolute;
   if (coverage) report.parent.createSync(recursive: true);
   // A package with a build hook, for example `sqlite3`, gets its own temporary folder. `dart test` copies the native
-  // libraries of the hooks to a folder in the temporary folder, and the name of that folder is the same for each
-  // package of the workspace. Thus, with one temporary folder, a run that stops can delete the libraries of a run
+  // libraries of the hooks to a folder in the temporary folder. The name of that folder is the same for each package
+  // of the workspace. Thus, with one temporary folder, a run that stops can delete the libraries of a run
   // that continues. The other packages keep the temporary folder of the system. Some of their tests make a project
   // in the temporary folder, and a longer path is more than the limit of a path on Windows.
   final temporary = _usesHooks(package)

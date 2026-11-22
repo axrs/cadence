@@ -44,8 +44,8 @@ import 'openapi.dart';
 /// `304`. The app makes the document of a version one time, at the first request for it.
 ///
 /// The route `GET <path>` gives an HTML page that shows the document in a browser. The default [ui] is
-/// `OpenApiUi.builtIn`: the app also serves the script and the stylesheet of the viewer at `GET <path>/viewer.js` and
-/// `GET <path>/viewer.css`, and the `Content-Security-Policy` adds no host. `OpenApiUi.redoc` and `OpenApiUi.swagger`
+/// `OpenApiUi.builtIn`. Then the app also serves the script and the stylesheet of the viewer at
+/// `GET <path>/viewer.js` and `GET <path>/viewer.css`. The `Content-Security-Policy` adds no host. `OpenApiUi.redoc` and `OpenApiUi.swagger`
 /// load a viewer from the URL that you give. `OpenApiUi.none` removes the page.
 ///
 /// The default [authentication] is `Authentication.none`: each caller can read the document. Give an [access] with
@@ -162,8 +162,9 @@ const openApiViewerEndpoint = 'GetOpenApiViewer';
 ///
 /// [OpenApiUi.builtIn] is the default. The app serves all its files, so the page works with no connection to the internet.
 ///
-/// [OpenApiUi.redoc] and [OpenApiUi.swagger] load the files of the viewer from the URLs that the app gives, for example from a CDN. Use a
-/// URL with a fixed version of the viewer, so that the page does not change when the viewer changes.
+/// [OpenApiUi.redoc] and [OpenApiUi.swagger] load the files of the viewer from the URLs that the app gives, for
+/// example from a CDN. Use a URL with a fixed version of the viewer. Then the page does not change when the viewer
+/// changes.
 ///
 /// ```dart
 /// OpenApiUi.redoc('https://cdn.redoc.ly/redoc/v2.5.0/bundles/redoc.standalone.js')

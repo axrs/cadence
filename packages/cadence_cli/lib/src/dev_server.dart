@@ -118,8 +118,10 @@ final class DevServer {
     return code;
   }
 
-  /// The folders that the server watches: the [directory] of the service, and the `lib` folder of each local
-  /// package that the service uses, for example the `_contracts` package. See `lintFolders`.
+  /// The folders that the server watches.
+  ///
+  /// The server watches the [directory] of the service. It also watches the `lib` folder of each local package that
+  /// the service uses, for example the `_contracts` package. See `lintFolders`.
   ///
   /// The list does not have a folder that is not there, or a folder in the [directory]. This getter does not throw.
   List<Directory> get watched {

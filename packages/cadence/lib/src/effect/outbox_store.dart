@@ -6,7 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// One recorded effect, as the outbox keeps it.
 ///
 /// The engine makes an envelope for each outbox effect of a request. The [data] is the Data of the contract of
-/// the effect, so a relay in an other process can parse it again.
+/// the effect, so a relay in another process can parse it again.
 final class EffectEnvelope {
   /// Makes the envelope.
   const EffectEnvelope({
@@ -98,7 +98,7 @@ abstract interface class OutboxStore {
   /// Claims a maximum of [limit] entries that a relay can deliver now, in the sequence of their record time.
   ///
   /// An entry can be claimed if it is pending and due, or if the lease of its last claim ended. The claim holds each
-  /// entry for [lease]. If the relay stops, an other relay can claim the entry after the lease. An eager entry that
+  /// entry for [lease]. If the relay stops, another relay can claim the entry after the lease. An eager entry that
   /// no attempt claimed yet is not claimed until [eagerGrace] after its record time. Thus the relay does not race
   /// the delivery after the response.
   ///

@@ -69,7 +69,7 @@ void main() {
     expect(
       [for (final issue in startup.issues) (issue.hint! as Because).reason],
       [
-        'B: the route A has the same method and path',
+        'B: the route A has the same method and path.',
         'C: The template must start with "/".',
         'authenticator: no authenticator is set',
       ],

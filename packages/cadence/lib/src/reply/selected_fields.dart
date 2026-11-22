@@ -54,8 +54,8 @@ final class SelectedFields {
 
   /// Gives the entity tag of the selected Data for the entity tag [etag] of the whole resource.
   ///
-  /// The same resource and the same selection give the same tag, so a conditional request can get `304`. An other
-  /// selection gives an other tag. A weak tag stays weak. If [isAll] is `true` or [etag] is not a tag, gives [etag].
+  /// The same resource and the same selection give the same tag, so a conditional request can get `304`. Another
+  /// selection gives another tag. A weak tag stays weak. If [isAll] is `true` or [etag] is not a tag, gives [etag].
   String etag(String etag) {
     if (isAll) return etag;
     final tag = EntityTag.parse(etag);

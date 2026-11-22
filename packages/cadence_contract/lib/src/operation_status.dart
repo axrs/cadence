@@ -67,8 +67,8 @@ final class OperationStatus {
   /// The URI of the result of a succeeded operation, for example a file, or `null`.
   final Uri? location;
 
-  /// The problem of a failed operation, or `null`: the `type`, the `title`, the `status`, and the `code`, the
-  /// `source`, the `pointer` and the `message` of each issue. [problemOf] makes it from the Data of `Problem.toData`.
+  /// The problem of a failed operation, or `null`. It has the `type`, the `title` and the `status`. For each issue,
+  /// it has the `code`, the `source`, the `pointer` and the `message`. [problemOf] makes it from the Data of `Problem.toData`.
   final Map<String, Object?>? problem;
 
   /// The contract of the status.

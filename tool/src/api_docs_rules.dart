@@ -1,5 +1,6 @@
-/// The rules of the API documentation of each package: the lint `public_member_api_docs` stays on, no file turns
-/// it off, and `dart doc` gives no warnings and no errors.
+/// The rules of the API documentation of each package.
+///
+/// The lint `public_member_api_docs` stays active, and no file stops it. `dart doc` gives no warnings and no errors.
 library;
 
 import 'dart:io';
@@ -12,14 +13,15 @@ final _ignore = RegExp(r'//\s*ignore(?:_for_file)?:[^\n]*\bpublic_member_api_doc
 final _found = RegExp(r'Found (\d+) warnings? and (\d+) errors?\.');
 final _report = RegExp(r'^\s*(warning|error): ');
 
-/// Gives a problem if the text of `analysis_options.yaml` [options] does not turn on [docsLint].
+/// Gives a problem if the text of `analysis_options.yaml` [options] does not make [docsLint] active.
 List<String> lintProblems(String options) => [
   if (!_lintLine.hasMatch(options))
     'analysis_options.yaml: turn on the lint $docsLint. Without it, `dart analyze` does not find a public member '
         'with no doc comment.',
 ];
 
-/// Gives a problem for each Dart file in the `lib` folder of a package in [packages] that turns off [docsLint].
+/// Gives a problem for each Dart file in the `lib` folder of a package in [packages] that stops [docsLint] with an
+/// `ignore`.
 ///
 /// The function does not go into a `.dart_tool` or a `build` folder. They have generated code and copied packages.
 List<String> ignoreProblems(Directory packages) => [

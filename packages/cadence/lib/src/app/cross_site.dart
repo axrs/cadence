@@ -20,8 +20,8 @@ import 'cors.dart';
 /// The engine examines the request headers in this sequence:
 ///
 /// 1. `Sec-Fetch-Site: same-origin` or `none` passes.
-/// 2. An `Origin` of the app (the origin of the request URI, else of the header `Host`), of [origins], or of a
-///    CORS origin with `credentials: true` passes.
+/// 2. An `Origin` of the app passes. This is the origin of the request URI, else of the header `Host`. An `Origin`
+///    of [origins], or of a CORS origin with `credentials: true`, also passes.
 /// 3. `Sec-Fetch-Site: same-site` passes if [sameSite] is `true`.
 /// 4. Each other `Sec-Fetch-Site`, and each other `Origin`, gives `403`.
 /// 5. A request with no `Sec-Fetch-Site` and no `Origin` passes. A browser sends one of them with each write, so

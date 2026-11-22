@@ -8,7 +8,7 @@ import '../handler/request_context.dart';
 /// All that the engine knows when the response is decided, before the work commits or rolls back.
 final class Settlement {
   /// Makes the settlement of a request.
-  const Settlement({required this.status, required this.endpoint, this.issues, this.context});
+  const Settlement({required this.status, required this.endpoint, this.issues, this.ctx});
 
   /// The status of the response.
   final int status;
@@ -22,7 +22,7 @@ final class Settlement {
   /// The context of the request, or `null` if the request ended before the engine made the context.
   ///
   /// For example, a request that fails the authentication or the parse has no context.
-  final RequestContext? context;
+  final RequestContext? ctx;
 
   @override
   String toString() => 'Settlement($status, ${endpoint.name})';

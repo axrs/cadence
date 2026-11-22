@@ -194,7 +194,7 @@ final _link = RegExp(r'\[([^\]]*)\]\([^)]*\)');
 final _reference = RegExp(r'\[([^\]]*)\]');
 final _quotation = RegExp(r'"[^"]*"|“[^”]*”');
 final _url = RegExp(r'\b(?:https?|s3|file)://\S+');
-final _sentenceEnd = RegExp(r'(?<=[.!?])\s+(?=[A-Z0-9"(\[])');
+final _sentenceEnd = RegExp(r'(?<=[.!?])\s+(?=[A-Z0-9"(\[`])');
 final _word = RegExp(r'[A-Za-z0-9]');
 
 /// One line of comment text: its number and its text, with no comment marker.

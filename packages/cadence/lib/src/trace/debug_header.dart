@@ -42,8 +42,8 @@ abstract final class DebugHeader {
 
   /// Whether the [value] is signed with one of the [keys], and is correct now.
   ///
-  /// Give more than one key to change the key with no downtime: the new key first, and the old key until each old
-  /// value expires. This method ignores each key with fewer than [minKeyBytes] bytes. If [value] is `null` or no key
+  /// To change the key with no downtime, give more than one key. Put the new key first. Keep the old key until each
+  /// old value expires. This method ignores each key with fewer than [minKeyBytes] bytes. If [value] is `null` or no key
   /// is left, gives `false`. This method does not throw.
   static bool verify(String? value, List<String> keys, {Clock clock = const Clock.system()}) {
     final strong = [

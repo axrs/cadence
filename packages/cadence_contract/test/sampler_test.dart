@@ -99,7 +99,7 @@ void main() {
     }
   });
 
-  test('the same seed gives the same values, and an other seed gives other values', () {
+  test('the same seed gives the same values, and another seed gives other values', () {
     const rule = Integer(min: 0, max: 1000000);
     expect(rule.samples(seed: 3).valueOrNull, rule.samples(seed: 3).valueOrNull);
     expect(rule.samples(seed: 3).valueOrNull, isNot(rule.samples(seed: 4).valueOrNull));

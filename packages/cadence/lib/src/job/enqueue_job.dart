@@ -88,8 +88,8 @@ extension EnqueueJobs on Effects {
 
 /// Gives the built-in outbox route of the `EnqueueJob` effects of an app with the [jobs].
 ///
-/// The route is eager: the engine gives each job to the [store] after the response, and the relay gives each job
-/// that the engine did not give.
+/// The route is eager. The engine gives each job to the [store] after the response. The relay gives each job that
+/// the engine did not give.
 EffectRoute<D> enqueueJobRoute<D>(JobRegistry<D> jobs, JobStore Function(D dependencies) store) {
   final names = [for (final job in jobs.jobs) job.name];
 

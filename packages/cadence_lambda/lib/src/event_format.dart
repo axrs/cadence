@@ -72,7 +72,7 @@ Checked<RequestBody> eventBody(Object? body, {required bool base64}) {
     return Pass(RequestBody.bytes(base64Decode(body)));
   } on FormatException catch (error) {
     return Fail(
-      Issues.single(const Malformed('base64'), hint: Because('The body is not correct base64: ${error.message}')),
+      Issues.single(const Malformed('base64'), hint: Because('The body is not correct base64 (${error.message}).')),
     );
   }
 }
@@ -91,7 +91,7 @@ Future<Checked<EncodedEventBody>> encodeEventBody(RawResponse response, String? 
     try {
       bytes = await stream.fold<List<int>>([], (all, chunk) => all..addAll(chunk));
     } on Object catch (error) {
-      return Fail(Issues.single(const Unavailable(), hint: Because('The body of the response failed: $error')));
+      return Fail(Issues.single(const Unavailable(), hint: Because('The body of the response failed ($error).')));
     }
   } else {
     bytes = body.bytes ?? const [];

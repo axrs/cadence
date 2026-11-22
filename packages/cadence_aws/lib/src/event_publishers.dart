@@ -50,9 +50,9 @@ final class EventBridgePublisher implements EventPublisher {
 
 /// Publishes each event to a topic of SNS with `Publish`.
 ///
-/// The topic of the route is the ARN of the topic. The message is the CloudEvent as JSON. For a FIFO topic (its ARN
-/// ends with `.fifo`), the group is the ordering key of the event, or its type, and the deduplication id is the id of
-/// the effect. Then SNS drops a second attempt of one effect for 5 minutes.
+/// The topic of the route is the ARN of the topic. The message is the CloudEvent as JSON. A FIFO topic has an ARN
+/// that ends with `.fifo`. For such a topic, the group is the ordering key of the event, or its type. The
+/// deduplication id is the id of the effect. Then SNS drops a second attempt of one effect for 5 minutes.
 ///
 /// The role must allow `sns:Publish` on the topic.
 final class SnsPublisher implements EventPublisher {
@@ -75,9 +75,9 @@ final class SnsPublisher implements EventPublisher {
 
 /// Publishes each event to a queue of SQS with `SendMessage`.
 ///
-/// The topic of the route is the URL of the queue. The body is the CloudEvent as JSON. For a FIFO queue (its URL ends
-/// with `.fifo`), the group is the ordering key of the event, or its type, and the deduplication id is the id of the
-/// effect.
+/// The topic of the route is the URL of the queue. The body is the CloudEvent as JSON. A FIFO queue has a URL that
+/// ends with `.fifo`. For such a queue, the group is the ordering key of the event, or its type. The deduplication id
+/// is the id of the effect.
 ///
 /// The role must allow `sqs:SendMessage` on the queue.
 final class SqsPublisher implements EventPublisher {

@@ -208,7 +208,7 @@ void main() {
     expect(res, allOf(hasStatus(200), hasData(containsPair('openapi', '3.1.0'))));
   });
 
-  test('mapRoutes refuses a route with an other endpoint name', () {
+  test('mapRoutes refuses a route with another endpoint name', () {
     final app = MockAppTest.build(MockAppTest.routes);
     final renamed = app.mapRoutes(
       (route) => route.endpoint.name == 'GetProduct'

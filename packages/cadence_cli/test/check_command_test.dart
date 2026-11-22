@@ -106,7 +106,10 @@ void main() {
       await File('${dir.path}/cadence.yaml').writeAsString('app: x');
       expect(await cli(const ['check'], const {}), exitConfig);
       expect(err.toString(), contains('cadence.yaml has problems. Issues: 2.'));
-      expect(err.toString(), contains('  - cadence.invalid_format at /app: give package:'));
+      expect(
+        err.toString(),
+        contains('  - cadence.invalid_format at /app: The value names no function. Give package:'),
+      );
       expect(err.toString(), contains('  - cadence.required at /roots'));
     });
   });

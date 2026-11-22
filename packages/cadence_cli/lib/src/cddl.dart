@@ -8,7 +8,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 /// Changes the descriptions of schemas into CDDL rules, as `CborCodec` writes the Data.
 ///
-/// A timestamp is `tdate` (tag 0), a decimal is `decfrac` (tag 4), bytes are `bstr`, and a big integer is `int`,
+/// A timestamp is `tdate` (tag 0), a decimal is `decfrac` (tag 4), and bytes are `bstr`. A big integer is `int`,
 /// which includes tags 2 and 3. A description with a name is a rule, and each use of it is the name of the rule. A
 /// `Lazy` rule is the name that it has. The first reference has the shape, and the shape is the rule of the name.
 ///

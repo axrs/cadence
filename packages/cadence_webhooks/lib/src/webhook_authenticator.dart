@@ -247,8 +247,8 @@ final class _HmacWebhookAuthenticator<D> extends WebhookAuthenticator<D> {
 /// ahead.
 ///
 /// A provider that retries a delivery with the same signed payload also gets a refusal in the window. Stripe signs
-/// each retry again with a new time, so its retries pass. For a provider that sends the same bytes again, make the
-/// [duration] shorter than its first retry, or use idempotency on the id of the delivery instead.
+/// each retry again with a new time, so its retries pass. A provider can send the same bytes again. For such a
+/// provider, make the [duration] shorter than its first retry. Or use idempotency on the id of the delivery.
 ///
 /// The default [log] is in the memory of the process. If the app runs in more than one process, give a log that
 /// the processes share.
@@ -281,7 +281,7 @@ final class ReplayWindow {
 
 /// The log of the deliveries that a [ReplayWindow] accepted.
 ///
-/// Give a log that the processes share, for example in Redis or DynamoDB, if the app runs in more than one process.
+/// If the app runs in more than one process, give a log that the processes share. Redis and DynamoDB are examples.
 /// The method [record] must record the key and examine it in one atomic step. Else two copies that arrive at the
 /// same time can both pass.
 abstract interface class DeliveryLog {

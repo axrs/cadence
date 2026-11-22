@@ -8,7 +8,7 @@ import '../http/headers.dart';
 /// The identity of an idempotency key: the subject, the endpoint and the key.
 ///
 /// The store finds a key only in its scope. Thus two callers with the same key do not see the responses of the
-/// other caller. A key for one endpoint also has no meaning for an other endpoint.
+/// other caller. A key for one endpoint also has no meaning for another endpoint.
 final class IdempotencyScopedKey {
   /// Makes the scoped key.
   const IdempotencyScopedKey({required this.subject, required this.endpoint, required this.key});

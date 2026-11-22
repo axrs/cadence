@@ -37,8 +37,8 @@ typedef CacheRule = String? Function(String path);
 ///   character. The routes do not ask the source for such a path.
 ///
 /// The path `<prefix>` serves the [index] of the root. A path with no file serves `<path>/<index>`, if there is
-/// one. If you give a [fallback], a path with no file and no `.` in its last segment serves the [fallback], for
-/// example the `index.html` of a single-page app.
+/// one. If you give a [fallback], a path with no file and no `.` in its last segment serves the [fallback].
+/// An example is the `index.html` of a single-page app.
 ///
 /// Each route is hidden, so the OpenAPI document does not have it. A path has [maxDepth] segments at most after the
 /// [prefix]. A longer path gives `404`.

@@ -149,8 +149,8 @@ final class App<R, D> {
   ///   gives a warning. Give `UnitOfWork.none(reason:)` if the app has no unit of work on purpose.
   /// - [namespace]: takes the place of `cadence` in the codes of the framework in a problem, for example
   ///   `shop.not_found` for the namespace `shop`. The default is `cadence`, and `cadence create` gives the name of the
-  ///   project. The build fails if the namespace is not a lowercase name, or if a code of the framework in the
-  ///   namespace is the same as the code of a domain kind of a route.
+  ///   project. The build fails if the namespace is not a lowercase name. The build also fails if a code of
+  ///   the framework in the namespace is the code of a domain kind of a route.
   ///
   /// An app with a database or other stores gives these settings:
   ///
@@ -167,7 +167,7 @@ final class App<R, D> {
   /// - [effects]: the routes of the effects, the outbox store and the options of the outbox relay. See
   ///   [EffectHandling].
   /// - [jobs]: the background jobs and the job store. See [Jobs]. If the app has jobs, the build adds the
-  ///   built-in outbox route of `EnqueueJob`, so the app needs a [work], an outbox store and a job store.
+  ///   built-in outbox route of `EnqueueJob`. Then the app needs a [work], an outbox store and a job store.
   /// - [operations]: gives the store of the long-running operations from the dependencies of a work. A handler that
   ///   calls `ctx.effects.startOperation` needs it. The engine adds the pending operation in the work.
   ///
@@ -186,7 +186,8 @@ final class App<R, D> {
   ///   if there is no key. The build also checks the sorts and the page response of each route with paging.
   /// - [rateLimits]: the limits of each endpoint, the hooks of the limits, and what to do if the store fails. An
   ///   endpoint adds its own limits, or removes the defaults with `RateLimit.exempt`. The build fails for a hook with
-  ///   no function, and for a limit by subject or tenant on an endpoint that does not authenticate the caller.
+  ///   no function. It also fails for a limit by subject or tenant on an endpoint that does not authenticate the
+  ///   caller.
   /// - [security]: the security settings. The default is `SecurityPolicy.strict()`. The build fails if a setting is
   ///   not safe for the environment, and gives a warning for `SecurityPolicy.relaxed()`.
   /// - [outgoing]: what the engine does when a payload does not agree with its outgoing contract. The default is
@@ -254,7 +255,7 @@ final class App<R, D> {
           'effects',
           Inconsistent([route.name, path], 'analyticsWithoutSensitive'),
           'the analytics event ${route.name} has the sensitive field $path. An analytics event must not have a '
-              'sensitive field. Remove the field from the event, or mark it PersonalField',
+              'sensitive field. Remove the field from the event, or mark it PersonalField.',
         );
       }
     }
@@ -280,7 +281,7 @@ final class App<R, D> {
       startup.setting(
         'jobs.store',
         const Required(),
-        'the app has jobs, but no job store. Give Jobs a store function',
+        'the app has jobs, but no job store. Give Jobs a store function.',
       );
     }
     for (final (_, problem) in paging.problems()) {
@@ -300,7 +301,7 @@ final class App<R, D> {
         startup.route(
           route.endpoint.name,
           const Inconsistent(['preconditions', 'handler'], 'preconditions_on_action'),
-          'the endpoint has preconditions, but Route.handle makes an action. Use a ResourceHandler with Route.of',
+          'the endpoint has preconditions, but Route.handle makes an action. Use a ResourceHandler with Route.of.',
         );
       }
       final Versions(:from, :until) = route.endpoint.versions;
@@ -308,7 +309,7 @@ final class App<R, D> {
         startup.route(
           route.endpoint.name,
           const InvalidFormat(.apiVersion),
-          'the versions ${route.endpoint.versions} are not in the scheme ${versions.scheme.name} of the app',
+          'the versions ${route.endpoint.versions} are not in the scheme ${versions.scheme.name} of the app.',
         );
       }
     }
@@ -323,7 +324,7 @@ final class App<R, D> {
         'work',
         const Required(),
         'no unit of work is set, so requests run with no transaction. Give App.build a work, or give '
-            'UnitOfWork.none(reason:) if the app does not need one',
+            'UnitOfWork.none(reason:) if the app does not need one.',
         severity: .warning,
       );
     }
@@ -331,7 +332,7 @@ final class App<R, D> {
       startup.setting(
         'unbound',
         const Required(),
-        'the root is a ${root.runtimeType}, not a $D. Give App.build an unbound function that makes a $D',
+        'the root is a ${root.runtimeType}, not a $D. Give App.build an unbound function that makes a $D.',
       );
     }
     final effectDependencies = dependencies ?? work?.unbound;
@@ -340,7 +341,7 @@ final class App<R, D> {
         'unbound',
         const Required(),
         'the effect handlers need a $D outside the unit of work, and the root is a ${root.runtimeType}. Give '
-            'App.build an unbound function, or give the work one',
+            'App.build an unbound function, or give the work one.',
       );
     }
     if (jobRegistry.jobs.isNotEmpty && effectDependencies == null) {
@@ -348,7 +349,7 @@ final class App<R, D> {
         'unbound',
         const Required(),
         'the job handlers need a $D outside the unit of work, and the root is a ${root.runtimeType}. Give '
-            'App.build an unbound function, or give the work one',
+            'App.build an unbound function, or give the work one.',
       );
     }
     for (final (kind, reason) in jobRegistry.problems()) {
@@ -361,7 +362,7 @@ final class App<R, D> {
       startup.setting(
         'effects.maxEffects',
         const TooSmall(Bound(measure: .items, limit: 1)),
-        'the limit of the effects of a request or a job attempt is ${effects.maxEffects}. Give 1 or more',
+        'the limit of the effects of a request or a job attempt is ${effects.maxEffects}. Give 1 or more.',
       );
     }
     final hasWork = work != null && work is! NoUnitOfWork;
@@ -371,14 +372,14 @@ final class App<R, D> {
           'work',
           const Inconsistent(['work', 'effects'], 'outbox_needs_work'),
           'an outbox route adds its effects in the unit of work of the request, but the app has none. Give '
-              'App.build a work',
+              'App.build a work.',
         );
       }
       if (outbox == null) {
         startup.setting(
           'effects.outbox',
           const Required(),
-          'the effects have an outbox route, but the app has no outbox store. Give EffectHandling an outbox function',
+          'the effects have an outbox route, but the app has no outbox store. Give EffectHandling an outbox function.',
         );
       }
     }
@@ -393,7 +394,7 @@ final class App<R, D> {
             name,
             const Required(),
             'the route has the scope none, but the unit of work has no unbound function, and the root is a '
-            '${root.runtimeType}, not a $D. Give the work an unbound function',
+            '${root.runtimeType}, not a $D. Give the work an unbound function.',
           );
         }
         switch (route.endpoint.idempotency.mode) {
@@ -401,7 +402,7 @@ final class App<R, D> {
             startup.route(
               name,
               const Inconsistent(['work.scope', 'idempotency'], 'idempotency_needs_work'),
-              'the route declares idempotency, which needs a unit of work, but its scope is none',
+              'the route declares idempotency, which needs a unit of work, but its scope is none.',
             );
           case .none || .notApplicable:
             break;
@@ -423,7 +424,7 @@ final class App<R, D> {
           route.endpoint.name,
           const Inconsistent(['cache', 'authentication'], 'public_cache_with_authentication'),
           'the route requires authentication, so its responses are personal, but CachePolicy.public lets a shared '
-          'cache keep them. Use CachePolicy.private',
+          'cache keep them. Use CachePolicy.private.',
         );
       }
       final access = route.endpoint.access;
@@ -433,7 +434,7 @@ final class App<R, D> {
           route.endpoint.name,
           const Inconsistent(['access', 'authentication'], 'access_without_authentication'),
           'the access of the route needs scopes, credential kinds or a fresh authentication, but an anonymous caller '
-          'skips these checks. Give the route authentication: .required',
+          'skips these checks. Give the route authentication: .required.',
         );
       }
       if (route.endpoint.authentication == .required && (route.authenticator ?? appAuthenticator) is NoAuthenticator) {
@@ -441,7 +442,7 @@ final class App<R, D> {
           route.endpoint.name,
           const AuthenticationRequired(),
           'the route requires authentication, but its authenticator is NoAuthenticator. Give App.build an '
-          'authenticator, or give the route one',
+          'authenticator, or give the route one.',
         );
       }
     }
@@ -454,7 +455,7 @@ final class App<R, D> {
           route.endpoint.name,
           const Inconsistent(['devOnly', 'environment'], 'dev_route_in_production'),
           'the route is dev-only, and the environment is production. Remove the dev routes, or give '
-          'Environment.local',
+          'Environment.local.',
         );
       }
     }
@@ -465,7 +466,7 @@ final class App<R, D> {
           startup.route(
             route.endpoint.name,
             UnsupportedMediaType(type, registry.supported),
-            'the route consumes $type, but no codec of the app decodes it',
+            'the route consumes $type, but no codec of the app decodes it.',
           );
         }
       }
@@ -563,7 +564,7 @@ final class App<R, D> {
   /// The options of the work of each request. `Route.work` replaces each option for one route.
   final WorkOptions workDefaults;
 
-  static const _attemptOnRoute = 'the scope attempt is for jobs only. Give a route the scope request or none';
+  static const _attemptOnRoute = 'the scope attempt is for jobs only. Give a route the scope request or none.';
 
   /// The scopes that a route can have.
   static const _routeScopes = ['request', 'none'];
@@ -588,7 +589,7 @@ final class App<R, D> {
       route.endpoint.name,
       const Inconsistent(['method', 'work.readOnly'], 'safe_method_writes'),
       'a ${method.value} route is safe, so MethodPolicy.strict keeps its work read-only, but $from sets '
-      'readOnly: false. Remove it, or give Route.of(writesBecause:) a reason',
+      'readOnly: false. Remove it, or give Route.of(writesBecause:) a reason.',
     );
   }
 
@@ -602,14 +603,14 @@ final class App<R, D> {
       startup.route(
         endpoint.name,
         const Inconsistent(['method', 'responses'], 'stream_needs_get'),
-        'a stream response is a read, so the route must be a GET, not a ${endpoint.method.value}',
+        'a stream response is a read, so the route must be a GET, not a ${endpoint.method.value}.',
       );
     }
     if ((route.work ?? const WorkOptions()).over(defaults).readOnly == false) {
       startup.route(
         endpoint.name,
         const Inconsistent(['work.readOnly', 'responses'], 'stream_needs_read_only'),
-        'a stream response keeps its work open while the client reads it, so the work must be read-only',
+        'a stream response keeps its work open while the client reads it, so the work must be read-only.',
       );
     }
   }
@@ -667,14 +668,14 @@ final class App<R, D> {
       startup.setting(
         'security.limits',
         const Inconsistent(['security', 'limits', 'inFlight'], 'invalid_in_flight'),
-        'RequestLimits.inFlight is $max, but it must be 1 or more. Give null for no limit',
+        'RequestLimits.inFlight is $max, but it must be 1 or more. Give null for no limit.',
       );
     }
     if (limits.inFlightRetryAfter <= .zero) {
       startup.setting(
         'security.limits',
         const Inconsistent(['security', 'limits', 'inFlightRetryAfter'], 'invalid_in_flight'),
-        'RequestLimits.inFlightRetryAfter is ${limits.inFlightRetryAfter}, but it must be longer than 0',
+        'RequestLimits.inFlightRetryAfter is ${limits.inFlightRetryAfter}, but it must be longer than 0.',
       );
     }
     if (limits.allowDotSegments) {
@@ -682,7 +683,7 @@ final class App<R, D> {
         'security.limits',
         const Inconsistent(['security', 'limits', 'allowDotSegments'], 'dot_segments_allowed'),
         'RequestLimits.allowDotSegments is true: each route accepts a path with a dot segment, for example "..". '
-            'Give Route.allowDotSegments to the routes that need it',
+            'Give Route.allowDotSegments to the routes that need it.',
         severity: .warning,
       );
     }
@@ -692,7 +693,7 @@ final class App<R, D> {
         startup.setting(
           'security.crossSite',
           const InvalidFormat(.uri),
-          'the origin $origin is not a scheme, a host and an optional port, for example https://shop.example',
+          'the origin $origin is not a scheme, a host and an optional port, for example https://shop.example.',
         );
       }
     }
@@ -701,7 +702,7 @@ final class App<R, D> {
       startup.setting(
         'security.crossSite',
         NotFound('endpoint', name),
-        'the exempt endpoint $name is not a route of the app',
+        'the exempt endpoint $name is not a route of the app.',
       );
     }
     if (security.cors case final cors?) {
@@ -709,7 +710,7 @@ final class App<R, D> {
         startup.setting(
           'security.cors',
           const Inconsistent(['origins', 'credentials'], 'any_origin_with_credentials'),
-          'the origin * with credentials: true lets each web page use the cookies of a user. Name the origins',
+          'the origin * with credentials: true lets each web page use the cookies of a user. Name the origins.',
         );
       }
       for (final origin in cors.origins) {
@@ -717,7 +718,7 @@ final class App<R, D> {
           startup.setting(
             'security.cors',
             const InvalidFormat(.uri),
-            'the origin $origin is not a scheme, a host and an optional port, for example https://shop.example',
+            'the origin $origin is not a scheme, a host and an optional port, for example https://shop.example.',
           );
         }
       }
@@ -729,13 +730,13 @@ final class App<R, D> {
           'security',
           const Inconsistent(['security', 'environment'], 'relaxed_in_production'),
           'SecurityPolicy.relaxed() is for local development, and the environment is production. Give '
-              'Environment.local, or use SecurityPolicy.strict()',
+              'Environment.local, or use SecurityPolicy.strict().',
         );
       } else {
         startup.setting(
           'security',
           const Inconsistent(['security'], 'relaxed'),
-          'SecurityPolicy.relaxed() is on: problems show internal detail. Do not use it in production',
+          'SecurityPolicy.relaxed() is on: problems show internal detail. Do not use it in production.',
           severity: .warning,
         );
       }
@@ -743,7 +744,7 @@ final class App<R, D> {
       startup.setting(
         'security',
         const Inconsistent(['security.problems', 'environment'], 'internal_problems_in_production'),
-        'ProblemExposure.internal shows internal detail in each 500, and the environment is production',
+        'ProblemExposure.internal shows internal detail in each 500, and the environment is production.',
       );
     }
   }
@@ -782,7 +783,7 @@ final class App<R, D> {
       startup.setting(
         'namespace',
         const Inconsistent(['namespace'], 'invalidNamespace'),
-        'the namespace "$namespace" is not correct. Use a lowercase letter, then lowercase letters, digits or _',
+        'the namespace "$namespace" is not correct. Use a lowercase letter, then lowercase letters, digits or _.',
       );
       return;
     }
@@ -800,7 +801,7 @@ final class App<R, D> {
         'namespace',
         Inconsistent(['namespace', public], 'namespaceClash'),
         'in the namespace "$namespace", the codes ${(sources.toList()..sort()).join(' and ')} are both $public. '
-            'Give the domain kind a different code, or use a different namespace',
+            'Give the domain kind a different code, or use a different namespace.',
       );
     }
   }
@@ -856,8 +857,8 @@ final class App<R, D> {
 
   final Logger _logger;
 
-  /// The delivery of each type of effect: the registry of the `EffectHandling` of `App.build`, and the route that
-  /// adds a job, if the app has jobs.
+  /// The delivery of each type of effect. It has the registry of the `EffectHandling` of `App.build`. If the app
+  /// has jobs, it also has the route that adds a job.
   final EffectRegistry<D> effectRegistry;
 
   /// The maximum number of effects of one request or one job attempt: `EffectHandling.maxEffects`.
@@ -915,7 +916,7 @@ final class App<R, D> {
       final name = route.endpoint.name;
       switch (_table.byName(name)) {
         case null:
-          startup.route(name, const NotFound('route'), 'the app has no route with this name');
+          startup.route(name, const NotFound('route'), 'the app has no route with this name.');
         case final own when !chosen.contains(own):
           chosen.add(own);
         case _:
@@ -942,7 +943,7 @@ final class App<R, D> {
         startup.route(
           route.endpoint.name,
           const Inconsistent(['name'], 'route_renamed'),
-          'the new route has the name ${next.endpoint.name}',
+          'the new route has the name ${next.endpoint.name}.',
         );
       }
       changed.add(next);
@@ -1040,8 +1041,8 @@ final class App<R, D> {
   /// - If the request gets to the handler, the response is `204`, and the trace ends at `handle` with the answer
   ///   `skipped`. Else the response is the response of the step that stopped the request.
   ///
-  /// The trace has the note `explain`. The dry run counts the request in the rate limits, the same as [handle],
-  /// because the rate limit store has no check that does not count. The interceptors run.
+  /// The trace has the note `explain`. The dry run counts the request in the rate limits, the same as [handle].
+  /// The reason is that the rate limit store has no check that does not count. The interceptors run.
   Future<Handled> explain(RawRequest received) => _handle(received, explain: true);
 
   Future<Handled> _handle(RawRequest received, {required bool explain}) {
@@ -1866,13 +1867,13 @@ final class App<R, D> {
     if (unit == null || unit is NoUnitOfWork || noWork) {
       // `App.build` makes sure that the function exists for each request that comes here.
       final unbound = noWork ? (unit!.unbound ?? _unbound)! : _unbound!;
-      RequestContext? context;
+      RequestContext? ctx;
       final processed = await _beforeDeadline(
         deadline,
         request,
-        () => _processWith(exchange, route, accept, unbound(exchange.root), opened: (ctx) => context = ctx),
+        () => _processWith(exchange, route, accept, unbound(exchange.root), opened: (opened) => ctx = opened),
       );
-      final records = context?.effects.records ?? const <RecordedEffect>[];
+      final records = ctx?.effects.records ?? const <RecordedEffect>[];
       if (processed == null) {
         // The handler can still run. Its effects do not go out.
         if (records.isNotEmpty) trace.note('effects.discarded', records.length);
@@ -1882,7 +1883,7 @@ final class App<R, D> {
       if (records.isEmpty) return handled;
       final discarded = _settled(records, committed: false);
       // With no unit of work, the policy still decides if the effects go out.
-      if (!(_explaining[trace] ?? false) && _commits(route, handled, context, trace)) {
+      if (!(_explaining[trace] ?? false) && _commits(route, handled, ctx, trace)) {
         final issues = _settler.check(records, .request) ?? _outboxWithNoWork(records);
         if (issues != null) {
           trace.visit(.settle, .fail, issues: issues);
@@ -1894,7 +1895,7 @@ final class App<R, D> {
         return Handled(
           handled.response,
           trace.finish(status: result.status, terminalNode: result.terminalNode),
-          afterResponse: () => _deliver(settled, exchange.root, request, _originOf(request, route, context, trace)),
+          afterResponse: () => _deliver(settled, exchange.root, request, _originOf(request, route, ctx, trace)),
           effects: settled,
         );
       }
@@ -2026,7 +2027,7 @@ final class App<R, D> {
     trace
       ..workId = begun.id
       ..work(.begin, workId: begun.id);
-    RequestContext? context;
+    RequestContext? ctx;
     _KeyClaim? claim;
     var committed = false;
     var eager = const <SettledEffect>[];
@@ -2045,13 +2046,13 @@ final class App<R, D> {
             route,
             accept,
             begun.dependencies,
-            opened: (ctx) => context = ctx,
+            opened: (opened) => ctx = opened,
             claimed: (value) => claim = value,
           ),
         ),
         onRefused: (work, refusal) => _logRefused(request, work, refusal),
       );
-      final records = context?.effects.records ?? const <RecordedEffect>[];
+      final records = ctx?.effects.records ?? const <RecordedEffect>[];
       discarded = _settled(records, committed: false);
       // After the deadline, the handler can still run. The work rolls back, so a later store call is refused.
       handled = processed ?? _timedOut(request, trace, accept, deadline);
@@ -2086,7 +2087,7 @@ final class App<R, D> {
           ),
           handled.trace,
         );
-      } else if (processed != null && !(_explaining[trace] ?? false) && _commits(route, handled, context, trace)) {
+      } else if (processed != null && !(_explaining[trace] ?? false) && _commits(route, handled, ctx, trace)) {
         if (_settler.check(records, .request) case final issues?) {
           // A failure in the settle step keeps nothing. The response becomes a 500.
           trace.visit(.settle, .fail, issues: issues);
@@ -2096,7 +2097,7 @@ final class App<R, D> {
           );
         }
         // Add the outbox effects in the work, so that they commit with the data.
-        final appended = switch (_settler.envelopes(records, _originOf(request, route, context, trace))) {
+        final appended = switch (_settler.envelopes(records, _originOf(request, route, ctx, trace))) {
           Pass(value: final envelopes) when envelopes.isEmpty => Checked.ok,
           Pass(value: final envelopes) => await Work.runIn(begun, () async {
             trace.note('effects.appended', envelopes.length);
@@ -2111,7 +2112,7 @@ final class App<R, D> {
             false,
           );
         }
-        final pending = _pendingOperations(records, context);
+        final pending = _pendingOperations(records, ctx);
         if (pending.isNotEmpty) {
           // Add the operations in the work, so that a client can read them as soon as it gets the response.
           final added = await Work.runIn(begun, () => _addOperations(begun.dependencies, pending));
@@ -2186,7 +2187,7 @@ final class App<R, D> {
             : () async {
                 await _dispatch(eager, unit, exchange.root, request, trace.span);
                 if (delivered.isNotEmpty) {
-                  await _deliver(delivered, exchange.root, request, _originOf(request, route, context, trace));
+                  await _deliver(delivered, exchange.root, request, _originOf(request, route, ctx, trace));
                 }
               },
         effects: committed ? settled : discarded,
@@ -2245,12 +2246,12 @@ final class App<R, D> {
 
   /// Asks the commit policy of [route], or of the app, about the response in [handled]. Records the source of the
   /// policy in the [trace].
-  bool _commits(Route<Object?, D> route, Handled handled, RequestContext? context, TraceRecorder trace) {
+  bool _commits(Route<Object?, D> route, Handled handled, RequestContext? ctx, TraceRecorder trace) {
     final settlement = Settlement(
       status: handled.response.status,
       endpoint: route.endpoint,
       issues: _issuesOf(handled.trace),
-      context: context,
+      ctx: ctx,
     );
     trace.note('settle.policy', route.commitWhen == null ? 'app' : 'route');
     return (route.commitWhen ?? commitWhen)(settlement);
@@ -2283,9 +2284,9 @@ final class App<R, D> {
     );
   }
 
-  /// Gives the origin of the effects of [request]: the request, the endpoint of [route], the caller of [context],
+  /// Gives the origin of the effects of [request]: the request, the endpoint of [route], the caller of [ctx],
   /// and the span of [trace].
-  EffectOrigin _originOf(RawRequest request, Route<Object?, D> route, RequestContext? context, TraceRecorder trace) =>
+  EffectOrigin _originOf(RawRequest request, Route<Object?, D> route, RequestContext? ctx, TraceRecorder trace) =>
       .request(
         id: request.meta.requestId,
         endpoint: route.endpoint.name,
@@ -2293,7 +2294,7 @@ final class App<R, D> {
         traceId: request.meta.traceId,
         traceparent: trace.span.traceparent,
         tracestate: trace.span.tracestate,
-        subject: context?.identity?.subject,
+        subject: ctx?.identity?.subject,
         deadline: request.meta.deadline,
       );
 
@@ -2679,7 +2680,7 @@ final class App<R, D> {
               return halt(.isForbidden, .fail, issues);
             }
             // The PRECONDITION phase.
-            // A selection of fields is an other representation, so it has an other entity tag.
+            // A selection of fields is another representation, so it has another entity tag.
             final etag = switch (handler.etag(value)) {
               final tag? => selected.etag(tag),
               null => null,
@@ -2739,7 +2740,7 @@ final class App<R, D> {
         );
       }
     }
-    // A success of an other method, for example `PUT`, can change the resource. Then the validators of the loaded
+    // A success of another method, for example `PUT`, can change the resource. Then the validators of the loaded
     // resource are old. Thus only `GET` and `HEAD` get them. A handler that changes the resource sets the new ones.
     if (response.isSuccess && (request.method == HttpMethod.get || request.method == HttpMethod.head)) {
       for (final name in ['etag', 'last-modified']) {
@@ -2844,7 +2845,7 @@ final class App<R, D> {
       return Issues.single(
         ContractViolation(expected?.name ?? 'none in the version $version', direction: .outgoing),
         hint: Because(
-          'the response $status of ${endpoint.name} in the version $version has the contract ${contract.name}',
+          'The response $status of ${endpoint.name} in the version $version has the contract ${contract.name}.',
         ),
       );
     }
@@ -2869,7 +2870,7 @@ final class App<R, D> {
         name,
         const Required(),
         'a ${endpoint.method.value} endpoint must declare its idempotency. Give Idempotency.required, '
-        'Idempotency.optional, or Idempotency.notApplicable with a reason',
+        'Idempotency.optional, or Idempotency.notApplicable with a reason.',
       );
     }
     if (!declaration.usesKeys) return;
@@ -2877,28 +2878,28 @@ final class App<R, D> {
       startup.route(
         name,
         const Inconsistent(['incoming.body', 'idempotency.key'], 'body_key_needs_body'),
-        'the idempotency key comes from the body (${declaration.key}), but the endpoint takes no body',
+        'the idempotency key comes from the body (${declaration.key}), but the endpoint takes no body.',
       );
     }
     if (endpoint.method == HttpMethod.query) {
       startup.route(
         name,
         const Inconsistent(['method', 'idempotency'], 'query_takes_no_keys'),
-        'a QUERY endpoint is idempotent, so it takes no idempotency keys. Give Idempotency.none',
+        'a QUERY endpoint is idempotent, so it takes no idempotency keys. Give Idempotency.none.',
       );
     }
     if (!hasWork) {
       startup.route(
         name,
         const Inconsistent(['work', 'idempotency'], 'idempotency_needs_work'),
-        'the endpoint uses idempotency keys, which need a unit of work, but the app has none. Give App.build a work',
+        'the endpoint uses idempotency keys, which need a unit of work, but the app has none. Give App.build a work.',
       );
     }
     if (!hasStore) {
       startup.route(
         name,
         const Required(),
-        'the endpoint uses idempotency keys, but the app has no store. Give App.build an idempotency function',
+        'the endpoint uses idempotency keys, but the app has no store. Give App.build an idempotency function.',
       );
     }
     if (declaration.scope.usesCaller && endpoint.authentication != .required) {
@@ -2906,7 +2907,7 @@ final class App<R, D> {
         name,
         const Inconsistent(['authentication', 'idempotency.scope'], 'anonymous_idempotency_needs_scope'),
         'an anonymous caller has no subject, so a key would be shared by all callers. Give the declaration a '
-        'scope, for example IdempotencyScope.by(clientIdOf, name: "client_id")',
+        'scope, for example IdempotencyScope.by(clientIdOf, name: "client_id").',
       );
     }
     final timeout = security.limits.timeoutsOf(endpoint).request!;
@@ -2915,7 +2916,7 @@ final class App<R, D> {
         name,
         const Inconsistent(['idempotency.policy.lease', 'timeout'], 'lease_not_longer_than_timeout'),
         'the lease of a claim (${policy.lease}) must be longer than the timeout of the endpoint ($timeout). If '
-        'not, a retry can claim the key while the first request still runs',
+        'not, a retry can claim the key while the first request still runs.',
       );
     }
   }
@@ -2944,7 +2945,7 @@ final class App<R, D> {
       // `App.build` makes sure that a store and a subject exist. Thus this is an error of the app.
       return (Issues.single(const Internal()), null, null);
     }
-    // The version is a part of the request. A retry with an other version is an other request, so it gets `422`.
+    // The version is a part of the request. A retry with another version is another request, so it gets `422`.
     final fingerprint = idempotencyFingerprint(endpoint, content.parts, version: version);
     final claim = await store.claim(scoped, fingerprint, lease: idempotencyPolicy.lease);
     final at = endpoint.idempotency.key.at;
@@ -2975,7 +2976,7 @@ final class App<R, D> {
   /// The response that the store keeps for a replay, or `null` if the engine does not keep it.
   ///
   /// The engine keeps only a `2xx`. It does not keep a `RawPayload` or a `Rendered` payload, because a replay cannot
-  /// encode its bytes again for an other `Accept`.
+  /// encode its bytes again for another `Accept`.
   static StoredResponse? _storable(Endpoint<Object?> endpoint, Reply reply, EncodedReply encoded, RawResponse sent) {
     if (sent.status < 200 || sent.status > 299) return null;
     if (reply case Respond(payload: RawPayload() || Rendered())) return null;
@@ -3017,8 +3018,8 @@ final class App<R, D> {
   /// If the endpoint [declared] no limit for this node, the trace does not show the node. If it declared limits, but
   /// the request has no value for their keys, the answer is `skipped`.
   ///
-  /// If the store fails, the strictest `RateLimitFailure` of the limits applies: `deny` gives `503`, `local` counts
-  /// in the memory of this app, and `allow` lets the request through. A failed store gives a warning in the log.
+  /// If the store fails, the strictest `RateLimitFailure` of the limits applies. `deny` gives `503`. `local` counts
+  /// in the memory of this app. `allow` lets the request continue. A failed store gives a warning in the log.
   ///
   /// After the store, the request takes a slot of each `concurrent` limit in [slots]. See [_enterSlots].
   Future<(Issues, Answer)?> _rateLimit(
@@ -3067,8 +3068,8 @@ final class App<R, D> {
     return _enterSlots(slots, trace);
   }
 
-  /// Takes a slot of each `concurrent` limit in [slots] for the request of [trace], and records the answer `no` of
-  /// `is_rate_limited` if the request gets each slot.
+  /// Takes a slot of each `concurrent` limit in [slots] for the request of [trace]. If the request gets each slot,
+  /// records the answer `no` of `is_rate_limited`.
   ///
   /// If no slot is free, the request waits in the queue of the limit. If the queue is full, or the wait ends, the
   /// engine refuses the request with `Retry-After`:
@@ -3381,15 +3382,15 @@ final class App<R, D> {
   }
 
   /// Gives the pending operations of the `EnqueueJob` effects in [records] that start an operation, with the caller
-  /// of [context].
-  static List<StoredOperation> _pendingOperations(List<RecordedEffect> records, RequestContext? context) => [
+  /// of [ctx].
+  static List<StoredOperation> _pendingOperations(List<RecordedEffect> records, RequestContext? ctx) => [
     for (final record in records)
       if (record.effect case EnqueueJob(:final job, operation: true))
         StoredOperation(
           OperationStatus.pending(record.effectId, job, record.recordedAt),
-          subject: context?.identity?.subject,
-          tenant: context?.identity?.tenant,
-          issuer: context?.identity?.issuer,
+          subject: ctx?.identity?.subject,
+          tenant: ctx?.identity?.tenant,
+          issuer: ctx?.identity?.issuer,
         ),
   ];
 
@@ -3928,7 +3929,7 @@ void _checkPathParameters(Endpoint<Object?> endpoint, StartupIssues startup) {
         endpoint.name,
         Inconsistent(['path', name], 'path_parameter_not_in_template'),
         'the contract ${endpoint.incoming.name} reads the path value $name, but the template ${endpoint.path} has '
-        '$names. Each request gets 422. Use the same name in the template and in the contract',
+        '$names. Each request gets 422. Use the same name in the template and in the contract.',
       );
     }
     for (final name in read.isEmpty ? const <String>[] : declared.where((name) => !read.contains(name))) {
@@ -3936,7 +3937,7 @@ void _checkPathParameters(Endpoint<Object?> endpoint, StartupIssues startup) {
         endpoint.name,
         Inconsistent(['path', name], 'path_parameter_not_read'),
         'the template ${endpoint.path} has the parameter $name, but the contract ${endpoint.incoming.name} does not '
-        'read it',
+        'read it.',
         severity: .warning,
       );
     }

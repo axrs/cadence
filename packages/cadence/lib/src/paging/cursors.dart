@@ -11,7 +11,7 @@ import '../support/clock.dart';
 /// The keys and the expiry of the cursors of the list endpoints.
 ///
 /// The engine signs each cursor with HMAC-SHA256 and the first key. It accepts a cursor that one of the keys
-/// signed, so you can rotate the keys: put the new key first, and keep the old key until its cursors expire.
+/// signed, so you can rotate the keys. Put the new key first, and keep the old key until its cursors expire.
 ///
 /// ```dart
 /// App.build(paging: PagingPolicy(keys: [Platform.environment['CURSOR_KEY']!]));
@@ -38,7 +38,7 @@ final class PagingPolicy {
   Iterable<(int, String)> problems() sync* {
     for (final (index, key) in keys.indexed) {
       final bytes = utf8.encode(key).length;
-      if (bytes < minKeyBytes) yield (index, 'the key $index has $bytes bytes. Give $minKeyBytes bytes or more');
+      if (bytes < minKeyBytes) yield (index, 'the key $index has $bytes bytes. Give $minKeyBytes bytes or more.');
     }
   }
 }

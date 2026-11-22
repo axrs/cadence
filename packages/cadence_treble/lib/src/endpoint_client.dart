@@ -138,9 +138,9 @@ extension EndpointClient<I> on Endpoint<I> {
 
   /// Puts the values of [values] into the parameters of the path.
   ///
-  /// If a value is missing or empty, or a piece of the value between `/` or `\` is a dot segment, gives `null`. A dot
-  /// segment is `.`, `..`, or one of them with a path parameter, for example `..;x`. treble removes such a piece, and
-  /// some servers decode `%2F`. Thus the request would go to another endpoint of the upstream, with the credentials of
+  /// If a value is missing or empty, gives `null`. If a piece of the value between `/` or `\` is a dot segment, also
+  /// gives `null`. A dot segment is `.`, `..`, or one of them with a path parameter, for example `..;x`. The treble
+  /// client removes such a piece, and some servers decode `%2F`. Thus the request would go to another endpoint of the upstream, with the credentials of
   /// the service.
   String? _fill(Map<String, String> values) {
     final segments = <String>[];

@@ -89,7 +89,7 @@ final class RouteTable<D> {
       if (names[name] case final first?) {
         // The index comes from this list, so it is always in the range.
         // ignore: avoid-unsafe-collection-methods
-        duplicate(first, 'name', '$name: the route ${routes[first].endpoint.routeKey} has the same name');
+        duplicate(first, 'name', '$name: the route ${routes[first].endpoint.routeKey} has the same name.');
       } else {
         names[name] = index;
       }
@@ -105,7 +105,7 @@ final class RouteTable<D> {
             // ignore: avoid-unsafe-collection-methods
             final other = routes[first].endpoint;
             final overlap = versions == .all && other.versions == .all ? '' : ', and versions that overlap';
-            duplicate(first, 'routeKey', '$name: the route ${other.name} has the same method and path$overlap');
+            duplicate(first, 'routeKey', '$name: the route ${other.name} has the same method and path$overlap.');
           } else {
             same.add(index);
           }

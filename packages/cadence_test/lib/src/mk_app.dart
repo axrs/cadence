@@ -86,7 +86,7 @@ final class MkApp<D> {
   /// The [languages] go to `App.build`: the messages of the problems in each language, as `Languages` gives them.
   ///
   /// The [namespace] goes to `App.build`. It takes the place of `cadence` in the codes of the framework in a
-  /// problem, so a test of an app with the namespace `shop` expects `shop.not_found`.
+  /// problem. Thus a test of an app with the namespace `shop` expects `shop.not_found`.
   factory MkApp({
     required List<Route<Object?, D>> routes,
     required D dependencies,
@@ -271,14 +271,14 @@ final class MkApp<D> {
   ///   out.
   /// - The clock: an [MkClock], or the [clock] that you give.
   /// - The store of the rate limits: an [MkRateLimits], or the [rateLimits] that you give.
-  /// - The idempotency store, the outbox store and the job store: a fake store for each store that the routes need,
-  ///   or the store that you give.
+  /// - The idempotency store, the outbox store and the job store: the store that you give. Else a fake store for
+  ///   each store that the routes need.
   /// - In strict mode, the outgoing policy is `fail`.
   ///
   /// `MethodPolicy` is a check of `App.build` only. The [app] passed the check, so the test app does not need it.
   ///
-  /// Give [work] to replace the unit of work of the [app], for example a `FakeUnitOfWork` in place of a work on a
-  /// database. Give [operations] to replace the operation store. The other parameters have the same meaning as in
+  /// Give [work] to replace the unit of work of the [app]. For example, give a `FakeUnitOfWork` in place of a work on
+  /// a database. Give [operations] to replace the operation store. The other parameters have the same meaning as in
   /// [MkApp.new].
   ///
   /// The root of the test app is its dependencies [dependencies]. If the root of the [app] is not a [T], give

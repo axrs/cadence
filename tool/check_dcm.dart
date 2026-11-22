@@ -1,8 +1,9 @@
 /// Lints the code with DCM, and fails if there is an issue that the baseline does not have.
 ///
 /// The rules are the presets in the `dcm` section of `analysis_options.yaml`. DCM runs only on a local machine, and
-/// only when a person asks for it: `task check` does not run it, and CI never runs it, because CI has no license. The baseline `tool/dcm_baseline.json` gives, for each file, the number of issues of
-/// each rule. The script counts the issues again and compares the counts:
+/// only when a person asks for it. `task check` does not run it. CI never runs it, because CI has no license. The
+/// baseline `tool/dcm_baseline.json` gives, for each file, the number of issues of each rule. The script counts the
+/// issues again and compares the counts:
 ///
 /// - If a file has more issues of a rule than the baseline, the script writes these issues and fails.
 /// - If a file has fewer issues of a rule, the script fails, so that the baseline only gets smaller. Then run the

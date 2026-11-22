@@ -164,8 +164,8 @@ final class Paged<T> extends Payload {
 /// The engine chooses the form from `Accept`: NDJSON (the default), the sequence of each other `SequenceCodec`,
 /// for example a CBOR sequence, or CSV. The engine checks each item with the [item] contract when it sends it.
 ///
-/// If an item is a `Fail`, does not agree with the contract, or the stream gives an error, the engine sends one
-/// problem item, and the stream ends. The engine keeps the work of the request open until the stream ends.
+/// An item can be a `Fail` or not agree with the contract, or the stream can give an error. Then the engine sends
+/// one problem item, and the stream ends. The engine keeps the work of the request open until the stream ends.
 ///
 /// ```dart
 /// Reply.ok(StreamedPayload(OutgoingOrder.contract, orders.stream(filter)));

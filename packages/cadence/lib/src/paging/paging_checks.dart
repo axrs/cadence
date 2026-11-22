@@ -70,7 +70,7 @@ void checkPaging(Endpoint<Object?> endpoint, PagingPolicy policy, StartupIssues 
       startup.route(
         name,
         const Inconsistent(['incoming.page', 'responses'], 'page_without_paging'),
-        'the response 200 is a page, but the incoming contract does not read the page. Call RequestReader.page',
+        'the response 200 is a page, but the incoming contract does not read the page. Call RequestReader.page.',
       );
     }
     return;
@@ -80,20 +80,20 @@ void checkPaging(Endpoint<Object?> endpoint, PagingPolicy policy, StartupIssues 
       name,
       const Required(),
       'the route has cursor paging, so the engine signs cursors, but the app has no key. Give App.build a '
-      'PagingPolicy with keys',
+      'PagingPolicy with keys.',
     );
   }
   if (item == null) {
     startup.route(
       name,
       const Inconsistent(['incoming.page', 'responses'], 'paging_without_page'),
-      'the incoming contract reads a page, but the response 200 is not ResponseSpec.page',
+      'the incoming contract reads a page, but the response 200 is not ResponseSpec.page.',
     );
   }
   for (final key in paging.defaultSort.split(',')) {
     final field = key.startsWith('-') ? key.substring(1) : key;
     if (!paging.sorts.contains(field)) {
-      startup.route(name, NotOneOf(paging.sorts), 'the default sort has "$field", which is not a sort of the route');
+      startup.route(name, NotOneOf(paging.sorts), 'the default sort has "$field", which is not a sort of the route.');
     }
   }
   if (item == null || item.type != 'object') return;
@@ -104,7 +104,7 @@ void checkPaging(Endpoint<Object?> endpoint, PagingPolicy policy, StartupIssues 
         name,
         NotOneOf(fields),
         'the sort "$field" is not a field of the item. A cursor shows the sort values, so the '
-        'items must show them too',
+        'items must show them too.',
       );
     }
   }

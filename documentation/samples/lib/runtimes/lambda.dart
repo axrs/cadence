@@ -45,7 +45,7 @@ Future<Checked<void>> serveExports(LambdaRuntime runtime, NoteFeed feed) => runt
 // #enddocregion stream
 
 // #docregion deadline
-/// Gives the time limits of a call to an other service: 10 seconds at most, and it ends 250 milliseconds before
+/// Gives the time limits of a call to another service: 10 seconds at most, and it ends 250 milliseconds before
 /// the deadline of the invocation.
 treble.Timeouts ratesTimeouts(RequestContext ctx) =>
     ctx.timeouts(policy: const treble.Timeouts(request: Duration(seconds: 10)));

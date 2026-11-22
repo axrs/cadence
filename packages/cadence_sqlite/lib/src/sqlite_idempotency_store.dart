@@ -148,7 +148,7 @@ DELETE FROM cadence_idempotency WHERE rowid IN (
   /// Deletes a maximum of [limit] rows whose lease or retention ended, and gives the number of deleted rows.
   ///
   /// Run it in a work of its own that writes, for example in a scheduled job, and commit the work. Call it again
-  /// while it gives [limit], so that each transaction stays short and the other writes do not wait long.
+  /// while it gives [limit]. Thus each transaction stays short, and the other writes do not wait long.
   Future<Checked<int>> deleteExpired({int limit = 1000}) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final deleted = await tx.execute(_deleteExpired, [_ms(_clock.now().toUtc()), limit]);

@@ -45,7 +45,7 @@ abstract final class SqsJobMessage {
     try {
       data = jsonDecode(body);
     } on FormatException catch (error) {
-      return Fail(Issues.single(const Malformed('json'), hint: Because('The message is not JSON: ${error.message}')));
+      return Fail(Issues.single(const Malformed('json'), hint: Because('The message is not JSON (${error.message}).')));
     }
     if (data is! Map<String, Object?>) {
       return Fail(Issues.single(const Malformed('event'), hint: const Because('The message is not a JSON object.')));

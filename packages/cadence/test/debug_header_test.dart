@@ -43,7 +43,7 @@ void main() {
       expect(DebugHeader.verify(value, ['debug-key-1-0123456'], clock: clock), isFalse);
     });
 
-    test('a value with an other key, a changed expiry or no signature is not correct', () {
+    test('a value with another key, a changed expiry or no signature is not correct', () {
       final value = DebugHeader.sign('debug-key-1-0123456', clock: clock);
       final expiry = value.split('.').first;
       expect(DebugHeader.verify(value, ['debug-key-2-0123456'], clock: clock), isFalse);

@@ -15,7 +15,7 @@ final _random = Random.secure();
 
 /// Makes the [ConnectionView] of the relic [request]: the URL, each header value, and the address of the socket.
 ///
-/// The URL has no part from a forwarded header ([connectionUri]). relic takes the URL from `dart:io`, which takes
+/// The URL has no part from a forwarded header ([connectionUri]). relic takes the URL from `dart:io`. `dart:io` takes
 /// the scheme from `X-Forwarded-Proto` and the host from `X-Forwarded-Host`. A client can send these headers. Give
 /// [secure] `true` if the server ends TLS itself.
 ConnectionView connectionViewOf(relic.Request request, {bool secure = false}) {
@@ -50,7 +50,7 @@ String addressText(relic.IPAddress address) => InternetAddress.fromRawAddress(ad
 /// - The [mountPath], if a `RelicApp` serves the app under a path. The routes of the app match the path without it.
 ///
 /// If you give a [body], the result reads its bytes, and not the bytes of [request]. For example, give a
-/// `GuardedBody` of the request, to discard the rest of the body after the engine stops at the limit.
+/// `GuardedBody` of the request. Then the rest of the body is discarded after the engine stops at the limit.
 ///
 /// The original relic request is in `meta.raw`. This function does not read the body, and it does not throw.
 RawRequest fromRelic(

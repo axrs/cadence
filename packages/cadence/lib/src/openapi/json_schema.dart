@@ -154,8 +154,8 @@ final class JsonSchemaWriter {
         } else if (c.remove('strict') != false) {
           schema['additionalProperties'] = false;
         }
-        // The constraint `together` stays in the extension too, because JSON Schema cannot tell that the keys of a
-        // group are all `null` or all with values.
+        // The constraint `together` stays in the extension too. JSON Schema cannot tell that the keys of a group are
+        // all `null` or all with values.
         if (_dependentRequired(c['together']) case final dependent?) schema['dependentRequired'] = dependent;
       case 'union':
         final discriminator = c['discriminator'] as String?;

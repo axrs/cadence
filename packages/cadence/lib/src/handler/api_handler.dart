@@ -60,7 +60,7 @@ abstract class ActionHandler<I> extends ApiHandler<I> {
 /// 2. If the resource is there, [ensureAuthorizedFor] checks the caller against the resource. A `Fail` gives `403`,
 ///    or `404` for a `NotFound` kind.
 /// 3. [handleFound] makes the reply for the resource. If the reply is a success, the response gets the [etag] and
-///    the [lastModified] of the resource, unless the reply has its own headers for them.
+///    the [lastModified] of the resource. If the reply has its own headers for them, the reply keeps them.
 /// 4. If the resource is not there and the `Lookup` has no kind, [handleMissing] makes the reply.
 ///
 /// Do not throw from these methods. Return a `Lookup.failed` or a `Reply.fail` instead.

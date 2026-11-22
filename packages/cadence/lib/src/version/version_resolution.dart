@@ -130,19 +130,19 @@ extension VersionResolution on VersionPolicy {
   List<String> problems() {
     if (isSingle) return const [];
     final found = <String>[];
-    if (versions.isEmpty) found.add('the policy has no version');
+    if (versions.isEmpty) found.add('the policy has no version.');
     final seen = <ApiVersion>{};
     for (final info in versions) {
-      if (info.version.scheme != scheme) found.add('the version ${info.version} is not in the scheme ${scheme.name}');
-      if (!seen.add(info.version)) found.add('the version ${info.version} occurs more than one time');
+      if (info.version.scheme != scheme) found.add('the version ${info.version} is not in the scheme ${scheme.name}.');
+      if (!seen.add(info.version)) found.add('the version ${info.version} occurs more than one time.');
     }
     if (whenMissing case UseVersion(:final version) when !seen.contains(version)) {
-      found.add('whenMissing uses the version $version, which is not in the versions');
+      found.add('whenMissing uses the version $version, which is not in the versions.');
     }
-    if (sources.toSet().length != sources.length) found.add('a source occurs more than one time');
+    if (sources.toSet().length != sources.length) found.add('a source occurs more than one time.');
     for (final source in sources) {
       if (source case PathVersion(:final pattern) when !_pathPattern.hasMatch(pattern)) {
-        found.add('the path pattern $pattern must be one segment with one {version}, for example /v{version}');
+        found.add('the path pattern $pattern must be one segment with one {version}, for example /v{version}.');
       }
     }
     return found;

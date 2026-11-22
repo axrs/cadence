@@ -181,7 +181,7 @@ String _number(num value) => '${_whole(value)}';
 /// The English text of each key of [MessageKey], in the form of a Slang file.
 ///
 /// A value is a text with placeholders, for example `{limit}`. If an entry counts a value, the value is a map from
-/// the plural form (`one` or `other`) to the text, and the count is the placeholder `{n}`. The text is the same as
+/// the plural form (`one` or `other`) to the text. The count is the placeholder `{n}`. The text is the same as
 /// the text of `EnglishIssueMessages`. A [DomainIssue] has no entry here, because its key comes from the app.
 const Map<String, Object> englishMessageTemplates = {
   'malformed': 'The {format} is not well formed',

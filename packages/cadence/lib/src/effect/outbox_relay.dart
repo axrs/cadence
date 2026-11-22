@@ -70,7 +70,7 @@ final class OutboxRelay<R, D> {
   /// Makes the relay.
   ///
   /// - [batch]: the maximum number of entries in one claim.
-  /// - [lease]: how long a claim holds an entry. If the relay stops, an other relay claims the entry after the lease.
+  /// - [lease]: how long a claim holds an entry. If the relay stops, another relay claims the entry after the lease.
   /// - [eagerGrace]: how long the relay waits before it claims an eager entry. The app delivers it in this time.
   /// - [retry]: the attempts and the backoff for a route that has no `retry` of its own.
   OutboxRelay({
@@ -100,8 +100,8 @@ final class OutboxRelay<R, D> {
     Clock clock = const Clock.system(),
   }) {
     final startup = StartupIssues();
-    if (app.outbox == null) startup.setting('effects.outbox', const Required(), 'the app has no outbox store');
-    if (app.work == null) startup.setting('work', const Required(), 'the app has no unit of work');
+    if (app.outbox == null) startup.setting('effects.outbox', const Required(), 'the app has no outbox store.');
+    if (app.work == null) startup.setting('work', const Required(), 'the app has no unit of work.');
     return startup.finish(
       () => OutboxRelay<R, D>(
         root: app.root,
@@ -172,7 +172,7 @@ final class OutboxRelay<R, D> {
   /// batch. Their lease ends, and a relay claims them again.
   ///
   /// The lease starts at the claim. If the lease ends before the relay starts an entry, the relay does not deliver
-  /// the entry or the entries after it, because another relay can claim them. The report does not count them. Each
+  /// the entry or the entries after it. Another relay can claim them. The report does not count them. Each
   /// handler gets the end of the lease as its deadline.
   ///
   /// If the claim fails, gives `Fail` with its issues. Else gives `Pass` with the report. This method does not throw.

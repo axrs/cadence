@@ -66,9 +66,9 @@ final class SlangIssueMessages implements IssueMessages {
 
   /// Calls the [function] of an entry with the largest part of [args] that it takes.
   ///
-  /// For each part, the method tries the forms of the arguments that [_forms] gives: each argument as it is, as a
-  /// number, or as a date. Thus a typed placeholder such as `{limit: num}` or `{resetsAt: DateTime}` works, also next
-  /// to a placeholder of text. If no form works, the method gives `null`, and the message uses the fallback. This
+  /// For each part, the method tries the forms of the arguments that [_forms] gives. Each argument is used as it is,
+  /// as a number, or as a date. Thus a typed placeholder such as `{limit: num}` or `{resetsAt: DateTime}` works, also
+  /// next to a placeholder of text. If no form works, the method gives `null`, and the message uses the fallback. This
   /// method does not throw.
   // The type of the function comes from the entry, so it has no fixed parameter list.
   // ignore: prefer-explicit-function-type

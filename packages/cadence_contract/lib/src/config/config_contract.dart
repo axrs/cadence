@@ -10,8 +10,8 @@ import '../schema.dart';
 /// The contract of the configuration of an app: the variables that it reads, and their rules.
 ///
 /// The contract reads a map of texts, for example the environment of the process. A text becomes the type of its
-/// rule, as for a value of the query: `"8080"` for an `Integer` gives `8080`, and `"true"` for a `Flag` gives
-/// `true`. A `Many` rule with `csv: true` reads a list with a comma between the items.
+/// rule, as for a value of the query. For example, `"8080"` for an `Integer` gives `8080`. `"true"` for a `Flag`
+/// gives `true`. A `Many` rule with `csv: true` reads a list with a comma between the items.
 ///
 /// The [parse] method gives every issue at once. Each issue has the source `internal` and is at `/config/<NAME>`,
 /// for example `/config/PORT`.

@@ -29,10 +29,12 @@ final class StripeWebhookAuthenticator<D> extends WebhookAuthenticator<D> {
   /// The time that Stripe retries a delivery: 3 days.
   static const retryWindow = Duration(days: 3);
 
-  /// The idempotency of a Stripe webhook route: the key is the event id in the body, and the engine keeps each
-  /// response for 7 days, which is longer than [retryWindow].
+  /// The idempotency of a Stripe webhook route.
   ///
-  /// The scope is the subject `webhook:stripe`. Thus the id of a Stripe event cannot be the key of an other caller.
+  /// The key is the event id in the body. The engine keeps each response for 7 days, which is longer than
+  /// [retryWindow].
+  ///
+  /// The scope is the subject `webhook:stripe`. Thus the id of a Stripe event cannot be the key of another caller.
   /// A delivery of the same event again gets the stored `202`, and the handler does not run again.
   static const idempotency = Idempotency.required(key: IdempotencyKeySource.body('id'), retention: Duration(days: 7));
 

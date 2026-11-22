@@ -114,7 +114,7 @@ final class MkResponse {
 
   /// Each Server-Sent Event of a `text/event-stream` body, in order, with the event `error` last if there is one.
   ///
-  /// A body of an other type, or an event whose data is not JSON, gives a `Fail`.
+  /// A body of another type, or an event whose data is not JSON, gives a `Fail`.
   Checked<List<MkServerEvent>> get events {
     if (contentType?.essence != 'text/event-stream') {
       return Fail(
@@ -130,7 +130,7 @@ final class MkResponse {
   /// there is one.
   ///
   /// For Server-Sent Events, the item is the data of each event, and the event `error` is the problem item
-  /// `{"$problem": …}`. A body of an other type, or an item that is not JSON, gives a `Fail`.
+  /// `{"$problem": …}`. A body of another type, or an item that is not JSON, gives a `Fail`.
   Checked<List<Object?>> get streamData {
     if (contentType?.essence == 'text/event-stream') {
       return events.map(

@@ -78,7 +78,7 @@ treble.Result<Note> readNote(Object? json) => switch (json) {
   _ => const treble.Err(treble.DecodeFailure('The JSON value is not a note.')),
 };
 
-/// Gets the note [id] from an other service.
+/// Gets the note [id] from another service.
 Future<Checked<Note>> noteOf(treble.Api api, String id) async {
   // #docregion outbound
   final Checked<Note> note = await api

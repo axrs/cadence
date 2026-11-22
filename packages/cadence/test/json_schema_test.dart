@@ -212,7 +212,7 @@ void main() {
     });
   });
 
-  test('a description with a name in an other document is a definition, and each use is a \$ref', () {
+  test('a description with a name in another document is a definition, and each use is a \$ref', () {
     final writer = JsonSchemaWriter();
     final list = SchemaDescription('list', children: {'item': Price.contract.describe()});
     final document = writer.document(

@@ -16,8 +16,8 @@ enum InvokeMode {
 
   /// The integration reads the response as a stream of at most 200 MB.
   ///
-  /// Use it for a Function URL with the invoke mode `RESPONSE_STREAM`, and for an API Gateway integration with the
-  /// response transfer mode `STREAM`. A load balancer cannot stream.
+  /// Use it for a Function URL with the invoke mode `RESPONSE_STREAM`. Also use it for an API Gateway integration
+  /// with the response transfer mode `STREAM`. A load balancer cannot stream.
   responseStream,
 }
 

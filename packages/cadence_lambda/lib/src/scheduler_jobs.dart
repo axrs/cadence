@@ -107,7 +107,12 @@ Future<Checked<Map<String, Object?>>> answerSchedulerEvent<R, D>(
       return Pass(report('cancelled'));
     case .requeued:
       return Fail(
-        Issues.single(const Unavailable(), hint: Because('The job asked to run later: ${decision.note ?? ''}')),
+        Issues.single(
+          const Unavailable(),
+          hint: Because(
+            decision.note == null ? 'The job asked to run later.' : 'The job asked to run later (${decision.note}).',
+          ),
+        ),
       );
     case .retried:
       return Fail(decision.issues!);

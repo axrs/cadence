@@ -34,10 +34,14 @@ final class TokenOptions {
 
   /// Reads the options from the [arguments] of the command.
   ///
-  /// The options are `--sub <id>` (required), `--scope <scope>` (zero or more times, or with scopes that a space
-  /// separates), `--tenant <id>`, and `--expires-in <time>`, for example `90s`, `30m`, `2h` or `7d`, to a maximum of
-  /// [maxExpiresIn]. Each option
-  /// can also have the form `--name=value`. If an argument is not correct, gives `null`.
+  /// The options are these:
+  ///
+  /// - `--sub <id>`, which is required;
+  /// - `--scope <scope>`, zero or more times, or with scopes that a space separates;
+  /// - `--tenant <id>`;
+  /// - `--expires-in <time>`, for example `90s`, `30m`, `2h` or `7d`, to a maximum of [maxExpiresIn].
+  ///
+  /// Each option can also have the form `--name=value`. If an argument is not correct, gives `null`.
   static TokenOptions? parse(List<String> arguments) {
     String? subject;
     String? tenant;

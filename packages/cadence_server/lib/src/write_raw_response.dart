@@ -26,8 +26,8 @@ import 'package:cadence_io/cadence_io.dart';
 /// A `1xx`, `204` or `304` response has no body. For a `HEAD` request, `dart:io` sends the headers only. If the
 /// client closes the connection, the function stops to write.
 ///
-/// If `dart:io` refuses a header, for example a value that is not ASCII, the result is an empty `500`, and not the
-/// status of [response] with no headers. This function does not throw.
+/// `dart:io` can refuse a header, for example a value that is not ASCII. Then the result is an empty `500`, and not
+/// the status of [response] with no headers. This function does not throw.
 Future<void> writeRawResponse(RawResponse response, HttpResponse out, {WriteGuard? guard}) async {
   final headers = <String, List<String>>{};
   for (final MapEntry(:key, :value) in response.headers.entries) {

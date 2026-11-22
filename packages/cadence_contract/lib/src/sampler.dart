@@ -23,7 +23,7 @@ import 'schema.dart';
 final class Sampler {
   /// Makes a sampler that takes its choices from [random].
   ///
-  /// For a recursive rule, give the rule of each `Lazy` name in [shapes], if the name is not in the description.
+  /// For a recursive rule, use [shapes]. Give the rule of each `Lazy` name that is not in the description.
   Sampler(this.random, {Map<String, Schema<Object?>> shapes = const {}})
     : _shapes = {for (final MapEntry(:key, :value) in shapes.entries) key: value.describe()};
 
@@ -83,7 +83,7 @@ extension SampleSchema<T> on Schema<T> {
   /// Gives [count] values that this schema accepts, from the description of its rules.
   ///
   /// The same [seed] gives the same values. Parse with [context]; the default is a JSON body. For a recursive rule,
-  /// give the rule of each `Lazy` name in [shapes], if the name is not in the description.
+  /// use [shapes]. Give the rule of each `Lazy` name that is not in the description.
   ///
   /// If the sampler does not know a rule, the result is a `Fail` with `NoSample` at the path of the rule. The
   /// sampler never gives a value that the schema refuses. This method does not throw.

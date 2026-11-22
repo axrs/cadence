@@ -140,8 +140,8 @@ final class DartAppRunner implements AppRunner {
 /// `declared` map has the domain kinds of `issues` less the implied kinds, with the class name of each kind by its
 /// code. The `untested` map has the reason of each kind in `untested`, by its code.
 ///
-/// If [samples] is `true`, the result has `samples`: for each endpoint, the problems of its sample request, and for
-/// each contract of a response, the problems of `rulesAgreeProblems`.
+/// If [samples] is `true`, the result has `samples`. For each endpoint, it has the problems of its sample request.
+/// For each contract of a response, it has the problems of `rulesAgreeProblems`.
 String checkRunnerSource(CadenceConfig config, {bool samples = false}) => runnerSource(
   config,
   imports: const ['package:cadence_test/cadence_test.dart'],
@@ -375,9 +375,14 @@ String _local(DateTime slot, String zone) {
 /// file `v<version>.snapshot.json` in [folder], with `ContractDiff`. The [folder] is relative to the package of the
 /// service. The package of the service must have `cadence_test` as a dependency or as a dev dependency.
 ///
-/// The result has `issues` and `versions`. For each version of the app or of the [folder], the result has
-/// `version`, `state` (`same`, `changed`, `added` or `removed`), and the `breaking` and `nonBreaking` changes. A
-/// removed version is a breaking change.
+/// The result has `issues` and `versions`. For each version of the app or of the [folder], the result has these
+/// values:
+///
+/// - `version`;
+/// - `state`: `same`, `changed`, `added` or `removed`;
+/// - the `breaking` and `nonBreaking` changes.
+///
+/// A removed version is a breaking change.
 String diffRunnerSource(CadenceConfig config, {required String folder}) => runnerSource(
   config,
   imports: const ['package:cadence_test/cadence_test.dart'],

@@ -18,8 +18,12 @@ abstract interface class OperationStoreUnderTest {
 /// Runs the conformance suite on a store of operations that [build] makes. The suite calls [build] one time for
 /// each test.
 ///
-/// Each store must pass the suite. It checks that the store keeps each value of a status and the caller, that an
-/// id is unique, that `update` keeps the caller, and that `purge` removes only the old finished operations.
+/// Each store must pass the suite. It checks these points:
+///
+/// - The store keeps each value of a status and the caller.
+/// - An id is unique.
+/// - `update` keeps the caller.
+/// - `purge` removes only the old finished operations.
 ///
 /// ```dart
 /// runOperationStoreConformance('InMemoryOperationStore', () async => InMemoryOperationStoreUnderTest());

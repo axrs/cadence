@@ -15,7 +15,7 @@ import 'package:timezone/timezone.dart' as tz;
 ///
 /// A schedule in a time zone uses the clock of the zone, so it follows the changes of daylight saving time:
 ///
-/// - If a time of the schedule does not occur on a day, because the clock goes forward, the slot is at the first
+/// - The clock can go forward, so a time of the schedule does not occur on a day. Then the slot is at the first
 ///   time after the change. For example, 02:30 becomes 03:30.
 /// - If a time occurs two times on a day, because the clock goes back, the slot is at the first of the two times.
 sealed class Schedule {
@@ -23,13 +23,13 @@ sealed class Schedule {
 
   /// A schedule from a cron expression with five fields, in the time zone [zone].
   ///
-  /// The fields are the minute (0–59), the hour (0–23), the day of the month (1–31), the month (1–12 or `JAN`–`DEC`)
-  /// and the day of the week (0–7 or `SUN`–`SAT`, where 0 and 7 are Sunday). A field can be `*`, a number, a range
+  /// The fields are the minute (0–59), the hour (0–23), the day of the month (1–31) and the month (1–12 or
+  /// `JAN`–`DEC`). The last field is the day of the week (0–7 or `SUN`–`SAT`, where 0 and 7 are Sunday). A field can be `*`, a number, a range
   /// `a-b`, a step `*/n` or `a-b/n`, or a list of these with commas. The names `@yearly`, `@monthly`, `@weekly`,
   /// `@daily` and `@hourly` are also correct.
   ///
-  /// If the day of the month and the day of the week are both not `*`, a day that agrees with one of them is
-  /// correct, as in other cron programs.
+  /// The day of the month and the day of the week can both be other than `*`. Then a day that agrees with one of
+  /// them is correct. Other cron programs do the same.
   const factory Schedule.cron(String expression, {String zone}) = CronSchedule;
 
   /// A slot at each multiple of [interval] from 1970-01-01T00:00:00Z.
@@ -111,7 +111,7 @@ final class EverySchedule extends Schedule {
     if (interval < const Duration(seconds: 1))
       (
         const TooSmall(Bound(measure: .value, limit: 1)),
-        'the interval $interval is less than one second. Give one second or more',
+        'the interval $interval is less than one second. Give one second or more.',
       ),
   ];
 
@@ -161,10 +161,10 @@ final class AtSchedule extends Schedule {
 
   @override
   Iterable<(IssueKind, String)> problems() => [
-    if (times.isEmpty) (const Required(), 'the schedule has no times. Give one or more times in the form HH:mm'),
+    if (times.isEmpty) (const Required(), 'the schedule has no times. Give one or more times in the form HH:mm.'),
     for (final time in times)
       if (!_time.hasMatch(time))
-        (const InvalidFormat(_timeFormat), 'the time "$time" is not in the form HH:mm, for example 09:30'),
+        (const InvalidFormat(_timeFormat), 'the time "$time" is not in the form HH:mm, for example 09:30.'),
     ?_zoneProblem(zone),
   ];
 
@@ -252,7 +252,7 @@ tz.Location? _location(String zone) {
 (IssueKind, String)? _zoneProblem(String zone) => _location(zone) == null
     ? (
         const InvalidFormat(_zoneFormat),
-        'the time zone "$zone" is not in the IANA database. Give a name such as Australia/Brisbane or UTC',
+        'the time zone "$zone" is not in the IANA database. Give a name such as Australia/Brisbane or UTC.',
       )
     : null;
 
@@ -369,7 +369,7 @@ final class _Cron {
     if (parts.length != 5) {
       return _Cron._([
         'the cron expression "$expression" has ${parts.length} fields. Give five fields: the minute, the hour, the '
-            'day of the month, the month and the day of the week',
+            'day of the month, the month and the day of the week.',
       ], const []);
     }
     final problems = <String>[];
@@ -386,7 +386,7 @@ final class _Cron {
           // The check above keeps the index in the range of the list.
           // ignore: avoid-unsafe-collection-methods
           'the $name field "${parts[i]}" of the cron expression "$expression" is not correct. Give a value from '
-          '$min to $max',
+          '$min to $max.',
         );
       } else {
         fields.add(field);
@@ -407,7 +407,7 @@ final class _Cron {
     if (dom.star || !dow.star) return const [];
     final possible = month.values.any((m) => dom.values.any((day) => day <= _monthDays[m - 1]));
     if (possible) return const [];
-    return ['no month of the cron expression "$expression" has its day of the month, so the job never runs'];
+    return ['no month of the cron expression "$expression" has its day of the month, so the job never runs.'];
   }
 
   List<(int, int)> get times => [

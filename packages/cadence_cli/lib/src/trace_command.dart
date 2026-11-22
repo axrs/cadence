@@ -27,7 +27,7 @@ Future<Checked<(int, String)>> httpDevApi(Uri url, {String? body}) async {
     final response = await request.close();
     return Pass((response.statusCode, await utf8.decodeStream(response)));
   } on Object catch (error) {
-    return Fail(Issues.of(Issue(const Unavailable(), hint: Because('$error'))));
+    return Fail(Issues.of(Issue(const Unavailable(), hint: Because('The request to cadence dev failed ($error).'))));
   } finally {
     client.close(force: true);
   }

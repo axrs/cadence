@@ -43,8 +43,8 @@ enum LogFormat {
   /// One JSON object on each line. This is the default, for a collector.
   jsonl,
 
-  /// One line for a person: the time, the level, the request id, the method, the path and the message, then each
-  /// field of the line as `key=value`. The other values of the context of the logger are not in the line.
+  /// One line for a person. It has the time, the level, the request id, the method, the path and the message. Then
+  /// it has each field of the line as `key=value`. The other values of the context of the logger are not in the line.
   text,
 
   /// The logfmt format: each key of the record as `key=value`, in the same sequence as in JSON.

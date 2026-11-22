@@ -142,7 +142,7 @@ void main() {
       data: {'amount': 5},
     ).idempotencyKey('8e03978e-40d5-43e8-bc93-6894a57f9324').header('x-client-id', client);
     expect(await app.send(request('cli_1')), hasStatus(204));
-    expect(await app.send(request('cli_2')), hasStatus(204), reason: 'an other client with the same key is fresh');
+    expect(await app.send(request('cli_2')), hasStatus(204), reason: 'another client with the same key is fresh');
     final store = app.idempotency! as FakeIdempotencyStore;
     expect(store.log, hasLength(4));
     expect(

@@ -112,8 +112,8 @@ String? _check(
       '${frozen ? 'The version $version is released, so its snapshot is frozen. Add a version for a breaking change.' : 'If the breaking changes are correct, run the tests again with $acceptBreakingVariable=1.'}';
 }
 
-/// Gives the namespace of the codes in the [kept] snapshot, if the [kept] snapshot is the [text] with the codes of
-/// that namespace in place of the codes of [namespace]. Else gives `null`.
+/// Gives the namespace of the codes in the [kept] snapshot, or `null`. The [kept] snapshot must be the [text] with
+/// the codes of that namespace in place of the codes of [namespace].
 String? _otherNamespace(String kept, String text, String namespace) {
   final prefix = '"$namespace.';
   for (final match in _codePrefix.allMatches(kept)) {

@@ -37,7 +37,7 @@ abstract final class AwsEndpoint {
         Issues.single(
           const Unavailable(),
           at: IssuePath.root / 'environment' / 'AWS_CA_BUNDLE',
-          hint: Because('The file $bundle cannot be read as PEM certificates: $error'),
+          hint: Because('The file $bundle cannot be read as PEM certificates ($error).'),
         ),
       );
     }

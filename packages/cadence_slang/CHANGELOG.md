@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: give each reason one form, and follow the STE check
+
 ## 0.1.1
 
 - fix: need Dart 3.11 in each package and starter

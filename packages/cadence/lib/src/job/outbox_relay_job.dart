@@ -14,7 +14,7 @@ import 'job.dart';
 /// The options of the built-in job that runs the outbox relay.
 ///
 /// `App.build` adds the job if the app has jobs, a job store, an outbox and a unit of work. Give
-/// `App.build(effects: EffectHandling(relay: null))` to run the relay in an other way, for example with `OutboxRelay.runForever`.
+/// `App.build(effects: EffectHandling(relay: null))` to run the relay in another way, for example with `OutboxRelay.runForever`.
 final class RelayJobOptions {
   /// Makes the options.
   ///

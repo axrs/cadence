@@ -69,8 +69,9 @@ const adminAccess = Access(scopes: {'cadence:admin'});
 ///
 /// Each route requires authentication and the scope `cadence:admin`, the default [access]. An ordinary user of the
 /// app does not have this scope, so the user cannot read the metrics or the info. Put a route in [open] to let each
-/// caller use it, for example `{AdminRoute.ping, AdminRoute.health}` for a load balancer. Give an [authenticator]
-/// for the admin routes only, for example a static key, and an [access] with other scopes if you need them.
+/// caller use it, for example `{AdminRoute.ping, AdminRoute.health}` for a load balancer. You can give an
+/// [authenticator] for the admin routes only, for example a static key. You can also give an [access] with other
+/// scopes.
 List<Route<Object?, D>> adminRoutes<D>({
   String prefix = '/_admin',
   MetricRegistry? registry,

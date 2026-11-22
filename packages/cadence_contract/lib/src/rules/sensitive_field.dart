@@ -6,7 +6,7 @@ import '../schema.dart';
 
 /// A rule that parses with [schema], and does not keep the received value in an issue.
 ///
-/// Use it for a value that must not be in a problem, a log or a trace, for example a password, a card token or a
+/// Use it for a value that must not be in a problem, a log or a trace. Examples are a password, a card token and a
 /// phone number. An issue of the field keeps `Redacted`, with the length of the text if the value is a text. The
 /// issue still has its code, its params and its pointer.
 ///

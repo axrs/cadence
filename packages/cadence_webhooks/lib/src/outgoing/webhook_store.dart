@@ -62,7 +62,7 @@ enum AttemptOutcome {
   /// The endpoint answered with a `2xx` status.
   delivered,
 
-  /// The endpoint answered with an other status, did not answer in time, or was not allowed.
+  /// The endpoint answered with another status, did not answer in time, or was not allowed.
   failed,
 }
 

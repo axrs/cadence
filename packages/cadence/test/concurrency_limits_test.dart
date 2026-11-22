@@ -260,11 +260,11 @@ void main() {
     expect(
       reasons,
       containsAll([
-        'rateLimits: the limit needs a name',
+        'rateLimits: the limit needs a name.',
         startsWith('rateLimits: the wait of  is -0:00:01'),
-        'Run: the limit of none is 0, but it must be 1 or more',
-        'Run: the queue of none is -1, but it must be 0 or more',
-        'Run: the wait of none is 0:00:00.000000, but it must be longer than 0',
+        'Run: the limit of none is 0, but it must be 1 or more.',
+        'Run: the queue of none is -1, but it must be 0 or more.',
+        'Run: the wait of none is 0:00:00.000000, but it must be longer than 0.',
         contains('by-context counts by context'),
       ]),
     );

@@ -32,7 +32,7 @@ abstract interface class JobStoreUnderTest {
 /// - A second job with the same `jobId` is not added. Thus a slot of a scheduled job runs one time.
 /// - A `dedupeKey` stops a second job with the same name while the first job is queued.
 /// - A claim gives the due jobs of one queue, in the sequence of their due time, to a limit.
-/// - A claim holds a job for its lease. After the lease, an other claim gets the job with the next attempt.
+/// - A claim holds a job for its lease. After the lease, another claim gets the job with the next attempt.
 /// - `finish`, `requeue` and `dead` change the job, and give `NotFound` for a job that is not there.
 /// - `lastScheduled` gives the latest slot of a scheduled job, and the state of its run.
 ///
@@ -159,7 +159,7 @@ void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() bu
       expect(await claimIds(queue: 'emails'), ['email']);
     });
 
-    test('after the lease, an other claim gets the job with the next attempt', () async {
+    test('after the lease, another claim gets the job with the next attempt', () async {
       await enqueue(job('job_1'));
       expect((await claim()).single.attempt, 1);
       underTest.advance(const Duration(seconds: 30));

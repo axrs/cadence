@@ -44,6 +44,12 @@ void main() {
       expect([for (final finding in findings) (finding.line, finding.rule)], [(2, SteRule.longDescription)]);
     });
 
+    test('a sentence can start with a code span', () {
+      final source =
+          '/// The ${List.filled(15, 'word').join(' ')} end. `name` is ${List.filled(15, 'word').join(' ')}.\n';
+      expect(rules(source), isEmpty);
+    });
+
     test('ignore lines, sample marks, code blocks, URLs and strings with three quotes are skipped', () {
       const source = '''
 // ignore: avoid-unsafe-collection-methods, don't

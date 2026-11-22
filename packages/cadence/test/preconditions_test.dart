@@ -203,7 +203,7 @@ void main() {
       expect(await get('plain', {'if-none-match': '*'}), hasStatus(304));
     });
 
-    test('an other tag, a value that does not parse, or a resource with no tag give 200', () async {
+    test('another tag, a value that does not parse, or a resource with no tag give 200', () async {
       final res = await get('p1', {'if-none-match': '"p1.2", "x"'});
       expect(res, allOf(hasStatus(200), hasHeader('etag', ['"p1.3"'])));
       expect(res.trace, visited([.hasIfNoneMatch, .hasIfModifiedSince, .handleFound]));

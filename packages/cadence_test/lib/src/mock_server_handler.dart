@@ -161,8 +161,8 @@ final class _Preference {
 /// A hidden route keeps its real handler, for example the OpenAPI document and the admin routes. Each other route
 /// uses `WorkScope.none`, so the mock begins no unit of work and changes no store. If an endpoint has preconditions,
 /// the mock has no state: the first tag of `If-Match` is the current tag. Thus a request with `If-Match` meets the
-/// preconditions, and a request without it gets `428`. If an endpoint has no
-/// default status, or if the mock cannot make its body, the result is a `Fail` with an issue for each route. This
+/// preconditions, and a request without it gets `428`. An endpoint can have no default status, or the mock can fail
+/// to make its body. Then the result is a `Fail` with an issue for each route. This
 /// function does no I/O and does not throw.
 Checked<App<R, D>> mockApp<R, D>(App<R, D> app, {int seed = 0}) {
   final startup = StartupIssues();
@@ -170,7 +170,7 @@ Checked<App<R, D>> mockApp<R, D>(App<R, D> app, {int seed = 0}) {
     final endpoint = route.endpoint;
     final status = MockServerHandler.defaultStatusOf(endpoint);
     if (status == null) {
-      startup.route(endpoint.name, NoSample(endpoint.name, 'no status'), 'the endpoint documents no status below 400');
+      startup.route(endpoint.name, NoSample(endpoint.name, 'no status'), 'the endpoint documents no status below 400.');
       continue;
     }
     final spec = endpoint.responses[status]!;
@@ -181,7 +181,7 @@ Checked<App<R, D>> mockApp<R, D>(App<R, D> app, {int seed = 0}) {
           startup.route(
             endpoint.name,
             issue.kind,
-            'the mock cannot make the body of $status: ${issue.hint ?? issue.at}',
+            'the mock cannot make the body of $status: ${issue.hint ?? issue.at}.',
           );
         }
       }

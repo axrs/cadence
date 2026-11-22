@@ -109,8 +109,8 @@ int compareVersions(String a, String b) {
 
 /// Gives the codemods of [all] that an upgrade from the versions [before] to the versions [after] needs.
 ///
-/// A codemod applies if its package is in both maps, its version is after the version in [before], and its version
-/// is not after the version in [after]. The maps have the versions by the name of the package.
+/// A codemod applies if its package is in both maps. Its version must be after the version in [before], and not
+/// after the version in [after]. The maps have the versions by the name of the package.
 List<Codemod> codemodsFor(List<Codemod> all, Map<String, String> before, Map<String, String> after) => [
   for (final codemod in all)
     if ((before[codemod.package], after[codemod.package]) case (
@@ -180,8 +180,8 @@ Map<String, String> lockedVersions(Directory directory) {
 /// 1. It runs `dart pub upgrade` for each cadence package in the lock file, with [step]. If [offline] is `true`,
 ///    the command adds `--offline`.
 /// 2. It writes each package that changed its version.
-/// 3. It runs the [codemods] that the new versions need (see [codemodsFor]) on the code of the app (see
-///    `lintFolders`), and on the `test` and `bin` folders of the service. It writes each changed file.
+/// 3. It runs the [codemods] that the new versions need (see [codemodsFor]). It runs them on the code of the app
+///    (see `lintFolders`), and on the `test` and `bin` folders of the service. It writes each changed file.
 /// 4. It runs `cadence check`, and gives its exit code.
 ///
 /// If `pub upgrade` does not start or fails, gives [exitProblem] and does not run the codemods. This method does

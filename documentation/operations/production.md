@@ -17,8 +17,8 @@ page describes cadence 0.1, a pre-release.
 ```dart
 /// Serves the notes behind one load balancer, with the admin routes on a private port.
 ///
-/// The server listens on each interface, takes the address of the client from the load balancer, and gives the
-/// open requests 25 seconds to finish after `SIGTERM`.
+/// The server listens on each interface, and takes the address of the client from the load balancer. After
+/// `SIGTERM`, it gives the open requests 25 seconds to finish.
 Future<void> serveInProduction(NotesDeps root) => serveShelf(
   () async => buildNotesApp(root),
   host: '0.0.0.0',

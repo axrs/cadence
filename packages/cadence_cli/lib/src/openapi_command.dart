@@ -20,8 +20,8 @@ import 'runner_result.dart';
 /// [server] is the base URL of the API. The default is `/`.
 ///
 /// If [asyncApi] is `true`, the command makes the AsyncAPI 3.0 document of the events of the app instead (see
-/// `asyncApiDocument`): the outbox routes and the analytics routes of its effects. The events have no version, so
-/// there is one document. Its version is the [version], or the last known version of the app.
+/// `asyncApiDocument`). The events are the outbox routes and the analytics routes of its effects. The events have no
+/// version, so there is one document. Its version is the [version], or the last known version of the app.
 ///
 /// - If [version] is not `null`, the command makes the document of that version only.
 /// - If [file] is `null`, writes the JSON to [out]. If there are two or more documents, the JSON is an object with

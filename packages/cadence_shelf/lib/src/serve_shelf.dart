@@ -177,8 +177,8 @@ final class ShelfServer {
 ///
 /// If you give [relay], the server also runs an `OutboxRelay` with these options. The relay writes a line to [out] for
 /// each batch with entries, and writes the issues of each failure to [err]. If the app has no outbox or no unit of
-/// work, the result is a `Fail`, and the port does not open. If [jobs] is `true` and the app has the built-in job
-/// `cadence.outbox_relay`, that job delivers the entries, and the server does not run a second relay.
+/// work, the result is a `Fail`, and the port does not open. The app can have the built-in job
+/// `cadence.outbox_relay`. If [jobs] is `true`, that job then delivers the entries. The server runs no second relay.
 ///
 /// If you give [adminPort], the server also listens on that port on the same [host]. The admin port serves only the
 /// paths that start with [adminPrefix], for example the routes of `adminRoutes`. The main port gives `404` for these

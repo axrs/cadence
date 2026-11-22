@@ -20,7 +20,8 @@ enum MetricKind {
 /// One measurement of a metric, with its dimensions.
 ///
 /// Each dimension must have a bounded set of values: a route template, an endpoint name, an issue code, a version
-/// or an outcome. Do not use a raw path, an id, a subject, a tenant or a value of a request as a dimension.
+/// or an outcome. Do not use a raw path or an id as a dimension. Do not use a
+/// subject, a tenant or a value of a request.
 final class Metric {
   /// Makes the measurement [value] of the metric [name].
   const Metric(this.name, this.kind, this.value, {this.dimensions = const {}, this.unit});

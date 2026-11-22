@@ -186,8 +186,8 @@ void main() {
     expect(
       [for (final issue in built.issuesOrNull!) (issue.hint! as Because).reason],
       [
-        'security.limits: RequestLimits.inFlight is 0, but it must be 1 or more. Give null for no limit',
-        'security.limits: RequestLimits.inFlightRetryAfter is 0:00:00.000000, but it must be longer than 0',
+        'security.limits: RequestLimits.inFlight is 0, but it must be 1 or more. Give null for no limit.',
+        'security.limits: RequestLimits.inFlightRetryAfter is 0:00:00.000000, but it must be longer than 0.',
       ],
     );
   });

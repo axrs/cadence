@@ -78,7 +78,9 @@ final class MkRuntimeApi implements LambdaRuntimeClient {
     try {
       encoded = _copy(payload);
     } on Object catch (error) {
-      return Fail(Issues.single(const Malformed('json'), hint: Because('The payload is not JSON: $error')));
+      return Fail(
+        Issues.single(const Malformed('json'), hint: Because('The payload is not JSON. The error was: $error.')),
+      );
     }
     _responses.add((requestId, encoded));
     return Checked.ok;
@@ -91,7 +93,9 @@ final class MkRuntimeApi implements LambdaRuntimeClient {
     try {
       bytes = await body.fold<List<int>>([], (all, chunk) => all..addAll(chunk));
     } on Object catch (error) {
-      return Fail(Issues.single(const Unavailable(), hint: Because('The body of the stream failed: $error')));
+      return Fail(
+        Issues.single(const Unavailable(), hint: Because('The body of the stream failed. The error was: $error.')),
+      );
     }
     _streams.add((requestId: requestId, contentType: contentType, bytes: List.unmodifiable(bytes)));
     return Checked.ok;
@@ -118,7 +122,7 @@ final class MkRuntimeApi implements LambdaRuntimeClient {
   Checked<Map<String, Object?>> takeResponse() => switch (takePayload()) {
     Pass(value: final Map<String, Object?> map) => Pass(map),
     Pass(:final value) => Fail(
-      Issues.single(const Malformed('json'), hint: Because('The payload is not a JSON object: ${value ?? 'null'}')),
+      Issues.single(const Malformed('json'), hint: Because('The payload is not a JSON object: ${value ?? 'null'}.')),
     ),
     Fail(:final issues) => Fail(issues),
   };

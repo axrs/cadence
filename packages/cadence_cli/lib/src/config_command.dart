@@ -78,7 +78,8 @@ Object? _plain(Object? value) => switch (value) {
 /// Runs `cadence config` for the [config] of the service in [directory], and gives the exit code.
 ///
 /// The command reads the `ConfigContract` that `config` in `cadence.yaml` names. Then it writes each variable of the
-/// contract to [out]: the name, the type, required or not, the default, secret or not, and the other rules. A
+/// contract to [out]. A variable has its name, its type and its default. It also tells if it is required and if it
+/// is secret, and it has its other rules. A
 /// secret variable shows no default. If [json] is `true`, writes the variables as JSON.
 ///
 /// The exit code is:

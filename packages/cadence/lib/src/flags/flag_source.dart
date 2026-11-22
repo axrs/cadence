@@ -23,7 +23,7 @@ abstract interface class FlagSource {
 
 /// What the source of the flags knows about one request: the caller, the tenant and the endpoint.
 ///
-/// A source can use it to give an other value to some callers, for example to the users of one tenant.
+/// A source can use it to give another value to some callers, for example to the users of one tenant.
 final class FlagContext {
   /// Makes the context.
   const FlagContext({this.subject, this.tenant, this.endpoint, this.requestId, this.attributes = const {}});
@@ -49,7 +49,7 @@ final class FlagContext {
 
 /// The values of the flags at one time. It answers with no I/O, so a request never waits for it.
 ///
-/// Extend it for a source that gives an other value for each context. Override [lookup] only.
+/// Extend it for a source that gives another value for each context. Override [lookup] only.
 abstract base class FlagSnapshot {
   /// Makes the snapshot.
   const FlagSnapshot();
@@ -66,7 +66,7 @@ abstract base class FlagSnapshot {
   /// Gives the value of the [flag] for the [context].
   ///
   /// A text from the source becomes the type of the fallback: `true`, `on` and `1` are on for a `bool`. If the
-  /// value has an other type, or the snapshot does not know the flag, the value is the fallback.
+  /// value has another type, or the snapshot does not know the flag, the value is the fallback.
   T variant<T extends Object>(FeatureFlag<T> flag, [FlagContext context = const FlagContext()]) =>
       read(flag, context) ?? flag.fallback;
 

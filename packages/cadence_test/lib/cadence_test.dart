@@ -1,7 +1,7 @@
 /// Test tools for cadence: mocks, fakes, matchers and the conformance suites.
 ///
-/// Use this library only in tests. The names follow a convention: `Mk*` is a mock or a test value that the test
-/// controls, and `Fake*` is a working copy of a store in memory.
+/// Use this library only in tests. The names follow a convention. `Mk*` is a mock or a test value that the test
+/// controls. `Fake*` is a working copy of a store in memory.
 ///
 /// ## The app in a test
 ///

@@ -30,7 +30,7 @@ import 'response_matchers.dart';
 /// The check does not examine `CursorExpired`, because the engine uses the time of the system. Each page has
 /// [limit] items. Give the [request] if the endpoint needs more than a `GET` of its path.
 ///
-/// If you give [sortValue], step 2 also checks the order of the items: for each sort, the values that [sortValue]
+/// If you give [sortValue], step 2 also checks the order of the items. For each sort, the values that [sortValue]
 /// reads from the items must not go down (or up, for `-sort`). A `null` value comes first. Without [sortValue], the
 /// check does not see a store that ignores the sort.
 ///

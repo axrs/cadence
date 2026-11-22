@@ -112,8 +112,8 @@ final class EffectSettler<D> {
         TooLarge(Bound(measure: .items, limit: maxEffects)),
         at: IssuePath.root / 'effects',
         hint: Because(switch (source) {
-          .request => 'the request recorded ${records.length} effects. Enqueue the work in a job',
-          .job => 'the attempt recorded ${records.length} effects. Enqueue the work in more jobs',
+          .request => 'The request recorded ${records.length} effects. Enqueue the work in a job.',
+          .job => 'The attempt recorded ${records.length} effects. Enqueue the work in more jobs.',
         }),
       );
     }

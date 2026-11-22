@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: give each reason one form, and follow the STE check
 - feature: name the values of a URI and the job results the same way
 - feature: name the test doubles with one rule
 - feature: put the dependencies last in each public API

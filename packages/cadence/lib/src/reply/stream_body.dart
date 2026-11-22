@@ -115,8 +115,8 @@ final class CsvWriter implements ItemWriter {
 
 /// Gives the bytes of the items of [payload] with the [writer].
 ///
-/// The function checks each item with the contract of the payload. If an item is a `Fail`, does not agree with
-/// the contract, or the stream gives an error, the function sends the problem item of [problem] and stops. It then
+/// The function checks each item with the contract of the payload. An item can be a `Fail` or not agree with
+/// the contract, or the stream can give an error. Then the function sends the problem item of [problem] and stops. It then
 /// calls [failed] with the issues. The function does not throw.
 Stream<List<int>> streamBody<T>(
   StreamedPayload<T> payload,

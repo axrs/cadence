@@ -34,9 +34,9 @@ final _onlyApps = Expando<(cadence.App<Object?, Object?>, contract.Checked<caden
 /// The [pathParameters] are the values that dart_frog found in the path of the file. The request has the source
 /// `dart_frog`.
 ///
-/// If the app has no route of [routes], or a route is not under its own method, each request gets `500` with a
-/// problem that shows no detail. The issues go to the standard error one time. A `const` map of routes makes sure
-/// that the function checks the routes one time only. Do not call this function from a route that
+/// The app can have no route of [routes], or a route can be under a different method. Then each request gets `500`
+/// with a problem that shows no detail. The issues go to the standard error one time. A `const` map of routes makes
+/// sure that the function checks the routes one time only. Do not call this function from a route that
 /// `cadenceProvider` does not wrap. Then dart_frog has no `ProvidedApp`, and `context.read` throws.
 Future<Response> cadenceFrog(
   RequestContext context, {
@@ -74,7 +74,7 @@ contract.Checked<cadence.App<Object?, Object?>> _only(
             at: const contract.IssuePath.from(contract.IssueSource.internal) / 'routes' / route.endpoint.name,
             hint: contract.Because(
               '${route.endpoint.name}: the file route gives it for ${method.value}, but its method is '
-              '${route.endpoint.method.value}',
+              '${route.endpoint.method.value}.',
             ),
           ),
   ];

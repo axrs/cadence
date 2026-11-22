@@ -1,5 +1,5 @@
-/// The parts of a context that a call to another system uses: the headers of the trace, the time left and the
-/// record of the call.
+/// The parts of a context that a call to another system uses. These are the headers of the trace, the time left
+/// and the record of the call.
 ///
 /// `RequestContext`, `EffectContext` and `JobContext` use these functions. This library is not exported.
 library;

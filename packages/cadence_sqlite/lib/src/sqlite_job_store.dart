@@ -13,7 +13,7 @@ import 'sqlite_tx.dart';
 ///   with the same name and time, is not added. The table has a unique key for each.
 /// - [claim] marks the jobs that it gives as claimed, with a lease. The writes of SQLite go one after the other, so
 ///   two workers do not claim the same job. Commit the work of the claim, so that the lease is visible. If a worker
-///   stops, an other worker claims the job when the lease ends.
+///   stops, another worker claims the job when the lease ends.
 /// - [finish], [requeue] and [dead] record the result of an attempt.
 ///
 /// The store writes, so use it only in a work that writes.
@@ -82,9 +82,9 @@ LIMIT 1''';
 
   /// Adds the [job] as a queued job in the transaction.
   ///
-  /// If the store has a job with the same `jobId`, or a job with the same name and `scheduledFor`, gives `Pass` and
-  /// does not add the job. If a queued job has the same name and `dedupeKey`, also gives `Pass` and does not add the
-  /// job. If the input is not Data, gives the `Fail` of the JSON codec.
+  /// The store can have a job with the same `jobId`, or a job with the same name and `scheduledFor`. Then the method
+  /// gives `Pass` and does not add the job. If a queued job has the same name and `dedupeKey`, also gives `Pass` and
+  /// does not add the job. If the input is not Data, gives the `Fail` of the JSON codec.
   @override
   Future<Checked<void>> enqueue(QueuedJob job) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);

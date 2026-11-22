@@ -55,7 +55,9 @@ final class ApiGatewayV2Format implements EventFormat {
     try {
       uri = Uri.parse(query.isEmpty ? path : '$path?$query');
     } on FormatException catch (error) {
-      return Fail(Issues.single(const Malformed('event'), hint: Because('The path is not correct: ${error.message}')));
+      return Fail(
+        Issues.single(const Malformed('event'), hint: Because('The path is not correct (${error.message}).')),
+      );
     }
     final body = eventBody(event['body'], base64: event['isBase64Encoded'] == true);
     final RequestBody bytes;

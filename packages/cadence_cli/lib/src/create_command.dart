@@ -21,7 +21,7 @@ typedef CreateStep = Future<Checked<(int, String)>> Function(List<String> argume
 
 /// A [CreateStep] that runs the `dart` program that [findDart] finds.
 ///
-/// If the program runs through `cmd.exe` and an argument has a character that `cmd.exe` reads as a command, the
+/// The program can run through `cmd.exe`. If an argument then has a character that `cmd.exe` reads as a command, the
 /// step does not run, and gives `Fail` with `Unavailable`.
 Future<Checked<(int, String)>> dartStep(List<String> arguments, String directory) async {
   final DartProgram dart;
@@ -36,7 +36,7 @@ Future<Checked<(int, String)>> dartStep(List<String> arguments, String directory
     final result = await Process.run(dart.path, arguments, workingDirectory: directory, runInShell: dart.shell);
     return Pass((result.exitCode, '${result.stdout}${result.stderr}'));
   } on Object catch (error) {
-    return Fail(Issues.of(Issue(const Unavailable(), hint: Because('$error'))));
+    return Fail(Issues.of(Issue(const Unavailable(), hint: Because('The process did not run ($error).'))));
   }
 }
 
@@ -122,7 +122,7 @@ Checked<Map<String, String>> checkoutPackages(String folder) {
           Issue(
             const NotFound('checkout'),
             at: at,
-            hint: Because('the folder $folder is not a checkout of cadence: it has no packages/cadence/pubspec.yaml'),
+            hint: Because('The folder $folder is not a checkout of cadence. It has no packages/cadence/pubspec.yaml.'),
           ),
         ),
       );
@@ -137,16 +137,25 @@ Checked<Map<String, String>> checkoutPackages(String folder) {
     }
     return Pass(found);
   } on Object catch (error) {
-    return Fail(Issues.of(Issue(const Unavailable(), at: at, hint: Because('$error'))));
+    return Fail(
+      Issues.of(
+        Issue(const Unavailable(), at: at, hint: Because('The packages of the checkout cannot be read ($error).')),
+      ),
+    );
   }
 }
 
 /// Gives the packages of [paths] that the project of the [files] needs, with their paths.
 ///
-/// The project needs each package that a `pubspec.yaml` of the [files] names in `dependencies` or
-/// `dev_dependencies`, `cadence_lints` if `analysis_options.yaml` names it, and each package of
-/// [addablePackages]. It also needs each package that the
-/// `dependencies` of a needed package name, read from the `pubspec.yaml` at its path. Thus the project gets no
+/// The project needs these packages:
+///
+/// - each package that a `pubspec.yaml` of the [files] names in `dependencies` or `dev_dependencies`;
+/// - `cadence_lints`, if `analysis_options.yaml` names it;
+/// - each package of [addablePackages];
+/// - each package that the `dependencies` of a needed package name. The function reads them from the
+///   `pubspec.yaml` at the path of the package.
+///
+/// Thus the project gets no
 /// override for a package that it does not use. An override takes part in the resolution, so an unused package
 /// could make `pub get` fail. If a `pubspec.yaml` of a path cannot be read, the function keeps the package and does
 /// not follow its dependencies. This function does not throw.
@@ -240,7 +249,7 @@ const _templates = {
 /// The command writes the template of the runtime to a new folder with the name of the service in [directory]. Then
 /// it runs `dart pub get` and `dart format .` in the folder with [step]. The files are the team's files: no command
 /// writes them again. If the options have `infra`, the command then runs `cadence infra export` in the service with
-/// [runner], and writes the export and its template to `infra/` of the service.
+/// [runner]. It writes the export and its template to `infra/` of the service.
 ///
 /// The exit code is:
 ///
@@ -284,7 +293,7 @@ Future<int> create(
     switch (checkoutPackages(checkout)) {
       case Fail(:final issues):
         final hint = issues.first.hint;
-        err.writeln('cadence create: ${hint is Because ? hint.reason : issues.first.code}.');
+        err.writeln('cadence create: ${_sentence(hint is Because ? hint.reason : issues.first.code)}');
         return exitUsage;
       case Pass(:final value):
         paths = {...value, ...overrides};
@@ -302,7 +311,7 @@ Future<int> create(
   switch (renderTemplate(template, options.name, overrides: paths, cadenceRef: ref)) {
     case Fail(:final issues):
       final hint = issues.first.hint;
-      err.writeln('cadence create: ${hint is Because ? hint.reason : issues.first.code}.');
+      err.writeln('cadence create: ${_sentence(hint is Because ? hint.reason : issues.first.code)}');
       return exitUsage;
     case Pass(:final value):
       files = value;
@@ -331,7 +340,9 @@ Future<int> create(
     switch (await step(arguments, root.path)) {
       case Fail(:final issues):
         final hint = issues.first.hint;
-        err.writeln('cadence create: $command did not start: ${hint is Because ? hint.reason : issues.first.code}');
+        err.writeln(
+          'cadence create: $command did not start. ${_sentence(hint is Because ? hint.reason : issues.first.code)}',
+        );
         return exitProblem;
       case Pass(value: (final code, final output)) when code != 0:
         err
@@ -383,3 +394,6 @@ Future<String?> _commitOf(String path) async {
     return null;
   }
 }
+
+/// Gives the [text] with a period at the end. If the [text] has a period at the end, gives it with no change.
+String _sentence(String text) => text.endsWith('.') ? text : '$text.';

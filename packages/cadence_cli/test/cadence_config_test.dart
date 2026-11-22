@@ -168,7 +168,7 @@ extra: true
     test('a missing file is Required, with the reason', () async {
       final issue = (await CadenceConfig.load(dir)).issuesOrNull!.single;
       expect(issue.code, 'cadence.required');
-      expect((issue.hint! as Because).reason, contains('there is no cadence.yaml'));
+      expect((issue.hint! as Because).reason, contains('There is no cadence.yaml'));
     });
   });
 }

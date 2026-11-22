@@ -170,8 +170,11 @@ final class JobRunner<R, D> {
 
   /// Gives the store of the long-running operations from the dependencies of a work, or `null`.
   ///
-  /// If the store has an operation with the id of a job, the runner writes its state: `running` at the start of an
-  /// attempt, the progress of the job, and the final state in the work that records the result of the job.
+  /// If the store has an operation with the id of a job, the runner writes its state:
+  ///
+  /// - `running` at the start of an attempt.
+  /// - The progress of the job.
+  /// - The final state, in the work that records the result of the job.
   final OperationStore Function(D dependencies)? operationsBuilder;
 
   /// Claims a maximum of [limit] due jobs of [queue], and runs one attempt of each, one after the other.
@@ -365,8 +368,8 @@ final class JobRunner<R, D> {
 
   /// Writes the last progress of the [operation] in a new work, until no progress waits.
   ///
-  /// If the store keeps a finished state, for example a cancel of the caller, the operation is `cancelled` for the
-  /// handler, and the runner writes no more progress. A failure of the store does not stop the job.
+  /// The store can keep a finished state, for example a cancel of the caller. Then the operation is `cancelled` for
+  /// the handler, and the runner writes no more progress. A failure of the store does not stop the job.
   Future<void> _writeProgress(String jobId, _Operation operation) async {
     for (var next = operation.next; next != null; next = operation.next) {
       operation.next = null;
@@ -833,8 +836,8 @@ final class JobDecision {
   String toString() => 'JobDecision(${next.name}${at == null ? '' : ' at $at'})';
 }
 
-/// The record of the runner for one claimed job: the `JobOutcome` of the attempt, the `JobDecision`, and the
-/// result of the write of the decision in the job store.
+/// The record of the runner for one claimed job. It has the `JobOutcome` of the attempt and the `JobDecision`. It
+/// also has the result of the write of the decision in the job store.
 final class JobResult {
   /// Makes the record.
   const JobResult(this.attempt, this.decision, {required this.recorded});

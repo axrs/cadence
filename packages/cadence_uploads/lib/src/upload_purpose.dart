@@ -22,8 +22,8 @@ final class UploadPurpose {
 
   /// The media types that the purpose accepts, for example `image/png` or `image/*`.
   ///
-  /// A family such as `image/*` does not accept `image/svg+xml`. An SVG file can contain a script, so give
-  /// `image/svg+xml` in [types] if the purpose accepts it. cadence does not compare the type with the bytes.
+  /// A family such as `image/*` does not accept `image/svg+xml`. An SVG file can contain a script. Thus, if the
+  /// purpose accepts SVG, give `image/svg+xml` in [types]. cadence does not compare the type with the bytes.
   final Set<String> types;
 
   /// The largest upload in bytes.
@@ -74,7 +74,7 @@ final _mediaType = RegExp(
 /// Gives the type and the subtype of the media type [text] in lower case, for example `image/png`, or `null`.
 ///
 /// The text must be one media type, with optional parameters. A parameter value must be a token. If the text has a
-/// comma, a quote, a control character or an other character that a token does not allow, the result is `null`.
+/// comma, a quote, a control character or another character that a token does not allow, the result is `null`.
 /// For example, `image/x,text/html` is a list of two types. A browser uses the last type of a list, so the upload
 /// could become an HTML page.
 ///

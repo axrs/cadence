@@ -314,11 +314,11 @@ void main() {
     expect(
       [for (final issue in issues) (issue.hint! as Because).reason],
       [
-        'versions: the version 2 occurs more than one time',
-        'versions: the version 2026-01-01 is not in the scheme major',
-        'versions: whenMissing uses the version 1, which is not in the versions',
-        'versions: a source occurs more than one time',
-        'versions: the path pattern /api/v{version} must be one segment with one {version}, for example /v{version}',
+        'versions: the version 2 occurs more than one time.',
+        'versions: the version 2026-01-01 is not in the scheme major.',
+        'versions: whenMissing uses the version 1, which is not in the versions.',
+        'versions: a source occurs more than one time.',
+        'versions: the path pattern /api/v{version} must be one segment with one {version}, for example /v{version}.',
       ],
     );
   });

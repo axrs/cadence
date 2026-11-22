@@ -142,6 +142,6 @@ void main() {
     expect((step.node, step.answer), (Node.toContent, Answer.fail));
     final issue = step.issues!.single;
     expect(issue.kind.params, {'contract': 'NoteV1', 'direction': 'outgoing'});
-    expect((issue.hint! as Because).reason, 'the response 200 of GetNote in the version 1 has the contract Note');
+    expect((issue.hint! as Because).reason, 'The response 200 of GetNote in the version 1 has the contract Note.');
   });
 }

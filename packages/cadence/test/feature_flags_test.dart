@@ -73,7 +73,7 @@ void main() {
       expect(snapshot.variant(ratio, context), 1.0);
     });
 
-    test('a value of an other type has the fallback', () async {
+    test('a value of another type has the fallback', () async {
       final snapshot = (await const FlagSource.fixed({'new-greeting': 3, 'limit': true}).read()).valueOrNull!;
       expect(snapshot.isOn(FeatureFlagsTest.newGreeting, context), isFalse);
       expect(snapshot.variant(FeatureFlagsTest.limit, context), 10);
@@ -89,7 +89,7 @@ void main() {
       expect(wrong.variant(FeatureFlagsTest.limit, context), 10);
     });
 
-    test('the environment can have an other prefix', () async {
+    test('the environment can have another prefix', () async {
       final source = FlagSource.environment({'SHOP_NEW_GREETING': 'true'}, prefix: 'SHOP_');
       expect((await source.read()).valueOrNull!.isOn(FeatureFlagsTest.newGreeting, context), isTrue);
     });

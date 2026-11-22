@@ -42,8 +42,8 @@ Checked<String> _readId(RequestReader r) {
 /// Keeps the uploads in a directory of the local disk, and takes their bytes through the app.
 ///
 /// The operator of the server chooses the directory. The store keeps its data in three directories in it:
-/// `records`, `objects` and `tmp`. Only the user of the process can open them: the mode is `0700` on POSIX, and on
-/// Windows the access rule gives full control to that user only. Each file of an upload has the mode `0600` on POSIX.
+/// `records`, `objects` and `tmp`. Only the user of the process can open them. The mode is `0700` on POSIX. On
+/// Windows, the access rule gives full control to that user only. Each file of an upload has the mode `0600` on POSIX.
 ///
 /// The URL of a ticket has an HMAC-SHA256 signature of the id and the expiry time, made with the `secret`. Add
 /// [route] to the routes of the app, and [interceptor] to its interceptors. Use this store for development only.
@@ -172,8 +172,9 @@ final class LocalDiskUploadStore implements UploadStore {
   /// The last action of each upload id that [_locked] runs.
   final _locks = <String, Future<void>>{};
 
-  /// Runs [action] after each earlier action of the [uploadId] in this store, so that the actions of one id do not
-  /// run at the same time.
+  /// Runs [action] after each earlier action of the [uploadId] in this store.
+  ///
+  /// Thus the actions of one id do not run at the same time.
   Future<T> _locked<T>(String uploadId, Future<T> Function() action) async {
     final previous = _locks[uploadId];
     final done = Completer<void>();

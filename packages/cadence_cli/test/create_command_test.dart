@@ -56,7 +56,7 @@ void main() {
     Future<int> run(List<String> arguments) =>
         runCli(['create', ...arguments], directory: directory, out: out, err: err);
     expect(await run(['MyNotes']), exitUsage);
-    expect('$err', contains('the name MyNotes is not snake case'));
+    expect('$err', contains('The name MyNotes is not snake case. Use a name such as my_notes.\n'));
     expect(await run(['notes', '--runtime', 'vercel']), exitUsage);
     expect(
       '$err',
@@ -68,7 +68,7 @@ void main() {
     expect('$err', contains('no template for the runtime shelf with --db mysql.'));
     expect(await run(['notes', '--color']), exitUsage);
     expect(await run(['notes', '--cadence-path', directory.path]), exitUsage);
-    expect('$err', contains('is not a checkout of cadence: it has no packages/cadence/pubspec.yaml.'));
+    expect('$err', contains('is not a checkout of cadence. It has no packages/cadence/pubspec.yaml.\n'));
     expect(directory.listSync(), isEmpty);
   });
 

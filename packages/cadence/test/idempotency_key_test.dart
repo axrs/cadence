@@ -170,7 +170,7 @@ void main() {
       expect(second.trace, haltedAt(.checkIdempotency));
     });
 
-    test('the same id with an other body is IdempotencyKeyReused at /body/id', () async {
+    test('the same id with another body is IdempotencyKeyReused at /body/id', () async {
       final shop = app();
       await shop.send(MkRequest.post('/events', data: {'id': 'evt_1', 'amount': 5}));
       final reused = await shop.send(MkRequest.post('/events', data: {'id': 'evt_1', 'amount': 6}));

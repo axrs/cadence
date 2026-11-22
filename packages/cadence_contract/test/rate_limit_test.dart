@@ -86,10 +86,10 @@ void main() {
   test('problems lists each wrong value of a concurrent limit', () {
     const wrong = RateLimit.concurrent(0, name: 'x', by: .request, queue: -1, wait: Duration.zero);
     expect(wrong.problems(), [
-      'the limit of x is 0, but it must be 1 or more',
-      'the queue of x is -1, but it must be 0 or more',
-      'the wait of x is 0:00:00.000000, but it must be longer than 0',
-      'the limit x counts by request. A concurrent limit counts by endpoint, ip, apiKeyId, subject or tenant',
+      'the limit of x is 0, but it must be 1 or more.',
+      'the queue of x is -1, but it must be 0 or more.',
+      'the wait of x is 0:00:00.000000, but it must be longer than 0.',
+      'the limit x counts by request. A concurrent limit counts by endpoint, ip, apiKeyId, subject or tenant.',
     ]);
   });
 }

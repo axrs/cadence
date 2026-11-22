@@ -33,8 +33,8 @@ final class SystemPolicy {
     this.trustRequestIdHeader = false,
   });
 
-  /// The pattern of a request id that the app takes from the header `X-Request-Id`: 1 to 128 characters, each a
-  /// letter, a digit, or one of `-`, `_`, `.`, `:`, `/`, `+` and `=`.
+  /// The pattern of a request id that the app takes from the header `X-Request-Id`. The id has 1 to 128
+  /// characters. Each character is a letter, a digit, or one of `-`, `_`, `.`, `:`, `/`, `+` and `=`.
   static final requestIdPattern = RegExp(r'^[A-Za-z0-9\-_.:/+=]{1,128}$');
 
   /// The methods that cadence knows: `GET`, `HEAD`, `QUERY`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` and

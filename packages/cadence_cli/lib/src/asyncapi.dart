@@ -6,8 +6,10 @@ import 'package:cadence_contract/cadence_contract.dart' show Problem;
 
 /// Gives the AsyncAPI 3.0 document of the [events] of an app, as JSON values.
 ///
-/// Each event comes from the runner of `cadence openapi`: its `name`, its `delivery` (`outbox` or `afterCommit`),
-/// whether it is an `analytics` event, and the description of its `schema`. The document has these parts:
+/// Each event comes from the runner of `cadence openapi`. It has a `name` and a `delivery` (`outbox` or
+/// `afterCommit`). It also tells if it is an `analytics` event, and it has the description of its `schema`.
+///
+/// The document has these parts:
 ///
 /// - One channel for each event. The address is the topic of the broker, or the name of the event if the route has
 ///   no topic.

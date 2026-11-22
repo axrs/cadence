@@ -15,8 +15,8 @@ import 'package:cadence_contract/cadence_contract.dart';
 ///
 /// ```dart
 /// final startup = StartupIssues()
-///   ..route('GetProduct', const Required(), 'the route needs an authenticator')
-///   ..setting('work', const Required(), 'no unit of work is set', severity: Severity.warning);
+///   ..route('GetProduct', const Required(), 'the route needs an authenticator.')
+///   ..setting('work', const Required(), 'no unit of work is set.', severity: Severity.warning);
 /// return startup.finish(() => app);
 /// ```
 final class StartupIssues {

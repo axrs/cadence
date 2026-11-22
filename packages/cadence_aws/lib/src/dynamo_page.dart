@@ -7,8 +7,8 @@ import 'package:cadence_contract/cadence_contract.dart';
 final class DynamoSort {
   /// Makes the sort of the [index], or of the table if [index] is `null`.
   ///
-  /// The [keys] are the names of the key attributes of an item in that index: the key of the table, then the key
-  /// of the index. `LastEvaluatedKey` has these attributes, so the cursor of a page has them too.
+  /// The [keys] are the names of the key attributes of an item in that index. The key of the table comes first,
+  /// then the key of the index. `LastEvaluatedKey` has these attributes, so the cursor of a page has them too.
   const DynamoSort({required this.keys, this.index});
 
   /// The name of the global or local secondary index, or `null` for the table.

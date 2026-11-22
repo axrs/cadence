@@ -155,7 +155,7 @@ void main() {
         route('GetById', HttpMethod.get, '/products/:id'),
       ]);
       expect(problems(result), [
-        'cadence.duplicate_item {index: 0, by: routeKey} GetById: the route GetProduct has the same method and path',
+        'cadence.duplicate_item {index: 0, by: routeKey} GetById: the route GetProduct has the same method and path.',
       ]);
       expect(result.issuesOrNull!.single.source, IssueSource.internal);
     });
@@ -166,7 +166,7 @@ void main() {
         route('GetProduct', HttpMethod.get, '/v2/products/:productId'),
       ]);
       expect(problems(result), [
-        'cadence.duplicate_item {index: 0, by: name} GetProduct: the route GET /products/{productId} has the same name',
+        'cadence.duplicate_item {index: 0, by: name} GetProduct: the route GET /products/{productId} has the same name.',
       ]);
     });
 
@@ -180,8 +180,8 @@ void main() {
       ]);
       expect(problems(result), [
         'cadence.invalid_format {format: pattern, name: path_template} B: The template must start with "/".',
-        'cadence.duplicate_item {index: 0, by: name} A: the route GET /a/{id} has the same name',
-        'cadence.duplicate_item {index: 0, by: routeKey} C: the route A has the same method and path',
+        'cadence.duplicate_item {index: 0, by: name} A: the route GET /a/{id} has the same name.',
+        'cadence.duplicate_item {index: 0, by: routeKey} C: the route A has the same method and path.',
         'cadence.invalid_format {format: pattern, name: path_template} D: The parameter name "x" occurs more than one time.',
       ]);
     });
@@ -263,7 +263,7 @@ void main() {
       expect(
         [for (final issue in issues) (issue.hint! as Because).reason],
         [
-          'B: the route A has the same method and path, and versions that overlap',
+          'B: the route A has the same method and path, and versions that overlap.',
         ],
       );
     });

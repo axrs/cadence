@@ -171,8 +171,8 @@ abstract interface class JobStore {
   /// The relay delivers an effect at least one time. Thus, do these checks:
   ///
   /// - If the store has a job with the same `jobId`, give `Pass` and do not add a second job.
-  /// - If the job has a `dedupeKey`, and a job with the same name and key waits in the queue, give `Pass` and do
-  ///   not add the job.
+  /// - The job can have a `dedupeKey`. If a job with the same name and key waits in the queue, give `Pass`. Do not
+  ///   add the job.
   Future<Checked<void>> enqueue(QueuedJob job);
 
   /// Claims a maximum of [limit] jobs of the [queue] that are due now, in the sequence of their due time.

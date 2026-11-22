@@ -148,15 +148,18 @@ enum InfraFormat {
 ///
 /// - `functions`: the Lambda layout of `lambda.functions`. Each function has its `routes`. Each route
 ///   has the `routeKey`, the `authentication` and the `scopes` of the authorizer, `streams`, and the `rateLimits`.
-/// - `queues`: each job queue, with the `visibilityTimeoutSeconds` (the longest timeout of its jobs) and the
-///   `maxReceiveCount` of its dead-letter queue (the most attempts of its jobs).
+/// - `queues`: each job queue. A queue has the `visibilityTimeoutSeconds`, which is the longest timeout of its jobs.
+///   It also has the `maxReceiveCount` of its dead-letter queue, which is the most attempts of its jobs.
 /// - `schedules`: each scheduled job, with the `expressions` of EventBridge Scheduler and the `zone`.
 ///
 /// The exit code is:
 ///
 /// - [exitOk] if the command wrote the export.
-/// - [exitProblem] if the build has issues, the runner gives no result, the layout does not agree with the routes,
-///   a template cannot express a schedule, or a file cannot be written.
+/// - [exitProblem] if one of these occurs:
+///   - the build has issues, or the runner gives no result;
+///   - the layout does not agree with the routes;
+///   - a template cannot express a schedule;
+///   - a file cannot be written.
 /// - [exitConfig] if a function of the configuration does not agree with its contract.
 ///
 /// This method does not throw.

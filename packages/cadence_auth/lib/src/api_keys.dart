@@ -147,7 +147,7 @@ typedef ApiKeyTouch<D> = Future<void> Function(String keyId, DateTime at, D depe
 /// - The scopes of the stored key.
 /// - The claims `keyId` and `owner`.
 ///
-/// An unknown key, a wrong secret, a key of an other environment and an expired key give the same `401`. Only the
+/// An unknown key, a wrong secret, a key of another environment and an expired key give the same `401`. Only the
 /// trace shows the reason.
 final class ApiKeyAuthenticator<D> implements RecognisingAuthenticator<D> {
   /// Makes the authenticator.

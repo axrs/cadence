@@ -108,7 +108,7 @@ enum EffectDelivery {
   /// time at most, and the engine can drop it.
   afterCommit,
 
-  /// Through the outbox. The engine adds the effect to the outbox in the unit of work of the request, so the effect
+  /// Through the outbox. The engine adds the effect to the outbox in the unit of work of the request. Thus the effect
   /// commits or rolls back with the data. A relay then delivers it at least one time.
   outbox,
 }
@@ -147,8 +147,8 @@ final class EffectRoute<D> {
 
   /// Registers the effects of the type [E] for delivery through the outbox, with [handle].
   ///
-  /// The outbox keeps each effect as the Data of its [contract], so a relay in an other process can parse it. Use
-  /// this route if a lost effect needs a person to repair it, for example a domain event or an email.
+  /// The outbox keeps each effect as the Data of its [contract], so a relay in another process can parse it. Use
+  /// this route if a lost effect needs a person to repair it. Examples are a domain event and an email.
   ///
   /// - [eager]: if `true`, the engine also delivers the effect after the response. The relay delivers each effect
   ///   that the engine did not deliver.
@@ -184,8 +184,8 @@ final class EffectRoute<D> {
 
   /// Registers the effects of the type [E] for delivery through the outbox to a broker, with the [publisher].
   ///
-  /// The route gives each effect to the publisher as a [CloudEvent]: the id is the id of the effect, the type is the
-  /// name of the [contract], and the time is the time of the record. The event also has the [source], the [topic],
+  /// The route gives each effect to the publisher as a [CloudEvent]. The id is the id of the effect. The type is the
+  /// name of the [contract]. The time is the time of the record. The event also has the [source], the [topic],
   /// the `traceparent` of the request, and the ordering key. The AsyncAPI document shows the [topic].
   ///
   /// The other options are the options of [outbox]. Delivery is at least one time, so a consumer must drop an event

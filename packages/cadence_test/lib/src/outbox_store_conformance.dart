@@ -30,7 +30,7 @@ abstract interface class OutboxStoreUnderTest {
   /// Returns the result of the append.
   Future<Checked<void>> appendInWork(List<EffectEnvelope> envelopes, {required bool commit});
 
-  /// Makes the store of an other relay, which works at the same time as [store].
+  /// Makes the store of another relay, which works at the same time as [store].
   ///
   /// The store of a transaction stays open until [close]. Thus its claims hold their locks.
   Future<OutboxStore> relay();
@@ -44,7 +44,7 @@ abstract interface class OutboxStoreUnderTest {
 /// Each store must pass the suite. The suite checks the rules of `OutboxStore`:
 ///
 /// - A claim gives the due entries in the sequence of their record time, to a limit, with each field of the envelope.
-/// - A claim holds an entry for its lease. After the lease, an other claim gets the entry with the next attempt.
+/// - A claim holds an entry for its lease. After the lease, another claim gets the entry with the next attempt.
 /// - An eager entry waits for the eager grace before its first claim.
 /// - An `orderingKey` gives one entry at a time, until the earlier entry is delivered or dead.
 /// - `retryLater` makes the entry due later, with the issues of the attempt.
@@ -154,7 +154,7 @@ void runOutboxStoreConformance(String name, Future<OutboxStoreUnderTest> Functio
       expect(await claimIds(), ['a#2', 'b#2', 'c#1']);
     });
 
-    test('an eager entry waits for its grace before the first claim, and an other entry does not wait', () async {
+    test('an eager entry waits for its grace before the first claim, and another entry does not wait', () async {
       await append([envelope('a', eager: true), envelope('b', after: const Duration(milliseconds: 1))]);
       underTest.advance(const Duration(milliseconds: 1));
       expect(await claimIds(), ['b#1']);

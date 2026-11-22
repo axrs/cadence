@@ -12,7 +12,7 @@ import 'sqlite_tx.dart';
 /// - [append] adds the entries in the transaction of the request. They commit or roll back with the data.
 /// - [claim] marks the entries that it gives as claimed, with a lease. The writes of SQLite go one after the other,
 ///   so two relays do not claim the same entry. Commit the work of the claim, so that the lease is visible. If a
-///   relay stops, an other relay claims the entry when the lease ends.
+///   relay stops, another relay claims the entry when the lease ends.
 /// - [delivered], [retryLater] and [dead] record the result of a delivery.
 ///
 /// The store writes, so use it only in a work that writes.

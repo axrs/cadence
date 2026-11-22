@@ -110,7 +110,7 @@ void main() {
     expect(
       [for (final issue in issues) (issue.hint! as Because).reason],
       [
-        'Search: the versions Versions.from(2026-01-01) are not in the scheme major of the app',
+        'Search: the versions Versions.from(2026-01-01) are not in the scheme major of the app.',
       ],
     );
     expect(

@@ -36,7 +36,7 @@ sealed class Lookup<R> {
   /// The issue has the [kind]. The default is `Gone('resource')`.
   const factory Lookup.gone([IssueKind? kind]) = GoneLookup<R>;
 
-  /// The handler could not find out if the resource is there, for example because a store failed.
+  /// The handler could not know if the resource is there, for example because a store failed.
   ///
   /// The response has the status of the [issues].
   const factory Lookup.failed(Issues issues) = LookupFailed<R>;

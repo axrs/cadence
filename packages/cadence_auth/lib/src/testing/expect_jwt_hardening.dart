@@ -26,13 +26,13 @@ import 'mk_issuer.dart';
 /// - A forged `kid`.
 /// - A wrong `iss`.
 /// - No `aud`.
-/// - An `aud` of an other client.
+/// - An `aud` of another client.
 /// - An `exp` in the past.
 /// - An `nbf` in the future.
 /// - A correct token with an edited payload.
 ///
 /// Give the app an authenticator from `Oidc.forTest(issuer)`, or a preset with the keys of [issuer]. For a preset
-/// that reads the audience from an other claim, give the [audienceClaim], for example `client_id`.
+/// that reads the audience from another claim, give the [audienceClaim], for example `client_id`.
 Future<void> expectJwtHardening<D>(
   MkApp<D> app,
   MkIssuer issuer, {

@@ -149,8 +149,8 @@ final class CadenceRelicServer {
 /// queues. The workers write the issues of each failure to [err].
 ///
 /// If you give [relay], the server also runs an `OutboxRelay` with these options. If the app has no outbox, the
-/// result is a `Fail`, and the port does not open. If [jobs] is `true` and the app has the built-in job
-/// `cadence.outbox_relay`, that job delivers the entries, and the server does not run a second relay.
+/// result is a `Fail`, and the port does not open. The app can have the built-in job
+/// `cadence.outbox_relay`. If [jobs] is `true`, that job then delivers the entries. The server runs no second relay.
 ///
 /// If you give [adminPort], the server also listens on that port on the same [host]. The admin port serves only the
 /// paths that start with [adminPrefix]. The main port gives `404` for these paths, also after a path version such as

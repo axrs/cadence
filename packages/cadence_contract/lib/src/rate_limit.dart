@@ -333,22 +333,22 @@ final class RateLimit {
 
   /// The problems of the declaration, for example a limit of 0. The list is empty if the declaration is correct.
   List<String> problems() => [
-    if (isExempt && exemptReason!.trim().isEmpty) 'an exemption needs a reason',
+    if (isExempt && exemptReason!.trim().isEmpty) 'an exemption needs a reason.',
     if (isConcurrent) ...[
-      if (name!.trim().isEmpty) 'the limit needs a name',
-      if (limit! < 1) 'the limit of ${name ?? ''} is ${limit!}, but it must be 1 or more',
-      if (queue! < 0) 'the queue of ${name ?? ''} is ${queue!}, but it must be 0 or more',
-      if (wait! <= .zero) 'the wait of ${name ?? ''} is ${wait!}, but it must be longer than 0',
+      if (name!.trim().isEmpty) 'the limit needs a name.',
+      if (limit! < 1) 'the limit of ${name ?? ''} is ${limit!}, but it must be 1 or more.',
+      if (queue! < 0) 'the queue of ${name ?? ''} is ${queue!}, but it must be 0 or more.',
+      if (wait! <= .zero) 'the wait of ${name ?? ''} is ${wait!}, but it must be longer than 0.',
       if (key == .request || key == .context)
         'the limit ${name ?? ''} counts by ${key!.name}. A concurrent limit counts by endpoint, ip, apiKeyId, subject '
-            'or tenant',
+            'or tenant.',
     ],
     if (!isExempt && !isConcurrent) ...[
-      if (name!.trim().isEmpty) 'the limit needs a name',
-      if (limit! < 1) 'the limit of ${name ?? ''} is ${limit!}, but it must be 1 or more',
-      if (cost < 1) 'the cost of ${name ?? ''} is $cost, but it must be 1 or more',
-      if ((per == null) == (every == null)) 'the limit ${name ?? ''} needs exactly one window: per or every',
-      if (per case final per? when per <= .zero) 'the window of ${name ?? ''} is $per, but it must be longer than 0',
+      if (name!.trim().isEmpty) 'the limit needs a name.',
+      if (limit! < 1) 'the limit of ${name ?? ''} is ${limit!}, but it must be 1 or more.',
+      if (cost < 1) 'the cost of ${name ?? ''} is $cost, but it must be 1 or more.',
+      if ((per == null) == (every == null)) 'the limit ${name ?? ''} needs exactly one window: per or every.',
+      if (per case final per? when per <= .zero) 'the window of ${name ?? ''} is $per, but it must be longer than 0.',
     ],
   ];
 

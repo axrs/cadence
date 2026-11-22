@@ -42,7 +42,8 @@ final class FunctionRef {
             at: at,
             received: Recorded(text),
             hint: const Because(
-              'give package:<package>/<path>.dart#<function>, for example package:shop/app.dart#buildApp',
+              'The value names no function. Give package:<package>/<path>.dart#<function>, for example '
+              'package:shop/app.dart#buildApp.',
             ),
           ),
         ),
@@ -164,14 +165,14 @@ final class CadenceConfig {
           Issues.of(
             Issue(
               const Required(),
-              hint: Because('there is no $fileName in ${file.parent.path}. Run the command at the root of a service'),
+              hint: Because('There is no $fileName in ${file.parent.path}. Run the command at the root of a service.'),
             ),
           ),
         );
       }
       text = await file.readAsString();
     } on Object catch (error) {
-      return Fail(Issues.of(Issue(const Unavailable(), hint: Because('$fileName cannot be read: $error'))));
+      return Fail(Issues.of(Issue(const Unavailable(), hint: Because('The file $fileName cannot be read ($error).'))));
     }
     return parse(text);
   }
@@ -338,7 +339,9 @@ final class CadenceConfig {
             const InvalidFormat(Format.pattern('namespace')),
             at: at / 'namespace',
             received: Recorded(value),
-            hint: const Because('use a lowercase letter, then lowercase letters, digits or _'),
+            hint: const Because(
+              'The namespace is not correct. Use a lowercase letter, then lowercase letters, digits or _.',
+            ),
           ),
         );
       default:

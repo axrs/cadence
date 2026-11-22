@@ -61,8 +61,8 @@ List<DocLink> linksOf(String text) {
 
 /// Gives the anchors of the Markdown [text], as GitHub makes them from the headings, and the `<a id>` tags.
 ///
-/// GitHub writes a heading in lower case, removes each character that is not a letter, a digit, a space, `-` or
-/// `_`, and changes each space to `-`. A second heading with the same anchor gets `-1`, the third `-2`.
+/// GitHub writes a heading in lower case. It removes each character that is not a letter, a digit, a space, `-` or
+/// `_`. Then it changes each space to `-`. A second heading with the same anchor gets `-1`, the third `-2`.
 Set<String> anchorsOf(String text) {
   final anchors = <String>{};
   final seen = <String, int>{};
@@ -102,8 +102,10 @@ String slugOf(String heading) {
   return text.replaceAll(RegExp(r'[^\p{L}\p{N} _-]', unicode: true), '').replaceAll(' ', '-');
 }
 
-/// Gives the problems of each Markdown file of the documentation under [root]: each `.md` file in
-/// `documentation/`, the `README.md` of the root, and the `README.md` of each package and example.
+/// Gives the problems of each Markdown file of the documentation under [root].
+///
+/// The files are each `.md` file in `documentation/`, the `README.md` of the root, and the `README.md` of each
+/// package and example.
 ///
 /// - A relative link must name a file or a folder that exists.
 /// - An anchor must be a heading or an `<a id>` of its file.

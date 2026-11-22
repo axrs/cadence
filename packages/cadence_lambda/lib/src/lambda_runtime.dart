@@ -115,7 +115,7 @@ final class LambdaRuntime {
   /// `bodyLimitWarnings`.
   ///
   /// An HTTP failure is a response, for example `404` or `500`. Only an event that the runtime cannot decode goes to
-  /// `/invocation/{id}/error`: an event that is not an object, that no format recognises, or that is not correct.
+  /// `/invocation/{id}/error`. Such an event is not an object, no format recognises it, or it is not correct.
   /// See [serveInvocations] for the loop. This method does not throw.
   Future<Checked<void>> serve<R, D>({
     required LambdaInit<App<R, D>> init,
@@ -169,8 +169,11 @@ final class LambdaRuntime {
   /// [bufferedPayloadLimit], the reply is a `413` problem with `ResponseTooLarge`. The client gets no part of the
   /// large response.
   ///
-  /// If the event is not an object, if no format recognises it, if the format cannot decode it, or if the
-  /// [dispatcher] gives a `Fail`, gives a `Fail`.
+  /// Gives a `Fail` in these conditions:
+  ///
+  /// - the event is not an object;
+  /// - no format recognises the event, or the format cannot decode it;
+  /// - the [dispatcher] gives a `Fail`.
   static Future<Checked<LambdaReply>> answer(
     App<Object?, Object?> app,
     EventFormats formats,

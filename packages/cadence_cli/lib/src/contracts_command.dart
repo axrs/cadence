@@ -27,8 +27,8 @@ final class ContractUse {
 
 /// Gives each contract of the contract [snapshots], by name, in the sequence of the names.
 ///
-/// A contract is a schema description with a name that is not a `Lazy` rule: the request of an endpoint, a body
-/// with a name, or an event. The [snapshots] are by the name of the version.
+/// A contract is a schema description with a name that is not a `Lazy` rule. It is the request of an endpoint, a
+/// body with a name, or an event. The [snapshots] are by the name of the version.
 Map<String, ContractUse> contractUses(Map<String, Map<String, Object?>> snapshots) {
   final found = <String, (SchemaDescription, List<String>)>{};
   void visit(SchemaDescription description, String use) {

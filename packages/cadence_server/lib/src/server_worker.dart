@@ -26,7 +26,7 @@ const serverShutdownTimeout = defaultShutdownTimeout;
 ///    the response. Thus the client sees a `413`, also if the engine stops to read a chunked body at the limit.
 /// 4. Give the after-response work of the request to [afterResponse], if there is work.
 /// 5. Write the response with [writeRawResponse]. If [connections] is the socket of the server, the write has the
-///    `Handled.writeTimeout` of the engine: if the client does not read for that time, the connection closes.
+///    `Handled.writeTimeout` of the engine. If the client does not read for that time, the connection closes.
 ///
 /// The [clientIp] strategy decides `RequestMeta.clientIp` and the scheme of the URI. The default trusts no header.
 /// If `Host`, `X-Forwarded-Host` or `X-Forwarded-Proto` can change the path of the request, the response is `400`,
@@ -133,7 +133,7 @@ final class ServerWorker {
       // Track each connection. Then the worker can close the connection of a client that does not read.
       connections = TrackedServerSocket(proxySecret == null ? socket : ProxiedServerSocket(socket, proxySecret));
     } on Object catch (error) {
-      return Fail(Issues.single(const Unavailable(), hint: Because('The server did not open $host:$port: $error')));
+      return Fail(Issues.single(const Unavailable(), hint: Because('The server did not open $host:$port ($error).')));
     }
     final server = HttpServer.listenOn(connections)..defaultResponseHeaders.clear();
     timeouts.applyTo(server);

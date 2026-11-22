@@ -95,7 +95,9 @@ Future<Checked<(int, String)>> httpPost(Uri url, Map<String, String> headers, Li
     final text = await utf8.decodeStream(response);
     return Pass((response.statusCode, text));
   } on Object catch (error) {
-    return Fail(Issues.of(Issue(const Unavailable(), hint: Because('$error'))));
+    return Fail(
+      Issues.of(Issue(const Unavailable(), hint: Because('The request to the webhook route failed ($error).'))),
+    );
   } finally {
     client.close(force: true);
   }
@@ -103,17 +105,16 @@ Future<Checked<(int, String)>> httpPost(Uri url, Map<String, String> headers, Li
 
 /// Runs `cadence webhook send` with the [options], and gives the exit code.
 ///
-/// For `stripe`, the command takes the example event of the [WebhookSendOptions.type] from the samples, gives it a
-/// new event id, and signs it as Stripe does. For `standard`, the event is the payload of `OutgoingWebhooks`:
-/// `{"type", "timestamp", "data"}`, signed as Standard Webhooks with a secret `whsec_…`. Then the command sends the
-/// event to the route. A path goes to
-/// `http://localhost:<port>`, where the port is the variable `PORT`, or 8080. The secret is the option `--secret`,
+/// For `stripe`, the command takes the example event of the [WebhookSendOptions.type] from the samples. It gives
+/// the event a new event id, and signs it as Stripe does. For `standard`, the event is the payload of
+/// `OutgoingWebhooks`: `{"type", "timestamp", "data"}`, signed as Standard Webhooks with a secret `whsec_…`. Then
+/// the command sends the event to the route. A path goes to `http://localhost:<port>`, where the port is the variable `PORT`, or 8080. The secret is the option `--secret`,
 /// or the variable `CADENCE_WEBHOOK_SECRET`. Give the secret that the dev root gives to the authenticator.
 ///
 /// The exit code is:
 ///
 /// - [exitOk] if the route gives a `2xx`.
-/// - [exitProblem] if the route gives an other status, or the request does not complete.
+/// - [exitProblem] if the route gives another status, or the request does not complete.
 /// - [exitUsage] if the provider, the type, the data or the secret is not correct.
 ///
 /// This method does not throw.

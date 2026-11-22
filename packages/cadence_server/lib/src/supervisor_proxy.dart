@@ -33,7 +33,7 @@ final class SupervisorProxy {
     try {
       return Pass(SupervisorProxy._(await ServerSocket.bind(host, port), supervisor, secret));
     } on Object catch (error) {
-      return Fail(Issues.single(const Unavailable(), hint: Because('The server did not open $host:$port: $error')));
+      return Fail(Issues.single(const Unavailable(), hint: Because('The server did not open $host:$port ($error).')));
     }
   }
 

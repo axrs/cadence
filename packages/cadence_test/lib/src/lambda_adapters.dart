@@ -83,7 +83,7 @@ final class FunctionUrlAdapter extends LambdaEventAdapter {
 /// The conformance adapter of an Application Load Balancer. The default target group has multi-value headers.
 ///
 /// Without multi-value headers, the load balancer keeps only the last value of a repeated query parameter or
-/// request header, and the response can set only one cookie. Thus that form does not pass the conformance suite.
+/// request header. Also, the response can set only one cookie. Thus that form does not pass the conformance suite.
 final class AlbAdapter extends LambdaEventAdapter {
   /// Makes the adapter. If [multiValueHeaders] is `false`, the target group has no multi-value headers.
   AlbAdapter({bool multiValueHeaders = true}) : super(multiValueHeaders ? .alb : .albSingleValue);

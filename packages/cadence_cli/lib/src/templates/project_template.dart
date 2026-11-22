@@ -107,7 +107,7 @@ const _checkoutAction = 'actions/checkout@11d5960a326750d5838078e36cf38b85af6772
 /// The pattern of the name of a service: snake case that starts with a letter.
 final _namePattern = RegExp(r'^[a-z][a-z0-9]*(_[a-z0-9]+)*$');
 
-/// Fills in the [template] with the service [name], and gives the text of each file by its path.
+/// Puts the service [name] in the [template], and gives the text of each file by its path.
 ///
 /// The file `gitignore` becomes `.gitignore`. If you give [overrides], the project uses the packages of a checkout
 /// of cadence, not the packages of pub.dev:
@@ -130,7 +130,7 @@ Checked<Map<String, String>> renderTemplate(
     return Fail(
       Issues.single(
         const InvalidFormat(Format.pattern('snake_case')),
-        hint: Because('the name $name is not snake case, for example my_notes'),
+        hint: Because('The name $name is not snake case. Use a name such as my_notes.'),
       ),
     );
   }

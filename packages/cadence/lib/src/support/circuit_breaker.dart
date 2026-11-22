@@ -90,8 +90,8 @@ final class CircuitBreaker {
 
   /// Runs the [call] if the breaker lets it through, and counts its result.
   ///
-  /// If the breaker is open, or if each trial call of a half-open breaker is in progress, the result is a `Fail`
-  /// with `UpstreamUnavailable` at once, and the breaker does not run the [call]. If the [call] throws, the result
+  /// If the breaker is open, the result is a `Fail` with `UpstreamUnavailable` at once. The same applies if each trial
+  /// call of a half-open breaker is in progress. Then the breaker does not run the [call]. If the [call] throws, the result
   /// is a `Fail` with `Unexpected`, and the breaker counts a failure. This method does not throw.
   Future<Checked<T>> run<T>(Future<Checked<T>> Function() call) async {
     final current = state;

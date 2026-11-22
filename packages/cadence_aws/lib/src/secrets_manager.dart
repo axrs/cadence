@@ -88,7 +88,7 @@ final class SecretsManagerClient {
 ///
 /// - A secret that is a JSON object gives one variable for each key, for example `{"DATABASE_PASSWORD": "..."}`.
 ///   A number or a `bool` gives its text. A list or an object gives its JSON text.
-/// - An other secret gives one variable with the name [variable]. If [variable] is `null`, the result is a `Fail`.
+/// - Another secret gives one variable with the name [variable]. If [variable] is `null`, the result is a `Fail`.
 ///
 /// The source reads the secret one time, when `loadConfig` reads it. A rotated secret applies at the next start, or
 /// at the next cold start of AWS Lambda. Secrets Manager keeps the previous version valid during a rotation.

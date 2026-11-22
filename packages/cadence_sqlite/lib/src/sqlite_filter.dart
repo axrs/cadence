@@ -128,7 +128,7 @@ final class SqliteFilterColumn {
 
   /// Makes the column [name] that keeps a JSON array as text, for example `tags TEXT` with `["red","blue"]`.
   ///
-  /// On a JSON array column, `eq` is true if the array contains the value, `ne` is true if it does not, and `in` is
+  /// On a JSON array column, `eq` is true if the array contains the value, and `ne` is true if it does not. `in` is
   /// true if the array contains one of the values.
   const SqliteFilterColumn.json(this.name, {Object? Function(Object? value)? param})
     : json = true,

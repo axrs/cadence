@@ -23,8 +23,12 @@ import 'package:xml/xml.dart';
 /// [decode] method reads such an element back as the key of its attribute. An `<entry>` with no `key` attribute is
 /// the key `entry`.
 ///
-/// XML 1.0 cannot hold a control character (except a tab, a line feed and a carriage return), a surrogate with no
-/// pair, U+FFFE or U+FFFF, also not as a character reference. The [encode] method writes U+FFFD in place of each.
+/// XML 1.0 cannot hold these characters, also not as a character reference:
+///
+/// - a control character, except a tab, a line feed and a carriage return;
+/// - a surrogate with no pair;
+/// - U+FFFE or U+FFFF.
+/// The [encode] method writes U+FFFD in place of each.
 /// Thus the XML text of such a value is not the same as the stored value. The other codecs keep the value.
 ///
 /// XML has no types. Thus [decode] gives texts, lists, maps and `null` only, and [textOnly] is `true`. The engine
@@ -180,8 +184,8 @@ final class XmlCodec implements ProblemCodec {
 
 final _name = RegExp(r'^[A-Za-z_][A-Za-z0-9._-]*$');
 
-// The characters that XML 1.0 does not allow: the control characters except tab, line feed and carriage return,
-// a surrogate that has no pair, and U+FFFE and U+FFFF.
+// The characters that XML 1.0 does not allow. These are the control characters except tab, line feed and carriage
+// return. They are also a surrogate that has no pair, and U+FFFE and U+FFFF.
 final _notXml = RegExp(
   '[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]',
 );

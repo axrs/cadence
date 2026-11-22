@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: give each reason one form, and follow the STE check
 - feature: declare the webhook events
 - feature: send a webhook as an effect
 - feature: keep the subscriptions and the deliveries of webhooks

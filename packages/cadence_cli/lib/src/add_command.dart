@@ -42,7 +42,7 @@ final _pascal = RegExp(r'^[A-Z][a-z0-9]*([A-Z][a-z0-9]*)*$');
 /// The code is generic in the dependencies of the app, so it compiles in each service. The command writes to [out]
 /// the lines to add to the app and to the test fixture. No command writes the files again.
 ///
-/// The exit code is [exitUsage] for a name that is not Pascal case or an unknown provider, and [exitProblem] if a
+/// The exit code is [exitUsage] for a name that is not Pascal case or an unknown provider. It is [exitProblem] if a
 /// file is there already or cannot be written. Else it is [exitOk]. This method does not throw.
 Future<int> add(
   AddOptions options, {

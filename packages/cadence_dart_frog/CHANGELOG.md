@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: give each reason one form, and follow the STE check
 - feature: share the startup code of the runtime adapters
 - feature: wake the relay with LISTEN and NOTIFY
 

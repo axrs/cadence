@@ -32,14 +32,17 @@ Map<String, Object?> _run(App<Object?, Object?> app) => {
 /// Writes the English messages of the problems to a translation file of Slang, and gives the exit code.
 ///
 /// The file has an entry for each key of `englishMessageTemplates`. It also has an entry for each domain kind that a
-/// route of the app declares: the English title of its status, in a map by the parts of its code. For example,
-/// `shop.sku_taken` is the entry `sku_taken` in the map `shop`. The default [path] is [messagesFilePath].
+/// route of the app declares. The entry is the English title of its status, in a map by the parts of its code. For
+/// example, `shop.sku_taken` is the entry `sku_taken` in the map `shop`. The default [path] is [messagesFilePath].
 ///
 /// If the file exists and [force] is `false`, the command does not write it. The exit code is:
 ///
 /// - [exitOk] if the command wrote the file.
-/// - [exitProblem] if the file exists, the build has issues, the runner gives no result, a code of a domain kind
-///   is the same as a key of cadence, or the file cannot be written.
+/// - [exitProblem] if one of these occurs:
+///   - the file exists;
+///   - the build has issues, or the runner gives no result;
+///   - a code of a domain kind is the same as a key of cadence;
+///   - the file cannot be written.
 /// - [exitConfig] if a function of the configuration does not agree with its contract.
 ///
 /// This method does not throw.
@@ -152,8 +155,8 @@ const _pluralForms = {'zero', 'one', 'two', 'few', 'many', 'other'};
 /// The exit code is:
 ///
 /// - [exitOk] if each message comes from Slang in each locale.
-/// - [exitProblem] if a message falls back, there is no base file, a file is not a JSON object, the build has
-///   issues, or the runner gives no result.
+/// - [exitProblem] if a message falls back, there is no base file, or a file is not a JSON object. It is also
+///   [exitProblem] if the build has issues, or the runner gives no result.
 /// - [exitConfig] if a function of the configuration does not agree with its contract.
 ///
 /// This method does not throw.

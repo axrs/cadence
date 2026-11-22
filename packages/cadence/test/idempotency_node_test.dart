@@ -194,7 +194,7 @@ void main() {
       expect(calls, [5]);
     });
 
-    test('the same key and body with an other API version is 422 IdempotencyKeyReused', () async {
+    test('the same key and body with another API version is 422 IdempotencyKeyReused', () async {
       final a = app(
         versions: VersionPolicy(
           scheme: .major,
@@ -219,7 +219,7 @@ void main() {
       expect(calls, isEmpty);
     });
 
-    test('the subject is part of the key: an other caller with the same key is fresh', () async {
+    test('the subject is part of the key: another caller with the same key is fresh', () async {
       await send(app());
       final other = await send(app(authenticator: MkAuthenticator<String>.as('usr_2', subject: 'usr_2')));
       expect(other, hasStatus(201));

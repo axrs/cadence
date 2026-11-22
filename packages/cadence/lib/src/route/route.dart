@@ -12,8 +12,8 @@ import '../work/work_options.dart';
 
 /// Makes the handler for the incoming type [I] from the dependencies [D] of the app.
 ///
-/// The factory is plain and synchronous, and it cannot fail. If the dependency injection of the app can fail, make
-/// it fail when the app makes [D], not for each request.
+/// The factory is plain and synchronous, and it cannot fail. The dependency injection of the app can fail. If it
+/// can, make it fail when the app makes [D], not for each request.
 typedef HandlerFactory<I, D> = ApiHandler<I> Function(D dependencies);
 
 /// Answers one request of the incoming type [I] with the [dependencies] of the request.

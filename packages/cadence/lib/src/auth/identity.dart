@@ -44,7 +44,7 @@ final class Identity {
   /// Gives the [user] as a [T].
   ///
   /// If there is no user, the result is a `Fail` with `IdentityUnresolvable` (403). If the user is not a [T], the
-  /// result is a `Fail` with an `Unexpected` issue (500), because the code of the app has an error. This method does
+  /// result is a `Fail` with an `Unexpected` issue (500). The code of the app then has an error. This method does
   /// not throw.
   Checked<T> userAs<T>() => switch (user) {
     final T value => Pass(value),

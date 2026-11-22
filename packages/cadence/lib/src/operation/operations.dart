@@ -18,7 +18,7 @@ import 'operation_store.dart';
 /// App.build(routes: [...shopRoutes, ...operations.routes], operations: (deps) => deps.operations, …);
 /// ```
 ///
-/// Only the caller that started an operation can read it: an other subject or tenant gets `404`. An operation is
+/// Only the caller that started an operation can read it: another subject or tenant gets `404`. An operation is
 /// visible while the store has it. Call `OperationStore.purge` in a scheduled job to remove the finished operations
 /// after their retention, for example 7 days.
 final class Operations<D> {

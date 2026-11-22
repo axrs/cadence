@@ -67,8 +67,8 @@ String _literal(String text) => jsonEncode(text).replaceAll(r'$', r'\$');
 /// a new job id, and writes the id to [out]. The command does not use the outbox: it changes no data of the app, so
 /// there is no transaction to join.
 ///
-/// The exit code is [exitOk] if the queue has the job, [exitProblem] if the contract or the queue refused it, and
-/// [exitConfig] if the app does not build. This method does not throw.
+/// The exit code is [exitOk] if the queue has the job. It is [exitProblem] if the contract or the queue refused the
+/// job, and [exitConfig] if the app does not build. This method does not throw.
 Future<int> enqueueJob(
   CadenceConfig config, {
   required String job,

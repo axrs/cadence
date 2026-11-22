@@ -23,8 +23,8 @@ abstract interface class IdempotencyStoreUnderTest {
 
 /// Runs the conformance suite on a store that [build] makes. The suite calls [build] one time for each test.
 ///
-/// Each store must pass the suite: a store with a claim in the transaction of the request (SQL), and a store with
-/// a leased claim (DynamoDB, Redis). The suite checks the lifecycle of a key:
+/// Each store must pass the suite. This includes a store with a claim in the transaction of the request (SQL), and
+/// a store with a leased claim (DynamoDB, Redis). The suite checks the lifecycle of a key:
 ///
 /// - A new key is `Fresh`. The same key during the lease is `InProgress`. A different fingerprint is `KeyReused`.
 /// - After `complete`, the same fingerprint is a `Replay` with the stored response.
@@ -116,7 +116,7 @@ void runIdempotencyStoreConformance(String name, Future<IdempotencyStoreUnderTes
       expect(await underTest.store.release(key), isA<Pass<void>>());
     });
 
-    test('when the lease ends, an other request can claim the key', () async {
+    test('when the lease ends, another request can claim the key', () async {
       await claim();
       underTest.advance(lease + const Duration(seconds: 1));
       expect(await claim(fingerprint: 'f2'), isA<Fresh>());

@@ -77,8 +77,8 @@ void main() {
       expect(
         [for (final issue in result.issuesOrNull!.errors) (issue.hint! as Because).reason],
         [
-          'GetById: the route GetProduct has the same method and path',
-          'GetProduct: the route GET /products/{productId} has the same name',
+          'GetById: the route GetProduct has the same method and path.',
+          'GetProduct: the route GET /products/{productId} has the same name.',
           'ListOrders: The template must start with "/".',
         ],
       );

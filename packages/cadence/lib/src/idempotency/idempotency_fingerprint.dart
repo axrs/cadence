@@ -13,8 +13,8 @@ import 'idempotency_store.dart';
 ///
 /// The subject comes from the scope of the declaration. `IdempotencyScope.by` gives it from the [parts] of the
 /// request. `IdempotencyScope.bySubject` uses the issuer, the tenant and the subject of the [identity], as the JSON
-/// array `["<issuer>","<tenant>","<subject>"]`. Thus a caller in one tenant, or of one issuer, does not get the
-/// stored response of a caller with the same subject in another tenant or of another issuer. The endpoint part is
+/// array `["<issuer>","<tenant>","<subject>"]`. Thus a caller does not get the stored response of a caller with
+/// the same subject in another tenant. The same applies to a caller of another issuer. The endpoint part is
 /// the name of the endpoint, not its path. Thus the key is the same in each API version.
 ///
 /// The result is `null` if the scope uses the caller and the [identity] is `null`.
@@ -45,9 +45,13 @@ String? _callerOf(Identity? identity) => switch (identity) {
 /// - The headers that the incoming contract reads, but not the header of the idempotency key.
 /// - The body as decoded Data.
 ///
-/// Two requests have the same fingerprint if their Data is the same. Thus the sequence of the keys in a map, the
-/// spaces in the JSON text, the format of the body (JSON or CBOR) and the spelling of a number (`1.0` or `1`) do not
-/// change the fingerprint. A header or a query parameter that the contract does not read also does not change it.
+/// Two requests have the same fingerprint if their Data is the same. Thus these do not change the fingerprint:
+///
+/// - The sequence of the keys in a map.
+/// - The spaces in the JSON text.
+/// - The format of the body (JSON or CBOR).
+/// - The spelling of a number (`1.0` or `1`).
+/// - A header or a query parameter that the contract does not read.
 String idempotencyFingerprint(Endpoint<Object?> endpoint, RequestParts parts, {String? version}) {
   final (:queries, :headers) = _readsOf(endpoint);
   // A header key is not part of the fingerprint. A body key is part of the body, so the body gives it.

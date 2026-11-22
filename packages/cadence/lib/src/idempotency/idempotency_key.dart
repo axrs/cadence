@@ -20,7 +20,7 @@ final class IdempotencyPolicy {
 
   /// The maximum time of a claim on a key. The default is 1 minute.
   ///
-  /// A store with a leased claim keeps the claim for this time. If the process stops, an other request can claim
+  /// A store with a leased claim keeps the claim for this time. If the process stops, another request can claim
   /// the key after this time. `App.build` fails if the lease is not longer than the timeout of an endpoint that
   /// uses keys.
   final Duration lease;

@@ -29,8 +29,9 @@ import 'package:shelf/shelf.dart' as shelf;
 /// The response gets a `Date` header if it has none. If the length of the body is not known, the body goes in
 /// chunks.
 ///
-/// If the context of the response has a `Duration` at `WriteGuard.contextKey`, and [connections] is the socket of the
-/// server, the function closes the connection when one write waits longer than that time for the client. Without
+/// The context of the response can have a `Duration` at `WriteGuard.contextKey`, and [connections] can be the
+/// socket of the server. Then the function closes the connection when one write waits longer than that time for the
+/// client. Without
 /// [connections], the response has no write timeout.
 ///
 /// Some requests do not get to [handler]:

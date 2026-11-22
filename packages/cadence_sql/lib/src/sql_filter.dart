@@ -15,7 +15,7 @@ final class PgFilterColumn {
 
   /// Makes the column [name] of an SQL array, for example `tags text[]`.
   ///
-  /// On an array column, `eq` is true if the array contains the value, `ne` is true if it does not, and `in` is
+  /// On an array column, `eq` is true if the array contains the value, and `ne` is true if it does not. `in` is
   /// true if the array contains one of the values (`&&`).
   ///
   /// The [elementType] is the SQL type of an item of the array, for example `integer` for `sizes integer[]`. The
@@ -63,8 +63,13 @@ final class PgFilter {
 
   /// Makes the condition of the [filters], by the name of the field, with the [columns] of the fields.
   ///
-  /// The result is `Fail` with `Unexpected` if a filter has no column, if an array column has an operator that it
-  /// cannot use, or if its element type is not an SQL type name. The result is `Pass` in each other case. This function does not throw.
+  /// The result is `Fail` with `Unexpected` in these conditions:
+  ///
+  /// - a filter has no column;
+  /// - an array column has an operator that it cannot use;
+  /// - the element type of an array column is not an SQL type name.
+  ///
+  /// The result is `Pass` in each other case. This function does not throw.
   static Checked<PgFilter> of(Map<String, Filter<Object?>?> filters, {required Map<String, PgFilterColumn> columns}) {
     final terms = <String>[];
     final params = <Object?>[];

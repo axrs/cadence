@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: give each reason one form, and follow the STE check
 - feature: refuse a cross-site write
 - feature: give the issue of an upstream answer
 

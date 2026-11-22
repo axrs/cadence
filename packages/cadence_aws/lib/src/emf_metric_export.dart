@@ -77,8 +77,10 @@ final class EmfMetricExport extends MetricExport {
     });
   }
 
-  /// Gives the CloudWatch unit of the [metric]: `Milliseconds`, `Seconds`, `Bytes` or `Percent` from the unit of
-  /// the measurement, `Count` for a counter with no unit, and `None` for each other.
+  /// Gives the CloudWatch unit of the [metric].
+  ///
+  /// The unit of the measurement gives `Milliseconds`, `Seconds`, `Bytes` or `Percent`. A counter with no unit gives
+  /// `Count`. Each other metric gives `None`.
   static String unitOf(Metric metric) => switch (metric.unit) {
     'ms' => 'Milliseconds',
     's' => 'Seconds',

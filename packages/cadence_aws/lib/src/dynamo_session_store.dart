@@ -15,8 +15,8 @@ import 'dynamo_db_client.dart';
 /// A rotation is one `TransactWriteItems` call: it deletes the old item and puts the new item. The delete needs the
 /// old item with the `touched_at` that the store read, so of two rotations at the same time, only one passes.
 ///
-/// The table has the string key `pk`, the hash of the id. Make it with [tableDefinition]. Then turn on the TTL of
-/// DynamoDB with [timeToLive], so that DynamoDB deletes each session after its absolute end. Remove the sessions
+/// The table has the string key `pk`, the hash of the id. Make it with [tableDefinition]. Then make the TTL of
+/// DynamoDB active with [timeToLive], so that DynamoDB deletes each session after its absolute end. Remove the sessions
 /// that ended earlier with `purge` in a scheduled job.
 final class DynamoSessionStore implements SessionStore {
   /// Makes the store on the [table].

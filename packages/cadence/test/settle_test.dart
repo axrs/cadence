@@ -53,8 +53,8 @@ void main() {
     expect(settlements[0].issues, isNull);
     expect(settlements[1].issues!.single.kind, isA<NotFound>());
     expect(settlements[2].issues!.single.code, 'cadence.invalid_format');
-    expect(settlements[0].context?.requestId, 'req_1');
-    expect(settlements[2].context, isNull, reason: 'the parse failed before the engine made the context');
+    expect(settlements[0].ctx?.requestId, 'req_1');
+    expect(settlements[2].ctx, isNull, reason: 'the parse failed before the engine made the context');
     expect(root.log.where((line) => line.startsWith('commit')), hasLength(3));
   });
 

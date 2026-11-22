@@ -20,8 +20,9 @@ import 'dynamo_db_client.dart';
 /// - [release] deletes the record at once, if it is still a claim. If this store made the claim, the delete also
 ///   needs its token. The engine calls it after a rollback, also when the work is closed.
 ///
-/// The table has the string key `pk`. Make it with [tableDefinition]. Turn on the TTL of DynamoDB for the attribute
-/// `ttl`, so that DynamoDB deletes the old records. A record whose time ended does not count before the deletion.
+/// The table has the string key `pk`. Make it with [tableDefinition]. Make the TTL of DynamoDB active for the
+/// attribute `ttl`, so that DynamoDB deletes the old records. A record whose time ended does not count before the
+/// deletion.
 final class DynamoIdempotencyStore implements IdempotencyStore {
   /// Makes the store for one request. Give the [client] of the root and the [batch] of the work.
   DynamoIdempotencyStore({
@@ -207,7 +208,7 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
     for (var i = 0; i < 4; i++) _random.nextInt(1 << 32).toRadixString(16).padLeft(8, '0'),
   ].join();
 
-  /// The key of the record: the subject, the endpoint and the key, as a JSON list. Thus no part can change an other.
+  /// The key of the record: the subject, the endpoint and the key, as a JSON list. Thus no part can change another.
   static String _pk(IdempotencyScopedKey key) => jsonEncode([key.subject, key.endpoint, key.key]);
 
   /// The end of the record in milliseconds, and the `ttl` of DynamoDB in seconds.
