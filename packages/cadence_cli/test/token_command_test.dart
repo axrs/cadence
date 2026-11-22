@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:cadence_auth/cadence_auth.dart';
 import 'package:cadence_cli/cadence_cli.dart';
+import 'package:cadence_cli/src/local_issuer_seed.dart';
+import 'package:cadence_cli/src/token_command.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 

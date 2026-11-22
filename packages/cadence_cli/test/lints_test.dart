@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:cadence_cli/cadence_cli.dart';
+import 'package:cadence_cli/src/lints.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';

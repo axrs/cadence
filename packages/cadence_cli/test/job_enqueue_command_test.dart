@@ -7,6 +7,8 @@ import 'dart:math';
 
 import 'package:cadence_aws/cadence_aws.dart';
 import 'package:cadence_cli/cadence_cli.dart';
+import 'package:cadence_cli/src/job_enqueue_command.dart';
+import 'package:cadence_cli/src/job_env_command.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_lambda/cadence_lambda.dart';
+import 'package:cadence_lambda/src/payload_limits.dart' show bodyLimitWarnings;
 import 'package:test/test.dart';
 
 import 'api_gateway_v2_format_test.dart' show readNothing;

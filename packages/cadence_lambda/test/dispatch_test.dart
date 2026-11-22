@@ -1,6 +1,7 @@
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_lambda/cadence_lambda.dart';
+import 'package:cadence_lambda/src/dispatch.dart' show routeKeyOf;
 import 'package:test/test.dart';
 
 import 'alb_format_test.dart' show albEvent;

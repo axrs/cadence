@@ -1,6 +1,7 @@
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_lambda/cadence_lambda.dart';
+import 'package:cadence_lambda/src/gateway_claims_authenticator.dart' show claimValues;
 import 'package:test/test.dart';
 
 import 'api_gateway_v1_format_test.dart' show v1Event;

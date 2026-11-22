@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:cadence_cli/cadence_cli.dart';
+import 'package:cadence_cli/src/app_runner.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
 /// The `cadence.yaml` of the example shop.

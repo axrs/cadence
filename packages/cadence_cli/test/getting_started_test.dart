@@ -5,6 +5,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cadence_cli/cadence_cli.dart';
+import 'package:cadence_cli/src/app_runner.dart';
+import 'package:cadence_cli/src/create_command.dart';
+import 'package:cadence_cli/src/dev_server.dart';
 import 'package:test/test.dart';
 
 import 'support/delete_folder.dart';

@@ -19,23 +19,25 @@
 ///
 /// - [LambdaRuntimeClient] and [HttpLambdaRuntimeClient]: the client of the Runtime API. No method throws.
 /// - [Invocation] and [LambdaError]: one invocation, and an error for the Runtime API.
+///
+/// The library exports only its public API. The other parts of the package can change in each version.
 library;
 
 // The library imports itself, so that the references in the comment above can name the exported types.
 import 'cadence_lambda.dart';
 
-export 'src/alb_format.dart';
-export 'src/api_gateway_v1_format.dart';
-export 'src/api_gateway_v2_format.dart';
-export 'src/dispatch.dart';
-export 'src/event_format.dart';
-export 'src/gateway_claims_authenticator.dart';
-export 'src/invocation.dart';
-export 'src/lambda_error.dart';
-export 'src/lambda_runtime.dart';
-export 'src/payload_limits.dart';
-export 'src/response_stream.dart';
-export 'src/runtime_client.dart';
-export 'src/scheduler_jobs.dart';
-export 'src/serve_scheduled.dart';
-export 'src/sqs_jobs.dart';
+export 'src/alb_format.dart' show AlbFormat;
+export 'src/api_gateway_v1_format.dart' show ApiGatewayV1Format;
+export 'src/api_gateway_v2_format.dart' show ApiGatewayV2Format;
+export 'src/dispatch.dart' show Dispatch, Dispatcher;
+export 'src/event_format.dart' show EventFormat, EventFormats, isTextType;
+export 'src/gateway_claims_authenticator.dart' show GatewayClaimsAuthenticator;
+export 'src/invocation.dart' show Invocation;
+export 'src/lambda_error.dart' show LambdaError;
+export 'src/lambda_runtime.dart' show LambdaHandle, LambdaInit, LambdaReply, LambdaRuntime;
+export 'src/payload_limits.dart' show lambdaBodyLimit;
+export 'src/response_stream.dart' show InvokeMode, describeOnLambda, httpIntegrationResponseType;
+export 'src/runtime_client.dart' show HttpLambdaRuntimeClient, LambdaRuntimeClient;
+export 'src/scheduler_jobs.dart' show SchedulerEvent, answerSchedulerEvent;
+export 'src/serve_scheduled.dart' show ServeScheduled;
+export 'src/sqs_jobs.dart' show DeadLetter, ServeJobs, SqsJobMessage, answerJobs, answerSqsBatch, isSqsBatch;

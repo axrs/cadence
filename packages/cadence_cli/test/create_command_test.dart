@@ -1,6 +1,9 @@
 import 'dart:io';
 
 import 'package:cadence_cli/cadence_cli.dart';
+import 'package:cadence_cli/src/create_command.dart';
+import 'package:cadence_cli/src/templates/project_template.dart';
+import 'package:cadence_cli/src/templates/shelf_template.g.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
 

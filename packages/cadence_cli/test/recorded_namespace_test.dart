@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:cadence_cli/cadence_cli.dart';
+import 'package:cadence_cli/src/recorded_namespace.dart';
 import 'package:test/test.dart';
 
 const _app = '''

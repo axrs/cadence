@@ -1,6 +1,7 @@
 // `cadence webhook send` triggers the Stripe-style example, served on shelf on localhost.
 import 'package:cadence/cadence.dart';
 import 'package:cadence_cli/cadence_cli.dart';
+import 'package:cadence_cli/src/webhook_command.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_shelf/cadence_shelf.dart';
 import 'package:cadence_test/cadence_test.dart';

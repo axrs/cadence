@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: export only the public API of the CLI and Lambda packages
 - feature: show the effect type and the app codes in the test messages
 - fix: keep the settings of the app in MkApp.of
 - feature: check the dot segments in expectSecureDefaults and the showcase

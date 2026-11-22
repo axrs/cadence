@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: export only the public API of the CLI and Lambda packages
 - feature: name the test doubles with one rule
 - feature: put the dependencies last in each public API
 

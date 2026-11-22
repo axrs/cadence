@@ -30,7 +30,7 @@ void main() {
     test('API Gateway v1: the multi-value query, the path parameters, the claims and the stage', () {
       final event = fixture('apigw_v1_rest');
       expect(EventFormats.auto().of(event), isA<ApiGatewayV1Format>());
-      expect(routeKeyOf(event), 'GET /products/{productId}');
+      expect((event['httpMethod'], event['resource']), ('GET', '/products/{productId}'));
       final request = decode(event);
       expect(request.uri.queryParametersAll['fields'], ['name', 'price']);
       expect(request.pathParameters, {'productId': 'p-1'});
@@ -42,7 +42,7 @@ void main() {
     test('API Gateway v2: the cookies, the joined header, the claims and the route key', () {
       final event = fixture('apigw_v2_http');
       expect(EventFormats.auto().of(event), isA<ApiGatewayV2Format>());
-      expect(routeKeyOf(event), 'GET /products/{productId}');
+      expect(event['routeKey'], 'GET /products/{productId}');
       final request = decode(event);
       expect(request.cookies, {'cookie1': 'a', 'cookie2': 'b'});
       expect(request.header('header1'), 'value1,value2');
@@ -63,7 +63,7 @@ void main() {
     test('ALB: the query, the cookie and no route key', () {
       final event = fixture('alb');
       expect(EventFormats.auto().of(event), isA<AlbFormat>());
-      expect(routeKeyOf(event), isNull);
+      expect([event['routeKey'], event['resource']], [isNull, isNull]);
       final request = decode(event);
       expect(request.uri.query, 'query=1234ABCD');
       expect(request.cookies, {'cookie-name': 'cookie-value'});
@@ -118,10 +118,10 @@ void main() {
     test('the claims, the route key and the resource', () async {
       final r = MkRequest.get('/products/p-1').claims({'sub': 'user-1'});
       final v2 = await MkEvents.apiGatewayV2(r, routeKey: 'GET /products/{productId}');
-      expect(routeKeyOf(v2), 'GET /products/{productId}');
+      expect(v2['routeKey'], 'GET /products/{productId}');
       expect(decode(v2).principal?.subject, 'user-1');
       final v1 = await MkEvents.apiGatewayV1(r, resource: '/products/{productId}');
-      expect(routeKeyOf(v1), 'GET /products/{productId}');
+      expect((v1['httpMethod'], v1['resource']), ('GET', '/products/{productId}'));
       expect(decode(v1).principal?.subject, 'user-1');
     });
 

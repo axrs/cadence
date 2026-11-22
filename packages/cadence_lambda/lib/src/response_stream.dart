@@ -71,7 +71,7 @@ List<Issue> bufferedStreamWarnings(RouteListing listing) {
 /// Gives the listing of the routes of [app] on Lambda with the [invokeMode].
 ///
 /// The listing has a warning for each body limit above the Lambda payload, from `bodyLimitWarnings`. With
-/// `InvokeMode.buffered`, it also has a warning for each streaming route, from [bufferedStreamWarnings].
+/// `InvokeMode.buffered`, it also has a warning for each streaming route, from `bufferedStreamWarnings`.
 RouteListing describeOnLambda(App<Object?, Object?> app, {InvokeMode invokeMode = .buffered}) {
   final listing = app.describe();
   return listing.withWarnings([

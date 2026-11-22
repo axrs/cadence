@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_aws/cadence_aws.dart';
 import 'package:cadence_cli/cadence_cli.dart';
+import 'package:cadence_cli/src/outbox_env_command.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
