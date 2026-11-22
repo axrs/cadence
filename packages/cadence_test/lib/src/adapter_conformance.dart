@@ -2,6 +2,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cadence/cadence.dart';
@@ -116,6 +117,17 @@ final List<ConformanceCase> conformanceCases = [
   ),
   ConformanceCase('the index of the static files', MkRequest.get('/files')),
   ConformanceCase('a dot segment of a static file (404)', MkRequest.get('/files/.env')),
+  ConformanceCase('a download with Accept-Ranges', MkRequest.get('/download/bytes')),
+  ConformanceCase(
+    'a range of a download of bytes (206)',
+    MkRequest.get('/download/bytes').header('range', 'bytes=3-7'),
+  ),
+  ConformanceCase('a range of a download stream (206)', MkRequest.get('/download/stream').header('range', 'bytes=-5')),
+  ConformanceCase('a range out of a download (416)', MkRequest.get('/download/bytes').header('range', 'bytes=64-')),
+  ConformanceCase(
+    'a range of a download with an old If-Range (200)',
+    MkRequest.get('/download/stream').header('range', 'bytes=0-1').header('if-range', '"old"'),
+  ),
 ];
 
 /// The origin that the CORS settings of the echo app allow.
@@ -148,13 +160,16 @@ final conformanceFiles = InMemoryFileSource.text({
 /// The app has the API versions `1` and `2`. A request gives the version in the path, for example `/v2/echo/plain`,
 /// or in the header `api-version`. Each response gives the version in `api-version`, and has `Vary: api-version`.
 ///
-/// The routes of `StaticFiles` serve [conformanceFiles] under `/files`.
+/// The routes of `StaticFiles` serve [conformanceFiles] under `/files`. The route `GET /download/:kind` gives
+/// [conformanceDownload] with a strong `ETag`, as bytes for `bytes` and as a stream with a length for `stream`. Thus
+/// the engine answers a `Range` of it.
 ///
 /// The app allows CORS from [conformanceOrigin]. Thus each response has `Vary: Origin`.
 App<Object?, Object?> conformanceApp() => App.build<Object?, Object?>(
   routes: [
     for (final method in [HttpMethod.get, HttpMethod.post]) _echoRoute(method),
     _streamRoute,
+    _downloadRoute,
     ...StaticFiles('/files', source: conformanceFiles).routes<Object?>(),
   ],
   root: null,
@@ -243,6 +258,9 @@ void runAdapterConformance(String name, AdapterUnderTest Function() build) {
         ('/files/notes/data.json', null, 200),
         ('/files/notes/data.json', 'bytes=2-5', 206),
         ('/files/notes/data.json', 'bytes=999-', 416),
+        ('/download/bytes', 'bytes=3-7', 206),
+        ('/download/stream', 'bytes=-5', 206),
+        ('/download/stream', 'bytes=64-', 416),
         ('/files/.env', null, 404),
         ('/files/notes/%2e%2e/%2e%2e/%2e%2e/secret.txt', null, 404),
       ]) {
@@ -364,6 +382,42 @@ final _streamRoute = Route<String, Object?>.of(
   (_) => const _StreamHandler(),
 );
 
+/// The bytes of the route `GET /download/:kind`: 26 letters.
+final conformanceDownload = utf8.encode('abcdefghijklmnopqrstuvwxyz');
+
+final _downloadRoute = Route<String, Object?>.of(
+  const Endpoint.get(
+    '/download/:kind',
+    name: 'GetDownload',
+    incoming: RequestContract(name: 'IncomingGetDownload', read: _readKind),
+    authentication: .none,
+    responses: {200: ResponseSpec.empty(), 206: ResponseSpec.empty(), 416: ResponseSpec.empty()},
+  ),
+  (_) => const _DownloadHandler(),
+);
+
+/// Gives [conformanceDownload] with a strong `ETag`: as bytes for the kind `bytes`, else as a stream of chunks of
+/// 10 bytes with a length.
+final class _DownloadHandler extends ActionHandler<String> {
+  const _DownloadHandler();
+
+  @override
+  Future<Reply> handle(String incoming, RequestContext ctx) async {
+    const type = 'text/plain; charset=utf-8';
+    final bytes = conformanceDownload;
+    final body = incoming == 'bytes'
+        ? EncodedBody.bytes(bytes, contentType: type)
+        : EncodedBody.stream(
+            Stream.fromIterable([
+              for (var i = 0; i < bytes.length; i += 10) bytes.sublist(i, min(i + 10, bytes.length)),
+            ]),
+            contentType: type,
+            length: bytes.length,
+          );
+    return Reply.ok(RawPayload(body), headers: Headers.of({'etag': '"letters-1"'}));
+  }
+}
+
 Checked<String> _readKind(RequestReader r) {
   final kind = r.path('kind', const TextRule());
   return r.build(() => kind.value);
@@ -398,7 +452,8 @@ final class _StreamHandler extends ActionHandler<String> {
   }
 }
 
-/// Answers each request on `/echo` with what the app got. A request on `/stream` or `/files` goes to its route.
+/// Answers each request on `/echo` with what the app got. A request on `/stream`, `/download` or `/files` goes to its
+/// route.
 final class _Echo implements Interceptor<Object?> {
   const _Echo();
 
@@ -406,7 +461,8 @@ final class _Echo implements Interceptor<Object?> {
   Future<RawResponse> intercept(Exchange<Object?> exchange, Next<Object?> next) async {
     final request = exchange.request;
     final path = request.uri.path;
-    if (path.contains('/stream/') || path == '/files' || path.startsWith('/files/')) return next(exchange);
+    final routed = path.contains('/stream/') || path.contains('/download/') || path.startsWith('/files');
+    if (routed) return next(exchange);
     final bytes = (await request.body.bytes(limit: 1 << 24)).valueOrNull ?? Uint8List(0);
     var headers = const Headers.empty()
         .add('x-echo-method', request.method.value)

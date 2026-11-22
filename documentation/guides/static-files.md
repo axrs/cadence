@@ -161,10 +161,11 @@ gets the HTML policy of the app, `default-src 'self'`, and `csp:` adds sources t
 `If-None-Match` uses the weak comparison. If the request has `If-None-Match`, the routes ignore
 `If-Modified-Since`.
 
-A `Range` applies only if `If-Range` is absent, has the same strong tag, or has the same date. A `Range` with
-more than one range, for example `bytes=0-1,4-5`, gives `200` with the whole file: a response of many parts is not
-necessary for a front end. A `Range` that is not correct also gives `200`. A `HEAD` request gets the headers and
-the `Content-Length` of the file, and no body.
+The engine answers `Range`, as for [each download](streaming.md#downloads-and-ranges): the routes give the file as
+a `RawPayload` with a `readRange` that reads only the bytes of the range from the source. A `Range` applies only if
+`If-Range` is absent, has the same strong tag, or has the same date. `304` comes before a range. A `Range` with
+more than one range, for example `bytes=0-1,4-5`, gives `200` with the whole file. A `Range` that is not correct also gives `200`. A `HEAD` request gets the headers and the
+`Content-Length` of the file, and no body.
 
 ## Tests
 
@@ -206,6 +207,7 @@ test('a range gives 206', () async {
 ## Limits
 
 - One range for each request. A list of ranges gives the whole file.
+- A `CompressionInterceptor` does not compress a `206`, and a compressed file has no `Accept-Ranges`.
 - The routes do not compress a file, and they do not send a `.gz` or `.br` file of their own.
 - The routes have no authentication. Put a private file behind an endpoint of the app.
 - Each depth of a path is one route: `maxDepth: 8` gives 9 routes.

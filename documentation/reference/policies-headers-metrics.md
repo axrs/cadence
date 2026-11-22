@@ -133,7 +133,7 @@ Each setting is a parameter of the constructor. A setting with no default is req
 | Header | Direction | What it does |
 |---|---|---|
 | `accept` | Request | Chooses the codec of the response. `406` only with `SystemPolicy.strictAccept` |
-| `accept-ranges` | Response | `bytes` on a file of `StaticFiles`: the file accepts `Range` |
+| `accept-ranges` | Response | `bytes` on a `RawPayload` with a length and a strong tag: it accepts `Range` |
 | `accept-encoding` | Request | Chooses the compression of `CompressionInterceptor` |
 | `accept-language` | Request | Chooses the language of the messages of the issues |
 | `access-control-allow-credentials` | Response | CORS: `Cors.allow(credentials: true)` |
@@ -151,7 +151,7 @@ Each setting is a parameter of the constructor. A setting with no default is req
 | `content-encoding` | Response | The compression of `CompressionInterceptor` |
 | `content-language` | Response | The language of the messages of a problem |
 | `connection` | Response | `close` after a `408`: the client did not send the whole body |
-| `content-range` | Response | The range of a `206` of `StaticFiles`, or `bytes */<size>` with `416` |
+| `content-range` | Response | The range of a `206` of a `RawPayload`, or `bytes */<size>` with `416` |
 | `content-security-policy` | Response | From `SecurityPolicy` |
 | `content-type` | Both | The codec of the body |
 | `cookie` | Request | The cookies of the request. The redaction removes it from the logs |
@@ -166,13 +166,13 @@ Each setting is a parameter of the constructor. A setting with no default is req
 | `if-match` | Request | A precondition on the entity tag. `412` if it does not agree |
 | `if-modified-since` | Request | A condition on the last change. `304` if no change |
 | `if-none-match` | Request | A condition on the entity tag. `304` or `412` if it agrees |
-| `if-range` | Request | A condition on `Range` of `StaticFiles`: the strong tag or the date of the file |
+| `if-range` | Request | A condition on `Range`: the strong tag or the `Last-Modified` date of the body |
 | `if-unmodified-since` | Request | A precondition on the last change. `412` after a later change |
 | `last-modified` | Response | The time of the last change of a resource |
 | `link` | Response | The links of a page of a list, for example `rel="next"` |
 | `location` | Response | The URL of a new resource, or of a redirect |
 | `origin` | Request | CORS: the origin of a browser request |
-| `range` | Request | One range of bytes of a file of `StaticFiles`. `206`, or `416` out of the file |
+| `range` | Request | One range of bytes of a `RawPayload`. `206`, or `416` out of the body |
 | `ratelimit` | Response | The remaining requests of the rate limit |
 | `ratelimit-policy` | Response | The policies of the rate limits of the endpoint |
 | `referrer-policy` | Response | From `SecurityPolicy` |

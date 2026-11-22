@@ -75,6 +75,7 @@ export 'src/handler/no_throw.dart';
 export 'src/handler/request_context.dart';
 export 'src/http/accept_header.dart';
 export 'src/http/accept_language.dart';
+export 'src/http/byte_range.dart';
 export 'src/http/encoded_body.dart';
 export 'src/http/headers.dart';
 export 'src/http/http_date.dart';

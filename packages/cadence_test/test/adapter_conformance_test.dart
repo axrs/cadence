@@ -153,6 +153,11 @@ void main() {
       'a static file that did not change (304)',
       'the index of the static files',
       'a dot segment of a static file (404)',
+      'a download with Accept-Ranges',
+      'a range of a download of bytes (206)',
+      'a range of a download stream (206)',
+      'a range out of a download (416)',
+      'a range of a download with an old If-Range (200)',
     ]);
   });
 }

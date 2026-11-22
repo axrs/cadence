@@ -36,10 +36,12 @@ final class Compressor {
 /// cases:
 ///
 /// - The body is a list of bytes with [minimumBytes] or more. The interceptor does not compress a stream.
-/// - The response has no `Content-Encoding`.
+/// - The response has no `Content-Encoding` and no `Content-Range`. The range of a `206` is a range of the bytes
+///   that are not compressed.
 /// - [compressible] accepts the content type. The default accepts text, JSON, XML and CBOR.
 ///
-/// Each response gets `Vary: Accept-Encoding`. The bytes of a compressed response are another representation, so a
+/// A compressed response has no `Accept-Ranges`, because the engine gives a range of the bytes that are not
+/// compressed. Each response gets `Vary: Accept-Encoding`. The bytes of a compressed response are another representation, so a
 /// strong `ETag` gets the coding, for example `"v1-gzip"` (RFC 9110, section 8.8.3.3). The engine accepts that tag in
 /// `If-Match` and `If-None-Match`, so a client of a compressed body can still send a precondition. A coding that is
 /// not in `EntityTag.contentCodings` gives a weak `ETag` in place of the coded tag.
@@ -89,15 +91,17 @@ final class CompressionInterceptor<R> implements Interceptor<R> {
         body.bytes!.length < minimumBytes ||
         body.contentEncoding != null ||
         response.headers.contains('content-encoding') ||
+        response.headers.contains('content-range') ||
         !compressible(body.contentType)) {
       return RawResponse(status: response.status, headers: headers, body: body);
     }
     exchange.trace.note('compression', compressor.name);
+    final plain = headers.reset('accept-ranges');
     return RawResponse(
       status: response.status,
-      headers: switch (headers.first('etag')) {
-        null => headers,
-        final etag => headers.set('etag', _codedTag(etag, compressor.name)),
+      headers: switch (plain.first('etag')) {
+        null => plain,
+        final etag => plain.set('etag', _codedTag(etag, compressor.name)),
       },
       body: EncodedBody.bytes(
         compressor.encode(body.bytes!),

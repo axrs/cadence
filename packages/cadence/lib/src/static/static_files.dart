@@ -30,7 +30,8 @@ typedef CacheRule = String? Function(String path);
 /// - `200` with the file, and the headers `ETag`, `Last-Modified`, `Cache-Control` and `Accept-Ranges`.
 /// - `304` if `If-None-Match` or `If-Modified-Since` shows that the client has the file.
 /// - `206` with `Content-Range` for one range of `Range`. If `If-Range` does not match the file, the response is
-///   `200`. A `Range` with more than one range gives `200` with the whole file.
+///   `200`. A `Range` with more than one range gives `200` with the whole file. The engine gives the range, as for
+///   each `RawPayload`, and the source reads only the bytes of the range.
 /// - `416` with `Content-Range: bytes */<size>` if the range is not in the file.
 /// - `404` if there is no file, or if the path has a segment that starts with `.`, a `\`, a `/`, or a control
 ///   character. The routes do not ask the source for such a path.
@@ -195,30 +196,10 @@ bool _safe(String segment) =>
     !segment.contains('/') &&
     !segment.contains(r'\');
 
-/// The range of a request: no range, one range, or a range that is not in the file.
-sealed class _Range {
-  const _Range();
-}
-
-final class _Whole extends _Range {
-  const _Whole();
-}
-
-final class _Part extends _Range {
-  const _Part(this.range);
-  final ByteRange range;
-}
-
-final class _Unsatisfiable extends _Range {
-  const _Unsatisfiable();
-}
-
 final class _StaticHandler extends ActionHandler<Object?> {
   const _StaticHandler(this.files);
 
   final StaticFiles files;
-
-  static final _bytes = RegExp(r'^bytes=(\d*)-(\d*)$');
 
   @override
   Future<Reply> handle(Object? incoming, RequestContext ctx) async {
@@ -248,30 +229,21 @@ final class _StaticHandler extends ActionHandler<Object?> {
 
   Future<Reply> _serve(String path, FileInfo info, RequestContext ctx) async {
     final type = files.contentTypeOf(path);
-    var headers = const Headers.empty()
-        .set('etag', info.etag)
-        .set('last-modified', formatHttpDate(info.modified))
-        .set('accept-ranges', 'bytes');
+    var headers = const Headers.empty().set('etag', info.etag).set('last-modified', formatHttpDate(info.modified));
     if (files.cache(path) case final value?) headers = headers.set('cache-control', value);
     if (files.csp case final csp? when type.startsWith('text/html')) {
       headers = headers.set('content-security-policy', csp);
     }
     if (_notModified(ctx.headers, info)) return Reply.status(304, Payload.empty, headers: headers);
-    final range = _rangeOf(ctx.headers, info);
-    if (range is _Unsatisfiable) {
-      return Reply.status(416, Payload.empty, headers: headers.set('content-range', 'bytes */${info.size}'));
-    }
-    final part = range is _Part ? range.range : null;
-    return switch (await files.source.read(path, range: part)) {
+    // The engine answers `Range` and `If-Range`. It reads only the bytes of the range from the source.
+    return switch (await files.source.read(path)) {
       Fail(:final issues) => Reply.reject(issues),
-      Pass(value: final stream) when part != null => Reply.status(
-        206,
-        RawPayload(EncodedBody.stream(stream, contentType: type, length: part.length)),
-        headers: headers.set('content-range', 'bytes ${part.start}-${part.end}/${info.size}'),
-      ),
       Pass(value: final stream) => Reply.status(
         200,
-        RawPayload(EncodedBody.stream(stream, contentType: type, length: info.size)),
+        RawPayload(
+          EncodedBody.stream(stream, contentType: type, length: info.size),
+          readRange: (range) => files.source.read(path, range: range),
+        ),
         headers: headers,
       ),
     };
@@ -290,40 +262,6 @@ final class _StaticHandler extends ActionHandler<Object?> {
     final since = headers.first('if-modified-since');
     final date = since == null ? null : parseHttpDate(since);
     return date != null && !_seconds(info.modified).isAfter(date);
-  }
-
-  /// Gives the range of the `Range` header. A header that is not correct, or a list of ranges, gives the whole file.
-  static _Range _rangeOf(Headers headers, FileInfo info) {
-    final text = headers.first('range')?.trim();
-    if (text == null || !_ifRangeMatches(headers.first('if-range'), info)) return const _Whole();
-    final match = _bytes.firstMatch(text);
-    if (match == null) return const _Whole();
-    final (first, last) = (match[1]!, match[2]!);
-    final size = info.size;
-    if (first.isEmpty) {
-      final suffix = int.tryParse(last);
-      if (suffix == null) return const _Whole();
-      if (suffix == 0 || size == 0) return const _Unsatisfiable();
-      return _Part(ByteRange(suffix >= size ? 0 : size - suffix, size - 1));
-    }
-    final start = int.tryParse(first);
-    final end = last.isEmpty ? size - 1 : int.tryParse(last);
-    if (start == null || end == null) return const _Whole();
-    if (start >= size) return const _Unsatisfiable();
-    if (end < start) return const _Whole();
-    return _Part(ByteRange(start, end >= size ? size - 1 : end));
-  }
-
-  /// Whether the `If-Range` [value] lets the range apply: it is `null`, the same strong tag, or the same date.
-  static bool _ifRangeMatches(String? value, FileInfo info) {
-    if (value == null) return true;
-    final text = value.trim();
-    if (text.startsWith('"') || text.startsWith('W/')) {
-      final (current, given) = (EntityTag.parse(info.etag), EntityTag.parse(text));
-      return current != null && given != null && current.strongMatch(given);
-    }
-    final date = parseHttpDate(text);
-    return date != null && date == _seconds(info.modified);
   }
 
   static DateTime _seconds(DateTime time) {

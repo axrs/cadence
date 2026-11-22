@@ -3,6 +3,7 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../http/byte_range.dart';
 import '../http/encoded_body.dart';
 import '../http/media_type.dart';
 
@@ -80,15 +81,44 @@ final class Rendered extends Payload {
   String toString() => 'Rendered(${renderers.keys.join(', ')})';
 }
 
-/// Exact bytes, with no negotiation. Use it for a file or a proxy.
+/// Exact bytes, with no negotiation. Use it for a file, a download or a proxy.
 ///
 /// The [body] gives its own content type. The engine does not change the bytes.
+///
+/// The engine answers a `Range` of a `GET` request, if all these conditions are true:
+///
+/// - [ranges] is `true`.
+/// - The status is `200`.
+/// - The [body] has a length.
+/// - The reply has a strong `ETag`.
+///
+/// Then the response has `Accept-Ranges: bytes`. One range gives `206` with `Content-Range`, and a range out of the
+/// body gives `416`. If `If-Range` does not match the `ETag` or the `Last-Modified` of the reply, the response is the
+/// whole body. A body of bytes gives the bytes of the range. A stream gives the bytes of the range from [readRange],
+/// or else the engine skips the bytes before the range.
+///
+/// ```dart
+/// Reply.ok(
+///   RawPayload(EncodedBody.bytes(report, contentType: 'text/csv')),
+///   headers: Headers.of({'etag': '"report-7"'}),
+/// );
+/// ```
 final class RawPayload extends Payload {
   /// Makes the payload of the [body].
-  const RawPayload(this.body);
+  ///
+  /// If [ranges] is `false`, the engine always sends the whole body. Give a [readRange] function if the source can
+  /// read only the bytes of a range, for example a file.
+  const RawPayload(this.body, {this.ranges = true, this.readRange});
 
   /// The bytes and their content type.
   final EncodedBody body;
+
+  /// Whether the engine answers a `Range` of a `GET` request. A [body] with no length never gets a range.
+  final bool ranges;
+
+  /// Gives the bytes of one range of the [body], or `null`. If it is `null`, the engine reads the range from the
+  /// [body].
+  final RangeReader? readRange;
 
   @override
   String toString() => 'RawPayload(${body.contentType ?? 'no content type'})';

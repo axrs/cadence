@@ -44,6 +44,7 @@ import '../rate_limit/in_memory_rate_limit_store.dart';
 import '../rate_limit/rate_limit_checks.dart';
 import '../rate_limit/rate_limit_store.dart';
 import '../rate_limit/rate_limits.dart';
+import '../reply/byte_ranges.dart';
 import '../reply/payload.dart';
 import '../reply/reply.dart';
 import '../reply/reply_encoder.dart';
@@ -2720,6 +2721,16 @@ final class App<R, D> {
             body: response.body,
           );
         }
+      }
+    }
+    // A download answers `Range` after the conditional requests. A `304` or a `412` stopped before this step.
+    if (sent case Respond(payload: final RawPayload payload) when encoded.issues == null) {
+      switch (await answerRange(request, response, payload)) {
+        case Fail(:final issues):
+          return halt(.toContent, .fail, issues);
+        case Pass(:final value):
+          if (value.headers.first('content-range') case final range?) trace.note('range', range);
+          response = value;
       }
     }
     if (encoded.logged case final logged?) _logSent(logged, request, endpoint, trace);

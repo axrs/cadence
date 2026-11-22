@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: answer a range for each download
 - feature: serve the files of a folder
 - feature: serve static files from a source
 - feature: refuse a cross-site write
