@@ -3742,8 +3742,14 @@ final class Handled {
   );
 
   /// This result with the [effects].
-  Handled withEffects(List<SettledEffect> effects) =>
-      .new(response, trace, afterResponse: afterResponse, effects: effects, writeTimeout: writeTimeout);
+  Handled withEffects(List<SettledEffect> effects) => .new(
+    response,
+    trace,
+    afterResponse: afterResponse,
+    effects: effects,
+    streamed: streamed,
+    writeTimeout: writeTimeout,
+  );
 
   /// This result with the write timeout [limit].
   Handled withWriteTimeout(Duration? limit) => .new(

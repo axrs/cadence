@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: keep the stream flag when a rejection adds effects
+
 ## 0.12.0
 
 - fix: give each reason one form, and follow the STE check
