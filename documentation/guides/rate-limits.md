@@ -1,7 +1,8 @@
 # Rate limits and quotas
 
 Stop one client from using all of a service: limit the requests of an address, an account, a caller or a tenant
-in a window of time, and sell larger quotas with larger plans. This page describes cadence 0.1, a pre-release.
+in a window of time, limit the requests in flight of a slow endpoint, and sell larger quotas with larger plans. This
+page describes cadence 0.1, a pre-release.
 
 ## When to use it
 
@@ -9,6 +10,7 @@ in a window of time, and sell larger quotas with larger plans. This page describ
 |---|---|---|---|
 | A rate | Short: seconds to hours | 10 sign-in attempts from one address in 5 minutes | Wait `Retry-After`, then try again |
 | A quota | Long: a day or a month | 100 000 calls for each tenant in each month | Tell the user. A retry does not help |
+| A concurrent limit | None: the requests in flight | 4 exports at the same time, and 2 for each tenant | Wait `Retry-After`, then try again |
 
 ## Setup
 
@@ -82,6 +84,7 @@ limit that needs the caller on an endpoint that does not authenticate.
 | `RateLimit.perSubject` | Authenticated caller. An anonymous caller counts as its address | After authentication |
 | `RateLimit.perTenant` | Tenant of the caller | After authentication |
 | `RateLimit.byContext(name, hook, limit)` | Value that a key hook gives from the `RequestContext` | After authentication |
+| `RateLimit.concurrent(n, by:)` | Request in flight, for each endpoint (the default), address, API key id, subject or tenant | Before authentication by endpoint or address, else after |
 | `RateLimit.exempt(reason:)` | Nothing: the defaults of the app do not apply | — |
 
 A limit before authentication protects the authenticator from a flood. A `read` function that gives `null` does
@@ -102,6 +105,47 @@ Retry-After: 840
 
 `RateLimit-Policy` lists each policy: the quota `q` in a window of `w` seconds. `RateLimit` gives the policy with
 the least left: the remaining requests `r`, and the seconds `t` to the reset. A 429 also has `Retry-After`.
+
+## Requests in flight
+
+A rate counts the requests in a window, not the requests that run now. A slow endpoint, for example an export, can
+hold each connection of the database with few requests, and then the fast endpoints fail too.
+`RateLimit.concurrent` lets at most `n` requests run at the same time:
+
+<!-- sample: ../samples/lib/guides/rate_limits.dart#concurrent -->
+```dart
+/// The limits of a slow export. At most four exports run at the same time, and eight more wait for a maximum of two
+/// seconds. One tenant has a maximum of two exports in flight.
+const exportLimits = [
+  RateLimit.concurrent(4, name: 'exports', queue: 8, wait: Duration(seconds: 2)),
+  RateLimit.concurrent(2, name: 'exports-per-tenant', by: .tenant),
+];
+```
+
+| Option | Default | What it does |
+|---|---|---|
+| `by` | `RateLimitKey.endpoint` | What has its own count: `endpoint`, `ip`, `apiKeyId`, `subject` or `tenant` |
+| `queue` | 0 | How many requests wait for a free slot, first in, first out |
+| `wait` | 1 second | How long a request in the queue waits. It is also the `Retry-After` of a refused request |
+
+When the slots and the queue are full, or the wait ends, the request gets a problem with `Retry-After`:
+
+- A limit by endpoint gives 503 `cadence.unavailable`. The endpoint is full; the client did nothing wrong.
+- A limit by a caller (address, API key id, subject or tenant) gives 429 `cadence.rate_limited`, with the `wait` as
+  the `window`. That caller sends too many requests at the same time.
+
+A request keeps its slot until its response ends: also after an issue, an exception in the handler or a timeout.
+A streamed body keeps the slot until the client reads the stream to its end or closes the connection.
+
+Each process counts its own requests in memory, with no store. With four instances and `n` of 4, 16 requests run
+at the same time. The gauge `cadence.rate_limit.in_flight` gives the requests in flight of each endpoint and policy;
+a limit by subject or tenant gives the sum of its callers. A concurrent limit has no window, so it is not in the
+`RateLimit-Policy` header.
+
+A limit by endpoint or address waits before the interceptors and the unit of work begin, so a request in the queue
+holds no connection of the database. A limit by API key id, subject or tenant needs the caller, so its request
+waits after the unit of work began. Keep its `queue` at 0 if the unit of work holds a connection. A request that a
+concurrent limit refuses is still counted by the rates of the same step.
 
 ## Options
 
@@ -141,9 +185,9 @@ A limit by address counts an IPv6 client by its `/64` network, not by its full a
 
 | Issue | Status | When |
 |---|---|---|
-| `cadence.rate_limited` | 429 | A rate is used. The params have `policy`, `limit`, `window` and `retryAfter` |
+| `cadence.rate_limited` | 429 | A rate is used, or a concurrent limit by a caller is full. The params have `policy`, `limit`, `window` and `retryAfter` |
 | `cadence.quota_exceeded` | 429 | A quota is used. The params have `policy`, `limit` and `resetsAt` |
-| `cadence.unavailable` | 503 | The store failed, and `onStoreFailure` is `deny` |
+| `cadence.unavailable` | 503 | The store failed, and `onStoreFailure` is `deny`, or a concurrent limit by endpoint is full |
 
 ## Tests
 
@@ -195,4 +239,5 @@ is not about limits, use `MkRateLimits.none(reason:)`.
 - `InMemoryRateLimitStore` does not share the counts between instances. With more than one instance, use a shared
   store.
 - A limit counts requests, not bytes or time.
+- A concurrent limit counts in each process, not across the instances.
 

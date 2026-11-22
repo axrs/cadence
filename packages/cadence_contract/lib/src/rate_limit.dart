@@ -21,7 +21,10 @@ enum RateLimitKey {
   tenant(afterAuthentication: true),
 
   /// A value that a named hook of the app reads from the `RequestContext`.
-  context(afterAuthentication: true);
+  context(afterAuthentication: true),
+
+  /// The endpoint. Each endpoint has its own count. Only `RateLimit.concurrent` uses this key.
+  endpoint(afterAuthentication: false);
 
   const RateLimitKey({required this.afterAuthentication});
 
@@ -95,7 +98,8 @@ final class LimitHook {
 /// One limit: at most [limit] requests for each value of the [key] in each window.
 ///
 /// Give exactly one window: [per] for a window of a fixed length, or [every] for a calendar window. The [name] is
-/// the name of the policy in the headers and in the issues. It must be unique for each endpoint.
+/// the name of the policy in the headers and in the issues. It must be unique for each endpoint. A
+/// `RateLimit.concurrent` limit has no window: it counts the requests in flight.
 ///
 /// ```dart
 /// RateLimit.perIp(10, per: Duration(minutes: 5), name: 'login-attempts')
@@ -115,7 +119,9 @@ final class RateLimit {
   }) : key = RateLimitKey.ip,
        read = null,
        hook = null,
-       exemptReason = null;
+       exemptReason = null,
+       queue = null,
+       wait = null;
 
   /// Counts the requests of each API key id, after the authenticator verified the key.
   ///
@@ -134,7 +140,9 @@ final class RateLimit {
   }) : key = RateLimitKey.apiKeyId,
        read = null,
        hook = null,
-       exemptReason = null;
+       exemptReason = null,
+       queue = null,
+       wait = null;
 
   /// Counts the requests of each subject. For an anonymous caller, the engine counts the client address.
   const RateLimit.perSubject(
@@ -150,7 +158,9 @@ final class RateLimit {
   }) : key = RateLimitKey.subject,
        read = null,
        hook = null,
-       exemptReason = null;
+       exemptReason = null,
+       queue = null,
+       wait = null;
 
   /// Counts the requests of each tenant.
   const RateLimit.perTenant(
@@ -166,7 +176,9 @@ final class RateLimit {
   }) : key = RateLimitKey.tenant,
        read = null,
        hook = null,
-       exemptReason = null;
+       exemptReason = null,
+       queue = null,
+       wait = null;
 
   /// Counts the requests of each value that [read] gives. If [read] gives `null`, the limit does not count the
   /// request.
@@ -185,7 +197,9 @@ final class RateLimit {
     this.sizedBy,
   }) : key = RateLimitKey.request,
        hook = null,
-       exemptReason = null;
+       exemptReason = null,
+       queue = null,
+       wait = null;
 
   /// Counts the requests of each value that the key hook [hook] gives. The app gives the function of the hook.
   const RateLimit.byContext(
@@ -201,7 +215,9 @@ final class RateLimit {
     this.sizedBy,
   }) : key = RateLimitKey.context,
        read = null,
-       exemptReason = null;
+       exemptReason = null,
+       queue = null,
+       wait = null;
 
   /// Removes the limits of the app from the endpoint. The [reason] shows in the route listing.
   ///
@@ -219,12 +235,48 @@ final class RateLimit {
       onStoreFailure = null,
       sizedBy = null,
       read = null,
-      hook = null;
+      hook = null,
+      queue = null,
+      wait = null;
+
+  /// Limits the requests in flight: at most [limit] requests at the same time for each value of the key [by].
+  ///
+  /// The key [by] is `RateLimitKey.endpoint`, `ip`, `apiKeyId`, `subject` or `tenant`. Up to [queue] requests wait
+  /// in a queue, each for a maximum of [wait]. The engine refuses each other request:
+  ///
+  /// - For `RateLimitKey.endpoint`, the answer is `503` with `Unavailable`. The service is full, not the caller.
+  /// - For a key of the caller, the answer is `429` with `RateLimited`. The caller sends too much at the same time.
+  ///
+  /// Both answers have `Retry-After` with the [wait]. The engine counts in the memory of each process, not in the
+  /// store. The slot is free when the response ends.
+  ///
+  /// ```dart
+  /// RateLimit.concurrent(4, name: 'exports', queue: 8, wait: Duration(seconds: 2))
+  /// ```
+  const RateLimit.concurrent(
+    int this.limit, {
+    required String this.name,
+    RateLimitKey by = RateLimitKey.endpoint,
+    int this.queue = 0,
+    Duration this.wait = const Duration(seconds: 1),
+  }) : key = by,
+       per = null,
+       every = null,
+       cost = 1,
+       algorithm = null,
+       kind = LimitKind.rate,
+       onStoreFailure = null,
+       sizedBy = null,
+       read = null,
+       hook = null,
+       exemptReason = null;
 
   /// What the limit counts, or `null` for an exemption.
   final RateLimitKey? key;
 
   /// The most requests in a window, or `null` for an exemption. If [sizedBy] gives `null`, the engine uses this value.
+  ///
+  /// For a `concurrent` limit, it is the most requests in flight.
   final int? limit;
 
   /// The name of the policy, or `null` for an exemption.
@@ -260,6 +312,16 @@ final class RateLimit {
   /// The reason for an exemption, or `null` if the limit is not an exemption.
   final String? exemptReason;
 
+  /// The most requests that wait for a slot of a `concurrent` limit, or `null` for a limit of another kind.
+  final int? queue;
+
+  /// The longest time that a request waits for a slot of a `concurrent` limit, or `null` for a limit of another
+  /// kind. The `Retry-After` of a refused request has this value.
+  final Duration? wait;
+
+  /// Whether the limit counts the requests in flight, and not the requests in a window.
+  bool get isConcurrent => wait != null;
+
   /// Whether the limit removes the limits of the app from the endpoint.
   bool get isExempt => exemptReason != null;
 
@@ -272,7 +334,16 @@ final class RateLimit {
   /// The problems of the declaration, for example a limit of 0. The list is empty if the declaration is correct.
   List<String> problems() => [
     if (isExempt && exemptReason!.trim().isEmpty) 'an exemption needs a reason',
-    if (!isExempt) ...[
+    if (isConcurrent) ...[
+      if (name!.trim().isEmpty) 'the limit needs a name',
+      if (limit! < 1) 'the limit of ${name ?? ''} is ${limit!}, but it must be 1 or more',
+      if (queue! < 0) 'the queue of ${name ?? ''} is ${queue!}, but it must be 0 or more',
+      if (wait! <= .zero) 'the wait of ${name ?? ''} is ${wait!}, but it must be longer than 0',
+      if (key == .request || key == .context)
+        'the limit ${name ?? ''} counts by ${key!.name}. A concurrent limit counts by endpoint, ip, apiKeyId, subject '
+            'or tenant',
+    ],
+    if (!isExempt && !isConcurrent) ...[
       if (name!.trim().isEmpty) 'the limit needs a name',
       if (limit! < 1) 'the limit of ${name ?? ''} is ${limit!}, but it must be 1 or more',
       if (cost < 1) 'the cost of ${name ?? ''} is $cost, but it must be 1 or more',
@@ -284,6 +355,15 @@ final class RateLimit {
   /// The declaration as Data, for a snapshot or a listing.
   Map<String, Object?> toData() => isExempt
       ? {'exempt': exemptReason}
+      : isConcurrent
+      ? {
+          'name': name,
+          'key': key!.name,
+          'limit': limit,
+          'kind': 'concurrent',
+          'queue': queue,
+          'waitMs': wait!.inMilliseconds,
+        }
       : {
           'name': name,
           'key': key!.name,
@@ -299,5 +379,9 @@ final class RateLimit {
         };
 
   @override
-  String toString() => isExempt ? 'RateLimit.exempt(${exemptReason ?? ''})' : 'RateLimit.${key!.name}(${name ?? ''})';
+  String toString() => switch (this) {
+    _ when isExempt => 'RateLimit.exempt(${exemptReason ?? ''})',
+    _ when isConcurrent => 'RateLimit.concurrent(${name ?? ''}, by: ${key!.name})',
+    _ => 'RateLimit.${key!.name}(${name ?? ''})',
+  };
 }

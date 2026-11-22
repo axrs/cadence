@@ -143,7 +143,7 @@ Future<ConventionReport> expectConventions<D>(MkApp<D> app, {ConventionSeeds see
   }
   final limited = [
     for (final route in core.routes)
-      if (core.rateLimits.of(route.endpoint).isNotEmpty) route.endpoint,
+      if (core.rateLimits.of(route.endpoint).any((limit) => !limit.isConcurrent)) route.endpoint,
   ];
   if (limited.isEmpty) {
     skipped.add('the rate-limit headers: no route has rate limits');

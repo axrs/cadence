@@ -47,8 +47,9 @@ extension EndpointIssues on Endpoint<Object?> {
   /// - Cursor paging: `InvalidCursor`, `CursorMismatch` and `CursorExpired` (`422`).
   /// - A selection of fields: `FieldNotSelectable` (`400`).
   /// - A feature flag: `NotFound` (`404`).
-  /// - A limit in `rateLimits`: `RateLimited` (`429`), and `QuotaExceeded` (`429`) for a quota. The limits of the app
-  ///   are not in the endpoint, so they are not here.
+  /// - A limit in `rateLimits`: `RateLimited` (`429`), and `QuotaExceeded` (`429`) for a quota. A `concurrent` limit
+  ///   by endpoint gives `Unavailable` (`503`) in place of `RateLimited`. The limits of the app are not in the
+  ///   endpoint, so they are not here.
   ///
   /// The features that come later add their rules: versions and resource handlers.
   Set<IssueInfo> get impliedIssues => {
@@ -80,7 +81,8 @@ extension EndpointIssues on Endpoint<Object?> {
     if (paging != null) ...{InvalidCursor.info, CursorMismatch.info, CursorExpired.info},
     if (fields.isAllowed) FieldNotSelectable.info,
     if (flag != null) NotFound.info,
-    if (rateLimits.any((limit) => !limit.isExempt)) RateLimited.info,
+    if (rateLimits.any((limit) => !limit.isExempt && !(limit.isConcurrent && limit.key == .endpoint))) RateLimited.info,
+    if (rateLimits.any((limit) => limit.isConcurrent && limit.key == .endpoint)) Unavailable.info,
     if (rateLimits.any((limit) => limit.kind == .quota)) QuotaExceeded.info,
     ..._always,
   };

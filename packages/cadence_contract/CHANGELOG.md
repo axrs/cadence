@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: limit the requests in flight
 - feature: refuse a cross-site write
 - feature: give the issue of an upstream answer
 - feature: read a configuration with a contract

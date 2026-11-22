@@ -71,6 +71,15 @@ final limitHooks = <String, RateLimitHook>{
 };
 // #enddocregion app
 
+// #docregion concurrent
+/// The limits of a slow export. At most four exports run at the same time, and eight more wait for a maximum of two
+/// seconds. One tenant has a maximum of two exports in flight.
+const exportLimits = [
+  RateLimit.concurrent(4, name: 'exports', queue: 8, wait: Duration(seconds: 2)),
+  RateLimit.concurrent(2, name: 'exports-per-tenant', by: .tenant),
+];
+// #enddocregion concurrent
+
 /// The routes of the sample.
 const sessionRoutes = <Route<Object?, Object?>>[Route<IncomingSignIn, Object?>.of(signIn, _signInHandler)];
 

@@ -40,6 +40,12 @@ abstract final class StandardMetrics {
   /// The requests that a rate limit or a quota refused, a counter.
   static const rateLimited = 'cadence.rate_limited';
 
+  /// The requests in flight for a `concurrent` rate limit, a gauge.
+  ///
+  /// The dimensions are `endpoint` and `policy`. A limit by subject or by tenant gives the sum of all its keys on the
+  /// endpoint, so the dimensions stay bounded. The app records the gauge each time the count changes.
+  static const inFlight = 'cadence.rate_limit.in_flight';
+
   /// The API version of each request with a route, a counter.
   static const versionUsed = 'cadence.version_used';
 
@@ -149,6 +155,11 @@ abstract final class StandardMetrics {
   /// The [outcome] is `recorded`, `dropped`, `delivered` or `failed`.
   static Metric effect({required String type, required String mode, required String outcome}) =>
       _count(effects, {'type': type, 'mode': mode, 'outcome': outcome});
+
+  /// Returns the measurement of the requests in flight for the `concurrent` limit [policy] on the [endpoint]:
+  /// [inFlight], with the [count].
+  static Metric inFlightOf({required String endpoint, required String policy, required int count}) =>
+      Metric(inFlight, .gauge, count, dimensions: {'endpoint': endpoint, 'policy': policy});
 
   static Metric _count(String name, Map<String, String> dimensions, [int value = 1]) =>
       .new(name, .counter, value, dimensions: dimensions);

@@ -559,7 +559,7 @@ List<MetricRow> metricsIn(Directory root) {
   final rows = <MetricRow>[];
   for (final match in RegExp(r"static const (\w+) = '([^']+)';").allMatches(source)) {
     final summary = _summaryBefore(source, match.start);
-    if (!RegExp(r'a (counter|histogram)').hasMatch(summary)) continue;
+    if (!RegExp(r'a (counter|histogram|gauge)').hasMatch(summary)) continue;
     final field = match.group(1)!;
     final dimensions = <String>[];
     for (final use in RegExp('(?:_count\\(|Metric\\(\\s*)$field,').allMatches(source)) {

@@ -15,7 +15,8 @@ import 'templates/infra_templates.dart';
 /// The runner builds the app as [runnerSource] tells. The result has `issues`, `routes`, `queues` and `jobs`:
 ///
 /// - Each route has `endpoint`, `method`, `path`, `routeKey`, `authentication`, `scopes`, `streams` and
-///   `rateLimits`. Each limit has `name`, `key`, `limit`, `kind`, and `perSeconds` or `every`.
+///   `rateLimits`. Each limit has `name`, `key`, `limit`, `kind`, and `perSeconds` or `every`. The list does not
+///   have a `concurrent` limit, because each process counts it.
 /// - Each queue has `name` and `concurrency`.
 /// - Each job has `name`, `queue`, `timeoutSeconds` and `maxAttempts`. A scheduled job also has `schedule`: the
 ///   `cron` expression, the `every` seconds or the `at` times, and the `zone`.
@@ -43,7 +44,7 @@ Map<String, Object?> _run(App<Object?, Object?> app) {
           'streams': entry.streams,
           'rateLimits': [
             for (final limit in endpoints[entry.endpoint]?.rateLimits ?? const <RateLimit>[])
-              if (limit.limit case final count?)
+              if (limit.limit case final count? when !limit.isConcurrent)
                 {
                   'name': limit.name,
                   'key': limit.key?.name,

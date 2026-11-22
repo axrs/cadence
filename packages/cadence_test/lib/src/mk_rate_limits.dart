@@ -84,12 +84,17 @@ final class MkRateLimits {
 /// The engine counts a request at `isRateLimited`, after the checks that come first. For example, a `401` on an
 /// endpoint with a limit for each subject, or the `503` of a failed store, has no count and thus no headers.
 ///
+/// A `concurrent` limit has no window, and thus no header. An endpoint with only `concurrent` limits does not count
+/// as an endpoint with limits here.
+///
 /// If the app sent no response for an endpoint with limits, the test fails, because nothing was checked.
 void expectRateLimitHeaders<D>(MkApp<D> app) {
   final sent = app.sent.where(
     (response) => switch (response.trace.endpoint) {
       final name? =>
-        app.app.rateLimits.of(app.app.routes.firstWhere((route) => route.endpoint.name == name).endpoint).isNotEmpty,
+        app.app.rateLimits
+            .of(app.app.routes.firstWhere((route) => route.endpoint.name == name).endpoint)
+            .any((limit) => !limit.isConcurrent),
       null => false,
     },
   );

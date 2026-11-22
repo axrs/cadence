@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: limit the requests in flight
 - feature: answer a range for each download
 - feature: serve the files of a folder
 - feature: serve static files from a source

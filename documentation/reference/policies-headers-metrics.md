@@ -202,6 +202,7 @@ Give a `MetricExport` to `Observability(metrics:)`, and the app records these me
 | `cadence.effects` | `type`, `mode`, `outcome` | The recorded effects and their deliveries, a counter. | `effects` |
 | `cadence.idempotency` | `endpoint`, `outcome` | The requests with an idempotency key, a counter. | `idempotency` |
 | `cadence.rate_limited` | `endpoint`, `policy` | The requests that a rate limit or a quota refused, a counter. | `rateLimited` |
+| `cadence.rate_limit.in_flight` | `endpoint`, `policy` | The requests in flight for a `concurrent` rate limit, a gauge. | `inFlight` |
 | `cadence.version_used` | `endpoint`, `version` | The API version of each request with a route, a counter. | `versionUsed` |
 | `cadence.deprecated_used` | `endpoint`, `field`, `version` | The uses of a deprecated field or version, a counter. | `deprecatedUsed` |
 | `cadence.issues.undeclared` | `endpoint`, `code` | The issues that an endpoint gives and does not declare, a counter. | `undeclaredIssues` |

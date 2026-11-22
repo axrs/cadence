@@ -40,6 +40,7 @@ import '../job/outbox_relay_job.dart';
 import '../operation/operation_store.dart';
 import '../paging/cursors.dart';
 import '../paging/paging_checks.dart';
+import '../rate_limit/concurrency_limits.dart';
 import '../rate_limit/in_memory_rate_limit_store.dart';
 import '../rate_limit/rate_limit_checks.dart';
 import '../rate_limit/rate_limit_store.dart';
@@ -781,6 +782,16 @@ final class App<R, D> {
   /// The open work of a streamed body, by the trace of the request.
   final Expando<_Held<D>> _held = Expando('held work');
 
+  /// The slots of the `concurrent` rate limits of each request, by the trace of the request.
+  final Expando<ConcurrencyLease> _leases = Expando('concurrency leases');
+
+  /// The requests in flight for the `concurrent` rate limits. Each change goes to the gauge
+  /// `cadence.rate_limit.in_flight`.
+  late final ConcurrencyLimits _concurrency = ConcurrencyLimits(
+    onCount: (endpoint, policy, count) =>
+        observability.metrics.record(StandardMetrics.inFlightOf(endpoint: endpoint, policy: policy, count: count)),
+  );
+
   /// The codes of the documented issues of each endpoint, by the name of the endpoint.
   late final Map<String, Set<String>> _documentedCodes = {
     for (final route in routes)
@@ -1035,6 +1046,7 @@ final class App<R, D> {
         result = handled;
       }
       await _dropHeld(trace, result.response);
+      result = _freeSlots(request, trace, result);
       final logs = observability.logs;
       if (logs.summary) {
         RequestSummary.of(result.trace).writeTo(_requestLogger(request), logBadRequests: logs.logBadRequests);
@@ -1670,7 +1682,8 @@ final class App<R, D> {
         final rates = _rates[trace] = _RateHeaders();
         final earlyLimits = rateLimits.of(route.endpoint).where(checksEarly).toList();
         final early = rateLimitChecks(earlyLimits, app: rateLimits, endpoint: route.endpoint, request: request);
-        if (await _rateLimit(early, request, trace, declared: earlyLimits.isNotEmpty)
+        final earlySlots = concurrentBuckets(earlyLimits, app: rateLimits, endpoint: route.endpoint, request: request);
+        if (await _rateLimit(early, request, trace, declared: earlyLimits.isNotEmpty, slots: earlySlots)
             case (final issues, final answer)?) {
           return rates.apply(halt(.isRateLimited, answer, issues));
         }
@@ -2511,7 +2524,9 @@ final class App<R, D> {
     final counted = _lateCounted[trace] ?? false;
     _lateCounted[trace] = true;
     if (!counted) {
-      if (await _rateLimit(late, request, trace, declared: lateLimits.isNotEmpty) case (final issues, final answer)?) {
+      final slots = concurrentBuckets(lateLimits, app: rateLimits, endpoint: endpoint, request: request, ctx: ctx);
+      if (await _rateLimit(late, request, trace, declared: lateLimits.isNotEmpty, slots: slots)
+          case (final issues, final answer)?) {
         return halt(.isRateLimited, answer, issues);
       }
     }
@@ -2990,16 +3005,20 @@ final class App<R, D> {
   ///
   /// If the store fails, the strictest `RateLimitFailure` of the limits applies: `deny` gives `503`, `local` counts
   /// in the memory of this app, and `allow` lets the request through. A failed store gives a warning in the log.
+  ///
+  /// After the store, the request takes a slot of each `concurrent` limit in [slots]. See [_enterSlots].
   Future<(Issues, Answer)?> _rateLimit(
     List<(RateLimit, RateLimitCheck)> checks,
     RawRequest request,
     TraceRecorder trace, {
     required bool declared,
+    List<(RateLimit, String)> slots = const [],
   }) async {
-    if (checks.isEmpty) {
+    if (checks.isEmpty && slots.isEmpty) {
       if (declared) trace.visit(.isRateLimited, .skipped);
       return null;
     }
+    if (checks.isEmpty) return _enterSlots(slots, trace);
     final now = rateLimits.clock.now();
     final headers = _rates[trace];
     final list = [for (final (_, check) in checks) check];
@@ -3031,8 +3050,83 @@ final class App<R, D> {
           : RateLimited(policy: policy, limit: check.limit, window: check.windowAt(now), retryAfter: retryAfter);
       return (Issues.single(kind), Answer.yes);
     }
+    return _enterSlots(slots, trace);
+  }
+
+  /// Takes a slot of each `concurrent` limit in [slots] for the request of [trace], and records the answer `no` of
+  /// `is_rate_limited` if the request gets each slot.
+  ///
+  /// If no slot is free, the request waits in the queue of the limit. If the queue is full, or the wait ends, the
+  /// engine refuses the request with `Retry-After`:
+  ///
+  /// - A limit by endpoint gives `503` with `Unavailable`. The endpoint is full, and the caller did nothing wrong.
+  /// - A limit by a key of the caller gives `429` with `RateLimited`. The caller sends too many requests at the
+  ///   same time.
+  ///
+  /// The request keeps its slots until the response ends. See [_freeSlots].
+  Future<(Issues, Answer)?> _enterSlots(List<(RateLimit, String)> slots, TraceRecorder trace) async {
+    for (final (limit, bucket) in slots) {
+      final lease = _leases[trace] ??= ConcurrencyLease();
+      final name = limit.name!;
+      switch (await _concurrency.enter(lease, limit, bucket, endpoint: trace.endpoint ?? '')) {
+        case .now:
+          break;
+        case .afterWait:
+          trace.note('rate_limit.queued', name);
+        case .refused:
+          final wait = limit.wait!;
+          _rates[trace]?.retryAfter = wait;
+          trace.note('rate_limit.policy', name);
+          final kind = limit.key == .endpoint
+              ? Unavailable(retryAfter: wait)
+              : RateLimited(policy: name, limit: limit.limit!, window: wait, retryAfter: wait);
+          return (Issues.single(kind), Answer.yes);
+      }
+    }
     trace.visit(.isRateLimited, .no);
     return null;
+  }
+
+  /// Releases the slots of the `concurrent` limits of the request of [trace] when the response of [result] ends.
+  ///
+  /// If the body is a stream, the slots stay taken until the stream ends, the client stops the stream, or the stream gives an
+  /// error. Else the engine releases the slots now. A `HEAD` response has no bytes, so its slots are free now.
+  Handled _freeSlots(RawRequest request, TraceRecorder trace, Handled result) {
+    final lease = _leases[trace];
+    if (lease == null) return result;
+    final response = result.response;
+    final body = response.body;
+    final stream = body.stream;
+    if (stream == null || request.method == HttpMethod.head) {
+      lease.close();
+      return result;
+    }
+    Stream<List<int>> freed() async* {
+      try {
+        yield* stream;
+      } finally {
+        lease.close();
+      }
+    }
+
+    return Handled(
+      RawResponse(
+        status: response.status,
+        headers: response.headers,
+        body: EncodedBody.stream(
+          freed(),
+          contentType: body.contentType,
+          contentEncoding: body.contentEncoding,
+          fixesMediaType: body.fixesMediaType,
+          length: body.length,
+        ),
+      ),
+      result.trace,
+      afterResponse: result.afterResponse,
+      effects: result.effects,
+      streamed: result.streamed,
+      writeTimeout: result.writeTimeout,
+    );
   }
 
   /// The `is_authorized` node. Gives a `Fail` with the issues for `401` or `403`, or a `Pass` with the identity of

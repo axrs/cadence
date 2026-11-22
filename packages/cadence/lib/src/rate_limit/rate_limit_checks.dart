@@ -11,14 +11,16 @@ import 'rate_limits.dart';
 /// Whether the engine checks [limit] in the first `is_rate_limited` node, before the interceptors and the
 /// authentication.
 ///
-/// A limit by the client address, with no size hook, is early. The engine checks each other limit in the second node,
+/// A limit by the client address, with no size hook, is early. A `concurrent` limit by endpoint is also early. Thus a
+/// request waits for its slot before the unit of work begins. The engine checks each other limit in the second node,
 /// after it parses the request. That node has the identity, the context and the body.
 ///
 /// A limit by API key id is not early. The id of a key that is not verified is only a claim of the caller. If the
 /// engine counted it, an anonymous caller could use the limit of the owner of the key.
-bool checksEarly(RateLimit limit) => limit.key == .ip && limit.sizedBy == null;
+bool checksEarly(RateLimit limit) => (limit.key == .ip || limit.key == .endpoint) && limit.sizedBy == null;
 
-/// Gives the check of each limit in [limits] for one request, with the limit.
+/// Gives the check of each limit in [limits] for one request, with the limit. A `concurrent` limit has no check of
+/// the store, so the result does not have it. See [concurrentBuckets].
 ///
 /// The [parts] and the [ctx] are necessary for a limit that is not early. If a limit has no value for its key, for
 /// example a request with no tenant, the limit does not count the request.
@@ -39,34 +41,75 @@ List<(RateLimit, RateLimitCheck)> rateLimitChecks(
   required RawRequest request,
   RequestParts? parts,
   RequestContext? ctx,
-}) {
+}) => [
+  for (final (limit, bucket) in _buckets(
+    limits.where((limit) => !limit.isConcurrent),
+    app: app,
+    endpoint: endpoint,
+    request: request,
+    parts: parts,
+    ctx: ctx,
+  ))
+    (
+      limit,
+      RateLimitCheck.of(
+        limit,
+        bucket: bucket,
+        size: switch (limit.sizedBy) {
+          null => null,
+          final hook => (app.hooks[hook.name]! as SizeHook).read(ctx!),
+        },
+      ),
+    ),
+];
+
+/// Gives the counter of each `concurrent` limit in [limits] for one request, with the limit.
+///
+/// The keys are the same as in [rateLimitChecks]. A limit by endpoint counts each endpoint separately, also a
+/// default limit of [app].
+List<(RateLimit, String)> concurrentBuckets(
+  Iterable<RateLimit> limits, {
+  required RateLimits app,
+  required Endpoint<Object?> endpoint,
+  required RawRequest request,
+  RequestContext? ctx,
+}) => _buckets(
+  limits.where((limit) => limit.isConcurrent),
+  app: app,
+  endpoint: endpoint,
+  request: request,
+  ctx: ctx,
+).toList();
+
+/// Gives the counter of each limit in [limits] that has a value for its key.
+Iterable<(RateLimit, String)> _buckets(
+  Iterable<RateLimit> limits, {
+  required RateLimits app,
+  required Endpoint<Object?> endpoint,
+  required RawRequest request,
+  RequestParts? parts,
+  RequestContext? ctx,
+}) sync* {
   String? as(String prefix, String? value) => value == null ? null : '$prefix:$value';
   final ip = 'ip:${addressKey(request.meta.clientIp)}';
-  return [
-    for (final limit in limits)
-      if (switch (limit.key!) {
-            .ip => ip,
-            .apiKeyId => ctx!.identity?.kind == .apiKey ? as('key', app.apiKeyIdOf?.call(request)) : null,
-            .request => as('req', limit.read!(parts!)),
-            .subject => as('sub', ctx!.identity?.subject) ?? ip,
-            .tenant => as('tenant', ctx!.identity?.tenant),
-            .context => as('ctx', (app.hooks[limit.hook!.name]! as KeyHook).read(ctx!)),
-          }
-          case final value?)
-        (
-          limit,
-          RateLimitCheck.of(
-            limit,
-            bucket: app.defaults.any((shared) => identical(shared, limit))
-                ? '${limit.name ?? 'null'}|$value'
-                : '${endpoint.name}|${limit.name ?? 'null'}|$value',
-            size: switch (limit.sizedBy) {
-              null => null,
-              final hook => (app.hooks[hook.name]! as SizeHook).read(ctx!),
-            },
-          ),
-        ),
-  ];
+  for (final limit in limits) {
+    final value = switch (limit.key!) {
+      .ip => ip,
+      .apiKeyId => ctx!.identity?.kind == .apiKey ? as('key', app.apiKeyIdOf?.call(request)) : null,
+      .request => as('req', limit.read!(parts!)),
+      .subject => as('sub', ctx!.identity?.subject) ?? ip,
+      .tenant => as('tenant', ctx!.identity?.tenant),
+      .context => as('ctx', (app.hooks[limit.hook!.name]! as KeyHook).read(ctx!)),
+      .endpoint => 'endpoint:${endpoint.name}',
+    };
+    if (value == null) continue;
+    yield (
+      limit,
+      app.defaults.any((shared) => identical(shared, limit))
+          ? '${limit.name ?? 'null'}|$value'
+          : '${endpoint.name}|${limit.name ?? 'null'}|$value',
+    );
+  }
 }
 
 /// Gives the part of the client address [ip] that a limit by address counts.
