@@ -174,7 +174,8 @@ The result is the answer of the call for each status. `ctx.outbound` never throw
 | `429`, `503` | `UpstreamUnavailable`, with the wait of `Retry-After` (seconds or an HTTP date) | `503`, with `Retry-After` |
 | Another status | `UpstreamFailed` with the status | `502` |
 
-A `4xx` is a decision of the app: put each `4xx` that the handler handles, for example `404`, in `accept`. The
+`ctx.outbound` takes the same check with `status:` and `accept:`, and a `CircuitBreaker` and a `Bulkhead`: see
+[outbound calls](../guides/outbound-calls.md). A `4xx` is a decision of the app: put each `4xx` that the handler handles, for example `404`, in `accept`. The
 relay of the outbox and the job runner try again after `UpstreamUnavailable`, as after `UpstreamFailed`.
 
 Without `ctx.outbound`, send `ctx.outboundHeaders()` with the call: the trace goes on, but cadence records no span.

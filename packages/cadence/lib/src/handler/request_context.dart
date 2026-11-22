@@ -7,6 +7,7 @@ import '../auth/identity.dart';
 import '../effect/effects.dart';
 import '../flags/flag_source.dart';
 import '../http/headers.dart';
+import '../support/circuit_breaker.dart';
 import '../support/clock.dart';
 import '../telemetry/logger.dart';
 import '../trace/decision_trace.dart';
@@ -131,7 +132,14 @@ final class RequestContext {
   /// The trace gets an `OutboundCall` step. The span export gets a client span, and the metrics get
   /// `http.client.request.duration` with the dimensions `service`, `method` and `status` (the class of the status).
   ///
-  /// The result is the answer of the call, for each status. This method does not throw:
+  /// If you do not give [accept], the result is the answer of the call, for each status. If you give [accept] and
+  /// [status], the status goes through `upstreamIssueOf`: a `2xx` or a status in [accept] passes, and each other
+  /// status gives a `Fail`. The [retryAfter] function gives the `Retry-After` header of the answer.
+  ///
+  /// The [bulkhead] and the [breaker] can refuse the call at once, with `UpstreamUnavailable`. Then the call does
+  /// not run. The [breaker] counts the result of the call, after the status check.
+  ///
+  /// This method does not throw:
   ///
   /// - A `TimeoutException` gives a `Fail` with `UpstreamTimedOut`.
   /// - Another `Exception` gives a `Fail` with `UpstreamFailed`.
@@ -143,6 +151,8 @@ final class RequestContext {
   ///   method: HttpMethod.get,
   ///   route: '/rates/{currency}',
   ///   status: (response) => response.statusCode,
+  ///   accept: {404},
+  ///   breaker: rates,
   ///   (headers) => client.get(uri, headers: headers).timeout(ctx.timeLeft()!),
   /// );
   /// ```
@@ -152,6 +162,10 @@ final class RequestContext {
     required HttpMethod method,
     required String route,
     int? Function(T answer)? status,
+    Set<int>? accept,
+    String? Function(T answer)? retryAfter,
+    CircuitBreaker? breaker,
+    Bulkhead? bulkhead,
     bool requestId = false,
   }) async {
     final recorder = _trace;
@@ -166,6 +180,10 @@ final class RequestContext {
       route: route,
       elapsed: recorder == null ? () => watch.elapsed : () => recorder.elapsed,
       status: status,
+      accept: accept,
+      retryAfter: retryAfter,
+      breaker: breaker,
+      bulkhead: bulkhead,
     );
     recorder?.outbound(step);
     return result;

@@ -104,6 +104,9 @@ A histogram keeps 1028 samples, and the samples of the last 5 minutes have the m
 its own registry, and on AWS Lambda it lives as long as one container. For metrics across instances, use an
 export.
 
+`breaker.registerIn(registry)` and `bulkhead.registerIn(registry)` add the gauges `cadence.breaker.state{name=…}`
+(0 closed, 1 half open, 2 open) and `cadence.bulkhead.active{name=…}`.
+
 ## Admin routes
 
 | Route | Gives |
@@ -130,6 +133,7 @@ The admin routes are hidden: the OpenAPI document and the contract snapshot do n
 | `HealthCheck(name, check, timeout:)` | Your function gives `Health.healthy()` in the time limit (5 seconds by default) |
 | `HealthCheck.work(unitOfWork, root)` | A unit of work begins and rolls back |
 | `HealthCheck.threshold(name, count:, max:)` | The count is `max` or less, for example the backlog of the outbox |
+| `HealthCheck.breaker(breaker)` | Always. The message is the state of the [circuit breaker](../guides/outbound-calls.md#observe-the-breakers): `closed`, `half open` or `open for N more seconds` |
 
 The checks run at the same time. A check that throws or is late is unhealthy.
 

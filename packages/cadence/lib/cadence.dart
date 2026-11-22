@@ -123,6 +123,7 @@ export 'src/route/route_table.dart';
 export 'src/server/after_response_queue.dart';
 export 'src/server/job_workers.dart';
 export 'src/server/relay_worker.dart';
+export 'src/support/circuit_breaker.dart';
 export 'src/support/clock.dart';
 export 'src/support/id_generator.dart';
 export 'src/support/retry_policy.dart';

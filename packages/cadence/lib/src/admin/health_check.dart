@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../support/circuit_breaker.dart';
 import '../work/unit_of_work.dart';
 
 /// The result of one health check: healthy or unhealthy, with a message.
@@ -72,6 +73,19 @@ final class HealthCheck {
       Pass(:final value) => Health.healthy('$value'),
     };
   }, timeout: timeout);
+
+  /// Makes the check of the [breaker], with the name `breaker.<name>`. The message is the state of the breaker.
+  ///
+  /// The check is healthy in each state, because an open breaker shows a fault of another service, not of this
+  /// instance. An unhealthy check stops the traffic of a load balancer to the instance. Read the message, or the
+  /// gauge of the breaker, to see an open breaker.
+  static HealthCheck breaker(CircuitBreaker breaker) => .new('breaker.${breaker.name}', () async {
+    return switch (breaker.state) {
+      .closed => const Health.healthy('closed'),
+      .halfOpen => const Health.healthy('half open'),
+      .open => Health.healthy('open for ${breaker.retryAfter?.inSeconds ?? 0} more seconds'),
+    };
+  });
 
   /// The name, for example `database`. The admin route `GET /_admin/health?only=<name>` runs only this check.
   final String name;

@@ -8,6 +8,8 @@ import 'dart:async';
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../http/upstream_answer.dart';
+import '../support/circuit_breaker.dart';
 import '../support/clock.dart';
 import 'decision_trace.dart';
 import 'span_context.dart';
@@ -32,10 +34,12 @@ Duration? timeLeftOf(DateTime? deadline, Duration margin, Clock clock) {
 
 /// Runs the [call] of the app in the client span [span], and gives its result and the step of the call.
 ///
-/// The [call] gets [headers]. If [status] is not `null`, it gives the status of the answer. The [elapsed] function
-/// gives the time since the start of the request or the attempt.
+/// The [call] gets [headers]. If [status] is not `null`, it gives the status of the answer. If [accept] is not
+/// `null`, the status goes through `upstreamIssueOf`, with the `Retry-After` value that [retryAfter] gives. The
+/// [elapsed] function gives the time since the start of the request or the attempt.
 ///
-/// This function does not throw. An exception of the [call] gives a `Fail`:
+/// The [bulkhead] and then the [breaker] can refuse the call at once. The breaker counts the result of the status
+/// check. This function does not throw. An exception of the [call] gives a `Fail`:
 ///
 /// - A `TimeoutException` gives `UpstreamTimedOut`.
 /// - Another `Exception` gives `UpstreamFailed`, with the exception as the cause.
@@ -49,21 +53,33 @@ Future<(Checked<T>, OutboundCall)> runOutbound<T>(
   required String route,
   required Duration Function() elapsed,
   int? Function(T answer)? status,
+  Set<int>? accept,
+  String? Function(T answer)? retryAfter,
+  CircuitBreaker? breaker,
+  Bulkhead? bulkhead,
 }) async {
   final at = elapsed();
-  Checked<T> result;
   int? code;
-  try {
-    final answer = await call(headers);
-    code = status?.call(answer);
-    result = Pass(answer);
-  } on TimeoutException {
-    result = Fail(Issues.single(UpstreamTimedOut(service)));
-  } on Exception catch (error) {
-    result = Fail(Issues.single(UpstreamFailed(service, cause: error)));
-  } on Object catch (error, stackTrace) {
-    result = Fail(Issues.single(Unexpected(error, stackTrace)));
+  Future<Checked<T>> attempt() async {
+    try {
+      final answer = await call(headers);
+      code = status?.call(answer);
+      if (accept != null && code != null) {
+        final kind = upstreamIssueOf(service, code!, retryAfter: retryAfter?.call(answer), accept: accept);
+        if (kind != null) return Fail(Issues.single(kind));
+      }
+      return Pass(answer);
+    } on TimeoutException {
+      return Fail(Issues.single(UpstreamTimedOut(service)));
+    } on Exception catch (error) {
+      return Fail(Issues.single(UpstreamFailed(service, cause: error)));
+    } on Object catch (error, stackTrace) {
+      return Fail(Issues.single(Unexpected(error, stackTrace)));
+    }
   }
+
+  Future<Checked<T>> guarded() => breaker == null ? attempt() : breaker.run(attempt);
+  final result = await (bulkhead == null ? guarded() : bulkhead.run(guarded));
   final step = OutboundCall(
     at,
     service,
