@@ -100,7 +100,11 @@
     "App._process": {
       "function-length": 89
     },
+    "App._processInFlight": {
+      "mutable-field": 1
+    },
     "App._processWith": {
+      "else-after-return": 3,
       "function-length": 322,
       "positional-parameters": 4
     },
@@ -142,8 +146,29 @@
     "App.build": {
       "function-length": 290
     },
+    "SettledEffect._status": {
+      "mutable-field": 1
+    },
+    "_Held.settled": {
+      "mutable-field": 1
+    },
+    "_Held.started": {
+      "mutable-field": 1
+    },
+    "_Held.stream": {
+      "mutable-field": 1
+    },
+    "_KeyClaim.response": {
+      "mutable-field": 1
+    },
     "_RateHeaders.apply": {
       "function-length": 21
+    },
+    "_RateHeaders.refused": {
+      "mutable-field": 1
+    },
+    "_RateHeaders.retryAfter": {
+      "mutable-field": 1
     },
     "_checkPathParameters": {
       "function-length": 22
@@ -227,6 +252,17 @@
       "function-length": 46
     }
   },
+  "packages/cadence/lib/src/flags/refreshed_flags.dart": {
+    "RefreshedFlags._last": {
+      "mutable-field": 1
+    },
+    "RefreshedFlags._pending": {
+      "mutable-field": 1
+    },
+    "RefreshedFlags._refreshedAt": {
+      "mutable-field": 1
+    }
+  },
   "packages/cadence/lib/src/http/accept_language.dart": {
     "chooseLanguage": {
       "function-length": 50
@@ -245,6 +281,9 @@
   "packages/cadence/lib/src/http/request_body.dart": {
     "_StreamBody._collect": {
       "function-length": 40
+    },
+    "_StreamBody._result": {
+      "mutable-field": 1
     }
   },
   "packages/cadence/lib/src/http/set_cookie.dart": {
@@ -322,6 +361,18 @@
     },
     "JobRunner.schedule": {
       "function-length": 63
+    },
+    "_Operation.cancelled": {
+      "mutable-field": 1
+    },
+    "_Operation.next": {
+      "mutable-field": 1
+    },
+    "_Operation.status": {
+      "mutable-field": 1
+    },
+    "_Operation.writing": {
+      "mutable-field": 1
     }
   },
   "packages/cadence/lib/src/job/outbox_relay_job.dart": {
@@ -387,11 +438,25 @@
     }
   },
   "packages/cadence/lib/src/rate_limit/concurrency_limits.dart": {
+    "ConcurrencyLease._closed": {
+      "mutable-field": 1
+    },
+    "_Gate.active": {
+      "mutable-field": 1
+    },
     "_Gate.new": {
       "positional-parameters": 4
     },
     "_Waiter.new": {
       "positional-parameters": 4
+    },
+    "_Waiter.timer": {
+      "mutable-field": 1
+    }
+  },
+  "packages/cadence/lib/src/rate_limit/in_memory_rate_limit_store.dart": {
+    "InMemoryRateLimitStore._calls": {
+      "mutable-field": 1
     }
   },
   "packages/cadence/lib/src/rate_limit/rate_limit_counting.dart": {
@@ -451,6 +516,9 @@
     }
   },
   "packages/cadence/lib/src/reply/stream_body.dart": {
+    "CsvWriter._columns": {
+      "mutable-field": 1
+    },
     "streamBody": {
       "function-length": 25
     },
@@ -477,8 +545,16 @@
     }
   },
   "packages/cadence/lib/src/server/job_workers.dart": {
+    "JobWorkers._ran": {
+      "mutable-field": 1
+    },
     "JobWorkers._work": {
       "function-length": 22
+    }
+  },
+  "packages/cadence/lib/src/server/relay_worker.dart": {
+    "RelayWorker._loop": {
+      "mutable-field": 1
     }
   },
   "packages/cadence/lib/src/static/static_files.dart": {
@@ -495,14 +571,68 @@
       "function-length": 25
     }
   },
+  "packages/cadence/lib/src/support/circuit_breaker.dart": {
+    "Bulkhead._active": {
+      "mutable-field": 1
+    },
+    "CircuitBreaker._generation": {
+      "mutable-field": 1
+    },
+    "CircuitBreaker._openedAt": {
+      "mutable-field": 1
+    },
+    "CircuitBreaker._passedTrials": {
+      "mutable-field": 1
+    },
+    "CircuitBreaker._state": {
+      "mutable-field": 1
+    },
+    "CircuitBreaker._trials": {
+      "mutable-field": 1
+    }
+  },
   "packages/cadence/lib/src/telemetry/logger.dart": {
     "Logger.log": {
       "function-length": 25
     }
   },
+  "packages/cadence/lib/src/telemetry/registry/decaying_reservoir.dart": {
+    "DecayingReservoir._nextRescale": {
+      "mutable-field": 1
+    },
+    "DecayingReservoir._start": {
+      "mutable-field": 1
+    },
+    "_Sample.weight": {
+      "mutable-field": 1
+    }
+  },
   "packages/cadence/lib/src/telemetry/registry/metric_registry.dart": {
     "MetricRegistry.record": {
       "function-length": 23
+    }
+  },
+  "packages/cadence/lib/src/telemetry/registry/registry_metrics.dart": {
+    "Counter._count": {
+      "mutable-field": 1
+    },
+    "Histogram._count": {
+      "mutable-field": 1
+    },
+    "Meter._count": {
+      "mutable-field": 1
+    },
+    "Meter._lastTick": {
+      "mutable-field": 1
+    },
+    "Meter._uncounted": {
+      "mutable-field": 1
+    },
+    "_MovingAverage._rate": {
+      "mutable-field": 1
+    },
+    "_MovingAverage._started": {
+      "mutable-field": 1
     }
   },
   "packages/cadence/lib/src/telemetry/spans.dart": {
@@ -515,9 +645,29 @@
       "function-length": 45
     }
   },
+  "packages/cadence/lib/src/trace/decision_trace.dart": {
+    "TraceRecorder._dropped": {
+      "mutable-field": 1
+    },
+    "TraceRecorder.endpoint": {
+      "mutable-field": 1
+    },
+    "TraceRecorder.routeTemplate": {
+      "mutable-field": 1
+    },
+    "TraceRecorder.workId": {
+      "mutable-field": 1
+    }
+  },
   "packages/cadence/lib/src/trace/dev_activity.dart": {
+    "DevActivity._attempt": {
+      "mutable-field": 1
+    },
     "DevActivity._observeRelay": {
       "function-length": 22
+    },
+    "DevActivity._registry": {
+      "mutable-field": 1
     },
     "DevActivity.observe": {
       "function-length": 30
@@ -555,6 +705,9 @@
   "packages/cadence/lib/src/work/unit_of_work.dart": {
     "_TransactionWork.new": {
       "positional-parameters": 4
+    },
+    "_TransactionWork.state": {
+      "mutable-field": 1
     }
   },
   "packages/cadence_auth/lib/src/api_keys.dart": {
@@ -578,6 +731,23 @@
     },
     "_parseKey": {
       "function-length": 48
+    }
+  },
+  "packages/cadence_auth/lib/src/jwks_cache.dart": {
+    "JwksCache._expiresAt": {
+      "mutable-field": 1
+    },
+    "JwksCache._keys": {
+      "mutable-field": 1
+    },
+    "JwksCache._lastFailure": {
+      "mutable-field": 1
+    },
+    "JwksCache._lastFetch": {
+      "mutable-field": 1
+    },
+    "JwksCache._pending": {
+      "mutable-field": 1
     }
   },
   "packages/cadence_auth/lib/src/jwt_verifier.dart": {
@@ -614,6 +784,11 @@
   "packages/cadence_aws/lib/src/aws_json_client.dart": {
     "awsJsonCall": {
       "function-length": 27
+    }
+  },
+  "packages/cadence_aws/lib/src/batched_unit_of_work.dart": {
+    "_BatchedWork.state": {
+      "mutable-field": 1
     }
   },
   "packages/cadence_aws/lib/src/dynamo_db_client.dart": {
@@ -723,8 +898,14 @@
     }
   },
   "packages/cadence_cbor/lib/src/cbor_codec.dart": {
+    "_Reader._nodes": {
+      "mutable-field": 1
+    },
     "_Reader.item": {
       "function-length": 35
+    },
+    "_Reader.offset": {
+      "mutable-field": 1
     },
     "_Reader.tag": {
       "function-length": 27
@@ -845,14 +1026,38 @@
     }
   },
   "packages/cadence_cli/lib/src/dev_server.dart": {
+    "DevServer._again": {
+      "mutable-field": 1
+    },
+    "DevServer._busy": {
+      "mutable-field": 1
+    },
     "DevServer._hotReload": {
       "function-length": 31
+    },
+    "DevServer._process": {
+      "mutable-field": 1
     },
     "DevServer._reload": {
       "function-length": 21
     },
+    "DevServer._restarting": {
+      "mutable-field": 1
+    },
+    "DevServer._served": {
+      "mutable-field": 1
+    },
+    "DevServer._service": {
+      "mutable-field": 1
+    },
     "DevServer._start": {
       "function-length": 24
+    },
+    "DevServer._stopping": {
+      "mutable-field": 1
+    },
+    "DevServer._timer": {
+      "mutable-field": 1
     }
   },
   "packages/cadence_cli/lib/src/diff_command.dart": {
@@ -1114,11 +1319,20 @@
     "_Describer._record": {
       "positional-parameters": 4
     },
+    "_Describer.bodyDescription": {
+      "mutable-field": 1
+    },
+    "_Describer.strictQuery": {
+      "mutable-field": 1
+    },
     "_Reader._optional": {
       "positional-parameters": 4
     },
     "_Reader._parse": {
       "positional-parameters": 4
+    },
+    "_Reader._rejectUnknownQuery": {
+      "mutable-field": 1
     }
   },
   "packages/cadence_contract/lib/src/rules/file_upload.dart": {
@@ -1272,6 +1486,21 @@
     }
   },
   "packages/cadence_dart_frog/lib/src/cadence_host.dart": {
+    "CadenceHost._app": {
+      "mutable-field": 1
+    },
+    "CadenceHost._idle": {
+      "mutable-field": 1
+    },
+    "CadenceHost._open": {
+      "mutable-field": 1
+    },
+    "CadenceHost._relayWorker": {
+      "mutable-field": 1
+    },
+    "CadenceHost._workers": {
+      "mutable-field": 1
+    },
     "CadenceHost.run": {
       "function-length": 22
     },
@@ -1279,9 +1508,40 @@
       "function-length": 29
     }
   },
+  "packages/cadence_io/lib/src/directory_source.dart": {
+    "DirectorySource._realRoot": {
+      "mutable-field": 1
+    }
+  },
   "packages/cadence_io/lib/src/file_trace_store.dart": {
+    "FileTraceStore._sequence": {
+      "mutable-field": 1
+    },
     "FileTraceStore.put": {
       "function-length": 21
+    }
+  },
+  "packages/cadence_io/lib/src/guarded_body.dart": {
+    "GuardedBody._discarded": {
+      "mutable-field": 1
+    },
+    "GuardedBody._ended": {
+      "mutable-field": 1
+    },
+    "GuardedBody._limit": {
+      "mutable-field": 1
+    },
+    "GuardedBody._rest": {
+      "mutable-field": 1
+    },
+    "GuardedBody._subscription": {
+      "mutable-field": 1
+    },
+    "_Guarded._cancelOnError": {
+      "mutable-field": 1
+    },
+    "_Guarded._cancelled": {
+      "mutable-field": 1
     }
   },
   "packages/cadence_io/lib/src/runtime_start.dart": {
@@ -1374,6 +1634,12 @@
     }
   },
   "packages/cadence_otel/lib/src/otlp_spans.dart": {
+    "OtlpSpanExport._dropped": {
+      "mutable-field": 1
+    },
+    "OtlpSpanExport._last": {
+      "mutable-field": 1
+    },
     "_span": {
       "function-length": 23
     }
@@ -1397,6 +1663,9 @@
   "packages/cadence_server/lib/src/proxied_socket.dart": {
     "ProxiedServerSocket._read": {
       "function-length": 38
+    },
+    "_ProxiedSocket.encoding=": {
+      "setter": 1
     },
     "_ProxiedSocket.new": {
       "positional-parameters": 4
@@ -1422,13 +1691,25 @@
     }
   },
   "packages/cadence_server/lib/src/supervisor.dart": {
+    "RestartBackoff._next": {
+      "mutable-field": 1
+    },
     "Supervisor._start": {
       "function-length": 59
+    },
+    "Supervisor._stopping": {
+      "mutable-field": 1
     }
   },
   "packages/cadence_server/lib/src/supervisor_proxy.dart": {
+    "SupervisorProxy._connections": {
+      "mutable-field": 1
+    },
     "SupervisorProxy._copy": {
       "function-length": 24
+    },
+    "SupervisorProxy._next": {
+      "mutable-field": 1
     }
   },
   "packages/cadence_server/lib/src/write_raw_response.dart": {
@@ -1484,12 +1765,29 @@
       "function-length": 27
     }
   },
+  "packages/cadence_sql/lib/src/pg_outbox_wake.dart": {
+    "PgOutboxWake._closed": {
+      "mutable-field": 1
+    },
+    "PgOutboxWake._connection": {
+      "mutable-field": 1
+    }
+  },
   "packages/cadence_sql/lib/src/pg_pool.dart": {
     "PgTx._close": {
       "function-length": 23
     },
+    "PgTx._closed": {
+      "mutable-field": 1
+    },
+    "PgTx._held": {
+      "mutable-field": 1
+    },
     "PgTx._open": {
       "function-length": 23
+    },
+    "PgTx._opened": {
+      "mutable-field": 1
     }
   },
   "packages/cadence_sql/lib/src/postgres_container.dart": {
@@ -1509,8 +1807,20 @@
     "SqliteConnection._": {
       "positional-parameters": 4
     },
+    "SqliteConnection._closed": {
+      "mutable-field": 1
+    },
+    "SqliteConnection._closing": {
+      "mutable-field": 1
+    },
+    "SqliteConnection._next": {
+      "mutable-field": 1
+    },
     "SqliteConnection.open": {
       "function-length": 26
+    },
+    "_Inbox.target": {
+      "mutable-field": 1
     },
     "_Statement.new": {
       "positional-parameters": 4
@@ -1559,6 +1869,19 @@
   "packages/cadence_sqlite/lib/src/sqlite_session_store.dart": {
     "SqliteSessionStore.create": {
       "function-length": 22
+    }
+  },
+  "packages/cadence_sqlite/lib/src/sqlite_tx.dart": {
+    "SqliteTx._closed": {
+      "mutable-field": 1
+    },
+    "SqliteTx._failed": {
+      "mutable-field": 1
+    }
+  },
+  "packages/cadence_sqlite/lib/src/sqlite_write_queue.dart": {
+    "SqliteWriteQueue._held": {
+      "mutable-field": 1
     }
   },
   "packages/cadence_test/lib/src/adapter_conformance.dart": {
@@ -1701,7 +2024,41 @@
       "positional-parameters": 4
     }
   },
+  "packages/cadence_test/lib/src/fake_event_publisher.dart": {
+    "FakeEventPublisher.calls": {
+      "mutable-field": 1
+    },
+    "FakeEventPublisher.failure": {
+      "mutable-field": 1
+    }
+  },
+  "packages/cadence_test/lib/src/fake_idempotency_store.dart": {
+    "_Entry.response": {
+      "mutable-field": 1
+    },
+    "_Entry.until": {
+      "mutable-field": 1
+    }
+  },
   "packages/cadence_test/lib/src/fake_job_store.dart": {
+    "FakeJob.attempts": {
+      "mutable-field": 1
+    },
+    "FakeJob.dueAt": {
+      "mutable-field": 1
+    },
+    "FakeJob.issues": {
+      "mutable-field": 1
+    },
+    "FakeJob.leaseEnds": {
+      "mutable-field": 1
+    },
+    "FakeJob.note": {
+      "mutable-field": 1
+    },
+    "FakeJob.state": {
+      "mutable-field": 1
+    },
     "FakeJobStore._change": {
       "positional-parameters": 4
     },
@@ -1715,6 +2072,21 @@
     }
   },
   "packages/cadence_test/lib/src/fake_outbox_store.dart": {
+    "FakeOutboxRecord._attempts": {
+      "mutable-field": 1
+    },
+    "FakeOutboxRecord._dueAt": {
+      "mutable-field": 1
+    },
+    "FakeOutboxRecord._issues": {
+      "mutable-field": 1
+    },
+    "FakeOutboxRecord._leaseUntil": {
+      "mutable-field": 1
+    },
+    "FakeOutboxRecord._status": {
+      "mutable-field": 1
+    },
     "FakeOutboxStore._finish": {
       "positional-parameters": 4
     },
@@ -1723,18 +2095,55 @@
     }
   },
   "packages/cadence_test/lib/src/fake_runtime_api_server.dart": {
+    "FakeRuntimeApiServer._count": {
+      "mutable-field": 1
+    },
     "FakeRuntimeApiServer._handle": {
       "function-length": 32
+    },
+    "FakeRuntimeApiServer._initSignal": {
+      "mutable-field": 1
+    },
+    "FakeRuntimeApiServer._server": {
+      "mutable-field": 1
     }
   },
   "packages/cadence_test/lib/src/fake_unit_of_work.dart": {
+    "FakeUnitOfWork._failBegin": {
+      "mutable-field": 1
+    },
+    "FakeUnitOfWork._failCommit": {
+      "mutable-field": 1
+    },
+    "FakeUnitOfWork._retryableCommits": {
+      "mutable-field": 1
+    },
     "FakeWork._": {
       "positional-parameters": 5
+    },
+    "FakeWork.state": {
+      "mutable-field": 1
+    }
+  },
+  "packages/cadence_test/lib/src/handler_probe.dart": {
+    "HandlerProbe._runs": {
+      "mutable-field": 1
+    },
+    "HandlerProbe.lastContext": {
+      "mutable-field": 1
     }
   },
   "packages/cadence_test/lib/src/idempotency_store_conformance.dart": {
     "runIdempotencyStoreConformance": {
       "function-length": 96
+    }
+  },
+  "packages/cadence_test/lib/src/in_memory_adapter.dart": {
+    "InMemoryAdapter._app": {
+      "mutable-field": 1
+    },
+    "InMemoryAdapter._count": {
+      "mutable-field": 1
     }
   },
   "packages/cadence_test/lib/src/issue_matchers.dart": {
@@ -1758,6 +2167,9 @@
     "JobMatcher.matches": {
       "function-length": 23
     },
+    "JobProbe.lastContext": {
+      "mutable-field": 1
+    },
     "_AllJobsDone.describeMismatch": {
       "positional-parameters": 4
     }
@@ -1768,6 +2180,12 @@
     }
   },
   "packages/cadence_test/lib/src/lambda_adapters.dart": {
+    "LambdaEventAdapter._app": {
+      "mutable-field": 1
+    },
+    "LambdaEventAdapter._count": {
+      "mutable-field": 1
+    },
     "responseOf": {
       "function-length": 42
     }
@@ -1775,6 +2193,9 @@
   "packages/cadence_test/lib/src/mk_app.dart": {
     "MkApp._": {
       "positional-parameters": 6
+    },
+    "MkApp._count": {
+      "mutable-field": 1
     },
     "MkApp._make": {
       "function-length": 64
@@ -1790,6 +2211,14 @@
     },
     "_RootInterceptor.intercept": {
       "function-length": 24
+    }
+  },
+  "packages/cadence_test/lib/src/mk_clock.dart": {
+    "MkClock._now": {
+      "mutable-field": 1
+    },
+    "MkIds._given": {
+      "mutable-field": 1
     }
   },
   "packages/cadence_test/lib/src/mk_events.dart": {
@@ -1809,6 +2238,19 @@
   "packages/cadence_test/lib/src/mk_file.dart": {
     "_png": {
       "function-length": 24
+    }
+  },
+  "packages/cadence_test/lib/src/mk_flags.dart": {
+    "MkFlags.failing": {
+      "mutable-field": 1
+    },
+    "MkFlags.reads": {
+      "mutable-field": 1
+    }
+  },
+  "packages/cadence_test/lib/src/mk_jobs.dart": {
+    "MkJobs._count": {
+      "mutable-field": 1
     }
   },
   "packages/cadence_test/lib/src/mk_logger.dart": {
@@ -1831,8 +2273,17 @@
     "MkQueue.reply": {
       "function-length": 54
     },
+    "MkQueue.verboseLog": {
+      "mutable-field": 1
+    },
     "_AllAnswersUsed.describeMismatch": {
       "positional-parameters": 4
+    },
+    "_Conditional.used": {
+      "mutable-field": 1
+    },
+    "_Served.answer": {
+      "mutable-field": 1
     }
   },
   "packages/cadence_test/lib/src/mk_request.dart": {
@@ -1855,6 +2306,11 @@
     },
     "MkResponse.streamData": {
       "function-length": 24
+    }
+  },
+  "packages/cadence_test/lib/src/mk_runtime_api.dart": {
+    "MkRuntimeApi._count": {
+      "mutable-field": 1
     }
   },
   "packages/cadence_test/lib/src/mk_server_event.dart": {
@@ -2012,6 +2468,9 @@
     }
   },
   "packages/cadence_webhooks/lib/src/webhook_authenticator.dart": {
+    "InMemoryDeliveryLog._calls": {
+      "mutable-field": 1
+    },
     "WebhookAuthenticator.authenticate": {
       "function-length": 39
     }
@@ -2022,6 +2481,9 @@
     },
     "_Writer.element": {
       "function-length": 31
+    },
+    "_Writer.hasNil": {
+      "mutable-field": 1
     }
   }
 }

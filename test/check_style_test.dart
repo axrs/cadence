@@ -40,7 +40,8 @@ void main() {
       final source =
           'extension on int {\n  int get a ${block(21).replaceFirst('{', '{ return 1;')}\n'
           '  set a(int v) ${block(21)}\n  int operator +(int o) ${block(21)}\n}\n';
-      expect(found(source).map((each) => each.split(': ')[1]), [
+      final lengths = found(source).where((each) => each.endsWith('function-length 21'));
+      expect(lengths.map((each) => each.split(': ')[1]), [
         'extension on int.a',
         'extension on int.a=',
         'extension on int.operator +',
@@ -106,13 +107,95 @@ void main() {
       expect(readStyleBaseline('not a map'), isEmpty);
     });
 
-    test('styleReport gives the count of each rule and of each package', () {
+    test('the warnings are not in the counts and not in the comparison', () {
+      final warnings = styleFindingsOf(kPath, 'dynamic a(int? b) => b!;\n');
+      expect(warnings, isNotEmpty);
+      expect(countStyle(warnings), isEmpty);
+      expect(compareStyle({}, warnings).added, isEmpty);
+    });
+
+    test('styleReport gives the count of each rule and of each package, and sums the uses', () {
+      final uses = styleFindingsOf(kPath, 'void b(int? c) {\n  c!;\n  c!;\n}\n');
       expect(
-        styleReport(findings),
-        '1 functions with more than 3 positional parameters\n'
-        '2 function bodies of more than 20 lines\n'
-        '  cadence: positional-parameters 1, function-length 2\n',
+        styleReport([...findings, ...uses]),
+        'Rules that fail on a finding that is not in the baseline:\n'
+        '  1 functions with more than 3 positional parameters\n'
+        '  2 function bodies of more than 20 lines\n'
+        '  0 setters\n'
+        '  0 instance fields that are not final\n'
+        '  0 else branches after a branch that ends in return\n'
+        'Rules that give warnings only:\n'
+        '  0 uses of dynamic\n'
+        '  2 uses of the ! operator\n'
+        '  0 files of more than 300 lines\n'
+        '  0 classes with more than 10 public members\n'
+        'For each package:\n'
+        '  cadence: positional-parameters 1, function-length 2, setter 0, mutable-field 0, else-after-return 0, '
+        'dynamic 0, null-assertion 2, file-length 0, public-members 0\n',
       );
+    });
+  });
+
+  group('the rules that fail', () {
+    test('a setter is a finding, at the top level and in a class', () {
+      expect(found('set a(int v) {}\nclass B {\n  set c(int v) {}\n  int get c => 1;\n}\n'), [
+        '$kPath:1: a=: setter 1',
+        '$kPath:3: B.c=: setter 1',
+      ]);
+    });
+
+    test('an instance field that is not final is a finding, and a final, const or static field is not', () {
+      const source =
+          'class A {\n  int a = 1;\n  late int b;\n  final int c = 1;\n  late final int d;\n'
+          '  static int e = 1;\n  static const f = 1;\n}\nmixin M {\n  int g = 1;\n}\n';
+      expect(found(source), [
+        '$kPath:2: A.a: mutable-field 1',
+        '$kPath:3: A.b: mutable-field 1',
+        '$kPath:10: M.g: mutable-field 1',
+      ]);
+    });
+
+    test('an else after a branch that ends in return is a finding, with the count for each function', () {
+      const source =
+          'int a(int b) {\n  if (b > 1) {\n    print(b);\n    return 1;\n  } else if (b > 0) {\n    return 2;\n'
+          '  } else {\n    return 3;\n  }\n}\n'
+          'int c(int d) {\n  if (d > 0) {\n    return 1;\n    print(d);\n  } else {\n    print(d);\n  }\n'
+          '  if (d > 1) print(d); else return 2;\n  return 0;\n}\n';
+      expect(found(source), ['$kPath:5: a: else-after-return 2']);
+    });
+
+    test('an else after return in a method has the qualified name of the method', () {
+      const source = 'class A {\n  int b(int c) {\n    if (c > 0) return 1; else return 2;\n  }\n}\n';
+      expect(found(source), ['$kPath:3: A.b: else-after-return 1']);
+    });
+  });
+
+  group('the warnings', () {
+    test('dynamic and the ! operator give one finding for each file, with the number of uses', () {
+      const source =
+          'dynamic a(dynamic b, int? c) {\n  final d = !true;\n  if (c case final e!) print(e);\n'
+          '  return c! + (b as int);\n}\n';
+      final warnings = styleFindingsOf(kPath, source);
+      expect(
+        [for (final each in warnings) '$each'],
+        [
+          '$kPath:1: (file): dynamic 2',
+          '$kPath:3: (file): null-assertion 2',
+        ],
+      );
+      expect(warnings.every((each) => !each.rule.fails), isTrue);
+    });
+
+    test('a file of more than 300 lines is a finding', () {
+      expect(found(List.filled(300, '// A line.\n').join()), isEmpty);
+      expect(found(List.filled(301, '// A line.\n').join()), ['$kPath:301: (file): file-length 301']);
+    });
+
+    test('a class with more than ten public members is a finding, and the private members and constructors are not', () {
+      String type(int count) =>
+          'class A {\n  A();\n  void _p() {}\n${[for (var i = 0; i < count; i++) '  final int m$i = 1;\n'].join()}}\n';
+      expect(found(type(10)), isEmpty);
+      expect(found(type(11)), ['$kPath:1: A: public-members 11']);
     });
   });
 
