@@ -100,6 +100,22 @@ final List<ConformanceCase> conformanceCases = [
   ConformanceCase('a stream of NDJSON items', MkRequest.get('/stream/ok')),
   ConformanceCase('a stream of CSV rows', MkRequest.get('/stream/ok').header('accept', 'text/csv')),
   ConformanceCase('a stream that ends with a problem item', MkRequest.get('/stream/fail')),
+  ConformanceCase('a static file', MkRequest.get('/files/notes/data.json')),
+  ConformanceCase('a HEAD of a static file', MkRequest(HttpMethod.head, '/files/notes/data.json')),
+  ConformanceCase(
+    'a range of a static file (206)',
+    MkRequest.get('/files/notes/data.json').header('range', 'bytes=2-5'),
+  ),
+  ConformanceCase(
+    'a range out of a static file (416)',
+    MkRequest.get('/files/notes/data.json').header('range', 'bytes=999-'),
+  ),
+  ConformanceCase(
+    'a static file that did not change (304)',
+    MkRequest.get('/files/notes/data.json').header('if-modified-since', 'Tue, 01 Dec 2026 08:30:00 GMT'),
+  ),
+  ConformanceCase('the index of the static files', MkRequest.get('/files')),
+  ConformanceCase('a dot segment of a static file (404)', MkRequest.get('/files/.env')),
 ];
 
 /// The origin that the CORS settings of the echo app allow.
@@ -114,6 +130,12 @@ final _versions = VersionPolicy(
   ],
 );
 
+/// The static files of the echo app. Each file has the time of change 1 December 2026, 08:30 UTC.
+final conformanceFiles = InMemoryFileSource.text({
+  'index.html': '<!doctype html><h1>Files</h1>',
+  'notes/data.json': '{"notes": "the conformance suite"}',
+}, modified: DateTime.utc(2026, 12, 1, 8, 30));
+
 /// Makes the app that the suite tests each adapter with.
 ///
 /// The app has the routes `GET /echo/:name` and `POST /echo/:name`. An interceptor answers each request on them.
@@ -126,11 +148,14 @@ final _versions = VersionPolicy(
 /// The app has the API versions `1` and `2`. A request gives the version in the path, for example `/v2/echo/plain`,
 /// or in the header `api-version`. Each response gives the version in `api-version`, and has `Vary: api-version`.
 ///
+/// The routes of `StaticFiles` serve [conformanceFiles] under `/files`.
+///
 /// The app allows CORS from [conformanceOrigin]. Thus each response has `Vary: Origin`.
 App<Object?, Object?> conformanceApp() => App.build<Object?, Object?>(
   routes: [
     for (final method in [HttpMethod.get, HttpMethod.post]) _echoRoute(method),
     _streamRoute,
+    ...StaticFiles('/files', source: conformanceFiles).routes<Object?>(),
   ],
   root: null,
   work: const UnitOfWork.none(reason: 'the echo app of the conformance suite'),
@@ -205,6 +230,32 @@ void runAdapterConformance(String name, AdapterUnderTest Function() build) {
       // RFC 9110, section 8.6: a HEAD can omit Content-Length, but if it sends one, it is the length of the GET.
       final length = head.headers.first('content-length');
       if (length != null) expect(int.parse(length), getBytes.length);
+    });
+
+    test('the static files give their statuses through the adapter', () async {
+      Future<RawResponse> get(String path, [String? range]) {
+        var request = MkRequest.get(path);
+        if (range != null) request = request.header('range', range);
+        return adapter.send(_raw(request, 'req_adapter'));
+      }
+
+      for (final (path, range, status) in [
+        ('/files/notes/data.json', null, 200),
+        ('/files/notes/data.json', 'bytes=2-5', 206),
+        ('/files/notes/data.json', 'bytes=999-', 416),
+        ('/files/.env', null, 404),
+        ('/files/notes/%2e%2e/%2e%2e/%2e%2e/secret.txt', null, 404),
+      ]) {
+        expect((await get(path, range)).status, status, reason: '$path $range');
+      }
+      // A platform can decode the path before the adapter, for example API Gateway REST APIs. Then `%2F..` and
+      // `%5C..` become dot segments, and the URI removes them. The path stays under the prefix of the files.
+      for (final path in ['/files/notes%2F..%2Findex.html', '/files/notes%5C..%5Cindex.html']) {
+        final through = await get(path);
+        if (through.status == 404) continue;
+        expect(through.status, 200, reason: path);
+        expect(utf8.decode(await _bytesOf(through.body)), contains('<h1>Files</h1>'), reason: path);
+      }
     });
 
     for (final item in conformanceCases) {
@@ -347,14 +398,15 @@ final class _StreamHandler extends ActionHandler<String> {
   }
 }
 
-/// Answers each request on `/echo` with what the app got. A request on `/stream` goes to its route.
+/// Answers each request on `/echo` with what the app got. A request on `/stream` or `/files` goes to its route.
 final class _Echo implements Interceptor<Object?> {
   const _Echo();
 
   @override
   Future<RawResponse> intercept(Exchange<Object?> exchange, Next<Object?> next) async {
     final request = exchange.request;
-    if (request.uri.path.contains('/stream/')) return next(exchange);
+    final path = request.uri.path;
+    if (path.contains('/stream/') || path == '/files' || path.startsWith('/files/')) return next(exchange);
     final bytes = (await request.body.bytes(limit: 1 << 24)).valueOrNull ?? Uint8List(0);
     var headers = const Headers.empty()
         .add('x-echo-method', request.method.value)

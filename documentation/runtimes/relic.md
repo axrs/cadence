@@ -9,7 +9,8 @@ routes. This page describes cadence 0.1, a pre-release.
 | You want | Use |
 |---|---|
 | One cadence app on a port | `serveRelic`, or [`serveShelf`](shelf.md). Both have the same options |
-| cadence under one path, and other relic routes beside it, for example static files | `RelicApp.mountCadence` |
+| cadence under one path, and other relic routes beside it | `RelicApp.mountCadence` |
+| The files of a front end, in the app | [`StaticFiles`](../guides/static-files.md) with `DirectorySource` |
 | A server in a test | `startRelic` |
 | A new service that starts on relic | `cadence create <name> --runtime relic` |
 

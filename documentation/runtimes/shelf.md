@@ -103,7 +103,9 @@ Future<Checked<ShelfServer>> startNotes(NoteStore store, {int port = 0, int? adm
 
 ## In a shelf app
 
-`toShelf(app)` gives a shelf `Handler`. A `404` or a `405` of the app goes to the next handler of a `Cascade`:
+`toShelf(app)` gives a shelf `Handler`. A `404` or a `405` of the app goes to the next handler of a `Cascade`.
+The app can also serve the files of a front end itself, with [`StaticFiles`](../guides/static-files.md) and
+`DirectorySource`:
 
 <!-- sample: ../samples/lib/runtimes/shelf.dart#mount -->
 ```dart

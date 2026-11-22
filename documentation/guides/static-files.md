@@ -9,6 +9,7 @@ Serve the files of a front end, for example a single-page app, from the same app
 |---|---|
 | The files of a front end next to the API of a backend for a front end | `StaticFiles(prefix, source:)` and its `routes()` |
 | The `index.html` of a single-page app for each page of the app | `fallback: 'index.html'` |
+| The files of a folder of the disk, also on Lambda | `DirectorySource(root)` of `cadence_io` |
 | Many files, large files, or files of many apps | A CDN in front of the app, or a bucket of the cloud |
 
 An API for mobile apps and servers does not need static files. A large file goes through a storage
@@ -52,7 +53,47 @@ final source = InMemoryFileSource.text({
 });
 ```
 
-A source that reads a folder of the disk is in `cadence_io`.
+## Files of a folder
+
+`DirectorySource(root)` of `cadence_io` reads the files of a folder of the disk. `cadence_shelf`, `cadence_relic`
+and `cadence_server` export it again:
+
+<!-- sample: ../samples/lib/guides/static_files_io.dart#folder -->
+```dart
+/// The routes of the front end, from the [folder] of the build, for example `build/web`.
+List<Route<Object?, D>> folderRoutes<D>(String folder) => frontEndRoutes<D>(DirectorySource(folder));
+```
+
+| Rule | Effect |
+|---|---|
+| The real path of each file must be in the real path of the root | A link to a file outside the root gives `404`, also with `followLinks: true` |
+| `followLinks: false`, the default | A path with a link in it gives `404`, also a link to a file in the root |
+| A name with `:` | `404`. Windows uses `:` for a drive and for a stream of a file |
+| The `ETag` | The size and the time of the last change, for example `"2a-5f1c3e0b8d2a0"`. The source does not read the bytes |
+| An error of the file system | `Unexpected`, so `500`. A root that is not there gives `500` until it is there |
+
+The source reads each file as a stream, and reads only the bytes of a range. It keeps no file in memory.
+
+### On Lambda
+
+A Lambda function serves the files of its deployment package. The package is read-only, and Lambda gives its
+folder in `LAMBDA_TASK_ROOT`. Put the files in the package, for example in `public`, and add `cadence_io` to the
+dependencies of the function:
+
+<!-- sample: ../samples/lib/guides/static_files_io.dart#lambda -->
+```dart
+/// The routes of the front end on Lambda, from the folder `public` of the deployment package.
+///
+/// Lambda gives the folder of the package in `LAMBDA_TASK_ROOT`. The folder is read-only.
+List<Route<Object?, D>> lambdaRoutes<D>([Map<String, String>? environment]) {
+  final task = (environment ?? Platform.environment)['LAMBDA_TASK_ROOT'] ?? Directory.current.path;
+  return frontEndRoutes<D>(DirectorySource('$task/public'));
+}
+```
+
+A buffered integration sends 6 MB at most in one response, so keep the files small or use a CDN. API Gateway REST
+APIs decode the path before the function. Then `%2F..` becomes a dot segment, and the URI of the request removes
+it: the path stays under the prefix.
 
 ## Paths
 

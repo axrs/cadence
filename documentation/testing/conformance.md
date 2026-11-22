@@ -23,7 +23,9 @@ The suite builds one app, `conformanceApp()`, that echoes each request. It sends
 same, apart from the request id and the headers that the transport adds. The cases cover a repeated query key,
 cookies, two `Set-Cookie` headers, an empty body, `HEAD`, `OPTIONS`, a unicode path, `404`, `405`, a version in the
 path and in a header, CORS from `conformanceOrigin`, and streams of NDJSON and CSV that end correctly or with a
-problem item.
+problem item. The app also serves `conformanceFiles` with [`StaticFiles`](../guides/static-files.md) under `/files`:
+a file, a `HEAD`, a range (`206` and `416`), a `304` and a dot segment (`404`). A separate test checks that an
+encoded `..` never gives a file outside `/files`.
 
 Implement `AdapterUnderTest`: `start` puts your transport in front of the app, `send` sends a `RawRequest`
 through the transport and gives the response back, and `stop` stops it. This adapter of shelf opens a real port:

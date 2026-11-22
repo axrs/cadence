@@ -1,0 +1,109 @@
+/// The files of a folder on the disk, for `StaticFiles`.
+library;
+
+import 'dart:async';
+import 'dart:io' as io;
+
+import 'package:cadence/cadence.dart';
+import 'package:cadence_contract/cadence_contract.dart';
+
+/// A [FileSource] that reads the files of the folder [root].
+///
+/// The source finds the real path of each file. If the real path is not in the real path of [root], the source
+/// gives `Pass(null)`, and `StaticFiles` gives `404`. Thus a link to a file outside the root does not give the file.
+///
+/// If [followLinks] is `false`, the source also gives `Pass(null)` for a path with a link in it, in the root too.
+///
+/// The entity tag of a file comes from its size and the time of its last change, for example `"2a-5f1c3e0b8d2a0"`.
+/// The source does not read the bytes to make the tag. If the content of a file changes, its time also changes.
+///
+/// Each error of the file system gives a `Fail` with `Unexpected`, and `StaticFiles` gives `500`. This class does
+/// not throw. An error after the start of a stream, for example a file that was removed, stops the stream.
+final class DirectorySource implements FileSource {
+  /// Makes the source of the folder [root]. The source does not read the disk before the first request.
+  DirectorySource(this.root, {this.followLinks = false});
+
+  /// The path of the folder.
+  final String root;
+
+  /// Whether a path can have a link in it. A link must always go to a file in the [root].
+  final bool followLinks;
+
+  /// The real path of the [root], after the first request that finds it.
+  String? _realRoot;
+
+  static final _separator = io.Platform.pathSeparator;
+
+  /// Whether the file system ignores the case of letters. Windows and macOS ignore it by default.
+  static final _ignoresCase = io.Platform.isWindows || io.Platform.isMacOS;
+
+  @override
+  Future<Checked<FileInfo?>> stat(String path) => _guard(() async {
+    final real = await _resolve(path);
+    if (real == null) return null;
+    final stat = await io.File(real).stat();
+    if (stat.type != io.FileSystemEntityType.file) return null;
+    final modified = stat.modified.toUtc();
+    return FileInfo(
+      size: stat.size,
+      modified: modified,
+      etag: '"${stat.size.toRadixString(16)}-${modified.microsecondsSinceEpoch.toRadixString(16)}"',
+    );
+  });
+
+  @override
+  Future<Checked<Stream<List<int>>>> read(String path, {ByteRange? range}) async {
+    final real = await _guard(() => _resolve(path));
+    return switch (real) {
+      Fail(:final issues) => Fail(issues),
+      Pass(value: null) => Fail(Issues.single(NotFound('file', path))),
+      Pass(value: final real?) => Pass(
+        range == null ? io.File(real).openRead() : io.File(real).openRead(range.start, range.end + 1),
+      ),
+    };
+  }
+
+  /// Gives the real path of the file at [path], or `null` if the source must not read it.
+  Future<String?> _resolve(String path) async {
+    final segments = path.split('/');
+    if (!segments.every(_safe)) return null;
+    final rootReal = _realRoot ??= await io.Directory(root).resolveSymbolicLinks();
+    var lexical = rootReal;
+    for (final segment in segments) {
+      lexical = '$lexical$_separator$segment';
+      final type = await io.FileSystemEntity.type(lexical, followLinks: false);
+      if (type == io.FileSystemEntityType.notFound) return null;
+      if (type == io.FileSystemEntityType.link && !followLinks) return null;
+    }
+    final real = await io.File(lexical).resolveSymbolicLinks();
+    return _inside(real, rootReal) ? real : null;
+  }
+
+  /// Whether [real] is a path in the folder [rootReal].
+  static bool _inside(String real, String rootReal) {
+    final prefix = rootReal.endsWith(_separator) ? rootReal : '$rootReal$_separator';
+    return _ignoresCase ? real.toLowerCase().startsWith(prefix.toLowerCase()) : real.startsWith(prefix);
+  }
+
+  /// Whether the source can use [segment] as a name: not empty, no `.` at the start, and no separator.
+  ///
+  /// The source also refuses `:`, because Windows uses it for a drive and for a stream of a file.
+  static bool _safe(String segment) =>
+      segment.isNotEmpty &&
+      !segment.startsWith('.') &&
+      !segment.contains('/') &&
+      !segment.contains(r'\') &&
+      !segment.contains(':') &&
+      !segment.codeUnits.any((unit) => unit < 0x20 || unit == 0x7f);
+
+  static Future<Checked<T>> _guard<T>(Future<T> Function() body) async {
+    try {
+      return Pass(await body());
+    } on Object catch (error, stackTrace) {
+      return Fail(Issues.single(Unexpected(error, stackTrace)));
+    }
+  }
+
+  @override
+  String toString() => 'DirectorySource($root)';
+}

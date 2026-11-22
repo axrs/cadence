@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: serve the files of a folder
 - feature: refuse a cross-site write
 - feature: authenticate with a session cookie
 - feature: name the test doubles with one rule

@@ -146,6 +146,13 @@ void main() {
       'a stream of NDJSON items',
       'a stream of CSV rows',
       'a stream that ends with a problem item',
+      'a static file',
+      'a HEAD of a static file',
+      'a range of a static file (206)',
+      'a range out of a static file (416)',
+      'a static file that did not change (304)',
+      'the index of the static files',
+      'a dot segment of a static file (404)',
     ]);
   });
 }

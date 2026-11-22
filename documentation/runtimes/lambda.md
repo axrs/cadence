@@ -130,6 +130,8 @@ test('a function for one route reports an unknown route at init', () async {
 ## Limits
 
 - A buffered response is 6 MB at most, as JSON. For a larger body, use streaming with a Function URL.
+- A function serves static files only from its deployment package, which is read-only. See
+  [static files on Lambda](../guides/static-files.md#on-lambda).
 - One environment serves one request at a time. Keep one database connection for each environment, and use RDS
   Proxy to limit the connections of many environments.
 
