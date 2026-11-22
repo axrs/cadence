@@ -1,7 +1,7 @@
 # Static files
 
 Serve the files of a front end, for example a single-page app, from the same app as its API: with validators,
-`304`, ranges and a cache rule for each file. This page describes cadence 0.1, a pre-release.
+`304`, ranges, compressed copies and a cache rule for each file. This page describes cadence 0.1, a pre-release.
 
 ## When to use it
 
@@ -121,6 +121,7 @@ prefix; `maxDepth:` changes the limit.
 | `csp:` | `null` | Sources to add to the `Content-Security-Policy` of an HTML file |
 | `maxDepth:` | `8` | The maximum number of segments after the prefix |
 | `name:` | `'StaticFiles'` | The name of the endpoints. Give a different name to each `StaticFiles` of the app |
+| `precompressed:` | none | The content codings of the compressed copies, with their extensions, for example `StaticFiles.brotliAndGzip` |
 
 `StaticFiles.cacheOf` gives `no-cache` to an HTML file, so the client asks again each time with its tag.
 A file with a hash in its name, for example `app.3f9a1c2b.js`, gets `public, max-age=31536000, immutable`. Each
@@ -139,6 +140,38 @@ StaticFiles frontEnd(FileSource source) => StaticFiles(
   types: const {'glb': 'model/gltf-binary'},
 );
 ```
+
+### Compressed copies
+
+A build tool can write a Brotli and a gzip copy next to each file, for example `app.3f9a1c2b.js.br` and
+`app.3f9a1c2b.js.gz`. With `precompressed:`, the routes send a copy to a client that accepts its coding. Nothing
+compresses a file while the client waits:
+
+<!-- sample: ../samples/lib/guides/static_files.dart#precompressed -->
+```dart
+/// The static files with the `.br` and `.gz` copies that the build of the front end makes, for example
+/// `app.3f9a1c2b.js.br` next to `app.3f9a1c2b.js`.
+List<Route<Object?, D>> compressedRoutes<D>(FileSource source) =>
+    StaticFiles('/app', source: source, fallback: 'index.html', precompressed: StaticFiles.brotliAndGzip).routes<D>();
+```
+
+`StaticFiles.brotliAndGzip` is `{'br': '.br', 'gzip': '.gz'}`. The copies come from the same source, so they work
+with `InMemoryFileSource` and `DirectorySource`. A file with no copy is sent as it is.
+
+| Rule | Effect |
+|---|---|
+| The choice | The coding with the highest quality in `Accept-Encoding`. For the same quality, the order of the map: `br` before `gzip`. `x-gzip` is `gzip`, and `*` accepts each coding |
+| `identity` | If `identity` (or `*`) has a higher quality than each copy, the client gets the file. `identity;q=0` does not refuse the file when no copy is there |
+| The headers of a copy | `Content-Encoding` of the coding, the `Content-Type` of the file, `Last-Modified` of the copy |
+| The `ETag` of a copy | The tag of the copy with the coding, for example `"5a1f-3c-br"`. It is never the tag of the file |
+| `Vary` | Each response of the routes has `Vary: Accept-Encoding`, also the file and a `304`, so a cache keeps each variant apart |
+| `304` | `If-None-Match` compares the tag of the variant that the client gets |
+| A range | One range is a range of the bytes of the copy. A list of ranges gives the whole copy |
+| The name of a copy | `/app/app.js.br` is a file too. It gets `application/octet-stream` and no `Content-Encoding` |
+| `CompressionInterceptor` | It does not compress a response with a `Content-Encoding` again |
+
+Without `precompressed:`, the routes do not look for a copy, and they add no `Vary: Accept-Encoding`. Each copy that
+the routes look for is one more `stat` of the source.
 
 ### The security headers
 
@@ -206,11 +239,32 @@ test('a range gives 206', () async {
 });
 ```
 
+A test of the copies sends `Accept-Encoding`:
+
+<!-- sample: ../samples/test/static_files_test.dart#precompressed-test -->
+```dart
+final compressed = MkApp<String>(
+  routes: compressedRoutes<String>(
+    InMemoryFileSource({
+      'app.js': utf8.encode('console.log("notes");'),
+      'app.js.br': [0x8b, 0x0a, 0x80],
+    }),
+  ),
+  dependencies: 'no dependencies',
+  work: const UnitOfWork.none(reason: 'the files are in memory'),
+);
+final copy = await compressed.send(MkRequest.get('/app/app.js').header('accept-encoding', 'gzip, br'));
+expect(copy.response.body.contentEncoding, 'br');
+expect(copy.headers['etag'], endsWith('-br"'));
+final plain = await compressed.send(MkRequest.get('/app/app.js'));
+expect((plain.response.body.contentEncoding, utf8.decode(plain.bytes)), (null, 'console.log("notes");'));
+```
+
 ## Limits
 
 - A list of ranges has 16 ranges at most.
 - A `CompressionInterceptor` does not compress a `206`, and a compressed file has no `Accept-Ranges`.
-- The routes do not compress a file, and they do not send a `.gz` or `.br` file of their own.
+- The routes do not compress a file. They send only the copies of `precompressed:` that the build made.
 - The routes have no authentication. Put a private file behind an endpoint of the app.
 - Each depth of a path is one route: `maxDepth: 8` gives 9 routes.
 

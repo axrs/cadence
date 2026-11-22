@@ -49,6 +49,9 @@ final class StaticFiles {
   /// types to [contentTypes] or replace them, by extension, for example `{'wasm': 'application/wasm'}`. If you give
   /// a [csp], an HTML file gets these sources in its `Content-Security-Policy`, for example `"script-src 'self'"`.
   /// The [name] is the name of the first endpoint. Give a different name to each `StaticFiles` of the app.
+  ///
+  /// If you give [precompressed] codings, for example [brotliAndGzip], the routes send a compressed copy of a file
+  /// to a client that accepts it.
   const StaticFiles(
     this.prefix, {
     required this.source,
@@ -59,6 +62,7 @@ final class StaticFiles {
     this.csp,
     this.maxDepth = 8,
     this.name = 'StaticFiles',
+    this.precompressed = const {},
   });
 
   /// The start of each path, for example `/app`. Use `/` for the root.
@@ -88,6 +92,25 @@ final class StaticFiles {
   /// The name of the first endpoint. The other endpoints have the name and their depth, for example
   /// `StaticFiles2`.
   final String name;
+
+  /// The content codings of the compressed copies of each file, with the extension of the copy, in the order of
+  /// the server. The default is no copies.
+  ///
+  /// For the file `app.js` and the coding `{'gzip': '.gz'}`, the copy is `app.js.gz` in the same [source]. If
+  /// `Accept-Encoding` accepts a coding, and the source has its copy, the response has the bytes of the copy:
+  ///
+  /// - `Content-Encoding` is the coding, and `Content-Type` is the type of the file.
+  /// - `ETag` is the tag of the copy with the coding, for example `"5a1f-3c-gzip"`. `Last-Modified` is the time of
+  ///   the copy.
+  /// - A range is a range of the bytes of the copy. A list of ranges gives the whole copy.
+  ///
+  /// The routes choose the coding with the highest quality in `Accept-Encoding`. For the same quality, they use the
+  /// order of this map. If the quality of `identity` is higher, the response is the file. Each response of the
+  /// routes gets `Vary: Accept-Encoding`. A copy stays a file of the source, so a client can also ask for `app.js.gz`.
+  final Map<String, String> precompressed;
+
+  /// The copies that a build tool makes: Brotli (`.br`) first, then gzip (`.gz`).
+  static const brotliAndGzip = {'br': '.br', 'gzip': '.gz'};
 
   /// The `Cache-Control` value of a hashed asset: the client keeps it for one year.
   static const immutable = 'public, max-age=31536000, immutable';
@@ -219,7 +242,10 @@ final class _StaticHandler extends ActionHandler<Object?> {
         case Fail(:final issues):
           return Reply.reject(issues);
         case Pass(value: final info?):
-          return _serve(candidate, info, ctx);
+          return switch (await _variant(candidate, info, ctx.headers)) {
+            Fail(:final issues) => Reply.reject(issues),
+            Pass(value: (final path, final info, final coding)) => _serve(candidate, path, info, coding, ctx),
+          };
         case Pass(value: null):
           continue;
       }
@@ -227,22 +253,76 @@ final class _StaticHandler extends ActionHandler<Object?> {
     return missing;
   }
 
-  Future<Reply> _serve(String path, FileInfo info, RequestContext ctx) async {
+  /// Gives the path, the facts and the coding of the copy of the file at [path] that `Accept-Encoding` in [headers]
+  /// prefers. If the client accepts no copy, or the source has no copy, gives the file with a `null` coding.
+  Future<Checked<(String, FileInfo, String?)>> _variant(String path, FileInfo info, Headers headers) async {
+    final plain = Pass<(String, FileInfo, String?)>((path, info, null));
+    final copies = files.precompressed;
+    if (copies.isEmpty || copies.values.any(path.endsWith)) return plain;
+    final qualities = _qualities(headers.values('accept-encoding').join(','));
+    double quality(String coding) => qualities[coding] ?? qualities['*'] ?? 0;
+    final identity = qualities['identity'] ?? qualities['*'] ?? 1;
+    final codings = [
+      for (final coding in copies.keys)
+        if (quality(coding) > 0 && quality(coding) >= identity) coding,
+    ];
+    // For the same quality, keep the order of the map.
+    final ordered = [...codings]
+      ..sort((a, b) {
+        final byQuality = quality(b).compareTo(quality(a));
+        return byQuality != 0 ? byQuality : codings.indexOf(a).compareTo(codings.indexOf(b));
+      });
+    for (final coding in ordered) {
+      final copy = '$path${copies[coding]}';
+      switch (await files.source.stat(copy)) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(value: final found?):
+          final tag = EntityTag.parse(found.etag)?.withCoding(coding)?.toString() ?? found.etag;
+          return Pass((copy, FileInfo(size: found.size, modified: found.modified, etag: tag), coding));
+        case Pass(value: null):
+          continue;
+      }
+    }
+    return plain;
+  }
+
+  /// Gives the quality of each coding of the `Accept-Encoding` [header], in lower case. `x-gzip` is `gzip`.
+  static Map<String, double> _qualities(String header) {
+    final qualities = <String, double>{};
+    for (final part in header.split(',')) {
+      final pieces = part.split(';');
+      var name = pieces.first.trim().toLowerCase();
+      if (name.isEmpty) continue;
+      if (name == 'x-gzip') name = 'gzip';
+      var q = 1.0;
+      for (final parameter in pieces.skip(1)) {
+        final [key, ...value] = parameter.split('=');
+        if (key.trim().toLowerCase() == 'q') q = (double.tryParse(value.join('=').trim()) ?? 1).clamp(0, 1).toDouble();
+      }
+      qualities[name] = q;
+    }
+    return qualities;
+  }
+
+  /// Gives the file at [path] with the bytes at [read]: the file, or its copy with the content [coding].
+  Future<Reply> _serve(String path, String read, FileInfo info, String? coding, RequestContext ctx) async {
     final type = files.contentTypeOf(path);
     var headers = const Headers.empty().set('etag', info.etag).set('last-modified', formatHttpDate(info.modified));
+    if (files.precompressed.isNotEmpty) headers = headers.add('vary', 'Accept-Encoding');
     if (files.cache(path) case final value?) headers = headers.set('cache-control', value);
     if (files.csp case final csp? when type.startsWith('text/html')) {
       headers = headers.set('content-security-policy', csp);
     }
     if (_notModified(ctx.headers, info)) return Reply.status(304, Payload.empty, headers: headers);
     // The engine answers `Range` and `If-Range`. It reads only the bytes of the range from the source.
-    return switch (await files.source.read(path)) {
+    return switch (await files.source.read(read)) {
       Fail(:final issues) => Reply.reject(issues),
       Pass(value: final stream) => Reply.status(
         200,
         RawPayload(
-          EncodedBody.stream(stream, contentType: type, length: info.size),
-          readRange: (range) => files.source.read(path, range: range),
+          EncodedBody.stream(stream, contentType: type, contentEncoding: coding, length: info.size),
+          readRange: (range) => files.source.read(read, range: range),
         ),
         headers: headers,
       ),

@@ -65,6 +65,28 @@ void main() {
     expect(utf8.decode((await app.send(MkRequest.get('/app'))).bytes), '<h1>Site</h1>');
   });
 
+  test('a gzip copy in the folder goes to a client that accepts gzip, with its own tag', () async {
+    final copy = gzip.encode(utf8.encode('0123456789'));
+    File('$root${Platform.pathSeparator}docs${Platform.pathSeparator}numbers.txt.gz').writeAsBytesSync(copy);
+    final files = MkApp<String>(
+      routes: StaticFiles(
+        '/app',
+        source: DirectorySource(root),
+        precompressed: StaticFiles.brotliAndGzip,
+      ).routes<String>(),
+      dependencies: 'deps',
+      work: const UnitOfWork.none(reason: 'a test of the files of a folder'),
+    );
+    final zipped = await files.send(MkRequest.get('/app/docs/numbers.txt').header('accept-encoding', 'br, gzip'));
+    expect((zipped.status, zipped.response.body.contentEncoding), (200, 'gzip'));
+    expect(zipped.bytes, copy);
+    expect(utf8.decode(gzip.decode(zipped.bytes)), '0123456789');
+    expect(zipped.headers['etag'], endsWith('-gzip"'));
+    final plain = await files.send(MkRequest.get('/app/docs/numbers.txt'));
+    expect((plain.response.body.contentEncoding, utf8.decode(plain.bytes)), (null, '0123456789'));
+    expect(plain.headers['etag'], isNot(zipped.headers['etag']));
+  });
+
   test('a missing file, a dot segment and a name with ":" give 404', () async {
     for (final path in [
       '/app/missing.txt',

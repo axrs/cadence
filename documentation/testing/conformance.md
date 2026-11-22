@@ -27,7 +27,8 @@ problem item. The app also serves `conformanceFiles` with [`StaticFiles`](../gui
 a file, a `HEAD`, a range (`206` and `416`), a `304` and a dot segment (`404`). The route `/download/:kind` gives
 a [download](../guides/streaming.md#downloads-and-ranges) as bytes and as a stream with a length, for the ranges of
 the engine: `206`, `416`, an old `If-Range`, and two ranges as `multipart/byteranges`, also of a static file. A
-separate test checks that an encoded `..` never gives a file outside `/files`.
+separate test checks that an encoded `..` never gives a file outside `/files`. Under `/zipped`, the same files have
+their `.gz` copy, and a request with `Accept-Encoding: br, gzip` gets it.
 
 Implement `AdapterUnderTest`: `start` puts your transport in front of the app, `send` sends a `RawRequest`
 through the transport and gives the response back, and `stop` stops it. This adapter of shelf opens a real port:

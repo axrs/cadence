@@ -37,3 +37,10 @@ final source = InMemoryFileSource.text({
   'config.json': '{"api": "/notes"}',
 });
 // #enddocregion source
+
+// #docregion precompressed
+/// The static files with the `.br` and `.gz` copies that the build of the front end makes, for example
+/// `app.3f9a1c2b.js.br` next to `app.3f9a1c2b.js`.
+List<Route<Object?, D>> compressedRoutes<D>(FileSource source) =>
+    StaticFiles('/app', source: source, fallback: 'index.html', precompressed: StaticFiles.brotliAndGzip).routes<D>();
+// #enddocregion precompressed

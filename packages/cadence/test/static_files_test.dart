@@ -201,6 +201,122 @@ void main() {
     expect((await broken.send(MkRequest.get('/app/index.html'))).status, 503);
   });
 
+  group('precompressed copies', () {
+    late MkApp<String> compressed;
+    final copies = InMemoryFileSource.text({
+      'app.js': 'console.log(1);',
+      'app.js.br': 'brotli bytes',
+      'app.js.gz': 'gzip bytes of app',
+      'style.css': 'p {}',
+      'style.css.gz': 'gzip of css',
+    }, modified: _modified);
+
+    setUp(() => compressed = _app(StaticFiles('/app', source: copies, precompressed: StaticFiles.brotliAndGzip)));
+
+    Future<MkResponse> get(String path, {String? accept, String? range, String? ifNoneMatch}) {
+      var request = MkRequest.get(path);
+      if (accept != null) request = request.header('accept-encoding', accept);
+      if (range != null) request = request.header('range', range);
+      if (ifNoneMatch != null) request = request.header('if-none-match', ifNoneMatch);
+      return compressed.send(request);
+    }
+
+    String vary(MkResponse response) => response.headers.values('vary').join(', ').toLowerCase();
+
+    test('Accept-Encoding chooses the copy by quality, and br before gzip for the same quality', () async {
+      final cases = <String?, (String?, String)>{
+        'gzip, deflate, br, zstd': ('br', 'brotli bytes'),
+        '*': ('br', 'brotli bytes'),
+        'gzip': ('gzip', 'gzip bytes of app'),
+        'x-gzip': ('gzip', 'gzip bytes of app'),
+        'br;q=0.5, gzip': ('gzip', 'gzip bytes of app'),
+        'gzip;q=0.5, identity;q=0': ('gzip', 'gzip bytes of app'),
+        '*;q=0, gzip': ('gzip', 'gzip bytes of app'),
+        'gzip;q=0.5': (null, 'console.log(1);'),
+        'br;q=0, gzip;q=0': (null, 'console.log(1);'),
+        'identity': (null, 'console.log(1);'),
+        null: (null, 'console.log(1);'),
+      };
+      for (final MapEntry(key: accept, value: (coding, body)) in cases.entries) {
+        final response = await get('/app/app.js', accept: accept);
+        expect(response.status, 200, reason: accept);
+        expect(response.response.body.contentEncoding, coding, reason: accept);
+        expect(utf8.decode(response.bytes), body, reason: accept);
+        expect(response.contentType.toString(), startsWith('text/javascript'), reason: accept);
+        expect(vary(response), contains('accept-encoding'), reason: accept);
+      }
+    });
+
+    test('a file with no copy of the coding gives the file, and the other copy if the client accepts it', () async {
+      final plain = await get('/app/style.css', accept: 'br');
+      expect((plain.response.body.contentEncoding, utf8.decode(plain.bytes)), (null, 'p {}'));
+      final gzip = await get('/app/style.css', accept: 'br, gzip');
+      expect((gzip.response.body.contentEncoding, utf8.decode(gzip.bytes)), ('gzip', 'gzip of css'));
+    });
+
+    test('each copy has its own tag, and 304 applies to each variant', () async {
+      final plain = await get('/app/app.js');
+      final br = await get('/app/app.js', accept: 'br');
+      final gzip = await get('/app/app.js', accept: 'gzip');
+      final tags = {plain.headers['etag'], br.headers['etag'], gzip.headers['etag']};
+      expect(tags, hasLength(3));
+      expect(br.headers['etag'], endsWith('-br"'));
+      final again = await get('/app/app.js', accept: 'br', ifNoneMatch: br.headers['etag']);
+      expect((again.status, again.headers['etag']), (304, br.headers['etag']));
+      expect(vary(again), contains('accept-encoding'));
+      expect((await get('/app/app.js', ifNoneMatch: br.headers['etag'])).status, 200);
+      expect((await get('/app/app.js', accept: 'gzip', ifNoneMatch: br.headers['etag'])).status, 200);
+    });
+
+    test('a range applies to the bytes of the copy, and a list gives the whole copy', () async {
+      final part = await get('/app/app.js', accept: 'gzip', range: 'bytes=0-3');
+      expect(part.status, 206);
+      expect((part.response.body.contentEncoding, utf8.decode(part.bytes)), ('gzip', 'gzip'));
+      expect(part.headers['content-range'], 'bytes 0-3/17');
+      final list = await get('/app/app.js', accept: 'gzip', range: 'bytes=0-1,4-5');
+      expect((list.status, utf8.decode(list.bytes)), (200, 'gzip bytes of app'));
+    });
+
+    test('HEAD gives the length and the coding of the copy', () async {
+      final response = await compressed.send(MkRequest(HttpMethod.head, '/app/app.js').header('accept-encoding', 'br'));
+      expect((response.status, response.response.body.length, response.response.body.contentEncoding), (200, 12, 'br'));
+      expect(response.bytes, isEmpty);
+    });
+
+    test('a copy is also a file by its own name, with no coding', () async {
+      final response = await get('/app/app.js.gz', accept: 'gzip');
+      expect((response.status, response.response.body.contentEncoding), (200, null));
+      expect(response.contentType.toString(), 'application/octet-stream');
+    });
+
+    test('with no precompressed codings, the routes send the file and do not vary', () async {
+      final off = _app(StaticFiles('/app', source: copies));
+      final response = await off.send(MkRequest.get('/app/app.js').header('accept-encoding', 'br'));
+      expect((response.response.body.contentEncoding, utf8.decode(response.bytes)), (null, 'console.log(1);'));
+      expect(vary(response), isNot(contains('accept-encoding')));
+    });
+
+    test('the CompressionInterceptor does not compress a copy again', () async {
+      final app = MkApp<String>(
+        routes: StaticFiles('/app', source: copies, precompressed: StaticFiles.brotliAndGzip).routes<String>(),
+        dependencies: 'deps',
+        work: const UnitOfWork.none(reason: 'a test of the static files'),
+        interceptors: [
+          CompressionInterceptor<String>([Compressor('br', (b) => b.reversed.toList())], compressible: (_) => true),
+        ],
+      );
+      final response = await app.send(MkRequest.get('/app/app.js').header('accept-encoding', 'br'));
+      expect((response.response.body.contentEncoding, utf8.decode(response.bytes)), ('br', 'brotli bytes'));
+    });
+
+    test('a failure of the source for a copy gives its issues', () async {
+      final failing = _app(
+        StaticFiles('/app', source: _BrokenCopies(copies), precompressed: StaticFiles.brotliAndGzip),
+      );
+      expect((await failing.send(MkRequest.get('/app/app.js').header('accept-encoding', 'br'))).status, 503);
+    });
+  });
+
   test('a prefix that is not a path template fails App.build with each issue', () {
     final built = App.build<String, String>(
       routes: StaticFiles('app', source: source).routes<String>(),
@@ -219,4 +335,17 @@ final class _Broken implements FileSource {
   @override
   Future<Checked<Stream<List<int>>>> read(String path, {ByteRange? range}) async =>
       Fail(Issues.single(const Unavailable()));
+}
+
+/// A source that fails for each copy with the extension `.br`.
+final class _BrokenCopies implements FileSource {
+  _BrokenCopies(this.inner);
+  final FileSource inner;
+
+  @override
+  Future<Checked<FileInfo?>> stat(String path) async =>
+      path.endsWith('.br') ? Fail(Issues.single(const Unavailable())) : inner.stat(path);
+
+  @override
+  Future<Checked<Stream<List<int>>>> read(String path, {ByteRange? range}) => inner.read(path, range: range);
 }

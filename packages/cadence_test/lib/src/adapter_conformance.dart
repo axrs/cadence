@@ -136,6 +136,10 @@ final List<ConformanceCase> conformanceCases = [
     'two ranges of a static file (206 multipart)',
     MkRequest.get('/files/notes/data.json').header('range', 'bytes=0-1,-3'),
   ),
+  ConformanceCase(
+    'the gzip copy of a static file',
+    MkRequest.get('/zipped/notes/data.json').header('accept-encoding', 'br, gzip'),
+  ),
 ];
 
 /// The origin that the CORS settings of the echo app allow.
@@ -151,9 +155,13 @@ final _versions = VersionPolicy(
 );
 
 /// The static files of the echo app. Each file has the time of change 1 December 2026, 08:30 UTC.
-final conformanceFiles = InMemoryFileSource.text({
-  'index.html': '<!doctype html><h1>Files</h1>',
-  'notes/data.json': '{"notes": "the conformance suite"}',
+///
+/// The file `notes/data.json.gz` is the gzip copy of `notes/data.json`. Its bytes start as gzip bytes, but they
+/// are not correct gzip, so a client must not decode them.
+final conformanceFiles = InMemoryFileSource({
+  'index.html': utf8.encode('<!doctype html><h1>Files</h1>'),
+  'notes/data.json': utf8.encode('{"notes": "the conformance suite"}'),
+  'notes/data.json.gz': [0x1f, 0x8b, 0x08, 0x00, 0xff, 0x00, 0x80, 0x7f, 0x01, 0xfe, 0x0d, 0x0a],
 }, modified: DateTime.utc(2026, 12, 1, 8, 30));
 
 /// Makes the app that the suite tests each adapter with.
@@ -168,7 +176,8 @@ final conformanceFiles = InMemoryFileSource.text({
 /// The app has the API versions `1` and `2`. A request gives the version in the path, for example `/v2/echo/plain`,
 /// or in the header `api-version`. Each response gives the version in `api-version`, and has `Vary: api-version`.
 ///
-/// The routes of `StaticFiles` serve [conformanceFiles] under `/files`. The route `GET /download/:kind` gives
+/// The routes of `StaticFiles` serve [conformanceFiles] under `/files`. Under `/zipped`, they also serve the `.br`
+/// and `.gz` copies. A client of `dart:io` sends `Accept-Encoding: gzip`, so only `/zipped` has copies. The route `GET /download/:kind` gives
 /// [conformanceDownload] with a strong `ETag`, as bytes for `bytes` and as a stream with a length for `stream`. Thus
 /// the engine answers a `Range` of it.
 ///
@@ -179,6 +188,12 @@ App<Object?, Object?> conformanceApp() => App.build<Object?, Object?>(
     _streamRoute,
     _downloadRoute,
     ...StaticFiles('/files', source: conformanceFiles).routes<Object?>(),
+    ...StaticFiles(
+      '/zipped',
+      source: conformanceFiles,
+      precompressed: StaticFiles.brotliAndGzip,
+      name: 'ZippedFiles',
+    ).routes<Object?>(),
   ],
   root: null,
   work: const UnitOfWork.none(reason: 'the echo app of the conformance suite'),
@@ -470,7 +485,11 @@ final class _Echo implements Interceptor<Object?> {
   Future<RawResponse> intercept(Exchange<Object?> exchange, Next<Object?> next) async {
     final request = exchange.request;
     final path = request.uri.path;
-    final routed = path.contains('/stream/') || path.contains('/download/') || path.startsWith('/files');
+    final routed =
+        path.contains('/stream/') ||
+        path.contains('/download/') ||
+        path.startsWith('/files') ||
+        path.startsWith('/zipped');
     if (routed) return next(exchange);
     final bytes = (await request.body.bytes(limit: 1 << 24)).valueOrNull ?? Uint8List(0);
     var headers = const Headers.empty()

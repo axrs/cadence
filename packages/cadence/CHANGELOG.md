@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: serve the compressed copy of a file
 - feature: answer a list of ranges
 - feature: shed load when the process is full
 - feature: limit the requests in flight

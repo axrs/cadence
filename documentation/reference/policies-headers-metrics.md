@@ -136,7 +136,7 @@ Each setting is a parameter of the constructor. A setting with no default is req
 |---|---|---|
 | `accept` | Request | Chooses the codec of the response. `406` only with `SystemPolicy.strictAccept` |
 | `accept-ranges` | Response | `bytes` on a `RawPayload` with a length and a strong tag: it accepts `Range` |
-| `accept-encoding` | Request | Chooses the compression of `CompressionInterceptor` |
+| `accept-encoding` | Request | Chooses the compression of `CompressionInterceptor`, or a copy of `StaticFiles(precompressed:)` |
 | `accept-language` | Request | Chooses the language of the messages of the issues |
 | `access-control-allow-credentials` | Response | CORS: `Cors.allow(credentials: true)` |
 | `access-control-allow-headers` | Response | CORS: the answer to a preflight, from `Cors.allowHeaders` |
@@ -150,7 +150,7 @@ Each setting is a parameter of the constructor. A setting with no default is req
 | `authorization` | Request | The credentials for the `Authenticator` |
 | `cache-control` | Response | From the `CachePolicy` of the endpoint. `no-store` for an authenticated response |
 | `cadence-debug` | Request | A signed value that keeps the trace of the request. An app with a namespace reads `<namespace>-debug`. See `DebugHeader` |
-| `content-encoding` | Response | The compression of `CompressionInterceptor` |
+| `content-encoding` | Response | The compression of `CompressionInterceptor`, or the coding of a copy of a static file |
 | `content-language` | Response | The language of the messages of a problem |
 | `connection` | Response | `close` after a `408`: the client did not send the whole body |
 | `content-range` | Response | The range of a `206` or of each part of a list, or `bytes */<size>` with `416` |

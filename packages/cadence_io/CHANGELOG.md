@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: serve the compressed copy of a file
 - feature: serve the files of a folder
 - feature: name the parts of each runtime adapter the same
 - feature: share the startup code of the runtime adapters

@@ -38,6 +38,26 @@ void main() {
   });
   // #enddocregion test
 
+  test('a client that accepts br gets the copy, with its own tag', () async {
+    // #docregion precompressed-test
+    final compressed = MkApp<String>(
+      routes: compressedRoutes<String>(
+        InMemoryFileSource({
+          'app.js': utf8.encode('console.log("notes");'),
+          'app.js.br': [0x8b, 0x0a, 0x80],
+        }),
+      ),
+      dependencies: 'no dependencies',
+      work: const UnitOfWork.none(reason: 'the files are in memory'),
+    );
+    final copy = await compressed.send(MkRequest.get('/app/app.js').header('accept-encoding', 'gzip, br'));
+    expect(copy.response.body.contentEncoding, 'br');
+    expect(copy.headers['etag'], endsWith('-br"'));
+    final plain = await compressed.send(MkRequest.get('/app/app.js'));
+    expect((plain.response.body.contentEncoding, utf8.decode(plain.bytes)), (null, 'console.log("notes");'));
+    // #enddocregion precompressed-test
+  });
+
   test('the cache rule and the types of the app', () async {
     final custom = MkApp<String>(
       routes: frontEnd(InMemoryFileSource.text({'config.json': '{}', 'cube.glb': 'x'})).routes<String>(),
