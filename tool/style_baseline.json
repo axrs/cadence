@@ -1,0 +1,2027 @@
+{
+  "packages/cadence/lib/src/admin/admin_routes.dart": {
+    "_HealthHandler.handle": {
+      "function-length": 23
+    },
+    "adminRoutes": {
+      "function-length": 56
+    },
+    "adminRoutes.route": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence/lib/src/app/app.dart": {
+    "App._": {
+      "positional-parameters": 34
+    },
+    "App._answer": {
+      "function-length": 174
+    },
+    "App._attempt": {
+      "function-length": 182,
+      "positional-parameters": 6
+    },
+    "App._authorize": {
+      "function-length": 32,
+      "positional-parameters": 4
+    },
+    "App._beforeDeadline": {
+      "function-length": 22
+    },
+    "App._checkDeclaration": {
+      "function-length": 58,
+      "positional-parameters": 4
+    },
+    "App._checkIdempotency": {
+      "function-length": 33,
+      "positional-parameters": 5
+    },
+    "App._checkMethod": {
+      "positional-parameters": 4
+    },
+    "App._checkNamespace": {
+      "function-length": 25
+    },
+    "App._checkSecurity": {
+      "function-length": 84
+    },
+    "App._commits": {
+      "positional-parameters": 4
+    },
+    "App._deliver": {
+      "positional-parameters": 4
+    },
+    "App._deprecatedUses": {
+      "function-length": 44
+    },
+    "App._dispatch": {
+      "function-length": 70,
+      "positional-parameters": 5
+    },
+    "App._freeSlots": {
+      "function-length": 35
+    },
+    "App._fromContent": {
+      "function-length": 74,
+      "positional-parameters": 4
+    },
+    "App._handle": {
+      "function-length": 61
+    },
+    "App._ifMatch": {
+      "function-length": 30,
+      "positional-parameters": 4
+    },
+    "App._ifNoneMatch": {
+      "function-length": 29,
+      "positional-parameters": 4
+    },
+    "App._keepTrace": {
+      "function-length": 24
+    },
+    "App._logSent": {
+      "positional-parameters": 4
+    },
+    "App._measure": {
+      "function-length": 55
+    },
+    "App._missingPrecondition": {
+      "function-length": 22
+    },
+    "App._noteDeprecations": {
+      "positional-parameters": 4
+    },
+    "App._originOf": {
+      "positional-parameters": 4
+    },
+    "App._post": {
+      "function-length": 45
+    },
+    "App._process": {
+      "function-length": 89
+    },
+    "App._processWith": {
+      "function-length": 322,
+      "positional-parameters": 4
+    },
+    "App._rateLimit": {
+      "function-length": 37
+    },
+    "App._reject": {
+      "function-length": 25,
+      "positional-parameters": 4
+    },
+    "App._replay": {
+      "positional-parameters": 4
+    },
+    "App._requestFlags": {
+      "function-length": 22,
+      "positional-parameters": 4
+    },
+    "App._safetyNet": {
+      "positional-parameters": 4
+    },
+    "App._shed": {
+      "function-length": 23
+    },
+    "App._signPage": {
+      "function-length": 29
+    },
+    "App._storable": {
+      "positional-parameters": 4
+    },
+    "App._timedOut": {
+      "positional-parameters": 4
+    },
+    "App._undeclared": {
+      "function-length": 46
+    },
+    "App._withTable": {
+      "function-length": 35
+    },
+    "App.build": {
+      "function-length": 290
+    },
+    "_RateHeaders.apply": {
+      "function-length": 21
+    },
+    "_checkPathParameters": {
+      "function-length": 22
+    }
+  },
+  "packages/cadence/lib/src/app/route_listing.dart": {
+    "RouteListing.toString": {
+      "function-length": 62
+    }
+  },
+  "packages/cadence/lib/src/app/security_policy.dart": {
+    "SecurityPolicy._": {
+      "positional-parameters": 7
+    }
+  },
+  "packages/cadence/lib/src/app/startup_issues.dart": {
+    "StartupIssues._add": {
+      "positional-parameters": 5
+    }
+  },
+  "packages/cadence/lib/src/codec/form_codec.dart": {
+    "FormCodec.decode": {
+      "function-length": 34
+    }
+  },
+  "packages/cadence/lib/src/codec/json_codec.dart": {
+    "JsonCodec._scan": {
+      "function-length": 39
+    }
+  },
+  "packages/cadence/lib/src/codec/multipart_codec.dart": {
+    "MultipartCodec._add": {
+      "positional-parameters": 4
+    },
+    "MultipartCodec._value": {
+      "function-length": 23
+    },
+    "MultipartCodec.decode": {
+      "function-length": 59
+    }
+  },
+  "packages/cadence/lib/src/effect/analytics.dart": {
+    "AnalyticsPolicy._apply": {
+      "function-length": 42
+    }
+  },
+  "packages/cadence/lib/src/effect/effect_registry.dart": {
+    "EffectRoute._": {
+      "positional-parameters": 4
+    },
+    "EffectRoute.analytics": {
+      "function-length": 38
+    },
+    "EffectRoute.publish": {
+      "function-length": 38
+    }
+  },
+  "packages/cadence/lib/src/effect/effect_settler.dart": {
+    "EffectSettler.deliver": {
+      "function-length": 47
+    },
+    "EffectSettler.envelopes": {
+      "function-length": 28
+    }
+  },
+  "packages/cadence/lib/src/effect/outbox_relay.dart": {
+    "OutboxRelay._deliver": {
+      "function-length": 41
+    },
+    "OutboxRelay._inWork": {
+      "function-length": 25
+    },
+    "OutboxRelay._recordSpan": {
+      "function-length": 23,
+      "positional-parameters": 4
+    },
+    "OutboxRelay.runForever": {
+      "function-length": 40
+    },
+    "OutboxRelay.runOnce": {
+      "function-length": 46
+    }
+  },
+  "packages/cadence/lib/src/http/accept_language.dart": {
+    "chooseLanguage": {
+      "function-length": 50
+    }
+  },
+  "packages/cadence/lib/src/http/entity_tag.dart": {
+    "EntityTag.parseList": {
+      "function-length": 27
+    }
+  },
+  "packages/cadence/lib/src/http/http_date.dart": {
+    "_date": {
+      "positional-parameters": 6
+    }
+  },
+  "packages/cadence/lib/src/http/request_body.dart": {
+    "_StreamBody._collect": {
+      "function-length": 40
+    }
+  },
+  "packages/cadence/lib/src/http/set_cookie.dart": {
+    "SetCookie.of": {
+      "function-length": 55
+    }
+  },
+  "packages/cadence/lib/src/idempotency/idempotency_fingerprint.dart": {
+    "_write": {
+      "function-length": 43
+    },
+    "idempotencyFingerprint": {
+      "function-length": 24
+    }
+  },
+  "packages/cadence/lib/src/idempotency/idempotency_key.dart": {
+    "idempotencyKeyFrom": {
+      "function-length": 22
+    }
+  },
+  "packages/cadence/lib/src/interceptor/compression_interceptor.dart": {
+    "CompressionInterceptor.choose": {
+      "function-length": 22
+    },
+    "CompressionInterceptor.intercept": {
+      "function-length": 34
+    }
+  },
+  "packages/cadence/lib/src/interceptor/metrics_interceptor.dart": {
+    "MetricsInterceptor.intercept": {
+      "function-length": 21
+    }
+  },
+  "packages/cadence/lib/src/job/enqueue_job.dart": {
+    "EnqueueJob._": {
+      "positional-parameters": 4
+    },
+    "enqueueJobRoute": {
+      "function-length": 46
+    }
+  },
+  "packages/cadence/lib/src/job/job.dart": {
+    "JobRegistry.problems": {
+      "function-length": 44
+    }
+  },
+  "packages/cadence/lib/src/job/job_runner.dart": {
+    "JobRunner._attempt": {
+      "function-length": 29
+    },
+    "JobRunner._attemptIn": {
+      "function-length": 148,
+      "positional-parameters": 5
+    },
+    "JobRunner._finishOperation": {
+      "positional-parameters": 4
+    },
+    "JobRunner._inWorkWith": {
+      "function-length": 31
+    },
+    "JobRunner._record": {
+      "positional-parameters": 4
+    },
+    "JobRunner._run": {
+      "positional-parameters": 6
+    },
+    "JobRunner.attempt": {
+      "function-length": 22
+    },
+    "JobRunner.run": {
+      "function-length": 41
+    },
+    "JobRunner.runOnce": {
+      "function-length": 21
+    },
+    "JobRunner.schedule": {
+      "function-length": 63
+    }
+  },
+  "packages/cadence/lib/src/job/outbox_relay_job.dart": {
+    "OutboxRelayHandler._done": {
+      "positional-parameters": 5
+    },
+    "OutboxRelayHandler.run": {
+      "function-length": 31
+    }
+  },
+  "packages/cadence/lib/src/job/schedule.dart": {
+    "_Cron._parse": {
+      "function-length": 30
+    },
+    "_Field.parse": {
+      "function-length": 31,
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence/lib/src/openapi/json_schema.dart": {
+    "JsonSchemaWriter._schema": {
+      "function-length": 101
+    }
+  },
+  "packages/cadence/lib/src/openapi/openapi.dart": {
+    "_operation": {
+      "function-length": 58,
+      "positional-parameters": 6
+    },
+    "_response": {
+      "function-length": 26,
+      "positional-parameters": 4
+    },
+    "_versioned": {
+      "function-length": 25
+    },
+    "openApiDocument": {
+      "function-length": 26
+    },
+    "openApiVersioning": {
+      "function-length": 25
+    }
+  },
+  "packages/cadence/lib/src/openapi/openapi_routes.dart": {
+    "OpenApiUi.page": {
+      "function-length": 58
+    },
+    "openApiRoutes": {
+      "function-length": 82
+    },
+    "openApiRoutes.asset": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence/lib/src/paging/cursors.dart": {
+    "Cursors.verify": {
+      "function-length": 33
+    }
+  },
+  "packages/cadence/lib/src/paging/paging_checks.dart": {
+    "checkPaging": {
+      "function-length": 46
+    }
+  },
+  "packages/cadence/lib/src/rate_limit/concurrency_limits.dart": {
+    "_Gate.new": {
+      "positional-parameters": 4
+    },
+    "_Waiter.new": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence/lib/src/rate_limit/rate_limit_counting.dart": {
+    "RateLimitCounting._bucket": {
+      "function-length": 34
+    },
+    "RateLimitCounting._sliding": {
+      "function-length": 21
+    },
+    "RateLimitCounting._slidingWait": {
+      "positional-parameters": 5
+    }
+  },
+  "packages/cadence/lib/src/rate_limit/rate_limits.dart": {
+    "_checkHooks": {
+      "function-length": 22
+    },
+    "checkRateLimits": {
+      "function-length": 54
+    }
+  },
+  "packages/cadence/lib/src/reply/byte_ranges.dart": {
+    "RangeAsked.parse": {
+      "function-length": 34
+    },
+    "_multipart": {
+      "function-length": 39,
+      "positional-parameters": 5
+    },
+    "_skip": {
+      "function-length": 24,
+      "positional-parameters": 4
+    },
+    "_slice": {
+      "function-length": 24
+    },
+    "answerRange": {
+      "function-length": 36
+    }
+  },
+  "packages/cadence/lib/src/reply/reply_encoder.dart": {
+    "ReplyEncoder._problem": {
+      "function-length": 41,
+      "positional-parameters": 5
+    },
+    "ReplyEncoder._render": {
+      "function-length": 35,
+      "positional-parameters": 6
+    },
+    "ReplyEncoder._respond": {
+      "function-length": 44,
+      "positional-parameters": 6
+    },
+    "ReplyEncoder._stream": {
+      "function-length": 39,
+      "positional-parameters": 7
+    }
+  },
+  "packages/cadence/lib/src/reply/stream_body.dart": {
+    "streamBody": {
+      "function-length": 25
+    },
+    "withHeartbeat": {
+      "function-length": 41
+    }
+  },
+  "packages/cadence/lib/src/route/endpoint_issues.dart": {
+    "EndpointIssues.impliedIssues": {
+      "function-length": 33
+    }
+  },
+  "packages/cadence/lib/src/route/path_template.dart": {
+    "PathTemplate.parse": {
+      "function-length": 34
+    }
+  },
+  "packages/cadence/lib/src/route/route_table.dart": {
+    "RouteTable.build": {
+      "function-length": 52
+    },
+    "RouteTable.find": {
+      "function-length": 28
+    }
+  },
+  "packages/cadence/lib/src/server/job_workers.dart": {
+    "JobWorkers._work": {
+      "function-length": 22
+    }
+  },
+  "packages/cadence/lib/src/static/static_files.dart": {
+    "StaticFiles.routes": {
+      "function-length": 22
+    },
+    "_StaticHandler._serve": {
+      "positional-parameters": 5
+    },
+    "_StaticHandler._variant": {
+      "function-length": 29
+    },
+    "_StaticHandler.handle": {
+      "function-length": 25
+    }
+  },
+  "packages/cadence/lib/src/telemetry/logger.dart": {
+    "Logger.log": {
+      "function-length": 25
+    }
+  },
+  "packages/cadence/lib/src/telemetry/registry/metric_registry.dart": {
+    "MetricRegistry.record": {
+      "function-length": 23
+    }
+  },
+  "packages/cadence/lib/src/telemetry/spans.dart": {
+    "requestSpans": {
+      "function-length": 56
+    }
+  },
+  "packages/cadence/lib/src/telemetry/standard_metrics.dart": {
+    "StandardMetrics.ofRequest": {
+      "function-length": 45
+    }
+  },
+  "packages/cadence/lib/src/trace/dev_activity.dart": {
+    "DevActivity._observeRelay": {
+      "function-length": 22
+    },
+    "DevActivity.observe": {
+      "function-length": 30
+    }
+  },
+  "packages/cadence/lib/src/trace/dev_tool_routes.dart": {
+    "_Explained.new": {
+      "positional-parameters": 4
+    },
+    "devToolRoutes": {
+      "function-length": 111
+    }
+  },
+  "packages/cadence/lib/src/trace/outbound_context.dart": {
+    "runOutbound": {
+      "function-length": 36
+    }
+  },
+  "packages/cadence/lib/src/trace/trace_store.dart": {
+    "StoredTrace._": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence/lib/src/version/deprecation.dart": {
+    "_walk": {
+      "function-length": 32,
+      "positional-parameters": 5
+    }
+  },
+  "packages/cadence/lib/src/version/version_resolution.dart": {
+    "VersionResolution.resolve": {
+      "function-length": 64
+    }
+  },
+  "packages/cadence/lib/src/work/unit_of_work.dart": {
+    "_TransactionWork.new": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence_auth/lib/src/api_keys.dart": {
+    "ApiKeyAuthenticator.authenticate": {
+      "function-length": 31
+    }
+  },
+  "packages/cadence_auth/lib/src/basic_authenticator.dart": {
+    "BasicAuthenticator.authenticate": {
+      "function-length": 22
+    }
+  },
+  "packages/cadence_auth/lib/src/bearer_jwt_authenticator.dart": {
+    "BearerJwtAuthenticator.authenticate": {
+      "function-length": 48
+    }
+  },
+  "packages/cadence_auth/lib/src/jwk.dart": {
+    "JwkSet.parse": {
+      "function-length": 29
+    },
+    "_parseKey": {
+      "function-length": 48
+    }
+  },
+  "packages/cadence_auth/lib/src/jwt_verifier.dart": {
+    "JwtVerifier._checkClaims": {
+      "function-length": 24
+    },
+    "JwtVerifier.verify": {
+      "function-length": 33
+    }
+  },
+  "packages/cadence_auth/lib/src/oidc.dart": {
+    "Oidc.discover": {
+      "function-length": 49
+    }
+  },
+  "packages/cadence_auth/lib/src/passwords.dart": {
+    "PasswordHasher._derive": {
+      "positional-parameters": 6
+    },
+    "PasswordHasher.verify": {
+      "function-length": 22
+    }
+  },
+  "packages/cadence_auth/lib/src/sessions.dart": {
+    "SessionAuthenticator.authenticate": {
+      "function-length": 38
+    }
+  },
+  "packages/cadence_auth/lib/src/testing/expect_jwt_hardening.dart": {
+    "expectJwtHardening": {
+      "function-length": 33
+    }
+  },
+  "packages/cadence_aws/lib/src/aws_json_client.dart": {
+    "awsJsonCall": {
+      "function-length": 27
+    }
+  },
+  "packages/cadence_aws/lib/src/dynamo_db_client.dart": {
+    "DynamoDbClient.call": {
+      "function-length": 21
+    }
+  },
+  "packages/cadence_aws/lib/src/dynamo_idempotency_store.dart": {
+    "DynamoIdempotencyStore.claim": {
+      "function-length": 47
+    },
+    "DynamoIdempotencyStore.complete": {
+      "function-length": 47
+    }
+  },
+  "packages/cadence_aws/lib/src/dynamo_outbox_store.dart": {
+    "DynamoOutboxStore._close": {
+      "positional-parameters": 4
+    },
+    "DynamoOutboxStore._itemOf": {
+      "function-length": 25
+    },
+    "DynamoOutboxStore.append": {
+      "function-length": 41
+    },
+    "DynamoOutboxStore.claim": {
+      "function-length": 64
+    },
+    "DynamoOutboxStore.inspect": {
+      "function-length": 30
+    },
+    "DynamoOutboxStore.tableDefinition": {
+      "function-length": 21
+    }
+  },
+  "packages/cadence_aws/lib/src/dynamo_page.dart": {
+    "DynamoPage.of": {
+      "function-length": 21
+    }
+  },
+  "packages/cadence_aws/lib/src/dynamo_rate_limit_store.dart": {
+    "DynamoRateLimitStore.consume": {
+      "function-length": 56
+    }
+  },
+  "packages/cadence_aws/lib/src/dynamo_session_store.dart": {
+    "DynamoSessionStore.purge": {
+      "function-length": 36
+    },
+    "DynamoSessionStore.rotate": {
+      "function-length": 44
+    },
+    "DynamoSessionStore.touch": {
+      "function-length": 21
+    }
+  },
+  "packages/cadence_aws/lib/src/dynamo_webhook_store.dart": {
+    "DynamoWebhookStore.enabledFor": {
+      "function-length": 25
+    },
+    "DynamoWebhookStore.prune": {
+      "function-length": 25
+    }
+  },
+  "packages/cadence_aws/lib/src/event_clients.dart": {
+    "SnsClient.call": {
+      "function-length": 27
+    }
+  },
+  "packages/cadence_aws/lib/src/parameter_store.dart": {
+    "ParameterStoreSource.read": {
+      "function-length": 22
+    }
+  },
+  "packages/cadence_aws/lib/src/s3_client.dart": {
+    "S3Client.send": {
+      "function-length": 33
+    }
+  },
+  "packages/cadence_aws/lib/src/s3_trace_store.dart": {
+    "S3TraceStore.put": {
+      "function-length": 26
+    }
+  },
+  "packages/cadence_aws/lib/src/s3_upload_store.dart": {
+    "S3UploadStore.open": {
+      "function-length": 25
+    },
+    "S3UploadStore.received": {
+      "function-length": 48
+    },
+    "S3UploadStore.save": {
+      "function-length": 30
+    }
+  },
+  "packages/cadence_aws/lib/src/sig_v4.dart": {
+    "SigV4.signHeaders": {
+      "function-length": 23
+    }
+  },
+  "packages/cadence_aws/lib/src/sqs_client.dart": {
+    "SqsClient.call": {
+      "function-length": 27
+    },
+    "SqsClient.receive": {
+      "function-length": 27
+    }
+  },
+  "packages/cadence_cbor/lib/src/cbor_codec.dart": {
+    "_Reader.item": {
+      "function-length": 35
+    },
+    "_Reader.tag": {
+      "function-length": 27
+    },
+    "_Writer.value": {
+      "function-length": 40
+    }
+  },
+  "packages/cadence_cli/lib/src/add_command.dart": {
+    "add": {
+      "function-length": 76
+    }
+  },
+  "packages/cadence_cli/lib/src/app_runner.dart": {
+    "DartAppRunner.run": {
+      "function-length": 33
+    },
+    "DartAppRunner.serve": {
+      "function-length": 24
+    },
+    "checkRunnerSource": {
+      "function-length": 88
+    },
+    "devRunnerSource": {
+      "function-length": 299
+    },
+    "diffRunnerSource": {
+      "function-length": 46
+    },
+    "exportRunnerSource": {
+      "function-length": 29
+    },
+    "jobsRunnerSource": {
+      "function-length": 69
+    },
+    "runnerSource": {
+      "function-length": 59
+    }
+  },
+  "packages/cadence_cli/lib/src/asyncapi.dart": {
+    "asyncApiDocument": {
+      "function-length": 36
+    }
+  },
+  "packages/cadence_cli/lib/src/cadence_config.dart": {
+    "CadenceConfig._functions": {
+      "function-length": 58
+    },
+    "CadenceConfig._indexes": {
+      "function-length": 62
+    },
+    "CadenceConfig._namespace": {
+      "function-length": 26
+    },
+    "CadenceConfig.parse": {
+      "function-length": 140
+    },
+    "CadenceConfig.parse.ref": {
+      "function-length": 21
+    }
+  },
+  "packages/cadence_cli/lib/src/cddl.dart": {
+    "CddlWriter._type": {
+      "function-length": 25
+    }
+  },
+  "packages/cadence_cli/lib/src/check_command.dart": {
+    "_issues": {
+      "function-length": 40,
+      "positional-parameters": 4
+    },
+    "_suggest": {
+      "function-length": 26,
+      "positional-parameters": 4
+    },
+    "check": {
+      "function-length": 103
+    }
+  },
+  "packages/cadence_cli/lib/src/config_command.dart": {
+    "configRunnerSource": {
+      "function-length": 55
+    },
+    "configVariables": {
+      "function-length": 52
+    }
+  },
+  "packages/cadence_cli/lib/src/contracts_command.dart": {
+    "contractUses": {
+      "function-length": 31
+    },
+    "contracts": {
+      "function-length": 28
+    }
+  },
+  "packages/cadence_cli/lib/src/create_command.dart": {
+    "CreateOptions.parse": {
+      "function-length": 38
+    },
+    "checkoutPackages": {
+      "function-length": 30
+    },
+    "create": {
+      "function-length": 105
+    },
+    "neededPackages": {
+      "function-length": 29
+    }
+  },
+  "packages/cadence_cli/lib/src/dart_program.dart": {
+    "findDart": {
+      "function-length": 32
+    }
+  },
+  "packages/cadence_cli/lib/src/dev_command.dart": {
+    "dev": {
+      "function-length": 28
+    }
+  },
+  "packages/cadence_cli/lib/src/dev_server.dart": {
+    "DevServer._hotReload": {
+      "function-length": 31
+    },
+    "DevServer._reload": {
+      "function-length": 21
+    },
+    "DevServer._start": {
+      "function-length": 24
+    }
+  },
+  "packages/cadence_cli/lib/src/diff_command.dart": {
+    "diff": {
+      "function-length": 67
+    },
+    "gitSnapshots": {
+      "function-length": 38
+    }
+  },
+  "packages/cadence_cli/lib/src/env_command.dart": {
+    "EnvOptions.parse": {
+      "function-length": 30
+    },
+    "environmentTraces": {
+      "function-length": 26
+    },
+    "explorerFromEnvironment": {
+      "function-length": 61
+    }
+  },
+  "packages/cadence_cli/lib/src/infra_command.dart": {
+    "infraExport": {
+      "function-length": 92
+    },
+    "infraRunnerSource": {
+      "function-length": 58
+    },
+    "layout": {
+      "function-length": 30
+    },
+    "schedulerExpressions": {
+      "function-length": 25
+    }
+  },
+  "packages/cadence_cli/lib/src/invoke_command.dart": {
+    "invoke": {
+      "function-length": 32
+    },
+    "invokeRunnerSource": {
+      "function-length": 34
+    }
+  },
+  "packages/cadence_cli/lib/src/issue_report.dart": {
+    "issueReport": {
+      "function-length": 36
+    },
+    "readCoverage": {
+      "function-length": 29
+    }
+  },
+  "packages/cadence_cli/lib/src/job_enqueue_command.dart": {
+    "enqueueJob": {
+      "function-length": 52
+    },
+    "enqueueRunnerSource": {
+      "function-length": 36
+    }
+  },
+  "packages/cadence_cli/lib/src/job_env_command.dart": {
+    "JobEnvOptions.parse": {
+      "function-length": 47
+    },
+    "moveDeadJob": {
+      "function-length": 56
+    }
+  },
+  "packages/cadence_cli/lib/src/jobs_command.dart": {
+    "jobs": {
+      "function-length": 58
+    }
+  },
+  "packages/cadence_cli/lib/src/lints.dart": {
+    "lintFolders": {
+      "function-length": 23
+    },
+    "runLints": {
+      "function-length": 30
+    }
+  },
+  "packages/cadence_cli/lib/src/local_issuer_seed.dart": {
+    "localIssuerSeed": {
+      "function-length": 31
+    }
+  },
+  "packages/cadence_cli/lib/src/messages_command.dart": {
+    "messagesCheck": {
+      "function-length": 99
+    },
+    "messagesInit": {
+      "function-length": 59
+    }
+  },
+  "packages/cadence_cli/lib/src/mock_command.dart": {
+    "mockRunnerSource": {
+      "function-length": 90
+    }
+  },
+  "packages/cadence_cli/lib/src/openapi_command.dart": {
+    "openApi": {
+      "function-length": 45
+    }
+  },
+  "packages/cadence_cli/lib/src/outbox_env_command.dart": {
+    "OutboxOptions.parse": {
+      "function-length": 25
+    },
+    "showOutbox": {
+      "function-length": 44
+    }
+  },
+  "packages/cadence_cli/lib/src/routes_command.dart": {
+    "_writeIndexSql": {
+      "function-length": 47,
+      "positional-parameters": 4
+    },
+    "routeIndexes": {
+      "function-length": 22
+    },
+    "routeUses": {
+      "function-length": 30
+    },
+    "routes": {
+      "function-length": 21
+    },
+    "sortIndexes": {
+      "function-length": 28
+    }
+  },
+  "packages/cadence_cli/lib/src/run_cli.dart": {
+    "_option": {
+      "positional-parameters": 5
+    },
+    "runCli": {
+      "function-length": 419
+    }
+  },
+  "packages/cadence_cli/lib/src/runner_result.dart": {
+    "runExport": {
+      "function-length": 47
+    }
+  },
+  "packages/cadence_cli/lib/src/suggest_issues.dart": {
+    "_Index.kindsOf": {
+      "function-length": 25
+    }
+  },
+  "packages/cadence_cli/lib/src/templates/project_template.dart": {
+    "checkoutWorkflow": {
+      "function-length": 50
+    },
+    "renderTemplate": {
+      "function-length": 38
+    }
+  },
+  "packages/cadence_cli/lib/src/token_command.dart": {
+    "TokenOptions.parse": {
+      "function-length": 46
+    }
+  },
+  "packages/cadence_cli/lib/src/trace_command.dart": {
+    "TraceOptions.parse": {
+      "function-length": 57
+    },
+    "_call": {
+      "function-length": 22
+    },
+    "explain": {
+      "function-length": 43
+    },
+    "traceText": {
+      "function-length": 67
+    }
+  },
+  "packages/cadence_cli/lib/src/upgrade_command.dart": {
+    "compareVersions": {
+      "function-length": 28
+    },
+    "runCodemods": {
+      "function-length": 22
+    },
+    "upgrade": {
+      "function-length": 49
+    }
+  },
+  "packages/cadence_cli/lib/src/webhook_command.dart": {
+    "WebhookSendOptions.parse": {
+      "function-length": 36
+    },
+    "_standard": {
+      "positional-parameters": 5
+    },
+    "_stripe": {
+      "positional-parameters": 5
+    },
+    "webhookSend": {
+      "function-length": 40
+    }
+  },
+  "packages/cadence_contract/lib/src/data_path.dart": {
+    "_remove": {
+      "function-length": 23
+    }
+  },
+  "packages/cadence_contract/lib/src/field_selection.dart": {
+    "FieldSelection.select": {
+      "function-length": 25
+    }
+  },
+  "packages/cadence_contract/lib/src/issue_messages.dart": {
+    "EnglishIssueMessages.message": {
+      "function-length": 77
+    }
+  },
+  "packages/cadence_contract/lib/src/issues.dart": {
+    "Issues._isValidation": {
+      "function-length": 22
+    },
+    "Issues._node": {
+      "function-length": 23
+    }
+  },
+  "packages/cadence_contract/lib/src/message_key.dart": {
+    "_keyOf": {
+      "function-length": 102
+    }
+  },
+  "packages/cadence_contract/lib/src/operation_status.dart": {
+    "OperationStatus._read": {
+      "function-length": 26
+    }
+  },
+  "packages/cadence_contract/lib/src/rate_limit.dart": {
+    "RateLimit.toData": {
+      "function-length": 23
+    }
+  },
+  "packages/cadence_contract/lib/src/request/paging.dart": {
+    "_FilterReader._condition": {
+      "positional-parameters": 4
+    },
+    "_FilterReader.field": {
+      "function-length": 21
+    },
+    "_readOffset": {
+      "positional-parameters": 5
+    },
+    "readPage": {
+      "function-length": 39
+    }
+  },
+  "packages/cadence_contract/lib/src/request/request_contract.dart": {
+    "RequestContract._upgraded": {
+      "positional-parameters": 4
+    },
+    "RequestContract.describe": {
+      "function-length": 30
+    },
+    "_Describer._record": {
+      "positional-parameters": 4
+    },
+    "_Reader._optional": {
+      "positional-parameters": 4
+    },
+    "_Reader._parse": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence_contract/lib/src/rules/file_upload.dart": {
+    "FileUpload.check": {
+      "function-length": 25
+    },
+    "_jpeg": {
+      "function-length": 26
+    },
+    "sniffMediaType": {
+      "function-length": 28
+    }
+  },
+  "packages/cadence_contract/lib/src/rules/many.dart": {
+    "Many._checkDuplicate": {
+      "positional-parameters": 6
+    },
+    "Many.check": {
+      "function-length": 56
+    }
+  },
+  "packages/cadence_contract/lib/src/rules/map_of.dart": {
+    "MapOf.check": {
+      "function-length": 53
+    }
+  },
+  "packages/cadence_contract/lib/src/rules/number_rules.dart": {
+    "DecimalRule.check": {
+      "function-length": 35
+    },
+    "Integer.check": {
+      "function-length": 28
+    }
+  },
+  "packages/cadence_contract/lib/src/rules/text_rule.dart": {
+    "TextRule.check": {
+      "function-length": 33
+    }
+  },
+  "packages/cadence_contract/lib/src/rules/union.dart": {
+    "Union.check": {
+      "function-length": 28
+    }
+  },
+  "packages/cadence_contract/lib/src/rules/value_rules.dart": {
+    "Bytes.check": {
+      "function-length": 21
+    }
+  },
+  "packages/cadence_contract/lib/src/sampler.dart": {
+    "_Run._list": {
+      "positional-parameters": 4
+    },
+    "_Run._map": {
+      "positional-parameters": 4
+    },
+    "_Run._object": {
+      "positional-parameters": 5
+    },
+    "_Run._ref": {
+      "positional-parameters": 4
+    },
+    "_Run._union": {
+      "positional-parameters": 4
+    },
+    "_Run.data": {
+      "function-length": 25,
+      "positional-parameters": 4
+    },
+    "_samples": {
+      "positional-parameters": 5
+    }
+  },
+  "packages/cadence_contract/lib/src/schema.dart": {
+    "ParseContext._": {
+      "positional-parameters": 5
+    }
+  },
+  "packages/cadence_contract_gen/lib/src/client_responses.dart": {
+    "_EndpointWriter._mapper": {
+      "positional-parameters": 4
+    },
+    "_EndpointWriter._variant": {
+      "positional-parameters": 5
+    },
+    "_EndpointWriter.new": {
+      "positional-parameters": 5
+    },
+    "_EndpointWriter.write": {
+      "function-length": 77
+    },
+    "generateClientResponses": {
+      "function-length": 45
+    }
+  },
+  "packages/cadence_contract_gen/lib/src/contract_generator.dart": {
+    "_ClassWriter._issue": {
+      "function-length": 48,
+      "positional-parameters": 4
+    },
+    "_ClassWriter._members": {
+      "function-length": 58
+    },
+    "_ClassWriter._object": {
+      "function-length": 25,
+      "positional-parameters": 5
+    },
+    "_ClassWriter._read": {
+      "function-length": 66
+    },
+    "_ClassWriter._request": {
+      "positional-parameters": 5
+    },
+    "_ClassWriter._requestRead": {
+      "function-length": 28,
+      "positional-parameters": 4
+    },
+    "_ClassWriter._ruleFits": {
+      "function-length": 21
+    },
+    "_ClassWriter._toRequest": {
+      "function-length": 38
+    },
+    "_ClassWriter._union": {
+      "function-length": 56
+    },
+    "_ClassWriter.new": {
+      "positional-parameters": 5
+    },
+    "_ClassWriter.write": {
+      "function-length": 37
+    },
+    "_namedArguments": {
+      "function-length": 24
+    },
+    "generateContracts": {
+      "function-length": 45
+    }
+  },
+  "packages/cadence_contract_gen/lib/src/type_rules.dart": {
+    "TypeRules.dataOf": {
+      "function-length": 24
+    },
+    "TypeRules.ruleOf": {
+      "function-length": 32
+    }
+  },
+  "packages/cadence_dart_frog/lib/src/cadence_app.dart": {
+    "serveWith": {
+      "function-length": 32
+    }
+  },
+  "packages/cadence_dart_frog/lib/src/cadence_host.dart": {
+    "CadenceHost.run": {
+      "function-length": 22
+    },
+    "CadenceHost.start": {
+      "function-length": 29
+    }
+  },
+  "packages/cadence_io/lib/src/file_trace_store.dart": {
+    "FileTraceStore.put": {
+      "function-length": 21
+    }
+  },
+  "packages/cadence_io/lib/src/runtime_start.dart": {
+    "relayWorkerOf": {
+      "function-length": 22
+    }
+  },
+  "packages/cadence_io/lib/src/write_guard.dart": {
+    "WriteGuard.stream": {
+      "function-length": 35
+    }
+  },
+  "packages/cadence_lambda/lib/src/alb_format.dart": {
+    "AlbFormat.decode": {
+      "function-length": 35
+    }
+  },
+  "packages/cadence_lambda/lib/src/api_gateway_v1_format.dart": {
+    "ApiGatewayV1Format.decode": {
+      "function-length": 55
+    }
+  },
+  "packages/cadence_lambda/lib/src/api_gateway_v2_format.dart": {
+    "ApiGatewayV2Format.decode": {
+      "function-length": 46
+    }
+  },
+  "packages/cadence_lambda/lib/src/gateway_claims_authenticator.dart": {
+    "GatewayClaimsAuthenticator.authenticate": {
+      "function-length": 40
+    }
+  },
+  "packages/cadence_lambda/lib/src/lambda_runtime.dart": {
+    "LambdaRuntime.answer": {
+      "function-length": 42
+    },
+    "LambdaRuntime.serveInvocations": {
+      "function-length": 63
+    }
+  },
+  "packages/cadence_lambda/lib/src/payload_limits.dart": {
+    "bodyLimitWarnings": {
+      "function-length": 27
+    }
+  },
+  "packages/cadence_lambda/lib/src/runtime_client.dart": {
+    "HttpLambdaRuntimeClient._post": {
+      "function-length": 22
+    },
+    "HttpLambdaRuntimeClient.next": {
+      "function-length": 32
+    },
+    "HttpLambdaRuntimeClient.stream": {
+      "function-length": 30
+    }
+  },
+  "packages/cadence_lambda/lib/src/scheduler_jobs.dart": {
+    "SchedulerEvent.decode": {
+      "function-length": 34
+    },
+    "answerSchedulerEvent": {
+      "function-length": 43
+    }
+  },
+  "packages/cadence_lambda/lib/src/sqs_jobs.dart": {
+    "SqsJobMessage.decode": {
+      "function-length": 37
+    },
+    "answerSqsBatch": {
+      "function-length": 45
+    }
+  },
+  "packages/cadence_lints/lib/src/contract_conversion.dart": {
+    "_defaultSource": {
+      "positional-parameters": 4
+    },
+    "_qualified": {
+      "positional-parameters": 4
+    },
+    "_reads": {
+      "function-length": 46
+    },
+    "convertRequestContract": {
+      "function-length": 73
+    }
+  },
+  "packages/cadence_lints/lib/src/unsafe_methods_declare_idempotency.dart": {
+    "_Finder._check": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence_otel/lib/src/otlp_spans.dart": {
+    "_span": {
+      "function-length": 23
+    }
+  },
+  "packages/cadence_relic/lib/src/serve_relic.dart": {
+    "CadenceRelicServer.stop": {
+      "function-length": 24
+    },
+    "serveRelic": {
+      "function-length": 28
+    },
+    "startRelic": {
+      "function-length": 98
+    }
+  },
+  "packages/cadence_relic/lib/src/to_relic.dart": {
+    "toRelicResponse": {
+      "function-length": 26
+    }
+  },
+  "packages/cadence_server/lib/src/proxied_socket.dart": {
+    "ProxiedServerSocket._read": {
+      "function-length": 38
+    },
+    "_ProxiedSocket.new": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence_server/lib/src/serve_cadence.dart": {
+    "runWorker": {
+      "function-length": 29
+    },
+    "serveCadence": {
+      "function-length": 69
+    }
+  },
+  "packages/cadence_server/lib/src/server_worker.dart": {
+    "ServerWorker._": {
+      "positional-parameters": 6
+    },
+    "ServerWorker.stop": {
+      "function-length": 24
+    },
+    "answerHttpRequest": {
+      "function-length": 35
+    }
+  },
+  "packages/cadence_server/lib/src/supervisor.dart": {
+    "Supervisor._start": {
+      "function-length": 59
+    }
+  },
+  "packages/cadence_server/lib/src/supervisor_proxy.dart": {
+    "SupervisorProxy._copy": {
+      "function-length": 24
+    }
+  },
+  "packages/cadence_server/lib/src/write_raw_response.dart": {
+    "writeRawResponse": {
+      "function-length": 68
+    }
+  },
+  "packages/cadence_shelf/lib/src/handle_http_request.dart": {
+    "_write": {
+      "function-length": 32
+    },
+    "handleHttpRequest": {
+      "function-length": 49
+    }
+  },
+  "packages/cadence_shelf/lib/src/serve_shelf.dart": {
+    "ShelfServer.stop": {
+      "function-length": 33
+    },
+    "serveShelf": {
+      "function-length": 28
+    },
+    "startShelf": {
+      "function-length": 88
+    }
+  },
+  "packages/cadence_slang/lib/src/slang_issue_messages.dart": {
+    "SlangIssueMessages._forms": {
+      "function-length": 26
+    }
+  },
+  "packages/cadence_sql/lib/src/pg_idempotency_store.dart": {
+    "PgIdempotencyStore.claim": {
+      "function-length": 27
+    },
+    "PgIdempotencyStore.complete": {
+      "function-length": 27
+    }
+  },
+  "packages/cadence_sql/lib/src/pg_job_store.dart": {
+    "PgJobStore._claimedOf": {
+      "function-length": 30
+    },
+    "PgJobStore.enqueue": {
+      "function-length": 25
+    }
+  },
+  "packages/cadence_sql/lib/src/pg_outbox_store.dart": {
+    "PgOutboxStore._entryOf": {
+      "function-length": 34
+    },
+    "PgOutboxStore.append": {
+      "function-length": 27
+    }
+  },
+  "packages/cadence_sql/lib/src/pg_pool.dart": {
+    "PgTx._close": {
+      "function-length": 23
+    },
+    "PgTx._open": {
+      "function-length": 23
+    }
+  },
+  "packages/cadence_sql/lib/src/postgres_container.dart": {
+    "PgContainer.start": {
+      "function-length": 27
+    }
+  },
+  "packages/cadence_sql/lib/src/sql_filter.dart": {
+    "PgFilter._arrayTerm": {
+      "positional-parameters": 4
+    },
+    "PgFilter.of": {
+      "function-length": 31
+    }
+  },
+  "packages/cadence_sqlite/lib/src/sqlite_connection.dart": {
+    "SqliteConnection._": {
+      "positional-parameters": 4
+    },
+    "SqliteConnection.open": {
+      "function-length": 26
+    },
+    "_Statement.new": {
+      "positional-parameters": 4
+    },
+    "_run": {
+      "function-length": 21,
+      "positional-parameters": 4
+    },
+    "_serve": {
+      "function-length": 22
+    }
+  },
+  "packages/cadence_sqlite/lib/src/sqlite_database.dart": {
+    "SqliteDatabase.open": {
+      "function-length": 28
+    }
+  },
+  "packages/cadence_sqlite/lib/src/sqlite_filter.dart": {
+    "SqliteFilter.of": {
+      "function-length": 30
+    }
+  },
+  "packages/cadence_sqlite/lib/src/sqlite_idempotency_store.dart": {
+    "SqliteIdempotencyStore.claim": {
+      "function-length": 25
+    },
+    "SqliteIdempotencyStore.complete": {
+      "function-length": 25
+    }
+  },
+  "packages/cadence_sqlite/lib/src/sqlite_job_store.dart": {
+    "SqliteJobStore.enqueue": {
+      "function-length": 28
+    }
+  },
+  "packages/cadence_sqlite/lib/src/sqlite_keyset.dart": {
+    "SqliteKeyset.of": {
+      "function-length": 22
+    }
+  },
+  "packages/cadence_sqlite/lib/src/sqlite_outbox_store.dart": {
+    "SqliteOutboxStore.append": {
+      "function-length": 21
+    }
+  },
+  "packages/cadence_sqlite/lib/src/sqlite_session_store.dart": {
+    "SqliteSessionStore.create": {
+      "function-length": 22
+    }
+  },
+  "packages/cadence_test/lib/src/adapter_conformance.dart": {
+    "_Echo.intercept": {
+      "function-length": 28
+    },
+    "runAdapterConformance": {
+      "function-length": 107
+    }
+  },
+  "packages/cadence_test/lib/src/arbitrary.dart": {
+    "_Parsed.new": {
+      "positional-parameters": 4
+    },
+    "_arbitrary": {
+      "positional-parameters": 4
+    },
+    "_object": {
+      "function-length": 32
+    }
+  },
+  "packages/cadence_test/lib/src/arbitrary_invalid.dart": {
+    "InvalidInput.new": {
+      "positional-parameters": 4
+    },
+    "_Change.new": {
+      "positional-parameters": 4
+    },
+    "_collect": {
+      "function-length": 41,
+      "positional-parameters": 5
+    },
+    "_decimal": {
+      "function-length": 40,
+      "positional-parameters": 4
+    },
+    "_group": {
+      "function-length": 27,
+      "positional-parameters": 6
+    },
+    "_integer": {
+      "positional-parameters": 4
+    },
+    "_list": {
+      "function-length": 27,
+      "positional-parameters": 5
+    },
+    "_object": {
+      "function-length": 44,
+      "positional-parameters": 5
+    },
+    "_range": {
+      "positional-parameters": 4
+    },
+    "_text": {
+      "function-length": 41
+    },
+    "_union": {
+      "positional-parameters": 5
+    }
+  },
+  "packages/cadence_test/lib/src/contract_diff.dart": {
+    "_change": {
+      "positional-parameters": 4
+    },
+    "_classify": {
+      "function-length": 73,
+      "positional-parameters": 4
+    },
+    "_classifyEvent": {
+      "positional-parameters": 4
+    },
+    "_walk": {
+      "function-length": 23,
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence_test/lib/src/contract_snapshots.dart": {
+    "_check": {
+      "function-length": 27
+    }
+  },
+  "packages/cadence_test/lib/src/contract_tests.dart": {
+    "_roundTrip": {
+      "function-length": 27,
+      "positional-parameters": 4
+    },
+    "_throughCodec": {
+      "function-length": 25
+    }
+  },
+  "packages/cadence_test/lib/src/effect_matchers.dart": {
+    "RecordedEffectMatcher._": {
+      "positional-parameters": 4
+    },
+    "RecordedEffectMatcher.describeMismatch": {
+      "positional-parameters": 4
+    },
+    "_NoEffects.describeMismatch": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence_test/lib/src/expect_conventions.dart": {
+    "expectConventions": {
+      "function-length": 64
+    }
+  },
+  "packages/cadence_test/lib/src/expect_idempotent.dart": {
+    "expectIdempotent": {
+      "function-length": 85
+    }
+  },
+  "packages/cadence_test/lib/src/expect_pagination.dart": {
+    "_walk": {
+      "function-length": 22,
+      "positional-parameters": 6
+    },
+    "expectPagination": {
+      "function-length": 90
+    }
+  },
+  "packages/cadence_test/lib/src/expect_redacted.dart": {
+    "_sensitive": {
+      "function-length": 32
+    },
+    "expectRedacted": {
+      "function-length": 39
+    }
+  },
+  "packages/cadence_test/lib/src/expect_rules_agree.dart": {
+    "_roundTripProblem": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence_test/lib/src/expect_secure_defaults.dart": {
+    "expectSecureDefaults": {
+      "function-length": 172
+    },
+    "expectSecureDefaults.check": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence_test/lib/src/fake_job_store.dart": {
+    "FakeJobStore._change": {
+      "positional-parameters": 4
+    },
+    "FakeJobStore.claim": {
+      "function-length": 26
+    }
+  },
+  "packages/cadence_test/lib/src/fake_keyset.dart": {
+    "FakeKeyset.page": {
+      "function-length": 28
+    }
+  },
+  "packages/cadence_test/lib/src/fake_outbox_store.dart": {
+    "FakeOutboxStore._finish": {
+      "positional-parameters": 4
+    },
+    "FakeOutboxStore.claim": {
+      "function-length": 22
+    }
+  },
+  "packages/cadence_test/lib/src/fake_runtime_api_server.dart": {
+    "FakeRuntimeApiServer._handle": {
+      "function-length": 32
+    }
+  },
+  "packages/cadence_test/lib/src/fake_unit_of_work.dart": {
+    "FakeWork._": {
+      "positional-parameters": 5
+    }
+  },
+  "packages/cadence_test/lib/src/idempotency_store_conformance.dart": {
+    "runIdempotencyStoreConformance": {
+      "function-length": 96
+    }
+  },
+  "packages/cadence_test/lib/src/issue_matchers.dart": {
+    "_HasIssue.describeMismatch": {
+      "positional-parameters": 4
+    },
+    "_HasProblem.describeMismatch": {
+      "positional-parameters": 4
+    },
+    "_OnChecked.describeMismatch": {
+      "positional-parameters": 4
+    },
+    "_OnIssues.describeMismatch": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence_test/lib/src/job_matchers.dart": {
+    "JobMatcher.describeMismatch": {
+      "positional-parameters": 4
+    },
+    "JobMatcher.matches": {
+      "function-length": 23
+    },
+    "_AllJobsDone.describeMismatch": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence_test/lib/src/job_store_conformance.dart": {
+    "runJobStoreConformance": {
+      "function-length": 238
+    }
+  },
+  "packages/cadence_test/lib/src/lambda_adapters.dart": {
+    "responseOf": {
+      "function-length": 42
+    }
+  },
+  "packages/cadence_test/lib/src/mk_app.dart": {
+    "MkApp._": {
+      "positional-parameters": 6
+    },
+    "MkApp._make": {
+      "function-length": 64
+    },
+    "MkApp.new": {
+      "function-length": 27
+    },
+    "MkApp.of": {
+      "function-length": 97
+    },
+    "MkApp.send": {
+      "function-length": 32
+    },
+    "_RootInterceptor.intercept": {
+      "function-length": 24
+    }
+  },
+  "packages/cadence_test/lib/src/mk_events.dart": {
+    "MkEvents._alb": {
+      "function-length": 25,
+      "positional-parameters": 4
+    },
+    "MkEvents._v1": {
+      "function-length": 30,
+      "positional-parameters": 7
+    },
+    "MkEvents._v2": {
+      "function-length": 43,
+      "positional-parameters": 8
+    }
+  },
+  "packages/cadence_test/lib/src/mk_file.dart": {
+    "_png": {
+      "function-length": 24
+    }
+  },
+  "packages/cadence_test/lib/src/mk_logger.dart": {
+    "LogRecord._": {
+      "positional-parameters": 5
+    },
+    "_HasLog.describeMismatch": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence_test/lib/src/mk_metrics.dart": {
+    "_HasMetric.describeMismatch": {
+      "positional-parameters": 4
+    },
+    "_HasMetric.new": {
+      "positional-parameters": 6
+    }
+  },
+  "packages/cadence_test/lib/src/mk_queue.dart": {
+    "MkQueue.reply": {
+      "function-length": 54
+    },
+    "_AllAnswersUsed.describeMismatch": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence_test/lib/src/mk_request.dart": {
+    "MkRequest._multipart": {
+      "function-length": 24
+    },
+    "MkRequest.of": {
+      "function-length": 25
+    },
+    "MkRequest.toRaw": {
+      "function-length": 53
+    },
+    "MkRequest.version": {
+      "function-length": 32
+    }
+  },
+  "packages/cadence_test/lib/src/mk_response.dart": {
+    "MkResponse._": {
+      "positional-parameters": 6
+    },
+    "MkResponse.streamData": {
+      "function-length": 24
+    }
+  },
+  "packages/cadence_test/lib/src/mk_server_event.dart": {
+    "MkServerEvent.parse": {
+      "function-length": 32
+    }
+  },
+  "packages/cadence_test/lib/src/mk_telemetry.dart": {
+    "expectBoundedCardinality": {
+      "function-length": 26
+    }
+  },
+  "packages/cadence_test/lib/src/mock_server_handler.dart": {
+    "MockServerHandler.handle": {
+      "function-length": 22
+    },
+    "mockApp": {
+      "function-length": 45
+    }
+  },
+  "packages/cadence_test/lib/src/operation_store_under_test.dart": {
+    "runOperationStoreConformance": {
+      "function-length": 82
+    }
+  },
+  "packages/cadence_test/lib/src/outbox_store_conformance.dart": {
+    "runOutboxStoreConformance": {
+      "function-length": 212
+    }
+  },
+  "packages/cadence_test/lib/src/rate_limit_store_conformance.dart": {
+    "runRateLimitStoreConformance": {
+      "function-length": 93
+    }
+  },
+  "packages/cadence_test/lib/src/response_matchers.dart": {
+    "_Feature.describeMismatch": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence_test/lib/src/sample_request.dart": {
+    "_SampleRequest.new": {
+      "positional-parameters": 5
+    }
+  },
+  "packages/cadence_test/lib/src/session_store_conformance.dart": {
+    "runSessionStoreConformance": {
+      "function-length": 123
+    }
+  },
+  "packages/cadence_test/lib/src/strict_check.dart": {
+    "strictProblems": {
+      "function-length": 41
+    }
+  },
+  "packages/cadence_test/lib/src/trace_matchers.dart": {
+    "_OnTrace.describeMismatch": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence_test_gen/lib/src/mk_generator.dart": {
+    "_Interface.of": {
+      "function-length": 41
+    },
+    "_Interface.writeFake": {
+      "function-length": 25
+    },
+    "_Interface.writeMk": {
+      "function-length": 46
+    },
+    "_Method.signature": {
+      "function-length": 26
+    },
+    "_Method.writeCall": {
+      "function-length": 25
+    },
+    "generateMk": {
+      "function-length": 36
+    }
+  },
+  "packages/cadence_treble/lib/src/endpoint_client.dart": {
+    "EndpointClient._read": {
+      "function-length": 54
+    },
+    "EndpointClient.call": {
+      "function-length": 64
+    }
+  },
+  "packages/cadence_treble/lib/src/operation_wait.dart": {
+    "OperationWait.waitFor": {
+      "function-length": 33
+    }
+  },
+  "packages/cadence_treble/lib/src/testing/mk_app_wire.dart": {
+    "MkAppWire.send": {
+      "function-length": 29
+    }
+  },
+  "packages/cadence_treble/lib/src/typed_endpoint.dart": {
+    "TypedEndpoint.call": {
+      "function-length": 28
+    }
+  },
+  "packages/cadence_uploads/lib/src/local_disk_upload_store.dart": {
+    "LocalDiskUploadStore._": {
+      "positional-parameters": 4
+    },
+    "LocalDiskUploadStore.ticketOf": {
+      "function-length": 23
+    }
+  },
+  "packages/cadence_uploads/lib/src/upload_contracts.dart": {
+    "_readUpload": {
+      "function-length": 21
+    }
+  },
+  "packages/cadence_uploads/lib/src/uploads.dart": {
+    "Uploads._owned": {
+      "positional-parameters": 4
+    },
+    "Uploads.claim": {
+      "function-length": 24
+    },
+    "_CompleteHandler.handle": {
+      "function-length": 27
+    },
+    "_TicketHandler.handle": {
+      "function-length": 40
+    }
+  },
+  "packages/cadence_webhooks/lib/src/outgoing/outgoing_webhooks.dart": {
+    "WebhookEvent._route": {
+      "function-length": 26
+    },
+    "_Deliver.run": {
+      "function-length": 50
+    },
+    "httpWebhookPost": {
+      "positional-parameters": 4
+    }
+  },
+  "packages/cadence_webhooks/lib/src/standard_webhooks.dart": {
+    "StandardWebhookAuthenticator.signatureOf": {
+      "function-length": 21
+    }
+  },
+  "packages/cadence_webhooks/lib/src/testing/expect_webhook_convention.dart": {
+    "expectWebhookConvention": {
+      "function-length": 78
+    }
+  },
+  "packages/cadence_webhooks/lib/src/testing/webhook_store_conformance.dart": {
+    "runWebhookStoreConformance": {
+      "function-length": 145
+    }
+  },
+  "packages/cadence_webhooks/lib/src/webhook_authenticator.dart": {
+    "WebhookAuthenticator.authenticate": {
+      "function-length": 39
+    }
+  },
+  "packages/cadence_xml/lib/src/xml_codec.dart": {
+    "XmlCodec._value": {
+      "function-length": 22
+    },
+    "_Writer.element": {
+      "function-length": 31
+    }
+  }
+}

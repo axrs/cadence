@@ -28,7 +28,7 @@ tasks:
 
   check:parallel:
     internal: true
-    deps: [format, analyze, imports, docs, workflows, test]
+    deps: [format, analyze, imports, style, docs, workflows, test]
 
   analysis:
     desc: Run the checks of the code, with no tests. The job analyze of CI runs it.
@@ -38,7 +38,7 @@ tasks:
 
   analysis:parallel:
     internal: true
-    deps: [format, analyze, imports, workflows, ste]
+    deps: [format, analyze, imports, style, workflows, ste]
 
   pub-get:
     desc: Get the dependencies of each package. The workspace resolves them all at the root.
@@ -64,6 +64,11 @@ tasks:
     desc: Fail if the documentation, its samples or the generated reference do not agree with the code.
     cmds:
       - dart run tool/check_docs.dart
+
+  style:
+    desc: Fail on a function of packages/*/lib with more than three positional parameters or more than 20 lines. The functions of tool/style_baseline.json pass. "task style -- --update" writes the baseline.
+    cmds:
+      - dart run tool/check_style.dart {{.CLI_ARGS}}
 
   ste:
     desc: Warn about comments that do not obey some rules of ASD-STE100. It gives warnings only and does not fail. "task ste -- --all" lists each warning, and "-- --strict" fails on a warning.
