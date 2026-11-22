@@ -171,6 +171,7 @@
   "idempotencyKeyReused": "The idempotency key was used for a different request",
   "upstreamFailed": "The upstream service {service} failed",
   "upstreamTimedOut": "The upstream service {service} did not respond in time",
+  "upstreamUnavailable": "The upstream service {service} is unavailable",
   "deadlineExceeded": "The request took too long",
   "unavailable": "The service is unavailable",
   "versionRequired": "An API version is required. Give it in {sources}",

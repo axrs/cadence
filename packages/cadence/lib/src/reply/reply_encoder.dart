@@ -332,7 +332,7 @@ final class ReplyEncoder {
     // RFC 9110, section 10.2.3: a 503 response can tell the client when to try again.
     final retryAfter = [
       for (final issue in issues)
-        if (issue.kind case Unavailable(:final retryAfter?)) retryAfter,
+        if (issue.kind case Unavailable(:final retryAfter?) || UpstreamUnavailable(:final retryAfter?)) retryAfter,
     ].firstOrNull;
     if (resolved == 503 && retryAfter != null) {
       final seconds = (retryAfter.inMilliseconds / 1000).ceil();

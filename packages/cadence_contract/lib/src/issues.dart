@@ -138,7 +138,7 @@ final class Issues extends Iterable<Issue> {
     Gone() => 14,
     PreconditionFailed() => 15,
     Conflict() => 16,
-    UpstreamFailed() || UpstreamTimedOut() || DeadlineExceeded() => 18,
+    UpstreamFailed() || UpstreamTimedOut() || UpstreamUnavailable() || DeadlineExceeded() => 18,
     DomainIssue(:final status) => _nodeOfStatus(status),
     // An issue has many kinds, and an app adds its own. The other kinds share one answer.
     // ignore: avoid-wildcard-cases-with-sealed-classes

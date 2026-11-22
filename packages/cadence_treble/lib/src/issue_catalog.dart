@@ -280,6 +280,10 @@ final class IssueCatalog {
       final service? => UpstreamTimedOut(service),
       null => null,
     },
+    UpstreamUnavailable.info.code: (p) => switch (_text(p['service'])) {
+      final service? => UpstreamUnavailable(service, retryAfter: _seconds(p['retryAfter'])),
+      null => null,
+    },
     DeadlineExceeded.info.code: (p) => const DeadlineExceeded(),
     Unavailable.info.code: (p) => Unavailable(retryAfter: _seconds(p['retryAfter'])),
     // Versions.

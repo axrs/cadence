@@ -400,6 +400,9 @@ class Translations$cadence$en {
 	/// en: 'The upstream service {service} did not respond in time'
 	String upstreamTimedOut({required Object service}) => 'The upstream service ${service} did not respond in time';
 
+	/// en: 'The upstream service {service} is unavailable'
+	String upstreamUnavailable({required Object service}) => 'The upstream service ${service} is unavailable';
+
 	/// en: 'The request took too long'
 	String get deadlineExceeded => 'The request took too long';
 
@@ -587,6 +590,7 @@ extension on Translations {
 			'cadence.idempotencyKeyReused' => 'The idempotency key was used for a different request',
 			'cadence.upstreamFailed' => ({required Object service}) => 'The upstream service ${service} failed',
 			'cadence.upstreamTimedOut' => ({required Object service}) => 'The upstream service ${service} did not respond in time',
+			'cadence.upstreamUnavailable' => ({required Object service}) => 'The upstream service ${service} is unavailable',
 			'cadence.deadlineExceeded' => 'The request took too long',
 			'cadence.unavailable' => 'The service is unavailable',
 			'cadence.versionRequired' => ({required Object sources}) => 'An API version is required. Give it in ${sources}',

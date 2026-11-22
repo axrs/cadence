@@ -87,6 +87,7 @@ void main() {
       const IdempotencyKeyReused(): 'The idempotency key was used for a different request',
       const UpstreamFailed('payments'): 'The upstream service payments failed',
       const UpstreamTimedOut('payments'): 'The upstream service payments did not respond in time',
+      const UpstreamUnavailable('payments'): 'The upstream service payments is unavailable',
       const DeadlineExceeded(): 'The request took too long',
       const Unavailable(): 'The service is unavailable',
       const Internal(): 'An internal error occurred',

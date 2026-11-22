@@ -125,8 +125,8 @@ with your migration tool.
 | `Fail` with only retryable issues | Rolls back | The next attempt, after the backoff |
 | Any other `Fail`, or no attempts left | Rolls back | A dead letter |
 
-The retryable issues are `UpstreamFailed`, `UpstreamTimedOut`, `DeadlineExceeded`, `Unavailable`, `Conflict` with
-the reason `concurrent_update`, and `Unexpected` (a throw). A retry does not correct another issue, for example a
+The retryable issues are `UpstreamFailed`, `UpstreamTimedOut`, `UpstreamUnavailable`, `DeadlineExceeded`,
+`Unavailable`, `Conflict` with the reason `concurrent_update`, and `Unexpected` (a throw). A retry does not correct another issue, for example a
 `NotFound`.
 
 A dead letter keeps its input and the issues of each attempt. See it in `/_cadence/jobs`, and run it again with

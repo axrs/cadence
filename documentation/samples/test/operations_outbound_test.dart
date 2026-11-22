@@ -26,9 +26,10 @@ void main() {
     archive = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     archive.listen((request) {
       received.add(request.headers);
-      request.response
-        ..statusCode = request.uri.path == '/notes/nte_1' ? 200 : 503
-        ..write('Buy milk');
+      final found = request.uri.path == '/notes/nte_1';
+      request.response.statusCode = found ? 200 : 503;
+      if (!found) request.response.headers.set('retry-after', '30');
+      request.response.write('Buy milk');
       request.response.close();
     });
     client = HttpClient();
@@ -76,9 +77,11 @@ void main() {
     expectBoundedCardinality(telemetry);
   });
 
-  test('a failed answer of the archive service gives 502', () async {
+  test('a 503 of the archive service gives 503 with its Retry-After', () async {
     final response = await app.send(MkRequest.get('/archive/nte_2'));
-    expect(response.status, 502);
+    expect(response.status, 503);
+    expect(response.headers['retry-after'], '30');
+    expect(response, hasIssue(code: 'cadence.upstream_unavailable'));
     expect(spans.spans.singleWhere((span) => span.kind == SpanKind.client).error, isTrue);
   });
 }

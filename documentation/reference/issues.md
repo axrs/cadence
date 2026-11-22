@@ -69,6 +69,7 @@ An internal kind goes to the logs only. The client gets `cadence.internal` with 
 | `cadence.unsupported_version` | 400 | `UnsupportedVersion` | `requested`, `supported` | header | The app does not know the `requested` version. |
 | `cadence.upstream_failed` | 502 | `UpstreamFailed` | `service`, `upstreamStatus?` | upstream | A call to the `service` failed. |
 | `cadence.upstream_timeout` | 504 | `UpstreamTimedOut` | `service` | upstream | A call to the `service` did not complete in time. |
+| `cadence.upstream_unavailable` | 503 | `UpstreamUnavailable` | `service`, `retryAfter?` | upstream | The `service` cannot accept calls now: it gave `429` or `503`, or a circuit breaker stops the calls to it. |
 | `cadence.version_conflict` | 400 | `VersionConflict` | `values` | header | Two sources of the request gave different versions. |
 | `cadence.version_required` | 400 | `VersionRequired` | `sources` | header | The request gave no API version, and the app requires one. |
 | `cadence.version_retired` | 410 | `VersionRetired` | `version`, `sunset` | header | The `version` is past its `sunset`. |

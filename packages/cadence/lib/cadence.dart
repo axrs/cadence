@@ -85,6 +85,7 @@ export 'src/http/reason_phrase.dart';
 export 'src/http/request_body.dart';
 export 'src/http/set_cookie.dart';
 export 'src/http/status_class.dart';
+export 'src/http/upstream_answer.dart';
 export 'src/idempotency/idempotency_fingerprint.dart';
 export 'src/idempotency/idempotency_key.dart' show IdempotencyPolicy;
 export 'src/idempotency/idempotency_store.dart';

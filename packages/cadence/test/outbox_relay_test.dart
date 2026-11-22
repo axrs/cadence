@@ -223,6 +223,13 @@ void main() {
     expect(report.dead, {'a'}, reason: 'the route allows one attempt');
   });
 
+  test('an upstream that is unavailable is retryable', () async {
+    failing = {'prd_a': const UpstreamUnavailable('events', retryAfter: Duration(seconds: 5))};
+    await outbox.append([_envelope('a')]);
+    expect((await relay().runOnce()).valueOrNull!.dead, isEmpty);
+    expect(outbox.pending, hasLength(1));
+  });
+
   test('a concurrent update is retryable', () async {
     failing = {'prd_a': const Conflict(reason: 'concurrent_update')};
     await outbox.append([_envelope('a')]);

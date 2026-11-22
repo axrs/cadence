@@ -84,6 +84,7 @@ base class EnglishIssueMessages implements IssueMessages {
     IdempotencyKeyReused() => 'The idempotency key was used for a different request',
     UpstreamFailed(:final service) => 'The upstream service $service failed',
     UpstreamTimedOut(:final service) => 'The upstream service $service did not respond in time',
+    UpstreamUnavailable(:final service) => 'The upstream service $service is unavailable',
     DeadlineExceeded() => 'The request took too long',
     Unavailable() => 'The service is unavailable',
     VersionRequired(:final sources) => 'An API version is required. Give it in ${sources.join(' or ')}',

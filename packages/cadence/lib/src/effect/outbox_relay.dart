@@ -53,9 +53,9 @@ final class RelayReport {
 /// - If each issue is retryable and attempts remain, the entry is due again after the backoff of the [retry].
 /// - Else the entry is dead. The relay does not try it again.
 ///
-/// The retryable issues are `UpstreamFailed`, `UpstreamTimedOut`, `DeadlineExceeded`, `Unavailable`,
-/// `Conflict` with the reason `concurrent_update`, and an exception of the handler. Data that does not parse, and a
-/// type with no outbox route, are dead at once.
+/// The retryable issues are `UpstreamFailed`, `UpstreamTimedOut`, `UpstreamUnavailable`, `DeadlineExceeded`,
+/// `Unavailable`, `Conflict` with the reason `concurrent_update`, and an exception of the handler. Data that does
+/// not parse, and a type with no outbox route, are dead at once.
 ///
 /// ```dart
 /// final relay = OutboxRelay<ShopRoot, ShopDeps>(
@@ -361,6 +361,7 @@ final class OutboxRelay<R, D> {
   static bool _retryable(Issue issue) => switch (issue.kind) {
     UpstreamFailed() ||
     UpstreamTimedOut() ||
+    UpstreamUnavailable() ||
     DeadlineExceeded() ||
     Unavailable() ||
     Conflict(reason: 'concurrent_update') => true,

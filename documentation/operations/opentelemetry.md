@@ -135,12 +135,16 @@ final class GetArchivedNoteHandler extends ActionHandler<String> {
         final request = await client.getUrl(archive.resolve('/notes/$incoming')).timeout(timeout);
         headers.forEach(request.headers.set);
         final response = await request.close().timeout(timeout);
-        return (status: response.statusCode, text: await utf8.decodeStream(response).timeout(timeout));
+        final text = await utf8.decodeStream(response).timeout(timeout);
+        return (status: response.statusCode, retryAfter: response.headers.value('retry-after'), text: text);
       },
     );
-    return switch (result) {
-      Pass(value: (status: 200, :final text)) => Reply.ok(Note.contract.of(Note(text))),
-      Pass(value: (:final status, text: _)) => Reply.fail(UpstreamFailed('archive', upstreamStatus: status)),
+    // A 2xx passes. A 429 or a 503 gives `UpstreamUnavailable`, and another status gives `UpstreamFailed`.
+    final checked = result.andThen(
+      (answer) => UpstreamAnswer.check('archive', answer.status, retryAfter: answer.retryAfter).map((_) => answer.text),
+    );
+    return switch (checked) {
+      Pass(value: final text) => Reply.ok(Note.contract.of(Note(text))),
       Fail(:final issues) => Reply.reject(issues),
     };
   }
@@ -156,9 +160,22 @@ Each call gives:
 - the metric `http.client.request.duration`, with the dimensions `service`, `method` and `status` (the class of
   the status, or `timeout`, `error` or `none`).
 
-The result is the answer of the call for each status: map a status to an issue in the handler. `ctx.outbound`
-never throws. A `TimeoutException` gives `Fail` with `UpstreamTimedOut`, another exception gives `UpstreamFailed`,
-and an `Error` gives `Unexpected`.
+The result is the answer of the call for each status. `ctx.outbound` never throws. A `TimeoutException` gives
+`Fail` with `UpstreamTimedOut`, another exception gives `UpstreamFailed`, and an `Error` gives `Unexpected`.
+
+### The issue of an upstream answer
+
+`UpstreamAnswer.check(service, status, retryAfter:, accept:)` gives the issue of a status, for any client.
+`upstreamIssueOf` gives the same issue kind, or `null`, and `retryAfterOf` reads a `Retry-After` header:
+
+| Status of the answer | Result | Response of the request |
+|---|---|---|
+| `2xx`, or a status in `accept` | `Pass` with the status | The decision of the handler |
+| `429`, `503` | `UpstreamUnavailable`, with the wait of `Retry-After` (seconds or an HTTP date) | `503`, with `Retry-After` |
+| Another status | `UpstreamFailed` with the status | `502` |
+
+A `4xx` is a decision of the app: put each `4xx` that the handler handles, for example `404`, in `accept`. The
+relay of the outbox and the job runner try again after `UpstreamUnavailable`, as after `UpstreamFailed`.
 
 Without `ctx.outbound`, send `ctx.outboundHeaders()` with the call: the trace goes on, but cadence records no span.
 An effect handler has `trace`, `outboundHeaders()` and `timeLeft()` on its `EffectContext`, and a job on its

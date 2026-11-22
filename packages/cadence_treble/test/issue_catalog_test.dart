@@ -69,6 +69,7 @@ final _samples = <IssueKind>[
   const IdempotencyKeyReused(),
   const UpstreamFailed('payments', upstreamStatus: 503),
   const UpstreamTimedOut('payments'),
+  const UpstreamUnavailable('payments', retryAfter: Duration(seconds: 30)),
   const DeadlineExceeded(),
   const Unavailable(retryAfter: Duration(seconds: 30)),
   const VersionRequired(['header']),

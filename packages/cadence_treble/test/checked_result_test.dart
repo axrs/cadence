@@ -51,6 +51,18 @@ void main() {
     expect(named.contract, 'OutgoingCharge');
   });
 
+  test('429 and 503 give UpstreamUnavailable with the wait of Retry-After', () {
+    for (final status in [429, 503]) {
+      final failure = treble.StatusFailure(
+        response: treble.DefaultResponse(status: status, headers: treble.Headers.of({'retry-after': '20'})),
+        expected: '<200>',
+      );
+      final checked = treble.Err<int>(failure).checked(service: 'payments');
+      expect(_kindOf(checked).params, {'service': 'payments', 'retryAfter': 20});
+      expect((checked as Fail).issues.status, 503);
+    }
+  });
+
   test('a future that throws gives Unexpected and does not throw', () async {
     final checked = await Future<treble.Result<int>>.error(StateError('broken')).checked(service: 'payments');
     expect((_kindOf(checked) as Unexpected).error, isA<StateError>());

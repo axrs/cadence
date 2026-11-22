@@ -108,6 +108,18 @@ void main() {
       {'service': 'payments', 'upstreamStatus': 500},
     ),
     const UpstreamTimedOut('images'): ('cadence.upstream_timeout', 504, IssueSource.upstream, {'service': 'images'}),
+    const UpstreamUnavailable('rates', retryAfter: Duration(milliseconds: 1500)): (
+      'cadence.upstream_unavailable',
+      503,
+      IssueSource.upstream,
+      {'service': 'rates', 'retryAfter': 2},
+    ),
+    const UpstreamUnavailable('rates'): (
+      'cadence.upstream_unavailable',
+      503,
+      IssueSource.upstream,
+      {'service': 'rates'},
+    ),
     const DeadlineExceeded(): ('cadence.deadline_exceeded', 504, IssueSource.upstream, {}),
     const Unavailable(retryAfter: Duration(seconds: 30)): (
       'cadence.unavailable',
@@ -182,6 +194,7 @@ void main() {
       IdempotencyKeyReused.info,
       UpstreamFailed.info,
       UpstreamTimedOut.info,
+      UpstreamUnavailable.info,
       DeadlineExceeded.info,
       Unavailable.info,
       VersionRequired.info,

@@ -447,8 +447,8 @@ final class JobRunner<R, D> {
   /// | `Fail` with only retryable issues, and attempts remain | [JobNext.retried] after the backoff of the job |
   /// | Other `Fail` | [JobNext.dead] |
   ///
-  /// The retryable kinds are `UpstreamFailed`, `UpstreamTimedOut`, `DeadlineExceeded` (also a timeout),
-  /// `Unavailable`, `Conflict` with the reason `concurrent_update`, and `Unexpected` (a throw).
+  /// The retryable kinds are `UpstreamFailed`, `UpstreamTimedOut`, `UpstreamUnavailable`, `DeadlineExceeded` (also
+  /// a timeout), `Unavailable`, `Conflict` with the reason `concurrent_update`, and `Unexpected` (a throw).
   JobDecision decide(JobAttempt attempt) {
     final now = clock.now();
     switch (attempt.outcome) {
@@ -473,6 +473,7 @@ final class JobRunner<R, D> {
     (issue) => switch (issue.kind) {
       UpstreamFailed() ||
       UpstreamTimedOut() ||
+      UpstreamUnavailable() ||
       DeadlineExceeded() ||
       Unavailable() ||
       Unexpected() ||

@@ -118,7 +118,8 @@ final Checked<Note> note = await api
 | `TimeoutFailure` | `UpstreamTimedOut` | 504 |
 | `CancelledFailure` | `DeadlineExceeded` | 504 |
 | `ConnectionFailure`, `InsecureRequestFailure` | `UpstreamFailed` | 502 |
-| `StatusFailure` | `UpstreamFailed` with the upstream status | 502 |
+| `StatusFailure` with `429` or `503` | `UpstreamUnavailable` with the wait of `Retry-After` | 503 |
+| Another `StatusFailure` | `UpstreamFailed` with the upstream status | 502 |
 | `DecodeFailure` | `ContractViolation`, direction `upstream` | 502 |
 | any other | `Unexpected` | 500 |
 

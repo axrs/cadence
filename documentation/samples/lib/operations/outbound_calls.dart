@@ -17,7 +17,7 @@ const getArchivedNote = Endpoint<String>(
   incoming: RequestContract<String>(name: 'IncomingGetArchivedNote', read: readNoteId),
   authentication: .none,
   responses: {200: ResponseSpec.of(Note.contract)},
-  issues: {UpstreamFailed.info, UpstreamTimedOut.info},
+  issues: {UpstreamFailed.info, UpstreamTimedOut.info, UpstreamUnavailable.info},
 );
 
 // #docregion outbound
@@ -48,12 +48,16 @@ final class GetArchivedNoteHandler extends ActionHandler<String> {
         final request = await client.getUrl(archive.resolve('/notes/$incoming')).timeout(timeout);
         headers.forEach(request.headers.set);
         final response = await request.close().timeout(timeout);
-        return (status: response.statusCode, text: await utf8.decodeStream(response).timeout(timeout));
+        final text = await utf8.decodeStream(response).timeout(timeout);
+        return (status: response.statusCode, retryAfter: response.headers.value('retry-after'), text: text);
       },
     );
-    return switch (result) {
-      Pass(value: (status: 200, :final text)) => Reply.ok(Note.contract.of(Note(text))),
-      Pass(value: (:final status, text: _)) => Reply.fail(UpstreamFailed('archive', upstreamStatus: status)),
+    // A 2xx passes. A 429 or a 503 gives `UpstreamUnavailable`, and another status gives `UpstreamFailed`.
+    final checked = result.andThen(
+      (answer) => UpstreamAnswer.check('archive', answer.status, retryAfter: answer.retryAfter).map((_) => answer.text),
+    );
+    return switch (checked) {
+      Pass(value: final text) => Reply.ok(Note.contract.of(Note(text))),
       Fail(:final issues) => Reply.reject(issues),
     };
   }

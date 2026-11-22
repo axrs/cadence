@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the issue of an upstream answer
 - feature: read a configuration with a contract
 
 ## 0.11.0

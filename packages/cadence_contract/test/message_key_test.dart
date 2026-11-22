@@ -83,6 +83,7 @@ void main() {
     const Conflict(reason: 'The note is locked'),
     const PreconditionFailed('If-Match'),
     const UpstreamTimedOut('payments'),
+    const UpstreamUnavailable('payments'),
     const VersionRequired(['the Api-Version header', 'the path']),
     const Internal(),
   ];

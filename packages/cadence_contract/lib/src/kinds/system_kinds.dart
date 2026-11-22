@@ -191,6 +191,38 @@ final class UpstreamTimedOut extends _UpstreamKind {
   Map<String, Object?> get params => {'service': service};
 }
 
+/// The [service] cannot accept calls now: it gave `429` or `503`, or a circuit breaker stops the calls to it.
+///
+/// The response is `503`. If [retryAfter] is not `null`, the response has the header `Retry-After`. The relay of
+/// the outbox and the job runner try again after this kind.
+final class UpstreamUnavailable extends _UpstreamKind {
+  /// Makes the kind for the [service]. [retryAfter] is the time to wait before the next call, if known.
+  const UpstreamUnavailable(this.service, {this.retryAfter});
+
+  /// The public description of this kind.
+  static const info = IssueInfo<UpstreamUnavailable>('cadence.upstream_unavailable', status: 503);
+
+  /// The name of the service.
+  final String service;
+
+  /// The time to wait, or `null` if it is not known.
+  final Duration? retryAfter;
+
+  @override
+  IssueInfo<UpstreamUnavailable> get descriptor => info;
+
+  /// The `retryAfter` param is in whole seconds, rounded up, with a minimum of 1. The header `Retry-After` has the
+  /// same value.
+  @override
+  Map<String, Object?> get params => {
+    'service': service,
+    'retryAfter': ?switch (retryAfter) {
+      final wait? => wholeSeconds(wait) < 1 ? 1 : wholeSeconds(wait),
+      null => null,
+    },
+  };
+}
+
 /// The deadline of the request passed before a call to another system completed.
 ///
 /// The engine also gives this kind, with the source `internal`, if the request does not complete before its own

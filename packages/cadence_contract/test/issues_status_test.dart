@@ -37,6 +37,7 @@ void main() {
       const UpstreamFailed('payments'): 502,
       const UpstreamTimedOut('images'): 504,
       const Unavailable(): 503,
+      const UpstreamUnavailable('rates'): 503,
       const TestIssue('shop.sku_taken', status: 409): 409,
       const TestIssue('shop.rate_limited', status: 429): 429,
       const Internal(): 500,
