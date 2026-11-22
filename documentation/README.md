@@ -22,7 +22,7 @@ This documentation describes cadence 0.1, a pre-release. The API can change befo
 | [Reference](reference/README.md) | Tables that the code generates, the CLI, `cadence.yaml` and the glossary. | Everyone, to look a fact up |
 | [Cookbook](cookbook/README.md) | Complete recipes. Each recipe is tested in `examples/cookbook`. | A user with a known problem |
 | [Migration](migration/README.md) | From shelf, from dart_frog, to generated contracts, and between versions. | A user with an existing service |
-| [Contributing](contributing/README.md) | How to write and check the documentation. | The authors of cadence |
+| [Contributing](contributing/README.md) | The rules of the code and of the documentation, and how to check them. | The authors of cadence |
 
 ## A reading order for a new user
 

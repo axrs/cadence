@@ -100,7 +100,7 @@ calls the same tasks, one after the other:
 
 ```sh
 task check                                  # every check; the analysis and the tests of each package run at the same time
-task analysis                               # the format, the analysis, the imports, the workflows and the STE warnings, with no tests
+task analysis                               # the format, the analysis, the imports, the style, the workflows and the STE warnings, with no tests
 task test                                   # the tests of each package, and a summary
 task test:package PACKAGE=packages/cadence  # the tests of one package
 task --list                                 # each task
@@ -108,4 +108,6 @@ task lint                                   # DCM, only when you ask for it; nee
 ```
 
 Commit messages use only `feature`, `fix`, `chore`, `doc` and `test`.
+[Contributing](documentation/contributing/README.md) has the rules of the code and of the documentation:
+[Writing the code](documentation/contributing/writing-code.md) gives the rules of the code and the style check, and
 [Writing the documentation](documentation/contributing/writing-docs.md) gives the rules of the pages.

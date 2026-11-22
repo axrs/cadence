@@ -24,7 +24,7 @@ Each section is a folder with a `README.md` index. The index lists each page of 
 | `reference/` | Generated tables, the CLI, `cadence.yaml`, the glossary | Everyone, to look a fact up |
 | `cookbook/` | Complete, tested recipes | A user with a known problem |
 | `migration/` | From shelf, from dart_frog, between versions | A user with an existing service |
-| `contributing/` | This guide | The authors of cadence |
+| `contributing/` | The rules of the code and of the documentation | The authors of cadence |
 
 ## The style
 
