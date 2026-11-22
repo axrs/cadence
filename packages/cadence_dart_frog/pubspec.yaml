@@ -1,6 +1,6 @@
 name: cadence_dart_frog
 description: The dart_frog adapter for cadence. Serve a cadence app from a dart_frog project.
-version: 0.5.0
+version: 0.6.0
 # Do not publish until the package name is final.
 publish_to: none
 
@@ -10,12 +10,12 @@ environment:
 resolution: workspace
 
 dependencies:
-  cadence: ^0.11.0
-  cadence_contract: ^0.11.0
-  cadence_io: ^0.3.0
-  cadence_shelf: ^0.11.0
+  cadence: ^0.12.0
+  cadence_contract: ^0.12.0
+  cadence_io: ^0.4.0
+  cadence_shelf: ^0.12.0
   dart_frog: ^1.2.8
 
 dev_dependencies:
-  cadence_test: ^0.11.0
+  cadence_test: ^0.12.0
   test: ^1.31.1

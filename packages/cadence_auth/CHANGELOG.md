@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - fix: give each reason one form, and follow the STE check
 - feature: refuse a cross-site write

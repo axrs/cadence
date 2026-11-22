@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.0
 
 - fix: give each reason one form, and follow the STE check
 - feature: limit the requests in flight

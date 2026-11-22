@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - feature: refuse a path with dot segments
 - feature: serve the compressed copy of a file

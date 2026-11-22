@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.0
 
 - fix: give each reason one form, and follow the STE check
 - fix: settle the effects of a request and a job with one settler
