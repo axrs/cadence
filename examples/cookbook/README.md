@@ -12,6 +12,7 @@ The code of the [cookbook](../../documentation/cookbook/README.md). Each folder 
 | `scheduled_export` | [A scheduled export to download](../../documentation/cookbook/scheduled-export.md) |
 | `tenant_rate_limits` | [Rate limits for each tenant](../../documentation/cookbook/tenant-rate-limits.md) |
 | `export_operation` | [An export as a long-running operation](../../documentation/cookbook/export-operation.md) |
+| `bff` | [A backend for a front end](../../documentation/cookbook/backend-for-frontend.md) |
 
 To run a recipe:
 

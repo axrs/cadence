@@ -53,6 +53,7 @@ workspace:
   - examples/cookbook/scheduled_export
   - examples/cookbook/tenant_rate_limits
   - examples/cookbook/export_operation
+  - examples/cookbook/bff
 
 dev_dependencies:
   dart_code_metrics_presets: ^2.34.0

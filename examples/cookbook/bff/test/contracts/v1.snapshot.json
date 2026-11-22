@@ -1,0 +1,112 @@
+{
+  "AddNote": {
+    "method": "POST",
+    "path": "/api/notes",
+    "incoming": {
+      "name": "IncomingNote",
+      "type": "request",
+      "constraints": {
+        "body": "required"
+      },
+      "children": {
+        "body": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "text"
+            ]
+          },
+          "children": {
+            "text": {
+              "type": "string",
+              "constraints": {
+                "minLength": 1,
+                "maxLength": 500
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "204": {}
+    }
+  },
+  "ListNotes": {
+    "method": "GET",
+    "path": "/api/notes",
+    "incoming": {
+      "name": "IncomingListNotes",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      }
+    },
+    "responses": {
+      "200": {
+        "body": {
+          "name": "Notes",
+          "type": "list",
+          "children": {
+            "item": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "SignIn": {
+    "method": "POST",
+    "path": "/api/sign-in",
+    "incoming": {
+      "name": "IncomingSignIn",
+      "type": "request",
+      "constraints": {
+        "body": "required"
+      },
+      "children": {
+        "body": {
+          "type": "object",
+          "constraints": {
+            "required": [
+              "user",
+              "password"
+            ]
+          },
+          "children": {
+            "user": {
+              "type": "string",
+              "constraints": {
+                "maxLength": 100
+              }
+            },
+            "password": {
+              "type": "string",
+              "constraints": {
+                "maxLength": 200
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "204": {}
+    }
+  },
+  "SignOut": {
+    "method": "POST",
+    "path": "/api/sign-out",
+    "incoming": {
+      "name": "IncomingSignOut",
+      "type": "request",
+      "constraints": {
+        "body": "none"
+      }
+    },
+    "responses": {
+      "204": {}
+    }
+  }
+}

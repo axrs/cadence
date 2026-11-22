@@ -195,6 +195,12 @@ final class SignOutHandler extends ActionHandler<void> {
 // #enddocregion sign-in
 
 // #docregion read
+/// Gives the token of the notes API in the session of the caller, or `null` if the caller has no session.
+String? tokenOf(RequestContext ctx) => switch (ctx.identity?.sessionData['notesToken']) {
+  final String token => token,
+  _ => null,
+};
+
 /// Reads the notes of the caller from the notes API, with the token of the session.
 final class ListNotesHandler extends ActionHandler<void> {
   /// Makes the handler.
@@ -205,7 +211,8 @@ final class ListNotesHandler extends ActionHandler<void> {
 
   @override
   Future<Reply> handle(void incoming, RequestContext ctx) async {
-    final token = ctx.identity!.sessionData['notesToken']! as String;
+    final token = tokenOf(ctx);
+    if (token == null) return Reply.fail(const AuthenticationRequired());
     final answer = await notes.call(
       ctx,
       HttpMethod.get,
@@ -232,7 +239,8 @@ final class AddNoteHandler extends ActionHandler<IncomingNote> {
 
   @override
   Future<Reply> handle(IncomingNote incoming, RequestContext ctx) async {
-    final token = ctx.identity!.sessionData['notesToken']! as String;
+    final token = tokenOf(ctx);
+    if (token == null) return Reply.fail(const AuthenticationRequired());
     final answer = await notes.call(
       ctx,
       HttpMethod.post,
@@ -279,7 +287,7 @@ Checked<SimpleApp<BffDeps>> buildBff({
 // #enddocregion routes
 
 // #docregion front-end
-/// The build of the front end in memory. A real app reads the folder of the build with a source of `cadence_io`.
+/// The build of the front end in memory. A real app reads the folder of the build with `DirectorySource`.
 final frontEndFiles = InMemoryFileSource.text({
   'index.html': '<!doctype html><script src="/app.3f9a1c2b.js"></script>',
   'app.3f9a1c2b.js': 'fetch("/api/notes").then((r) => r.json()).then(console.log);',

@@ -15,3 +15,4 @@ For: A user with a known problem. This section describes cadence 0.1, a pre-rele
 | [A scheduled export to download](scheduled-export.md) | Make an export each night with a scheduled job, and stream its rows as CSV or NDJSON |
 | [Rate limits for each tenant](tenant-rate-limits.md) | Give each tenant a rate and a monthly quota from its plan, and keep one user from using all of it |
 | [An export as a long-running operation](export-operation.md) | Answer `202`, run a slow export in a job, and let the client read its status on a server and on Lambda |
+| [A backend for a front end](backend-for-frontend.md) | Serve a browser app and its API from one app, keep the upstream token in a session, and refuse writes from another site |

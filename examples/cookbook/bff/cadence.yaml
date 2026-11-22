@@ -1,0 +1,4 @@
+# The configuration of the recipe for the `cadence` command.
+app: package:cookbook_bff/app.dart#buildBff
+roots:
+  tooling: package:cookbook_bff/app.dart#toolingRoot
