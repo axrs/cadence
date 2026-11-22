@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: serve static files from a source
 - feature: refuse a cross-site write
 - feature: open a circuit after failures
 - feature: give the issue of an upstream answer

@@ -1,0 +1,171 @@
+# Static files
+
+Serve the files of a front end, for example a single-page app, from the same app as its API: with validators,
+`304`, ranges and a cache rule for each file. This page describes cadence 0.1, a pre-release.
+
+## When to use it
+
+| You want | Use |
+|---|---|
+| The files of a front end next to the API of a backend for a front end | `StaticFiles(prefix, source:)` and its `routes()` |
+| The `index.html` of a single-page app for each page of the app | `fallback: 'index.html'` |
+| Many files, large files, or files of many apps | A CDN in front of the app, or a bucket of the cloud |
+
+An API for mobile apps and servers does not need static files. A large file goes through a storage
+URL. `StaticFiles` is for the few files of a front end that a backend for a front end serves.
+
+## Setup
+
+Add the routes of `StaticFiles` to the routes of the app. Each route is a hidden `GET` route that also serves
+`HEAD`, so the OpenAPI document does not show it:
+
+<!-- sample: ../samples/lib/guides/static_files.dart#setup -->
+```dart
+/// The routes of the front end: the files of a single-page app under `/app`.
+///
+/// A path with no file and no extension, for example `/app/notes/nte_1`, gets `index.html`. The app then shows
+/// the page of the path.
+List<Route<Object?, D>> frontEndRoutes<D>(FileSource source) => StaticFiles(
+  '/app',
+  source: source,
+  fallback: 'index.html',
+  csp: "script-src 'self'; style-src 'self'; connect-src 'self'",
+).routes<D>();
+```
+
+The source gives the files. cadence has no `dart:io`, so it gives `FileSource`, an interface with two methods:
+
+| Method | Gives |
+|---|---|
+| `stat(path)` | `Pass(FileInfo)` with the size, the time of the last change and a strong `ETag`, or `Pass(null)` if there is no file |
+| `read(path, range:)` | `Pass` with the bytes as a stream, all of them or only the range |
+
+`InMemoryFileSource` keeps the files in memory. Its tag is a hash of the bytes:
+
+<!-- sample: ../samples/lib/guides/static_files.dart#source -->
+```dart
+/// A source that keeps the build of the front end in memory, for a test or for a few small files.
+final source = InMemoryFileSource.text({
+  'index.html': '<!doctype html><script src="app.3f9a1c2b.js"></script>',
+  'app.3f9a1c2b.js': 'console.log("notes");',
+  'config.json': '{"api": "/notes"}',
+});
+```
+
+A source that reads a folder of the disk is in `cadence_io`.
+
+## Paths
+
+| Request | The file |
+|---|---|
+| `/app` | `index.html` |
+| `/app/assets/app.js` | `assets/app.js` |
+| `/app/docs`, and `docs` is not a file | `docs/index.html` |
+| `/app/notes/nte_1`, with `fallback: 'index.html'` | `index.html`, because the last segment has no `.` |
+| `/app/notes/missing.js`, with a fallback | `404`, because the last segment has a `.` |
+
+The routes refuse a path before they call the source. A segment that starts with `.` (`.`, `..`, `...`, `.env`), a
+segment with `\`, an encoded `/` (`%2F`) or a control character (`%00`) gives `404`. The URI of the request removes
+a plain `..` before the route sees it, so the path stays under the prefix. A path has 8 segments at most after the
+prefix; `maxDepth:` changes the limit.
+
+## Options
+
+| Option | Default | Effect |
+|---|---|---|
+| `index:` | `'index.html'` | The file of a folder, or `null` for none |
+| `fallback:` | `null` | The file for a path with no file and no extension |
+| `cache:` | `StaticFiles.cacheOf` | The `Cache-Control` of each file, or `null` for no header |
+| `types:` | none | Content types by extension, in place of the built-in ones of `StaticFiles.contentTypes` |
+| `csp:` | `null` | Sources to add to the `Content-Security-Policy` of an HTML file |
+| `maxDepth:` | `8` | The maximum number of segments after the prefix |
+| `name:` | `'StaticFiles'` | The name of the endpoints. Give a different name to each `StaticFiles` of the app |
+
+`StaticFiles.cacheOf` gives `no-cache` to an HTML file, so the client asks again each time with its tag.
+A file with a hash in its name, for example `app.3f9a1c2b.js`, gets `public, max-age=31536000, immutable`. Each
+other file gets `public, max-age=3600`. A rule of the app can use it for the files that it does not change:
+
+<!-- sample: ../samples/lib/guides/static_files.dart#cache -->
+```dart
+/// The cache rule of the front end: the default rule, and `no-store` for the configuration of the app.
+String? frontEndCache(String path) => path == 'config.json' ? 'no-store' : StaticFiles.cacheOf(path);
+
+/// The static files with the cache rule and one more content type.
+StaticFiles frontEnd(FileSource source) => StaticFiles(
+  '/app',
+  source: source,
+  cache: frontEndCache,
+  types: const {'glb': 'model/gltf-binary'},
+);
+```
+
+### The security headers
+
+The files get the [security headers](security.md#response-headers) of the API. The API keeps its strict
+`Content-Security-Policy`, `default-src 'none'`, and a script or a style sheet does not need a policy. An HTML file
+gets the HTML policy of the app, `default-src 'self'`, and `csp:` adds sources to it. `csp:` cannot change
+`frame-ancestors`, `base-uri` or `object-src`.
+
+## Issues and statuses
+
+| Status | When |
+|---|---|
+| `200` | The file, with `ETag`, `Last-Modified`, `Cache-Control` and `Accept-Ranges: bytes` |
+| `206` | One range of `Range`, with `Content-Range: bytes <start>-<end>/<size>` |
+| `304` | `If-None-Match` has the tag of the file, or the file did not change after `If-Modified-Since` |
+| `404` | `NotFound`: no file, or a path that the routes refuse |
+| `416` | The range starts after the end of the file, with `Content-Range: bytes */<size>` |
+| The status of the issue | The source gave a `Fail`, for example `Unavailable` gives `503` |
+
+`If-None-Match` uses the weak comparison. If the request has `If-None-Match`, the routes ignore
+`If-Modified-Since`.
+
+A `Range` applies only if `If-Range` is absent, has the same strong tag, or has the same date. A `Range` with
+more than one range, for example `bytes=0-1,4-5`, gives `200` with the whole file: a response of many parts is not
+necessary for a front end. A `Range` that is not correct also gives `200`. A `HEAD` request gets the headers and
+the `Content-Length` of the file, and no body.
+
+## Tests
+
+Give the routes an `InMemoryFileSource`, and send requests with `MkApp`:
+
+<!-- sample: ../samples/test/static_files_test.dart#test -->
+```dart
+late MkApp<String> app;
+
+setUp(() {
+  app = MkApp(
+    routes: frontEndRoutes<String>(source),
+    dependencies: 'no dependencies',
+    work: const UnitOfWork.none(reason: 'the files are in memory'),
+  );
+});
+
+test('a hashed asset is immutable, and the client gets 304 with its tag', () async {
+  final first = await app.send(MkRequest.get('/app/app.3f9a1c2b.js'));
+  expect(first.status, 200);
+  expect(first.headers['cache-control'], StaticFiles.immutable);
+  final again = await app.send(MkRequest.get('/app/app.3f9a1c2b.js').header('if-none-match', first.headers['etag']!));
+  expect(again.status, 304);
+});
+
+test('a page of the app gets index.html, and a dot segment gets 404', () async {
+  final page = await app.send(MkRequest.get('/app/notes/nte_1'));
+  expect(utf8.decode(page.bytes), contains('<script'));
+  expect(page.headers['cache-control'], 'no-cache');
+  expect((await app.send(MkRequest.get('/app/.env'))).status, 404);
+});
+
+test('a range gives 206', () async {
+  final part = await app.send(MkRequest.get('/app/config.json').header('range', 'bytes=0-0'));
+  expect((part.status, part.headers['content-range']), (206, 'bytes 0-0/17'));
+});
+```
+
+## Limits
+
+- One range for each request. A list of ranges gives the whole file.
+- The routes do not compress a file, and they do not send a `.gz` or `.br` file of their own.
+- The routes have no authentication. Put a private file behind an endpoint of the app.
+- Each depth of a path is one route: `maxDepth: 8` gives 9 routes.
+

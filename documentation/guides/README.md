@@ -28,6 +28,7 @@ For: A user with a task. This section describes cadence 0.1, a pre-release. Back
 | [Outgoing webhooks](outgoing-webhooks.md) | Send the events of the app to the endpoints of the customers, signed, with retries |
 | [Domain events on a broker](domain-events.md) | Publish the events of the app to EventBridge, SNS, SQS or a broker of your own, after the commit |
 | [Outbound calls, circuit breakers and bulkheads](outbound-calls.md) | Call another service with the client of the app, in the trace, with a breaker and a bulkhead |
+| [Static files](static-files.md) | Serve the files of a front end, with validators, `304`, ranges and a cache rule |
 | [Background jobs and schedules](jobs.md) | Do slow work after the response, with retries, and run work at fixed times |
 | [Long-running operations](long-running-operations.md) | Answer `202`, run the work in a job, and let the client read its status |
 | [Generated contracts](generated-contracts.md) | Annotate a class, and let `build_runner` write its contract, its `toData` and its members |
