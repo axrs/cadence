@@ -52,6 +52,8 @@ export 'src/app/startup_issues.dart';
 export 'src/app/system_policy.dart';
 export 'src/auth/authenticator.dart';
 export 'src/auth/identity.dart';
+export 'src/auth/in_memory_session_store.dart';
+export 'src/auth/session.dart';
 export 'src/codec/codec.dart';
 export 'src/codec/codec_registry.dart';
 export 'src/codec/form_codec.dart';

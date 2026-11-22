@@ -166,6 +166,9 @@ final class MkRequest {
   /// Gives this request with the header `Authorization` set to `Bearer` and the [token].
   MkRequest bearer(String token) => _with(headers: headers.set('authorization', 'Bearer $token'));
 
+  /// Gives this request with one more `Cookie` header with the cookie [name] and its [value].
+  MkRequest cookie(String name, String value) => _with(headers: headers.add('cookie', '$name=$value'));
+
   /// Gives this request with the header `Idempotency-Key` set to [key]. If [key] is `null`, the header is removed.
   MkRequest idempotencyKey(String? key) => _set('idempotency-key', key);
 

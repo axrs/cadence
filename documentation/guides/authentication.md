@@ -1,7 +1,7 @@
 # Authentication and identities
 
-Find out who calls an endpoint: verify a token or a key, make an `Identity`, and give the handler the user of the
-app. This page describes cadence 0.1, a pre-release.
+Find out who calls an endpoint: verify a token, a key or a session cookie, make an `Identity`, and give the
+handler the user of the app. This page describes cadence 0.1, a pre-release.
 
 ## When to use it
 
@@ -138,6 +138,162 @@ has one of them must use `Authentication.required`. If it uses `optional` or `no
 A 401 has a `WWW-Authenticate` header, for example `Bearer error="invalid_token"`. An unknown key and a wrong secret
 give the same response; only the [trace](../concepts/request-flow.md#a-trace) has the reason.
 
+## Browser sessions
+
+A browser app, or a backend for a front end, signs the user in one time and then sends a cookie with each request.
+The app does the sign-in itself (a password, or an OAuth flow with the provider) and then starts a session.
+`Sessions` gives each session a new random id of 32 bytes, keeps only the SHA-256 hash of the id in a
+`SessionStore`, and gives the id to the browser in the cookie `__Host-session` (see [Cookies](cookies.md)).
+`SessionAuthenticator` reads the cookie of each request:
+
+<!-- sample: ../samples/lib/guides/sessions.dart#setup -->
+```dart
+/// Makes the sessions and the app. A session ends after 30 minutes with no use, or 12 hours after the sign-in.
+Checked<SimpleApp<PortalDeps>> buildPortal(SessionStore store, {Clock clock = const Clock.system()}) {
+  final sessions = Sessions(store: store, clock: clock);
+  return App.build(
+    routes: portalRoutes,
+    root: (sessions: sessions),
+    authenticator: sessions.authenticator(),
+    work: const UnitOfWork.none(reason: 'the sessions are in the store'),
+  );
+}
+```
+
+The sign-in handler starts the session. `replacing: ctx.identity` removes the session that the browser had before,
+so each sign-in gives a new id, and an id that an attacker put in the browser before the sign-in does not work:
+
+<!-- sample: ../samples/lib/guides/sessions.dart#sign-in -->
+```dart
+/// Checks the password, then starts a session with a new id. The session keeps the token of the upstream service.
+final class SignInHandler extends ActionHandler<IncomingSignIn> {
+  /// Makes the handler.
+  const SignInHandler(this.sessions);
+
+  /// The sessions.
+  final Sessions sessions;
+
+  @override
+  Future<Reply> handle(IncomingSignIn incoming, RequestContext ctx) async {
+    // The app checks the password, or does the OAuth flow. This sample accepts one password.
+    if (incoming.password != 'correct horse') return Reply.fail(const AuthenticationInvalid('password'));
+    final started = await sessions.start(
+      incoming.user,
+      data: {'upstreamToken': 'tok_${incoming.user}'},
+      replacing: ctx.identity,
+    );
+    return Reply.from(started, (started) => const Reply.noContent().cookie(started.cookie));
+  }
+}
+```
+
+The data of a session stays on the server, for example the token of an upstream service. Each value must be Data,
+so that a store can write it as JSON. A handler reads it from the identity:
+
+<!-- sample: ../samples/lib/guides/sessions.dart#me -->
+```dart
+/// Gives the name of the caller. The data of the session has the token for the upstream service.
+final class MeHandler extends ActionHandler<void> {
+  /// Makes the handler.
+  const MeHandler();
+
+  @override
+  Future<Reply> handle(void incoming, RequestContext ctx) async {
+    final identity = ctx.identity!;
+    final token = identity.sessionData['upstreamToken'];
+    return Reply.ok(_name.of('${identity.subject} ($token)'));
+  }
+}
+```
+
+The sign-out removes the session from the store and the cookie from the browser:
+
+<!-- sample: ../samples/lib/guides/sessions.dart#sign-out -->
+```dart
+/// Removes the session from the store, and the cookie from the browser.
+final class SignOutHandler extends ActionHandler<void> {
+  /// Makes the handler.
+  const SignOutHandler(this.sessions);
+
+  /// The sessions.
+  final Sessions sessions;
+
+  @override
+  Future<Reply> handle(void incoming, RequestContext ctx) async =>
+      Reply.from(await sessions.end(ctx.identity), (cookie) => const Reply.noContent().cookie(cookie));
+}
+```
+
+| Option of `Sessions` | Default | What it does |
+|---|---|---|
+| `store` | required | The `SessionStore`. `InMemorySessionStore` is for one instance and for tests |
+| `cookie` | `SessionCookie()` | The cookie: the name `session` with the prefix `__Host-`, and the attributes of `SetCookie` |
+| `idle` | 30 minutes | A session ends after this time with no use |
+| `absolute` | 12 hours | A session ends this time after the sign-in, also if the browser uses it. The cookie has this `Max-Age` |
+| `clock` | `Clock.system()` | The source of the time. A test gives a `MkClock` |
+
+| `Sessions` method | What it does |
+|---|---|
+| `start(subject, data:, replacing:)` | Starts a session with a new id, and gives the id, the session and the cookie |
+| `rotate(identity, data:)` | Gives a new id to the current session, for example after a second factor, and can replace the data |
+| `end(identity)` | Removes the session, and gives the cookie that removes the id |
+| `purge()` | Removes the sessions that ended. Run it from time to time, for example in a scheduled job |
+
+The identity of a session has the subject of the session, the kind `user`, `authenticatedAt` at the sign-in, and
+`sessionData`. A request with no cookie, with an id that is not correct, or with a session that ended is
+anonymous: a browser sends an old cookie with each request, so an old cookie does not refuse a public page. An
+endpoint with `Authentication.required` gives `401`. `SessionAuthenticator` writes the time of the last use at
+most one time a minute (`touchInterval`), so the idle end can be early by that time. A response that sets a
+cookie gets `Cache-Control: no-store`, unless the handler gives its own `Cache-Control`.
+
+A test signs in, sends the cookie with `MkRequest.cookie`, and moves the clock:
+
+<!-- sample: ../samples/test/sessions_test.dart#test -->
+```dart
+final clock = MkClock(DateTime.utc(2026, 12, 13, 9));
+final sessions = Sessions(store: InMemorySessionStore(), clock: clock);
+final app = MkApp<PortalDeps>(
+  routes: portalRoutes,
+  dependencies: (sessions: sessions),
+  authenticator: sessions.authenticator(),
+  work: const UnitOfWork.none(reason: 'the sessions are in memory'),
+  clock: clock,
+);
+
+Future<String> signIn() async {
+  final res = await app.send(MkRequest.post('/sign-in', data: {'user': 'ana', 'password': 'correct horse'}));
+  final cookie = res.headers.first('set-cookie')!;
+  return cookie.substring('__Host-session='.length, cookie.indexOf(';'));
+}
+
+MkRequest me(String id) => MkRequest.get('/me').cookie('__Host-session', id);
+
+test('the cookie of the sign-in authenticates the caller', () async {
+  final id = await signIn();
+  expect(await app.send(me(id)), hasData('ana (tok_ana)'));
+});
+
+test('a session ends after 30 minutes with no use', () async {
+  final id = await signIn();
+  clock.advance(const Duration(minutes: 30));
+  expect(await app.send(me(id)), hasIssue(code: 'cadence.authentication_required'));
+});
+
+test('a sign-out removes the session and the cookie', () async {
+  final id = await signIn();
+  final res = await app.send(MkRequest.post('/sign-out').cookie('__Host-session', id));
+  expect(res, hasHeader('set-cookie', [startsWith('__Host-session=; Path=/; Max-Age=0;')]));
+  expect(await app.send(me(id)), hasStatus(401));
+});
+```
+
+`runSessionStoreConformance` of `cadence_test` checks a store of your own, with a `SessionStoreUnderTest`:
+
+<!-- sample: ../samples/test/sessions_test.dart#conformance -->
+```dart
+runSessionStoreConformance('InMemorySessionStore', () async => InMemorySessionStoreUnderTest());
+```
+
 ## Local development
 
 `cadence dev` uses the authenticator of `auth.dev` in `cadence.yaml`. Without it, each caller is anonymous.
@@ -197,5 +353,10 @@ example `alg: none`, `HS256` signed with the public key, a forged `kid` and an e
 - `Oidc.discover` reads the discovery document one time. The keys refresh in the `JwksCache`, but a new issuer
   needs a restart.
 - `EntraId` supports one tenant. The multi-tenant endpoints `common` and `organizations` are not supported.
-- cadence does not issue tokens to users. `LocalIssuer` is for a local machine and tests only.
+- cadence does not issue tokens to users. `LocalIssuer` is for a local machine and tests only. For a browser, the
+  app signs the user in and starts a session with `Sessions`.
+- cadence does not yet refuse a write from another site for a session cookie. `SameSite=Lax` already keeps the cookie
+  out of a `POST` from another site in the browsers that support it.
+- The stores in Postgres, SQLite and DynamoDB come with a later change too. `InMemorySessionStore` keeps the sessions of one
+  instance, and loses them at a restart.
 

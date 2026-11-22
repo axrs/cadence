@@ -11,6 +11,8 @@ Firebase and Entra ID. This package is part of cadence 0.1, a pre-release.
 - **Presets.** `Cognito`, `Auth0`, `Firebase` and `EntraId` know the claims of each provider.
 - **API keys.** `ApiKeyIssuer` makes keys and keeps only their hashes. `ApiKeyAuthenticator` checks them.
 - **HTTP Basic.** `BasicAuthenticator` and `PasswordHasher`.
+- **Browser sessions.** `Sessions` starts and ends a session with a new random id in a `__Host-` cookie, and keeps
+  only the hash of the id in a `SessionStore`. `SessionAuthenticator` reads the cookie.
 - **More than one kind.** `AnyOf` tries each authenticator that knows the credential of a request.
 - **Local tokens.** `LocalIssuer` signs tokens for local development. `package:cadence_auth/testing.dart` has
   `MkIssuer`, which signs tokens for a test, and `expectJwtHardening`.

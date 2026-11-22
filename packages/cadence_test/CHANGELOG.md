@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: authenticate with a session cookie
 - feature: name the test doubles with one rule
 - fix: refuse a path parameter that the template does not have
 - feature: publish an event through a publisher

@@ -945,6 +945,7 @@ final class App<R, D> {
   /// - The security headers of `SecurityPolicy.headers` replace the same headers of the handler. The engine removes
   ///   `Server` and `X-Powered-By`. A response to an HTTPS request gets `Strict-Transport-Security`.
   /// - The response to an authenticated caller gets `Cache-Control: no-store`, so a shared cache does not keep it.
+  ///   A response that sets a cookie also gets it, if the handler gave no `Cache-Control`.
   /// - The response to `HEAD` has no body. It keeps the headers, the `Content-Type` and the `Content-Encoding`.
   Future<Handled> handle(RawRequest received) => _handle(received, explain: false);
 
@@ -1347,17 +1348,23 @@ final class App<R, D> {
   ///
   /// - A `2xx` or `304` response of an endpoint with a cache policy gets the policy. If the engine authenticated
   ///   the caller (the note `auth.subject`), only a private policy applies. A public policy then gives `no-store`.
+  ///   A response that sets a cookie has the same rule.
   /// - Each other response to an authenticated caller gets `no-store`.
+  /// - Each other response that sets a cookie gets `no-store`, if the handler gave no `Cache-Control`.
   /// - Each other response keeps the `Cache-Control` of the handler.
   Headers _cacheControl(Headers headers, int status, DecisionTrace trace) {
     final authenticated = trace.steps.any((step) => step is NoteRecorded && step.key == 'auth.subject');
+    final setsCookie = headers.contains('set-cookie');
     final policy = _caches[trace.endpoint];
     if (policy != null && ((status >= 200 && status < 300) || status == 304)) {
-      if (!authenticated || policy.scope == .private) {
+      if (!(authenticated || setsCookie) || policy.scope == .private) {
         return headers.set('Cache-Control', policy.headerValue!);
       }
     }
-    return authenticated ? headers.set('Cache-Control', 'no-store') : headers;
+    if (authenticated || (setsCookie && !headers.contains('cache-control'))) {
+      return headers.set('Cache-Control', 'no-store');
+    }
+    return headers;
   }
 
   /// Adds [name] to the `Vary` of [headers], if `Vary` does not have it.

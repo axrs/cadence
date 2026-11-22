@@ -12,11 +12,25 @@ const _login = Endpoint.get(
   responses: {204: ResponseSpec.empty()},
 );
 
+/// `GET /cached`, with a public cache policy, which sets a cookie.
+const _cached = Endpoint.get(
+  '/cached',
+  name: 'Cached',
+  incoming: RequestContract(name: 'IncomingCached', read: _readNothing),
+  authentication: .none,
+  cache: CachePolicy.public(maxAge: Duration(minutes: 5)),
+  responses: {204: ResponseSpec.empty()},
+);
+
 Checked<int> _readNothing(RequestReader r) => r.build(() => 0);
 
 /// Sets the cookie `session` and removes the cookie `theme`.
+///
+/// If [cache] is not `null`, the reply has it as `Cache-Control`.
 final class _LoginHandler extends ActionHandler<int> {
-  const _LoginHandler();
+  const _LoginHandler({this.cache});
+
+  final String? cache;
 
   @override
   Future<Reply> handle(int incoming, RequestContext ctx) async {
@@ -24,7 +38,9 @@ final class _LoginHandler extends ActionHandler<int> {
     final theme = SetCookie.expire('theme', prefix: .none);
     return Reply.from(
       Checked.both(session, theme),
-      (cookies) => const Reply.noContent().cookie(cookies.$1).cookie(cookies.$2),
+      (cookies) => Reply.noContent(
+        headers: cache == null ? const Headers.empty() : const Headers.empty().add('cache-control', cache!),
+      ).cookie(cookies.$1).cookie(cookies.$2),
     );
   }
 }
@@ -163,6 +179,23 @@ void main() {
           'theme=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; HttpOnly; SameSite=Lax',
         ]),
       );
+    });
+
+    test('a response that sets a cookie gets no-store, unless the handler gives Cache-Control', () async {
+      final app = MkApp(
+        routes: [
+          Route.of(_login, (_) => const _LoginHandler()),
+          Route.of(_cached, (_) => const _LoginHandler()),
+        ],
+        dependencies: 'deps',
+      );
+      expect(await app.send(MkRequest.get('/login')), hasHeader('cache-control', ['no-store']));
+      expect(await app.send(MkRequest.get('/cached')), hasHeader('cache-control', ['no-store']));
+      final own = MkApp(
+        routes: [Route.of(_login, (_) => const _LoginHandler(cache: 'private, max-age=60'))],
+        dependencies: 'deps',
+      );
+      expect(await own.send(MkRequest.get('/login')), hasHeader('cache-control', ['private, max-age=60']));
     });
   });
 }

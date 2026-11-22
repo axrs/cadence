@@ -10,7 +10,7 @@ For: A user with a task. This section describes cadence 0.1, a pre-release. Back
 |---|---|
 | [Dependencies, roots and configuration](dependencies.md) | Give the handlers their stores, read the configuration, and make a root for each runtime |
 | [Configuration and secrets](configuration.md) | Read the configuration at the start with a contract, from the environment, AWS Secrets Manager or SSM Parameter Store |
-| [Authentication and identities](authentication.md) | Verify a token or a key, check the scopes, and give the handler the user |
+| [Authentication and identities](authentication.md) | Verify a token, a key or a session cookie, check the scopes, and give the handler the user |
 | [Permissions, also for each field](permissions.md) | Check the rules of the app in the gates, refuse one field, hide a resource or a field |
 | [Preconditions, ETags and caching](preconditions.md) | Give validators and cache rules, answer 304, and refuse a lost update with 412 |
 | [Idempotency keys](idempotency.md) | Let a client send a `POST` again, and do the operation one time |

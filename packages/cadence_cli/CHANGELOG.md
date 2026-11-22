@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: authenticate with a session cookie
 - feature: record an outbound call
 - feature: set cookies with safe defaults
 - feature: give the trace context to the handler

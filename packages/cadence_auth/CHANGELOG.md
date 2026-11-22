@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: authenticate with a session cookie
 - feature: put the dependencies last in each public API
 
 ## 0.2.1

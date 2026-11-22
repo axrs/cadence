@@ -95,4 +95,5 @@ export 'src/outbox_store_conformance.dart';
 export 'src/rate_limit_store_conformance.dart';
 export 'src/response_matchers.dart';
 export 'src/sample_request.dart';
+export 'src/session_store_conformance.dart';
 export 'src/trace_matchers.dart';

@@ -13,6 +13,11 @@
 /// - [ApiKeyIssuer] and [ApiKeyAuthenticator]: make API keys, keep only their hashes, and check them.
 /// - [BasicAuthenticator] and [PasswordHasher]: HTTP Basic.
 ///
+/// ## Browser sessions
+///
+/// - [Sessions] and [SessionCookie]: start, rotate and end a session, with the cookie of its id.
+/// - [SessionAuthenticator]: authenticates each request with the cookie of a session.
+///
 /// ## More than one kind of credential
 ///
 /// - [AnyOf]: tries each authenticator that knows the credential of a request.
@@ -35,3 +40,4 @@ export 'src/local_issuer.dart';
 export 'src/oidc.dart';
 export 'src/passwords.dart';
 export 'src/presets.dart';
+export 'src/sessions.dart';

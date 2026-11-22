@@ -88,6 +88,7 @@ void main() {
   runOutboxStoreConformance('FakeOutboxStore', () async => FakeOutboxStoreUnderTest());
   runJobStoreConformance('FakeJobStore', () async => FakeJobStoreUnderTest());
   runRateLimitStoreConformance('InMemoryRateLimitStore', () async => InMemoryRateLimitStoreUnderTest());
+  runSessionStoreConformance('InMemorySessionStore', () async => InMemorySessionStoreUnderTest());
   // #enddocregion suites
 
   // #docregion lambda

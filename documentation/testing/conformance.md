@@ -13,6 +13,7 @@ must pass them too. This page describes cadence 0.1, a pre-release.
 | An `OutboxStore` | `runOutboxStoreConformance` |
 | A `JobStore` | `runJobStoreConformance` |
 | A `RateLimitStore` | `runRateLimitStoreConformance` |
+| A `SessionStore` | `runSessionStoreConformance` |
 | A handler on AWS Lambda | `MkRuntimeApi` and `MkEvents` |
 
 ## Adapters
@@ -111,6 +112,7 @@ runIdempotencyStoreConformance('FakeIdempotencyStore', () async => FakeIdempoten
 runOutboxStoreConformance('FakeOutboxStore', () async => FakeOutboxStoreUnderTest());
 runJobStoreConformance('FakeJobStore', () async => FakeJobStoreUnderTest());
 runRateLimitStoreConformance('InMemoryRateLimitStore', () async => InMemoryRateLimitStoreUnderTest());
+runSessionStoreConformance('InMemorySessionStore', () async => InMemorySessionStoreUnderTest());
 ```
 
 | Adapter in `cadence_test` | What it tests |

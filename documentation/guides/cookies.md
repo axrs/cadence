@@ -139,4 +139,6 @@ void main() {
 - The logs and the traces never show the value of a cookie: the redaction removes the value of `Set-Cookie` (see
   [Logs](../operations/logs.md)).
 - cadence does not sign or encrypt a cookie. Keep the data on the server, and give the browser only an opaque id.
+- For a session with a store, use `Sessions` (see
+  [Browser sessions](authentication.md#browser-sessions)).
 
