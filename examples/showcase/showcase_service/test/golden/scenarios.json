@@ -1401,6 +1401,234 @@
       }
     }
   ],
+  "has_dot_segments no route 400": [
+    {
+      "status": 400,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "The request is invalid",
+        "status": 400,
+        "requestId": "<request>",
+        "issues": [
+          {
+            "code": "cadence.malformed",
+            "source": "path",
+            "pointer": "/path",
+            "message": "The path is not well formed",
+            "params": {
+              "format": "path"
+            },
+            "hint": {
+              "because": "A segment of the path has only dots, for example \"..\"."
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "has_dot_segments backslash 400": [
+    {
+      "status": 400,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "The request is invalid",
+        "status": 400,
+        "requestId": "<request>",
+        "issues": [
+          {
+            "code": "cadence.malformed",
+            "source": "path",
+            "pointer": "/path",
+            "message": "The path is not well formed",
+            "params": {
+              "format": "path"
+            },
+            "hint": {
+              "because": "A segment of the path has only dots, for example \"..\"."
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "has_dot_segments route 400": [
+    {
+      "status": 400,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/problem+json",
+      "contentEncoding": null,
+      "body": {
+        "type": "about:blank",
+        "title": "The request is invalid",
+        "status": 400,
+        "requestId": "<request>",
+        "issues": [
+          {
+            "code": "cadence.malformed",
+            "source": "path",
+            "pointer": "/path",
+            "message": "The path is not well formed",
+            "params": {
+              "format": "path"
+            },
+            "hint": {
+              "because": "A segment of the path has only dots, for example \"..\"."
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "has_dot_segments allowed 200": [
+    {
+      "status": 200,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": null,
+      "body": {
+        "message": "forwarded: ..."
+      }
+    }
+  ],
+  "has_dot_segments allowed backslash 200": [
+    {
+      "status": 200,
+      "headers": {
+        "api-version": [
+          "1"
+        ],
+        "content-security-policy": [
+          "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ],
+        "cross-origin-opener-policy": [
+          "same-origin"
+        ],
+        "cross-origin-resource-policy": [
+          "same-origin"
+        ],
+        "referrer-policy": [
+          "no-referrer"
+        ],
+        "vary": [
+          "Accept",
+          "Accept-Encoding",
+          "api-version",
+          "Origin"
+        ],
+        "x-content-type-options": [
+          "nosniff"
+        ]
+      },
+      "contentType": "application/json",
+      "contentEncoding": null,
+      "body": {
+        "message": "forwarded: ..\\admin"
+      }
+    }
+  ],
   "version default": [
     {
       "status": 200,

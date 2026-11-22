@@ -77,6 +77,7 @@ final nodeRoutes = <Route<Object?, ShowcaseRoot>>[
   Route.of(postConflict, (_) => conflictHandler()),
   Route.of(getFailure, (_) => const FailureHandler()),
   Route.of(getTimeout, (_) => const SlowHandler()),
+  const Route<String, ShowcaseRoot>.handle(getForward, forward, allowDotSegments: true),
 ];
 
 /// The routes of the formats.

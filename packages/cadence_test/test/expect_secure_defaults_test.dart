@@ -166,6 +166,44 @@ void main() {
   test('with no authenticate, a body route that requires authentication is not checked for limits', () async {
     await expectSecureDefaults(_app());
   });
+
+  test('RequestLimits.allowDotSegments fails dotSegments on each route, and allow removes the failures', () async {
+    MkApp<String> open() => _app(
+      security: const SecurityPolicy.strict(
+        cors: _cors,
+        limits: RequestLimits.standard(allowDotSegments: true),
+      ),
+    );
+    final message = await _failure(() => expectSecureDefaults(open(), authenticate: _caller));
+    expect(message, contains('4 failure(s)'));
+    expect(
+      message,
+      contains(
+        'dotSegments at GetNote: the path /notes/... gave 200 at to_content, not 400 at has_dot_segments. '
+        'RequestLimits.allowDotSegments is true',
+      ),
+    );
+    expect(message, contains('dotSegments at SaveNote: the path /notes/..%5Cx gave'));
+    await expectSecureDefaults(
+      open(),
+      authenticate: _caller,
+      allow: const {
+        .dotSegments: {'*'},
+      },
+    );
+  });
+
+  test('a route with Route.allowDotSegments is not checked for dotSegments', () async {
+    final app = MkApp<String>(
+      routes: [
+        Route<String, String>.of(_publicNote, (_) => const _NoteHandler(), allowDotSegments: true),
+        Route<String, String>.of(_getNote, (_) => const _NoteHandler()),
+      ],
+      dependencies: 'deps',
+      authenticator: MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
+    );
+    await expectSecureDefaults(app, authenticate: _caller);
+  });
 }
 
 MkApp<String> _docs({

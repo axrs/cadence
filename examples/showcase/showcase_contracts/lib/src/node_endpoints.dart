@@ -175,6 +175,16 @@ const getTimeout = Endpoint<void>.get(
   responses: _message,
 );
 
+/// `has_dot_segments`: the route accepts a path parameter with a dot segment, for example `...`, because its route
+/// has `Route.allowDotSegments`. Each other route refuses such a path with `400`.
+const getForward = Endpoint<String>.get(
+  '/nodes/forward/:id',
+  name: 'GetForward',
+  incoming: _id,
+  authentication: .none,
+  responses: _message,
+);
+
 /// Each endpoint of the terminal nodes.
 const nodeEndpoints = <Endpoint<Object?>>[
   getOk,
@@ -192,4 +202,5 @@ const nodeEndpoints = <Endpoint<Object?>>[
   postConflict,
   getFailure,
   getTimeout,
+  getForward,
 ];

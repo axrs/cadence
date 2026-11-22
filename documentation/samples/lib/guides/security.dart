@@ -68,6 +68,29 @@ final securedRoutes = <Route<Object?, NotesDeps>>[
   Route.of(addNote, (deps) => AddNoteHandler(deps.notes)),
 ];
 
+// #docregion dot-segments
+/// `GET /objects/:key`. The key of an object in a store, sent to the store as it is. A key can be `...`.
+const getObject = Endpoint<String>.get(
+  '/objects/:key',
+  name: 'GetObject',
+  incoming: RequestContract<String>(name: 'IncomingGetObject', read: _readKey),
+  authentication: .none,
+  responses: {200: ResponseSpec.of(Note.contract)},
+);
+
+/// Gives the object of the key. This sample gives the key in a note.
+Future<Reply> _getObject(String key, RequestContext ctx, NotesDeps deps) async =>
+    Reply.ok(Note.contract.of(Note('the object $key')));
+
+/// The route of the objects. Only this route accepts a path with a dot segment.
+const objectRoute = Route<String, NotesDeps>.handle(getObject, _getObject, allowDotSegments: true);
+// #enddocregion dot-segments
+
+Checked<String> _readKey(RequestReader r) {
+  final key = r.path('key', const TextRule());
+  return r.build(() => key.value);
+}
+
 // #docregion policy
 /// The security policy of the server: the strict defaults, CORS for the web app, and a smaller limit of the
 /// query.

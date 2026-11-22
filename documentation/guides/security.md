@@ -99,6 +99,7 @@ The engine refuses a request over a limit before the handler runs:
 | A client that does not read the response | `timeouts.write`, or `Endpoint.timeouts` | 30 seconds | The server closes the connection. The status is already sent. Only shelf, `cadence_server` and relic |
 | A kept-alive connection with no request | `ServerTimeouts.idle` of `serveShelf`, `serveCadence` or `serveRelic` | 60 seconds | The server closes the connection after one to two times the limit |
 | The requests in flight in the process | `inFlight` | `null`: no limit | 503 `cadence.unavailable` with `Retry-After` (`inFlightRetryAfter`, 1 second) |
+| A dot segment in the path | `allowDotSegments` | `false`: refused | 400 `cadence.malformed` at `/path`. See [Dot segments](#dot-segments) |
 
 On AWS Lambda the deadline of the invocation comes first if it is earlier.
 
@@ -126,6 +127,56 @@ App.build(
 
 For one slow endpoint, use a [concurrent rate limit](rate-limits.md#requests-in-flight) in place of a limit for the
 whole process.
+
+## Dot segments
+
+A path such as `/files/.../admin` or `/files/..%5Cadmin` can reach a different file or route than the client shows:
+a proxy, a store or a Windows server can read the dots as the parent folder. The router of cadence matches segments
+as text, so it does not see the danger. The engine refuses such a path, under `SecurityPolicy.strict()` and
+`SecurityPolicy.relaxed()`.
+
+A dot segment is a segment of the path that has only dots. The `has_dot_segments` node finds:
+
+- `...`, `....` and more dots. Microsoft IIS reads `...` as a parent folder.
+- An encoded dot: `%2e%2e%2e` or `%2E.%2e`.
+- A dot segment next to a backslash or a slash in a segment: `..%5Cadmin`, `%5c..` or `..%2Fadmin`.
+
+`a..b`, `file.txt` and `.well-known` are not dot segments.
+
+Dart's `Uri` already removes `.` and `..` when the runtime parses the URI of the request, also in their encoded
+forms such as `%2e%2e`, and it reads a backslash as a slash. Thus `/notes/../admin` reaches the engine as `/admin`,
+on each runtime, and a route never sees `.` or `..`. API Gateway v1 also decodes the path before the function, so
+on it `..%5Cadmin` becomes `../admin`, and the URI removes it too.
+
+The node runs after the router and before the interceptors, the rate limits and the handler. The response is 400
+with the issue `cadence.malformed` at `/path`, also when no route has the path (not 404) or the route does not have
+the method (not 405). The trace shows the node only when the path has a dot segment.
+
+A route that sends a path to another system as it is can accept dot segments with `allowDotSegments`. Every other
+route still refuses them:
+
+<!-- sample: ../samples/lib/guides/security.dart#dot-segments -->
+```dart
+/// `GET /objects/:key`. The key of an object in a store, sent to the store as it is. A key can be `...`.
+const getObject = Endpoint<String>.get(
+  '/objects/:key',
+  name: 'GetObject',
+  incoming: RequestContract<String>(name: 'IncomingGetObject', read: _readKey),
+  authentication: .none,
+  responses: {200: ResponseSpec.of(Note.contract)},
+);
+
+/// Gives the object of the key. This sample gives the key in a note.
+Future<Reply> _getObject(String key, RequestContext ctx, NotesDeps deps) async =>
+    Reply.ok(Note.contract.of(Note('the object $key')));
+
+/// The route of the objects. Only this route accepts a path with a dot segment.
+const objectRoute = Route<String, NotesDeps>.handle(getObject, _getObject, allowDotSegments: true);
+```
+
+The trace of a request on such a route shows `has_dot_segments` with the answer `skipped`. To turn the check off for
+the whole app, give `RequestLimits.standard(allowDotSegments: true)`. `App.build` then gives a warning on each start,
+and `expectSecureDefaults` fails the rule `dotSegments` on each route. Prefer the flag of the route.
 
 ## Timeouts
 
@@ -223,6 +274,7 @@ is not complete. On relic, the last bytes of a response have no limit, because r
 | 413 | The body is larger than its limit |
 | 414, 431 | The URI or the headers are too large |
 | 422 `cadence.too_large` | Too many query parameters, keys or items |
+| 400 `cadence.malformed` at `/path` | The path has a dot segment, and the route does not accept it |
 | 403 `cadence.cross_site_request` | A write from another site to an endpoint that authenticates with a cookie |
 | 500 `cadence.internal` | An internal error. The causes are only in the trace and the logs |
 | 503 `cadence.unavailable` | The process has `RequestLimits.inFlight` requests in flight. The response has `Retry-After` |
@@ -234,8 +286,9 @@ authentication, and for the relaxed policy or `ProblemExposure.internal` in prod
 
 ## Tests
 
-`expectSecureDefaults` sends a request to each route and checks the headers, `no-store`, internal errors, CORS and
-the limits:
+`expectSecureDefaults` sends a request to each route and checks the headers, `no-store`, internal errors, CORS, the
+limits and the dot segments. For the rule `dotSegments`, it puts `...` and `..%5Cx` in the path of each route with
+no `Route.allowDotSegments`, and expects 400 at `has_dot_segments`:
 
 <!-- sample: ../samples/test/security_test.dart#test -->
 ```dart

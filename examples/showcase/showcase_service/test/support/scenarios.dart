@@ -33,7 +33,7 @@ final class ScenarioStep {
 /// A sequence of requests and their golden responses. Each runtime must give the same responses.
 final class Scenario {
   /// Makes the scenario [name] with the [steps].
-  const Scenario(this.name, this.steps);
+  const Scenario(this.name, this.steps) : keepsEscapes = false;
 
   /// Makes a scenario with one request.
   Scenario.one(
@@ -42,6 +42,7 @@ final class Scenario {
     String path, {
     Map<String, String> headers = const {},
     String? body,
+    this.keepsEscapes = false,
   }) : steps = [ScenarioStep(method, path, headers: headers, body: body)];
 
   /// The name. It is the key of the golden responses.
@@ -49,6 +50,12 @@ final class Scenario {
 
   /// The requests, in sequence.
   final List<ScenarioStep> steps;
+
+  /// Whether the scenario needs a runtime that keeps the escapes of the path, for example `%5C`.
+  ///
+  /// API Gateway v1 decodes the path before the function. Then `..%5C` becomes `..\`, and the URI removes the dot
+  /// segment. The runner skips such a scenario on a runtime that decodes the path.
+  final bool keepsEscapes;
 }
 
 const _json = {'content-type': 'application/json'};
@@ -101,6 +108,12 @@ final showcaseScenarios = <Scenario>[
   Scenario.one('is_method_allowed 405', HttpMethod.patch, '/nodes/ok'),
   Scenario.one('is_method_options 204', HttpMethod.options, '/nodes/ok'),
   Scenario.one('accept_matches 406', _get, '/nodes/ok', headers: {'accept': 'text/csv'}),
+  // Dart removes `.` and `..` when it parses the URI, so these paths use `...` and `..%5C`.
+  Scenario.one('has_dot_segments no route 400', _get, '/nodes/.../admin'),
+  Scenario.one('has_dot_segments backslash 400', _get, '/nodes/..%5Cadmin', keepsEscapes: true),
+  Scenario.one('has_dot_segments route 400', _get, '/nodes/resources/...'),
+  Scenario.one('has_dot_segments allowed 200', _get, '/nodes/forward/...'),
+  Scenario.one('has_dot_segments allowed backslash 200', _get, '/nodes/forward/..%5Cadmin', keepsEscapes: true),
   // The formats.
   Scenario.one('version default', _get, '/formats/version'),
   Scenario.one('version path v2', _get, '/v2/formats/version'),

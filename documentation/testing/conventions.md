@@ -137,6 +137,8 @@ test('one check at a time', () async {
 | `cors` | An origin that is not allowed gets no `Access-Control-Allow-Origin` |
 | `limits` | A URI, headers, a body and a depth that are too large give `414`, `431`, `413` and `400` |
 | `publicDocs` | In production, the OpenAPI document is not open to each caller |
+| `crossSite` | A write from another site gets `403` on each endpoint whose authenticator reads a cookie |
+| `dotSegments` | A path with `...` or `..%5C` gets `400` at `has_dot_segments`, on each route with no `Route.allowDotSegments` |
 
 `expectRedacted` sends a canary value (it starts with `redactionCanary`) in each header, query parameter and
 `SensitiveField` that the redaction covers. If a log line or a trace has a canary, the test fails.

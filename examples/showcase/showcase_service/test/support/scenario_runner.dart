@@ -22,8 +22,9 @@ const _ignored = {'x-request-id', 'date'};
 
 /// Runs each scenario through the adapter of [makeAdapter], and compares each response with its golden response.
 ///
-/// One new app serves the scenarios of the run, in sequence.
-void runShowcaseScenarios(String runtime, AdapterUnderTest Function() makeAdapter) {
+/// One new app serves the scenarios of the run, in sequence. If [decodesPath] is `true`, the runtime decodes the
+/// path before the app, and the runner skips each scenario with `Scenario.keepsEscapes`.
+void runShowcaseScenarios(String runtime, AdapterUnderTest Function() makeAdapter, {bool decodesPath = false}) {
   final update = Platform.environment[updateVariable] == '1';
   final goldens = <String, Object?>{};
   late AdapterUnderTest adapter;
@@ -46,7 +47,10 @@ void runShowcaseScenarios(String runtime, AdapterUnderTest Function() makeAdapte
     });
 
     for (final scenario in showcaseScenarios) {
-      test(scenario.name, () async {
+      final skip = decodesPath && scenario.keepsEscapes
+          ? '$runtime decodes the path, so the escapes do not stay'
+          : null;
+      test(skip: skip, scenario.name, () async {
         final expected = update ? null : (goldens[scenario.name] as List?);
         if (!update && expected == null) fail('The scenario has no golden response. Set $updateVariable=1.');
         final snapshots = <Object?>[];

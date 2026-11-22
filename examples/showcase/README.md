@@ -27,10 +27,13 @@ Each path names its feature. The routes under `/nodes/` reach the terminal nodes
 | `POST /nodes/conflict` | `process_has_conflict` | 409 |
 | `GET /nodes/failure` | the safety net | 500 |
 | `GET /nodes/timeout` | the deadline of the request | 504 |
+| `GET /nodes/forward/:id` | `has_dot_segments`: the route has `Route.allowDotSegments`, so `/nodes/forward/...` gets 200 | 200 |
 
 Each route also reaches the nodes of the system phase: an unknown path (404), a method that the route does not
 have (405), `OPTIONS` (204), `TRACE` (405), a method that the server does not know (501), an `Accept` that no codec
-makes (406), a long URI (414) and large headers (431).
+makes (406), a long URI (414) and large headers (431). A path with a dot segment, for example `/nodes/.../admin`
+or `/nodes/..%5Cadmin`, gets 400 at `has_dot_segments`, also when no route has the path. API Gateway v1 decodes the
+path before the function, so the scenarios with `%5C` do not run on it.
 
 ## The formats
 

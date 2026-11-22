@@ -12,6 +12,7 @@ import 'fake_outbox_store.dart';
 import 'fake_unit_of_work.dart';
 import 'mk_app.dart';
 import 'mk_request.dart';
+import 'strict_check.dart' show terminalIssues;
 
 /// A rule that [expectSecureDefaults] checks.
 enum SecureRule {
@@ -39,7 +40,15 @@ enum SecureRule {
   /// A write from another site gets `403` with `CrossSiteRequest`, on each endpoint whose authenticator reads a
   /// cookie (`ReadsCookies`).
   crossSite,
+
+  /// A path with a dot segment, for example `...` or `..%5C`, gets `400` with `cadence.malformed` at the node
+  /// `has_dot_segments`.
+  dotSegments,
 }
+
+/// The dot segments that [expectSecureDefaults] puts in a path. Dart removes `.` and `..` when it parses a URI, so
+/// the engine never sees them. These segments reach the engine.
+const _dotSegments = ['...', '..%5Cx'];
 
 /// The origin that [expectSecureDefaults] sends as an origin that is not allowed.
 const _refusedOrigin = 'https://not-allowed.invalid';
@@ -63,6 +72,9 @@ const _refusedOrigin = 'https://not-allowed.invalid';
 /// - [SecureRule.publicDocs]: for each route of `openApiRoutes`, if the environment of the app is production.
 /// - [SecureRule.crossSite]: for each route with a method that is not safe, an authentication and an authenticator
 ///   that reads a cookie. An endpoint in `CrossSiteWrites.exempt` is not checked.
+/// - [SecureRule.dotSegments]: for each route with no `Route.allowDotSegments`. The check puts `...` and `..%5Cx`
+///   in the first parameter of the path. If the path has no parameter, the check adds them as a last segment. If
+///   `RequestLimits.allowDotSegments` is `true`, each route fails this rule.
 ///
 /// An HTML page passes [SecureRule.headers] with the policy of `SecureHeaders.htmlPolicyWith`: the fixed
 /// directives of the HTML policy must stay.
@@ -86,11 +98,13 @@ Future<void> expectSecureDefaults<D>(
   }
 
   var count = 0;
-  Future<RawResponse> send(MkRequest request, {App<D, D>? to}) async {
+  Future<Handled> handle(MkRequest request, {App<D, D>? to}) async {
     final target = to ?? core;
     final raw = request.toRaw(codecs: target.codecs, versions: target.versions, requestId: 'req_secure_${++count}');
-    return (await target.handle(raw.valueOrNull!)).response;
+    return target.handle(raw.valueOrNull!);
   }
+
+  Future<RawResponse> send(MkRequest request, {App<D, D>? to}) async => (await handle(request, to: to)).response;
 
   final copy = App.build<D, D>(
     routes: core.routes,
@@ -161,6 +175,23 @@ Future<void> expectSecureDefaults<D>(
         response.status == 403,
         'a write from $_refusedOrigin with Sec-Fetch-Site: cross-site gave ${response.status}, not 403',
       );
+    }
+
+    if (!route.allowDotSegments) {
+      for (final segment in _dotSegments) {
+        final request = _requestFor(endpoint, core.versions, dots: segment);
+        final handled = await handle(request);
+        final status = handled.response.status;
+        final node = handled.trace.terminalNode;
+        final codes = [for (final issue in terminalIssues(handled.trace)) issue.code];
+        check(
+          .dotSegments,
+          name,
+          status == 400 && node == .hasDotSegments && codes.contains(Malformed.info.code),
+          'the path ${request.uri.path} gave $status at ${node.wireName}, not 400 at has_dot_segments'
+          '${core.security.limits.allowDotSegments ? '. RequestLimits.allowDotSegments is true' : ''}',
+        );
+      }
     }
 
     if (throwing != null) {
@@ -235,8 +266,16 @@ Future<void> expectSecureDefaults<D>(
 
 /// The request for [endpoint]: its method and its path, with `x` for each parameter. If the app has versions, the
 /// request has the first version of the endpoint.
-MkRequest _requestFor(Endpoint<Object?> endpoint, VersionPolicy versions) {
-  final path = endpoint.path.replaceAllMapped(RegExp(':([A-Za-z_][A-Za-z0-9_]*)'), (_) => 'x');
+///
+/// If you give [dots], the first parameter is [dots]. If the path has no parameter, [dots] is the last segment.
+MkRequest _requestFor(Endpoint<Object?> endpoint, VersionPolicy versions, {String? dots}) {
+  var first = dots != null;
+  var path = endpoint.path.replaceAllMapped(RegExp(':([A-Za-z_][A-Za-z0-9_]*)'), (_) {
+    if (!first) return 'x';
+    first = false;
+    return dots!;
+  });
+  if (first) path = path.endsWith('/') ? '$path$dots' : '$path/$dots';
   final request = MkRequest(endpoint.method, path);
   if (versions.isSingle) return request;
   for (final version in versions.known) {
