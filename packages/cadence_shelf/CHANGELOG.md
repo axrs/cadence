@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the values of a URI and the job results the same way
 - feature: name the parts of each runtime adapter the same
 - feature: share the startup code of the runtime adapters
 - feature: wake the relay with LISTEN and NOTIFY

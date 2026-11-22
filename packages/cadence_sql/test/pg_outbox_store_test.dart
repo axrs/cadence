@@ -100,11 +100,11 @@ final class PgOutboxStoreUnderTest implements OutboxStoreUnderTest, OutboxStore 
 
 void main() {
   group('on Postgres', skip: skipWithoutRuntime, () {
-    late PostgresContainer container;
+    late PgContainer container;
     late PgPool pool;
 
     setUpAll(() async {
-      container = await PostgresContainer.start();
+      container = await PgContainer.start();
       pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: .disable);
       await applySqlFiles(pool, ['cadence_outbox.sql']);
     });
@@ -164,7 +164,7 @@ void main() {
     });
 
     test('a closed work refuses each call', () async {
-      final unit = SqlUnitOfWork<PgPool, PgOutboxStore, PgTx>(
+      final unit = PgUnitOfWork<PgPool, PgOutboxStore, PgTx>(
         begin: (pool, options) => pool.begin(options),
         bind: (pool, tx, work) => PgOutboxStore(tx, work: work),
         commit: (tx) => tx.commit(),

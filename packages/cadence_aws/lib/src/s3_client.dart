@@ -77,12 +77,16 @@ final class S3Client {
   final DateTime Function() _clock;
   final HttpClient _http;
 
+  /// The old name of [objectUri].
+  @Deprecated('Use objectUri. This name goes away in a later version.')
+  Checked<Uri> objectUrl(String bucket, String key) => objectUri(bucket, key);
+
   /// Gives the URL of the object [key] in the [bucket].
   ///
   /// If a segment of [key] is `.` or `..`, gives a `Fail` with `InvalidFormat` for the format `s3-key`. For S3, `..`
   /// is a part of the key. But a `Uri` removes it, and the request then goes to a different key or bucket. This
   /// method does not throw.
-  Checked<Uri> objectUrl(String bucket, String key) {
+  Checked<Uri> objectUri(String bucket, String key) {
     final segments = key.isEmpty ? const <String>[] : key.split('/');
     if (segments.any((segment) => segment == '.' || segment == '..')) {
       return Fail(Issues.single(const InvalidFormat(Format.pattern('s3-key'))));
@@ -109,7 +113,7 @@ final class S3Client {
     List<int>? body,
   }) async {
     final Uri object;
-    switch (objectUrl(bucket, key)) {
+    switch (objectUri(bucket, key)) {
       case Pass(:final value):
         object = value;
       case Fail(:final issues):
@@ -182,7 +186,7 @@ final class S3Client {
     String key, {
     required Duration expires,
     Map<String, String> headers = const {},
-  }) => switch (objectUrl(bucket, key)) {
+  }) => switch (objectUri(bucket, key)) {
     Pass(value: final url) => Pass(
       signer.presign(method: method, url: url, at: _clock(), expires: expires, headers: headers),
     ),

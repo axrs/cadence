@@ -8,7 +8,7 @@ import 'payments.dart';
 
 /// The unit of work of the recipe. The stores are in memory, so a transaction has nothing to commit or roll back.
 ///
-/// A real app uses the transactions of its database, for example `SqlUnitOfWork` of `cadence_sql`.
+/// A real app uses the transactions of its database, for example `PgUnitOfWork` of `cadence_sql`.
 final paymentsWork = TransactionUnitOfWork<PaymentsRoot, PaymentsRoot, Object?>(
   begin: (root, options) async => const Pass(null),
   bind: (root, transaction, work) => root,

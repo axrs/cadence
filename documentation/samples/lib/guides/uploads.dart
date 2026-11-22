@@ -86,6 +86,6 @@ Future<Checked<LocalDiskUploadStore>> localUploads(Map<String, String> environme
     LocalDiskUploadStore.create(
       directory: environment['PROFILE_UPLOAD_DIR'] ?? '.cadence/uploads',
       secret: secret,
-      baseUrl: Uri.parse(environment['PUBLIC_URL'] ?? 'http://localhost:8080'),
+      baseUri: Uri.parse(environment['PUBLIC_URL'] ?? 'http://localhost:8080'),
     );
 // #enddocregion local

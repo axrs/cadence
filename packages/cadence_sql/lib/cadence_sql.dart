@@ -5,7 +5,7 @@
 ///
 /// ## Transactions
 ///
-/// - [SqlUnitOfWork]: begins one transaction for each request, and commits or rolls it back after the reply.
+/// - [PgUnitOfWork]: begins one transaction for each request, and commits or rolls it back after the reply.
 /// - [PgPool] and [PgTx]: the pool of connections, and one transaction. A statement gives a `Checked` result.
 /// - [PgErrors]: the error codes of Postgres that give a `Conflict` that a retry can fix.
 ///
@@ -21,8 +21,8 @@
 ///
 /// ## Lists
 ///
-/// - [Keyset] and [SortColumn]: the order, the boundary and the page of keyset paging.
-/// - [SqlFilter] and [FilterColumn]: the condition of the filters of a list endpoint.
+/// - [PgKeyset] and [PgSortColumn]: the order, the boundary and the page of keyset paging.
+/// - [PgFilter] and [PgFilterColumn]: the condition of the filters of a list endpoint.
 ///
 /// The library `testing.dart` starts a Postgres database in a container for the tests.
 library;

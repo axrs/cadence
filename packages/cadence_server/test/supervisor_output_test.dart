@@ -52,12 +52,12 @@ void main() {
     await supervisor.stop(timeout: const Duration(seconds: 10));
   });
 
-  test('localUrl accepts only a loopback host', () {
-    expect(localUrl('http://127.0.0.1:8080'), Uri.parse('http://127.0.0.1:8080'));
-    expect(localUrl('http://[::1]:8080'), isNotNull);
-    expect(localUrl('http://localhost:8080'), isNotNull);
+  test('localUri accepts only a loopback host', () {
+    expect(localUri('http://127.0.0.1:8080'), Uri.parse('http://127.0.0.1:8080'));
+    expect(localUri('http://[::1]:8080'), isNotNull);
+    expect(localUri('http://localhost:8080'), isNotNull);
     for (final text in ['http://attacker.example', 'http://10.0.0.1:80', 'http://0.0.0.0:80', 'not a url', '']) {
-      expect(localUrl(text), isNull, reason: text);
+      expect(localUri(text), isNull, reason: text);
     }
   });
 }

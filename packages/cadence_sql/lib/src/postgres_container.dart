@@ -26,8 +26,8 @@ final String? skipWithoutRuntime = containerRuntime == null
     : null;
 
 /// A Postgres database in a container that the tests start and remove.
-final class PostgresContainer {
-  PostgresContainer._(this._runtime, this.id, this.endpoint);
+final class PgContainer {
+  PgContainer._(this._runtime, this.id, this.endpoint);
 
   final String _runtime;
 
@@ -43,7 +43,7 @@ final class PostgresContainer {
       '?sslmode=disable';
 
   /// Starts a container, and waits until the database accepts connections.
-  static Future<PostgresContainer> start() async {
+  static Future<PgContainer> start() async {
     final runtime = containerRuntime!;
     final run = await Process.run(runtime, [
       'run',
@@ -68,7 +68,7 @@ final class PostgresContainer {
       username: 'postgres',
       password: 'cadence',
     );
-    final container = PostgresContainer._(runtime, id, endpoint);
+    final container = PgContainer._(runtime, id, endpoint);
     await container._ready();
     return container;
   }
@@ -94,3 +94,7 @@ final class PostgresContainer {
   /// Removes the container and its data.
   Future<void> stop() => Process.run(_runtime, ['rm', '--force', id]);
 }
+
+/// The old name of [PgContainer].
+@Deprecated('Use PgContainer. This name goes away in a later version.')
+typedef PostgresContainer = PgContainer;

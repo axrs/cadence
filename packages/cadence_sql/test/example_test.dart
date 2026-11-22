@@ -15,11 +15,11 @@ void main() {
   });
 
   group('on Postgres', skip: skipWithoutRuntime, () {
-    late PostgresContainer container;
+    late PgContainer container;
     late PgPool pool;
 
     setUpAll(() async {
-      container = await PostgresContainer.start();
+      container = await PgContainer.start();
       pool = PgPool.endpoint(container.endpoint, maxConnections: 2, sslMode: .disable);
       await migrate(pool);
       await pool.pool.execute("INSERT INTO notes VALUES ('nte_1'), ('nte_2')");

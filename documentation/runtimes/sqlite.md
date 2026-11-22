@@ -122,7 +122,7 @@ the queue, and the response is `503` with `Retry-After`. The trace shows the wai
 
 `SqliteKeyset` gives the `ORDER BY`, the boundary after the cursor, and the page of a list endpoint.
 `SqliteFilter` gives the `WHERE` condition of its filters. Both use `?` placeholders, the same as
-`SqliteTx.execute`. They have the same rules as `Keyset` and `SqlFilter` of `cadence_sql`; see
+`SqliteTx.execute`. They have the same rules as `PgKeyset` and `PgFilter` of `cadence_sql`; see
 [Pagination](../guides/pagination.md).
 
 <!-- sample: lib/runtimes/sqlite/shop_deps.dart#list -->

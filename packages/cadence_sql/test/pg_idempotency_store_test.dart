@@ -38,11 +38,11 @@ final response = StoredResponse(
 
 void main() {
   group('on Postgres', skip: skipWithoutRuntime, () {
-    late PostgresContainer container;
+    late PgContainer container;
     late PgPool pool;
 
     setUpAll(() async {
-      container = await PostgresContainer.start();
+      container = await PgContainer.start();
       pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: .disable);
       await applySqlFiles(pool, ['cadence_idempotency.sql']);
     });
@@ -167,7 +167,7 @@ void main() {
       final missing = await store.complete(key, response, retention: const Duration(hours: 1));
       expect(missing.issuesOrNull!.single.kind, isA<NotFound>());
       await store.tx.rollback();
-      final unit = SqlUnitOfWork<PgPool, PgIdempotencyStore, PgTx>(
+      final unit = PgUnitOfWork<PgPool, PgIdempotencyStore, PgTx>(
         begin: (pool, options) => pool.begin(options),
         bind: (pool, tx, work) => PgIdempotencyStore(tx, work: work),
         commit: (tx) => tx.commit(),

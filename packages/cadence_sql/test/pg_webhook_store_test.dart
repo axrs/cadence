@@ -28,11 +28,11 @@ final class PgWebhookStoreUnderTest implements WebhookStoreUnderTest {
 
 void main() {
   group('on Postgres', skip: skipWithoutRuntime, () {
-    late PostgresContainer container;
+    late PgContainer container;
     late PgPool pool;
 
     setUpAll(() async {
-      container = await PostgresContainer.start();
+      container = await PgContainer.start();
       pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: .disable);
       await applySqlFiles(pool, ['cadence_webhook_subscriptions.sql', 'cadence_webhook_attempts.sql']);
     });

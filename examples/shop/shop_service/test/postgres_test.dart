@@ -109,14 +109,14 @@ final class PgRefundShopUnderTest extends PgShopUnderTest implements RefundShopU
 
 void main() {
   group('on Postgres', skip: skipWithoutRuntime, () {
-    late PostgresContainer container;
+    late PgContainer container;
     late ShopRoot root;
     late App<ShopRoot, ShopDeps> app;
 
     PgPool pool() => root.pool!;
 
     setUpAll(() async {
-      container = await PostgresContainer.start();
+      container = await PgContainer.start();
       final setup = PgPool.endpoint(container.endpoint, maxConnections: 1, sslMode: .disable);
       await applySqlFiles(setup, migrationFiles());
       await setup.close();

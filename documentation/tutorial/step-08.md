@@ -88,16 +88,16 @@ small table where a client must go to a page by its number.
 
 ## Keyset paging in the stores
 
-`cadence_sql` gives `Keyset`. It changes the page request into the parts of a query: the `ORDER BY`, the condition
+`cadence_sql` gives `PgKeyset`. It changes the page request into the parts of a query: the `ORDER BY`, the condition
 after the cursor, its parameters and the number of rows to read. The stores name a column for each sort:
 
 <!-- sample: ../../examples/tutorial/step_08/lib/service/product_store.dart#columns -->
 ```dart
 /// The column of each sort of the catalog, with the value of a product.
-const listColumns = {ListSort.name: SortColumn<Product>('name', _nameOf)};
+const listColumns = {ListSort.name: PgSortColumn<Product>('name', _nameOf)};
 
 /// The column that breaks a tie: the id is unique.
-const listTieBreaker = SortColumn<Product>('product_id', _idOf);
+const listTieBreaker = PgSortColumn<Product>('product_id', _idOf);
 
 Object? _nameOf(Product product) => product.name;
 
@@ -110,7 +110,7 @@ The Postgres store puts the parts in its query, and `keyset.page` makes the page
 ```dart
 @override
 Future<Checked<Page<Product>>> list(PageRequest<ListSort> request) => _run(
-  (tx) async => switch (Keyset.of(request, columns: listColumns, tieBreaker: listTieBreaker)) {
+  (tx) async => switch (PgKeyset.of(request, columns: listColumns, tieBreaker: listTieBreaker)) {
     Fail(:final issues) => Fail(issues),
     Pass(value: final keyset) => (await tx.execute(
       Sql.indexed(

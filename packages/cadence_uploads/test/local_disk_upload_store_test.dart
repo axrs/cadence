@@ -33,7 +33,7 @@ void main() {
     final created = await LocalDiskUploadStore.create(
       directory: '${temporary.path}/operator/uploads',
       secret: secret,
-      baseUrl: Uri.parse('http://localhost:8080'),
+      baseUri: Uri.parse('http://localhost:8080'),
       clock: clock.now,
     );
     store = (created as Pass<LocalDiskUploadStore>).value;
@@ -98,10 +98,24 @@ void main() {
     final created = await LocalDiskUploadStore.create(
       directory: '${temporary.path}/other',
       secret: const [1, 2, 3],
-      baseUrl: Uri.parse('http://localhost:8080'),
+      baseUri: Uri.parse('http://localhost:8080'),
     );
     expect(created, isFail(hasIssue(code: 'cadence.too_small')));
     expect(Directory('${temporary.path}/other').existsSync(), isFalse);
+  });
+
+  test('with no base URI the store gives a Fail, and the old name baseUrl still gives the base', () async {
+    final none = await LocalDiskUploadStore.create(directory: '${temporary.path}/none', secret: secret);
+    expect(none, isFail(hasIssue(code: 'cadence.required')));
+    final old = await LocalDiskUploadStore.create(
+      directory: '${temporary.path}/old',
+      secret: secret,
+      // The test checks the old name.
+      // ignore: deprecated_member_use_from_same_package
+      baseUrl: Uri.parse('http://localhost:9090'),
+    );
+    expect(old.valueOrNull?.baseUri, Uri.parse('http://localhost:9090'));
+    expect(store.baseUri, Uri.parse('http://localhost:8080'));
   });
 
   test('the ticket flow works end to end, and each file is for the user of the process only', () async {

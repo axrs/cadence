@@ -48,7 +48,7 @@ import 'shop_root.dart';
 /// Each request runs in a transaction of the database of the root. If the handler fails, the engine rolls back
 /// the transaction, and no write stays. If an other request changed the same rows first, the commit gives
 /// `Conflict(reason: 'concurrent_update')`. The engine then runs the request again. A root on Postgres works the
-/// same, with `SqlUnitOfWork`.
+/// same, with `PgUnitOfWork`.
 ///
 /// The engine keeps the idempotency keys in the same transaction, in the table `idempotency`. It also adds the
 /// outbox effects of [shopEffects] in the table `outbox`, and delivers the eager effects after the response. Run an
@@ -181,7 +181,7 @@ final class ShopUnitOfWork implements UnitOfWork<ShopRoot, ShopDeps> {
   );
 
   /// The unit of work of a root with a pool of Postgres connections.
-  static final _postgres = SqlUnitOfWork<ShopRoot, ShopDeps, PgTx>(
+  static final _postgres = PgUnitOfWork<ShopRoot, ShopDeps, PgTx>(
     begin: (root, options) => root.pool!.begin(options.over(const WorkOptions(isolation: .repeatableRead))),
     bind: ShopDeps.boundPostgres,
     commit: (tx) => tx.commit(),

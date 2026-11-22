@@ -48,7 +48,7 @@ void main() {
       endpoint: Uri.parse('https://s3.eu-west-1.amazonaws.com'),
     );
     expect(
-      '${aws.objectUrl('shop', 'pending/upl_1').valueOrNull}',
+      '${aws.objectUri('shop', 'pending/upl_1').valueOrNull}',
       'https://shop.s3.eu-west-1.amazonaws.com/pending/upl_1',
     );
     final local = S3Client(
@@ -56,7 +56,7 @@ void main() {
       endpoint: Uri.parse('http://localhost:8333'),
       pathStyle: true,
     );
-    expect('${local.objectUrl('shop', 'pending/upl_1').valueOrNull}', 'http://localhost:8333/shop/pending/upl_1');
+    expect('${local.objectUri('shop', 'pending/upl_1').valueOrNull}', 'http://localhost:8333/shop/pending/upl_1');
   });
 
   test('a key with a dot segment gives a Fail, and the client sends nothing and signs nothing', () async {
@@ -66,12 +66,12 @@ void main() {
       pathStyle: true,
     );
     for (final key in ['avatars/42/../../../private-bucket/payroll.csv', 'users/42/../43/a.png', './a', '..', 'a/.']) {
-      expect(local.objectUrl('public-bucket', key).issuesOrNull?.first.code, 'cadence.invalid_format', reason: key);
+      expect(local.objectUri('public-bucket', key).issuesOrNull?.first.code, 'cadence.invalid_format', reason: key);
       expect(local.presign('GET', 'public-bucket', key, expires: const Duration(minutes: 1)).issuesOrNull, isNotNull);
       final sent = await local.send('GET', 'public-bucket', key);
       expect(sent.issuesOrNull?.first.code, 'cadence.invalid_format', reason: key);
     }
-    expect(local.objectUrl('shop', 'a/..b/c.d/...').valueOrNull?.path, '/shop/a/..b/c.d/...');
+    expect(local.objectUri('shop', 'a/..b/c.d/...').valueOrNull?.path, '/shop/a/..b/c.d/...');
     local.close();
   });
 

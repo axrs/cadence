@@ -141,13 +141,13 @@ fails if a route has cursor paging and the app has no key.
 
 A cursor holds the sort values of the last item of the page, so the next page starts after that item. This is
 keyset paging: it is fast on a large table, and an insert or a delete does not move the other items between
-pages. The `Keyset` of `cadence_sql` makes the parts of the query:
+pages. The `PgKeyset` of `cadence_sql` makes the parts of the query:
 
 <!-- sample: ../../examples/tutorial/step_08/lib/service/pg_product_store.dart#list -->
 ```dart
 @override
 Future<Checked<Page<Product>>> list(PageRequest<ListSort> request) => _run(
-  (tx) async => switch (Keyset.of(request, columns: listColumns, tieBreaker: listTieBreaker)) {
+  (tx) async => switch (PgKeyset.of(request, columns: listColumns, tieBreaker: listTieBreaker)) {
     Fail(:final issues) => Fail(issues),
     Pass(value: final keyset) => (await tx.execute(
       Sql.indexed(

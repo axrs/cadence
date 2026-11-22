@@ -44,12 +44,12 @@ EffectEnvelope _envelope() {
 
 void main() {
   group('on Postgres', skip: skipWithoutRuntime, () {
-    late PostgresContainer container;
+    late PgContainer container;
     late PgPool pool;
     late PgOutboxWake wake;
 
     setUpAll(() async {
-      container = await PostgresContainer.start();
+      container = await PgContainer.start();
       pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: .disable);
       await applySqlFiles(pool, ['cadence_outbox.sql']);
       wake = (await PgOutboxWake.open(container.endpoint, sslMode: .disable)).valueOrNull!;
@@ -87,7 +87,7 @@ void main() {
       final published = Completer<void>();
       final relay = OutboxRelay<PgPool, PgOutboxStore>(
         root: pool,
-        work: SqlUnitOfWork<PgPool, PgOutboxStore, PgTx>(
+        work: PgUnitOfWork<PgPool, PgOutboxStore, PgTx>(
           begin: (pool, options) => pool.begin(options),
           bind: (pool, tx, work) => PgOutboxStore(tx, work: work),
           commit: (tx) => tx.commit(),

@@ -42,7 +42,7 @@ final class OtlpSpanExport extends SpanExport {
     this.maxQueue = 2048,
     this.timeout = const Duration(seconds: 10),
     OtlpSend? send,
-  }) : url = tracesUrl(endpoint),
+  }) : url = tracesUri(endpoint),
        _send = send ?? _httpSend(timeout);
 
   /// The URL of the traces of the collector.
@@ -130,8 +130,12 @@ final class OtlpSpanExport extends SpanExport {
     }
   }
 
+  /// The old name of [tracesUri].
+  @Deprecated('Use tracesUri. This name goes away in a later version.')
+  static Uri tracesUrl(Uri endpoint) => tracesUri(endpoint);
+
   /// Gives the URL of the traces of the collector at [endpoint]. Adds `/v1/traces` if the path does not end with it.
-  static Uri tracesUrl(Uri endpoint) {
+  static Uri tracesUri(Uri endpoint) {
     if (endpoint.path.endsWith('/v1/traces')) return endpoint;
     final base = endpoint.path.endsWith('/') ? endpoint.path.substring(0, endpoint.path.length - 1) : endpoint.path;
     return endpoint.replace(path: '$base/v1/traces');

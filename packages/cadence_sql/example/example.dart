@@ -42,7 +42,7 @@ final class NotesDeps {
 }
 
 /// The unit of work: `begin` takes a connection only when the handler runs a statement.
-final notesWork = SqlUnitOfWork<NotesRoot, NotesDeps, PgTx>(
+final notesWork = PgUnitOfWork<NotesRoot, NotesDeps, PgTx>(
   begin: (root, options) => root.pool.begin(options),
   bind: (root, tx, work) => NotesDeps(tx, work),
   commit: (tx) => tx.commit(),

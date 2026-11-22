@@ -195,15 +195,15 @@ void main() {
   group('OtlpSpanExport', () {
     test('the URL of the traces gets /v1/traces once', () {
       expect(
-        OtlpSpanExport.tracesUrl(Uri.parse('http://localhost:4318')),
+        OtlpSpanExport.tracesUri(Uri.parse('http://localhost:4318')),
         Uri.parse('http://localhost:4318/v1/traces'),
       );
       expect(
-        OtlpSpanExport.tracesUrl(Uri.parse('https://otel.example/base/')),
+        OtlpSpanExport.tracesUri(Uri.parse('https://otel.example/base/')),
         Uri.parse('https://otel.example/base/v1/traces'),
       );
       expect(
-        OtlpSpanExport.tracesUrl(Uri.parse('http://localhost:4318/v1/traces')),
+        OtlpSpanExport.tracesUri(Uri.parse('http://localhost:4318/v1/traces')),
         Uri.parse('http://localhost:4318/v1/traces'),
       );
     });

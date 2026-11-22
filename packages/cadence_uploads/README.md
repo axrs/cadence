@@ -66,7 +66,7 @@ development: its route `PUT /_uploads/{uploadId}` is dev-only, and `App.build` r
 final store = (await LocalDiskUploadStore.create(
   directory: Platform.environment['SHOP_UPLOAD_DIR'] ?? '.cadence/uploads',
   secret: uploadSecret, // 32 random bytes or more
-  baseUrl: Uri.parse('http://localhost:8080'),
+  baseUri: Uri.parse('http://localhost:8080'),
 )).valueOrNull!;
 
 final app = App.build(

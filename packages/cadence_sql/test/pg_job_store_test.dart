@@ -60,7 +60,7 @@ final class ReportHandler extends JobHandler<DateTime> {
 App<PgPool, Deps> instance(String name, PgPool pool, MkClock clock) => App.build<PgPool, Deps>(
   routes: const [],
   root: pool,
-  work: SqlUnitOfWork<PgPool, Deps, PgTx>(
+  work: PgUnitOfWork<PgPool, Deps, PgTx>(
     begin: (pool, options) => pool.begin(options),
     bind: (_, tx, work) => Deps(tx, work),
     commit: (tx) => tx.commit(),
@@ -85,13 +85,13 @@ App<PgPool, Deps> instance(String name, PgPool pool, MkClock clock) => App.build
 
 void main() {
   group('on Postgres', skip: skipWithoutRuntime, () {
-    late PostgresContainer container;
+    late PgContainer container;
     late PgPool pool;
     late MkClock clock;
     final open = <PgTx>[];
 
     setUpAll(() async {
-      container = await PostgresContainer.start();
+      container = await PgContainer.start();
       pool = PgPool.endpoint(container.endpoint, maxConnections: 6, sslMode: .disable);
       await applySqlFiles(pool, ['cadence_jobs.sql', 'cadence_outbox.sql']);
     });
@@ -219,7 +219,7 @@ void main() {
     });
 
     test('a closed work refuses each call', () async {
-      final unit = SqlUnitOfWork<PgPool, PgJobStore, PgTx>(
+      final unit = PgUnitOfWork<PgPool, PgJobStore, PgTx>(
         begin: (pool, options) => pool.begin(options),
         bind: (pool, tx, work) => PgJobStore(tx, work: work),
         commit: (tx) => tx.commit(),

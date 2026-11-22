@@ -62,7 +62,7 @@ void main() {
     final store = (await LocalDiskUploadStore.create(
       directory: '${temporary.path}/uploads',
       secret: List.generate(32, (i) => 255 - i),
-      baseUrl: base,
+      baseUri: base,
     )).valueOrNull!;
     final uploads = Uploads<LocalDiskUploadStore>(
       store: (deps) => deps,

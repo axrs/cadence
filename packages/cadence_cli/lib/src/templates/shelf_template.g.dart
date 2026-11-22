@@ -926,7 +926,7 @@ final class __Name__UnitOfWork implements UnitOfWork<__Name__Deps, __Name__Deps>
     unbound: (root) => root,
   );
 
-  static final _postgres = SqlUnitOfWork<__Name__Deps, __Name__Deps, PgTx>(
+  static final _postgres = PgUnitOfWork<__Name__Deps, __Name__Deps, PgTx>(
     begin: (root, options) => root.pool!.begin(options),
     bind: __Name__Deps.bound,
     commit: (tx) => tx.commit(),

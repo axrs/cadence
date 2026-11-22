@@ -27,7 +27,7 @@ final class ShelfServer {
     this.unreadWait = GuardedBody.defaultUnreadWait,
   }) : _sockets = [?connections, ?adminConnections],
        url = _urlOf(server),
-       adminUrl = adminServer == null ? null : _urlOf(adminServer) {
+       adminUri = adminServer == null ? null : _urlOf(adminServer) {
     _listen(server, handler, connections);
     if (adminServer case final admin?) _listen(admin, adminHandler!, adminConnections);
   }
@@ -74,7 +74,11 @@ final class ShelfServer {
   final HttpServer? adminServer;
 
   /// The address of the admin server, for example `http://localhost:8081`, or `null` if there is no admin server.
-  final Uri? adminUrl;
+  final Uri? adminUri;
+
+  /// The old name of [adminUri].
+  @Deprecated('Use adminUri. This name goes away in a later version.')
+  Uri? get adminUrl => adminUri;
 
   /// The queue of the after-response work of the requests.
   final AfterResponseQueue afterResponse;
@@ -280,7 +284,7 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
     );
   }
   startRelayWorker(relayWorker, relay: relay, out: output);
-  if (running.adminUrl case final adminUrl?) output.writeln('Admin routes on ${adminUrl.resolve(adminPrefix)}');
+  if (running.adminUri case final adminUri?) output.writeln('Admin routes on ${adminUri.resolve(adminPrefix)}');
   output.writeln('Listening on ${running.url}');
   return Pass(running);
 }

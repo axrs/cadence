@@ -11,7 +11,7 @@ dependencies:
   cadence: ^0.11.0
   cadence_contract: ^0.11.0
   cadence_shelf: ^0.11.0
-  # The store in memory uses `FakeKeyset`. A store of SQL uses `Keyset` of `cadence_sql`.
+  # The store in memory uses `FakeKeyset`. A store of SQL uses `PgKeyset` of `cadence_sql`.
   cadence_test: ^0.11.0
 
 dev_dependencies:

@@ -49,7 +49,7 @@ final class ShopDeps {
 ({Map<String, String> headers, Uri url}) signatures(
   AwsCredentials credentials,
   Uri endpoint,
-  Uri objectUrl,
+  Uri objectUri,
   List<int> body,
 ) {
   // #docregion signatures
@@ -63,7 +63,7 @@ final class ShopDeps {
   );
 
   final s3 = SigV4(credentials, region: 'eu-west-1', service: 's3');
-  final url = s3.presign(method: 'PUT', url: objectUrl, at: DateTime.now(), expires: const Duration(minutes: 15));
+  final url = s3.presign(method: 'PUT', url: objectUri, at: DateTime.now(), expires: const Duration(minutes: 15));
   // #enddocregion signatures
   return (headers: headers, url: url);
 }

@@ -29,7 +29,7 @@ void main() {
 
     expect(await statusOf(server.url.resolve('/notes/nte_1')), 200);
     expect(await statusOf(server.url.resolve('/_admin/health')), 404);
-    expect(await statusOf(server.adminUrl!.resolve('/_admin/health')), 200);
+    expect(await statusOf(server.adminUri!.resolve('/_admin/health')), 200);
     expect(await server.stop(), isTrue, reason: 'no request was open');
   });
 

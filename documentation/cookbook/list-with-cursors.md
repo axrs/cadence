@@ -274,7 +274,7 @@ test('an unknown filter, an operator that the field does not have, and an unknow
 
 ## Variations
 
-- **Postgres.** Use `Keyset` and `SortColumn` of `cadence_sql` in the store, and an index for each sort with the
+- **Postgres.** Use `PgKeyset` and `PgSortColumn` of `cadence_sql` in the store, and an index for each sort with the
   tie-breaker. [Step 8 of the tutorial](../tutorial/step-08.md) has a Postgres store, and
   `cadence routes --indexes --sql <file>` writes the indexes.
 - **Offset paging.** `Paging.offset` gives `?offset=`, so a client can go to a page by its number. Use it only for a

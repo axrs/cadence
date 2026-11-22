@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the values of a URI and the job results the same way
 - feature: share the codec of a stored issue
 - feature: keep sessions in Postgres, SQLite and DynamoDB
 - feature: name the test doubles with one rule

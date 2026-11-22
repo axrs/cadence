@@ -833,9 +833,10 @@ final class JobDecision {
   String toString() => 'JobDecision(${next.name}${at == null ? '' : ' at $at'})';
 }
 
-/// The result of one claimed job: the attempt, the decision, and the result of the record in the store.
+/// The record of the runner for one claimed job: the `JobOutcome` of the attempt, the `JobDecision`, and the
+/// result of the write of the decision in the job store.
 final class JobResult {
-  /// Makes the result.
+  /// Makes the record.
   const JobResult(this.attempt, this.decision, {required this.recorded});
 
   /// The attempt.
@@ -853,18 +854,18 @@ final class JobResult {
   String toString() => 'JobResult(${attempt.job.name}, ${decision.next.name})';
 }
 
-/// The results of one [JobRunner.runOnce].
+/// The report of one [JobRunner.runOnce]: the `JobResult` of each claimed job.
 final class JobReport {
   /// Makes the report.
   JobReport(List<JobResult> results) : results = List.unmodifiable(results);
 
-  /// The result of each claimed job, in the sequence of the claim.
+  /// The `JobResult` of each claimed job, in the sequence of the claim.
   final List<JobResult> results;
 
   /// The number of claimed jobs.
   int get claimed => results.length;
 
-  /// The results with the decision [next].
+  /// The records with the decision [next].
   List<JobResult> withNext(JobNext next) => [
     for (final result in results)
       if (result.decision.next == next) result,

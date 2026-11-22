@@ -217,12 +217,12 @@ LIMIT @limit''');
     return found.andThen(_readAll);
   });
 
-  /// Gives a page of the published products, with `Keyset` and `SqlFilter`. The query reads one more row than the
+  /// Gives a page of the published products, with `PgKeyset` and `PgFilter`. The query reads one more row than the
   /// limit, to know if there is a next page.
   @override
   Future<Checked<Page<Product>>> list(PageRequest<ListSort> request, ProductFilter filter) => _run((tx) async {
-    final parts = Keyset.of(request, columns: listColumns, tieBreaker: listTieBreaker).andThen(
-      (keyset) => SqlFilter.of(listFilters(filter), columns: listFilterColumns).map((where) => (keyset, where)),
+    final parts = PgKeyset.of(request, columns: listColumns, tieBreaker: listTieBreaker).andThen(
+      (keyset) => PgFilter.of(listFilters(filter), columns: listFilterColumns).map((where) => (keyset, where)),
     );
     return parts.flatMap((parts) async {
       final (keyset, where) = parts;

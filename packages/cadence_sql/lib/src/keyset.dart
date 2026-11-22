@@ -13,9 +13,9 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// not the value of the column, for example `DateTime.parse` for a timestamp. The default gives the key with no
 /// change. Make sure that [param] does not throw. The cursor has a signature, so its keys are the keys that the
 /// keyset wrote.
-final class SortColumn<T> {
+final class PgSortColumn<T> {
   /// Makes the column [name] with the [value] function and the optional [param] function.
-  const SortColumn(this.name, this.value, {this.param});
+  const PgSortColumn(this.name, this.value, {this.param});
 
   /// The SQL text of the column.
   final String name;
@@ -32,18 +32,18 @@ final class SortColumn<T> {
 /// Put the parts in the query, and use `?` placeholders with `Sql.indexed(sql, substitution: '?')`:
 ///
 /// ```dart
-/// final keyset = Keyset.of(request, columns: {
-///   ProductSort.createdAt: SortColumn('created_at', (p) => p.createdAt, param: (k) => DateTime.parse('$k')),
-///   ProductSort.name: SortColumn('name', (p) => p.name),
-/// }, tieBreaker: SortColumn('product_id', (p) => p.id));
+/// final keyset = PgKeyset.of(request, columns: {
+///   ProductSort.createdAt: PgSortColumn('created_at', (p) => p.createdAt, param: (k) => DateTime.parse('$k')),
+///   ProductSort.name: PgSortColumn('name', (p) => p.name),
+/// }, tieBreaker: PgSortColumn('product_id', (p) => p.id));
 /// // 'select … where ${keyset.boundary} order by ${keyset.orderBy} limit ${keyset.fetch}', keyset.params
 /// // Then: keyset.page(products)
 /// ```
 ///
 /// The tie-breaker goes last in the order, in the direction of the last key of the sort. It must be unique for
 /// each row. The columns must not contain `NULL`, because SQL does not compare `NULL` with `<` or `>`.
-final class Keyset<T, S extends Enum> {
-  Keyset._(this.request, this._columns, this._descending);
+final class PgKeyset<T, S extends Enum> {
+  PgKeyset._(this.request, this._columns, this._descending);
 
   /// Makes the parts for [request], with the [columns] of the sorts and the [tieBreaker] column.
   ///
@@ -54,20 +54,20 @@ final class Keyset<T, S extends Enum> {
   /// - `Pass` with the parts in each other case.
   ///
   /// This function does not throw.
-  static Checked<Keyset<T, S>> of<T, S extends Enum>(
+  static Checked<PgKeyset<T, S>> of<T, S extends Enum>(
     PageRequest<S> request, {
-    required Map<S, SortColumn<T>> columns,
-    required SortColumn<T> tieBreaker,
+    required Map<S, PgSortColumn<T>> columns,
+    required PgSortColumn<T> tieBreaker,
   }) {
     if (request.offset != null) {
-      return Fail(Issues.single(Unexpected(StateError('Keyset does not page with an offset. Use Page.offset.'))));
+      return Fail(Issues.single(Unexpected(StateError('PgKeyset does not page with an offset. Use Page.offset.'))));
     }
     final missing = [
       for (final key in request.sort)
         if (!columns.containsKey(key.field)) key.field.name,
     ];
     if (missing.isNotEmpty) {
-      return Fail(Issues.single(Unexpected(StateError('Keyset has no column for the sort ${missing.join(', ')}.'))));
+      return Fail(Issues.single(Unexpected(StateError('PgKeyset has no column for the sort ${missing.join(', ')}.'))));
     }
     final ordered = [for (final key in request.sort) columns[key.field]!, tieBreaker];
     final last = request.sort.lastOrNull?.descending ?? false;
@@ -75,14 +75,14 @@ final class Keyset<T, S extends Enum> {
     if (request.cursor case final cursor? when cursor.keys.length != ordered.length) {
       return Fail(Issues.single(const InvalidCursor(), at: const IssuePath([FieldKey('cursor')])));
     }
-    return Pass(Keyset._(request, ordered, descending));
+    return Pass(PgKeyset._(request, ordered, descending));
   }
 
   /// The request of the page.
   final PageRequest<S> request;
 
   /// The columns in the order of the sort, with the tie-breaker last.
-  final List<SortColumn<T>> _columns;
+  final List<PgSortColumn<T>> _columns;
 
   /// The direction of each column in [_columns], as the request gives it.
   final List<bool> _descending;
@@ -169,3 +169,11 @@ final class Keyset<T, S extends Enum> {
 
   static Object? _same(Object? key) => key;
 }
+
+/// The old name of [PgSortColumn].
+@Deprecated('Use PgSortColumn. This name goes away in a later version.')
+typedef SortColumn<T> = PgSortColumn<T>;
+
+/// The old name of [PgKeyset].
+@Deprecated('Use PgKeyset. This name goes away in a later version.')
+typedef Keyset<T, S extends Enum> = PgKeyset<T, S>;

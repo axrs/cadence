@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: name the values of a URI and the job results the same way
+
 ## 0.2.1
 
 - fix: need Dart 3.11 in each package and starter

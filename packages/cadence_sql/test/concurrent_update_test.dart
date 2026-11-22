@@ -93,7 +93,7 @@ App<Root, Deps> appWith(Root root) => App.build<Root, Deps>(
     ),
   ],
   root: root,
-  work: SqlUnitOfWork<Root, Deps, PgTx>(
+  work: PgUnitOfWork<Root, Deps, PgTx>(
     begin: (root, options) => root.pool.begin(options),
     bind: Deps.new,
     commit: (tx) => tx.commit(),
@@ -114,11 +114,11 @@ RawRequest post(String text) => RawRequest(
 
 void main() {
   group('on Postgres', skip: skipWithoutRuntime, () {
-    late PostgresContainer container;
+    late PgContainer container;
     late PgPool pool;
 
     setUpAll(() async {
-      container = await PostgresContainer.start();
+      container = await PgContainer.start();
       pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: .disable);
       await pool.pool.execute('CREATE TABLE names (name text PRIMARY KEY)');
       await pool.pool.execute('CREATE TABLE stock (sku text PRIMARY KEY, count int)');

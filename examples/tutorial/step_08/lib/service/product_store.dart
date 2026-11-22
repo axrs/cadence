@@ -65,10 +65,10 @@ abstract interface class ProductStore {
 
 // #docregion columns
 /// The column of each sort of the catalog, with the value of a product.
-const listColumns = {ListSort.name: SortColumn<Product>('name', _nameOf)};
+const listColumns = {ListSort.name: PgSortColumn<Product>('name', _nameOf)};
 
 /// The column that breaks a tie: the id is unique.
-const listTieBreaker = SortColumn<Product>('product_id', _idOf);
+const listTieBreaker = PgSortColumn<Product>('product_id', _idOf);
 
 Object? _nameOf(Product product) => product.name;
 
@@ -147,7 +147,7 @@ final class InMemoryProductStore implements ProductStore {
   /// same direction, as in `PgProductStore`.
   @override
   Future<Checked<Page<Product>>> list(PageRequest<ListSort> request) async =>
-      Keyset.of(request, columns: listColumns, tieBreaker: listTieBreaker).map((keyset) {
+      PgKeyset.of(request, columns: listColumns, tieBreaker: listTieBreaker).map((keyset) {
         final descending = request.sort.firstOrNull?.descending ?? false;
         int compare(String name, String id, Product product) {
           final order = name.compareTo(product.name);

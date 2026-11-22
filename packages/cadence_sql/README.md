@@ -5,7 +5,7 @@ This package is part of cadence 0.1, a pre-release.
 
 ## What it does
 
-- **`SqlUnitOfWork`.** Begins one transaction for each request, and commits or rolls it back after the reply. A
+- **`PgUnitOfWork`.** Begins one transaction for each request, and commits or rolls it back after the reply. A
   handler never commits. The transaction takes a connection only when the handler runs a statement.
 - **`PgPool` and `PgTx`.** The pool of connections and one transaction. A statement gives a `Checked` result and
   does not throw. A concurrent update gives a `Conflict` that the unit of work can retry.
@@ -20,7 +20,7 @@ This package is part of cadence 0.1, a pre-release.
 - **The tables of the stores.** `lib/sql/postgres` has one SQL file for each store. Copy the files into the
   migrations of your service, and apply them with your migration tool, for example Flyway. cadence does not change
   the schema of your database.
-- **Lists.** `Keyset` and `SqlFilter` give the SQL of keyset paging and of the filters of a list endpoint.
+- **Lists.** `PgKeyset` and `PgFilter` give the SQL of keyset paging and of the filters of a list endpoint.
 - **Tests.** `package:cadence_sql/testing.dart` starts a Postgres database in a container with `docker` or
   `podman`.
 
@@ -77,7 +77,7 @@ final class ShopDeps {
 ## Its place in the packages
 
 - It depends on `cadence`, `cadence_contract` and `postgres`.
-- An app gives an `SqlUnitOfWork` to `App.build`, and the stores to `App.build` in `IdempotencyKeys`, `EffectHandling` and `Jobs`.
+- An app gives a `PgUnitOfWork` to `App.build`, and the stores to `App.build` in `IdempotencyKeys`, `EffectHandling` and `Jobs`.
 - The tests start Postgres in a container. Without a container runtime, they skip.
 
 `dart run tool/check_imports.dart` checks the rules of the packages. See

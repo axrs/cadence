@@ -14,11 +14,11 @@ typedef Item = ({String id, DateTime createdAt, int price});
 
 final start = DateTime.utc(2026, 12, 8, 9);
 
-final columns = <ItemSort, SortColumn<Item>>{
-  ItemSort.createdAt: SortColumn('created_at', (i) => i.createdAt, param: (key) => DateTime.parse('$key')),
-  ItemSort.price: SortColumn('price', (i) => i.price),
+final columns = <ItemSort, PgSortColumn<Item>>{
+  ItemSort.createdAt: PgSortColumn('created_at', (i) => i.createdAt, param: (key) => DateTime.parse('$key')),
+  ItemSort.price: PgSortColumn('price', (i) => i.price),
 };
-final tieBreaker = SortColumn<Item>('id', (i) => i.id);
+final tieBreaker = PgSortColumn<Item>('id', (i) => i.id);
 
 /// The reference store of `cadence_test`, with the same sorts.
 final reference = FakeKeyset<Item, ItemSort>(
@@ -31,8 +31,8 @@ PageRequest<ItemSort> request(List<SortKey<ItemSort>> sort, {Cursor? cursor, int
 
 Cursor cursor(PageDirection direction, List<Object?> keys) => Cursor(direction: direction, keys: keys, text: 'c');
 
-Keyset<Item, ItemSort> keyset(PageRequest<ItemSort> request) =>
-    Keyset.of(request, columns: columns, tieBreaker: tieBreaker).valueOrNull!;
+PgKeyset<Item, ItemSort> keyset(PageRequest<ItemSort> request) =>
+    PgKeyset.of(request, columns: columns, tieBreaker: tieBreaker).valueOrNull!;
 
 Item item(int n, {int? price}) => (id: 'itm_$n', createdAt: start.add(Duration(minutes: n)), price: price ?? n);
 
@@ -74,7 +74,7 @@ void main() {
 
     test('offset paging, a sort with no column, or a cursor with the wrong keys is a Fail', () {
       expect(
-        Keyset.of(
+        PgKeyset.of(
           const PageRequest(limit: 2, sort: byNewest, offset: 0),
           columns: columns,
           tieBreaker: tieBreaker,
@@ -82,11 +82,11 @@ void main() {
         isFail(hasIssue(code: 'cadence.unexpected')),
       );
       expect(
-        Keyset.of(request(byNewest), columns: const <ItemSort, SortColumn<Item>>{}, tieBreaker: tieBreaker),
+        PgKeyset.of(request(byNewest), columns: const <ItemSort, PgSortColumn<Item>>{}, tieBreaker: tieBreaker),
         isFail(hasIssue(code: 'cadence.unexpected')),
       );
       expect(
-        Keyset.of(
+        PgKeyset.of(
           request(byNewest, cursor: cursor(.forward, [1])),
           columns: columns,
           tieBreaker: tieBreaker,
@@ -121,13 +121,13 @@ void main() {
   });
 
   group('on Postgres', skip: skipWithoutRuntime, () {
-    late PostgresContainer container;
+    late PgContainer container;
     late PgPool pool;
     // The prices repeat, so the tie-breaker decides the order in each group of a price.
     final items = [for (var n = 1; n <= 11; n++) item(n, price: n % 3)];
 
     setUpAll(() async {
-      container = await PostgresContainer.start();
+      container = await PgContainer.start();
       pool = PgPool.endpoint(container.endpoint, maxConnections: 2, sslMode: .disable);
       await pool.pool.execute('CREATE TABLE items (id text PRIMARY KEY, created_at timestamptz NOT NULL, price int)');
       for (final i in items) {

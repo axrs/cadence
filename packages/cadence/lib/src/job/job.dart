@@ -14,9 +14,11 @@ import 'schedule.dart';
 
 export 'schedule.dart';
 
-/// The result of one attempt of a job that did not fail.
+/// The outcome of one attempt of a job that did not fail, as the handler gives it.
 ///
-/// A failure is a `Fail` from `JobHandler.run`, not an outcome.
+/// A failure is a `Fail` from `JobHandler.run`, not an outcome. The runner changes the outcome into a `JobDecision`.
+/// A `JobResult` keeps the attempt and the decision for one claimed job. A `JobReport` keeps the `JobResult` of each
+/// job of one run of the runner.
 sealed class JobOutcome {
   const JobOutcome();
 

@@ -91,7 +91,7 @@ The rate limits by IP use this address.
 
 ## A running server
 
-`startShelf` takes the same options and gives the `ShelfServer`: its `url`, its `adminUrl`, `stop` and `close`.
+`startShelf` takes the same options and gives the `ShelfServer`: its `url`, its `adminUri`, `stop` and `close`.
 Use it in a test, with port 0 for a free port:
 
 <!-- sample: ../samples/lib/runtimes/shelf.dart#start -->
@@ -127,7 +127,7 @@ test('the admin routes are on their own port, and the main port gives 404 for th
 
   expect(await statusOf(server.url.resolve('/notes/nte_1')), 200);
   expect(await statusOf(server.url.resolve('/_admin/health')), 404);
-  expect(await statusOf(server.adminUrl!.resolve('/_admin/health')), 200);
+  expect(await statusOf(server.adminUri!.resolve('/_admin/health')), 200);
   expect(await server.stop(), isTrue, reason: 'no request was open');
 });
 

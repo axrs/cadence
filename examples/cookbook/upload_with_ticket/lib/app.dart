@@ -79,7 +79,7 @@ Future<Checked<ShelfServer>> startLocal({
   final created = await LocalDiskUploadStore.create(
     directory: directory,
     secret: secret,
-    baseUrl: Uri.parse('http://localhost:$port'),
+    baseUri: Uri.parse('http://localhost:$port'),
   );
   return switch (created) {
     Pass(value: final store) => startShelf(

@@ -11,12 +11,12 @@ import 'package:test/test.dart';
 enum Status { draft, published }
 
 const columns = {
-  'status': FilterColumn('status'),
-  'price': FilterColumn('price_minor', param: _minor),
-  'name': FilterColumn('name'),
-  'note': FilterColumn('note'),
-  'tag': FilterColumn.array('tags'),
-  'size': FilterColumn.array('sizes', elementType: 'integer'),
+  'status': PgFilterColumn('status'),
+  'price': PgFilterColumn('price_minor', param: _minor),
+  'name': PgFilterColumn('name'),
+  'note': PgFilterColumn('note'),
+  'tag': PgFilterColumn.array('tags'),
+  'size': PgFilterColumn.array('sizes', elementType: 'integer'),
 };
 
 /// The minor units of a money text, for example `'1.50'` gives `150`.
@@ -24,14 +24,14 @@ Object? _minor(Object? value) => (double.parse('$value') * 100).round();
 
 Filter<V> where<V>(FilterOp op, List<V> values, {bool? exists}) => Filter([Condition(op, values, exists: exists)]);
 
-SqlFilter filter(Map<String, Filter<Object?>?> filters) => SqlFilter.of(filters, columns: columns).valueOrNull!;
+PgFilter filter(Map<String, Filter<Object?>?> filters) => PgFilter.of(filters, columns: columns).valueOrNull!;
 
 void main() {
   group('the SQL condition', () {
     test('no filter is TRUE with no parameters', () {
       expect(filter({}).sql, 'TRUE');
       expect(filter({'status': null}).params, isEmpty);
-      expect(SqlFilter.none.sql, 'TRUE');
+      expect(PgFilter.none.sql, 'TRUE');
     });
 
     test('each condition of each filter is joined with AND, and the parameters go in the same order', () {
@@ -103,23 +103,23 @@ void main() {
 
     test('a filter with no column, or an operator that an array cannot use, is a Fail', () {
       expect(
-        SqlFilter.of({
+        PgFilter.of({
           'other': where(.eq, ['s']),
         }, columns: columns),
         isFail(hasIssue(code: 'cadence.unexpected')),
       );
       expect(
-        SqlFilter.of({
+        PgFilter.of({
           'tag': where(.prefix, ['re']),
         }, columns: columns),
         isFail(hasIssue(code: 'cadence.unexpected')),
       );
       expect(
-        SqlFilter.of(
+        PgFilter.of(
           {
             'tag': where(.in_, ['re']),
           },
-          columns: {'tag': const FilterColumn.array('tags', elementType: 'text[]; DROP TABLE items')},
+          columns: {'tag': const PgFilterColumn.array('tags', elementType: 'text[]; DROP TABLE items')},
         ),
         isFail(hasIssue(code: 'cadence.unexpected')),
       );
@@ -127,11 +127,11 @@ void main() {
   });
 
   group('on Postgres', skip: skipWithoutRuntime, () {
-    late PostgresContainer container;
+    late PgContainer container;
     late PgPool pool;
 
     setUpAll(() async {
-      container = await PostgresContainer.start();
+      container = await PgContainer.start();
       pool = PgPool.endpoint(container.endpoint, maxConnections: 2, sslMode: .disable);
       await pool.pool.execute(
         'CREATE TABLE items (id text PRIMARY KEY, status text NOT NULL, price_minor int NOT NULL, name text NOT NULL, '

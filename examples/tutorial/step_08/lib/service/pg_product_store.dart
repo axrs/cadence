@@ -60,7 +60,7 @@ final class PgProductStore implements ProductStore {
   // #docregion list
   @override
   Future<Checked<Page<Product>>> list(PageRequest<ListSort> request) => _run(
-    (tx) async => switch (Keyset.of(request, columns: listColumns, tieBreaker: listTieBreaker)) {
+    (tx) async => switch (PgKeyset.of(request, columns: listColumns, tieBreaker: listTieBreaker)) {
       Fail(:final issues) => Fail(issues),
       Pass(value: final keyset) => (await tx.execute(
         Sql.indexed(

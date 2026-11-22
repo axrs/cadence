@@ -258,7 +258,7 @@ The recipe also tests a declined card, and that a client sees the state of the s
 - **A step that never passes.** After the last retry, the job is a dead letter, and the order stays in its state,
   for example `charged`. Fix the cause, then send the job to its queue again. For the queues of an environment in
   `cadence.yaml`, `cadence job retry <jobId> --env <name>` does it.
-- **One transaction for each step.** With `SqlUnitOfWork` of `cadence_sql`, the new state of the order and the job
+- **One transaction for each step.** With `PgUnitOfWork` of `cadence_sql`, the new state of the order and the job
   of the next step commit together, in the transaction of the attempt.
 - **Tell the client.** Record an event effect when the saga ends, for example to send an email or a push message.
 

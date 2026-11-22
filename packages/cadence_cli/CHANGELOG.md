@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the values of a URI and the job results the same way
 - fix: settle the effects of a request and a job with one settler
 - feature: export only the public API of the CLI and Lambda packages
 - feature: show the effect type and the app codes in the test messages

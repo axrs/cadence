@@ -9,9 +9,9 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// the filter into a parameter of the query, for example a money text into minor units. The default gives the name
 /// of an `Enum`, and each other value with no change. Make sure that [param] does not throw. The contract of the
 /// filter parsed the value before.
-final class FilterColumn {
+final class PgFilterColumn {
   /// Makes the column [name] of a single value.
-  const FilterColumn(this.name, {this.param}) : array = false, elementType = null;
+  const PgFilterColumn(this.name, {this.param}) : array = false, elementType = null;
 
   /// Makes the column [name] of an SQL array, for example `tags text[]`.
   ///
@@ -21,7 +21,7 @@ final class FilterColumn {
   /// The [elementType] is the SQL type of an item of the array, for example `integer` for `sizes integer[]`. The
   /// default is `text`. Postgres needs it for `in`. A parameter with no type gives a `text[]`, and `integer[] &&
   /// text[]` is not a valid operator.
-  const FilterColumn.array(this.name, {this.param, String this.elementType = 'text'}) : array = true;
+  const PgFilterColumn.array(this.name, {this.param, String this.elementType = 'text'}) : array = true;
 
   /// The SQL text of the column.
   final String name;
@@ -39,12 +39,12 @@ final class FilterColumn {
 /// The SQL condition of the filters of a request, with `?` placeholders.
 ///
 /// Put [sql] in the `WHERE` clause, and give [params] in the same order. Use the placeholders with
-/// `Sql.indexed(sql, substitution: '?')`. If there is also a `Keyset`, put the filter before its boundary:
+/// `Sql.indexed(sql, substitution: '?')`. If there is also a `PgKeyset`, put the filter before its boundary:
 ///
 /// ```dart
-/// final where = SqlFilter.of({'status': filter.status, 'tag': filter.tag}, columns: {
-///   'status': const FilterColumn('status'),
-///   'tag': const FilterColumn.array('tags'),
+/// final where = PgFilter.of({'status': filter.status, 'tag': filter.tag}, columns: {
+///   'status': const PgFilterColumn('status'),
+///   'tag': const PgFilterColumn.array('tags'),
 /// });
 /// // 'select … where ${where.sql} and ${keyset.boundary} …', [...where.params, ...keyset.params]
 /// ```
@@ -58,14 +58,14 @@ final class FilterColumn {
 /// | `in` | `a IN (?, ?)` | `a && ARRAY[?, ?]::text[]` |
 /// | `prefix` | `a LIKE ? ESCAPE '\'` | not available |
 /// | `exists` | `a IS NOT NULL`, or `a IS NULL` for `false` | the same |
-final class SqlFilter {
-  const SqlFilter._(this.sql, this.params);
+final class PgFilter {
+  const PgFilter._(this.sql, this.params);
 
   /// Makes the condition of the [filters], by the name of the field, with the [columns] of the fields.
   ///
   /// The result is `Fail` with `Unexpected` if a filter has no column, if an array column has an operator that it
   /// cannot use, or if its element type is not an SQL type name. The result is `Pass` in each other case. This function does not throw.
-  static Checked<SqlFilter> of(Map<String, Filter<Object?>?> filters, {required Map<String, FilterColumn> columns}) {
+  static Checked<PgFilter> of(Map<String, Filter<Object?>?> filters, {required Map<String, PgFilterColumn> columns}) {
     final terms = <String>[];
     final params = <Object?>[];
     final problems = <String>[];
@@ -94,13 +94,13 @@ final class SqlFilter {
       }
     }
     if (problems.isNotEmpty) {
-      return Fail(Issues.single(Unexpected(StateError('SqlFilter: ${problems.join('; ')}.'))));
+      return Fail(Issues.single(Unexpected(StateError('PgFilter: ${problems.join('; ')}.'))));
     }
-    return Pass(SqlFilter._(terms.isEmpty ? 'TRUE' : terms.join(' AND '), List.unmodifiable(params)));
+    return Pass(PgFilter._(terms.isEmpty ? 'TRUE' : terms.join(' AND '), List.unmodifiable(params)));
   }
 
   /// No filter: the condition is `TRUE`, with no parameters.
-  static const none = SqlFilter._('TRUE', []);
+  static const none = PgFilter._('TRUE', []);
 
   /// The condition, for example `status IN (?, ?) AND price_minor >= ?`. With no condition, it is `TRUE`.
   final String sql;
@@ -144,3 +144,11 @@ final class SqlFilter {
 
   static Object? _default(Object? value) => value is Enum ? value.name : value;
 }
+
+/// The old name of [PgFilterColumn].
+@Deprecated('Use PgFilterColumn. This name goes away in a later version.')
+typedef FilterColumn = PgFilterColumn;
+
+/// The old name of [PgFilter].
+@Deprecated('Use PgFilter. This name goes away in a later version.')
+typedef SqlFilter = PgFilter;

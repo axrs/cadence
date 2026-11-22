@@ -48,19 +48,24 @@ Checked<String> _readId(RequestReader r) {
 /// The URL of a ticket has an HMAC-SHA256 signature of the id and the expiry time, made with the `secret`. Add
 /// [route] to the routes of the app, and [interceptor] to its interceptors. Use this store for development only.
 final class LocalDiskUploadStore implements UploadStore {
-  LocalDiskUploadStore._(this.directory, this._secret, this.baseUrl, this._clock);
+  LocalDiskUploadStore._(this.directory, this._secret, this.baseUri, this._clock);
 
   /// Opens the store in the [directory], and makes its directories if they do not exist.
   ///
-  /// The [baseUrl] is the address of the app, for example `http://localhost:8080`. The [secret] signs the URLs of
+  /// The [baseUri] is the address of the app, for example `http://localhost:8080`. The [secret] signs the URLs of
   /// the tickets: give 32 random bytes or more. If a directory cannot be made or its permissions cannot be set,
   /// gives a `Fail` with `Unavailable`. This method does not throw.
+  ///
+  /// [baseUrl] is the old name of [baseUri]. If you give neither, the result is a `Fail` with `Required`.
   static Future<Checked<LocalDiskUploadStore>> create({
     required String directory,
     required List<int> secret,
-    required Uri baseUrl,
+    Uri? baseUri,
+    @Deprecated('Use baseUri. This name goes away in a later version.') Uri? baseUrl,
     DateTime Function()? clock,
   }) async {
+    final base = baseUri ?? baseUrl;
+    if (base == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'baseUri'));
     if (secret.length < 32) {
       return Fail(
         Issues.single(const TooSmall(Bound(measure: .bytes, limit: 32)), at: IssuePath.root / 'secret'),
@@ -77,14 +82,18 @@ final class LocalDiskUploadStore implements UploadStore {
       if (await ownerOnlyDirectory(child) case Fail(:final issues)) return Fail(issues);
     }
     final now = clock ?? () => DateTime.now().toUtc();
-    return Pass(LocalDiskUploadStore._(root, List.unmodifiable(secret), baseUrl, now));
+    return Pass(LocalDiskUploadStore._(root, List.unmodifiable(secret), base, now));
   }
 
   /// The directory that the operator chose.
   final Directory directory;
 
   /// The address of the app. The URL of a ticket starts with it.
-  final Uri baseUrl;
+  final Uri baseUri;
+
+  /// The old name of [baseUri].
+  @Deprecated('Use baseUri. This name goes away in a later version.')
+  Uri get baseUrl => baseUri;
 
   final List<int> _secret;
   final DateTime Function() _clock;
@@ -110,7 +119,7 @@ final class LocalDiskUploadStore implements UploadStore {
     return Pass(
       UploadTicket(
         uploadId: upload.id,
-        url: baseUrl.replace(
+        url: baseUri.replace(
           path: '/_uploads/${upload.id}',
           queryParameters: {'expires': expires, 'signature': _sign(upload.id, expires)},
         ),

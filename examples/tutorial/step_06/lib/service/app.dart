@@ -83,7 +83,7 @@ final class ShopUnitOfWork implements UnitOfWork<ShopDeps, ShopDeps> {
   /// Makes the unit of work.
   const ShopUnitOfWork();
 
-  static final _postgres = SqlUnitOfWork<ShopDeps, ShopDeps, PgTx>(
+  static final _postgres = PgUnitOfWork<ShopDeps, ShopDeps, PgTx>(
     begin: (root, options) => root.pool!.begin(options),
     bind: ShopDeps.bound,
     commit: (tx) => tx.commit(),

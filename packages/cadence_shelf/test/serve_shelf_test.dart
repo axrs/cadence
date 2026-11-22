@@ -76,7 +76,7 @@ void main() {
       final started = await startShelf(() => buildHello(admin: true), port: 0, adminPort: 0, out: out);
       final server = started.valueOrNull!;
       addTearDown(server.close);
-      final admin = server.adminUrl!;
+      final admin = server.adminUri!;
       expect(out.toString(), contains('Admin routes on ${admin.resolve('/_admin')}'));
       expect(await statusOf(admin.resolve('/_admin/ping')), 200);
       expect(await statusOf(admin.resolve('/hello')), 404);
@@ -97,7 +97,7 @@ void main() {
       addTearDown(server.close);
       expect(await statusOf(server.url.resolve('/v1/_admin/ping')), 404);
       expect(await statusOf(server.url.resolve('/v1/hello')), 204);
-      expect(await statusOf(server.adminUrl!.resolve('/v1/_admin/ping')), 200);
+      expect(await statusOf(server.adminUri!.resolve('/v1/_admin/ping')), 200);
       expect(await server.stop(), isTrue);
     });
 
@@ -105,7 +105,7 @@ void main() {
       final started = await startShelf(() => buildHello(admin: true), port: 0, out: StringBuffer());
       final server = started.valueOrNull!;
       addTearDown(server.close);
-      expect(server.adminUrl, isNull);
+      expect(server.adminUri, isNull);
       expect(await statusOf(server.url.resolve('/_admin/ping')), 200);
     });
 

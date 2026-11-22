@@ -139,7 +139,7 @@ For paging with the keys of DynamoDB, see `DynamoPage` in the
 
 Add a lifecycle rule to the bucket, so that S3 deletes the old pending uploads and the old traces.
 
-If your app calls `S3Client` directly, `send`, `presign` and `objectUrl` refuse a key with a `.` or `..` segment.
+If your app calls `S3Client` directly, `send`, `presign` and `objectUri` refuse a key with a `.` or `..` segment.
 They give a `Fail` with `cadence.invalid_format` and send nothing. A `Uri` removes those segments, so the request
 would go to a different key, or with path style to a different bucket.
 

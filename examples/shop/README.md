@@ -8,7 +8,7 @@ Status: the service has six endpoints, with a database in memory. The reads need
 |---|---|---|
 | `GetProduct` | `GET /products/:productId` | A `ResourceHandler`, `404` / `410`, `ETag` and `304` |
 | `SearchProducts` | `GET /products?q=…` | The parsing of the query string, and rules that use two parameters |
-| `ListProducts` | `GET /catalog` | Signed keyset cursors, declared sorts and filters, and the `Link` header; on Postgres with `Keyset` and `SqlFilter` |
+| `ListProducts` | `GET /catalog` | Signed keyset cursors, declared sorts and filters, and the `Link` header; on Postgres with `PgKeyset` and `PgFilter` |
 | `CreateProduct` | `POST /products` | A JSON body, `201` with `Location`, a domain issue (`409`), an optional `Idempotency-Key`, and the event `ProductCreated` through the outbox |
 | `UpdateProduct` | `PUT /products/:productId` | A required `If-Match`: `428` and `412` |
 | `DeleteProduct` | `DELETE /products/:productId` | A required `If-Match`, and `204` |
@@ -286,7 +286,7 @@ link: </catalog?limit=1&sort=name&cursor=eyJ2IjoxLCJl…>; rel="next"
 
 Send the cursor with the same `sort` and filters to get the next page: the lamp is followed by the chair, and that page has a `prev` cursor and no `next`. The cursor is signed and bound to the query, so a cursor with an other sort is `422` with `cadence.cursor_mismatch`. Each process of the server signs with a random key, so a cursor stops working when the server stops.
 
-The store reads one row more than the limit to know if there is a next page. In memory, `listInMemory` pages the rows; on Postgres, `Keyset` writes the `ORDER BY` and the boundary after the cursor, and `SqlFilter` writes the filters, both with parameters. A product that an other request inserts while a client reads the pages does not move the boundary, so no product comes two times and no product is missed.
+The store reads one row more than the limit to know if there is a next page. In memory, `listInMemory` pages the rows; on Postgres, `PgKeyset` writes the `ORDER BY` and the boundary after the cursor, and `PgFilter` writes the filters, both with parameters. A product that an other request inserts while a client reads the pages does not move the boundary, so no product comes two times and no product is missed.
 
 ### Make a product
 
@@ -833,7 +833,7 @@ The other files:
 | [`lib/products/search_products_handler.dart`](shop_service/lib/products/search_products_handler.dart) | An `ActionHandler`. `toProductSearch` checks the rules that use two parameters, then the store searches |
 | [`shop_contracts/lib/products/list_products.dart`](shop_contracts/lib/products/list_products.dart) | The endpoint `ListProducts`, its paging (`ListSort`, `-updatedAt`, tie-breaker `id`) and its filters (`ProductFilter`) |
 | [`lib/products/list_products_handler.dart`](shop_service/lib/products/list_products_handler.dart) | An `ActionHandler`: it calls `ProductStore.list` and gives `Reply.page`. The engine signs the cursors and writes `Link` |
-| [`lib/products/product_list.dart`](shop_service/lib/products/product_list.dart) | The `SortColumn`s and `FilterColumn`s of the list, and `listInMemory` for the memory store |
+| [`lib/products/product_list.dart`](shop_service/lib/products/product_list.dart) | The `PgSortColumn`s and `PgFilterColumn`s of the list, and `listInMemory` for the memory store |
 | [`shop_contracts/lib/products/export_products.dart`](shop_contracts/lib/products/export_products.dart) | The endpoint `ExportProducts`, and the result `OutgoingProductExport` with the state and the version of each product |
 | [`lib/products/export_products_handler.dart`](shop_service/lib/products/export_products_handler.dart) | An `ActionHandler` on a route with `WorkScope.none`. It reads the committed rows |
 | [`lib/shop_issue_messages.dart`](shop_service/lib/shop_issue_messages.dart) | `ShopIssueMessages`: the messages of the domain kinds of the shop |

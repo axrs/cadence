@@ -22,7 +22,7 @@ final class CadenceRelicServer {
     this.url,
     this.afterResponse, {
     relic.RelicApp? adminApp,
-    this.adminUrl,
+    this.adminUri,
     this.jobs,
     this.relay,
     List<TrackedServerSocket> sockets = const [],
@@ -55,7 +55,11 @@ final class CadenceRelicServer {
   int get port => url.port;
 
   /// The address of the admin server, for example `http://127.0.0.1:8081`, or `null` if there is no admin server.
-  final Uri? adminUrl;
+  final Uri? adminUri;
+
+  /// The old name of [adminUri].
+  @Deprecated('Use adminUri. This name goes away in a later version.')
+  Uri? get adminUrl => adminUri;
 
   /// The queue of the after-response work of the requests.
   final AfterResponseQueue afterResponse;
@@ -235,7 +239,7 @@ Future<Checked<CadenceRelicServer>> startRelic<R, D>(
     url,
     queue,
     adminApp: adminApp,
-    adminUrl: adminServer == null ? null : Uri(scheme: 'http', host: name, port: adminServer.port),
+    adminUri: adminServer == null ? null : Uri(scheme: 'http', host: name, port: adminServer.port),
     jobs: workers,
     relay: relayWorker,
     sockets: [connections, ?adminConnections],
@@ -262,7 +266,7 @@ Future<Checked<CadenceRelicServer>> startRelic<R, D>(
     );
   }
   startRelayWorker(relayWorker, relay: relay, out: output);
-  if (running.adminUrl case final adminUrl?) output.writeln('Admin routes on ${adminUrl.resolve(adminPrefix)}');
+  if (running.adminUri case final adminUri?) output.writeln('Admin routes on ${adminUri.resolve(adminPrefix)}');
   output.writeln('Listening on $url');
   return Pass(running);
 }

@@ -79,11 +79,11 @@ void main() {
   });
 
   group('on Postgres', skip: skipWithoutRuntime, () {
-    late PostgresContainer container;
+    late PgContainer container;
     late PgPool pool;
 
     setUpAll(() async {
-      container = await PostgresContainer.start();
+      container = await PgContainer.start();
       pool = PgPool.endpoint(container.endpoint, maxConnections: 4, sslMode: .disable);
       await pool.pool.execute('CREATE TABLE names (name text PRIMARY KEY)');
     });
@@ -204,8 +204,8 @@ void main() {
       expect((await tx.rollback()).isPass, isFalse);
     });
 
-    group('SqlUnitOfWork', () {
-      final work = SqlUnitOfWork<Root, Names, PgTx>(
+    group('PgUnitOfWork', () {
+      final work = PgUnitOfWork<Root, Names, PgTx>(
         begin: (root, options) => root.pool.begin(options),
         bind: (root, tx, work) => Names(tx, work),
         commit: (tx) => tx.commit(),
@@ -225,7 +225,7 @@ void main() {
         expect((await b.rollback()).isPass, isTrue);
         expect(await count(pool), 1);
         expect(a.id, 'req_a');
-        expect('$work', 'SqlUnitOfWork<Root, Names, PgTx>');
+        expect('$work', 'PgUnitOfWork<Root, Names, PgTx>');
         expect((work.retry.attempts, work.unbound), (3, null));
       });
 

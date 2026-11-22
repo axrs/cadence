@@ -18,11 +18,16 @@ import '../upload_store.dart';
 /// expect(await uploads.claim('upl_1', deps, purpose: 'image', subject: 'ann'), isPass());
 /// ```
 final class FakeUploadStore implements UploadStore {
-  /// Makes an empty store. The URL of each ticket starts with [baseUrl].
-  FakeUploadStore({Uri? baseUrl}) : baseUrl = baseUrl ?? Uri.parse('https://uploads.mk.test');
+  /// Makes an empty store. The URL of each ticket starts with [baseUri]. [baseUrl] is the old name of [baseUri].
+  FakeUploadStore({Uri? baseUri, @Deprecated('Use baseUri. This name goes away in a later version.') Uri? baseUrl})
+    : baseUri = baseUri ?? baseUrl ?? Uri.parse('https://uploads.mk.test');
 
   /// The start of the URL of each ticket.
-  final Uri baseUrl;
+  final Uri baseUri;
+
+  /// The old name of [baseUri].
+  @Deprecated('Use baseUri. This name goes away in a later version.')
+  Uri get baseUrl => baseUri;
 
   final _uploads = <String, Upload>{};
   final _received = <String>{};
@@ -61,7 +66,7 @@ final class FakeUploadStore implements UploadStore {
     return Pass(
       UploadTicket(
         uploadId: upload.id,
-        url: baseUrl.replace(path: '/pending/${upload.id}'),
+        url: baseUri.replace(path: '/pending/${upload.id}'),
         headers: {'content-type': upload.contentType},
         expiresAt: expiresAt,
         maxBytes: upload.size,

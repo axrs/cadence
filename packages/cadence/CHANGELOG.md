@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the values of a URI and the job results the same way
 - fix: settle the effects of a request and a job with one settler
 - feature: share the codec of a stored issue
 - feature: refuse a path with dot segments

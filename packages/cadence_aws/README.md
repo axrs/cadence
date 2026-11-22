@@ -82,7 +82,7 @@ final headers = signer.signHeaders(
 );
 
 final s3 = SigV4(credentials, region: 'eu-west-1', service: 's3');
-final url = s3.presign(method: 'PUT', url: objectUrl, at: DateTime.now(), expires: const Duration(minutes: 15));
+final url = s3.presign(method: 'PUT', url: objectUri, at: DateTime.now(), expires: const Duration(minutes: 15));
 ```
 
 The signer does no I/O and does not read the clock. The tests check it against the worked examples of the AWS
