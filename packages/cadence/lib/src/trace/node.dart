@@ -57,6 +57,10 @@ enum Node {
   /// Does the route allow the method? If not, 405.
   isMethodAllowed(.system, 'is_method_allowed'),
 
+  /// Does the path have a dot segment, for example `..`? Not in the diagram. If yes and the route does not accept
+  /// it, 400.
+  hasDotSegments(.system, 'has_dot_segments'),
+
   /// Does the process have the most requests in flight that `RequestLimits.inFlight` allows? Not in the diagram. If
   /// yes, 503 with `Retry-After`.
   isOverloaded(.system, 'is_overloaded'),

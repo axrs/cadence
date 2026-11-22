@@ -207,6 +207,7 @@ Checked<App<R, D>> mockApp<R, D>(App<R, D> app, {int seed = 0}) {
             hidden: route.hidden,
             devOnly: route.devOnly,
             neverShed: route.neverShed,
+            allowDotSegments: route.allowDotSegments,
           ),
   );
 }

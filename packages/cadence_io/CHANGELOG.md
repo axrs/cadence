@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: refuse a path with dot segments
 - feature: serve the compressed copy of a file
 - feature: serve the files of a folder
 - feature: name the parts of each runtime adapter the same

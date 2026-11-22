@@ -42,6 +42,7 @@ Each setting is a parameter of the constructor. A setting with no default is req
 | `timeouts` | `.standard` | The time limits of a request, for each field that `Endpoint.timeouts` does not give. |
 | `inFlight` | None | The maximum number of requests in flight in this process, or `null` for no limit. |
 | `inFlightRetryAfter` | `Duration(seconds: 1)` | The value of `Retry-After` for a request that `inFlight` refused. |
+| `allowDotSegments` | `false` | Whether the engine accepts a path with a dot segment, for all routes. |
 
 ### `Cors`
 

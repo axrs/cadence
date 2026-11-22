@@ -87,15 +87,16 @@ void main() {
     expect(plain.headers['etag'], isNot(zipped.headers['etag']));
   });
 
-  test('a missing file, a dot segment and a name with ":" give 404', () async {
-    for (final path in [
-      '/app/missing.txt',
-      '/app/%2e%2e/secret.txt',
-      '/app/docs/%2e%2e%2F%2e%2e%2Fsecret.txt',
-      '/app/docs%5C..%5C..%5Csecret.txt',
-      '/app/index.html%3A%3A%24DATA',
+  test('a missing file, a dot segment and a name with ":" give 400 or 404', () async {
+    // The engine refuses a dot segment next to `%2F` or `%5C` with 400. The URI removes `%2e%2e`.
+    for (final (path, status) in [
+      ('/app/missing.txt', 404),
+      ('/app/%2e%2e/secret.txt', 404),
+      ('/app/docs/%2e%2e%2F%2e%2e%2Fsecret.txt', 400),
+      ('/app/docs%5C..%5C..%5Csecret.txt', 400),
+      ('/app/index.html%3A%3A%24DATA', 404),
     ]) {
-      expect((await app.send(MkRequest.get(path))).status, 404, reason: path);
+      expect((await app.send(MkRequest.get(path))).status, status, reason: path);
     }
     final source = DirectorySource(root);
     for (final path in ['../secret.txt', 'docs/../../secret.txt', r'..\secret.txt', 'C:/secret.txt', '']) {

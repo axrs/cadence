@@ -16,6 +16,7 @@ The wire name is the name in traces, logs and metrics, for example the `terminal
 | `route_matched` | `routeMatched` | Does a route have the path of the request? If not, 404. The diagram calls it "route matched". | The routes of `App.build` |
 | `is_rate_limited` | `isRateLimited` | Is the caller over a rate limit? Not in the diagram. 429. It runs before and after authentication. | `RateLimits` and `Endpoint.rateLimits` |
 | `is_method_allowed` | `isMethodAllowed` | Does the route allow the method? If not, 405. | The routes of the path |
+| `has_dot_segments` | `hasDotSegments` | Does the path have a dot segment, for example `..`? Not in the diagram. If yes and the route does not accept it, 400. | `RequestLimits.allowDotSegments`, and `Route.allowDotSegments` |
 | `is_overloaded` | `isOverloaded` | Does the process have the most requests in flight that `RequestLimits.inFlight` allows? Not in the diagram. If yes, 503 with `Retry-After`. | `RequestLimits.inFlight`, and `Route.neverShed` |
 | `is_method_options` | `isMethodOptions` | Is the method `OPTIONS`? If yes, 204. | The engine, and `SecurityPolicy.cors` |
 | `is_method_trace` | `isMethodTrace` | Is the method `TRACE`? If yes and `TRACE` is off, 405. | `SystemPolicy.allowTrace` |

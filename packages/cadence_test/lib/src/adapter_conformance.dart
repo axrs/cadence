@@ -290,11 +290,12 @@ void runAdapterConformance(String name, AdapterUnderTest Function() build) {
       ]) {
         expect((await get(path, range)).status, status, reason: '$path $range');
       }
-      // A platform can decode the path before the adapter, for example API Gateway REST APIs. Then `%2F..` and
-      // `%5C..` become dot segments, and the URI removes them. The path stays under the prefix of the files.
+      // If the path keeps `%2F..` and `%5C..`, the engine refuses the dot segment with 400. A platform can
+      // decode the path before the adapter, for example API Gateway REST APIs. Then `%2F..` and `%5C..` become dot
+      // segments, and the URI removes them. The path stays under the prefix of the files.
       for (final path in ['/files/notes%2F..%2Findex.html', '/files/notes%5C..%5Cindex.html']) {
         final through = await get(path);
-        if (through.status == 404) continue;
+        if (through.status == 400 || through.status == 404) continue;
         expect(through.status, 200, reason: path);
         expect(utf8.decode(await _bytesOf(through.body)), contains('<h1>Files</h1>'), reason: path);
       }

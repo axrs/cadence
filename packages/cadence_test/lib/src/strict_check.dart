@@ -13,7 +13,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 ///   `UnregisteredEffect`.
 /// - The status and each issue must be in the documents of the endpoint. The statuses `500` and `503` are always
 ///   in the documents. The `429` issues of the limits of the app are in the documents of each endpoint that they
-///   apply to.
+///   apply to. The `400` of the `has_dot_segments` node is in the documents of each endpoint.
 ///
 /// A request with no endpoint (the SYSTEM phase) and a response of an interceptor get only the first check. Each
 /// code in a message is the code that a client sees, in the [namespace].
@@ -50,6 +50,8 @@ List<String> strictProblems(
     if (status == 429 && limits.any((limit) => limit.kind == .quota)) QuotaExceeded.info.code,
     // The check of a write from another site depends on the authenticator of the app, not on the endpoint.
     if (trace.terminalNode == .isCrossSiteWrite) CrossSiteRequest.info.code,
+    // The check of the dot segments depends on the path and the settings of the app, not on the endpoint.
+    if (trace.terminalNode == .hasDotSegments) Malformed.info.code,
   };
   for (final issue in issues) {
     if (issue.kind.visibility == .internal || codes.contains(issue.code)) continue;

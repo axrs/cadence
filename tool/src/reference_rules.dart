@@ -215,6 +215,7 @@ const nodeHooks = {
   'route_matched': 'The routes of `App.build`',
   'is_rate_limited': '`RateLimits` and `Endpoint.rateLimits`',
   'is_method_allowed': 'The routes of the path',
+  'has_dot_segments': '`RequestLimits.allowDotSegments`, and `Route.allowDotSegments`',
   'is_overloaded': '`RequestLimits.inFlight`, and `Route.neverShed`',
   'is_method_options': 'The engine, and `SecurityPolicy.cors`',
   'is_method_trace': '`SystemPolicy.allowTrace`',

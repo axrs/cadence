@@ -119,6 +119,7 @@ final class SecureHeaders {
 /// | [issues] | The parse stops, and adds `cadence.too_many_issues`. |
 /// | [timeouts] | `504` for `Timeouts.request`. `Endpoint.timeouts` replaces each field for one endpoint. |
 /// | [inFlight] | `503` with `Retry-After`, before the interceptors and the unit of work. |
+/// | [allowDotSegments] | `400` with `Malformed` at the path, for a path with a dot segment such as `..`. |
 final class RequestLimits {
   /// Makes the limits. Each limit has a default.
   const RequestLimits.standard({
@@ -133,6 +134,7 @@ final class RequestLimits {
     this.timeouts = .standard,
     this.inFlight,
     this.inFlightRetryAfter = const Duration(seconds: 1),
+    this.allowDotSegments = false,
   });
 
   /// The maximum length of the path and the query, in characters of their encoded form.
@@ -180,6 +182,18 @@ final class RequestLimits {
 
   /// The value of `Retry-After` for a request that [inFlight] refused. The default is 1 second.
   final Duration inFlightRetryAfter;
+
+  /// Whether the engine accepts a path with a dot segment, for all routes. The default is `false`.
+  ///
+  /// A dot segment is a segment that has only dots: `.`, `..`, `...` or more. The check also finds an encoded dot
+  /// (`%2e`), and a backslash, `%5C` or `%2F` as a separator. If this value is `false`, the `has_dot_segments` node
+  /// refuses such a path with `400`, before the interceptors and the handler. A route with `Route.allowDotSegments`
+  /// accepts it. If this value is `true`, `App.build` gives a warning.
+  ///
+  /// When a runtime parses the URI of a request, Dart removes each `.` and `..` segment, also an encoded one. Thus
+  /// `/files/../admin` arrives at the engine as `/admin`. The engine sees `...` and more dots, and a dot segment
+  /// next to a backslash, `%5C` or `%2F`.
+  final bool allowDotSegments;
 
   @override
   String toString() => 'RequestLimits(uri: $uriLength, headers: $headerBytes, body: $bodyBytes)';

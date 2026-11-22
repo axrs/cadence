@@ -144,19 +144,21 @@ void main() {
   });
 
   group('paths', () {
-    test('a dot segment, a separator or a control character gives 404, and the source never sees it', () async {
-      for (final path in [
-        '/app/%2e%2e/index.html',
-        '/app/%2E%2E/index.html',
-        '/app/docs/.../index.html',
-        '/app/.env',
-        '/app/docs%2F..%2Findex.html',
-        '/app/docs%5C..%5Cindex.html',
-        '/app/index.html%00.txt',
+    test('a dot segment, a separator or a control character gives 400 or 404, and the source never sees it', () async {
+      // The engine refuses a dot segment with 400 before the route. The URI removes `%2e%2e`, so the path of
+      // the result is not a route, and gives 404.
+      for (final (path, status) in [
+        ('/app/%2e%2e/index.html', 404),
+        ('/app/%2E%2E/index.html', 404),
+        ('/app/docs/.../index.html', 400),
+        ('/app/.env', 404),
+        ('/app/docs%2F..%2Findex.html', 400),
+        ('/app/docs%5C..%5Cindex.html', 400),
+        ('/app/index.html%00.txt', 404),
       ]) {
         source.paths.clear();
         final response = await app.send(MkRequest.get(path));
-        expect(response.status, 404, reason: path);
+        expect(response.status, status, reason: path);
         expect(source.paths, isEmpty, reason: path);
       }
     });

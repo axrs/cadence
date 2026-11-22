@@ -21,6 +21,7 @@ import '../handler/lookup.dart';
 import '../handler/request_context.dart';
 import '../http/accept_header.dart';
 import '../http/accept_language.dart';
+import '../http/dot_segments.dart';
 import '../http/encoded_body.dart';
 import '../http/entity_tag.dart';
 import '../http/headers.dart';
@@ -664,6 +665,15 @@ final class App<R, D> {
         'security.limits',
         const Inconsistent(['security', 'limits', 'inFlightRetryAfter'], 'invalid_in_flight'),
         'RequestLimits.inFlightRetryAfter is ${limits.inFlightRetryAfter}, but it must be longer than 0',
+      );
+    }
+    if (limits.allowDotSegments) {
+      startup.setting(
+        'security.limits',
+        const Inconsistent(['security', 'limits', 'allowDotSegments'], 'dot_segments_allowed'),
+        'RequestLimits.allowDotSegments is true: each route accepts a path with a dot segment, for example "..". '
+            'Give Route.allowDotSegments to the routes that need it',
+        severity: .warning,
       );
     }
     final crossSite = security.crossSite;
@@ -1627,9 +1637,22 @@ final class App<R, D> {
     }
     trace.visit(.areHeadersTooLarge, .no);
 
+    // The check of the dot segments runs after the router, so that it can read the flag of the route.
+    final dotted = !limits.allowDotSegments && hasDotSegment(uri.path);
+    Handled refuseDotSegments() => halt(
+      .hasDotSegments,
+      .yes,
+      Issues.single(
+        const Malformed('path'),
+        source: .path,
+        hint: const Because('A segment of the path has only dots, for example "..".'),
+      ),
+      status: 400,
+    );
+
     // A browser sends a preflight with no version header, and with `Accept: */*`. Thus answer it before the version
-    // resolution, with the methods of the path in each version.
-    if (_isPreflight(request)) {
+    // resolution, with the methods of the path in each version. A path with a dot segment does not get this answer.
+    if (!dotted && _isPreflight(request)) {
       final methods = _table.allowedMethods(versions.unversionedPath(request.routePath));
       if (methods.isNotEmpty && !methods.contains(HttpMethod.options)) {
         trace
@@ -1668,6 +1691,10 @@ final class App<R, D> {
     final version = resolved.version;
     final methods = _table.allowedMethods(path, version: version);
     if (methods.isEmpty) {
+      if (dotted) {
+        trace.visit(.routeMatched, .no);
+        return refuseDotSegments();
+      }
       final available = _table.availableIn(path, versions.known);
       final hint = available.isEmpty ? null : AvailableIn(available);
       return halt(.routeMatched, .no, Issues.single(const NotFound('route'), hint: hint));
@@ -1678,11 +1705,13 @@ final class App<R, D> {
     ];
 
     Handled notAllowed(Node node, Answer answer) {
+      if (dotted) return refuseDotSegments();
       final handled = halt(node, answer, Issues.single(MethodNotAllowed(method.value, allow)), status: 405);
       return handled.withHeader('allow', allow.join(', '));
     }
 
     if (method == HttpMethod.options && !methods.contains(HttpMethod.options)) {
+      if (dotted) return refuseDotSegments();
       trace.visit(.isMethodOptions, .yes);
       return _preflight(request, trace, allow);
     }
@@ -1697,6 +1726,10 @@ final class App<R, D> {
           ..endpoint = route.endpoint.name
           ..routeTemplate = route.endpoint.path
           ..visit(.isMethodAllowed, .yes);
+        if (dotted) {
+          if (!route.allowDotSegments) return refuseDotSegments();
+          trace.visit(.hasDotSegments, .skipped);
+        }
         if (_shed(route, trace) case final issues?) {
           final wait = security.limits.inFlightRetryAfter;
           return halt(

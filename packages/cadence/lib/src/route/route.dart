@@ -51,6 +51,9 @@ final class Route<I, D> {
   ///
   /// If [neverShed] is `true`, `RequestLimits.inFlight` does not count the requests of the route, and does not
   /// refuse them. Use it for a health check.
+  ///
+  /// If [allowDotSegments] is `true`, the engine accepts a path with a dot segment, for example `..`, for this route
+  /// only. Use it for a route that sends the path to a different system as it is.
   const Route.of(
     this.endpoint,
     HandlerFactory<I, D> create, {
@@ -61,6 +64,7 @@ final class Route<I, D> {
     this.hidden = false,
     this.devOnly = false,
     this.neverShed = false,
+    this.allowDotSegments = false,
   }) : _factory = create,
        _function = null;
 
@@ -86,6 +90,7 @@ final class Route<I, D> {
     this.hidden = false,
     this.devOnly = false,
     this.neverShed = false,
+    this.allowDotSegments = false,
   }) : _factory = null,
        _function = handle;
 
@@ -132,6 +137,13 @@ final class Route<I, D> {
   /// Whether `RequestLimits.inFlight` does not count and does not refuse the requests of the route. The admin routes
   /// and the health checks set it, so that a full process still answers them.
   final bool neverShed;
+
+  /// Whether the engine accepts a path with a dot segment, for example `/files/../admin`, for this route.
+  ///
+  /// If `false`, the `has_dot_segments` node refuses such a path with `400`. Set it only for a route that does not
+  /// use the path to find a file or a different route. `RequestLimits.allowDotSegments` turns the check off for all
+  /// routes.
+  final bool allowDotSegments;
 
   @override
   String toString() => 'Route(${endpoint.name}, ${endpoint.routeKey})';
