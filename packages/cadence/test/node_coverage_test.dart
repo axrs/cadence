@@ -38,6 +38,7 @@ const coverage = <Node, Coverage>{
   Node.routeMatched: Covered('system_nodes_test.dart'),
   Node.isRateLimited: Covered('rate_limit_nodes_test.dart'),
   Node.isMethodAllowed: Covered('system_nodes_test.dart'),
+  Node.isOverloaded: Covered('load_shedding_test.dart'),
   Node.isMethodOptions: Covered('system_nodes_test.dart'),
   Node.isMethodTrace: Covered('system_nodes_test.dart'),
   Node.intercepted: Covered('system_nodes_test.dart'),

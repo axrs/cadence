@@ -48,6 +48,9 @@ final class Route<I, D> {
   ///
   /// If [devOnly] is `true`, the route is for the computer of a developer only. `App.build` fails for such a route
   /// when the environment is production.
+  ///
+  /// If [neverShed] is `true`, `RequestLimits.inFlight` does not count the requests of the route, and does not
+  /// refuse them. Use it for a health check.
   const Route.of(
     this.endpoint,
     HandlerFactory<I, D> create, {
@@ -57,6 +60,7 @@ final class Route<I, D> {
     this.writesBecause,
     this.hidden = false,
     this.devOnly = false,
+    this.neverShed = false,
   }) : _factory = create,
        _function = null;
 
@@ -81,6 +85,7 @@ final class Route<I, D> {
     this.writesBecause,
     this.hidden = false,
     this.devOnly = false,
+    this.neverShed = false,
   }) : _factory = null,
        _function = handle;
 
@@ -123,6 +128,10 @@ final class Route<I, D> {
 
   /// Whether the route is for the computer of a developer only, for example a route of the trace explorer.
   final bool devOnly;
+
+  /// Whether `RequestLimits.inFlight` does not count and does not refuse the requests of the route. The admin routes
+  /// and the health checks set it, so that a full process still answers them.
+  final bool neverShed;
 
   @override
   String toString() => 'Route(${endpoint.name}, ${endpoint.routeKey})';

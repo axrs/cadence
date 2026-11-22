@@ -40,6 +40,8 @@ Each setting is a parameter of the constructor. A setting with no default is req
 | `itemsPerList` | `10000` | The maximum number of items in a list. |
 | `issues` | `100` | The maximum number of issues. |
 | `timeouts` | `.standard` | The time limits of a request, for each field that `Endpoint.timeouts` does not give. |
+| `inFlight` | None | The maximum number of requests in flight in this process, or `null` for no limit. |
+| `inFlightRetryAfter` | `Duration(seconds: 1)` | The value of `Retry-After` for a request that `inFlight` refused. |
 
 ### `Cors`
 
@@ -203,6 +205,7 @@ Give a `MetricExport` to `Observability(metrics:)`, and the app records these me
 | `cadence.idempotency` | `endpoint`, `outcome` | The requests with an idempotency key, a counter. | `idempotency` |
 | `cadence.rate_limited` | `endpoint`, `policy` | The requests that a rate limit or a quota refused, a counter. | `rateLimited` |
 | `cadence.rate_limit.in_flight` | `endpoint`, `policy` | The requests in flight for a `concurrent` rate limit, a gauge. | `inFlight` |
+| `cadence.server.in_flight` |  | The requests in flight in the process that `RequestLimits.inFlight` counts, a gauge. | `serverInFlight` |
 | `cadence.version_used` | `endpoint`, `version` | The API version of each request with a route, a counter. | `versionUsed` |
 | `cadence.deprecated_used` | `endpoint`, `field`, `version` | The uses of a deprecated field or version, a counter. | `deprecatedUsed` |
 | `cadence.issues.undeclared` | `endpoint`, `code` | The issues that an endpoint gives and does not declare, a counter. | `undeclaredIssues` |

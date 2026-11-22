@@ -24,10 +24,22 @@ enum SlotEntry {
 final class ConcurrencyLease {
   final List<_Slot> _slots = [];
   final Set<_Waiter> _waiting = {};
+  final List<void Function()> _releases = [];
   bool _closed = false;
 
   /// Whether [close] was called.
   bool get isClosed => _closed;
+
+  /// Adds [release] to the work of [close]. If the lease is closed, calls [release] now. [release] must not throw.
+  ///
+  /// Use it for a count that is not a `concurrent` limit, for example the requests in flight of the process.
+  void hold(void Function() release) {
+    if (_closed) {
+      release();
+    } else {
+      _releases.add(release);
+    }
+  }
 
   /// Releases each slot of the request, and refuses each wait of the request. A second call does nothing.
   void close() {
@@ -40,6 +52,10 @@ final class ConcurrencyLease {
       slot.gate.release(slot);
     }
     _slots.clear();
+    for (final release in _releases) {
+      release();
+    }
+    _releases.clear();
   }
 }
 

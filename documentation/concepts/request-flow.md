@@ -42,7 +42,7 @@ flowchart TD
 
 | Phase | Nodes | What decides | Statuses |
 |---|---|---|---|
-| System | `is_service_available`, `is_uri_too_long`, `are_headers_too_large`, `resolve_version`, `is_method_implemented`, `route_matched`, `is_rate_limited`, `is_method_options`, `is_method_trace`, `is_method_allowed` | `SystemPolicy`, `RequestLimits`, `VersionPolicy`, the routes, `RateLimits` | 503, 414, 431, 400, 410, 501, 404, 429, 204, 405 |
+| System | `is_service_available`, `is_uri_too_long`, `are_headers_too_large`, `resolve_version`, `is_method_implemented`, `route_matched`, `is_rate_limited`, `is_method_options`, `is_method_trace`, `is_method_allowed`, `is_overloaded` | `SystemPolicy`, `RequestLimits`, `VersionPolicy`, the routes, `RateLimits` | 503, 414, 431, 400, 410, 501, 404, 429, 204, 405, 503 |
 | Request | `is_cross_site_write`, `is_authorized`, `is_feature_on`, `is_rate_limited`, `is_content_too_large`, `is_content_type_accepted`, `from_content`, `is_precondition_required`, `is_forbidden`, `is_paid` | `SecurityPolicy.crossSite`, `Endpoint.authentication` and the authenticator, the body limit, the codecs, the request contract, `ensureAuthorized`, `ensurePaid`, `Endpoint.flag` | 403, 401, 403, 404, 429, 413, 415, 400, 428, 404, 402 |
 | Accept | `has_accept`, `accept_matches`, `has_accept_language`, `check_idempotency` | The codecs, the issue messages, `Endpoint.idempotency` | 406, 409, 422, or a replay |
 | Retrieve | `missing`, `moved_permanently`, `moved_temporarily`, `gone_permanently` | `ResourceHandler.load` | 404, 301, 308, 302, 307, 410 |

@@ -651,6 +651,21 @@ final class App<R, D> {
   /// The relaxed settings and the internal problems are errors in production. The relaxed settings give a warning
   /// in a different environment, so the start log shows them each time.
   static void _checkSecurity(SecurityPolicy security, List<Route<Object?, Object?>> routes, StartupIssues startup) {
+    final limits = security.limits;
+    if (limits.inFlight case final max? when max < 1) {
+      startup.setting(
+        'security.limits',
+        const Inconsistent(['security', 'limits', 'inFlight'], 'invalid_in_flight'),
+        'RequestLimits.inFlight is $max, but it must be 1 or more. Give null for no limit',
+      );
+    }
+    if (limits.inFlightRetryAfter <= .zero) {
+      startup.setting(
+        'security.limits',
+        const Inconsistent(['security', 'limits', 'inFlightRetryAfter'], 'invalid_in_flight'),
+        'RequestLimits.inFlightRetryAfter is ${limits.inFlightRetryAfter}, but it must be longer than 0',
+      );
+    }
     final crossSite = security.crossSite;
     for (final origin in crossSite.origins) {
       if (!const Cors.allow(origins: {}).isValidOrigin(origin)) {
@@ -791,6 +806,9 @@ final class App<R, D> {
     onCount: (endpoint, policy, count) =>
         observability.metrics.record(StandardMetrics.inFlightOf(endpoint: endpoint, policy: policy, count: count)),
   );
+
+  /// The number of requests in flight that `RequestLimits.inFlight` counts.
+  int _processInFlight = 0;
 
   /// The codes of the documented issues of each endpoint, by the name of the endpoint.
   late final Map<String, Set<String>> _documentedCodes = {
@@ -1679,6 +1697,15 @@ final class App<R, D> {
           ..endpoint = route.endpoint.name
           ..routeTemplate = route.endpoint.path
           ..visit(.isMethodAllowed, .yes);
+        if (_shed(route, trace) case final issues?) {
+          final wait = security.limits.inFlightRetryAfter;
+          return halt(
+            .isOverloaded,
+            .yes,
+            issues,
+            status: 503,
+          ).withHeader('retry-after', '${wholeSeconds(wait)}', replace: true);
+        }
         final rates = _rates[trace] = _RateHeaders();
         final earlyLimits = rateLimits.of(route.endpoint).where(checksEarly).toList();
         final early = rateLimitChecks(earlyLimits, app: rateLimits, endpoint: route.endpoint, request: request);
@@ -3087,7 +3114,41 @@ final class App<R, D> {
     return null;
   }
 
-  /// Releases the slots of the `concurrent` limits of the request of [trace] when the response of [result] ends.
+  /// The `is_overloaded` node for the request of [trace] on [route]. Gives the issues of a refused request, or
+  /// `null` if the request continues.
+  ///
+  /// If `RequestLimits.inFlight` is `null`, the node does nothing, and the trace does not show it. A route with
+  /// `Route.neverShed` gets the answer `skipped`. Else, if the process has fewer requests in flight than the limit,
+  /// the request takes a slot until its response ends. See [_freeSlots]. If not, the engine refuses the request at
+  /// once with `Unavailable`. There is no queue.
+  Issues? _shed(Route<Object?, D> route, TraceRecorder trace) {
+    final max = security.limits.inFlight;
+    if (max == null) return null;
+    if (route.neverShed) {
+      trace.visit(.isOverloaded, .skipped);
+      return null;
+    }
+    if (_processInFlight >= max) {
+      trace.note('in_flight.limit', max);
+      return Issues.single(Unavailable(retryAfter: security.limits.inFlightRetryAfter));
+    }
+    void count(int change) {
+      _processInFlight += change;
+      try {
+        observability.metrics.record(StandardMetrics.serverInFlightOf(_processInFlight));
+      } on Object {
+        // Drop the measurement. A metric must not change the response.
+      }
+    }
+
+    count(1);
+    (_leases[trace] ??= ConcurrencyLease()).hold(() => count(-1));
+    trace.visit(.isOverloaded, .no);
+    return null;
+  }
+
+  /// Releases the slots of the `concurrent` limits and of `RequestLimits.inFlight` for the request of [trace] when
+  /// the response of [result] ends.
   ///
   /// If the body is a stream, the slots stay taken until the stream ends, the client stops the stream, or the stream gives an
   /// error. Else the engine releases the slots now. A `HEAD` response has no bytes, so its slots are free now.

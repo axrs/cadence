@@ -57,6 +57,10 @@ enum Node {
   /// Does the route allow the method? If not, 405.
   isMethodAllowed(.system, 'is_method_allowed'),
 
+  /// Does the process have the most requests in flight that `RequestLimits.inFlight` allows? Not in the diagram. If
+  /// yes, 503 with `Retry-After`.
+  isOverloaded(.system, 'is_overloaded'),
+
   /// Is the method `OPTIONS`? If yes, 204.
   isMethodOptions(.system, 'is_method_options'),
 

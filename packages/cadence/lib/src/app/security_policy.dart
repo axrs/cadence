@@ -118,6 +118,7 @@ final class SecureHeaders {
 /// | [depth] | `400` with `TooDeep` |
 /// | [issues] | The parse stops, and adds `cadence.too_many_issues`. |
 /// | [timeouts] | `504` for `Timeouts.request`. `Endpoint.timeouts` replaces each field for one endpoint. |
+/// | [inFlight] | `503` with `Retry-After`, before the interceptors and the unit of work. |
 final class RequestLimits {
   /// Makes the limits. Each limit has a default.
   const RequestLimits.standard({
@@ -130,6 +131,8 @@ final class RequestLimits {
     this.itemsPerList = 10000,
     this.issues = 100,
     this.timeouts = .standard,
+    this.inFlight,
+    this.inFlightRetryAfter = const Duration(seconds: 1),
   });
 
   /// The maximum length of the path and the query, in characters of their encoded form.
@@ -166,6 +169,17 @@ final class RequestLimits {
   /// A field of `Endpoint.timeouts` comes first. Then the field of [timeouts], then the field of
   /// `Timeouts.standard`.
   Timeouts timeoutsOf(Endpoint<Object?> endpoint) => endpoint.timeouts.over(timeouts).over(.standard);
+
+  /// The maximum number of requests in flight in this process, or `null` for no limit. The default is `null`.
+  ///
+  /// The `is_overloaded` node counts each request that matched a route, from the route to the end of the response.
+  /// If the process already has this number of requests, the node refuses the request with `503`, `Unavailable` and
+  /// `Retry-After` at once. There is no queue. A route with `Route.neverShed`, for example an admin route, is not
+  /// counted and is not refused. Each process counts its own requests.
+  final int? inFlight;
+
+  /// The value of `Retry-After` for a request that [inFlight] refused. The default is 1 second.
+  final Duration inFlightRetryAfter;
 
   @override
   String toString() => 'RequestLimits(uri: $uriLength, headers: $headerBytes, body: $bodyBytes)';

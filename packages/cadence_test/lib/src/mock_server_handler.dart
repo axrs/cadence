@@ -206,6 +206,7 @@ Checked<App<R, D>> mockApp<R, D>(App<R, D> app, {int seed = 0}) {
             work: const WorkOptions(scope: .none),
             hidden: route.hidden,
             devOnly: route.devOnly,
+            neverShed: route.neverShed,
           ),
   );
 }

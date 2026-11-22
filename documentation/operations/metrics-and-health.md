@@ -75,6 +75,13 @@ The engine records these metrics after each request, with no code of the app:
 | `cadence.contract_violations` | Counter | contract, direction |
 | `http.client.request.duration` | Histogram, in milliseconds | service, method, status class, for each call with `ctx.outbound` |
 
+Two gauges follow the requests in flight. The engine records each when its count changes:
+
+| Metric | Type | Dimensions | When |
+|---|---|---|---|
+| `cadence.server.in_flight` | Gauge | None | `RequestLimits.inFlight` is set. See [load shedding](../guides/security.md#load-shedding) |
+| `cadence.rate_limit.in_flight` | Gauge | endpoint, policy | An endpoint has a `RateLimit.concurrent`. See [requests in flight](../guides/rate-limits.md#requests-in-flight) |
+
 A dimension never has a raw path, an id, a subject or a tenant: only a route template, an endpoint name, an issue
 code, a version or an outcome. A method that the app does not know (`SystemPolicy.knownMethods`) is `_OTHER`, so a
 client cannot add a series with a new method. `expectBoundedCardinality` checks your own metrics against the same rule. The
@@ -124,7 +131,8 @@ export.
 | `authenticator` | The authenticator of the app | A static key for the admin routes, for example |
 | `access` | `adminAccess`: the scope `cadence:admin` | The scopes that a caller needs for a closed route. An ordinary user of the app does not have `cadence:admin`, so the user gets `403` |
 
-The admin routes are hidden: the OpenAPI document and the contract snapshot do not have them.
+The admin routes are hidden: the OpenAPI document and the contract snapshot do not have them. They are also not
+counted by `RequestLimits.inFlight`, so a full process still answers `ping` and `health`.
 
 ## Health checks
 

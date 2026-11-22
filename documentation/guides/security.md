@@ -98,8 +98,34 @@ The engine refuses a request over a limit before the handler runs:
 | A pause in the body | `timeouts.bodyIdle`, or `Endpoint.timeouts` | 30 seconds | 408 `cadence.request_timed_out`, and the server closes the connection |
 | A client that does not read the response | `timeouts.write`, or `Endpoint.timeouts` | 30 seconds | The server closes the connection. The status is already sent. Only shelf, `cadence_server` and relic |
 | A kept-alive connection with no request | `ServerTimeouts.idle` of `serveShelf`, `serveCadence` or `serveRelic` | 60 seconds | The server closes the connection after one to two times the limit |
+| The requests in flight in the process | `inFlight` | `null`: no limit | 503 `cadence.unavailable` with `Retry-After` (`inFlightRetryAfter`, 1 second) |
 
 On AWS Lambda the deadline of the invocation comes first if it is earlier.
+
+## Load shedding
+
+`RequestLimits.inFlight` protects a process that is full. Each request that matches a route counts, from the
+route to the end of its response. When the process has `inFlight` requests, the `is_overloaded` node refuses the
+next one at once, before the interceptors and the unit of work begin, with 503 and `Retry-After`. There is no
+queue: a load balancer or a client sends the request again, maybe to another instance.
+
+```dart
+App.build(
+  security: SecurityPolicy.strict(limits: RequestLimits.standard(inFlight: 200)),
+  …,
+);
+```
+
+- The admin routes are not counted and never refused, so `GET /_admin/health` still answers on a full process.
+  Give `Route.of(…, neverShed: true)` to a health check of your own.
+- A request keeps its slot until the response ends: also after an issue, an exception or a timeout. A streamed
+  body keeps it until the client reads the stream to its end or closes the connection.
+- A request with no route (404, 405) and a preflight are not counted.
+- Each process counts its own requests. The gauge `cadence.server.in_flight` gives the count.
+- `App.build` fails for an `inFlight` less than 1 and for an `inFlightRetryAfter` that is not longer than 0.
+
+For one slow endpoint, use a [concurrent rate limit](rate-limits.md#requests-in-flight) in place of a limit for the
+whole process.
 
 ## Timeouts
 
@@ -199,6 +225,7 @@ is not complete. On relic, the last bytes of a response have no limit, because r
 | 422 `cadence.too_large` | Too many query parameters, keys or items |
 | 403 `cadence.cross_site_request` | A write from another site to an endpoint that authenticates with a cookie |
 | 500 `cadence.internal` | An internal error. The causes are only in the trace and the logs |
+| 503 `cadence.unavailable` | The process has `RequestLimits.inFlight` requests in flight. The response has `Retry-After` |
 | 504 `cadence.deadline_exceeded` | The request took longer than its timeout |
 
 `App.build` fails for `origins: {'*'}` with credentials, for an origin or an exempt endpoint of `crossSite` that is

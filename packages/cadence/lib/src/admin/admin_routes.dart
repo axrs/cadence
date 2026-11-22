@@ -105,6 +105,7 @@ List<Route<Object?, D>> adminRoutes<D>({
       (_) => handler,
       authenticator: isOpen ? null : authenticator,
       hidden: true,
+      neverShed: true,
     );
   }
 

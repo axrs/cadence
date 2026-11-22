@@ -46,6 +46,11 @@ abstract final class StandardMetrics {
   /// endpoint, so the dimensions stay bounded. The app records the gauge each time the count changes.
   static const inFlight = 'cadence.rate_limit.in_flight';
 
+  /// The requests in flight in the process that `RequestLimits.inFlight` counts, a gauge.
+  ///
+  /// The gauge has no dimensions. The app records it each time the count changes, and only if the limit is on.
+  static const serverInFlight = 'cadence.server.in_flight';
+
   /// The API version of each request with a route, a counter.
   static const versionUsed = 'cadence.version_used';
 
@@ -160,6 +165,9 @@ abstract final class StandardMetrics {
   /// [inFlight], with the [count].
   static Metric inFlightOf({required String endpoint, required String policy, required int count}) =>
       Metric(inFlight, .gauge, count, dimensions: {'endpoint': endpoint, 'policy': policy});
+
+  /// Returns the measurement of the requests in flight of the process: [serverInFlight], with the [count].
+  static Metric serverInFlightOf(int count) => Metric(serverInFlight, .gauge, count, dimensions: const {});
 
   static Metric _count(String name, Map<String, String> dimensions, [int value = 1]) =>
       .new(name, .counter, value, dimensions: dimensions);
