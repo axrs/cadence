@@ -367,6 +367,18 @@ List<CommandRow> commandsIn(Directory root) {
   return rows;
 }
 
+/// Gives a problem for each option of [rows] with no text.
+///
+/// Two or more spaces divide the name of an option from its text. If the usage has one space only, the name gets
+/// the text, and the row of the page has an empty column.
+List<String> usageProblems(List<CommandRow> rows) => [
+  for (final row in rows)
+    for (final (name, text) in row.options)
+      if (text.isEmpty)
+        'The option `$name` of `cadence ${row.forms.first}` has no text in $_usageSource. Put two or more spaces '
+            'between the option and its text.',
+];
+
 /// Gives the [text] of the usage on one line, with each placeholder such as `<name>` in a code span.
 String _prose(String text) => text
     .replaceAll(RegExp(r'\s+'), ' ')
@@ -901,6 +913,7 @@ List<String> referenceProblems(Directory root) {
         entity.readAsStringSync().toLowerCase(),
   ].join('\n');
   final problems = [
+    ...usageProblems(commandsIn(root)),
     for (final header in used)
       if (!headerNotes.containsKey(header))
         'The header $header has no note in `headerNotes` of tool/src/reference_rules.dart.',

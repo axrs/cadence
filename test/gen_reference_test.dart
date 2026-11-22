@@ -52,6 +52,19 @@ void main() {
     final job = commands.singleWhere((command) => command.forms.first.startsWith('job enqueue'));
     expect(job.forms, hasLength(3));
     expect(job.options, isEmpty);
+    final messages = commands.singleWhere((command) => command.forms.first == 'messages check');
+    expect(messages.options, contains(('--base <locale>', 'The base locale. The default is en.')));
+  });
+
+  test('each option of the usage has its text', () {
+    expect(usageProblems(commandsIn(Directory('.'))), isEmpty);
+  });
+
+  test('an option with no text is a problem', () {
+    final rows = <CommandRow>[
+      (forms: ['routes'], description: 'List the routes.', options: [('--uses <name> List each endpoint.', '')]),
+    ];
+    expect(usageProblems(rows), [contains('`--uses <name> List each endpoint.` of `cadence routes` has no text')]);
   });
 
   test('each policy gives its settings and defaults from its constructor', () {

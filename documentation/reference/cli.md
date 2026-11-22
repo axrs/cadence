@@ -131,7 +131,7 @@ List the messages that do not come from Slang: for each locale, the keys that fa
 | Option | What it does |
 |---|---|
 | `--dir <folder>` | The folder of the files cadence_`<locale>`.i18n.json. The default is lib/i18n. |
-| `--base <locale> The base locale. The default is en.` |  |
+| `--base <locale>` | The base locale. The default is en. |
 
 ## `cadence mock`
 
@@ -172,7 +172,7 @@ List the routes of the app.
 |---|---|
 | `--json` | Write the listing as JSON. |
 | `--anonymous` | List only the routes that an anonymous caller can call. |
-| `--uses <name> List each endpoint that the contract gets to, also as a nested contract.` |  |
+| `--uses <name>` | List each endpoint that the contract gets to, also as a nested contract. |
 | `--indexes` | List the index that each sort of an endpoint needs: the sort field and the tie breaker. |
 | `--sql <file>` | With --indexes: write a create index statement for each index to the file, with the tables and the columns of indexes in cadence.yaml. |
 

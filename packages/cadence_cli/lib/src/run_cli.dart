@@ -112,13 +112,13 @@ Commands:
   messages init
            Write the English messages of the problems to lib/i18n/cadence_en.i18n.json, a translation file of
            Slang, with an entry for each domain kind of the app. Change the text, and add a file for each locale.
-           --out <file>    The path of the file.
-           --force         Write the file again if it exists.
+           --out <file>     The path of the file.
+           --force          Write the file again if it exists.
   messages check
            List the messages that do not come from Slang: for each locale, the keys that fall back to the base
            locale, and the keys with no entry in the base file. Gives 1 if a message falls back.
-           --dir <folder>  The folder of the files cadence_<locale>.i18n.json. The default is lib/i18n.
-           --base <locale> The base locale. The default is en.
+           --dir <folder>   The folder of the files cadence_<locale>.i18n.json. The default is lib/i18n.
+           --base <locale>  The base locale. The default is en.
   mock     Serve a mock of the app on localhost: each handler gives a documented response, and each request goes
            through its contract. A request chooses a response with Prefer: code=<status> or Prefer: example=<name>.
            --port <port>       The port. The default is PORT, or 8080.
@@ -138,12 +138,12 @@ Commands:
            --limit <n>         The most entries to write. The default is 50.
            --json              Write the entries as JSON.
   routes   List the routes of the app.
-           --json        Write the listing as JSON.
-           --anonymous   List only the routes that an anonymous caller can call.
-           --uses <name> List each endpoint that the contract gets to, also as a nested contract.
-           --indexes     List the index that each sort of an endpoint needs: the sort field and the tie breaker.
-           --sql <file>  With --indexes: write a create index statement for each index to the file, with the
-                         tables and the columns of indexes in cadence.yaml.
+           --json         Write the listing as JSON.
+           --anonymous    List only the routes that an anonymous caller can call.
+           --uses <name>  List each endpoint that the contract gets to, also as a nested contract.
+           --indexes      List the index that each sort of an endpoint needs: the sort field and the tie breaker.
+           --sql <file>   With --indexes: write a create index statement for each index to the file, with the
+                          tables and the columns of indexes in cadence.yaml.
   token    Write a token of the local issuer of dev --auth local.
            --sub <id>          The subject. Required.
            --scope <scope>     A scope. Give it one or more times.

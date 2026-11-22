@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: give each option of the usage its own column
 - feature: check the dot segments in expectSecureDefaults and the showcase
 - feature: refuse a path with dot segments
 - feature: serve the compressed copy of a file
