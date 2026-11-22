@@ -100,7 +100,7 @@ calls the same tasks, one after the other:
 
 ```sh
 task check                                  # every check; the analysis and the tests of each package run at the same time
-task analysis                               # the format, the analysis, the imports and the workflows, with no tests
+task analysis                               # the format, the analysis, the imports, the workflows and the STE warnings, with no tests
 task test                                   # the tests of each package, and a summary
 task test:package PACKAGE=packages/cadence  # the tests of one package
 task --list                                 # each task

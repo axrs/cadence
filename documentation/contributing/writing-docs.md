@@ -40,6 +40,7 @@ Write in a plain style:
 - Describe only what is built. Do not promise a feature.
 
 ASD-STE100 is the rule for code comments only, so the comments in a sample are in STE and the prose is not.
+`dart run tool/check_ste.dart` checks some of its rules in the comments: see [The STE check](#the-ste-check).
 
 Each page starts with a title, one paragraph that says what the page is for, and the version of cadence that it
 describes: "This page describes cadence 0.1, a pre-release."
@@ -199,6 +200,7 @@ Run these at the root of the repository before you stop:
 dart run tool/check_docs.dart   # links, anchors, indexes, samples, the generated pages and the API docs
 dart analyze                    # builds each sample
 dart test documentation/samples # tests each sample
+dart run tool/check_ste.dart    # warns about comments that do not obey some STE rules
 ```
 
 `tool/check_docs.dart` reads each page in `documentation/`, the root `README.md`, the `README.md` of each package
@@ -224,3 +226,23 @@ It also checks the API documentation of each package in `packages/`:
 
 `dart doc` runs for each package and takes approximately one minute. To check only the pages while you write, give
 `--no-dartdoc`. Run the full check before you stop.
+
+### The STE check
+
+`tool/check_ste.dart` reads the `///` and `//` comments of `packages/*/lib`, `tool` and `documentation/samples/lib`,
+and the `#` comments of the YAML files there. `task analysis` runs it. It warns about:
+
+| Rule | Example |
+|---|---|
+| A contraction | "don't", "it's" |
+| A phrasal verb, at the start of a sentence or after a subject | "Turns off", "it can find out" |
+| "an other" | Write "another" |
+| A descriptive sentence over 25 words, or an instruction over 20 words | An instruction starts with a verb such as "Give" or "Use", after a condition if it has one |
+| A literal reason of `Because` with no capital letter at the start or no period at the end | `Because('the cursor is not signed')` |
+
+The check skips code spans, quotations, links, URLs, fenced code, `// ignore:` lines and `.g.dart` files. A reason
+can start in lowercase after a `name: ` prefix. The list of phrasal verbs is `phrasalVerbs` in
+`tool/src/ste_rules.dart`.
+
+The check gives warnings only: it writes the count of each rule and the first 10 warnings of each, and its exit code
+is 0. Give `--all` to list each warning, and `--strict` to fail on a warning.

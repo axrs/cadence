@@ -38,7 +38,7 @@ tasks:
 
   analysis:parallel:
     internal: true
-    deps: [format, analyze, imports, workflows]
+    deps: [format, analyze, imports, workflows, ste]
 
   pub-get:
     desc: Get the dependencies of each package. The workspace resolves them all at the root.
@@ -64,6 +64,11 @@ tasks:
     desc: Fail if the documentation, its samples or the generated reference do not agree with the code.
     cmds:
       - dart run tool/check_docs.dart
+
+  ste:
+    desc: Warn about comments that do not obey some rules of ASD-STE100. It gives warnings only and does not fail. "task ste -- --all" lists each warning, and "-- --strict" fails on a warning.
+    cmds:
+      - dart run tool/check_ste.dart {{.CLI_ARGS}}
 
   lint:
     desc: Lint with DCM, and fail on an issue that tool/dcm_baseline.json does not have. Runs only when you call it; "task check" and CI do not run it, because DCM needs a license. "task lint -- --update" writes the baseline.
