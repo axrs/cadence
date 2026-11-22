@@ -48,6 +48,7 @@ void main() {
     const Forbidden(permission: 'notes.delete'),
     const PaymentRequired(),
     const PaymentRequired(plan: 'pro'),
+    const CrossSiteRequest(site: 'cross-site'),
     const RateLimited(
       policy: 'burst',
       limit: 10,

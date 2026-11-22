@@ -19,6 +19,7 @@ void main() {
     authenticator: sessions.authenticator(),
     work: const UnitOfWork.none(reason: 'the sessions are in memory'),
     clock: clock,
+    security: portalSecurity,
   );
 
   Future<String> signIn() async {
@@ -45,6 +46,18 @@ void main() {
     final res = await app.send(MkRequest.post('/sign-out').cookie('__Host-session', id));
     expect(res, hasHeader('set-cookie', [startsWith('__Host-session=; Path=/; Max-Age=0;')]));
     expect(await app.send(me(id)), hasStatus(401));
+  });
+
+  test('a sign-out from a page of another site gets 403', () async {
+    final id = await signIn();
+    final res = await app.send(
+      MkRequest.post('/sign-out').cookie('__Host-session', id).header('origin', 'https://evil.example'),
+    );
+    expect(res, allOf(hasProblem(status: 403), hasIssue(code: 'cadence.cross_site_request')));
+    final admin = MkRequest.post(
+      '/sign-out',
+    ).cookie('__Host-session', id).header('origin', 'https://admin.portal.example');
+    expect(await app.send(admin), hasStatus(204));
   });
   // #enddocregion test
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: refuse a cross-site write
 - feature: open a circuit after failures
 - feature: give the issue of an upstream answer
 - feature: authenticate with a session cookie

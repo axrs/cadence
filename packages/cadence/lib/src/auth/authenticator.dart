@@ -76,6 +76,15 @@ final class NoAuthenticator<D> implements Authenticator<D> {
   String toString() => 'NoAuthenticator';
 }
 
+/// An authenticator that can read a cookie of the request, for example the cookie of a session.
+///
+/// A browser sends a cookie also with a request that a page of another site makes. Thus the engine checks each
+/// write to an endpoint with such an authenticator (see `CrossSiteWrites`).
+abstract interface class ReadsCookies {
+  /// Whether the authenticator reads a cookie. A wrapper of other authenticators gives `true` if one of them does.
+  bool get readsCookies;
+}
+
 /// An authenticator that trusts the claims that a gateway verified before the app, for example an API Gateway
 /// authorizer.
 ///

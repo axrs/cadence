@@ -170,6 +170,7 @@ final class IssueCatalog {
     },
     Forbidden.info.code: (p) => Forbidden(permission: _text(p['permission']), reason: _text(p['reason'])),
     PaymentRequired.info.code: (p) => PaymentRequired(feature: _text(p['feature']), plan: _text(p['plan'])),
+    CrossSiteRequest.info.code: (p) => CrossSiteRequest(site: _text(p['site'])),
     InsufficientUserAuthentication.info.code: (p) => switch (_seconds(p['maxAge'])) {
       final maxAge? => InsufficientUserAuthentication(maxAge),
       null => null,

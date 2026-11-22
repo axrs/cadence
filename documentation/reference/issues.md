@@ -18,6 +18,7 @@ An internal kind goes to the logs only. The client gets `cadence.internal` with 
 | `cadence.authentication_required` | 401 | `AuthenticationRequired` | `scheme?` | auth | A request without the credentials that the endpoint needs. |
 | `cadence.conflict` | 409 | `Conflict` | `reason?` | resource | The request does not agree with the current state of the resource. |
 | `cadence.contract_violation` (internal) | 500 | `ContractViolation` | `contract`, `direction` | internal | A value that the app made or read does not obey its `contract`. |
+| `cadence.cross_site_request` | 403 | `CrossSiteRequest` | `site?` | auth | A write with a cookie that comes from a page of another site. |
 | `cadence.cursor_expired` | 422 | `CursorExpired` | None | query | The cursor is too old. |
 | `cadence.cursor_mismatch` | 422 | `CursorMismatch` | `part` | query | The cursor is for a different endpoint, API version or query. |
 | `cadence.deadline_exceeded` | 504 | `DeadlineExceeded` | None | upstream | The deadline of the request passed before a call to another system completed. |

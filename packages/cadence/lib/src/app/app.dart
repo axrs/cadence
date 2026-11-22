@@ -434,7 +434,7 @@ final class App<R, D> {
       }
     }
     checkRateLimits(rateLimits, routes, startup);
-    _checkSecurity(security, startup);
+    _checkSecurity(security, routes, startup);
     if (security.environment.resolve() == .production) {
       for (final route in routes) {
         if (!route.devOnly) continue;
@@ -648,7 +648,25 @@ final class App<R, D> {
   ///
   /// The relaxed settings and the internal problems are errors in production. The relaxed settings give a warning
   /// in a different environment, so the start log shows them each time.
-  static void _checkSecurity(SecurityPolicy security, StartupIssues startup) {
+  static void _checkSecurity(SecurityPolicy security, List<Route<Object?, Object?>> routes, StartupIssues startup) {
+    final crossSite = security.crossSite;
+    for (final origin in crossSite.origins) {
+      if (!const Cors.allow(origins: {}).isValidOrigin(origin)) {
+        startup.setting(
+          'security.crossSite',
+          const InvalidFormat(.uri),
+          'the origin $origin is not a scheme, a host and an optional port, for example https://shop.example',
+        );
+      }
+    }
+    final names = {for (final route in routes) route.endpoint.name};
+    for (final name in crossSite.exempt.difference(names)) {
+      startup.setting(
+        'security.crossSite',
+        NotFound('endpoint', name),
+        'the exempt endpoint $name is not a route of the app',
+      );
+    }
     if (security.cors case final cors?) {
       if (cors.anyOrigin && cors.credentials) {
         startup.setting(
@@ -2410,6 +2428,10 @@ final class App<R, D> {
       return _reject(request, trace, node, issues, accept: accept, status: status, challenges: challenges);
     }
 
+    if (_crossSite(request, route) case (final issue,)) {
+      if (issue != null) return halt(.isCrossSiteWrite, .yes, Issues.of(issue));
+      trace.visit(.isCrossSiteWrite, .no);
+    }
     final handler = route.create(dependencies);
     final Identity? identity;
     final (authorized, challenges) = await _authorize(request, route, dependencies, trace);
@@ -3008,6 +3030,19 @@ final class App<R, D> {
   ///
   /// The node records its answer, except a `fail`. The caller records the `fail` with the issues. If the
   /// authenticator refused a credential with `AuthenticationInvalid`, the trace gets the note `auth.reason`.
+  /// Checks a write from another site (see `CrossSiteWrites`).
+  ///
+  /// Gives `null` if the check does not apply to the [request] and the [route]. Else gives a record with the issue,
+  /// or with `null` if the request passes.
+  (Issue?,)? _crossSite(RawRequest request, Route<Object?, D> route) {
+    final endpoint = route.endpoint;
+    if (const {'GET', 'HEAD', 'OPTIONS', 'TRACE'}.contains(request.method.value)) return null;
+    if (endpoint.authentication == .none || security.crossSite.exempt.contains(endpoint.name)) return null;
+    final reads = route.authenticator ?? authenticator;
+    if (reads is! ReadsCookies || !(reads as ReadsCookies).readsCookies) return null;
+    return (security.crossSite.check(request, cors: security.cors),);
+  }
+
   Future<(Checked<Identity?>, List<String>)> _authorize(
     RawRequest request,
     Route<Object?, D> route,

@@ -35,6 +35,10 @@ enum SecureRule {
   /// In production, the OpenAPI document and its page of `openApiRoutes` are not open to each caller. If the
   /// document is public on purpose, allow the rule for `GetOpenApiDocument` and `GetOpenApiViewer`.
   publicDocs,
+
+  /// A write from another site gets `403` with `CrossSiteRequest`, on each endpoint whose authenticator reads a
+  /// cookie (`ReadsCookies`).
+  crossSite,
 }
 
 /// The origin that [expectSecureDefaults] sends as an origin that is not allowed.
@@ -57,6 +61,8 @@ const _refusedOrigin = 'https://not-allowed.invalid';
 /// - [SecureRule.limits]: the URI and the headers on the first route. The body and the depth on each route that
 ///   can have a body. A route that requires authentication needs [authenticate] for the body checks.
 /// - [SecureRule.publicDocs]: for each route of `openApiRoutes`, if the environment of the app is production.
+/// - [SecureRule.crossSite]: for each route with a method that is not safe, an authentication and an authenticator
+///   that reads a cookie. An endpoint in `CrossSiteWrites.exempt` is not checked.
 ///
 /// An HTML page passes [SecureRule.headers] with the policy of `SecureHeaders.htmlPolicyWith`: the fixed
 /// directives of the HTML policy must stay.
@@ -139,6 +145,22 @@ Future<void> expectSecureDefaults<D>(
           'Cache-Control is ${actual ?? 'absent'}, not ${expected ?? 'absent'}',
         );
       }
+    }
+
+    final reader = route.authenticator ?? core.authenticator;
+    if (!const {'GET', 'HEAD', 'OPTIONS', 'TRACE'}.contains(endpoint.method.value) &&
+        endpoint.authentication != .none &&
+        reader is ReadsCookies &&
+        (reader as ReadsCookies).readsCookies &&
+        !core.security.crossSite.exempt.contains(name)) {
+      final caller = authenticate ?? (MkRequest request) => request;
+      final response = await send(caller(base).header('sec-fetch-site', 'cross-site').header('origin', _refusedOrigin));
+      check(
+        .crossSite,
+        name,
+        response.status == 403,
+        'a write from $_refusedOrigin with Sec-Fetch-Site: cross-site gave ${response.status}, not 403',
+      );
     }
 
     if (throwing != null) {

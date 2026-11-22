@@ -37,6 +37,7 @@ final _samples = <IssueKind>[
   const InsufficientScope(['orders:write'], ['orders:read']),
   const Forbidden(permission: 'refunds.create', reason: 'own_order'),
   const PaymentRequired(feature: 'refunds', plan: 'pro'),
+  const CrossSiteRequest(site: 'cross-site'),
   const RateLimited(policy: 'api', limit: 100, window: Duration(minutes: 1), retryAfter: Duration(seconds: 7)),
   QuotaExceeded(policy: 'monthly', limit: 1000, resetsAt: DateTime.utc(2027)),
   const Required(),

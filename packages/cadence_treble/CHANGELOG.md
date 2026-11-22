@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: refuse a cross-site write
 - feature: give the issue of an upstream answer
 
 ## 0.4.1

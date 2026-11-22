@@ -140,5 +140,6 @@ void main() {
   [Logs](../operations/logs.md)).
 - cadence does not sign or encrypt a cookie. Keep the data on the server, and give the browser only an opaque id.
 - For a session with a store, use `Sessions` (see
-  [Browser sessions](authentication.md#browser-sessions)).
+  [Browser sessions](authentication.md#browser-sessions)). The engine then refuses a write from another site (see
+  [Writes from another site](authentication.md#writes-from-another-site)).
 

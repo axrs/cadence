@@ -37,6 +37,7 @@ void main() {
       const Forbidden(permission: 'refunds.create'): 'Requires the permission refunds.create',
       const PaymentRequired(): 'A payment is required',
       const PaymentRequired(plan: 'pro'): 'Requires the pro plan',
+      const CrossSiteRequest(): 'A page of another site cannot send this request',
       const Required(): 'Required',
       const UnknownField('nmae'): 'Unknown field',
       const TypeMismatch(expected: .integer, received: .string): 'Must be an integer',

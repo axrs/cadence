@@ -66,6 +66,10 @@ enum Node {
   /// Did an interceptor answer without the engine? An interceptor that does not call `next` gives the response.
   intercepted(.system, 'intercepted'),
 
+  /// Is the request a write from another site to an endpoint that authenticates with a cookie? Not in the
+  /// diagram. If yes, 403.
+  isCrossSiteWrite(.request, 'is_cross_site_write'),
+
   /// Is the caller authenticated, with the correct scopes? If not, 401 or 403.
   isAuthorized(.request, 'is_authorized'),
 

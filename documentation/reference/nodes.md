@@ -24,6 +24,7 @@ The wire name is the name in traces, logs and metrics, for example the `terminal
 
 | Wire name | `Node` | What it asks, and its status | Hook |
 |---|---|---|---|
+| `is_cross_site_write` | `isCrossSiteWrite` | Is the request a write from another site to an endpoint that authenticates with a cookie? Not in the diagram. If yes, 403. | `SecurityPolicy.crossSite` and an `Authenticator` that `ReadsCookies` |
 | `is_authorized` | `isAuthorized` | Is the caller authenticated, with the correct scopes? If not, 401 or 403. | `Endpoint.authentication`, `Endpoint.access` and the `Authenticator` |
 | `is_feature_on` | `isFeatureOn` | Is the feature flag of the endpoint on? Not in the diagram. If not, 404, as a route that is not there. | `Endpoint.flag` and `App.build(flags:)` |
 | `is_content_too_large` | `isContentTooLarge` | Is the body too large? If yes, 413. | `Endpoint.maxBodyBytes`, else `RequestLimits.bodyBytes` |

@@ -77,6 +77,9 @@ CORS is off by default: an API for mobile apps and servers does not need it. `Co
 `exposeHeaders` defaults to the headers that cadence sends, so a script can read `ETag`, `Location`, the rate
 limits and the deprecation headers. `maxAge` defaults to one hour.
 
+A CORS origin with `credentials: true` can also write with the cookies of a user. The engine refuses each other
+origin for such a write (see [Writes from another site](authentication.md#writes-from-another-site)).
+
 ## Request limits
 
 The engine refuses a request over a limit before the handler runs:
@@ -183,6 +186,7 @@ is not complete. On relic, the last bytes of a response have no limit, because r
 | `problems` | `ProblemExposure.public` | A problem shows `cadence.internal` and the request id only |
 | `environment` | `Environment.fromRuntime` | The adapter tells the environment. Unknown counts as production |
 | `cors` | `null` | No CORS |
+| `crossSite` | `CrossSiteWrites()` | Refuses a write from another site to an endpoint whose authenticator reads a cookie. See [Writes from another site](authentication.md#writes-from-another-site) |
 
 ## Issues and statuses
 
@@ -193,10 +197,12 @@ is not complete. On relic, the last bytes of a response have no limit, because r
 | 413 | The body is larger than its limit |
 | 414, 431 | The URI or the headers are too large |
 | 422 `cadence.too_large` | Too many query parameters, keys or items |
+| 403 `cadence.cross_site_request` | A write from another site to an endpoint that authenticates with a cookie |
 | 500 `cadence.internal` | An internal error. The causes are only in the trace and the logs |
 | 504 `cadence.deadline_exceeded` | The request took longer than its timeout |
 
-`App.build` fails for `origins: {'*'}` with credentials, for `CachePolicy.public` on an endpoint that requires
+`App.build` fails for `origins: {'*'}` with credentials, for an origin or an exempt endpoint of `crossSite` that is
+not correct, for `CachePolicy.public` on an endpoint that requires
 authentication, and for the relaxed policy or `ProblemExposure.internal` in production.
 
 ## Tests

@@ -48,6 +48,8 @@ List<String> strictProblems(
     for (final info in documented[status] ?? const <IssueInfo>{}) info.code,
     if (status == 429 && limits.isNotEmpty) RateLimited.info.code,
     if (status == 429 && limits.any((limit) => limit.kind == .quota)) QuotaExceeded.info.code,
+    // The check of a write from another site depends on the authenticator of the app, not on the endpoint.
+    if (trace.terminalNode == .isCrossSiteWrite) CrossSiteRequest.info.code,
   };
   for (final issue in issues) {
     if (issue.kind.visibility == .internal || codes.contains(issue.code)) continue;

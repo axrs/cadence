@@ -118,6 +118,9 @@ class Translations$cadence$en {
 	/// en: 'Requires the {plan} plan'
 	String paymentRequiredPlan({required Object plan}) => 'Requires the ${plan} plan';
 
+	/// en: 'A page of another site cannot send this request'
+	String get crossSiteRequest => 'A page of another site cannot send this request';
+
 	/// en: '(one) {Too many requests. Try again in {n} second} (other) {Too many requests. Try again in {n} seconds}'
 	String rateLimited({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
 		one: 'Too many requests. Try again in ${n} second',
@@ -519,6 +522,7 @@ extension on Translations {
 			'cadence.forbiddenPermission' => ({required Object permission}) => 'Requires the permission ${permission}',
 			'cadence.paymentRequired' => 'A payment is required',
 			'cadence.paymentRequiredPlan' => ({required Object plan}) => 'Requires the ${plan} plan',
+			'cadence.crossSiteRequest' => 'A page of another site cannot send this request',
 			'cadence.rateLimited' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Too many requests. Try again in ${n} second', other: 'Too many requests. Try again in ${n} seconds', ), 
 			'cadence.quotaExceeded' => ({required Object policy, required Object resetsAt}) => 'The quota ${policy} is used. It starts again at ${resetsAt}',
 			'cadence.required' => 'Required',

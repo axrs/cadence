@@ -49,6 +49,7 @@ base class EnglishIssueMessages implements IssueMessages {
     Forbidden(:final permission?) => 'Requires the permission $permission',
     PaymentRequired(plan: null) => 'A payment is required',
     PaymentRequired(:final plan?) => 'Requires the $plan plan',
+    CrossSiteRequest() => 'A page of another site cannot send this request',
     RateLimited(:final retryAfter) => 'Too many requests. Try again in ${_count(wholeSeconds(retryAfter), 'second')}',
     QuotaExceeded(:final policy, :final resetsAt) =>
       'The quota $policy is used. It starts again at ${resetsAt.toUtc().toIso8601String()}',

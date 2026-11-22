@@ -72,6 +72,12 @@ void main() {
       IssueSource.auth,
       {'feature': 'refunds_api', 'plan': 'pro'},
     ),
+    const CrossSiteRequest(site: 'cross-site'): (
+      'cadence.cross_site_request',
+      403,
+      IssueSource.auth,
+      {'site': 'cross-site'},
+    ),
     const NotFound('product', 'prd_1'): (
       'cadence.not_found',
       404,
@@ -185,6 +191,7 @@ void main() {
       InsufficientScope.info,
       Forbidden.info,
       PaymentRequired.info,
+      CrossSiteRequest.info,
       NotFound.info,
       Gone.info,
       Conflict.info,

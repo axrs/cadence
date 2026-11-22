@@ -156,6 +156,7 @@ Checked<SimpleApp<PortalDeps>> buildPortal(SessionStore store, {Clock clock = co
     root: (sessions: sessions),
     authenticator: sessions.authenticator(),
     work: const UnitOfWork.none(reason: 'the sessions are in the store'),
+    security: portalSecurity,
   );
 }
 ```
@@ -268,6 +269,7 @@ final app = MkApp<PortalDeps>(
   authenticator: sessions.authenticator(),
   work: const UnitOfWork.none(reason: 'the sessions are in memory'),
   clock: clock,
+  security: portalSecurity,
 );
 
 Future<String> signIn() async {
@@ -295,7 +297,50 @@ test('a sign-out removes the session and the cookie', () async {
   expect(res, hasHeader('set-cookie', [startsWith('__Host-session=; Path=/; Max-Age=0;')]));
   expect(await app.send(me(id)), hasStatus(401));
 });
+
+test('a sign-out from a page of another site gets 403', () async {
+  final id = await signIn();
+  final res = await app.send(
+    MkRequest.post('/sign-out').cookie('__Host-session', id).header('origin', 'https://evil.example'),
+  );
+  expect(res, allOf(hasProblem(status: 403), hasIssue(code: 'cadence.cross_site_request')));
+  final admin = MkRequest.post(
+    '/sign-out',
+  ).cookie('__Host-session', id).header('origin', 'https://admin.portal.example');
+  expect(await app.send(admin), hasStatus(204));
+});
 ```
+
+### Writes from another site
+
+A browser sends the session cookie also with a form or a `fetch` that a page of another site makes. Thus the engine
+refuses a write from another site (cross-site request forgery) with `403` and `cadence.cross_site_request`, at the
+node `is_cross_site_write`, before the authenticator runs. The check applies to each request with a method that is
+not safe (not `GET`, `HEAD`, `OPTIONS` or `TRACE`), to an endpoint with `Authentication.optional` or `required`,
+whose authenticator reads a cookie (`SessionAuthenticator` does: it is `ReadsCookies`).
+
+| The request has | Result |
+|---|---|
+| `Sec-Fetch-Site: same-origin` or `none` | Passes |
+| `Origin` of the app, of `CrossSiteWrites.origins`, or of a CORS origin with `credentials: true` | Passes |
+| `Sec-Fetch-Site: same-site` | Passes only with `CrossSiteWrites(sameSite: true)` |
+| Another `Sec-Fetch-Site`, or another `Origin` (also `null`) | `403` |
+| No `Sec-Fetch-Site` and no `Origin` | Passes: a browser sends one of them with each write, so the client is not a page |
+
+Give the settings to `SecurityPolicy.strict(crossSite:)`:
+
+<!-- sample: ../samples/lib/guides/sessions.dart#cross-site -->
+```dart
+/// The security policy of the portal. The engine refuses a write from another site to each endpoint that
+/// authenticates with the session cookie. The admin site of the portal can also write.
+const portalSecurity = SecurityPolicy.strict(crossSite: CrossSiteWrites(origins: {'https://admin.portal.example'}));
+```
+
+`CrossSiteWrites(exempt: {...})` names the endpoints with no check, for example the callback of an OpenID Connect
+provider with `response_mode=form_post`, which gets a `POST` from the site of the provider. `App.build` fails for
+an exempt name that is not a route, and for an origin that is not correct. The OpenAPI document does not list
+`cadence.cross_site_request`, because it depends on the authenticator of the app, not on the endpoint.
+`expectSecureDefaults` checks it on each such route (`SecureRule.crossSite`).
 
 `runSessionStoreConformance` of `cadence_test` checks a store of your own, with a `SessionStoreUnderTest`:
 
@@ -365,8 +410,9 @@ example `alg: none`, `HS256` signed with the public key, a forged `kid` and an e
 - `EntraId` supports one tenant. The multi-tenant endpoints `common` and `organizations` are not supported.
 - cadence does not issue tokens to users. `LocalIssuer` is for a local machine and tests only. For a browser, the
   app signs the user in and starts a session with `Sessions`.
-- cadence does not yet refuse a write from another site for a session cookie. `SameSite=Lax` already keeps the cookie
-  out of a `POST` from another site in the browsers that support it.
+- The check of a write from another site has no double-submit token. It trusts the headers `Sec-Fetch-Site` and
+  `Origin`, which each current browser sends with a write. A very old browser sends neither, and then only
+  `SameSite=Lax` keeps the cookie out of a `POST` from another site.
 - `InMemorySessionStore` keeps the sessions of one instance, and loses them at a restart. For more than one
   instance, use a store in a database (see [Browser sessions](#browser-sessions)).
 

@@ -4,6 +4,7 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'cors.dart';
+import 'cross_site.dart';
 
 /// Where the app runs.
 enum Environment {
@@ -198,6 +199,7 @@ final class SecurityPolicy {
     this.problems = ProblemExposure.public,
     this.environment = Environment.fromRuntime,
     this.cors,
+    this.crossSite = const CrossSiteWrites(),
   }) : relaxed = false;
 
   /// The settings for local development only. A problem shows the causes of an internal issue, and no response
@@ -206,13 +208,24 @@ final class SecurityPolicy {
   /// `App.build` writes a warning on each start. If the environment is [Environment.production], `App.build`
   /// fails. Core cadence counts [Environment.fromRuntime] as production, so give [Environment.local] if the
   /// adapter does not tell the environment.
-  const SecurityPolicy.relaxed({this.environment = Environment.fromRuntime, this.cors})
-    : headers = const SecureHeaders.api(hsts: false),
-      limits = const RequestLimits.standard(),
-      problems = ProblemExposure.internal,
-      relaxed = true;
+  const SecurityPolicy.relaxed({
+    this.environment = Environment.fromRuntime,
+    this.cors,
+    this.crossSite = const CrossSiteWrites(),
+  }) : headers = const SecureHeaders.api(hsts: false),
+       limits = const RequestLimits.standard(),
+       problems = ProblemExposure.internal,
+       relaxed = true;
 
-  const SecurityPolicy._(this.headers, this.limits, this.problems, this.environment, this.relaxed, this.cors);
+  const SecurityPolicy._(
+    this.headers,
+    this.limits,
+    this.problems,
+    this.environment,
+    this.relaxed,
+    this.cors,
+    this.crossSite,
+  );
 
   /// The security headers of each response.
   final SecureHeaders headers;
@@ -232,6 +245,9 @@ final class SecurityPolicy {
   /// The CORS settings, or `null` for no CORS. The default is `null`.
   final Cors? cors;
 
+  /// The check of a write from another site, for an endpoint that authenticates with a cookie.
+  final CrossSiteWrites crossSite;
+
   /// Returns a copy of these settings with each value that is not `null`.
   SecurityPolicy copyWith({
     SecureHeaders? headers,
@@ -239,6 +255,7 @@ final class SecurityPolicy {
     ProblemExposure? problems,
     Environment? environment,
     Cors? cors,
+    CrossSiteWrites? crossSite,
   }) => ._(
     headers ?? this.headers,
     limits ?? this.limits,
@@ -246,6 +263,7 @@ final class SecurityPolicy {
     environment ?? this.environment,
     relaxed,
     cors ?? this.cors,
+    crossSite ?? this.crossSite,
   );
 
   @override

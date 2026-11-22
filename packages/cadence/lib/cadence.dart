@@ -45,6 +45,7 @@ export 'src/admin/health_check.dart';
 export 'src/app/app.dart';
 export 'src/app/app_groups.dart';
 export 'src/app/cors.dart';
+export 'src/app/cross_site.dart';
 export 'src/app/method_policy.dart';
 export 'src/app/route_listing.dart';
 export 'src/app/security_policy.dart';

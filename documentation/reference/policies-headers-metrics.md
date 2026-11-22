@@ -25,6 +25,7 @@ Each setting is a parameter of the constructor. A setting with no default is req
 | `problems` | `ProblemExposure.public` | How much detail a problem shows about an internal issue. |
 | `environment` | `Environment.fromRuntime` | Where the app runs. |
 | `cors` | None | The CORS settings, or `null` for no CORS. |
+| `crossSite` | `CrossSiteWrites()` | The check of a write from another site, for an endpoint that authenticates with a cookie. |
 
 ### `RequestLimits`
 

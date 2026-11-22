@@ -193,7 +193,10 @@ final class Sessions {
 /// A request with no cookie, an id that is not correct, or a session that ended is `Anonymous`. A browser sends an
 /// old cookie with each request, so an old cookie does not give `401` on an endpoint that does not need a caller.
 /// A failure of the store is `Refused` with its issues.
-final class SessionAuthenticator<D> implements Authenticator<D> {
+///
+/// The engine refuses a write from another site to each endpoint with this authenticator, with `403` and
+/// `CrossSiteRequest` (see `CrossSiteWrites` of `SecurityPolicy`).
+final class SessionAuthenticator<D> implements Authenticator<D>, ReadsCookies {
   /// Makes the authenticator.
   SessionAuthenticator({
     required this.cookie,
@@ -230,6 +233,11 @@ final class SessionAuthenticator<D> implements Authenticator<D> {
 
   /// The default of [scopes]: a session has no scopes.
   static Set<String> noScopes(Session session) => const {};
+
+  /// Always `true`. Thus the engine refuses a write from another site to each endpoint with this authenticator
+  /// (see `CrossSiteWrites`).
+  @override
+  bool get readsCookies => true;
 
   @override
   Future<AuthOutcome> authenticate(RawRequest request, D dependencies) async {

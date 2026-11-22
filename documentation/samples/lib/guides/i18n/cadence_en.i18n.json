@@ -31,6 +31,7 @@
   "forbiddenPermission": "Requires the permission {permission}",
   "paymentRequired": "A payment is required",
   "paymentRequiredPlan": "Requires the {plan} plan",
+  "crossSiteRequest": "A page of another site cannot send this request",
   "rateLimited": {
     "one": "Too many requests. Try again in {n} second",
     "other": "Too many requests. Try again in {n} seconds"

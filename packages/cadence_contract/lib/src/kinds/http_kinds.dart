@@ -356,6 +356,28 @@ final class PaymentRequired extends _AccessKind {
   Map<String, Object?> get params => {'feature': ?feature, 'plan': ?plan};
 }
 
+/// A write with a cookie that comes from a page of another site. The engine refuses it, so another site cannot
+/// use the session of the user (cross-site request forgery).
+///
+/// [site] is the value of the request header `Sec-Fetch-Site`, for example `cross-site`. It is `null` if the header
+/// `Origin` decided.
+final class CrossSiteRequest extends _AccessKind {
+  /// Makes the kind for the value [site] of `Sec-Fetch-Site`.
+  const CrossSiteRequest({this.site});
+
+  /// The public description of this kind.
+  static const info = IssueInfo<CrossSiteRequest>('cadence.cross_site_request', status: 403);
+
+  /// The value of `Sec-Fetch-Site`, or `null`.
+  final String? site;
+
+  @override
+  IssueInfo<CrossSiteRequest> get descriptor => info;
+
+  @override
+  Map<String, Object?> get params => {'site': ?site};
+}
+
 /// A caller that is over a rate limit with a short window. The caller can try again after [retryAfter].
 final class RateLimited extends _AccessKind {
   /// Makes the kind for the policy [policy], with [limit] requests in each [window].

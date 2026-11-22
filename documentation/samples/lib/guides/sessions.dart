@@ -71,6 +71,12 @@ const signOut = Endpoint<void>.post(
   responses: {204: ResponseSpec.empty()},
 );
 
+// #docregion cross-site
+/// The security policy of the portal. The engine refuses a write from another site to each endpoint that
+/// authenticates with the session cookie. The admin site of the portal can also write.
+const portalSecurity = SecurityPolicy.strict(crossSite: CrossSiteWrites(origins: {'https://admin.portal.example'}));
+// #enddocregion cross-site
+
 // #docregion setup
 /// Makes the sessions and the app. A session ends after 30 minutes with no use, or 12 hours after the sign-in.
 Checked<SimpleApp<PortalDeps>> buildPortal(SessionStore store, {Clock clock = const Clock.system()}) {
@@ -80,6 +86,7 @@ Checked<SimpleApp<PortalDeps>> buildPortal(SessionStore store, {Clock clock = co
     root: (sessions: sessions),
     authenticator: sessions.authenticator(),
     work: const UnitOfWork.none(reason: 'the sessions are in the store'),
+    security: portalSecurity,
   );
 }
 // #enddocregion setup

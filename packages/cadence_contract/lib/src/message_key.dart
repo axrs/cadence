@@ -79,6 +79,7 @@ MessageKey _keyOf(IssueKind kind) => switch (kind) {
   Forbidden(:final permission?) => .new('forbiddenPermission', {'permission': permission}),
   PaymentRequired(plan: null) => const .new('paymentRequired'),
   PaymentRequired(:final plan?) => .new('paymentRequiredPlan', {'plan': plan}),
+  CrossSiteRequest() => const .new('crossSiteRequest'),
   RateLimited(:final retryAfter) => .new('rateLimited', {'n': wholeSeconds(retryAfter)}),
   QuotaExceeded(:final policy, :final resetsAt) => .new('quotaExceeded', {
     'policy': policy,
@@ -209,6 +210,7 @@ const Map<String, Object> englishMessageTemplates = {
   'forbiddenPermission': 'Requires the permission {permission}',
   'paymentRequired': 'A payment is required',
   'paymentRequiredPlan': 'Requires the {plan} plan',
+  'crossSiteRequest': 'A page of another site cannot send this request',
   'rateLimited': {
     'one': 'Too many requests. Try again in {n} second',
     'other': 'Too many requests. Try again in {n} seconds',

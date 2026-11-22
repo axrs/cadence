@@ -218,6 +218,7 @@ const nodeHooks = {
   'is_method_options': 'The engine, and `SecurityPolicy.cors`',
   'is_method_trace': '`SystemPolicy.allowTrace`',
   'intercepted': 'An `Interceptor` that does not call `next`',
+  'is_cross_site_write': '`SecurityPolicy.crossSite` and an `Authenticator` that `ReadsCookies`',
   'is_authorized': '`Endpoint.authentication`, `Endpoint.access` and the `Authenticator`',
   'is_content_too_large': '`Endpoint.maxBodyBytes`, else `RequestLimits.bodyBytes`',
   'is_content_type_accepted': '`Endpoint.consumes` and the codecs',

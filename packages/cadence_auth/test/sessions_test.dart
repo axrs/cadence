@@ -163,6 +163,13 @@ void main() {
     expect(store.size, 0);
   });
 
+  test('a write from another site gets 403, and keeps the session', () async {
+    final id = _idOf(await app.send(MkRequest.post('/login')));
+    final logout = MkRequest.post('/logout').cookie('__Host-session', id).header('sec-fetch-site', 'cross-site');
+    expect(await app.send(logout), hasIssue(code: 'cadence.cross_site_request'));
+    expect(await me(id), hasStatus(200));
+  });
+
   test('a cookie that is not an id, or an unknown id, is anonymous', () async {
     expect(await me('x'), hasStatus(401));
     expect(await me(Session.newId()), hasStatus(401));
