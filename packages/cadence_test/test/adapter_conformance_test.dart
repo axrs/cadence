@@ -158,6 +158,8 @@ void main() {
       'a range of a download stream (206)',
       'a range out of a download (416)',
       'a range of a download with an old If-Range (200)',
+      'two ranges of a download (206 multipart)',
+      'two ranges of a static file (206 multipart)',
     ]);
   });
 }

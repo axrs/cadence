@@ -25,6 +25,16 @@ void main() {
     expect((whole.status, whole.bytes.length), (200, 26));
   });
 
+  test('two ranges give the parts of multipart/byteranges', () async {
+    final parts = await app.send(MkRequest.get('/reports/rpt_1').header('range', 'bytes=0-2,-4'));
+    expect(parts.status, 206);
+    expect(parts.response.body.contentType, startsWith('multipart/byteranges; boundary='));
+    expect(
+      utf8.decode(parts.bytes),
+      allOf(contains('Content-Range: bytes 0-2/26'), contains('Content-Range: bytes 22-25/26')),
+    );
+  });
+
   test('a range after the end gives 416', () async {
     final out = await app.send(MkRequest.get('/reports/rpt_1').header('range', 'bytes=99-'));
     expect((out.status, out.headers['content-range']), (416, 'bytes */26'));

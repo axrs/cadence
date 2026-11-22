@@ -36,8 +36,8 @@ final class Compressor {
 /// cases:
 ///
 /// - The body is a list of bytes with [minimumBytes] or more. The interceptor does not compress a stream.
-/// - The response has no `Content-Encoding` and no `Content-Range`. The range of a `206` is a range of the bytes
-///   that are not compressed.
+/// - The status is not `206`, and the response has no `Content-Encoding` and no `Content-Range`. The ranges of a
+///   `206` are ranges of the bytes that are not compressed.
 /// - [compressible] accepts the content type. The default accepts text, JSON, XML and CBOR.
 ///
 /// A compressed response has no `Accept-Ranges`, because the engine gives a range of the bytes that are not
@@ -91,6 +91,7 @@ final class CompressionInterceptor<R> implements Interceptor<R> {
         body.bytes!.length < minimumBytes ||
         body.contentEncoding != null ||
         response.headers.contains('content-encoding') ||
+        response.status == 206 ||
         response.headers.contains('content-range') ||
         !compressible(body.contentType)) {
       return RawResponse(status: response.status, headers: headers, body: body);

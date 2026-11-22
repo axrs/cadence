@@ -1,9 +1,11 @@
 /// The answer of the engine to the `Range` header of a download (RFC 9110, section 14).
 library;
 
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:crypto/crypto.dart';
 
 import '../http/byte_range.dart';
 import '../http/encoded_body.dart';
@@ -13,39 +15,90 @@ import '../http/raw_request.dart';
 import '../http/raw_response.dart';
 import 'payload.dart';
 
-/// The range that a request asks for.
+/// The ranges that a request asks for.
 sealed class RangeAsked {
   const RangeAsked();
 
-  /// Gives the range of the `Range` header [text] for a body of [size] bytes.
+  /// The maximum number of ranges in one `Range` header. A longer list gives [WholeBody].
+  static const maxRanges = 16;
+
+  /// The maximum number of ranges that overlap a range before them, or that start before the range before them in
+  /// the header. More such ranges give [WholeBody], because a client does not need them (RFC 9110, section 14.2).
+  static const maxIrregular = 2;
+
+  /// Gives the ranges of the `Range` header [text] for a body of [size] bytes.
   ///
-  /// A header that is not correct gives [WholeBody], because the server must ignore it. A list of ranges also gives
-  /// [WholeBody]. A range that starts after the body gives [RangeNotInBody].
+  /// The result is one of these:
+  ///
+  /// - [WholeBody] for no header, a header that is not correct, or a list that is too long or too irregular. The
+  ///   server must ignore a header that is not correct.
+  /// - [RangeNotInBody] if no range of the list is in the body.
+  /// - [OneRange] if the ranges in the body give one range after the merge.
+  /// - [ManyRanges] for two or more ranges.
+  ///
+  /// The function ignores a range that starts after the body. It merges the ranges that overlap or touch, and
+  /// sorts the ranges by their start.
   static RangeAsked parse(String? text, int size) {
     if (text == null) return const WholeBody();
-    final match = _bytes.firstMatch(text);
-    if (match == null) return const WholeBody();
-    final (first, last) = (match[1]!, match[2]!);
-    if (first.isEmpty) {
-      if (last.isEmpty) return const WholeBody();
-      final suffix = _number(last);
-      if (suffix == 0 || size == 0) return const RangeNotInBody();
-      return OneRange(ByteRange(suffix >= size ? 0 : size - suffix, size - 1));
+    final equals = text.indexOf('=');
+    if (equals < 0 || text.substring(0, equals).trim().toLowerCase() != 'bytes') return const WholeBody();
+    final specs = [
+      for (final spec in text.substring(equals + 1).split(','))
+        if (spec.trim().isNotEmpty) spec.trim(),
+    ];
+    if (specs.isEmpty || specs.length > maxRanges) return const WholeBody();
+    final ranges = <ByteRange>[];
+    for (final spec in specs) {
+      final match = _spec.firstMatch(spec);
+      if (match == null) return const WholeBody();
+      final (first, last) = (match[1]!, match[2]!);
+      if (first.isEmpty) {
+        if (last.isEmpty) return const WholeBody();
+        final suffix = _number(last);
+        if (suffix > 0 && size > 0) ranges.add(ByteRange(suffix >= size ? 0 : size - suffix, size - 1));
+        continue;
+      }
+      final start = _number(first);
+      if (last.isNotEmpty && _number(last) < start) return const WholeBody();
+      if (start < size) ranges.add(ByteRange(start, last.isEmpty ? size - 1 : min(_number(last), size - 1)));
     }
-    final start = _number(first);
-    final end = last.isEmpty ? size - 1 : _number(last);
-    if (start >= size) return const RangeNotInBody();
-    if (end < start) return const WholeBody();
-    return OneRange(ByteRange(start, min(end, size - 1)));
+    if (ranges.isEmpty) return const RangeNotInBody();
+    var irregular = 0;
+    for (var i = 1; i < ranges.length; i++) {
+      final current = ranges[i];
+      if (current.start < ranges[i - 1].start || ranges.take(i).any((before) => _overlap(before, current))) {
+        irregular++;
+      }
+    }
+    if (irregular > maxIrregular) return const WholeBody();
+    final merged = _merge(ranges);
+    return merged.length == 1 ? OneRange(merged.single) : ManyRanges(merged);
   }
 
-  static final _bytes = RegExp(r'^\s*bytes\s*=\s*(\d*)\s*-\s*(\d*)\s*$', caseSensitive: false);
+  static final _spec = RegExp(r'^(\d*)\s*-\s*(\d*)$');
 
   /// A number with more digits than this is larger than each body.
   static const _maxDigits = 15;
 
   /// Gives the value of the [digits]. A number that is too large gives a value larger than each body.
   static int _number(String digits) => digits.length > _maxDigits ? 1 << 52 : int.parse(digits);
+
+  static bool _overlap(ByteRange a, ByteRange b) => a.start <= b.end && b.start <= a.end;
+
+  /// Sorts the [ranges] by their start, and merges the ranges that overlap or touch.
+  static List<ByteRange> _merge(List<ByteRange> ranges) {
+    final sorted = [...ranges]..sort((a, b) => a.start.compareTo(b.start));
+    final merged = <ByteRange>[sorted.first];
+    for (final range in sorted.skip(1)) {
+      final last = merged.last;
+      if (range.start <= last.end + 1) {
+        merged.last = ByteRange(last.start, max(last.end, range.end));
+      } else {
+        merged.add(range);
+      }
+    }
+    return merged;
+  }
 }
 
 /// No range: the response has the whole body.
@@ -54,7 +107,7 @@ final class WholeBody extends RangeAsked {
   const WholeBody();
 }
 
-/// One range of the body: the response is a `206`.
+/// One range of the body: the response is a `206` with `Content-Range`.
 final class OneRange extends RangeAsked {
   /// Makes the answer for the [range].
   const OneRange(this.range);
@@ -63,13 +116,23 @@ final class OneRange extends RangeAsked {
   final ByteRange range;
 }
 
+/// Two or more ranges of the body: the response is a `206` with `multipart/byteranges`.
+final class ManyRanges extends RangeAsked {
+  /// Makes the answer for the [ranges].
+  const ManyRanges(this.ranges);
+
+  /// The ranges, inside the body. They are sorted by their start, and they do not overlap or touch.
+  final List<ByteRange> ranges;
+}
+
 /// A range that is not in the body: the response is a `416`.
 final class RangeNotInBody extends RangeAsked {
   /// Makes the answer.
   const RangeNotInBody();
 }
 
-/// Gives the [response] to the [request] with the answer to its `Range` header. This function does not throw.
+/// Gives the [response] to the [request] with the answer to its `Range` header, and the note of the trace. This
+/// function does not throw.
 ///
 /// The [payload] is the payload of the reply. The function changes the [response] only if all these conditions are
 /// true:
@@ -82,37 +145,51 @@ final class RangeNotInBody extends RangeAsked {
 /// Then the [response] gets `Accept-Ranges: bytes`, also for `HEAD`. If the handler set `Accept-Ranges`, the
 /// function keeps its value, and `none` sends the whole body. Only a `GET` request gets a range.
 ///
-/// If the [request] has `If-Range`, the range applies only if the value is the same strong `ETag`, or the same
-/// date as `Last-Modified`. Else the response has the whole body. A failure of `RawPayload.readRange` gives a `Fail`.
-Future<Checked<RawResponse>> answerRange(RawRequest request, RawResponse response, RawPayload payload) async {
+/// If the [request] has `If-Range`, the ranges apply only if the value is the same strong `ETag`, or the same
+/// date as `Last-Modified`. Else the response has the whole body. Two or more ranges give a body of the type
+/// `multipart/byteranges`. A body with a `Content-Encoding` gets only one range: a list gives the whole body.
+///
+/// The note is the text of the ranges, for example `bytes 0-1,4-5/10`, or `null` if the response has no range. A
+/// failure of `RawPayload.readRange` gives a `Fail`.
+Future<Checked<(RawResponse, String?)>> answerRange(
+  RawRequest request,
+  RawResponse response,
+  RawPayload payload,
+) async {
   final body = response.body;
   final size = body.length;
-  if (!payload.ranges || response.status != 200 || size == null) return Pass(response);
+  if (!payload.ranges || response.status != 200 || size == null) return Pass((response, null));
   var headers = response.headers;
-  if (headers.contains('content-range')) return Pass(response);
+  if (headers.contains('content-range')) return Pass((response, null));
   final etag = EntityTag.parse(headers.first('etag') ?? '');
-  if (etag == null || etag.weak) return Pass(response);
+  if (etag == null || etag.weak) return Pass((response, null));
   final accepted = headers.first('accept-ranges');
   if (accepted == null) headers = headers.set('accept-ranges', 'bytes');
-  final whole = RawResponse(status: 200, headers: headers, body: body);
-  if (request.method != HttpMethod.get || accepted?.trim().toLowerCase() == 'none') return Pass(whole);
-  if (!_ifRangeMatches(request.header('if-range'), etag, headers.first('last-modified'))) return Pass(whole);
+  final whole = Pass<(RawResponse, String?)>((RawResponse(status: 200, headers: headers, body: body), null));
+  if (request.method != HttpMethod.get || accepted?.trim().toLowerCase() == 'none') return whole;
+  if (!_ifRangeMatches(request.header('if-range'), etag, headers.first('last-modified'))) return whole;
   switch (RangeAsked.parse(request.header('range'), size)) {
     case WholeBody():
-      return Pass(whole);
+      return whole;
+    case ManyRanges() when body.contentEncoding != null:
+      return whole;
     case RangeNotInBody():
-      return Pass(RawResponse(status: 416, headers: headers.set('content-range', 'bytes */$size')));
+      final value = 'bytes */$size';
+      return Pass((RawResponse(status: 416, headers: headers.set('content-range', value)), value));
     case OneRange(:final range):
-      final Checked<EncodedBody> sliced = await _slice(body, range, payload.readRange);
-      return switch (sliced) {
+      final value = 'bytes ${range.start}-${range.end}/$size';
+      return switch (await _slice(body, range, payload.readRange)) {
         Fail(:final issues) => Fail(issues),
-        Pass(value: final part) => Pass(
-          RawResponse(
-            status: 206,
-            headers: headers.set('content-range', 'bytes ${range.start}-${range.end}/$size'),
-            body: part,
-          ),
-        ),
+        Pass(value: final part) => Pass((
+          RawResponse(status: 206, headers: headers.set('content-range', value), body: part),
+          value,
+        )),
+      };
+    case ManyRanges(:final ranges):
+      final note = 'bytes ${ranges.map((range) => '${range.start}-${range.end}').join(',')}/$size';
+      return switch (await _multipart(body, ranges, size, etag, payload.readRange)) {
+        Fail(:final issues) => Fail(issues),
+        Pass(value: final parts) => Pass((RawResponse(status: 206, headers: headers, body: parts), note)),
       };
   }
 }
@@ -160,21 +237,105 @@ Future<Checked<EncodedBody>> _slice(EncodedBody body, ByteRange range, RangeRead
       Pass(value: final stream) => Pass(of(stream)),
     };
   }
-  return Pass(of(_skip(body.stream!, range)));
+  return Pass(of(_skip(body.stream!, [range], (_) => const [], const [])));
 }
 
-/// Gives the bytes of the [range] of the [source].
-Stream<List<int>> _skip(Stream<List<int>> source, ByteRange range) async* {
+/// Gives the body of the type `multipart/byteranges` with one part for each of the [ranges] (RFC 9110, section
+/// 14.6). The length of the body is exact.
+///
+/// Each part has the `Content-Type` of the [body], if it has one, and its `Content-Range`. The boundary comes from
+/// the [etag] and the [ranges], so the same request gives the same bytes. A body of bytes gives a list of bytes. A
+/// stream gives the bytes of [read], with one call for each part, if there is a [read]. Else the function reads the
+/// stream one time and skips the bytes between the parts.
+Future<Checked<EncodedBody>> _multipart(
+  EncodedBody body,
+  List<ByteRange> ranges,
+  int size,
+  EntityTag etag,
+  RangeReader? read,
+) async {
+  final hash = sha256.convert(utf8.encode('$etag ${ranges.join(',')} $size')).toString().substring(0, 32);
+  final boundary = 'cadence-$hash';
+  final type = body.contentType;
+  List<int> head(int index) {
+    final range = ranges[index];
+    return ascii.encode(
+      '${index == 0 ? '' : '\r\n'}--$boundary\r\n'
+      '${type == null ? '' : 'Content-Type: $type\r\n'}'
+      'Content-Range: bytes ${range.start}-${range.end}/$size\r\n\r\n',
+    );
+  }
+
+  final tail = ascii.encode('\r\n--$boundary--\r\n');
+  final length =
+      [for (var i = 0; i < ranges.length; i++) head(i).length + ranges[i].length].fold(0, (a, b) => a + b) +
+      tail.length;
+  EncodedBody of(Stream<List<int>> stream) =>
+      EncodedBody.stream(stream, contentType: 'multipart/byteranges; boundary=$boundary', length: length);
+  if (body.bytes case final bytes?) {
+    return Pass(
+      EncodedBody.bytes([
+        for (var i = 0; i < ranges.length; i++) ...[...head(i), ...bytes.sublist(ranges[i].start, ranges[i].end + 1)],
+        ...tail,
+      ], contentType: 'multipart/byteranges; boundary=$boundary'),
+    );
+  }
+  if (read != null) {
+    final parts = <Stream<List<int>>>[];
+    for (final range in ranges) {
+      switch (await read(range)) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(value: final stream):
+          parts.add(stream);
+      }
+    }
+    return Pass(of(_joined(parts, head, tail)));
+  }
+  return Pass(of(_skip(body.stream!, ranges, head, tail)));
+}
+
+/// Gives the [parts], each one after its [head], and then the [tail].
+Stream<List<int>> _joined(List<Stream<List<int>>> parts, List<int> Function(int index) head, List<int> tail) async* {
+  for (var i = 0; i < parts.length; i++) {
+    yield head(i);
+    yield* parts[i];
+  }
+  yield tail;
+}
+
+/// Gives the bytes of the [ranges] of the [source], each one after its [head], and then the [tail].
+///
+/// The [ranges] are sorted, and they do not overlap. The function reads the [source] one time. After the last
+/// range, it cancels the [source]. An empty [head] and [tail] give only the bytes of the ranges.
+Stream<List<int>> _skip(
+  Stream<List<int>> source,
+  List<ByteRange> ranges,
+  List<int> Function(int index) head,
+  List<int> tail,
+) async* {
   var offset = 0;
+  var index = 0;
+  var started = false;
   await for (final chunk in source) {
     final next = offset + chunk.length;
-    if (next > range.start) {
+    while (index < ranges.length && ranges[index].start < next) {
+      final range = ranges[index];
+      if (!started) {
+        final bytes = head(index);
+        if (bytes.isNotEmpty) yield bytes;
+        started = true;
+      }
       final from = max(range.start - offset, 0);
       final to = min(range.end + 1 - offset, chunk.length);
       if (from < to) yield chunk.sublist(from, to);
+      if (range.end + 1 > next) break;
+      index++;
+      started = false;
     }
     offset = next;
     // The `break` cancels the stream of the body, so the source stops.
-    if (offset > range.end) break;
+    if (index == ranges.length) break;
   }
+  if (tail.isNotEmpty) yield tail;
 }

@@ -29,10 +29,10 @@ typedef CacheRule = String? Function(String path);
 ///
 /// - `200` with the file, and the headers `ETag`, `Last-Modified`, `Cache-Control` and `Accept-Ranges`.
 /// - `304` if `If-None-Match` or `If-Modified-Since` shows that the client has the file.
-/// - `206` with `Content-Range` for one range of `Range`. If `If-Range` does not match the file, the response is
-///   `200`. A `Range` with more than one range gives `200` with the whole file. The engine gives the range, as for
-///   each `RawPayload`, and the source reads only the bytes of the range.
-/// - `416` with `Content-Range: bytes */<size>` if the range is not in the file.
+/// - `206` with `Content-Range` for one range of `Range`, or with `multipart/byteranges` for a list of ranges. If
+///   `If-Range` does not match the file, the response is `200`. The engine gives the ranges, as for each
+///   `RawPayload`, and the source reads only the bytes of each range.
+/// - `416` with `Content-Range: bytes */<size>` if no range is in the file.
 /// - `404` if there is no file, or if the path has a segment that starts with `.`, a `\`, a `/`, or a control
 ///   character. The routes do not ask the source for such a path.
 ///

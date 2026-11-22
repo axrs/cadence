@@ -253,11 +253,22 @@ Future<Reply> sendFile(FileSource files, String path) async {
 | `Range: bytes=0-499`, `bytes=500-` or `bytes=-500` | `206` with the bytes of the range and `Content-Range: bytes <start>-<end>/<size>` |
 | A range that starts after the end of the body | `416` with `Content-Range: bytes */<size>` and no body |
 | `If-Range` with a different tag, a weak tag, or a different date than `Last-Modified` | `200` with the whole body |
-| A list of ranges, for example `bytes=0-1,4-5`, or a `Range` that is not correct | `200` with the whole body |
+| A list of ranges, for example `bytes=0-1,4-5` | `206` with `multipart/byteranges`: one part for each range, each with the `Content-Type` of the body and its `Content-Range` |
+| A list in which no range is in the body | `416` with `Content-Range: bytes */<size>` |
+| More than 16 ranges, or more than 2 ranges that overlap a range before them or start before it | `200` with the whole body |
+| A list of ranges of a body with a `Content-Encoding` | `200` with the whole body. One range gives `206` |
+| A `Range` that is not correct | `200` with the whole body |
 | `HEAD` | `200` with `Accept-Ranges: bytes` and the length, and no range |
 
 The conditional requests come first: a `ResourceHandler` gives `304` or `412` before the engine looks at `Range`.
-The engine records the note `range` in the trace, for example `bytes 0-499/2000`.
+The engine records the note `range` in the trace, for example `bytes 0-499/2000` or `bytes 0-1,4-5/2000`.
+
+For a list, the engine ignores a range that starts after the body, merges the ranges that overlap or touch, and
+sorts the parts by their start (RFC 9110, sections 14.2 and 14.6). If one range is left, the response is a plain
+`206` with `Content-Range`. The `Content-Length` of a multipart body is exact. The boundary comes from the `ETag`
+and the ranges, so the same request gives the same bytes. A body of bytes gives each part from memory. A stream
+with a `readRange` gets one call for each part. A stream with no `readRange` is read one time, and the engine
+skips the bytes between the parts.
 
 | The reply | Ranges |
 |---|---|
@@ -294,7 +305,7 @@ the events only when the stream ends.
 |---|---|---|
 | The issue of the `Fail` item | 200, then a problem item | The store failed in the middle of the stream |
 | `cadence.response_too_large` | 413 | A buffered runtime cannot send so large a response |
-| None | 206 | A [download](#downloads-and-ranges) gives one range |
+| None | 206 | A [download](#downloads-and-ranges) gives one range, or the parts of a list of ranges |
 | None | 416 | The range of a download starts after the end of the body |
 | The issue of `readRange` | Its status | The source of a download failed to read the range |
 
@@ -402,6 +413,16 @@ test('an old If-Range gives the whole report', () async {
   expect((whole.status, whole.bytes.length), (200, 26));
 });
 
+test('two ranges give the parts of multipart/byteranges', () async {
+  final parts = await app.send(MkRequest.get('/reports/rpt_1').header('range', 'bytes=0-2,-4'));
+  expect(parts.status, 206);
+  expect(parts.response.body.contentType, startsWith('multipart/byteranges; boundary='));
+  expect(
+    utf8.decode(parts.bytes),
+    allOf(contains('Content-Range: bytes 0-2/26'), contains('Content-Range: bytes 22-25/26')),
+  );
+});
+
 test('a range after the end gives 416', () async {
   final out = await app.send(MkRequest.get('/reports/rpt_1').header('range', 'bytes=99-'));
   expect((out.status, out.headers['content-range']), (416, 'bytes */26'));
@@ -411,7 +432,7 @@ test('a range after the end gives 416', () async {
 ## Limits
 
 - A stream has no `ETag` and no `Content-Length`, because the headers go before the items. Thus it has no range.
-- A download gives one range for each request. A list of ranges gives the whole body.
+- A list of ranges has 16 ranges at most. A body with a `Content-Encoding` gets one range only.
 - A deadline that ends a long stream with a cursor to continue (`StreamPolicy.maxDuration`) is planned, not built.
 - `MkResponse` does not read a CBOR sequence yet.
 - The server does not choose a `retry:` time. An item gives it with `SseEvent.retry`.

@@ -93,9 +93,13 @@ final class Rendered extends Payload {
 /// - The reply has a strong `ETag`.
 ///
 /// Then the response has `Accept-Ranges: bytes`. One range gives `206` with `Content-Range`, and a range out of the
-/// body gives `416`. If `If-Range` does not match the `ETag` or the `Last-Modified` of the reply, the response is the
-/// whole body. A body of bytes gives the bytes of the range. A stream gives the bytes of the range from [readRange],
-/// or else the engine skips the bytes before the range.
+/// body gives `416`. A list of ranges gives `206` with `multipart/byteranges`, one part for each range. The engine
+/// merges the ranges that overlap or touch. A list of more than 16 ranges, or with more than 2 ranges that overlap
+/// or go back, gives the whole body. If `If-Range` does not match the `ETag` or the `Last-Modified` of the reply,
+/// the response is the whole body.
+///
+/// A body of bytes gives the bytes of each range. A stream gives the bytes of each range from [readRange], or else
+/// the engine skips the bytes between the ranges.
 ///
 /// ```dart
 /// Reply.ok(

@@ -152,20 +152,22 @@ gets the HTML policy of the app, `default-src 'self'`, and `csp:` adds sources t
 | Status | When |
 |---|---|
 | `200` | The file, with `ETag`, `Last-Modified`, `Cache-Control` and `Accept-Ranges: bytes` |
-| `206` | One range of `Range`, with `Content-Range: bytes <start>-<end>/<size>` |
+| `206` | One range of `Range`, with `Content-Range: bytes <start>-<end>/<size>`, or a list of ranges as `multipart/byteranges` |
 | `304` | `If-None-Match` has the tag of the file, or the file did not change after `If-Modified-Since` |
 | `404` | `NotFound`: no file, or a path that the routes refuse |
-| `416` | The range starts after the end of the file, with `Content-Range: bytes */<size>` |
+| `416` | Each range starts after the end of the file, with `Content-Range: bytes */<size>` |
 | The status of the issue | The source gave a `Fail`, for example `Unavailable` gives `503` |
 
 `If-None-Match` uses the weak comparison. If the request has `If-None-Match`, the routes ignore
 `If-Modified-Since`.
 
 The engine answers `Range`, as for [each download](streaming.md#downloads-and-ranges): the routes give the file as
-a `RawPayload` with a `readRange` that reads only the bytes of the range from the source. A `Range` applies only if
-`If-Range` is absent, has the same strong tag, or has the same date. `304` comes before a range. A `Range` with
-more than one range, for example `bytes=0-1,4-5`, gives `200` with the whole file. A `Range` that is not correct also gives `200`. A `HEAD` request gets the headers and the
-`Content-Length` of the file, and no body.
+a `RawPayload` with a `readRange` that reads only the bytes of each range from the source. A `Range` applies only
+if `If-Range` is absent, has the same strong tag, or has the same date. `304` comes before a range. A list of
+ranges, for example `bytes=0-1,4-5`, gives `206` with `multipart/byteranges`, one part for each range. A list of
+more than 16 ranges, or with more than 2 ranges that overlap or go back, gives `200` with the whole file. A `Range`
+that is not correct also gives `200`. A `HEAD` request gets the headers and the `Content-Length` of the file, and no
+body.
 
 ## Tests
 
@@ -206,7 +208,7 @@ test('a range gives 206', () async {
 
 ## Limits
 
-- One range for each request. A list of ranges gives the whole file.
+- A list of ranges has 16 ranges at most.
 - A `CompressionInterceptor` does not compress a `206`, and a compressed file has no `Accept-Ranges`.
 - The routes do not compress a file, and they do not send a `.gz` or `.br` file of their own.
 - The routes have no authentication. Put a private file behind an endpoint of the app.

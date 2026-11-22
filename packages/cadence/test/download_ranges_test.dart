@@ -26,6 +26,7 @@ final _read = <ByteRange>[];
 /// - `weak`: a list of bytes with a weak tag.
 /// - `off`: a list of bytes with `ranges: false`.
 /// - `none`: a list of bytes with `Accept-Ranges: none`.
+/// - `encoded`: a list of bytes with a `Content-Encoding`.
 /// - `long`: 2000 bytes of text, for the compression.
 final class DownloadHandler extends ActionHandler<String> {
   const DownloadHandler();
@@ -51,6 +52,7 @@ final class DownloadHandler extends ActionHandler<String> {
       'failed' => RawPayload(stream, readRange: (_) async => Fail(Issues.single(const Unavailable()))),
       'unknown' => RawPayload(EncodedBody.stream(Stream.value(bytes))),
       'off' => RawPayload(body, ranges: false),
+      'encoded' => RawPayload(EncodedBody.bytes(bytes, contentType: 'text/plain', contentEncoding: 'gzip')),
       _ => RawPayload(body),
     };
     var headers = Headers.of({
@@ -178,14 +180,14 @@ void main() {
     expect((await get('failed', range: 'bytes=0-1')).status, 503);
   });
 
-  test('a range out of the body gives 416 with the size, and a list or a wrong range gives the whole body', () async {
-    for (final value in ['bytes=10-', 'bytes=-0']) {
+  test('a range out of the body gives 416 with the size, and a wrong range gives the whole body', () async {
+    for (final value in ['bytes=10-', 'bytes=-0', 'bytes=20-,30-40,-0']) {
       final response = await get('bytes', range: value);
       expect(response.status, 416, reason: value);
       expect(response.headers['content-range'], 'bytes */10', reason: value);
       expect(response.bytes, isEmpty, reason: value);
     }
-    for (final value in ['bytes=0-1,4-5', 'bytes=5-2', 'items=0-1', 'bytes=x-', 'bytes=-']) {
+    for (final value in ['bytes=5-2', 'items=0-1', 'bytes=x-', 'bytes=-', 'bytes=0-1,x']) {
       final response = await get('bytes', range: value);
       expect((response.status, utf8.decode(response.bytes)), (200, _text), reason: value);
     }
@@ -227,6 +229,99 @@ void main() {
     expect((await app.send(file().header('if-match', '"other"'))).status, 412);
   });
 
+  group('a list of ranges', () {
+    /// Gives the body of `multipart/byteranges` with the [boundary] for the [parts] of [_text].
+    String multipart(String boundary, List<(int, int)> parts, {String? type = 'text/plain; charset=utf-8'}) {
+      final text = StringBuffer();
+      for (final (index, (start, end)) in parts.indexed) {
+        text
+          ..write(index == 0 ? '' : '\r\n')
+          ..write('--$boundary\r\n')
+          ..write(type == null ? '' : 'Content-Type: $type\r\n')
+          ..write('Content-Range: bytes $start-$end/10\r\n\r\n')
+          ..write(_text.substring(start, end + 1));
+      }
+      return '$text\r\n--$boundary--\r\n';
+    }
+
+    String boundaryOf(MkResponse response) {
+      final type = response.response.body.contentType!;
+      expect(type, startsWith('multipart/byteranges; boundary='));
+      return type.split('boundary=').last;
+    }
+
+    test('gives 206 with multipart/byteranges and an exact length, from bytes, a stream and a reader', () async {
+      for (final (id, type) in [
+        ('bytes', 'text/plain; charset=utf-8'),
+        ('stream', 'text/plain; charset=utf-8'),
+        ('read', null),
+      ]) {
+        final response = await get(id, range: 'bytes=0-1, 4-5,8-');
+        expect(response.status, 206, reason: id);
+        expect(response.headers['content-range'], isNull, reason: id);
+        final body = utf8.decode(response.bytes);
+        expect(body, multipart(boundaryOf(response), [(0, 1), (4, 5), (8, 9)], type: type), reason: id);
+        expect(response.response.body.length, response.bytes.length, reason: id);
+        expect(
+          [
+            for (final note in response.trace.steps.whereType<NoteRecorded>())
+              if (note.key == 'range') note.value,
+          ],
+          ['bytes 0-1,4-5,8-9/10'],
+          reason: id,
+        );
+      }
+      expect(_read, [const ByteRange(0, 1), const ByteRange(4, 5), const ByteRange(8, 9)]);
+    });
+
+    test('the same request gives the same boundary', () async {
+      final first = await get('bytes', range: 'bytes=0-1,4-5');
+      final again = await get('stream', range: 'bytes=0-1,4-5');
+      expect(boundaryOf(first), boundaryOf(again));
+      expect(boundaryOf(first), isNot(boundaryOf(await get('bytes', range: 'bytes=0-1,4-6'))));
+    });
+
+    test('merges the ranges that overlap or touch, sorts them, and ignores a range out of the body', () async {
+      final merged = await get('bytes', range: 'bytes=0-2,2-4,8-');
+      expect(utf8.decode(merged.bytes), multipart(boundaryOf(merged), [(0, 4), (8, 9)]));
+      final sorted = await get('stream', range: 'bytes=6-7,0-1');
+      expect(utf8.decode(sorted.bytes), multipart(boundaryOf(sorted), [(0, 1), (6, 7)]));
+      for (final (value, contentRange, body) in [
+        ('bytes=0-1,2-3', 'bytes 0-3/10', '0123'),
+        ('bytes=0-0,20-', 'bytes 0-0/10', '0'),
+        ('bytes=-3,8-9', 'bytes 7-9/10', '789'),
+      ]) {
+        final one = await get('bytes', range: value);
+        expect((one.status, one.headers['content-range'], utf8.decode(one.bytes)), (206, contentRange, body));
+      }
+    });
+
+    test('too many ranges, or too many that overlap or go back, give the whole body', () async {
+      final many = 'bytes=${[for (var i = 0; i < 17; i++) '$i-$i'].join(',')}';
+      for (final value in [many, 'bytes=0-5,1-6,2-7,3-8', 'bytes=8-8,6-6,4-4,2-2']) {
+        final response = await get('bytes', range: value);
+        expect((response.status, utf8.decode(response.bytes)), (200, _text), reason: value);
+      }
+      final sixteen = await get('bytes', range: 'bytes=${[for (var i = 0; i < 16; i += 2) '$i-$i'].join(',')}');
+      expect(sixteen.status, 206);
+    });
+
+    test('a body with a Content-Encoding gets one range, and a list gives the whole body', () async {
+      expect((await get('encoded', range: 'bytes=0-1')).status, 206);
+      final list = await get('encoded', range: 'bytes=0-1,4-5');
+      expect((list.status, list.bytes.length), (200, 10));
+    });
+
+    test('HEAD gives no range for a list', () async {
+      final response = await get('bytes', range: 'bytes=0-1,4-5', method: HttpMethod.head);
+      expect((response.status, response.response.body.length, response.bytes.length), (200, 10, 0));
+    });
+
+    test('a failure of the reader for one part gives its issues', () async {
+      expect((await get('failed', range: 'bytes=0-1,4-5')).status, 503);
+    });
+  });
+
   test('the compression does not change a range, and a compressed body has no Accept-Ranges', () async {
     final compressed = _app(
       interceptors: [
@@ -243,5 +338,14 @@ void main() {
     expect((whole.response.body.contentEncoding, whole.headers['accept-ranges']), ('rev', null));
     final part = await long(range: 'bytes=0-1499');
     expect((part.status, part.response.body.contentEncoding, part.bytes.length), (206, null, 1500));
+    final all = _app(
+      interceptors: [
+        CompressionInterceptor<String>([Compressor('rev', (b) => b.reversed.toList())], compressible: (_) => true),
+      ],
+    );
+    final parts = await all.send(
+      MkRequest.get('/downloads/long').header('accept-encoding', 'rev').header('range', 'bytes=0-1499,1600-'),
+    );
+    expect((parts.status, parts.response.body.contentEncoding), (206, null));
   });
 }

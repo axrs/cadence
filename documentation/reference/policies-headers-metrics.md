@@ -153,7 +153,7 @@ Each setting is a parameter of the constructor. A setting with no default is req
 | `content-encoding` | Response | The compression of `CompressionInterceptor` |
 | `content-language` | Response | The language of the messages of a problem |
 | `connection` | Response | `close` after a `408`: the client did not send the whole body |
-| `content-range` | Response | The range of a `206` of a `RawPayload`, or `bytes */<size>` with `416` |
+| `content-range` | Response | The range of a `206` or of each part of a list, or `bytes */<size>` with `416` |
 | `content-security-policy` | Response | From `SecurityPolicy` |
 | `content-type` | Both | The codec of the body |
 | `cookie` | Request | The cookies of the request. The redaction removes it from the logs |
@@ -174,7 +174,7 @@ Each setting is a parameter of the constructor. A setting with no default is req
 | `link` | Response | The links of a page of a list, for example `rel="next"` |
 | `location` | Response | The URL of a new resource, or of a redirect |
 | `origin` | Request | CORS: the origin of a browser request |
-| `range` | Request | One range of bytes of a `RawPayload`. `206`, or `416` out of the body |
+| `range` | Request | Ranges of bytes of a `RawPayload`: `206`, `multipart/byteranges` for a list, `416` out of the body |
 | `ratelimit` | Response | The remaining requests of the rate limit |
 | `ratelimit-policy` | Response | The policies of the rate limits of the endpoint |
 | `referrer-policy` | Response | From `SecurityPolicy` |

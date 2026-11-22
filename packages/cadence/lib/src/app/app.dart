@@ -2770,9 +2770,9 @@ final class App<R, D> {
       switch (await answerRange(request, response, payload)) {
         case Fail(:final issues):
           return halt(.toContent, .fail, issues);
-        case Pass(:final value):
-          if (value.headers.first('content-range') case final range?) trace.note('range', range);
-          response = value;
+        case Pass(value: (final ranged, final note)):
+          if (note != null) trace.note('range', note);
+          response = ranged;
       }
     }
     if (encoded.logged case final logged?) _logSent(logged, request, endpoint, trace);

@@ -128,6 +128,14 @@ final List<ConformanceCase> conformanceCases = [
     'a range of a download with an old If-Range (200)',
     MkRequest.get('/download/stream').header('range', 'bytes=0-1').header('if-range', '"old"'),
   ),
+  ConformanceCase(
+    'two ranges of a download (206 multipart)',
+    MkRequest.get('/download/stream').header('range', 'bytes=0-4,20-'),
+  ),
+  ConformanceCase(
+    'two ranges of a static file (206 multipart)',
+    MkRequest.get('/files/notes/data.json').header('range', 'bytes=0-1,-3'),
+  ),
 ];
 
 /// The origin that the CORS settings of the echo app allow.
@@ -261,6 +269,7 @@ void runAdapterConformance(String name, AdapterUnderTest Function() build) {
         ('/download/bytes', 'bytes=3-7', 206),
         ('/download/stream', 'bytes=-5', 206),
         ('/download/stream', 'bytes=64-', 416),
+        ('/download/bytes', 'bytes=0-4,20-', 206),
         ('/files/.env', null, 404),
         ('/files/notes/%2e%2e/%2e%2e/%2e%2e/secret.txt', null, 404),
       ]) {

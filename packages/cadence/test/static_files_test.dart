@@ -117,13 +117,17 @@ void main() {
       }
     });
 
-    test('a range out of the file gives 416, and a list or a wrong range gives the whole file', () async {
+    test('a range out of the file gives 416, a list gives parts, and a wrong range gives the whole file', () async {
       for (final value in ['bytes=10-', 'bytes=-0']) {
         final response = await range(value);
         expect(response.status, 416, reason: value);
         expect(response.headers['content-range'], 'bytes */10');
       }
-      for (final value in ['bytes=0-1,4-5', 'bytes=5-2', 'items=0-1', 'bytes=x-']) {
+      final parts = await range('bytes=0-1,4-5');
+      expect(parts.status, 206);
+      expect(parts.response.body.contentType, startsWith('multipart/byteranges; boundary='));
+      expect(utf8.decode(parts.bytes), allOf(contains('Content-Range: bytes 0-1/10\r\n\r\n01'), contains('45')));
+      for (final value in ['bytes=5-2', 'items=0-1', 'bytes=x-']) {
         final response = await range(value);
         expect((response.status, utf8.decode(response.bytes)), (200, '0123456789'), reason: value);
       }
