@@ -93,6 +93,7 @@ final class MkApp<D> {
     VersionPolicy versions = const VersionPolicy.single(),
     Authenticator<D>? authenticator,
     UnitOfWork<D, D>? work,
+    WorkOptions workDefaults = const WorkOptions(),
     CommitWhen? commitWhen,
     IdempotencyKeys<D> idempotency = const IdempotencyKeys(),
     EffectHandling<D> effects = const EffectHandling(),
@@ -113,6 +114,78 @@ final class MkApp<D> {
     String namespace = Problem.defaultNamespace,
     FlagSource? flags,
     OperationStore? operations,
+  }) => _make(
+    routes: routes,
+    dependencies: dependencies,
+    versions: versions,
+    authenticator: authenticator,
+    work: work,
+    workDefaults: workDefaults,
+    commitWhen: commitWhen,
+    idempotency: idempotency,
+    effects: effects,
+    jobs: jobs,
+    clock: clock,
+    codecs: codecs,
+    system: system,
+    paging: paging,
+    security: security,
+    outgoing: outgoing,
+    languages: languages,
+    observability: observability,
+    interceptors: interceptors,
+    rateLimits: rateLimits,
+    afterResponse: afterResponse,
+    strict: strict,
+    coverage: coverage,
+    namespace: namespace,
+    flags: flags,
+    operations: operations == null ? null : (_) => operations,
+  );
+
+  MkApp._(
+    this.app,
+    this.logs,
+    this.idempotency,
+    this.outbox,
+    this.jobs,
+    this.rateLimits, {
+    required this.strict,
+    required this.afterResponse,
+    required this.coverage,
+  });
+
+  /// Makes the app with `App.build`. [MkApp.new] and [MkApp.of] use this method.
+  ///
+  /// The [operations] function and the [unbound] function have the same meaning as in `App.build`.
+  static MkApp<T> _make<T>({
+    required List<Route<Object?, T>> routes,
+    required T dependencies,
+    required VersionPolicy versions,
+    required Authenticator<T>? authenticator,
+    required UnitOfWork<T, T>? work,
+    required WorkOptions workDefaults,
+    required CommitWhen? commitWhen,
+    required IdempotencyKeys<T> idempotency,
+    required EffectHandling<T> effects,
+    required Jobs<T> jobs,
+    required MkClock? clock,
+    required CodecRegistry? codecs,
+    required SystemPolicy system,
+    required PagingPolicy paging,
+    required SecurityPolicy security,
+    required OutgoingPolicy outgoing,
+    required Languages languages,
+    required Observability? observability,
+    required List<Interceptor<T>> interceptors,
+    required MkRateLimits? rateLimits,
+    required AfterResponseMode afterResponse,
+    required bool strict,
+    required IssueCoverage? coverage,
+    required String namespace,
+    required FlagSource? flags,
+    required OperationStore Function(T dependencies)? operations,
+    T Function(T root)? unbound,
   }) {
     final logs = MkLogger();
     final usesKeys = routes.any((route) => route.endpoint.idempotency.usesKeys);
@@ -133,12 +206,14 @@ final class MkApp<D> {
           'MkApp needs a FakeJobStore in jobs.store, so that MkApp.jobs can run the jobs. It got ${other.runtimeType}.',
         );
     }
-    final built = App.build<D, D>(
+    final built = App.build<T, T>(
       routes: routes,
       root: dependencies,
       versions: versions,
-      work: work ?? (usesKeys || usesOutbox ? FakeUnitOfWork<D>() : null),
+      work: work ?? (usesKeys || usesOutbox ? FakeUnitOfWork<T>() : null),
+      workDefaults: workDefaults,
       commitWhen: commitWhen,
+      unbound: unbound,
       idempotency: IdempotencyKeys(store: store == null ? null : (_) => store, policy: idempotency.policy),
       effects: EffectHandling(
         registry: effects.registry,
@@ -159,7 +234,7 @@ final class MkApp<D> {
       clock: time,
       namespace: namespace,
       flags: flags,
-      operations: operations == null ? null : (_) => operations,
+      operations: operations,
     );
     return switch (built) {
       Pass(:final value) => MkApp._(
@@ -180,17 +255,45 @@ final class MkApp<D> {
   /// Makes a test app from the [app] that your service builds, for example
   /// `MkApp.of(expectPass(buildMyNotesApp(toolingRoot())))`.
   ///
-  /// The test app has the settings of the [app]: the routes, the root, the versions, the authenticator, the
-  /// security, the codecs, the languages, the interceptors, the rate limits, the effects, the jobs and the
-  /// namespace. Thus a setting that you add to the builder of the service is also in the tests.
+  /// The test app has these settings of the [app]:
   ///
-  /// `MkApp.of` adds the parts of a test, the same as [MkApp.new]: the log lines in [logs], the [clock], strict mode,
-  /// and a fake store for each store that the routes need. Give [work] to replace the unit of work of the [app], for
-  /// example a `FakeUnitOfWork` in place of a work on a database. The other parameters have the same meaning as in
+  /// - the routes, the versions, the authenticator, the codecs and the system policy
+  /// - the unit of work, its options (`workDefaults`) and `commitWhen`
+  /// - the policy of the idempotency keys
+  /// - the effect routes, the options of the outbox relay, the jobs and the options of their queues
+  /// - the paging, the security, the outgoing policy, the languages and the namespace
+  /// - the interceptors, the rules of the rate limits, the feature flags and the operation store
+  ///
+  /// `MkApp.of` replaces these settings with the parts of a test, the same as [MkApp.new]:
+  ///
+  /// - The observability: [logs] keeps the log lines. The metrics, the spans and the traces of the [app] do not go
+  ///   out.
+  /// - The clock: an [MkClock], or the [clock] that you give.
+  /// - The store of the rate limits: an [MkRateLimits], or the [rateLimits] that you give.
+  /// - The idempotency store, the outbox store and the job store: a fake store for each store that the routes need,
+  ///   or the store that you give.
+  /// - In strict mode, the outgoing policy is `fail`.
+  ///
+  /// `MethodPolicy` is a check of `App.build` only. The [app] passed the check, so the test app does not need it.
+  ///
+  /// Give [work] to replace the unit of work of the [app], for example a `FakeUnitOfWork` in place of a work on a
+  /// database. Give [operations] to replace the operation store. The other parameters have the same meaning as in
   /// [MkApp.new].
-  factory MkApp.of(
-    App<D, D> app, {
-    UnitOfWork<D, D>? work,
+  ///
+  /// The root of the test app is its dependencies [dependencies]. If the root of the [app] is not a [T], give
+  /// [unbound]. This function makes the dependencies from the root of the [app]. The default is the `unbound`
+  /// function of the [app]. `MkApp.of` calls it one time. Then:
+  ///
+  /// - A route with no work, an effect handler and a job handler get the [dependencies].
+  /// - The unit of work and the interceptors of the [app] get the root of the [app].
+  /// - If an interceptor gives a different root with `withRoot`, the work of the request begins with that root. A route
+  ///   with no work does not get that root.
+  ///
+  /// If the root of the [app] is not a [T], and there is no [unbound] function, the test fails.
+  static MkApp<T> of<R, T>(
+    App<R, T> app, {
+    T Function(R root)? unbound,
+    UnitOfWork<T, T>? work,
     IdempotencyStore? idempotency,
     OutboxStore? outbox,
     FakeJobStore? jobStore,
@@ -202,20 +305,75 @@ final class MkApp<D> {
     IssueCoverage? coverage,
     OperationStore? operations,
   }) {
+    final T dependencies;
+    final UnitOfWork<T, T>? appWork;
+    final List<Interceptor<T>> interceptors;
+    T Function(T root)? appUnbound;
+    if (unbound == null && app is App<T, T>) {
+      final same = app as App<T, T>;
+      dependencies = same.root;
+      appWork = same.work;
+      interceptors = same.interceptors;
+      appUnbound = same.unbound;
+    } else {
+      final make =
+          unbound ??
+          app.unbound ??
+          fail(
+            'MkApp.of: the root of the app is a ${app.root.runtimeType}, not a $T. Give MkApp.of an unbound '
+            'function that makes a $T from the root.',
+          );
+      dependencies = make(app.root);
+      final roots = _Roots<R>(app.root);
+      appWork = switch (app.work) {
+        null => null,
+        NoUnitOfWork(:final reason) => UnitOfWork.none(reason: reason),
+        final given => _RootWork<R, T>(given, roots),
+      };
+      interceptors = [for (final interceptor in app.interceptors) _RootInterceptor<R, T>(interceptor, roots)];
+    }
+    final registry = app.jobRegistry;
+    final hasJobs = registry.jobs.isNotEmpty;
+    // `App.build` added the relay job and the route of `EnqueueJob` with the stores of the app. Remove them. The
+    // build of the test app adds them again with the stores of the test. The handler of the relay job keeps the
+    // options of the relay.
+    final relay = switch (registry.named(RelayJobOptions.name)?.create(dependencies)) {
+      OutboxRelayHandler(:final options) => options,
+      _ => hasJobs ? null : const RelayJobOptions(),
+    };
     final limits = app.rateLimits;
-    return MkApp(
+    return _make(
       routes: app.routes,
-      dependencies: app.root,
+      dependencies: dependencies,
       versions: app.versions,
       authenticator: app.authenticator,
-      work: work ?? app.work,
+      work: work ?? appWork,
+      workDefaults: app.workDefaults,
       commitWhen: app.commitWhen,
+      unbound: appUnbound,
       idempotency: IdempotencyKeys(
         store: idempotency == null ? null : (_) => idempotency,
         policy: app.idempotencyPolicy,
       ),
-      effects: EffectHandling(registry: app.effectRegistry, outbox: outbox == null ? null : (_) => outbox),
-      jobs: Jobs(registry: app.jobRegistry, store: jobStore == null ? null : (_) => jobStore),
+      effects: EffectHandling(
+        registry: hasJobs
+            ? EffectRegistry([
+                for (final route in app.effectRegistry.routes)
+                  if (route.name != EnqueueJob.routeName) route,
+              ])
+            : app.effectRegistry,
+        outbox: outbox == null ? null : (_) => outbox,
+        relay: relay,
+      ),
+      jobs: Jobs(
+        registry: hasJobs
+            ? JobRegistry([
+                for (final job in registry.jobs)
+                  if (job.name != RelayJobOptions.name) job,
+              ], queues: registry.queues)
+            : registry,
+        store: jobStore == null ? null : (_) => jobStore,
+      ),
       clock: clock,
       codecs: app.codecs,
       system: app.system,
@@ -224,7 +382,7 @@ final class MkApp<D> {
       outgoing: app.contracts.outgoing,
       languages: Languages(messages: app.messages, others: app.languages, defaultLanguage: app.defaultLanguage),
       observability: observability,
-      interceptors: app.interceptors,
+      interceptors: interceptors,
       rateLimits:
           rateLimits ??
           switch (limits.offReason) {
@@ -241,21 +399,9 @@ final class MkApp<D> {
       coverage: coverage,
       namespace: app.namespace,
       flags: app.flags,
-      operations: operations,
+      operations: operations == null ? app.operationsBuilder : (_) => operations,
     );
   }
-
-  MkApp._(
-    this.app,
-    this.logs,
-    this.idempotency,
-    this.outbox,
-    this.jobs,
-    this.rateLimits, {
-    required this.strict,
-    required this.afterResponse,
-    required this.coverage,
-  });
 
   /// The paging policy of a test: one fixed key. Do not use this key in production.
   static const testPaging = PagingPolicy(keys: ['cadence-test-key-for-cursors-only-0000']);
@@ -418,4 +564,93 @@ final class MkApp<D> {
 
   @override
   String toString() => 'MkApp(${app.routes.length} routes)';
+}
+
+/// The root of an app for each request, for `MkApp.of` with an app whose root is not its dependencies.
+///
+/// A request gets the root of the app, or the root that an interceptor gave with `withRoot`.
+final class _Roots<R> {
+  _Roots(this.root);
+
+  /// The root of the app.
+  final R root;
+
+  /// The root that an interceptor gave, by the id of the request.
+  final _given = <String, R>{};
+
+  /// Gives the root of the request [requestId].
+  R of(String requestId) => _given.containsKey(requestId) ? _given[requestId] as R : root;
+
+  /// Keeps the [given] root of the request [requestId].
+  void give(String requestId, R given) {
+    if (identical(given, root) && !_given.containsKey(requestId)) return;
+    _given[requestId] = given;
+  }
+}
+
+/// The unit of work of an app with the root [R], for a test app whose root is the dependencies [T].
+///
+/// The work begins with the root of the request in [roots], not with the root of the test app.
+final class _RootWork<R, T> implements UnitOfWork<T, T> {
+  _RootWork(this.work, this.roots);
+
+  /// The unit of work of the app.
+  final UnitOfWork<R, T> work;
+
+  /// The root of each request.
+  final _Roots<R> roots;
+
+  @override
+  Future<Checked<Work<T>>> begin(T root, {required String requestId, WorkOptions options = const WorkOptions()}) =>
+      work.begin(roots.of(requestId), requestId: requestId, options: options);
+
+  @override
+  RetryPolicy get retry => work.retry;
+
+  @override
+  T Function(T root)? get unbound => switch (work.unbound) {
+    final make? => (_) => make(roots.root),
+    null => null,
+  };
+}
+
+/// An interceptor of an app with the root [R], for a test app whose root is the dependencies [T].
+///
+/// The interceptor gets the root of the request in [roots]. If it gives a different root to `next`, [roots] keeps it.
+final class _RootInterceptor<R, T> implements Interceptor<T> {
+  _RootInterceptor(this.interceptor, this.roots);
+
+  /// The interceptor of the app.
+  final Interceptor<R> interceptor;
+
+  /// The root of each request.
+  final _Roots<R> roots;
+
+  @override
+  Future<RawResponse> intercept(Exchange<T> exchange, Next<T> next) {
+    final id = exchange.request.meta.requestId;
+    return interceptor.intercept(
+      Exchange<R>(
+        request: exchange.request,
+        endpoint: exchange.endpoint,
+        pathParameters: exchange.pathParameters,
+        root: roots.of(id),
+        trace: exchange.trace,
+        version: exchange.version,
+      ),
+      (given) {
+        roots.give(id, given.root);
+        return next(
+          Exchange<T>(
+            request: given.request,
+            endpoint: given.endpoint,
+            pathParameters: given.pathParameters,
+            root: exchange.root,
+            trace: given.trace,
+            version: given.version,
+          ),
+        );
+      },
+    );
+  }
 }

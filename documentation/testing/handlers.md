@@ -260,14 +260,34 @@ test('a probe runs one handler with no routes, and with no request', () async {
 
 Each other option has the same meaning as in `App.build`.
 
-To test the app that your service runs, give it to `MkApp.of`. The test app keeps each setting of the app (the
-routes, the authenticator, the security, the languages, the interceptors and the namespace), and adds the parts of
-a test: the logs, the clock, strict mode and the fake stores. Thus a setting that you add to the builder is also in
-the tests:
+To test the app that your service runs, give it to `MkApp.of`:
 
 ```dart
 final app = MkApp.of(expectPass(buildMyNotesApp(MyNotesDeps.fake(notes: store))));
 ```
+
+The test app keeps these settings of the app: the routes, the versions, the authenticator, the codecs, the unit of
+work and its options (`workDefaults`, `commitWhen`), the policy of the idempotency keys, the effect routes, the
+options of the outbox relay, the jobs, the paging, the security, the languages, the interceptors, the rules of the
+rate limits, the feature flags, the operation store and the namespace. Thus such a setting that you add to the
+builder is also in the tests.
+
+`MkApp.of` replaces these settings with the parts of a test:
+
+| Setting of the app | In the test app |
+|---|---|
+| `observability` | The log lines go to `app.logs`. The metrics, the spans and the traces do not go out |
+| `clock` | An `MkClock` at 2026-01-01, or the `clock` that you give |
+| The store of the rate limits | An `MkRateLimits` with the rules of the app, or the `rateLimits` that you give |
+| The idempotency store, the outbox store and the job store | A fake store for each store that the routes need, or the store that you give |
+| `outgoing` | `fail` in strict mode |
+
+Give `work` to replace the unit of work, for example with a `FakeUnitOfWork`.
+
+If the root `R` of the app is not its dependencies `D`, give `MkApp.of` an `unbound` function that makes a `D` from
+the root. The default is the `unbound` function of the app. The test app calls it one time, and uses the result as
+`app.dependencies`: a route with no work, the effects and the jobs get it. The unit of work and the interceptors get
+the root of the app. If an interceptor gives a different root with `withRoot`, only the unit of work gets that root.
 
 ## Issues and statuses
 

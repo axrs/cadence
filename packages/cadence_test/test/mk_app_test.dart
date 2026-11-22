@@ -44,6 +44,65 @@ final class ListInterceptor implements Interceptor<List<String>> {
   }
 }
 
+/// The root of an app whose root is not its dependencies. [log] keeps the name of each request that an interceptor saw.
+final class Root {
+  Root(this.name);
+  final String name;
+  final log = <String>[];
+}
+
+/// The dependencies of a request of the app with the [Root].
+final class Deps {
+  Deps(this.root);
+  final Root root;
+}
+
+/// A unit of work that begins a [FakeUnitOfWork] with the [Deps] of the root, and keeps the name of each root.
+final class RootWork implements UnitOfWork<Root, Deps> {
+  RootWork({this.unbound});
+
+  final inner = FakeUnitOfWork<Deps>();
+  final roots = <String>[];
+
+  @override
+  final Deps Function(Root root)? unbound;
+
+  @override
+  RetryPolicy get retry => inner.retry;
+
+  @override
+  Future<Checked<Work<Deps>>> begin(Root root, {required String requestId, WorkOptions options = const WorkOptions()}) {
+    roots.add(root.name);
+    return inner.begin(Deps(root), requestId: requestId, options: options);
+  }
+}
+
+/// Gives the root [tenant] to a request with the header `x-tenant: b`.
+final class TenantInterceptor implements Interceptor<Root> {
+  const TenantInterceptor(this.tenant);
+  final Root tenant;
+
+  @override
+  Future<RawResponse> intercept(Exchange<Root> exchange, Next<Root> next) {
+    exchange.root.log.add(exchange.endpoint.name);
+    return next(exchange.request.header('x-tenant') == 'b' ? exchange.withRoot(tenant) : exchange);
+  }
+}
+
+/// The route of `GetProduct` for the [Deps].
+final depsProductRoute = Route<({String id, int limit}), Deps>.of(productRoute.endpoint, (_) => ProductHandler());
+
+/// Builds an app with the [Root], a [RootWork] and a [TenantInterceptor].
+App<Root, Deps> rootApp(RootWork work, {Root? tenant}) => App.build<Root, Deps>(
+  routes: [depsProductRoute],
+  root: Root('a'),
+  work: work,
+  workDefaults: const WorkOptions(isolation: .serializable),
+  interceptors: [TenantInterceptor(tenant ?? Root('b'))],
+  rateLimits: const RateLimits.none(reason: 'a test'),
+  observability: Observability(logs: LogPolicy.json(write: (_) {})),
+).valueOrNull!;
+
 void main() {
   test('send gives each request to the engine, and reads the response', () async {
     final app = MkApp<Object?>(routes: [productRoute], dependencies: null);
@@ -66,6 +125,43 @@ void main() {
     expect(app.app.rateLimits.isOff, isTrue);
     expect((await app.send(MkRequest.get('/products/prd_1'))).status, 200);
     expect(await app.send(MkRequest.get('/products/nope')), hasIssue(code: 'shop.invalid_format'));
+  });
+
+  test('MkApp.of keeps the options of the work of the app', () async {
+    final work = FakeUnitOfWork<Object?>();
+    final built = App.build<Object?, Object?>(
+      routes: [productRoute],
+      root: null,
+      work: work,
+      workDefaults: const WorkOptions(isolation: .serializable, timeout: Duration(seconds: 3)),
+      rateLimits: const RateLimits.none(reason: 'a test'),
+    ).valueOrNull!;
+    final app = MkApp.of(built);
+    expect(app.app.workDefaults, same(built.workDefaults));
+    expect((await app.send(MkRequest.get('/products/prd_1'))).status, 200);
+    final options = work.works.single.options;
+    expect((options.isolation, options.timeout), (Isolation.serializable, const Duration(seconds: 3)));
+  });
+
+  test('MkApp.of tests an app whose root is not its dependencies', () async {
+    final work = RootWork(unbound: Deps.new);
+    final tenant = Root('b');
+    final built = rootApp(work, tenant: tenant);
+    final app = MkApp.of(built);
+    expect(app.dependencies.root, same(built.root));
+    expect((await app.send(MkRequest.get('/products/prd_1'))).status, 200);
+    expect((await app.send(MkRequest.get('/products/prd_1').header('x-tenant', 'b'))).status, 200);
+    expect(work.roots, ['a', 'b']);
+    expect(built.root.log, ['GetProduct', 'GetProduct']);
+    expect(work.inner.works.map((work) => work.options.isolation), everyElement(Isolation.serializable));
+  });
+
+  test('MkApp.of needs an unbound function if the root of the app is not its dependencies', () async {
+    final built = rootApp(RootWork());
+    expect(await failure(() async => MkApp.of(built)), contains('Give MkApp.of an unbound function that makes a Deps'));
+    final app = MkApp.of(built, unbound: Deps.new);
+    expect((await app.send(MkRequest.get('/products/prd_1'))).status, 200);
+    expect(app.dependencies.root.name, 'a');
   });
 
   test('send does the after-response work before it returns', () async {

@@ -113,7 +113,10 @@ The [reference](../reference/README.md) gives the other keys, for example `auth`
 ## The test fixture
 
 `test/support/my_notes_app.dart` makes the app of a test from the app that the service runs, with `MkApp.of`. A
-test gives the dependencies that it needs, and the fixture gives a store in memory for the others:
+test gives the dependencies that it needs, and the fixture gives a store in memory for the others. The test app
+keeps the settings of the app, except the parts that a test replaces: the observability, the clock, the store of the
+rate limits and the stores of the idempotency keys, the outbox and the jobs. See
+[the options of `MkApp`](../testing/handlers.md#options):
 
 <!-- template: my_notes_service/test/support/my_notes_app.dart -->
 ```dart

@@ -97,6 +97,39 @@ void main() {
     expect('$report', 'MkJobReport(GenerateThumbnails done)');
   });
 
+  /// Builds an app with the job `GenerateThumbnails`, the [relay] options and the job store [store].
+  App<String, String> built(FakeJobStore store, {RelayJobOptions? relay = const RelayJobOptions(batch: 7)}) =>
+      expectPass(
+        App.build<String, String>(
+          routes: [_upload],
+          root: 'deps',
+          work: FakeUnitOfWork<String>(),
+          effects: EffectHandling(outbox: (_) => FakeOutboxStore(), relay: relay),
+          jobs: Jobs(registry: JobRegistry([thumbnails]), store: (_) => store),
+          rateLimits: const RateLimits.none(reason: 'a test'),
+          observability: Observability(logs: LogPolicy.json(write: (_) {})),
+        ),
+      );
+
+  test('MkApp.of keeps the options of the relay, and gives the jobs the stores of the test', () async {
+    final store = FakeJobStore();
+    final app = MkApp.of(built(store));
+    final relays = [
+      for (final job in app.app.jobRegistry.jobs)
+        if (job.name == RelayJobOptions.name) job.create('deps'),
+    ];
+    expect(relays, [isA<OutboxRelayHandler<String, String>>().having((relay) => relay.options.batch, 'batch', 7)]);
+    expect(app.app.effectRegistry.routes.where((route) => route.name == EnqueueJob.routeName), hasLength(1));
+    expect(await app.send(MkRequest.post('/uploads/ok')), hasStatus(204));
+    expect(app.jobs.queued, hasLength(1));
+    expect(store.jobs, isEmpty);
+  });
+
+  test('MkApp.of keeps an app with no relay job with no relay job', () {
+    final app = MkApp.of(built(FakeJobStore(), relay: null));
+    expect(app.app.jobRegistry.jobs.map((job) => job.name), ['GenerateThumbnails']);
+  });
+
   test('runQueued delivers the outbox entries that the request did not deliver', () async {
     final app = shop();
     await app.jobs.enqueue(thumbnails, 'files/ok');
