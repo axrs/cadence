@@ -322,17 +322,6 @@ final class InMemoryDeliveryLog implements DeliveryLog {
   String toString() => 'InMemoryDeliveryLog($size keys)';
 }
 
-/// Gives `true` if [a] and [b] have the same bytes. The time depends only on the lengths.
-bool constantTimeEquals(List<int> a, List<int> b) {
-  var difference = a.length ^ b.length;
-  for (var i = 0; i < a.length; i++) {
-    // The loop keeps the index in the range of the list.
-    // ignore: avoid-unsafe-collection-methods
-    difference |= a[i] ^ (i < b.length ? b[i] : 0);
-  }
-  return difference == 0;
-}
-
 /// Gives the bytes of the hexadecimal text [text], or an empty list if the text is not hexadecimal.
 List<int> hexBytes(String text) {
   if (text.length.isOdd || !RegExp(r'^[0-9a-fA-F]*$').hasMatch(text)) return const [];

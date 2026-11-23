@@ -76,7 +76,7 @@ final class S3UploadStore implements UploadStore {
 
   @override
   Future<Checked<Upload?>> find(String uploadId) async {
-    if (!_safe(uploadId)) return const Pass(null);
+    if (!isUploadId(uploadId)) return const Pass(null);
     switch (await client.send('GET', bucket, _recordKey(uploadId))) {
       case Fail(:final issues):
         return Fail(issues);
@@ -197,9 +197,6 @@ final class S3UploadStore implements UploadStore {
       Fail(:final issues) => Fail(issues),
     };
   }
-
-  /// Whether the [uploadId] is safe in a key: letters, digits and `_` only.
-  static bool _safe(String uploadId) => RegExp(r'^[A-Za-z0-9_]{1,100}$').hasMatch(uploadId);
 
   static List<int> _bytesOf(String hex) => [
     for (var i = 0; i + 1 < hex.length; i += 2) int.parse(hex.substring(i, i + 2), radix: 16),

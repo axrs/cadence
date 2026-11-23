@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the comparison in constant time and the upload id
 - feature: move the test helpers out of the runtime of the extensions
 - feature: share the limits and the scalars of the codecs
 - fix: give the same answer for bad data and bad cursors in each store

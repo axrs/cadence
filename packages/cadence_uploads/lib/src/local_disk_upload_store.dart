@@ -12,6 +12,7 @@ import 'package:crypto/crypto.dart';
 
 import 'owner_only.dart';
 import 'upload.dart';
+import 'upload_id.dart';
 import 'upload_issues.dart';
 import 'upload_store.dart';
 
@@ -35,7 +36,7 @@ const putLocalUpload = Endpoint(
 );
 
 Checked<String> _readId(RequestReader r) {
-  final id = r.path('uploadId', const TextRule(minLength: 1, maxLength: 100));
+  final id = r.path('uploadId', const TextRule(minLength: 1, maxLength: maxUploadIdLength));
   return r.build(() => id.value);
 }
 
@@ -132,7 +133,7 @@ final class LocalDiskUploadStore implements UploadStore {
 
   @override
   Future<Checked<Upload?>> find(String uploadId) async {
-    if (!_safe(uploadId)) return const Pass(null);
+    if (!isUploadId(uploadId)) return const Pass(null);
     try {
       final file = _record(uploadId);
       if (!await file.exists()) return const Pass(null);
@@ -147,7 +148,7 @@ final class LocalDiskUploadStore implements UploadStore {
 
   @override
   Future<Checked<bool>> received(String uploadId) async {
-    if (!_safe(uploadId)) return const Pass(false);
+    if (!isUploadId(uploadId)) return const Pass(false);
     try {
       return Pass(await _object(uploadId).exists());
     } on Object catch (error) {
@@ -200,7 +201,7 @@ final class LocalDiskUploadStore implements UploadStore {
     final expires = query['expires']?.lastOrNull ?? '';
     final signature = query['signature']?.lastOrNull ?? '';
     final until = int.tryParse(expires);
-    if (!_safe(uploadId) || !_same(utf8.encode(_sign(uploadId, expires)), utf8.encode(signature))) {
+    if (!isUploadId(uploadId) || !constantTimeEquals(utf8.encode(_sign(uploadId, expires)), utf8.encode(signature))) {
       return Fail(Issues.single(const AuthenticationInvalid('signature')));
     }
     if (until == null || _clock().millisecondsSinceEpoch > until) {
@@ -270,21 +271,6 @@ final class LocalDiskUploadStore implements UploadStore {
 
   String _sign(String uploadId, String expires) =>
       '${Hmac(sha256, _secret).convert(utf8.encode('$uploadId\n$expires'))}';
-
-  /// Whether the [uploadId] is safe as a file name: letters, digits and `_` only.
-  static bool _safe(String uploadId) => RegExp(r'^[A-Za-z0-9_]{1,100}$').hasMatch(uploadId);
-
-  /// Compares [a] and [b] in a time that does not depend on the first different byte.
-  static bool _same(List<int> a, List<int> b) {
-    if (a.length != b.length) return false;
-    var difference = 0;
-    for (var i = 0; i < a.length; i++) {
-      // The loop keeps the index in the range of the list.
-      // ignore: avoid-unsafe-collection-methods
-      difference |= a[i] ^ b[i];
-    }
-    return difference == 0;
-  }
 }
 
 /// The handler of `PutLocalUpload`. The interceptor answers the request, so this handler does not run.

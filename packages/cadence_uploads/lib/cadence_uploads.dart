@@ -15,6 +15,7 @@ import 'cadence_uploads.dart';
 export 'src/local_disk_upload_store.dart';
 export 'src/upload.dart';
 export 'src/upload_contracts.dart';
+export 'src/upload_id.dart';
 export 'src/upload_issues.dart';
 export 'src/upload_purpose.dart';
 export 'src/upload_store.dart';

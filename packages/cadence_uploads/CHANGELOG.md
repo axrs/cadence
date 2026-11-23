@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: share the comparison in constant time and the upload id
+
 ## 0.5.0
 
 - fix: give each reason one form, and follow the STE check

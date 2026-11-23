@@ -10,6 +10,9 @@ library;
 // The library imports itself, so that the references in the comment above can name the exported types.
 import 'cadence_webhooks.dart';
 
+// Export the comparison in constant time of `cadence`, so that a caller of this library can use it.
+export 'package:cadence/cadence.dart' show constantTimeEquals;
+
 export 'src/outgoing/outgoing_webhooks.dart';
 export 'src/outgoing/webhook_store.dart';
 export 'src/standard_webhooks.dart';

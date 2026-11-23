@@ -7,6 +7,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:crypto/crypto.dart';
 
 import '../support/clock.dart';
+import '../support/constant_time.dart';
 
 /// The keys and the expiry of the cursors of the list endpoints.
 ///
@@ -108,7 +109,7 @@ final class Cursors implements CursorVerifier {
     // ignore: avoid-unsafe-collection-methods
     final signature = _decode(parts[1]);
     if (payload == null || signature == null) return _fail(invalid);
-    if (!policy.keys.any((key) => _same(_sign(key, payload), signature))) return _fail(invalid);
+    if (!policy.keys.any((key) => constantTimeEquals(_sign(key, payload), signature))) return _fail(invalid);
     final Object? data;
     try {
       data = jsonDecode(utf8.decode(payload));
@@ -147,18 +148,6 @@ final class Cursors implements CursorVerifier {
     } on FormatException {
       return null;
     }
-  }
-
-  /// Compares two signatures in a time that does not depend on the first difference.
-  static bool _same(List<int> a, List<int> b) {
-    if (a.length != b.length) return false;
-    var difference = 0;
-    for (var i = 0; i < a.length; i++) {
-      // The loop keeps the index in the range of the list.
-      // ignore: avoid-unsafe-collection-methods
-      difference |= a[i] ^ b[i];
-    }
-    return difference == 0;
   }
 
   static Fail<Cursor> _fail(IssueKind kind) => .new(Issues.single(kind));

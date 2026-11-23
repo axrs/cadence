@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import '../support/clock.dart';
+import '../support/constant_time.dart';
 
 /// Makes and examines the value of the `cadence-debug` header.
 ///
@@ -62,23 +63,11 @@ abstract final class DebugHeader {
     var matched = false;
     for (final key in strong) {
       // Examine each key, so the time does not tell which key matched.
-      if (_same(utf8.encode(_signature(key, expiry)), given)) matched = true;
+      if (constantTimeEquals(utf8.encode(_signature(key, expiry)), given)) matched = true;
     }
     return matched;
   }
 
   static String _signature(String key, String expiry) =>
       base64Url.encode(Hmac(sha256, utf8.encode(key)).convert(utf8.encode(expiry)).bytes).replaceAll('=', '');
-
-  /// Compares two texts in a time that does not depend on the first difference.
-  static bool _same(List<int> a, List<int> b) {
-    if (a.length != b.length) return false;
-    var difference = 0;
-    for (var i = 0; i < a.length; i++) {
-      // The loop keeps the index in the range of the list.
-      // ignore: avoid-unsafe-collection-methods
-      difference |= a[i] ^ b[i];
-    }
-    return difference == 0;
-  }
 }

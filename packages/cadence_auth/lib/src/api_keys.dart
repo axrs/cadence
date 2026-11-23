@@ -210,7 +210,7 @@ final class ApiKeyAuthenticator<D> implements RecognisingAuthenticator<D> {
       case Pass(:final value):
         stored = value;
     }
-    final matches = _equal(ApiKey.hashOf(key.secret), stored?.secretHash ?? _absent);
+    final matches = constantTimeEquals(ApiKey.hashOf(key.secret), stored?.secretHash ?? _absent);
     if (stored == null) return _refuse('unknown_key');
     if (!matches) return _refuse('secret');
     if (stored.environment != key.environment || (environment != null && key.environment != environment)) {
@@ -261,15 +261,3 @@ final class ApiKeyAuthenticator<D> implements RecognisingAuthenticator<D> {
 
 /// A key in `Authorization: Bearer sk_…`. A bearer token without the prefix is not an API key.
 final _bearerKey = RegExp(r'^\s*bearer\s+(sk_\S*)\s*$', caseSensitive: false);
-
-/// Compares two hashes in a time that does not depend on the first difference.
-bool _equal(List<int> a, List<int> b) {
-  if (a.length != b.length) return false;
-  var difference = 0;
-  for (var i = 0; i < a.length; i++) {
-    // The loop keeps the index in the range of the list.
-    // ignore: avoid-unsafe-collection-methods
-    difference |= a[i] ^ b[i];
-  }
-  return difference == 0;
-}

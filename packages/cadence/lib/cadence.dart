@@ -131,6 +131,7 @@ export 'src/static/file_source.dart';
 export 'src/static/static_files.dart';
 export 'src/support/circuit_breaker.dart';
 export 'src/support/clock.dart';
+export 'src/support/constant_time.dart';
 export 'src/support/id_generator.dart';
 export 'src/support/retry_policy.dart';
 export 'src/telemetry/logger.dart';
