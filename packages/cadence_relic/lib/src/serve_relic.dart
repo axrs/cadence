@@ -139,8 +139,9 @@ final class CadenceRelicServer {
 /// standard output). If the build fails or throws, it writes each issue to [err] (the default is the standard
 /// error), opens no port, and gives the `Fail`. If the port does not open, it gives a `Fail` with `Unavailable`.
 ///
-/// The [host] is `localhost`, an `InternetAddress`, or a name or an address as text. Give the port `0` to use a
-/// free port.
+/// The [host] is `localhost`, an `InternetAddress`, or a name or an address as text. The server binds the address
+/// that `bindAddress` gives, for example `127.0.0.1` for `localhost`, and writes that address to [out]. Give the port
+/// `0` to use a free port.
 ///
 /// The [clientIp] strategy decides the address of the client and whether the client used HTTPS. The default trusts
 /// no header. Behind a load balancer, use `ClientIp.fromForwarded(trustedHops: 1)`.
@@ -193,34 +194,24 @@ Future<Checked<CadenceRelicServer>> startRelic<R, D>(
     ..writeln();
   final queue = AfterResponseQueue();
   final relicApp = relic.RelicApp();
-  final InternetAddress address;
-  final relic.RelicServer server;
   final TrackedServerSocket connections;
-  try {
-    // A name that does not resolve gives a `Fail`, as a port that does not open.
-    address = await _addressOf(host);
-    // Listen on a tracked socket. Then the server can close the connection of a client that does not read.
-    connections = TrackedServerSocket(await ServerSocket.bind(address, port));
-    server = await relicApp.run(() => relic.IOAdapter(HttpServer.listenOn(connections)..idleTimeout = timeouts.idle));
-  } on Object catch (error) {
-    errors.writeln('The server did not open $host:$port: $error');
-    return Fail(Issues.single(const Unavailable()));
+  final TrackedServerSocket? adminConnections;
+  switch (await bindPorts(host, port: port, adminPort: adminPort, errors: errors)) {
+    case Fail(:final issues):
+      return Fail(issues);
+    case Pass(value: (final main, final admin)):
+      connections = main;
+      adminConnections = admin;
   }
-  relic.RelicApp? adminApp;
-  relic.RelicServer? adminServer;
-  TrackedServerSocket? adminConnections;
-  if (adminPort != null) {
-    adminApp = relic.RelicApp();
-    try {
-      final admin = adminConnections = TrackedServerSocket(await ServerSocket.bind(address, adminPort));
-      adminServer = await adminApp.run(() => relic.IOAdapter(HttpServer.listenOn(admin)..idleTimeout = timeouts.idle));
-    } on Object catch (error) {
-      await relicApp.close(force: true);
-      await connections.close();
-      errors.writeln('The admin server did not open $host:$adminPort: $error');
-      return Fail(Issues.single(const Unavailable()));
-    }
-  }
+  // Listen on a tracked socket. Then the server can close the connection of a client that does not read.
+  final server = await relicApp.run(() => _adapterOf(connections, timeouts));
+  final adminApp = adminConnections == null ? null : relic.RelicApp();
+  final adminServer = switch ((adminApp, adminConnections)) {
+    (final relic.RelicApp admin?, final TrackedServerSocket socket?) => await admin.run(
+      () => _adapterOf(socket, timeouts),
+    ),
+    _ => null,
+  };
   final workers = runJobs
       ? JobWorkers<R, D>(
           JobRunner.of(app),
@@ -232,14 +223,13 @@ Future<Checked<CadenceRelicServer>> startRelic<R, D>(
           },
         )
       : null;
-  final name = host is InternetAddress ? host.address : '$host';
-  final url = Uri(scheme: 'http', host: name, port: server.port);
+  final url = serverUrl(connections.address, server.port);
   final running = CadenceRelicServer._(
     relicApp,
     url,
     queue,
     adminApp: adminApp,
-    adminUri: adminServer == null ? null : Uri(scheme: 'http', host: name, port: adminServer.port),
+    adminUri: adminServer == null ? null : serverUrl(connections.address, adminServer.port),
     jobs: workers,
     relay: relayWorker,
     sockets: [connections, ?adminConnections],
@@ -328,12 +318,8 @@ Future<void> serveRelic<R, D>(
   exit(0);
 }
 
-/// Gives the address of [host]. The text `localhost` is the IPv4 loopback address, as on shelf.
-Future<InternetAddress> _addressOf(Object host) async => switch (host) {
-  final InternetAddress address => address,
-  'localhost' => InternetAddress.loopbackIPv4,
-  final String text => InternetAddress.tryParse(text) ?? (await InternetAddress.lookup(text)).first,
-  _ => throw ArgumentError.value(host, 'host', 'Give a String or an InternetAddress'),
-};
+/// The relic adapter of a `dart:io` server on [socket], with the idle time of [timeouts].
+relic.IOAdapter _adapterOf(ServerSocket socket, ServerTimeouts timeouts) =>
+    relic.IOAdapter(HttpServer.listenOn(socket)..idleTimeout = timeouts.idle);
 
 String _line(Issue issue) => '  - ${issue.describe()}';

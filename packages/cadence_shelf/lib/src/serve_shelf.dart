@@ -32,7 +32,7 @@ final class ShelfServer {
     if (adminServer case final admin?) _listen(admin, adminHandler!, adminConnections);
   }
 
-  static Uri _urlOf(HttpServer server) => .new(scheme: 'http', host: server.address.host, port: server.port);
+  static Uri _urlOf(HttpServer server) => serverUrl(server.address, server.port);
 
   void _listen(HttpServer server, shelf.Handler handler, TrackedServerSocket? connections) => server.listen((request) {
     late final Future<void> answer;
@@ -73,7 +73,7 @@ final class ShelfServer {
   /// The `dart:io` server of the admin routes, or `null` if the admin routes use the port of [server].
   final HttpServer? adminServer;
 
-  /// The address of the admin server, for example `http://localhost:8081`, or `null` if there is no admin server.
+  /// The address of the admin server, for example `http://127.0.0.1:8081`, or `null` if there is no admin server.
   final Uri? adminUri;
 
   /// The old name of [adminUri].
@@ -89,7 +89,7 @@ final class ShelfServer {
   /// The outbox relay, or `null` if the server does not run the relay.
   final RelayWorker<Object?, Object?>? relay;
 
-  /// The address of the server, for example `http://localhost:8080`. It stays the same after [stop].
+  /// The address of the server, for example `http://127.0.0.1:8080`. The host is the bound address. It stays the same after [stop].
   final Uri url;
 
   /// The port of the server, for example `8080`. If the server got port 0, this is the port that it opened.
@@ -167,6 +167,9 @@ final class ShelfServer {
 /// port does not open. If the port does not open, the result is a `Fail` with `Unavailable`. The default [out] is
 /// the standard output, and the default [err] is the standard error. This function does not throw.
 ///
+/// The [host] is `localhost`, an `InternetAddress`, or a name or an address as text. The server binds the address
+/// that `bindAddress` gives, for example `127.0.0.1` for `localhost`, and writes that address to [out].
+///
 /// The [clientIp] strategy decides the address of each client, and [out] gets a line with the strategy.
 ///
 /// If a handler throws outside the engine, for example in a shelf middleware, [err] gets the error and its stack
@@ -220,26 +223,17 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
     ..writeln(app.describe())
     ..writeln();
   final TrackedServerSocket connections;
-  try {
-    connections = TrackedServerSocket(await ServerSocket.bind(host, port));
-  } on Object catch (error) {
-    errors.writeln('The server did not open $host:$port: $error');
-    return Fail(Issues.single(const Unavailable()));
+  final TrackedServerSocket? adminConnections;
+  switch (await bindPorts(host, port: port, adminPort: adminPort, errors: errors)) {
+    case Fail(:final issues):
+      return Fail(issues);
+    case Pass(value: (final main, final admin)):
+      connections = main;
+      adminConnections = admin;
   }
   // Listen on a tracked socket. Then the server can close the connection of a client that does not read.
   final server = HttpServer.listenOn(connections);
   timeouts.applyTo(server);
-  TrackedServerSocket? adminConnections;
-  if (adminPort != null) {
-    try {
-      adminConnections = TrackedServerSocket(await ServerSocket.bind(host, adminPort));
-    } on Object catch (error) {
-      await server.close(force: true);
-      await connections.close();
-      errors.writeln('The admin server did not open $host:$adminPort: $error');
-      return Fail(Issues.single(const Unavailable()));
-    }
-  }
   final adminServer = adminConnections == null ? null : HttpServer.listenOn(adminConnections);
   if (adminServer != null) timeouts.applyTo(adminServer);
   final queue = AfterResponseQueue();

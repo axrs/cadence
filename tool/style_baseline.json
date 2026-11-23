@@ -1647,7 +1647,7 @@
       "function-length": 28
     },
     "startRelic": {
-      "function-length": 98
+      "function-length": 87
     }
   },
   "packages/cadence_relic/lib/src/to_relic.dart": {
@@ -1728,7 +1728,7 @@
       "function-length": 28
     },
     "startShelf": {
-      "function-length": 88
+      "function-length": 79
     }
   },
   "packages/cadence_slang/lib/src/slang_issue_messages.dart": {

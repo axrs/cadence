@@ -88,6 +88,18 @@ void main() {
     expect(response.statusCode, 413);
   });
 
+  test('binds localhost on 127.0.0.1, and the URL has the bound address', () async {
+    final worker = (await ServerWorker.start(notesApp(), port: 0)).valueOrNull!;
+    addTearDown(worker.close);
+    expect(worker.server.address, InternetAddress.loopbackIPv4);
+    expect(worker.url.toString(), 'http://127.0.0.1:${worker.port}');
+  });
+
+  test('a host name that does not resolve gives a Fail with Unavailable, and does not throw', () async {
+    final worker = await ServerWorker.start(notesApp(), host: 'no-such-host.invalid', port: 0);
+    expect(worker.issuesOrNull?.single.kind, isA<Unavailable>());
+  });
+
   test('if the port is in use, start gives a Fail with Unavailable', () async {
     final first = (await ServerWorker.start(notesApp(), port: 0)).valueOrNull!;
     addTearDown(first.close);

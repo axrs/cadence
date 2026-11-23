@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_io/cadence_io.dart';
 
 import 'proxied_socket.dart';
 import 'supervisor.dart';
@@ -18,23 +19,22 @@ import 'supervisor.dart';
 /// Before the bytes of the client, the proxy writes a first line with the [secret] and the address of the client.
 /// The worker reads that line with [ProxiedServerSocket]. Thus `ClientIp` in the worker sees the real client.
 final class SupervisorProxy {
-  SupervisorProxy._(this.socket, this.supervisor, this.secret)
-    : url = Uri(scheme: 'http', host: socket.address.host, port: socket.port);
+  SupervisorProxy._(this.socket, this.supervisor, this.secret) : url = serverUrl(socket.address, socket.port);
 
   /// Opens the public port on [host] and [port] for the workers of [supervisor].
   ///
-  /// If the port does not open, gives a `Fail` with `Unavailable`. This method does not throw.
+  /// The proxy binds the address that `bindAddress` gives for [host], for example `127.0.0.1` for `localhost`. If the
+  /// name does not resolve or the port does not open, gives a `Fail` with `Unavailable`. This method does not throw.
   static Future<Checked<SupervisorProxy>> bind(
     Supervisor supervisor, {
     required String secret,
     Object host = 'localhost',
     int port = 8080,
   }) async {
-    try {
-      return Pass(SupervisorProxy._(await ServerSocket.bind(host, port), supervisor, secret));
-    } on Object catch (error) {
-      return Fail(Issues.single(const Unavailable(), hint: Because('The server did not open $host:$port ($error).')));
-    }
+    return switch (await bindServer(host, port)) {
+      Fail(:final issues) => Fail(issues),
+      Pass(value: final socket) => Pass(SupervisorProxy._(socket, supervisor, secret)),
+    };
   }
 
   /// The public server socket.

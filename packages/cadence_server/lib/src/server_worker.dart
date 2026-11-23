@@ -88,7 +88,7 @@ Future<void> answerHttpRequest(
 /// Use [stop] to stop the worker and let the open work finish. Use [close] to stop it at once.
 final class ServerWorker {
   ServerWorker._(this.server, this.app, this.afterResponse, this.clientIp, this.unreadLimit, this._connections)
-    : url = Uri(scheme: 'http', host: server.address.host, port: server.port) {
+    : url = serverUrl(server.address, server.port) {
     server.listen((request) {
       // The closure reads the variable, so it must be `late`.
       // ignore: avoid-unnecessary-local-late
@@ -107,6 +107,8 @@ final class ServerWorker {
 
   /// Opens a `dart:io` server on [host] and [port], and serves [app] on it.
   ///
+  /// The worker binds the address that `bindAddress` gives for [host], for example `127.0.0.1` for `localhost`.
+  ///
   /// A [port] of `0` takes a free port. Read it from [url]. If [shared] is `true`, more isolates of this process can
   /// open the same port. The [clientIp] strategy decides the address of each client. The default trusts no header.
   /// See `answerHttpRequest` for [unreadLimit].
@@ -116,7 +118,8 @@ final class ServerWorker {
   ///
   /// The [timeouts] set the idle time of a kept-alive connection. The default is 60 seconds.
   ///
-  /// If the port does not open, gives a `Fail` with `Unavailable`. This method does not throw.
+  /// If the name does not resolve or the port does not open, gives a `Fail` with `Unavailable`. This method does not
+  /// throw.
   static Future<Checked<ServerWorker>> start(
     App<Object?, Object?> app, {
     Object host = 'localhost',
@@ -128,12 +131,12 @@ final class ServerWorker {
     ServerTimeouts timeouts = .standard,
   }) async {
     final TrackedServerSocket connections;
-    try {
-      final socket = await ServerSocket.bind(host, port, shared: shared);
-      // Track each connection. Then the worker can close the connection of a client that does not read.
-      connections = TrackedServerSocket(proxySecret == null ? socket : ProxiedServerSocket(socket, proxySecret));
-    } on Object catch (error) {
-      return Fail(Issues.single(const Unavailable(), hint: Because('The server did not open $host:$port ($error).')));
+    switch (await bindServer(host, port, shared: shared)) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(value: final socket):
+        // Track each connection. Then the worker can close the connection of a client that does not read.
+        connections = TrackedServerSocket(proxySecret == null ? socket : ProxiedServerSocket(socket, proxySecret));
     }
     final server = HttpServer.listenOn(connections)..defaultResponseHeaders.clear();
     timeouts.applyTo(server);
@@ -155,7 +158,7 @@ final class ServerWorker {
   /// The most bytes of a body that the worker reads after the handler. See `answerHttpRequest`.
   final int unreadLimit;
 
-  /// The address of the worker, for example `http://localhost:8080`. It stays the same after [close].
+  /// The address of the worker, for example `http://127.0.0.1:8080`. The host is the bound address. It stays the same after [close].
   final Uri url;
 
   /// The port of the worker, for example `8080`. If the worker got port 0, this is the port that it opened.

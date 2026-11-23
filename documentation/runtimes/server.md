@@ -35,7 +35,7 @@ Future<void> serveNotesOnServer(List<String> args) => serveCadence<NotesDeps, No
 ```text
 Worker 0 started with the pid 4120.
 Worker 0 listening on http://127.0.0.1:52011
-Listening on http://localhost:8080
+Listening on http://127.0.0.1:8080
 Worker 1 started with the pid 4136.
 Worker 1 listening on http://127.0.0.1:52014
 ```
@@ -71,7 +71,7 @@ of `cadence_io`, such as `ClientIp`, `ServerTimeouts` and `configOrExit`, and `A
 
 | Option | Default | What it does |
 |---|---|---|
-| `host`, `port` | `localhost`, 8080 | The public address. In a container, use `InternetAddress.anyIPv4` |
+| `host`, `port` | `localhost`, 8080 | The public address. `localhost` binds `127.0.0.1`, and the `Listening on` line shows the bound address. In a container, use `InternetAddress.anyIPv4` |
 | `workers` | The number of processors | The number of worker processes |
 | `portMode` | `PortMode.shared` | How the workers get their connections. See below |
 | `clientIp` | `ClientIp.socket()` | The address of the client. Behind a proxy, `ClientIp.fromForwarded(trustedHops:)` |

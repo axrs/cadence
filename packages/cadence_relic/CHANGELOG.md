@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: bind the same local address in each server
+
 ## 0.6.0
 
 - fix: give each reason one form, and follow the STE check

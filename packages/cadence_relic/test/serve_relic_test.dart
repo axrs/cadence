@@ -83,6 +83,15 @@ void main() {
       expect(started.issuesOrNull?.single.kind, isA<Unexpected>());
     });
 
+    test('binds localhost on 127.0.0.1, and writes the bound address', () async {
+      final out = StringBuffer();
+      final server = (await startRelic(buildHello, port: 0, out: out)).valueOrNull!;
+      addTearDown(server.close);
+      expect(server.url.host, '127.0.0.1');
+      expect(out.toString(), contains('Listening on http://127.0.0.1:${server.port}'));
+      expect(await statusOf(server.url.resolve('/hello')), 204);
+    });
+
     test('if the port does not open, gives a Fail with Unavailable', () async {
       final taken = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(taken.close);

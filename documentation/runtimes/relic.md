@@ -42,7 +42,7 @@ of `cadence_io`, such as `ClientIp`, `ServerTimeouts` and `configOrExit`, and `A
 
 | Option | Default | What it does |
 |---|---|---|
-| `host`, `port` | `localhost`, 8080 | The address of the server. In a container, use `0.0.0.0` |
+| `host`, `port` | `localhost`, 8080 | The address of the server. `localhost` binds `127.0.0.1`, and the `Listening on` line shows the bound address. In a container, use `0.0.0.0` |
 | `clientIp` | `ClientIp.socket()` | The address of the client. Behind a proxy, `ClientIp.fromForwarded(trustedHops:)` |
 | `jobs` | `false` | Run the job workers in the process |
 | `relay` | None | Run the outbox relay in the process |

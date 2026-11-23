@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: bind the same local address in each server
+
 ## 0.4.0
 
 - feature: refuse a path with dot segments

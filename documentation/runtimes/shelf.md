@@ -45,7 +45,7 @@ of `cadence_io`, such as `ClientIp`, `ServerTimeouts` and `configOrExit`, and `A
 
 | Option | Default | What it does |
 |---|---|---|
-| `host` | `localhost` | The address to listen on. Use `0.0.0.0` in a container |
+| `host` | `localhost` | The address to listen on. `localhost` binds `127.0.0.1`, and the `Listening on` line shows the bound address. Use `0.0.0.0` in a container |
 | `port` | 8080 | The port |
 | `clientIp` | `ClientIp.socket()` | How the server finds the address of the client. See [behind a proxy](#behind-a-proxy) |
 | `adminPort` | None | A second port for the paths under `adminPrefix`. The main port gives `404` for them |
