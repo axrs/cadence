@@ -12,7 +12,7 @@ is part of cadence 0.1, a pre-release.
   that the contract knows, and one for each other type.
 - **Standard Webhooks.** `WebhookAuthenticator.standard` verifies a sender that signs as Standard Webhooks, and
   `StandardWebhookSigner` signs the webhooks that an app sends.
-- **Tests.** `MkWebhook` of `package:cadence_webhooks/testing.dart` signs a request, `StripeSamples` gives events,
+- **Tests.** `MkWebhook` of `package:cadence_test/webhooks.dart` signs a request, `StripeSamples` gives events,
   and `expectWebhookConvention` checks the whole convention.
 
 ## Install
@@ -74,7 +74,7 @@ switch (incoming) {
 
 ## Tests
 
-Import the test helpers from `package:cadence_webhooks/testing.dart`.
+Import the test helpers from `package:cadence_test/webhooks.dart`. Add `cadence_test` to the `dev_dependencies`.
 
 <!-- sample: ../../documentation/samples/test/packages/cadence_webhooks_test.dart#tests -->
 ```dart

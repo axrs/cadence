@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_auth/cadence_auth.dart';
-import 'package:cadence_auth/testing.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/auth.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 

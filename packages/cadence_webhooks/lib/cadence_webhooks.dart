@@ -4,7 +4,7 @@
 /// - [StripeWebhookAuthenticator] and [IncomingStripeEvent]: the preset and the contract of Stripe.
 /// - [StripeSamples]: sample events of Stripe, for tests and for `cadence webhook send`.
 ///
-/// The test helpers are in `package:cadence_webhooks/testing.dart`.
+/// The test helpers are in `package:cadence_test/webhooks.dart`.
 library;
 
 // The library imports itself, so that the references in the comment above can name the exported types.

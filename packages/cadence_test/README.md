@@ -14,6 +14,9 @@ vocabulary follows the mocks of [treble](https://github.com/axrs/treble).
 - **Checks of an app.** `expectContractSnapshots`, `expectConventions` and `expectSecureDefaults` find a change that
   breaks a client, or an endpoint that does not keep a convention.
 - **Conformance suites.** An adapter or a store runs the same suite as the engine.
+- **Extensions.** `package:cadence_test/auth.dart` has `MkIssuer` and `expectJwtHardening` for `cadence_auth`.
+  `package:cadence_test/webhooks.dart` has `MkWebhook`, `expectWebhookConvention` and `runWebhookStoreConformance`
+  for `cadence_webhooks`.
 
 ## Install
 

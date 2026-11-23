@@ -4,9 +4,12 @@ library;
 import 'dart:convert';
 
 import 'package:cadence_contract/cadence_contract.dart';
-import 'package:cadence_test/cadence_test.dart';
 import 'package:matcher/expect.dart';
 
+import '../issue_matchers.dart';
+import '../mk_app.dart';
+import '../mk_request.dart';
+import '../response_matchers.dart';
 import 'mk_webhook.dart';
 
 /// Checks that the webhook [endpoint] of the [app] keeps the webhook convention.

@@ -1,7 +1,7 @@
 /// The issuer of tokens for tests.
 library;
 
-import '../local_issuer.dart';
+import 'package:cadence_auth/cadence_auth.dart';
 
 /// A [LocalIssuer] for tests, with a fixed issuer name.
 ///

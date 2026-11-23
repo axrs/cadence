@@ -776,11 +776,6 @@
       "function-length": 38
     }
   },
-  "packages/cadence_auth/lib/src/testing/expect_jwt_hardening.dart": {
-    "expectJwtHardening": {
-      "function-length": 33
-    }
-  },
   "packages/cadence_aws/lib/src/aws_json_client.dart": {
     "awsJsonCall": {
       "function-length": 27
@@ -1943,6 +1938,11 @@
       "positional-parameters": 5
     }
   },
+  "packages/cadence_test/lib/src/auth/expect_jwt_hardening.dart": {
+    "expectJwtHardening": {
+      "function-length": 33
+    }
+  },
   "packages/cadence_test/lib/src/contract_diff.dart": {
     "_change": {
       "positional-parameters": 4
@@ -2371,6 +2371,16 @@
       "positional-parameters": 4
     }
   },
+  "packages/cadence_test/lib/src/webhooks/expect_webhook_convention.dart": {
+    "expectWebhookConvention": {
+      "function-length": 78
+    }
+  },
+  "packages/cadence_test/lib/src/webhooks/webhook_store_conformance.dart": {
+    "runWebhookStoreConformance": {
+      "function-length": 145
+    }
+  },
   "packages/cadence_test_gen/lib/src/mk_generator.dart": {
     "_Interface.of": {
       "function-length": 41
@@ -2455,16 +2465,6 @@
   "packages/cadence_webhooks/lib/src/standard_webhooks.dart": {
     "StandardWebhookAuthenticator.signatureOf": {
       "function-length": 21
-    }
-  },
-  "packages/cadence_webhooks/lib/src/testing/expect_webhook_convention.dart": {
-    "expectWebhookConvention": {
-      "function-length": 78
-    }
-  },
-  "packages/cadence_webhooks/lib/src/testing/webhook_store_conformance.dart": {
-    "runWebhookStoreConformance": {
-      "function-length": 145
     }
   },
   "packages/cadence_webhooks/lib/src/webhook_authenticator.dart": {

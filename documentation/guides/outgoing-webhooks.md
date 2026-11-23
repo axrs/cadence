@@ -147,7 +147,7 @@ and the new secret: each delivery has a signature for each one.
 | `PgWebhookStore` | `cadence_sql` | `cadence_webhook_subscriptions.sql` and `cadence_webhook_attempts.sql` in `lib/sql/postgres`. |
 | `DynamoWebhookStore` | `cadence_aws` | `subscriptionsDefinition` and `attemptsDefinition`. |
 
-Each store passes `runWebhookStoreConformance` of `package:cadence_webhooks/testing.dart`. Run the suite on your own
+Each store passes `runWebhookStoreConformance` of `package:cadence_test/webhooks.dart`. Run the suite on your own
 store too. Delete the old attempts with `prune(before:)` in a scheduled job.
 
 ## Security

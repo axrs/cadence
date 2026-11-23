@@ -357,7 +357,7 @@ the `LocalIssuer`. Get a token of that issuer with `cadence token --sub usr_ana 
 
 ## Tests
 
-`MkIssuer` from `package:cadence_auth/testing.dart` makes tokens, and `Oidc.forTest` verifies them with the real
+`MkIssuer` from `package:cadence_test/auth.dart` makes tokens, and `Oidc.forTest` verifies them with the real
 code and no network:
 
 <!-- sample: ../samples/test/authentication_test.dart#test -->

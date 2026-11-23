@@ -2,8 +2,8 @@
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_test/webhooks.dart';
 import 'package:cadence_webhooks/cadence_webhooks.dart';
-import 'package:cadence_webhooks/testing.dart';
 import 'package:test/test.dart';
 
 /// The dependencies of the example: the secrets of the endpoint, and the orders that a job marks as paid.

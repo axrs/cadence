@@ -122,9 +122,6 @@
   "packages/cadence_auth/lib/src/presets.dart": {
     "avoid-unsafe-collection-methods": 1
   },
-  "packages/cadence_auth/lib/src/testing/expect_jwt_hardening.dart": {
-    "avoid-unsafe-collection-methods": 1
-  },
   "packages/cadence_aws/lib/src/aws_credentials.dart": {
     "avoid-unsafe-collection-methods": 1
   },
@@ -259,6 +256,9 @@
   },
   "packages/cadence_test/lib/src/arbitrary_invalid.dart": {
     "avoid-unsafe-collection-methods": 4
+  },
+  "packages/cadence_test/lib/src/auth/expect_jwt_hardening.dart": {
+    "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_test/lib/src/contract_diff.dart": {
     "avoid-unsafe-collection-methods": 4

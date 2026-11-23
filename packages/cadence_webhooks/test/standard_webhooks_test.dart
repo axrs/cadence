@@ -4,8 +4,8 @@ import 'dart:math';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_test/webhooks.dart';
 import 'package:cadence_webhooks/cadence_webhooks.dart';
-import 'package:cadence_webhooks/testing.dart';
 import 'package:test/test.dart';
 
 // The example of the Standard Webhooks specification.

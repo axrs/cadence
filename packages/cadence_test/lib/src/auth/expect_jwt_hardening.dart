@@ -3,11 +3,14 @@ library;
 
 import 'dart:convert';
 
-import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_auth/cadence_auth.dart';
 import 'package:crypto/crypto.dart';
 import 'package:matcher/expect.dart';
 
-import '../local_issuer.dart';
+import '../issue_matchers.dart';
+import '../mk_app.dart';
+import '../mk_request.dart';
+import '../trace_matchers.dart';
 import 'mk_issuer.dart';
 
 /// Checks that the app refuses the classic attacks on JWT verification.

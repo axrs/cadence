@@ -7,7 +7,7 @@ The rules keep the core free of a runtime: `cadence_contract` runs in a browser 
 | Package | What it has | Depends on | Must not import |
 |---|---|---|---|
 | `cadence` | The cadence core. The decision engine, routes, codecs, units of work and effects. | `cadence_contract` | `dart:io`, `package:shelf`, `package:dart_frog`, `package:aws`, `package:treble/`, `package:slang/` |
-| `cadence_auth` | Authentication presets for cadence. JWT verification, OIDC, API keys and HTTP Basic. | `cadence`, `cadence_contract`, `cadence_test` | `package:treble/`, `package:slang/` |
+| `cadence_auth` | Authentication presets for cadence. JWT verification, OIDC, API keys and HTTP Basic. | `cadence`, `cadence_contract` | `package:treble/`, `package:slang/` |
 | `cadence_aws` | AWS stores for cadence. DynamoDB, S3 and CloudWatch, signed with SigV4 and no AWS SDK. | `cadence`, `cadence_contract`, `cadence_uploads`, `cadence_webhooks` | `package:treble/`, `package:slang/` |
 | `cadence_cbor` | The CBOR codec for cadence. Timestamps, byte strings, big numbers and decimals. | `cadence`, `cadence_contract` | `package:treble/`, `package:slang/` |
 | `cadence_cli` | The cadence command line. Check, list and serve a cadence app from its cadence.yaml. | `cadence`, `cadence_auth`, `cadence_aws`, `cadence_contract`, `cadence_lambda`, `cadence_lints`, `cadence_shelf`, `cadence_webhooks` | `package:treble/`, `package:slang/` |
@@ -24,11 +24,11 @@ The rules keep the core free of a runtime: `cadence_contract` runs in a browser 
 | `cadence_slang` | The messages of the problems of cadence from the translations of Slang, in each language of the app. | `cadence`, `cadence_contract` | `package:treble/` |
 | `cadence_sql` | SQL units of work for cadence. One Postgres transaction for each request. | `cadence`, `cadence_contract`, `cadence_webhooks` | `package:treble/`, `package:slang/` |
 | `cadence_sqlite` | SQLite units of work and stores for cadence. One transaction for each request, with one write queue. | `cadence`, `cadence_contract` | `package:shelf`, `package:dart_frog`, `package:postgres`, `package:cadence_sql/`, `package:treble/`, `package:slang/` |
-| `cadence_test` | Test tools for cadence. Mocks, fakes, matchers and conformance suites. | `cadence`, `cadence_contract`, `cadence_lambda` | `package:treble/`, `package:slang/` |
+| `cadence_test` | Test tools for cadence. Mocks, fakes, matchers and conformance suites. | `cadence`, `cadence_auth`, `cadence_contract`, `cadence_lambda`, `cadence_webhooks` | `package:treble/`, `package:slang/` |
 | `cadence_test_gen` | The optional code generator of cadence_test. Writes the call types, the Mk and the Fake of an interface. | None | `package:treble/`, `package:slang/` |
 | `cadence_treble` | The optional bridge between cadence and the treble HTTP client. Converters, checked results and a typed client. | `cadence`, `cadence_contract`, `cadence_test` | `package:slang/` |
 | `cadence_uploads` | Upload tickets for cadence. Purposes, the ticket flow and the upload stores. | `cadence`, `cadence_contract` | `package:treble/`, `package:slang/` |
-| `cadence_webhooks` | Incoming webhooks for cadence. Signed requests, freshness checks and provider presets. | `cadence`, `cadence_contract`, `cadence_test` | `package:treble/`, `package:slang/` |
+| `cadence_webhooks` | Incoming webhooks for cadence. Signed requests, freshness checks and provider presets. | `cadence`, `cadence_contract` | `package:treble/`, `package:slang/` |
 | `cadence_xml` | The XML codec for cadence. The shape of RFC 9457 appendix B for each body. | `cadence`, `cadence_contract` | `package:treble/`, `package:slang/` |
 
 An app that shares its contracts has two packages. Its `_contracts` package must not import its `_service` package, so that a client can use the contracts with no server code.

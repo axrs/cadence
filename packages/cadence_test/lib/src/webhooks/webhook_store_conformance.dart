@@ -2,10 +2,9 @@
 library;
 
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_webhooks/cadence_webhooks.dart';
 import 'package:matcher/expect.dart';
 import 'package:test_api/scaffolding.dart' show group, setUp, tearDown, test;
-
-import '../outgoing/webhook_store.dart';
 
 /// A store of outgoing webhooks in a conformance test.
 abstract interface class WebhookStoreUnderTest {

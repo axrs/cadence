@@ -22,7 +22,7 @@
 ///
 /// - [AnyOf]: tries each authenticator that knows the credential of a request.
 ///
-/// The test helpers are in `package:cadence_auth/testing.dart`.
+/// The test helpers are in `package:cadence_test/auth.dart`.
 library;
 
 // The library imports itself, so that the references in the comment above can name the exported types.

@@ -298,8 +298,8 @@ const _stripeTest = r'''
 import 'package:__package__/webhooks/stripe_webhook.dart';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_test/webhooks.dart';
 import 'package:cadence_webhooks/cadence_webhooks.dart';
-import 'package:cadence_webhooks/testing.dart';
 import 'package:test/test.dart';
 
 void main() {

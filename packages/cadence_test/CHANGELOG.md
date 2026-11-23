@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: move the test helpers out of the runtime of the extensions
 - feature: share the limits and the scalars of the codecs
 
 ## 0.12.0

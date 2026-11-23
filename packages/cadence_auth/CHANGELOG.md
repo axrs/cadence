@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: move the test helpers out of the runtime of the extensions
+
 ## 0.3.0
 
 - fix: give each reason one form, and follow the STE check

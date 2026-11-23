@@ -197,7 +197,7 @@ complete test.
 
 ## Webhooks
 
-`MkWebhook.stripe(secret:, clock:)` from `package:cadence_webhooks/testing.dart` signs a delivery as Stripe does.
+`MkWebhook.stripe(secret:, clock:)` from `package:cadence_test/webhooks.dart` signs a delivery as Stripe does.
 `withNewId` and `withUnknownType` change an event. `expectWebhookConvention` sends ten deliveries and checks each
 rule of the convention. The [guide to webhooks](../guides/webhooks.md#tests) has a complete test.
 

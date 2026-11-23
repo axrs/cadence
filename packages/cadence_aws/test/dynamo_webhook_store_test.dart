@@ -2,8 +2,8 @@ import 'dart:math';
 
 import 'package:cadence_aws/cadence_aws.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_test/webhooks.dart';
 import 'package:cadence_webhooks/cadence_webhooks.dart';
-import 'package:cadence_webhooks/testing.dart';
 import 'package:test/test.dart';
 
 import 'support/aws_emulator.dart';
