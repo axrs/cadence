@@ -33,7 +33,7 @@ final class CborCodec implements SequenceCodec {
   const CborCodec({this.problemType = problemCbor, this.maxNodes = defaultMaxNodes});
 
   /// The default of [maxNodes].
-  static const defaultMaxNodes = 100000;
+  static const defaultMaxNodes = Codec.defaultMaxNodes;
 
   /// The maximum number of items in one body: each array, map, key and scalar counts as one item.
   ///
@@ -46,7 +46,7 @@ final class CborCodec implements SequenceCodec {
   static const problemCbor = MediaType('application', 'problem+cbor');
 
   /// The maximum depth of arrays and maps that [decode] reads.
-  static const maxDepth = 512;
+  static const maxDepth = Codec.maxDepth;
 
   static const _cbor = MediaType('application', 'cbor');
 
@@ -95,17 +95,9 @@ final class CborCodec implements SequenceCodec {
   }
 
   @override
-  Checked<EncodedBody> encode(Object? data) {
-    final writer = _Writer();
-    try {
-      writer.value(data, '');
-    } on _NotCbor catch (error) {
-      return Fail(Issues.single(Unexpected(ArgumentError(error.message))));
-    } on Object catch (error, stackTrace) {
-      return Fail(Issues.single(Unexpected(error, stackTrace)));
-    }
-    return Pass(EncodedBody.bytes(writer.bytes.takeBytes(), contentType: '$mediaType', fixesMediaType: true));
-  }
+  Checked<EncodedBody> encode(Object? data) => UnwritableValue.guard(
+    () => (_Writer()..value(data, '')).bytes.takeBytes(),
+  ).map((bytes) => EncodedBody.bytes(bytes, contentType: '$mediaType', fixesMediaType: true));
 
   /// A CBOR sequence (RFC 8742): the items one after the other, with no separator.
   @override
@@ -116,7 +108,7 @@ final class CborCodec implements SequenceCodec {
 
   /// Writes the map `{"$problem": {…}}`, the same as the last line of NDJSON.
   @override
-  Checked<List<int>> encodeProblemItem(Object? data) => encodeItem({r'$problem': data});
+  Checked<List<int>> encodeProblemItem(Object? data) => encodeItem({SequenceCodec.problemKey: data});
 }
 
 final _maxUint64 = (BigInt.one << 64) - .one;
@@ -200,10 +192,10 @@ final class _Writer {
         head(5, value.length);
         for (final MapEntry(:key, :value) in value.entries) {
           text(key);
-          this.value(value, '$at/${key.replaceAll('~', '~0').replaceAll('/', '~1')}');
+          this.value(value, '$at/${FieldKey(key).escaped}');
         }
       default:
-        throw _NotCbor('The value at "$at" is a ${value.runtimeType}. CBOR cannot write it.');
+        throw UnwritableValue(value, at: at, format: 'CBOR');
     }
   }
 }
@@ -400,18 +392,6 @@ final class _Malformed implements Exception {
 
   @override
   String toString() => '_Malformed: the CBOR is not correct at the offset $offset';
-}
-
-/// A value that CBOR cannot write. The message gives the location, but not the value.
-// The codec catches this exception. It does not leave the codec.
-// ignore: prefer-public-exception-classes
-final class _NotCbor implements Exception {
-  const _NotCbor(this.message);
-
-  final String message;
-
-  @override
-  String toString() => '_NotCbor: $message';
 }
 
 /// The body has more items than the limit of the codec.

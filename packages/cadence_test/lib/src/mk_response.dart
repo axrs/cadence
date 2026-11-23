@@ -135,7 +135,7 @@ final class MkResponse {
     if (contentType?.essence == 'text/event-stream') {
       return events.map(
         (all) => [
-          for (final MkServerEvent(:event, data: item) in all) event == 'error' ? {r'$problem': item} : item,
+          for (final MkServerEvent(:event, :data) in all) event == 'error' ? {SequenceCodec.problemKey: data} : data,
         ],
       );
     }
@@ -165,7 +165,7 @@ final class MkResponse {
     final values = <T>[];
     final issues = <Issue>[];
     for (final (index, item) in data.indexed) {
-      if (item case {r'$problem': _}) continue;
+      if (item case {SequenceCodec.problemKey: _}) continue;
       switch (contract.parse(item)) {
         case Pass(:final value):
           values.add(value);
@@ -198,7 +198,9 @@ final class MkResponse {
       }
       return const Pass(null);
     }
-    return streamData.map((data) => data.lastOrNull is Map<String, Object?> ? (data.last! as Map)[r'$problem'] : null);
+    return streamData.map(
+      (data) => data.lastOrNull is Map<String, Object?> ? (data.last! as Map)[SequenceCodec.problemKey] : null,
+    );
   }
 
   /// The issues of a problem response, in their public form, or `null` if the response is not a problem.

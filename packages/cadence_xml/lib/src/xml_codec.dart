@@ -41,7 +41,7 @@ final class XmlCodec implements ProblemCodec {
   const XmlCodec({this.maxNodes = defaultMaxNodes});
 
   /// The default of [maxNodes].
-  static const defaultMaxNodes = 100000;
+  static const defaultMaxNodes = Codec.defaultMaxNodes;
 
   /// The maximum number of elements in one body.
   ///
@@ -51,7 +51,7 @@ final class XmlCodec implements ProblemCodec {
   final int maxNodes;
 
   /// The maximum depth of elements that [decode] reads.
-  static const maxDepth = 512;
+  static const maxDepth = Codec.maxDepth;
 
   /// The namespace of the root `<problem>` (RFC 9457 appendix B).
   static const problemNamespace = 'urn:ietf:rfc:7807';
@@ -160,13 +160,7 @@ final class XmlCodec implements ProblemCodec {
   /// Writes [data] in the root element [root], with the attributes [attributes] on the root.
   Checked<EncodedBody> _encode(Object? data, String root, {Map<String, String> attributes = const {}}) {
     final writer = _Writer();
-    try {
-      writer.element(root, data, '');
-    } on _NotXml catch (error) {
-      return Fail(Issues.single(Unexpected(ArgumentError(error.message))));
-    } on Object catch (error, stackTrace) {
-      return Fail(Issues.single(Unexpected(error, stackTrace)));
-    }
+    if (UnwritableValue.guard(() => writer.element(root, data, '')) case Fail(:final issues)) return Fail(issues);
     final rootAttributes = {
       ...attributes,
       if (writer.hasNil) 'xmlns:xsi': xsiNamespace,
@@ -226,7 +220,7 @@ final class _Writer {
       case Map<String, Object?>():
         text.write('<$name>');
         for (final MapEntry(:key, :value) in value.entries) {
-          final pointer = '$at/${key.replaceAll('~', '~0').replaceAll('/', '~1')}';
+          final pointer = '$at/${FieldKey(key).escaped}';
           if (!_name.hasMatch(key) || key.toLowerCase().startsWith('xml') || key == 'i') {
             // The key is not an XML name, or it is reserved. Write it in the attribute of an `<entry>`.
             element('entry key="${_escape(_xmlText(key), attribute: true)}"', value, pointer, end: 'entry');
@@ -247,11 +241,7 @@ final class _Writer {
     final int number => '$number',
     final BigInt number => '$number',
     double(isFinite: true) => '$value',
-    double() => throw _NotXml('The number at "$at" is not finite. XML cannot write it.'),
-    DataTimestamp(:final value) => value.toIso8601String(),
-    DataBytes(:final bytes) => base64Url.encode(bytes),
-    DataDecimal(:final text) => text,
-    _ => throw _NotXml('The value at "$at" is a ${value.runtimeType}. XML cannot write it.'),
+    _ => dataText(value) ?? (throw UnwritableValue(value, at: at, format: 'XML')),
   };
 }
 
@@ -263,16 +253,4 @@ final class _Malformed implements Exception {
 
   @override
   String toString() => '_Malformed: the XML is not correct';
-}
-
-/// A value that XML cannot write. The message gives the location, but not the value.
-// The codec catches this exception. It does not leave the codec.
-// ignore: prefer-public-exception-classes
-final class _NotXml implements Exception {
-  const _NotXml(this.message);
-
-  final String message;
-
-  @override
-  String toString() => '_NotXml: $message';
 }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the limits and the scalars of the codecs
 - fix: give the same answer for bad data and bad cursors in each store
 - fix: keep the stream flag when a rejection adds effects
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: share the limits and the scalars of the codecs
+
 ## 0.3.1
 
 - fix: limit the number of values that a codec decodes

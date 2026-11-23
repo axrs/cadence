@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: share the limits and the scalars of the codecs
+
 ## 0.3.2
 
 - fix: give each reason one form, and follow the STE check

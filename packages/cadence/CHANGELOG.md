@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the limits and the scalars of the codecs
 - fix: keep the stream flag when a rejection adds effects
 
 ## 0.12.0

@@ -3,6 +3,8 @@ library;
 
 import 'dart:convert';
 
+import 'package:cadence_contract/cadence_contract.dart' show FieldKey;
+
 import 'contract_snapshots.dart' show eventsKey;
 
 /// The kind of a change at a pointer of a snapshot.
@@ -114,7 +116,7 @@ void _walk(Object? before, Object? after, List<String> at, List<ContractChange> 
 
 ContractChange _change(ContractChangeKind kind, List<String> at, Object? before, Object? after) {
   final (breaking, reason) = _classify(kind, at, before, after);
-  final pointer = at.map((key) => '/${key.replaceAll('~', '~0').replaceAll('/', '~1')}').join();
+  final pointer = at.map((key) => '/${FieldKey(key).escaped}').join();
   return ContractChange(kind, pointer, before: before, after: after, breaking: breaking, reason: reason);
 }
 
@@ -124,7 +126,7 @@ ContractChange _change(ContractChangeKind kind, List<String> at, Object? before,
 /// enum. Thus a new outgoing variant is breaking. A new incoming variant is not breaking.
 ContractChange _newVariant(List<String> at, Object? after) {
   final incoming = at.first != eventsKey && at.elementAtOrNull(1) == 'incoming';
-  final pointer = at.map((key) => '/${key.replaceAll('~', '~0').replaceAll('/', '~1')}').join();
+  final pointer = at.map((key) => '/${FieldKey(key).escaped}').join();
   return ContractChange(
     .added,
     pointer,

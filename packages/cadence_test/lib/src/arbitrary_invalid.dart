@@ -152,7 +152,7 @@ List<String> invalidInputProblems<T>(
 /// One change at the value at [path]. The [change] makes the new value from the old value.
 final class _Change {
   _Change(this.path, this.change, this.kind, this.what, {List<Object> issueAt = const []})
-    : pointer = [...path, ...issueAt].map((segment) => '/${_escape('$segment')}').join();
+    : pointer = [...path, ...issueAt].map((segment) => '/${FieldKey('$segment').escaped}').join();
 
   final List<Object> path;
   final Object? Function(Object? value) change;
@@ -162,8 +162,6 @@ final class _Change {
 
   InvalidInput apply(Object? data) => .new(_replace(data, path, change), kind, pointer, what);
 }
-
-String _escape(String key) => key.replaceAll('~', '~0').replaceAll('/', '~1');
 
 /// A copy of [data] with the value at [path] changed by [change].
 Object? _replace(Object? data, List<Object> path, Object? Function(Object? value) change) {

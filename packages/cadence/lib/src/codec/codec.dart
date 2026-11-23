@@ -13,6 +13,14 @@ import '../http/media_type.dart';
 /// A handler does not choose a codec. The engine chooses the codec from `Content-Type` for a request, and from
 /// `Accept` for a response. A codec does not throw.
 abstract interface class Codec {
+  /// The default of the maximum number of values that a codec decodes in one body.
+  ///
+  /// Each codec of cadence has this default, so that the same limit applies to each format.
+  static const defaultMaxNodes = 100000;
+
+  /// The maximum depth of the lists and maps that a codec decodes. A top-level list or map has the depth 1.
+  static const maxDepth = 512;
+
   /// The media type that [encode] gives, for example `application/json`.
   MediaType get mediaType;
 
@@ -53,6 +61,11 @@ abstract interface class Codec {
 ///
 /// The engine uses it for a `StreamedPayload`. It writes each item alone, with no state between the items.
 abstract interface class SequenceCodec implements Codec {
+  /// The key of the map that holds the problem in the last item of a stream: `{"$problem": {…}}`.
+  ///
+  /// A client reads this key, so each format uses the same key.
+  static const problemKey = r'$problem';
+
   /// The media type of the stream, for example `application/x-ndjson`.
   MediaType get sequenceType;
 

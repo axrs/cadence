@@ -9,6 +9,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '../http/encoded_body.dart';
 import '../http/media_type.dart';
 import 'codec.dart';
+import 'unwritable_value.dart';
 
 /// The codec for `application/json`.
 ///
@@ -33,7 +34,7 @@ final class JsonCodec implements SequenceCodec {
   const JsonCodec({this.maxNodes = defaultMaxNodes});
 
   /// The default of [maxNodes].
-  static const defaultMaxNodes = 100000;
+  static const defaultMaxNodes = Codec.defaultMaxNodes;
 
   /// The maximum number of values in one body: each array, object, key and scalar counts as one value.
   ///
@@ -41,7 +42,7 @@ final class JsonCodec implements SequenceCodec {
   final int maxNodes;
 
   /// The maximum depth of arrays and objects that [decode] reads. A top-level array or object has the depth 1.
-  static const maxDepth = 512;
+  static const maxDepth = Codec.maxDepth;
 
   static final _maxSafe = BigInt.from(9007199254740991);
 
@@ -89,17 +90,9 @@ final class JsonCodec implements SequenceCodec {
   }
 
   @override
-  Checked<EncodedBody> encode(Object? data) {
-    final List<int> bytes;
-    try {
-      bytes = utf8.encode(jsonEncode(_json(data, '')));
-    } on _NotJson catch (error) {
-      return Fail(Issues.single(Unexpected(ArgumentError(error.message))));
-    } on Object catch (error, stackTrace) {
-      return Fail(Issues.single(Unexpected(error, stackTrace)));
-    }
-    return Pass(EncodedBody.bytes(bytes, contentType: mediaType.toString(), fixesMediaType: true));
-  }
+  Checked<EncodedBody> encode(Object? data) => UnwritableValue.guard(
+    () => utf8.encode(jsonEncode(_json(data, ''))),
+  ).map((bytes) => EncodedBody.bytes(bytes, contentType: mediaType.toString(), fixesMediaType: true));
 
   /// NDJSON: one JSON value on each line.
   @override
@@ -110,23 +103,19 @@ final class JsonCodec implements SequenceCodec {
 
   /// Writes the line `{"$problem": {…}}`.
   @override
-  Checked<List<int>> encodeProblemItem(Object? data) => encodeItem({r'$problem': data});
+  Checked<List<int>> encodeProblemItem(Object? data) => encodeItem({SequenceCodec.problemKey: data});
 
   /// Changes [value] into a value that `jsonEncode` accepts. The [at] is the JSON pointer of [value].
   static Object? _json(Object? value, String at) => switch (value) {
     null || bool() || String() || int() => value,
     double(isFinite: true) => value,
-    double() => throw _NotJson('The number at "$at" is not finite. JSON cannot write it.'),
     BigInt() when value.abs() <= _maxSafe => value.toInt(),
     BigInt() => value.toString(),
-    DataTimestamp(:final value) => value.toIso8601String(),
-    DataBytes(:final bytes) => base64Url.encode(bytes),
-    DataDecimal(:final text) => text,
     List<Object?>() => [for (var i = 0; i < value.length; i++) _json(value[i], '$at/$i')],
     Map<String, Object?>() => {
-      for (final MapEntry(:key, :value) in value.entries) key: _json(value, '$at/${_escape(key)}'),
+      for (final MapEntry(:key, :value) in value.entries) key: _json(value, '$at/${FieldKey(key).escaped}'),
     },
-    _ => throw _NotJson('The value at "$at" is a ${value.runtimeType}. JSON cannot write it.'),
+    _ => dataText(value) ?? (throw UnwritableValue(value, at: at, format: 'JSON')),
   };
 
   /// Gives the offset of the first array or object deeper than [maxDepth], or of the first key that occurs two times
@@ -189,20 +178,6 @@ final class JsonCodec implements SequenceCodec {
       return null;
     }
   }
-
-  static String _escape(String key) => key.replaceAll('~', '~0').replaceAll('/', '~1');
-}
-
-/// A value that JSON cannot write. The message gives the location, but not the value.
-// The codec catches this exception. It does not leave the codec.
-// ignore: prefer-public-exception-classes
-final class _NotJson implements Exception {
-  const _NotJson(this.message);
-
-  final String message;
-
-  @override
-  String toString() => '_NotJson: $message';
 }
 
 /// A problem that the scan of a JSON body found.
