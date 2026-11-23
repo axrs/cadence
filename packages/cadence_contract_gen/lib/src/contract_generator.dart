@@ -5,9 +5,9 @@ import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/dart/element/type_system.dart';
-import 'package:dart_style/dart_style.dart';
 
 import 'dart_literal.dart';
+import 'generated_file.dart';
 import 'type_rules.dart';
 
 /// The result of the generator for one library.
@@ -53,7 +53,7 @@ GeneratedContracts generateContracts(LibraryElement library, {required String pa
     );
   }
   final source = [
-    '// GENERATED CODE. Do not change this file. Run build_runner to write it again.',
+    generatedHeader,
     '// A class that does not use its members mixin leaves the mixin unused.',
     '// ignore_for_file: unused_element',
     '',
@@ -61,18 +61,8 @@ GeneratedContracts generateContracts(LibraryElement library, {required String pa
     '',
     ...parts,
   ].join('\n');
-  final formatter = DartFormatter(
-    languageVersion: library.languageVersion.effective,
-    pageWidth: 120,
-    trailingCommas: .preserve,
-  );
-  try {
-    return GeneratedContracts._(formatter.format(source), errors);
-  } on FormatterException catch (error) {
-    // The generator escapes each text of the user. If the source still does not parse, give the error, and do not
-    // throw.
-    return GeneratedContracts._(null, ['The generated source does not parse: ${error.message()}']);
-  }
+  final formatted = formatGenerated(source, library);
+  return GeneratedContracts._(formatted.text, [...errors, ?formatted.error]);
 }
 
 /// The name of the value that tells `copyWith` to keep a nullable field.

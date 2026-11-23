@@ -8,6 +8,7 @@ import 'package:build/build.dart';
 
 import 'src/client_responses.dart';
 import 'src/contract_generator.dart';
+import 'src/generated_file.dart';
 
 export 'src/client_responses.dart' show GeneratedResponses, generateClientResponses;
 export 'src/contract_generator.dart' show GeneratedContracts, generateContracts;
@@ -26,17 +27,10 @@ final class ContractBuilder implements Builder {
   };
 
   @override
-  Future<void> build(BuildStep buildStep) async {
-    if (!await buildStep.resolver.isLibrary(buildStep.inputId)) return;
-    final library = await buildStep.resolver.libraryFor(buildStep.inputId);
-    final generated = generateContracts(library, partOf: buildStep.inputId.pathSegments.last);
-    for (final error in generated.errors) {
-      log.severe('${buildStep.inputId.path}: $error');
-    }
-    if (generated.source case final source?) {
-      await buildStep.writeAsString(buildStep.inputId.changeExtension('.g.dart'), source);
-    }
-  }
+  Future<void> build(BuildStep buildStep) => writeGenerated(buildStep, '.g.dart', (library, file) {
+    final generated = generateContracts(library, partOf: file);
+    return (source: generated.source, errors: generated.errors);
+  });
 }
 
 /// Makes the builder that writes `<file>.responses.g.dart` for each library with a `const` endpoint.
@@ -65,16 +59,8 @@ final class ClientResponsesBuilder implements Builder {
   };
 
   @override
-  Future<void> build(BuildStep buildStep) async {
-    if (buildStep.inputId.path.endsWith('.g.dart')) return;
-    if (!await buildStep.resolver.isLibrary(buildStep.inputId)) return;
-    final library = await buildStep.resolver.libraryFor(buildStep.inputId);
-    final generated = generateClientResponses(library, source: buildStep.inputId.pathSegments.last);
-    for (final error in generated.errors) {
-      log.severe('${buildStep.inputId.path}: $error');
-    }
-    if (generated.source case final source?) {
-      await buildStep.writeAsString(buildStep.inputId.changeExtension('.responses.g.dart'), source);
-    }
-  }
+  Future<void> build(BuildStep buildStep) => writeGenerated(buildStep, '.responses.g.dart', (library, file) {
+    final generated = generateClientResponses(library, source: file);
+    return (source: generated.source, errors: generated.errors);
+  });
 }

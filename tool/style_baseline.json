@@ -1425,7 +1425,7 @@
       "function-length": 77
     },
     "generateClientResponses": {
-      "function-length": 45
+      "function-length": 36
     }
   },
   "packages/cadence_contract_gen/lib/src/contract_generator.dart": {
@@ -1469,7 +1469,7 @@
       "function-length": 24
     },
     "generateContracts": {
-      "function-length": 45
+      "function-length": 35
     }
   },
   "packages/cadence_contract_gen/lib/src/type_rules.dart": {

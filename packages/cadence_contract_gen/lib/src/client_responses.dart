@@ -4,9 +4,9 @@ library;
 import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
-import 'package:dart_style/dart_style.dart';
 
 import 'dart_literal.dart';
+import 'generated_file.dart';
 
 /// The result of the generator of client results for one library.
 final class GeneratedResponses {
@@ -57,7 +57,7 @@ GeneratedResponses generateClientResponses(LibraryElement library, {required Str
       if (!uri.startsWith('package:')) uri,
   ]..sort();
   final text = [
-    '// GENERATED CODE. Do not change this file. Run build_runner to write it again.',
+    generatedHeader,
     '',
     "import 'package:cadence_treble/cadence_treble.dart';",
     for (final uri in packages)
@@ -67,17 +67,8 @@ GeneratedResponses generateClientResponses(LibraryElement library, {required Str
     '',
     ...parts,
   ].join('\n');
-  final formatter = DartFormatter(
-    languageVersion: library.languageVersion.effective,
-    pageWidth: 120,
-    trailingCommas: .preserve,
-  );
-  try {
-    return GeneratedResponses._(formatter.format(text), errors);
-  } on FormatterException catch (error) {
-    // If the source does not parse, give the error, and do not throw.
-    return GeneratedResponses._(null, ['The generated source does not parse: ${error.message()}']);
-  }
+  final formatted = formatGenerated(text, library);
+  return GeneratedResponses._(formatted.text, [...errors, ?formatted.error]);
 }
 
 /// Gives the `Endpoint` type of `cadence_contract` that [type] is, or `null`.
