@@ -117,6 +117,13 @@ final class DynamoOutboxStore implements OutboxStore {
     final ids = {for (final envelope in envelopes) envelope.effectId};
     if (ids.length != envelopes.length) return Fail(Issues.single(const Conflict(reason: 'duplicate_effect')));
     if (envelopes.isEmpty) return Checked.ok;
+    final List<Map<String, Object?>> puts;
+    switch (Checked.all(envelopes.map(_putOf))) {
+      case Fail(:final issues):
+        return Fail(issues);
+      case Pass(:final value):
+        puts = value;
+    }
     // Look for an effect id that is already there. The condition of each `Put` also checks it at the commit.
     final found = await client('BatchGetItem', {
       'RequestItems': {
@@ -137,16 +144,6 @@ final class DynamoOutboxStore implements OutboxStore {
         return Fail(Issues.single(const Conflict(reason: 'duplicate_effect')));
       case Pass():
     }
-    final puts = [
-      for (final envelope in envelopes)
-        {
-          'Put': {
-            'TableName': table,
-            'Item': _itemOf(envelope),
-            'ConditionExpression': 'attribute_not_exists(pk)',
-          },
-        },
-    ];
     if (batch case final batch?) {
       for (final put in puts) {
         if (batch.add(put) case Fail(:final issues)) return Fail(issues);
@@ -334,7 +331,15 @@ final class DynamoOutboxStore implements OutboxStore {
     );
   }
 
-  static Map<String, Object?> _itemOf(EffectEnvelope envelope) {
+  /// The `Put` of the [envelope]. If the data of the [envelope] is not Data, the result is a `Fail`.
+  Checked<Map<String, Object?>> _putOf(EffectEnvelope envelope) => switch (_jsonData(envelope.data)) {
+    Fail(:final issues) => Fail(issues),
+    Pass(value: final data) => Pass({
+      'Put': {'TableName': table, 'Item': _itemOf(envelope, data), 'ConditionExpression': 'attribute_not_exists(pk)'},
+    }),
+  };
+
+  static Map<String, Object?> _itemOf(EffectEnvelope envelope, Object? data) {
     final recorded = envelope.recordedAt.toUtc().millisecondsSinceEpoch;
     return {
       'pk': _s(envelope.effectId),
@@ -350,7 +355,7 @@ final class DynamoOutboxStore implements OutboxStore {
       'envelope': _s(
         jsonEncode({
           'type': envelope.type,
-          'data': _jsonData(envelope.data),
+          'data': data,
           'requestId': envelope.requestId,
           'endpoint': envelope.endpoint,
           'traceId': envelope.traceId,
@@ -411,8 +416,10 @@ final class DynamoOutboxStore implements OutboxStore {
   };
 }
 
-/// Changes the [data] into plain JSON values, with the JSON codec of the engine. Data that is not Data gives `null`.
-Object? _jsonData(Object? data) => switch (const JsonCodec().encode(data)) {
-  Fail() => null,
-  Pass(:final value) => jsonDecode(utf8.decode(value.bytes ?? const [])),
+/// Changes the [data] into plain JSON values, with the JSON codec of the engine.
+///
+/// If the [data] is not Data, the result is a `Fail`.
+Checked<Object?> _jsonData(Object? data) => switch (const JsonCodec().encode(data)) {
+  Fail(:final issues) => Fail(issues),
+  Pass(:final value) => Pass(jsonDecode(utf8.decode(value.bytes ?? const []))),
 };

@@ -97,6 +97,21 @@ void main() {
         expect(dead.issues, ['cadence.unexpected']);
       });
 
+      test('data that is not Data gives a Fail, and the store writes no entry of the batch', () async {
+        final bad = EffectEnvelope(
+          effectId: 'x',
+          type: 'ProductCreated',
+          data: {'at': Object()},
+          eager: false,
+          requestId: 'req_x',
+          endpoint: 'CreateProduct',
+          recordedAt: start,
+        );
+        expect(await underTest.store.append([envelope('a'), bad]), isFail());
+        expect(await underTest.appendInWork([bad], commit: true), isFail());
+        expect((await underTest.store.inspect()).valueOrNull, isEmpty);
+      });
+
       test('a dead entry keeps its issues, and leaves the index of the open entries', () async {
         expect(await underTest.appendInWork([envelope('b')], commit: true), isPass());
         await underTest.store.claim(limit: 10, lease: lease, eagerGrace: grace);

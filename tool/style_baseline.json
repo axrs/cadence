@@ -812,7 +812,7 @@
       "function-length": 25
     },
     "DynamoOutboxStore.append": {
-      "function-length": 41
+      "function-length": 38
     },
     "DynamoOutboxStore.claim": {
       "function-length": 64

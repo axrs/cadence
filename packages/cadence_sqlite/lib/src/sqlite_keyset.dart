@@ -58,7 +58,7 @@ final class SqliteKeyset<T, S extends Enum> {
     }
     ordered.add((tieBreaker, request.sort.lastOrNull?.descending ?? false));
     if (request.cursor case final cursor? when cursor.keys.length != ordered.length) {
-      return Fail(Issues.single(const InvalidCursor(), at: const IssuePath([FieldKey('cursor')])));
+      return Fail(Issues.single(const InvalidCursor(), at: IssuePath.query / 'cursor'));
     }
     return Pass(SqliteKeyset._(request, List.unmodifiable(ordered)));
   }

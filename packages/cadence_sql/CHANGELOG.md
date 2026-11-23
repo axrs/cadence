@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: give the same answer for bad data and bad cursors in each store
+
 ## 0.5.0
 
 - fix: give each reason one form, and follow the STE check

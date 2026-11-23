@@ -73,7 +73,7 @@ final class PgKeyset<T, S extends Enum> {
     final last = request.sort.lastOrNull?.descending ?? false;
     final descending = [for (final key in request.sort) key.descending, last];
     if (request.cursor case final cursor? when cursor.keys.length != ordered.length) {
-      return Fail(Issues.single(const InvalidCursor(), at: const IssuePath([FieldKey('cursor')])));
+      return Fail(Issues.single(const InvalidCursor(), at: IssuePath.query / 'cursor'));
     }
     return Pass(PgKeyset._(request, ordered, descending));
   }

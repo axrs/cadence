@@ -101,6 +101,15 @@ void main() {
         ),
         isFail(hasIssue(code: 'cadence.invalid_cursor', pointer: '/query/cursor')),
       );
+      // The path is the same as the path of `DynamoPage`: it starts at the query.
+      expect(
+        SqliteKeyset.of(
+          request(byNewest, cursor: cursor(.forward, [1])),
+          columns: columns,
+          tieBreaker: tieBreaker,
+        ),
+        isFail(predicate<Issues>((issues) => issues.single.at == IssuePath.query / 'cursor')),
+      );
     });
   });
 
