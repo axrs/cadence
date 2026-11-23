@@ -36,16 +36,14 @@ Future<void> answerHttpRequest(
   App<Object?, Object?> app, {
   required AfterResponseQueue afterResponse,
   ClientIp clientIp = const ClientIp.socket(),
-  int unreadLimit = 1 << 20,
+  int unreadLimit = GuardedBody.defaultUnreadLimit,
   TrackedServerSocket? connections,
 }) async {
   final body = GuardedBody(request);
   RawResponse response;
   Future<void> Function()? work;
   Duration? writeTimeout;
-  final headers = <String, List<String>>{};
-  request.headers.forEach((name, values) => headers[name.toLowerCase()] = values);
-  if (unsafeUriHeaderOf(headers) != null) {
+  if (unsafeUriHeaderOf(headersOfHttpRequest(request)) != null) {
     // A forwarded header can change the path of `requestedUri`, or make it throw. The client sent it.
     response = const RawResponse(status: 400);
   } else {
@@ -65,11 +63,12 @@ Future<void> answerHttpRequest(
     request.response.persistentConnection = false;
   }
   if (work != null) afterResponse.schedule(work);
-  final info = request.connectionInfo;
-  final guard = switch ((writeTimeout, connections, info)) {
-    (final limit?, final sockets?, final peer?) => WriteGuard(
+  final guard = switch ((writeTimeout, connections, request.connectionInfo)) {
+    (final limit?, final sockets?, final peer?) => WriteGuard.forPeer(
       limit,
-      () => sockets.destroy(peer.remoteAddress.address, peer.remotePort),
+      sockets,
+      address: peer.remoteAddress.address,
+      port: peer.remotePort,
     ),
     _ => null,
   };
@@ -126,7 +125,7 @@ final class ServerWorker {
     int port = 8080,
     bool shared = false,
     ClientIp clientIp = const ClientIp.socket(),
-    int unreadLimit = 1 << 20,
+    int unreadLimit = GuardedBody.defaultUnreadLimit,
     String? proxySecret,
     ServerTimeouts timeouts = .standard,
   }) async {
@@ -178,13 +177,7 @@ final class ServerWorker {
   }
 
   /// Closes the socket of the server. `HttpServer.close` does not close a socket that `HttpServer.listenOn` got.
-  Future<void> _closeSocket() async {
-    try {
-      await _connections.close();
-    } on Object {
-      // The socket is already closed.
-    }
-  }
+  Future<void> _closeSocket() => TrackedServerSocket.closeAll([_connections]);
 
   /// Stops the server, and lets the work that started finish in [timeout] at most.
   ///

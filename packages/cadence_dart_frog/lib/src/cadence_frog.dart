@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:cadence/cadence.dart' as cadence;
 import 'package:cadence_contract/cadence_contract.dart' as contract;
+import 'package:cadence_io/cadence_io.dart' show writeIssues;
 import 'package:dart_frog/dart_frog.dart';
 
 import 'cadence_app.dart';
@@ -86,13 +87,5 @@ contract.Checked<cadence.App<Object?, Object?>> _only(
   };
 }
 
-void _writeIssues(contract.Issues issues) {
-  stderr.writeln(
-    'A file route of dart_frog cannot serve its cadence routes, so it gives 500. Issues: ${issues.length}.',
-  );
-  for (final issue in issues) {
-    stderr.writeln(
-      '  - ${issue.describe()}',
-    );
-  }
-}
+void _writeIssues(contract.Issues issues) =>
+    writeIssues(stderr, 'A file route of dart_frog cannot serve its cadence routes, so it gives 500.', issues);

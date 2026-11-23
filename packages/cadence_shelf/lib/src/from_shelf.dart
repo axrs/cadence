@@ -1,8 +1,6 @@
 /// The change of a shelf request into a `RawRequest`.
 library;
 
-import 'dart:math';
-
 import 'package:cadence/cadence.dart';
 import 'package:cadence_io/cadence_io.dart';
 import 'package:shelf/shelf.dart' as shelf;
@@ -11,8 +9,6 @@ import 'client_ip.dart';
 
 /// The source of each request that this adapter makes.
 const shelfSource = 'shelf';
-
-final _random = Random.secure();
 
 /// Changes the shelf [request] into a `RawRequest`.
 ///
@@ -40,13 +36,9 @@ RawRequest fromShelf(
   body: RequestBody.stream(request.read(), contentLength: request.contentLength),
   pathParameters: pathParameters,
   meta: RequestMeta(
-    requestId: _requestId(),
+    requestId: newRequestId(),
     source: shelfSource,
     clientIp: clientIp.resolve(request),
     raw: request,
   ),
 );
-
-/// Makes a request id from 12 random bytes.
-String _requestId() =>
-    'req_${[for (var i = 0; i < 12; i++) _random.nextInt(256).toRadixString(16).padLeft(2, '0')].join()}';

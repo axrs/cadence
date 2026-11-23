@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:cadence/cadence.dart' show constantTimeEquals;
+
 /// The environment variable that gives each worker the secret of the first line of a connection.
 const workerSecretVariable = 'CADENCE_WORKER_SECRET';
 
@@ -145,15 +147,8 @@ final class ProxiedServerSocket extends Stream<Socket> implements ServerSocket {
     return (address, port);
   }
 
-  /// Compares [a] and [b] in a time that does not depend on the first different character.
-  static bool _same(String a, String b) {
-    if (a.length != b.length) return false;
-    var difference = 0;
-    for (var i = 0; i < a.length; i++) {
-      difference |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
-    }
-    return difference == 0;
-  }
+  /// Compares the UTF-8 bytes of [a] and [b] in a time that does not depend on the first different byte.
+  static bool _same(String a, String b) => constantTimeEquals(utf8.encode(a), utf8.encode(b));
 
   void _refuse(Socket socket, Completer<Socket?> ready) {
     if (!ready.isCompleted) ready.complete(null);

@@ -41,7 +41,7 @@ Future<Checked<App<R, D>>> buildForRuntime<R, D>(
       built = Fail<App<R, D>>(issues);
     }
   }
-  if ((built, errors) case (Fail(:final issues), final sink?)) _writeIssues(sink, title, issues);
+  if ((built, errors) case (Fail(:final issues), final sink?)) writeIssues(sink, title, issues);
   return built;
 }
 
@@ -72,7 +72,7 @@ Checked<RelayWorker<R, D>?> relayWorkerOf<R, D>(
     retry: relay.retry,
   )) {
     case Fail(:final issues):
-      _writeIssues(errors, 'The outbox relay did not start.', issues);
+      writeIssues(errors, 'The outbox relay did not start.', issues);
       return Fail(issues);
     case Pass(:final value):
       return Pass(
@@ -112,11 +112,11 @@ void startRelayWorker(
 void writeRelayBatch(Checked<RelayReport> result, StringSink out, StringSink errors) {
   switch (result) {
     case Fail(:final issues):
-      _writeIssues(errors, 'The outbox relay did not claim a batch.', issues);
+      writeIssues(errors, 'The outbox relay did not claim a batch.', issues);
     case Pass(value: final report) when report.claimed > 0:
       out.writeln('Outbox relay: $report');
       for (final MapEntry(key: id, value: issues) in report.failures.entries) {
-        _writeIssues(errors, 'The outbox relay did not deliver $id.', issues);
+        writeIssues(errors, 'The outbox relay did not deliver $id.', issues);
       }
     case Pass():
       break;
@@ -141,10 +141,48 @@ Stream<ProcessSignal> stopSignals() {
   return controller.stream;
 }
 
-/// Writes the [title] with the number of [issues], and then one line for each issue.
-void _writeIssues(StringSink sink, String title, Issues issues) {
-  sink.writeln('$title Issues: ${issues.length}.');
-  for (final issue in issues) {
-    sink.writeln('  - ${issue.describe()}');
-  }
+/// Writes the [title] with the number of [issues] to [sink], and then one line for each issue.
+///
+/// Each server of cadence writes the issues for an operator in this form:
+///
+/// ```text
+/// The app did not build. Issues: 2.
+///   - The first issue.
+///   - The second issue.
+/// ```
+void writeIssues(StringSink sink, String title, Issues issues) => sink
+  ..writeln('$title Issues: ${issues.length}.')
+  ..writeln(issues.describe(prefix: '  - '));
+
+/// Makes the job workers of the [app]. The workers do not start.
+///
+/// The result is `null` if [jobs] is `false`, or if the app has no job. The workers write the issues of each failure
+/// to [errors]. Give the result to [startJobWorkers]. This function does not throw.
+JobWorkers<R, D>? jobWorkersOf<R, D>(App<R, D> app, {required bool jobs, required StringSink errors}) {
+  if (!jobs || app.jobRegistry.jobs.isEmpty) return null;
+  return JobWorkers<R, D>(
+    JobRunner.of(app),
+    onFail: (where, issues) => writeIssues(errors, 'A job $where failed.', issues),
+  );
+}
+
+/// Starts the [workers] of [jobWorkersOf], and writes a line with the queues to [out].
+///
+/// If [workers] is `null`, this function does nothing. This function does not throw.
+void startJobWorkers(JobWorkers<Object?, Object?>? workers, {required StringSink out}) {
+  if (workers == null) return;
+  workers.start();
+  out.writeln(
+    'Jobs: ${[for (final MapEntry(:key, :value) in workers.queues.entries) '${key.name} ($value)'].join(', ')}',
+  );
+}
+
+/// Gives `true` if the [path] of a request is an admin path: [adminPrefix], or a path under it.
+///
+/// The engine removes a path version before it routes. Thus this function also removes the version of the [app]
+/// first, and `/v1/_admin/info` is an admin path too. A server with an admin port serves an admin path only on that
+/// port.
+bool isAdminPath(App<Object?, Object?> app, String adminPrefix, String path) {
+  final unversioned = app.versions.unversionedPath(path);
+  return unversioned == adminPrefix || unversioned.startsWith('$adminPrefix/');
 }

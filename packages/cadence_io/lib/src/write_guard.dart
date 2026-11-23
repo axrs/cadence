@@ -3,6 +3,8 @@ library;
 
 import 'dart:async';
 
+import 'tracked_server_socket.dart';
+
 /// A time limit for each write of a response body to a client.
 ///
 /// The server sends the body as a stream. If the client does not read, the server pauses the stream. If one pause is
@@ -11,6 +13,11 @@ import 'dart:async';
 final class WriteGuard {
   /// Makes the guard with the [limit], and [onStall], which closes the connection.
   const WriteGuard(this.limit, void Function() onStall) : _onStall = onStall;
+
+  /// Makes the guard with the [limit]. On a stall, the guard closes the connection of the client at [address] and
+  /// [port] on [sockets].
+  WriteGuard.forPeer(Duration limit, TrackedServerSocket sockets, {required String address, required int port})
+    : this(limit, () => sockets.destroy(address, port));
 
   /// The key of the write timeout, a `Duration`, in the context of a shelf response.
   static const contextKey = 'cadence.write_timeout';

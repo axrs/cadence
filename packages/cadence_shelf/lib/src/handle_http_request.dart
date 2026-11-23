@@ -48,14 +48,12 @@ import 'package:shelf/shelf.dart' as shelf;
 Future<void> handleHttpRequest(
   HttpRequest request,
   shelf.Handler handler, {
-  int unreadLimit = 1 << 20,
+  int unreadLimit = GuardedBody.defaultUnreadLimit,
   Duration unreadWait = GuardedBody.defaultUnreadWait,
   void Function(Object error, StackTrace stackTrace)? onError,
   TrackedServerSocket? connections,
 }) async {
-  final headers = <String, List<String>>{};
-  request.headers.forEach((name, values) => headers[name] = values);
-  headers.remove(HttpHeaders.transferEncodingHeader);
+  final headers = headersOfHttpRequest(request);
   final body = GuardedBody(request);
   shelf.Response response;
   shelf.Request? incoming;
@@ -93,11 +91,12 @@ Future<void> handleHttpRequest(
   )) {
     request.response.persistentConnection = false;
   }
-  final info = request.connectionInfo;
-  final guard = switch ((response.context[WriteGuard.contextKey], connections, info)) {
-    (final Duration limit, final sockets?, final peer?) => WriteGuard(
+  final guard = switch ((response.context[WriteGuard.contextKey], connections, request.connectionInfo)) {
+    (final Duration limit, final sockets?, final peer?) => WriteGuard.forPeer(
       limit,
-      () => sockets.destroy(peer.remoteAddress.address, peer.remotePort),
+      sockets,
+      address: peer.remoteAddress.address,
+      port: peer.remotePort,
     ),
     _ => null,
   };

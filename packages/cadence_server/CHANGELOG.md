@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the small helpers of the servers
 - fix: bind the same local address in each server
 
 ## 0.5.0

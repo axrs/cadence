@@ -23,11 +23,7 @@ T configOrExit<T>(Checked<T> config, {StringSink? errors, Never Function(int cod
     case Pass(:final value):
       return value;
     case Fail(:final issues):
-      final out = errors ?? io.stderr;
-      out.writeln('The configuration is not correct. Issues: ${issues.length}.');
-      for (final issue in issues) {
-        out.writeln('  - ${issue.describe()}');
-      }
+      writeIssues(errors ?? io.stderr, 'The configuration is not correct.', issues);
       exit(configExitCode);
   }
 }

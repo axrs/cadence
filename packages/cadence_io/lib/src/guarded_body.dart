@@ -78,7 +78,7 @@ final class GuardedBody extends Stream<List<int>> {
   /// If [wait] is not `null` and the rest of the body does not come in that time, gives `false`. The body continues
   /// to discard the data, because a cancel closes the connection before the response. Give [Duration.zero] after a
   /// `408`: the client stopped in the body, so do not wait for it.
-  Future<bool> finish({int limit = 1 << 20, Duration? wait}) async {
+  Future<bool> finish({int limit = defaultUnreadLimit, Duration? wait}) async {
     _limit = limit;
     if (_subscription == null) {
       listen(null).cancel().ignore();
@@ -88,6 +88,9 @@ final class GuardedBody extends Stream<List<int>> {
     if (wait == null || rest.isCompleted) return rest.future;
     return rest.future.timeout(wait, onTimeout: () => false);
   }
+
+  /// The default limit of [finish]: the most bytes of a body that a server discards after the handler, 1 MiB.
+  static const defaultUnreadLimit = 1 << 20;
 
   /// The default time that [finish] waits for the rest of a body that the engine did not read: 30 seconds.
   static const defaultUnreadWait = Duration(seconds: 30);

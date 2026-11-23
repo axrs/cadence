@@ -10,6 +10,10 @@
 /// - [GuardedBody]: a request body that the server reads to the end, also if the handler stops before the end.
 /// - [buildForRuntime], [relayWorkerOf], [startRelayWorker], [writeRelayBatch] and [stopSignals]: the start and the
 ///   stop of a server, with [exitConfig] and [defaultShutdownTimeout].
+/// - [jobWorkersOf] and [startJobWorkers]: the job workers of a server. [writeIssues] writes the issues for an
+///   operator, and [isAdminPath] finds a path for the admin port.
+/// - [newRequestId] and [headersOfHttpRequest]: the request id and the headers of a request.
+/// - [TrackedServerSocket] and [WriteGuard]: close the connection of a client that does not read its response.
 ///
 /// `cadence_shelf`, `cadence_relic` and `cadence_server` export each name again.
 library;
@@ -24,6 +28,7 @@ export 'src/directory_source.dart';
 export 'src/file_trace_store.dart';
 export 'src/guarded_body.dart';
 export 'src/log_outputs.dart';
+export 'src/request_parts.dart';
 export 'src/runtime_start.dart';
 export 'src/server_timeouts.dart';
 export 'src/tracked_server_socket.dart';

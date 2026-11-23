@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: share the small helpers of the servers
+
 ## 0.6.0
 
 - fix: give each reason one form, and follow the STE check

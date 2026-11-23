@@ -87,11 +87,5 @@ Response _unavailable() => .new(
   headers: {'content-type': 'application/problem+json'},
 );
 
-void _writeIssues(Issues issues) {
-  stderr.writeln('The cadence app did not build, so each request gets 503. Issues: ${issues.length}.');
-  for (final issue in issues) {
-    stderr.writeln(
-      '  - ${issue.describe()}',
-    );
-  }
-}
+void _writeIssues(Issues issues) =>
+    writeIssues(stderr, 'The cadence app did not build, so each request gets 503.', issues);

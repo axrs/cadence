@@ -34,6 +34,20 @@ final class TrackedServerSocket extends StreamView<Socket> implements ServerSock
     return this;
   }
 
+  /// Closes each socket of [sockets], one after the other.
+  ///
+  /// `HttpServer.close` does not close a socket that `HttpServer.listenOn` got, so a server calls this method too. If
+  /// a socket is already closed, the method continues with the next socket. This method does not throw.
+  static Future<void> closeAll(Iterable<TrackedServerSocket> sockets) async {
+    for (final socket in sockets) {
+      try {
+        await socket.close();
+      } on Object {
+        // The socket is already closed.
+      }
+    }
+  }
+
   /// Closes the connection with the client at [remoteAddress] and [remotePort] at once, and discards the data that
   /// waits.
   ///

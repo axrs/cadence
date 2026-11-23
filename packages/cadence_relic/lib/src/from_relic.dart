@@ -2,7 +2,6 @@
 library;
 
 import 'dart:io';
-import 'dart:math';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_io/cadence_io.dart';
@@ -10,8 +9,6 @@ import 'package:relic/relic.dart' as relic;
 
 /// The source of each request that this adapter makes.
 const relicSource = 'relic';
-
-final _random = Random.secure();
 
 /// Makes the [ConnectionView] of the relic [request]: the URL, each header value, and the address of the socket.
 ///
@@ -71,7 +68,7 @@ RawRequest fromRelic(
     ),
     pathParameters: pathParameters,
     meta: RequestMeta(
-      requestId: _requestId(),
+      requestId: newRequestId(),
       source: relicSource,
       clientIp: clientIp.addressOf(view),
       raw: request,
@@ -79,7 +76,3 @@ RawRequest fromRelic(
     ),
   );
 }
-
-/// Makes a request id from 12 random bytes.
-String _requestId() =>
-    'req_${[for (var i = 0; i < 12; i++) _random.nextInt(256).toRadixString(16).padLeft(2, '0')].join()}';

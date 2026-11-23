@@ -32,15 +32,7 @@ final class CadenceRelicServer {
   final List<TrackedServerSocket> _sockets;
 
   /// Closes the sockets of the servers. `HttpServer.close` does not close a socket that `HttpServer.listenOn` got.
-  Future<void> _closeSockets() async {
-    for (final socket in _sockets) {
-      try {
-        await socket.close();
-      } on Object {
-        // The socket is already closed.
-      }
-    }
-  }
+  Future<void> _closeSockets() => TrackedServerSocket.closeAll(_sockets);
 
   final relic.RelicApp _relicApp;
 
@@ -181,9 +173,8 @@ Future<Checked<CadenceRelicServer>> startRelic<R, D>(
     case Pass(:final value):
       app = value;
   }
-  final runJobs = jobs && app.jobRegistry.jobs.isNotEmpty;
   final RelayWorker<R, D>? relayWorker;
-  switch (relayWorkerOf(app, relay: relay, jobs: runJobs, out: output, errors: errors)) {
+  switch (relayWorkerOf(app, relay: relay, jobs: jobs, out: output, errors: errors)) {
     case Fail(:final issues):
       return Fail(issues);
     case Pass(:final value):
@@ -212,17 +203,7 @@ Future<Checked<CadenceRelicServer>> startRelic<R, D>(
     ),
     _ => null,
   };
-  final workers = runJobs
-      ? JobWorkers<R, D>(
-          JobRunner.of(app),
-          onFail: (where, issues) {
-            errors.writeln('A job $where failed. Issues: ${issues.length}.');
-            for (final issue in issues) {
-              errors.writeln(_line(issue));
-            }
-          },
-        )
-      : null;
+  final workers = jobWorkersOf(app, jobs: jobs, errors: errors);
   final url = serverUrl(connections.address, server.port);
   final running = CadenceRelicServer._(
     relicApp,
@@ -236,11 +217,7 @@ Future<Checked<CadenceRelicServer>> startRelic<R, D>(
   );
   final handler = cadenceHandler(app, afterResponse: queue, clientIp: clientIp, connections: connections);
   final adminHandler = cadenceHandler(app, afterResponse: queue, clientIp: clientIp, connections: adminConnections);
-  bool isAdmin(relic.Request request) {
-    // The engine removes a path version before it routes. Thus `/v1/_admin/info` is an admin path too.
-    final path = app.versions.unversionedPath(request.url.path);
-    return path == adminPrefix || path.startsWith('$adminPrefix/');
-  }
+  bool isAdmin(relic.Request request) => isAdminPath(app, adminPrefix, request.url.path);
 
   relicApp.fallback = running._counted(
     adminApp == null ? handler : (request) => isAdmin(request) ? relic.Response.notFound() : handler(request),
@@ -249,12 +226,7 @@ Future<Checked<CadenceRelicServer>> startRelic<R, D>(
     (request) => isAdmin(request) ? adminHandler(request) : relic.Response.notFound(),
   );
   output.writeln('Client IP: $clientIp');
-  if (workers != null) {
-    workers.start();
-    output.writeln(
-      'Jobs: ${[for (final MapEntry(:key, :value) in workers.queues.entries) '${key.name} ($value)'].join(', ')}',
-    );
-  }
+  startJobWorkers(workers, out: output);
   startRelayWorker(relayWorker, relay: relay, out: output);
   if (running.adminUri case final adminUri?) output.writeln('Admin routes on ${adminUri.resolve(adminPrefix)}');
   output.writeln('Listening on $url');
@@ -321,5 +293,3 @@ Future<void> serveRelic<R, D>(
 /// The relic adapter of a `dart:io` server on [socket], with the idle time of [timeouts].
 relic.IOAdapter _adapterOf(ServerSocket socket, ServerTimeouts timeouts) =>
     relic.IOAdapter(HttpServer.listenOn(socket)..idleTimeout = timeouts.idle);
-
-String _line(Issue issue) => '  - ${issue.describe()}';

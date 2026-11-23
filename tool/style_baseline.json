@@ -1498,9 +1498,6 @@
     },
     "CadenceHost.run": {
       "function-length": 22
-    },
-    "CadenceHost.start": {
-      "function-length": 29
     }
   },
   "packages/cadence_io/lib/src/directory_source.dart": {
@@ -1647,7 +1644,7 @@
       "function-length": 28
     },
     "startRelic": {
-      "function-length": 87
+      "function-length": 67
     }
   },
   "packages/cadence_relic/lib/src/to_relic.dart": {
@@ -1682,7 +1679,7 @@
       "function-length": 24
     },
     "answerHttpRequest": {
-      "function-length": 35
+      "function-length": 34
     }
   },
   "packages/cadence_server/lib/src/supervisor.dart": {
@@ -1717,7 +1714,7 @@
       "function-length": 32
     },
     "handleHttpRequest": {
-      "function-length": 49
+      "function-length": 48
     }
   },
   "packages/cadence_shelf/lib/src/serve_shelf.dart": {
@@ -1728,7 +1725,7 @@
       "function-length": 28
     },
     "startShelf": {
-      "function-length": 79
+      "function-length": 59
     }
   },
   "packages/cadence_slang/lib/src/slang_issue_messages.dart": {

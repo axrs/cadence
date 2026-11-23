@@ -143,26 +143,15 @@ final class CadenceHost<R, D> {
       case Pass(value: final app):
         value = app;
     }
-    final runJobs = jobs && value.jobRegistry.jobs.isNotEmpty;
-    switch (relayWorkerOf(value, relay: relay, jobs: runJobs, out: _output, errors: _errors)) {
+    switch (relayWorkerOf(value, relay: relay, jobs: jobs, out: _output, errors: _errors)) {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(value: final worker):
         _relayWorker = worker;
         startRelayWorker(worker, relay: relay, out: _output);
     }
-    if (runJobs) {
-      final workers = _workers = JobWorkers<R, D>(
-        JobRunner.of(value),
-        onFail: (where, issues) {
-          _errors.writeln('A job $where failed. Issues: ${issues.length}.');
-          _writeIssues(issues);
-        },
-      )..start();
-      _output.writeln(
-        'Jobs: ${[for (final MapEntry(:key, :value) in workers.queues.entries) '${key.name} ($value)'].join(', ')}',
-      );
-    }
+    _workers = jobWorkersOf(value, jobs: jobs, errors: _errors);
+    startJobWorkers(_workers, out: _output);
     return built;
   }
 
@@ -229,13 +218,5 @@ final class CadenceHost<R, D> {
       );
     }
     return server;
-  }
-
-  void _writeIssues(Issues issues) {
-    for (final issue in issues) {
-      _errors.writeln(
-        '  - ${issue.describe()}',
-      );
-    }
   }
 }

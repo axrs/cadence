@@ -44,6 +44,16 @@ App<String, String> _built({bool outbox = true, bool relayJob = false}) =>
 
 Issue _issue() => Issue(const Unavailable());
 
+Checked<App<String, String>> _versionedApp() => App.build(
+  routes: const [],
+  root: 'deps',
+  work: FakeUnitOfWork<String>(),
+  versions: VersionPolicy(
+    scheme: .major,
+    versions: [VersionInfo(const ApiVersion.major(1), released: DateTime.utc(2026))],
+  ),
+);
+
 void main() {
   test('the constants have the values of the servers', () {
     expect(exitConfig, 78);
@@ -205,6 +215,65 @@ void main() {
       );
       expect('$out', startsWith('Outbox relay: RelayReport(claimed: 2, delivered: 1, failed: 1'));
       expect('$errors', startsWith('The outbox relay did not deliver e1. Issues: 1.\n  - '));
+    });
+  });
+
+  test('the default unread limit of a body is 1 MiB', () {
+    expect(GuardedBody.defaultUnreadLimit, 1024 * 1024);
+  });
+
+  test('writeIssues writes the title with the count, and one line for each issue', () {
+    final out = StringBuffer();
+    writeIssues(out, 'The app did not build.', Issues.of(_issue(), [_issue()]));
+    final line = '  - ${_issue().describe()}';
+    expect('$out', 'The app did not build. Issues: 2.\n$line\n$line\n');
+  });
+
+  group('jobWorkersOf', () {
+    test('gives null if the server does not run the jobs', () {
+      expect(jobWorkersOf(_built(relayJob: true), jobs: false, errors: StringBuffer()), isNull);
+    });
+
+    test('gives null if the app has no job', () {
+      expect(jobWorkersOf(_built(), jobs: true, errors: StringBuffer()), isNull);
+    });
+
+    test('makes workers that did not start', () {
+      final workers = jobWorkersOf(_built(relayJob: true), jobs: true, errors: StringBuffer());
+      expect(workers?.running, isFalse);
+    });
+  });
+
+  group('startJobWorkers', () {
+    test('starts the workers and writes the queues', () async {
+      final out = StringBuffer();
+      final workers = jobWorkersOf(_built(relayJob: true), jobs: true, errors: out)!;
+      startJobWorkers(workers, out: out);
+      addTearDown(() => workers.stop(timeout: Duration.zero));
+      expect(workers.running, isTrue);
+      expect('$out', startsWith('Jobs: '));
+    });
+
+    test('writes nothing with no workers', () {
+      final out = StringBuffer();
+      startJobWorkers(null, out: out);
+      expect('$out', isEmpty);
+    });
+  });
+
+  group('isAdminPath', () {
+    test('the prefix and a path under it are admin paths', () {
+      expect(isAdminPath(_built(), '/_admin', '/_admin'), isTrue);
+      expect(isAdminPath(_built(), '/_admin', '/_admin/info'), isTrue);
+    });
+
+    test('a path that only starts with the same text is not an admin path', () {
+      expect(isAdminPath(_built(), '/_admin', '/_administrator'), isFalse);
+      expect(isAdminPath(_built(), '/_admin', '/notes'), isFalse);
+    });
+
+    test('an admin path after a path version is an admin path', () {
+      expect(isAdminPath(_versionedApp().valueOrNull!, '/_admin', '/v1/_admin/info'), isTrue);
     });
   });
 

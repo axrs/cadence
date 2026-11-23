@@ -50,17 +50,21 @@ relic.Handler cadenceHandler(
     final handled = await app.handle(fromRelic(request, mountPath: mountPath, clientIp: clientIp, body: body));
     final whole = await body.finish(wait: GuardedBody.waitAfter(handled.response.status, limit: app.unreadBodyWait));
     if (handled.afterResponse case final work?) queue.schedule(work);
-    final remote = request.connectionInfo.remote;
-    final guard = switch ((handled.writeTimeout, connections)) {
-      (final limit?, final sockets?) => WriteGuard(
-        limit,
-        () => sockets.destroy(addressText(remote.address), remote.port),
-      ),
-      _ => null,
-    };
+    final guard = _guardOf(handled.writeTimeout, connections, request.connectionInfo.remote);
     return toRelicResponse(whole ? handled.response : handled.response.closing(), guard: guard);
   };
 }
+
+/// Gives the guard that closes the connection of the client at [remote] on [connections].
+///
+/// If [limit] or [connections] is `null`, gives `null`.
+WriteGuard? _guardOf(Duration? limit, TrackedServerSocket? connections, relic.SocketAddress remote) => switch ((
+  limit,
+  connections,
+)) {
+  (final limit?, final sockets?) => .forPeer(limit, sockets, address: addressText(remote.address), port: remote.port),
+  _ => null,
+};
 
 /// The mount of a cadence app in a `RelicApp`.
 extension CadenceRelicApp on relic.RelicApp {
