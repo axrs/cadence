@@ -51,12 +51,24 @@ GeneratedMk generateMk(LibraryElement library, {required String partOf}) {
     '',
     ...parts,
   ].join('\n');
+  return _formatted(library, source);
+}
+
+/// Formats [source], the text of the part file for [library].
+///
+/// If the text does not parse, gives the error in [GeneratedMk.errors] and no source. This function does not throw.
+GeneratedMk _formatted(LibraryElement library, String source) {
   final formatter = DartFormatter(
     languageVersion: library.languageVersion.effective,
     pageWidth: 120,
     trailingCommas: .preserve,
   );
-  return GeneratedMk._(formatter.format(source), errors);
+  try {
+    return GeneratedMk._(formatter.format(source), const []);
+  } on FormatterException catch (error) {
+    // The names come from the analyzer and from the file name. If the source still does not parse, give the error.
+    return GeneratedMk._(null, ['The generated source does not parse: ${error.message()}']);
+  }
 }
 
 /// Gives the interfaces of each `@Mk` on the [library], in their sequence.

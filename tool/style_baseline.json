@@ -2398,7 +2398,7 @@
       "function-length": 25
     },
     "generateMk": {
-      "function-length": 36
+      "function-length": 31
     }
   },
   "packages/cadence_treble/lib/src/endpoint_client.dart": {

@@ -21,6 +21,13 @@ void main() {
     );
   });
 
+  test('a source that does not parse gives an error and no source, and does not throw', () async {
+    // A quote in the file name ends the text of `part of` too early.
+    final generated = generateMk(await resolveLibrary('test/fixtures/mk_note_store.dart'), partOf: "it's.dart");
+    expect(generated.source, isNull);
+    expect(generated.errors, [startsWith('The generated source does not parse: ')]);
+  });
+
   test('a library with no @Mk gives no source and no error', () async {
     final generated = generateMk(await resolveLibrary('test/fixtures/note_store.dart'), partOf: 'note_store.dart');
     expect(generated.source, isNull);
