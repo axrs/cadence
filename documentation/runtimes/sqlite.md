@@ -96,6 +96,19 @@ URL `jdbc:sqlite:<path>`.
 Each store passes the conformance suite of its kind in `cadence_test`. A time in these tables is an integer, the
 microseconds since 1970 in UTC, and Data is JSON text.
 
+Version 0.3.0 and earlier of `cadence_sqlite` kept the times of `cadence_sessions` and `cadence_idempotency` in
+milliseconds. If your service made one of these tables with such a version, copy the migration of the table into the
+migrations of the service, as the next version, and apply it one time:
+
+| Table | Migration |
+|---|---|
+| `cadence_sessions` | `cadence_sessions_microseconds.sql`, which also renames `idle_ms` to `idle_us` |
+| `cadence_idempotency` | `cadence_idempotency_microseconds.sql` |
+
+Without the migration, `SqliteSessionStore` gives a `Fail`, because the column `idle_us` is not there.
+`SqliteIdempotencyStore` sees each old key as expired, so a retry of an old request runs again. Do not apply a
+migration to a table that a later `cadence_sessions.sql` or `cadence_idempotency.sql` made.
+
 `cadence create my_notes --db sqlite` writes a starter with this setup, its table in `migrations/`, and tests that
 make a new SQLite file (see [the project layout](../getting-started/project-layout.md#a-database-with-flyway)).
 

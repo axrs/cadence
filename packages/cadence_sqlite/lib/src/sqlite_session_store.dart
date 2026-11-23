@@ -16,7 +16,8 @@ import 'sqlite_tx.dart';
 /// connection and does not wait for a write.
 ///
 /// Make the table with the file `lib/sql/sqlite/cadence_sessions.sql` of this package. Remove the sessions that
-/// ended with `purge` in a scheduled job.
+/// ended with `purge` in a scheduled job. The table keeps each time in microseconds since 1970 in UTC. If the table
+/// came from version 0.3.0 or earlier, apply `lib/sql/sqlite/cadence_sessions_microseconds.sql` one time.
 final class SqliteSessionStore implements SessionStore {
   /// Makes the store on the [database]. A write waits a maximum of [queueTimeout] for the write connection.
   const SqliteSessionStore(this.database, {this.queueTimeout = const Duration(seconds: 5)});
@@ -27,10 +28,10 @@ final class SqliteSessionStore implements SessionStore {
   /// The longest time that a write waits for the write connection.
   final Duration queueTimeout;
 
-  static const _columns = 'hash, subject, data, created_at, touched_at, idle_ms, expires_at';
+  static const _columns = 'hash, subject, data, created_at, touched_at, idle_us, expires_at';
 
   // The end of the idle time after a use at ?2. It is never after the absolute end.
-  static const _idleEnd = 'MIN(?2 + idle_ms, expires_at)';
+  static const _idleEnd = 'MIN(?2 + idle_us, expires_at)';
 
   static const _create =
       '''
@@ -70,11 +71,11 @@ RETURNING $_columns''';
       session.hash,
       session.subject,
       data,
-      _ms(session.createdAt),
-      _ms(session.touchedAt),
-      session.idle.inMilliseconds,
-      _ms(session.expiresAt),
-      _ms(session.idleExpiresAt),
+      _us(session.createdAt),
+      _us(session.touchedAt),
+      session.idle.inMicroseconds,
+      _us(session.expiresAt),
+      _us(session.idleExpiresAt),
     ]);
     return created.andThen(
       (result) => result.rows.isEmpty
@@ -85,11 +86,11 @@ RETURNING $_columns''';
 
   @override
   Future<Checked<Session?>> find(String hash, {required DateTime now}) async =>
-      (await database.read(_find, [hash, _ms(now)])).map(_sessionOf);
+      (await database.read(_find, [hash, _us(now)])).map(_sessionOf);
 
   @override
   Future<Checked<bool>> touch(String hash, {required DateTime now}) async =>
-      (await _write(_touch, [hash, _ms(now)])).map((result) => result.rows.isNotEmpty);
+      (await _write(_touch, [hash, _us(now)])).map((result) => result.rows.isNotEmpty);
 
   @override
   Future<Checked<Session?>> rotate(
@@ -107,7 +108,7 @@ RETURNING $_columns''';
           json = value;
       }
     }
-    return (await _write(_rotate, [hash, _ms(now), newHash, json])).map(_sessionOf);
+    return (await _write(_rotate, [hash, _us(now), newHash, json])).map(_sessionOf);
   }
 
   @override
@@ -115,7 +116,7 @@ RETURNING $_columns''';
 
   @override
   Future<Checked<int>> purge({required DateTime now}) async =>
-      (await _write(_purge, [_ms(now)])).map((result) => result.updatedRows);
+      (await _write(_purge, [_us(now)])).map((result) => result.updatedRows);
 
   /// Runs one [sql] statement in a transaction of its own, and commits it. This method does not throw.
   Future<Checked<SqliteResult>> _write(String sql, List<Object?> parameters) async {
@@ -133,9 +134,9 @@ RETURNING $_columns''';
     };
   }
 
-  static int _ms(DateTime time) => time.millisecondsSinceEpoch;
+  static int _us(DateTime time) => time.toUtc().microsecondsSinceEpoch;
 
-  static DateTime _time(Object? ms) => DateTime.fromMillisecondsSinceEpoch(ms! as int, isUtc: true);
+  static DateTime _time(Object? us) => DateTime.fromMicrosecondsSinceEpoch(us! as int, isUtc: true);
 
   static Session? _sessionOf(SqliteResult result) => switch (result.rows.firstOrNull) {
     null => null,
@@ -145,7 +146,7 @@ RETURNING $_columns''';
       data: (fromJsonText(row['data'])! as Map).cast<String, Object?>(),
       createdAt: _time(row['created_at']),
       touchedAt: _time(row['touched_at']),
-      idle: Duration(milliseconds: row['idle_ms']! as int),
+      idle: Duration(microseconds: row['idle_us']! as int),
       expiresAt: _time(row['expires_at']),
     ),
   };

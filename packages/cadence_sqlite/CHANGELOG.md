@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: store the times of SQLite in one unit
 - fix: give the same answer for bad data and bad cursors in each store
 
 ## 0.3.0

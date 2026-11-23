@@ -1,6 +1,6 @@
 -- The table of `SqliteIdempotencyStore`: one row for each idempotency key.
 -- Copy this file into the migrations of your service, and give it the next version of your migration tool.
--- The times are milliseconds since 1970-01-01 in UTC. The headers and the data are JSON text.
+-- The times are microseconds since 1970-01-01 in UTC. The headers and the data are JSON text.
 CREATE TABLE cadence_idempotency (
   subject TEXT NOT NULL,
   endpoint TEXT NOT NULL,

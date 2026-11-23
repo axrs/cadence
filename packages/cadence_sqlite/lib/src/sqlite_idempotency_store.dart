@@ -19,7 +19,9 @@ import 'sqlite_tx.dart';
 /// The store writes, so use it only in a work that writes. Delete the old rows with [deleteExpired].
 ///
 /// Make the table with the file `lib/sql/sqlite/cadence_idempotency.sql` of this package. Copy the file into the
-/// migrations of your service, and apply it with your migration tool, for example Flyway.
+/// migrations of your service, and apply it with your migration tool, for example Flyway. The table keeps each time
+/// in microseconds since 1970 in UTC. If the table came from version 0.3.0 or earlier, apply
+/// `lib/sql/sqlite/cadence_idempotency_microseconds.sql` one time.
 final class SqliteIdempotencyStore implements IdempotencyStore {
   /// Makes the store on the transaction [tx] of a work.
   ///
@@ -70,7 +72,7 @@ DELETE FROM cadence_idempotency WHERE rowid IN (
   }) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final now = _clock.now().toUtc();
-    final claimed = await tx.execute(_claim, [..._keyOf(key), fingerprint, _ms(now.add(lease)), _ms(now)]);
+    final claimed = await tx.execute(_claim, [..._keyOf(key), fingerprint, _us(now.add(lease)), _us(now)]);
     switch (claimed) {
       case Fail(:final issues):
         return Fail(issues);
@@ -120,12 +122,12 @@ DELETE FROM cadence_idempotency WHERE rowid IN (
     final now = _clock.now().toUtc();
     final completed = await tx.execute(_complete, [
       ..._keyOf(key),
-      _ms(now.add(retention)),
+      _us(now.add(retention)),
       response.status,
       jsonText(headers).valueOrNull,
       data,
       response.contract,
-      _ms(now),
+      _us(now),
     ]);
     return completed.andThen(
       (result) => result.rows.isEmpty ? Fail(Issues.single(NotFound('idempotency claim', key.key))) : Checked.ok,
@@ -151,13 +153,13 @@ DELETE FROM cadence_idempotency WHERE rowid IN (
   /// while it gives [limit]. Thus each transaction stays short, and the other writes do not wait long.
   Future<Checked<int>> deleteExpired({int limit = 1000}) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
-    final deleted = await tx.execute(_deleteExpired, [_ms(_clock.now().toUtc()), limit]);
+    final deleted = await tx.execute(_deleteExpired, [_us(_clock.now().toUtc()), limit]);
     return deleted.map((result) => result.updatedRows);
   }
 
   static List<Object?> _keyOf(IdempotencyScopedKey key) => [key.subject, key.endpoint, key.key];
 
-  static int _ms(DateTime time) => time.millisecondsSinceEpoch;
+  static int _us(DateTime time) => time.toUtc().microsecondsSinceEpoch;
 
   /// Makes the headers from the pairs of a row: a name and a value in each pair.
   static Headers _headersOf(Object? pairs) {

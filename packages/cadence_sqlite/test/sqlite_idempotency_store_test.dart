@@ -71,6 +71,30 @@ void main() {
     await second.tx.commit();
   });
 
+  test('the table keeps the end of a lease in microseconds', () async {
+    final at = DateTime.utc(2026, 12, 13, 9, 0, 0, 1, 2);
+    final store = SqliteIdempotencyStore(await begin(), clock: MkClock(at));
+    await store.claim(kKey, 'f1', lease: kLease);
+    final row = (await store.tx.execute('SELECT expires_at FROM cadence_idempotency')).valueOrNull!.rows.single;
+    expect(row['expires_at'], at.add(kLease).microsecondsSinceEpoch);
+    await store.tx.rollback();
+  });
+
+  test('the migration changes a table of 0.1.15 to microseconds, and a live claim stays live', () async {
+    final at = DateTime.utc(2026, 12, 13, 9);
+    final setUp = await begin();
+    await setUp.execute('DELETE FROM cadence_idempotency');
+    await setUp.execute(
+      'INSERT INTO cadence_idempotency (subject, endpoint, key, fingerprint, expires_at) VALUES (?1, ?2, ?3, ?4, ?5)',
+      [kKey.subject, kKey.endpoint, kKey.key, 'f1', at.add(kLease).millisecondsSinceEpoch],
+    );
+    await setUp.commit();
+    await db.writer.script(File('lib/sql/sqlite/cadence_idempotency_microseconds.sql').readAsStringSync());
+    final store = SqliteIdempotencyStore(await begin(), clock: MkClock(at.add(const Duration(seconds: 30))));
+    expect((await store.claim(kKey, 'f1', lease: kLease)).valueOrNull, isA<InProgress>());
+    await store.tx.rollback();
+  });
+
   test('a claim that rolls back leaves the key fresh', () async {
     final first = SqliteIdempotencyStore(await begin());
     await first.claim(kKey, 'f1', lease: kLease);

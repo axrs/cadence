@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: store the times of SQLite in one unit
 - fix: bind the same local address in each server
 - feature: share the comparison in constant time and the upload id
 - feature: move the test helpers out of the runtime of the extensions
