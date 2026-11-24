@@ -1,28 +1,59 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_relic/cadence_relic.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:test/test.dart';
 
 /// Starts the app with `startRelic` on a free port.
 final class RelicServerUnderTest implements ServerUnderTest {
   CadenceRelicServer? _server;
 
   @override
-  Future<int> start(App<Object?, Object?> app, {Duration? idle}) async {
-    final server = (await startRelic(
+  Future<Checked<int>> start(App<Object?, Object?> app, ServerStart options) async {
+    final started = await startRelic(
       () async => Pass<App<Object?, Object?>>(app),
       port: 0,
-      timeouts: idle == null ? .standard : ServerTimeouts(idle: idle),
-      out: StringBuffer(),
-    )).valueOrNull!;
-    _server = server;
-    return server.port;
+      timeouts: options.timeouts,
+      jobs: options.jobs,
+      relay: options.relay,
+      out: options.out,
+      err: options.err,
+    );
+    _server = started.valueOrNull;
+    return started.map((server) => server.port);
   }
 
   @override
-  Future<void> stop() async => _server?.close();
+  RunningServer get running => _server!;
+
+  @override
+  JobWorkers<Object?, Object?>? get jobs => _server?.jobs;
+
+  @override
+  RelayWorker<Object?, Object?>? get relay => _server?.relay;
+
+  @override
+  Future<void> close() async => _server?.close();
 }
 
 void main() {
   runServerConformance('startRelic', RelicServerUnderTest.new);
+
+  test(
+    'serveRelic stops on SIGTERM and exits with 0',
+    () async {
+      final process = await Process.start(Platform.resolvedExecutable, ['test/fixtures/serve_ok.dart']);
+      addTearDown(process.kill);
+      final lines = process.stdout.transform(utf8.decoder).transform(const LineSplitter()).asBroadcastStream();
+      await lines.firstWhere((line) => line.startsWith('Listening on ')).timeout(const Duration(seconds: 60));
+      final stopped = lines.firstWhere((line) => line == 'Stopped.');
+      process.kill(.sigterm);
+      await stopped.timeout(const Duration(seconds: 30));
+      expect(await process.exitCode.timeout(const Duration(seconds: 30)), 0);
+    },
+    skip: Platform.isWindows ? 'Windows has no SIGTERM' : false,
+  );
 }

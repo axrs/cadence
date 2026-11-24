@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: run the stop and the workers of each server in one suite
 - feature: run the timeouts of each server in one suite
 - feature: share the suites of the keysets, the filters and the codecs
 - feature: share the stop and the count of open requests

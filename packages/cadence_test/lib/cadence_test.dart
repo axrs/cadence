@@ -100,5 +100,6 @@ export 'src/rate_limit_store_conformance.dart';
 export 'src/response_matchers.dart';
 export 'src/sample_request.dart';
 export 'src/server_conformance.dart';
+export 'src/server_under_test.dart' show ServerStart, ServerUnderTest;
 export 'src/session_store_conformance.dart';
 export 'src/trace_matchers.dart';

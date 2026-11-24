@@ -1,4 +1,5 @@
-/// The conformance suite of the servers: the time limits of a connection over a real socket.
+/// The conformance suite of the servers: the time limits of a connection, the graceful stop and the workers, over
+/// a real socket.
 library;
 
 import 'dart:async';
@@ -9,21 +10,11 @@ import 'dart:typed_data';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/expect.dart';
-import 'package:test_api/scaffolding.dart' show addTearDown, group, test;
+import 'package:test_api/scaffolding.dart' show group, test;
 
-/// A server in a conformance test: it serves an [App] on a port of the loopback address.
-///
-/// The suite makes a new server for each test, calls [start] one time, and calls [stop] at the end of the test.
-abstract interface class ServerUnderTest {
-  /// Starts the server for [app] on a free port of the loopback address, and gives the port.
-  ///
-  /// If [idle] is not `null`, the server closes a kept-alive connection that waits longer than [idle]. If [idle] is
-  /// `null`, the server uses its default limits.
-  Future<int> start(App<Object?, Object?> app, {Duration? idle});
-
-  /// Stops the server.
-  Future<void> stop();
-}
+import 'server_stop_conformance.dart';
+import 'server_under_test.dart';
+import 'server_workers_conformance.dart';
 
 /// A group of tests of [runServerConformance].
 enum ServerGroup {
@@ -35,12 +26,23 @@ enum ServerGroup {
 
   /// The server closes the connection of a client that does not read the response.
   writeTimeout,
+
+  /// The stop lets the open requests and the after-response work finish before a deadline. `stopOnSignal` writes
+  /// the steps of the stop.
+  stop,
+
+  /// The server starts the job workers, and the stop stops them.
+  jobWorkers,
+
+  /// The server starts the outbox relay, and the stop stops it.
+  relayWorker,
 }
 
 /// Runs the conformance suite of a server in a group with the [name].
 ///
 /// The suite sends each request through a real socket to a server that [underTest] makes. It runs only the [groups]
-/// that you give. The default is all the groups. If a server does not control a limit, do not give its group.
+/// that you give. The default is all the groups. If a server does not control a limit or runs no workers, do not give
+/// the group.
 void runServerConformance(
   String name,
   ServerUnderTest Function() underTest, {
@@ -49,6 +51,9 @@ void runServerConformance(
   if (groups.contains(ServerGroup.bodyTimeout)) _bodyTimeout(underTest);
   if (groups.contains(ServerGroup.idleTimeout)) _idleTimeout(underTest);
   if (groups.contains(ServerGroup.writeTimeout)) _writeTimeout(underTest);
+  if (groups.contains(ServerGroup.stop)) runStopGroup(underTest);
+  if (groups.contains(ServerGroup.jobWorkers)) runJobWorkersGroup(underTest);
+  if (groups.contains(ServerGroup.relayWorker)) runRelayWorkerGroup(underTest);
 });
 
 void _bodyTimeout(ServerUnderTest Function() underTest) => group('body timeout', () {
@@ -58,7 +63,7 @@ void _bodyTimeout(ServerUnderTest Function() underTest) => group('body timeout',
 
 void _stoppedBody(ServerUnderTest Function() underTest) =>
     test('a client that stops in the body gets 408 and a closed connection, not a wait', () async {
-      final port = await _started(underTest, _bodyApp());
+      final (_, port) = await startedForTest(underTest, _bodyApp());
 
       final (text, elapsed) = await _stall(port, '{"text":');
 
@@ -71,7 +76,7 @@ void _stoppedBody(ServerUnderTest Function() underTest) =>
 
 void _unreadBody(ServerUnderTest Function() underTest) =>
     test('a request that the engine does not read, with no body, gets its response after bodyIdle', () async {
-      final port = await _started(underTest, _bodyApp());
+      final (_, port) = await startedForTest(underTest, _bodyApp());
 
       final (text, elapsed) = await _stall(port, '', path: '/missing');
 
@@ -83,14 +88,14 @@ void _unreadBody(ServerUnderTest Function() underTest) =>
 void _idleTimeout(ServerUnderTest Function() underTest) => group('idle timeout', () {
   const idle = Duration(milliseconds: 200);
   test('closes a kept-alive connection that waits for the next request', () async {
-    final port = await _started(underTest, _pingApp(), idle: idle);
+    final (_, port) = await startedForTest(underTest, _pingApp(), options: ServerStart(idle: idle));
 
     final text = await _waitForClose(port, 'GET /ping HTTP/1.1\r\nhost: localhost\r\n\r\n');
 
     expect(text, startsWith('HTTP/1.1 204'));
   });
   test('closes a connection that sends no request', () async {
-    final port = await _started(underTest, _pingApp(), idle: idle);
+    final (_, port) = await startedForTest(underTest, _pingApp(), options: ServerStart(idle: idle));
 
     expect(await _waitForClose(port, ''), isEmpty);
   });
@@ -98,7 +103,7 @@ void _idleTimeout(ServerUnderTest Function() underTest) => group('idle timeout',
 
 void _writeTimeout(ServerUnderTest Function() underTest) => group('write timeout', () {
   test('closes the connection of a client that does not read the response', () async {
-    final port = await _started(underTest, _largeApp());
+    final (_, port) = await startedForTest(underTest, _largeApp());
 
     final length = await _readLate(port);
 
@@ -106,14 +111,6 @@ void _writeTimeout(ServerUnderTest Function() underTest) => group('write timeout
     expect(length, lessThan(_LargeBody.chunks * _LargeBody.chunkSize));
   });
 });
-
-/// Makes a server with [underTest], starts it for [app], and stops it at the end of the test. Gives the port.
-Future<int> _started(ServerUnderTest Function() underTest, App<Object?, Object?> app, {Duration? idle}) async {
-  final server = underTest();
-  final port = await server.start(app, idle: idle);
-  addTearDown(server.stop);
-  return port;
-}
 
 /// The handler of `POST /notes` and `GET /ping`. It gives `204`.
 ///
