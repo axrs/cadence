@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the suites of the keysets, the filters and the codecs
 - feature: share the limits and the scalars of the codecs
 
 ## 0.3.1

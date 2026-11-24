@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the suites of the keysets, the filters and the codecs
 - feature: share the keyset page of the SQL stores
 - feature: give each adapter the same headers of a response
 - feature: name the conflict reasons of the stores once

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cadence_contract/cadence_contract.dart';
@@ -81,6 +82,8 @@ void main() {
     });
   });
 
+  runFilterConformance('SqliteFilter', SqliteFilterUnderTest.open);
+
   group('on SQLite', () {
     late Directory dir;
     late SqliteDatabase db;
@@ -88,93 +91,29 @@ void main() {
     setUpAll(() async {
       dir = await Directory.systemTemp.createTemp('cadence_sqlite_filter_');
       db = (await SqliteDatabase.open('${dir.path}/app.db')).valueOrNull!;
-      await db.writer.script('''
-CREATE TABLE items (id TEXT PRIMARY KEY, status TEXT NOT NULL, price_minor INTEGER NOT NULL, name TEXT NOT NULL,
-  note TEXT, tags TEXT NOT NULL, active INTEGER NOT NULL);
-INSERT INTO items VALUES ('a', 'draft', 150, '50% off', NULL, '["red"]', 1),
-  ('b', 'published', 999, '50 percent', 'n', '["red","blue"]', 0),
-  ('c', 'published', 2000, 'Other', NULL, '[]', 1);''');
     });
     tearDownAll(() async {
       await db.close();
       await dir.delete(recursive: true);
     });
 
-    Future<List<String>> ids(Map<String, Filter<Object?>?> filters) async {
+    Future<List<Object?>> ids(String table, Map<String, Filter<Object?>?> filters) async {
       final parts = filter(filters);
-      final result = await db.read('SELECT id FROM items WHERE ${parts.sql} ORDER BY id', parts.params);
-      return [for (final row in result.valueOrNull?.rows ?? const <Map<String, Object?>>[]) '${row['id'] ?? ''}'];
+      final result = await db.read('SELECT id FROM $table WHERE ${parts.sql} ORDER BY id', parts.params);
+      return [for (final row in result.valueOrNull!.rows) row['id']];
     }
 
-    test('the conditions select the rows', () async {
-      expect(await ids({}), ['a', 'b', 'c']);
-      expect(
-        await ids({
-          'status': where(.eq, [Status.published]),
-          'price': where(.lt, ['10']),
-        }),
-        ['b'],
+    test('eq true on a flag selects the rows with 1', () async {
+      await db.writer.script(
+        'CREATE TABLE flags (id TEXT PRIMARY KEY, active INTEGER NOT NULL);'
+        " INSERT INTO flags VALUES ('a', 1), ('b', 0), ('c', 1);",
       );
+
       expect(
-        await ids({
-          'name': where(.prefix, ['50%']),
-        }),
-        ['a'],
-      );
-      expect(await ids({'note': where<String>(.exists, [], exists: false)}), ['a', 'c']);
-      expect(
-        await ids({
+        await ids('flags', {
           'active': where(.eq, [true]),
         }),
         ['a', 'c'],
-      );
-      expect(
-        await ids({
-          'status': where(.in_, [Status.draft, Status.published]),
-        }),
-        ['a', 'b', 'c'],
-      );
-    });
-
-    test('a prefix keeps the case of the letters, and LIKE characters are text', () async {
-      expect(
-        await ids({
-          'name': where(.prefix, ['other']),
-        }),
-        isEmpty,
-      );
-      expect(
-        await ids({
-          'name': where(.prefix, ['Oth']),
-        }),
-        ['c'],
-      );
-      expect(
-        await ids({
-          'name': where(.prefix, ['50_']),
-        }),
-        isEmpty,
-      );
-    });
-
-    test('a JSON array column contains, does not contain, or contains one of the values', () async {
-      expect(
-        await ids({
-          'tag': where(.eq, ['blue']),
-        }),
-        ['b'],
-      );
-      expect(
-        await ids({
-          'tag': where(.ne, ['blue']),
-        }),
-        ['a', 'c'],
-      );
-      expect(
-        await ids({
-          'tag': where(.in_, ['blue', 'green']),
-        }),
-        ['b'],
       );
     });
 
@@ -183,11 +122,55 @@ INSERT INTO items VALUES ('a', 'draft', 150, '50% off', NULL, '["red"]', 1),
         'CREATE TABLE notes (id TEXT PRIMARY KEY, tags TEXT);'
         ' INSERT INTO notes VALUES (\'x\', NULL), (\'y\', \'["red"]\');',
       );
-      final parts = filter({
-        'tag': where(.ne, ['blue']),
-      });
-      final result = await db.read('SELECT id FROM notes WHERE ${parts.sql} ORDER BY id', parts.params);
-      expect([for (final row in result.valueOrNull!.rows) row['id']], ['y']);
+
+      expect(
+        await ids('notes', {
+          'tag': where(.ne, ['blue']),
+        }),
+        ['y'],
+      );
     });
   });
+}
+
+/// The rows of the filter suite in a table of a new SQLite file. The tags are a JSON array.
+final class SqliteFilterUnderTest implements FilterUnderTest {
+  SqliteFilterUnderTest._(this._dir, this._db);
+
+  final Directory _dir;
+  final SqliteDatabase _db;
+
+  /// Makes the table `items` with [filterRows] in it, in a new file.
+  static Future<SqliteFilterUnderTest> open() async {
+    final dir = await Directory.systemTemp.createTemp('cadence_sqlite_filter_');
+    final db = (await SqliteDatabase.open('${dir.path}/app.db')).valueOrNull!;
+    await db.writer.execute(
+      'CREATE TABLE items (id TEXT PRIMARY KEY, status TEXT NOT NULL, price_minor INTEGER NOT NULL, '
+      'name TEXT NOT NULL, note TEXT, tags TEXT NOT NULL)',
+    );
+    for (final row in filterRows) {
+      await db.writer.execute('INSERT INTO items VALUES (?, ?, ?, ?, ?, ?)', [
+        row.id,
+        row.status,
+        row.priceMinor,
+        row.name,
+        row.note,
+        jsonEncode(row.tags),
+      ]);
+    }
+    return SqliteFilterUnderTest._(dir, db);
+  }
+
+  @override
+  Future<Checked<List<String>>> idsOf(Map<String, Filter<Object?>?> filters) async {
+    final parts = filter(filters);
+    final result = await _db.read('SELECT id FROM items WHERE ${parts.sql} ORDER BY id', parts.params);
+    return result.map((rows) => [for (final row in rows.rows) '${row['id'] ?? ''}']);
+  }
+
+  @override
+  Future<void> close() async {
+    await _db.close();
+    await _dir.delete(recursive: true);
+  }
 }

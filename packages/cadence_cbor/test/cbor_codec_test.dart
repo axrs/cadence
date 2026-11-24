@@ -1,7 +1,9 @@
 import 'dart:typed_data';
 
+import 'package:cadence/cadence.dart' show MediaType;
 import 'package:cadence_cbor/cadence_cbor.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
 const codec = CborCodec();
@@ -16,6 +18,15 @@ String encodeHex(Object? data) =>
 Object? decodeHex(String text) => codec.decode(hex(text)).valueOrNull;
 
 void main() {
+  runCodecConformance('CborCodec', CodecUnderTest(codec, limitedTo: (n) => CborCodec(maxNodes: n)));
+  runCodecConformance(
+    'CborCodec with the problem type application/cbor',
+    CodecUnderTest(
+      const CborCodec(problemType: MediaType('application', 'cbor')),
+      limitedTo: (n) => CborCodec(problemType: const MediaType('application', 'cbor'), maxNodes: n),
+    ),
+  );
+
   test('the media types are application/cbor and application/problem+cbor', () {
     expect('${codec.mediaType}', 'application/cbor');
     expect('${codec.problemType}', 'application/problem+cbor');
@@ -166,32 +177,12 @@ void main() {
       expect(codec.decode(hex('c11b00000007dbaf1000')).valueOrNull, isA<DataTimestamp>());
       expect(watch.elapsedMilliseconds, lessThan(200));
     });
-
-    test('arrays deeper than maxDepth', () {
-      final deep = Uint8List.fromList([...List.filled(CborCodec.maxDepth + 1, 0x81), 0]);
-      expect(codec.decode(deep), isA<Fail<Object?>>());
-      final ok = Uint8List.fromList([...List.filled(CborCodec.maxDepth, 0x81), 0]);
-      expect(codec.decode(ok), isA<Pass<Object?>>());
-    });
   });
 
-  test('a body with more than maxNodes items gives TooLarge, and the decoder stops at the limit', () {
-    const small = CborCodec(maxNodes: 10);
-    // An array of 9 empty byte strings is 10 items.
-    expect(small.decode(Uint8List.fromList([0x89, ...List.filled(9, 0x40)])).valueOrNull, hasLength(9));
-    final issue = small.decode(Uint8List.fromList([0x8A, ...List.filled(10, 0x40)])).issuesOrNull!.single;
-    expect((issue.code, issue.params['limit']), ('cadence.too_large', 10));
-    // A body of 1 MiB with empty byte strings stops at the default limit.
+  test('an array of indefinite length with 1 MiB of byte strings stops at the default of maxNodes', () {
     final wide = Uint8List.fromList([0x9F, ...List.filled(1 << 20, 0x40), 0xFF]);
-    expect(codec.decode(wide).issuesOrNull?.single.code, 'cadence.too_large');
-  });
 
-  test('a value that CBOR cannot write gives an internal issue with its pointer, not its value', () {
-    final checked = codec.encode({
-      'a': [Object()],
-    });
-    final kind = (checked as Fail).issues.single.kind as Unexpected;
-    expect('${kind.error}', allOf(contains('"/a/0"'), contains('Object')));
+    expect(codec.decode(wide).issuesOrNull?.single.code, 'cadence.too_large');
   });
 
   test('a CBOR sequence has the items with no separator, and a problem is the map \$problem', () {

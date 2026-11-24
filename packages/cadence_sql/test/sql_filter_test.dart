@@ -133,77 +133,62 @@ void main() {
     setUpAll(() async {
       container = await PgContainer.start();
       pool = PgPool.endpoint(container.endpoint, maxConnections: 2, sslMode: .disable);
-      await pool.pool.execute(
-        'CREATE TABLE items (id text PRIMARY KEY, status text NOT NULL, price_minor int NOT NULL, name text NOT NULL, '
-        'note text, tags text[] NOT NULL, sizes integer[] NOT NULL)',
-      );
-      await pool.pool.execute(
-        "INSERT INTO items VALUES ('a', 'draft', 150, '50% off', NULL, '{red}', '{1}'), "
-        "('b', 'published', 999, '50 percent', 'n', '{red,blue}', '{2,3}'), "
-        "('c', 'published', 2000, 'other', NULL, '{}', '{}')",
-      );
     });
     tearDownAll(() async {
       await pool.close();
       await container.stop();
     });
 
-    Future<List<String>> ids(Map<String, Filter<Object?>?> filters) async {
-      final parts = filter(filters);
+    runFilterConformance('PgFilter', () => PgFilterUnderTest.of(pool));
+
+    test('in on an integer[] column selects the rows with one of the values', () async {
+      await pool.pool.execute('CREATE TABLE sized (id text PRIMARY KEY, sizes integer[] NOT NULL)');
+      await pool.pool.execute("INSERT INTO sized VALUES ('a', '{1}'), ('b', '{2,3}'), ('c', '{}')");
+      final parts = filter({
+        'size': where(.in_, [3, 9]),
+      });
+
       final rows = await pool.pool.execute(
-        Sql.indexed('SELECT id FROM items WHERE ${parts.sql} ORDER BY id', substitution: '?'),
+        Sql.indexed('SELECT id FROM sized WHERE ${parts.sql} ORDER BY id', substitution: '?'),
         parameters: parts.params,
       );
-      return [for (final row in rows) row[0]! as String];
-    }
 
-    test('the conditions select the rows', () async {
-      expect(await ids({}), ['a', 'b', 'c']);
-      expect(
-        await ids({
-          'status': where(.eq, [Status.published]),
-          'price': where(.lt, ['10']),
-        }),
-        ['b'],
-      );
-      expect(
-        await ids({
-          'name': where(.prefix, ['50%']),
-        }),
-        ['a'],
-      );
-      expect(await ids({'note': where<String>(.exists, [], exists: false)}), ['a', 'c']);
-      expect(
-        await ids({
-          'tag': where(.eq, ['blue']),
-        }),
-        ['b'],
-      );
-      expect(
-        await ids({
-          'tag': where(.ne, ['blue']),
-        }),
-        ['a', 'c'],
-      );
-      expect(
-        await ids({
-          'tag': where(.in_, ['blue', 'green']),
-        }),
-        ['b'],
-      );
-      expect(
-        await ids({
-          'status': where(.in_, [Status.draft, Status.published]),
-        }),
-        ['a', 'b', 'c'],
-      );
-      expect(
-        await ids({
-          'size': where(.in_, [3, 9]),
-        }),
-        ['b'],
-        reason: 'in on an integer[] column',
-      );
+      expect([for (final row in rows) row[0]], ['b']);
     });
   });
+}
+
+/// The rows of the filter suite in a table of Postgres.
+final class PgFilterUnderTest implements FilterUnderTest {
+  PgFilterUnderTest._(this._pool);
+
+  final PgPool _pool;
+
+  /// Makes the table `items` with [filterRows] in it.
+  static Future<PgFilterUnderTest> of(PgPool pool) async {
+    await pool.pool.execute(
+      'CREATE TABLE items (id text PRIMARY KEY, status text NOT NULL, price_minor int NOT NULL, name text NOT NULL, '
+      'note text, tags text[] NOT NULL)',
+    );
+    for (final row in filterRows) {
+      await pool.pool.execute(
+        Sql.indexed('INSERT INTO items VALUES (?, ?, ?, ?, ?, ?)', substitution: '?'),
+        parameters: [row.id, row.status, row.priceMinor, row.name, row.note, TypedValue(Type.textArray, row.tags)],
+      );
+    }
+    return PgFilterUnderTest._(pool);
+  }
+
+  @override
+  Future<Checked<List<String>>> idsOf(Map<String, Filter<Object?>?> filters) async {
+    final parts = filter(filters);
+    final rows = await _pool.pool.execute(
+      Sql.indexed('SELECT id FROM items WHERE ${parts.sql} ORDER BY id', substitution: '?'),
+      parameters: parts.params,
+    );
+    return Pass([for (final row in rows) row[0]! as String]);
+  }
+
+  @override
+  Future<void> close() async => _pool.pool.execute('DROP TABLE items');
 }

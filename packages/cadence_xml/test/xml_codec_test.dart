@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
 import 'package:cadence_xml/cadence_xml.dart';
 import 'package:test/test.dart';
 
@@ -16,6 +17,15 @@ Checked<Object?> decoded(String text) => codec.decode(Uint8List.fromList(utf8.en
 const fromText = ParseContext(coercion: .fromText);
 
 void main() {
+  runCodecConformance(
+    'XmlCodec',
+    CodecUnderTest(
+      codec,
+      limitedTo: (n) => XmlCodec(maxNodes: n),
+      decodedAs: _texts,
+    ),
+  );
+
   test('the media types are application/xml and application/problem+xml, and the Data is text only', () {
     expect('${codec.mediaType}', 'application/xml');
     expect('${codec.problemType}', 'application/problem+xml');
@@ -99,7 +109,6 @@ void main() {
 
     for (final (name, data, message) in [
       ('a number that is not finite', [double.nan], '"/0"'),
-      ('a value that is not Data', {'a': Object()}, '"/a"'),
     ]) {
       test('$name fails with an internal issue at its pointer', () {
         final kind = (codec.encode(data) as Fail).issues.single.kind as Unexpected;
@@ -108,14 +117,29 @@ void main() {
     }
   });
 
-  test('decode gives TooLarge for a body with more than maxNodes elements, before the parse', () {
+  test('a comment and the XML declaration are not nodes', () {
     const small = XmlCodec(maxNodes: 4);
-    Uint8List bytes(String text) => Uint8List.fromList(utf8.encode(text));
-    expect(small.decode(bytes('<?xml version="1.0"?><data><i>1</i><i/><!-- c --></data>')).valueOrNull, ['1', '']);
-    final issue = small.decode(bytes('<data><i/><i/><i/><i/></data>')).issuesOrNull!.single;
-    expect((issue.code, issue.params['limit']), ('cadence.too_large', 4));
-    final wide = bytes('<data>${'<i/>' * (XmlCodec.defaultMaxNodes + 1)}</data>');
-    expect(codec.decode(wide).issuesOrNull?.single.code, 'cadence.too_large');
+
+    final data = small.decode(
+      Uint8List.fromList(utf8.encode('<?xml version="1.0"?><data><i>1</i><i/><!-- c --></data>')),
+    );
+
+    expect(data.valueOrNull, ['1', '']);
+  });
+
+  test('a problem has the root problem in the namespace of RFC 9457', () {
+    final body = codec.encodeProblem({
+      'status': 422,
+      'issues': [
+        {'code': 'cadence.required'},
+      ],
+    });
+
+    expect(
+      utf8.decode(body.valueOrNull!.bytes!),
+      '$_head<problem xmlns="urn:ietf:rfc:7807"><status>422</status><issues><i><code>cadence.required</code></i>'
+      '</issues></problem>',
+    );
   });
 
   group('decode', () {
@@ -161,7 +185,6 @@ void main() {
       ('a DTD', '<!DOCTYPE data [<!ENTITY x "y">]><data>&x;</data>'),
       ('mixed content', '<data>text<a>1</a></data>'),
       ('a key two times', '<data><a>1</a><a>2</a></data>'),
-      ('elements deeper than maxDepth', '${'<a>' * (XmlCodec.maxDepth + 2)}${'</a>' * (XmlCodec.maxDepth + 2)}'),
     ]) {
       test('$name gives Malformed (400)', () {
         final kind = (decoded(text) as Fail).issues.single.kind as Malformed;
@@ -193,3 +216,11 @@ Checked<Map<String, Object?>> _read(ObjectReader f) {
     },
   );
 }
+
+/// The Data of [data] with each scalar as its text, as an XML body gives it.
+Object? _texts(Object? data) => switch (data) {
+  final Map<String, Object?> map => {for (final MapEntry(:key, :value) in map.entries) key: _texts(value)},
+  final List<Object?> list => [for (final item in list) _texts(item)],
+  null => null,
+  _ => '$data',
+};

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/cadence_test.dart';
 import 'package:test/test.dart';
 
 const codec = JsonCodec();
@@ -12,6 +13,8 @@ String encoded(Object? data) => utf8.decode(codec.encode(data).valueOrNull!.byte
 Uint8List bytesOf(String text) => utf8.encode(text);
 
 void main() {
+  runCodecConformance('JsonCodec', CodecUnderTest(codec, limitedTo: (n) => JsonCodec(maxNodes: n)));
+
   group('MediaType', () {
     test('parse gives the type, the subtype and the parameters', () {
       final type = MediaType.parse('Application/JSON; Charset="UTF-8" ; q')!;
@@ -132,14 +135,10 @@ void main() {
       expect(codec.decode(bytesOf('[${'"[",' * 600}1]')).isPass, isTrue);
     });
 
-    test('refuses a body with more than maxNodes values with TooLarge, before the parse', () {
+    test('a comma in a string is not a node', () {
       const small = JsonCodec(maxNodes: 10);
-      expect(small.decode(utf8.encode('[1,2,3,4,5,6,7,8,9]')).valueOrNull, hasLength(9));
-      final issue = small.decode(utf8.encode('[1,2,3,4,5,6,7,8,9,10,11]')).issuesOrNull!.single;
-      expect((issue.code, issue.params['limit']), ('cadence.too_large', 10));
-      expect(small.decode(utf8.encode('{"a,b,c,d,e,f,g,h,i,j,k":1}')).valueOrNull, isNotNull, reason: 'in a string');
-      final wide = utf8.encode('[${List.filled(JsonCodec.defaultMaxNodes, '{}').join(',')}]');
-      expect(const JsonCodec().decode(wide).issuesOrNull?.single.code, 'cadence.too_large');
+
+      expect(small.decode(utf8.encode('{"a,b,c,d,e,f,g,h,i,j,k":1}')).valueOrNull, isNotNull);
     });
 
     test('refuses an object with the same key two times, with the offset of the second key', () {
