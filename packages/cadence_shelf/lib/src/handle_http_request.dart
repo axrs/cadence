@@ -3,7 +3,6 @@ library;
 
 import 'dart:io';
 
-import 'package:cadence/cadence.dart' show reasonPhraseOf;
 import 'package:cadence_io/cadence_io.dart';
 import 'package:shelf/shelf.dart' as shelf;
 
@@ -26,8 +25,9 @@ import 'package:shelf/shelf.dart' as shelf;
 /// the connection. Then the client possibly does not see the response. If the rest does not come in [unreadWait],
 /// the function sends the response and closes the connection.
 ///
-/// The response gets a `Date` header if it has none. If the length of the body is not known, the body goes in
-/// chunks.
+/// The function writes the response with `writeHttpResponse`. The response gets a `Date` header if it has none. If
+/// the length of the body is not known, the body goes in chunks. As with `shelf_io`, if the context of the response
+/// has `false` at `shelf.io.buffer_output`, the function sends each chunk when the body gives it.
 ///
 /// The context of the response can have a `Duration` at `WriteGuard.contextKey`, and [connections] can be the
 /// socket of the server. Then the function closes the connection when one write waits longer than that time for the
@@ -103,21 +103,6 @@ Future<void> handleHttpRequest(
   await _write(response, request.response, guard);
 }
 
-/// Writes a `500` with no body to [out] in place of a response that `dart:io` did not accept. This does not throw.
-Future<void> _writeError(HttpResponse out) async {
-  try {
-    out
-      ..statusCode = HttpStatus.internalServerError
-      ..persistentConnection = false;
-    out.headers
-      ..clear()
-      ..contentLength = 0;
-    await out.close();
-  } on Object {
-    // The connection is already closed.
-  }
-}
-
 void _report(void Function(Object error, StackTrace stackTrace)? onError, Object error, StackTrace stackTrace) {
   try {
     onError?.call(error, stackTrace);
@@ -126,37 +111,12 @@ void _report(void Function(Object error, StackTrace stackTrace)? onError, Object
   }
 }
 
-Future<void> _write(shelf.Response response, HttpResponse out, WriteGuard? guard) async {
-  out.statusCode = response.statusCode;
-  if (reasonPhraseOf(response.statusCode) case final phrase?) out.reasonPhrase = phrase;
-  out
-    ..headers.chunkedTransferEncoding = false
-    ..headers.removeAll(HttpHeaders.contentTypeHeader);
-  try {
-    for (final MapEntry(key: name, value: values) in response.headersAll.entries) {
-      if (values.length > 1) out.headers.noFolding(name);
-      out.headers.set(name, values);
-    }
-  } on Object {
-    // `dart:io` refuses a header with CR or LF. The engine refuses such a header first, so this is a safety net:
-    // send a `500` with no body, and keep the server up.
-    await _writeError(out);
-    return;
-  }
-  final status = response.statusCode;
-  if (response.contentLength == null && status >= 200 && status != 204 && status != 304) {
-    out.headers.chunkedTransferEncoding = true;
-  }
-  if (!response.headers.containsKey(HttpHeaders.dateHeader)) out.headers.date = DateTime.now().toUtc();
-  try {
-    await out.addStream(guard == null ? response.read() : guard.stream(response.read()));
-  } on Object {
-    // The client closed the connection. Nothing can go to the client now.
-  }
-  try {
-    // The last bytes can wait for the client after the stream ends.
-    await (guard == null ? out.close() : out.close().timeout(guard.limit, onTimeout: guard.stall));
-  } on Object {
-    // The connection is already closed.
-  }
-}
+Future<void> _write(shelf.Response response, HttpResponse out, WriteGuard? guard) => writeHttpResponse(
+  out,
+  status: response.statusCode,
+  headers: response.headersAll,
+  body: response.read(),
+  length: response.contentLength,
+  buffer: response.context['shelf.io.buffer_output'] != false,
+  guard: guard,
+);

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: send each request through one guarded path
 - feature: share the small helpers of the servers
 
 ## 0.6.0

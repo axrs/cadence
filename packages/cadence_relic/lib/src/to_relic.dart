@@ -12,8 +12,8 @@ import 'from_relic.dart';
 
 /// Makes a relic handler that sends each request to [app].
 ///
-/// The handler changes the relic request with [fromRelic], calls `App.handle`, and changes the response with
-/// [toRelicResponse]. The app does not throw, thus the handler does not throw.
+/// The handler sends the request on the path of `answerGuarded`, with [fromRelic], and changes the response with
+/// [toRelicResponse]. The handler does not throw.
 ///
 /// The handler reads the body of the request to the end before it gives the response. If the engine stops at the
 /// limit of the body and gives a `413`, the handler discards the rest. Else the server closes the connection, and
@@ -29,7 +29,7 @@ import 'from_relic.dart';
 /// The [clientIp] strategy decides `RequestMeta.clientIp` and the scheme of the URI. The default trusts no header.
 ///
 /// If `Host`, `X-Forwarded-Host` or `X-Forwarded-Proto` can change the path of the request, the handler gives `400`
-/// and does not call the app. See `unsafeUriHeaderOf`.
+/// with `Connection: close`, and does not call the app. See `unsafeUriHeaderOf`.
 ///
 /// If [connections] is the socket of the server, the body of the response has the `Handled.writeTimeout` of the
 /// engine. If the client does not read the body for that time, the connection closes. Relic writes the end of the
@@ -43,15 +43,14 @@ relic.Handler cadenceHandler(
 }) {
   final queue = afterResponse ?? AfterResponseQueue();
   return (request) async {
-    if (unsafeUriHeaderOf(connectionViewOf(request).headers) != null) {
-      return toRelicResponse(const RawResponse(status: 400).closing());
-    }
-    final body = GuardedBody(request.read());
-    final handled = await app.handle(fromRelic(request, mountPath: mountPath, clientIp: clientIp, body: body));
-    final whole = await body.finish(wait: GuardedBody.waitAfter(handled.response.status, limit: app.unreadBodyWait));
-    if (handled.afterResponse case final work?) queue.schedule(work);
-    final guard = _guardOf(handled.writeTimeout, connections, request.connectionInfo.remote);
-    return toRelicResponse(whole ? handled.response : handled.response.closing(), guard: guard);
+    final (:response, :writeTimeout) = await answerGuarded(
+      app,
+      queue,
+      headers: connectionViewOf(request).headers,
+      body: request.read(),
+      requestOf: (body) => fromRelic(request, mountPath: mountPath, clientIp: clientIp, body: body),
+    );
+    return toRelicResponse(response, guard: _guardOf(writeTimeout, connections, request.connectionInfo.remote));
   };
 }
 

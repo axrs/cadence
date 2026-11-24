@@ -20,17 +20,18 @@ const serverShutdownTimeout = defaultShutdownTimeout;
 ///
 /// The steps are:
 ///
-/// 1. Change the request with [fromHttpRequest]. The body is a `GuardedBody`.
-/// 2. Call `App.handle`. If it throws, the response is a `500` with no body.
-/// 3. Read the rest of the body of the request. If more than [unreadLimit] bytes remain, close the connection after
-///    the response. Thus the client sees a `413`, also if the engine stops to read a chunked body at the limit.
-/// 4. Give the after-response work of the request to [afterResponse], if there is work.
-/// 5. Write the response with [writeRawResponse]. If [connections] is the socket of the server, the write has the
+/// 1. Send the request on the path of `answerGuarded`, with [fromHttpRequest]. The body is a `GuardedBody`. If
+///    `App.handle` throws, the response is a `500` with no body.
+/// 2. If more than [unreadLimit] bytes of the body remain after the app, close the connection after the response.
+///    Thus the client sees a `413`, also if the engine stops to read a chunked body at the limit.
+/// 3. Give the after-response work of the request to [afterResponse], if there is work.
+/// 4. Write the response with [writeRawResponse]. If [connections] is the socket of the server, the write has the
 ///    `Handled.writeTimeout` of the engine. If the client does not read for that time, the connection closes.
 ///
 /// The [clientIp] strategy decides `RequestMeta.clientIp` and the scheme of the URI. The default trusts no header.
-/// If `Host`, `X-Forwarded-Host` or `X-Forwarded-Proto` can change the path of the request, the response is `400`,
-/// and the app does not get the request. See `unsafeUriHeaderOf`. This function does not throw.
+/// If `Host`, `X-Forwarded-Host` or `X-Forwarded-Proto` can change the path of the request, the response is `400`.
+/// Then the app does not get the request, and the response has `Connection: close`. See `unsafeUriHeaderOf`. This
+/// function does not throw.
 Future<void> answerHttpRequest(
   HttpRequest request,
   App<Object?, Object?> app, {
@@ -39,30 +40,14 @@ Future<void> answerHttpRequest(
   int unreadLimit = GuardedBody.defaultUnreadLimit,
   TrackedServerSocket? connections,
 }) async {
-  final body = GuardedBody(request);
-  RawResponse response;
-  Future<void> Function()? work;
-  Duration? writeTimeout;
-  if (unsafeUriHeaderOf(headersOfHttpRequest(request)) != null) {
-    // A forwarded header can change the path of `requestedUri`, or make it throw. The client sent it.
-    response = const RawResponse(status: 400);
-  } else {
-    try {
-      final handled = await app.handle(fromHttpRequest(request, body: body, clientIp: clientIp));
-      response = handled.response;
-      work = handled.afterResponse;
-      writeTimeout = handled.writeTimeout;
-    } on Object {
-      response = const RawResponse(status: 500);
-    }
-  }
-  if (!await body.finish(
-    limit: unreadLimit,
-    wait: GuardedBody.waitAfter(response.status, limit: app.unreadBodyWait),
-  )) {
-    request.response.persistentConnection = false;
-  }
-  if (work != null) afterResponse.schedule(work);
+  final (:response, :writeTimeout) = await answerGuarded(
+    app,
+    afterResponse,
+    headers: headersOfHttpRequest(request),
+    body: request,
+    requestOf: (body) => fromHttpRequest(request, body: body, clientIp: clientIp),
+    unreadLimit: unreadLimit,
+  );
   final guard = switch ((writeTimeout, connections, request.connectionInfo)) {
     (final limit?, final sockets?, final peer?) => WriteGuard.forPeer(
       limit,

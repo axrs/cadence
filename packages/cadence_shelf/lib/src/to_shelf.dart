@@ -10,8 +10,8 @@ import 'from_shelf.dart';
 
 /// Makes a shelf handler that sends each request to [app].
 ///
-/// The handler changes the shelf request with [fromShelf], calls `App.handle`, and changes the response with
-/// [toShelfResponse]. The app does not throw, thus the handler does not throw.
+/// The handler sends the request on the path of `answerGuarded`, with [fromShelf], and changes the response with
+/// [toShelfResponse]. The handler does not throw.
 ///
 /// If the request has after-response work, for example `afterCommit` effects, the handler gives it to
 /// [afterResponse]. The work starts after the handler returned the shelf response. Give your own queue to wait for
@@ -23,7 +23,7 @@ import 'from_shelf.dart';
 /// The [clientIp] strategy decides `RequestMeta.clientIp`. The default trusts no header.
 ///
 /// If `Host`, `X-Forwarded-Host` or `X-Forwarded-Proto` can change the path of the request, the handler gives `400`
-/// and does not call the app. See `unsafeUriHeaderOf`.
+/// with `Connection: close`, and does not call the app. See `unsafeUriHeaderOf`.
 shelf.Handler toShelf(
   App<Object?, Object?> app, {
   AfterResponseQueue? afterResponse,
@@ -31,15 +31,14 @@ shelf.Handler toShelf(
 }) {
   final queue = afterResponse ?? AfterResponseQueue();
   return (request) async {
-    if (unsafeUriHeaderOf(connectionViewOf(request).headers) != null) {
-      return toShelfResponse(const RawResponse(status: 400).closing());
-    }
-    final body = GuardedBody(request.read());
-    final handled = await app.handle(fromShelf(request.change(body: body), clientIp: clientIp));
-    final whole = await body.finish(wait: GuardedBody.waitAfter(handled.response.status, limit: app.unreadBodyWait));
-    if (handled.afterResponse case final work?) queue.schedule(work);
-    final response = whole ? handled.response : handled.response.closing();
-    return toShelfResponse(response, writeTimeout: handled.writeTimeout);
+    final (:response, :writeTimeout) = await answerGuarded(
+      app,
+      queue,
+      headers: connectionViewOf(request).headers,
+      body: request.read(),
+      requestOf: (body) => fromShelf(request.change(body: body), clientIp: clientIp),
+    );
+    return toShelfResponse(response, writeTimeout: writeTimeout);
   };
 }
 

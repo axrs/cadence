@@ -60,6 +60,26 @@ void main() {
     expect((response.headers.chunkedTransferEncoding, body), (true, 'hello'));
   });
 
+  test('sends each chunk when the stream gives it, if the context has no output buffer', () async {
+    final chunks = StreamController<List<int>>();
+    addTearDown(chunks.close);
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen(
+      (request) => handleHttpRequest(
+        request,
+        (_) => shelf.Response.ok(chunks.stream, context: {'shelf.io.buffer_output': false}),
+      ),
+    );
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    final request = await client.getUrl(Uri.parse('http://127.0.0.1:${server.port}/'));
+    chunks.add(utf8.encode('first'));
+    final response = await request.close().timeout(const Duration(seconds: 10));
+    final first = await response.first.timeout(const Duration(seconds: 10));
+    expect(utf8.decode(first), 'first');
+  });
+
   test('gives a 500 with no body, and keeps the server up, if a header has CR or LF', () async {
     final (response, body) = await fetch(
       (_) => shelf.Response.ok('secret', headers: {'content-disposition': 'attachment; filename="a\r\nb.txt"'}),

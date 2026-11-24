@@ -1475,11 +1475,6 @@
       "function-length": 32
     }
   },
-  "packages/cadence_dart_frog/lib/src/cadence_app.dart": {
-    "serveWith": {
-      "function-length": 32
-    }
-  },
   "packages/cadence_dart_frog/lib/src/cadence_host.dart": {
     "CadenceHost._app": {
       "mutable-field": 1
@@ -1677,9 +1672,6 @@
     },
     "ServerWorker.stop": {
       "function-length": 24
-    },
-    "answerHttpRequest": {
-      "function-length": 34
     }
   },
   "packages/cadence_server/lib/src/supervisor.dart": {
@@ -1704,15 +1696,7 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence_server/lib/src/write_raw_response.dart": {
-    "writeRawResponse": {
-      "function-length": 61
-    }
-  },
   "packages/cadence_shelf/lib/src/handle_http_request.dart": {
-    "_write": {
-      "function-length": 32
-    },
     "handleHttpRequest": {
       "function-length": 48
     }

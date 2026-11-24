@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: send each request through one guarded path
 - feature: share the small helpers of the servers
 - fix: bind the same local address in each server
 

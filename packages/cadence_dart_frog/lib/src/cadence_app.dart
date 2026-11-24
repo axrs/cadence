@@ -34,8 +34,9 @@ Future<Response> cadenceApp(RequestContext context) {
 /// Sends the request of [context] to [app], with the settings of [provided] and the [pathParameters].
 ///
 /// The request has the source `dart_frog`, and the dart_frog request in `meta.raw`. The after-response work goes
-/// to `ProvidedApp.afterResponse`. If `Host`, `X-Forwarded-Host` or `X-Forwarded-Proto` can change the path of the
-/// request, the response is `400`, and [app] does not get the request. This function does not throw.
+/// to `ProvidedApp.afterResponse`. The request goes on the path of `answerGuarded`. If `Host`, `X-Forwarded-Host` or
+/// `X-Forwarded-Proto` can change the path of the request, the response is `400` with `Connection: close`, and [app]
+/// does not get the request. This function does not throw.
 Future<Response> serveWith(
   RequestContext context,
   ProvidedApp provided,
@@ -44,34 +45,36 @@ Future<Response> serveWith(
 }) async {
   final frogRequest = context.request;
   return await fromShelfHandler((request) async {
-    // A forwarded header can change the path of the request. The client sent it, so the response is a 400.
-    if (unsafeUriHeaderOf(connectionViewOf(request).headers) != null) {
-      return toShelfResponse(const RawResponse(status: 400).closing());
-    }
-    // Read the body to the end before the response. Else, if the engine stops at the limit of the body, the server
-    // closes the connection, and the client does not see the `413`.
-    final body = GuardedBody(request.read());
-    final raw = fromShelf(
-      request.change(body: body),
-      clientIp: provided.clientIp,
-      pathParameters: pathParameters,
-    );
-    final meta = raw.meta;
-    final handled = await app.handle(
-      raw.copyWith(
-        meta: RequestMeta(
-          requestId: meta.requestId,
-          source: dartFrogSource,
-          deadline: meta.deadline,
-          traceId: meta.traceId,
-          clientIp: meta.clientIp,
-          raw: frogRequest,
-          mountPath: meta.mountPath,
+    final (:response, writeTimeout: _) = await answerGuarded(
+      app,
+      provided.afterResponse,
+      headers: connectionViewOf(request).headers,
+      body: request.read(),
+      requestOf: (body) => _fromFrog(
+        frogRequest,
+        fromShelf(
+          request.change(body: body),
+          clientIp: provided.clientIp,
+          pathParameters: pathParameters,
         ),
       ),
     );
-    final whole = await body.finish(wait: GuardedBody.waitAfter(handled.response.status, limit: app.unreadBodyWait));
-    if (handled.afterResponse case final work?) provided.afterResponse.schedule(work);
-    return toShelfResponse(whole ? handled.response : handled.response.closing());
+    return toShelfResponse(response);
   })(context);
+}
+
+/// Gives [raw] with the source `dart_frog`, and [frogRequest] in `meta.raw`.
+RawRequest _fromFrog(Request frogRequest, RawRequest raw) {
+  final meta = raw.meta;
+  return raw.copyWith(
+    meta: RequestMeta(
+      requestId: meta.requestId,
+      source: dartFrogSource,
+      deadline: meta.deadline,
+      traceId: meta.traceId,
+      clientIp: meta.clientIp,
+      raw: frogRequest,
+      mountPath: meta.mountPath,
+    ),
+  );
 }
