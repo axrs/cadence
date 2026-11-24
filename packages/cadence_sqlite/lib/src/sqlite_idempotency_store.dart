@@ -4,7 +4,6 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
-import 'json_data.dart';
 import 'sqlite_connection.dart';
 import 'sqlite_tx.dart';
 
@@ -81,20 +80,7 @@ DELETE FROM cadence_idempotency WHERE rowid IN (
       case Pass():
     }
     // The key has a live row. The row is a claim or a completed request.
-    return (await tx.execute(_find, _keyOf(key))).map((result) {
-      final row = result.rows.firstOrNull ?? const {};
-      if (row['fingerprint'] != fingerprint) return const KeyReused();
-      final status = row['status'];
-      if (status is! int) return const InProgress();
-      return Replay(
-        StoredResponse(
-          status: status,
-          headers: _headersOf(fromJsonText(row['headers'])),
-          data: fromJsonText(row['data']),
-          contract: row['contract'] as String?,
-        ),
-      );
-    });
+    return (await tx.execute(_find, _keyOf(key))).map((result) => _claimOf(fingerprint, result.rows.firstOrNull));
   }
 
   /// Writes the [response] in the row of the claim. If the [key] has no live claim, gives `Fail` with `NotFound`.
@@ -109,22 +95,18 @@ DELETE FROM cadence_idempotency WHERE rowid IN (
   }) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final String data;
-    switch (jsonText(response.data)) {
+    switch (StoredData.toText(response.data)) {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(:final value):
         data = value;
     }
-    final headers = [
-      for (final MapEntry(key: name, :value) in response.headers.toMap().entries)
-        for (final one in value) [name, one],
-    ];
     final now = _clock.now().toUtc();
     final completed = await tx.execute(_complete, [
       ..._keyOf(key),
       _us(now.add(retention)),
       response.status,
-      jsonText(headers).valueOrNull,
+      StoredData.toText(StoredResponse.headersToJson(response.headers)).valueOrNull,
       data,
       response.contract,
       _us(now),
@@ -161,15 +143,23 @@ DELETE FROM cadence_idempotency WHERE rowid IN (
 
   static int _us(DateTime time) => time.toUtc().microsecondsSinceEpoch;
 
-  /// Makes the headers from the pairs of a row: a name and a value in each pair.
-  static Headers _headersOf(Object? pairs) {
-    var headers = const Headers.empty();
-    if (pairs is! List<Object?>) return headers;
-    for (final pair in pairs) {
-      if (pair case [final String name, final String value]) headers = headers.add(name, value);
-    }
-    return headers;
-  }
+  /// Gives the claim on a key from its live [row].
+  static IdempotencyClaim _claimOf(String fingerprint, Map<String, Object?>? row) => IdempotencyClaim.ofStored(
+    fingerprint: fingerprint,
+    storedFingerprint: row?['fingerprint'],
+    response: _responseOf(row ?? const {}),
+  );
+
+  /// Gives the stored response of the [row], or `null` if the row is still a claim.
+  static StoredResponse? _responseOf(Map<String, Object?> row) => switch (row['status']) {
+    final int status => StoredResponse(
+      status: status,
+      headers: StoredResponse.headersFromJson(StoredData.fromText(row['headers'])),
+      data: StoredData.fromText(row['data']),
+      contract: row['contract'] as String?,
+    ),
+    _ => null,
+  };
 
   @override
   String toString() => 'SqliteIdempotencyStore($tx)';

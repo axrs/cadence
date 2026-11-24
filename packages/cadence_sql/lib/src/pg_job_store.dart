@@ -5,7 +5,6 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart' hide Endpoint;
 import 'package:postgres/postgres.dart';
 
-import 'json_data.dart';
 import 'pg_pool.dart';
 
 /// A [JobStore] on the table `cadence_jobs`, in the transaction of a work.
@@ -101,7 +100,7 @@ LIMIT 1''');
   Future<Checked<void>> enqueue(QueuedJob job) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final Object? input;
-    switch (jsonData(job.input)) {
+    switch (StoredData.toJson(job.input)) {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(:final value):

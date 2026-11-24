@@ -215,12 +215,12 @@ final class DynamoSessionStore implements SessionStore {
     'N': '${value is DateTime ? value.millisecondsSinceEpoch : value}',
   };
 
-  static Checked<Map<String, Object?>> _itemOf(Session session) => switch (const JsonCodec().encode(session.data)) {
+  static Checked<Map<String, Object?>> _itemOf(Session session) => switch (StoredData.toText(session.data)) {
     Fail(:final issues) => Fail(issues),
-    Pass(:final value) => Pass({
+    Pass(value: final data) => Pass({
       'pk': {'S': session.hash},
       'subject': {'S': session.subject},
-      'data': {'S': utf8.decode(value.bytes ?? const [])},
+      'data': {'S': data},
       'created_at': _n(session.createdAt),
       'touched_at': _n(session.touchedAt),
       'idle_ms': _n(session.idle.inMilliseconds),

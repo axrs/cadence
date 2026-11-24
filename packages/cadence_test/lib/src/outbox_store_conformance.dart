@@ -1,8 +1,6 @@
 /// The conformance suite of the outbox stores.
 library;
 
-import 'dart:convert';
-
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:matcher/expect.dart';
@@ -275,8 +273,8 @@ void runOutboxStoreConformance(String name, Future<OutboxStoreUnderTest> Functio
 }
 
 /// The JSON form of the Data [value], as a store that keeps the Data as JSON gives it.
-Object? _json(Object? value) => switch (const JsonCodec().encode(value)) {
-  Pass(:final value) => jsonDecode(utf8.decode(value.bytes ?? const [])),
+Object? _json(Object? value) => switch (StoredData.toJson(value)) {
+  Pass(:final value) => value,
   Fail() => fail('the value is not Data: ${Data.debug(value)}'),
 };
 

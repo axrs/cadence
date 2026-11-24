@@ -5,7 +5,6 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart' hide Endpoint;
 import 'package:postgres/postgres.dart';
 
-import 'json_data.dart';
 import 'pg_pool.dart';
 
 /// An [IdempotencyStore] on the table `cadence_idempotency`, in the transaction of the request.
@@ -77,19 +76,7 @@ RETURNING 1''');
       case Pass():
     }
     // The key has a live row. The row is a claim or a completed request.
-    return (await tx.execute(_find, parameters: _keyOf(key))).map((rows) {
-      final [stored, status, headers, data, contract] = rows.single;
-      if (stored != fingerprint) return const KeyReused();
-      if (status == null) return const InProgress();
-      return Replay(
-        StoredResponse(
-          status: status as int,
-          headers: _headersOf(headers! as List<Object?>),
-          data: data,
-          contract: contract as String?,
-        ),
-      );
-    });
+    return (await tx.execute(_find, parameters: _keyOf(key))).map((rows) => _claimOf(fingerprint, rows.single));
   }
 
   /// Writes the [response] in the row of the claim. If the [key] has no live claim, gives `Fail` with `NotFound`.
@@ -104,7 +91,7 @@ RETURNING 1''');
   }) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final Object? data;
-    switch (jsonData(response.data)) {
+    switch (StoredData.toJson(response.data)) {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(:final value):
@@ -118,10 +105,7 @@ RETURNING 1''');
         'until': now.add(retention),
         'now': now,
         'status': response.status,
-        'headers': [
-          for (final MapEntry(key: name, :value) in response.headers.toMap().entries)
-            for (final one in value) [name, one],
-        ],
+        'headers': StoredResponse.headersToJson(response.headers),
         'data': data,
         'contract': response.contract,
       },
@@ -166,13 +150,20 @@ DELETE FROM cadence_idempotency WHERE (subject, endpoint, key) IN (
     'key': key.key,
   };
 
-  /// Makes the headers from the pairs of a row: a name and a value in each pair.
-  static Headers _headersOf(List<Object?> pairs) {
-    var headers = const Headers.empty();
-    for (final pair in pairs) {
-      final [name, value] = pair! as List<Object?>;
-      headers = headers.add(name! as String, value!);
-    }
-    return headers;
+  /// Gives the claim on a key from its live [row].
+  static IdempotencyClaim _claimOf(String fingerprint, List<Object?> row) {
+    final [stored, status, headers, data, contract] = row;
+    return IdempotencyClaim.ofStored(
+      fingerprint: fingerprint,
+      storedFingerprint: stored,
+      response: status == null
+          ? null
+          : StoredResponse(
+              status: status as int,
+              headers: StoredResponse.headersFromJson(headers),
+              data: data,
+              contract: contract as String?,
+            ),
+    );
   }
 }

@@ -108,9 +108,7 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
         case Pass(:final value):
           final item = value['Item'] as Map<String, Object?>?;
           if (item == null || int.parse(_attribute(item, 'until', 'N')!) < now.millisecondsSinceEpoch) continue;
-          if (_attribute(item, 'fingerprint', 'S') != fingerprint) return const Pass(KeyReused());
-          if (_attribute(item, 'state', 'S') != 'completed') return const Pass(InProgress());
-          return _replayOf(_attribute(item, 'response', 'S')!);
+          return Pass(_claimOf(fingerprint, item));
       }
     }
     return Fail(Issues.single(const Conflict(reason: 'concurrent_update')));
@@ -128,17 +126,14 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
     required Duration retention,
   }) async {
     final String encoded;
-    switch (const JsonCodec().encode(response.data)) {
+    switch (StoredData.toJson(response.data)) {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(:final value):
         encoded = jsonEncode({
           'status': response.status,
-          'headers': [
-            for (final MapEntry(key: name, :value) in response.headers.toMap().entries)
-              for (final one in value) [name, one],
-          ],
-          'data': response.data == null ? null : jsonDecode(utf8.decode(value.bytes ?? const [])),
+          'headers': StoredResponse.headersToJson(response.headers),
+          'data': value,
           'contract': response.contract,
         });
     }
@@ -229,22 +224,22 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
     },
   );
 
-  static Checked<IdempotencyClaim> _replayOf(String encoded) {
-    final stored = jsonDecode(encoded) as Map<String, Object?>;
-    var headers = const Headers.empty();
-    for (final pair in stored['headers']! as List<Object?>) {
-      final [name, value] = pair! as List<Object?>;
-      headers = headers.add(name! as String, value!);
-    }
-    return Pass(
-      Replay(
-        StoredResponse(
-          status: stored['status']! as int,
-          headers: headers,
-          data: stored['data'],
-          contract: stored['contract'] as String?,
-        ),
-      ),
+  /// Gives the claim on a key from its live [item].
+  static IdempotencyClaim _claimOf(String fingerprint, Map<String, Object?> item) => IdempotencyClaim.ofStored(
+    fingerprint: fingerprint,
+    storedFingerprint: _attribute(item, 'fingerprint', 'S'),
+    response: _responseOf(item),
+  );
+
+  /// Gives the stored response of the [item], or `null` if the item is still a claim.
+  static StoredResponse? _responseOf(Map<String, Object?> item) {
+    if (_attribute(item, 'state', 'S') != 'completed') return null;
+    final stored = jsonDecode(_attribute(item, 'response', 'S')!) as Map<String, Object?>;
+    return StoredResponse(
+      status: stored['status']! as int,
+      headers: StoredResponse.headersFromJson(stored['headers']),
+      data: stored['data'],
+      contract: stored['contract'] as String?,
     );
   }
 }

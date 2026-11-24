@@ -793,10 +793,10 @@
   },
   "packages/cadence_aws/lib/src/dynamo_idempotency_store.dart": {
     "DynamoIdempotencyStore.claim": {
-      "function-length": 47
+      "function-length": 45
     },
     "DynamoIdempotencyStore.complete": {
-      "function-length": 47
+      "function-length": 44
     }
   },
   "packages/cadence_aws/lib/src/dynamo_outbox_store.dart": {
@@ -1734,11 +1734,8 @@
     }
   },
   "packages/cadence_sql/lib/src/pg_idempotency_store.dart": {
-    "PgIdempotencyStore.claim": {
-      "function-length": 27
-    },
     "PgIdempotencyStore.complete": {
-      "function-length": 27
+      "function-length": 24
     }
   },
   "packages/cadence_sql/lib/src/pg_job_store.dart": {
@@ -1836,11 +1833,8 @@
     }
   },
   "packages/cadence_sqlite/lib/src/sqlite_idempotency_store.dart": {
-    "SqliteIdempotencyStore.claim": {
-      "function-length": 25
-    },
     "SqliteIdempotencyStore.complete": {
-      "function-length": 25
+      "function-length": 21
     }
   },
   "packages/cadence_sqlite/lib/src/sqlite_job_store.dart": {

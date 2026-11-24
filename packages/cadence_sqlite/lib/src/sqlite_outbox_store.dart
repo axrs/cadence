@@ -4,7 +4,6 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
-import 'json_data.dart';
 import 'sqlite_tx.dart';
 
 /// An [OutboxStore] on the table `cadence_outbox`, in the transaction of a work.
@@ -85,7 +84,7 @@ WHERE effect_id = ?1 AND (?3 IS NULL OR (status = 'claimed' AND attempts = ?3)) 
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     return OutboxStore.appendEach(
       envelopes,
-      (envelope) async => switch (jsonText(envelope.data)) {
+      (envelope) async => switch (StoredData.toText(envelope.data)) {
         Fail(:final issues) => Fail(issues),
         Pass(value: final data) => (await tx.execute(_append, [
           envelope.effectId,
@@ -158,7 +157,7 @@ WHERE effect_id = ?1 AND (?3 IS NULL OR (status = 'claimed' AND attempts = ?3)) 
     );
   }
 
-  static String? _issuesText(Issues issues) => jsonText(StoredIssue.toJson(issues)).valueOrNull;
+  static String? _issuesText(Issues issues) => StoredData.toText(StoredIssue.toJson(issues)).valueOrNull;
 
   static int _us(DateTime time) => time.toUtc().microsecondsSinceEpoch;
 
@@ -168,7 +167,7 @@ WHERE effect_id = ?1 AND (?3 IS NULL OR (status = 'claimed' AND attempts = ?3)) 
     EffectEnvelope(
       effectId: row['effect_id'] as String? ?? '',
       type: row['type'] as String? ?? '',
-      data: fromJsonText(row['data']),
+      data: StoredData.fromText(row['data']),
       eager: row['eager'] == 1,
       requestId: row['request_id'] as String? ?? '',
       endpoint: row['endpoint'] as String? ?? '',
@@ -180,7 +179,7 @@ WHERE effect_id = ?1 AND (?3 IS NULL OR (status = 'claimed' AND attempts = ?3)) 
       version: row['version'] as String?,
     ),
     attempt: row['attempts'] as int? ?? 0,
-    issues: StoredIssue.fromJson(fromJsonText(row['issues'])),
+    issues: StoredIssue.fromJson(StoredData.fromText(row['issues'])),
   );
 
   static int _bySequence(OutboxEntry a, OutboxEntry b) {

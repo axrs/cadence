@@ -5,7 +5,6 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart' hide Endpoint;
 import 'package:postgres/postgres.dart' hide Session;
 
-import 'json_data.dart';
 import 'pg_pool.dart';
 
 /// A [SessionStore] on the table `cadence_sessions`.
@@ -57,7 +56,7 @@ RETURNING $_columns''');
   @override
   Future<Checked<void>> create(Session session) async {
     final Object? data;
-    switch (jsonData(session.data)) {
+    switch (StoredData.toJson(session.data)) {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(:final value):
@@ -92,7 +91,7 @@ RETURNING $_columns''');
   }) async {
     Object? json;
     if (data != null) {
-      switch (jsonData(data)) {
+      switch (StoredData.toJson(data)) {
         case Fail(:final issues):
           return Fail(issues);
         case Pass(:final value):

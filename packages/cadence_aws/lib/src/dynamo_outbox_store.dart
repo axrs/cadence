@@ -332,7 +332,7 @@ final class DynamoOutboxStore implements OutboxStore {
   }
 
   /// The `Put` of the [envelope]. If the data of the [envelope] is not Data, the result is a `Fail`.
-  Checked<Map<String, Object?>> _putOf(EffectEnvelope envelope) => switch (_jsonData(envelope.data)) {
+  Checked<Map<String, Object?>> _putOf(EffectEnvelope envelope) => switch (StoredData.toJson(envelope.data)) {
     Fail(:final issues) => Fail(issues),
     Pass(value: final data) => Pass({
       'Put': {'TableName': table, 'Item': _itemOf(envelope, data), 'ConditionExpression': 'attribute_not_exists(pk)'},
@@ -415,11 +415,3 @@ final class DynamoOutboxStore implements OutboxStore {
     Fail(:final issues) => Fail(issues),
   };
 }
-
-/// Changes the [data] into plain JSON values, with the JSON codec of the engine.
-///
-/// If the [data] is not Data, the result is a `Fail`.
-Checked<Object?> _jsonData(Object? data) => switch (const JsonCodec().encode(data)) {
-  Fail(:final issues) => Fail(issues),
-  Pass(:final value) => Pass(jsonDecode(utf8.decode(value.bytes ?? const []))),
-};

@@ -55,6 +55,28 @@ final class StoredResponse {
   /// The name of the contract of [data], or `null` if the response has no body.
   final String? contract;
 
+  /// Gives the [headers] as a JSON value that a store can keep: a list of pairs, with a name and a value in each pair.
+  ///
+  /// A header with more than one value gives one pair for each value. [headersFromJson] reads the list again.
+  static List<List<String>> headersToJson(Headers headers) => [
+    for (final MapEntry(key: name, :value) in headers.toMap().entries)
+      for (final one in value) [name, one],
+  ];
+
+  /// Reads the headers from the JSON value that [headersToJson] gave.
+  ///
+  /// A pair that is not a list of two strings does not count. If the [json] is not a list, the result has no
+  /// headers. This method does not throw.
+  static Headers headersFromJson(Object? json) => switch (json) {
+    final List<Object?> pairs => pairs.fold(const Headers.empty(), _addPair),
+    _ => const Headers.empty(),
+  };
+
+  static Headers _addPair(Headers headers, Object? pair) => switch (pair) {
+    [final String name, final String value] => headers.add(name, value),
+    _ => headers,
+  };
+
   @override
   String toString() => 'StoredResponse($status, ${contract ?? 'no contract'})';
 }
@@ -62,6 +84,23 @@ final class StoredResponse {
 /// The result of [IdempotencyStore.claim].
 sealed class IdempotencyClaim {
   const IdempotencyClaim();
+
+  /// Gives the claim on a key that has a live record, from the values of that record.
+  ///
+  /// - If the [storedFingerprint] is not the [fingerprint] of the request, the result is `KeyReused`.
+  /// - If the record has no [response], the first request still runs, and the result is `InProgress`.
+  /// - If not, the result is a `Replay` of the [response].
+  ///
+  /// Each store reads its own record, and then calls this function. Thus each store gives the same claim.
+  static IdempotencyClaim ofStored({
+    required String fingerprint,
+    required Object? storedFingerprint,
+    required StoredResponse? response,
+  }) {
+    if (storedFingerprint != fingerprint) return const KeyReused();
+    if (response == null) return const InProgress();
+    return Replay(response);
+  }
 }
 
 /// The key was not known, or its time ended. The store now holds a claim on the key, and the request runs.

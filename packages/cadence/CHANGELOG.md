@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the stored Data and the replay of a response
 - feature: share the comparison in constant time and the upload id
 - feature: share the limits and the scalars of the codecs
 - fix: keep the stream flag when a rejection adds effects

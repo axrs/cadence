@@ -5,7 +5,6 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart' hide Endpoint;
 import 'package:postgres/postgres.dart';
 
-import 'json_data.dart';
 import 'pg_pool.dart';
 
 /// An [OutboxStore] on the table `cadence_outbox`, in the transaction of a work.
@@ -95,7 +94,7 @@ RETURNING 1''');
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final appended = await OutboxStore.appendEach(
       envelopes,
-      (envelope) async => switch (jsonData(envelope.data)) {
+      (envelope) async => switch (StoredData.toJson(envelope.data)) {
         Fail(:final issues) => Fail(issues),
         Pass(value: final data) => (await tx.execute(
           _append,

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the stored Data and the replay of a response
 - feature: move the test helpers out of the runtime of the extensions
 - fix: give the same answer for bad data and bad cursors in each store
 

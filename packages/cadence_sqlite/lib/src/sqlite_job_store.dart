@@ -4,7 +4,6 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
-import 'json_data.dart';
 import 'sqlite_tx.dart';
 
 /// A [JobStore] on the table `cadence_jobs`, in the transaction of a work.
@@ -89,7 +88,7 @@ LIMIT 1''';
   Future<Checked<void>> enqueue(QueuedJob job) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final String input;
-    switch (jsonText(job.input)) {
+    switch (StoredData.toText(job.input)) {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(:final value):
@@ -194,7 +193,7 @@ LIMIT 1''';
     );
   }
 
-  static String? _issuesText(Issues issues) => jsonText(StoredIssue.toJson(issues)).valueOrNull;
+  static String? _issuesText(Issues issues) => StoredData.toText(StoredIssue.toJson(issues)).valueOrNull;
 
   static int _us(DateTime time) => time.toUtc().microsecondsSinceEpoch;
 
@@ -204,7 +203,7 @@ LIMIT 1''';
     QueuedJob(
       jobId: row['job_id'] as String? ?? '',
       name: row['name'] as String? ?? '',
-      input: fromJsonText(row['input']),
+      input: StoredData.fromText(row['input']),
       enqueuedAt: _time(row['enqueued_at']),
       dueAt: _time(row['due_at']),
       queue: row['queue'] as String? ?? '',
@@ -218,7 +217,7 @@ LIMIT 1''';
       },
     ),
     attempt: row['attempts'] as int? ?? 0,
-    issues: StoredIssue.fromJson(fromJsonText(row['issues'])),
+    issues: StoredIssue.fromJson(StoredData.fromText(row['issues'])),
   );
 
   static int _bySequence(Map<String, Object?> a, Map<String, Object?> b) {

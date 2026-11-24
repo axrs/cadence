@@ -1,11 +1,9 @@
 /// The codec of the issues that a store keeps as JSON, and the kind of an issue that a store read again.
 library;
 
-import 'dart:convert';
-
 import 'package:cadence_contract/cadence_contract.dart';
 
-import '../codec/json_codec.dart';
+import 'stored_data.dart';
 
 /// An issue kind that a store read again: the code, the status, the params and the visibility.
 ///
@@ -62,10 +60,7 @@ final class StoredIssue extends DomainIssue {
       },
   ];
 
-  static Object? _plain(Object? data) => switch (const JsonCodec().encode(data)) {
-    Fail() => null,
-    Pass(:final value) => jsonDecode(utf8.decode(value.bytes ?? const [])),
-  };
+  static Object? _plain(Object? data) => StoredData.toJson(data).valueOrNull;
 
   @override
   final String code;

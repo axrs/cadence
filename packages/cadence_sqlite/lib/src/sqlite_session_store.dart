@@ -4,7 +4,6 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
-import 'json_data.dart';
 import 'sqlite_connection.dart';
 import 'sqlite_database.dart';
 import 'sqlite_tx.dart';
@@ -61,7 +60,7 @@ RETURNING $_columns''';
   @override
   Future<Checked<void>> create(Session session) async {
     final String data;
-    switch (jsonText(session.data)) {
+    switch (StoredData.toText(session.data)) {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(:final value):
@@ -101,7 +100,7 @@ RETURNING $_columns''';
   }) async {
     String? json;
     if (data != null) {
-      switch (jsonText(data)) {
+      switch (StoredData.toText(data)) {
         case Fail(:final issues):
           return Fail(issues);
         case Pass(:final value):
@@ -143,7 +142,7 @@ RETURNING $_columns''';
     final row => Session(
       hash: row['hash']! as String,
       subject: row['subject']! as String,
-      data: (fromJsonText(row['data'])! as Map).cast<String, Object?>(),
+      data: (StoredData.fromText(row['data'])! as Map).cast<String, Object?>(),
       createdAt: _time(row['created_at']),
       touchedAt: _time(row['touched_at']),
       idle: Duration(microseconds: row['idle_us']! as int),
