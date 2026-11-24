@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: run the timeouts of each server in one suite
 - feature: share the stop and the count of open requests
 - feature: send each request through one guarded path
 - feature: give each adapter the same headers of a response

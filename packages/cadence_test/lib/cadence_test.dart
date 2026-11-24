@@ -34,6 +34,7 @@
 /// - [runAdapterConformance]: an adapter gives the same responses as the engine.
 /// - [runIdempotencyStoreConformance], [runOutboxStoreConformance], [runJobStoreConformance] and
 ///   [runRateLimitStoreConformance]: a store keeps the rules of its interface.
+/// - [runServerConformance]: a server keeps the time limits of a connection.
 library;
 
 // The library imports itself, so that the references in the comment above can name the exported types.
@@ -98,5 +99,6 @@ export 'src/outbox_store_conformance.dart';
 export 'src/rate_limit_store_conformance.dart';
 export 'src/response_matchers.dart';
 export 'src/sample_request.dart';
+export 'src/server_conformance.dart';
 export 'src/session_store_conformance.dart';
 export 'src/trace_matchers.dart';
