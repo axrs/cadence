@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the conflict reasons of the stores once
 - feature: share the stored Data and the replay of a response
 - feature: share the comparison in constant time and the upload id
 - feature: share the limits and the scalars of the codecs

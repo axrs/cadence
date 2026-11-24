@@ -807,7 +807,7 @@
       "function-length": 25
     },
     "DynamoOutboxStore.append": {
-      "function-length": 38
+      "function-length": 37
     },
     "DynamoOutboxStore.claim": {
       "function-length": 64
@@ -1850,11 +1850,6 @@
   "packages/cadence_sqlite/lib/src/sqlite_outbox_store.dart": {
     "SqliteOutboxStore.append": {
       "function-length": 21
-    }
-  },
-  "packages/cadence_sqlite/lib/src/sqlite_session_store.dart": {
-    "SqliteSessionStore.create": {
-      "function-length": 22
     }
   },
   "packages/cadence_sqlite/lib/src/sqlite_tx.dart": {

@@ -77,8 +77,8 @@ WHERE effect_id = ?1 AND (?3 IS NULL OR (status = 'claimed' AND attempts = ?3)) 
 
   /// Adds the [envelopes] as pending entries in the transaction.
   ///
-  /// If an entry with the same effect id is there, gives `Fail` with `Conflict(reason: 'duplicate_effect')`. Then
-  /// roll back the work. If the Data of an effect is not Data, gives the `Fail` of the JSON codec.
+  /// If an entry with the same effect id is there, gives `Fail` with `OutboxStore.duplicateEffect`. Then roll
+  /// back the work. If the Data of an effect is not Data, gives the `Fail` of the JSON codec.
   @override
   Future<Checked<void>> append(List<EffectEnvelope> envelopes) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
@@ -151,7 +151,7 @@ WHERE effect_id = ?1 AND (?3 IS NULL OR (status = 'claimed' AND attempts = ?3)) 
           ? Checked.ok
           : Fail(
               Issues.single(
-                attempt == null ? NotFound('outbox entry', effectId) : const Conflict(reason: 'claim_lost'),
+                attempt == null ? NotFound('outbox entry', effectId) : OutboxStore.claimLost,
               ),
             ),
     );

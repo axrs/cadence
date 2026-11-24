@@ -359,12 +359,8 @@ final class OutboxRelay<R, D> {
 
   /// Whether a later attempt can pass after the [issue].
   static bool _retryable(Issue issue) => switch (issue.kind) {
-    UpstreamFailed() ||
-    UpstreamTimedOut() ||
-    UpstreamUnavailable() ||
-    DeadlineExceeded() ||
-    Unavailable() ||
-    Conflict(reason: 'concurrent_update') => true,
+    UpstreamFailed() || UpstreamTimedOut() || UpstreamUnavailable() || DeadlineExceeded() || Unavailable() => true,
+    Conflict(:final reason) => reason == UnitOfWork.concurrentUpdate.reason,
     // An issue has many kinds, and an app adds its own. The other kinds share one answer.
     // ignore: avoid-wildcard-cases-with-sealed-classes
     _ => false,

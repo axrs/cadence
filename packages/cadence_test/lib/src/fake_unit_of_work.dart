@@ -105,7 +105,7 @@ final class FakeUnitOfWork<D> implements UnitOfWork<D, D> {
 
   /// Makes the next [count] commits fail as a concurrent update, as a serialization failure of a database.
   ///
-  /// The commit gives `Conflict(reason: 'concurrent_update')`, so the engine runs the request again. If the
+  /// The commit gives `UnitOfWork.concurrentUpdate`, so the engine runs the request again. If the
   /// attempts of [retry] run out, the response is `409`.
   void failNextCommitAsRetryable([int count = 1]) => _retryableCommits = count;
 
@@ -172,7 +172,7 @@ final class FakeWork<D> implements Work<D> {
     _unit._failCommit = null;
     if (failure == null && _unit._retryableCommits > 0) {
       _unit._retryableCommits--;
-      failure = const Conflict(reason: 'concurrent_update');
+      failure = UnitOfWork.concurrentUpdate;
     }
     return _close(failure == null ? 'commit#$number' : 'commit#$number failed') ??
         (failure == null ? Checked.ok : Fail(Issues.single(failure)));

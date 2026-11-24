@@ -121,7 +121,7 @@ RETURNING $_columns''');
       return Pass(await pool.pool.execute(statement, parameters: parameters));
     } on Object catch (error) {
       if (error is ServerException && error.code == _uniqueViolation) {
-        return Fail(Issues.single(const Conflict(reason: 'session_exists'), source: .store));
+        return Fail(Issues.single(SessionStore.sessionExists, source: .store));
       }
       return Fail(Issues.single(UpstreamFailed('postgres', cause: error)));
     }

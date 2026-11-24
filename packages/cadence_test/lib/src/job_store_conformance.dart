@@ -218,12 +218,12 @@ void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() bu
         store().dead('job_1', issues: issues, attempt: first.attempt),
       ];
       for (final call in late) {
-        expect(kindsOf(await call), [const Conflict(reason: 'claim_lost')]);
+        expect(kindsOf(await call), [JobStore.claimLost]);
       }
       await passes(store().finish('job_1', state: .done, attempt: second.attempt));
       expect(
         kindsOf(await store().finish('job_1', state: .done, attempt: second.attempt)),
-        [const Conflict(reason: 'claim_lost')],
+        [JobStore.claimLost],
         reason: 'a finished job is not claimed',
       );
       underTest.advance(lease * 2);
@@ -237,7 +237,7 @@ void runJobStoreConformance(String name, Future<JobStoreUnderTest> Function() bu
       await claimOne();
       expect(
         kindsOf(await store().finish('job_2', state: .cancelled, attempt: 0)),
-        [const Conflict(reason: 'claim_lost')],
+        [JobStore.claimLost],
         reason: 'a worker claimed the job',
       );
     });

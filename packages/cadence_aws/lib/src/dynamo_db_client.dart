@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:cadence/cadence.dart' show UnitOfWork;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'aws_credentials.dart';
@@ -62,7 +63,7 @@ final class DynamoDbClient {
   ///
   /// The result is a `Fail` for each error of DynamoDB. This method does not throw.
   ///
-  /// - A transaction conflict gives `Conflict(reason: 'concurrent_update')`. Then the engine runs the request again.
+  /// - A transaction conflict gives `UnitOfWork.concurrentUpdate`. Then the engine runs the request again.
   /// - A failed condition gives `Conflict(reason: 'condition_failed')`.
   /// - Each other error gives `UpstreamFailed('dynamodb')` with the type and the message of the error.
   Future<Checked<Map<String, Object?>>> call(String operation, Map<String, Object?> input) async {
@@ -103,7 +104,7 @@ final class DynamoDbClient {
     if (type == 'TransactionConflictException' ||
         type == 'TransactionInProgressException' ||
         reasons.contains('TransactionConflict')) {
-      return const Conflict(reason: 'concurrent_update');
+      return UnitOfWork.concurrentUpdate;
     }
     if (type == 'ConditionalCheckFailedException' || reasons.contains('ConditionalCheckFailed')) {
       return const Conflict(reason: 'condition_failed');

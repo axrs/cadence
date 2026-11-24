@@ -153,4 +153,41 @@ void main() {
       expect(added, ['a']);
     });
   });
+
+  group('OutboxStore.hasDuplicateIds', () {
+    test('is true if two envelopes have one effect id', () {
+      expect(OutboxStore.hasDuplicateIds([envelope('a'), envelope('b'), envelope('a')]), isTrue);
+    });
+
+    test('is false if each effect id is different', () {
+      expect(OutboxStore.hasDuplicateIds([envelope('a'), envelope('b')]), isFalse);
+    });
+
+    test('is false for no envelopes', () {
+      expect(OutboxStore.hasDuplicateIds(const []), isFalse);
+    });
+  });
+
+  test('the conflict reasons of the stores keep their text', () {
+    expect(
+      [
+        UnitOfWork.concurrentUpdate,
+        JobStore.claimLost,
+        OutboxStore.claimLost,
+        OutboxStore.duplicateEffect,
+        SessionStore.sessionExists,
+        OperationStore.operationExists,
+        OperationStore.operationFinished,
+      ].map((kind) => kind.reason),
+      [
+        'concurrent_update',
+        'claim_lost',
+        'claim_lost',
+        'duplicate_effect',
+        'session_exists',
+        'operation_exists',
+        'operation_finished',
+      ],
+    );
+  });
 }

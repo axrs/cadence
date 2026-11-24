@@ -21,7 +21,7 @@ final class InMemorySessionStore implements SessionStore {
   @override
   Future<Checked<void>> create(Session session) async {
     if (_sessions.containsKey(session.hash)) {
-      return Fail(Issues.single(const Conflict(reason: 'session_exists'), source: .store));
+      return Fail(Issues.single(SessionStore.sessionExists, source: .store));
     }
     _sessions[session.hash] = session;
     return .ok;
@@ -48,7 +48,7 @@ final class InMemorySessionStore implements SessionStore {
     final session = _live(hash, now);
     if (session == null) return const Pass(null);
     if (_sessions.containsKey(newHash)) {
-      return Fail(Issues.single(const Conflict(reason: 'session_exists'), source: .store));
+      return Fail(Issues.single(SessionStore.sessionExists, source: .store));
     }
     _sessions.remove(hash);
     final moved = session.copyWith(hash: newHash, touchedAt: now, data: data);

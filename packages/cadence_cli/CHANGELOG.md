@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the conflict reasons of the stores once
 - feature: share the stored Data and the replay of a response
 - feature: share the small helpers of the servers
 - fix: store the times of SQLite in one unit

@@ -15,7 +15,7 @@ final class PgPool {
   /// Makes the pool from a [pool] of `package:postgres`.
   ///
   /// A statement or a commit that fails with an error code in [concurrentUpdates] gives a `Fail` with
-  /// `Conflict(reason: 'concurrent_update')`. Then the engine runs the request again. The default codes are the
+  /// `UnitOfWork.concurrentUpdate`. Then the engine runs the request again. The default codes are the
   /// serialization failure and the deadlock.
   ///
   /// If a transaction gets no connection in [acquireTimeout], its statement gives a `Fail` with `Unavailable`. The
@@ -42,7 +42,7 @@ final class PgPool {
   /// The pool of `package:postgres`.
   final Pool<Object?> pool;
 
-  /// The error codes of Postgres that give `Conflict(reason: 'concurrent_update')`.
+  /// The error codes of Postgres that give `UnitOfWork.concurrentUpdate`.
   final Set<String> concurrentUpdates;
 
   /// The longest time that a transaction waits for a free connection.
@@ -197,7 +197,7 @@ final class PgTx {
 
   Fail<T> _fail<T>(Object error, StackTrace stackTrace) => .new(
     Issues.single(switch (error) {
-      ServerException(:final code?) when _pool.concurrentUpdates.contains(code) => concurrentUpdate,
+      ServerException(:final code?) when _pool.concurrentUpdates.contains(code) => UnitOfWork.concurrentUpdate,
       _ => Unexpected(error, stackTrace),
     }),
   );
@@ -220,9 +220,6 @@ abstract final class PgErrors {
   /// The codes for which the engine runs the request again: [serializationFailure] and [deadlockDetected].
   static const concurrentUpdates = {serializationFailure, deadlockDetected};
 }
-
-/// The issue kind that makes the engine run the request again.
-const concurrentUpdate = Conflict(reason: 'concurrent_update');
 
 /// The `BEGIN` statement for the isolation and the read-only mode of the [options].
 String beginStatement(WorkOptions options) => [

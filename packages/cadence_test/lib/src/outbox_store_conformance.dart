@@ -48,7 +48,7 @@ abstract interface class OutboxStoreUnderTest {
 /// - `retryLater` makes the entry due later, with the issues of the attempt.
 /// - A delivered entry and a dead entry are not claimed again.
 /// - `delivered`, `retryLater` and `dead` give `NotFound` for an entry that is not there.
-/// - A second entry with the same effect id is a `Conflict` with the reason `duplicate_effect`.
+/// - A second entry with the same effect id is `OutboxStore.duplicateEffect`.
 /// - A rollback of the request removes its entries.
 /// - Two relays claim different entries.
 ///
@@ -207,7 +207,7 @@ void runOutboxStoreConformance(String name, Future<OutboxStoreUnderTest> Functio
       underTest.advance(lease);
       expect(await claimIds(), ['a#2']);
       final issues = Issues.single(const UpstreamFailed('payments'));
-      final lost = failsWith(equals(const Conflict(reason: 'claim_lost')));
+      final lost = failsWith(equals(OutboxStore.claimLost));
       expect(await underTest.store.delivered('a', attempt: 1), lost);
       expect(await underTest.store.retryLater('a', at: start, issues: issues, attempt: 1), lost);
       expect(await underTest.store.dead('a', issues: issues, attempt: 1), lost);

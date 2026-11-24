@@ -183,7 +183,7 @@ final class FakeJobStore implements JobStore {
     if (job == null) return Fail(Issues.single(NotFound('job', jobId)));
     if (attempt != null &&
         (job.state != (attempt == 0 ? JobState.queued : JobState.claimed) || job.attempts != attempt)) {
-      return Fail(Issues.single(const Conflict(reason: 'claim_lost')));
+      return Fail(Issues.single(JobStore.claimLost));
     }
     change(job);
     log.add(entry);

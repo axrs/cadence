@@ -102,7 +102,7 @@ final class FakeOutboxStore implements OutboxStore {
     final ids = <String>{};
     for (final envelope in envelopes) {
       if (_records.containsKey(envelope.effectId) || !ids.add(envelope.effectId)) {
-        return Fail(Issues.single(const Conflict(reason: 'duplicate_effect')));
+        return Fail(Issues.single(OutboxStore.duplicateEffect));
       }
     }
     for (final envelope in envelopes) {
@@ -188,7 +188,7 @@ final class FakeOutboxStore implements OutboxStore {
     final record = _records[effectId];
     if (record == null) return Fail(Issues.single(NotFound('outbox entry', effectId)));
     if (attempt != null && (record.status != .claimed || record.attempts != attempt)) {
-      return Fail(Issues.single(const Conflict(reason: 'claim_lost')));
+      return Fail(Issues.single(OutboxStore.claimLost));
     }
     change(record);
     _log.add('$name $effectId');

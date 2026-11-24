@@ -114,8 +114,7 @@ final class DynamoOutboxStore implements OutboxStore {
   @override
   Future<Checked<void>> append(List<EffectEnvelope> envelopes) async {
     if (batch?.check() case Fail(:final issues)) return Fail(issues);
-    final ids = {for (final envelope in envelopes) envelope.effectId};
-    if (ids.length != envelopes.length) return Fail(Issues.single(const Conflict(reason: 'duplicate_effect')));
+    if (OutboxStore.hasDuplicateIds(envelopes)) return Fail(Issues.single(OutboxStore.duplicateEffect));
     if (envelopes.isEmpty) return Checked.ok;
     final List<Map<String, Object?>> puts;
     switch (Checked.all(envelopes.map(_putOf))) {
@@ -129,7 +128,7 @@ final class DynamoOutboxStore implements OutboxStore {
       'RequestItems': {
         table: {
           'Keys': [
-            for (final id in ids) {'pk': _s(id)},
+            for (final envelope in envelopes) {'pk': _s(envelope.effectId)},
           ],
           'ProjectionExpression': 'pk',
           'ConsistentRead': true,
@@ -141,7 +140,7 @@ final class DynamoOutboxStore implements OutboxStore {
         return Fail(issues);
       case Pass(:final value)
           when ((value['Responses'] as Map<String, Object?>?)?[table] as List?)?.isNotEmpty ?? false:
-        return Fail(Issues.single(const Conflict(reason: 'duplicate_effect')));
+        return Fail(Issues.single(OutboxStore.duplicateEffect));
       case Pass():
     }
     if (batch case final batch?) {
@@ -269,7 +268,7 @@ final class DynamoOutboxStore implements OutboxStore {
     });
     return switch (result) {
       Fail(:final issues) when _conditionFailed(issues) => Fail(
-        Issues.single(attempt == null ? NotFound('outbox entry', effectId) : const Conflict(reason: 'claim_lost')),
+        Issues.single(attempt == null ? NotFound('outbox entry', effectId) : OutboxStore.claimLost),
       ),
       Pass() || Fail() => _done(result),
     };

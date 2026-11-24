@@ -63,7 +63,7 @@ WHERE state IN ('succeeded', 'failed', 'cancelled') AND updated_at < @before''')
       },
     );
     return added.andThen(
-      (rows) => rows.isEmpty ? Fail(Issues.single(const Conflict(reason: 'operation_exists'))) : Checked.ok,
+      (rows) => rows.isEmpty ? Fail(Issues.single(OperationStore.operationExists)) : Checked.ok,
     );
   }
 
@@ -88,7 +88,7 @@ WHERE state IN ('succeeded', 'failed', 'cancelled') AND updated_at < @before''')
         return (await find(status.id)).andThen(
           (found) => Fail(
             Issues.single(
-              found == null ? NotFound('operation', status.id) : const Conflict(reason: 'operation_finished'),
+              found == null ? NotFound('operation', status.id) : OperationStore.operationFinished,
             ),
           ),
         );

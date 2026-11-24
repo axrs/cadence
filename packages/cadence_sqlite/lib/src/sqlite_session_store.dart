@@ -77,9 +77,7 @@ RETURNING $_columns''';
       _us(session.idleExpiresAt),
     ]);
     return created.andThen(
-      (result) => result.rows.isEmpty
-          ? Fail(Issues.single(const Conflict(reason: 'session_exists'), source: .store))
-          : Checked.ok,
+      (result) => result.rows.isEmpty ? Fail(Issues.single(SessionStore.sessionExists, source: .store)) : Checked.ok,
     );
   }
 

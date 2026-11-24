@@ -8,7 +8,13 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// The engine adds a pending operation in the unit of work of the request, so that it commits with the data. The job
 /// runner changes the state. Each method gives a `Fail` if the store cannot do the operation. No method throws.
 abstract interface class OperationStore {
-  /// Adds the [operation]. If an operation with its id exists, gives a `Fail` with `Conflict`.
+  /// The kind of an operation that exists: `Conflict` with the reason `operation_exists`. [add] gives it.
+  static const operationExists = Conflict(reason: 'operation_exists');
+
+  /// The kind of a finished operation: `Conflict` with the reason `operation_finished`. [update] gives it.
+  static const operationFinished = Conflict(reason: 'operation_finished');
+
+  /// Adds the [operation]. If an operation with its id exists, gives a `Fail` with [operationExists].
   Future<Checked<void>> add(StoredOperation operation);
 
   /// Gives the operation [id], or `null` if the store does not have it.
@@ -18,7 +24,7 @@ abstract interface class OperationStore {
   /// `Fail` with `NotFound`.
   ///
   /// A finished state does not change. If the stored state is finished, the store keeps it and gives a `Fail` with
-  /// `Conflict` and the reason `operation_finished`. The store does the check and the change in one step.
+  /// [operationFinished]. The store does the check and the change in one step.
   /// Thus a late progress of a job cannot replace a cancel, and a cancel cannot replace the result of a job.
   Future<Checked<void>> update(OperationStatus status);
 
@@ -63,7 +69,7 @@ final class InMemoryOperationStore implements OperationStore {
   @override
   Future<Checked<void>> add(StoredOperation operation) async {
     if (_operations.containsKey(operation.id)) {
-      return Fail(Issues.single(const Conflict(reason: 'operation_exists')));
+      return Fail(Issues.single(OperationStore.operationExists));
     }
     _operations[operation.id] = operation;
     return Checked.ok;
@@ -76,7 +82,7 @@ final class InMemoryOperationStore implements OperationStore {
   Future<Checked<void>> update(OperationStatus status) async {
     final stored = _operations[status.id];
     if (stored == null) return Fail(Issues.single(const NotFound('operation')));
-    if (stored.status.state.finished) return Fail(Issues.single(const Conflict(reason: 'operation_finished')));
+    if (stored.status.state.finished) return Fail(Issues.single(OperationStore.operationFinished));
     _operations[status.id] = StoredOperation(
       status,
       subject: stored.subject,

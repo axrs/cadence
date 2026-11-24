@@ -1921,7 +1921,7 @@ final class App<R, D> {
       if (!again) return handled;
       if (attempt >= retry.attempts) {
         // The attempts ran out. The caller can try again later.
-        final issues = Issues.single(const Conflict(reason: _concurrentUpdate));
+        final issues = Issues.single(UnitOfWork.concurrentUpdate);
         trace.visit(.settle, .fail, issues: issues);
         final rejected = _reject(request, trace, .settle, issues, accept: accept, status: 409);
         final seconds = (retry.backoff.max.inMilliseconds / 1000).ceil();
@@ -1985,14 +1985,11 @@ final class App<R, D> {
     return _reject(request, trace, .handle, issues, accept: accept, status: 504);
   }
 
-  /// The reason of a `Conflict` that a concurrent update caused.
-  static const _concurrentUpdate = 'concurrent_update';
-
   /// Whether [issues] has a `Conflict` that a concurrent update caused.
   static bool _isConcurrentUpdate(Issues? issues) =>
       issues?.any(
         (issue) => switch (issue.kind) {
-          Conflict(reason: _concurrentUpdate) => true,
+          Conflict(:final reason) => reason == UnitOfWork.concurrentUpdate.reason,
           // An issue has many kinds, and an app adds its own. The other kinds share one answer.
           // ignore: avoid-wildcard-cases-with-sealed-classes
           _ => false,

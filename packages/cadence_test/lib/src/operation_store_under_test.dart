@@ -89,7 +89,7 @@ void runOperationStoreConformance(String name, Future<OperationStoreUnderTest> F
       expect(await underTest.store.update(cancelled), isA<Pass<void>>());
       final late = pending.to(.running, start.add(const Duration(seconds: 2)), fraction: 0.6);
       final refused = await underTest.store.update(late);
-      expect([...?refused.issuesOrNull?.map((issue) => issue.kind)], [const Conflict(reason: 'operation_finished')]);
+      expect([...?refused.issuesOrNull?.map((issue) => issue.kind)], [OperationStore.operationFinished]);
       expect((await find('op_1'))?.status.state, OperationState.cancelled);
     });
 

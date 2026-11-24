@@ -166,6 +166,12 @@ final class ScheduledRun {
 /// The `JobRunner` calls [finish], and [requeue] without issues, in the unit of work of the attempt. Thus the result
 /// commits with the data of the job.
 abstract interface class JobStore {
+  /// The kind of a lost claim: `Conflict` with the reason `claim_lost`.
+  ///
+  /// The lease ended, and another worker or relay claimed the job or the entry. The stores of jobs and of the outbox
+  /// give it.
+  static const claimLost = Conflict(reason: 'claim_lost');
+
   /// Adds [job] to the queue.
   ///
   /// The relay delivers an effect at least one time. Thus, do these checks:
@@ -187,8 +193,8 @@ abstract interface class JobStore {
   /// If the store has no job [jobId], gives `Fail` with `NotFound`.
   ///
   /// If [attempt] is not `null`, the store changes the job only if the job is claimed with that attempt. Else it gives
-  /// `Fail` with `Conflict` and the reason `claim_lost`: the lease ended, and another worker claimed the job. A
-  /// worker gives the attempt of its claim, so it cannot change a job that it does not hold.
+  /// `Fail` with [claimLost]: the lease ended, and another worker claimed the job. A worker gives the attempt of its
+  /// claim, so it cannot change a job that it does not hold.
   ///
   /// An [attempt] of 0 changes the job only if the job is queued and has no attempts. A scheduler uses it to cancel a
   /// slot that no worker claimed.
@@ -201,8 +207,8 @@ abstract interface class JobStore {
   /// has no job [jobId], gives `Fail` with `NotFound`.
   ///
   /// If [attempt] is not `null`, the store changes the job only if the job is claimed with that attempt. Else it gives
-  /// `Fail` with `Conflict` and the reason `claim_lost`: the lease ended, and another worker claimed the job. A
-  /// worker gives the attempt of its claim, so it cannot change a job that it does not hold.
+  /// `Fail` with [claimLost]: the lease ended, and another worker claimed the job. A worker gives the attempt of its
+  /// claim, so it cannot change a job that it does not hold.
   Future<Checked<void>> requeue(
     String jobId, {
     required DateTime at,
@@ -217,8 +223,8 @@ abstract interface class JobStore {
   /// store has no job [jobId], gives `Fail` with `NotFound`.
   ///
   /// If [attempt] is not `null`, the store changes the job only if the job is claimed with that attempt. Else it gives
-  /// `Fail` with `Conflict` and the reason `claim_lost`: the lease ended, and another worker claimed the job. A
-  /// worker gives the attempt of its claim, so it cannot change a job that it does not hold.
+  /// `Fail` with [claimLost]: the lease ended, and another worker claimed the job. A worker gives the attempt of its
+  /// claim, so it cannot change a job that it does not hold.
   Future<Checked<void>> dead(String jobId, {required Issues issues, int? attempt});
 
   /// Gives the job with the name [name] that has the latest `scheduledFor`, or `null` if there is no such job.

@@ -64,7 +64,7 @@ final class DynamoSessionStore implements SessionStore {
       'ConditionExpression': 'attribute_not_exists(pk)',
     })) {
       Fail(issues: Issues(first: Issue(kind: Conflict(reason: 'condition_failed')))) => Fail(
-        Issues.single(const Conflict(reason: 'session_exists'), source: .store),
+        Issues.single(SessionStore.sessionExists, source: .store),
       ),
       Fail(:final issues) => Fail(issues),
       Pass() => Checked.ok,
@@ -150,7 +150,7 @@ final class DynamoSessionStore implements SessionStore {
           return Fail(issues);
       }
     }
-    return Fail(Issues.single(const Conflict(reason: 'concurrent_update'), source: .store));
+    return Fail(Issues.single(UnitOfWork.concurrentUpdate, source: .store));
   }
 
   @override

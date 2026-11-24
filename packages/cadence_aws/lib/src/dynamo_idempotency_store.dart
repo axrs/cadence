@@ -111,7 +111,7 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
           return Pass(_claimOf(fingerprint, item));
       }
     }
-    return Fail(Issues.single(const Conflict(reason: 'concurrent_update')));
+    return Fail(Issues.single(UnitOfWork.concurrentUpdate));
   }
 
   /// Adds the [response] of the claimed [key] to the batch of the work. The store keeps the Data as JSON. Thus a

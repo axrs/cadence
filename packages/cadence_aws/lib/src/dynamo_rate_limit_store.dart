@@ -97,7 +97,7 @@ final class DynamoRateLimitStore implements RateLimitStore {
         case Fail():
       }
     }
-    return Fail(Issues.single(const Conflict(reason: 'concurrent_update')));
+    return Fail(Issues.single(UnitOfWork.concurrentUpdate));
   }
 
   static Map<String, Object?> _itemOf(String key, RateLimitCounter counter, int version) => {
@@ -144,7 +144,7 @@ final class DynamoRateLimitStore implements RateLimitStore {
 
   static bool _raced(Issues issues) => issues.any(
     (issue) => switch (issue.kind) {
-      Conflict(reason: 'condition_failed' || 'concurrent_update') => true,
+      Conflict(:final reason) => reason == 'condition_failed' || reason == UnitOfWork.concurrentUpdate.reason,
       // An issue has many kinds, and an app adds its own. The other kinds share one answer.
       // ignore: avoid-wildcard-cases-with-sealed-classes
       _ => false,

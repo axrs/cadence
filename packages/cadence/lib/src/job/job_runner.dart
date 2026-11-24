@@ -391,8 +391,7 @@ final class JobRunner<R, D> {
   }
 
   /// Whether the [issues] say that the stored operation is finished.
-  static bool _finishedIn(Issues issues) =>
-      issues.any((issue) => issue.kind == const Conflict(reason: 'operation_finished'));
+  static bool _finishedIn(Issues issues) => issues.any((issue) => issue.kind == OperationStore.operationFinished);
 
   /// If the job [jobId] runs an operation that is not finished, writes the state `running`, and gives the operation.
   /// If the operation is finished, for example cancelled, gives it with no change. If the job runs no operation,
@@ -483,8 +482,8 @@ final class JobRunner<R, D> {
       UpstreamUnavailable() ||
       DeadlineExceeded() ||
       Unavailable() ||
-      Unexpected() ||
-      Conflict(reason: 'concurrent_update') => true,
+      Unexpected() => true,
+      Conflict(:final reason) => reason == UnitOfWork.concurrentUpdate.reason,
       // An issue has many kinds, and an app adds its own. The other kinds share one answer.
       // ignore: avoid-wildcard-cases-with-sealed-classes
       _ => false,

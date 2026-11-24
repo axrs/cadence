@@ -34,6 +34,12 @@ abstract interface class UnitOfWork<R, D> {
   /// it for a service with no database, for example a stateless proxy. It stops the startup warning of `App.build`.
   const factory UnitOfWork.none({required String reason}) = NoUnitOfWork<R, D>;
 
+  /// The kind of a concurrent update: `Conflict` with the reason `concurrent_update`.
+  ///
+  /// If the work or a store finds a concurrent update, give a `Fail` with this kind. Then the engine runs the request
+  /// again. For example, a serialization failure of the database is a concurrent update.
+  static const concurrentUpdate = Conflict(reason: 'concurrent_update');
+
   /// Begins the work of the request [requestId], and binds the request dependencies to it.
   ///
   /// The engine gives the [options] of the route, with each option from the app or from the defaults. Give the
@@ -43,7 +49,7 @@ abstract interface class UnitOfWork<R, D> {
 
   /// How many times the engine runs a request whose work fails as a concurrent update.
   ///
-  /// The work tells the engine about this failure with a `Fail` that has `Conflict(reason: 'concurrent_update')`.
+  /// The work tells the engine about this failure with a `Fail` that has [concurrentUpdate].
   /// For example, a serialization failure of the database. The engine then runs the whole request again, from
   /// `begin`. If the attempts run out, the response is `409` with `Retry-After`.
   RetryPolicy get retry;
@@ -174,8 +180,8 @@ final class TransactionUnitOfWork<R, D, T> implements UnitOfWork<R, D> {
   /// - [unbound]: makes the request dependencies with no transaction. It is optional.
   /// - [retry]: the attempts for a concurrent update. The default is 3 attempts.
   ///
-  /// If a function finds a serialization failure, it must give a `Fail` with `Conflict(reason:
-  /// 'concurrent_update')`. Then the engine runs the request again.
+  /// If a function finds a serialization failure, it must give a `Fail` with
+  /// [UnitOfWork.concurrentUpdate]. Then the engine runs the request again.
   const TransactionUnitOfWork({
     required Future<Checked<T>> Function(R root, WorkOptions options) begin,
     required D Function(R root, T transaction, Work<D> work) bind,

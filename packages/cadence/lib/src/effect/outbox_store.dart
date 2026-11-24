@@ -3,6 +3,8 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../job/job_store.dart';
+
 /// One recorded effect, as the outbox keeps it.
 ///
 /// The engine makes an envelope for each outbox effect of a request. The [data] is the Data of the contract of
@@ -90,9 +92,15 @@ final class OutboxEntry {
 ///
 /// The methods do not throw. A failure is a `Fail`.
 abstract interface class OutboxStore {
+  /// The kind of an effect id that is already there: `Conflict` with the reason `duplicate_effect`. [append] gives it.
+  static const duplicateEffect = Conflict(reason: 'duplicate_effect');
+
+  /// The kind of a lost claim: `Conflict` with the reason `claim_lost`. It is the same kind as `JobStore.claimLost`.
+  static const claimLost = JobStore.claimLost;
+
   /// Adds the [envelopes] as pending entries, in the current unit of work.
   ///
-  /// If an entry with the same effect id is already there, gives `Fail` with `Conflict`.
+  /// If an entry with the same effect id is already there, gives `Fail` with [duplicateEffect].
   Future<Checked<void>> append(List<EffectEnvelope> envelopes);
 
   /// Claims a maximum of [limit] entries that a relay can deliver now, in the sequence of their record time.
@@ -111,7 +119,7 @@ abstract interface class OutboxStore {
   /// If the store has no entry [effectId], gives `Fail` with `NotFound`.
   ///
   /// If [attempt] is not `null`, the store changes the entry only if it is claimed with that attempt. Else it gives
-  /// `Fail` with `Conflict` and the reason `claim_lost`: the lease ended, and another relay claimed the entry.
+  /// `Fail` with [claimLost]: the lease ended, and another relay claimed the entry.
   Future<Checked<void>> delivered(String effectId, {int? attempt});
 
   /// Records that the delivery of [effectId] failed with [issues]. The entry is pending again, and due [at].
@@ -119,7 +127,7 @@ abstract interface class OutboxStore {
   /// If the store has no entry [effectId], gives `Fail` with `NotFound`.
   ///
   /// If [attempt] is not `null`, the store changes the entry only if it is claimed with that attempt. Else it gives
-  /// `Fail` with `Conflict` and the reason `claim_lost`: the lease ended, and another relay claimed the entry.
+  /// `Fail` with [claimLost]: the lease ended, and another relay claimed the entry.
   Future<Checked<void>> retryLater(String effectId, {required DateTime at, required Issues issues, int? attempt});
 
   /// Records that the delivery of [effectId] failed with [issues], and must not be tried again.
@@ -128,7 +136,7 @@ abstract interface class OutboxStore {
   /// [effectId], gives `Fail` with `NotFound`.
   ///
   /// If [attempt] is not `null`, the store changes the entry only if it is claimed with that attempt. Else it gives
-  /// `Fail` with `Conflict` and the reason `claim_lost`: the lease ended, and another relay claimed the entry.
+  /// `Fail` with [claimLost]: the lease ended, and another relay claimed the entry.
   Future<Checked<void>> dead(String effectId, {required Issues issues, int? attempt});
 
   /// Adds each of the [envelopes] with [add], one after the other.
@@ -136,8 +144,8 @@ abstract interface class OutboxStore {
   /// Use this method in [append] if your store writes one row for each envelope. [add] writes the row of one
   /// envelope. It gives `true` if it added the row, and `false` if a row with the same effect id is already there.
   ///
-  /// - If two of the [envelopes] have the same effect id, gives `Fail` with `Conflict(reason: 'duplicate_effect')`
-  ///   and does not call [add].
+  /// - If two of the [envelopes] have the same effect id, gives `Fail` with [duplicateEffect] and does not
+  ///   call [add].
   /// - If [add] gives `false`, gives the same `Fail`.
   /// - If [add] gives a `Fail`, stops and gives that `Fail`.
   ///
@@ -146,7 +154,7 @@ abstract interface class OutboxStore {
     List<EffectEnvelope> envelopes,
     Future<Checked<bool>> Function(EffectEnvelope envelope) add,
   ) async {
-    if (envelopes.map((envelope) => envelope.effectId).toSet().length != envelopes.length) return _duplicate;
+    if (hasDuplicateIds(envelopes)) return _duplicate;
     for (final envelope in envelopes) {
       switch (await add(envelope)) {
         case Fail(:final issues):
@@ -159,5 +167,12 @@ abstract interface class OutboxStore {
     return Checked.ok;
   }
 
-  static final _duplicate = Fail<void>(Issues.single(const Conflict(reason: 'duplicate_effect')));
+  /// Whether two of the [envelopes] have the same effect id.
+  ///
+  /// A store that does not use [appendEach] calls this method in [append]. If it gives `true`, give `Fail` with
+  /// [duplicateEffect].
+  static bool hasDuplicateIds(List<EffectEnvelope> envelopes) =>
+      envelopes.map((envelope) => envelope.effectId).toSet().length != envelopes.length;
+
+  static final _duplicate = Fail<void>(Issues.single(duplicateEffect));
 }

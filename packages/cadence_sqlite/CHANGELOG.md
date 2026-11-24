@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the conflict reasons of the stores once
 - feature: share the stored Data and the replay of a response
 - fix: store the times of SQLite in one unit
 - fix: give the same answer for bad data and bad cursors in each store

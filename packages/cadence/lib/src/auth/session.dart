@@ -100,7 +100,10 @@ final class Session {
 ///
 /// `runSessionStoreConformance` of `cadence_test` checks a store.
 abstract interface class SessionStore {
-  /// Adds the [session]. If a session with the same hash exists, gives a `Fail` with `Conflict`.
+  /// The kind of a session that exists: `Conflict` with the reason `session_exists`. [create] gives it.
+  static const sessionExists = Conflict(reason: 'session_exists');
+
+  /// Adds the [session]. If a session with the same hash exists, gives a `Fail` with [sessionExists].
   Future<Checked<void>> create(Session session);
 
   /// Gives the session with the [hash], or `Pass(null)` if there is no live session at [now].
