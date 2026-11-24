@@ -76,7 +76,7 @@ tasks:
       - dart run tool/check_ste.dart {{.CLI_ARGS}}
 
   lint:
-    desc: Lint with DCM, and fail on an issue that tool/dcm_baseline.json does not have. Runs only when you call it; "task check" and CI do not run it, because DCM needs a license. "task lint -- --update" writes the baseline.
+    desc: Lint with DCM and find copies of code. Fail on an issue that tool/dcm_baseline.json does not have, or on a copy that tool/dcm_duplicates_baseline.json does not have. Runs only when you call it; "task check" and CI do not run it, because DCM needs a license. "task lint -- --update" writes the two baselines.
     cmds:
       - dart run tool/check_dcm.dart {{.CLI_ARGS}}
 

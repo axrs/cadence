@@ -201,6 +201,40 @@ comment for the style check. An exception stays as an entry of the baseline, and
 `tool/check_ste.dart` warns about comments that do not obey some rules of ASD-STE100. `task analysis` runs it. See
 [The STE check](writing-docs.md#the-ste-check) for its rules.
 
+## The check of copies
+
+`task lint` also runs `dcm check-code-duplication`. It finds a
+function, method or test case with the same body in two places. Like the rest of DCM, it needs a license, so it runs
+only when you call it: `task check` and CI do not run it.
+
+```sh
+task lint                # the rules of DCM, then the copies: fails on a copy that is not in the baseline
+task lint -- --update    # writes the baseline of the rules and the baseline of the copies again
+```
+
+The license limits the lines that one run of DCM analyses. A larger run gives no list, so the check runs in scopes:
+
+| Scope | Folders | Why |
+|---|---|---|
+| `packages/*/lib` | The `lib` folders of every package, together | Finds a copy across packages |
+| `packages/<name>/test` | The `test` folder of one package | The tests of all the packages together are larger than the limit |
+| `examples/*/lib` | The `lib` folders of the examples, together, except `examples/tutorial/step_*` | Finds a copy across examples. The steps of the tutorial are left out: each step repeats the code of the step before it on purpose, so that a reader can open one step alone |
+
+If DCM tells that a scope is larger than the limit, the check fails with that reason. It never reads the message as
+"no copies". Make the scope smaller in `tool/check_dcm.dart`.
+
+The baseline `tool/dcm_duplicates_baseline.json` lists each kept copy by its scope, its two files and the name of the
+member, with no line numbers. Thus an entry stays correct when other code of the two files changes. A copy that the
+baseline does not have fails, and so does an entry with no copy now, until `task lint -- --update` removes it. The
+baseline only gets smaller.
+
+If the check finds a copy:
+
+- In `lib`, hoist it as [GUIDELINES.md](../../GUIDELINES.md#shared-code-between-packages) says, to the lowest
+  package that the siblings already use. Code that only looks the same can stay apart: keep it in the baseline.
+- In a test, remove a test case that is a true copy. A helper that a test repeats on purpose, to keep the test easy
+  to read, can stay in the baseline.
+
 ## A checklist for a review
 
 - [ ] Each public function reads as a list of named steps, at one level of detail.
