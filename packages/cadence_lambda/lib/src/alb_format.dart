@@ -77,7 +77,7 @@ final class AlbFormat implements EventFormat {
 
   @override
   Future<Checked<Map<String, Object?>>> encode(RawResponse response, Map<String, Object?> event) async {
-    final headers = responseHeaders(response);
+    final headers = response.wireHeaders();
     final body = await encodeEventBody(response, headers['content-type']?.first);
     final many = event.containsKey('multiValueHeaders');
     return switch (body) {

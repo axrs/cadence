@@ -15,6 +15,7 @@ import 'package:cadence_io/cadence_io.dart';
 ///   all its values, each on its own line. `dart:io` does not join them with a comma.
 /// - The `Content-Type` and the `Content-Encoding` of the body. If the headers also have a `Content-Type`, the
 ///   body decides the value with `EncodedBody.contentTypeFor`. A response with no type has no `Content-Type`.
+///   `RawResponse.wireHeaders` gives these headers.
 /// - A `Date` header, if [response] has none.
 /// - The bytes of the body with a `Content-Length`, or its stream. If the length of a stream is known, the result
 ///   has a `Content-Length`. Else the stream goes in chunks.
@@ -29,17 +30,10 @@ import 'package:cadence_io/cadence_io.dart';
 /// `dart:io` can refuse a header, for example a value that is not ASCII. Then the result is an empty `500`, and not
 /// the status of [response] with no headers. This function does not throw.
 Future<void> writeRawResponse(RawResponse response, HttpResponse out, {WriteGuard? guard}) async {
-  final headers = <String, List<String>>{};
-  for (final MapEntry(:key, :value) in response.headers.entries) {
-    (headers[key.toLowerCase()] ??= []).add(value);
-  }
-  for (final name in [HttpHeaders.contentLengthHeader, HttpHeaders.transferEncodingHeader]) {
-    headers.remove(name);
-  }
+  final headers = response.wireHeaders()
+    ..remove(HttpHeaders.contentLengthHeader)
+    ..remove(HttpHeaders.transferEncodingHeader);
   final body = response.body;
-  final type = body.contentTypeFor(headers.remove(HttpHeaders.contentTypeHeader)?.join(', '));
-  if (type != null) headers[HttpHeaders.contentTypeHeader] = [type];
-  if (body.contentEncoding case final encoding?) headers[HttpHeaders.contentEncodingHeader] = [encoding];
   final status = response.status;
   final hasBody = status >= 200 && status != 204 && status != 304;
   try {

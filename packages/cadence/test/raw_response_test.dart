@@ -96,5 +96,72 @@ void main() {
       );
       expect(response.toString(), 'RawResponse(200, application/json, 2 bytes)');
     });
+
+    group('wireHeaders', () {
+      test('groups the values of each header by the lowercase name, in their sequence', () {
+        final response = RawResponse(
+          status: 200,
+          headers: Headers.of({'Set-Cookie': 'a=1', 'X-Id': '7'}).add('set-cookie', 'b=2'),
+        );
+
+        expect(response.wireHeaders(), {
+          'set-cookie': ['a=1', 'b=2'],
+          'x-id': ['7'],
+        });
+      });
+
+      test('adds the content type of the body at the end', () {
+        final response = RawResponse(
+          status: 200,
+          headers: Headers.of({'Content-Type': 'text/plain', 'X-Id': '7'}),
+          body: const EncodedBody.bytes([], contentType: 'application/json'),
+        );
+
+        expect(
+          response.wireHeaders().entries.last,
+          isA<MapEntry<String, List<String>>>().having((entry) => entry.key, 'key', 'content-type').having(
+            (entry) => entry.value,
+            'value',
+            ['text/plain'],
+          ),
+        );
+      });
+
+      test('lets the body decide the content type', () {
+        final response = RawResponse(
+          status: 200,
+          headers: Headers.of({'content-type': 'multipart/form-data'}),
+          body: const EncodedBody.bytes([], contentType: 'multipart/form-data; boundary=abc'),
+        );
+
+        expect(response.wireHeaders()['content-type'], ['multipart/form-data; boundary=abc']);
+      });
+
+      test('has no content type if the body and the headers have none', () {
+        expect(const RawResponse(status: 204).wireHeaders(), isEmpty);
+      });
+
+      test('the content encoding of the body replaces the header', () {
+        final response = RawResponse(
+          status: 200,
+          headers: Headers.of({'Content-Encoding': 'br'}),
+          body: const EncodedBody.bytes([], contentEncoding: 'gzip'),
+        );
+
+        expect(response.wireHeaders(), {
+          'content-encoding': ['gzip'],
+        });
+      });
+
+      test('gives a new map each time', () {
+        const response = RawResponse(status: 200, body: EncodedBody.bytes([], contentType: 'text/plain'));
+
+        response.wireHeaders().remove('content-type');
+
+        expect(response.wireHeaders(), {
+          'content-type': ['text/plain'],
+        });
+      });
+    });
   });
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: give each adapter the same headers of a response
+
 ## 0.5.0
 
 - fix: give each reason one form, and follow the STE check

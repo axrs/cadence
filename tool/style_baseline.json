@@ -1649,7 +1649,7 @@
   },
   "packages/cadence_relic/lib/src/to_relic.dart": {
     "toRelicResponse": {
-      "function-length": 26
+      "function-length": 21
     }
   },
   "packages/cadence_server/lib/src/proxied_socket.dart": {
@@ -1706,7 +1706,7 @@
   },
   "packages/cadence_server/lib/src/write_raw_response.dart": {
     "writeRawResponse": {
-      "function-length": 68
+      "function-length": 61
     }
   },
   "packages/cadence_shelf/lib/src/handle_http_request.dart": {

@@ -124,16 +124,6 @@ bool isTextType(String? contentType) {
       }.contains(type);
 }
 
-/// Gives the headers of the [response] by lower-case name, with the content type and the content encoding of the
-/// body.
-Map<String, List<String>> responseHeaders(RawResponse response) {
-  final headers = response.headers.toMap();
-  final type = response.body.contentTypeFor(headers.remove('content-type')?.join(', '));
-  if (type != null) headers['content-type'] = [type];
-  if (response.body.contentEncoding case final encoding?) headers['content-encoding'] = [encoding];
-  return headers;
-}
-
 /// Gives the text at [key] in [map], or `null` if the value is not a text.
 String? textAt(Map<String, Object?>? map, String key) => switch (map?[key]) {
   final String text => text,

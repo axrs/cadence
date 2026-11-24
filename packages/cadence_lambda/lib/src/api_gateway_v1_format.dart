@@ -99,7 +99,7 @@ final class ApiGatewayV1Format implements EventFormat {
 
   @override
   Future<Checked<Map<String, Object?>>> encode(RawResponse response, Map<String, Object?> event) async {
-    final headers = responseHeaders(response);
+    final headers = response.wireHeaders();
     final body = await encodeEventBody(response, headers['content-type']?.first);
     return switch (body) {
       Pass(value: (:final body, :final isBase64Encoded)) => Pass({

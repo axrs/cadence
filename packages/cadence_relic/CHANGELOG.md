@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give each adapter the same headers of a response
 - feature: share the small helpers of the servers
 - fix: bind the same local address in each server
 

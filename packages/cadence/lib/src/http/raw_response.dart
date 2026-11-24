@@ -27,6 +27,29 @@ final class RawResponse {
   /// after the response, and does not read the rest of the body as a next request.
   RawResponse closing() => .new(status: status, headers: headers.set('connection', 'close'), body: body);
 
+  /// Gives the headers to send on the wire, by lowercase name. Each adapter sends these headers.
+  ///
+  /// The result has:
+  ///
+  /// - Each value of each header, grouped by the lowercase name. A repeated header, for example `Set-Cookie`, keeps
+  ///   all its values, in their sequence.
+  /// - The `Content-Type` of the [body], as one value at the end. If the headers also have a `Content-Type`, the
+  ///   body decides the value with `EncodedBody.contentTypeFor`. If there is no type, the result has no
+  ///   `Content-Type`.
+  /// - The `Content-Encoding` of the [body], if it has one. This value replaces a `Content-Encoding` of the headers.
+  ///
+  /// The result is a new map, thus an adapter can change it. An adapter removes the headers that its library
+  /// writes, for example `Content-Length`. This method does not throw.
+  Map<String, List<String>> wireHeaders() {
+    final wire = headers.toMap();
+    final type = body.contentTypeFor(wire.remove('content-type')?.join(', '));
+    return {
+      ...wire,
+      if (type != null) 'content-type': [type],
+      if (body.contentEncoding case final encoding?) 'content-encoding': [encoding],
+    };
+  }
+
   /// The class of the status.
   StatusClass get statusClass => StatusClass.of(status);
 

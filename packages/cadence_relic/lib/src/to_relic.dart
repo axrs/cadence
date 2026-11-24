@@ -108,7 +108,7 @@ extension CadenceRelicApp on relic.RelicApp {
 ///   all its values, in their sequence.
 /// - The `Content-Type` of the body, as the type of the relic body. If the headers also have a `Content-Type`, the
 ///   body decides the value with `EncodedBody.contentTypeFor`.
-/// - The `Content-Encoding` of the body.
+/// - The `Content-Encoding` of the body. `RawResponse.wireHeaders` gives these headers.
 /// - The bytes of the body, or its stream. If the length of a stream is known, relic sends a `Content-Length`.
 ///   Else relic sends the stream with chunked transfer encoding.
 ///
@@ -118,14 +118,9 @@ extension CadenceRelicApp on relic.RelicApp {
 ///
 /// If [guard] is not `null`, the body goes as a stream with its time limit.
 relic.Response toRelicResponse(RawResponse response, {WriteGuard? guard}) {
-  final headers = <String, List<String>>{};
-  for (final MapEntry(:key, :value) in response.headers.entries) {
-    (headers[key.toLowerCase()] ??= []).add(value);
-  }
-  headers.remove('content-length');
+  final headers = response.wireHeaders()..remove('content-length');
+  final type = _bodyType(headers.remove('content-type')?.single);
   final body = response.body;
-  final type = _bodyType(body.contentTypeFor(headers.remove('content-type')?.join(', ')));
-  if (body.contentEncoding case final encoding?) headers['content-encoding'] = [encoding];
   return relic.Response(
     response.status,
     headers: relic.Headers.fromMap(headers),

@@ -6,7 +6,6 @@ import 'dart:convert';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
-import 'event_format.dart';
 import 'payload_limits.dart';
 
 /// How the integration calls the function. The function cannot see it in the event, so the app tells the runtime.
@@ -32,7 +31,7 @@ const _delimiter = [0, 0, 0, 0, 0, 0, 0, 0];
 /// The stream starts with the prelude: the status, the headers and the cookies, as JSON. Then come 8 null bytes,
 /// and then the body. A stream body is not read into memory: each chunk goes on when the body gives it.
 Stream<List<int>> httpIntegrationStream(RawResponse response) async* {
-  final headers = responseHeaders(response);
+  final headers = response.wireHeaders();
   final cookies = headers.remove('set-cookie') ?? const [];
   yield utf8.encode(
     jsonEncode({
