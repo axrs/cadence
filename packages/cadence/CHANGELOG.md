@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the keyset page of the SQL stores
 - feature: give each adapter the same headers of a response
 - feature: name the conflict reasons of the stores once
 - feature: share the stored Data and the replay of a response

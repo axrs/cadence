@@ -1,6 +1,7 @@
 /// Keyset paging in the SQL of SQLite: the order, the boundary and the page of a `PageRequest`.
 library;
 
+import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
 /// The SQL parts of one page of keyset paging, for the [request] of a list endpoint.
@@ -38,30 +39,9 @@ final class SqliteKeyset<T, S extends Enum> {
     PageRequest<S> request, {
     required Map<S, SqliteSortColumn<T>> columns,
     required SqliteSortColumn<T> tieBreaker,
-  }) {
-    if (request.offset != null) {
-      return Fail(Issues.single(Unexpected(StateError('SqliteKeyset does not page with an offset. Use Page.offset.'))));
-    }
-    final ordered = <(SqliteSortColumn<T>, bool)>[];
-    final missing = <String>[];
-    for (final key in request.sort) {
-      switch (columns[key.field]) {
-        case final column?:
-          ordered.add((column, key.descending));
-        case null:
-          missing.add(key.field.name);
-      }
-    }
-    if (missing.isNotEmpty) {
-      final text = 'SqliteKeyset has no column for the sort ${missing.join(', ')}.';
-      return Fail(Issues.single(Unexpected(StateError(text))));
-    }
-    ordered.add((tieBreaker, request.sort.lastOrNull?.descending ?? false));
-    if (request.cursor case final cursor? when cursor.keys.length != ordered.length) {
-      return Fail(Issues.single(const InvalidCursor(), at: IssuePath.query / 'cursor'));
-    }
-    return Pass(SqliteKeyset._(request, List.unmodifiable(ordered)));
-  }
+  }) => keysetColumnsOf(request, keyset: 'SqliteKeyset', columns: columns, tieBreaker: tieBreaker).map(
+    (ordered) => SqliteKeyset._(request, List.unmodifiable([for (final key in ordered) (key.column, key.descending)])),
+  );
 
   /// The request of the page.
   final PageRequest<S> request;
@@ -132,35 +112,10 @@ final class SqliteKeyset<T, S extends Enum> {
   ///
   /// The page has at most `limit` items, in the order of the sort. A backward page reverses the rows. The `next`
   /// and the `prev` keys are the sort values of the last and the first item, if there is a page in that direction.
-  Page<T> page(List<T> rows) {
-    final more = rows.length > request.limit;
-    final found = more ? rows.take(request.limit).toList() : rows;
-    final items = _backward ? found.reversed.toList() : found;
-    final cursor = request.cursor;
-    final first = switch (items) {
-      [final one, ...] => _keys(one),
-      _ => null,
-    };
-    final last = switch (items) {
-      [..., final one] => _keys(one),
-      _ => null,
-    };
-    return Page(
-      items: List.unmodifiable(items),
-      request: request,
-      next: _backward ? last : (more ? last : null),
-      prev: _backward ? (more ? first : null) : (cursor == null ? null : first),
-    );
-  }
+  Page<T> page(List<T> rows) => keysetPageOf(request, rows, keysOf: _keys);
 
   /// The sort values of [item], with the tie-breaker last. A `DateTime` becomes an ISO 8601 text in UTC.
-  List<Object?> _keys(T item) => [
-    for (final (column, _) in _columns)
-      switch (column.valueOf(item)) {
-        final DateTime at => at.toUtc().toIso8601String(),
-        final value => value,
-      },
-  ];
+  List<Object?> _keys(T item) => [for (final (column, _) in _columns) cursorKeyOf(column.valueOf(item))];
 
   static String _after(bool descending) => descending ? '<' : '>';
 

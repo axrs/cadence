@@ -1842,11 +1842,6 @@
       "function-length": 28
     }
   },
-  "packages/cadence_sqlite/lib/src/sqlite_keyset.dart": {
-    "SqliteKeyset.of": {
-      "function-length": 22
-    }
-  },
   "packages/cadence_sqlite/lib/src/sqlite_outbox_store.dart": {
     "SqliteOutboxStore.append": {
       "function-length": 21

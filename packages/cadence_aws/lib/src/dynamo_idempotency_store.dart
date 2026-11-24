@@ -8,6 +8,7 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'batched_unit_of_work.dart';
+import 'dynamo_attributes.dart';
 import 'dynamo_db_client.dart';
 
 /// Keeps the idempotency keys in a DynamoDB table, with a claim that has a lease.
@@ -91,7 +92,7 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
         case Pass():
           _tokens[_pk(key)] = token;
           return const Pass(Fresh());
-        case Fail(:final issues) when !_conditionFailed(issues):
+        case Fail(:final issues) when !isConditionFailed(issues):
           return Fail(issues);
         case Fail():
       }
@@ -107,7 +108,7 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
           return Fail(issues);
         case Pass(:final value):
           final item = value['Item'] as Map<String, Object?>?;
-          if (item == null || int.parse(_attribute(item, 'until', 'N')!) < now.millisecondsSinceEpoch) continue;
+          if (item == null || int.parse(attributeOf(item, 'until', 'N')!) < now.millisecondsSinceEpoch) continue;
           return Pass(_claimOf(fingerprint, item));
       }
     }
@@ -193,7 +194,7 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
     return switch (deleted) {
       Pass() => Checked.ok,
       // The record is complete, or it is the claim of a different request. Then there is nothing to release.
-      Fail(:final issues) when _conditionFailed(issues) => Checked.ok,
+      Fail(:final issues) when isConditionFailed(issues) => Checked.ok,
       Fail(:final issues) => Fail(issues),
     };
   }
@@ -212,29 +213,17 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
     'ttl': {'N': '${until.millisecondsSinceEpoch ~/ 1000 + 1}'},
   };
 
-  static String? _attribute(Map<String, Object?> item, String name, String type) =>
-      (item[name] as Map<String, Object?>?)?[type] as String?;
-
-  static bool _conditionFailed(Issues issues) => issues.any(
-    (issue) => switch (issue.kind) {
-      Conflict(reason: 'condition_failed') => true,
-      // An issue has many kinds, and an app adds its own. The other kinds share one answer.
-      // ignore: avoid-wildcard-cases-with-sealed-classes
-      _ => false,
-    },
-  );
-
   /// Gives the claim on a key from its live [item].
   static IdempotencyClaim _claimOf(String fingerprint, Map<String, Object?> item) => IdempotencyClaim.ofStored(
     fingerprint: fingerprint,
-    storedFingerprint: _attribute(item, 'fingerprint', 'S'),
+    storedFingerprint: textOf(item, 'fingerprint'),
     response: _responseOf(item),
   );
 
   /// Gives the stored response of the [item], or `null` if the item is still a claim.
   static StoredResponse? _responseOf(Map<String, Object?> item) {
-    if (_attribute(item, 'state', 'S') != 'completed') return null;
-    final stored = jsonDecode(_attribute(item, 'response', 'S')!) as Map<String, Object?>;
+    if (textOf(item, 'state') != 'completed') return null;
+    final stored = jsonDecode(textOf(item, 'response')!) as Map<String, Object?>;
     return StoredResponse(
       status: stored['status']! as int,
       headers: StoredResponse.headersFromJson(stored['headers']),

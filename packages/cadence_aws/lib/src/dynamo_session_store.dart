@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'dynamo_attributes.dart';
 import 'dynamo_db_client.dart';
 
 /// A [SessionStore] on a DynamoDB table.
@@ -92,7 +93,7 @@ final class DynamoSessionStore implements SessionStore {
       'Key': _key(hash),
       'UpdateExpression': 'SET touched_at = :now, idle_expires_at = :end',
       'ConditionExpression': 'idle_expires_at > :now',
-      'ExpressionAttributeValues': {':now': _n(now), ':end': _n(touched.idleExpiresAt)},
+      'ExpressionAttributeValues': {':now': millisValue(now), ':end': millisValue(touched.idleExpiresAt)},
     })) {
       Fail(issues: Issues(first: Issue(kind: Conflict(reason: 'condition_failed')))) => const Pass(false),
       Fail(:final issues) => Fail(issues),
@@ -133,7 +134,7 @@ final class DynamoSessionStore implements SessionStore {
               'TableName': table,
               'Key': _key(hash),
               'ConditionExpression': 'touched_at = :touched',
-              'ExpressionAttributeValues': {':touched': _n(old.touchedAt)},
+              'ExpressionAttributeValues': {':touched': millisValue(old.touchedAt)},
             },
           },
           {
@@ -168,7 +169,7 @@ final class DynamoSessionStore implements SessionStore {
         'ConsistentRead': true,
         'ProjectionExpression': 'pk',
         'FilterExpression': 'idle_expires_at <= :now',
-        'ExpressionAttributeValues': {':now': _n(now)},
+        'ExpressionAttributeValues': {':now': millisValue(now)},
         'ExclusiveStartKey': ?start,
       })) {
         case Fail(:final issues):
@@ -182,7 +183,7 @@ final class DynamoSessionStore implements SessionStore {
           'TableName': table,
           'Key': key,
           'ConditionExpression': 'idle_expires_at <= :now',
-          'ExpressionAttributeValues': {':now': _n(now)},
+          'ExpressionAttributeValues': {':now': millisValue(now)},
         })) {
           case Pass():
             removed++;
@@ -211,22 +212,18 @@ final class DynamoSessionStore implements SessionStore {
     'pk': {'S': hash},
   };
 
-  static Map<String, Object?> _n(Object value) => {
-    'N': '${value is DateTime ? value.millisecondsSinceEpoch : value}',
-  };
-
   static Checked<Map<String, Object?>> _itemOf(Session session) => switch (StoredData.toText(session.data)) {
     Fail(:final issues) => Fail(issues),
     Pass(value: final data) => Pass({
       'pk': {'S': session.hash},
       'subject': {'S': session.subject},
       'data': {'S': data},
-      'created_at': _n(session.createdAt),
-      'touched_at': _n(session.touchedAt),
-      'idle_ms': _n(session.idle.inMilliseconds),
-      'expires_at': _n(session.expiresAt),
-      'idle_expires_at': _n(session.idleExpiresAt),
-      'ttl': _n(session.expiresAt.millisecondsSinceEpoch ~/ 1000 + 1),
+      'created_at': millisValue(session.createdAt),
+      'touched_at': millisValue(session.touchedAt),
+      'idle_ms': numberValue(session.idle.inMilliseconds),
+      'expires_at': millisValue(session.expiresAt),
+      'idle_expires_at': millisValue(session.idleExpiresAt),
+      'ttl': numberValue(session.expiresAt.millisecondsSinceEpoch ~/ 1000 + 1),
     }),
   };
 

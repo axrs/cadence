@@ -4,6 +4,7 @@ library;
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'dynamo_attributes.dart';
 import 'dynamo_db_client.dart';
 
 /// Counts the requests of the rate limits in a DynamoDB table. All instances of the app share the counts.
@@ -49,7 +50,7 @@ final class DynamoRateLimitStore implements RateLimitStore {
         'RequestItems': {
           table: {
             'Keys': [
-              for (final key in keys) {'pk': _s(key)},
+              for (final key in keys) {'pk': textValue(key)},
             ],
             'ConsistentRead': true,
           },
@@ -61,7 +62,7 @@ final class DynamoRateLimitStore implements RateLimitStore {
           return Fail(issues);
         case Pass(:final value):
           final found = ((value['Responses'] as Map<String, Object?>?)?[table] as List<Object?>?) ?? const [];
-          items = {for (final item in found.cast<Map<String, Object?>>()) _str(item, 'pk')!: item};
+          items = {for (final item in found.cast<Map<String, Object?>>()) textOf(item, 'pk')!: item};
       }
       final steps = [
         for (final check in checks)
@@ -83,7 +84,7 @@ final class DynamoRateLimitStore implements RateLimitStore {
                 'TableName': table,
                 'Item': _itemOf(key, counter, _version(items[key]) + 1),
                 'ConditionExpression': items[key] == null ? 'attribute_not_exists(pk)' : 'version = :version',
-                if (items[key] != null) 'ExpressionAttributeValues': {':version': _n(_version(items[key]))},
+                if (items[key] != null) 'ExpressionAttributeValues': {':version': numberValue(_version(items[key]))},
               },
             },
         ],
@@ -101,19 +102,19 @@ final class DynamoRateLimitStore implements RateLimitStore {
   }
 
   static Map<String, Object?> _itemOf(String key, RateLimitCounter counter, int version) => {
-    'pk': _s(key),
-    'version': _n(version),
-    'expiresAt': _n(counter.expiresAt.microsecondsSinceEpoch),
-    'ttl': _n(counter.expiresAt.millisecondsSinceEpoch ~/ 1000 + 1),
+    'pk': textValue(key),
+    'version': numberValue(version),
+    'expiresAt': numberValue(counter.expiresAt.microsecondsSinceEpoch),
+    'ttl': numberValue(counter.expiresAt.millisecondsSinceEpoch ~/ 1000 + 1),
     ...switch (counter) {
       WindowCounter(:final start, :final current, :final previous) => {
-        'start': _n(start.microsecondsSinceEpoch),
-        'current': _n(current),
-        'previous': _n(previous),
+        'start': numberValue(start.microsecondsSinceEpoch),
+        'current': numberValue(current),
+        'previous': numberValue(previous),
       },
       BucketCounter(:final tokens, :final at) => {
         'tokens': {'N': '$tokens'},
-        'at': _n(at.microsecondsSinceEpoch),
+        'at': numberValue(at.microsecondsSinceEpoch),
       },
     },
   };
@@ -125,22 +126,13 @@ final class DynamoRateLimitStore implements RateLimitStore {
       final tokens = double.parse((item['tokens']! as Map<String, Object?>)['N']! as String);
       return BucketCounter(tokens, _time(item, 'at')!, expiresAt: expiresAt);
     }
-    return WindowCounter(_time(item, 'start')!, _int(item, 'current'), _int(item, 'previous'), expiresAt: expiresAt);
+    return WindowCounter(_time(item, 'start')!, intOf(item, 'current'), intOf(item, 'previous'), expiresAt: expiresAt);
   }
 
-  static Map<String, Object?> _s(String value) => {'S': value};
-
-  static Map<String, Object?> _n(int value) => {'N': '$value'};
-
-  static String? _str(Map<String, Object?> item, String name) => (item[name] as Map<String, Object?>?)?['S'] as String?;
-
-  static int _int(Map<String, Object?> item, String name) =>
-      int.parse((item[name] as Map<String, Object?>?)?['N'] as String? ?? '0');
-
-  static int _version(Map<String, Object?>? item) => item == null ? 0 : _int(item, 'version');
+  static int _version(Map<String, Object?>? item) => item == null ? 0 : intOf(item, 'version');
 
   static DateTime? _time(Map<String, Object?> item, String name) =>
-      item.containsKey(name) ? .fromMicrosecondsSinceEpoch(_int(item, name), isUtc: true) : null;
+      item.containsKey(name) ? .fromMicrosecondsSinceEpoch(intOf(item, name), isUtc: true) : null;
 
   static bool _raced(Issues issues) => issues.any(
     (issue) => switch (issue.kind) {

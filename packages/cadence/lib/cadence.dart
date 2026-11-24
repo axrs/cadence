@@ -110,6 +110,7 @@ export 'src/operation/operation_store.dart';
 export 'src/operation/operations.dart';
 export 'src/operation/start_operation.dart';
 export 'src/paging/cursors.dart';
+export 'src/paging/keyset_page.dart';
 export 'src/paging/paging_checks.dart' show EndpointPaging, PagingDeclaration;
 export 'src/rate_limit/in_memory_rate_limit_store.dart';
 export 'src/rate_limit/rate_limit_counting.dart';

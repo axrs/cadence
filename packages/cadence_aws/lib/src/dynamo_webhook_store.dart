@@ -4,6 +4,7 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_webhooks/cadence_webhooks.dart';
 
+import 'dynamo_attributes.dart';
 import 'dynamo_db_client.dart';
 
 /// A [SubscriptionStore] and a [DeliveryStore] on two DynamoDB tables.
@@ -107,7 +108,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
     required DateTime at,
   }) async => (await _update(id, {
     'UpdateExpression': delivered ? 'REMOVE failing_since' : 'SET failing_since = if_not_exists(failing_since, :at)',
-    if (!delivered) 'ExpressionAttributeValues': {':at': _time(at)},
+    if (!delivered) 'ExpressionAttributeValues': {':at': millisValue(at)},
     'ReturnValues': 'ALL_NEW',
   })).map((output) => _subscriptionOf(output['Attributes']! as Map<String, Object?>));
 
@@ -117,7 +118,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
     'ExpressionAttributeNames': {'#state': 'state'},
     'ExpressionAttributeValues': {
       ':disabled': {'S': 'disabled'},
-      ':at': _time(at),
+      ':at': millisValue(at),
       ':reason': {'S': reason},
     },
   })).map((_) {});
@@ -147,7 +148,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
       'message_id': {'S': attempt.messageId},
       'event_type': {'S': attempt.eventType},
       'attempt': {'N': '${attempt.attempt}'},
-      'started_at': _time(attempt.at),
+      'started_at': millisValue(attempt.at),
       'outcome': {'S': attempt.outcome.name},
       if (attempt.status case final status?) 'status': {'N': '$status'},
       if (attempt.error case final error?) 'error': {'S': error},
@@ -180,7 +181,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
         'TableName': attemptTable,
         'ProjectionExpression': 'pk, sk',
         'FilterExpression': 'started_at < :before',
-        'ExpressionAttributeValues': {':before': _time(before)},
+        'ExpressionAttributeValues': {':before': millisValue(before)},
         'ExclusiveStartKey': ?start,
       })) {
         case Fail(:final issues):
@@ -221,8 +222,6 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
     'pk': {'S': id},
   };
 
-  static Map<String, Object?> _time(DateTime at) => {'N': '${at.millisecondsSinceEpoch}'};
-
   static DateTime? _timeOf(Object? value) => switch (value) {
     {'N': final String n} => DateTime.fromMillisecondsSinceEpoch(int.parse(n), isUtc: true),
     _ => null,
@@ -255,8 +254,8 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
       ],
     },
     'state': {'S': s.state.name},
-    if (s.failingSince case final at?) 'failing_since': _time(at),
-    if (s.disabledAt case final at?) 'disabled_at': _time(at),
+    if (s.failingSince case final at?) 'failing_since': millisValue(at),
+    if (s.disabledAt case final at?) 'disabled_at': millisValue(at),
     if (s.disabledReason case final reason?) 'disabled_reason': {'S': reason},
   };
 
