@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the stop and the count of open requests
 - feature: send each request through one guarded path
 - feature: give each adapter the same headers of a response
 - feature: share the small helpers of the servers

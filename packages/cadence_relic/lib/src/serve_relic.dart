@@ -16,7 +16,7 @@ import 'to_relic.dart';
 typedef RelicCadenceServer = CadenceRelicServer;
 
 /// A cadence app that relic serves. [startRelic] makes it.
-final class CadenceRelicServer {
+final class CadenceRelicServer implements RunningServer {
   CadenceRelicServer._(
     this._relicApp,
     this.url,
@@ -38,7 +38,7 @@ final class CadenceRelicServer {
 
   final relic.RelicApp? _adminApp;
 
-  final Set<Future<void>> _open = {};
+  final OpenRequests _open = OpenRequests();
 
   /// The address of the server, for example `http://127.0.0.1:8080`.
   final Uri url;
@@ -54,6 +54,7 @@ final class CadenceRelicServer {
   Uri? get adminUrl => adminUri;
 
   /// The queue of the after-response work of the requests.
+  @override
   final AfterResponseQueue afterResponse;
 
   /// The workers and the scheduler of the jobs, or `null` if the server does not run the jobs.
@@ -63,7 +64,8 @@ final class CadenceRelicServer {
   final RelayWorker<Object?, Object?>? relay;
 
   /// The number of requests that started and did not get their response.
-  int get openRequests => _open.length;
+  @override
+  int get openRequests => _open.count;
 
   /// Stops the server, the [jobs] and the [relay] at once. Open requests and after-response work do not finish.
   ///
@@ -85,41 +87,31 @@ final class CadenceRelicServer {
   ///
   /// The steps share the [timeout]. If the work does not finish in the time, the server stops it and the result is
   /// `false`. Else the result is `true`. This method does not throw.
+  @override
   Future<bool> stop({Duration timeout = defaultShutdownTimeout}) async {
-    final watch = Stopwatch()..start();
-    Duration left() => timeout - watch.elapsed < .zero ? .zero : timeout - watch.elapsed;
-    var finished = true;
+    final deadline = StopDeadline(timeout);
+    final closed = await _closeWithGrace(deadline.left);
+    final answered = _open.count == 0;
+    final drained = await deadline.wait(afterResponse.drain);
+    final stopped = await deadline.stopWorkers(jobs: jobs, relay: relay);
+    return closed && answered && drained && stopped;
+  }
+
+  /// Closes the servers and their sockets. Relic waits for the open requests for [grace] at most.
+  ///
+  /// Gives `false` if a close failed. This method does not throw.
+  Future<bool> _closeWithGrace(Duration grace) async {
     try {
-      await Future.wait([
-        _relicApp.close(grace: left()),
-        ?_adminApp?.close(grace: left()),
-        _closeSockets(),
-      ]);
+      await Future.wait([_relicApp.close(grace: grace), ?_adminApp?.close(grace: grace), _closeSockets()]);
+      return true;
     } on Object {
-      finished = false;
+      return false;
     }
-    if (_open.isNotEmpty) finished = false;
-    try {
-      await afterResponse.drain().timeout(left());
-    } on Object {
-      finished = false;
-    }
-    final stopped = await Future.wait([
-      ?jobs?.stop(timeout: left()),
-      ?relay?.stop(timeout: left()),
-    ]);
-    if (stopped.contains(false)) finished = false;
-    return finished;
   }
 
   /// Counts [handler] in [openRequests] while it runs.
-  relic.Handler _counted(relic.Handler handler) => (request) {
-    final answer = Future.sync(() => handler(request));
-    final done = answer.then<void>((_) {}, onError: (Object _) {});
-    _open.add(done);
-    unawaited(done.whenComplete(() => _open.remove(done)));
-    return answer;
-  };
+  relic.Handler _counted(relic.Handler handler) =>
+      (request) => _open.track(Future.sync(() => handler(request)));
 
   @override
   String toString() => 'CadenceRelicServer($url)';
@@ -279,15 +271,7 @@ Future<void> serveRelic<R, D>(
     case Pass(:final value):
       server = value;
   }
-  final signal = await stopSignals().first;
-  stdout.writeln(
-    'Stopping on $signal: ${server.openRequests} open requests, ${server.afterResponse.pending} after-response works.',
-  );
-  if (!await server.stop(timeout: shutdownTimeout)) {
-    stderr.writeln('The server stopped work that did not finish in $shutdownTimeout.');
-  }
-  stdout.writeln('Stopped.');
-  exit(0);
+  await serveUntilStopped(server, shutdownTimeout: shutdownTimeout);
 }
 
 /// The relic adapter of a `dart:io` server on [socket], with the idle time of [timeouts].

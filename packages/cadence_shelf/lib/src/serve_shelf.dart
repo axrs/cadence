@@ -12,7 +12,7 @@ import 'handle_http_request.dart';
 import 'to_shelf.dart';
 
 /// A running server of an app.
-final class ShelfServer {
+final class ShelfServer implements RunningServer {
   ShelfServer._(
     this.server,
     this.afterResponse,
@@ -34,19 +34,13 @@ final class ShelfServer {
 
   static Uri _urlOf(HttpServer server) => serverUrl(server.address, server.port);
 
-  void _listen(HttpServer server, shelf.Handler handler, TrackedServerSocket? connections) => server.listen((request) {
-    late final Future<void> answer;
-    answer = handleHttpRequest(
-      request,
-      handler,
-      unreadWait: unreadWait,
-      onError: onError,
-      connections: connections,
-    ).whenComplete(() => _open.remove(answer));
-    _open.add(answer);
-  });
+  void _listen(HttpServer server, shelf.Handler handler, TrackedServerSocket? connections) => server.listen(
+    (request) => _open.track(
+      handleHttpRequest(request, handler, unreadWait: unreadWait, onError: onError, connections: connections),
+    ),
+  );
 
-  final Set<Future<void>> _open = {};
+  final OpenRequests _open = OpenRequests();
 
   /// The longest time that the server waits for the rest of a body that the app did not read.
   final Duration unreadWait;
@@ -73,6 +67,7 @@ final class ShelfServer {
   Uri? get adminUrl => adminUri;
 
   /// The queue of the after-response work of the requests.
+  @override
   final AfterResponseQueue afterResponse;
 
   /// The workers and the scheduler of the jobs, or `null` if the server does not run the jobs.
@@ -88,7 +83,8 @@ final class ShelfServer {
   int get port => url.port;
 
   /// The number of requests that the server did not answer yet.
-  int get openRequests => _open.length;
+  @override
+  int get openRequests => _open.count;
 
   /// Stops the server, the [jobs] and the [relay] at once, and does not wait for the requests that are open.
   ///
@@ -113,40 +109,21 @@ final class ShelfServer {
   ///
   /// Gives `true` if all work finished before the limit. Gives `false` if the server stopped work that did not
   /// finish. This method does not throw.
+  @override
   Future<bool> stop({Duration timeout = defaultShutdownTimeout}) async {
-    final watch = Stopwatch()..start();
-    Duration left() => timeout - watch.elapsed;
-    var finished = true;
-    Future<void> wait(Future<void> Function() step) async {
-      if (!finished) return;
-      try {
-        await step().timeout(left() < .zero ? .zero : left());
-      } on Object {
-        finished = false;
-      }
-    }
-
+    final deadline = StopDeadline(timeout);
     final closing = server.close();
     final adminClosing = adminServer?.close();
     final sockets = _closeSockets();
-    await wait(() async {
-      while (_open.isNotEmpty) {
-        await Future.wait([..._open]);
-      }
-    });
-    await wait(afterResponse.drain);
-    final limit = left() < .zero ? Duration.zero : left();
-    final stopped = await Future.wait([
-      ?jobs?.stop(timeout: limit),
-      ?relay?.stop(timeout: limit),
-    ]);
-    if (stopped.contains(false)) finished = false;
+    // If the requests do not finish in the time, do not wait for the after-response work.
+    final drained = await deadline.wait(_open.done) && await deadline.wait(afterResponse.drain);
+    final stopped = await deadline.stopWorkers(jobs: jobs, relay: relay);
     await server.close(force: true);
     await adminServer?.close(force: true);
     await closing.catchError((Object _) {});
     await adminClosing?.catchError((Object _) {});
     await sockets;
-    return finished;
+    return drained && stopped;
   }
 
   @override
@@ -298,13 +275,5 @@ Future<void> serveShelf<R, D>(
     case Pass(:final value):
       server = value;
   }
-  final signal = await stopSignals().first;
-  stdout.writeln(
-    'Stopping on $signal: ${server.openRequests} open requests, ${server.afterResponse.pending} after-response works.',
-  );
-  if (!await server.stop(timeout: shutdownTimeout)) {
-    stderr.writeln('The server stopped work that did not finish in $shutdownTimeout.');
-  }
-  stdout.writeln('Stopped.');
-  exit(0);
+  await serveUntilStopped(server, shutdownTimeout: shutdownTimeout);
 }

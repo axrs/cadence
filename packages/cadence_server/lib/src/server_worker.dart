@@ -70,23 +70,21 @@ Future<void> answerHttpRequest(
 /// The server sends no default header of `dart:io`. The `SecurityPolicy` of the app decides the security headers.
 ///
 /// Use [stop] to stop the worker and let the open work finish. Use [close] to stop it at once.
-final class ServerWorker {
+final class ServerWorker implements RunningServer {
   ServerWorker._(this.server, this.app, this.afterResponse, this.clientIp, this.unreadLimit, this._connections)
     : url = serverUrl(server.address, server.port) {
-    server.listen((request) {
-      // The closure reads the variable, so it must be `late`.
-      // ignore: avoid-unnecessary-local-late
-      late final Future<void> answer;
-      answer = answerHttpRequest(
-        request,
-        app,
-        afterResponse: afterResponse,
-        clientIp: clientIp,
-        unreadLimit: unreadLimit,
-        connections: _connections,
-      ).whenComplete(() => _open.remove(answer));
-      _open.add(answer);
-    });
+    server.listen(
+      (request) => _open.track(
+        answerHttpRequest(
+          request,
+          app,
+          afterResponse: afterResponse,
+          clientIp: clientIp,
+          unreadLimit: unreadLimit,
+          connections: _connections,
+        ),
+      ),
+    );
   }
 
   /// Opens a `dart:io` server on [host] and [port], and serves [app] on it.
@@ -134,6 +132,7 @@ final class ServerWorker {
   final App<Object?, Object?> app;
 
   /// The queue of the after-response work of the requests.
+  @override
   final AfterResponseQueue afterResponse;
 
   /// The strategy that decides the address of each client.
@@ -148,12 +147,13 @@ final class ServerWorker {
   /// The port of the worker, for example `8080`. If the worker got port 0, this is the port that it opened.
   int get port => url.port;
 
-  final Set<Future<void>> _open = {};
+  final OpenRequests _open = OpenRequests();
 
   final TrackedServerSocket _connections;
 
   /// The number of requests that the worker did not answer yet.
-  int get openRequests => _open.length;
+  @override
+  int get openRequests => _open.count;
 
   /// Stops the server at once, and closes each connection. The requests that are open do not finish.
   Future<void> close() async {
@@ -175,31 +175,17 @@ final class ServerWorker {
   ///
   /// Gives `true` if all work finished before the limit. Gives `false` if the worker stopped work that did not
   /// finish. This method does not throw.
+  @override
   Future<bool> stop({Duration timeout = defaultShutdownTimeout}) async {
-    final watch = Stopwatch()..start();
-    Duration left() => timeout - watch.elapsed < .zero ? .zero : timeout - watch.elapsed;
-    var finished = true;
-    Future<void> wait(Future<void> Function() step) async {
-      if (!finished) return;
-      try {
-        await step().timeout(left());
-      } on Object {
-        finished = false;
-      }
-    }
-
+    final deadline = StopDeadline(timeout);
     final closing = server.close();
     final socket = _closeSocket();
-    await wait(() async {
-      while (_open.isNotEmpty) {
-        await Future.wait([..._open]);
-      }
-    });
-    await wait(afterResponse.drain);
+    // If the requests do not finish in the time, do not wait for the after-response work.
+    final drained = await deadline.wait(_open.done) && await deadline.wait(afterResponse.drain);
     await server.close(force: true);
     await closing.catchError((Object _) {});
     await socket;
-    return finished;
+    return drained;
   }
 
   @override

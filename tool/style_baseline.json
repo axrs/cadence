@@ -1479,12 +1479,6 @@
     "CadenceHost._app": {
       "mutable-field": 1
     },
-    "CadenceHost._idle": {
-      "mutable-field": 1
-    },
-    "CadenceHost._open": {
-      "mutable-field": 1
-    },
     "CadenceHost._relayWorker": {
       "mutable-field": 1
     },
@@ -1632,12 +1626,6 @@
     }
   },
   "packages/cadence_relic/lib/src/serve_relic.dart": {
-    "CadenceRelicServer.stop": {
-      "function-length": 24
-    },
-    "serveRelic": {
-      "function-length": 28
-    },
     "startRelic": {
       "function-length": 67
     }
@@ -1669,9 +1657,6 @@
   "packages/cadence_server/lib/src/server_worker.dart": {
     "ServerWorker._": {
       "positional-parameters": 6
-    },
-    "ServerWorker.stop": {
-      "function-length": 24
     }
   },
   "packages/cadence_server/lib/src/supervisor.dart": {
@@ -1702,12 +1687,6 @@
     }
   },
   "packages/cadence_shelf/lib/src/serve_shelf.dart": {
-    "ShelfServer.stop": {
-      "function-length": 33
-    },
-    "serveShelf": {
-      "function-length": 28
-    },
     "startShelf": {
       "function-length": 59
     }

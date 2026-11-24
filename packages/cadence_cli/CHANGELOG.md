@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the stop and the count of open requests
 - feature: send each request through one guarded path
 - feature: share the keyset page of the SQL stores
 - feature: give each adapter the same headers of a response

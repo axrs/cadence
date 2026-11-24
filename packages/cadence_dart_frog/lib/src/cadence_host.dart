@@ -29,7 +29,7 @@ import 'cadence_provider.dart';
 ///
 /// [run] builds the app before the server opens. If the app builds, it starts the job workers if [jobs] is `true`,
 /// and the outbox relay if you give [relay]. If the build fails, the server opens, and each request gets `503`.
-final class CadenceHost<R, D> {
+final class CadenceHost<R, D> implements RunningServer {
   /// Makes the host of the app that the build function gives.
   ///
   /// The [clientIp] strategy decides the address of each client. The default trusts no header. The host writes
@@ -64,6 +64,7 @@ final class CadenceHost<R, D> {
   final RelayOptions? relay;
 
   /// The queue of the after-response work of the requests, for example the `afterCommit` effects.
+  @override
   final AfterResponseQueue afterResponse = AfterResponseQueue();
 
   Future<Checked<App<R, D>>>? _app;
@@ -90,35 +91,17 @@ final class CadenceHost<R, D> {
     ),
   );
 
-  var _open = 0;
-
-  Completer<void>? _idle;
+  final OpenRequests _open = OpenRequests();
 
   /// The number of requests that the [provider] did not answer yet.
-  int get openRequests => _open;
+  @override
+  int get openRequests => _open.count;
 
   /// Gives a middleware that counts the open requests of [inner].
   Middleware _counted(Middleware inner) => (handler) {
     final served = inner(handler);
-    return (context) async {
-      _open++;
-      try {
-        return await served(context);
-      } finally {
-        _open--;
-        if (_open == 0) {
-          _idle?.complete();
-          _idle = null;
-        }
-      }
-    };
+    return (context) => _open.track(Future.sync(() => served(context)));
   };
-
-  /// Completes when no request is open.
-  Future<void> _requestsDone() {
-    if (_open == 0) return Future.value();
-    return (_idle ??= Completer<void>()).future;
-  }
 
   /// Builds the app one time, and gives the result. If the build fails or throws, writes the issues one time.
   ///
@@ -163,25 +146,13 @@ final class CadenceHost<R, D> {
   ///
   /// The steps share the [timeout]. Gives `false` if work did not finish in the time. Else gives `true`. This method
   /// does not throw.
+  @override
   Future<bool> stop({Duration timeout = defaultShutdownTimeout}) async {
-    final watch = Stopwatch()..start();
-    Duration left() => timeout - watch.elapsed < .zero ? .zero : timeout - watch.elapsed;
-    var finished = true;
-    try {
-      await _requestsDone().timeout(left());
-    } on Object {
-      finished = false;
-    }
-    try {
-      await afterResponse.drain().timeout(left());
-    } on Object {
-      finished = false;
-    }
-    final stopped = await Future.wait([
-      ?_workers?.stop(timeout: left()),
-      ?_relayWorker?.stop(timeout: left()),
-    ]);
-    return finished && !stopped.contains(false);
+    final deadline = StopDeadline(timeout);
+    final answered = await deadline.wait(_open.done);
+    final drained = await deadline.wait(afterResponse.drain);
+    final stopped = await deadline.stopWorkers(jobs: _workers, relay: _relayWorker);
+    return answered && drained && stopped;
   }
 
   /// Starts the host with [start], and serves [handler] with the `serve` of dart_frog on [ip] and [port].

@@ -12,6 +12,8 @@
 ///   response to `dart:io`.
 /// - [buildForRuntime], [relayWorkerOf], [startRelayWorker], [writeRelayBatch] and [stopSignals]: the start and the
 ///   stop of a server, with [exitConfig] and [defaultShutdownTimeout].
+/// - [OpenRequests], [StopDeadline], [RunningServer], [stopOnSignal] and [serveUntilStopped]: the graceful stop of a
+///   server.
 /// - [jobWorkersOf] and [startJobWorkers]: the job workers of a server. [writeIssues] writes the issues for an
 ///   operator, and [isAdminPath] finds a path for the admin port.
 /// - [newRequestId] and [headersOfHttpRequest]: the request id and the headers of a request.
@@ -28,6 +30,7 @@ export 'src/client_ip.dart';
 export 'src/config_or_exit.dart';
 export 'src/directory_source.dart';
 export 'src/file_trace_store.dart';
+export 'src/graceful_stop.dart';
 export 'src/guarded_answer.dart';
 export 'src/guarded_body.dart';
 export 'src/log_outputs.dart';
