@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: stop the parse of the fields after the cap of issues
 - feature: run the stop and the workers of each server in one suite
 - feature: run the timeouts of each server in one suite
 - feature: share the suites of the keysets, the filters and the codecs

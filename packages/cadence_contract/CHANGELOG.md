@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- fix: stop the parse of the fields after the cap of issues
+
 ## 0.12.0
 
 - fix: give each reason one form, and follow the STE check

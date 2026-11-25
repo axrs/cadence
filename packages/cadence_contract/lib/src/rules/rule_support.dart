@@ -82,6 +82,12 @@ bool capIssues(List<Issue> issues, ParseContext context) {
   return false;
 }
 
+/// Gives `true` if [issues] is at the cap, so that `capIssues` drops each issue that comes after.
+///
+/// A list is at the cap after `capIssues` gave `false` for it. A reader at the cap does not parse the next values,
+/// because their issues are not kept.
+bool isCapped(List<Issue> issues, ParseContext context) => issues.length > context.policy.maxIssues;
+
 /// Gives the key in [known] that is nearest to [key], if its edit distance is 2 or less. Otherwise gives `null`.
 ///
 /// If two keys have the same distance, the function gives the first key.

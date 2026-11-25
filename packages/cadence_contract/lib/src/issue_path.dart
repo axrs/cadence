@@ -108,12 +108,12 @@ final class ItemIndex extends PathSegment {
 /// A relative path is for contracts and schemas. The reader that parses them puts the path under its source.
 final class IssuePath {
   /// Makes a relative path with [segments].
-  const IssuePath(this.segments) : source = null;
+  const IssuePath(List<PathSegment> segments) : source = null, _first = null, _rest = segments;
 
   /// Makes the root path of [source], without segments.
-  const IssuePath.from(IssueSource this.source) : segments = const [];
+  const IssuePath.from(IssueSource this.source) : _first = null, _rest = const [];
 
-  const IssuePath._(this.source, this.segments);
+  const IssuePath._(this.source, this._first, this._rest);
 
   /// The empty relative path.
   static const root = IssuePath([]);
@@ -136,11 +136,22 @@ final class IssuePath {
   /// The source of the path, or `null` for a relative path.
   final IssueSource? source;
 
-  /// The steps from the root to the value.
-  final List<PathSegment> segments;
+  /// The first steps of the path, or `null`. Each [prefixed] adds one step to the start of this chain.
+  ///
+  /// A prefix does not copy the steps. Thus a parse that adds a step at each level of a deep value stays linear.
+  final _Step? _first;
+
+  /// The steps that come after the steps of [_first].
+  final List<PathSegment> _rest;
+
+  /// The steps from the root to the value. The list cannot be changed.
+  List<PathSegment> get segments => switch (_first) {
+    null => _rest,
+    final first => List.unmodifiable([...first.chain, ..._rest]),
+  };
 
   /// Whether the path has no source and no segments.
-  bool get isEmpty => source == null && segments.isEmpty;
+  bool get isEmpty => source == null && _first == null && _rest.isEmpty;
 
   /// The RFC 6901 JSON Pointer of the path, for example `/body/sku`.
   ///
@@ -164,20 +175,46 @@ final class IssuePath {
   });
 
   /// Returns a new path with [segment] added at the end.
-  IssuePath append(PathSegment segment) => ._(source, List.unmodifiable([...segments, segment]));
+  IssuePath append(PathSegment segment) => ._(source, null, List.unmodifiable([...segments, segment]));
+
+  /// Returns a new path with [segment] added at the start. The path keeps its source.
+  ///
+  /// This method does not copy the segments, so its cost does not change with the length of the path.
+  IssuePath prefixed(PathSegment segment) => ._(source, _Step(segment, _first), _rest);
+
+  /// Returns a new path with the segments of this path that starts from [source]. If [source] is `null`, the new
+  /// path is relative.
+  IssuePath withSource(IssueSource? source) => ._(source, _first, _rest);
 
   @override
   bool operator ==(Object other) =>
-      other is IssuePath &&
-      other.source == source &&
-      other.segments.length == segments.length &&
-      // The check above keeps the index in the range of the list.
-      // ignore: avoid-unsafe-collection-methods
-      Iterable<int>.generate(segments.length).every((i) => other.segments[i] == segments[i]);
+      other is IssuePath && other.source == source && _sameSegments(other.segments, segments);
 
   @override
   int get hashCode => Object.hash(source, Object.hashAll(segments));
 
   @override
   String toString() => 'IssuePath(${source?.name ?? 'relative'}, $pointer)';
+
+  static bool _sameSegments(List<PathSegment> a, List<PathSegment> b) =>
+      a.length == b.length &&
+      // The check above keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
+      Iterable<int>.generate(a.length).every((i) => a[i] == b[i]);
+}
+
+/// One step at the start of an [IssuePath], and a link to the step after it.
+final class _Step {
+  const _Step(this.segment, this.next);
+
+  final PathSegment segment;
+
+  final _Step? next;
+
+  /// The segments of this step and of each step after it, in sequence.
+  Iterable<PathSegment> get chain sync* {
+    for (_Step? step = this; step != null; step = step.next) {
+      yield step.segment;
+    }
+  }
 }

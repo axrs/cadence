@@ -208,7 +208,7 @@ final class Issue {
   /// If [at] is relative and the [source] is a part of the request, the pointer starts with the name of the source.
   /// The pointer is `null` if the source is not a part of the request and [at] has no segments.
   String? get pointer {
-    final full = at.source == null && source.inRequest ? _join(source, at.segments) : at;
+    final full = at.source == null && source.inRequest ? at.withSource(source) : at;
     final pointer = full.pointer;
     return pointer.isEmpty ? null : pointer;
   }
@@ -217,12 +217,13 @@ final class Issue {
   ///
   /// The path keeps its segments and starts from [source]. Use it to put the issues of a nested parse under the
   /// source that the reader parsed.
-  Issue under(IssueSource source) => _copy(source, _join(source, at.segments));
+  Issue under(IssueSource source) => _copy(source, at.withSource(source));
 
   /// Returns a copy of this issue with [segment] added at the start of the path.
   ///
-  /// Use it to add the key or the index of a parent value.
-  Issue prefixed(PathSegment segment) => _copy(source, _join(at.source, [segment, ...at.segments]));
+  /// Use it to add the key or the index of a parent value. The copy does not copy the path, so a parse that adds a
+  /// segment at each level of a deep value stays linear.
+  Issue prefixed(PathSegment segment) => _copy(source, at.prefixed(segment));
 
   /// Returns a copy of this issue at the path [at]. The old path is not kept.
   ///
@@ -286,9 +287,6 @@ final class Issue {
     causes: causes,
     atKey: atKey,
   );
-
-  static IssuePath _join(IssueSource? source, List<PathSegment> segments) =>
-      segments.fold(source == null ? IssuePath.root : IssuePath.from(source), (path, s) => path.append(s));
 
   /// Gives one line that describes the issue for a person: the code, the pointer, and the hint.
   ///

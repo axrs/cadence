@@ -234,6 +234,7 @@ final class _Reader implements ObjectReader {
     _Absent() => _Field.passed(key, Patch<T>.absent()),
     _Present(value: null) when clearable => _Field.passed(key, Patch<T>.cleared()),
     _Present(value: null) => _fail(key, [_issue(const NullNotAllowed(), key)]),
+    _Present() when isCapped(_issues, _context) => _skip(key),
     _Present(:final value) => switch (schema.parse(value, context: _context)) {
       Pass(value: final parsed) => _Field.passed(key, Patch.set(parsed)),
       Fail(:final issues) => _fail(key, issues.prefixed(FieldKey(key))),
@@ -248,10 +249,20 @@ final class _Reader implements ObjectReader {
 
   static Issue _issue(IssueKind kind, String key) => .new(kind, at: IssuePath([FieldKey(key)]));
 
-  Field<T> _parse<T>(String key, Schema<T> schema, Object? value) => switch (schema.parse(value, context: _context)) {
-    Pass(:final value) => _Field.passed(key, value),
-    Fail(:final issues) => _fail(key, issues.prefixed(FieldKey(key))),
-  };
+  /// Parses the value of [key]. If the issues are at the cap, skips the parse, because its issues are not kept.
+  Field<T> _parse<T>(String key, Schema<T> schema, Object? value) {
+    if (isCapped(_issues, _context)) return _skip(key);
+    return switch (schema.parse(value, context: _context)) {
+      Pass(:final value) => _Field.passed(key, value),
+      Fail(:final issues) => _fail(key, issues.prefixed(FieldKey(key))),
+    };
+  }
+
+  /// Marks [key] as failed with no issue. The reader at the cap uses it for a value that it does not parse.
+  Field<T> _skip<T>(String key) {
+    _failed.add(key);
+    return _Field<T>.failed(key);
+  }
 
   Field<T> _fail<T>(String key, Iterable<Issue> issues) {
     _failed.add(key);

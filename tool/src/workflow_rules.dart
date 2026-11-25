@@ -127,7 +127,7 @@ String? _checkRun(String run, Set<String> tasks) {
   if (called.isEmpty) return 'the run line calls no task.';
   final local = called.where(kLocalOnlyTasks.contains).toList();
   if (local.isNotEmpty) {
-    return 'the task ${local.join(', ')} runs only on a local machine, when a person asks for it. CI does not run DCM.';
+    return 'the task ${local.join(', ')} runs only on a local machine, when a person asks for it.';
   }
   final missing = [
     for (final name in called)

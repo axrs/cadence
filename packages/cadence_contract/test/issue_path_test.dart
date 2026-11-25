@@ -94,6 +94,29 @@ void main() {
     });
   });
 
+  group('prefixed and withSource', () {
+    test('prefixed adds each segment at the start, and keeps the source', () {
+      final path = (IssuePath.body / 'sku').prefixed(const ItemIndex(2)).prefixed(const FieldKey('lines'));
+      expect(path.segments, [const FieldKey('lines'), const ItemIndex(2), const FieldKey('sku')]);
+      expect(path.pointer, '/body/lines/2/sku');
+      expect(path, IssuePath.body / 'lines' / 2 / 'sku');
+      expect(path.hashCode, (IssuePath.body / 'lines' / 2 / 'sku').hashCode);
+      expect(path.isEmpty, isFalse);
+    });
+
+    test('a prefixed path gives segments that cannot be changed, and appends after the prefix', () {
+      final path = IssuePath.root.prefixed(const FieldKey('a'));
+      expect(() => path.segments.add(const FieldKey('b')), throwsUnsupportedError);
+      expect((path / 'b').pointer, '/a/b');
+    });
+
+    test('withSource keeps the segments, and null makes the path relative', () {
+      final path = IssuePath.root.prefixed(const FieldKey('a')) / 0;
+      expect(path.withSource(.query), IssuePath.query / 'a' / 0);
+      expect(path.withSource(.query).withSource(null), path);
+    });
+  });
+
   test('only the first five sources are a part of the request', () {
     expect(IssueSource.values.where((s) => s.inRequest), [
       IssueSource.path,

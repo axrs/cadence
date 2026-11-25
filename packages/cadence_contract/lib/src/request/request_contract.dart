@@ -440,11 +440,14 @@ final class _Reader implements RequestReader {
     final body => _parseBody(schema, body),
   };
 
-  Field<T> _parseBody<T>(Schema<T> schema, DecodedBody body) =>
-      switch (schema.parse(body.data, context: _bodyContext)) {
-        Pass(:final value) => _Field.passed(value),
-        Fail(:final issues) => _fail('body', issues, .body, prefix: false),
-      };
+  Field<T> _parseBody<T>(Schema<T> schema, DecodedBody body) {
+    // At the cap, the issues of the body are not kept. Thus do not parse it.
+    if (isCapped(_issues, _context)) return _Field<T>.failed('body');
+    return switch (schema.parse(body.data, context: _bodyContext)) {
+      Pass(:final value) => _Field.passed(value),
+      Fail(:final issues) => _fail('body', issues, .body, prefix: false),
+    };
+  }
 
   @override
   Field<PageRequest<S>> page<S extends Enum>(Paging<S> paging) {
@@ -500,11 +503,14 @@ final class _Reader implements RequestReader {
     final values => values,
   };
 
-  Field<T> _parse<T>(String name, Schema<T> schema, Object value, IssueSource source) =>
-      switch (schema.parse(value, context: _context)) {
-        Pass(:final value) => _Field.passed(value),
-        Fail(:final issues) => _fail(name, issues, source),
-      };
+  Field<T> _parse<T>(String name, Schema<T> schema, Object value, IssueSource source) {
+    // At the cap, the issues of the value are not kept. Thus do not parse it.
+    if (isCapped(_issues, _context)) return _Field<T>.failed(name);
+    return switch (schema.parse(value, context: _context)) {
+      Pass(:final value) => _Field.passed(value),
+      Fail(:final issues) => _fail(name, issues, source),
+    };
+  }
 
   Field<T> _fail<T>(String name, Issues issues, IssueSource source, {bool prefix = true}) {
     _issues.addAll((prefix ? issues.prefixed(FieldKey(name)) : issues).under(source));
