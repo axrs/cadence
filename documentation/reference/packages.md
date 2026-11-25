@@ -24,7 +24,7 @@ The rules keep the core free of a runtime: `cadence_contract` runs in a browser 
 | `cadence_slang` | The messages of the problems of cadence from the translations of Slang, in each language of the app. | `cadence`, `cadence_contract` | `package:treble/` |
 | `cadence_sql` | SQL units of work for cadence. One Postgres transaction for each request. | `cadence`, `cadence_contract`, `cadence_webhooks` | `package:treble/`, `package:slang/` |
 | `cadence_sqlite` | SQLite units of work and stores for cadence. One transaction for each request, with one write queue. | `cadence`, `cadence_contract` | `package:shelf`, `package:dart_frog`, `package:postgres`, `package:cadence_sql/`, `package:treble/`, `package:slang/` |
-| `cadence_test` | Test tools for cadence. Mocks, fakes, matchers and conformance suites. | `cadence`, `cadence_auth`, `cadence_contract`, `cadence_io`, `cadence_lambda`, `cadence_webhooks` | `package:treble/`, `package:slang/` |
+| `cadence_test` | Test tools for cadence. Mocks, fakes, matchers and conformance suites. | `cadence`, `cadence_auth`, `cadence_contract`, `cadence_io`, `cadence_lambda`, `cadence_uploads`, `cadence_webhooks` | `package:treble/`, `package:slang/` |
 | `cadence_test_gen` | The optional code generator of cadence_test. Writes the call types, the Mk and the Fake of an interface. | None | `package:treble/`, `package:slang/` |
 | `cadence_treble` | The optional bridge between cadence and the treble HTTP client. Converters, checked results and a typed client. | `cadence`, `cadence_contract`, `cadence_test` | `package:slang/` |
 | `cadence_uploads` | Upload tickets for cadence. Purposes, the ticket flow and the upload stores. | `cadence`, `cadence_contract` | `package:treble/`, `package:slang/` |

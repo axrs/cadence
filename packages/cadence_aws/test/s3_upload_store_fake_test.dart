@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:cadence_aws/cadence_aws.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_test/uploads.dart';
 import 'package:cadence_uploads/cadence_uploads.dart';
 import 'package:test/test.dart';
 
@@ -87,18 +88,57 @@ final class FakeS3 {
   Future<void> close() => _server.close(force: true);
 }
 
+/// An `S3UploadStore` on a new `FakeS3`, in the conformance suite. A send is a `PUT` to the URL of the ticket.
+final class FakeS3UploadStoreUnderTest implements UploadStoreUnderTest {
+  FakeS3UploadStoreUnderTest._(this._s3, this._client) : store = S3UploadStore(client: _client, bucket: 'b');
+
+  /// Starts a new `FakeS3`, and makes a store on it.
+  static Future<FakeS3UploadStoreUnderTest> create() async {
+    final s3 = await FakeS3.start();
+    return FakeS3UploadStoreUnderTest._(s3, _clientOf(s3));
+  }
+
+  final FakeS3 _s3;
+  final S3Client _client;
+
+  @override
+  final S3UploadStore store;
+
+  @override
+  Future<void> send(UploadTicket ticket, List<int> bytes) async {
+    final http = HttpClient();
+    try {
+      final request = await http.openUrl(ticket.method, ticket.url);
+      request.add(bytes);
+      await (await request.close()).drain<void>();
+    } finally {
+      http.close(force: true);
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    _client.close();
+    await _s3.close();
+  }
+}
+
+S3Client _clientOf(FakeS3 s3) => S3Client(
+  signer: const SigV4(keys, region: 'us-east-1', service: 's3'),
+  endpoint: s3.url,
+  pathStyle: true,
+);
+
 void main() {
+  runUploadStoreConformance('S3UploadStore on a FakeS3', FakeS3UploadStoreUnderTest.create);
+
   late FakeS3 s3;
   late S3Client client;
   late S3UploadStore store;
 
   setUp(() async {
     s3 = await FakeS3.start();
-    client = S3Client(
-      signer: const SigV4(keys, region: 'us-east-1', service: 's3'),
-      endpoint: s3.url,
-      pathStyle: true,
-    );
+    client = _clientOf(s3);
     store = S3UploadStore(client: client, bucket: 'b');
   });
 
@@ -130,13 +170,5 @@ void main() {
       ..putObject('/b/records/upl_3.json', utf8.encode('[1]'));
     expect(await store.find('upl_2'), isFail(hasIssue(code: 'cadence.unexpected')));
     expect(await store.find('upl_3'), isFail(hasIssue(code: 'cadence.unexpected')));
-  });
-
-  test('save with an expected state keeps the upload only if the stored state is that state', () async {
-    final pending = upload('upl_4');
-    s3.putObject('/b/records/upl_4.json', utf8.encode(jsonEncode(pending.toRecord())));
-    expect(await store.save(pending.withState(.claimed), expected: .ready), isFail(hasIssue(code: 'cadence.conflict')));
-    expect(await store.save(pending.withState(.ready), expected: .pending), isPass());
-    expect((await store.find('upl_4')).valueOrNull!.state, UploadState.ready);
   });
 }

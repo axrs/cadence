@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the suite of the upload stores
 - fix: build the pointer of a value only when the encoder fails
 - fix: close a connection whose client does not read
 - fix: look up the choices, the sorts and the fields in a map

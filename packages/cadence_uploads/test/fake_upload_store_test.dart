@@ -1,4 +1,5 @@
 import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_test/uploads.dart';
 import 'package:cadence_uploads/cadence_uploads.dart';
 import 'package:cadence_uploads/testing.dart';
 import 'package:test/test.dart';
@@ -13,14 +14,25 @@ Upload upload(String id) => Upload(
   expiresAt: DateTime.utc(2026, 12, 10),
 );
 
+/// A `FakeUploadStore` in the conformance suite. A send records that the bytes came.
+final class FakeUploadStoreUnderTest implements UploadStoreUnderTest {
+  @override
+  final FakeUploadStore store = FakeUploadStore();
+
+  @override
+  Future<void> send(UploadTicket ticket, List<int> bytes) async => store.complete(ticket.uploadId);
+
+  @override
+  Future<void> close() async {}
+}
+
 void main() {
-  test('open keeps the upload and gives a ticket that is not real', () async {
+  runUploadStoreConformance('FakeUploadStore', () async => FakeUploadStoreUnderTest());
+
+  test('open gives a ticket that is not real', () async {
     final store = FakeUploadStore();
     final ticket = (await store.open(upload('upl_1'), expiresAt: DateTime.utc(2026, 12, 9, 1))).valueOrNull!;
     expect(ticket.url.host, 'uploads.mk.test');
-    expect(ticket.maxBytes, 4);
-    expect(await store.find('upl_1'), isPass(isNotNull));
-    expect(await store.received('upl_1'), isPass(false));
   });
 
   test('a test drives the state of each upload', () async {

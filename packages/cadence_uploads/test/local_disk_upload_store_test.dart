@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_test/uploads.dart';
 import 'package:cadence_uploads/cadence_uploads.dart';
 import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
@@ -20,7 +21,41 @@ int modeOf(String path) => FileStat.statSync(path).mode & 0x1ff;
 /// The access rules of [path] on Windows, as `icacls` writes them.
 String rulesOf(String path) => '${Process.runSync('icacls', [path]).stdout}';
 
+/// A `LocalDiskUploadStore` in a new temporary directory, in the conformance suite.
+///
+/// A send takes the bytes through the ticket check of the store, as the route of the store does.
+final class LocalDiskUploadStoreUnderTest implements UploadStoreUnderTest {
+  LocalDiskUploadStoreUnderTest._(this._temporary, this.store);
+
+  /// Makes a store in a new temporary directory.
+  static Future<LocalDiskUploadStoreUnderTest> create() async {
+    final temporary = await Directory.systemTemp.createTemp('cadence_uploads_');
+    final created = await LocalDiskUploadStore.create(
+      directory: '${temporary.path}/uploads',
+      secret: secret,
+      baseUri: Uri.parse('http://localhost:8080'),
+    );
+    return LocalDiskUploadStoreUnderTest._(temporary, (created as Pass<LocalDiskUploadStore>).value);
+  }
+
+  final Directory _temporary;
+
+  @override
+  final LocalDiskUploadStore store;
+
+  @override
+  Future<void> send(UploadTicket ticket, List<int> bytes) async {
+    final upload = (await store.ticketOf(ticket.uploadId, ticket.url)).valueOrNull!;
+    expect(await store.take(upload, ticket.headers['content-type'], bytes), isPass());
+  }
+
+  @override
+  Future<void> close() => _temporary.delete(recursive: true);
+}
+
 void main() {
+  runUploadStoreConformance('LocalDiskUploadStore', LocalDiskUploadStoreUnderTest.create);
+
   late Directory temporary;
   late MkClock clock;
   late LocalDiskUploadStore store;
@@ -224,8 +259,7 @@ void main() {
     expect(await store.received(id), isPass(false));
   });
 
-  test('the route is for development only, and an unsafe id finds nothing', () async {
+  test('the route is for development only', () {
     expect(store.route<Deps>().devOnly, isTrue);
-    expect(await store.find('../records/x'), isPass(isNull));
   });
 }

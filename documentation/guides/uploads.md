@@ -186,6 +186,9 @@ void main() {
 }
 ```
 
+Each store passes `runUploadStoreConformance` of `package:cadence_test/uploads.dart`. Run the suite on your own
+store too: give it an `UploadStoreUnderTest` that sends the bytes to the URL of a ticket.
+
 ## Limits
 
 - Resumable and multipart uploads of very large files are not in this version.

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:cadence_aws/cadence_aws.dart';
 import 'package:cadence_test/cadence_test.dart';
+import 'package:cadence_test/uploads.dart';
 import 'package:cadence_uploads/cadence_uploads.dart';
 import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
@@ -41,7 +42,36 @@ Future<int> put(UploadTicket ticket, List<int> body, {Map<String, String> header
   }
 }
 
+/// An `S3UploadStore` on a new bucket of the emulator, in the conformance suite. A send is a `PUT` to the URL of
+/// the ticket.
+final class S3UploadStoreUnderTest implements UploadStoreUnderTest {
+  S3UploadStoreUnderTest._(this._client, this.store);
+
+  /// Makes a store on a new bucket.
+  static Future<S3UploadStoreUnderTest> create() async {
+    final client = emulatorS3();
+    final bucket = 'cadence-${Random().nextInt(1 << 30)}';
+    expect(await client.send('PUT', bucket, ''), isPass());
+    return S3UploadStoreUnderTest._(client, S3UploadStore(client: client, bucket: bucket, prefix: 'shop/'));
+  }
+
+  final S3Client _client;
+
+  @override
+  final S3UploadStore store;
+
+  @override
+  Future<void> send(UploadTicket ticket, List<int> bytes) async => expect(await put(ticket, bytes), 200);
+
+  @override
+  Future<void> close() async => _client.close();
+}
+
 void main() {
+  group('on the emulator', skip: noEmulator, () {
+    runUploadStoreConformance('S3UploadStore', S3UploadStoreUnderTest.create);
+  });
+
   test('the URL of an object is path style for a local server, and virtual-host style for AWS', () {
     final aws = S3Client(
       signer: const SigV4(keys, region: 'eu-west-1', service: 's3'),
@@ -89,17 +119,15 @@ void main() {
 
     tearDown(() => client.close());
 
-    test('the client sends the bytes to the presigned URL, and the store sees them', () async {
+    test('the client sends the bytes to the presigned URL, and the store moves them to the object key', () async {
       final ticket = (await store.open(
         upload('upl_1'),
         expiresAt: DateTime.now().add(const Duration(minutes: 15)),
       )).valueOrNull!;
       expect(ticket.url.path, '/$bucket/shop/pending/upl_1');
       expect(ticket.url.queryParameters['X-Amz-SignedHeaders'], 'content-length;content-type;host');
-      expect(await store.received('upl_1'), isPass(false));
       expect(await put(ticket, bytes), 200);
       expect(await store.received('upl_1'), isPass(true));
-      expect(await store.find('upl_1'), isPass(isA<Upload>().having((u) => u.subject, 'subject', 'ann')));
       final stored = await client.send('GET', bucket, store.objectKey('upl_1'));
       expect(stored.valueOrNull!.bytes, bytes);
     });
@@ -161,12 +189,6 @@ void main() {
       expect(await store.received('upl_5'), isPass(false));
       expect(await put(ticket, bytes), 200);
       expect(await store.received('upl_5'), isPass(true));
-    });
-
-    test('an unknown id and an unsafe id find nothing', () async {
-      expect(await store.find('upl_none'), isPass(isNull));
-      expect(await store.received('upl_none'), isPass(false));
-      expect(await store.find('../records/x'), isPass(isNull));
     });
   });
 }

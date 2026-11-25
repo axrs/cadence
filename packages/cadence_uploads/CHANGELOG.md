@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: share the suite of the upload stores
 - feature: share the comparison in constant time and the upload id
 
 ## 0.5.0
