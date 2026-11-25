@@ -61,7 +61,7 @@ Future<Checked<CadenceRelicServer>> startNotesOnRelic(NoteStore store) =>
     startRelic(() async => buildNotesApp((notes: store)), port: 0);
 ```
 
-The `CadenceRelicServer` has `url`, `adminUri`, `stop` and `close`. `stop` lets the open work finish, and gives `false` if the
+The `CadenceRelicServer` has `uri`, `adminUri`, `stop` and `close`. `stop` lets the open work finish, and gives `false` if the
 work did not finish in the time.
 
 ## Inside a RelicApp
@@ -84,7 +84,7 @@ relic.RelicApp websiteWithNotes(SimpleApp<NotesDeps> notes) => relic.RelicApp()
 - The logs of the app show the full path.
 - A mount of `/` gives each path to the app.
 
-To give the app to a route of your own, use `cadenceHandler(app)`. It changes the relic request into a cadence
+To give the app to a route of your own, use `toRelic(app)`. It changes the relic request into a cadence
 request, runs the app, and changes the response back. It does not throw.
 
 ## The differences from shelf

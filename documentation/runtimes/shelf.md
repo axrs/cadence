@@ -8,7 +8,7 @@ routes on a private port. This page describes cadence 0.1, a pre-release.
 | You want | Use |
 |---|---|
 | A server on a machine, a VM or a container | `serveShelf` |
-| A running server in a test, or a process that does more than serve | `startShelf`, which gives the `ShelfServer` |
+| A running server in a test, or a process that does more than serve | `startShelf`, which gives the `CadenceShelfServer` |
 | The app inside a shelf app that you have | `toShelf(app)`, a shelf `Handler` |
 | AWS Lambda | [cadence_lambda](../../packages/cadence_lambda/README.md) |
 
@@ -91,13 +91,13 @@ The rate limits by IP use this address.
 
 ## A running server
 
-`startShelf` takes the same options and gives the `ShelfServer`: its `url`, its `adminUri`, `stop` and `close`.
+`startShelf` takes the same options and gives the `CadenceShelfServer`: its `uri`, its `adminUri`, `stop` and `close`.
 Use it in a test, with port 0 for a free port:
 
 <!-- sample: ../samples/lib/runtimes/shelf.dart#start -->
 ```dart
 /// Starts the notes and gives the running server: for a test, or for a process that does more than serve.
-Future<Checked<ShelfServer>> startNotes(NoteStore store, {int port = 0, int? adminPort}) =>
+Future<Checked<CadenceShelfServer>> startNotes(NoteStore store, {int port = 0, int? adminPort}) =>
     startShelf(() => buildNotes(store), port: port, adminPort: adminPort, out: StringBuffer());
 ```
 
@@ -125,8 +125,8 @@ test('the admin routes are on their own port, and the main port gives 404 for th
   final server = (await startNotes(NoteStore({'nte_1': const Note('Buy milk')}), adminPort: adminPort)).valueOrNull!;
   addTearDown(server.close);
 
-  expect(await statusOf(server.url.resolve('/notes/nte_1')), 200);
-  expect(await statusOf(server.url.resolve('/_admin/health')), 404);
+  expect(await statusOf(server.uri.resolve('/notes/nte_1')), 200);
+  expect(await statusOf(server.uri.resolve('/_admin/health')), 404);
   expect(await statusOf(server.adminUri!.resolve('/_admin/health')), 200);
   expect(await server.stop(), isTrue, reason: 'no request was open');
 });

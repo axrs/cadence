@@ -1633,11 +1633,11 @@
     }
   },
   "packages/cadence_server/lib/src/serve_cadence.dart": {
-    "runWorker": {
-      "function-length": 29
-    },
     "serveCadence": {
       "function-length": 69
+    },
+    "startWorker": {
+      "function-length": 29
     }
   },
   "packages/cadence_server/lib/src/server_worker.dart": {

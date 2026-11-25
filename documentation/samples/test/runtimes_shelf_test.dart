@@ -27,8 +27,8 @@ void main() {
     final server = (await startNotes(NoteStore({'nte_1': const Note('Buy milk')}), adminPort: adminPort)).valueOrNull!;
     addTearDown(server.close);
 
-    expect(await statusOf(server.url.resolve('/notes/nte_1')), 200);
-    expect(await statusOf(server.url.resolve('/_admin/health')), 404);
+    expect(await statusOf(server.uri.resolve('/notes/nte_1')), 200);
+    expect(await statusOf(server.uri.resolve('/_admin/health')), 404);
     expect(await statusOf(server.adminUri!.resolve('/_admin/health')), 200);
     expect(await server.stop(), isTrue, reason: 'no request was open');
   });

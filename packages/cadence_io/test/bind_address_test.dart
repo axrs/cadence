@@ -45,7 +45,7 @@ void main() {
 
   group('bindPorts', () {
     test('opens the port and the admin port on the same address', () async {
-      final (main, admin) = (await bindPorts('localhost', port: 0, adminPort: 0, errors: StringBuffer())).valueOrNull!;
+      final (main, admin) = (await bindPorts('localhost', port: 0, adminPort: 0, err: StringBuffer())).valueOrNull!;
       addTearDown(main.close);
       addTearDown(() => admin?.close());
       expect((main.address, admin?.address), (InternetAddress.loopbackIPv4, InternetAddress.loopbackIPv4));
@@ -55,16 +55,16 @@ void main() {
       final taken = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(taken.close);
       final errors = StringBuffer();
-      final bound = await bindPorts('localhost', port: 0, adminPort: taken.port, errors: errors);
+      final bound = await bindPorts('localhost', port: 0, adminPort: taken.port, err: errors);
       expect(bound.issuesOrNull!.single.kind, isA<Unavailable>());
       expect(errors.toString(), contains('The admin server did not open localhost:${taken.port}'));
     });
   });
 
-  group('serverUrl', () {
+  group('serverUri', () {
     test('gives the bound address as the host', () {
-      expect(serverUrl(InternetAddress.loopbackIPv4, 8080).toString(), 'http://127.0.0.1:8080');
-      expect(serverUrl(InternetAddress.loopbackIPv6, 8080).toString(), 'http://[::1]:8080');
+      expect(serverUri(InternetAddress.loopbackIPv4, 8080).toString(), 'http://127.0.0.1:8080');
+      expect(serverUri(InternetAddress.loopbackIPv6, 8080).toString(), 'http://[::1]:8080');
     });
   });
 }

@@ -1,4 +1,4 @@
-/// The strategy of `cadence_io` that decides the IP address of the client, for a shelf request.
+/// The connection view of a shelf request, for the `ClientIp` strategy of `cadence_io`.
 library;
 
 import 'dart:io';
@@ -22,18 +22,4 @@ ConnectionView connectionViewOf(shelf.Request request, {bool secure = false}) {
       _ => null,
     },
   );
-}
-
-/// The methods of [ClientIp] for a shelf request.
-extension ShelfClientIp on ClientIp {
-  /// Gives the IP address of the client of [request], or `null` if the strategy cannot find a valid address.
-  ///
-  /// This method does not throw.
-  String? resolve(shelf.Request request) => addressOf(connectionViewOf(request));
-
-  /// Whether the client sent [request] with HTTPS. This method does not throw.
-  bool isHttps(shelf.Request request) => httpsOf(connectionViewOf(request));
-
-  /// The URI of [request], with the scheme `https` if [isHttps] is `true`.
-  Uri uriOf(shelf.Request request) => uriFrom(connectionViewOf(request));
 }

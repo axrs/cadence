@@ -20,7 +20,7 @@ Future<void> main() async {
   final start = ProcessInfo.currentRss;
   var peak = start;
   var bytes = 0;
-  final response = await (await client.getUrl(server.url.replace(path: '/rows'))).close();
+  final response = await (await client.getUrl(server.uri.replace(path: '/rows'))).close();
   await for (final chunk in response) {
     bytes += chunk.length;
     if (bytes % (1 << 20) < chunk.length && ProcessInfo.currentRss > peak) peak = ProcessInfo.currentRss;

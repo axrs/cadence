@@ -9,6 +9,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_io/cadence_io.dart';
 import 'package:dart_frog/dart_frog.dart';
 
+import 'cadence_app.dart';
 import 'cadence_provider.dart';
 import 'frog_server.dart';
 
@@ -109,8 +110,8 @@ final class CadenceHost<R, D> implements RunningServer {
   /// This method does not throw.
   Future<Checked<App<R, D>>> app() => _app ??= buildForRuntime(
     _build,
-    runtime: 'dart_frog',
-    errors: _errors,
+    runtime: dartFrogSource,
+    err: _errors,
     title: 'The cadence app did not build, so each request gets 503.',
   );
 
@@ -127,14 +128,14 @@ final class CadenceHost<R, D> implements RunningServer {
       case Pass(value: final app):
         value = app;
     }
-    switch (relayWorkerOf(value, relay: relay, jobs: jobs, out: _output, errors: _errors)) {
+    switch (relayWorkerOf(value, relay: relay, jobs: jobs, out: _output, err: _errors)) {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(value: final worker):
         _relayWorker = worker;
         startRelayWorker(worker, relay: relay, out: _output);
     }
-    _workers = jobWorkersOf(value, jobs: jobs, errors: _errors);
+    _workers = jobWorkersOf(value, jobs: jobs, err: _errors);
     startJobWorkers(_workers, out: _output);
     return built;
   }

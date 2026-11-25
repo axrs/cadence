@@ -73,7 +73,7 @@ final class _Handler extends ActionHandler<String> {
 }
 
 /// Serves [source] on a free port, with the work [unit]. The caller closes the server.
-Future<ShelfServer> serveRows(RowSource source, FakeUnitOfWork<String> unit) async => (await startShelf(
+Future<CadenceShelfServer> serveRows(RowSource source, FakeUnitOfWork<String> unit) async => (await startShelf(
   () async => App.build<String, String>(
     routes: [Route.of(Row.endpoint, (_) => _Handler(source))],
     root: 'root',

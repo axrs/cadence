@@ -34,7 +34,7 @@ import 'from_relic.dart';
 /// If [connections] is the socket of the server, the body of the response has the `Handled.writeTimeout` of the
 /// engine. If the client does not read the body for that time, the connection closes. Relic writes the end of the
 /// response, so the last bytes have no time limit.
-relic.Handler cadenceHandler(
+relic.Handler toRelic(
   App<Object?, Object?> app, {
   String mountPath = '',
   AfterResponseQueue? afterResponse,
@@ -92,7 +92,7 @@ extension CadenceRelicApp on relic.RelicApp {
     while (mount.endsWith('/')) {
       mount = mount.substring(0, mount.length - 1);
     }
-    final handler = cadenceHandler(app, mountPath: mount, afterResponse: afterResponse, clientIp: clientIp);
+    final handler = toRelic(app, mountPath: mount, afterResponse: afterResponse, clientIp: clientIp);
     any(mount.isEmpty ? '/' : mount, handler);
     any('$mount/**', handler);
   }

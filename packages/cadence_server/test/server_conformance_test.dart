@@ -20,7 +20,7 @@ final class ServerAdapter implements AdapterUnderTest {
 
   @override
   Future<RawResponse> send(RawRequest request) async {
-    final outgoing = await _client.openUrl(request.method.value, _worker!.url.resolve('${request.uri}'));
+    final outgoing = await _client.openUrl(request.method.value, _worker!.uri.resolve('${request.uri}'));
     for (final MapEntry(:key, :value) in request.headers.entries) {
       outgoing.headers
         ..noFolding(key)

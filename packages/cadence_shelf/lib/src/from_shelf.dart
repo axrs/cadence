@@ -29,16 +29,19 @@ RawRequest fromShelf(
   shelf.Request request, {
   Map<String, String> pathParameters = const {},
   ClientIp clientIp = const ClientIp.socket(),
-}) => .new(
-  method: HttpMethod(request.method.toUpperCase()),
-  uri: clientIp.uriOf(request),
-  headers: Headers.of(request.headersAll),
-  body: RequestBody.stream(request.read(), contentLength: request.contentLength),
-  pathParameters: pathParameters,
-  meta: RequestMeta(
-    requestId: newRequestId(),
-    source: shelfSource,
-    clientIp: clientIp.resolve(request),
-    raw: request,
-  ),
-);
+}) {
+  final view = connectionViewOf(request);
+  return .new(
+    method: HttpMethod(request.method.toUpperCase()),
+    uri: clientIp.uriOf(view),
+    headers: Headers.of(request.headersAll),
+    body: RequestBody.stream(request.read(), contentLength: request.contentLength),
+    pathParameters: pathParameters,
+    meta: RequestMeta(
+      requestId: newRequestId(),
+      source: shelfSource,
+      clientIp: clientIp.addressOf(view),
+      raw: request,
+    ),
+  );
+}

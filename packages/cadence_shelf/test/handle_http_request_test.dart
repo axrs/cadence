@@ -153,7 +153,9 @@ void main() {
   });
 
   test('gives the connection to the shelf request, so ClientIp.socket finds the peer', () async {
-    final (_, body) = await fetch((request) => shelf.Response.ok('${const ClientIp.socket().resolve(request)}'));
+    final (_, body) = await fetch(
+      (request) => shelf.Response.ok('${const ClientIp.socket().addressOf(connectionViewOf(request))}'),
+    );
     expect(body, '127.0.0.1');
   });
 

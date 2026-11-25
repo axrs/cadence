@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the servers the same names
 - feature: warn about a text pattern with no maximum length
 - feature: share the suite of the upload stores
 - fix: build the pointer of a value only when the encoder fails

@@ -7,7 +7,7 @@ alone or inside a `RelicApp` that you have. This package is part of cadence 0.1,
 
 - **`serveRelic`.** Builds the app, writes its routes, and serves it. On `SIGINT` or `SIGTERM`, it finishes the
   open requests, then stops. `startRelic` does the same with no signals, for tests.
-- **`cadenceHandler`.** The app as a relic `Handler`.
+- **`toRelic`.** The app as a relic `Handler`.
 - **`mountCadence`.** Adds the app under a path of a `RelicApp`, beside other relic routes.
 - **Jobs and the outbox.** With `jobs: true` and `relay:`, the same process runs the job workers, the scheduler and
   the outbox relay.
@@ -48,14 +48,14 @@ Future<void> serveNotesOnRelic() => serveRelic(
 requests and the after-response work finish, for `shutdownTimeout` at most. If the app does not build, the exit code
 is `78`; if the port does not open, it is `1`. `startRelic` does the same with no signals and no exit, for tests.
 
-To use your own `RelicApp`, give the app to `cadenceHandler`:
+To use your own `RelicApp`, give the app to `toRelic`:
 
 <!-- sample: ../../documentation/samples/lib/packages/cadence_relic.dart#fallback -->
 ```dart
-await (relic.RelicApp()..fallback = cadenceHandler(app)).serve(port: 8080);
+await (relic.RelicApp()..fallback = toRelic(app)).serve(port: 8080);
 ```
 
-`cadenceHandler` changes each relic request with `fromRelic`, runs it on the app, and changes the response with
+`toRelic` changes each relic request with `fromRelic`, runs it on the app, and changes the response with
 `toRelicResponse`. It does not throw. The after-response work of a request, for example its `afterCommit` effects,
 starts after the response.
 

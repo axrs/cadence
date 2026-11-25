@@ -235,6 +235,35 @@ If the check finds a copy:
 - In a test, remove a test case that is a true copy. A helper that a test repeats on purpose, to keep the test easy
   to read, can stay in the baseline.
 
+## The names across packages
+
+Sibling packages use the same name for the same concept
+([GUIDELINES.md](../../GUIDELINES.md#names-that-reveal-intention)). Use the names of these tables in new code.
+`<Lib>` is the name of the library, for example `Shelf` or `Relic`.
+
+### Servers and adapters
+
+`cadence_io`, `cadence_shelf`, `cadence_relic`, `cadence_server` and `cadence_dart_frog`.
+
+| Concept | Name | Not |
+|---|---|---|
+| Start a server, and give a `Checked` of the running server | `start<Lib>`: `startShelf`, `startRelic`; `startWorker` for one worker of `cadence_server` | `runWorker` |
+| Start a server, and stop on a signal | `serve<Lib>`: `serveShelf`, `serveRelic`. `cadence_server` keeps `serveCadence` | |
+| The running server | `Cadence<Lib>Server`: `CadenceShelfServer`, `CadenceRelicServer`. `ServerWorker` (one worker) and `CadenceHost` (dart_frog owns the server) are other concepts | `ShelfServer` |
+| An app as a handler of the library | `to<Lib>`: `toShelf`, `toRelic`. The file routes of dart_frog keep `cadenceApp`, `cadenceFrog` and `cadenceProvider` | `cadenceHandler` |
+| A request of the library to a `RawRequest` | `from<Lib>`: `fromShelf`, `fromRelic`, `fromHttpRequest` | |
+| A `RawResponse` to a response of the library | `to<Lib>Response`: `toShelfResponse`, `toRelicResponse`. `writeRawResponse` and `writeHttpResponse` write to `dart:io` | |
+| A `dart:io` request in, and a response written | `handleHttpRequest` | `answerHttpRequest` |
+| The connection view of a request | `connectionViewOf` | `connectionViewOfHttpRequest` |
+| The parts of a `ClientIp` | `addressOf(view)`, `uriOf(view)`, `isHttps(view)`, with the view of `connectionViewOf` | `uriFrom`, `httpsOf`, the shelf extension `resolve` |
+| The source of a request (`RequestMeta.source`), and the runtime of `buildForRuntime` | `<lib>Source`: `shelfSource`, `relicSource`, `serverSource`, `dartFrogSource` | a string literal |
+| The text output and the error output (named options and parameters) | `out`, `err` | `errors` |
+| The address of a server (a `Uri`) | `uri`, `adminUri`, `serverUri` | `url`, `adminUrl`, `serverUrl` |
+| The lines of issues for an operator | `writeIssues(sink, title, issues)` | |
+| Open requests, the stop and the time limits | `openRequests`, `stop({timeout})`, `close()`, `timeouts`, `shutdownTimeout`, `unreadLimit`, `unreadWait` | |
+| The `RequestContext` of cadence | `ctx`. The `RequestContext context` of dart_frog is the type of dart_frog: keep it | |
+| The entry of a dart_frog host | `CadenceHost.run(handler, ip, port)`: the signature of a custom entry point of dart_frog | |
+
 ## A checklist for a review
 
 - [ ] Each public function reads as a list of named steps, at one level of detail.

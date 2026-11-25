@@ -4,8 +4,8 @@
 ///
 /// - [serveShelf]: builds the app, serves it, and stops on `SIGINT` or `SIGTERM` after the open requests. With
 ///   `jobs: true`, it also runs the job workers and the scheduler. With `relay:`, it also runs the outbox relay.
-/// - [startShelf] and [ShelfServer]: a running server, with its URL and [ShelfServer.stop]. Use them in a test or
-///   in a process that controls its own signals.
+/// - [startShelf] and [CadenceShelfServer]: a running server, with its URI and [CadenceShelfServer.stop]. Use them in a
+///   test or in a process that controls its own signals.
 /// - [ClientIp]: where the address of the client comes from, for example the header of a proxy.
 /// - [LogOutputs] and [FileTraceStore]: where the logs and the traces go.
 ///

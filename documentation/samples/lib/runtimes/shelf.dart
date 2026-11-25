@@ -38,7 +38,7 @@ Future<void> serveNotes(NoteStore store, Map<String, String> environment) => ser
 
 // #docregion start
 /// Starts the notes and gives the running server: for a test, or for a process that does more than serve.
-Future<Checked<ShelfServer>> startNotes(NoteStore store, {int port = 0, int? adminPort}) =>
+Future<Checked<CadenceShelfServer>> startNotes(NoteStore store, {int port = 0, int? adminPort}) =>
     startShelf(() => buildNotes(store), port: port, adminPort: adminPort, out: StringBuffer());
 // #enddocregion start
 

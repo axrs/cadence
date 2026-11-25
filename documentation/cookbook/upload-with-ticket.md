@@ -105,7 +105,7 @@ and on Windows the directories give full control to that user only:
 ///
 /// The store makes the directory. Only the user of the process can open its files. The [secret] signs the URLs of
 /// the tickets: give 32 random bytes or more. If the store or the app cannot start, the result is a `Fail`.
-Future<Checked<ShelfServer>> startLocal({
+Future<Checked<CadenceShelfServer>> startLocal({
   required String directory,
   required List<int> secret,
   required int port,

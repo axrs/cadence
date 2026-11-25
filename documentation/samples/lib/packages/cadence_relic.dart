@@ -13,7 +13,7 @@ relic.Response serveIndexPage(relic.Request request) => relic.Response.ok(body: 
 /// Serves the [app] as the fallback of a `RelicApp` of your own.
 Future<void> serveWithOwnRelicApp(SimpleApp<NotesDeps> app) async {
   // #docregion fallback
-  await (relic.RelicApp()..fallback = cadenceHandler(app)).serve(port: 8080);
+  await (relic.RelicApp()..fallback = toRelic(app)).serve(port: 8080);
   // #enddocregion fallback
 }
 

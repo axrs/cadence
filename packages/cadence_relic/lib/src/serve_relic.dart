@@ -9,17 +9,14 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_io/cadence_io.dart';
 import 'package:relic/relic.dart' as relic;
 
+import 'from_relic.dart';
 import 'to_relic.dart';
-
-/// The old name of [CadenceRelicServer].
-@Deprecated('Use CadenceRelicServer')
-typedef RelicCadenceServer = CadenceRelicServer;
 
 /// A cadence app that relic serves. [startRelic] makes it.
 final class CadenceRelicServer implements RunningServer {
   CadenceRelicServer._(
     this._relicApp,
-    this.url,
+    this.uri,
     this.afterResponse, {
     relic.RelicApp? adminApp,
     this.adminUri,
@@ -41,17 +38,13 @@ final class CadenceRelicServer implements RunningServer {
   final OpenRequests _open = OpenRequests();
 
   /// The address of the server, for example `http://127.0.0.1:8080`.
-  final Uri url;
+  final Uri uri;
 
   /// The port of the server, for example `8080`. If the server got port 0, this is the port that it opened.
-  int get port => url.port;
+  int get port => uri.port;
 
   /// The address of the admin server, for example `http://127.0.0.1:8081`, or `null` if there is no admin server.
   final Uri? adminUri;
-
-  /// The old name of [adminUri].
-  @Deprecated('Use adminUri. This name goes away in a later version.')
-  Uri? get adminUrl => adminUri;
 
   /// The queue of the after-response work of the requests.
   @override
@@ -114,7 +107,7 @@ final class CadenceRelicServer implements RunningServer {
       (request) => _open.track(Future.sync(() => handler(request)));
 
   @override
-  String toString() => 'CadenceRelicServer($url)';
+  String toString() => 'CadenceRelicServer($uri)';
 }
 
 /// Builds the app with [build] and serves it with relic on [host] and [port].
@@ -159,14 +152,14 @@ Future<Checked<CadenceRelicServer>> startRelic<R, D>(
   final output = out ?? stdout;
   final errors = err ?? stderr;
   final App<R, D> app;
-  switch (await buildForRuntime(build, runtime: 'relic', errors: errors)) {
+  switch (await buildForRuntime(build, runtime: relicSource, err: errors)) {
     case Fail(:final issues):
       return Fail(issues);
     case Pass(:final value):
       app = value;
   }
   final RelayWorker<R, D>? relayWorker;
-  switch (relayWorkerOf(app, relay: relay, jobs: jobs, out: output, errors: errors)) {
+  switch (relayWorkerOf(app, relay: relay, jobs: jobs, out: output, err: errors)) {
     case Fail(:final issues):
       return Fail(issues);
     case Pass(:final value):
@@ -179,7 +172,7 @@ Future<Checked<CadenceRelicServer>> startRelic<R, D>(
   final relicApp = relic.RelicApp();
   final TrackedServerSocket connections;
   final TrackedServerSocket? adminConnections;
-  switch (await bindPorts(host, port: port, adminPort: adminPort, errors: errors)) {
+  switch (await bindPorts(host, port: port, adminPort: adminPort, err: errors)) {
     case Fail(:final issues):
       return Fail(issues);
     case Pass(value: (final main, final admin)):
@@ -195,20 +188,20 @@ Future<Checked<CadenceRelicServer>> startRelic<R, D>(
     ),
     _ => null,
   };
-  final workers = jobWorkersOf(app, jobs: jobs, errors: errors);
-  final url = serverUrl(connections.address, server.port);
+  final workers = jobWorkersOf(app, jobs: jobs, err: errors);
+  final uri = serverUri(connections.address, server.port);
   final running = CadenceRelicServer._(
     relicApp,
-    url,
+    uri,
     queue,
     adminApp: adminApp,
-    adminUri: adminServer == null ? null : serverUrl(connections.address, adminServer.port),
+    adminUri: adminServer == null ? null : serverUri(connections.address, adminServer.port),
     jobs: workers,
     relay: relayWorker,
     sockets: [connections, ?adminConnections],
   );
-  final handler = cadenceHandler(app, afterResponse: queue, clientIp: clientIp, connections: connections);
-  final adminHandler = cadenceHandler(app, afterResponse: queue, clientIp: clientIp, connections: adminConnections);
+  final handler = toRelic(app, afterResponse: queue, clientIp: clientIp, connections: connections);
+  final adminHandler = toRelic(app, afterResponse: queue, clientIp: clientIp, connections: adminConnections);
   bool isAdmin(relic.Request request) => isAdminPath(app, adminPrefix, request.url.path);
 
   relicApp.fallback = running._counted(
@@ -221,7 +214,7 @@ Future<Checked<CadenceRelicServer>> startRelic<R, D>(
   startJobWorkers(workers, out: output);
   startRelayWorker(relayWorker, relay: relay, out: output);
   if (running.adminUri case final adminUri?) output.writeln('Admin routes on ${adminUri.resolve(adminPrefix)}');
-  output.writeln('Listening on $url');
+  output.writeln('Listening on $uri');
   return Pass(running);
 }
 

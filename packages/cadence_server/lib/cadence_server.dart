@@ -6,7 +6,7 @@
 /// - [SupervisorProxy] and [ProxiedServerSocket]: the one public port of the supervisor, and the connections that it
 ///   copies to the workers with the address of the client.
 /// - [ServerWorker]: one `dart:io` server that serves an app in the current process.
-/// - [answerHttpRequest]: answers one `dart:io` request with an app.
+/// - [handleHttpRequest]: answers one `dart:io` request with an app.
 /// - [fromHttpRequest] and [writeRawResponse]: the change of a `dart:io` request into a `RawRequest`, and of a
 ///   `RawResponse` into a `dart:io` response.
 ///

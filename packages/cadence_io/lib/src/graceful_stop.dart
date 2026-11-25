@@ -84,7 +84,7 @@ final class StopDeadline {
   }
 }
 
-/// A server that started, and that can stop with grace. `ShelfServer`, `CadenceRelicServer`, `ServerWorker` and
+/// A server that started, and that can stop with grace. `CadenceShelfServer`, `CadenceRelicServer`, `ServerWorker` and
 /// `CadenceHost` are running servers.
 abstract interface class RunningServer {
   /// The number of requests that the server did not answer yet.

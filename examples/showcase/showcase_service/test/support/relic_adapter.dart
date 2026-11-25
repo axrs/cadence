@@ -26,7 +26,7 @@ final class RelicAdapter implements AdapterUnderTest {
 
   @override
   Future<RawResponse> send(RawRequest request) async {
-    final outgoing = await _client.openUrl(request.method.value, _server!.url.resolve('${request.uri}'));
+    final outgoing = await _client.openUrl(request.method.value, _server!.uri.resolve('${request.uri}'));
     outgoing
       ..followRedirects = false
       ..headers.removeAll('accept-encoding');

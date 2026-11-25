@@ -1,7 +1,7 @@
 /// The parts of a cadence server that use `dart:io` and no web framework. Each server adapter uses them.
 ///
-/// - [bindAddress], [bindServer], [bindPorts] and [serverUrl]: the address that a server binds for a host, the bind,
-///   and the URL of the server.
+/// - [bindAddress], [bindServer], [bindPorts] and [serverUri]: the address that a server binds for a host, the bind,
+///   and the URI of the server.
 /// - [ClientIp]: the address of the client, and whether it used HTTPS. The default trusts no header.
 /// - [configOrExit]: stops the start with each issue of a bad configuration.
 /// - [LogOutputs]: the standard output, the standard error and a file, for the outputs of a `LogPolicy`.

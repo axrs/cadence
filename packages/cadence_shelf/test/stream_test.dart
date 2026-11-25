@@ -13,7 +13,7 @@ import 'fixtures/row.dart';
 
 void main() {
   late FakeUnitOfWork<String> unit;
-  late ShelfServer server;
+  late CadenceShelfServer server;
   late RowSource source;
 
   Future<void> serve(int count) async {
@@ -24,7 +24,7 @@ void main() {
   }
 
   Future<HttpClientResponse> get(HttpClient client) async =>
-      (await client.getUrl(server.url.replace(path: '/rows'))).close();
+      (await client.getUrl(server.uri.replace(path: '/rows'))).close();
 
   /// Waits until [done] is true, for at most 5 seconds.
   Future<void> until(bool Function() done) async {

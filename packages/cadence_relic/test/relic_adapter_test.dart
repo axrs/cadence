@@ -77,7 +77,7 @@ Future<(HttpClientResponse, String)> _send(
 
 void main() {
   test('relic serves GetProduct over real HTTP, with the content type and each cookie', () async {
-    final server = await _serve(cadenceHandler(_shop()));
+    final server = await _serve(toRelic(_shop()));
     final (response, text) = await _send('GET', server.resolve('/products/prd_1'));
     expect(response.statusCode, 200);
     expect(response.headers.contentType?.mimeType, 'application/json');
@@ -175,10 +175,10 @@ void main() {
       'x-forwarded-proto': ['https'],
       'host': ['shop.example'],
     };
-    final trusted = await _serve(cadenceHandler(_shop(), clientIp: const ClientIp.fromForwarded(trustedHops: 1)));
+    final trusted = await _serve(toRelic(_shop(), clientIp: const ClientIp.fromForwarded(trustedHops: 1)));
     final (secure, _) = await _send('GET', trusted.resolve('/products/prd_1'), headers: proxied);
     expect(secure.headers.value('strict-transport-security'), 'max-age=31536000; includeSubDomains');
-    final plain = await _serve(cadenceHandler(_shop()));
+    final plain = await _serve(toRelic(_shop()));
     final (open, _) = await _send('GET', plain.resolve('/products/prd_1'), headers: proxied);
     expect(open.headers.value('strict-transport-security'), isNull);
   });

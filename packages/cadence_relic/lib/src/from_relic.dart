@@ -60,7 +60,7 @@ RawRequest fromRelic(
   final view = connectionViewOf(request);
   return RawRequest(
     method: HttpMethod(request.method.value),
-    uri: clientIp.uriFrom(view),
+    uri: clientIp.uriOf(view),
     headers: Headers.of(view.headers),
     body: RequestBody.stream(
       body ?? request.read(),

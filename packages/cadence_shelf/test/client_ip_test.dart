@@ -37,40 +37,40 @@ void main() {
   group('ClientIp.socket', () {
     test('gives the peer of the socket, and ignores the forwarded headers', () {
       final request = from(proxy, {'x-forwarded-for': spoofed, 'forwarded': 'for=$spoofed'});
-      expect(const ClientIp.socket().resolve(request), proxy);
+      expect(const ClientIp.socket().addressOf(connectionViewOf(request)), proxy);
     });
 
     test('gives null if shelf does not give the connection', () {
-      expect(const ClientIp.socket().resolve(from(null)), isNull);
+      expect(const ClientIp.socket().addressOf(connectionViewOf(from(null))), isNull);
     });
   });
 
   group('ClientIp.fromForwarded', () {
     test('with one trusted hop, a spoofed X-Forwarded-For value on the left is ignored', () {
       final request = from(proxy, {'x-forwarded-for': '$spoofed, $client'});
-      expect(const ClientIp.fromForwarded(trustedHops: 1).resolve(request), client);
+      expect(const ClientIp.fromForwarded(trustedHops: 1).addressOf(connectionViewOf(request)), client);
     });
 
     test('with two trusted hops, the strategy skips the socket and the second proxy', () {
       final request = from(proxy, {'x-forwarded-for': '$spoofed, $client, 10.0.0.2'});
-      expect(const ClientIp.fromForwarded(trustedHops: 2).resolve(request), client);
+      expect(const ClientIp.fromForwarded(trustedHops: 2).addressOf(connectionViewOf(request)), client);
     });
 
     test('repeated X-Forwarded-For headers make one chain, in their sequence', () {
       final request = from(proxy, {
         'x-forwarded-for': [spoofed, client],
       });
-      expect(const ClientIp.fromForwarded(trustedHops: 1).resolve(request), client);
+      expect(const ClientIp.fromForwarded(trustedHops: 1).addressOf(connectionViewOf(request)), client);
     });
 
     test('zero trusted hops is the socket', () {
       final request = from(proxy, {'x-forwarded-for': '$spoofed, $client'});
-      expect(const ClientIp.fromForwarded(trustedHops: 0).resolve(request), proxy);
+      expect(const ClientIp.fromForwarded(trustedHops: 0).addressOf(connectionViewOf(request)), proxy);
     });
 
     test('a chain shorter than the trusted hops gives its first address', () {
       final request = from(proxy, {'x-forwarded-for': client});
-      expect(const ClientIp.fromForwarded(trustedHops: 3).resolve(request), client);
+      expect(const ClientIp.fromForwarded(trustedHops: 3).addressOf(connectionViewOf(request)), client);
     });
 
     test('the strategy reads only its header, and Forwarded values can have quotes, brackets and ports', () {
@@ -79,21 +79,23 @@ void main() {
         'x-forwarded-for': client,
       });
       const forwarded = ClientIp.fromForwarded(trustedHops: 1, header: .forwarded);
-      expect(const ClientIp.fromForwarded(trustedHops: 1).resolve(request), client);
-      expect(forwarded.resolve(request), '2001:db8::1');
-      expect(forwarded.resolve(from(proxy, {'forwarded': 'for=$client:4711'})), client);
+      expect(const ClientIp.fromForwarded(trustedHops: 1).addressOf(connectionViewOf(request)), client);
+      expect(forwarded.addressOf(connectionViewOf(request)), '2001:db8::1');
+      expect(forwarded.addressOf(connectionViewOf(from(proxy, {'forwarded': 'for=$client:4711'}))), client);
     });
 
     test('a value that is not an IP address gives null, and does not become the address', () {
       expect(
-        const ClientIp.fromForwarded(trustedHops: 1).resolve(from(proxy, {'x-forwarded-for': 'evil.example'})),
+        const ClientIp.fromForwarded(
+          trustedHops: 1,
+        ).addressOf(connectionViewOf(from(proxy, {'x-forwarded-for': 'evil.example'}))),
         isNull,
       );
       expect(
         const ClientIp.fromForwarded(
           trustedHops: 1,
           header: .forwarded,
-        ).resolve(from(proxy, {'forwarded': 'for=unknown'})),
+        ).addressOf(connectionViewOf(from(proxy, {'forwarded': 'for=unknown'}))),
         isNull,
       );
     });
@@ -111,39 +113,53 @@ void main() {
 
     test('a URI with https is HTTPS for each strategy', () {
       final request = from(proxy, const {}, 'https://shop.example/notes');
-      expect((const ClientIp.socket().isHttps(request), one.isHttps(request)), (true, true));
+      expect(
+        (const ClientIp.socket().isHttps(connectionViewOf(request)), one.isHttps(connectionViewOf(request))),
+        (true, true),
+      );
     });
 
     test('ClientIp.socket and zero trusted hops ignore the forwarded protocol', () {
       final request = from(proxy, {'x-forwarded-proto': 'https', 'forwarded': 'for=$client;proto=https'});
-      expect(const ClientIp.socket().isHttps(request), isFalse);
-      expect(const ClientIp.fromForwarded(trustedHops: 0).isHttps(request), isFalse);
+      expect(const ClientIp.socket().isHttps(connectionViewOf(request)), isFalse);
+      expect(const ClientIp.fromForwarded(trustedHops: 0).isHttps(connectionViewOf(request)), isFalse);
     });
 
     test('one trusted hop reads the protocol that the proxy added', () {
-      expect(one.isHttps(from(proxy, {'x-forwarded-proto': 'https'})), isTrue);
-      expect(one.isHttps(from(proxy, {'x-forwarded-proto': 'HTTPS'})), isTrue);
-      expect(one.isHttps(from(proxy, {'x-forwarded-proto': 'http'})), isFalse);
-      expect(one.isHttps(from(proxy, {'forwarded': 'for=$client;proto=https'})), isFalse, reason: 'not its header');
-      expect(oneForwarded.isHttps(from(proxy, {'forwarded': 'for=$client;proto=https'})), isTrue);
-      expect(oneForwarded.isHttps(from(proxy, {'forwarded': 'for=$client'})), isFalse);
-      expect(one.isHttps(from(proxy)), isFalse);
+      expect(one.isHttps(connectionViewOf(from(proxy, {'x-forwarded-proto': 'https'}))), isTrue);
+      expect(one.isHttps(connectionViewOf(from(proxy, {'x-forwarded-proto': 'HTTPS'}))), isTrue);
+      expect(one.isHttps(connectionViewOf(from(proxy, {'x-forwarded-proto': 'http'}))), isFalse);
+      expect(
+        one.isHttps(connectionViewOf(from(proxy, {'forwarded': 'for=$client;proto=https'}))),
+        isFalse,
+        reason: 'not its header',
+      );
+      expect(oneForwarded.isHttps(connectionViewOf(from(proxy, {'forwarded': 'for=$client;proto=https'}))), isTrue);
+      expect(oneForwarded.isHttps(connectionViewOf(from(proxy, {'forwarded': 'for=$client'}))), isFalse);
+      expect(one.isHttps(connectionViewOf(from(proxy))), isFalse);
     });
 
     test('a spoofed protocol on the left is ignored', () {
-      expect(one.isHttps(from(proxy, {'x-forwarded-proto': 'https, http'})), isFalse);
-      expect(oneForwarded.isHttps(from(proxy, {'forwarded': 'proto=https, for=$client;proto=http'})), isFalse);
+      expect(one.isHttps(connectionViewOf(from(proxy, {'x-forwarded-proto': 'https, http'}))), isFalse);
+      expect(
+        oneForwarded.isHttps(connectionViewOf(from(proxy, {'forwarded': 'proto=https, for=$client;proto=http'}))),
+        isFalse,
+      );
     });
 
     test('two trusted hops read the protocol of the proxy farther from the server', () {
-      expect(two.isHttps(from(proxy, {'x-forwarded-proto': 'http, https, http'})), isTrue);
-      expect(two.isHttps(from(proxy, {'x-forwarded-proto': 'https'})), isTrue, reason: 'a shorter chain');
+      expect(two.isHttps(connectionViewOf(from(proxy, {'x-forwarded-proto': 'http, https, http'}))), isTrue);
+      expect(
+        two.isHttps(connectionViewOf(from(proxy, {'x-forwarded-proto': 'https'}))),
+        isTrue,
+        reason: 'a shorter chain',
+      );
     });
 
     test('each strategy reads the protocol of its own header only', () {
       final both = from(proxy, {'forwarded': 'for=$client;proto=http', 'x-forwarded-proto': 'https'});
-      expect(one.isHttps(both), isTrue);
-      expect(oneForwarded.isHttps(both), isFalse);
+      expect(one.isHttps(connectionViewOf(both)), isTrue);
+      expect(oneForwarded.isHttps(connectionViewOf(both)), isFalse);
     });
   });
 

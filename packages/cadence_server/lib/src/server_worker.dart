@@ -12,10 +12,6 @@ import 'from_http_request.dart';
 import 'proxied_socket.dart';
 import 'write_raw_response.dart';
 
-/// The old name of `defaultShutdownTimeout` of `cadence_io`.
-@Deprecated('Use defaultShutdownTimeout')
-const serverShutdownTimeout = defaultShutdownTimeout;
-
 /// Answers the `dart:io` [request] with [app], and writes the response.
 ///
 /// The steps are:
@@ -32,7 +28,7 @@ const serverShutdownTimeout = defaultShutdownTimeout;
 /// If `Host`, `X-Forwarded-Host` or `X-Forwarded-Proto` can change the path of the request, the response is `400`.
 /// Then the app does not get the request, and the response has `Connection: close`. See `unsafeUriHeaderOf`. This
 /// function does not throw.
-Future<void> answerHttpRequest(
+Future<void> handleHttpRequest(
   HttpRequest request,
   App<Object?, Object?> app, {
   required AfterResponseQueue afterResponse,
@@ -64,7 +60,7 @@ Future<void> answerHttpRequest(
 ///
 /// ```dart
 /// final worker = (await ServerWorker.start(app, port: 8080)).valueOrNull!;
-/// print('Listening on ${worker.url}');
+/// print('Listening on ${worker.uri}');
 /// ```
 ///
 /// The server sends no default header of `dart:io`. The `SecurityPolicy` of the app decides the security headers.
@@ -72,10 +68,10 @@ Future<void> answerHttpRequest(
 /// Use [stop] to stop the worker and let the open work finish. Use [close] to stop it at once.
 final class ServerWorker implements RunningServer {
   ServerWorker._(this.server, this.app, this.afterResponse, this.clientIp, this.unreadLimit, this._connections)
-    : url = serverUrl(server.address, server.port) {
+    : uri = serverUri(server.address, server.port) {
     server.listen(
       (request) => _open.track(
-        answerHttpRequest(
+        handleHttpRequest(
           request,
           app,
           afterResponse: afterResponse,
@@ -91,9 +87,9 @@ final class ServerWorker implements RunningServer {
   ///
   /// The worker binds the address that `bindAddress` gives for [host], for example `127.0.0.1` for `localhost`.
   ///
-  /// A [port] of `0` takes a free port. Read it from [url]. If [shared] is `true`, more isolates of this process can
+  /// A [port] of `0` takes a free port. Read it from [uri]. If [shared] is `true`, more isolates of this process can
   /// open the same port. The [clientIp] strategy decides the address of each client. The default trusts no header.
-  /// See `answerHttpRequest` for [unreadLimit].
+  /// See `handleHttpRequest` for [unreadLimit].
   ///
   /// If you give [proxySecret], the worker gets its connections from the supervisor of `serveCadence`. Each
   /// connection starts with a line that has the secret and the address of the client. See [ProxiedServerSocket].
@@ -138,14 +134,14 @@ final class ServerWorker implements RunningServer {
   /// The strategy that decides the address of each client.
   final ClientIp clientIp;
 
-  /// The most bytes of a body that the worker reads after the handler. See `answerHttpRequest`.
+  /// The most bytes of a body that the worker reads after the handler. See `handleHttpRequest`.
   final int unreadLimit;
 
   /// The address of the worker, for example `http://127.0.0.1:8080`. The host is the bound address. It stays the same after [close].
-  final Uri url;
+  final Uri uri;
 
   /// The port of the worker, for example `8080`. If the worker got port 0, this is the port that it opened.
-  int get port => url.port;
+  int get port => uri.port;
 
   final OpenRequests _open = OpenRequests();
 
@@ -189,5 +185,5 @@ final class ServerWorker implements RunningServer {
   }
 
   @override
-  String toString() => 'ServerWorker($url)';
+  String toString() => 'ServerWorker($uri)';
 }

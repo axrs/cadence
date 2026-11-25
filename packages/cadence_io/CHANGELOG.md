@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the servers the same names
 - feature: share the stop and the count of open requests
 - feature: send each request through one guarded path
 - feature: share the small helpers of the servers

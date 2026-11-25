@@ -9,6 +9,7 @@ import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_io/cadence_io.dart';
 
+import 'from_http_request.dart';
 import 'proxied_socket.dart';
 import 'server_worker.dart';
 import 'supervisor.dart';
@@ -74,7 +75,7 @@ Future<void> serveCadence<R, D>(
     final index = int.tryParse(role) ?? 0;
     final ServerWorker worker;
     final secret = Platform.environment[workerSecretVariable];
-    switch (await runWorker(
+    switch (await startWorker(
       build,
       index: index,
       host: secret == null ? host : InternetAddress.loopbackIPv4,
@@ -113,7 +114,7 @@ Future<void> serveCadence<R, D>(
       environment: {workerVariable: '$index', if (shared) workerSecretVariable: secret},
     ),
     onReady: () {
-      if (proxy case final proxy?) stdout.writeln('Listening on ${proxy.url}');
+      if (proxy case final proxy?) stdout.writeln('Listening on ${proxy.uri}');
     },
   );
   if (shared) {
@@ -160,7 +161,7 @@ List<String> workerArguments() {
   ];
 }
 
-/// Runs the role of the worker with the [index]: builds the app with [build], and serves it.
+/// Starts the role of the worker with the [index]: builds the app with [build], and serves it.
 ///
 /// If the app does not build, writes each issue to [err], and gives a `Fail` with the issues. If the port does not
 /// open, writes the reason to [err], and gives a `Fail` with `Unavailable`. Otherwise serves the app, and gives the
@@ -170,7 +171,7 @@ List<String> workerArguments() {
 /// If you give [proxySecret], the worker gets its connections from a [SupervisorProxy], and listens on [port].
 /// Otherwise the worker listens on [port] + [index], or on a free port if [port] is `0`. The [timeouts] set the idle
 /// time of a kept-alive connection.
-Future<Checked<ServerWorker>> runWorker<R, D>(
+Future<Checked<ServerWorker>> startWorker<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   required int index,
   Object host = 'localhost',
@@ -184,7 +185,7 @@ Future<Checked<ServerWorker>> runWorker<R, D>(
   final output = out ?? stdout;
   final errors = err ?? stderr;
   final App<R, D> app;
-  switch (await buildForRuntime(build, runtime: 'cadence_server', errors: errors)) {
+  switch (await buildForRuntime(build, runtime: serverSource, err: errors)) {
     case Fail(:final issues):
       return Fail(issues);
     case Pass(:final value):
@@ -207,7 +208,7 @@ Future<Checked<ServerWorker>> runWorker<R, D>(
     case Fail(:final issues):
       errors.writeln(_line(issues.first));
     case Pass(value: final worker):
-      output.writeln('Worker $index listening on ${worker.url}');
+      output.writeln('Worker $index listening on ${worker.uri}');
   }
   return started;
 }

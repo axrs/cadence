@@ -49,14 +49,14 @@ sealed class ClientIp {
   ///
   /// If the URI of [request] has the scheme `https`, the result is `true`. Otherwise, the strategy reads the
   /// forwarded protocol, if it trusts a proxy. This method does not throw.
-  bool httpsOf(ConnectionView request) => request.requestedUri.scheme == 'https';
+  bool isHttps(ConnectionView request) => request.requestedUri.scheme == 'https';
 
-  /// The URI of [request], with the scheme `https` if [httpsOf] is `true`.
+  /// The URI of [request], with the scheme `https` if [isHttps] is `true`.
   ///
   /// If the URI has the scheme `http` and the port 80, the new URI has the default port of HTTPS.
-  Uri uriFrom(ConnectionView request) {
+  Uri uriOf(ConnectionView request) {
     final uri = request.requestedUri;
-    if (uri.scheme != 'http' || !httpsOf(request)) return uri;
+    if (uri.scheme != 'http' || !isHttps(request)) return uri;
     return uri.replace(scheme: 'https', port: uri.port == 80 ? 443 : uri.port);
   }
 
@@ -175,8 +175,8 @@ final class _Forwarded extends ClientIp {
   }
 
   @override
-  bool httpsOf(ConnectionView request) {
-    if (super.httpsOf(request)) return true;
+  bool isHttps(ConnectionView request) {
+    if (super.isHttps(request)) return true;
     if (trustedHops == 0) return false;
     final protocols = _protocolsOf(request, header);
     if (protocols.isEmpty) return false;

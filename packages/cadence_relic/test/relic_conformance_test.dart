@@ -5,7 +5,7 @@ import 'package:cadence_relic/cadence_relic.dart';
 import 'package:cadence_test/cadence_test.dart';
 import 'package:relic/relic.dart' as relic;
 
-/// Serves the app with `cadenceHandler` in a `RelicApp` on a local port, and sends each request through a real HTTP
+/// Serves the app with `toRelic` in a `RelicApp` on a local port, and sends each request through a real HTTP
 /// connection.
 final class RelicAdapter implements AdapterUnderTest {
   relic.RelicServer? _server;
@@ -17,7 +17,7 @@ final class RelicAdapter implements AdapterUnderTest {
 
   @override
   Future<void> start(App<Object?, Object?> app) async {
-    _server = await (relic.RelicApp()..fallback = cadenceHandler(app)).serve(port: 0);
+    _server = await (relic.RelicApp()..fallback = toRelic(app)).serve(port: 0);
   }
 
   @override

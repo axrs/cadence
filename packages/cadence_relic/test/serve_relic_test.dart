@@ -27,11 +27,11 @@ void main() {
         allOf(
           contains('GET     /hello  Hello'),
           contains('Client IP: ClientIp.socket()'),
-          contains('Listening on ${server.url}'),
+          contains('Listening on ${server.uri}'),
         ),
       );
-      expect(await statusOf(server.url.resolve('/hello')), 204);
-      expect(await statusOf(server.url.resolve('/missing')), 404);
+      expect(await statusOf(server.uri.resolve('/hello')), 204);
+      expect(await statusOf(server.uri.resolve('/missing')), 404);
     });
 
     test('a 413 reaches the client, also on a connection that the client uses again', () async {
@@ -40,7 +40,7 @@ void main() {
       final client = HttpClient();
       addTearDown(() => client.close(force: true));
       Future<int> post(int size) async {
-        final request = await client.postUrl(server.url.resolve('/small'));
+        final request = await client.postUrl(server.uri.resolve('/small'));
         request.headers.contentType = .json;
         await request.addStream(Stream.value(utf8.encode('"${'a' * (size - 2)}"')));
         final response = await request.close();
@@ -87,9 +87,9 @@ void main() {
       final out = StringBuffer();
       final server = (await startRelic(buildHello, port: 0, out: out)).valueOrNull!;
       addTearDown(server.close);
-      expect(server.url.host, '127.0.0.1');
+      expect(server.uri.host, '127.0.0.1');
       expect(out.toString(), contains('Listening on http://127.0.0.1:${server.port}'));
-      expect(await statusOf(server.url.resolve('/hello')), 204);
+      expect(await statusOf(server.uri.resolve('/hello')), 204);
     });
 
     test('if the port does not open, gives a Fail with Unavailable', () async {
@@ -117,8 +117,8 @@ void main() {
       expect(out.toString(), contains('Admin routes on ${admin.resolve('/_admin')}'));
       expect(await statusOf(admin.resolve('/_admin/ping')), 200);
       expect(await statusOf(admin.resolve('/hello')), 404);
-      expect(await statusOf(server.url.resolve('/_admin/ping')), 404);
-      expect(await statusOf(server.url.resolve('/hello')), 204);
+      expect(await statusOf(server.uri.resolve('/_admin/ping')), 404);
+      expect(await statusOf(server.uri.resolve('/hello')), 204);
       expect(await server.stop(), isTrue);
       expect(() => statusOf(admin.resolve('/_admin/ping')), throwsA(isA<SocketException>()));
     });
@@ -132,8 +132,8 @@ void main() {
       );
       final server = started.valueOrNull!;
       addTearDown(server.close);
-      expect(await statusOf(server.url.resolve('/v1/_admin/ping')), 404);
-      expect(await statusOf(server.url.resolve('/v1/hello')), 204);
+      expect(await statusOf(server.uri.resolve('/v1/_admin/ping')), 404);
+      expect(await statusOf(server.uri.resolve('/v1/hello')), 204);
       expect(await statusOf(server.adminUri!.resolve('/v1/_admin/ping')), 200);
       expect(await server.stop(), isTrue);
     });
@@ -143,7 +143,7 @@ void main() {
       final server = started.valueOrNull!;
       addTearDown(server.close);
       expect(server.adminUri, isNull);
-      expect(await statusOf(server.url.resolve('/_admin/ping')), 200);
+      expect(await statusOf(server.uri.resolve('/_admin/ping')), 200);
     });
 
     test('if the admin port does not open, gives a Fail with Unavailable, and the main port closes', () async {

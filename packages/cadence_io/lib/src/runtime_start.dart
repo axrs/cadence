@@ -21,13 +21,13 @@ const defaultShutdownTimeout = Duration(seconds: 10);
 ///
 /// 1. Call [build]. If it throws, the result is a `Fail` with `Unexpected`.
 /// 2. Refuse an authenticator that trusts the claims of a gateway. The [runtime] has no gateway that verifies them.
-/// 3. If the result is a `Fail` and you give [errors], write the [title] and each issue to [errors].
+/// 3. If the result is a `Fail` and you give [err], write the [title] and each issue to [err].
 ///
 /// The default [title] is `The app did not build.`. This function does not throw.
 Future<Checked<App<R, D>>> buildForRuntime<R, D>(
   FutureOr<Checked<App<R, D>>> Function() build, {
   required String runtime,
-  StringSink? errors,
+  StringSink? err,
   String title = 'The app did not build.',
 }) async {
   Checked<App<R, D>> built;
@@ -41,7 +41,7 @@ Future<Checked<App<R, D>>> buildForRuntime<R, D>(
       built = Fail<App<R, D>>(issues);
     }
   }
-  if ((built, errors) case (Fail(:final issues), final sink?)) writeIssues(sink, title, issues);
+  if ((built, err) case (Fail(:final issues), final sink?)) writeIssues(sink, title, issues);
   return built;
 }
 
@@ -52,15 +52,15 @@ Future<Checked<App<R, D>>> buildForRuntime<R, D>(
 /// - [relay] is `null`.
 /// - [jobs] is `true`, and the app has the built-in job `cadence.outbox_relay`. That job delivers the entries.
 ///
-/// The relay writes a line to [out] for each batch with entries, and the issues of each failure to [errors]. See
-/// [writeRelayBatch]. If the app has no outbox or no unit of work, writes the issues to [errors], and gives a `Fail`.
+/// The relay writes a line to [out] for each batch with entries, and the issues of each failure to [err]. See
+/// [writeRelayBatch]. If the app has no outbox or no unit of work, writes the issues to [err], and gives a `Fail`.
 /// Give the result to [startRelayWorker]. This function does not throw.
 Checked<RelayWorker<R, D>?> relayWorkerOf<R, D>(
   App<R, D> app, {
   required RelayOptions? relay,
   required bool jobs,
   required StringSink out,
-  required StringSink errors,
+  required StringSink err,
 }) {
   if (relay == null) return const Pass(null);
   if (jobs && app.jobRegistry.jobs.any((job) => job.name == RelayJobOptions.name)) return const Pass(null);
@@ -72,7 +72,7 @@ Checked<RelayWorker<R, D>?> relayWorkerOf<R, D>(
     retry: relay.retry,
   )) {
     case Fail(:final issues):
-      writeIssues(errors, 'The outbox relay did not start.', issues);
+      writeIssues(err, 'The outbox relay did not start.', issues);
       return Fail(issues);
     case Pass(:final value):
       return Pass(
@@ -80,7 +80,7 @@ Checked<RelayWorker<R, D>?> relayWorkerOf<R, D>(
           value,
           idle: relay.idle,
           wake: relay.wake,
-          onBatch: (result) => writeRelayBatch(result, out, errors),
+          onBatch: (result) => writeRelayBatch(result, out, err),
         ),
       );
   }
@@ -106,17 +106,17 @@ void startRelayWorker(
 
 /// Writes the [result] of one batch of the outbox relay.
 ///
-/// - If the claim failed, writes the issues to [errors].
-/// - If the batch had entries, writes the report to [out], and the issues of each entry that failed to [errors].
+/// - If the claim failed, writes the issues to [err].
+/// - If the batch had entries, writes the report to [out], and the issues of each entry that failed to [err].
 /// - If the batch had no entries, writes nothing.
-void writeRelayBatch(Checked<RelayReport> result, StringSink out, StringSink errors) {
+void writeRelayBatch(Checked<RelayReport> result, StringSink out, StringSink err) {
   switch (result) {
     case Fail(:final issues):
-      writeIssues(errors, 'The outbox relay did not claim a batch.', issues);
+      writeIssues(err, 'The outbox relay did not claim a batch.', issues);
     case Pass(value: final report) when report.claimed > 0:
       out.writeln('Outbox relay: $report');
       for (final MapEntry(key: id, value: issues) in report.failures.entries) {
-        writeIssues(errors, 'The outbox relay did not deliver $id.', issues);
+        writeIssues(err, 'The outbox relay did not deliver $id.', issues);
       }
     case Pass():
       break;
@@ -157,12 +157,12 @@ void writeIssues(StringSink sink, String title, Issues issues) => sink
 /// Makes the job workers of the [app]. The workers do not start.
 ///
 /// The result is `null` if [jobs] is `false`, or if the app has no job. The workers write the issues of each failure
-/// to [errors]. Give the result to [startJobWorkers]. This function does not throw.
-JobWorkers<R, D>? jobWorkersOf<R, D>(App<R, D> app, {required bool jobs, required StringSink errors}) {
+/// to [err]. Give the result to [startJobWorkers]. This function does not throw.
+JobWorkers<R, D>? jobWorkersOf<R, D>(App<R, D> app, {required bool jobs, required StringSink err}) {
   if (!jobs || app.jobRegistry.jobs.isEmpty) return null;
   return JobWorkers<R, D>(
     JobRunner.of(app),
-    onFail: (where, issues) => writeIssues(errors, 'A job $where failed.', issues),
+    onFail: (where, issues) => writeIssues(err, 'A job $where failed.', issues),
   );
 }
 

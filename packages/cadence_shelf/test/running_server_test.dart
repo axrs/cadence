@@ -9,7 +9,7 @@ import 'package:test/test.dart';
 
 /// Starts the app with `startShelf` on a free port of the loopback address.
 final class ShelfServerUnderTest implements ServerUnderTest {
-  ShelfServer? _server;
+  CadenceShelfServer? _server;
 
   @override
   Future<Checked<int>> start(App<Object?, Object?> app, ServerStart options) async {

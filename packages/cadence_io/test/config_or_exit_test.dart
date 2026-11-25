@@ -22,7 +22,7 @@ Checked<({int port, Secret<String> token})> _read(ObjectReader r) {
 void main() {
   test('a correct configuration gives its value, and writes nothing', () {
     final errors = StringBuffer();
-    final config = configOrExit(_contract.parse({'PORT': '80', 'TOKEN': 'long enough'}), errors: errors, exit: _exit);
+    final config = configOrExit(_contract.parse({'PORT': '80', 'TOKEN': 'long enough'}), err: errors, exit: _exit);
     expect(config.port, 80);
     expect('$errors', isEmpty);
   });
@@ -30,7 +30,7 @@ void main() {
   test('a bad configuration writes each issue, with no secret, and exits with 78', () {
     final errors = StringBuffer();
     expect(
-      () => configOrExit(_contract.parse({'PORT': '80a', 'TOKEN': 'short'}), errors: errors, exit: _exit),
+      () => configOrExit(_contract.parse({'PORT': '80a', 'TOKEN': 'short'}), err: errors, exit: _exit),
       throwsA(isA<_Exited>().having((exited) => exited.code, 'code', configExitCode)),
     );
     final text = '$errors';

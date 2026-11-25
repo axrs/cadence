@@ -4219,7 +4219,7 @@ void main() {
     addTearDown(worker.stop);
     final client = HttpClient();
     addTearDown(client.close);
-    final response = await (await client.getUrl(worker.url.resolve('/notes/nte_1'))).close();
+    final response = await (await client.getUrl(worker.uri.resolve('/notes/nte_1'))).close();
     await response.drain<void>();
     expect(response.statusCode, 200);
   });
@@ -4844,7 +4844,7 @@ void main() {
     addTearDown(server.close);
     final client = HttpClient();
     addTearDown(client.close);
-    final response = await (await client.getUrl(server.url.resolve('/notes/nte_1'))).close();
+    final response = await (await client.getUrl(server.uri.resolve('/notes/nte_1'))).close();
     await response.drain<void>();
     expect(response.statusCode, 200);
     expect(await server.stop(), isTrue);

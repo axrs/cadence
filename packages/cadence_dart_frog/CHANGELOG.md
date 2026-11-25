@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the servers the same names
 - fix: close a connection whose client does not read
 - feature: run the stop and the workers of each server in one suite
 - feature: run the timeouts of each server in one suite

@@ -11,7 +11,7 @@ void main() {
       'x-forwarded-proto': ['https'],
     });
     expect(const ClientIp.socket().addressOf(request), '10.0.0.1');
-    expect(const ClientIp.socket().httpsOf(request), isFalse);
+    expect(const ClientIp.socket().isHttps(request), isFalse);
     expect(const ClientIp.socket().addressOf(view(null)), isNull);
   });
 
@@ -21,8 +21,8 @@ void main() {
     });
     const strategy = ClientIp.fromForwarded(trustedHops: 1, header: .forwarded);
     expect(strategy.addressOf(request), '2001:db8::1');
-    expect(strategy.httpsOf(request), isTrue);
-    expect(strategy.uriFrom(request), Uri.parse('https://shop.example:443/products'));
+    expect(strategy.isHttps(request), isTrue);
+    expect(strategy.uriOf(request), Uri.parse('https://shop.example:443/products'));
     expect(const ClientIp.fromForwarded(trustedHops: 2, header: .forwarded).addressOf(request), '198.51.100.9');
   });
 
@@ -33,7 +33,7 @@ void main() {
     });
     const strategy = ClientIp.fromForwarded(trustedHops: 1);
     expect(strategy.addressOf(request), '203.0.113.7');
-    expect(strategy.httpsOf(request), isTrue);
+    expect(strategy.isHttps(request), isTrue);
     expect(strategy.toString(), 'ClientIp.fromForwarded(trustedHops: 1)');
   });
 
@@ -46,7 +46,7 @@ void main() {
     });
     const strategy = ClientIp.fromForwarded(trustedHops: 1);
     expect(strategy.addressOf(request), '203.0.113.7');
-    expect(strategy.httpsOf(request), isFalse);
+    expect(strategy.isHttps(request), isFalse);
     final hidden = view('10.0.0.1', {
       'forwarded': ['for=unknown'],
       'x-forwarded-for': ['203.0.113.7'],
@@ -62,7 +62,7 @@ void main() {
     });
     const strategy = ClientIp.fromForwarded(trustedHops: 1, header: .forwarded);
     expect(strategy.addressOf(request), '203.0.113.7');
-    expect(strategy.httpsOf(request), isFalse);
+    expect(strategy.isHttps(request), isFalse);
     final noForwarded = view('10.0.0.1', {
       'x-forwarded-for': ['6.6.6.6'],
     });

@@ -9,7 +9,7 @@
 ///
 /// ## Use relic yourself
 ///
-/// - [cadenceHandler]: the app as a relic `Handler`.
+/// - [toRelic]: the app as a relic `Handler`.
 /// - [CadenceRelicApp.mountCadence]: adds the app under a path of a `RelicApp`.
 /// - [fromRelic] and [toRelicResponse]: change a relic request into a `RawRequest`, and a `RawResponse` into a relic
 ///   response.

@@ -10,6 +10,8 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_io/cadence_io.dart';
 import 'package:dart_frog/dart_frog.dart';
 
+import 'cadence_app.dart';
+
 /// The app that [cadenceProvider] built, with no type arguments, and the settings of the adapters.
 ///
 /// dart_frog finds a provided value by the name of its type. The adapters of this package do not know the root
@@ -74,7 +76,7 @@ Future<Checked<App<R, D>>> _build<R, D>(
   FutureOr<Checked<App<R, D>>> Function() build,
   void Function(Issues issues) onFail,
 ) async {
-  final result = await buildForRuntime(build, runtime: 'dart_frog');
+  final result = await buildForRuntime(build, runtime: dartFrogSource);
   if (result case Fail(:final issues)) onFail(issues);
   return result;
 }

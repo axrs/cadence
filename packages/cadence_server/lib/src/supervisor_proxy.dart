@@ -19,7 +19,7 @@ import 'supervisor.dart';
 /// Before the bytes of the client, the proxy writes a first line with the [secret] and the address of the client.
 /// The worker reads that line with [ProxiedServerSocket]. Thus `ClientIp` in the worker sees the real client.
 final class SupervisorProxy {
-  SupervisorProxy._(this.socket, this.supervisor, this.secret) : url = serverUrl(socket.address, socket.port);
+  SupervisorProxy._(this.socket, this.supervisor, this.secret) : uri = serverUri(socket.address, socket.port);
 
   /// Opens the public port on [host] and [port] for the workers of [supervisor].
   ///
@@ -47,10 +47,10 @@ final class SupervisorProxy {
   final String secret;
 
   /// The public address, for example `http://localhost:8080`.
-  final Uri url;
+  final Uri uri;
 
   /// The public port, for example `8080`. If the proxy got port 0, this is the port that it opened.
-  int get port => url.port;
+  int get port => uri.port;
 
   var _next = 0;
 
@@ -118,5 +118,5 @@ final class SupervisorProxy {
   }
 
   @override
-  String toString() => 'SupervisorProxy($url)';
+  String toString() => 'SupervisorProxy($uri)';
 }

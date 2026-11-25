@@ -1,4 +1,4 @@
-/// The address that a server binds, and the URL of a server.
+/// The address that a server binds, and the URI of a server.
 library;
 
 import 'dart:io';
@@ -51,18 +51,18 @@ Future<Checked<ServerSocket>> bindServer(Object host, int port, {bool shared = f
 /// Opens the [port] on the address of [host]. If [adminPort] is not `null`, also opens the admin port on that address.
 ///
 /// The result has the server socket of each port, in a `TrackedServerSocket`. If a port does not open, the function
-/// writes the reason to [errors], closes the other port, and gives a `Fail` with `Unavailable`. This function does
+/// writes the reason to [err], closes the other port, and gives a `Fail` with `Unavailable`. This function does
 /// not throw.
 Future<Checked<(TrackedServerSocket, TrackedServerSocket?)>> bindPorts(
   Object host, {
   required int port,
   required int? adminPort,
-  required StringSink errors,
+  required StringSink err,
 }) async {
   final ServerSocket main;
   switch (await bindServer(host, port)) {
     case Fail(:final issues):
-      errors.writeln('The server did not open $host:$port: ${issues.first.describe()}');
+      err.writeln('The server did not open $host:$port: ${issues.first.describe()}');
       return Fail(issues);
     case Pass(:final value):
       main = value;
@@ -71,17 +71,17 @@ Future<Checked<(TrackedServerSocket, TrackedServerSocket?)>> bindPorts(
   switch (await bindServer(main.address, adminPort)) {
     case Fail(:final issues):
       await main.close();
-      errors.writeln('The admin server did not open $host:$adminPort: ${issues.first.describe()}');
+      err.writeln('The admin server did not open $host:$adminPort: ${issues.first.describe()}');
       return Fail(issues);
     case Pass(:final value):
       return Pass((TrackedServerSocket(main), TrackedServerSocket(value)));
   }
 }
 
-/// The URL of a server that listens on [address] and [port], for example `http://127.0.0.1:8080`.
+/// The URI of a server that listens on [address] and [port], for example `http://127.0.0.1:8080`.
 ///
-/// The host of the URL is the bound address as text, not a name.
-Uri serverUrl(InternetAddress address, int port) => Uri(scheme: 'http', host: address.address, port: port);
+/// The host of the URI is the bound address as text, not a name.
+Uri serverUri(InternetAddress address, int port) => Uri(scheme: 'http', host: address.address, port: port);
 
 Future<Checked<InternetAddress>> _lookUp(String name) async {
   try {

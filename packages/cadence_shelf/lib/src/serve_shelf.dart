@@ -8,12 +8,13 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_io/cadence_io.dart';
 import 'package:shelf/shelf.dart' as shelf;
 
+import 'from_shelf.dart';
 import 'handle_http_request.dart';
 import 'to_shelf.dart';
 
 /// A running server of an app.
-final class ShelfServer implements RunningServer {
-  ShelfServer._(
+final class CadenceShelfServer implements RunningServer {
+  CadenceShelfServer._(
     this.server,
     this.afterResponse,
     shelf.Handler handler, {
@@ -26,13 +27,13 @@ final class ShelfServer implements RunningServer {
     TrackedServerSocket? adminConnections,
     this.unreadWait = GuardedBody.defaultUnreadWait,
   }) : _sockets = [?connections, ?adminConnections],
-       url = _urlOf(server),
-       adminUri = adminServer == null ? null : _urlOf(adminServer) {
+       uri = _uriOf(server),
+       adminUri = adminServer == null ? null : _uriOf(adminServer) {
     _listen(server, handler, connections);
     if (adminServer case final admin?) _listen(admin, adminHandler!, adminConnections);
   }
 
-  static Uri _urlOf(HttpServer server) => serverUrl(server.address, server.port);
+  static Uri _uriOf(HttpServer server) => serverUri(server.address, server.port);
 
   void _listen(HttpServer server, shelf.Handler handler, TrackedServerSocket? connections) => server.listen(
     (request) => _open.track(
@@ -62,10 +63,6 @@ final class ShelfServer implements RunningServer {
   /// The address of the admin server, for example `http://127.0.0.1:8081`, or `null` if there is no admin server.
   final Uri? adminUri;
 
-  /// The old name of [adminUri].
-  @Deprecated('Use adminUri. This name goes away in a later version.')
-  Uri? get adminUrl => adminUri;
-
   /// The queue of the after-response work of the requests.
   @override
   final AfterResponseQueue afterResponse;
@@ -77,10 +74,10 @@ final class ShelfServer implements RunningServer {
   final RelayWorker<Object?, Object?>? relay;
 
   /// The address of the server, for example `http://127.0.0.1:8080`. The host is the bound address. It stays the same after [stop].
-  final Uri url;
+  final Uri uri;
 
   /// The port of the server, for example `8080`. If the server got port 0, this is the port that it opened.
-  int get port => url.port;
+  int get port => uri.port;
 
   /// The number of requests that the server did not answer yet.
   @override
@@ -127,7 +124,7 @@ final class ShelfServer implements RunningServer {
   }
 
   @override
-  String toString() => 'ShelfServer($url)';
+  String toString() => 'CadenceShelfServer($uri)';
 }
 
 /// Builds the app with [build], writes its route listing to [out], and serves it on [host] and [port].
@@ -158,7 +155,7 @@ final class ShelfServer implements RunningServer {
 /// admin port does not open, the result is a `Fail` with `Unavailable`.
 ///
 /// The [timeouts] set the idle time of a kept-alive connection. The default is 60 seconds.
-Future<Checked<ShelfServer>> startShelf<R, D>(
+Future<Checked<CadenceShelfServer>> startShelf<R, D>(
   Future<Checked<App<R, D>>> Function() build, {
   Object host = 'localhost',
   int port = 8080,
@@ -174,14 +171,14 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
   final output = out ?? stdout;
   final errors = err ?? stderr;
   final App<R, D> app;
-  switch (await buildForRuntime(build, runtime: 'shelf', errors: errors)) {
+  switch (await buildForRuntime(build, runtime: shelfSource, err: errors)) {
     case Fail(:final issues):
       return Fail(issues);
     case Pass(:final value):
       app = value;
   }
   final RelayWorker<R, D>? relayWorker;
-  switch (relayWorkerOf(app, relay: relay, jobs: jobs, out: output, errors: errors)) {
+  switch (relayWorkerOf(app, relay: relay, jobs: jobs, out: output, err: errors)) {
     case Fail(:final issues):
       return Fail(issues);
     case Pass(:final value):
@@ -192,7 +189,7 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
     ..writeln();
   final TrackedServerSocket connections;
   final TrackedServerSocket? adminConnections;
-  switch (await bindPorts(host, port: port, adminPort: adminPort, errors: errors)) {
+  switch (await bindPorts(host, port: port, adminPort: adminPort, err: errors)) {
     case Fail(:final issues):
       return Fail(issues);
     case Pass(value: (final main, final admin)):
@@ -205,11 +202,11 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
   final adminServer = adminConnections == null ? null : HttpServer.listenOn(adminConnections);
   if (adminServer != null) timeouts.applyTo(adminServer);
   final queue = AfterResponseQueue();
-  final workers = jobWorkersOf(app, jobs: jobs, errors: errors);
+  final workers = jobWorkersOf(app, jobs: jobs, err: errors);
   final handler = toShelf(app, afterResponse: queue, clientIp: clientIp);
   bool isAdmin(shelf.Request request) => isAdminPath(app, adminPrefix, request.requestedUri.path);
 
-  final running = ShelfServer._(
+  final running = CadenceShelfServer._(
     server,
     queue,
     adminServer == null ? handler : (request) => isAdmin(request) ? shelf.Response.notFound(null) : handler(request),
@@ -228,7 +225,7 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
   startJobWorkers(workers, out: output);
   startRelayWorker(relayWorker, relay: relay, out: output);
   if (running.adminUri case final adminUri?) output.writeln('Admin routes on ${adminUri.resolve(adminPrefix)}');
-  output.writeln('Listening on ${running.url}');
+  output.writeln('Listening on ${running.uri}');
   return Pass(running);
 }
 
@@ -237,7 +234,7 @@ Future<Checked<ShelfServer>> startShelf<R, D>(
 /// If the app does not build, writes each issue to the standard error, and stops the process with the exit code
 /// 78 ([exitConfig]). The port does not open. If the port does not open, stops the process with the exit code 1.
 ///
-/// On `SIGINT` or `SIGTERM`, stops the server with `ShelfServer.stop` and the [shutdownTimeout], then stops the
+/// On `SIGINT` or `SIGTERM`, stops the server with `CadenceShelfServer.stop` and the [shutdownTimeout], then stops the
 /// process with the exit code 0. Windows has no `SIGTERM`, so there only `SIGINT` (Ctrl+C) stops the server.
 ///
 /// The [clientIp] strategy decides the address of each client. The default trusts no header. If [jobs] is `true`,
@@ -256,7 +253,7 @@ Future<void> serveShelf<R, D>(
   ServerTimeouts timeouts = .standard,
   Duration shutdownTimeout = defaultShutdownTimeout,
 }) async {
-  final ShelfServer server;
+  final CadenceShelfServer server;
   switch (await startShelf(
     build,
     host: host,

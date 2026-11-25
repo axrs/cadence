@@ -13,7 +13,7 @@ import '../concepts/architecture.dart';
 Future<ServerWorker> startOneWorker(SimpleApp<NotesDeps> app) async {
   // #docregion worker
   final worker = (await ServerWorker.start(app, port: 8080)).valueOrNull!;
-  print('Listening on ${worker.url}');
+  print('Listening on ${worker.uri}');
   // #enddocregion worker
   return worker;
 }
@@ -24,7 +24,7 @@ Future<void> answerOwnServer(SimpleApp<NotesDeps> app) async {
   final server = await HttpServer.bind('localhost', 8080);
   final queue = AfterResponseQueue();
   await for (final request in server) {
-    unawaited(answerHttpRequest(request, app, afterResponse: queue));
+    unawaited(handleHttpRequest(request, app, afterResponse: queue));
   }
   // #enddocregion own-server
 }

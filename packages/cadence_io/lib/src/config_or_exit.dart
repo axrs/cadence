@@ -10,20 +10,20 @@ import 'runtime_start.dart';
 /// The exit code of a bad configuration, `EX_CONFIG` of `sysexits.h`. It is the same value as [exitConfig].
 const configExitCode = exitConfig;
 
-/// Gives the configuration of a `Pass`. On a `Fail`, writes each issue to [errors] and stops the process.
+/// Gives the configuration of a `Pass`. On a `Fail`, writes each issue to [err] and stops the process.
 ///
 /// Call it in `main`, before the server starts, with the result of `loadConfig` or `ConfigContract.parse`. The exit
-/// code is [configExitCode]. A secret field does not show its value in an issue. The default [errors] is `stderr`.
+/// code is [configExitCode]. A secret field does not show its value in an issue. The default [err] is `stderr`.
 ///
 /// ```dart
 /// final config = configOrExit(ShopConfig.contract.parse(Platform.environment));
 /// ```
-T configOrExit<T>(Checked<T> config, {StringSink? errors, Never Function(int code) exit = io.exit}) {
+T configOrExit<T>(Checked<T> config, {StringSink? err, Never Function(int code) exit = io.exit}) {
   switch (config) {
     case Pass(:final value):
       return value;
     case Fail(:final issues):
-      writeIssues(errors ?? io.stderr, 'The configuration is not correct.', issues);
+      writeIssues(err ?? io.stderr, 'The configuration is not correct.', issues);
       exit(configExitCode);
   }
 }

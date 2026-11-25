@@ -64,7 +64,7 @@ void main() {
   group('buildForRuntime', () {
     test('gives the app of a build that passes, and writes nothing', () async {
       final errors = StringBuffer();
-      final built = await buildForRuntime(_app, runtime: 'shelf', errors: errors);
+      final built = await buildForRuntime(_app, runtime: 'shelf', err: errors);
       expect(built, isA<Pass<App<String, String>>>());
       expect('$errors', isEmpty);
     });
@@ -74,7 +74,7 @@ void main() {
       final built = await buildForRuntime<String, String>(
         () => throw StateError('no root'),
         runtime: 'shelf',
-        errors: errors,
+        err: errors,
       );
       expect(built.issuesOrNull!.single.kind, isA<Unexpected>());
       expect('$errors', startsWith('The app did not build. Issues: 1.\n  - '));
@@ -85,7 +85,7 @@ void main() {
       final built = await buildForRuntime<String, String>(
         () => Fail(Issues.of(_issue(), [_issue()])),
         runtime: 'relic',
-        errors: errors,
+        err: errors,
         title: 'The cadence app did not build.',
       );
       expect(built.issuesOrNull, hasLength(2));
@@ -100,7 +100,7 @@ void main() {
       final built = await buildForRuntime(
         () => _app(auth: const _Trusting()),
         runtime: 'relic',
-        errors: errors,
+        err: errors,
       );
       final issue = built.issuesOrNull!.single;
       expect(issue.kind, isA<Inconsistent>());
@@ -117,7 +117,7 @@ void main() {
   group('relayWorkerOf', () {
     test('gives null with no options', () {
       final out = StringBuffer();
-      expect(relayWorkerOf(_built(), relay: null, jobs: false, out: out, errors: out).valueOrNull, isNull);
+      expect(relayWorkerOf(_built(), relay: null, jobs: false, out: out, err: out).valueOrNull, isNull);
       expect('$out', isEmpty);
     });
 
@@ -129,7 +129,7 @@ void main() {
         relay: const RelayOptions(),
         jobs: true,
         out: StringBuffer(),
-        errors: StringBuffer(),
+        err: StringBuffer(),
       );
       expect(result, isA<Pass<RelayWorker<String, String>?>>());
       expect(result.valueOrNull, isNull);
@@ -141,7 +141,7 @@ void main() {
         relay: const RelayOptions(batch: 7),
         jobs: false,
         out: StringBuffer(),
-        errors: StringBuffer(),
+        err: StringBuffer(),
       ).valueOrNull!;
       expect(worker.relay.batch, 7);
       expect(worker.running, isFalse);
@@ -154,7 +154,7 @@ void main() {
         relay: const RelayOptions(),
         jobs: false,
         out: StringBuffer(),
-        errors: errors,
+        err: errors,
       );
       expect(result, isA<Fail<RelayWorker<String, String>?>>());
       expect('$errors', startsWith('The outbox relay did not start. Issues: '));
@@ -169,7 +169,7 @@ void main() {
         relay: const RelayOptions(batch: 7, idle: Duration(milliseconds: 20)),
         jobs: false,
         out: out,
-        errors: out,
+        err: out,
       ).valueOrNull!;
       startRelayWorker(worker, relay: const RelayOptions(), out: out);
       addTearDown(() => worker.stop(timeout: Duration.zero));
@@ -231,15 +231,15 @@ void main() {
 
   group('jobWorkersOf', () {
     test('gives null if the server does not run the jobs', () {
-      expect(jobWorkersOf(_built(relayJob: true), jobs: false, errors: StringBuffer()), isNull);
+      expect(jobWorkersOf(_built(relayJob: true), jobs: false, err: StringBuffer()), isNull);
     });
 
     test('gives null if the app has no job', () {
-      expect(jobWorkersOf(_built(), jobs: true, errors: StringBuffer()), isNull);
+      expect(jobWorkersOf(_built(), jobs: true, err: StringBuffer()), isNull);
     });
 
     test('makes workers that did not start', () {
-      final workers = jobWorkersOf(_built(relayJob: true), jobs: true, errors: StringBuffer());
+      final workers = jobWorkersOf(_built(relayJob: true), jobs: true, err: StringBuffer());
       expect(workers?.running, isFalse);
     });
   });
@@ -247,7 +247,7 @@ void main() {
   group('startJobWorkers', () {
     test('starts the workers and writes the queues', () async {
       final out = StringBuffer();
-      final workers = jobWorkersOf(_built(relayJob: true), jobs: true, errors: out)!;
+      final workers = jobWorkersOf(_built(relayJob: true), jobs: true, err: out)!;
       startJobWorkers(workers, out: out);
       addTearDown(() => workers.stop(timeout: Duration.zero));
       expect(workers.running, isTrue);

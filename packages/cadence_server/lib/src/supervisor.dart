@@ -205,10 +205,6 @@ final class Supervisor {
 /// Ignores an error of the output of a worker. An error of a pipe must not stop the supervisor.
 void _ignore(Object _) {}
 
-/// The old name of [localUri].
-@Deprecated('Use localUri. This name goes away in a later version.')
-Uri? localUrl(String text) => localUri(text);
-
 /// Gives the URL in [text] if its host is a loopback address or `localhost`. Else gives `null`.
 ///
 /// The supervisor sends the secret of a worker to the URL of the worker. Thus it accepts only a URL on this computer.

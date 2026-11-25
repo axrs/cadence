@@ -15,7 +15,7 @@ const serverSource = 'server';
 /// The URI has no part from a forwarded header ([connectionUri]). `dart:io` takes the scheme from
 /// `X-Forwarded-Proto` and the host from `X-Forwarded-Host`, which a client can send. Give [secure] `true` if the
 /// server ends TLS itself.
-ConnectionView connectionViewOfHttpRequest(HttpRequest request, {bool secure = false}) {
+ConnectionView connectionViewOf(HttpRequest request, {bool secure = false}) {
   final headers = headersOfHttpRequest(request);
   return ConnectionView(
     requestedUri: connectionUri(request.requestedUri, headers, secure: secure),
@@ -43,10 +43,10 @@ RawRequest fromHttpRequest(
   Stream<List<int>>? body,
   ClientIp clientIp = const ClientIp.socket(),
 }) {
-  final view = connectionViewOfHttpRequest(request);
+  final view = connectionViewOf(request);
   return RawRequest(
     method: HttpMethod(request.method.toUpperCase()),
-    uri: clientIp.uriFrom(view),
+    uri: clientIp.uriOf(view),
     headers: Headers.of(view.headers),
     body: RequestBody.stream(body ?? request, contentLength: request.contentLength < 0 ? null : request.contentLength),
     meta: RequestMeta(

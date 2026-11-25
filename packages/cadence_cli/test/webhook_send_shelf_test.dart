@@ -71,7 +71,7 @@ void main() {
         'stripe',
         'payment_intent.succeeded',
         '--to',
-        '${server.url}/webhooks/stripe',
+        '${server.uri}/webhooks/stripe',
         ...options,
       ])!,
       out: out,

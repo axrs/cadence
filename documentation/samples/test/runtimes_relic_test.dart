@@ -21,7 +21,7 @@ void main() {
   test('startRelic serves the app on a free port, and stops', () async {
     final server = (await startNotesOnRelic(NoteStore({'nte_1': const Note('Buy milk')}))).valueOrNull!;
     addTearDown(server.close);
-    expect(await _get(server.url.resolve('/notes/nte_1')), (200, '{"text":"Buy milk"}'));
+    expect(await _get(server.uri.resolve('/notes/nte_1')), (200, '{"text":"Buy milk"}'));
     expect(await server.stop(), isTrue);
   });
 

@@ -62,13 +62,13 @@ void main() {
     final worker = (await ServerWorker.start(await shopApp(), port: 0)).valueOrNull!;
     addTearDown(worker.close);
     expect(worker.port, isNot(0));
-    expect(worker.port, worker.url.port);
+    expect(worker.port, worker.uri.port);
 
-    final (status, type, product) = await getJson(worker.url.resolve('/products/prd_1'));
+    final (status, type, product) = await getJson(worker.uri.resolve('/products/prd_1'));
     expect((status, type), (200, 'application/json'));
     expect(product, allOf(containsPair('id', 'prd_1'), containsPair('name', 'Desk lamp')));
 
-    final (badStatus, badType, problem) = await getJson(worker.url.resolve('/products/lamp'));
+    final (badStatus, badType, problem) = await getJson(worker.uri.resolve('/products/lamp'));
     expect((badStatus, badType), (422, 'application/problem+json'));
     expect(((problem! as Map)['issues'] as List).single, containsPair('pointer', '/path/productId'));
   });
@@ -78,7 +78,7 @@ void main() {
     addTearDown(worker.close);
     final client = HttpClient();
     addTearDown(client.close);
-    final request = await client.postUrl(worker.url.resolve('/notes'));
+    final request = await client.postUrl(worker.uri.resolve('/notes'));
     request.headers
       ..chunkedTransferEncoding = true
       ..contentType = .json;
@@ -92,7 +92,7 @@ void main() {
     final worker = (await ServerWorker.start(notesApp(), port: 0)).valueOrNull!;
     addTearDown(worker.close);
     expect(worker.server.address, InternetAddress.loopbackIPv4);
-    expect(worker.url.toString(), 'http://127.0.0.1:${worker.port}');
+    expect(worker.uri.toString(), 'http://127.0.0.1:${worker.port}');
   });
 
   test('a host name that does not resolve gives a Fail with Unavailable, and does not throw', () async {
