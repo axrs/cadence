@@ -13,13 +13,28 @@ import 'outgoing_refund.dart';
 /// The rules of the ids and the texts of a refund.
 abstract final class RefundRules {
   /// The id of a shop, for example `shp_1`.
-  static const shopId = TextRule(pattern: r'^shp_[A-Za-z0-9]{1,40}$', patternName: 'shop_id', examples: ['shp_1']);
+  static const shopId = TextRule(
+    maxLength: 44,
+    pattern: r'^shp_[A-Za-z0-9]{1,40}$',
+    patternName: 'shop_id',
+    examples: ['shp_1'],
+  );
 
   /// The id of an order, for example `ord_1`.
-  static const orderId = TextRule(pattern: r'^ord_[A-Za-z0-9]{1,40}$', patternName: 'order_id', examples: ['ord_1']);
+  static const orderId = TextRule(
+    maxLength: 44,
+    pattern: r'^ord_[A-Za-z0-9]{1,40}$',
+    patternName: 'order_id',
+    examples: ['ord_1'],
+  );
 
   /// The id of a line of an order, for example `lin_1`.
-  static const lineId = TextRule(pattern: r'^lin_[A-Za-z0-9]{1,40}$', patternName: 'line_id', examples: ['lin_1']);
+  static const lineId = TextRule(
+    maxLength: 44,
+    pattern: r'^lin_[A-Za-z0-9]{1,40}$',
+    patternName: 'line_id',
+    examples: ['lin_1'],
+  );
 
   /// The note of a refund.
   static const note = TextRule(minLength: 1, maxLength: 1000);

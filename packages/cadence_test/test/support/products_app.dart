@@ -15,7 +15,7 @@ final class Product {
   static const contract = Contract<Product>(name: 'Product', schema: ObjectRule(_read), toData: _toData);
 
   static Checked<Product> _read(ObjectReader f) {
-    final id = f.required('id', const TextRule(pattern: r'^prd_', patternName: 'product_id'));
+    final id = f.required('id', const TextRule(maxLength: 36, pattern: r'^prd_', patternName: 'product_id'));
     final name = f.required('name', const TextRule());
     return f.build(() => Product(id.value, name.value));
   }
@@ -24,7 +24,7 @@ final class Product {
 }
 
 Checked<({String id, int limit})> readProduct(RequestReader r) {
-  final id = r.path('id', const TextRule(pattern: r'^prd_', patternName: 'product_id'));
+  final id = r.path('id', const TextRule(maxLength: 36, pattern: r'^prd_', patternName: 'product_id'));
   final limit = r.queryOr('limit', const Integer(max: 10), 5);
   return r.build(() => (id: id.value, limit: limit.value));
 }

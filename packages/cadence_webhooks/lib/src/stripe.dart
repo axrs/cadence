@@ -113,7 +113,12 @@ sealed class IncomingStripeEvent {
   /// The event as Data, in the form of Stripe.
   Map<String, Object?> toData();
 
-  static const _id = TextRule(pattern: r'^evt_\S+$', patternName: 'stripe_event_id', examples: ['evt_1']);
+  static const _id = TextRule(
+    maxLength: 255,
+    pattern: r'^evt_\S+$',
+    patternName: 'stripe_event_id',
+    examples: ['evt_1'],
+  );
 
   /// Reads `id`, `created` and the object of `data`, and builds the event with [make].
   static Checked<T> _event<T>(

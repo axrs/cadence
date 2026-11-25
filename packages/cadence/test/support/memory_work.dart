@@ -60,7 +60,7 @@ UnitOfWork<Root, Deps> memoryWork(Root root) => TransactionUnitOfWork<Root, Deps
 );
 
 Checked<String> readId(RequestReader r) {
-  final id = r.path('id', const TextRule(pattern: r'^n', patternName: 'note_id'));
+  final id = r.path('id', const TextRule(maxLength: 64, pattern: r'^n', patternName: 'note_id'));
   return r.build(() => id.value);
 }
 

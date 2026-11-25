@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: warn about a text pattern with no maximum length
 - feature: share the suite of the upload stores
 - fix: build the pointer of a value only when the encoder fails
 - fix: close a connection whose client does not read

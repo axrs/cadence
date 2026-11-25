@@ -135,6 +135,7 @@ most at `/routes/<endpoint name>` or `/settings/<parameter>`, and `cadence check
 | `cadence.authentication_required` | `/routes/<name>` | A route needs a caller, and the app has no authenticator |
 | `cadence.required` | `/routes/<name>` | A route has cursor paging, and the app has no cursor key |
 | `cadence.required` (warning) | `/settings/work` | The app has no unit of work |
+| `cadence.inconsistent` (warning) | `/routes/<name>` | A `TextRule` of the incoming contract has a `pattern` and no `maxLength` ([Contracts](../concepts/contracts.md#rules)) |
 | `cadence.duplicate_item` | The root | Two routes have the same name, or the same method and path |
 
 A warning does not stop the build. A configuration issue from a rule has the code of the rule, for example

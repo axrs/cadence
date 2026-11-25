@@ -370,6 +370,7 @@
             "sha256": {
               "type": "string",
               "constraints": {
+                "maxLength": 64,
                 "pattern": "^[0-9a-f]{64}$",
                 "patternName": "sha256",
                 "nullable": true

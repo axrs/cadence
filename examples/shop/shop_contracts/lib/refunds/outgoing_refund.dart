@@ -84,7 +84,7 @@ final class OutgoingRefund {
   static Checked<OutgoingRefund> _read(ObjectReader f) {
     final id = f.required(
       'id',
-      const TextRule(pattern: r'^rfd_[A-Za-z0-9]{1,40}$', patternName: 'refund_id', examples: ['rfd_1']),
+      const TextRule(maxLength: 44, pattern: r'^rfd_[A-Za-z0-9]{1,40}$', patternName: 'refund_id', examples: ['rfd_1']),
     );
     final orderId = f.required('orderId', RefundRules.orderId);
     final status = f.required('status', const Choice(OutgoingRefundStatus.values));

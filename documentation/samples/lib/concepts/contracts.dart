@@ -71,7 +71,7 @@ final class IncomingPutNote {
   );
 
   static Checked<IncomingPutNote> _read(RequestReader r) {
-    final noteId = r.path('noteId', const TextRule(pattern: r'^nte_[0-9]+$', patternName: 'note_id'));
+    final noteId = r.path('noteId', const TextRule(maxLength: 64, pattern: r'^nte_[0-9]+$', patternName: 'note_id'));
     final notify = r.queryOr('notify', const Flag(), false);
     final body = r.body(IncomingNoteBody.schema);
     return r.build(() => IncomingPutNote(noteId: noteId.value, notify: notify.value, body: body.value));

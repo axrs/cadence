@@ -44,6 +44,7 @@ final class IncomingUploadRequest {
     final sha256 = f.optional(
       'sha256',
       const TextRule(
+        maxLength: 64,
         pattern: r'^[0-9a-f]{64}$',
         patternName: 'sha256',
         examples: ['e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'],

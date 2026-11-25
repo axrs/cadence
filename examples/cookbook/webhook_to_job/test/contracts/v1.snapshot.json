@@ -31,6 +31,7 @@
                 "id": {
                   "type": "string",
                   "constraints": {
+                    "maxLength": 255,
                     "pattern": "^evt_\\S+$",
                     "patternName": "stripe_event_id"
                   },
@@ -114,6 +115,7 @@
                 "id": {
                   "type": "string",
                   "constraints": {
+                    "maxLength": 255,
                     "pattern": "^evt_\\S+$",
                     "patternName": "stripe_event_id"
                   },

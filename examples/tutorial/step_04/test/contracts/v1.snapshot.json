@@ -57,6 +57,7 @@
             "id": {
               "type": "string",
               "constraints": {
+                "maxLength": 36,
                 "pattern": "^prd_[a-z0-9]{1,32}$",
                 "patternName": "product id"
               },
@@ -112,6 +113,7 @@
             "productId": {
               "type": "string",
               "constraints": {
+                "maxLength": 36,
                 "pattern": "^prd_[a-z0-9]{1,32}$",
                 "patternName": "product id"
               },
@@ -139,6 +141,7 @@
             "id": {
               "type": "string",
               "constraints": {
+                "maxLength": 36,
                 "pattern": "^prd_[a-z0-9]{1,32}$",
                 "patternName": "product id"
               },
@@ -254,6 +257,7 @@
                     "id": {
                       "type": "string",
                       "constraints": {
+                        "maxLength": 36,
                         "pattern": "^prd_[a-z0-9]{1,32}$",
                         "patternName": "product id"
                       },

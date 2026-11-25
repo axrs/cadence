@@ -79,6 +79,7 @@ import '../work/work_options.dart';
 import 'app_groups.dart';
 import 'cors.dart';
 import 'method_policy.dart';
+import 'pattern_checks.dart';
 import 'route_listing.dart';
 import 'security_policy.dart';
 import 'startup_issues.dart';
@@ -142,7 +143,8 @@ final class App<R, D> {
   ///
   /// Each app gives these settings:
   ///
-  /// - [routes]: the routes of the app.
+  /// - [routes]: the routes of the app. The build gives a warning for each `TextRule` of an incoming contract
+  ///   that has a `pattern` and no `maxLength`.
   /// - [root]: the root dependencies.
   /// - [work]: begins one unit of work for each request with a route, and binds the dependencies of the request to
   ///   it. The work begins after the interceptors and before the authentication. If you do not give it, the build
@@ -295,7 +297,7 @@ final class App<R, D> {
       startup.setting('versions', const InvalidFormat(.apiVersion), problem);
     }
     for (final route in routes) {
-      _checkPathParameters(route.endpoint, startup);
+      _checkIncoming(route.endpoint, startup);
       // An action has no current representation, so the engine cannot compare `If-Match` for it.
       if (route.isFunction && route.endpoint.preconditions != .none) {
         startup.route(
@@ -3911,6 +3913,12 @@ final class _Held<D> {
 
   /// `true` after the work commits or rolls back.
   bool settled = false;
+}
+
+/// Adds the issues of the incoming contract of [endpoint] to [startup]: the path parameters and the text patterns.
+void _checkIncoming(Endpoint<Object?> endpoint, StartupIssues startup) {
+  _checkPathParameters(endpoint, startup);
+  checkTextPatterns(endpoint, startup);
 }
 
 /// Compares the parameters of the path template of [endpoint] with the path values that its incoming contract reads.

@@ -120,6 +120,12 @@ fields, for example an end that must come after a start.
 `Mapped` turns the value into a type of the app, for example `Mapped(TextRule(), ProductId.new)` for an extension
 type of the id.
 
+Give a `maxLength` with each `pattern`. The rule does not run the pattern on a text that is longer, and the time
+of a pattern with nested quantifiers, such as `^(a+)+$`, doubles with each character of the text. `App.build` gives
+a warning `cadence.inconsistent` with the rule `pattern_without_max_length` for each `TextRule` of an incoming
+contract that has a `pattern` and no `maxLength`. The warning names the endpoint and the path of the field, for
+example `/body/tags/item`. An outgoing contract gets no warning, because the app makes its values.
+
 ## A request
 
 A request contract reads each part of the request with its own rule:
@@ -148,7 +154,7 @@ final class IncomingPutNote {
   );
 
   static Checked<IncomingPutNote> _read(RequestReader r) {
-    final noteId = r.path('noteId', const TextRule(pattern: r'^nte_[0-9]+$', patternName: 'note_id'));
+    final noteId = r.path('noteId', const TextRule(maxLength: 64, pattern: r'^nte_[0-9]+$', patternName: 'note_id'));
     final notify = r.queryOr('notify', const Flag(), false);
     final body = r.body(IncomingNoteBody.schema);
     return r.build(() => IncomingPutNote(noteId: noteId.value, notify: notify.value, body: body.value));

@@ -43,7 +43,12 @@ The rules of the fields come first. A rule checks one value, and its examples go
 /// The rules of the fields of a product.
 abstract final class ProductRules {
   /// The public id of a product, for example `prd_1`.
-  static const id = TextRule(pattern: r'^prd_[a-z0-9]{1,32}$', patternName: 'product id', examples: ['prd_1']);
+  static const id = TextRule(
+    maxLength: 36,
+    pattern: r'^prd_[a-z0-9]{1,32}$',
+    patternName: 'product id',
+    examples: ['prd_1'],
+  );
 
   /// The name of a product: 1 to 120 characters.
   static const name = TextRule(minLength: 1, maxLength: 120, examples: ['Desk lamp']);

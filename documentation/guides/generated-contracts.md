@@ -39,7 +39,7 @@ abstract final class NoteRules {
   static const title = TextRule(trim: true, minLength: 1, maxLength: 80);
 
   /// The public id of a note.
-  static const id = TextRule(pattern: r'^n_[a-z0-9]+$', patternName: 'note id');
+  static const id = TextRule(maxLength: 64, pattern: r'^n_[a-z0-9]+$', patternName: 'note id');
 }
 ```
 
