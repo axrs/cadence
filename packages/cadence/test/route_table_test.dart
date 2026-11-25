@@ -37,7 +37,10 @@ final routes = [
 final table = RouteTable.build(routes).valueOrNull!;
 
 /// The result as text: the name of the endpoint with the parameters, `404`, or `405` with `Allow`.
-String find(HttpMethod method, String path) => switch (table.find(method, path)) {
+String find(HttpMethod method, String path) => describe(table.find(method, path));
+
+/// The [lookup] as text: the name of the endpoint with the parameters, `404`, or `405` with `Allow`.
+String describe(RouteLookup<String> lookup) => switch (lookup) {
   RouteMatched(:final route, :final parameters) => '${route.endpoint.name} $parameters',
   RouteNotFound() => '404',
   RouteNotInVersion() => '404 in this version',
@@ -297,6 +300,69 @@ void main() {
       expect(table.byName('GetLine')?.endpoint.path, '/orders/:orderId/lines/:lineId');
       expect(table.byName('getLine'), isNull);
       expect(table.byName(''), isNull);
+    });
+  });
+
+  group('one split for each path', () {
+    final fileRoutes = [
+      route('GetFile', HttpMethod.get, '/files/:name'),
+      route('GetInFolder', HttpMethod.get, '/files/:folder/:name'),
+      route('GetDocs', HttpMethod.get, '/files/my docs'),
+      route('GetReadme', HttpMethod.get, '/:folder/readme'),
+      route('GetFilesOf', HttpMethod.get, '/files/:folder/all'),
+    ];
+    final files = RouteTable.build(fileRoutes).valueOrNull!;
+    final reversed = RouteTable.build(fileRoutes.reversed.toList()).valueOrNull!;
+    String name(String path) => describe(files.find(HttpMethod.get, path));
+
+    test('a path matches only the templates with its number of segments', () {
+      expect(name('/files/a'), 'GetFile {name: a}');
+      expect(name('/files/a/b'), 'GetInFolder {folder: a, name: b}');
+      expect(name('/files/a/b/c'), '404');
+    });
+
+    test('an encoded slash does not make a path match a template with more segments', () {
+      expect(name('/files/a%2Fb'), 'GetFile {name: a/b}');
+      expect(name('/files/my%20docs'), 'GetDocs {}');
+    });
+
+    test('a segment that does not decode makes no route of its length match', () {
+      expect(name('/files/%zz'), '404');
+      expect(name('/files/%FF/b'), '404');
+      expect(files.allowedMethods('/files/%zz'), isEmpty);
+    });
+
+    test('among templates of one length, the first literal wins, in any sequence of the routes', () {
+      expect(name('/files/readme'), 'GetFile {name: readme}');
+      expect(name('/docs/readme'), 'GetReadme {folder: docs}');
+      expect(name('/files/readme/all'), 'GetFilesOf {folder: readme}');
+      expect(name('/files/x/all'), 'GetFilesOf {folder: x}');
+      for (final path in ['/files/readme', '/docs/readme', '/files/my%20docs', '/files/readme/all']) {
+        expect(describe(reversed.find(HttpMethod.get, path)), name(path), reason: path);
+      }
+    });
+
+    test('a path that does not start with a slash matches nothing', () {
+      expect(name('files/a'), '404');
+      expect(files.allowedMethods('files/a'), isEmpty);
+    });
+
+    test('matches gives the same answers as find, allowedMethods and availableIn', () {
+      for (final path in ['/products', '/products/featured', '/tags/new', '/nothing', '/products/%zz']) {
+        final matches = table.matches(path);
+        expect(matches.allowedMethods(), table.allowedMethods(path), reason: path);
+        expect(matches.availableIn(const [.major(1)]), table.availableIn(path, const [.major(1)]), reason: path);
+        expect(describe(matches.find(HttpMethod.head)), describe(table.find(HttpMethod.head, path)), reason: path);
+      }
+    });
+
+    test('a path of 4,000 segments with 500 routes finds nothing', () {
+      final many = RouteTable.build([
+        for (var index = 0; index < 500; index++) route('Get$index', HttpMethod.get, '/res$index/:id/sub/:sub'),
+      ]).valueOrNull!;
+      expect(many.find(HttpMethod.get, '/a' * 4000), isA<RouteNotFound<String>>());
+      expect(many.allowedMethods('/a' * 4000), isEmpty);
+      expect(many.find(HttpMethod.get, '/res499/%70%31/sub/%73%31'), isA<RouteMatched<String>>());
     });
   });
 }

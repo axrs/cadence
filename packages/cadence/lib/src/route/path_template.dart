@@ -3,6 +3,8 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import 'request_path.dart';
+
 /// One segment of a [PathTemplate].
 sealed class TemplateSegment {
   const TemplateSegment();
@@ -117,17 +119,22 @@ final class PathTemplate {
   /// If the path matches, returns the decoded value of each parameter. Otherwise returns `null`. A path with an
   /// escape that does not decode does not match. A segment with no escape is used as it is. This method does not
   /// throw.
-  Map<String, String>? match(String path) {
-    if (!path.startsWith('/')) return null;
-    final texts = path == '/' ? const <String>[] : path.substring(1).split('/');
-    if (texts.length != segments.length) return null;
+  Map<String, String>? match(String path) => switch (RequestPath.parse(path)) {
+    final parsed? => matchPath(parsed),
+    null => null,
+  };
+
+  /// Matches [path], a path that `RequestPath.parse` split and decoded, with the rules of [match].
+  ///
+  /// Use this method to match one path with many templates. The path is split and decoded only one time.
+  Map<String, String>? matchPath(RequestPath path) {
+    if (path.segments.length != segments.length) return null;
     final values = <String, String>{};
-    for (var i = 0; i < texts.length; i++) {
-      final text = _decode(texts[i]);
+    for (final (index, text) in path.segments.indexed) {
       if (text == null) return null;
-      // The loop keeps the index in the range of the list.
+      // The lengths are equal, so the index is in the range of the list.
       // ignore: avoid-unsafe-collection-methods
-      switch (segments[i]) {
+      switch (segments[index]) {
         case LiteralSegment(text: final literal):
           if (text != literal) return null;
         case ParameterSegment(:final name):
@@ -136,19 +143,6 @@ final class PathTemplate {
       }
     }
     return values;
-  }
-
-  /// Decodes the escapes of [segment], or gives `null` if an escape does not decode. A segment with no escape is
-  /// not changed, so a path with unicode characters that are not escaped also matches.
-  static String? _decode(String segment) {
-    if (!segment.contains('%')) return segment;
-    try {
-      return Uri.decodeComponent(segment);
-    } on ArgumentError {
-      return null;
-    } on FormatException {
-      return null;
-    }
   }
 
   @override

@@ -4,6 +4,7 @@ library;
 import 'package:cadence_contract/cadence_contract.dart';
 
 import 'path_template.dart';
+import 'request_path.dart';
 import 'route.dart';
 
 /// The result of [RouteTable.find].
@@ -57,9 +58,13 @@ final class RouteMethodNotAllowed<D> extends RouteLookup<D> {
 /// Each route serves the `Endpoint.versions` of its endpoint. If a lookup gives a version, the table uses only the
 /// routes that serve that version.
 final class RouteTable<D> {
-  RouteTable._(this._entries);
+  RouteTable._(this._entries) : _bySegmentCount = _groupBySegmentCount(_entries);
 
   final List<_Entry<D>> _entries;
+
+  /// The entries for each number of segments, in the sequence that the app gave. A path can match only the
+  /// templates that have its number of segments.
+  final Map<int, List<_Entry<D>>> _bySegmentCount;
 
   /// Makes the table of the [routes].
   ///
@@ -165,83 +170,140 @@ final class RouteTable<D> {
     return null;
   }
 
+  /// Matches the encoded [path] of a request with the routes. This method does not throw.
+  ///
+  /// The table splits and decodes the path one time, and tries only the routes that have the same number of
+  /// segments. Use the result for each question about the path, for example the allowed methods and the route.
+  RouteMatches<D> matches(String path) {
+    final parsed = RequestPath.parse(path);
+    if (parsed == null) return RouteMatches<D>._([]);
+    final candidates = _bySegmentCount[parsed.segments.length] ?? [];
+    return RouteMatches<D>._([
+      for (final entry in candidates)
+        if (entry.template.matchPath(parsed) case final parameters?) (entry, parameters),
+    ]);
+  }
+
   /// Finds the route for the [method] and the encoded [path] of a request. This method does not throw.
   ///
   /// If you give a [version], only the routes that serve it match. If a route matches the path in a different
-  /// version only, the result is [RouteNotInVersion].
-  RouteLookup<D> find(HttpMethod method, String path, {ApiVersion? version}) {
-    final all = <(_Entry<D>, Map<String, String>)>[];
-    for (final entry in _entries) {
-      if (entry.template.match(path) case final parameters?) all.add((entry, parameters));
-    }
-    if (all.isEmpty) return RouteNotFound<D>();
-    final matches = [
-      for (final match in all)
-        if (version == null || match.$1.route.endpoint.versions.contains(version)) match,
-    ];
-    if (matches.isEmpty) return RouteNotInVersion<D>();
-    // A `HEAD` request also matches a `GET` route. The more specific template wins, so `HEAD /p/new` goes to
-    // `GET /p/new`, not to `HEAD /p/:id`. With templates of the same rank, the route of the method itself wins.
-    final wanted = {method, if (method == HttpMethod.head) HttpMethod.get};
-    (_Entry<D>, Map<String, String>)? best;
-    for (final match in matches) {
-      final matchMethod = match.$1.route.endpoint.method;
-      if (!wanted.contains(matchMethod)) continue;
-      final current = best;
-      if (current == null || _moreSpecific(match.$1.template, current.$1.template)) {
-        best = match;
-      } else if (!_moreSpecific(current.$1.template, match.$1.template) &&
-          matchMethod == method &&
-          current.$1.route.endpoint.method != method) {
-        best = match;
-      }
-    }
-    if (best case (final entry, final parameters)) return RouteMatched(entry.route, parameters);
-    return RouteMethodNotAllowed(_methodsOf(matches.map((match) => match.$1)));
-  }
+  /// version only, the result is [RouteNotInVersion]. To ask more than one question about a path, use [matches].
+  RouteLookup<D> find(HttpMethod method, String path, {ApiVersion? version}) =>
+      matches(path).find(method, version: version);
 
   /// The methods that the encoded [path] accepts. It is empty if no route matches the path.
   ///
   /// If you give a [version], the result has only the methods of the routes that serve it.
-  Set<HttpMethod> allowedMethods(String path, {ApiVersion? version}) => _methodsOf(
-    _entries.where(
-      (entry) =>
-          entry.template.match(path) != null && (version == null || entry.route.endpoint.versions.contains(version)),
-    ),
-  );
+  Set<HttpMethod> allowedMethods(String path, {ApiVersion? version}) => matches(path).allowedMethods(version: version);
 
   /// The versions of [known] in which a route matches the encoded [path], for the hint `AvailableIn`.
   ///
   /// If you give a [method], only the routes of that method count.
-  List<ApiVersion> availableIn(String path, List<ApiVersion> known, {HttpMethod? method}) {
-    final entries = [
-      for (final entry in _entries)
-        if (entry.template.match(path) != null && (method == null || entry.route.endpoint.method == method)) entry,
+  List<ApiVersion> availableIn(String path, List<ApiVersion> known, {HttpMethod? method}) =>
+      matches(path).availableIn(known, method: method);
+
+  /// The [entries] for each number of segments of their templates. Each list keeps the sequence of [entries].
+  static Map<int, List<_Entry<D>>> _groupBySegmentCount<D>(List<_Entry<D>> entries) {
+    final groups = <int, List<_Entry<D>>>{};
+    for (final entry in entries) {
+      groups.putIfAbsent(entry.template.segments.length, () => []).add(entry);
+    }
+    return groups;
+  }
+}
+
+/// The routes that match one encoded path, in the sequence that the app gave. [RouteTable.matches] makes it.
+///
+/// The questions about the path use these matches, and do not match the path again.
+final class RouteMatches<D> {
+  const RouteMatches._(this._matches);
+
+  final List<_Match<D>> _matches;
+
+  /// Finds the route for the [method]. This method does not throw.
+  ///
+  /// A literal segment is more specific than a parameter. If two routes match, the route with a literal segment at
+  /// the first place where they are different wins. A `HEAD` request uses the `GET` route of the path, if the path
+  /// has no `HEAD` route. If you give a [version], only the routes that serve it match. If a route matches the path
+  /// in a different version only, the result is [RouteNotInVersion].
+  RouteLookup<D> find(HttpMethod method, {ApiVersion? version}) {
+    if (_matches.isEmpty) return RouteNotFound<D>();
+    final served = _servedIn(version);
+    if (served.isEmpty) return RouteNotInVersion<D>();
+    if (_best(method, served) case (final entry, final parameters)) return RouteMatched(entry.route, parameters);
+    return RouteMethodNotAllowed(_methodsOf(served.map((match) => match.$1)));
+  }
+
+  /// The methods that the path accepts. It is empty if no route matches the path.
+  ///
+  /// If you give a [version], the result has only the methods of the routes that serve it.
+  Set<HttpMethod> allowedMethods({ApiVersion? version}) => _methodsOf(_servedIn(version).map((match) => match.$1));
+
+  /// The versions of [known] in which a route matches the path, for the hint `AvailableIn`.
+  ///
+  /// If you give a [method], only the routes of that method count.
+  List<ApiVersion> availableIn(List<ApiVersion> known, {HttpMethod? method}) {
+    final endpoints = [
+      for (final (entry, _) in _matches)
+        if (method == null || entry.route.endpoint.method == method) entry.route.endpoint,
     ];
     return [
       for (final version in known)
-        if (entries.any((entry) => entry.route.endpoint.versions.contains(version))) version,
+        if (endpoints.any((endpoint) => endpoint.versions.contains(version))) version,
     ];
   }
 
-  /// The methods of [entries]. If there is `GET`, the set also has `HEAD`.
-  static Set<HttpMethod> _methodsOf(Iterable<_Entry<Object?>> entries) {
-    final methods = {for (final entry in entries) entry.route.endpoint.method};
-    if (methods.contains(HttpMethod.get)) methods.add(HttpMethod.head);
-    return methods;
-  }
+  /// The matches of the routes that serve [version], or all matches if [version] is `null`.
+  List<_Match<D>> _servedIn(ApiVersion? version) => [
+    for (final match in _matches)
+      if (version == null || match.$1.route.endpoint.versions.contains(version)) match,
+  ];
+}
 
-  /// Whether [a] is more specific than [b]: at the first segment where they are different, [a] has a literal.
-  static bool _moreSpecific(PathTemplate a, PathTemplate b) {
-    for (var i = 0; i < a.segments.length && i < b.segments.length; i++) {
-      // The loop keeps the index in the range of the list.
-      // ignore: avoid-unsafe-collection-methods
-      final (x, y) = (a.segments[i], b.segments[i]);
-      if (x is LiteralSegment && y is ParameterSegment) return true;
-      if (x is ParameterSegment && y is LiteralSegment) return false;
-    }
-    return false;
+/// A route that matches a path, with the decoded values of the parameters of the path.
+typedef _Match<D> = (_Entry<D>, Map<String, String>);
+
+/// The match of [matches] that a request with [method] gets, or `null` if no route accepts [method].
+///
+/// A `HEAD` request also matches a `GET` route. The more specific template wins, so `HEAD /p/new` goes to
+/// `GET /p/new`, not to `HEAD /p/:id`. With templates of the same rank, the route of the method itself wins.
+_Match<D>? _best<D>(HttpMethod method, List<_Match<D>> matches) {
+  final wanted = {method, if (method == HttpMethod.head) HttpMethod.get};
+  _Match<D>? best;
+  for (final match in matches) {
+    if (!wanted.contains(match.$1.route.endpoint.method)) continue;
+    if (best == null || _wins(method, match.$1, best.$1)) best = match;
   }
+  return best;
+}
+
+/// Whether [challenger] wins over [current], the best match until now, for a request with [method].
+///
+/// The more specific template wins. With templates of the same rank, the route of [method] itself wins over the
+/// `GET` route of a `HEAD` request. Otherwise the first route wins.
+bool _wins(HttpMethod method, _Entry<Object?> challenger, _Entry<Object?> current) {
+  if (_moreSpecific(challenger.template, current.template)) return true;
+  if (_moreSpecific(current.template, challenger.template)) return false;
+  return challenger.route.endpoint.method == method && current.route.endpoint.method != method;
+}
+
+/// The methods of [entries]. If there is `GET`, the set also has `HEAD`.
+Set<HttpMethod> _methodsOf(Iterable<_Entry<Object?>> entries) {
+  final methods = {for (final entry in entries) entry.route.endpoint.method};
+  if (methods.contains(HttpMethod.get)) methods.add(HttpMethod.head);
+  return methods;
+}
+
+/// Whether [a] is more specific than [b]: at the first segment where they are different, [a] has a literal.
+bool _moreSpecific(PathTemplate a, PathTemplate b) {
+  for (var i = 0; i < a.segments.length && i < b.segments.length; i++) {
+    // The loop keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
+    final (x, y) = (a.segments[i], b.segments[i]);
+    if (x is LiteralSegment && y is ParameterSegment) return true;
+    if (x is ParameterSegment && y is LiteralSegment) return false;
+  }
+  return false;
 }
 
 final class _Entry<D> {

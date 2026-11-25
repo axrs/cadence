@@ -539,9 +539,6 @@
   "packages/cadence/lib/src/route/route_table.dart": {
     "RouteTable.build": {
       "function-length": 52
-    },
-    "RouteTable.find": {
-      "function-length": 28
     }
   },
   "packages/cadence/lib/src/server/job_workers.dart": {

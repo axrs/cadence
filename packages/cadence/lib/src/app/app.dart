@@ -1705,7 +1705,7 @@ final class App<R, D> {
           if (resolved.requested case final requested? when requested != resolved.version) 'requested': '$requested',
         });
     }
-    final path = resolved.path;
+    final matches = _table.matches(resolved.path);
 
     final method = request.method;
     if (!system.knownMethods.contains(method)) {
@@ -1714,13 +1714,13 @@ final class App<R, D> {
     trace.visit(.isMethodImplemented, .yes);
 
     final version = resolved.version;
-    final methods = _table.allowedMethods(path, version: version);
+    final methods = matches.allowedMethods(version: version);
     if (methods.isEmpty) {
       if (dotted) {
         trace.visit(.routeMatched, .no);
         return refuseDotSegments();
       }
-      final available = _table.availableIn(path, versions.known);
+      final available = matches.availableIn(versions.known);
       final hint = available.isEmpty ? null : AvailableIn(available);
       return halt(.routeMatched, .no, Issues.single(const NotFound('route'), hint: hint));
     }
@@ -1745,7 +1745,7 @@ final class App<R, D> {
     if (method == HttpMethod.trace && !system.allowTrace) return notAllowed(.isMethodTrace, .yes);
     trace.visit(.isMethodTrace, .no);
 
-    switch (_table.find(method, path, version: version)) {
+    switch (matches.find(method, version: version)) {
       case RouteMatched(:final route, :final parameters):
         trace
           ..endpoint = route.endpoint.name

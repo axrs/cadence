@@ -124,6 +124,7 @@ export 'src/reply/sse_writer.dart';
 export 'src/reply/stream_body.dart' show CsvWriter;
 export 'src/route/endpoint_issues.dart';
 export 'src/route/path_template.dart';
+export 'src/route/request_path.dart';
 export 'src/route/route.dart';
 export 'src/route/route_table.dart';
 export 'src/server/after_response_queue.dart';
