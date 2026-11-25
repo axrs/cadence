@@ -6,6 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import '../http/accept_header.dart';
 import '../http/query.dart';
 import '../http/raw_request.dart';
+import 'accept_versions.dart';
 
 /// Where a request gives its API version.
 ///
@@ -130,15 +131,7 @@ final class MediaTypeParamVersion extends VersionSource {
 
   /// Gives the value of the first media range in `Accept` that has the parameter.
   @override
-  String? read(RawRequest request) {
-    final name = param.toLowerCase();
-    for (final range in AcceptHeader.parse(request.header('accept')).ranges) {
-      for (final MapEntry(:key, :value) in range.type.parameters.entries) {
-        if (key.toLowerCase() == name) return value;
-      }
-    }
-    return null;
-  }
+  String? read(RawRequest request) => paramVersionIn(param, AcceptHeader.parse(request.header('accept')));
 
   @override
   bool operator ==(Object other) => other is MediaTypeParamVersion && other.param == param;
@@ -163,17 +156,7 @@ final class VendorMediaTypeVersion extends VersionSource {
 
   /// Gives the version of the first media range in `Accept` with the subtype `vnd.<vendor>.v<version>`.
   @override
-  String? read(RawRequest request) {
-    final prefix = 'vnd.${vendor.toLowerCase()}.v';
-    for (final range in AcceptHeader.parse(request.header('accept')).ranges) {
-      final subtype = range.type.subtype.toLowerCase();
-      if (!subtype.startsWith(prefix)) continue;
-      final plus = subtype.indexOf('+', prefix.length);
-      final version = plus < 0 ? subtype.substring(prefix.length) : subtype.substring(prefix.length, plus);
-      if (version.isNotEmpty) return version;
-    }
-    return null;
-  }
+  String? read(RawRequest request) => vendorVersionIn(vendor, AcceptHeader.parse(request.header('accept')));
 
   @override
   bool operator ==(Object other) => other is VendorMediaTypeVersion && other.vendor == vendor;

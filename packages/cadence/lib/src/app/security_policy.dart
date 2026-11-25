@@ -71,14 +71,16 @@ final class SecureHeaders {
   /// [fixedDirectives]. A new fetch directive, for example `script-src`, also keeps the sources of `default-src`.
   /// If [route] is `null` or empty, gives [htmlPolicy].
   static String htmlPolicyWith(String? route) {
-    final directives = _directives(htmlPolicy);
-    for (final MapEntry(key: name, value: sources) in _directives(route ?? '').entries) {
+    if (route == null || route.isEmpty) return htmlPolicy;
+    final directives = {..._htmlDirectives};
+    for (final MapEntry(key: name, value: sources) in _directives(route).entries) {
       if (fixedDirectives.contains(name)) continue;
       final kept = directives[name] ?? (name.endsWith('-src') ? directives['default-src']! : const <String>[]);
+      final known = kept.toSet();
       directives[name] = [
         ...kept.where((source) => source != "'none'"),
         for (final source in sources)
-          if (!kept.contains(source) && source != "'none'") source,
+          if (!known.contains(source) && source != "'none'") source,
       ];
     }
     return [
@@ -86,9 +88,15 @@ final class SecureHeaders {
     ].join('; ');
   }
 
+  /// The directives of [htmlPolicy]. The engine parses the policy one time.
+  static final _htmlDirectives = _directives(htmlPolicy);
+
+  /// The white space between the sources of a directive.
+  static final _spaces = RegExp(r'\s+');
+
   static Map<String, List<String>> _directives(String policy) => {
     for (final part in policy.split(';'))
-      if (part.trim().split(RegExp(r'\s+')) case [final name, ...final sources] when name.isNotEmpty)
+      if (part.trim().split(_spaces) case [final name, ...final sources] when name.isNotEmpty)
         name.toLowerCase(): sources,
   };
 

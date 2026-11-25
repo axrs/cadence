@@ -147,5 +147,12 @@ final class SnsClient {
   void close() => _http.close(force: true);
 
   /// Gives the text of the first element [name] of the [xml], or `null`. The text must have no other elements.
-  static String? xmlText(String xml, String name) => RegExp('<$name>([^<]*)</$name>').firstMatch(xml)?.group(1);
+  static String? xmlText(String xml, String name) => (_elements[name] ?? _element(name)).firstMatch(xml)?.group(1);
+
+  /// The patterns of the elements that an error of SNS has. The client makes each pattern one time.
+  static final _elements = {
+    for (final name in const ['Code', 'Message']) name: _element(name),
+  };
+
+  static RegExp _element(String name) => RegExp('<$name>([^<]*)</$name>');
 }

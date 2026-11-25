@@ -117,12 +117,15 @@ void _walk(SchemaDescription description, Object? data, IssuePath at, IssuePath 
   }
 }
 
+/// A year and a month, for example `2026-12`.
+final _yearMonth = RegExp(r'^(\d{4})-(\d{2})$');
+
 /// Parses an ISO 8601 date of a rule, for example `2027-06-01` or `2026-12`, as a time in UTC.
 ///
 /// A year and a month give the first day of the month. A value that does not parse gives `null`.
 DateTime? parseIsoDate(Object? text) {
   if (text is! String) return null;
-  if (RegExp(r'^(\d{4})-(\d{2})$').firstMatch(text) case final match?) {
+  if (_yearMonth.firstMatch(text) case final match?) {
     return DateTime.utc(int.parse(match[1]!), int.parse(match[2]!));
   }
   final parsed = DateTime.tryParse(text);

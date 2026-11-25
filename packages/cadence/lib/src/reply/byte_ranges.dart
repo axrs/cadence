@@ -3,6 +3,7 @@ library;
 
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:crypto/crypto.dart';
@@ -274,10 +275,10 @@ Future<Checked<EncodedBody>> _multipart(
       EncodedBody.stream(stream, contentType: 'multipart/byteranges; boundary=$boundary', length: length);
   if (body.bytes case final bytes?) {
     return Pass(
-      EncodedBody.bytes([
-        for (var i = 0; i < ranges.length; i++) ...[...head(i), ...bytes.sublist(ranges[i].start, ranges[i].end + 1)],
-        ...tail,
-      ], contentType: 'multipart/byteranges; boundary=$boundary'),
+      EncodedBody.bytes(
+        _joinedBytes(ranges, bytes, head: head, tail: tail),
+        contentType: 'multipart/byteranges; boundary=$boundary',
+      ),
     );
   }
   if (read != null) {
@@ -293,6 +294,26 @@ Future<Checked<EncodedBody>> _multipart(
     return Pass(of(_joined(parts, head, tail)));
   }
   return Pass(of(_skip(body.stream!, ranges, head, tail)));
+}
+
+/// Gives the bytes of a `multipart/byteranges` body: the [head] and the part of [bytes] for each of the [ranges],
+/// then the [tail].
+///
+/// The builder does not copy each part again. Thus the body uses one byte of memory for each byte.
+Uint8List _joinedBytes(
+  List<ByteRange> ranges,
+  List<int> bytes, {
+  required List<int> Function(int index) head,
+  required List<int> tail,
+}) {
+  final builder = BytesBuilder(copy: false);
+  for (var i = 0; i < ranges.length; i++) {
+    builder
+      ..add(head(i))
+      ..add(bytes.sublist(ranges[i].start, ranges[i].end + 1));
+  }
+  builder.add(tail);
+  return builder.takeBytes();
 }
 
 /// Gives the [parts], each one after its [head], and then the [tail].

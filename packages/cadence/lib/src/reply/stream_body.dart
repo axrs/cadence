@@ -86,11 +86,16 @@ final class CsvWriter implements ItemWriter {
   /// A spreadsheet program reads such a cell as a formula, and a formula can send the values of the cells to another
   /// site (CSV injection). With the `'`, the program shows the text. A number keeps its sign, because a number cell
   /// is not a formula.
-  static String _neutral(String text) =>
-      text.startsWith(RegExp('[=+\\-@\t\r\uFF1D\uFF0B\uFF0D\uFF20]')) ? "'$text" : text;
+  static String _neutral(String text) => text.startsWith(_formulaStart) ? "'$text" : text;
+
+  /// The first characters of a cell that a spreadsheet program reads as the start of a formula.
+  static final _formulaStart = RegExp('[=+\\-@\t\r\uFF1D\uFF0B\uFF0D\uFF20]');
 
   /// Puts the [cell] in quotes if it has a comma, a quote or a line break. A quote in the cell becomes two quotes.
-  static String _quote(String cell) => cell.contains(RegExp('[,"\r\n]')) ? '"${cell.replaceAll('"', '""')}"' : cell;
+  static String _quote(String cell) => cell.contains(_quoted) ? '"${cell.replaceAll('"', '""')}"' : cell;
+
+  /// The characters that put a cell in quotes.
+  static final _quoted = RegExp('[,"\r\n]');
 
   static String _cell(Object? value) => switch (value) {
     null => '',

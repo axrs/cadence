@@ -685,7 +685,7 @@
     }
   },
   "packages/cadence/lib/src/version/version_resolution.dart": {
-    "VersionResolution.resolve": {
+    "VersionResolution._resolve": {
       "function-length": 64
     }
   },

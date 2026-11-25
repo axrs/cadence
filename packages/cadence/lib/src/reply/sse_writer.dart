@@ -55,5 +55,7 @@ final class SseWriter implements ItemWriter {
   Checked<String> _json(Object? data) => json.encode(data).map((body) => utf8.decode(body.bytes ?? const []));
 
   /// Removes each line break from the value of a field. A line break would start a new field.
-  static String _field(String value) => value.replaceAll(RegExp('[\r\n]'), ' ');
+  static String _field(String value) => value.replaceAll(_lineBreak, ' ');
+
+  static final _lineBreak = RegExp('[\r\n]');
 }

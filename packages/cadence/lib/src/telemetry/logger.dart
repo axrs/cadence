@@ -188,8 +188,11 @@ final class Logger {
       num() || bool() => '$value',
       _ => jsonEncode(value),
     };
-    return text.isEmpty || text.contains(RegExp(r'[\s="\\]')) ? jsonEncode(text) : text;
+    return text.isEmpty || text.contains(_quoted) ? jsonEncode(text) : text;
   }
+
+  /// The characters that put a value of a line in quotes.
+  static final _quoted = RegExp(r'[\s="\\]');
 
   bool _isFixed(String key) => key == 'time' || key == 'level' || key == 'message' || context.containsKey(key);
 

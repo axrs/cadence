@@ -1372,20 +1372,33 @@ final class App<R, D> {
   /// settings and the request headers that choose the version.
   Headers _preflightHeaders(Headers headers, String origin, List<String> allow) {
     final cors = security.cors!;
-    final requestHeaders = {
-      ...cors.allowHeaders,
-      for (final name in versions.varyHeaders)
-        if (name.toLowerCase() != 'accept') name.toLowerCase(),
-    }.toList()..sort();
     var result = headers.setAll({
       'access-control-allow-origin': _allowOrigin(cors, origin),
       'access-control-allow-methods': allow.join(', '),
-      'access-control-allow-headers': requestHeaders.join(', '),
+      'access-control-allow-headers': _preflightAllowHeaders,
       'access-control-max-age': '${cors.maxAge.inSeconds}',
     });
     if (cors.credentials) result = result.set('access-control-allow-credentials', 'true');
     return _addVary(result, const ['Origin', 'Access-Control-Request-Method', 'Access-Control-Request-Headers']);
   }
+
+  /// The value of `Access-Control-Allow-Headers` of an allowed preflight, in alphabetical order.
+  ///
+  /// It has the headers of the CORS settings and the request headers that choose the version, but not `Accept`. The
+  /// engine computes it one time. Read it only if the app has CORS.
+  late final String _preflightAllowHeaders = ({
+    ...security.cors!.allowHeaders,
+    for (final name in versions.varyHeaders)
+      if (name.toLowerCase() != 'accept') name.toLowerCase(),
+  }.toList()..sort()).join(', ');
+
+  /// The value of `Access-Control-Expose-Headers`, in alphabetical order: the CORS settings and the version header.
+  ///
+  /// The engine computes it one time. Read it only if the app has CORS.
+  late final String _exposedHeaders = ({
+    ...security.cors!.exposeHeaders,
+    ?versions.echoHeader?.toLowerCase(),
+  }.toList()..sort()).join(', ');
 
   /// Adds the headers of an allowed preflight to [headers], the answer of a route with its own `OPTIONS` endpoint.
   ///
@@ -1411,10 +1424,9 @@ final class App<R, D> {
     var result = cors.anyOrigin && !cors.credentials ? headers : _addVary(headers, const ['Origin']);
     final origin = request.header('origin');
     if (origin == null || !cors.allows(origin)) return result;
-    final exposed = {...cors.exposeHeaders, ?versions.echoHeader?.toLowerCase()}.toList()..sort();
     result = result
         .set('access-control-allow-origin', _allowOrigin(cors, origin))
-        .set('access-control-expose-headers', exposed.join(', '));
+        .set('access-control-expose-headers', _exposedHeaders);
     if (cors.credentials) result = result.set('access-control-allow-credentials', 'true');
     return result;
   }
@@ -1690,7 +1702,7 @@ final class App<R, D> {
     }
 
     final ResolvedVersion resolved;
-    switch (versions.resolve(request, now: clock.now())) {
+    switch (resolveVersionWith(versions, accept, request, now: clock.now())) {
       case Fail(:final issues):
         return halt(.resolveVersion, .fail, issues, status: issues.status);
       case Pass(:final value):

@@ -322,8 +322,11 @@ final class InMemoryDeliveryLog implements DeliveryLog {
   String toString() => 'InMemoryDeliveryLog($size keys)';
 }
 
+/// A text of hexadecimal digits only.
+final _hexadecimal = RegExp(r'^[0-9a-fA-F]*$');
+
 /// Gives the bytes of the hexadecimal text [text], or an empty list if the text is not hexadecimal.
 List<int> hexBytes(String text) {
-  if (text.length.isOdd || !RegExp(r'^[0-9a-fA-F]*$').hasMatch(text)) return const [];
+  if (text.length.isOdd || !_hexadecimal.hasMatch(text)) return const [];
   return [for (var i = 0; i < text.length; i += 2) int.parse(text.substring(i, i + 2), radix: 16)];
 }

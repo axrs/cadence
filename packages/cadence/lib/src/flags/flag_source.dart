@@ -144,7 +144,10 @@ final class _EnvironmentSnapshot extends FlagSnapshot {
 
   @override
   Object? lookup(String name, FlagContext context) =>
-      environment['$prefix${name.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '_')}'];
+      environment['$prefix${name.toUpperCase().replaceAll(_notNameCharacter, '_')}'];
+
+  /// A character that a name of an environment variable does not have. It becomes `_`.
+  static final _notNameCharacter = RegExp('[^A-Z0-9]');
 }
 
 /// The flags of one request, for the handler: `ctx.flags.isOn(flag)`.

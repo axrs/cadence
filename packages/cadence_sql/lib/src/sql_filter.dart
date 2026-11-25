@@ -145,7 +145,10 @@ final class PgFilter {
   static String _marks(int count) => List.filled(count, '?').join(', ');
 
   /// Puts `\` before each `\`, `%` and `_`, so that `LIKE` compares them as text.
-  static String _escape(String text) => text.replaceAllMapped(RegExp(r'[\\%_]'), (match) => '\\${match[0] ?? ''}');
+  static String _escape(String text) => text.replaceAllMapped(_wildcard, (match) => '\\${match[0] ?? ''}');
+
+  /// The characters that `LIKE` reads as a wildcard or an escape.
+  static final _wildcard = RegExp(r'[\\%_]');
 
   static Object? _default(Object? value) => value is Enum ? value.name : value;
 }

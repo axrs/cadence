@@ -166,11 +166,14 @@ final class SigV4 {
   static Map<String, String> _canonicalHeaders(Map<String, String> headers, Uri url) {
     final all = {'host': url.hasPort && !_defaultPort(url) ? '${url.host}:${url.port}' : url.host};
     for (final MapEntry(:key, :value) in headers.entries) {
-      all[key.toLowerCase()] = value.trim().replaceAll(RegExp(r'\s+'), ' ');
+      all[key.toLowerCase()] = value.trim().replaceAll(_spaces, ' ');
     }
     final names = all.keys.toList()..sort();
     return {for (final name in names) name: all[name]!};
   }
+
+  /// The white space in the value of a header. The canonical form has one space for each run.
+  static final _spaces = RegExp(r'\s+');
 
   static bool _defaultPort(Uri url) =>
       (url.scheme == 'https' && url.port == 443) || (url.scheme == 'http' && url.port == 80);

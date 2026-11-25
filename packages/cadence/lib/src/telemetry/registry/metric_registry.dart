@@ -69,8 +69,22 @@ final class MetricRegistry extends MetricExport {
   /// stays the same.
   static String nameOf(String name, Map<String, String> dimensions) {
     if (dimensions.isEmpty) return name;
-    final keys = dimensions.keys.toList()..sort();
+    final keys = _sorted(dimensions.keys);
     return '$name{${keys.map((key) => '$key=${dimensions[key] ?? ''}').join(',')}}';
+  }
+
+  /// Gives the [keys] in alphabetical order.
+  ///
+  /// The standard metrics give their keys in alphabetical order. Thus most calls do not make a sorted copy.
+  static Iterable<String> _sorted(Iterable<String> keys) => _isSorted(keys) ? keys : (keys.toList()..sort());
+
+  static bool _isSorted(Iterable<String> keys) {
+    String? last;
+    for (final key in keys) {
+      if (last != null && last.compareTo(key) > 0) return false;
+      last = key;
+    }
+    return true;
   }
 
   /// Records the [metric] in the entry of its name and its dimensions. This method does not throw.

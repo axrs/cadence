@@ -3,7 +3,9 @@ library;
 
 import 'package:cadence_contract/cadence_contract.dart';
 
+import '../http/accept_header.dart';
 import '../http/raw_request.dart';
+import 'accept_versions.dart';
 import 'version_policy.dart';
 
 /// The API version of a request, and where the engine found it.
@@ -24,6 +26,17 @@ final class ResolvedVersion {
   final ApiVersion? requested;
 }
 
+/// Finds the version of the [request] with the [policy] at the time [now], as `VersionPolicy.resolve` does.
+///
+/// A media type source reads the [accept] header that the engine parsed before. Thus the engine parses `Accept` one
+/// time for each request. The package does not export this function.
+Checked<ResolvedVersion> resolveVersionWith(
+  VersionPolicy policy,
+  AcceptHeader accept,
+  RawRequest request, {
+  required DateTime now,
+}) => policy._resolve(request, now, accept);
+
 /// The resolution of the version of a request with a [VersionPolicy].
 extension VersionResolution on VersionPolicy {
   /// Finds the version of the [request] at the time [now].
@@ -40,14 +53,19 @@ extension VersionResolution on VersionPolicy {
   /// The issue of step 4 or 5 has the source and the pointer of the source that gave the version.
   ///
   /// This method does not throw.
-  Checked<ResolvedVersion> resolve(RawRequest request, {required DateTime now}) {
+  Checked<ResolvedVersion> resolve(RawRequest request, {required DateTime now}) => _resolve(request, now, null);
+
+  /// Finds the version of the [request] at the time [now], as [resolve] does.
+  ///
+  /// If [accept] is not `null`, a media type source reads it and does not parse the `Accept` header again.
+  Checked<ResolvedVersion> _resolve(RawRequest request, DateTime now, AcceptHeader? accept) {
     final path = request.routePath;
     if (isSingle) return Pass(ResolvedVersion(const ApiVersion.major(1), path: path));
 
     final invalid = <Issue>[];
     final given = <(VersionSource, String, ApiVersion)>[];
     for (final source in sources) {
-      final raw = source.read(request);
+      final raw = accept == null ? source.read(request) : readVersion(source, accept, request);
       if (raw == null) continue;
       switch (ApiVersion.parse(raw, scheme)) {
         case Pass(:final value):

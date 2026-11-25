@@ -163,11 +163,13 @@ final class S3Client {
         Issues.single(UpstreamFailed('s3', cause: 'no bucket $bucket', upstreamStatus: 404)),
       ),
       Pass(value: final response) => Pass([
-        for (final match in RegExp('<Key>([^<]*)</Key>').allMatches(utf8.decode(response.bytes)))
-          _unescape(match.group(1)!),
+        for (final match in _key.allMatches(utf8.decode(response.bytes))) _unescape(match.group(1)!),
       ]),
     };
   }
+
+  /// A key in the XML answer of `ListObjectsV2`.
+  static final _key = RegExp('<Key>([^<]*)</Key>');
 
   static String _unescape(String xml) => xml
       .replaceAll('&lt;', '<')
