@@ -64,7 +64,7 @@ final class InMemoryOutboxStore implements OutboxStore {
 
   @override
   Future<Checked<void>> append(List<EffectEnvelope> envelopes) async {
-    if (_refused() case final refused?) return refused;
+    if (refusalOf(_work, _guard, write: true) case final refused?) return refused;
     final ids = <String>{};
     for (final envelope in envelopes) {
       if (_rows.containsKey(envelope.effectId) || !ids.add(envelope.effectId)) {
@@ -101,7 +101,7 @@ final class InMemoryOutboxStore implements OutboxStore {
     required Duration lease,
     required Duration eagerGrace,
   }) async {
-    if (_refused() case final refused?) return refused;
+    if (refusalOf(_work, _guard, write: true) case final refused?) return refused;
     final now = _now();
     final blocked = <String>{};
     final claimed = <OutboxEntry>[];
@@ -135,7 +135,7 @@ final class InMemoryOutboxStore implements OutboxStore {
   /// If [attempt] is not `null` and the row is not claimed with that attempt, gives `Conflict`: another relay holds
   /// the entry.
   Future<Checked<void>> _change(String effectId, int? attempt, Map<String, Object?> values) async {
-    if (_refused() case final refused?) return refused;
+    if (refusalOf(_work, _guard, write: true) case final refused?) return refused;
     final row = _rows[effectId];
     if (row == null) return Fail(Issues.single(NotFound('outbox entry', effectId)));
     if (attempt != null && (row['status'] != 'claimed' || row['attempts'] != attempt)) {
@@ -143,14 +143,6 @@ final class InMemoryOutboxStore implements OutboxStore {
     }
     _rows[effectId] = {...row, ...values};
     return Checked.ok;
-  }
-
-  /// Gives the `Fail` of the checks of the work and the guard, or `null` if the store can continue.
-  Fail<Never>? _refused() {
-    for (final check in [_work?.check(), _guard?.call(write: true)]) {
-      if (check case Fail(:final issues)) return Fail(issues);
-    }
-    return null;
   }
 
   /// The rows in the sequence of their record times, and then of their ids.

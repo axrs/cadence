@@ -6,6 +6,7 @@ import 'package:cadence_webhooks/cadence_webhooks.dart';
 
 import 'dynamo_attributes.dart';
 import 'dynamo_db_client.dart';
+import 'dynamo_tables.dart';
 
 /// A [SubscriptionStore] and a [DeliveryStore] on two DynamoDB tables.
 ///
@@ -30,16 +31,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
   final String attemptTable;
 
   /// The definition of the table of the subscriptions, for `CreateTable`.
-  static Map<String, Object?> subscriptionsDefinition(String table) => {
-    'TableName': table,
-    'AttributeDefinitions': [
-      {'AttributeName': 'pk', 'AttributeType': 'S'},
-    ],
-    'KeySchema': [
-      {'AttributeName': 'pk', 'KeyType': 'HASH'},
-    ],
-    'BillingMode': 'PAY_PER_REQUEST',
-  };
+  static Map<String, Object?> subscriptionsDefinition(String table) => pkTableDefinition(table);
 
   /// The definition of the table of the attempts, for `CreateTable`. The sort key starts with the time.
   static Map<String, Object?> attemptsDefinition(String table) => {

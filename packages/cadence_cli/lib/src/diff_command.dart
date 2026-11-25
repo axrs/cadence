@@ -131,8 +131,8 @@ Future<int> diff(
   var breakingCount = 0;
   var otherCount = 0;
   for (final version in objectsOf(result['versions'])) {
-    final breaking = _texts(version['breaking']);
-    final nonBreaking = _texts(version['nonBreaking']);
+    final breaking = textsOf(version['breaking']);
+    final nonBreaking = textsOf(version['nonBreaking']);
     breakingCount += breaking.length;
     otherCount += nonBreaking.length;
     final name = 'Contract v${version['version'] ?? '?'}';
@@ -158,8 +158,3 @@ Future<int> diff(
   out.writeln('cadence diff: $breakingCount breaking change(s) since $ref.');
   return exitProblem;
 }
-
-List<String> _texts(Object? value) => [
-  if (value is List<Object?>)
-    for (final item in value) '${item ?? ''}',
-];

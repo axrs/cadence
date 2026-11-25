@@ -6,6 +6,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 import 'dynamo_attributes.dart';
 import 'dynamo_db_client.dart';
+import 'dynamo_tables.dart';
 
 /// Counts the requests of the rate limits in a DynamoDB table. All instances of the app share the counts.
 ///
@@ -21,16 +22,7 @@ final class DynamoRateLimitStore implements RateLimitStore {
   const DynamoRateLimitStore({required this.client, required this.table, this.attempts = 5});
 
   /// The input of `CreateTable` for a table with the name [table]: the string key `pk`.
-  static Map<String, Object?> tableDefinition(String table) => {
-    'TableName': table,
-    'AttributeDefinitions': [
-      {'AttributeName': 'pk', 'AttributeType': 'S'},
-    ],
-    'KeySchema': [
-      {'AttributeName': 'pk', 'KeyType': 'HASH'},
-    ],
-    'BillingMode': 'PAY_PER_REQUEST',
-  };
+  static Map<String, Object?> tableDefinition(String table) => pkTableDefinition(table);
 
   /// The client of the root.
   final DynamoDbClient client;

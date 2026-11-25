@@ -47,6 +47,13 @@ List<Map<String, Object?>> objectsOf(Object? value) => [
       if (item is Map<String, Object?>) item,
 ];
 
+/// Gives each item of the list [value] as a text. A `null` item gives the empty text. If [value] is not a list, gives
+/// an empty list.
+List<String> textsOf(Object? value) => [
+  if (value is List<Object?>)
+    for (final item in value) '${item ?? ''}',
+];
+
 /// Writes the [issues] of a runner to [out], each on one line: the code, the pointer and the reason.
 void writeIssues(StringSink out, List<Map<String, Object?>> issues) {
   for (final issue in issues) {

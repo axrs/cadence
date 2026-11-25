@@ -32,14 +32,6 @@ final class FileTraceStore implements TraceStore {
   /// Gives the end of the file name for [requestId]: the base64url text of its UTF-8 bytes.
   static String _suffix(String requestId) => '-${base64Url.encode(utf8.encode(requestId)).replaceAll('=', '')}.json';
 
-  Future<Checked<T>> _guard<T>(Future<T> Function() body) async {
-    try {
-      return Pass(await body());
-    } on Object catch (error, stackTrace) {
-      return Fail(Issues.single(Unexpected(error, stackTrace)));
-    }
-  }
-
   // Gives the trace files, sorted from the oldest to the most recent.
   Future<List<io.File>> _files() async {
     if (!await directory.exists()) return const [];
@@ -53,7 +45,7 @@ final class FileTraceStore implements TraceStore {
   static String _name(io.File file) => file.uri.pathSegments.last;
 
   @override
-  Future<Checked<void>> put(StoredTrace trace) => _guard(() async {
+  Future<Checked<void>> put(StoredTrace trace) => Checked.guardAsync(() async {
     await directory.create(recursive: true);
     final suffix = _suffix(trace.requestId);
     final files = await _files();
@@ -77,7 +69,7 @@ final class FileTraceStore implements TraceStore {
   });
 
   @override
-  Future<Checked<StoredTrace?>> find(String requestId) => _guard(() async {
+  Future<Checked<StoredTrace?>> find(String requestId) => Checked.guardAsync(() async {
     final suffix = _suffix(requestId);
     for (final file in (await _files()).reversed) {
       if (_name(file).endsWith(suffix)) return _read(file);
@@ -86,7 +78,7 @@ final class FileTraceStore implements TraceStore {
   });
 
   @override
-  Future<Checked<List<StoredTrace>>> recent({int limit = 50}) => _guard(() async {
+  Future<Checked<List<StoredTrace>>> recent({int limit = 50}) => Checked.guardAsync(() async {
     final traces = <StoredTrace>[];
     for (final file in (await _files()).reversed) {
       if (traces.length >= limit) break;

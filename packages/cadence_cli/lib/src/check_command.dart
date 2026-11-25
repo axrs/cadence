@@ -124,8 +124,8 @@ Future<int> check(
         );
       default:
         stale++;
-        final breaking = _texts(snapshot['breaking']);
-        final nonBreaking = _texts(snapshot['nonBreaking']);
+        final breaking = textsOf(snapshot['breaking']);
+        final nonBreaking = textsOf(snapshot['nonBreaking']);
         out.writeln(
           'Contract snapshot v${snapshot['version'] ?? '?'}: ${file ?? 'the file'} is not current. '
           'Breaking changes: ${breaking.length}. Changes that are not breaking: ${nonBreaking.length}.',
@@ -172,7 +172,7 @@ int _samples(Object? samples, StringSink out) {
   final checked = objectsOf(samples);
   final failed = [
     for (final sample in checked)
-      if (_texts(sample['problems']) case final problems when problems.isNotEmpty)
+      if (textsOf(sample['problems']) case final problems when problems.isNotEmpty)
         (sample['name'] ?? 'a contract', problems),
   ];
   if (failed.isEmpty) {
@@ -189,11 +189,6 @@ int _samples(Object? samples, StringSink out) {
   }
   return count;
 }
-
-List<String> _texts(Object? value) => [
-  if (value is List<Object?>)
-    for (final item in value) '${item ?? ''}',
-];
 
 /// Writes each kind that a handler can give and that its endpoint does not document, from the [documented] codes.
 Future<void> _suggest(Directory directory, Object? documented, IssueFinder finder, StringSink out) async {

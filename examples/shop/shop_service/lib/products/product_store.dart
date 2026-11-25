@@ -179,12 +179,7 @@ final class InMemoryProductStore implements ProductStore {
   /// Gives the `Fail` of the checks of the work and the guard, or `null` if the store can continue.
   ///
   /// Give [write] `true` for a call that changes a row. Give [row] if the call reads only that row.
-  Fail<Never>? _refused({bool write = false, String? row}) {
-    for (final check in [_work?.check(), _guard?.call(write: write, row: row)]) {
-      if (check case Fail(:final issues)) return Fail(issues);
-    }
-    return null;
-  }
+  Fail<Never>? _refused({bool write = false, String? row}) => refusalOf(_work, _guard, write: write, row: row);
 
   /// The rule of a row of the table `products`. A row can have more columns, so the rule is not strict.
   static const row = ObjectRule<Product>(_read, strict: false);

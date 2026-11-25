@@ -148,10 +148,7 @@ final class MkJobReport {
   ];
 
   /// The results with the decision [next].
-  List<JobResult> withNext(JobNext next) => [
-    for (final result in results)
-      if (result.decision.next == next) result,
-  ];
+  List<JobResult> withNext(JobNext next) => JobReport(results).withNext(next);
 
   @override
   String toString() =>

@@ -4,6 +4,7 @@
 /// and the isolation of their transaction, the same as a database server.
 library;
 
+import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
 
 /// Checks if a store in memory can read, or can write if [write] is `true`.
@@ -17,3 +18,14 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// 2. For `Isolation.readCommitted`, it gets the rows that other transactions committed.
 /// 3. It keeps the rows that the call reads. For `Isolation.serializable`, the commit compares them.
 typedef MemoryGuard = Checked<void> Function({required bool write, String? row});
+
+/// Gives the `Fail` of `work.check()` or of the [guard], or `null` if the store can continue.
+///
+/// Give [write] `true` for a call that changes a row. Give [row] if the call reads only that row. Each store in
+/// memory calls this function before each call, so the stores check their transaction in the same way.
+Fail<Never>? refusalOf(Work<Object?>? work, MemoryGuard? guard, {bool write = false, String? row}) {
+  for (final check in [work?.check(), guard?.call(write: write, row: row)]) {
+    if (check case Fail(:final issues)) return Fail(issues);
+  }
+  return null;
+}

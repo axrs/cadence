@@ -61,7 +61,7 @@ final class InMemoryIdempotencyStore implements IdempotencyStore {
     String fingerprint, {
     required Duration lease,
   }) async {
-    if (_refused() case final refused?) return refused;
+    if (refusalOf(_work, _guard, write: true) case final refused?) return refused;
     final id = _idOf(key);
     final now = _now();
     if (_live(_rows[id], now) case final data?) {
@@ -85,7 +85,7 @@ final class InMemoryIdempotencyStore implements IdempotencyStore {
     StoredResponse response, {
     required Duration retention,
   }) async {
-    if (_refused() case final refused?) return refused;
+    if (refusalOf(_work, _guard, write: true) case final refused?) return refused;
     final id = _idOf(key);
     final now = _now();
     final data = _live(_rows[id], now);
@@ -112,15 +112,6 @@ final class InMemoryIdempotencyStore implements IdempotencyStore {
     _rows.remove(id);
     _locks?.unlock(id);
     return Checked.ok;
-  }
-
-  /// Gives the `Fail` of the checks of the work and the guard, or `null` if the store can continue. A claim and a
-  /// completion are writes.
-  Fail<Never>? _refused() {
-    for (final check in [_work?.check(), _guard?.call(write: true)]) {
-      if (check case Fail(:final issues)) return Fail(issues);
-    }
-    return null;
   }
 
   /// The id of the row of [key]. The JSON array keeps the three parts apart.

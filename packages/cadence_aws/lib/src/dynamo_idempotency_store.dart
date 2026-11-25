@@ -10,6 +10,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'batched_unit_of_work.dart';
 import 'dynamo_attributes.dart';
 import 'dynamo_db_client.dart';
+import 'dynamo_tables.dart';
 
 /// Keeps the idempotency keys in a DynamoDB table, with a claim that has a lease.
 ///
@@ -35,16 +36,7 @@ final class DynamoIdempotencyStore implements IdempotencyStore {
 
   /// The input of `CreateTable` for a table with the name [table]: the string key `pk`, and payment for each
   /// request.
-  static Map<String, Object?> tableDefinition(String table) => {
-    'TableName': table,
-    'AttributeDefinitions': [
-      {'AttributeName': 'pk', 'AttributeType': 'S'},
-    ],
-    'KeySchema': [
-      {'AttributeName': 'pk', 'KeyType': 'HASH'},
-    ],
-    'BillingMode': 'PAY_PER_REQUEST',
-  };
+  static Map<String, Object?> tableDefinition(String table) => pkTableDefinition(table);
 
   /// The client of the root. The claim and the release use it.
   final DynamoDbClient client;

@@ -50,33 +50,20 @@ final class RequestMeta {
   final String mountPath;
 
   /// Gives these facts with the request id [requestId].
-  RequestMeta withRequestId(String requestId) => .new(
-    requestId: requestId,
-    source: source,
-    deadline: deadline,
-    traceId: traceId,
-    clientIp: clientIp,
-    raw: raw,
-    mountPath: mountPath,
-  );
+  RequestMeta withRequestId(String requestId) => _copy(requestId: requestId);
 
   /// Gives these facts with the trace id [traceId].
-  RequestMeta withTraceId(String traceId) => .new(
-    requestId: requestId,
-    source: source,
-    deadline: deadline,
-    traceId: traceId,
-    clientIp: clientIp,
-    raw: raw,
-    mountPath: mountPath,
-  );
+  RequestMeta withTraceId(String traceId) => _copy(traceId: traceId);
 
   /// Gives these facts with the deadline [deadline].
-  RequestMeta withDeadline(DateTime deadline) => .new(
-    requestId: requestId,
+  RequestMeta withDeadline(DateTime deadline) => _copy(deadline: deadline);
+
+  /// Gives these facts with each given value. A value that is `null` keeps the value of these facts.
+  RequestMeta _copy({String? requestId, DateTime? deadline, String? traceId}) => .new(
+    requestId: requestId ?? this.requestId,
     source: source,
-    deadline: deadline,
-    traceId: traceId,
+    deadline: deadline ?? this.deadline,
+    traceId: traceId ?? this.traceId,
     clientIp: clientIp,
     raw: raw,
     mountPath: mountPath,

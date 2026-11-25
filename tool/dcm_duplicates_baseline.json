@@ -1,17 +1,7 @@
 {
-  "examples/*/lib": [
-    "examples/shop/shop_service/lib/in_memory_idempotency_store.dart | examples/shop/shop_service/lib/in_memory_outbox_store.dart | method _refused"
-  ],
   "packages/*/lib": [
-    "packages/cadence/lib/src/http/raw_request.dart | packages/cadence/lib/src/http/raw_request.dart | method withTraceId",
-    "packages/cadence/lib/src/job/job_runner.dart | packages/cadence_test/lib/src/mk_jobs.dart | method withNext",
     "packages/cadence/lib/src/server/after_response_queue.dart | packages/cadence_io/lib/src/graceful_stop.dart | method done",
-    "packages/cadence_aws/lib/src/dynamo_idempotency_store.dart | packages/cadence_aws/lib/src/dynamo_rate_limit_store.dart | method tableDefinition",
-    "packages/cadence_aws/lib/src/dynamo_idempotency_store.dart | packages/cadence_aws/lib/src/dynamo_session_store.dart | method tableDefinition",
-    "packages/cadence_aws/lib/src/dynamo_idempotency_store.dart | packages/cadence_aws/lib/src/dynamo_webhook_store.dart | method subscriptionsDefinition",
-    "packages/cadence_cli/lib/src/check_command.dart | packages/cadence_cli/lib/src/diff_command.dart | function _texts",
     "packages/cadence_cli/lib/src/local_issuer_seed.dart | packages/cadence_uploads/lib/src/owner_only.dart | function _windowsUser",
-    "packages/cadence_io/lib/src/directory_source.dart | packages/cadence_io/lib/src/file_trace_store.dart | method _guard",
     "packages/cadence_lints/lib/src/avoid_null_assertion_in_handler.dart | packages/cadence_lints/lib/src/avoid_throw_in_handler.dart | method find",
     "packages/cadence_lints/lib/src/avoid_null_assertion_in_handler.dart | packages/cadence_lints/lib/src/unsafe_methods_declare_idempotency.dart | method find",
     "packages/cadence_test/lib/src/contract_diff.dart | packages/cadence_test/lib/src/contract_diff.dart | function _classifyFields",
@@ -54,14 +44,6 @@
     "packages/cadence_contract_gen/test/fixtures/nested_contracts.g.dart | packages/cadence_contract_gen/test/support/nested_twins.dart | function _readAddress",
     "packages/cadence_contract_gen/test/fixtures/nested_contracts.g.dart | packages/cadence_contract_gen/test/support/nested_twins.dart | function _readLine",
     "packages/cadence_contract_gen/test/fixtures/typed_contracts.g.dart | packages/cadence_contract_gen/test/support/typed_twins.dart | function _readItem"
-  ],
-  "packages/cadence_relic/test": [
-    "packages/cadence_relic/test/job_workers_relic_test.dart | packages/cadence_relic/test/relay_worker_relic_test.dart | function until",
-    "packages/cadence_relic/test/serve_relic_test.dart | packages/cadence_relic/test/shutdown_test.dart | function statusOf"
-  ],
-  "packages/cadence_shelf/test": [
-    "packages/cadence_shelf/test/job_workers_shelf_test.dart | packages/cadence_shelf/test/relay_worker_shelf_test.dart | function until",
-    "packages/cadence_shelf/test/serve_shelf_test.dart | packages/cadence_shelf/test/shutdown_test.dart | function statusOf"
   ],
   "packages/cadence_test/test": [
     "packages/cadence_test/test/contract_snapshots_test.dart | packages/cadence_test/test/contract_tests_test.dart | function failure",

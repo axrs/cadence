@@ -38,7 +38,7 @@ final class DirectorySource implements FileSource {
   static final _ignoresCase = io.Platform.isWindows || io.Platform.isMacOS;
 
   @override
-  Future<Checked<FileInfo?>> stat(String path) => _guard(() async {
+  Future<Checked<FileInfo?>> stat(String path) => Checked.guardAsync(() async {
     final real = await _resolve(path);
     if (real == null) return null;
     final stat = await io.File(real).stat();
@@ -53,7 +53,7 @@ final class DirectorySource implements FileSource {
 
   @override
   Future<Checked<Stream<List<int>>>> read(String path, {ByteRange? range}) async {
-    final real = await _guard(() => _resolve(path));
+    final real = await Checked.guardAsync(() => _resolve(path));
     return switch (real) {
       Fail(:final issues) => Fail(issues),
       Pass(value: null) => Fail(Issues.single(NotFound('file', path))),
@@ -95,14 +95,6 @@ final class DirectorySource implements FileSource {
       !segment.contains(r'\') &&
       !segment.contains(':') &&
       !segment.codeUnits.any((unit) => unit < 0x20 || unit == 0x7f);
-
-  static Future<Checked<T>> _guard<T>(Future<T> Function() body) async {
-    try {
-      return Pass(await body());
-    } on Object catch (error, stackTrace) {
-      return Fail(Issues.single(Unexpected(error, stackTrace)));
-    }
-  }
 
   @override
   String toString() => 'DirectorySource($root)';

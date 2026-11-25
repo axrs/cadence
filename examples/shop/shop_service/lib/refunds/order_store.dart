@@ -141,12 +141,8 @@ final class InMemoryOrderStore implements OrderStore {
   Map<String, Map<String, Object?>> get refundRows => Map.unmodifiable(refunds);
 
   /// Calls `work.check()` and the [guard] (or the guard of the orders). Gives the first `Fail`, or `Checked.ok`.
-  Checked<void> _check({required bool write, String? row, MemoryGuard? guard}) {
-    for (final check in [_work?.check(), (guard ?? _guard)?.call(write: write, row: row)]) {
-      if (check case Fail(:final issues)) return Fail(issues);
-    }
-    return .ok;
-  }
+  Checked<void> _check({required bool write, String? row, MemoryGuard? guard}) =>
+      refusalOf(_work, guard ?? _guard, write: write, row: row) ?? Checked.ok;
 
   @override
   Future<Checked<Order?>> findInShop(String shopId, String orderId) async {
