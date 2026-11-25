@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: index the stores in memory and the dispatch of Lambda
 - feature: warn about a text pattern with no maximum length
 - fix: build the pointer of a value only when the encoder fails
 - fix: find a header of a request without a case fold of each header

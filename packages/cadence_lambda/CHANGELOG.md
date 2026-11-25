@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: index the stores in memory and the dispatch of Lambda
 - feature: give each adapter the same headers of a response
 
 ## 0.5.0

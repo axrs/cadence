@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: index the stores in memory and the dispatch of Lambda
 - feature: warn about a text pattern with no maximum length
 - feature: share the comparison in constant time and the upload id
 - feature: move the test helpers out of the runtime of the extensions

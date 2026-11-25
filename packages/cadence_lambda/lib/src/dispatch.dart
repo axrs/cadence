@@ -100,14 +100,24 @@ String? routeKeyOf(Map<String, Object?> event) {
 }
 
 /// Makes the app with only one route, and keeps it for the next events with the same route.
+///
+/// It keeps an app only for a route of the app. A name of no route gives a new `Fail` each time, so many unknown
+/// names do not make the memory grow.
 final class _Only {
-  _Only(this.app);
+  _Only(this.app) : _routes = _byName(app.routes);
 
   final App<Object?, Object?> app;
+
+  /// The first route with each endpoint name.
+  final Map<String, Route<Object?, Object?>> _routes;
   final Map<String, Checked<App<Object?, Object?>>> _apps = {};
   final Map<String, Checked<App<Object?, Object?>>?> _keys = {};
 
-  Checked<App<Object?, Object?>> call(String name) => _apps[name] ??= _make(name);
+  Checked<App<Object?, Object?>> call(String name) {
+    final route = _routes[name];
+    if (route == null) return _unknown(name);
+    return _apps[name] ??= app.only([route]);
+  }
 
   /// Gives the app with each route that has the route [key], or `null` if no route has it. Each version of a route
   /// has the same key, so the app has all of them.
@@ -119,17 +129,18 @@ final class _Only {
     return routes.isEmpty ? null : app.only(routes);
   });
 
-  Checked<App<Object?, Object?>> _make(String name) {
-    final route = app.routes.where((route) => route.endpoint.name == name).firstOrNull;
-    if (route == null) {
-      return Fail(
-        Issues.single(
-          const NotFound('route'),
-          at: IssuePath.root / 'routes' / name,
-          hint: const Because('The app has no route with this endpoint name.'),
-        ),
-      );
-    }
-    return app.only([route]);
-  }
+  /// Gives the first route with each endpoint name.
+  ///
+  /// A map keeps the last value of a key, so read the routes from the end.
+  static Map<String, Route<Object?, Object?>> _byName(List<Route<Object?, Object?>> routes) => {
+    for (final route in routes.reversed) route.endpoint.name: route,
+  };
+
+  static Checked<App<Object?, Object?>> _unknown(String name) => Fail(
+    Issues.single(
+      const NotFound('route'),
+      at: IssuePath.root / 'routes' / name,
+      hint: const Because('The app has no route with this endpoint name.'),
+    ),
+  );
 }

@@ -149,4 +149,38 @@ void main() {
     expect(store.size, 0);
     expect(await store.consume([check('later', 1)], now: t0), isPass());
   });
+
+  test('each call removes the counters that ended, also with many keys', () async {
+    // A token bucket with a limit of 1 ends one period after the call. Thus key i ends after i + 1 seconds.
+    for (var i = 0; i < 3000; i++) {
+      await store.consume([
+        RateLimitCheck(
+          policy: 'p',
+          bucket: 'p|$i',
+          limit: 1,
+          per: Duration(seconds: i + 1),
+          algorithm: .tokenBucket,
+        ),
+      ], now: t0);
+    }
+    expect(store.size, 3000);
+    for (final seconds in [1, 10, 1000, 2999]) {
+      await store.consume([check('other', 1)], now: t0.add(Duration(seconds: seconds, milliseconds: 1)));
+      expect(store.size, 3000 - seconds + 1, reason: 'after $seconds s, $seconds keys ended; other is live');
+    }
+    await store.consume([check('other', 1)], now: t0.add(const Duration(hours: 2)));
+    expect(store.size, 1);
+  });
+
+  test('a key with a new window keeps its counter until the end of the new window', () async {
+    final hourly = check('hourly', 3, per: const Duration(hours: 1));
+    await consume([hourly], t0);
+    await consume([check('minute', 5)], t0);
+    final next = t0.add(const Duration(hours: 1, minutes: 30));
+    expect(await consume([hourly], next), isA<Allowed>());
+    expect(await consume([hourly], next.add(const Duration(minutes: 1))), isA<Allowed>());
+    expect(store.size, 1, reason: 'the counter of minute ended; hourly has a new window');
+    expect(await consume([hourly], next.add(const Duration(minutes: 2))), isA<Allowed>());
+    expect(await consume([hourly], next.add(const Duration(minutes: 3))), isA<Limited>());
+  });
 }

@@ -1,6 +1,8 @@
 /// The subscriptions of outgoing webhooks, the log of their deliveries, and a store in memory.
 library;
 
+import 'dart:collection';
+
 import 'package:cadence_contract/cadence_contract.dart';
 
 /// Whether a subscription gets webhooks.
@@ -161,8 +163,11 @@ final class InMemoryWebhookStore implements SubscriptionStore, DeliveryStore {
   /// Makes an empty store.
   InMemoryWebhookStore();
 
-  final _subscriptions = <String, WebhookSubscription>{};
-  final _attempts = <WebhookAttempt>[];
+  /// The subscriptions in the sequence of the ids, so that [enabledFor] does not sort them.
+  final _subscriptions = SplayTreeMap<String, WebhookSubscription>();
+
+  /// The attempts of each subscription, in the sequence of [record].
+  final _attempts = <String, List<WebhookAttempt>>{};
 
   @override
   Future<Checked<void>> save(WebhookSubscription subscription) async {
@@ -175,8 +180,7 @@ final class InMemoryWebhookStore implements SubscriptionStore, DeliveryStore {
 
   @override
   Future<Checked<List<WebhookSubscription>>> enabledFor(String eventType) async => Pass(
-    _subscriptions.values.where((subscription) => subscription.wants(eventType)).toList()
-      ..sort((a, b) => a.id.compareTo(b.id)),
+    _subscriptions.values.where((subscription) => subscription.wants(eventType)).toList(),
   );
 
   @override
@@ -208,23 +212,25 @@ final class InMemoryWebhookStore implements SubscriptionStore, DeliveryStore {
 
   @override
   Future<Checked<void>> record(WebhookAttempt attempt) async {
-    _attempts.add(attempt);
+    (_attempts[attempt.subscriptionId] ??= []).add(attempt);
     return const Pass(null);
   }
 
   @override
   Future<Checked<List<WebhookAttempt>>> attempts(String subscriptionId, {int limit = 50}) async => Pass(
-    (_attempts.where((attempt) => attempt.subscriptionId == subscriptionId).toList()
-          ..sort((a, b) => b.at.compareTo(a.at)))
-        .take(limit)
-        .toList(),
+    ([...?_attempts[subscriptionId]]..sort((a, b) => b.at.compareTo(a.at))).take(limit).toList(),
   );
 
   @override
   Future<Checked<int>> prune({required DateTime before}) async {
-    final count = _attempts.length;
-    _attempts.removeWhere((attempt) => attempt.at.isBefore(before));
-    return Pass(count - _attempts.length);
+    var count = 0;
+    for (final log in _attempts.values) {
+      final length = log.length;
+      log.removeWhere((attempt) => attempt.at.isBefore(before));
+      count += length - log.length;
+    }
+    _attempts.removeWhere((_, log) => log.isEmpty);
+    return Pass(count);
   }
 
   Future<Checked<WebhookSubscription>> _change(

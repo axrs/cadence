@@ -449,11 +449,6 @@
       "mutable-field": 1
     }
   },
-  "packages/cadence/lib/src/rate_limit/in_memory_rate_limit_store.dart": {
-    "InMemoryRateLimitStore._calls": {
-      "mutable-field": 1
-    }
-  },
   "packages/cadence/lib/src/rate_limit/rate_limit_counting.dart": {
     "RateLimitCounting._bucket": {
       "function-length": 34

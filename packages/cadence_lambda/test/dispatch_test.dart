@@ -119,6 +119,29 @@ void main() {
       final result = await statusOf(dispatch, v2With(routeKey: r'$default', headers: {'x-api-handler-name': 'Nope'}));
       expect((result! as Issues).single.kind, isA<NotFound>());
     });
+
+    test('many unknown names each give a Fail, and a known name keeps one app', () {
+      final dispatcher = dispatch.prepare(echoApp()).valueOrNull!;
+      Checked<App<Object?, Object?>> serve(String name) => dispatcher(
+        const <String, Object?>{},
+        RawRequest(
+          method: HttpMethod.get,
+          uri: Uri.parse('http://localhost/bytes'),
+          headers: Headers.of({'x-api-handler-name': name}),
+          body: RequestBody.empty(),
+          meta: const RequestMeta(requestId: 'req_1', source: 'test'),
+        ),
+      );
+      for (var i = 0; i < 10000; i++) {
+        final issue = serve('Nope$i').issuesOrNull!.single;
+        expect(issue.kind, isA<NotFound>());
+        expect(issue.at, IssuePath.root / 'routes' / 'Nope$i');
+      }
+      final first = serve('Bytes').valueOrNull;
+      expect(first, isNotNull);
+      expect(serve('Bytes').valueOrNull, same(first));
+      expect(serve('Echo').valueOrNull, isNot(same(first)));
+    });
   });
 
   group('byEnv', () {
