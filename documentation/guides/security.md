@@ -96,8 +96,8 @@ The engine refuses a request over a limit before the handler runs:
 | Issues in one response | `issues` | 100 | The parse stops, and adds `cadence.too_many_issues` |
 | The time of a request | `timeouts.request`, or `Endpoint.timeouts` | 30 seconds | 504 `cadence.deadline_exceeded`, and the work rolls back |
 | A pause in the body | `timeouts.bodyIdle`, or `Endpoint.timeouts` | 30 seconds | 408 `cadence.request_timed_out`, and the server closes the connection |
-| A client that does not read the response | `timeouts.write`, or `Endpoint.timeouts` | 30 seconds | The server closes the connection. The status is already sent. Only shelf, `cadence_server` and relic |
-| A kept-alive connection with no request | `ServerTimeouts.idle` of `serveShelf`, `serveCadence` or `serveRelic` | 60 seconds | The server closes the connection after one to two times the limit |
+| A client that does not read the response | `timeouts.write`, or `Endpoint.timeouts` | 30 seconds | The server closes the connection. The status is already sent. Only shelf, `cadence_server`, relic and `CadenceHost` of dart_frog |
+| A kept-alive connection with no request | `ServerTimeouts.idle` of `serveShelf`, `serveCadence`, `serveRelic` or `CadenceHost.run` | 60 seconds | The server closes the connection after one to two times the limit |
 | The requests in flight in the process | `inFlight` | `null`: no limit | 503 `cadence.unavailable` with `Retry-After` (`inFlightRetryAfter`, 1 second) |
 | A dot segment in the path | `allowDotSegments` | `false`: refused | 400 `cadence.malformed` at `/path`. See [Dot segments](#dot-segments) |
 
@@ -230,7 +230,7 @@ static const importNotes = Endpoint.post(
 times that apply to an endpoint, for a test.
 
 The idle time is a setting of the server, not of the app. Give it to `serveShelf`, `startShelf`, `serveCadence`,
-`ServerWorker.start`, `serveRelic` or `startRelic`:
+`ServerWorker.start`, `serveRelic`, `startRelic`, or `run` and `serve` of `CadenceHost` on dart_frog:
 
 <!-- sample: ../samples/lib/guides/shared_service.dart#server -->
 ```dart
@@ -248,7 +248,8 @@ Where each timeout applies:
 | Runtime | `request` | `bodyIdle` | `write` | `idle` |
 |---|---|---|---|---|
 | shelf, `cadence_server`, relic | Yes | Yes | Yes | Yes |
-| dart_frog | Yes | Yes | No | No. Set it on the server of dart_frog |
+| dart_frog with `CadenceHost.run` | Yes | Yes | Yes | Yes |
+| dart_frog with its own `serve` | Yes | Yes | No | No. Set it on the server of dart_frog |
 | AWS Lambda | Yes, or the deadline of the invocation if it is earlier | No. Lambda gets the whole body | No | No |
 
 A `write` time closes the connection. The status and the headers are already sent, so the client sees a body that

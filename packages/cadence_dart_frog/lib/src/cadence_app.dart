@@ -6,6 +6,7 @@ import 'package:cadence_shelf/cadence_shelf.dart';
 import 'package:dart_frog/dart_frog.dart';
 
 import 'cadence_provider.dart';
+import 'frog_server.dart';
 
 /// The source of each request that this package makes.
 const dartFrogSource = 'dart_frog';
@@ -36,7 +37,10 @@ Future<Response> cadenceApp(RequestContext context) {
 /// The request has the source `dart_frog`, and the dart_frog request in `meta.raw`. The after-response work goes
 /// to `ProvidedApp.afterResponse`. The request goes on the path of `answerGuarded`. If `Host`, `X-Forwarded-Host` or
 /// `X-Forwarded-Proto` can change the path of the request, the response is `400` with `Connection: close`, and [app]
-/// does not get the request. This function does not throw.
+/// does not get the request.
+///
+/// If the server comes from `CadenceHost.serve`, the response has the write time of [app]. Then the server closes
+/// the connection of a client that does not read the response in this time. This function does not throw.
 Future<Response> serveWith(
   RequestContext context,
   ProvidedApp provided,
@@ -45,7 +49,7 @@ Future<Response> serveWith(
 }) async {
   final frogRequest = context.request;
   return await fromShelfHandler((request) async {
-    final (:response, writeTimeout: _) = await answerGuarded(
+    final (:response, :writeTimeout) = await answerGuarded(
       app,
       provided.afterResponse,
       headers: connectionViewOf(request).headers,
@@ -59,7 +63,9 @@ Future<Response> serveWith(
         ),
       ),
     );
-    return toShelfResponse(response);
+    final shelfResponse = toShelfResponse(response);
+    final guard = FrogConnections.guardOf(request.context, writeTimeout);
+    return guard == null ? shelfResponse : shelfResponse.change(body: guard.stream(shelfResponse.read()));
   })(context);
 }
 

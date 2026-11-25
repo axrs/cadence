@@ -5,15 +5,15 @@ import 'package:cadence_contract/cadence_contract.dart';
 import 'package:cadence_dart_frog/cadence_dart_frog.dart';
 import 'package:cadence_io/cadence_io.dart';
 import 'package:cadence_test/cadence_test.dart';
-import 'package:dart_frog/dart_frog.dart';
+import 'package:dart_frog/dart_frog.dart' show HandlerUse;
 
-/// Serves the app with a `CadenceHost` and the `serve` of dart_frog on a free port of the loopback address.
+/// Serves the app with a `CadenceHost` on a free port of the loopback address.
 ///
-/// The steps are the steps of `CadenceHost.run`: `start`, then `serve`. The runner gives the `Fail` of `start`, and
-/// then does not serve. `run` serves also after a `Fail`, and each request gets `503`.
+/// The steps are the steps of `CadenceHost.run`: `start`, then `CadenceHost.serve`. The runner gives the `Fail` of
+/// `start`, and then does not serve. `run` serves also after a `Fail`, and each request gets `503`.
 ///
-/// dart_frog makes the server, so cadence does not control the idle time or the write time. The suite does not run
-/// the groups of these limits.
+/// `CadenceHost.serve` makes the server, not the `serve` function of dart_frog. Thus the suite runs each group, also
+/// the idle time and the write time.
 final class DartFrogServerUnderTest implements ServerUnderTest {
   CadenceHost<Object?, Object?>? _host;
 
@@ -29,8 +29,13 @@ final class DartFrogServerUnderTest implements ServerUnderTest {
       err: options.err,
     );
     if (await host.start() case Fail(:final issues)) return Fail(issues);
-    final server = _server = await serve(cadenceApp.use(host.provider), InternetAddress.loopbackIPv4, 0);
-    return Pass(server.port);
+    final served = await host.serve(
+      cadenceApp.use(host.provider),
+      InternetAddress.loopbackIPv4,
+      0,
+      timeouts: options.timeouts,
+    );
+    return served.map((server) => (_server = server).port);
   }
 
   @override
@@ -76,9 +81,5 @@ final class _StoppedServer implements RunningServer {
 }
 
 void main() {
-  runServerConformance(
-    'dart_frog',
-    DartFrogServerUnderTest.new,
-    groups: {.bodyTimeout, .stop, .jobWorkers, .relayWorker},
-  );
+  runServerConformance('dart_frog', DartFrogServerUnderTest.new);
 }

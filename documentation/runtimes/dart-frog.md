@@ -112,8 +112,16 @@ differences:
 - `shelf_io` writes the values of a repeated header on one line, except `Set-Cookie`.
 - A response with no body keeps the content type `text/plain; charset=utf-8`.
 
-The server of dart_frog does not use the `write` time of [timeouts](../guides/security.md#timeouts), and its idle
-time is the 120 seconds of `dart:io`. The `request` and `bodyIdle` times apply, because the engine reads the body.
+`CadenceHost.run` serves with the `serve` function of dart_frog, and applies the time limits of a connection
+([timeouts](../guides/security.md#timeouts)):
+
+- The `write` time of the app: the server closes the connection of a client that does not read the response.
+- The idle time of a kept-alive connection: `timeouts: ServerTimeouts(idle: ...)` of `run`, 60 seconds by default.
+
+`CadenceHost.serve` does the same without `start`. If you call the `serve` function of dart_frog yourself, the
+server does not use the `write` time, and its idle time is the 120 seconds of `dart:io`. The `request` and
+`bodyIdle` times always apply, because the engine reads the body. The `write` time does not limit the last bytes of
+a response, because `shelf_io` writes the end of the response.
 
 The plugins of the `dart_frog` command are not part of cadence.
 

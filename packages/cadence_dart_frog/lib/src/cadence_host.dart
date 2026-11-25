@@ -10,6 +10,7 @@ import 'package:cadence_io/cadence_io.dart';
 import 'package:dart_frog/dart_frog.dart';
 
 import 'cadence_provider.dart';
+import 'frog_server.dart';
 
 /// A cadence app on dart_frog, with the workers that run beside the requests.
 ///
@@ -155,39 +156,68 @@ final class CadenceHost<R, D> implements RunningServer {
     return answered && drained && stopped;
   }
 
-  /// Starts the host with [start], and serves [handler] with the `serve` of dart_frog on [ip] and [port].
+  /// Serves [handler] with the `serve` function of dart_frog on [ip] and [port], and gives the server. Call [start]
+  /// first.
   ///
-  /// Use it as the `run` function of `main.dart`. If [stopOnSignals] is `true`, the process stops on `SIGINT` or
-  /// `SIGTERM`. The server closes, and the open work finishes in [shutdownTimeout] at most. Then the process exits
-  /// with the code `0`. Windows has no `SIGTERM`, so there only `SIGINT` (Ctrl+C) stops the server.
+  /// The server applies the time limits of each connection:
+  ///
+  /// - The [timeouts] set the idle time of a kept-alive connection. The default is 60 seconds.
+  /// - If a client does not read a response of the app for longer than the `write` time of the app, the server
+  ///   closes the connection.
+  ///
+  /// If the port does not open, gives a `Fail` with `Unavailable`. This method does not throw.
+  Future<Checked<HttpServer>> serve(
+    Handler handler,
+    InternetAddress ip,
+    int port, {
+    ServerTimeouts timeouts = .standard,
+  }) => serveFrog(handler, ip, port, timeouts: timeouts);
+
+  /// Starts the host with [start], and serves [handler] with [serve] on [ip] and [port].
+  ///
+  /// Use it as the `run` function of `main.dart`. The [timeouts] set the idle time of a kept-alive connection. If the
+  /// port does not open, the method writes the reason to the standard error, and the process exits with the code `1`.
+  ///
+  /// If [stopOnSignals] is `true`, the process stops on `SIGINT` or `SIGTERM`. The server closes, and the open work
+  /// finishes in [shutdownTimeout] at most. Then the process exits with the code `0`. Windows has no `SIGTERM`, so
+  /// there only `SIGINT` (Ctrl+C) stops the server.
   Future<HttpServer> run(
     Handler handler,
     InternetAddress ip,
     int port, {
     bool stopOnSignals = true,
     Duration shutdownTimeout = defaultShutdownTimeout,
+    ServerTimeouts timeouts = .standard,
   }) async {
     await start();
-    final server = await serve(handler, ip, port);
+    final server = _orExit(await serve(handler, ip, port, timeouts: timeouts), ip, port);
     _output.writeln('Client IP: $clientIp');
-    if (stopOnSignals) {
-      unawaited(
-        stopSignals().first.then((signal) async {
-          _output.writeln(
-            'Stopping on $signal: $openRequests open requests, ${afterResponse.pending} after-response works.',
-          );
-          // Close the server with no force first. It takes no new connection, and the open requests finish.
-          final closing = server.close();
-          if (!await stop(timeout: shutdownTimeout)) {
-            _errors.writeln('The server stopped work that did not finish in $shutdownTimeout.');
-          }
-          await server.close(force: true);
-          await closing.catchError((Object _) {});
-          _output.writeln('Stopped.');
-          exit(0);
-        }),
-      );
-    }
+    if (stopOnSignals) unawaited(stopSignals().first.then((signal) => _stopOn(signal, server, shutdownTimeout)));
     return server;
+  }
+
+  /// Gives the server of [served]. If the port did not open, writes the reason, and exits with the code `1`.
+  HttpServer _orExit(Checked<HttpServer> served, InternetAddress ip, int port) {
+    switch (served) {
+      case Pass(value: final server):
+        return server;
+      case Fail(:final issues):
+        _errors.writeln('The server did not open ${ip.address}:$port: ${issues.first.describe()}');
+        exit(1);
+    }
+  }
+
+  /// Stops the [server] and the host after [signal], and exits with the code `0`.
+  Future<void> _stopOn(ProcessSignal signal, HttpServer server, Duration shutdownTimeout) async {
+    _output.writeln('Stopping on $signal: $openRequests open requests, ${afterResponse.pending} after-response works.');
+    // Close the server with no force first. It takes no new connection, and the open requests finish.
+    final closing = server.close();
+    if (!await stop(timeout: shutdownTimeout)) {
+      _errors.writeln('The server stopped work that did not finish in $shutdownTimeout.');
+    }
+    await server.close(force: true);
+    await closing.catchError((Object _) {});
+    _output.writeln('Stopped.');
+    exit(0);
   }
 }

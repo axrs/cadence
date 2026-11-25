@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: close a connection whose client does not read
 - fix: look up the choices, the sorts and the fields in a map
 - fix: find a header of a request without a case fold of each header
 - fix: refuse an object with too many keys, and seed the hash of the sets of a client

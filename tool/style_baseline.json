@@ -1473,9 +1473,6 @@
     },
     "CadenceHost._workers": {
       "mutable-field": 1
-    },
-    "CadenceHost.run": {
-      "function-length": 22
     }
   },
   "packages/cadence_io/lib/src/directory_source.dart": {
