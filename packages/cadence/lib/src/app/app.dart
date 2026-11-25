@@ -1263,10 +1263,7 @@ final class App<R, D> {
         }
       }
     }
-    for (final name in versions.varyHeaders) {
-      result = _addVary(result, name);
-    }
-    return result;
+    return _addVary(result, versions.varyHeaders);
   }
 
   /// The descriptions of the incoming contracts that have a deprecated field, by the name of the endpoint. The value
@@ -1378,16 +1375,14 @@ final class App<R, D> {
       for (final name in versions.varyHeaders)
         if (name.toLowerCase() != 'accept') name.toLowerCase(),
     }.toList()..sort();
-    var result = headers
-        .set('access-control-allow-origin', _allowOrigin(cors, origin))
-        .set('access-control-allow-methods', allow.join(', '))
-        .set('access-control-allow-headers', requestHeaders.join(', '))
-        .set('access-control-max-age', '${cors.maxAge.inSeconds}');
+    var result = headers.setAll({
+      'access-control-allow-origin': _allowOrigin(cors, origin),
+      'access-control-allow-methods': allow.join(', '),
+      'access-control-allow-headers': requestHeaders.join(', '),
+      'access-control-max-age': '${cors.maxAge.inSeconds}',
+    });
     if (cors.credentials) result = result.set('access-control-allow-credentials', 'true');
-    for (final name in ['Origin', 'Access-Control-Request-Method', 'Access-Control-Request-Headers']) {
-      result = _addVary(result, name);
-    }
-    return result;
+    return _addVary(result, const ['Origin', 'Access-Control-Request-Method', 'Access-Control-Request-Headers']);
   }
 
   /// Adds the headers of an allowed preflight to [headers], the answer of a route with its own `OPTIONS` endpoint.
@@ -1411,7 +1406,7 @@ final class App<R, D> {
   Headers _corsHeaders(RawRequest request, Headers headers) {
     final cors = security.cors;
     if (cors == null) return headers;
-    var result = cors.anyOrigin && !cors.credentials ? headers : _addVary(headers, 'Origin');
+    var result = cors.anyOrigin && !cors.credentials ? headers : _addVary(headers, const ['Origin']);
     final origin = request.header('origin');
     if (origin == null || !cors.allows(origin)) return result;
     final exposed = {...cors.exposeHeaders, ?versions.echoHeader?.toLowerCase()}.toList()..sort();
@@ -1451,14 +1446,22 @@ final class App<R, D> {
     return headers;
   }
 
-  /// Adds [name] to the `Vary` of [headers], if `Vary` does not have it.
-  static Headers _addVary(Headers headers, String name) {
-    final varied = {
-      for (final value in headers.values('vary'))
-        for (final part in value.split(',')) part.trim().toLowerCase(),
-    };
-    return varied.contains(name.toLowerCase()) ? headers : headers.add('vary', name);
+  /// Adds each of [names] to the `Vary` of [headers], if `Vary` does not have it. Each name gets its own `Vary`.
+  ///
+  /// The method reads `Vary` one time for all [names], and makes one copy of [headers].
+  static Headers _addVary(Headers headers, Iterable<String> names) {
+    final varied = {for (final value in headers.values('vary')) ..._varyParts(value)};
+    final added = <String>[];
+    for (final name in names) {
+      if (varied.contains(name.toLowerCase())) continue;
+      added.add(name);
+      varied.addAll(_varyParts(name));
+    }
+    return added.isEmpty ? headers : headers.addAll(Headers.of({'vary': added}));
   }
+
+  /// The names in the `Vary` [value], in lower case.
+  static Iterable<String> _varyParts(String value) => value.split(',').map((part) => part.trim().toLowerCase());
 
   /// The post steps for each response: the header `X-Request-Id`, the security headers, `no-store` for an
   /// authenticated caller, the version headers, and no body for `HEAD`.
@@ -1467,16 +1470,11 @@ final class App<R, D> {
     final body = response.body;
     final strip = request.method == HttpMethod.head && (body.stream != null || (body.bytes?.isNotEmpty ?? false));
     final secure = security.headers;
-    var headers = response.headers.set('x-request-id', request.meta.requestId);
-    for (final name in SecureHeaders.removed) {
-      headers = headers.reset(name);
-    }
+    var headers = response.headers.set('x-request-id', request.meta.requestId).resetAll(SecureHeaders.removed);
     // An HTML page gets the HTML policy. The route can add sources to it, but it cannot remove a source.
     final html = body.contentType?.toLowerCase().startsWith('text/html') ?? false;
     final routePolicy = response.headers.first('content-security-policy');
-    for (final MapEntry(key: name, :value) in SecureHeaders.values.entries) {
-      headers = headers.set(name, value);
-    }
+    headers = headers.setAll(SecureHeaders.values);
     if (html) headers = headers.set('Content-Security-Policy', SecureHeaders.htmlPolicyWith(routePolicy));
     if (secure.hstsFor(request.uri)) headers = headers.set('Strict-Transport-Security', secure.hstsValue);
     headers = _cacheControl(headers, response.status, handled.trace);
@@ -1488,7 +1486,7 @@ final class App<R, D> {
       headers = _routePreflightHeaders(request, headers);
     }
     headers = deprecationHeaders(headers, _deprecatedUses(handled.trace), now: clock.now());
-    if (languages.isNotEmpty) headers = _addVary(headers, 'Accept-Language');
+    if (languages.isNotEmpty) headers = _addVary(headers, const ['Accept-Language']);
     return Handled(
       RawResponse(
         status: response.status,
@@ -2978,10 +2976,10 @@ final class App<R, D> {
     if (sent.status < 200 || sent.status > 299) return null;
     if (reply case Respond(payload: RawPayload() || Rendered())) return null;
     final names = {..._replayedHeaders, ...?endpoint.responses[sent.status]?.headers.map((h) => h.toLowerCase())};
-    var headers = const Headers.empty();
-    for (final MapEntry(:key, :value) in sent.headers.entries) {
-      if (names.contains(key.toLowerCase())) headers = headers.add(key, value);
-    }
+    final headers = sent.headers.resetAll([
+      for (final MapEntry(:key) in sent.headers.entries)
+        if (!names.contains(key.toLowerCase())) key,
+    ]);
     return StoredResponse(status: sent.status, headers: headers, data: encoded.data, contract: encoded.contract);
   }
 
