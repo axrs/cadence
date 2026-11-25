@@ -90,7 +90,7 @@ The engine refuses a request over a limit before the handler runs:
 | All the headers | `headerBytes` | 16 KB | 431 |
 | The body | `bodyBytes`, or `Endpoint.maxBodyBytes` | 1 MB | 413 |
 | The depth of the body | `depth` | 32 | 400 `cadence.too_deep` |
-| Keys in one object | `keysPerObject` | 256 | 422 `cadence.too_large` |
+| Keys in one object | `keysPerObject`, and `maxKeysPerObject` of each codec | 256 | 422 `cadence.too_large`. The codec refuses the body first, with no pointer (see [Codecs](codecs.md#issues-and-statuses)) |
 | Items in one list | `itemsPerList` | 10 000 | 422 `cadence.too_large` |
 | Query parameters | `queryParameters` | 100 | 422 `cadence.too_large` at `/query` |
 | Issues in one response | `issues` | 100 | The parse stops, and adds `cadence.too_many_issues` |

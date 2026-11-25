@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse an object with too many keys, and seed the hash of the sets of a client
 - fix: split the path one time and match only the routes of its length
 - feature: share the suites of the keysets, the filters and the codecs
 - feature: share the keyset page of the SQL stores

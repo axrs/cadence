@@ -22,6 +22,7 @@ void main() {
     CodecUnderTest(
       codec,
       limitedTo: (n) => XmlCodec(maxNodes: n),
+      keysLimitedTo: (n) => XmlCodec(maxKeysPerObject: n),
       decodedAs: _texts,
     ),
   );

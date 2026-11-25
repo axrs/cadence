@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse an object with too many keys, and seed the hash of the sets of a client
 - feature: run the stop and the workers of each server in one suite
 - feature: run the timeouts of each server in one suite
 - feature: share the suites of the keysets, the filters and the codecs

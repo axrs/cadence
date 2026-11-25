@@ -19,7 +19,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 ///
 /// The [decode] method also reads tag 1 (a time in seconds from the epoch), floats of 16 and 32 bits, and
 /// indefinite lengths. It gives the content of an unknown tag. A map key must be a text, and each key must be
-/// unique.
+/// unique. A map with more than [maxKeysPerObject] keys gives `TooLarge`, and the decoder does not read its keys.
 ///
 /// A problem has the shape of RFC 9457, with the same members as `application/problem+json`. Thus a client
 /// can compare a problem in CBOR with a problem in JSON.
@@ -29,11 +29,19 @@ final class CborCodec implements SequenceCodec {
   /// The default is [problemCbor]. Give `application/cbor` if a client must see one media type for each body. The
   /// problem keeps the shape of RFC 9457. This codec does not write the shape of RFC 9290.
   ///
-  /// The decoder reads a maximum of [maxNodes] items in one body.
-  const CborCodec({this.problemType = problemCbor, this.maxNodes = defaultMaxNodes});
+  /// The decoder reads a maximum of [maxNodes] items in one body, and a maximum of [maxKeysPerObject] keys in one
+  /// map.
+  const CborCodec({
+    this.problemType = problemCbor,
+    this.maxNodes = defaultMaxNodes,
+    this.maxKeysPerObject = defaultMaxKeysPerObject,
+  });
 
   /// The default of [maxNodes].
   static const defaultMaxNodes = Codec.defaultMaxNodes;
+
+  /// The default of [maxKeysPerObject].
+  static const defaultMaxKeysPerObject = Codec.defaultMaxKeysPerObject;
 
   /// The maximum number of items in one body: each array, map, key and scalar counts as one item.
   ///
@@ -41,6 +49,13 @@ final class CborCodec implements SequenceCodec {
   /// body of many empty items can use much memory. Above the limit, [decode] gives `TooLarge`. Make the limit larger
   /// if the app reads large bodies of many items.
   final int maxNodes;
+
+  /// The maximum number of keys in one map.
+  ///
+  /// The hash of a `String` has no seed in the Dart VM. The decoder uses `SeededHash` for the keys of a map, and
+  /// this limit keeps each map small. Above it, [decode] gives `TooLarge`. If you make `RequestLimits.keysPerObject`
+  /// larger, make this limit larger too.
+  final int maxKeysPerObject;
 
   /// `application/problem+cbor`, the default media type of a problem. IANA does not register it.
   static const problemCbor = MediaType('application', 'problem+cbor');
@@ -74,7 +89,7 @@ final class CborCodec implements SequenceCodec {
 
   @override
   Checked<Object?> decode(Uint8List bytes, {String? charset, Map<String, String> parameters = const {}}) {
-    final reader = _Reader(bytes, maxNodes);
+    final reader = _Reader(bytes, maxNodes, maxKeysPerObject);
     try {
       final value = reader.item(0);
       if (reader.offset != bytes.length) throw _Malformed(reader.offset);
@@ -83,6 +98,8 @@ final class CborCodec implements SequenceCodec {
       return Fail(Issues.single(Malformed('cbor', error.offset)));
     } on _TooManyNodes {
       return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxNodes))));
+    } on _TooManyKeys {
+      return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxKeysPerObject))));
     } on _Break catch (error) {
       return Fail(Issues.single(Malformed('cbor', error.offset)));
     } on FormatException {
@@ -202,10 +219,11 @@ final class _Writer {
 
 /// Reads CBOR as Data.
 final class _Reader {
-  _Reader(this.bytes, this.maxNodes);
+  _Reader(this.bytes, this.maxNodes, this.maxKeys);
 
   final Uint8List bytes;
   final int maxNodes;
+  final int maxKeys;
   var offset = 0;
   var _nodes = 0;
 
@@ -257,21 +275,30 @@ final class _Reader {
         if (arg != null) return [for (var i = length(arg); i > 0; i--) item(depth + 1)];
         return [for (Object? next; !identical(next = breakOr(depth), _breakMark);) next];
       case 5:
-        final map = <String, Object?>{};
-        for (var i = arg == null ? -1 : length(arg); i != 0; i--) {
-          // The offset changes in each pass of the loop.
-          // ignore: avoid-duplicate-initializers
-          final keyAt = offset;
-          final key = arg == null ? breakOr(depth) : item(depth + 1);
-          if (identical(key, _breakMark)) break;
-          if (key is! String || map.containsKey(key)) throw _Malformed(keyAt);
-          map[key] = item(depth + 1);
-        }
-        return map;
+        return map(arg, depth);
       default:
         if (arg == null) throw _Malformed(start);
         return tag(arg, item(depth + 1), start);
     }
+  }
+
+  /// Reads the keys and values of a map of the length [arg], or of an indefinite map if [arg] is `null`.
+  ///
+  /// The map uses `SeededHash`, because the client chooses the keys. If the map has more than [maxKeys] keys, throws
+  /// [_TooManyKeys]. For a map with a length, the check comes before the decoder reads a key.
+  Map<String, Object?> map(BigInt? arg, int depth) {
+    final count = arg == null ? -1 : length(arg);
+    if (count > maxKeys) throw const _TooManyKeys();
+    final map = SeededHash.textMap<Object?>();
+    for (var i = count; i != 0; i--) {
+      final keyAt = offset;
+      final key = arg == null ? breakOr(depth) : item(depth + 1);
+      if (identical(key, _breakMark)) break;
+      if (key is! String || map.containsKey(key)) throw _Malformed(keyAt);
+      if (map.length == maxKeys) throw const _TooManyKeys();
+      map[key] = item(depth + 1);
+    }
+    return map;
   }
 
   /// Reads an item of an indefinite array or map, or the break code.
@@ -399,4 +426,11 @@ final class _Malformed implements Exception {
 // ignore: prefer-public-exception-classes
 final class _TooManyNodes implements Exception {
   const _TooManyNodes();
+}
+
+/// A map has more keys than the limit of the codec.
+// The codec catches this exception. It does not leave the codec.
+// ignore: prefer-public-exception-classes
+final class _TooManyKeys implements Exception {
+  const _TooManyKeys();
 }

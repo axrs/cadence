@@ -17,9 +17,30 @@ import 'codec.dart';
 /// `=` has an empty value.
 ///
 /// Each value is a text. To read a number or a flag, parse the Data with `Coercion.fromText`.
+///
+/// The [decode] method refuses a body with more than [maxNodes] fields, and a body with more than
+/// [maxKeysPerObject] different names, with `TooLarge`. It counts the fields before it decodes them. The map of the
+/// names uses `SeededHash`, because the client chooses the names.
 final class FormCodec implements Codec {
-  /// Makes the codec.
-  const FormCodec();
+  /// Makes the codec. The decoder reads a maximum of [maxNodes] fields, with a maximum of [maxKeysPerObject]
+  /// different names, in one body.
+  const FormCodec({this.maxNodes = defaultMaxNodes, this.maxKeysPerObject = defaultMaxKeysPerObject});
+
+  /// The default of [maxNodes].
+  static const defaultMaxNodes = Codec.defaultMaxNodes;
+
+  /// The default of [maxKeysPerObject].
+  static const defaultMaxKeysPerObject = Codec.defaultMaxKeysPerObject;
+
+  /// The maximum number of fields in one body. Each `name=value` counts as one field, also a name that occurs again.
+  ///
+  /// A body of 1 MiB such as `a&a&a…` has about 500,000 fields. Above the limit, [decode] gives `TooLarge`.
+  final int maxNodes;
+
+  /// The maximum number of different names in one body. Above the limit, [decode] gives `TooLarge`.
+  ///
+  /// If you make `RequestLimits.keysPerObject` larger, make this limit larger too.
+  final int maxKeysPerObject;
 
   @override
   MediaType get mediaType => .form;
@@ -49,13 +70,26 @@ final class FormCodec implements Codec {
     if (charset != null && !const {'utf-8', 'utf8', 'us-ascii'}.contains(charset.toLowerCase())) {
       return Fail(Issues.single(const Malformed('form')));
     }
-    final String text;
+    if (_fieldCount(bytes) > maxNodes) return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxNodes))));
     try {
-      text = utf8.decode(bytes);
+      return _fields(utf8.decode(bytes));
     } on FormatException catch (error) {
       return Fail(Issues.single(Malformed('form', error.offset)));
     }
-    final fields = <String, Object?>{};
+  }
+
+  /// Counts the fields in [bytes]: each part between two `&` that is not empty. Stops after [maxNodes] + 1 fields.
+  int _fieldCount(Uint8List bytes) {
+    var count = 0;
+    for (var i = 0; i < bytes.length && count <= maxNodes; i++) {
+      if (bytes[i] != 0x26 && (i == 0 || bytes[i - 1] == 0x26)) count++;
+    }
+    return count;
+  }
+
+  /// Gives the fields of the decoded [text], or the issue of the first bad field or of too many names.
+  Checked<Object?> _fields(String text) {
+    final fields = SeededHash.textMap<Object?>();
     var offset = 0;
     for (final part in text.split('&')) {
       // The next line changes the offset, so the start must come first.
@@ -63,23 +97,41 @@ final class FormCodec implements Codec {
       final start = offset;
       offset += part.length + 1;
       if (part.isEmpty) continue;
-      final i = part.indexOf('=');
-      final String name;
-      final String value;
-      try {
-        name = Uri.decodeQueryComponent(i < 0 ? part : part.substring(0, i));
-        value = i < 0 ? '' : Uri.decodeQueryComponent(part.substring(i + 1));
-      } on Object {
-        // A bad percent escape, or escaped bytes that are not UTF-8.
-        return Fail(Issues.single(Malformed('form', start)));
+      final field = _field(part);
+      if (field == null) return Fail(Issues.single(Malformed('form', start)));
+      _add(fields, field);
+      if (fields.length > maxKeysPerObject) {
+        return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxKeysPerObject))));
       }
-      fields[name] = switch (fields[name]) {
+    }
+    return Pass(fields);
+  }
+
+  /// Gives the decoded name and value of the [part], or `null` for a bad percent escape or bytes that are not UTF-8.
+  static (String, String)? _field(String part) {
+    final i = part.indexOf('=');
+    try {
+      return (
+        Uri.decodeQueryComponent(i < 0 ? part : part.substring(0, i)),
+        i < 0 ? '' : Uri.decodeQueryComponent(part.substring(i + 1)),
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Adds the [field] to the [fields]. A name that occurs again gives a list of its values.
+  static void _add(Map<String, Object?> fields, (String, String) field) {
+    final (name, value) = field;
+    fields.update(
+      name,
+      (old) => switch (old) {
         final String first => <String>[first, value],
         final List<String> values => values..add(value),
         _ => value,
-      };
-    }
-    return Pass(fields);
+      },
+      ifAbsent: () => value,
+    );
   }
 
   /// Always returns a `Fail` with an internal issue. This codec decodes only.

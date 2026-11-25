@@ -13,7 +13,14 @@ String encoded(Object? data) => utf8.decode(codec.encode(data).valueOrNull!.byte
 Uint8List bytesOf(String text) => utf8.encode(text);
 
 void main() {
-  runCodecConformance('JsonCodec', CodecUnderTest(codec, limitedTo: (n) => JsonCodec(maxNodes: n)));
+  runCodecConformance(
+    'JsonCodec',
+    CodecUnderTest(
+      codec,
+      limitedTo: (n) => JsonCodec(maxNodes: n),
+      keysLimitedTo: (n) => JsonCodec(maxKeysPerObject: n),
+    ),
+  );
 
   group('MediaType', () {
     test('parse gives the type, the subtype and the parameters', () {

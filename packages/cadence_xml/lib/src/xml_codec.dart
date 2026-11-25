@@ -34,14 +34,21 @@ import 'package:xml/xml.dart';
 /// XML has no types. Thus [decode] gives texts, lists, maps and `null` only, and [textOnly] is `true`. The engine
 /// parses the Data with `Coercion.fromText`, so `"12"` can become a number, and an empty text an empty list.
 ///
+/// An element with more than [maxKeysPerObject] child elements that are not all `<i>` gives `TooLarge`. The
+/// decoder counts the children before it builds the map.
+///
 /// A problem has the root `<problem>` in the namespace [problemNamespace], as in RFC 9457 appendix B. Its `issues`
 /// are `<i>` elements.
 final class XmlCodec implements ProblemCodec {
-  /// Makes the codec. The decoder reads a maximum of [maxNodes] elements in one body.
-  const XmlCodec({this.maxNodes = defaultMaxNodes});
+  /// Makes the codec. The decoder reads a maximum of [maxNodes] elements in one body, and a maximum of
+  /// [maxKeysPerObject] keys in one map.
+  const XmlCodec({this.maxNodes = defaultMaxNodes, this.maxKeysPerObject = defaultMaxKeysPerObject});
 
   /// The default of [maxNodes].
   static const defaultMaxNodes = Codec.defaultMaxNodes;
+
+  /// The default of [maxKeysPerObject].
+  static const defaultMaxKeysPerObject = Codec.defaultMaxKeysPerObject;
 
   /// The maximum number of elements in one body.
   ///
@@ -49,6 +56,13 @@ final class XmlCodec implements ProblemCodec {
   /// body of many empty elements can use much memory. The codec counts the start tags before the parse, and above
   /// the limit [decode] gives `TooLarge`. Make the limit larger if the app reads large bodies of many elements.
   final int maxNodes;
+
+  /// The maximum number of keys in one map: the child elements of an element that are not all `<i>`.
+  ///
+  /// The hash of a `String` has no seed in the Dart VM. The decoder uses `SeededHash` for the keys of a map, and
+  /// this limit keeps each map small. Above it, [decode] gives `TooLarge`. If you make `RequestLimits.keysPerObject`
+  /// larger, make this limit larger too.
+  final int maxKeysPerObject;
 
   /// The maximum depth of elements that [decode] reads.
   static const maxDepth = Codec.maxDepth;
@@ -100,6 +114,8 @@ final class XmlCodec implements ProblemCodec {
       // A DTD can declare entities. Refuse it, so that no entity expands.
       if (document.doctypeElement != null) throw const _Malformed();
       return Pass(_value(document.rootElement, 0));
+    } on _TooManyKeys {
+      return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxKeysPerObject))));
     } on XmlParserException catch (error) {
       return Fail(Issues.single(Malformed('xml', error.position)));
     } on Object {
@@ -124,7 +140,7 @@ final class XmlCodec implements ProblemCodec {
   }
 
   /// Gives the Data of [element], at the [depth].
-  static Object? _value(XmlElement element, int depth) {
+  Object? _value(XmlElement element, int depth) {
     if (depth > maxDepth) throw const _Malformed();
     // The value of `xsi:nil` is an `xs:boolean`. Thus `1` also means true.
     if (element.getAttribute('nil', namespace: xsiNamespace)?.trim() case 'true' || '1') return null;
@@ -137,7 +153,16 @@ final class XmlCodec implements ProblemCodec {
     if (children.every((child) => child.localName == 'i')) {
       return [for (final child in children) _value(child, depth + 1)];
     }
-    final map = <String, Object?>{};
+    return _map(children, depth);
+  }
+
+  /// Gives the map of the [children] of an element at the [depth].
+  ///
+  /// The map uses `SeededHash`, because the client chooses the keys. If there are more than [maxKeysPerObject]
+  /// children, throws [_TooManyKeys] before the map is built.
+  Map<String, Object?> _map(List<XmlElement> children, int depth) {
+    if (children.length > maxKeysPerObject) throw const _TooManyKeys();
+    final map = SeededHash.textMap<Object?>();
     for (final child in children) {
       final key = switch (child.localName) {
         'entry' => child.getAttribute('key') ?? 'entry',
@@ -253,4 +278,11 @@ final class _Malformed implements Exception {
 
   @override
   String toString() => '_Malformed: the XML is not correct';
+}
+
+/// A map has more keys than the limit of the codec.
+// The codec catches this exception. It does not leave the codec.
+// ignore: prefer-public-exception-classes
+final class _TooManyKeys implements Exception {
+  const _TooManyKeys();
 }

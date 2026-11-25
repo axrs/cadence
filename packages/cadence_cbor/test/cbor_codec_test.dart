@@ -18,7 +18,14 @@ String encodeHex(Object? data) =>
 Object? decodeHex(String text) => codec.decode(hex(text)).valueOrNull;
 
 void main() {
-  runCodecConformance('CborCodec', CodecUnderTest(codec, limitedTo: (n) => CborCodec(maxNodes: n)));
+  runCodecConformance(
+    'CborCodec',
+    CodecUnderTest(
+      codec,
+      limitedTo: (n) => CborCodec(maxNodes: n),
+      keysLimitedTo: (n) => CborCodec(maxKeysPerObject: n),
+    ),
+  );
   runCodecConformance(
     'CborCodec with the problem type application/cbor',
     CodecUnderTest(
@@ -192,6 +199,26 @@ void main() {
     final problem = codec.encodeProblemItem({'status': 404}).valueOrNull!;
     expect(codec.decode(Uint8List.fromList(problem)).valueOrNull, {
       r'$problem': {'status': 404},
+    });
+  });
+
+  group('maxKeysPerObject', () {
+    const limited = CborCodec(maxKeysPerObject: 2);
+
+    test('a map of indefinite length with more keys gives TooLarge', () {
+      // {_ "a": 0, "b": 0, "c": 0}
+      final issue = limited.decode(hex('bf616100616200616300ff')).issuesOrNull?.single;
+
+      expect((issue?.code, issue?.params['limit']), ('cadence.too_large', 2));
+    });
+
+    test('a map with a length of more keys gives TooLarge before the keys', () {
+      // A map of 3 pairs, with no pairs in the bytes.
+      expect(limited.decode(hex('a3000000')).issuesOrNull?.single.code, 'cadence.too_large');
+    });
+
+    test('a map with a length longer than the bytes is Malformed', () {
+      expect(limited.decode(hex('b90100')).issuesOrNull?.single.code, 'cadence.malformed');
     });
   });
 }

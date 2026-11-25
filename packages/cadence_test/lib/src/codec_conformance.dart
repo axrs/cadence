@@ -14,13 +14,19 @@ final class CodecUnderTest {
   ///
   /// The [decodedAs] function gives the Data that a decode gives after an encode of a value. The default is the
   /// same value. For a codec that gives only texts, it gives each scalar as its text.
-  const CodecUnderTest(this.codec, {required this.limitedTo, this.decodedAs = _same});
+  ///
+  /// The [keysLimitedTo] function makes the same codec with a different `maxKeysPerObject`. If it is `null`, the
+  /// suite does not check the limit of the keys.
+  const CodecUnderTest(this.codec, {required this.limitedTo, this.keysLimitedTo, this.decodedAs = _same});
 
   /// The codec with its default limits.
   final Codec codec;
 
   /// Makes the same codec with the limit `maxNodes`.
   final Codec Function(int maxNodes) limitedTo;
+
+  /// Makes the same codec with the limit `maxKeysPerObject`, or `null`.
+  final Codec Function(int maxKeysPerObject)? keysLimitedTo;
 
   /// Gives the Data that a decode of the encoded value gives.
   final Object? Function(Object? data) decodedAs;
@@ -35,6 +41,8 @@ final class CodecUnderTest {
 /// - A problem response has the problem type of the codec, and the Data of the JSON problem.
 /// - Each plain Data value comes back after an encode and a decode.
 /// - A body with more values than `maxNodes` gives `TooLarge`, with `Codec.defaultMaxNodes` as the default.
+/// - A map with more keys than `maxKeysPerObject` gives `TooLarge`, with `Codec.defaultMaxKeysPerObject` as the
+///   default. The suite checks this only if `keysLimitedTo` has a value.
 /// - Lists to the depth `Codec.maxDepth` decode, and one more level gives `Malformed`.
 /// - A value that is not Data gives an internal issue with its pointer, and not its value.
 ///
@@ -48,6 +56,7 @@ void runCodecConformance(String name, CodecUnderTest underTest) {
     _problemTests(underTest);
     _dataTests(underTest);
     _nodeTests(underTest);
+    if (underTest.keysLimitedTo case final keysLimitedTo?) _keyTests(underTest.codec, keysLimitedTo);
     _depthTests(underTest.codec);
   });
 }
@@ -121,6 +130,29 @@ void _nodeTests(CodecUnderTest underTest) {
     expect(codec.decode(wide).issuesOrNull?.single.code, 'cadence.too_large');
   });
 }
+
+/// Checks the limit `maxKeysPerObject` of the [codec]. The [limitedTo] function makes the codec with a limit.
+void _keyTests(Codec codec, Codec Function(int maxKeysPerObject) limitedTo) {
+  test('a map with maxKeysPerObject keys decodes', () {
+    expect(limitedTo(10).decode(_encoded(codec, _keys(10))).valueOrNull, hasLength(10));
+  });
+
+  test('a map with more keys than maxKeysPerObject gives TooLarge with the limit', () {
+    final issue = limitedTo(10).decode(_encoded(codec, {'outer': _keys(11)})).issuesOrNull?.single;
+
+    expect((issue?.code, issue?.params['limit'], issue?.params['measure']), ('cadence.too_large', 10, 'items'));
+  });
+
+  test('the default of maxKeysPerObject is Codec.defaultMaxKeysPerObject', () {
+    final most = _encoded(codec, _keys(Codec.defaultMaxKeysPerObject));
+    final over = _encoded(codec, _keys(Codec.defaultMaxKeysPerObject + 1));
+
+    expect((codec.decode(most).isPass, codec.decode(over).issuesOrNull?.single.code), (true, 'cadence.too_large'));
+  });
+}
+
+/// A map of [count] different keys, each with an empty text.
+Map<String, Object?> _keys(int count) => {for (var i = 0; i < count; i++) 'k$i': ''};
 
 /// Checks the limit `Codec.maxDepth`.
 void _depthTests(Codec codec) {

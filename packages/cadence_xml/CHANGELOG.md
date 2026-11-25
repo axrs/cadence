@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- fix: refuse an object with too many keys, and seed the hash of the sets of a client
 - feature: share the suites of the keysets, the filters and the codecs
 - feature: share the limits and the scalars of the codecs
 

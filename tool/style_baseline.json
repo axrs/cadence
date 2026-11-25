@@ -189,14 +189,9 @@
       "positional-parameters": 5
     }
   },
-  "packages/cadence/lib/src/codec/form_codec.dart": {
-    "FormCodec.decode": {
-      "function-length": 34
-    }
-  },
   "packages/cadence/lib/src/codec/json_codec.dart": {
     "JsonCodec._scan": {
-      "function-length": 39
+      "function-length": 38
     }
   },
   "packages/cadence/lib/src/codec/multipart_codec.dart": {
@@ -894,7 +889,7 @@
       "mutable-field": 1
     },
     "_Reader.item": {
-      "function-length": 35
+      "function-length": 25
     },
     "_Reader.offset": {
       "mutable-field": 1
@@ -2417,9 +2412,6 @@
     }
   },
   "packages/cadence_xml/lib/src/xml_codec.dart": {
-    "XmlCodec._value": {
-      "function-length": 22
-    },
     "_Writer.element": {
       "function-length": 31
     },

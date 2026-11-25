@@ -153,6 +153,9 @@ final class RequestLimits {
   final int depth;
 
   /// The maximum number of keys in an object or a map.
+  ///
+  /// Each codec also has a limit `maxKeysPerObject`, with the same default, and refuses a larger object first. If you
+  /// make this limit larger, make the limit of each codec larger too.
   final int keysPerObject;
 
   /// The maximum number of items in a list.

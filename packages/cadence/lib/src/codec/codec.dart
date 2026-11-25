@@ -18,6 +18,12 @@ abstract interface class Codec {
   /// Each codec of cadence has this default, so that the same limit applies to each format.
   static const defaultMaxNodes = 100000;
 
+  /// The default of the maximum number of keys that a codec decodes in one object or map.
+  ///
+  /// It is the same as the default of `RequestLimits.keysPerObject`. A codec refuses an object with more keys with
+  /// `TooLarge`, before it builds a map. Thus a client cannot make a large hash table of keys with one hash code.
+  static const defaultMaxKeysPerObject = 256;
+
   /// The maximum depth of the lists and maps that a codec decodes. A top-level list or map has the depth 1.
   static const maxDepth = 512;
 

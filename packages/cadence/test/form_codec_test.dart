@@ -77,4 +77,40 @@ void main() {
   test('the codec decodes, but it does not encode', () {
     expect((codec.canDecode, codec.canEncode), (true, false));
   });
+
+  group('limits', () {
+    const tooLarge = 'cadence.too_large';
+
+    test('a body with maxNodes fields decodes, and one more field gives TooLarge with the limit', () {
+      const limited = FormCodec(maxNodes: 3);
+      final issue = limited.decode(utf8.encode('a=1&a=2&b=3&c')).issuesOrNull?.single;
+
+      expect(limited.decode(utf8.encode('a=1&&a=2&b=3&')).valueOrNull, hasLength(2));
+      expect((issue?.code, issue?.params['limit'], issue?.params['measure']), (tooLarge, 3, 'items'));
+    });
+
+    test('the default of maxNodes is Codec.defaultMaxNodes', () {
+      final wide = utf8.encode(List.filled(Codec.defaultMaxNodes + 1, 'a').join('&'));
+
+      expect((codec.decode(wide).issuesOrNull?.single.code, FormCodec.defaultMaxNodes), (tooLarge, 100000));
+    });
+
+    test('a body with more names than maxKeysPerObject gives TooLarge with the limit', () {
+      const limited = FormCodec(maxKeysPerObject: 2);
+      final issue = limited.decode(utf8.encode('a=1&b=2&c=3')).issuesOrNull?.single;
+
+      expect(limited.decode(utf8.encode('a=1&b=2&a=3')).valueOrNull, {
+        'a': ['1', '3'],
+        'b': '2',
+      });
+      expect((issue?.code, issue?.params['limit']), (tooLarge, 2));
+    });
+
+    test('the default of maxKeysPerObject is Codec.defaultMaxKeysPerObject', () {
+      String names(int count) => [for (var i = 0; i < count; i++) 'k$i=1'].join('&');
+
+      expect(decode(names(256)).valueOrNull, hasLength(256));
+      expect(decode(names(257)).issuesOrNull?.single.code, tooLarge);
+    });
+  });
 }

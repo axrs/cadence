@@ -29,17 +29,33 @@ import 'unwritable_value.dart';
 /// The [decode] method also refuses a body with more than [maxNodes] values, with `TooLarge`. The parse makes an
 /// object for each value before a rule examines the limits of a list or a map. Thus a small body of many empty
 /// values can use much memory. The scan counts the values before the parse.
+///
+/// The [decode] method also refuses an object with more than [maxKeysPerObject] keys, with `TooLarge`. The scan
+/// counts the keys of each object before the parse builds a map.
 final class JsonCodec implements SequenceCodec {
-  /// Makes the codec. The decoder reads a maximum of [maxNodes] values in one body.
-  const JsonCodec({this.maxNodes = defaultMaxNodes});
+  /// Makes the codec. The decoder reads a maximum of [maxNodes] values in one body, and a maximum of
+  /// [maxKeysPerObject] keys in one object.
+  const JsonCodec({this.maxNodes = defaultMaxNodes, this.maxKeysPerObject = defaultMaxKeysPerObject});
 
   /// The default of [maxNodes].
   static const defaultMaxNodes = Codec.defaultMaxNodes;
+
+  /// The default of [maxKeysPerObject].
+  static const defaultMaxKeysPerObject = Codec.defaultMaxKeysPerObject;
 
   /// The maximum number of values in one body: each array, object, key and scalar counts as one value.
   ///
   /// Make it larger if the app reads large bodies of many values, for example an import of many rows.
   final int maxNodes;
+
+  /// The maximum number of keys in one object.
+  ///
+  /// The hash of a `String` has no seed in the Dart VM. Thus a client can send many keys with one hash code, and the
+  /// map of the parse becomes slow. This limit keeps each map small. Above it, [decode] gives `TooLarge`.
+  ///
+  /// If you make `RequestLimits.keysPerObject` larger, make this limit larger too. A large limit lets a client make
+  /// the decode slow again.
+  final int maxKeysPerObject;
 
   /// The maximum depth of arrays and objects that [decode] reads. A top-level array or object has the depth 1.
   static const maxDepth = Codec.maxDepth;
@@ -72,9 +88,11 @@ final class JsonCodec implements SequenceCodec {
     if (charset != null && !const {'utf-8', 'utf8'}.contains(charset.toLowerCase())) {
       return Fail(Issues.single(const Malformed('json')));
     }
-    switch (_scan(bytes, maxNodes)) {
+    switch (_scan(bytes)) {
       case _TooManyNodes():
         return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxNodes))));
+      case _TooManyKeys():
+        return Fail(Issues.single(TooLarge(Bound(measure: .items, limit: maxKeysPerObject))));
       case _BadAt(:final offset):
         return Fail(Issues.single(Malformed('json', offset)));
       case null:
@@ -119,8 +137,8 @@ final class JsonCodec implements SequenceCodec {
   };
 
   /// Gives the offset of the first array or object deeper than [maxDepth], or of the first key that occurs two times
-  /// in one object. Gives [_TooManyNodes] if the body has more than [maxNodes] values. Gives `null` if there is no
-  /// problem.
+  /// in one object. Gives [_TooManyNodes] if the body has more than [maxNodes] values, and [_TooManyKeys] if an
+  /// object has more than [maxKeysPerObject] keys. Gives `null` if there is no problem.
   ///
   /// The scan counts the values: each `[`, `{`, `:` and `,` outside a string starts a new value. The count is a
   /// little larger than the true count for an empty array or object, but it is never smaller.
@@ -128,7 +146,9 @@ final class JsonCodec implements SequenceCodec {
   /// The scan reads the bytes one time, before the parse. It ignores the brackets in a string. A byte of a UTF-8
   /// sequence is never a quote or a bracket, so the scan decodes only the keys. The scan compares the decoded keys,
   /// so `"n"` and `"\u006e"` are the same key. If the text is not correct JSON, the parse gives the issue.
-  static _ScanProblem? _scan(Uint8List bytes, int maxNodes) {
+  ///
+  /// The set of the keys of each object uses `SeededHash`, because the client chooses the keys.
+  _ScanProblem? _scan(Uint8List bytes) {
     var nodes = 1;
     // For each open array or object: the keys of an object, or `null` for an array.
     final open = <Set<String>?>[];
@@ -144,8 +164,7 @@ final class JsonCodec implements SequenceCodec {
           inString = false;
           if (keyStart case final start?) {
             keyStart = null;
-            final key = _key(bytes, start, i);
-            if (key != null && open.lastOrNull?.add(key) == false) return _BadAt(start);
+            if (_addKey(open.lastOrNull, _key(bytes, start, i), start) case final problem?) return problem;
           }
         }
       } else if (byte == 0x22) {
@@ -153,7 +172,7 @@ final class JsonCodec implements SequenceCodec {
         if (expectKey) keyStart = i;
         expectKey = false;
       } else if (byte == 0x5B || byte == 0x7B) {
-        open.add(byte == 0x7B ? <String>{} : null);
+        open.add(byte == 0x7B ? SeededHash.textSet() : null);
         if (open.length > maxDepth) return _BadAt(i);
         if (++nodes > maxNodes) return const _TooManyNodes();
         expectKey = byte == 0x7B;
@@ -168,6 +187,14 @@ final class JsonCodec implements SequenceCodec {
       }
     }
     return null;
+  }
+
+  /// Adds the [key] at the offset [at] to the [keys] of an object. Gives the problem of a key that occurs two times,
+  /// or of too many keys. Gives `null` for an array or a key that is not correct.
+  _ScanProblem? _addKey(Set<String>? keys, String? key, int at) {
+    if (keys == null || key == null) return null;
+    if (!keys.add(key)) return _BadAt(at);
+    return keys.length > maxKeysPerObject ? const _TooManyKeys() : null;
   }
 
   /// Decodes the JSON string from the quote at [start] to the quote at [end]. Gives `null` if it is not correct.
@@ -195,4 +222,9 @@ final class _BadAt extends _ScanProblem {
 /// The body has more values than the limit.
 final class _TooManyNodes extends _ScanProblem {
   const _TooManyNodes();
+}
+
+/// An object has more keys than the limit.
+final class _TooManyKeys extends _ScanProblem {
+  const _TooManyKeys();
 }

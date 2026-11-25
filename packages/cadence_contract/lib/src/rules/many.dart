@@ -1,15 +1,13 @@
 /// The rule for a list.
 library;
 
-import 'dart:collection';
-
 import '../checked.dart';
-import '../data.dart';
 import '../issue.dart';
 import '../issue_kind.dart';
 import '../issue_path.dart';
 import '../issues.dart';
 import '../schema.dart';
+import '../seeded_hash.dart';
 import 'rule_support.dart';
 
 /// A rule for a list, whose items each obey [item].
@@ -158,7 +156,8 @@ final class Many<T> extends Schema<List<T>> {
   static List<Object?> _split(String text) =>
       text.isEmpty ? const [] : [for (final item in text.split(',')) item.trim()];
 
-  static Map<Object?, int> _indexMap() => LinkedHashMap<Object?, int>(equals: Data.equals, hashCode: Data.hash);
+  // A client controls the items, so the index uses a hash with a seed.
+  static Map<Object?, int> _indexMap() => SeededHash.dataMap<int>();
 
   @override
   SchemaDescription describe() => .new(
