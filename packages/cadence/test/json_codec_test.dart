@@ -104,6 +104,17 @@ void main() {
       final file = DataFile.bytes(const [1], filename: 'a.txt');
       expect(codec.encode([file]).issuesOrNull!.single.code, 'cadence.unexpected');
     });
+
+    test('the pointer of a deep value that JSON cannot write is exact', () {
+      Object? data = [1, Object()];
+      for (var level = 0; level < 30; level++) {
+        data = {level.isEven ? 'a/b' : 'c~d': data};
+      }
+      final kind = codec.encode(data).issuesOrNull!.single.kind as Unexpected;
+      final pointer = '${List.generate(15, (_) => '/c~0d/a~1b').join()}/1';
+
+      expect((kind.error as ArgumentError).message, 'The value at "$pointer" is a Object. JSON cannot write it.');
+    });
   });
 
   group('JsonCodec decode', () {

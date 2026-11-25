@@ -889,7 +889,7 @@
       "mutable-field": 1
     },
     "_Reader.item": {
-      "function-length": 25
+      "function-length": 24
     },
     "_Reader.offset": {
       "mutable-field": 1
@@ -2407,7 +2407,7 @@
   },
   "packages/cadence_xml/lib/src/xml_codec.dart": {
     "_Writer.element": {
-      "function-length": 31
+      "function-length": 30
     },
     "_Writer.hasNil": {
       "mutable-field": 1

@@ -19,6 +19,28 @@ String? dataText(Object? value) => switch (value) {
   _ => null,
 };
 
+/// The location of a value in the walk of an encoder: a stack of list indexes and map keys.
+///
+/// The walk adds a segment before it writes a child, and removes the segment after. An encoder makes the JSON
+/// pointer only when it cannot write a value. Thus a response with no error does not make a pointer for each value.
+final class ValuePath {
+  final _segments = <Object>[];
+
+  /// Adds the list index or the map key [segment] at the end of the path.
+  void enter(Object segment) => _segments.add(segment);
+
+  /// Removes the last segment of the path.
+  void leave() => _segments.removeLast();
+
+  /// The JSON pointer of the location, for example `/items/0/a~1b`. The root gives an empty text.
+  String get pointer => _segments.map(_pointerSegment).join();
+
+  static String _pointerSegment(Object segment) => switch (segment) {
+    final String key => '/${FieldKey(key).escaped}',
+    _ => '/$segment',
+  };
+}
+
 /// A value that a codec cannot write. The message gives the location and the type, but not the value.
 ///
 /// The walk of a codec throws it, and [guard] catches it in the `encode` method. It does not leave the codec.

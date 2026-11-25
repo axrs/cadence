@@ -185,7 +185,7 @@ final class XmlCodec implements ProblemCodec {
   /// Writes [data] in the root element [root], with the attributes [attributes] on the root.
   Checked<EncodedBody> _encode(Object? data, String root, {Map<String, String> attributes = const {}}) {
     final writer = _Writer();
-    if (UnwritableValue.guard(() => writer.element(root, data, '')) case Fail(:final issues)) return Fail(issues);
+    if (UnwritableValue.guard(() => writer.element(root, data)) case Fail(:final issues)) return Fail(issues);
     final rootAttributes = {
       ...attributes,
       if (writer.hasNil) 'xmlns:xsi': xsiNamespace,
@@ -224,9 +224,12 @@ final class _Writer {
   final text = StringBuffer();
   var hasNil = false;
 
+  /// The location of the value that the writer writes now, for the message of an error.
+  final path = ValuePath();
+
   /// Writes [value] in an element. The [name] is the start tag, with its attributes. The [end] is the name of the
-  /// end tag, if it is not the same as [name]. The [at] is the JSON pointer of [value], for an error.
-  void element(String name, Object? value, String at, {String? end}) {
+  /// end tag, if it is not the same as [name].
+  void element(String name, Object? value, {String? end}) {
     final close = end ?? name;
     switch (value) {
       case null:
@@ -239,34 +242,41 @@ final class _Writer {
       case List<Object?>():
         text.write('<$name>');
         for (var i = 0; i < value.length; i++) {
-          element('i', value[i], '$at/$i');
+          child(i, 'i', value[i]);
         }
         text.write('</$close>');
       case Map<String, Object?>():
         text.write('<$name>');
         for (final MapEntry(:key, :value) in value.entries) {
-          final pointer = '$at/${FieldKey(key).escaped}';
           if (!_name.hasMatch(key) || key.toLowerCase().startsWith('xml') || key == 'i') {
             // The key is not an XML name, or it is reserved. Write it in the attribute of an `<entry>`.
-            element('entry key="${_escape(_xmlText(key), attribute: true)}"', value, pointer, end: 'entry');
+            child(key, 'entry key="${_escape(_xmlText(key), attribute: true)}"', value, end: 'entry');
           } else {
-            element(key, value, pointer);
+            child(key, key, value);
           }
         }
         text.write('</$close>');
       default:
-        final scalar = _xmlText(_scalar(value, at));
+        final scalar = _xmlText(_scalar(path, value));
         text.write(scalar.isEmpty ? '<$name/>' : '<$name>${_escape(scalar)}</$close>');
     }
   }
 
-  static String _scalar(Object? value, String at) => switch (value) {
+  /// Writes the child [value] at the list index or map key [segment], in an element. See [element] for [name] and
+  /// [end].
+  void child(Object segment, String name, Object? value, {String? end}) {
+    path.enter(segment);
+    element(name, value, end: end);
+    path.leave();
+  }
+
+  static String _scalar(ValuePath path, Object? value) => switch (value) {
     String() => value,
     final bool flag => '$flag',
     final int number => '$number',
     final BigInt number => '$number',
     double(isFinite: true) => '$value',
-    _ => dataText(value) ?? (throw UnwritableValue(value, at: at, format: 'XML')),
+    _ => dataText(value) ?? (throw UnwritableValue(value, at: path.pointer, format: 'XML')),
   };
 }
 

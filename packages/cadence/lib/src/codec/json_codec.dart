@@ -109,7 +109,7 @@ final class JsonCodec implements SequenceCodec {
 
   @override
   Checked<EncodedBody> encode(Object? data) => UnwritableValue.guard(
-    () => utf8.encode(jsonEncode(_json(data, ''))),
+    () => utf8.encode(jsonEncode(_json(ValuePath(), data))),
   ).map((bytes) => EncodedBody.bytes(bytes, contentType: mediaType.toString(), fixesMediaType: true));
 
   /// NDJSON: one JSON value on each line.
@@ -123,18 +123,24 @@ final class JsonCodec implements SequenceCodec {
   @override
   Checked<List<int>> encodeProblemItem(Object? data) => encodeItem({SequenceCodec.problemKey: data});
 
-  /// Changes [value] into a value that `jsonEncode` accepts. The [at] is the JSON pointer of [value].
-  static Object? _json(Object? value, String at) => switch (value) {
+  /// Changes [value] into a value that `jsonEncode` accepts. The [path] is the location of [value], for an error.
+  static Object? _json(ValuePath path, Object? value) => switch (value) {
     null || bool() || String() || int() => value,
     double(isFinite: true) => value,
     BigInt() when value.abs() <= _maxSafe => value.toInt(),
     BigInt() => value.toString(),
-    List<Object?>() => [for (var i = 0; i < value.length; i++) _json(value[i], '$at/$i')],
-    Map<String, Object?>() => {
-      for (final MapEntry(:key, :value) in value.entries) key: _json(value, '$at/${FieldKey(key).escaped}'),
-    },
-    _ => dataText(value) ?? (throw UnwritableValue(value, at: at, format: 'JSON')),
+    List<Object?>() => [for (var i = 0; i < value.length; i++) _child(path, i, value[i])],
+    Map<String, Object?>() => {for (final MapEntry(:key, :value) in value.entries) key: _child(path, key, value)},
+    _ => dataText(value) ?? (throw UnwritableValue(value, at: path.pointer, format: 'JSON')),
   };
+
+  /// Changes the child [value] at the list index or map key [segment] of [path].
+  static Object? _child(ValuePath path, Object segment, Object? value) {
+    path.enter(segment);
+    final json = _json(path, value);
+    path.leave();
+    return json;
+  }
 
   /// Gives the offset of the first array or object deeper than [maxDepth], or of the first key that occurs two times
   /// in one object. Gives [_TooManyNodes] if the body has more than [maxNodes] values, and [_TooManyKeys] if an

@@ -116,6 +116,17 @@ void main() {
         expect('${kind.error}', contains(message));
       });
     }
+
+    test('the pointer of a deep value that XML cannot write is exact', () {
+      Object? data = [1, double.infinity];
+      for (var level = 0; level < 30; level++) {
+        data = {level.isEven ? 'a/b' : 'c~d': data};
+      }
+      final kind = codec.encode(data).issuesOrNull!.single.kind as Unexpected;
+      final pointer = '${List.generate(15, (_) => '/c~0d/a~1b').join()}/1';
+
+      expect((kind.error as ArgumentError).message, 'The number at "$pointer" is not finite. XML cannot write it.');
+    });
   });
 
   test('a comment and the XML declaration are not nodes', () {

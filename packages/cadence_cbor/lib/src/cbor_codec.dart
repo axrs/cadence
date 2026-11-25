@@ -113,7 +113,7 @@ final class CborCodec implements SequenceCodec {
 
   @override
   Checked<EncodedBody> encode(Object? data) => UnwritableValue.guard(
-    () => (_Writer()..value(data, '')).bytes.takeBytes(),
+    () => (_Writer()..value(data)).bytes.takeBytes(),
   ).map((bytes) => EncodedBody.bytes(bytes, contentType: '$mediaType', fixesMediaType: true));
 
   /// A CBOR sequence (RFC 8742): the items one after the other, with no separator.
@@ -128,42 +128,57 @@ final class CborCodec implements SequenceCodec {
   Checked<List<int>> encodeProblemItem(Object? data) => encodeItem({SequenceCodec.problemKey: data});
 }
 
-final _maxUint64 = (BigInt.one << 64) - .one;
 final _maxInt = BigInt.from(0x7FFFFFFFFFFFFFFF);
 
 /// Writes Data as CBOR.
 final class _Writer {
   final bytes = BytesBuilder(copy: false);
 
-  void head(int major, int argument) => headBig(major, BigInt.from(argument));
+  /// The location of the value that the writer writes now, for the message of an error.
+  final path = ValuePath();
 
-  /// Writes the head of an item. The [argument] is from 0 to 2^64 − 1.
-  void headBig(int major, BigInt argument) {
+  /// Writes the head of an item. The [argument] is from 0 to 2^63 − 1.
+  void head(int major, int argument) {
     final type = major << 5;
-    if (argument < BigInt.from(24)) return bytes.addByte(type | argument.toInt());
-    final (info, size) = switch (argument.bitLength) {
-      <= 8 => (24, 1),
-      <= 16 => (25, 2),
-      <= 32 => (26, 4),
+    if (argument < 24) return bytes.addByte(type | argument);
+    final (info, size) = switch (argument) {
+      <= 0xFF => (24, 1),
+      <= 0xFFFF => (25, 2),
+      <= 0xFFFFFFFF => (26, 4),
       _ => (27, 8),
     };
     bytes.addByte(type | info);
     for (var i = size - 1; i >= 0; i--) {
-      bytes.addByte(((argument >> (8 * i)) & BigInt.from(0xFF)).toInt());
+      bytes.addByte((argument >> (8 * i)) & 0xFF);
     }
   }
 
-  void integer(BigInt value) {
-    if (value >= .zero && value <= _maxUint64) return headBig(0, value);
-    final negative = -BigInt.one - value;
-    if (value.isNegative && negative <= _maxUint64) return headBig(1, negative);
-    head(6, value.isNegative ? 3 : 2);
-    final magnitude = value.isNegative ? negative : value;
-    final length = (magnitude.bitLength + 7) ~/ 8;
-    head(2, length);
+  /// Writes the head of an item with an argument of 8 bytes. The [argument] is from 2^63 to 2^64 − 1.
+  void headOf8Bytes(int major, BigInt argument) {
+    bytes.addByte(major << 5 | 27);
+    writeMagnitude(argument, 8);
+  }
+
+  /// Writes the [length] low bytes of [magnitude], the most significant byte first.
+  void writeMagnitude(BigInt magnitude, int length) {
     for (var i = length - 1; i >= 0; i--) {
       bytes.addByte(((magnitude >> (8 * i)) & BigInt.from(0xFF)).toInt());
     }
+  }
+
+  /// Writes an integer of the type `int`. Each `int` is in the 64-bit range of CBOR, so it needs no `BigInt`.
+  void integer(int value) => value >= 0 ? head(0, value) : head(1, -1 - value);
+
+  /// Writes an integer of the type `BigInt`: a CBOR integer if it is in the 64-bit range, or a bignum (tag 2 or 3).
+  void bigInteger(BigInt value) {
+    if (value.isValidInt) return integer(value.toInt());
+    final negative = value.isNegative;
+    final magnitude = negative ? -BigInt.one - value : value;
+    if (magnitude.bitLength <= 64) return headOf8Bytes(negative ? 1 : 0, magnitude);
+    head(6, negative ? 3 : 2);
+    final length = (magnitude.bitLength + 7) ~/ 8;
+    head(2, length);
+    writeMagnitude(magnitude, length);
   }
 
   void text(String value) {
@@ -172,17 +187,17 @@ final class _Writer {
     bytes.add(encoded);
   }
 
-  /// Writes [value]. The [at] is the JSON pointer of [value], for the message of an error.
-  void value(Object? value, String at) {
+  /// Writes [value]. The [path] is the location of [value], for the message of an error.
+  void value(Object? value) {
     switch (value) {
       case null:
         bytes.addByte(0xF6);
       case bool():
         bytes.addByte(value ? 0xF5 : 0xF4);
       case int():
-        integer(BigInt.from(value));
-      case BigInt():
         integer(value);
+      case BigInt():
+        bigInteger(value);
       case double():
         bytes
           ..addByte(0xFB)
@@ -198,22 +213,29 @@ final class _Writer {
       case DataDecimal(:final unscaled, :final scale):
         head(6, 4);
         head(4, 2);
-        integer(BigInt.from(-scale));
-        integer(unscaled);
+        integer(-scale);
+        bigInteger(unscaled);
       case List<Object?>():
         head(4, value.length);
         for (var i = 0; i < value.length; i++) {
-          this.value(value[i], '$at/$i');
+          child(i, value[i]);
         }
       case Map<String, Object?>():
         head(5, value.length);
         for (final MapEntry(:key, :value) in value.entries) {
           text(key);
-          this.value(value, '$at/${FieldKey(key).escaped}');
+          child(key, value);
         }
       default:
-        throw UnwritableValue(value, at: at, format: 'CBOR');
+        throw UnwritableValue(value, at: path.pointer, format: 'CBOR');
     }
+  }
+
+  /// Writes the child [value] at the list index or map key [segment].
+  void child(Object segment, Object? value) {
+    path.enter(segment);
+    this.value(value);
+    path.leave();
   }
 }
 
@@ -235,21 +257,37 @@ final class _Reader {
   }
 
   /// Reads the argument of a head with the additional information [info]. A `null` is an indefinite length.
-  BigInt? argument(int info) {
-    if (info < 24) return BigInt.from(info);
+  ///
+  /// The argument has 64 bits. An argument from 2^63 to 2^64 − 1 gives a negative `int` with the same 64 bits.
+  /// Thus the reader needs no `BigInt` for each head. [unsigned] gives the true value.
+  int? argument(int info) {
+    if (info < 24) return info;
     if (info == 31) return null;
     if (info > 27) throw _Malformed(offset - 1);
-    var value = BigInt.zero;
+    var value = 0;
     for (var i = 0; i < 1 << (info - 24); i++) {
-      value = (value << 8) | BigInt.from(byte());
+      value = (value << 8) | byte();
     }
     return value;
   }
 
+  /// Gives the true value of the 64 bits of an [argument].
+  static BigInt unsigned(int argument) => BigInt.from(argument).toUnsigned(64);
+
+  /// Gives the integer of the major type 0 or 1 with the 64 bits of [argument].
+  ///
+  /// The value is an `int` if it is from −(2^63 − 1) to 2^63 − 1. If it is not, the value is a `BigInt`.
+  static Object integer(int major, int argument) => switch ((major, argument)) {
+    (0, >= 0) => argument,
+    (0, _) => unsigned(argument),
+    (_, >= 0) when argument < 0x7FFFFFFFFFFFFFFF => -1 - argument,
+    _ => -BigInt.one - unsigned(argument),
+  };
+
   /// Reads a length. A length that is longer than the remaining bytes is not correct.
-  int length(BigInt value) {
-    if (value > BigInt.from(bytes.length - offset)) throw _Malformed(offset);
-    return value.toInt();
+  int length(int value) {
+    if (value < 0 || value > bytes.length - offset) throw _Malformed(offset);
+    return value;
   }
 
   Uint8List take(int count) => .sublistView(bytes, offset, offset += count);
@@ -265,8 +303,7 @@ final class _Reader {
     switch (major) {
       case 0 || 1:
         if (arg == null) throw _Malformed(start);
-        final value = major == 0 ? arg : -BigInt.one - arg;
-        return value.abs() <= _maxInt ? value.toInt() : value;
+        return integer(major, arg);
       case 2:
         return DataBytes(arg == null ? chunks(2) : take(length(arg)));
       case 3:
@@ -286,7 +323,7 @@ final class _Reader {
   ///
   /// The map uses `SeededHash`, because the client chooses the keys. If the map has more than [maxKeys] keys, throws
   /// [_TooManyKeys]. For a map with a length, the check comes before the decoder reads a key.
-  Map<String, Object?> map(BigInt? arg, int depth) {
+  Map<String, Object?> map(int? arg, int depth) {
     final count = arg == null ? -1 : length(arg);
     if (count > maxKeys) throw const _TooManyKeys();
     final map = SeededHash.textMap<Object?>();
@@ -329,9 +366,9 @@ final class _Reader {
     20 => false,
     21 => true,
     22 || 23 => null,
-    25 => half(take(length(.two))),
-    26 => ByteData.sublistView(take(length(BigInt.from(4)))).getFloat32(0),
-    27 => ByteData.sublistView(take(length(BigInt.from(8)))).getFloat64(0),
+    25 => half(take(length(2))),
+    26 => ByteData.sublistView(take(length(4))).getFloat32(0),
+    27 => ByteData.sublistView(take(length(8))).getFloat64(0),
     31 => throw _Break(start),
     _ => throw _Malformed(start),
   };
@@ -355,8 +392,10 @@ final class _Reader {
   static double _pow2(int n) => n >= 0 ? (1 << n).toDouble() : 1 / (1 << -n);
 
   /// Gives the Data value of the tag [number] with the [content]. An unknown tag gives its content.
-  Object? tag(BigInt number, Object? content, int start) {
-    switch ((number.toInt(), content)) {
+  ///
+  /// A tag number from 2^63 to 2^64 − 1 is a negative [number]. It is an unknown tag.
+  Object? tag(int number, Object? content, int start) {
+    switch ((number, content)) {
       // Read the text with the RFC 3339 rule of `Timestamp`, which needs an offset. `DateTime.tryParse` reads a time
       // with no offset in the time zone of the server.
       case (0, final String text):
@@ -372,7 +411,7 @@ final class _Reader {
       case (2 || 3, final DataBytes magnitude) when magnitude.bytes.length <= maxBignumBytes:
         final hex = [for (final byte in magnitude.bytes) byte.toRadixString(16).padLeft(2, '0')].join();
         final value = hex.isEmpty ? BigInt.zero : BigInt.parse(hex, radix: 16);
-        final result = number == .two ? value : -BigInt.one - value;
+        final result = number == 2 ? value : -BigInt.one - value;
         return result.abs() <= _maxInt ? result.toInt() : result;
       // The exponent of a decimal fraction makes a power of 10. A large exponent makes slow work, so it is refused.
       case (4, [final int exponent, final Object mantissa])

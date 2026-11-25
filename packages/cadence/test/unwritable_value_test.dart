@@ -28,6 +28,20 @@ void main() {
     });
   });
 
+  group('ValuePath', () {
+    test('a ValuePath gives the JSON pointer of its segments', () {
+      final path = ValuePath();
+      expect(path.pointer, '');
+      path
+        ..enter('a/b')
+        ..enter(2)
+        ..enter('c~d');
+      expect(path.pointer, '/a~1b/2/c~0d');
+      path.leave();
+      expect(path.pointer, '/a~1b/2');
+    });
+  });
+
   group('UnwritableValue', () {
     test('a number that is not finite gives its pointer and the format', () {
       final error = UnwritableValue(double.nan, at: '/a/1', format: 'JSON');

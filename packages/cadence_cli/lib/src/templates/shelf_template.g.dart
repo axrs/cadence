@@ -117,7 +117,12 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// The rules of the fields of a note.
 abstract final class NoteRules {
   /// The public id of a note, for example `nte_1`.
-  static const id = TextRule(pattern: r'^nte_[a-z0-9]{1,32}$', patternName: 'note id', examples: ['nte_1']);
+  static const id = TextRule(
+    maxLength: 36,
+    pattern: r'^nte_[a-z0-9]{1,32}$',
+    patternName: 'note id',
+    examples: ['nte_1'],
+  );
 
   /// The title of a note: 1 to 200 characters.
   static const title = TextRule(minLength: 1, maxLength: 200, examples: ['Shopping']);
@@ -444,6 +449,7 @@ dev_dependencies:
             "noteId": {
               "type": "string",
               "constraints": {
+                "maxLength": 36,
                 "pattern": "^nte_[a-z0-9]{1,32}$",
                 "patternName": "note id"
               },
@@ -471,6 +477,7 @@ dev_dependencies:
             "id": {
               "type": "string",
               "constraints": {
+                "maxLength": 36,
                 "pattern": "^nte_[a-z0-9]{1,32}$",
                 "patternName": "note id"
               },
@@ -713,7 +720,12 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// The rules of the fields of a note.
 abstract final class NoteRules {
   /// The public id of a note, for example `nte_1`.
-  static const id = TextRule(pattern: r'^nte_[a-z0-9]{1,32}$', patternName: 'note id', examples: ['nte_1']);
+  static const id = TextRule(
+    maxLength: 36,
+    pattern: r'^nte_[a-z0-9]{1,32}$',
+    patternName: 'note id',
+    examples: ['nte_1'],
+  );
 
   /// The title of a note: 1 to 200 characters.
   static const title = TextRule(minLength: 1, maxLength: 200, examples: ['Shopping']);
@@ -1203,6 +1215,7 @@ dev_dependencies:
             "noteId": {
               "type": "string",
               "constraints": {
+                "maxLength": 36,
                 "pattern": "^nte_[a-z0-9]{1,32}$",
                 "patternName": "note id"
               },
@@ -1230,6 +1243,7 @@ dev_dependencies:
             "id": {
               "type": "string",
               "constraints": {
+                "maxLength": 36,
                 "pattern": "^nte_[a-z0-9]{1,32}$",
                 "patternName": "note id"
               },
@@ -1535,7 +1549,12 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// The rules of the fields of a note.
 abstract final class NoteRules {
   /// The public id of a note, for example `nte_1`.
-  static const id = TextRule(pattern: r'^nte_[a-z0-9]{1,32}$', patternName: 'note id', examples: ['nte_1']);
+  static const id = TextRule(
+    maxLength: 36,
+    pattern: r'^nte_[a-z0-9]{1,32}$',
+    patternName: 'note id',
+    examples: ['nte_1'],
+  );
 
   /// The title of a note: 1 to 200 characters.
   static const title = TextRule(minLength: 1, maxLength: 200, examples: ['Shopping']);
@@ -2006,6 +2025,7 @@ dev_dependencies:
             "noteId": {
               "type": "string",
               "constraints": {
+                "maxLength": 36,
                 "pattern": "^nte_[a-z0-9]{1,32}$",
                 "patternName": "note id"
               },
@@ -2033,6 +2053,7 @@ dev_dependencies:
             "id": {
               "type": "string",
               "constraints": {
+                "maxLength": 36,
                 "pattern": "^nte_[a-z0-9]{1,32}$",
                 "patternName": "note id"
               },
@@ -2353,7 +2374,12 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// The rules of the fields of a note.
 abstract final class NoteRules {
   /// The public id of a note, for example `nte_1`.
-  static const id = TextRule(pattern: r'^nte_[a-z0-9]{1,32}$', patternName: 'note id', examples: ['nte_1']);
+  static const id = TextRule(
+    maxLength: 36,
+    pattern: r'^nte_[a-z0-9]{1,32}$',
+    patternName: 'note id',
+    examples: ['nte_1'],
+  );
 
   /// The title of a note: 1 to 200 characters.
   static const title = TextRule(minLength: 1, maxLength: 200, examples: ['Shopping']);
@@ -2726,6 +2752,7 @@ Future<Response> onRequest(RequestContext context, String noteId) => cadenceFrog
             "noteId": {
               "type": "string",
               "constraints": {
+                "maxLength": 36,
                 "pattern": "^nte_[a-z0-9]{1,32}$",
                 "patternName": "note id"
               },
@@ -2753,6 +2780,7 @@ Future<Response> onRequest(RequestContext context, String noteId) => cadenceFrog
             "id": {
               "type": "string",
               "constraints": {
+                "maxLength": 36,
                 "pattern": "^nte_[a-z0-9]{1,32}$",
                 "patternName": "note id"
               },
@@ -3067,7 +3095,12 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// The rules of the fields of a note.
 abstract final class NoteRules {
   /// The public id of a note, for example `nte_1`.
-  static const id = TextRule(pattern: r'^nte_[a-z0-9]{1,32}$', patternName: 'note id', examples: ['nte_1']);
+  static const id = TextRule(
+    maxLength: 36,
+    pattern: r'^nte_[a-z0-9]{1,32}$',
+    patternName: 'note id',
+    examples: ['nte_1'],
+  );
 
   /// The title of a note: 1 to 200 characters.
   static const title = TextRule(minLength: 1, maxLength: 200, examples: ['Shopping']);
@@ -3413,6 +3446,7 @@ dev_dependencies:
             "noteId": {
               "type": "string",
               "constraints": {
+                "maxLength": 36,
                 "pattern": "^nte_[a-z0-9]{1,32}$",
                 "patternName": "note id"
               },
@@ -3440,6 +3474,7 @@ dev_dependencies:
             "id": {
               "type": "string",
               "constraints": {
+                "maxLength": 36,
                 "pattern": "^nte_[a-z0-9]{1,32}$",
                 "patternName": "note id"
               },
@@ -3730,7 +3765,12 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// The rules of the fields of a note.
 abstract final class NoteRules {
   /// The public id of a note, for example `nte_1`.
-  static const id = TextRule(pattern: r'^nte_[a-z0-9]{1,32}$', patternName: 'note id', examples: ['nte_1']);
+  static const id = TextRule(
+    maxLength: 36,
+    pattern: r'^nte_[a-z0-9]{1,32}$',
+    patternName: 'note id',
+    examples: ['nte_1'],
+  );
 
   /// The title of a note: 1 to 200 characters.
   static const title = TextRule(minLength: 1, maxLength: 200, examples: ['Shopping']);
@@ -4060,6 +4100,7 @@ dev_dependencies:
             "noteId": {
               "type": "string",
               "constraints": {
+                "maxLength": 36,
                 "pattern": "^nte_[a-z0-9]{1,32}$",
                 "patternName": "note id"
               },
@@ -4087,6 +4128,7 @@ dev_dependencies:
             "id": {
               "type": "string",
               "constraints": {
+                "maxLength": 36,
                 "pattern": "^nte_[a-z0-9]{1,32}$",
                 "patternName": "note id"
               },
@@ -4352,7 +4394,12 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// The rules of the fields of a note.
 abstract final class NoteRules {
   /// The public id of a note, for example `nte_1`.
-  static const id = TextRule(pattern: r'^nte_[a-z0-9]{1,32}$', patternName: 'note id', examples: ['nte_1']);
+  static const id = TextRule(
+    maxLength: 36,
+    pattern: r'^nte_[a-z0-9]{1,32}$',
+    patternName: 'note id',
+    examples: ['nte_1'],
+  );
 
   /// The title of a note: 1 to 200 characters.
   static const title = TextRule(minLength: 1, maxLength: 200, examples: ['Shopping']);
@@ -4679,6 +4726,7 @@ dev_dependencies:
             "noteId": {
               "type": "string",
               "constraints": {
+                "maxLength": 36,
                 "pattern": "^nte_[a-z0-9]{1,32}$",
                 "patternName": "note id"
               },
@@ -4706,6 +4754,7 @@ dev_dependencies:
             "id": {
               "type": "string",
               "constraints": {
+                "maxLength": 36,
                 "pattern": "^nte_[a-z0-9]{1,32}$",
                 "patternName": "note id"
               },

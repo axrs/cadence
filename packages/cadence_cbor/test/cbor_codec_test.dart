@@ -221,4 +221,50 @@ void main() {
       expect(limited.decode(hex('b90100')).issuesOrNull?.single.code, 'cadence.malformed');
     });
   });
+
+  group('the 64-bit range', () {
+    final maxInt = BigInt.parse('9223372036854775807');
+
+    for (final (data, bytes) in <(Object, String)>[
+      (9223372036854775807, '1b7fffffffffffffff'),
+      (-9223372036854775807 - 1, '3b7fffffffffffffff'),
+      (4294967296, '1b0000000100000000'),
+      (-4294967297, '3b0000000100000000'),
+    ]) {
+      test('the int $data has the smallest head', () => expect(encodeHex(data), bytes));
+    }
+
+    test('a BigInt out of the range of an int has an argument of 8 bytes', () {
+      expect(encodeHex(maxInt + .one), '1b8000000000000000');
+      expect(encodeHex(-maxInt - .two), '3b8000000000000000');
+      expect(encodeHex(BigInt.from(5)), '05');
+    });
+
+    test('decode gives an int in the range of an int, and a BigInt out of it', () {
+      expect(decodeHex('1b7fffffffffffffff'), 9223372036854775807);
+      expect(decodeHex('3b7ffffffffffffffe'), -9223372036854775807);
+      expect(decodeHex('1b8000000000000000'), maxInt + .one);
+      expect(decodeHex('3b7fffffffffffffff'), -maxInt - .one);
+      expect(decodeHex('3b8000000000000000'), -maxInt - .two);
+    });
+
+    test('a tag number above 2^63 - 1 is an unknown tag', () {
+      expect(decodeHex('dbffffffffffffffff01'), 1);
+    });
+
+    test('a length above 2^63 - 1 is Malformed', () {
+      expect(codec.decode(hex('5bffffffffffffffff00')).issuesOrNull?.single.code, 'cadence.malformed');
+    });
+  });
+
+  test('the pointer of a deep value that CBOR cannot write is exact', () {
+    Object? data = [1, Object()];
+    for (var level = 0; level < 30; level++) {
+      data = {level.isEven ? 'a/b' : 'c~d': data};
+    }
+    final kind = codec.encode(data).issuesOrNull!.single.kind as Unexpected;
+    final pointer = '${List.generate(15, (_) => '/c~0d/a~1b').join()}/1';
+
+    expect((kind.error as ArgumentError).message, 'The value at "$pointer" is a Object. CBOR cannot write it.');
+  });
 }
