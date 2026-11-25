@@ -73,6 +73,22 @@ void main() {
     expect((issue.pointer, issue.code), ('/query/include/1', 'cadence.not_one_of'));
   });
 
+  test('if two values have one wire name, the first value wins, also for a rule that is not const', () {
+    final same = Choice(Status.values, wire: (_) => 'same');
+    expect(same.parse('same').valueOrNull, Status.active);
+    expect(same.parse('same').valueOrNull, Status.active, reason: 'the second parse uses the kept lookup');
+    expect(same.names, ['same', 'same']);
+  });
+
+  test('each failure gives the same allowed names, in the sequence of the values', () {
+    const list = Many(status);
+    final issues = list.parse(['bogus', 'active', 'other']).issuesOrNull!;
+    expect([for (final issue in issues) issue.pointer], ['/body/0', '/body/2']);
+    expect([
+      for (final issue in issues) issue.params['allowed'],
+    ], everyElement(['active', 'on_hold']));
+  });
+
   test('describe gives a string with the wire names as enum', () {
     expect(status.describe().toData(), {
       'type': 'string',

@@ -61,6 +61,14 @@ void main() {
       expect(selection.select(query).issuesOrNull, hasLength(101), reason: 'the default maximum is 100');
     });
 
+    test('a repeated path is kept one time in each list, at its first place', () {
+      final query = [for (var i = 0; i < 1000; i++) 'name,-price.amount,price.currency'].join(',');
+      expect(
+        selection.select(query).valueOrNull,
+        const ChosenFields(included: ['name', 'price.currency'], excluded: ['price.amount']),
+      );
+    });
+
     test('FieldSelection.none allows no path', () {
       expect(FieldSelection.none.isAllowed, isFalse);
       expect(FieldSelection.none.select('name').issuesOrNull, hasLength(1));

@@ -47,30 +47,29 @@ final class FieldSelection {
   /// method keeps the first [maxIssues] issues and adds one `TooManyIssues`. Thus a long query cannot make a very
   /// large problem. This method does not throw.
   Checked<ChosenFields> select(String? query, {int maxIssues = 100}) {
-    final included = <String>[];
-    final excluded = <String>[];
+    final included = _Chosen();
+    final excluded = _Chosen();
     final issues = <Issue>[];
     final unknown = <String>{};
+    late final allowed = List<String>.unmodifiable([...paths]..sort());
     for (final part in query?.split(',') ?? const <String>[]) {
       final text = part.trim();
       if (text.isEmpty) continue;
       final exclude = text.startsWith(excludePrefix);
       final path = exclude ? text.substring(excludePrefix.length).trim() : text;
-      final list = exclude ? excluded : included;
-      if (list.contains(path)) continue;
       if (paths.contains(path)) {
-        list.add(path);
+        (exclude ? excluded : included).add(path);
       } else if (unknown.add(text)) {
         if (issues.length == maxIssues) {
           issues.add(Issue(TooManyIssues(maxIssues), at: IssuePath.query / parameter));
           break;
         }
-        issues.add(Issue(FieldNotSelectable(text, [...paths]..sort()), at: IssuePath.query / parameter));
+        issues.add(Issue(FieldNotSelectable(text, allowed), at: IssuePath.query / parameter));
       }
     }
     return switch (issues) {
       [final first, ...final rest] => Fail(Issues.of(first, rest)),
-      _ => Pass(ChosenFields(included: included, excluded: excluded)),
+      _ => Pass(ChosenFields(included: included.list, excluded: excluded.list)),
     };
   }
 
@@ -111,5 +110,16 @@ final class ChosenFields {
       if (a.elementAtOrNull(i) != b.elementAtOrNull(i)) return false;
     }
     return true;
+  }
+}
+
+/// The paths of one kind that a client chose: a list in the sequence of the query, and a set to find a path quickly.
+final class _Chosen {
+  final List<String> list = [];
+  final Set<String> _set = {};
+
+  /// Adds [path] to [list] if [path] is not in it.
+  void add(String path) {
+    if (_set.add(path)) list.add(path);
   }
 }

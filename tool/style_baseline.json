@@ -1251,7 +1251,7 @@
   },
   "packages/cadence_contract/lib/src/field_selection.dart": {
     "FieldSelection.select": {
-      "function-length": 25
+      "function-length": 24
     }
   },
   "packages/cadence_contract/lib/src/issue_messages.dart": {
@@ -1286,14 +1286,11 @@
     "_FilterReader._condition": {
       "positional-parameters": 4
     },
-    "_FilterReader.field": {
-      "function-length": 21
-    },
     "_readOffset": {
       "positional-parameters": 5
     },
     "readPage": {
-      "function-length": 39
+      "function-length": 38
     }
   },
   "packages/cadence_contract/lib/src/request/request_contract.dart": {

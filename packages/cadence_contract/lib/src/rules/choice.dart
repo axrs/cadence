@@ -43,15 +43,42 @@ final class Choice<E extends Enum> extends Schema<E> {
 
   @override
   Checked<E> check(Object? data, ParseContext context) {
-    if (data is E && context.coercion == .store && values.contains(data)) return Pass(data);
+    final lookup = _lookup;
+    if (data is E && context.coercion == .store && lookup.values.contains(data)) return Pass(data);
     if (data is! String) return mismatch(.string, data);
-    for (final value in values) {
-      if (nameOf(value) == data) return Pass(value);
-    }
-    return Fail(Issues.of(Issue(NotOneOf(names), received: Recorded(data))));
+    if (lookup.byName[data] case final value?) return Pass(value);
+    return Fail(Issues.of(Issue(NotOneOf(lookup.names), received: Recorded(data))));
   }
+
+  /// The lookup of this rule. The rule makes it at the first parse, and then keeps it.
+  _Lookup<E> get _lookup => (_lookups[this] ??= _Lookup<E>.of(this)) as _Lookup<E>;
 
   /// Returns a `string` description with the constraint `enum`, which lists the wire names.
   @override
   SchemaDescription describe() => .new('string', constraints: {'enum': names}, description: description);
+}
+
+/// The lookup of each `Choice`. A `Choice` is `const`, so it cannot keep its lookup in a field.
+final _lookups = Expando<Object>('choice lookups');
+
+/// The values of a `Choice` in a map and a set, so that a parse does not search a list.
+final class _Lookup<E extends Enum> {
+  _Lookup.of(Choice<E> choice)
+    : byName = _byName(choice),
+      names = List.unmodifiable(choice.names),
+      values = choice.values.toSet();
+
+  /// The first value for each wire name.
+  final Map<String, E> byName;
+
+  /// The wire names of the values, in the same sequence. The list cannot change, so each issue can share it.
+  final List<String> names;
+
+  /// The values that the rule accepts.
+  final Set<E> values;
+
+  /// Puts the values in the map in the reverse sequence. Thus the first value with a wire name stays in the map.
+  static Map<String, E> _byName<E extends Enum>(Choice<E> choice) => {
+    for (final value in choice.values.reversed) choice.nameOf(value): value,
+  };
 }

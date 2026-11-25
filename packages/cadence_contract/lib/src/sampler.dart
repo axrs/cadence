@@ -3,6 +3,7 @@
 /// The sampler has no dependency. A test, a mock server or a client can use it with no test framework.
 library;
 
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:math';
 
@@ -179,9 +180,12 @@ final class _Run {
     final unique = constraints['unique'] == true || uniqueBy != null;
     Object? keyOf(Object? value) => uniqueBy != null && value is Map<String, Object?> ? value[uniqueBy] : value;
     final items = <Object?>[];
+    // The index of the item for each key. Thus a check for a duplicate does not search the list. The keys do not
+    // come from a client, so the map does not need a seeded hash.
+    final keys = LinkedHashMap<Object?, int>(equals: Data.equals, hashCode: Data.hash);
     for (var tries = 0; items.length < length && tries < length * 10; tries++) {
       final next = data(item, at / items.length, named, depth + 1);
-      if (unique && items.any((other) => Data.equals(keyOf(other), keyOf(next)))) continue;
+      if (unique && keys.putIfAbsent(keyOf(next), () => items.length) != items.length) continue;
       items.add(next);
     }
     return items;

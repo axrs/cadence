@@ -119,6 +119,52 @@ void main() {
     });
   });
 
+  group('a long query', () {
+    test('many unknown sort keys stop at the cap, with the same first issues', () {
+      final issues = issuesOf({
+        'sort': [
+          [for (var i = 0; i < 4000; i++) 'x$i'].join(','),
+        ],
+      });
+      expect(issues, hasLength(101));
+      expect(issues.take(100), [
+        for (var i = 0; i < 100; i++) at(const NotOneOf(['createdAt', 'name', 'price']), '/query/sort/$i'),
+      ]);
+      expect(issues.last.$1, 'cadence.too_many_issues');
+    });
+
+    test('many bad items of in stop at the cap, before the issues of the next filters', () {
+      final issues = issuesOf({
+        'filter[tag][in]': [
+          [for (var i = 0; i < 4000; i++) 'much-too-long-$i'].join(','),
+        ],
+        'filter[name][prefix]': ['x'],
+        'filter[stauts]': ['x'],
+      });
+      expect(issues, hasLength(101));
+      expect(
+        [for (final issue in issues.take(100)) issue.$3],
+        [
+          for (var i = 0; i < 100; i++) '/query/filter/tag/in/$i',
+        ],
+      );
+      expect(issues.last.$1, 'cadence.too_many_issues');
+    });
+
+    test('a few bad items of in keep each issue, in the sequence of the fields of the set', () {
+      expect(
+        [
+          for (final issue in issuesOf({
+            'filter[tag][in]': ['much-too-long,ok,much-too-long'],
+            'filter[price][like]': ['1'],
+          }))
+            issue.$3,
+        ],
+        ['/query/filter/price/like', '/query/filter/tag/in/0', '/query/filter/tag/in/2'],
+      );
+    });
+  });
+
   group('the cursor', () {
     test('the verifier gets the normal form of the sort and the filters, in the sequence of the names', () {
       verifier.queries.clear();

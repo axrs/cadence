@@ -83,6 +83,7 @@ void main() {
       'a sensitive rule': const TextRule(minLength: 1).sensitive(),
       'an object': SamplerTest.line,
       'a list with uniqueBy': const Many(SamplerTest.line, minItems: 1, maxItems: 4, uniqueBy: 'sku'),
+      'a unique list with few choices': const Many(Integer(min: 0, max: 9), maxItems: 10, unique: true),
       'a map': const MapOf(Integer(min: 0), maxKeys: 3),
       'a union': SamplerTest.payment,
     };

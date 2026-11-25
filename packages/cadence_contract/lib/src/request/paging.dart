@@ -347,8 +347,7 @@ Checked<PageRequest<S>> readPage<S extends Enum>(
         issues.addAll(found.prefixed(const FieldKey('limit')));
     }
   }
-  final sortText = query['sort']?.join(',');
-  final sort = _readSort(paging.sorts, sortText ?? paging.defaultSort, sortText == null ? null : issues);
+  final sort = _readSort(paging, query['sort']?.join(','), issues, context: context);
   Cursor? cursor;
   if (query['cursor']?.firstOrNull case final text?) {
     const at = FieldKey('cursor');
@@ -398,26 +397,43 @@ int _readOffset(
   }
 }
 
-/// Reads the keys of a sort from [text]. If [issues] is `null`, the function drops the keys that are not valid.
-List<SortKey<S>> _readSort<S extends Enum>(List<S> sorts, String text, List<Issue>? issues) {
+/// Reads the keys of the sort of [paging] from [text], the text of `sort=`. Adds each problem to [issues].
+///
+/// If [text] is `null`, the function reads the default sort and drops the keys that are not valid. The function
+/// stops at the cap of issues of [context].
+List<SortKey<S>> _readSort<S extends Enum>(
+  Paging<S> paging,
+  String? text,
+  List<Issue> issues, {
+  required ParseContext context,
+}) {
+  final sink = text == null ? null : issues;
+  final byName = {for (final field in paging.sorts.reversed) field.name: field};
+  final allowed = List<Object?>.unmodifiable([for (final field in paging.sorts) field.name]);
   final keys = <SortKey<S>>[];
   final firstOf = <S, int>{};
-  for (final (index, item) in text.split(',').map((item) => item.trim()).indexed) {
+  for (final (index, item) in (text ?? paging.defaultSort).split(',').map((item) => item.trim()).indexed) {
     final at = IssuePath([const FieldKey('sort'), ItemIndex(index)]);
     final descending = item.startsWith('-');
-    final name = descending ? item.substring(1) : item;
-    final field = sorts.where((field) => field.name == name).firstOrNull;
+    final field = byName[descending ? item.substring(1) : item];
     if (field == null) {
-      issues?.add(Issue(NotOneOf([for (final field in sorts) field.name]), at: at, received: Recorded(item)));
+      sink?.add(Issue(NotOneOf(allowed), at: at, received: Recorded(item)));
     } else if (firstOf[field] case final first?) {
-      issues?.add(Issue(DuplicateItem(first), at: at, received: Recorded(item)));
+      sink?.add(Issue(DuplicateItem(first), at: at, received: Recorded(item)));
     } else {
       firstOf[field] = index;
       keys.add(SortKey(field, descending: descending));
     }
+    if (sink != null && !capIssues(sink, context)) break;
   }
   return List.unmodifiable(keys);
 }
+
+/// The wire names of the [ops], in the sequence of `FilterOp.values`.
+List<String> _wires(Set<FilterOp> ops) => [
+  for (final op in FilterOp.values)
+    if (ops.contains(op)) op.wire,
+];
 
 /// Reads the filters of [set] from [query]. Each issue has a path relative to the query.
 Checked<T> readFilters<T>(FilterSet<T> set, Map<String, List<String>> query, ParseContext context) {
@@ -454,20 +470,18 @@ final class _FilterReader implements FilterReader {
     _known.add(name);
     final entries = _groups[name];
     if (entries == null) return _FilterField.passed(null);
+    if (isCapped(_issues, _context)) return _FilterField.failed(name);
     final before = _issues.length;
     final conditions = <Condition<V>>[];
     for (final (wire, text) in entries) {
       final at = IssuePath([const FieldKey('filter'), FieldKey(name), FieldKey(wire)]);
       final op = FilterOp.byWire(wire);
       if (op == null || !ops.contains(op)) {
-        final allowed = [
-          for (final op in FilterOp.values)
-            if (ops.contains(op)) op.wire,
-        ];
-        _issues.add(Issue(NotOneOf(allowed), at: at, received: Recorded(wire)));
-        continue;
+        _issues.add(Issue(NotOneOf(_wires(ops)), at: at, received: Recorded(wire)));
+      } else if (_condition(op, schema, text, at) case final condition?) {
+        conditions.add(condition);
       }
-      if (_condition(op, schema, text, at) case final condition?) conditions.add(condition);
+      if (!capIssues(_issues, _context)) return _FilterField.failed(name);
     }
     return _issues.length == before
         ? _FilterField.passed(Filter(List.unmodifiable(conditions)))
@@ -491,6 +505,7 @@ final class _FilterReader implements FilterReader {
         case Fail(:final issues):
           _failed<V>(issues, op == .in_ ? at.append(ItemIndex(index)) : at);
       }
+      if (!capIssues(_issues, _context)) return null;
     }
     return values.length == texts.length ? Condition(op, List.unmodifiable(values)) : null;
   }
@@ -530,12 +545,7 @@ final class _FilterDescriber implements FilterReader {
 
   @override
   Field<Filter<V>?> field<V>(String name, Schema<V> schema, {required Set<FilterOp> ops}) {
-    fields[name] = schema.describe().constrained({
-      'ops': [
-        for (final op in FilterOp.values)
-          if (ops.contains(op)) op.wire,
-      ],
-    });
+    fields[name] = schema.describe().constrained({'ops': _wires(ops)});
     return _FilterField.failed(name);
   }
 
