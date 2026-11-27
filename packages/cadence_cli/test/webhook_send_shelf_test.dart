@@ -58,7 +58,7 @@ void main() {
           authenticator: WebhookAuthenticator<String>.stripe(secrets: (_) => ['whsec_dev_signing_key']),
         ),
       ],
-      dependencies: 'deps',
+      deps: 'deps',
       jobs: Jobs(registry: JobRegistry([_process])),
     );
     final server = (await startShelf(() async => Pass(app.app), port: 0, out: StringBuffer())).valueOrNull!;

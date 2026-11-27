@@ -52,7 +52,7 @@ void main() {
           authenticator: WebhookAuthenticator<String>.stripe(secrets: (_) => [secret], clock: clock),
         ),
       ],
-      dependencies: 'deps',
+      deps: 'deps',
       clock: clock,
     );
   });

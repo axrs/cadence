@@ -18,7 +18,7 @@ void main() {
     root = OrdersRoot(payments: payments, warehouse: warehouse);
     app = MkApp(
       routes: orderRoutes,
-      dependencies: root,
+      deps: root,
       jobs: Jobs(registry: sagaJobs),
       authenticator: MkAuthenticator.as('usr_ana'),
     );

@@ -91,7 +91,7 @@ void main() {
 
   MkApp<String> app({AfterResponseMode afterResponse = .beforeSendReturns}) => MkApp<String>(
     routes: [_route],
-    dependencies: 'deps',
+    deps: 'deps',
     effects: EffectHandling(registry: effects()),
     afterResponse: afterResponse,
     strict: false,
@@ -187,7 +187,7 @@ void main() {
     });
 
     test('fails the test if the app has no outbox', () {
-      final mk = MkApp<String>(routes: [_route], dependencies: 'deps', strict: false);
+      final mk = MkApp<String>(routes: [_route], deps: 'deps', strict: false);
       expect(mk.relay, throwsA(isA<TestFailure>()));
     });
   });

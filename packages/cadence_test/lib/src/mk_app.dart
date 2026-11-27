@@ -37,7 +37,7 @@ enum AfterResponseMode {
 /// expect(res, hasStatus(200));
 /// ```
 ///
-/// The root dependencies and the request dependencies are the same [dependencies] of the type [D]. A unit of work
+/// The root dependencies and the request dependencies are the same [deps] of the type [D]. A unit of work
 /// can bind a different `D` for each request.
 ///
 /// Strict mode is on by default. Then a request fails the test in these cases:
@@ -89,7 +89,7 @@ final class MkApp<D> {
   /// problem. Thus a test of an app with the namespace `shop` expects `shop.not_found`.
   factory MkApp({
     required List<Route<Object?, D>> routes,
-    required D dependencies,
+    required D deps,
     VersionPolicy versions = const VersionPolicy.single(),
     Authenticator<D>? authenticator,
     UnitOfWork<D, D>? work,
@@ -116,7 +116,7 @@ final class MkApp<D> {
     OperationStore? operations,
   }) => _make(
     routes: routes,
-    dependencies: dependencies,
+    deps: deps,
     versions: versions,
     authenticator: authenticator,
     work: work,
@@ -160,7 +160,7 @@ final class MkApp<D> {
   /// The [operations] function and the [unbound] function have the same meaning as in `App.build`.
   static MkApp<T> _make<T>({
     required List<Route<Object?, T>> routes,
-    required T dependencies,
+    required T deps,
     required VersionPolicy versions,
     required Authenticator<T>? authenticator,
     required UnitOfWork<T, T>? work,
@@ -184,19 +184,19 @@ final class MkApp<D> {
     required IssueCoverage? coverage,
     required String namespace,
     required FlagSource? flags,
-    required OperationStore Function(T dependencies)? operations,
+    required OperationStore Function(T deps)? operations,
     T Function(T root)? unbound,
   }) {
     final logs = MkLogger();
     final usesKeys = routes.any((route) => route.endpoint.idempotency.usesKeys);
-    final store = idempotency.store?.call(dependencies) ?? (usesKeys ? FakeIdempotencyStore() : null);
+    final store = idempotency.store?.call(deps) ?? (usesKeys ? FakeIdempotencyStore() : null);
     final hasJobs = jobs.registry.jobs.isNotEmpty;
     final usesOutbox = hasJobs || effects.registry.routes.any((route) => route.delivery == .outbox);
     final time = clock ?? MkClock(DateTime.utc(2026));
-    final outboxStore = effects.outbox?.call(dependencies) ?? (usesOutbox ? FakeOutboxStore(clock: time) : null);
+    final outboxStore = effects.outbox?.call(deps) ?? (usesOutbox ? FakeOutboxStore(clock: time) : null);
     final limits = rateLimits ?? MkRateLimits();
     final FakeJobStore jobStore;
-    switch (jobs.store?.call(dependencies)) {
+    switch (jobs.store?.call(deps)) {
       case null:
         jobStore = FakeJobStore(now: time.now);
       case final FakeJobStore given:
@@ -208,7 +208,7 @@ final class MkApp<D> {
     }
     final built = App.build<T, T>(
       routes: routes,
-      root: dependencies,
+      root: deps,
       versions: versions,
       work: work ?? (usesKeys || usesOutbox ? FakeUnitOfWork<T>() : null),
       workDefaults: workDefaults,
@@ -281,11 +281,11 @@ final class MkApp<D> {
   /// a database. Give [operations] to replace the operation store. The other parameters have the same meaning as in
   /// [MkApp.new].
   ///
-  /// The root of the test app is its dependencies [dependencies]. If the root of the [app] is not a [T], give
+  /// The root of the test app is its dependencies [deps]. If the root of the [app] is not a [T], give
   /// [unbound]. This function makes the dependencies from the root of the [app]. The default is the `unbound`
   /// function of the [app]. `MkApp.of` calls it one time. Then:
   ///
-  /// - A route with no work, an effect handler and a job handler get the [dependencies].
+  /// - A route with no work, an effect handler and a job handler get the [deps].
   /// - The unit of work and the interceptors of the [app] get the root of the [app].
   /// - If an interceptor gives a different root with `withRoot`, the work of the request begins with that root. A route
   ///   with no work does not get that root.
@@ -306,13 +306,13 @@ final class MkApp<D> {
     IssueCoverage? coverage,
     OperationStore? operations,
   }) {
-    final T dependencies;
+    final T deps;
     final UnitOfWork<T, T>? appWork;
     final List<Interceptor<T>> interceptors;
     T Function(T root)? appUnbound;
     if (unbound == null && app is App<T, T>) {
       final same = app as App<T, T>;
-      dependencies = same.root;
+      deps = same.root;
       appWork = same.work;
       interceptors = same.interceptors;
       appUnbound = same.unbound;
@@ -324,7 +324,7 @@ final class MkApp<D> {
             'MkApp.of: the root of the app is a ${app.root.runtimeType}, not a $T. Give MkApp.of an unbound '
             'function that makes a $T from the root.',
           );
-      dependencies = make(app.root);
+      deps = make(app.root);
       final roots = _Roots<R>(app.root);
       appWork = switch (app.work) {
         null => null,
@@ -338,14 +338,14 @@ final class MkApp<D> {
     // `App.build` added the relay job and the route of `EnqueueJob` with the stores of the app. Remove them. The
     // build of the test app adds them again with the stores of the test. The handler of the relay job keeps the
     // options of the relay.
-    final relay = switch (registry.named(RelayJobOptions.name)?.create(dependencies)) {
+    final relay = switch (registry.named(RelayJobOptions.name)?.create(deps)) {
       OutboxRelayHandler(:final options) => options,
       _ => hasJobs ? null : const RelayJobOptions(),
     };
     final limits = app.rateLimits;
     return _make(
       routes: app.routes,
-      dependencies: dependencies,
+      deps: deps,
       versions: app.versions,
       authenticator: app.authenticator,
       work: work ?? appWork,
@@ -452,7 +452,7 @@ final class MkApp<D> {
   var _count = 0;
 
   /// The dependencies of the app.
-  D get dependencies => app.root;
+  D get deps => app.root;
 
   /// The startup warnings of the app.
   List<Issue> get warnings => app.warnings;

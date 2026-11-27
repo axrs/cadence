@@ -213,7 +213,7 @@ late MkApp<String> app;
 setUp(() {
   app = MkApp(
     routes: frontEndRoutes<String>(source),
-    dependencies: 'no dependencies',
+    deps: 'no dependencies',
     work: const UnitOfWork.none(reason: 'the files are in memory'),
   );
 });
@@ -250,7 +250,7 @@ final compressed = MkApp<String>(
       'app.js.br': [0x8b, 0x0a, 0x80],
     }),
   ),
-  dependencies: 'no dependencies',
+  deps: 'no dependencies',
   work: const UnitOfWork.none(reason: 'the files are in memory'),
 );
 final copy = await compressed.send(MkRequest.get('/app/app.js').header('accept-encoding', 'gzip, br'));

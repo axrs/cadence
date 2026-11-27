@@ -20,7 +20,7 @@ void main() {
   late Uploads<FakeUploadStore> uploads;
 
   MkApp<FakeUploadStore> appFor(String subject) =>
-      MkApp<FakeUploadStore>(routes: uploads.routes, dependencies: store, authenticator: MkAuthenticator.as(subject));
+      MkApp<FakeUploadStore>(routes: uploads.routes, deps: store, authenticator: MkAuthenticator.as(subject));
 
   Future<String> ticket({String subject = 'ann', String purpose = 'product-image'}) async {
     final res = await appFor(subject).send(
@@ -132,7 +132,7 @@ void main() {
       final failing = Uploads<UploadStore>(store: (deps) => deps, purposes: purposes, clock: clock.now);
       final app = MkApp<UploadStore>(
         routes: failing.routes,
-        dependencies: _FailingFind(store),
+        deps: _FailingFind(store),
         authenticator: MkAuthenticator.as('ann'),
       );
       for (final request in [MkRequest.get('/uploads/$id'), MkRequest.post('/uploads/$id/complete')]) {

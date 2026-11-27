@@ -55,7 +55,7 @@ final _routes = <Route<Object?, Object?>>[
 MkApp<Object?> _app({SecurityPolicy security = const SecurityPolicy.strict(), Authenticator<Object?>? authenticator}) =>
     MkApp<Object?>(
       routes: _routes,
-      dependencies: null,
+      deps: null,
       authenticator: authenticator ?? const _CookieAuthenticator(),
       work: const UnitOfWork.none(reason: 'a test'),
       security: security,

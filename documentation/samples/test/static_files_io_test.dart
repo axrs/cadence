@@ -21,7 +21,7 @@ void main() {
     ]) {
       final app = MkApp<String>(
         routes: routes,
-        dependencies: 'no dependencies',
+        deps: 'no dependencies',
         work: const UnitOfWork.none(reason: 'the files are on the disk'),
       );
       expect(utf8.decode((await app.send(MkRequest.get('/app/notes/nte_1'))).bytes), '<h1>$folder</h1>');

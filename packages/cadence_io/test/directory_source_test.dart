@@ -24,7 +24,7 @@ void main() {
 
   MkApp<String> appOf(DirectorySource source) => MkApp<String>(
     routes: StaticFiles('/app', source: source).routes<String>(),
-    dependencies: 'deps',
+    deps: 'deps',
     work: const UnitOfWork.none(reason: 'a test of the files of a folder'),
   );
 
@@ -74,7 +74,7 @@ void main() {
         source: DirectorySource(root),
         precompressed: StaticFiles.brotliAndGzip,
       ).routes<String>(),
-      dependencies: 'deps',
+      deps: 'deps',
       work: const UnitOfWork.none(reason: 'a test of the files of a folder'),
     );
     final zipped = await files.send(MkRequest.get('/app/docs/numbers.txt').header('accept-encoding', 'br, gzip'));

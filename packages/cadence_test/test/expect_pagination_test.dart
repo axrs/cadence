@@ -108,7 +108,7 @@ void main() {
     String namespace = Problem.defaultNamespace,
   }) => MkApp<String>(
     routes: [Route.of(endpoint, (_) => ListHandler(store, with_))],
-    dependencies: 'deps',
+    deps: 'deps',
     namespace: namespace,
     work: const UnitOfWork.none(reason: 'in memory'),
   );

@@ -8,7 +8,7 @@ void main() {
   final issuer = MkIssuer(audience: 'https://api.club.example');
   final app = MkApp<ClubDeps>(
     routes: clubRoutes,
-    dependencies: (members: {'usr_ana': const Member('Ana', 'gold')}),
+    deps: (members: {'usr_ana': const Member('Ana', 'gold')}),
     authenticator: Oidc.forTest(issuer, resolveUser: resolveMember),
     work: const UnitOfWork.none(reason: 'the members are in memory'),
   );

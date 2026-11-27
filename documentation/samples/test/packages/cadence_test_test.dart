@@ -36,7 +36,7 @@ void main() {
 
   test('an app in memory answers a request', () async {
     // #docregion app
-    final app = MkApp(routes: [getNoteRoute], dependencies: (notes: store, ids: MkIds(['nte_2'])));
+    final app = MkApp(routes: [getNoteRoute], deps: (notes: store, ids: MkIds(['nte_2'])));
     final res = await app.send(MkRequest.get('/notes/nte_1'));
     expect(res, allOf(hasStatus(200), hasContract(Note.contract)));
     // #enddocregion app
@@ -46,7 +46,7 @@ void main() {
     final routes = [getNoteRoute];
     // #docregion work
     final work = FakeUnitOfWork<NoteRepoDeps>();
-    final app = MkApp(routes: routes, dependencies: deps, work: work);
+    final app = MkApp(routes: routes, deps: deps, work: work);
     await app.send(MkRequest.get('/notes/nte_1'));
     expect(work.log, ['begin#1', 'commit#1']);
     expect(work.verify(), isPass());

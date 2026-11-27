@@ -52,7 +52,7 @@ final routes = <Route<Object?, String>>[
 
 MkApp<String> app({SecurityPolicy security = const SecurityPolicy.strict()}) => MkApp<String>(
   routes: routes,
-  dependencies: 'deps',
+  deps: 'deps',
   security: security,
   interceptors: const [Recorder()],
 );

@@ -85,7 +85,7 @@ void main() {
     );
     final app = MkApp<_Deps>(
       routes: [Route.of(_changeProduct, (d) => const _ChangeProduct())],
-      dependencies: deps,
+      deps: deps,
       jobs: Jobs(registry: JobRegistry(webhooks.jobs), store: (d) => d.jobStore),
       effects: EffectHandling(registry: EffectRegistry(webhooks.effects(store: (d) => d.jobStore))),
       clock: clock,

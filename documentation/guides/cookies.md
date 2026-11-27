@@ -106,7 +106,7 @@ Send a request with `MkApp`, and check each `Set-Cookie` header with `hasHeader`
 void main() {
   final app = MkApp<CookieDeps>(
     routes: cookieRoutes,
-    dependencies: (newSessionId: () => 'ses_1'),
+    deps: (newSessionId: () => 'ses_1'),
     work: const UnitOfWork.none(reason: 'the sessions are not stored'),
   );
 

@@ -15,7 +15,7 @@ void main() {
   final sessions = Sessions(store: InMemorySessionStore(), clock: clock);
   final app = MkApp<PortalDeps>(
     routes: portalRoutes,
-    dependencies: (sessions: sessions),
+    deps: (sessions: sessions),
     authenticator: sessions.authenticator(),
     work: const UnitOfWork.none(reason: 'the sessions are in memory'),
     clock: clock,

@@ -102,7 +102,7 @@ Give the store yourself to read it in the test:
 ```dart
 MkApp<InboxDeps> appOf({AfterResponseMode afterResponse = .beforeSendReturns}) => MkApp(
   routes: inboxRoutes,
-  dependencies: (notes: <String>[], inbox: inbox),
+  deps: (notes: <String>[], inbox: inbox),
   effects: EffectHandling(registry: inboxEffects, outbox: (_) => outbox),
   afterResponse: afterResponse,
 );

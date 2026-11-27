@@ -92,7 +92,7 @@ base class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
   ];
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, D dependencies) async {
+  Future<AuthOutcome> authenticate(RawRequest request, D deps) async {
     final values = request.headers.values('authorization');
     final bearer = [
       for (final value in values) ?credentialOf(value, 'bearer'),
@@ -113,7 +113,7 @@ base class BearerJwtAuthenticator<D> implements RecognisingAuthenticator<D> {
 
     Object? user;
     if (resolveUser case final resolve?) {
-      switch (await resolve(subject, dependencies)) {
+      switch (await resolve(subject, deps)) {
         case Fail(:final issues):
           return Refused(issues);
         case Pass(value: null):

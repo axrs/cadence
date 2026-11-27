@@ -12,7 +12,7 @@ void main() {
     routes: serviceRoutes,
     authenticator: const StaffAuthenticator(),
     effects: EffectHandling(registry: shopEffects),
-    dependencies: ShopDeps.fake(
+    deps: ShopDeps.fake(
       products: InMemoryProductStore(const [Product(id: 'prd_1', name: 'Desk lamp', priceCents: 4500)]),
     ),
   );

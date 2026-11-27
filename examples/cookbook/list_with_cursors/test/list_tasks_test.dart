@@ -16,7 +16,7 @@ void main() {
   final store = InMemoryTaskStore();
   final app = MkApp<TasksDeps>(
     routes: taskRoutes,
-    dependencies: TasksDeps(tasks: store, cursorKeys: const [devCursorKey]),
+    deps: TasksDeps(tasks: store, cursorKeys: const [devCursorKey]),
     work: const UnitOfWork.none(reason: 'the tasks are in memory'),
   );
 

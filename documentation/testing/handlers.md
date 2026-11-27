@@ -133,7 +133,7 @@ setUp(() {
   notes = MkNoteRepo();
   app = MkApp(
     routes: noteRepoRoutes,
-    dependencies: (notes: notes, ids: MkIds(['nte_1', 'nte_2'])),
+    deps: (notes: notes, ids: MkIds(['nte_1', 'nte_2'])),
     authenticator: MkAuthenticator.as('usr_ana'),
     work: const UnitOfWork.none(reason: 'the store is a mock'),
   );

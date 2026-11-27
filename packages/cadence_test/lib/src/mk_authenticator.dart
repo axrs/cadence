@@ -56,7 +56,7 @@ final class MkAuthenticator<D> implements Authenticator<D> {
       mk.next(reply, condition: condition, count: count);
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, D dependencies) => mk.reply(request);
+  Future<AuthOutcome> authenticate(RawRequest request, D deps) => mk.reply(request);
 
   /// The `id` of [user], or `user.toString()` if the user has no `id`.
   static String _subjectOf(Object user) {

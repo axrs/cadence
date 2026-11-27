@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the dependencies of the app deps in the test kit and the extensions
 - fix: report a formatter failure of generateMk
 
 ## 0.1.2

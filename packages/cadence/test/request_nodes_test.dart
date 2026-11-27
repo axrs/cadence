@@ -66,7 +66,7 @@ MkApp<String> app({
   bool strict = true,
 }) => MkApp<String>(
   routes: routes,
-  dependencies: 'deps',
+  deps: 'deps',
   authenticator: authenticator ?? MkAuthenticator.as('user_1'),
   system: system,
   work: work,

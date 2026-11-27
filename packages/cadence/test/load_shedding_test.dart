@@ -71,7 +71,7 @@ MkApp<String> app({int? inFlight = 2, Gauges? gauges, bool strict = true}) => Mk
     run,
     ...adminRoutes<String>(open: {AdminRoute.ping}),
   ],
-  dependencies: 'deps',
+  deps: 'deps',
   strict: strict,
   security: SecurityPolicy.strict(limits: RequestLimits.standard(inFlight: inFlight)),
   observability: Observability(
@@ -128,7 +128,7 @@ void main() {
   test('Retry-After comes from RequestLimits.inFlightRetryAfter', () async {
     final shop = MkApp<String>(
       routes: [run],
-      dependencies: 'deps',
+      deps: 'deps',
       security: const SecurityPolicy.strict(
         limits: RequestLimits.standard(inFlight: 1, inFlightRetryAfter: Duration(seconds: 7)),
       ),

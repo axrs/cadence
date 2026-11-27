@@ -57,7 +57,7 @@ void main() {
     final outbox = FakeOutboxStore();
     final mk = MkApp<String>(
       routes: [Route<String, String>.of(_endpoint, (_) => _CreateTwo())],
-      dependencies: 'deps',
+      deps: 'deps',
       work: FakeUnitOfWork<String>(),
       effects: EffectHandling(
         registry: EffectRegistry<String>([

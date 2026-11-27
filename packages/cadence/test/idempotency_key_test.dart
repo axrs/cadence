@@ -77,7 +77,7 @@ MkApp<String> app() => MkApp<String>(
       (deps) => FakeHandler(deps),
     ),
   ],
-  dependencies: 'deps',
+  deps: 'deps',
 );
 
 void main() {

@@ -199,7 +199,7 @@ not wait. Each `MkRequest` comes from `192.0.2.1`; `.from(ip)` changes it:
 void main() {
   final app = MkApp<Object?>(
     routes: sessionRoutes,
-    dependencies: null,
+    deps: null,
     work: const UnitOfWork.none(reason: 'no store'),
     clock: MkClock(DateTime.utc(2026, 12, 9)),
     rateLimits: MkRateLimits(defaults: appLimits, hooks: limitHooks),

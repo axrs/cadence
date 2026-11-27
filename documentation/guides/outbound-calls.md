@@ -154,7 +154,7 @@ setUp(() {
   archive = Archive(Uri.parse('http://archive.test'), (url, headers) async => answers.removeAt(0), clock: clock);
   app = MkApp(
     routes: [Route.of(getArchived, (archive) => GetArchivedHandler(archive))],
-    dependencies: archive,
+    deps: archive,
     work: const UnitOfWork.none(reason: 'the archive is another service'),
   );
 });
@@ -186,7 +186,6 @@ test('after 5 failed calls the breaker opens, and the app answers 503 with no ca
   expect((await app.send(MkRequest.get('/archive/nte_1'))).status, 200);
   expect(archive.breaker.state, BreakerState.closed);
 });
-
 ```
 
 ## Limits

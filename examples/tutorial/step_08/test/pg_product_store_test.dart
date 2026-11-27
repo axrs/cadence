@@ -26,7 +26,7 @@ void main() {
       routes: serviceRoutes,
       authenticator: const StaffAuthenticator(),
       effects: EffectHandling(registry: shopEffects),
-      dependencies: ShopDeps.postgres(pool, feed: MemoryProductFeed()),
+      deps: ShopDeps.postgres(pool, feed: MemoryProductFeed()),
       work: const ShopUnitOfWork(),
     );
   });

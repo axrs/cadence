@@ -18,7 +18,7 @@ void main() {
 
   setUp(() async {
     pool = PgPool(Pool<Object?>.withUrl(_url));
-    app = MkApp(routes: serviceRoutes, dependencies: ShopDeps.postgres(pool), work: const ShopUnitOfWork());
+    app = MkApp(routes: serviceRoutes, deps: ShopDeps.postgres(pool), work: const ShopUnitOfWork());
   });
   tearDown(() => pool.close());
 

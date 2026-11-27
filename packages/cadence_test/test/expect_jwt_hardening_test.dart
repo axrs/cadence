@@ -25,15 +25,14 @@ final class NoContent extends ActionHandler<String> {
 /// An authenticator with a bug: it accepts each bearer token, and does not verify it.
 final class TrustingAuthenticator implements Authenticator<String> {
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, String dependencies) async =>
-      request.header('authorization') == null
+  Future<AuthOutcome> authenticate(RawRequest request, String deps) async => request.header('authorization') == null
       ? const Anonymous()
       : const Authenticated(Identity(subject: 'x', issuer: 'x', kind: .user, scopes: {'me:read'}));
 }
 
 MkApp<String> appWith(Authenticator<String> authenticator) => MkApp<String>(
   routes: [Route.of(getMe, (_) => const NoContent())],
-  dependencies: 'deps',
+  deps: 'deps',
   authenticator: authenticator,
 );
 

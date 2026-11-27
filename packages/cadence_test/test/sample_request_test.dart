@@ -72,7 +72,7 @@ final class _PutLineHandler extends ActionHandler<SampleRequestTest> {
 void main() {
   final MkApp<String> app = MkApp(
     routes: [Route<SampleRequestTest, String>.of(SampleRequestTest.putLine, (_) => const _PutLineHandler())],
-    dependencies: 'deps',
+    deps: 'deps',
     work: const UnitOfWork.none(reason: 'a test of the samples'),
   );
 

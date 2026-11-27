@@ -22,7 +22,7 @@ void main() {
     app = MkApp(
       routes: serviceRoutes,
       authenticator: const StaffAuthenticator(),
-      dependencies: ShopDeps.postgres(pool),
+      deps: ShopDeps.postgres(pool),
       work: const ShopUnitOfWork(),
     );
   });

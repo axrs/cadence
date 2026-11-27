@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: name the dependencies of the app deps in the test kit and the extensions
+
 ## 0.5.0
 
 - fix: give each reason one form, and follow the STE check

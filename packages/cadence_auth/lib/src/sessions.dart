@@ -240,7 +240,7 @@ final class SessionAuthenticator<D> implements Authenticator<D>, ReadsCookies {
   bool get readsCookies => true;
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, D dependencies) async {
+  Future<AuthOutcome> authenticate(RawRequest request, D deps) async {
     final id = cookie.read(request);
     if (id == null || !Session.isId(id)) return const Anonymous();
     final hash = Session.hashOf(id);
@@ -259,7 +259,7 @@ final class SessionAuthenticator<D> implements Authenticator<D>, ReadsCookies {
     }
     Object? user;
     if (resolve case final resolve?) {
-      switch (await resolve(session.subject, dependencies)) {
+      switch (await resolve(session.subject, deps)) {
         case Fail(:final issues):
           return Refused(issues);
         case Pass(value: null):

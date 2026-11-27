@@ -44,7 +44,7 @@ final class _Numbers extends ActionHandler<String> {
 }
 
 void main() {
-  final app = MkApp<String>(routes: [Route.of(numbers, (_) => const _Numbers())], dependencies: 'deps');
+  final app = MkApp<String>(routes: [Route.of(numbers, (_) => const _Numbers())], deps: 'deps');
 
   test('items parses each item, and leaves out the problem item', () async {
     final ok = await app.send(MkRequest.get('/numbers/ok'));

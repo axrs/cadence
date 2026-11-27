@@ -103,7 +103,7 @@ const fetchPinnedNote = Endpoint<IncomingFetchNote>.get(
 test('a client of the last release reads the response of the next release', () async {
   final newer = MkApp<Map<String, Note>>(
     routes: newerRoutes,
-    dependencies: {'nte_1': const Note('Buy milk')},
+    deps: {'nte_1': const Note('Buy milk')},
     work: const UnitOfWork.none(reason: 'the notes are in memory'),
   );
   final client = notesClient(Uri.parse('https://notes.test'), newer.wire);

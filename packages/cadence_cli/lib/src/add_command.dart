@@ -202,7 +202,7 @@ import 'package:test/test.dart';
 void main() {
   test('__Job__ runs, and is done', () async {
     final job = __jobCamel__Job<Object?>();
-    final app = MkApp<Object?>(routes: const [], dependencies: null, jobs: Jobs(registry: JobRegistry([job])));
+    final app = MkApp<Object?>(routes: const [], deps: null, jobs: Jobs(registry: JobRegistry([job])));
     await app.jobs.enqueue(job, 'an input');
     final report = await app.jobs.runDue();
     expect(report.ran(job).single.decision.next, JobNext.done);
@@ -306,7 +306,7 @@ void main() {
   final clock = MkClock(DateTime.utc(2026, 12, 9, 12));
   final app = MkApp<Object?>(
     routes: [stripeWebhookRoute<Object?>((_) => const ['whsec_new_signing_key', 'whsec_test_signing_key'], clock: clock)],
-    dependencies: null,
+    deps: null,
     jobs: Jobs(registry: JobRegistry([processStripeEventJob<Object?>()])),
     clock: clock,
   );

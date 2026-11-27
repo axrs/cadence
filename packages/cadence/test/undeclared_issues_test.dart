@@ -69,7 +69,7 @@ void main() {
     metrics = MkMetrics();
     app = MkApp<Object?>(
       routes: [route],
-      dependencies: null,
+      deps: null,
       work: const UnitOfWork.none(reason: 'a test of the undeclared issues'),
       observability: Observability(
         logs: LogPolicy(outputs: [logs.output]),

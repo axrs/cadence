@@ -71,7 +71,7 @@ MkRequest cardRequest(String label) =>
 
 MkApp<Set<String>> appOf({IssueCoverage? coverage, Observability? observability}) => MkApp(
   routes: cardRoutes,
-  dependencies: <String>{},
+  deps: <String>{},
   authenticator: MkAuthenticator.as('usr_ana'),
   coverage: coverage,
   observability: observability,
@@ -197,7 +197,7 @@ test('the metrics interceptor times each request', () async {
   final metrics = MkMetrics();
   final app = MkApp<Set<String>>(
     routes: cardRoutes,
-    dependencies: <String>{},
+    deps: <String>{},
     authenticator: MkAuthenticator.as('usr_ana'),
     interceptors: [MetricsInterceptor(metrics)],
   );

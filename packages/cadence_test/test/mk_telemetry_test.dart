@@ -45,7 +45,7 @@ final class _RawPath implements Interceptor<String> {
 
 MkApp<String> _app(MkTelemetry telemetry, {List<Interceptor<String>> interceptors = const []}) => MkApp<String>(
   routes: [Route.of(_getNote, (_) => const _Read())],
-  dependencies: 'deps',
+  deps: 'deps',
   interceptors: interceptors,
   observability: telemetry.observability,
 );

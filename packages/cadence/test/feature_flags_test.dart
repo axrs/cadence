@@ -100,7 +100,7 @@ void main() {
       final flags = MkFlags({'tone': 'warm'});
       final app = MkApp(
         routes: [Route.of(FeatureFlagsTest.greet, (_) => const GreetHandler())],
-        dependencies: 'deps',
+        deps: 'deps',
         flags: flags,
       );
       expect(await app.send(MkRequest.get('/greet')), hasData('Hello, warm'));
@@ -111,7 +111,7 @@ void main() {
     test('each evaluation is a note in the trace', () async {
       final app = MkApp(
         routes: [Route.of(FeatureFlagsTest.greet, (_) => const GreetHandler())],
-        dependencies: 'deps',
+        deps: 'deps',
         flags: MkFlags({'new-greeting': true}),
       );
       final res = await app.send(MkRequest.get('/greet'));
@@ -123,7 +123,7 @@ void main() {
       final flags = MkFlags({'new-greeting': true})..failing = true;
       final app = MkApp(
         routes: [Route.of(FeatureFlagsTest.greet, (_) => const GreetHandler())],
-        dependencies: 'deps',
+        deps: 'deps',
         flags: flags,
       );
       expect(await app.send(MkRequest.get('/greet')), hasData('Hello, plain'));
@@ -131,7 +131,7 @@ void main() {
     });
 
     test('with no source, and in a context that a test makes, each flag has its fallback', () async {
-      final app = MkApp(routes: [Route.of(FeatureFlagsTest.greet, (_) => const GreetHandler())], dependencies: 'deps');
+      final app = MkApp(routes: [Route.of(FeatureFlagsTest.greet, (_) => const GreetHandler())], deps: 'deps');
       expect(await app.send(MkRequest.get('/greet')), hasData('Hello, plain'));
       final ctx = RequestContext(requestId: 'req_1', endpoint: FeatureFlagsTest.greet);
       expect(ctx.flags.isOn(FeatureFlagsTest.newGreeting), isFalse);
@@ -146,7 +146,7 @@ void main() {
       flags = MkFlags();
       app = MkApp(
         routes: [Route.of(FeatureFlagsTest.beta, (_) => const GreetHandler())],
-        dependencies: 'deps',
+        deps: 'deps',
         flags: flags,
       );
     });

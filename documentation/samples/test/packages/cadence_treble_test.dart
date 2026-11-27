@@ -16,7 +16,7 @@ void main() {
   test('the client of the README reads the real handlers and the answers of MkWire', () async {
     final mkApp = MkApp<SharedNotesDeps>(
       routes: sharedNotesRoutes,
-      dependencies: (notes: {'nte_1': const Note('Buy milk')}, ids: MkIds(['nte_2'])),
+      deps: (notes: {'nte_1': const Note('Buy milk')}, ids: MkIds(['nte_2'])),
       authenticator: MkAuthenticator.as('usr_ana'),
     );
     final wire = MkWire();

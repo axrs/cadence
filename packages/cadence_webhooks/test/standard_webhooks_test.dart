@@ -131,7 +131,7 @@ void main() {
           ),
         ),
       ],
-      dependencies: [next, signer.secret],
+      deps: [next, signer.secret],
       effects: EffectHandling(
         registry: EffectRegistry([
           EffectRoute.afterCommit<_InvoicePaid, List<String>>(handle: (effect, ctx, secrets) async => const Pass(null)),

@@ -26,7 +26,7 @@ void main() {
   final store = FakeBookStore();
   final app = MkApp<BookStore>(
     routes: libraryRoutes,
-    dependencies: store,
+    deps: store,
     work: const UnitOfWork.none(reason: 'the books are in memory'),
   );
 

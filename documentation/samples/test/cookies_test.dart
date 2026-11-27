@@ -8,7 +8,7 @@ import 'package:test/test.dart';
 void main() {
   final app = MkApp<CookieDeps>(
     routes: cookieRoutes,
-    dependencies: (newSessionId: () => 'ses_1'),
+    deps: (newSessionId: () => 'ses_1'),
     work: const UnitOfWork.none(reason: 'the sessions are not stored'),
   );
 

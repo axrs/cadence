@@ -159,7 +159,7 @@ which the snapshot keeps under `eventsKey`.
 ```dart
 final app = MkApp<NotesDeps>(
   routes: routes,
-  dependencies: (notes: NoteStore({'nte_1': const Note('Buy milk')})),
+  deps: (notes: NoteStore({'nte_1': const Note('Buy milk')})),
   versions: notesVersions,
   codecs: CodecRegistry(const [JsonCodec(), CborCodec()], fallback: const JsonCodec()),
   work: const UnitOfWork.none(reason: 'the notes are in memory'),

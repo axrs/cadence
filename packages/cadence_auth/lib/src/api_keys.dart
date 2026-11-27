@@ -133,10 +133,10 @@ final class ApiKeyIssuer {
 }
 
 /// Finds the stored key with the [keyId], or `Pass(null)` if there is no such key.
-typedef ApiKeyLookup<D> = Future<Checked<StoredApiKey?>> Function(String keyId, D dependencies);
+typedef ApiKeyLookup<D> = Future<Checked<StoredApiKey?>> Function(String keyId, D deps);
 
 /// Writes the time of the last use of a key. The app writes it outside the unit of work of the request.
-typedef ApiKeyTouch<D> = Future<void> Function(String keyId, DateTime at, D dependencies);
+typedef ApiKeyTouch<D> = Future<void> Function(String keyId, DateTime at, D deps);
 
 /// Authenticates a caller with an API key.
 ///
@@ -197,14 +197,14 @@ final class ApiKeyAuthenticator<D> implements RecognisingAuthenticator<D> {
   bool recognises(RawRequest request) => _credential(request) != null;
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, D dependencies) async {
+  Future<AuthOutcome> authenticate(RawRequest request, D deps) async {
     final text = _credential(request);
     if (text == null) return Anonymous(challenges: challenges);
     final key = ApiKey.parse(text);
     if (key == null) return _refuse('malformed');
 
     final StoredApiKey? stored;
-    switch (await lookup(key.keyId, dependencies)) {
+    switch (await lookup(key.keyId, deps)) {
       case Fail(:final issues):
         return Refused(issues);
       case Pass(:final value):
@@ -219,7 +219,7 @@ final class ApiKeyAuthenticator<D> implements RecognisingAuthenticator<D> {
     final now = clock.now();
     if (stored.expiresAt case final expiresAt? when !now.isBefore(expiresAt)) return _refuse('expired');
 
-    await _touch(dependencies, stored, now);
+    await _touch(deps, stored, now);
     return Authenticated(
       Identity(
         subject: 'key:${stored.keyId}',
@@ -244,13 +244,13 @@ final class ApiKeyAuthenticator<D> implements RecognisingAuthenticator<D> {
     return bearer.isEmpty ? null : (bearer.length == 1 ? bearer.single : '');
   }
 
-  Future<void> _touch(D dependencies, StoredApiKey stored, DateTime now) async {
+  Future<void> _touch(D deps, StoredApiKey stored, DateTime now) async {
     final write = touch;
     if (write == null) return;
     final last = _touched[stored.keyId] ?? stored.lastUsedAt;
     if (last != null && now.difference(last) < touchInterval) return;
     _touched[stored.keyId] = now;
-    await write(stored.keyId, now, dependencies);
+    await write(stored.keyId, now, deps);
   }
 
   Refused _refuse(String reason) => .new(Issues.single(AuthenticationInvalid(reason)), challenges: challenges);

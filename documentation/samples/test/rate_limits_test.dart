@@ -7,7 +7,7 @@ import 'package:test/test.dart';
 void main() {
   final app = MkApp<Object?>(
     routes: sessionRoutes,
-    dependencies: null,
+    deps: null,
     work: const UnitOfWork.none(reason: 'no store'),
     clock: MkClock(DateTime.utc(2026, 12, 9)),
     rateLimits: MkRateLimits(defaults: appLimits, hooks: limitHooks),

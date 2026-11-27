@@ -17,7 +17,7 @@ void main() {
     archive = Archive(Uri.parse('http://archive.test'), (url, headers) async => answers.removeAt(0), clock: clock);
     app = MkApp(
       routes: [Route.of(getArchived, (archive) => GetArchivedHandler(archive))],
-      dependencies: archive,
+      deps: archive,
       work: const UnitOfWork.none(reason: 'the archive is another service'),
     );
   });

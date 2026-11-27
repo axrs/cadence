@@ -126,14 +126,14 @@ void main() {
 
   group('MkApp', () {
     test('sends a request with a version through the first source of its policy', () async {
-      final app = MkApp<String>(routes: [pinRoute], dependencies: 'deps', versions: policy);
+      final app = MkApp<String>(routes: [pinRoute], deps: 'deps', versions: policy);
       final res = await app.send(MkRequest.post('/note/pin').version(v3));
       expect(res, allOf(hasStatus(204), hasHeader('api-version', ['3'])));
     });
   });
 
   group('forEachVersion', () {
-    final app = MkApp<String>(routes: [pinRoute], dependencies: 'deps', versions: policy);
+    final app = MkApp<String>(routes: [pinRoute], deps: 'deps', versions: policy);
     final seen = <String>[];
 
     forEachVersion(pinNote, versions: policy, (v, versioned) async {

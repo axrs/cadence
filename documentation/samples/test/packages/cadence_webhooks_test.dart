@@ -13,7 +13,7 @@ void main() {
   setUp(() {
     app = MkApp(
       routes: [stripeRoute(clock: clock)],
-      dependencies: PaymentDeps(['whsec_test_signing_key', 'whsec_new_signing_key']),
+      deps: PaymentDeps(['whsec_test_signing_key', 'whsec_new_signing_key']),
       jobs: Jobs(registry: JobRegistry([processStripeEvent])),
       clock: clock,
     );

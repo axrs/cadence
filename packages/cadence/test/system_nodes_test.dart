@@ -44,7 +44,7 @@ MkApp<String> app({
   List<Interceptor<String>> interceptors = const [],
 }) => MkApp<String>(
   routes: routes,
-  dependencies: 'deps',
+  deps: 'deps',
   system: system,
   security: SecurityPolicy.strict(limits: limits),
   interceptors: interceptors,

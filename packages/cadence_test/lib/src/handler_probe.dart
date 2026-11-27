@@ -33,7 +33,7 @@ final class HandlerProbe<I> {
     bool strict = true,
   }) : app = MkApp(
          routes: [Route<I, Object?>.of(endpoint, (_) => handler)],
-         dependencies: null,
+         deps: null,
          authenticator: authenticator ?? MkAuthenticator.anonymous(),
          codecs: codecs,
          strict: strict,

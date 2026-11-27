@@ -23,7 +23,7 @@ void main() {
     final publisher = FakeEventPublisher();
     final app = MkApp<CatalogDeps>(
       routes: [Route<String, CatalogDeps>.of(addProduct, (_) => const AddProductHandler())],
-      dependencies: CatalogDeps(publisher),
+      deps: CatalogDeps(publisher),
       effects: EffectHandling(registry: catalogEffects),
     );
 

@@ -37,7 +37,7 @@ const whoAmIRoute = Route<Object?, List<String>>.of(
 );
 
 MkApp<List<String>> appWith(MkAuthenticator<List<String>> authenticator, List<String> log) =>
-    MkApp(routes: [whoAmIRoute], dependencies: log, authenticator: authenticator);
+    MkApp(routes: [whoAmIRoute], deps: log, authenticator: authenticator);
 
 void main() {
   test('anonymous makes each caller anonymous', () async {

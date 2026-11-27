@@ -142,7 +142,7 @@ void main() {
         ..._api,
         ...openApiRoutes(_api, title: 'shop'),
       ],
-      dependencies: 'deps',
+      deps: 'deps',
       authenticator: MkAuthenticator.anonymous(),
       work: const UnitOfWork.none(reason: 'the test has no store'),
     );

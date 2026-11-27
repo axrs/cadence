@@ -41,7 +41,7 @@ Future<void> finishReports() async {
 
 MkApp<ReportDeps> reportApp({RequestLimits limits = const RequestLimits.standard()}) => MkApp<ReportDeps>(
   routes: reportRoutes,
-  dependencies: const ReportDeps(slowReport),
+  deps: const ReportDeps(slowReport),
   authenticator: const TenantHeader(),
   security: SecurityPolicy.strict(limits: limits),
 );

@@ -118,7 +118,7 @@ final MkApp<String> app = MkApp(
       (_) => const ListNotesHandler(),
     ),
   ],
-  dependencies: 'deps',
+  deps: 'deps',
   paging: const PagingPolicy(keys: ['a-key-of-thirty-two-bytes-or-more']),
 );
 

@@ -35,9 +35,9 @@ final class AnyOf<D> implements RecognisingAuthenticator<D> {
   List<String> get challenges => [for (final authenticator in authenticators) ...authenticator.challenges];
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, D dependencies) async {
+  Future<AuthOutcome> authenticate(RawRequest request, D deps) async {
     for (final authenticator in authenticators) {
-      if (authenticator.recognises(request)) return authenticator.authenticate(request, dependencies);
+      if (authenticator.recognises(request)) return authenticator.authenticate(request, deps);
     }
     return Anonymous(challenges: challenges);
   }

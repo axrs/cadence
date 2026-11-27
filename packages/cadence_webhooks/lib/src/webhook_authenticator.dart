@@ -81,7 +81,7 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
   factory WebhookAuthenticator.hmac({
     required String provider,
     required String scheme,
-    required List<String> Function(D dependencies) secrets,
+    required List<String> Function(D deps) secrets,
     required ReadSignature signature,
     List<int> Function(String secret)? key,
     Duration? tolerance,
@@ -92,7 +92,7 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
 
   /// Makes the authenticator of Stripe webhooks. See [StripeWebhookAuthenticator].
   factory WebhookAuthenticator.stripe({
-    required List<String> Function(D dependencies) secrets,
+    required List<String> Function(D deps) secrets,
     Duration? tolerance,
     ReplayWindow? replay,
     Clock clock,
@@ -103,7 +103,7 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
   /// [StandardWebhookAuthenticator].
   factory WebhookAuthenticator.standard({
     required String provider,
-    required List<String> Function(D dependencies) secrets,
+    required List<String> Function(D deps) secrets,
     Duration? tolerance,
     ReplayWindow? replay,
     Clock clock,
@@ -126,7 +126,7 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
   final String scheme;
 
   /// Gives the secrets from the dependencies, newest first.
-  final List<String> Function(D dependencies) secrets;
+  final List<String> Function(D deps) secrets;
 
   /// The maximum difference between the signed time and the time of [clock], or `null` if the scheme has no time.
   final Duration? tolerance;
@@ -148,7 +148,7 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
   List<int> keyOf(String secret) => utf8.encode(secret);
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, D dependencies) async {
+  Future<AuthOutcome> authenticate(RawRequest request, D deps) async {
     if (request.header(scheme) == null) {
       return Refused(Issues.single(AuthenticationRequired(scheme: scheme)));
     }
@@ -160,7 +160,7 @@ abstract base class WebhookAuthenticator<D> implements Authenticator<D> {
         body = value;
     }
     final keys = [
-      for (final secret in secrets(dependencies))
+      for (final secret in secrets(deps))
         if (keyOf(secret) case final key when key.length >= minSecretBytes) key,
     ];
     if (keys.isEmpty) return Refused(Issues.single(const Unavailable()));

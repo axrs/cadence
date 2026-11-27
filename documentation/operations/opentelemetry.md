@@ -210,7 +210,7 @@ setUp(() {
   export = spanExportOf({}, send: collect);
   app = MkApp(
     routes: [Route.of(getNote, (deps) => GetNoteHandler(deps.notes))],
-    dependencies: (notes: NoteStore({'nte_1': const Note('Buy milk')})),
+    deps: (notes: NoteStore({'nte_1': const Note('Buy milk')})),
     work: const UnitOfWork.none(reason: 'the notes are in memory'),
     observability: observabilityWithSpans(export),
   );

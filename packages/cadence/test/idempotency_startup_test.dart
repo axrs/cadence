@@ -135,7 +135,7 @@ void main() {
           idempotency: const Idempotency.required(scope: _byClient),
         ),
       ],
-      dependencies: 'deps',
+      deps: 'deps',
     );
     MkRequest request(String client) => MkRequest.post(
       '/refund',

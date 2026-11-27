@@ -39,33 +39,32 @@ final class WebhookEvent<E extends Object> {
   final Contract<E> contract;
 
   /// Gives the outbox route of the event. The route enqueues the [fanOut] job in the [store].
-  EffectRoute<D> _route<D>(Job<WebhookMessage, D> fanOut, JobStore Function(D dependencies) store) =>
-      EffectRoute.outbox<E, D>(
-        contract,
-        name: type,
-        handle: (value, ctx, dependencies) async {
-          final Object? data;
-          switch (contract.encode(value)) {
-            case Fail(:final issues):
-              return Fail(issues);
-            case Pass(:final value):
-              data = value;
-          }
-          return store(dependencies).enqueue(
-            QueuedJob(
-              jobId: ctx.effectId,
-              name: fanOut.name,
-              input: WebhookMessage.contract.toData(WebhookMessage(type: type, data: jsonEncode(data))),
-              enqueuedAt: ctx.recordedAt,
-              dueAt: ctx.recordedAt,
-              queue: fanOut.queue.name,
-              requestId: ctx.requestId,
-              traceId: ctx.traceId,
-              traceparent: ctx.traceparent,
-            ),
-          );
-        },
+  EffectRoute<D> _route<D>(Job<WebhookMessage, D> fanOut, JobStore Function(D deps) store) => EffectRoute.outbox<E, D>(
+    contract,
+    name: type,
+    handle: (value, ctx, deps) async {
+      final Object? data;
+      switch (contract.encode(value)) {
+        case Fail(:final issues):
+          return Fail(issues);
+        case Pass(:final value):
+          data = value;
+      }
+      return store(deps).enqueue(
+        QueuedJob(
+          jobId: ctx.effectId,
+          name: fanOut.name,
+          input: WebhookMessage.contract.toData(WebhookMessage(type: type, data: jsonEncode(data))),
+          enqueuedAt: ctx.recordedAt,
+          dueAt: ctx.recordedAt,
+          queue: fanOut.queue.name,
+          requestId: ctx.requestId,
+          traceId: ctx.traceId,
+          traceparent: ctx.traceparent,
+        ),
       );
+    },
+  );
 }
 
 /// A message to the subscriptions of its [type]. The [data] is the JSON text of the `data` of the payload.
@@ -200,10 +199,10 @@ final class OutgoingWebhooks<D> {
   );
 
   /// Gives the store of the subscriptions from the dependencies.
-  final SubscriptionStore Function(D dependencies) subscriptions;
+  final SubscriptionStore Function(D deps) subscriptions;
 
   /// Gives the log of the attempts from the dependencies.
-  final DeliveryStore Function(D dependencies) deliveries;
+  final DeliveryStore Function(D deps) deliveries;
 
   /// Sends one request. The default is [httpWebhookPost].
   final WebhookPost post;
@@ -224,20 +223,20 @@ final class OutgoingWebhooks<D> {
   final bool allowPrivateAddresses;
 
   /// Called when the delivery job disables a subscription, or `null`.
-  final Future<Checked<void>> Function(WebhookDisabled notice, D dependencies)? onDisabled;
+  final Future<Checked<void>> Function(WebhookDisabled notice, D deps)? onDisabled;
 
   /// The fan-out job.
   late final fanOut = Job<WebhookMessage, D>(
     name: 'WebhookFanOut',
     incoming: WebhookMessage.contract,
-    create: (dependencies) => _FanOut(this, dependencies),
+    create: (deps) => _FanOut(this, deps),
   );
 
   /// The delivery job.
   late final deliver = Job<WebhookDelivery, D>(
     name: 'DeliverWebhook',
     incoming: WebhookDelivery.contract,
-    create: (dependencies) => _Deliver(this, dependencies),
+    create: (deps) => _Deliver(this, deps),
     retry: retry,
     timeout: timeout * 2,
   );
@@ -256,7 +255,7 @@ final class OutgoingWebhooks<D> {
   /// A handler then records the value of an event with `ctx.effects.record(value)`. After the commit, the relay
   /// enqueues the fan-out job in the [store], with the effect id as the job id. Thus a second delivery of the effect
   /// does not send the event two times.
-  List<EffectRoute<D>> effects({required JobStore Function(D dependencies) store}) => [
+  List<EffectRoute<D>> effects({required JobStore Function(D deps) store}) => [
     for (final event in events) event._route(fanOut, store),
   ];
 
@@ -284,15 +283,15 @@ extension WebhookEffects on Effects {
 }
 
 final class _FanOut<D> extends JobHandler<WebhookMessage> {
-  _FanOut(this.webhooks, this.dependencies);
+  _FanOut(this.webhooks, this.deps);
 
   final OutgoingWebhooks<D> webhooks;
-  final D dependencies;
+  final D deps;
 
   @override
   Future<Checked<JobOutcome>> run(WebhookMessage message, JobContext ctx) async {
     final List<WebhookSubscription> targets;
-    switch (await webhooks.subscriptions(dependencies).enabledFor(message.type)) {
+    switch (await webhooks.subscriptions(deps).enabledFor(message.type)) {
       case Fail(:final issues):
         return Fail(issues);
       case Pass(:final value):
@@ -314,14 +313,14 @@ final class _FanOut<D> extends JobHandler<WebhookMessage> {
 }
 
 final class _Deliver<D> extends JobHandler<WebhookDelivery> {
-  _Deliver(this.webhooks, this.dependencies);
+  _Deliver(this.webhooks, this.deps);
 
   final OutgoingWebhooks<D> webhooks;
-  final D dependencies;
+  final D deps;
 
   @override
   Future<Checked<JobOutcome>> run(WebhookDelivery delivery, JobContext ctx) async {
-    final store = webhooks.subscriptions(dependencies);
+    final store = webhooks.subscriptions(deps);
     final WebhookSubscription? target;
     switch (await store.find(delivery.subscriptionId)) {
       case Fail(:final issues):
@@ -358,7 +357,7 @@ final class _Deliver<D> extends JobHandler<WebhookDelivery> {
       error: error ?? (delivered ? null : 'the status $status is not 2xx'),
       duration: ctx.clock.now().difference(started),
     );
-    if (await webhooks.deliveries(dependencies).record(attempt) case Fail(:final issues)) return Fail(issues);
+    if (await webhooks.deliveries(deps).record(attempt) case Fail(:final issues)) return Fail(issues);
     final WebhookSubscription after;
     switch (await store.recordOutcome(target.id, delivered: delivered, at: started)) {
       case Fail(:final issues):
@@ -386,7 +385,7 @@ final class _Deliver<D> extends JobHandler<WebhookDelivery> {
     final reason = 'no delivery for ${webhooks.disableAfter.inHours} hours';
     if (await store.disable(target.id, at: at, reason: reason) case Fail(:final issues)) return Fail(issues);
     if (webhooks.onDisabled case final notify?) {
-      if (await notify(WebhookDisabled(subscription: target, at: at, reason: reason), dependencies) case Fail(
+      if (await notify(WebhookDisabled(subscription: target, at: at, reason: reason), deps) case Fail(
         :final issues,
       )) {
         return Fail(issues);

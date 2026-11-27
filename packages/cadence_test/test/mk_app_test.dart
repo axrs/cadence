@@ -105,7 +105,7 @@ App<Root, Deps> rootApp(RootWork work, {Root? tenant}) => App.build<Root, Deps>(
 
 void main() {
   test('send gives each request to the engine, and reads the response', () async {
-    final app = MkApp<Object?>(routes: [productRoute], dependencies: null);
+    final app = MkApp<Object?>(routes: [productRoute], deps: null);
     final res = await app.send(MkRequest.get('/products/prd_1'));
     expect(res, allOf(hasStatus(200), hasData({'id': 'prd_1', 'name': 'Lamp'}), haltedAt(.toContent)));
     expect(await app.send(MkRequest.get('/products/nope')), hasIssue(code: 'cadence.invalid_format'));
@@ -158,7 +158,7 @@ void main() {
     final tenant = Root('b');
     final built = rootApp(work, tenant: tenant);
     final app = MkApp.of(built);
-    expect(app.dependencies.root, same(built.root));
+    expect(app.deps.root, same(built.root));
     expect((await app.send(MkRequest.get('/products/prd_1'))).status, 200);
     expect((await app.send(MkRequest.get('/products/prd_1').header('x-tenant', 'b'))).status, 200);
     expect(work.roots, ['a', 'b']);
@@ -171,14 +171,14 @@ void main() {
     expect(await failure(() async => MkApp.of(built)), contains('Give MkApp.of an unbound function that makes a Deps'));
     final app = MkApp.of(built, unbound: Deps.new);
     expect((await app.send(MkRequest.get('/products/prd_1'))).status, 200);
-    expect(app.dependencies.root.name, 'a');
+    expect(app.deps.root.name, 'a');
   });
 
   test('send does the after-response work before it returns', () async {
     final log = <String>[];
     final app = MkApp<List<String>>(
       routes: [purgeRoute],
-      dependencies: log,
+      deps: log,
       work: const UnitOfWork.none(reason: 'a test of the effects'),
       effects: EffectHandling(registry: purgeEffects),
     );
@@ -190,7 +190,7 @@ void main() {
     final log = <String>[];
     final app = MkApp<List<String>>(
       routes: [purgeRoute],
-      dependencies: log,
+      deps: log,
       work: const UnitOfWork.none(reason: 'a test of the effects'),
       effects: EffectHandling(registry: purgeEffects),
       afterResponse: .deferred,
@@ -210,7 +210,7 @@ void main() {
     final log = <String>[];
     final app = MkApp<List<String>>(
       routes: [purgeRoute],
-      dependencies: log,
+      deps: log,
       work: const UnitOfWork.none(reason: 'a test of the effects'),
       effects: EffectHandling(registry: purgeEffects),
     );
@@ -221,13 +221,13 @@ void main() {
   });
 
   test('each request gets the next request id', () async {
-    final app = MkApp<Object?>(routes: [productRoute], dependencies: null);
+    final app = MkApp<Object?>(routes: [productRoute], deps: null);
     final ids = [for (var i = 0; i < 3; i++) (await app.send(MkRequest.get('/products/prd_1'))).trace.requestId];
     expect(ids, ['req_1', 'req_2', 'req_3']);
   });
 
   test('if App.build fails, the test fails and the message lists every issue', () async {
-    final message = await failure(() async => MkApp<Object?>(routes: [productRoute, brokenRoute], dependencies: null));
+    final message = await failure(() async => MkApp<Object?>(routes: [productRoute, brokenRoute], deps: null));
     expect(message, contains('App.build failed with 3 issue(s)'));
     expect(message, contains('cadence.required at /settings/work'));
     expect(message, contains('cadence.authentication_required at /routes/BrokenProduct'));
@@ -236,17 +236,17 @@ void main() {
   });
 
   test('the security settings go to App.build, and the default is strict', () async {
-    expect(MkApp<Object?>(routes: [productRoute], dependencies: null).app.security.relaxed, isFalse);
+    expect(MkApp<Object?>(routes: [productRoute], deps: null).app.security.relaxed, isFalse);
     final local = MkApp<Object?>(
       routes: [productRoute],
-      dependencies: null,
+      deps: null,
       security: const SecurityPolicy.relaxed(environment: .local),
     );
     expect(local.app.security.relaxed, isTrue);
     final message = await failure(
       () async => MkApp<Object?>(
         routes: [productRoute],
-        dependencies: null,
+        deps: null,
         security: const SecurityPolicy.relaxed(),
       ),
     );
@@ -254,7 +254,7 @@ void main() {
   });
 
   test('if the Data of a request does not encode, the test fails', () async {
-    final app = MkApp<Object?>(routes: [productRoute], dependencies: null);
+    final app = MkApp<Object?>(routes: [productRoute], deps: null);
     final message = await failure(
       () => app.send(MkRequest.post('/products', data: {'a': 1}).contentType('text/csv')),
     );
@@ -263,7 +263,7 @@ void main() {
   });
 
   test('the logs of the app go to logs, and are not printed', () async {
-    final app = MkApp<Object?>(routes: [productRoute], dependencies: null);
+    final app = MkApp<Object?>(routes: [productRoute], deps: null);
     await app.send(MkRequest.get('/products/prd_404'));
     expect(app.logs.single.line, contains('"status":404'));
   });
@@ -272,11 +272,11 @@ void main() {
     final names = <String>[];
     final app = MkApp<List<String>>(
       routes: [Route.of(productRoute.endpoint, (List<String> deps) => ProductHandler())],
-      dependencies: names,
+      deps: names,
       interceptors: const [ListInterceptor()],
     );
     await app.send(MkRequest.get('/products/prd_1'));
-    expect(app.dependencies, same(names));
+    expect(app.deps, same(names));
     expect(names, ['GetProduct']);
   });
 
@@ -294,7 +294,7 @@ void main() {
         return Checked.ok;
       },
     );
-    final app = MkApp<Object?>(routes: [productRoute], dependencies: null, work: work, commitWhen: Commit.always());
+    final app = MkApp<Object?>(routes: [productRoute], deps: null, work: work, commitWhen: Commit.always());
     await app.send(MkRequest.get('/products/prd_404'));
     expect(log, ['commit']);
   });
@@ -302,7 +302,7 @@ void main() {
   test('with an outbox route, the default outbox is a FakeOutboxStore, and the default work is a fake', () async {
     final app = MkApp<List<String>>(
       routes: [purgeRoute],
-      dependencies: [],
+      deps: [],
       effects: EffectHandling(
         registry: EffectRegistry<List<String>>([
           EffectRoute.outbox<Purged, List<String>>(

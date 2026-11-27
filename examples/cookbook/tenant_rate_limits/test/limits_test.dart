@@ -7,7 +7,7 @@ import 'package:test/test.dart';
 void main() {
   final app = MkApp<ReportsRoot>(
     routes: reportRoutes,
-    dependencies: toolingRoot(),
+    deps: toolingRoot(),
     authenticator: const LocalAuthenticator(),
     work: const UnitOfWork.none(reason: 'the reports are read only'),
     clock: MkClock(DateTime.utc(2026, 12, 9)),

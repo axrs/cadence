@@ -25,7 +25,7 @@ final class _Counted implements FileSource {
 
 MkApp<String> _app(StaticFiles files, {List<Route<Object?, String>> more = const []}) => MkApp<String>(
   routes: [...more, ...files.routes<String>()],
-  dependencies: 'deps',
+  deps: 'deps',
   work: const UnitOfWork.none(reason: 'a test of the static files'),
 );
 
@@ -301,7 +301,7 @@ void main() {
     test('the CompressionInterceptor does not compress a copy again', () async {
       final app = MkApp<String>(
         routes: StaticFiles('/app', source: copies, precompressed: StaticFiles.brotliAndGzip).routes<String>(),
-        dependencies: 'deps',
+        deps: 'deps',
         work: const UnitOfWork.none(reason: 'a test of the static files'),
         interceptors: [
           CompressionInterceptor<String>([Compressor('br', (b) => b.reversed.toList())], compressible: (_) => true),

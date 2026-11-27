@@ -9,7 +9,7 @@ import 'strict_mode_test.dart' show Gone, failure, route;
 
 MkApp<Object?> mkApp(IssueCoverage coverage, {bool strict = true}) => MkApp<Object?>(
   routes: [route()],
-  dependencies: null,
+  deps: null,
   work: const UnitOfWork.none(reason: 'a test of the issue coverage'),
   strict: strict,
   coverage: coverage,
@@ -65,7 +65,7 @@ void main() {
     test('the strict MkApp uses the shared coverage by default', () {
       final app = MkApp<Object?>(
         routes: [route()],
-        dependencies: null,
+        deps: null,
         work: const UnitOfWork.none(reason: 'a test of the issue coverage'),
       );
       expect(app.coverage, same(IssueCoverage.shared));

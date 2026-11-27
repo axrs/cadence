@@ -114,7 +114,7 @@ void main() {
           (_) => _Reply(() => const Reply.ok(RawPayload(EncodedBody.bytes([1, 2], contentType: 'image/png')))),
         ),
       ],
-      dependencies: 'deps',
+      deps: 'deps',
       system: const SystemPolicy(strictAccept: true),
     );
 

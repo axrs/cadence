@@ -74,7 +74,7 @@ void main() {
     deps = _Deps(webhooks);
     return MkApp<_Deps>(
       routes: [Route.of(_changeProduct, (d) => _ChangeProduct(d.webhooks))],
-      dependencies: deps,
+      deps: deps,
       jobs: Jobs(registry: JobRegistry(webhooks.jobs)),
       clock: clock,
     );

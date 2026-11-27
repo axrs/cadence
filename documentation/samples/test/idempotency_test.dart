@@ -11,7 +11,7 @@ void main() {
     deps = (transfers: <Transfer>[]);
     app = MkApp(
       routes: bankRoutes,
-      dependencies: deps,
+      deps: deps,
       authenticator: MkAuthenticator.as('usr_ana'),
       work: FakeUnitOfWork(),
     );

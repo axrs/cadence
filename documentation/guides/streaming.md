@@ -319,7 +319,7 @@ item of NDJSON or CSV:
 void main() {
   MkApp<NoteFeed> appOf(NoteFeed feed) => MkApp(
     routes: streamRoutes,
-    dependencies: feed,
+    deps: feed,
     work: const UnitOfWork.none(reason: 'the notes are in memory'),
   );
 
@@ -351,7 +351,7 @@ each event:
 void main() {
   MkApp<ChangeFeed> appOf(ChangeFeed feed) => MkApp(
     routes: changeRoutes,
-    dependencies: feed,
+    deps: feed,
     work: const UnitOfWork.none(reason: 'the changes are in memory'),
   );
 
@@ -397,7 +397,7 @@ A test of a download sends `Range` with `MkRequest.header`:
 ```dart
 final app = MkApp<String>(
   routes: reportRoutes<String>({'rpt_1': (csv: 'day,total\r\n2026-12-01,42\r\n', version: 3)}),
-  dependencies: 'no dependencies',
+  deps: 'no dependencies',
   work: const UnitOfWork.none(reason: 'the reports are in memory'),
 );
 

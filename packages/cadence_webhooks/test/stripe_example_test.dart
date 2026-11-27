@@ -85,7 +85,7 @@ void main() {
         ),
       ),
     ],
-    dependencies: ShopDeps(secrets),
+    deps: ShopDeps(secrets),
     jobs: Jobs(registry: JobRegistry([processStripeEvent])),
     clock: clock,
   );
@@ -101,7 +101,7 @@ void main() {
     expect(res, hasStatus(202));
     expect(app.jobs.queued.map((job) => job.name), ['ProcessStripeEvent']);
     await app.jobs.runDue();
-    expect(app.dependencies.paid, ['ord_1']);
+    expect(app.deps.paid, ['ord_1']);
   });
 
   test('an unknown event type is 202 with the note webhook.ignored, and enqueues nothing', () async {
@@ -140,7 +140,7 @@ void main() {
           authenticator: WebhookAuthenticator<ShopDeps>.stripe(secrets: (deps) => deps.secrets, clock: clock),
         ),
       ],
-      dependencies: ShopDeps(const ['whsec_test_signing_key']),
+      deps: ShopDeps(const ['whsec_test_signing_key']),
       jobs: Jobs(registry: JobRegistry([processStripeEvent])),
       clock: clock,
     );

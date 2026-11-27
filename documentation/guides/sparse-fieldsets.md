@@ -82,7 +82,7 @@ does not change, because the query is a part of the URI.
 <!-- sample: ../samples/test/sparse_fieldsets_test.dart#test -->
 ```dart
 void main() {
-  final app = MkApp(routes: SparseFieldsets.routes, dependencies: 'none');
+  final app = MkApp(routes: SparseFieldsets.routes, deps: 'none');
 
   test('?fields= keeps only the selected fields', () async {
     final res = await app.send(MkRequest.get('/books/bk_1').query('fields', 'title,author.name'));

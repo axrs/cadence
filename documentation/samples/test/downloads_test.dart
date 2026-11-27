@@ -9,7 +9,7 @@ void main() {
   // #docregion test
   final app = MkApp<String>(
     routes: reportRoutes<String>({'rpt_1': (csv: 'day,total\r\n2026-12-01,42\r\n', version: 3)}),
-    dependencies: 'no dependencies',
+    deps: 'no dependencies',
     work: const UnitOfWork.none(reason: 'the reports are in memory'),
   );
 

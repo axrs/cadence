@@ -114,7 +114,7 @@ MkApp<String> _app({List<Interceptor<String>> interceptors = const []}) => MkApp
       (_) => const GetFileHandler(),
     ),
   ],
-  dependencies: 'deps',
+  deps: 'deps',
   work: const UnitOfWork.none(reason: 'a test of the ranges'),
   interceptors: interceptors,
 );

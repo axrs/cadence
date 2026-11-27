@@ -235,7 +235,7 @@ void main() {
     clock = MkClock(DateTime.utc(2026, 12, 9, 12));
     app = MkApp(
       routes: [stripeRoute(clock: clock)],
-      dependencies: PaymentDeps(['whsec_new_signing_key', 'whsec_test_signing_key']),
+      deps: PaymentDeps(['whsec_new_signing_key', 'whsec_test_signing_key']),
       jobs: Jobs(registry: JobRegistry([processStripeEvent])),
       clock: clock,
     );
@@ -246,7 +246,7 @@ void main() {
     final res = await app.send(stripe.sign(StripeSamples.paymentIntentSucceeded(orderId: 'ord_1')));
     expect(res, hasStatus(202));
     await app.jobs.runDue();
-    expect(app.dependencies.paid, ['ord_1']);
+    expect(app.deps.paid, ['ord_1']);
   });
 
   test('the whole convention, with the old secret of a rotation', () async {

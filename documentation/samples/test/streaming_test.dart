@@ -30,7 +30,7 @@ final class FakeNoteFeed implements NoteFeed {
 void main() {
   MkApp<NoteFeed> appOf(NoteFeed feed) => MkApp(
     routes: streamRoutes,
-    dependencies: feed,
+    deps: feed,
     work: const UnitOfWork.none(reason: 'the notes are in memory'),
   );
 

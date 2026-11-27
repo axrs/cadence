@@ -9,7 +9,7 @@ store.mkProductOrNull.next(MkReply.pass(const Product('prd_1', 'Lamp')));
 
 final app = MkApp(
   routes: shopRoutes,
-  dependencies: ShopDeps(products: store),
+  deps: ShopDeps(products: store),
 );
 expect(await app.send(MkRequest.get('/products/prd_1')), hasStatus(200));
 expect(store, allAnswersUsed);

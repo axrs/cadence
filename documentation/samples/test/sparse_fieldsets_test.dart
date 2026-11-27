@@ -4,7 +4,7 @@ import 'package:test/test.dart';
 
 // #docregion test
 void main() {
-  final app = MkApp(routes: SparseFieldsets.routes, dependencies: 'none');
+  final app = MkApp(routes: SparseFieldsets.routes, deps: 'none');
 
   test('?fields= keeps only the selected fields', () async {
     final res = await app.send(MkRequest.get('/books/bk_1').query('fields', 'title,author.name'));

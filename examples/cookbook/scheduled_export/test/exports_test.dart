@@ -20,7 +20,7 @@ void main() {
     );
     app = MkApp(
       routes: exportRoutes,
-      dependencies: root,
+      deps: root,
       jobs: Jobs(registry: exportJobs),
       clock: MkClock(DateTime.utc(2026, 12, 9, 1, 30)),
     );

@@ -59,7 +59,7 @@ final class NoContent extends ActionHandler<String> {
 
 MkApp<String> appWith(Authenticator<String> authenticator) => MkApp<String>(
   routes: [Route.of(getMe, (_) => const NoContent())],
-  dependencies: 'deps',
+  deps: 'deps',
   authenticator: authenticator,
 );
 

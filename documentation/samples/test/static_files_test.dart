@@ -12,7 +12,7 @@ void main() {
   setUp(() {
     app = MkApp(
       routes: frontEndRoutes<String>(source),
-      dependencies: 'no dependencies',
+      deps: 'no dependencies',
       work: const UnitOfWork.none(reason: 'the files are in memory'),
     );
   });
@@ -47,7 +47,7 @@ void main() {
           'app.js.br': [0x8b, 0x0a, 0x80],
         }),
       ),
-      dependencies: 'no dependencies',
+      deps: 'no dependencies',
       work: const UnitOfWork.none(reason: 'the files are in memory'),
     );
     final copy = await compressed.send(MkRequest.get('/app/app.js').header('accept-encoding', 'gzip, br'));
@@ -61,7 +61,7 @@ void main() {
   test('the cache rule and the types of the app', () async {
     final custom = MkApp<String>(
       routes: frontEnd(InMemoryFileSource.text({'config.json': '{}', 'cube.glb': 'x'})).routes<String>(),
-      dependencies: 'no dependencies',
+      deps: 'no dependencies',
       work: const UnitOfWork.none(reason: 'the files are in memory'),
     );
     expect((await custom.send(MkRequest.get('/app/config.json'))).headers['cache-control'], 'no-store');

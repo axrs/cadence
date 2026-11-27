@@ -45,7 +45,7 @@ setUp(() {
   notes = MkNoteRepo();
   app = MkApp(
     routes: noteRepoRoutes,
-    dependencies: (notes: notes, ids: MkIds(['nte_1', 'nte_2'])),
+    deps: (notes: notes, ids: MkIds(['nte_1', 'nte_2'])),
     authenticator: MkAuthenticator.as('usr_ana'),
     work: const UnitOfWork.none(reason: 'the store is a mock'),
   );
@@ -78,7 +78,7 @@ test fails, and the message lists every startup issue.
 
 <!-- sample: ../../documentation/samples/test/packages/cadence_test_test.dart#app -->
 ```dart
-final app = MkApp(routes: [getNoteRoute], dependencies: (notes: store, ids: MkIds(['nte_2'])));
+final app = MkApp(routes: [getNoteRoute], deps: (notes: store, ids: MkIds(['nte_2'])));
 final res = await app.send(MkRequest.get('/notes/nte_1'));
 expect(res, allOf(hasStatus(200), hasContract(Note.contract)));
 ```
@@ -92,7 +92,7 @@ Give a `FakeUnitOfWork` to `MkApp(work:)`. Its `log` records each step, and `ver
 <!-- sample: ../../documentation/samples/test/packages/cadence_test_test.dart#work -->
 ```dart
 final work = FakeUnitOfWork<NoteRepoDeps>();
-final app = MkApp(routes: routes, dependencies: deps, work: work);
+final app = MkApp(routes: routes, deps: deps, work: work);
 await app.send(MkRequest.get('/notes/nte_1'));
 expect(work.log, ['begin#1', 'commit#1']);
 expect(work.verify(), isPass());

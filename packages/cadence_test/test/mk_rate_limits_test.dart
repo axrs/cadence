@@ -31,7 +31,7 @@ MkApp<String> appWith(
   MkAuthenticator<String>? authenticator,
 }) => MkApp<String>(
   routes: [for (final endpoint in endpoints) Route.of(endpoint, (_) => const _Handler())],
-  dependencies: 'deps',
+  deps: 'deps',
   rateLimits: rateLimits,
   authenticator: authenticator,
 );

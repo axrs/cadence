@@ -265,7 +265,7 @@ final clock = MkClock(DateTime.utc(2026, 12, 13, 9));
 final sessions = Sessions(store: InMemorySessionStore(), clock: clock);
 final app = MkApp<PortalDeps>(
   routes: portalRoutes,
-  dependencies: (sessions: sessions),
+  deps: (sessions: sessions),
   authenticator: sessions.authenticator(),
   work: const UnitOfWork.none(reason: 'the sessions are in memory'),
   clock: clock,
@@ -366,7 +366,7 @@ void main() {
   final issuer = MkIssuer(audience: 'https://api.club.example');
   final app = MkApp<ClubDeps>(
     routes: clubRoutes,
-    dependencies: (members: {'usr_ana': const Member('Ana', 'gold')}),
+    deps: (members: {'usr_ana': const Member('Ana', 'gold')}),
     authenticator: Oidc.forTest(issuer, resolveUser: resolveMember),
     work: const UnitOfWork.none(reason: 'the members are in memory'),
   );

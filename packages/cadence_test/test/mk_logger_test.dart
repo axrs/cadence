@@ -31,7 +31,7 @@ final class _Reads extends ActionHandler<String> {
 
 void main() {
   test('MkApp keeps each line as a record at each level, with the request fields', () async {
-    final app = MkApp<String>(routes: [Route.of(_getNote, (_) => const _Reads())], dependencies: 'deps');
+    final app = MkApp<String>(routes: [Route.of(_getNote, (_) => const _Reads())], deps: 'deps');
     await app.send(MkRequest.get('/notes/n_1'));
     expect(
       app.logs,

@@ -11,7 +11,7 @@ void main() {
 
   MkApp<ReceiptsDeps> appAs(String subject) => MkApp(
     routes: buildReceiptsApp(deps).valueOrNull!.routes,
-    dependencies: deps,
+    deps: deps,
     authenticator: MkAuthenticator.as(subject),
     work: const UnitOfWork.none(reason: 'the expenses are in memory'),
   );

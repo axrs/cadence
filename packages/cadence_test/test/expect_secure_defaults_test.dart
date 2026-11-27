@@ -84,7 +84,7 @@ MkApp<String> _app({
     Route<String, String>.of(_getNote, (_) => _NoteHandler(cache: cache)),
     Route<String, String>.of(_saveNote, (_) => const _NoteHandler()),
   ],
-  dependencies: 'deps',
+  deps: 'deps',
   authenticator: MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
   security: security,
   interceptors: interceptors,
@@ -157,7 +157,7 @@ void main() {
   test('a route with no authentication is not checked for no-store, because no caller is authenticated', () async {
     final app = MkApp<String>(
       routes: [Route<String, String>.of(_publicNote, (_) => const _NoteHandler())],
-      dependencies: 'deps',
+      deps: 'deps',
       authenticator: MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
     );
     await expectSecureDefaults(app, authenticate: _caller);
@@ -199,7 +199,7 @@ void main() {
         Route<String, String>.of(_publicNote, (_) => const _NoteHandler(), allowDotSegments: true),
         Route<String, String>.of(_getNote, (_) => const _NoteHandler()),
       ],
-      dependencies: 'deps',
+      deps: 'deps',
       authenticator: MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
     );
     await expectSecureDefaults(app, authenticate: _caller);
@@ -221,7 +221,7 @@ MkApp<String> _docs({
         ui: const OpenApiUi.redoc('https://cdn.example/redoc.js'),
       ),
     ],
-    dependencies: 'deps',
+    deps: 'deps',
     authenticator: MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
     security: security,
   );

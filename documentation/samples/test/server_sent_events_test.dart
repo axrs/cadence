@@ -37,7 +37,7 @@ final class FakeChangeFeed implements ChangeFeed {
 void main() {
   MkApp<ChangeFeed> appOf(ChangeFeed feed) => MkApp(
     routes: changeRoutes,
-    dependencies: feed,
+    deps: feed,
     work: const UnitOfWork.none(reason: 'the changes are in memory'),
   );
 

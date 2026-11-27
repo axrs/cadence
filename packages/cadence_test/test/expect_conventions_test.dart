@@ -19,7 +19,7 @@ MkApp<String> _app(
   String namespace = Problem.defaultNamespace,
 }) => MkApp<String>(
   routes: [Route.of(listProducts(cursor), (_) => ListHandler(store, keyset))],
-  dependencies: 'deps',
+  deps: 'deps',
   namespace: namespace,
   rateLimits: MkRateLimits(defaults: limits),
   security: security ?? const SecurityPolicy.strict(),

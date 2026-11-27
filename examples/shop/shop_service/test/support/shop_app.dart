@@ -29,7 +29,7 @@ MkApp<ShopDeps> shopApp({
   bool strict = true,
 }) => MkApp(
   routes: routes ?? shopRoutes,
-  dependencies: dependencies ?? ShopDeps.fake(),
+  deps: dependencies ?? ShopDeps.fake(),
   work: work ?? FakeUnitOfWork<ShopDeps>(),
   effects: EffectHandling(registry: shopEffects, outbox: outbox == null ? null : (_) => outbox),
   afterResponse: afterResponse,

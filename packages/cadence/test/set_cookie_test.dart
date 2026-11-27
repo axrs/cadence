@@ -169,7 +169,7 @@ void main() {
     });
 
     test('the response has each cookie in its own Set-Cookie header', () async {
-      final app = MkApp(routes: [Route.of(_login, (_) => const _LoginHandler())], dependencies: 'deps');
+      final app = MkApp(routes: [Route.of(_login, (_) => const _LoginHandler())], deps: 'deps');
       final res = await app.send(MkRequest.get('/login'));
       expect(res, hasStatus(204));
       expect(
@@ -187,13 +187,13 @@ void main() {
           Route.of(_login, (_) => const _LoginHandler()),
           Route.of(_cached, (_) => const _LoginHandler()),
         ],
-        dependencies: 'deps',
+        deps: 'deps',
       );
       expect(await app.send(MkRequest.get('/login')), hasHeader('cache-control', ['no-store']));
       expect(await app.send(MkRequest.get('/cached')), hasHeader('cache-control', ['no-store']));
       final own = MkApp(
         routes: [Route.of(_login, (_) => const _LoginHandler(cache: 'private, max-age=60'))],
-        dependencies: 'deps',
+        deps: 'deps',
       );
       expect(await own.send(MkRequest.get('/login')), hasHeader('cache-control', ['private, max-age=60']));
     });

@@ -87,7 +87,7 @@ void main() {
   group('the response', () {
     final app = MkApp<String>(
       routes: [Route.of(_endpoint, (_) => const _Answer())],
-      dependencies: 'deps',
+      deps: 'deps',
       work: const UnitOfWork.none(reason: 'a test of the upstream issues'),
     );
 

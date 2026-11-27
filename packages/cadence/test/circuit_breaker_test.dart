@@ -208,7 +208,7 @@ void main() {
       final statuses = [500, 404, 503, 502];
       final app = MkApp<String>(
         routes: [Route.of(_endpoint, (_) => _Rates(breaker, statuses))],
-        dependencies: 'deps',
+        deps: 'deps',
         work: const UnitOfWork.none(reason: 'a test of the breaker'),
       );
       expect((await app.send(MkRequest.get('/convert/a'))).status, 502);

@@ -115,7 +115,7 @@ void main() {
       routes: serviceRoutes,
       authenticator: const StaffAuthenticator(),
       effects: EffectHandling(registry: shopEffects),
-      dependencies: ShopDeps.fake(feed: feed),
+      deps: ShopDeps.fake(feed: feed),
     );
   });
 

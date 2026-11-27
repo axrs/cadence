@@ -62,7 +62,7 @@ MkApp<Object?> _app(String namespace) => MkApp<Object?>(
   routes: [
     _route({SkuTaken.info, NotFound.info}),
   ],
-  dependencies: null,
+  deps: null,
   work: const UnitOfWork.none(reason: 'a test of the namespace'),
   namespace: namespace,
 );

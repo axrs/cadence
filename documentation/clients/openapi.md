@@ -109,7 +109,7 @@ body as `CborCodec` writes it: a timestamp is `tdate`, a decimal is `decfrac` an
 ```dart
 final app = MkApp<NotesDeps>(
   routes: routesWithOpenApi(),
-  dependencies: (notes: NoteStore({'nte_1': const Note('Buy milk')})),
+  deps: (notes: NoteStore({'nte_1': const Note('Buy milk')})),
   work: const UnitOfWork.none(reason: 'the notes are in memory'),
 );
 

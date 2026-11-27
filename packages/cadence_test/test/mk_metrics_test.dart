@@ -28,7 +28,7 @@ void main() {
     final metrics = MkMetrics();
     final app = MkApp<String>(
       routes: [Route.of(_getNote, (_) => const _Read())],
-      dependencies: 'deps',
+      deps: 'deps',
       observability: Observability(metrics: metrics),
     );
     await app.send(MkRequest.get('/notes/n_1'));

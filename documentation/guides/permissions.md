@@ -186,7 +186,7 @@ List each kind on the endpoint, in `issues`, so the API description has it.
 /// The app, with each caller as the [staff].
 MkApp<Map<String, Employee>> appAs(Staff staff) => MkApp(
   routes: hrRoutes,
-  dependencies: {'emp_1': const Employee('emp_1', 'Ana', team: 'sales', salaryCents: 600000)},
+  deps: {'emp_1': const Employee('emp_1', 'Ana', team: 'sales', salaryCents: 600000)},
   authenticator: MkAuthenticator.as(staff),
   work: const UnitOfWork.none(reason: 'the employees are in memory'),
 );

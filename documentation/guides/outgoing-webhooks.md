@@ -209,7 +209,7 @@ test('a shipped order goes to each subscription of order.shipped, signed', () as
   );
   final app = MkApp<ShippingDeps>(
     routes: [Route<String, ShippingDeps>.of(shipOrder, (_) => ShipOrderHandler(testHooks))],
-    dependencies: deps,
+    deps: deps,
     jobs: Jobs(registry: JobRegistry(testHooks.jobs)),
     clock: clock,
   );

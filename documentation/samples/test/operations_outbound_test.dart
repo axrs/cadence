@@ -38,7 +38,7 @@ void main() {
     final url = Uri.parse('http://${archive.address.host}:${archive.port}');
     app = MkApp(
       routes: [Route.of(getArchivedNote, (client) => GetArchivedNoteHandler(url, client))],
-      dependencies: client,
+      deps: client,
       work: const UnitOfWork.none(reason: 'the archive is another service'),
       observability: Observability(
         logs: LogPolicy(outputs: [telemetry.logs.output]),

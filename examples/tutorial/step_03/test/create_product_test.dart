@@ -10,7 +10,7 @@ void main() {
   setUp(() {
     app = MkApp(
       routes: serviceRoutes,
-      dependencies: ShopDeps.fake(
+      deps: ShopDeps.fake(
         products: InMemoryProductStore(const [Product(id: 'prd_1', name: 'Desk lamp', priceCents: 4500)]),
       ),
     );

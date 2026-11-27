@@ -21,7 +21,7 @@ void main() {
     database = TodoDatabase();
     app = MkApp(
       routes: todoRoutes,
-      dependencies: TodoDeps.on(database, now: database.now),
+      deps: TodoDeps.on(database, now: database.now),
       effects: EffectHandling(registry: todoEffects),
     );
   });

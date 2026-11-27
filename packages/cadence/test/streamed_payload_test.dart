@@ -156,7 +156,7 @@ void main() {
 
       final app = MkApp<String>(
         routes: [Route.of(stream(), (_) => _Handler(items))],
-        dependencies: 'deps',
+        deps: 'deps',
         work: unit,
       );
       final res = await app.send(MkRequest.get('/rows'));
@@ -176,7 +176,7 @@ void main() {
         final unit = FakeUnitOfWork<String>();
         final app = MkApp<String>(
           routes: [Route.of(stream(), (_) => _Handler(() => Stream.value(const Pass(Row('r1', 'x')))))],
-          dependencies: 'deps',
+          deps: 'deps',
           work: unit,
           interceptors: [interceptor],
           strict: false,
@@ -191,7 +191,7 @@ void main() {
       Stream<Checked<Row>> items() => Stream.value(const Pass(Row('r1', 'x')));
       final app = MkApp<String>(
         routes: [Route.of(stream(), (_) => _Handler(items))],
-        dependencies: 'deps',
+        deps: 'deps',
         system: const SystemPolicy(strictAccept: true),
       );
       for (final type in ['application/x-ndjson', 'text/csv']) {

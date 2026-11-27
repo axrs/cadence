@@ -201,7 +201,7 @@ void main() {
     final home = WikiPage('home', 'Welcome', version: 1, updatedAt: created);
     app = MkApp(
       routes: wikiRoutes,
-      dependencies: (pages: {'home': home}, clock: MkClock(DateTime.utc(2026, 12, 9))),
+      deps: (pages: {'home': home}, clock: MkClock(DateTime.utc(2026, 12, 9))),
       work: const UnitOfWork.none(reason: 'the pages are in memory'),
     );
   });

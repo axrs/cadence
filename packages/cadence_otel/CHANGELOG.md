@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- feature: name the dependencies of the app deps in the test kit and the extensions
+
 ## 0.3.0
 
 - feature: name the values of a URI and the job results the same way

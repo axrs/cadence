@@ -26,7 +26,7 @@ final class FakeMailer implements Mailer {
 void main() {
   MkApp<MailDeps> appOf(Mailer mailer, {DateTime? now}) => MkApp(
     routes: memberRoutes,
-    dependencies: MailDeps(mailer),
+    deps: MailDeps(mailer),
     jobs: Jobs(registry: mailJobs),
     clock: MkClock(now ?? DateTime.utc(2026, 12, 9, 12)),
   );
@@ -63,7 +63,7 @@ void main() {
     // The server stops for three nights. When it starts again, the latest slot runs, one time.
     app.clock.advance(const Duration(days: 3));
     expect((await app.jobs.runDue()).ran(nightlyCleanup), hasLength(1));
-    expect(app.dependencies.cleanups.last, DateTime.utc(2026, 12, 12, 17));
+    expect(app.deps.cleanups.last, DateTime.utc(2026, 12, 12, 17));
   });
 
   test('each job contract gives the same input back', () => expectJobContracts(appOf(FakeMailer()).app));

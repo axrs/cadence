@@ -17,7 +17,7 @@ void main() {
     setUp(() {
       final app = MkApp<SharedNotesDeps>(
         routes: sharedNotesRoutes,
-        dependencies: (notes: {'nte_1': const Note('Buy milk')}, ids: MkIds(['nte_2'])),
+        deps: (notes: {'nte_1': const Note('Buy milk')}, ids: MkIds(['nte_2'])),
         authenticator: MkAuthenticator.as('usr_ana'),
       );
       client = notesClient(Uri.parse('https://notes.test'), app.wire);

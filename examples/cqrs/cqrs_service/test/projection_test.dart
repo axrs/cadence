@@ -22,7 +22,7 @@ void main() {
     // The work after the response waits for `settle`. Thus a test sees the read model before the projection.
     app = MkApp(
       routes: todoRoutes,
-      dependencies: TodoDeps.on(database, now: database.now),
+      deps: TodoDeps.on(database, now: database.now),
       effects: EffectHandling(registry: todoEffects),
       afterResponse: .deferred,
     );

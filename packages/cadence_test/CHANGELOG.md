@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the dependencies of the app deps in the test kit and the extensions
 - feature: name the dependencies of the app deps in core
 - feature: give the stores the same names
 - feature: warn about a text pattern with no maximum length

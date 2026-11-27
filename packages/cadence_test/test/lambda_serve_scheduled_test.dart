@@ -64,7 +64,7 @@ void main() {
           (_) => _Create(),
         ),
       ],
-      dependencies: 'deps',
+      deps: 'deps',
       work: FakeUnitOfWork<String>(),
       effects: EffectHandling(
         registry: EffectRegistry<String>([

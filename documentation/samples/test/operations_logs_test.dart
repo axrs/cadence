@@ -17,7 +17,7 @@ void main() {
     person = [];
     app = MkApp(
       routes: loggedRoutes,
-      dependencies: (notes: NoteStore({'nte_1': Note('Buy milk ${'and bread ' * 30}')})),
+      deps: (notes: NoteStore({'nte_1': Note('Buy milk ${'and bread ' * 30}')})),
       work: const UnitOfWork.none(reason: 'the notes are in memory'),
       observability: observabilityOf(collector: collector.add, person: person.add),
     );

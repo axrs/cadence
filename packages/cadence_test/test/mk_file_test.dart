@@ -57,7 +57,7 @@ const uploadAvatar = Route<Avatar, List<Avatar>>.of(
 
 MkApp<List<Avatar>> appWith(List<Avatar> log) => MkApp(
   routes: [uploadAvatar],
-  dependencies: log,
+  deps: log,
   codecs: CodecRegistry(const [JsonCodec(), MultipartCodec()], fallback: const JsonCodec()),
 );
 

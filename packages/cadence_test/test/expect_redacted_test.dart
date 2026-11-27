@@ -101,7 +101,7 @@ MkApp<String> appWith(ActionHandler<String> profileHandler, {bool leakLogin = fa
     Route.of(login, (_) => _LoginHandler(leak: leakLogin)),
     Route.of(profile, (_) => profileHandler),
   ],
-  dependencies: 'deps',
+  deps: 'deps',
   authenticator: MkAuthenticator.as('sam'),
 );
 
@@ -127,7 +127,7 @@ void main() {
   test('the check sends a sample name for each matcher, and finds its leak', () async {
     final app = MkApp(
       routes: [Route.of(profile, (_) => const _LeakyPrefix())],
-      dependencies: 'deps',
+      deps: 'deps',
       authenticator: MkAuthenticator<String>.as('sam'),
       observability: const Observability(
         redaction: Redaction.standard(headerMatchers: [NameMatcher.prefix('x-secret-')]),

@@ -67,7 +67,7 @@ MkApp<Object?> mkApp({
   OutgoingPolicy outgoing = .fail,
 }) => MkApp<Object?>(
   routes: [with_ ?? route()],
-  dependencies: null,
+  deps: null,
   work: const UnitOfWork.none(reason: 'a test of strict mode'),
   outgoing: outgoing,
   strict: strict,
@@ -130,7 +130,7 @@ void main() {
     test('with the code of the namespace of the app', () async {
       final app = MkApp<Object?>(
         routes: [route()],
-        dependencies: null,
+        deps: null,
         work: const UnitOfWork.none(reason: 'a test of strict mode'),
         namespace: 'shop',
       );

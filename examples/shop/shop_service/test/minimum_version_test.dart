@@ -90,7 +90,7 @@ void main() {
     Future<int> status(MinimumVersionInterceptor<ShopDeps> interceptor, MkRequest request) async {
       final app = MkApp<ShopDeps>(
         routes: shopRoutes,
-        dependencies: ShopDeps.fake(),
+        deps: ShopDeps.fake(),
         authenticator: staffAuthenticator(),
         interceptors: [interceptor],
         strict: false,

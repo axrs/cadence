@@ -73,7 +73,7 @@ void main() {
 
   MkApp<String> app({IdempotencyStore? store, String namespace = Problem.defaultNamespace}) => MkApp<String>(
     routes: [Route<int, String>.of(_createRefund, (_) => _RefundHandler(calls))],
-    dependencies: 'deps',
+    deps: 'deps',
     namespace: namespace,
     authenticator: MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
     idempotency: IdempotencyKeys(store: store == null ? null : (_) => store),

@@ -146,7 +146,7 @@ void main() {
     store = FakeUploadStore();
     app = MkApp(
       routes: profileRoutes,
-      dependencies: (uploads: store, avatars: <String, String>{}),
+      deps: (uploads: store, avatars: <String, String>{}),
       authenticator: MkAuthenticator.as('usr_ana'),
       work: const UnitOfWork.none(reason: 'the uploads are in memory'),
     );

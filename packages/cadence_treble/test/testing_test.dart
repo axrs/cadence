@@ -88,7 +88,7 @@ void main() {
         const Route<IncomingProduct, Map<String, String>>.of(getProduct, _Get.new),
         const Route<IncomingCreate, Map<String, String>>.of(_create, _Create.new),
       ],
-      dependencies: names,
+      deps: names,
     );
     client = CadenceClient(
       api: treble.Api(base: Uri.parse('https://shop.test'), wire: app.wire),

@@ -56,7 +56,7 @@ final class GatewayClaimsAuthenticator<D> implements Authenticator<D>, TrustsGat
   static const defaultIssuer = 'api-gateway';
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, D dependencies) async {
+  Future<AuthOutcome> authenticate(RawRequest request, D deps) async {
     final principal = request.principal;
     if (principal == null || !request.meta.source.startsWith('lambda:')) return const Anonymous();
     final claims = principal.claims;
@@ -64,7 +64,7 @@ final class GatewayClaimsAuthenticator<D> implements Authenticator<D>, TrustsGat
     if (subject == null) return const Anonymous();
     Object? user;
     if (resolveUser case final resolve?) {
-      switch (await resolve(subject, dependencies)) {
+      switch (await resolve(subject, deps)) {
         case Fail(:final issues):
           return Refused(issues);
         case Pass(value: null):

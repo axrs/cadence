@@ -81,7 +81,7 @@ final _upload = Route<String, String>.of(
 void main() {
   MkApp<String> shop() => MkApp<String>(
     routes: [_upload],
-    dependencies: 'deps',
+    deps: 'deps',
     jobs: Jobs(registry: JobRegistry([thumbnails, nightly])),
     clock: MkClock(DateTime.utc(2026, 12, 8, 10)),
   );
@@ -150,7 +150,7 @@ void main() {
   test('runUntilSettled also runs a job that a job enqueued', () async {
     final app = MkApp<String>(
       routes: [_upload],
-      dependencies: 'deps',
+      deps: 'deps',
       jobs: Jobs(registry: JobRegistry([thumbnails, chain])),
       clock: MkClock(DateTime.utc(2026, 12, 8, 10)),
     );

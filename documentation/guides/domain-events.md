@@ -146,7 +146,7 @@ test('an added product goes to the publisher as a CloudEvent, after the commit',
   final publisher = FakeEventPublisher();
   final app = MkApp<CatalogDeps>(
     routes: [Route<String, CatalogDeps>.of(addProduct, (_) => const AddProductHandler())],
-    dependencies: CatalogDeps(publisher),
+    deps: CatalogDeps(publisher),
     effects: EffectHandling(registry: catalogEffects),
   );
 

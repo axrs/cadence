@@ -11,7 +11,7 @@ void main() {
   // #docregion test
   MkApp<NotesDeps> appOf(Authenticator<NotesDeps> authenticator) => MkApp(
     routes: routesWithAdmin(registry, store),
-    dependencies: (notes: store),
+    deps: (notes: store),
     authenticator: authenticator,
     work: const UnitOfWork.none(reason: 'the notes are in memory'),
     observability: Observability(metrics: registry), // The engine adds the standard metrics.

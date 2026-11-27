@@ -85,7 +85,7 @@ MkApp<String> slowApp(
       (_) => const SlowHandler(),
     ),
   ],
-  dependencies: 'deps',
+  deps: 'deps',
   authenticator: const HeaderAuth(),
   observability: gauges == null
       ? null
@@ -176,7 +176,7 @@ void main() {
     final gauges = Gauges();
     final app = MkApp<String>(
       routes: slowApp([const RateLimit.concurrent(1, name: 'slow')]).app.routes,
-      dependencies: 'deps',
+      deps: 'deps',
       strict: false,
       observability: Observability(
         metrics: gauges,

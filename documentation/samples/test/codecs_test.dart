@@ -13,7 +13,7 @@ void main() {
   setUp(() {
     app = MkApp<NotesDeps>(
       routes: codecRoutes,
-      dependencies: (notes: NoteStore({'nte_1': const Note('Buy milk'), 'nte_2': Note('x' * 2000)})),
+      deps: (notes: NoteStore({'nte_1': const Note('Buy milk'), 'nte_2': Note('x' * 2000)})),
       work: const UnitOfWork.none(reason: 'the notes are in memory'),
       codecs: codecRegistry,
       interceptors: [compression],

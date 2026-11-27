@@ -100,7 +100,7 @@ void main() {
         Route.of(_me, (_) => const _Me()),
         const Route.of(_logout, _Logout.new),
       ],
-      dependencies: sessions,
+      deps: sessions,
       authenticator: sessions.authenticator(resolve: (subject, _) async => Pass('user:$subject')),
       work: const UnitOfWork.none(reason: 'the sessions are in memory'),
       clock: clock,

@@ -63,7 +63,7 @@ void main() {
   // ignore: avoid-inferrable-type-arguments
   final app = MkApp<Map<String, Note>>(
     routes: const [Route.of(getNote, GetNoteHandler.new)],
-    dependencies: {'nte_1': const Note('Buy milk')},
+    deps: {'nte_1': const Note('Buy milk')},
     work: const UnitOfWork.none(reason: 'the notes are in memory'),
   );
 

@@ -16,7 +16,7 @@ void main() {
     root = PaymentsRoot(secrets: ['whsec_new_signing_key', 'whsec_test_signing_key'], orders: {'ord_1': .open});
     app = MkApp(
       routes: [stripeRoute(clock: clock)],
-      dependencies: root,
+      deps: root,
       jobs: Jobs(registry: paymentJobs),
       clock: clock,
     );

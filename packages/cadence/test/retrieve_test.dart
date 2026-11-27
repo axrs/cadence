@@ -94,7 +94,7 @@ final routes = <Route<Object?, String>>[
   ),
 ];
 
-final app = MkApp<String>(routes: routes, dependencies: 'deps');
+final app = MkApp<String>(routes: routes, deps: 'deps');
 
 Future<MkResponse> get(String id) => app.send(MkRequest.get('/notes/$id'));
 

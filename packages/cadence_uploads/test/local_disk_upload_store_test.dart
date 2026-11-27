@@ -82,7 +82,7 @@ void main() {
     );
     app = MkApp<Deps>(
       routes: [...uploads.routes, store.route<Deps>()],
-      dependencies: store,
+      deps: store,
       authenticator: MkAuthenticator.as('ann'),
       interceptors: [store.interceptor<Deps>()],
       // The route of the local store is for development only.

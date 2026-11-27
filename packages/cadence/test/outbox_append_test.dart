@@ -116,7 +116,7 @@ void main() {
 
   MkApp<String> app({List<Route<Object?, String>>? routes}) => MkApp<String>(
     routes: routes ?? [Route<String, String>.of(_endpoint(), (_) => _Create())],
-    dependencies: 'deps',
+    deps: 'deps',
     work: work,
     effects: EffectHandling(registry: _effects, outbox: (_) => outbox),
     authenticator: MkAuthenticator<String>.as('usr_1', subject: 'usr_1'),
@@ -158,7 +158,7 @@ void main() {
       ]);
       final res = await MkApp<String>(
         routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
-        dependencies: 'deps',
+        deps: 'deps',
         work: work,
         effects: EffectHandling(registry: plain, outbox: (_) => outbox),
         strict: false,
@@ -172,7 +172,7 @@ void main() {
     test('the response goes before the eager dispatch', () async {
       final deferred = MkApp<String>(
         routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
-        dependencies: 'deps',
+        deps: 'deps',
         work: work,
         effects: EffectHandling(registry: _effects, outbox: (_) => outbox),
         strict: false,
@@ -197,7 +197,7 @@ void main() {
       ]);
       final mk = MkApp<String>(
         routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
-        dependencies: 'deps',
+        deps: 'deps',
         work: work,
         effects: EffectHandling(registry: failing, outbox: (_) => outbox),
         strict: false,
@@ -227,7 +227,7 @@ void main() {
         routes: [
           Route<String, String>.of(_endpoint(timeout: const Duration(milliseconds: 100)), (_) => const _CreateTwo()),
         ],
-        dependencies: 'deps',
+        deps: 'deps',
         work: work,
         effects: EffectHandling(registry: slow, outbox: (_) => outbox),
         strict: false,
@@ -262,7 +262,7 @@ void main() {
       ]);
       final mk = MkApp<String>(
         routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
-        dependencies: 'deps',
+        deps: 'deps',
         work: work,
         effects: EffectHandling(registry: refused, outbox: (_) => outbox),
         strict: false,
@@ -276,7 +276,7 @@ void main() {
     test('if the work of the dispatch does not begin, the entry stays pending', () async {
       final deferred = MkApp<String>(
         routes: [Route<String, String>.of(_endpoint(), (_) => _Create())],
-        dependencies: 'deps',
+        deps: 'deps',
         work: work,
         effects: EffectHandling(registry: _effects, outbox: (_) => outbox),
         strict: false,
@@ -334,7 +334,7 @@ void main() {
     );
     final res = await MkApp<String>(
       routes: [noWork],
-      dependencies: 'deps',
+      deps: 'deps',
       work: FakeUnitOfWork<String>(),
       effects: EffectHandling(registry: _effects, outbox: (_) => outbox),
       strict: false,

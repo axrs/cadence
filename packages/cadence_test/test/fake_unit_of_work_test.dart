@@ -60,7 +60,7 @@ void main() {
   setUp(() {
     deps = Deps();
     work = FakeUnitOfWork<Deps>();
-    app = MkApp(routes: [route], dependencies: deps, work: work);
+    app = MkApp(routes: [route], deps: deps, work: work);
   });
 
   test('each request begins one work, which commits below 400 and rolls back for a problem', () async {
@@ -131,7 +131,7 @@ void main() {
 
   test('when the attempts run out, the response is 409 with Retry-After', () async {
     work = FakeUnitOfWork<Deps>();
-    app = MkApp(routes: [route], dependencies: deps, work: work, strict: false);
+    app = MkApp(routes: [route], deps: deps, work: work, strict: false);
     work.failNextCommitAsRetryable(3);
     deps.products.next(MkReply.pass('Lamp'), count: null);
     final res = await app.send(MkRequest.get('/products/p1'));

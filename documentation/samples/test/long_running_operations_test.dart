@@ -8,7 +8,7 @@ void main() {
   final store = InMemoryOperationStore();
   final app = MkApp(
     routes: LongRunningOperations.routes,
-    dependencies: ReportDeps(store),
+    deps: ReportDeps(store),
     jobs: Jobs(registry: JobRegistry([LongRunningOperations.buildReport])),
     operations: store,
   );

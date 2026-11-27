@@ -75,7 +75,7 @@ final app = MkApp<String>(
       (_) => const PutNoteHandler(),
     ),
   ],
-  dependencies: 'deps',
+  deps: 'deps',
 );
 
 /// Sends `PUT /notes/[id]` with the [headers].

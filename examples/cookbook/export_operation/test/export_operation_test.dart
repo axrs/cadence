@@ -43,7 +43,7 @@ void main() {
     root = OrdersRoot(orders: _orders);
     app = MkApp(
       routes: orderRoutes,
-      dependencies: root,
+      deps: root,
       jobs: Jobs(registry: orderJobs),
       operations: root.operations,
     );

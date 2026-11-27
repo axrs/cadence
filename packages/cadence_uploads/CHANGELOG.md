@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the dependencies of the app deps in the test kit and the extensions
 - feature: warn about a text pattern with no maximum length
 - feature: share the suite of the upload stores
 - feature: share the comparison in constant time and the upload id

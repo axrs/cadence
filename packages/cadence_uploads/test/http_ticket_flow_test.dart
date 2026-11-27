@@ -72,7 +72,7 @@ void main() {
     );
     final app = MkApp<LocalDiskUploadStore>(
       routes: [...uploads.routes, store.route<LocalDiskUploadStore>()],
-      dependencies: store,
+      deps: store,
       authenticator: MkAuthenticator.as('ann'),
       interceptors: [store.interceptor<LocalDiskUploadStore>()],
       security: const SecurityPolicy.strict(environment: .local),

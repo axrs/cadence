@@ -10,7 +10,7 @@ void main() {
 
   MkApp<Set<String>> appOf({IssueCoverage? coverage, Observability? observability}) => MkApp(
     routes: cardRoutes,
-    dependencies: <String>{},
+    deps: <String>{},
     authenticator: MkAuthenticator.as('usr_ana'),
     coverage: coverage,
     observability: observability,
@@ -77,7 +77,7 @@ void main() {
     final metrics = MkMetrics();
     final app = MkApp<Set<String>>(
       routes: cardRoutes,
-      dependencies: <String>{},
+      deps: <String>{},
       authenticator: MkAuthenticator.as('usr_ana'),
       interceptors: [MetricsInterceptor(metrics)],
     );

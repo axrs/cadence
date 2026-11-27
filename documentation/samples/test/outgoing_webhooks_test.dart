@@ -12,7 +12,7 @@ void main() {
   test('the app builds with the routes and the jobs of the webhooks', () {
     final app = MkApp<ShippingDeps>(
       routes: shippingRoutes,
-      dependencies: ShippingDeps(InMemoryWebhookStore()),
+      deps: ShippingDeps(InMemoryWebhookStore()),
       jobs: Jobs(registry: shippingJobs),
     );
     expect(app.app.jobRegistry.jobs.map((job) => job.name), containsAll(['WebhookFanOut', 'DeliverWebhook']));
@@ -50,7 +50,7 @@ void main() {
     );
     final app = MkApp<ShippingDeps>(
       routes: [Route<String, ShippingDeps>.of(shipOrder, (_) => ShipOrderHandler(testHooks))],
-      dependencies: deps,
+      deps: deps,
       jobs: Jobs(registry: JobRegistry(testHooks.jobs)),
       clock: clock,
     );

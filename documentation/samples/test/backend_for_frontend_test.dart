@@ -59,7 +59,7 @@ void main() {
     final sessions = Sessions(store: InMemorySessionStore());
     app = MkApp(
       routes: bffRoutes(frontEndFiles),
-      dependencies: (sessions: sessions, notes: Notes(api)),
+      deps: (sessions: sessions, notes: Notes(api)),
       authenticator: sessions.authenticator(),
       work: const UnitOfWork.none(reason: 'the sessions are in memory, and the notes API is a fake'),
     );

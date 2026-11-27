@@ -37,7 +37,7 @@ final class Uploads<D> {
        _random = random ?? Random.secure();
 
   /// Gives the upload store of the dependencies of a request.
-  final UploadStore Function(D dependencies) store;
+  final UploadStore Function(D deps) store;
 
   /// The purposes by name.
   final UploadPurposes purposes;
@@ -62,8 +62,8 @@ final class Uploads<D> {
   ];
 
   /// Makes the state of a held upload `ready`. If the upload is not pending, gives a `Fail`.
-  Future<Checked<Upload>> accept(String uploadId, D dependencies) async {
-    final uploads = store(dependencies);
+  Future<Checked<Upload>> accept(String uploadId, D deps) async {
+    final uploads = store(deps);
     // Accept only an upload whose bytes came. `received` also moves the bytes to a key that the ticket cannot write.
     switch (await uploads.received(uploadId)) {
       case Fail(:final issues):
@@ -76,8 +76,8 @@ final class Uploads<D> {
   }
 
   /// Makes the state of a held upload `rejected`, with the [reason]. If the upload is not pending, gives a `Fail`.
-  Future<Checked<Upload>> reject(String uploadId, String reason, D dependencies) =>
-      _move(store(dependencies), uploadId, .rejected, reason: reason);
+  Future<Checked<Upload>> reject(String uploadId, String reason, D deps) =>
+      _move(store(deps), uploadId, .rejected, reason: reason);
 
   /// Claims the upload [uploadId] for the [purpose] and the [subject], and gives it.
   ///
@@ -89,12 +89,12 @@ final class Uploads<D> {
   /// - `upload_already_claimed` if a request claimed it before.
   Future<Checked<Upload>> claim(
     String uploadId,
-    D dependencies, {
+    D deps, {
     required String purpose,
     required String subject,
     IssuePath at = .body,
   }) async {
-    final uploads = store(dependencies);
+    final uploads = store(deps);
     final Upload upload;
     switch (await _owned(uploads, uploadId, subject, at)) {
       case Pass(:final value):

@@ -9,7 +9,7 @@ import 'package:test/test.dart';
 void main() {
   final app = MkApp<NotesDeps>(
     routes: securedRoutes,
-    dependencies: (notes: NoteStore({'nte_1': const Note('Buy milk')})),
+    deps: (notes: NoteStore({'nte_1': const Note('Buy milk')})),
     work: const UnitOfWork.none(reason: 'the notes are in memory'),
     security: serverSecurity,
   );
