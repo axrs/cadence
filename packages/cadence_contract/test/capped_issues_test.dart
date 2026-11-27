@@ -1,5 +1,6 @@
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
+import 'support/test_issue.dart';
 
 /// The policy of the tests: a parse keeps 5 issues.
 const _policy = ContractPolicy(maxIssues: 5);
@@ -40,15 +41,11 @@ Checked<int> _readDeep(RequestReader r) {
 
 const _contract = RequestContract<int>(name: 'Deep', read: _readDeep, body: .required);
 
-List<(String?, String)> _found(Checked<Object?> result) => [
-  for (final issue in result.issuesOrNull!) (issue.pointer, issue.code),
-];
-
 void main() {
   group('a capped deep body', () {
     test('an object keeps the first issues in their order, and one TooManyIssues at the end', () {
       final result = _deep.parse(_deepBody, context: ParseContext.forSource(.body, policy: _policy));
-      expect(_found(result), [
+      expect(found(result), [
         ('/body/k0/0/0/0/0/0', 'cadence.type_mismatch'),
         ('/body/k0/0/0/0/0/1', 'cadence.type_mismatch'),
         ('/body/k0/0/0/0/0/2', 'cadence.type_mismatch'),
@@ -69,7 +66,7 @@ void main() {
         ),
         policy: _policy,
       );
-      expect(_found(result), [
+      expect(found(result), [
         ('/body/k0/0/0/0/0/0', 'cadence.type_mismatch'),
         ('/body/k0/0/0/0/0/1', 'cadence.type_mismatch'),
         ('/body/k0/0/0/0/0/2', 'cadence.type_mismatch'),
@@ -87,7 +84,7 @@ void main() {
       });
       final result = rule.parse({'k': _chain(30, 7)}, context: ParseContext.forSource(.body, policy: _policy));
       final zeros = List.filled(30, '/0').join();
-      expect(_found(result), [
+      expect(found(result), [
         for (var index = 0; index < 5; index++) ('/body/k$zeros/$index', 'cadence.type_mismatch'),
         ('/body', 'cadence.too_many_issues'),
       ]);
@@ -100,7 +97,7 @@ void main() {
         return f.build(() => first.value.hashCode + second.value.hashCode);
       });
       final result = rule.parse({'a': _chain(2, 5), 'b': _chain(2, 0)}, context: const ParseContext(policy: _policy));
-      expect(_found(result), [for (var index = 0; index < 5; index++) ('/body/a/0/0/$index', 'cadence.type_mismatch')]);
+      expect(found(result), [for (var index = 0; index < 5; index++) ('/body/a/0/0/$index', 'cadence.type_mismatch')]);
     });
   });
 }

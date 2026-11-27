@@ -1,5 +1,6 @@
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
+import 'support/test_issue.dart';
 
 typedef Refund = ({String paymentId, int amount, String? reason});
 
@@ -18,10 +19,6 @@ Checked<Refund> readRefund(RequestReader r) {
 }
 
 const createRefund = RequestContract<Refund>(name: 'IncomingCreateRefund', read: readRefund, body: .required);
-
-List<(String?, String)> found(Checked<Object?> result) => [
-  for (final issue in result.issuesOrNull!) (issue.pointer, issue.code),
-];
 
 RequestParts refund({String paymentId = 'pay_1', DecodedBody? body}) =>
     RequestParts(path: {'paymentId': paymentId}, body: body);

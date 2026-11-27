@@ -28,3 +28,8 @@ Issue issue(String code) => Issue(TestIssue(code));
 
 /// The error in the single [Unexpected] issue of [checked].
 Object? causeOf(Checked<Object?> checked) => (checked.issuesOrNull!.single.kind as Unexpected).error;
+
+/// Gives the pointer and the code of each issue of [result], in order.
+List<(String?, String)> found(Checked<Object?> result) => [
+  for (final issue in result.issuesOrNull!) (issue.pointer, issue.code),
+];

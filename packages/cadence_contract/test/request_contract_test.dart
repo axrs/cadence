@@ -1,5 +1,6 @@
 import 'package:cadence_contract/cadence_contract.dart';
 import 'package:test/test.dart';
+import 'support/test_issue.dart';
 
 enum ProductInclude { images, availability }
 
@@ -34,10 +35,6 @@ final class IncomingGetProduct {
     query: {if (v.include.isNotEmpty) 'include': v.include.map((e) => e.name).join(',')},
   );
 }
-
-List<(String?, String)> found(Checked<Object?> result) => [
-  for (final issue in result.issuesOrNull!) (issue.pointer, issue.code),
-];
 
 void main() {
   group('GetProduct', () {
