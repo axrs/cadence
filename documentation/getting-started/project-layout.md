@@ -126,11 +126,10 @@ rate limits and the stores of the idempotency keys, the outbox and the jobs. See
 /// Thus a setting that you add to `buildMyNotesApp` is also in the tests. `MkApp.of` adds the parts of a test: the
 /// logs, the clock, strict mode, and a fake store for each store that the routes need.
 ///
-/// Each test starts with one call, for example `myNotesApp(dependencies: MyNotesDeps.fake(notes: store))`.
+/// Each test starts with one call, for example `myNotesApp(deps: MyNotesDeps.fake(notes: store))`.
 ///
-/// - [dependencies]: the default is `MyNotesDeps.fake()`, with an empty store in memory for each store.
-MkApp<MyNotesDeps> myNotesApp({MyNotesDeps? dependencies}) =>
-    MkApp.of(expectPass(buildMyNotesApp(dependencies ?? MyNotesDeps.fake())));
+/// - [deps]: the default is `MyNotesDeps.fake()`, with an empty store in memory for each store.
+MkApp<MyNotesDeps> myNotesApp({MyNotesDeps? deps}) => MkApp.of(expectPass(buildMyNotesApp(deps ?? MyNotesDeps.fake())));
 ```
 
 A test sends a request with `MkRequest` and checks the response with matchers such as `hasStatus` and `hasIssue`.
@@ -140,7 +139,7 @@ The request goes through the full request flow, in memory, with no server:
 ```dart
 void main() {
   final app = myNotesApp(
-    dependencies: MyNotesDeps.fake(
+    deps: MyNotesDeps.fake(
       notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')]),
     ),
   );

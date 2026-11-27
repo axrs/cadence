@@ -536,7 +536,7 @@ import 'support/__name___app.dart';
 
 void main() {
   final app = __nameCamel__App(
-    dependencies: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
+    deps: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
   );
 
   test('200 with the note', () async {
@@ -567,11 +567,10 @@ import 'package:cadence_test/cadence_test.dart';
 /// Thus a setting that you add to `build__Name__App` is also in the tests. `MkApp.of` adds the parts of a test: the
 /// logs, the clock, strict mode, and a fake store for each store that the routes need.
 ///
-/// Each test starts with one call, for example `__nameCamel__App(dependencies: __Name__Deps.fake(notes: store))`.
+/// Each test starts with one call, for example `__nameCamel__App(deps: __Name__Deps.fake(notes: store))`.
 ///
-/// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? dependencies}) =>
-    MkApp.of(expectPass(build__Name__App(dependencies ?? __Name__Deps.fake())));
+/// - [deps]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
+MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? deps}) => MkApp.of(expectPass(build__Name__App(deps ?? __Name__Deps.fake())));
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -1302,7 +1301,7 @@ import 'support/__name___app.dart';
 
 void main() {
   final app = __nameCamel__App(
-    dependencies: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
+    deps: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
   );
 
   test('200 with the note', () async {
@@ -1360,11 +1359,10 @@ import 'package:cadence_test/cadence_test.dart';
 /// Thus a setting that you add to `build__Name__App` is also in the tests. `MkApp.of` adds the parts of a test: the
 /// logs, the clock, strict mode, and a fake store for each store that the routes need.
 ///
-/// Each test starts with one call, for example `__nameCamel__App(dependencies: __Name__Deps.fake(notes: store))`.
+/// Each test starts with one call, for example `__nameCamel__App(deps: __Name__Deps.fake(notes: store))`.
 ///
-/// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? dependencies}) =>
-    MkApp.of(expectPass(build__Name__App(dependencies ?? __Name__Deps.fake())));
+/// - [deps]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
+MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? deps}) => MkApp.of(expectPass(build__Name__App(deps ?? __Name__Deps.fake())));
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -2112,7 +2110,7 @@ import 'support/__name___app.dart';
 
 void main() {
   final app = __nameCamel__App(
-    dependencies: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
+    deps: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
   );
 
   test('200 with the note', () async {
@@ -2191,11 +2189,10 @@ import 'package:cadence_test/cadence_test.dart';
 /// Thus a setting that you add to `build__Name__App` is also in the tests. `MkApp.of` adds the parts of a test: the
 /// logs, the clock, strict mode, and a fake store for each store that the routes need.
 ///
-/// Each test starts with one call, for example `__nameCamel__App(dependencies: __Name__Deps.fake(notes: store))`.
+/// Each test starts with one call, for example `__nameCamel__App(deps: __Name__Deps.fake(notes: store))`.
 ///
-/// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? dependencies}) =>
-    MkApp.of(expectPass(build__Name__App(dependencies ?? __Name__Deps.fake())));
+/// - [deps]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
+MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? deps}) => MkApp.of(expectPass(build__Name__App(deps ?? __Name__Deps.fake())));
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -2839,7 +2836,7 @@ import 'support/__name___app.dart';
 
 void main() {
   final app = __nameCamel__App(
-    dependencies: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
+    deps: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
   );
 
   test('200 with the note', () async {
@@ -2928,11 +2925,10 @@ import 'package:cadence_test/cadence_test.dart';
 /// Thus a setting that you add to `build__Name__App` is also in the tests. `MkApp.of` adds the parts of a test: the
 /// logs, the clock, strict mode, and a fake store for each store that the routes need.
 ///
-/// Each test starts with one call, for example `__nameCamel__App(dependencies: __Name__Deps.fake(notes: store))`.
+/// Each test starts with one call, for example `__nameCamel__App(deps: __Name__Deps.fake(notes: store))`.
 ///
-/// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? dependencies}) =>
-    MkApp.of(expectPass(build__Name__App(dependencies ?? __Name__Deps.fake())));
+/// - [deps]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
+MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? deps}) => MkApp.of(expectPass(build__Name__App(deps ?? __Name__Deps.fake())));
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -3533,7 +3529,7 @@ import 'support/__name___app.dart';
 
 void main() {
   final app = __nameCamel__App(
-    dependencies: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
+    deps: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
   );
 
   test('200 with the note', () async {
@@ -3599,11 +3595,10 @@ import 'package:cadence_test/cadence_test.dart';
 /// Thus a setting that you add to `build__Name__App` is also in the tests. `MkApp.of` adds the parts of a test: the
 /// logs, the clock, strict mode, and a fake store for each store that the routes need.
 ///
-/// Each test starts with one call, for example `__nameCamel__App(dependencies: __Name__Deps.fake(notes: store))`.
+/// Each test starts with one call, for example `__nameCamel__App(deps: __Name__Deps.fake(notes: store))`.
 ///
-/// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? dependencies}) =>
-    MkApp.of(expectPass(build__Name__App(dependencies ?? __Name__Deps.fake())));
+/// - [deps]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
+MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? deps}) => MkApp.of(expectPass(build__Name__App(deps ?? __Name__Deps.fake())));
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -4187,7 +4182,7 @@ import 'support/__name___app.dart';
 
 void main() {
   final app = __nameCamel__App(
-    dependencies: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
+    deps: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
   );
 
   test('200 with the note', () async {
@@ -4238,11 +4233,10 @@ import 'package:cadence_test/cadence_test.dart';
 /// Thus a setting that you add to `build__Name__App` is also in the tests. `MkApp.of` adds the parts of a test: the
 /// logs, the clock, strict mode, and a fake store for each store that the routes need.
 ///
-/// Each test starts with one call, for example `__nameCamel__App(dependencies: __Name__Deps.fake(notes: store))`.
+/// Each test starts with one call, for example `__nameCamel__App(deps: __Name__Deps.fake(notes: store))`.
 ///
-/// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? dependencies}) =>
-    MkApp.of(expectPass(build__Name__App(dependencies ?? __Name__Deps.fake())));
+/// - [deps]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
+MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? deps}) => MkApp.of(expectPass(build__Name__App(deps ?? __Name__Deps.fake())));
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.
@@ -4813,7 +4807,7 @@ import 'support/__name___app.dart';
 
 void main() {
   final app = __nameCamel__App(
-    dependencies: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
+    deps: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
   );
 
   test('200 with the note', () async {
@@ -4864,11 +4858,10 @@ import 'package:cadence_test/cadence_test.dart';
 /// Thus a setting that you add to `build__Name__App` is also in the tests. `MkApp.of` adds the parts of a test: the
 /// logs, the clock, strict mode, and a fake store for each store that the routes need.
 ///
-/// Each test starts with one call, for example `__nameCamel__App(dependencies: __Name__Deps.fake(notes: store))`.
+/// Each test starts with one call, for example `__nameCamel__App(deps: __Name__Deps.fake(notes: store))`.
 ///
-/// - [dependencies]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
-MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? dependencies}) =>
-    MkApp.of(expectPass(build__Name__App(dependencies ?? __Name__Deps.fake())));
+/// - [deps]: the default is `__Name__Deps.fake()`, with an empty store in memory for each store.
+MkApp<__Name__Deps> __nameCamel__App({__Name__Deps? deps}) => MkApp.of(expectPass(build__Name__App(deps ?? __Name__Deps.fake())));
 ''',
   'analysis_options.yaml': r'''
 # The analysis options of the __name__ service.

@@ -7,7 +7,7 @@ import 'support/__name___app.dart';
 
 void main() {
   final app = __nameCamel__App(
-    dependencies: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
+    deps: __Name__Deps.fake(notes: InMemoryNoteStore(const [Note(id: 'nte_1', title: 'Milk', text: 'Buy milk.')])),
   );
 
   test('200 with the note', () async {

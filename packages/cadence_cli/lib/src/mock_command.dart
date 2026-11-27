@@ -127,7 +127,7 @@ final class _Anonymous implements Authenticator<Never> {
   const _Anonymous();
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, Never dependencies) async => const Anonymous();
+  Future<AuthOutcome> authenticate(RawRequest request, Never deps) async => const Anonymous();
 }
 ''';
 }
