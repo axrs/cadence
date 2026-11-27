@@ -152,7 +152,7 @@ DELETE FROM cadence_idempotency WHERE rowid IN (
 
   /// Gives the stored response of the [row], or `null` if the row is still a claim.
   static StoredResponse? _responseOf(Map<String, Object?> row) => switch (row['status']) {
-    final int status => StoredResponse(
+    final int status => .new(
       status: status,
       headers: StoredResponse.headersFromJson(StoredData.fromText(row['headers'])),
       data: StoredData.fromText(row['data']),

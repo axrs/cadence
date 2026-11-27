@@ -57,7 +57,7 @@ typedef _Current = UploadStoreUnderTest Function();
 final List<int> _bytes = List.generate(30, (i) => i);
 
 /// The upload with the [id] that the suite keeps, in the pending state.
-Upload _upload(String id) => Upload(
+Upload _upload(String id) => .new(
   id: id,
   purpose: 'image',
   subject: 'ann',

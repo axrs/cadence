@@ -632,7 +632,7 @@ final class _RootInterceptor<R, T> implements Interceptor<T> {
   Future<RawResponse> intercept(Exchange<T> exchange, Next<T> next) {
     final id = exchange.request.meta.requestId;
     return interceptor.intercept(
-      Exchange<R>(
+      Exchange(
         request: exchange.request,
         endpoint: exchange.endpoint,
         pathParameters: exchange.pathParameters,
@@ -643,7 +643,7 @@ final class _RootInterceptor<R, T> implements Interceptor<T> {
       (given) {
         roots.give(id, given.root);
         return next(
-          Exchange<T>(
+          Exchange(
             request: given.request,
             endpoint: given.endpoint,
             pathParameters: given.pathParameters,

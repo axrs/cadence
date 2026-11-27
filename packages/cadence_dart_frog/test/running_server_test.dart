@@ -31,7 +31,7 @@ final class DartFrogServerUnderTest implements ServerUnderTest {
     if (await host.start() case Fail(:final issues)) return Fail(issues);
     final served = await host.serve(
       cadenceApp.use(host.provider),
-      InternetAddress.loopbackIPv4,
+      .loopbackIPv4,
       0,
       timeouts: options.timeouts,
     );

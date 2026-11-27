@@ -312,7 +312,7 @@ final class _RacingStore extends MemoryJobStore {
         ),
       );
       jobs['$name@${slot.toIso8601String()}']!
-        ..state = JobState.claimed
+        ..state = .claimed
         ..attempts = 1;
     }
     return last;

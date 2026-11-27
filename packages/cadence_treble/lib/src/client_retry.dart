@@ -46,7 +46,7 @@ final class Backoff {
   /// The doubling stops at [max], so a large [attempt] does not overflow.
   Duration after(int attempt) {
     var wait = first;
-    for (var i = 1; i < attempt && wait < max && wait > Duration.zero; i++) {
+    for (var i = 1; i < attempt && wait < max && wait > .zero; i++) {
       wait *= 2;
     }
     return wait > max ? max : wait;

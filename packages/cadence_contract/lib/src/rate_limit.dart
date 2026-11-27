@@ -256,7 +256,7 @@ final class RateLimit {
   const RateLimit.concurrent(
     int this.limit, {
     required String this.name,
-    RateLimitKey by = RateLimitKey.endpoint,
+    RateLimitKey by = .endpoint,
     int this.queue = 0,
     Duration this.wait = const Duration(seconds: 1),
   }) : key = by,

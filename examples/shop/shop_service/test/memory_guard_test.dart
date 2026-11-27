@@ -12,7 +12,7 @@ void main() {
 
   test('a guard that fails refuses the call with its issues', () {
     Checked<void> readOnly({required bool write, String? row}) =>
-        write ? Fail(Issues.single(const Conflict(reason: 'read_only'))) : Checked.ok;
+        write ? Fail(Issues.single(const Conflict(reason: 'read_only'))) : .ok;
 
     expect(refusalOf(null, readOnly), isNull);
     expect(refusalOf(null, readOnly, write: true)?.issues.first.kind, isA<Conflict>());
@@ -22,7 +22,7 @@ void main() {
     final calls = <(bool, String?)>[];
     Checked<void> record({required bool write, String? row}) {
       calls.add((write, row));
-      return Checked.ok;
+      return .ok;
     }
 
     refusalOf(null, record, write: true, row: 'prd_1');

@@ -124,7 +124,7 @@ final class SignInHandler extends ActionHandler<IncomingSignIn> {
   @override
   Future<Reply> handle(IncomingSignIn incoming, RequestContext ctx) async {
     final notes = root.notes;
-    final answer = await notes.call(
+    final answer = await notes(
       ctx,
       HttpMethod.post,
       '/tokens',
@@ -182,7 +182,7 @@ final class ListNotesHandler extends ActionHandler<void> {
   Future<Reply> handle(void incoming, RequestContext ctx) async {
     final token = tokenOf(ctx);
     if (token == null) return Reply.fail(const AuthenticationRequired());
-    final answer = await root.notes.call(
+    final answer = await root.notes(
       ctx,
       HttpMethod.get,
       '/notes',
@@ -209,7 +209,7 @@ final class AddNoteHandler extends ActionHandler<IncomingNote> {
   Future<Reply> handle(IncomingNote incoming, RequestContext ctx) async {
     final token = tokenOf(ctx);
     if (token == null) return Reply.fail(const AuthenticationRequired());
-    final answer = await root.notes.call(
+    final answer = await root.notes(
       ctx,
       HttpMethod.post,
       '/notes',

@@ -182,6 +182,8 @@ final class FakeJobStore implements JobStore {
     final job = jobs[jobId];
     if (job == null) return Fail(Issues.single(NotFound('job', jobId)));
     if (attempt != null &&
+        // A conditional inside `!=` has no context type, so a dot shorthand is not valid here.
+        // ignore: prefer-shorthands-with-enums
         (job.state != (attempt == 0 ? JobState.queued : JobState.claimed) || job.attempts != attempt)) {
       return Fail(Issues.single(JobStore.claimLost));
     }

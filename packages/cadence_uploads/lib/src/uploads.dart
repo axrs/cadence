@@ -269,4 +269,4 @@ final class _CompleteHandler<D> extends ActionHandler<String> {
 /// An upload that is not there gives `404`. A store that fails gives the status of its issues, for example `502`.
 /// Then the client can send the request again.
 Reply _rejectOwned(Issues issues) =>
-    Reply.reject(issues, status: issues.any((issue) => issue.kind is UploadNotFound) ? 404 : null);
+    .reject(issues, status: issues.any((issue) => issue.kind is UploadNotFound) ? 404 : null);

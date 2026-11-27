@@ -69,7 +69,7 @@ final class StoredResponse {
   /// headers. This method does not throw.
   static Headers headersFromJson(Object? json) => switch (json) {
     final List<Object?> pairs => pairs.fold(const Headers.empty(), _addPair),
-    _ => const Headers.empty(),
+    _ => const .empty(),
   };
 
   static Headers _addPair(Headers headers, Object? pair) => switch (pair) {

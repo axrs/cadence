@@ -31,7 +31,7 @@ Future<void> showNote(treble.Wire wire, NoteScreen screen) async {
   final client = CadenceClient(
     api: treble.Api(base: Uri.parse('https://notes.example'), wire: wire),
   );
-  final result = await fetchNote.call(client, const IncomingFetchNote('nte_1'));
+  final result = await fetchNote(client, const IncomingFetchNote('nte_1'));
   switch (result) {
     case treble.Ok(value: Answered(:final Note body)):
       show(body);

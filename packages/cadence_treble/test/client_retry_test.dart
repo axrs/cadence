@@ -82,7 +82,7 @@ void main() {
     for (final attempt in [44, 45, 64, 1000, 1 << 40]) {
       expect(backoff.after(attempt), const Duration(seconds: 30), reason: 'attempt $attempt');
     }
-    expect(const Backoff.exponential(first: Duration.zero).after(1 << 40), Duration.zero);
+    expect(const Backoff.exponential(first: .zero).after(1 << 40), Duration.zero);
   });
 
   test('IdempotencyKey.generate gives a new UUID of version 4 each time', () {

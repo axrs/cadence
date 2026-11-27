@@ -131,7 +131,7 @@ abstract final class StandardMetrics {
   ///
   /// A method that is not in `SystemPolicy.standardMethods` is [otherMethod]. The route of the call is not a
   /// dimension: the span of the call has it.
-  static Metric outbound(OutboundCall call) => Metric(
+  static Metric outbound(OutboundCall call) => .new(
     clientDuration,
     .histogram,
     call.took.inMicroseconds / 1000,
@@ -164,10 +164,10 @@ abstract final class StandardMetrics {
   /// Returns the measurement of the requests in flight for the `concurrent` limit [policy] on the [endpoint]:
   /// [inFlight], with the [count].
   static Metric inFlightOf({required String endpoint, required String policy, required int count}) =>
-      Metric(inFlight, .gauge, count, dimensions: {'endpoint': endpoint, 'policy': policy});
+      .new(inFlight, .gauge, count, dimensions: {'endpoint': endpoint, 'policy': policy});
 
   /// Returns the measurement of the requests in flight of the process: [serverInFlight], with the [count].
-  static Metric serverInFlightOf(int count) => Metric(serverInFlight, .gauge, count, dimensions: const {});
+  static Metric serverInFlightOf(int count) => .new(serverInFlight, .gauge, count, dimensions: const {});
 
   static Metric _count(String name, Map<String, String> dimensions, [int value = 1]) =>
       .new(name, .counter, value, dimensions: dimensions);

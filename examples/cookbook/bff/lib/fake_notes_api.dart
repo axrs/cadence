@@ -62,7 +62,7 @@ final class FakeNotesApiServer {
         response.statusCode = 401;
       case ('GET', '/notes'):
         response
-          ..headers.contentType = ContentType.json
+          ..headers.contentType = .json
           ..write(jsonEncode(stored[token] ?? const <String>[]));
       case ('POST', '/notes'):
         (stored[token!] ??= []).add((jsonDecode(text) as Map<String, Object?>)['text']! as String);

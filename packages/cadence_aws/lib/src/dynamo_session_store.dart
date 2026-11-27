@@ -222,11 +222,11 @@ final class DynamoSessionStore implements SessionStore {
   static Session _sessionOf(Map<String, Object?> item) {
     String text(String name) => (item[name]! as Map<String, Object?>)['S']! as String;
     int number(String name) => int.parse((item[name]! as Map<String, Object?>)['N']! as String);
-    DateTime time(String name) => DateTime.fromMillisecondsSinceEpoch(number(name), isUtc: true);
+    DateTime time(String name) => .fromMillisecondsSinceEpoch(number(name), isUtc: true);
     return Session(
       hash: text('pk'),
       subject: text('subject'),
-      data: (jsonDecode(text('data')) as Map).cast<String, Object?>(),
+      data: (jsonDecode(text('data')) as Map).cast(),
       createdAt: time('created_at'),
       touchedAt: time('touched_at'),
       idle: Duration(milliseconds: number('idle_ms')),

@@ -84,7 +84,7 @@ void main() {
   });
 
   test('problems lists each wrong value of a concurrent limit', () {
-    const wrong = RateLimit.concurrent(0, name: 'x', by: .request, queue: -1, wait: Duration.zero);
+    const wrong = RateLimit.concurrent(0, name: 'x', by: .request, queue: -1, wait: .zero);
     expect(wrong.problems(), [
       'the limit of x is 0, but it must be 1 or more.',
       'the queue of x is -1, but it must be 0 or more.',

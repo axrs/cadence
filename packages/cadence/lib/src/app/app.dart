@@ -2083,7 +2083,7 @@ final class App<R, D> {
           ..note('work.held', 'stream')
           ..visit(.settle, .yes);
         final response = handled.response;
-        final held = _held[trace] = _Held<D>(begun, request);
+        final held = _held[trace] = _Held(begun, request);
         handled = Handled(
           RawResponse(
             status: response.status,

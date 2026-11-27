@@ -38,7 +38,7 @@ final class SpanContext {
   /// Makes the context of a new child span: the same trace id and [tracestate], and a new span id.
   ///
   /// Use the child for a call to another system. The span of the call is then a child of this span.
-  SpanContext child() => SpanContext(traceId, newSpanId(), tracestate: tracestate);
+  SpanContext child() => .new(traceId, newSpanId(), tracestate: tracestate);
 
   /// The W3C headers of this span, for a call to another system: `traceparent`, and `tracestate` if the trace has
   /// it.

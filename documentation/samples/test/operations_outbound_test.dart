@@ -59,7 +59,7 @@ void main() {
       MkRequest.get('/archive/nte_1').header('traceparent', caller).header('tracestate', 'vendor=abc'),
     );
     expect(response.status, 200);
-    final client = spans.spans.singleWhere((span) => span.kind == SpanKind.client);
+    final client = spans.spans.singleWhere((span) => span.kind == .client);
     expect(client.name, 'GET /notes/{noteId}');
     expect(client.traceId, '4bf92f3577b34da6a3ce929d0e0e4736');
     final headers = received.single;
@@ -82,6 +82,6 @@ void main() {
     expect(response.status, 503);
     expect(response.headers['retry-after'], '30');
     expect(response, hasIssue(code: 'cadence.upstream_unavailable'));
-    expect(spans.spans.singleWhere((span) => span.kind == SpanKind.client).error, isTrue);
+    expect(spans.spans.singleWhere((span) => span.kind == .client).error, isTrue);
   });
 }

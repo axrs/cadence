@@ -48,6 +48,6 @@ Checked<void> ensureCanChange(
 /// Checks that the role of the caller permits `products.publish`. Else the result is `Fail` with `Forbidden`.
 Checked<void> ensureCanPublish(RequestContext ctx) => switch (ctx.userAs<StaffUser>()) {
   Fail(:final issues) => Fail(issues),
-  Pass(:final value) when value.can(.productsPublish) => Checked.ok,
+  Pass(:final value) when value.can(.productsPublish) => .ok,
   Pass() => Fail(Issues.single(const Forbidden(permission: 'products.publish'))),
 };

@@ -158,7 +158,7 @@ final class SetCookie {
     prefix: prefix,
     path: path,
     domain: domain,
-    maxAge: Duration.zero,
+    maxAge: .zero,
     httpOnly: httpOnly,
     secure: secure,
     sameSite: sameSite,
@@ -189,7 +189,7 @@ final class SetCookie {
   final SameSite sameSite;
 
   /// Whether the cookie removes the cookie [name]: its [maxAge] is zero.
-  bool get removes => maxAge == Duration.zero;
+  bool get removes => maxAge == .zero;
 
   /// The value of the `Set-Cookie` header.
   String get header {

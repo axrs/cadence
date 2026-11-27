@@ -33,7 +33,7 @@ final class ServerStart {
   /// The time limits of the server: the [idle] time if you give it, else the standard limits.
   ServerTimeouts get timeouts => switch (idle) {
     null => .standard,
-    final idle => ServerTimeouts(idle: idle),
+    final idle => .new(idle: idle),
   };
 }
 

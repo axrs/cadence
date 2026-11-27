@@ -244,7 +244,7 @@ void main() {
             authentication: .none,
             responses: {204: ResponseSpec.empty()},
             rateLimits: [
-              RateLimit.concurrent(0, name: 'none', queue: -1, wait: Duration.zero),
+              RateLimit.concurrent(0, name: 'none', queue: -1, wait: .zero),
               RateLimit.concurrent(1, name: 'by-context', by: .context),
             ],
           ),

@@ -133,14 +133,14 @@ RETURNING $_columns''';
 
   static int _us(DateTime time) => time.toUtc().microsecondsSinceEpoch;
 
-  static DateTime _time(Object? us) => DateTime.fromMicrosecondsSinceEpoch(us! as int, isUtc: true);
+  static DateTime _time(Object? us) => .fromMicrosecondsSinceEpoch(us! as int, isUtc: true);
 
   static Session? _sessionOf(SqliteResult result) => switch (result.rows.firstOrNull) {
     null => null,
-    final row => Session(
+    final row => .new(
       hash: row['hash']! as String,
       subject: row['subject']! as String,
-      data: (StoredData.fromText(row['data'])! as Map).cast<String, Object?>(),
+      data: (StoredData.fromText(row['data'])! as Map).cast(),
       createdAt: _time(row['created_at']),
       touchedAt: _time(row['touched_at']),
       idle: Duration(microseconds: row['idle_us']! as int),

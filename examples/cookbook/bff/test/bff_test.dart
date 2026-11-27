@@ -54,7 +54,7 @@ void main() {
       if (cookie != null) request.headers.set('cookie', '__Host-session=$cookie');
       headers?.forEach(request.headers.set);
       if (json != null) {
-        request.headers.contentType = ContentType.json;
+        request.headers.contentType = .json;
         request.write(jsonEncode(json));
       }
       final response = await request.close();

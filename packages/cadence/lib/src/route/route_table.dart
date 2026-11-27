@@ -176,9 +176,9 @@ final class RouteTable<D> {
   /// segments. Use the result for each question about the path, for example the allowed methods and the route.
   RouteMatches<D> matches(String path) {
     final parsed = RequestPath.parse(path);
-    if (parsed == null) return RouteMatches<D>._([]);
+    if (parsed == null) return RouteMatches._([]);
     final candidates = _bySegmentCount[parsed.segments.length] ?? [];
-    return RouteMatches<D>._([
+    return RouteMatches._([
       for (final entry in candidates)
         if (entry.template.matchPath(parsed) case final parameters?) (entry, parameters),
     ]);

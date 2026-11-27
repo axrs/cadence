@@ -15,7 +15,7 @@ abstract final class StoredData {
   /// Changes the [data] into plain JSON values, for example for a `jsonb` column.
   ///
   /// If the [data] is not Data, the result is a `Fail`. This method does not throw.
-  static Checked<Object?> toJson(Object? data) => toText(data).map<Object?>(jsonDecode);
+  static Checked<Object?> toJson(Object? data) => toText(data).map(jsonDecode);
 
   /// Changes the [data] into JSON text, for example for a `TEXT` column.
   ///

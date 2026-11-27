@@ -163,7 +163,7 @@ final class Sessions {
 
   /// Makes an authenticator that reads the cookie of these sessions from the [store].
   SessionAuthenticator<D> authenticator<D>({ResolveUser<D>? resolve}) =>
-      SessionAuthenticator(cookie: cookie, store: store, resolve: resolve, clock: clock);
+      .new(cookie: cookie, store: store, resolve: resolve, clock: clock);
 
   Checked<StartedSession> _started(String id, Session session, DateTime now) =>
       cookie.set(id, maxAge: session.expiresAt.difference(now)).map((set) => (id: id, session: session, cookie: set));

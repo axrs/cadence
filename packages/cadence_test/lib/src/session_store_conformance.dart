@@ -40,7 +40,7 @@ void runSessionStoreConformance(String name, Future<SessionStoreUnderTest> Funct
     final start = DateTime.utc(2026, 12, 13, 9);
     const idle = Duration(minutes: 30);
 
-    Session session(String hash, {Map<String, Object?> data = const {}}) => Session(
+    Session session(String hash, {Map<String, Object?> data = const {}}) => .new(
       hash: Session.hashOf(hash),
       subject: 'usr_1',
       createdAt: start,
@@ -68,7 +68,7 @@ void runSessionStoreConformance(String name, Future<SessionStoreUnderTest> Funct
       expect(found.touchedAt.isAtSameMomentAs(start), isTrue);
       expect(found.idle, idle);
       expect(found.expiresAt.isAtSameMomentAs(start.add(const Duration(hours: 2))), isTrue);
-      expect(await find('b', Duration.zero), isNull);
+      expect(await find('b', .zero), isNull);
     });
 
     test('a second session with the same hash gives a Fail', () async {
@@ -139,7 +139,7 @@ void runSessionStoreConformance(String name, Future<SessionStoreUnderTest> Funct
     test('a deletion removes the session, and a second deletion passes', () async {
       await store().create(session('a'));
       expect(await store().delete(Session.hashOf('a')), isA<Pass<void>>());
-      expect(await find('a', Duration.zero), isNull);
+      expect(await find('a', .zero), isNull);
       expect(await store().delete(Session.hashOf('a')), isA<Pass<void>>());
     });
 

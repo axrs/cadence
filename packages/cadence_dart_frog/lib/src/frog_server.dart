@@ -69,7 +69,7 @@ final class FrogConnections extends IOOverrides {
   /// This method does not throw.
   static WriteGuard? guardOf(Map<String, Object> context, Duration? limit) =>
       switch ((limit, IOOverrides.current, context['shelf.io.connection_info'])) {
-        (final Duration limit, final FrogConnections connections, final HttpConnectionInfo peer) => WriteGuard(
+        (final Duration limit, final FrogConnections connections, final HttpConnectionInfo peer) => .new(
           limit,
           () => connections.destroy(peer.remoteAddress.address, peer.remotePort),
         ),

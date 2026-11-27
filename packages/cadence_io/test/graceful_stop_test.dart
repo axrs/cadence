@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_io/cadence_io.dart';
@@ -49,7 +48,7 @@ void main() {
 
   group('StopDeadline', () {
     test('left is never less than zero', () {
-      expect(StopDeadline(Duration.zero).left, Duration.zero);
+      expect(StopDeadline(.zero).left, Duration.zero);
       expect(StopDeadline(const Duration(minutes: 1)).left, greaterThan(const Duration(seconds: 59)));
     });
 
@@ -69,7 +68,7 @@ void main() {
     });
 
     test('stopWorkers with no jobs and no relay gives true', () async {
-      expect(await StopDeadline(Duration.zero).stopWorkers(), isTrue);
+      expect(await StopDeadline(.zero).stopWorkers(), isTrue);
     });
   });
 
@@ -80,7 +79,7 @@ void main() {
       final err = StringBuffer();
       final finished = await stopOnSignal(
         server,
-        ProcessSignal.sigint,
+        .sigint,
         timeout: const Duration(seconds: 3),
         out: out,
         err: err,
@@ -95,7 +94,7 @@ void main() {
       final err = StringBuffer();
       final finished = await stopOnSignal(
         _MkRunningServer(finishes: false),
-        ProcessSignal.sigterm,
+        .sigterm,
         timeout: const Duration(seconds: 1),
         out: StringBuffer(),
         err: err,

@@ -134,7 +134,7 @@ final class CircuitBreaker {
   /// The name of the gauge of the state of each breaker.
   static const gaugeName = 'cadence.breaker.state';
 
-  Fail<T> _refuse<T>(Duration? wait) => Fail(Issues.single(UpstreamUnavailable(name, retryAfter: wait)));
+  Fail<T> _refuse<T>(Duration? wait) => .new(Issues.single(UpstreamUnavailable(name, retryAfter: wait)));
 
   void _count({required bool failed}) {
     final now = clock.now();

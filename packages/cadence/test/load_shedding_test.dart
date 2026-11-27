@@ -69,7 +69,7 @@ final run = Route<String, String>.of(
 MkApp<String> app({int? inFlight = 2, Gauges? gauges, bool strict = true}) => MkApp<String>(
   routes: [
     run,
-    ...adminRoutes<String>(open: {AdminRoute.ping}),
+    ...adminRoutes<String>(open: {.ping}),
   ],
   deps: 'deps',
   strict: strict,
@@ -180,7 +180,7 @@ void main() {
       root: 'deps',
       work: const UnitOfWork.none(reason: 'a test'),
       security: const SecurityPolicy.strict(
-        limits: RequestLimits.standard(inFlight: 0, inFlightRetryAfter: Duration.zero),
+        limits: RequestLimits.standard(inFlight: 0, inFlightRetryAfter: .zero),
       ),
     );
     expect(

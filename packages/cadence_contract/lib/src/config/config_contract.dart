@@ -56,7 +56,7 @@ final class ConfigContract<T> {
   SchemaDescription describe() => _rule.describe().named(name);
 
   // The map is the whole environment, so a variable that the contract does not read is not an issue.
-  ObjectRule<T> get _rule => ObjectRule(read, strict: false);
+  ObjectRule<T> get _rule => .new(read, strict: false);
 }
 
 /// A value that must not be in a log, a trace or a problem, for example a password or a token.

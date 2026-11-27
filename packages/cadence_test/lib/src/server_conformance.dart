@@ -138,7 +138,7 @@ final class _LargeBody extends ActionHandler<Object?> {
 
   static final _chunk = Uint8List(chunkSize);
 
-  static Stream<List<int>> _large() => Stream.fromIterable(Iterable.generate(chunks, (_) => _chunk));
+  static Stream<List<int>> _large() => .fromIterable(Iterable.generate(chunks, (_) => _chunk));
 }
 
 Checked<Object?> _readNothing(RequestReader r) => r.build(() => null);

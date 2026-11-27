@@ -172,7 +172,7 @@ void main() {
         err: out,
       ).valueOrNull!;
       startRelayWorker(worker, relay: const RelayOptions(), out: out);
-      addTearDown(() => worker.stop(timeout: Duration.zero));
+      addTearDown(() => worker.stop(timeout: .zero));
       expect(worker.running, isTrue);
       expect('$out', 'Outbox relay: batch 7, idle 20 ms\n');
     });
@@ -249,7 +249,7 @@ void main() {
       final out = StringBuffer();
       final workers = jobWorkersOf(_built(relayJob: true), jobs: true, err: out)!;
       startJobWorkers(workers, out: out);
-      addTearDown(() => workers.stop(timeout: Duration.zero));
+      addTearDown(() => workers.stop(timeout: .zero));
       expect(workers.running, isTrue);
       expect('$out', startsWith('Jobs: '));
     });

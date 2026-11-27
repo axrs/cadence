@@ -62,7 +62,7 @@ final class SteFinding {
 /// The phrasal verbs that the check finds, with the forms of each verb.
 ///
 /// Keep this list as the only list of phrasal verbs. Each key is a phrasal verb. Each value is the forms of its verb.
-const phrasalVerbs = <String, List<String>>{
+const phrasalVerbs = {
   'back up': ['back', 'backs', 'backed', 'backing'],
   'break down': ['break', 'breaks', 'broke', 'broken', 'breaking'],
   'bring up': ['bring', 'brings', 'brought', 'bringing'],
@@ -410,19 +410,19 @@ List<SteFinding> commentFindings(String path, List<List<CommentLine>> blocks) {
         if (sentence.isEmpty) continue;
         final excerpt = raw.trim().length > 80 ? '${raw.trim().substring(0, 77)}...' : raw.trim();
         for (final match in _contraction.allMatches(sentence)) {
-          findings.add(SteFinding(path, line, SteRule.contraction, match.group(0) ?? ''));
+          findings.add(SteFinding(path, line, .contraction, match.group(0) ?? ''));
         }
         for (final phrase in phrasalVerbsIn(sentence)) {
-          findings.add(SteFinding(path, line, SteRule.phrasalVerb, '$phrase: $excerpt'));
+          findings.add(SteFinding(path, line, .phrasalVerb, '$phrase: $excerpt'));
         }
-        if (_anOther.hasMatch(sentence)) findings.add(SteFinding(path, line, SteRule.anOther, excerpt));
+        if (_anOther.hasMatch(sentence)) findings.add(SteFinding(path, line, .anOther, excerpt));
         final count = wordsOf(sentence).length;
         if (isInstruction(sentence)) {
           if (count > maxInstructionWords) {
-            findings.add(SteFinding(path, line, SteRule.longInstruction, '$count words: $excerpt'));
+            findings.add(SteFinding(path, line, .longInstruction, '$count words: $excerpt'));
           }
         } else if (count > maxDescriptiveWords) {
-          findings.add(SteFinding(path, line, SteRule.longDescription, '$count words: $excerpt'));
+          findings.add(SteFinding(path, line, .longDescription, '$count words: $excerpt'));
         }
       }
     }
@@ -457,7 +457,7 @@ List<SteFinding> becauseFindings(String path, String source) {
         rest != text || RegExp('^[A-Z]').hasMatch(rest) || (interpolation != null && interpolation.end < rest.length);
     final period = RegExp(r'[.?!]$').hasMatch(text.trimRight()) || _reasonAtEnd.hasMatch(text);
     if (!capital || !period) {
-      findings.add(SteFinding(path, line, SteRule.becauseForm, "'$text'"));
+      findings.add(SteFinding(path, line, .becauseForm, "'$text'"));
     }
   }
   return findings;

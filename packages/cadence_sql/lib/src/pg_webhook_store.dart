@@ -155,10 +155,10 @@ ORDER BY started_at DESC LIMIT @limit''');
 
   static Checked<T> _notFound<T>(String id) => Fail(Issues.single(NotFound('subscription', id)));
 
-  static WebhookSubscription _subscriptionOf(ResultRow row) => WebhookSubscription(
+  static WebhookSubscription _subscriptionOf(ResultRow row) => .new(
     id: row[0]! as String,
     url: Uri.parse(row[1]! as String),
-    secrets: (row[2]! as List<Object?>).cast<String>(),
+    secrets: (row[2]! as List<Object?>).cast(),
     eventTypes: (row[3]! as List<Object?>).cast<String>().toSet(),
     state: SubscriptionState.values.byName(row[4]! as String),
     failingSince: (row[5] as DateTime?)?.toUtc(),

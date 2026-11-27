@@ -76,7 +76,7 @@ void _signalLines(ServerUnderTest Function() underTest) =>
       final status = _statusOf(port);
       await gates.started.future;
       final (out, err) = (StringBuffer(), StringBuffer());
-      final stopped = stopOnSignal(server.running, ProcessSignal.sigterm, out: out, err: err);
+      final stopped = stopOnSignal(server.running, .sigterm, out: out, err: err);
       gates
         ..request.complete()
         ..afterResponse.complete();
@@ -93,7 +93,7 @@ void _signalDeadline(ServerUnderTest Function() underTest) =>
       unawaited(_statusOf(port).then((_) {}, onError: (Object _) {}));
       await gates.started.future;
       final (out, err) = (StringBuffer(), StringBuffer());
-      expect(await stopOnSignal(server.running, ProcessSignal.sigterm, timeout: _short, out: out, err: err), isFalse);
+      expect(await stopOnSignal(server.running, .sigterm, timeout: _short, out: out, err: err), isFalse);
       expect('$err', 'The server stopped work that did not finish in $_short.\n');
       expect('$out', endsWith('Stopped.\n'));
     });

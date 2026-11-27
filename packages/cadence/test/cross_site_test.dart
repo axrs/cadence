@@ -70,7 +70,7 @@ void main() {
     test('from another site gets 403 with CrossSiteRequest, before the authenticator', () async {
       final res = await app.send(_post('/notes').header('sec-fetch-site', 'cross-site'));
       expect(res, allOf(hasProblem(status: 403), hasIssue(code: 'cadence.cross_site_request')));
-      expect(res.trace, visited([Node.isCrossSiteWrite]));
+      expect(res.trace, visited([.isCrossSiteWrite]));
       expect(res.trace.steps.whereType<NodeVisited>().map((s) => s.node), isNot(contains(Node.isAuthorized)));
     });
 

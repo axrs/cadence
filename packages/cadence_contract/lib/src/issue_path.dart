@@ -147,7 +147,7 @@ final class IssuePath {
   /// The steps from the root to the value. The list cannot be changed.
   List<PathSegment> get segments => switch (_first) {
     null => _rest,
-    final first => List.unmodifiable([...first.chain, ..._rest]),
+    final first => .unmodifiable([...first.chain, ..._rest]),
   };
 
   /// Whether the path has no source and no segments.

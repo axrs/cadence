@@ -63,8 +63,8 @@ void main() {
 
   group('serverUri', () {
     test('gives the bound address as the host', () {
-      expect(serverUri(InternetAddress.loopbackIPv4, 8080).toString(), 'http://127.0.0.1:8080');
-      expect(serverUri(InternetAddress.loopbackIPv6, 8080).toString(), 'http://[::1]:8080');
+      expect(serverUri(.loopbackIPv4, 8080).toString(), 'http://127.0.0.1:8080');
+      expect(serverUri(.loopbackIPv6, 8080).toString(), 'http://[::1]:8080');
     });
   });
 }

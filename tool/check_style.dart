@@ -28,7 +28,7 @@ import 'src/style_rules.dart';
 const kStyleBaseline = 'tool/style_baseline.json';
 
 void main(List<String> args) {
-  final findings = styleFindingsIn(Directory.current);
+  final findings = styleFindingsIn(.current);
   stdout.write(styleReport(findings));
   final baselineFile = File(kStyleBaseline);
   if (args.contains('--update')) {

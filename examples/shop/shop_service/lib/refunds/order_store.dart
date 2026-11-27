@@ -87,7 +87,7 @@ Order refundedOrder(RefundDraft draft) {
     id: order.id,
     shopId: order.shopId,
     placedBy: order.placedBy,
-    status: refunded ? OrderStatus.refunded : order.status,
+    status: refunded ? .refunded : order.status,
     paidAt: order.paidAt,
     currency: order.currency,
     version: order.version + 1,

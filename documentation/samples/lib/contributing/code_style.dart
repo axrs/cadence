@@ -29,7 +29,7 @@ Checked<OrderLine> readOrderLine(Set<String> catalogue, Object? json) =>
 // #docregion pattern
 Checked<OrderLine> _toLine(Object? json) => switch (json) {
   {'sku': final String sku, 'quantity': final int quantity} => Pass(OrderLine(sku, quantity)),
-  _ => Fail(Issues.single(const Required(), at: IssuePath.body)),
+  _ => Fail(Issues.single(const Required(), at: .body)),
 };
 // #enddocregion pattern
 

@@ -149,7 +149,7 @@ const writeNote = Endpoint<IncomingPutNote>.put(
   '/notes/:noteId',
   name: 'WriteNote',
   incoming: IncomingPutNote.contract,
-  preconditions: Preconditions.none,
+  preconditions: .none,
   responses: {204: ResponseSpec.empty()},
   issues: {Conflict.info},
   authentication: .none,

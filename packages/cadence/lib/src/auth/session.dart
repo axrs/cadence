@@ -60,7 +60,7 @@ final class Session {
   bool isLiveAt(DateTime now) => now.isBefore(idleExpiresAt);
 
   /// Returns a copy with the [hash], the [touchedAt] time and the [data] that you give.
-  Session copyWith({String? hash, DateTime? touchedAt, Map<String, Object?>? data}) => Session(
+  Session copyWith({String? hash, DateTime? touchedAt, Map<String, Object?>? data}) => .new(
     hash: hash ?? this.hash,
     subject: subject,
     createdAt: createdAt,

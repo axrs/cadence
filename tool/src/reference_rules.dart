@@ -576,7 +576,8 @@ List<MetricRow> metricsIn(Directory root) {
     if (!RegExp(r'a (counter|histogram|gauge)').hasMatch(summary)) continue;
     final field = match.group(1)!;
     final dimensions = <String>[];
-    for (final use in RegExp('(?:_count\\(|Metric\\(\\s*)$field,').allMatches(source)) {
+    // A `Metric` can also come from the dot shorthand `.new(`.
+    for (final use in RegExp('(?:_count\\(|(?:Metric|\\.new)\\(\\s*)$field,').allMatches(source)) {
       final open = source.indexOf('{', use.end);
       for (final key in _key.allMatches(source.substring(open, _closing(source, open)))) {
         if (!dimensions.contains(key.group(1))) dimensions.add(key.group(1)!);

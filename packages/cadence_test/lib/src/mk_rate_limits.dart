@@ -122,7 +122,7 @@ List<String> rateLimitHeaderProblems(Iterable<Handled> results) => [
 
 /// `true` if the [trace] shows that the engine counted the request against a limit.
 bool _counted(DecisionTrace trace) => trace.steps.any(
-  (step) => step is NodeVisited && step.node == Node.isRateLimited && (step.answer == .yes || step.answer == .no),
+  (step) => step is NodeVisited && step.node == .isRateLimited && (step.answer == .yes || step.answer == .no),
 );
 
 String _label(Handled handled) =>

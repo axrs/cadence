@@ -48,7 +48,7 @@ void runWebhookStoreConformance(String name, Future<WebhookStoreUnderTest> Funct
 
     final start = DateTime.utc(2026, 12, 13, 10);
 
-    WebhookSubscription subscription(String id, {Set<String> types = const {'product.changed'}}) => WebhookSubscription(
+    WebhookSubscription subscription(String id, {Set<String> types = const {'product.changed'}}) => .new(
       id: id,
       url: Uri.parse('https://hooks.example.com/$id?a=1'),
       secrets: const ['whsec_bmV3IHNpZ25pbmcga2V5IDEyMzQ=', 'whsec_b2xkIHNpZ25pbmcga2V5IDEyMzQ='],
@@ -132,7 +132,7 @@ void runWebhookStoreConformance(String name, Future<WebhookStoreUnderTest> Funct
       expect((await store.find('sub_2')).valueOrNull, isNotNull);
     });
 
-    WebhookAttempt attempt(String subscriptionId, int number, {AttemptOutcome outcome = .failed}) => WebhookAttempt(
+    WebhookAttempt attempt(String subscriptionId, int number, {AttemptOutcome outcome = .failed}) => .new(
       subscriptionId: subscriptionId,
       messageId: 'msg_1',
       eventType: 'product.changed',

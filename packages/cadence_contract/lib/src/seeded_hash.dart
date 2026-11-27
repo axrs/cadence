@@ -47,7 +47,7 @@ abstract final class SeededHash {
   static Map<String, V> textMap<V>() => LinkedHashMap<String, V>(equals: _same, hashCode: text);
 
   /// A new set of texts. It keeps the order in which the texts were added.
-  static Set<String> textSet() => LinkedHashSet<String>(equals: _same, hashCode: text);
+  static Set<String> textSet() => LinkedHashSet(equals: _same, hashCode: text);
 
   /// A new map with keys of Data. It compares the keys with `Data.equals`, and keeps their order.
   static Map<Object?, V> dataMap<V>() => LinkedHashMap<Object?, V>(equals: Data.equals, hashCode: data);

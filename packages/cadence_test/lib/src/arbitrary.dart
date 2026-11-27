@@ -360,7 +360,7 @@ int _units(String text, int scale, num factor, {required bool up}) {
   final rest = fraction.length > scale && fraction.substring(scale).contains(RegExp('[1-9]'));
   var units = BigInt.parse('${match[2]}$kept');
   // Without the rest, the value moves to zero. Thus a rest moves a positive value up, or a negative value down.
-  if (rest && up != negative) units += BigInt.one;
+  if (rest && up != negative) units += .one;
   return (negative ? -units : units).toInt();
 }
 

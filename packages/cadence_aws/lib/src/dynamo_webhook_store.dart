@@ -215,7 +215,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
   };
 
   static DateTime? _timeOf(Object? value) => switch (value) {
-    {'N': final String n} => DateTime.fromMillisecondsSinceEpoch(int.parse(n), isUtc: true),
+    {'N': final String n} => .fromMillisecondsSinceEpoch(int.parse(n), isUtc: true),
     _ => null,
   };
 
@@ -230,7 +230,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
   };
 
   static List<Map<String, Object?>> _items(Map<String, Object?> output) =>
-      (output['Items'] as List<Object?>? ?? const []).cast<Map<String, Object?>>();
+      (output['Items'] as List<Object?>? ?? const []).cast();
 
   static Map<String, Object?> _itemOf(WebhookSubscription s) => {
     'pk': {'S': s.id},
@@ -251,7 +251,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
     if (s.disabledReason case final reason?) 'disabled_reason': {'S': reason},
   };
 
-  static WebhookSubscription _subscriptionOf(Map<String, Object?> item) => WebhookSubscription(
+  static WebhookSubscription _subscriptionOf(Map<String, Object?> item) => .new(
     id: _text(item['pk'])!,
     url: Uri.parse(_text(item['url'])!),
     secrets: _texts(item['secrets']),
@@ -262,7 +262,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
     disabledReason: _text(item['disabled_reason']),
   );
 
-  static WebhookAttempt _attemptOf(Map<String, Object?> item) => WebhookAttempt(
+  static WebhookAttempt _attemptOf(Map<String, Object?> item) => .new(
     subscriptionId: _text(item['pk'])!,
     messageId: _text(item['message_id'])!,
     eventType: _text(item['event_type'])!,

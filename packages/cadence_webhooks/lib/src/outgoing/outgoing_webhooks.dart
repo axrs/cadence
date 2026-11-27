@@ -39,7 +39,7 @@ final class WebhookEvent<E extends Object> {
   final Contract<E> contract;
 
   /// Gives the outbox route of the event. The route enqueues the [fanOut] job in the [store].
-  EffectRoute<D> _route<D>(Job<WebhookMessage, D> fanOut, JobStore Function(D deps) store) => EffectRoute.outbox<E, D>(
+  EffectRoute<D> _route<D>(Job<WebhookMessage, D> fanOut, JobStore Function(D deps) store) => EffectRoute.outbox(
     contract,
     name: type,
     handle: (value, ctx, deps) async {
@@ -399,7 +399,7 @@ final class _Deliver<D> extends JobHandler<WebhookDelivery> {
 bool isPublicAddress(InternetAddress address) {
   if (address.isLoopback || address.isLinkLocal || address.isMulticast) return false;
   final bytes = address.rawAddress;
-  if (address.type == InternetAddressType.IPv4) {
+  if (address.type == .IPv4) {
     final [a, b, ..._] = bytes;
     return !(a == 0 ||
         a == 10 ||

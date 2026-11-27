@@ -24,7 +24,7 @@ void main() {
     final data = {r'$ref': '#/a', r'$schema': 'draft', r"it's\here": 'q', 'mark': "it's"};
     final link = IncomingLink.contract.parse(data).valueOrNull!;
     expect((link.ref, link.schema, link.quote, link.mark), ('#/a', 'draft', 'q', Mark.quoted));
-    final out = OutgoingLink.contract.toData(const OutgoingLink(ref: '#/b', mark: Mark.dollar));
+    final out = OutgoingLink.contract.toData(const OutgoingLink(ref: '#/b', mark: .dollar));
     expect(out, {r'$ref': '#/b', 'mark': r'$dollar'});
   });
 }

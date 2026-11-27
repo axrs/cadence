@@ -248,7 +248,7 @@ final class InMemoryWebhookStore implements SubscriptionStore, DeliveryStore {
     DateTime? failingSince,
     DateTime? disabledAt,
     String? disabledReason,
-  }) => WebhookSubscription(
+  }) => .new(
     id: old.id,
     url: old.url,
     secrets: old.secrets,

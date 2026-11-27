@@ -131,7 +131,7 @@ final class SqsClient {
     String queueUrl, {
     int limit = 10,
     Duration? visibility,
-    Duration wait = Duration.zero,
+    Duration wait = .zero,
   }) async {
     final received = await call('ReceiveMessage', {
       'QueueUrl': queueUrl,

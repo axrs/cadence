@@ -89,7 +89,7 @@ sealed class RangeAsked {
   /// Sorts the [ranges] by their start, and merges the ranges that overlap or touch.
   static List<ByteRange> _merge(List<ByteRange> ranges) {
     final sorted = [...ranges]..sort((a, b) => a.start.compareTo(b.start));
-    final merged = <ByteRange>[sorted.first];
+    final merged = [sorted.first];
     for (final range in sorted.skip(1)) {
       final last = merged.last;
       if (range.start <= last.end + 1) {
@@ -215,7 +215,7 @@ bool _ifRangeMatches(String? value, EntityTag etag, String? lastModified) {
 /// skips the bytes of the stream before the range, and stops the stream after the range. If [read] gives the bytes,
 /// nothing listens to the stream of the [body].
 Future<Checked<EncodedBody>> _slice(EncodedBody body, ByteRange range, RangeReader? read) async {
-  EncodedBody of(Stream<List<int>> stream) => EncodedBody.stream(
+  EncodedBody of(Stream<List<int>> stream) => .stream(
     stream,
     contentType: body.contentType,
     contentEncoding: body.contentEncoding,
@@ -272,7 +272,7 @@ Future<Checked<EncodedBody>> _multipart(
       [for (var i = 0; i < ranges.length; i++) head(i).length + ranges[i].length].fold(0, (a, b) => a + b) +
       tail.length;
   EncodedBody of(Stream<List<int>> stream) =>
-      EncodedBody.stream(stream, contentType: 'multipart/byteranges; boundary=$boundary', length: length);
+      .stream(stream, contentType: 'multipart/byteranges; boundary=$boundary', length: length);
   if (body.bytes case final bytes?) {
     return Pass(
       EncodedBody.bytes(

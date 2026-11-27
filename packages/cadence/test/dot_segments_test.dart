@@ -60,7 +60,7 @@ MkApp<String> app({SecurityPolicy security = const SecurityPolicy.strict()}) => 
 /// The answer of the `has_dot_segments` node in the trace of [res], or `null` if the trace does not have it.
 Answer? dotAnswer(MkResponse res) => [
   for (final step in res.trace.steps.whereType<NodeVisited>())
-    if (step.node == Node.hasDotSegments) step.answer,
+    if (step.node == .hasDotSegments) step.answer,
 ].firstOrNull;
 
 void main() {

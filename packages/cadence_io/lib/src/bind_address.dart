@@ -81,7 +81,7 @@ Future<Checked<(TrackedServerSocket, TrackedServerSocket?)>> bindPorts(
 /// The URI of a server that listens on [address] and [port], for example `http://127.0.0.1:8080`.
 ///
 /// The host of the URI is the bound address as text, not a name.
-Uri serverUri(InternetAddress address, int port) => Uri(scheme: 'http', host: address.address, port: port);
+Uri serverUri(InternetAddress address, int port) => .new(scheme: 'http', host: address.address, port: port);
 
 Future<Checked<InternetAddress>> _lookUp(String name) async {
   try {

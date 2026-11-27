@@ -109,7 +109,7 @@ final class _Notes {
   final delivered = <String>[];
 
   /// The effects of the app. If you give [hold], each delivery waits for it.
-  EffectRegistry<Object?> registry({Future<void>? hold}) => EffectRegistry([
+  EffectRegistry<Object?> registry({Future<void>? hold}) => .new([
     EffectRoute.outbox<String, Object?>(
       _text,
       handle: (note, ctx, _) async {
@@ -142,6 +142,8 @@ App<Object?, Object?> _jobsApp({FakeOutboxStore? outbox, _Notes? notes, bool rel
   root: null,
   work: FakeUnitOfWork<Object?>(),
   effects: EffectHandling(
+    // The right side of `??` cannot infer the type of the registry.
+    // ignore: avoid-inferrable-type-arguments
     registry: notes?.registry() ?? const EffectRegistry<Object?>.none(),
     outbox: (_) => outbox ?? FakeOutboxStore(),
     relay: relayJob ? const RelayJobOptions() : null,
@@ -168,7 +170,7 @@ App<Object?, Object?> _appWithoutOutbox() => App.build(
   effects: const EffectHandling<Object?>(),
 ).valueOrNull!;
 
-EffectEnvelope _envelope(String id) => EffectEnvelope(
+EffectEnvelope _envelope(String id) => .new(
   effectId: id,
   type: 'Note',
   data: id,

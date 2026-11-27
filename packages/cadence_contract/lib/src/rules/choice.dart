@@ -51,7 +51,7 @@ final class Choice<E extends Enum> extends Schema<E> {
   }
 
   /// The lookup of this rule. The rule makes it at the first parse, and then keeps it.
-  _Lookup<E> get _lookup => (_lookups[this] ??= _Lookup<E>.of(this)) as _Lookup<E>;
+  _Lookup<E> get _lookup => (_lookups[this] ??= _Lookup.of(this)) as _Lookup<E>;
 
   /// Returns a `string` description with the constraint `enum`, which lists the wire names.
   @override

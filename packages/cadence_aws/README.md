@@ -185,9 +185,8 @@ Future<Checked<Page<Product>>> listProducts(PageRequest<ProductSort> page) =>
       },
       defaultSort: const DynamoSort(keys: ['pk', 'sk']),
     ).flatMap(
-      (paging) => dynamo
-          .call('Query', paging.query({'TableName': 'products', 'KeyConditionExpression': 'pk = :shop'}))
-          .map(
+      (paging) =>
+          dynamo('Query', paging.query({'TableName': 'products', 'KeyConditionExpression': 'pk = :shop'})).map(
             // The items made from `Items`, in the same order.
             (output) => paging.page(output, [
               for (final item in output['Items'] as List<Object?>? ?? const []) productOf(item),

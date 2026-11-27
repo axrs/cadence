@@ -67,6 +67,8 @@ enum _Status { draft, published }
 Filter<V> _where<V>(FilterOp op, List<V> values, {bool? exists}) => .new([Condition(op, values, exists: exists)]);
 
 /// The behaviour, the filters and the ids that the filters select, for each test.
+// The records of the list need the type: the maps of the filters cannot infer it.
+// ignore: avoid-inferrable-type-arguments
 final _cases = <(String, Map<String, Filter<Object?>?>, List<String>)>[
   ('no filter selects each row', {}, ['a', 'b', 'c']),
   ('a field with no filter selects each row', {'status': null}, ['a', 'b', 'c']),

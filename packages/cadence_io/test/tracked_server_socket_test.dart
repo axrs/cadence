@@ -37,7 +37,7 @@ void main() {
       await accepted;
       expect(sockets.openCount, 1);
 
-      WriteGuard.forPeer(Duration.zero, sockets, address: client.address.address, port: client.port).stall();
+      WriteGuard.forPeer(.zero, sockets, address: client.address.address, port: client.port).stall();
 
       expect(sockets.openCount, 0);
     });

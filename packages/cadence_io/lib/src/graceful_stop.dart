@@ -59,7 +59,7 @@ final class StopDeadline {
   /// The time that is left. It is never less than zero.
   Duration get left {
     final rest = timeout - _watch.elapsed;
-    return rest < Duration.zero ? Duration.zero : rest;
+    return rest < .zero ? .zero : rest;
   }
 
   /// Waits for [step] for the time that is [left].

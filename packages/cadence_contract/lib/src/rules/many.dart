@@ -157,7 +157,7 @@ final class Many<T> extends Schema<List<T>> {
       text.isEmpty ? const [] : [for (final item in text.split(',')) item.trim()];
 
   // A client controls the items, so the index uses a hash with a seed.
-  static Map<Object?, int> _indexMap() => SeededHash.dataMap<int>();
+  static Map<Object?, int> _indexMap() => SeededHash.dataMap();
 
   @override
   SchemaDescription describe() => .new(

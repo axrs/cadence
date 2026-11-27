@@ -129,10 +129,10 @@ RETURNING $_columns''');
 
   static Session? _sessionOf(Result rows) => switch (rows.firstOrNull) {
     null => null,
-    final row => Session(
+    final row => .new(
       hash: row[0]! as String,
       subject: row[1]! as String,
-      data: (row[2]! as Map).cast<String, Object?>(),
+      data: (row[2]! as Map).cast(),
       createdAt: (row[3]! as DateTime).toUtc(),
       touchedAt: (row[4]! as DateTime).toUtc(),
       idle: Duration(milliseconds: row[5]! as int),

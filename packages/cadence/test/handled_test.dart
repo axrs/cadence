@@ -4,7 +4,7 @@ import 'package:test/test.dart';
 final _trace = DecisionTrace(
   requestId: 'req_1',
   startedAt: DateTime.utc(2026),
-  duration: Duration.zero,
+  duration: .zero,
   status: 200,
   terminalNode: .isServiceAvailable,
   steps: const [],

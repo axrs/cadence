@@ -173,7 +173,7 @@ void main() {
       final clock = MkClock(deadline.subtract(const Duration(seconds: 3)));
       final ctx = contexts.single;
       expect(ctx.timeLeft(clock: clock), const Duration(milliseconds: 2750));
-      expect(ctx.timeLeft(margin: Duration.zero, clock: clock), const Duration(seconds: 3));
+      expect(ctx.timeLeft(margin: .zero, clock: clock), const Duration(seconds: 3));
       clock.advance(const Duration(seconds: 4));
       expect(ctx.timeLeft(clock: clock), Duration.zero);
       final none = RequestContext(requestId: 'req_2', endpoint: _endpoint);
@@ -245,7 +245,7 @@ void main() {
       final headers = ctx.outboundHeaders(requestId: true);
       expect(_traceparent.firstMatch(headers['traceparent']!)![1], span.traceId);
       expect(headers['x-request-id'], 'job_1');
-      expect(ctx.timeLeft(margin: Duration.zero), ctx.deadline.difference(_start));
+      expect(ctx.timeLeft(margin: .zero), ctx.deadline.difference(_start));
     });
   });
 }

@@ -76,7 +76,7 @@ Checked<RelayWorker<R, D>?> relayWorkerOf<R, D>(
       return Fail(issues);
     case Pass(:final value):
       return Pass(
-        RelayWorker<R, D>(
+        RelayWorker(
           value,
           idle: relay.idle,
           wake: relay.wake,
@@ -160,7 +160,7 @@ void writeIssues(StringSink sink, String title, Issues issues) => sink
 /// to [err]. Give the result to [startJobWorkers]. This function does not throw.
 JobWorkers<R, D>? jobWorkersOf<R, D>(App<R, D> app, {required bool jobs, required StringSink err}) {
   if (!jobs || app.jobRegistry.jobs.isEmpty) return null;
-  return JobWorkers<R, D>(
+  return JobWorkers(
     JobRunner.of(app),
     onFail: (where, issues) => writeIssues(err, 'A job $where failed.', issues),
   );

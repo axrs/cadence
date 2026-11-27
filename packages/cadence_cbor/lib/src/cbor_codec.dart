@@ -272,7 +272,7 @@ final class _Reader {
   }
 
   /// Gives the true value of the 64 bits of an [argument].
-  static BigInt unsigned(int argument) => BigInt.from(argument).toUnsigned(64);
+  static BigInt unsigned(int argument) => .from(argument).toUnsigned(64);
 
   /// Gives the integer of the major type 0 or 1 with the 64 bits of [argument].
   ///

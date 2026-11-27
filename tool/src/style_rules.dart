@@ -264,11 +264,10 @@ final class _Finder extends RecursiveAstVisitor<void> {
   /// Gives the findings of the full file: the `else` branches, the uses and the length of the file.
   List<StyleFinding> fileFindings(int fileLines) => [
     for (final MapEntry(key: name, value: (:count, :line)) in _elses.entries)
-      StyleFinding(path, name, StyleRule.elseAfterReturn, value: count, line: line),
+      StyleFinding(path, name, .elseAfterReturn, value: count, line: line),
     for (final MapEntry(key: rule, value: (:count, :line)) in _uses.entries)
       StyleFinding(path, fileName, rule, value: count, line: line),
-    if (fileLines > maxFileLines)
-      StyleFinding(path, fileName, StyleRule.fileLength, value: fileLines, line: maxFileLines + 1),
+    if (fileLines > maxFileLines) StyleFinding(path, fileName, .fileLength, value: fileLines, line: maxFileLines + 1),
   ];
 
   @override
@@ -316,7 +315,7 @@ final class _Finder extends RecursiveAstVisitor<void> {
     if (!node.isStatic && !node.fields.isFinal && !node.fields.isConst) {
       for (final variable in node.fields.variables) {
         final name = [..._scope, variable.name.lexeme].join('.');
-        found.add(StyleFinding(path, name, StyleRule.mutableField, value: 1, line: _lineOf(variable.name)));
+        found.add(StyleFinding(path, name, .mutableField, value: 1, line: _lineOf(variable.name)));
       }
     }
     super.visitFieldDeclaration(node);
@@ -334,19 +333,19 @@ final class _Finder extends RecursiveAstVisitor<void> {
 
   @override
   void visitNamedType(NamedType node) {
-    if (node.importPrefix == null && node.name.lexeme == 'dynamic') _use(StyleRule.dynamic, node.name);
+    if (node.importPrefix == null && node.name.lexeme == 'dynamic') _use(.dynamic, node.name);
     super.visitNamedType(node);
   }
 
   @override
   void visitPostfixExpression(PostfixExpression node) {
-    if (node.operator.type == TokenType.BANG) _use(StyleRule.nullAssertion, node.operator);
+    if (node.operator.type == .BANG) _use(.nullAssertion, node.operator);
     super.visitPostfixExpression(node);
   }
 
   @override
   void visitNullAssertPattern(NullAssertPattern node) {
-    _use(StyleRule.nullAssertion, node.operator);
+    _use(.nullAssertion, node.operator);
     super.visitNullAssertPattern(node);
   }
 
@@ -366,13 +365,13 @@ final class _Finder extends RecursiveAstVisitor<void> {
     final count = _publicMembers(members).length;
     if (count <= maxPublicMembers) return;
     final qualified = [..._scope, name].join('.');
-    found.add(StyleFinding(path, qualified, StyleRule.publicMembers, value: count, line: _lineOf(at)));
+    found.add(StyleFinding(path, qualified, .publicMembers, value: count, line: _lineOf(at)));
   }
 
   /// Visits the function [node]. If [setter] is not `null`, the function is a setter with this name.
   void _function(String name, AstNode node, {Token? setter}) {
     final qualified = [..._scope, name].join('.');
-    if (setter != null) found.add(StyleFinding(path, qualified, StyleRule.setter, value: 1, line: _lineOf(setter)));
+    if (setter != null) found.add(StyleFinding(path, qualified, .setter, value: 1, line: _lineOf(setter)));
     _functions.add(qualified);
     _within(name, node);
     _functions.removeLast();
@@ -392,10 +391,10 @@ final class _Finder extends RecursiveAstVisitor<void> {
     final positional = parameters?.parameters.where((each) => each.isPositional).length ?? 0;
     final bodyLines = _bodyLines(body);
     if (positional > maxPositional) {
-      found.add(StyleFinding(path, qualified, StyleRule.positional, value: positional, line: _lineOf(at)));
+      found.add(StyleFinding(path, qualified, .positional, value: positional, line: _lineOf(at)));
     }
     if (bodyLines > maxBodyLines) {
-      found.add(StyleFinding(path, qualified, StyleRule.length, value: bodyLines, line: _lineOf(at)));
+      found.add(StyleFinding(path, qualified, .length, value: bodyLines, line: _lineOf(at)));
     }
     return unique;
   }

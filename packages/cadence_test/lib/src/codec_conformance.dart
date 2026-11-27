@@ -180,19 +180,19 @@ const _plain = <String, Object?>{
 
 Object? _nested(int depth) => depth == 0 ? 1 : [_nested(depth - 1)];
 
-Uint8List _encoded(Codec codec, Object? data) => Uint8List.fromList(codec.encode(data).valueOrNull?.bytes ?? const []);
+Uint8List _encoded(Codec codec, Object? data) => .fromList(codec.encode(data).valueOrNull?.bytes ?? const []);
 
-Uint8List _bytes(RawResponse res) => Uint8List.fromList(res.body.bytes ?? const []);
+Uint8List _bytes(RawResponse res) => .fromList(res.body.bytes ?? const []);
 
 /// An app with one endpoint, which rejects each request with two issues, and the JSON codec as the fallback.
 App<String, String> _appWith(Codec codec) => App.build<String, String>(
   routes: [
     Route<String, String>.of(
-      const Endpoint<String>(
+      const Endpoint(
         name: 'GetReport',
         method: .get,
         path: '/reports/:id',
-        incoming: RequestContract<String>(name: 'Incoming', read: _readNothing),
+        incoming: RequestContract(name: 'Incoming', read: _readNothing),
         authentication: .none,
         responses: {},
       ),

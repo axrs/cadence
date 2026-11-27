@@ -154,5 +154,5 @@ final class SnsClient {
     for (final name in const ['Code', 'Message']) name: _element(name),
   };
 
-  static RegExp _element(String name) => RegExp('<$name>([^<]*)</$name>');
+  static RegExp _element(String name) => .new('<$name>([^<]*)</$name>');
 }
