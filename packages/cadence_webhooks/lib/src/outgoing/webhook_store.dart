@@ -111,7 +111,8 @@ final class WebhookAttempt {
   final Duration duration;
 
   @override
-  String toString() => 'WebhookAttempt($subscriptionId, $messageId, #$attempt, ${outcome.name}, $status)';
+  String toString() =>
+      'WebhookAttempt($subscriptionId, $messageId, #$attempt, ${outcome.name}, ${status ?? 'no status'})';
 }
 
 /// Keeps the subscriptions of outgoing webhooks.

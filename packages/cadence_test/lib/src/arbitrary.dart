@@ -358,7 +358,7 @@ int _units(String text, int scale, num factor, {required bool up}) {
   final fraction = match[3] ?? '';
   final kept = fraction.padRight(scale, '0').substring(0, scale);
   final rest = fraction.length > scale && fraction.substring(scale).contains(RegExp('[1-9]'));
-  var units = BigInt.parse('${match[2]}$kept');
+  var units = BigInt.parse('${match[2] ?? ''}$kept');
   // Without the rest, the value moves to zero. Thus a rest moves a positive value up, or a negative value down.
   if (rest && up != negative) units += .one;
   return (negative ? -units : units).toInt();

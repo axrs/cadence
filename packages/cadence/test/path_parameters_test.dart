@@ -44,7 +44,7 @@ void main() {
     ];
     expect(issues, hasLength(2), reason: 'each route gives its issue');
     expect(
-      issues.first.hint.toString(),
+      '${issues.first.hint}',
       allOf(contains('GetNote'), contains('id'), contains('/notes/:noteId'), contains('noteId')),
     );
   });

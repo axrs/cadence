@@ -56,7 +56,7 @@ void runFilterConformance(String name, Future<FilterUnderTest> Function() build)
       test(behaviour, () async {
         final found = await underTest.idsOf(filters);
 
-        expect(found.valueOrNull, ids, reason: '${found.issuesOrNull}');
+        expect(found.valueOrNull, ids, reason: '${found.issuesOrNull ?? 'no issues'}');
       });
     }
   });

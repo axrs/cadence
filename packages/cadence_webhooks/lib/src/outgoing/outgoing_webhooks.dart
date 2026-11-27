@@ -354,7 +354,7 @@ final class _Deliver<D> extends JobHandler<WebhookDelivery> {
       at: started,
       outcome: delivered ? .delivered : .failed,
       status: status,
-      error: error ?? (delivered ? null : 'the status $status is not 2xx'),
+      error: error ?? (delivered ? null : 'the status ${status ?? 'with no number'} is not 2xx'),
       duration: ctx.clock.now().difference(started),
     );
     if (await webhooks.deliveries(deps).record(attempt) case Fail(:final issues)) return Fail(issues);

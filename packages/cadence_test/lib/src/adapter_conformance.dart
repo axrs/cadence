@@ -288,7 +288,7 @@ void runAdapterConformance(String name, AdapterUnderTest Function() build) {
         ('/files/.env', null, 404),
         ('/files/notes/%2e%2e/%2e%2e/%2e%2e/secret.txt', null, 404),
       ]) {
-        expect((await get(path, range)).status, status, reason: '$path $range');
+        expect((await get(path, range)).status, status, reason: '$path ${range ?? 'with no range'}');
       }
       // If the path keeps `%2F..` and `%5C..`, the engine refuses the dot segment with 400. A platform can
       // decode the path before the adapter, for example API Gateway REST APIs. Then `%2F..` and `%5C..` become dot

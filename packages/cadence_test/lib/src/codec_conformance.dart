@@ -81,7 +81,7 @@ void _problemTests(CodecUnderTest underTest) {
 
     final problem = codec.decode(_bytes(await _rejected(app, '${codec.mediaType}'))).valueOrNull;
 
-    expect(Data.equals(problem, underTest.decodedAs(json)), isTrue, reason: '$problem');
+    expect(Data.equals(problem, underTest.decodedAs(json)), isTrue, reason: '${problem ?? 'null'}');
   });
 }
 
@@ -92,7 +92,7 @@ void _dataTests(CodecUnderTest underTest) {
   test('each plain Data value comes back after encode and decode', () {
     final back = codec.decode(_encoded(codec, _plain)).valueOrNull;
 
-    expect(Data.equals(back, underTest.decodedAs(_plain)), isTrue, reason: '$back');
+    expect(Data.equals(back, underTest.decodedAs(_plain)), isTrue, reason: '${back ?? 'null'}');
   });
 
   test('a value that is not Data gives an internal issue with its pointer, and not its value', () {

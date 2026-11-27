@@ -220,7 +220,7 @@ List<String> _staleEntries(StyleCounts baseline, StyleCounts now) => [
   for (final MapEntry(key: path, value: names) in baseline.entries)
     for (final MapEntry(key: name, value: rules) in names.entries)
       for (final rule in rules.keys)
-        if (now[path]?[name]?[rule] == null) '$path: $name: $rule (the baseline has ${rules[rule]})',
+        if (now[path]?[name]?[rule] == null) '$path: $name: $rule (the baseline has ${rules[rule] ?? 0})',
 ];
 
 StyleCounts _sorted(StyleCounts counts) => {
@@ -281,7 +281,7 @@ final class _Finder extends RecursiveAstVisitor<void> {
 
   @override
   void visitExtensionDeclaration(ExtensionDeclaration node) {
-    final name = node.name?.lexeme ?? 'extension on ${node.onClause?.extendedType.toSource()}';
+    final name = node.name?.lexeme ?? 'extension on ${node.onClause?.extendedType.toSource() ?? 'a type'}';
     _members(name, node.name ?? node.beginToken, node.body.members);
     _within(name, node);
   }

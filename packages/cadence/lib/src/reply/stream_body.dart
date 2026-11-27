@@ -101,7 +101,7 @@ final class CsvWriter implements ItemWriter {
     null => '',
     String() => _neutral(value),
     Map<Object?, Object?>() || List<Object?>() => jsonEncode(_plain(value)),
-    _ => '${_plain(value)}',
+    _ => '${_plain(value) ?? ''}',
   };
 
   /// Changes [value] into a value that `jsonEncode` accepts, as the JSON codec does: a decimal gives its text, and

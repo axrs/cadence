@@ -65,9 +65,9 @@ void runWebhookStoreConformance(String name, Future<WebhookStoreUnderTest> Funct
             s.secrets.join(' '),
             (s.eventTypes.toList()..sort()).join(','),
             s.state.name,
-            '${s.failingSince?.toUtc()}',
-            '${s.disabledAt?.toUtc()}',
-            '${s.disabledReason}',
+            '${s.failingSince?.toUtc() ?? 'null'}',
+            '${s.disabledAt?.toUtc() ?? 'null'}',
+            s.disabledReason ?? 'null',
           ].join(' | ');
 
     test('a saved subscription comes back with each field, and a second save replaces it', () async {

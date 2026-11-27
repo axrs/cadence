@@ -273,7 +273,7 @@ final class _StaticHandler extends ActionHandler<Object?> {
         return byQuality != 0 ? byQuality : codings.indexOf(a).compareTo(codings.indexOf(b));
       });
     for (final coding in ordered) {
-      final copy = '$path${copies[coding]}';
+      final copy = '$path${copies[coding] ?? ''}';
       switch (await files.source.stat(copy)) {
         case Fail(:final issues):
           return Fail(issues);

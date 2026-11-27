@@ -214,7 +214,7 @@ final class ListNotesHandler extends ActionHandler<void> {
     );
     return switch (answer) {
       Pass(value: (status: _, retryAfter: _, :final body)) => Reply.ok(
-        Bff.notesContract.of([for (final note in jsonDecode(body) as List<Object?>) '$note']),
+        Bff.notesContract.of([for (final note in jsonDecode(body) as List<Object?>) '${note ?? ''}']),
       ),
       Fail(:final issues) => Reply.reject(issues),
     };

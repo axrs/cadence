@@ -65,6 +65,6 @@ void main() {
       work: const UnitOfWork.none(reason: 'the files are in memory'),
     );
     expect((await custom.send(MkRequest.get('/app/config.json'))).headers['cache-control'], 'no-store');
-    expect((await custom.send(MkRequest.get('/app/cube.glb'))).contentType.toString(), 'model/gltf-binary');
+    expect('${(await custom.send(MkRequest.get('/app/cube.glb'))).contentType}', 'model/gltf-binary');
   });
 }

@@ -275,7 +275,7 @@ MkRequest _requestFor(Endpoint<Object?> endpoint, VersionPolicy versions, {Strin
     first = false;
     return dots!;
   });
-  if (first) path = path.endsWith('/') ? '$path$dots' : '$path/$dots';
+  if (first) path = path.endsWith('/') ? '$path${dots ?? ''}' : '$path/${dots ?? ''}';
   final request = MkRequest(endpoint.method, path);
   if (versions.isSingle) return request;
   for (final version in versions.known) {

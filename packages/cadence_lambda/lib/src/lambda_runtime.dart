@@ -323,11 +323,16 @@ final class LambdaRuntime {
         // A failure of the body is a failure of this invocation only, not of the Runtime API. Write it to the log,
         // and continue the loop. The work after the response still runs, because the handler finished.
         if (bodyError == null) return Fail(issues);
-        stderr.writeln('cadence: the streamed body of the invocation ${invocation.requestId} failed: $bodyError');
+        _logBodyError(invocation, bodyError);
       }
       if (reply.afterResponse case final work?) await _after(invocation, work);
     }
   }
+
+  // A closure sets the error, so the check before the call cannot make its type not null.
+  static void _logBodyError(Invocation invocation, Object? error) => stderr.writeln(
+    'cadence: the streamed body of the invocation ${invocation.requestId} failed: ${error ?? 'an unknown error'}',
+  );
 
   static Future<T> _within<T>(Invocation invocation, Future<T> Function() run) =>
       runZoned(run, zoneValues: {_invocationKey: invocation});

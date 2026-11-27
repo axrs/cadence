@@ -50,12 +50,12 @@ void main() {
     final response = await app.send(MkRequest.get('/app/app.3f9a1c2b.js'));
     expect(response.status, 200);
     expect(utf8.decode(response.bytes), 'console.log(1);');
-    expect(response.contentType.toString(), startsWith('text/javascript'));
+    expect('${response.contentType}', startsWith('text/javascript'));
     expect(response.headers['etag'], startsWith('"'));
     expect(response.headers['last-modified'], 'Tue, 01 Dec 2026 08:30:00 GMT');
     expect(response.headers['cache-control'], StaticFiles.immutable);
     expect(response.headers['accept-ranges'], 'bytes');
-    expect((await app.send(MkRequest.get('/app/logo.unknown'))).contentType.toString(), 'application/octet-stream');
+    expect('${(await app.send(MkRequest.get('/app/logo.unknown'))).contentType}', 'application/octet-stream');
   });
 
   test('the prefix and a folder serve the index, and HTML gets no-cache and the CSP of the group', () async {
@@ -192,7 +192,7 @@ void main() {
       StaticFiles('/app', source: source, types: {'unknown': 'image/x-test'}, cache: (path) => null),
     );
     final response = await custom.send(MkRequest.get('/app/logo.unknown'));
-    expect(response.contentType.toString(), 'image/x-test');
+    expect('${response.contentType}', 'image/x-test');
     expect(response.headers['cache-control'], isNull);
     expect(StaticFiles.cacheOf('assets/app-1a2b3c4d5e.css'), StaticFiles.immutable);
     expect(StaticFiles.cacheOf('assets/app.css'), 'public, max-age=3600');
@@ -244,7 +244,7 @@ void main() {
         expect(response.status, 200, reason: accept);
         expect(response.response.body.contentEncoding, coding, reason: accept);
         expect(utf8.decode(response.bytes), body, reason: accept);
-        expect(response.contentType.toString(), startsWith('text/javascript'), reason: accept);
+        expect('${response.contentType}', startsWith('text/javascript'), reason: accept);
         expect(vary(response), contains('accept-encoding'), reason: accept);
       }
     });
@@ -288,7 +288,7 @@ void main() {
     test('a copy is also a file by its own name, with no coding', () async {
       final response = await get('/app/app.js.gz', accept: 'gzip');
       expect((response.status, response.response.body.contentEncoding), (200, null));
-      expect(response.contentType.toString(), 'application/octet-stream');
+      expect('${response.contentType}', 'application/octet-stream');
     });
 
     test('with no precompressed codings, the routes send the file and do not vary', () async {

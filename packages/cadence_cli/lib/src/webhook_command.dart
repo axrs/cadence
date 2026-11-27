@@ -208,7 +208,7 @@ Future<int> webhookSend(
   try {
     data = jsonDecode(options.data ?? '{}');
   } on FormatException {
-    err.writeln('cadence webhook send: --data must be JSON, not ${options.data}.');
+    err.writeln('cadence webhook send: --data must be JSON, not ${options.data ?? '{}'}.');
     return null;
   }
   final body = utf8.encode(jsonEncode({'type': options.type, 'timestamp': at.toIso8601String(), 'data': data}));

@@ -141,7 +141,7 @@ final class SecretsManagerSource implements ConfigSource {
       for (final MapEntry(:key, :value) in decoded.entries)
         key: switch (value) {
           final String text => text,
-          num() || bool() || null => '$value',
+          num() || bool() || null => '${value ?? 'null'}',
           _ => jsonEncode(value),
         },
     });

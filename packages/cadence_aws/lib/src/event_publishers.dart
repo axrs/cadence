@@ -42,10 +42,14 @@ final class EventBridgePublisher implements EventPublisher {
       Fail(:final issues) => Fail(issues),
       Pass(value: {'FailedEntryCount': final int failed, 'Entries': [final Map<String, Object?> result, ...]})
           when failed > 0 =>
-        Fail(Issues.single(UpstreamFailed('events', cause: '${result['ErrorCode']}: ${result['ErrorMessage']}'))),
+        Fail(Issues.single(UpstreamFailed('events', cause: _causeOf(result)))),
       Pass() => const Pass(null),
     };
   }
+
+  /// Gives the code and the message of the failed [entry] of `PutEvents`.
+  static String _causeOf(Map<String, Object?> entry) =>
+      '${entry['ErrorCode'] ?? 'no code'}: ${entry['ErrorMessage'] ?? 'no message'}';
 }
 
 /// Publishes each event to a topic of SNS with `Publish`.

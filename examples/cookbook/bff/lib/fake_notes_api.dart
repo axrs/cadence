@@ -50,7 +50,7 @@ final class FakeNotesApiServer {
       case ('POST', '/tokens'):
         final body = jsonDecode(text) as Map<String, Object?>;
         if (body['password'] == 'correct horse') {
-          response.write('tok_${body['user']}');
+          response.write('tok_${body['user'] ?? ''}');
         } else {
           response.statusCode = 401;
         }

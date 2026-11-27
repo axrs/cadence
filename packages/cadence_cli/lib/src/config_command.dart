@@ -128,15 +128,15 @@ Future<int> configVariables(
     return exitOk;
   }
   out
-    ..writeln('${result['name']}: ${variables.length} variable(s).')
+    ..writeln('${result['name'] ?? 'The app'}: ${variables.length} variable(s).')
     ..writeln(
       textTable(
         ['NAME', 'TYPE', 'REQUIRED', 'DEFAULT', 'SECRET', 'RULES'],
         [
           for (final variable in variables)
             [
-              '${variable['name']}',
-              '${variable['type']}',
+              '${variable['name'] ?? ''}',
+              '${variable['type'] ?? ''}',
               variable['required'] == true ? 'yes' : 'no',
               if (variable['secret'] == true || !variable.containsKey('default')) '' else _text(variable['default']),
               variable['secret'] == true ? 'yes' : 'no',
@@ -154,5 +154,5 @@ Future<int> configVariables(
 /// Gives the [value] as a short text: a list with commas, and a text with no quotes.
 String _text(Object? value) => switch (value) {
   final List<Object?> list => list.map(_text).join('|'),
-  _ => '$value',
+  _ => '${value ?? 'null'}',
 };

@@ -96,7 +96,7 @@ final class ShopConfig {
       };
 
   @override
-  String toString() => 'ShopConfig(port: $port, adminPort: $adminPort, databaseUrl: $databaseUrl)';
+  String toString() => 'ShopConfig(port: $port, adminPort: $adminPort, databaseUrl: ${databaseUrl ?? 'none'})';
 }
 
 void _print(String line) => stdout.writeln(line);

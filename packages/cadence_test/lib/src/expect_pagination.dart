@@ -82,7 +82,7 @@ Future<void> expectPagination<D>(
         for (var i = 1; i < values.length; i++) {
           final order = _compare(values[i - 1], values[i]);
           if (sort.startsWith('-') ? order < 0 : order > 0) {
-            fail('step 2: the items of $sort are not in order: ${values[i - 1]} comes before ${values[i]}');
+            fail('step 2: $sort is not in order: ${values[i - 1] ?? 'null'} comes before ${values[i] ?? 'null'}');
           }
         }
       }

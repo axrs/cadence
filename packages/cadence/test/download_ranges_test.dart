@@ -149,7 +149,7 @@ void main() {
       expect(utf8.decode(response.bytes), body, reason: value);
       expect(response.headers['content-range'], contentRange, reason: value);
       expect(response.headers['accept-ranges'], 'bytes', reason: value);
-      expect(response.contentType.toString(), startsWith('text/plain'), reason: value);
+      expect('${response.contentType}', startsWith('text/plain'), reason: value);
       expect(response.response.body.length, body.length, reason: value);
       expect(
         [

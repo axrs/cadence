@@ -218,7 +218,7 @@
       "function-length": 38
     },
     "EffectRoute.publish": {
-      "function-length": 38
+      "function-length": 37
     }
   },
   "packages/cadence/lib/src/effect/effect_settler.dart": {
@@ -2378,7 +2378,7 @@
   },
   "packages/cadence_webhooks/lib/src/outgoing/outgoing_webhooks.dart": {
     "WebhookEvent._route": {
-      "function-length": 26
+      "function-length": 25
     },
     "_Deliver.run": {
       "function-length": 50
