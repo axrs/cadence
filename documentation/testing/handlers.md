@@ -287,7 +287,7 @@ Give `work` to replace the unit of work, for example with a `FakeUnitOfWork`.
 
 If the root `R` of the app is not its dependencies `D`, give `MkApp.of` an `unbound` function that makes a `D` from
 the root. The default is the `unbound` function of the app. The test app calls it one time, and uses the result as
-`app.dependencies`: a route with no work, the effects and the jobs get it. The unit of work and the interceptors get
+`app.deps`: a route with no work, the effects and the jobs get it. The unit of work and the interceptors get
 the root of the app. If an interceptor gives a different root with `withRoot`, only the unit of work gets that root.
 
 ## Issues and statuses

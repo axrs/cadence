@@ -172,7 +172,7 @@ void main() {
 }
 ```
 
-In a test of a handler, give `MkApp` the fake dependencies: `MkApp(routes: …, dependencies: (notes: NoteStore({})))`.
+In a test of a handler, give `MkApp` the fake dependencies: `MkApp(routes: …, deps: (notes: NoteStore({})))`.
 The [tutorial](../tutorial/step-01.md) does this in each step.
 
 ## Limits

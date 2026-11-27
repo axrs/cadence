@@ -83,7 +83,7 @@ final res = await app.send(MkRequest.get('/notes/nte_1'));
 expect(res, allOf(hasStatus(200), hasContract(Note.contract)));
 ```
 
-The root and the request dependencies are the same `dependencies`. `MkApp.logs` keeps the log lines of the app.
+The root and the request dependencies are the same `deps`. `MkApp.logs` keeps the log lines of the app.
 
 ### The unit of work in a test: `FakeUnitOfWork`
 

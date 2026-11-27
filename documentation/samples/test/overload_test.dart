@@ -10,7 +10,7 @@ final class TenantHeader implements Authenticator<ReportDeps> {
   const TenantHeader();
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, ReportDeps dependencies) async =>
+  Future<AuthOutcome> authenticate(RawRequest request, ReportDeps deps) async =>
       switch (request.header('x-tenant')) {
         null => const Anonymous(),
         final tenant => Authenticated(Identity(subject: 'user-$tenant', issuer: 'test', kind: .user, tenant: tenant)),
