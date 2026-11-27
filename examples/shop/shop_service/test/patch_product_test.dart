@@ -21,7 +21,7 @@ void main() {
       aProduct(),
       aProduct(id: 'prd_old', status: .discontinued),
     ], () => DateTime.utc(2026, 12, 10, 9));
-    app = shopApp(dependencies: ShopDeps.fake(products: store));
+    app = shopApp(deps: ShopDeps.fake(products: store));
   });
 
   Future<MkResponse> patch(String id, Map<String, Object?> body, {String type = 'application/merge-patch+json'}) =>

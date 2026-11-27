@@ -12,7 +12,7 @@ import 'support/shop_app.dart';
 void main() {
   final rows = <String, Map<String, Object?>>{};
   final store = InMemoryProductStore.on(rows);
-  final app = shopApp(dependencies: ShopDeps.fake(products: store));
+  final app = shopApp(deps: ShopDeps.fake(products: store));
 
   /// Replaces the products of the store with the [products].
   void seed(Iterable<Product> products) {

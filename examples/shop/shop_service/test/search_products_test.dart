@@ -38,7 +38,7 @@ void main() {
           ),
         );
       }
-      app = shopApp(dependencies: ShopDeps.fake(products: store));
+      app = shopApp(deps: ShopDeps.fake(products: store));
     });
 
     /// Gives the ids of the products that `GET /products?[query]` finds.
@@ -122,7 +122,7 @@ void main() {
         return const Pass<Product?>(null);
       }),
     );
-    final app = shopApp(dependencies: ShopDeps.fake(products: store));
+    final app = shopApp(deps: ShopDeps.fake(products: store));
     final res = await app.send(MkRequest.get('/products?q=lamp&currency=EUR&minPrice=10.00&sort=-price&limit=5'));
     expect(res, allOf(hasStatus(200), hasData({'items': isEmpty})));
     expect(

@@ -14,7 +14,7 @@ import 'support/shop_app.dart';
 
 /// The parts of a response that a client sees. Strict mode is off, because a test sends a request with no answer.
 Future<List<Object?>> seen(ProductStore store, MkRequest request) async {
-  final res = await shopApp(dependencies: ShopDeps.fake(products: store), strict: false).send(request);
+  final res = await shopApp(deps: ShopDeps.fake(products: store), strict: false).send(request);
   return [res.status, res.data];
 }
 

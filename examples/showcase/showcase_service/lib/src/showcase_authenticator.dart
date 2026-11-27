@@ -13,7 +13,7 @@ final class ShowcaseAuthenticator<D> implements Authenticator<D> {
   const ShowcaseAuthenticator();
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, D dependencies) async =>
+  Future<AuthOutcome> authenticate(RawRequest request, D deps) async =>
       switch (request.header('authorization')?.split(' ')) {
         null => const Anonymous(),
         ['Bearer', final token] when token.startsWith('usr_') => Authenticated(

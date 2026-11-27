@@ -21,7 +21,7 @@ void main() {
         aProduct(id: 'prd_draft', status: .draft),
         aProduct(id: 'prd_old', status: .discontinued),
       ]);
-      app = shopApp(dependencies: ShopDeps.fake(products: store));
+      app = shopApp(deps: ShopDeps.fake(products: store));
     });
 
     Future<MkResponse> delete(String id, {String? ifMatch}) {
@@ -71,7 +71,7 @@ void main() {
     store.mk
       ..next(MkReply.pass(aProduct()))
       ..next(MkReply.fail(const PreconditionFailed('If-Match')));
-    final app = shopApp(dependencies: ShopDeps.fake(products: store));
+    final app = shopApp(deps: ShopDeps.fake(products: store));
     final res = await app.send(MkRequest(HttpMethod.delete, '/products/prd_1').header('if-match', '"prd_1.3"'));
     expect(res, hasStatus(412));
     expect(res.trace, haltedAt(.handleFound));

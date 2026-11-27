@@ -78,7 +78,7 @@ void main() {
     final store = MkProductStore()..mk.next(MkReply.value(Pass(aProduct(id: 'prd_7'))));
     final work = FakeUnitOfWork<ShopDeps>();
     final app = shopApp(
-      dependencies: ShopDeps.fake(products: store),
+      deps: ShopDeps.fake(products: store),
       work: work,
     );
     final res = await app.send(MkRequest.get('/exports/products'));

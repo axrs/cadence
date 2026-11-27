@@ -12,7 +12,7 @@ import 'support/shop_app.dart';
 
 void main() {
   test('GetProduct writes product.read, with the fields of the request', () async {
-    final app = shopApp(dependencies: ShopDeps.fake(products: InMemoryProductStore.on({})..put(aProduct())));
+    final app = shopApp(deps: ShopDeps.fake(products: InMemoryProductStore.on({})..put(aProduct())));
     await app.send(MkRequest.get('/products/prd_1'));
     expect(
       app.logs,

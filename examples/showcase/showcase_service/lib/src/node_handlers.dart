@@ -21,7 +21,7 @@ final class FixedHandler extends ActionHandler<void> {
 }
 
 /// The handler of `GET /nodes/forward/:id`. It gives the path parameter as it is, for example `...`.
-Future<Reply> forward(String id, RequestContext ctx, Object? dependencies) async => _message('forwarded: $id');
+Future<Reply> forward(String id, RequestContext ctx, Object? deps) async => _message('forwarded: $id');
 
 /// The handler of `GET /nodes/ok`.
 FixedHandler okHandler() => FixedHandler(() => _message('ok'));

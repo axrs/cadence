@@ -10,7 +10,7 @@ import 'package:shop_service/shop_service.dart';
 /// Each test starts with one call, for example `shopApp(dependencies: ShopDeps.fake(products: store))`.
 ///
 /// - [routes]: the default is all routes, [shopRoutes]. Give fewer routes to test one route alone.
-/// - [dependencies]: the default is `ShopDeps.fake()`, with an empty store in memory for each store.
+/// - [deps]: the default is `ShopDeps.fake()`, with an empty store in memory for each store.
 /// - [work]: the default is a new `FakeUnitOfWork`. Give one to examine its log or to cause a failure.
 /// - [outbox]: the default is a new `FakeOutboxStore`, for the effects of [shopEffects]. Read it with `app.outbox`.
 /// - [afterResponse]: the default runs the work after the response before `send` returns.
@@ -19,7 +19,7 @@ import 'package:shop_service/shop_service.dart';
 ///   example a `500`.
 MkApp<ShopDeps> shopApp({
   List<Route<Object?, ShopDeps>>? routes,
-  ShopDeps? dependencies,
+  ShopDeps? deps,
   FakeUnitOfWork<ShopDeps>? work,
   OutboxStore? outbox,
   AfterResponseMode afterResponse = .beforeSendReturns,
@@ -29,7 +29,7 @@ MkApp<ShopDeps> shopApp({
   bool strict = true,
 }) => MkApp(
   routes: routes ?? shopRoutes,
-  deps: dependencies ?? ShopDeps.fake(),
+  deps: deps ?? ShopDeps.fake(),
   work: work ?? FakeUnitOfWork<ShopDeps>(),
   effects: EffectHandling(registry: shopEffects, outbox: outbox == null ? null : (_) => outbox),
   afterResponse: afterResponse,

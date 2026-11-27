@@ -20,7 +20,7 @@ void main() {
       memberships: {'x': Membership(shopId: 'x', role: .owner)},
     );
     final app = shopApp(
-      dependencies: ShopDeps.fake(products: store),
+      deps: ShopDeps.fake(products: store),
       authenticator: MkAuthenticator<ShopDeps>.as(owner, scopes: {'products:write', 'refunds:write'}),
     );
     final report = await expectConventions(

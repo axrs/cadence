@@ -48,12 +48,12 @@ final class LocalAuthenticator implements Authenticator<ReportsRoot> {
   const LocalAuthenticator();
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, ReportsRoot dependencies) async {
+  Future<AuthOutcome> authenticate(RawRequest request, ReportsRoot deps) async {
     final header = request.header('authorization');
     if (header == null) return const Anonymous();
     final subject = header.startsWith('Bearer local-') ? header.substring(13) : null;
-    final tenant = dependencies.users[subject];
-    final plan = dependencies.plans[tenant];
+    final tenant = deps.users[subject];
+    final plan = deps.plans[tenant];
     if (subject == null || tenant == null || plan == null) {
       return Refused(Issues.single(const AuthenticationInvalid('the token is not known')));
     }

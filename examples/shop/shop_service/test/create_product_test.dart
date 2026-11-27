@@ -54,7 +54,7 @@ void main() {
 
     setUp(() {
       store = InMemoryProductStore([aProduct()], () => DateTime.utc(2026, 12, 7, 10));
-      app = shopApp(dependencies: ShopDeps.fake(products: store));
+      app = shopApp(deps: ShopDeps.fake(products: store));
     });
 
     Future<MkResponse> create(Map<String, Object?> body) => app.send(MkRequest.post('/products', data: body));
@@ -209,7 +209,7 @@ void main() {
         return Pass<Product?>(aProduct(id: 'prd_7'));
       }),
     );
-    final app = shopApp(dependencies: ShopDeps.fake(products: store));
+    final app = shopApp(deps: ShopDeps.fake(products: store));
     final res = await app.send(MkRequest.post('/products', data: aBody({'description': 'Oak top'})));
     expect(res, hasHeader('location', ['/products/prd_7']));
     expect(store.mk, allAnswersUsed);
@@ -227,7 +227,7 @@ void main() {
     setUp(() {
       final store = InMemoryProductStore([aProduct()], () => DateTime.utc(2026, 12, 7, 10));
       app = shopApp(
-        dependencies: ShopDeps.fake(products: store),
+        deps: ShopDeps.fake(products: store),
         codecs: CodecRegistry(const [JsonCodec(), XmlCodec()], fallback: const JsonCodec()),
       );
     });

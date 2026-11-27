@@ -21,7 +21,7 @@ final class LocalAuthenticator implements Authenticator<ReceiptsDeps> {
   static const tokens = {'local-ana': 'usr_ana', 'local-ben': 'usr_ben'};
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, ReceiptsDeps dependencies) async {
+  Future<AuthOutcome> authenticate(RawRequest request, ReceiptsDeps deps) async {
     final header = request.header('authorization');
     if (header == null) return const Anonymous();
     final subject = header.startsWith('Bearer ') ? tokens[header.substring(7)] : null;

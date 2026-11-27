@@ -78,7 +78,7 @@ final class StaffAuthenticator implements Authenticator<ShopDeps> {
   };
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, ShopDeps dependencies) async {
+  Future<AuthOutcome> authenticate(RawRequest request, ShopDeps deps) async {
     final header = request.header('authorization');
     if (header == null) return const Anonymous();
     final user = header.startsWith('Bearer ') ? tokens[header.substring(7)] : null;

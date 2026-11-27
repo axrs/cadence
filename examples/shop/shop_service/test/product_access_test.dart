@@ -24,7 +24,7 @@ void main() {
 
   /// The app with the caller [user], or with no caller if [user] is `null`.
   MkApp<ShopDeps> appAs(StaffUser? user, {Set<String> scopes = const {'products:write'}}) => shopApp(
-    dependencies: ShopDeps.fake(products: store),
+    deps: ShopDeps.fake(products: store),
     authenticator: user == null
         ? MkAuthenticator<ShopDeps>.anonymous()
         : MkAuthenticator<ShopDeps>.as(user, scopes: scopes),

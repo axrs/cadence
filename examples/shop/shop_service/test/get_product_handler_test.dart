@@ -22,7 +22,7 @@ void main() {
       aProduct(id: 'prd_old', status: .discontinued),
     ]);
     app = shopApp(
-      dependencies: ShopDeps.fake(products: store),
+      deps: ShopDeps.fake(products: store),
       work: work,
     );
   });

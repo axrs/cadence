@@ -30,7 +30,7 @@ void main() {
         aProduct(id: 'prd_draft', status: .draft),
         aProduct(id: 'prd_old', status: .discontinued),
       ], () => DateTime.utc(2026, 12, 7, 10));
-      app = shopApp(dependencies: ShopDeps.fake(products: store));
+      app = shopApp(deps: ShopDeps.fake(products: store));
     });
 
     Future<MkResponse> update(String id, Map<String, Object?> body, {String? ifMatch = '"prd_1.3"'}) {
@@ -100,7 +100,7 @@ void main() {
     store.mk
       ..next(MkReply.pass(aProduct()))
       ..next(MkReply.fail(const PreconditionFailed('If-Match')));
-    final app = shopApp(dependencies: ShopDeps.fake(products: store));
+    final app = shopApp(deps: ShopDeps.fake(products: store));
     final res = await app.send(
       MkRequest(HttpMethod.put, '/products/prd_1', data: aBody()).header('if-match', '"prd_1.3"'),
     );

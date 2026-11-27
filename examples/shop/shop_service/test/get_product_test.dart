@@ -24,7 +24,7 @@ void main() {
       store = MkProductStore();
       app = shopApp(
         routes: const [GetProductHandler.route],
-        dependencies: ShopDeps.fake(products: store),
+        deps: ShopDeps.fake(products: store),
       );
     });
 
@@ -77,7 +77,7 @@ void main() {
       // Strict mode refuses an internal issue, so this test turns it off.
       app = shopApp(
         routes: const [GetProductHandler.route],
-        dependencies: ShopDeps.fake(products: store),
+        deps: ShopDeps.fake(products: store),
         strict: false,
       );
       store.mk.next(
@@ -125,7 +125,7 @@ void main() {
       store = MkProductStore();
       app = shopApp(
         routes: const [GetProductHandler.route],
-        dependencies: ShopDeps.fake(products: store),
+        deps: ShopDeps.fake(products: store),
         codecs: CodecRegistry(const [JsonCodec(), CborCodec(), XmlCodec()], fallback: const JsonCodec()),
       );
     });

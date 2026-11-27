@@ -28,7 +28,7 @@ final class CountLettersHandler extends JobHandler<String> {
 }
 
 /// The job `CountLetters`. The function [countsOf] gives the list of results of the dependencies.
-Job<String, D> countLetters<D>(List<String> Function(D dependencies) countsOf) => Job<String, D>(
+Job<String, D> countLetters<D>(List<String> Function(D deps) countsOf) => Job<String, D>(
   name: 'CountLetters',
   incoming: _title,
   create: (deps) => CountLettersHandler(countsOf(deps)),
