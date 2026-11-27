@@ -106,7 +106,7 @@ final class BatchedUnitOfWork<R, D> implements UnitOfWork<R, D> {
   @override
   Future<Checked<Work<D>>> begin(R root, {required String requestId, WorkOptions options = const WorkOptions()}) async {
     final work = _BatchedWork<D>(requestId, _client(root), _random);
-    work.dependencies = _bind(root, work.batch, work);
+    work.deps = _bind(root, work.batch, work);
     return Pass(work);
   }
 }
@@ -121,7 +121,7 @@ final class _BatchedWork<D> implements Work<D> {
 
   // The `bind` function makes the dependencies after the work. Thus the field is late.
   @override
-  late final D dependencies;
+  late final D deps;
 
   late final TransactWrite batch;
   final DynamoDbClient _client;

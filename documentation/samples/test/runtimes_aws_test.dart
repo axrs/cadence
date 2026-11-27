@@ -21,8 +21,8 @@ void main() {
   test('the writes of a request go in one batch, and a rollback sends nothing', () async {
     final root = awsRoot(_environment).valueOrNull!;
     final work = (await notesWork.begin(root, requestId: 'req_1')).valueOrNull!;
-    expect(work.dependencies.saveNote('nte_1', 'Buy milk'), isPass());
-    expect(work.dependencies.batch.items, hasLength(1));
+    expect(work.deps.saveNote('nte_1', 'Buy milk'), isPass());
+    expect(work.deps.batch.items, hasLength(1));
     expect(await work.rollback(), isPass());
   });
 

@@ -33,7 +33,7 @@ void main() {
       requestId: 'req_1',
       options: const WorkOptions(readOnly: false),
     )).valueOrNull!;
-    final added = await SqliteOutboxStore(work.dependencies.tx!).append([
+    final added = await SqliteOutboxStore(work.deps.tx!).append([
       EffectEnvelope(
         effectId: 'eff_1',
         type: 'ProductCreated',

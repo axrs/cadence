@@ -249,7 +249,7 @@ void main() {
       await full.deliver(
         [record(const Indexed('k'), 'e1'), record(const Purged('/a'), 'e2'), record(const Purged('/fail'), 'e3')],
         EffectOrigin.job(id: 'job_1', endpoint: 'PurgeAll', logger: logger),
-        dependencies: () => 'deps',
+        deps: () => 'deps',
         thrown: (_, _) => fail('the dependencies did not throw'),
         settled: (record, {required delivered}) => results[record.effectId] = delivered,
       );
@@ -267,7 +267,7 @@ void main() {
       await full.deliver(
         [record(const Purged('/a'), 'e1')],
         EffectOrigin.request(id: 'req_1', endpoint: 'Purge', logger: Logger.none()),
-        dependencies: () => throw StateError('no deps'),
+        deps: () => throw StateError('no deps'),
         thrown: (thrown, _) => error = thrown,
         settled: (record, {required delivered}) => results[record.effectId] = delivered,
       );

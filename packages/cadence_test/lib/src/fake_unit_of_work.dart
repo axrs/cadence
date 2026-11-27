@@ -144,7 +144,7 @@ final class FakeUnitOfWork<D> implements UnitOfWork<D, D> {
 
 /// One work of a [FakeUnitOfWork].
 final class FakeWork<D> implements Work<D> {
-  FakeWork._(this._unit, this.number, this.id, this.dependencies, this.options);
+  FakeWork._(this._unit, this.number, this.id, this.deps, this.options);
 
   final FakeUnitOfWork<D> _unit;
 
@@ -155,7 +155,7 @@ final class FakeWork<D> implements Work<D> {
   final String id;
 
   @override
-  final D dependencies;
+  final D deps;
 
   /// The options that the engine gave to `begin`, for example `readOnly: true` for a `GET`.
   final WorkOptions options;

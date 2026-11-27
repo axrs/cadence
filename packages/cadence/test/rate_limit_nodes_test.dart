@@ -58,7 +58,7 @@ final class _HeaderAuth implements Authenticator<String> {
   const _HeaderAuth();
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, String dependencies) async => switch (request.header('x-user')) {
+  Future<AuthOutcome> authenticate(RawRequest request, String deps) async => switch (request.header('x-user')) {
     null => const Anonymous(),
     'bad' => Refused(Issues.single(const AuthenticationInvalid('bad'))),
     final user => Authenticated(

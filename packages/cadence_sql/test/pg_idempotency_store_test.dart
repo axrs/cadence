@@ -175,7 +175,7 @@ void main() {
       );
       final work = (await unit.begin(pool, requestId: 'req_1')).valueOrNull!;
       await work.commit();
-      final refused = await work.dependencies.claim(key, 'f1', lease: lease);
+      final refused = await work.deps.claim(key, 'f1', lease: lease);
       expect(refused.issuesOrNull!.single.kind, isA<WorkClosed>());
     });
   });

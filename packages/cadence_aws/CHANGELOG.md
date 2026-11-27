@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the dependencies of the app deps in core
 - feature: give the stores the same names
 - feature: share the suite of the upload stores
 - feature: share the keyset page of the SQL stores

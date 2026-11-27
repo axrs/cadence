@@ -61,7 +61,7 @@ final class RelayJobOptions {
 ScheduledJob<D> outboxRelayJob<R, D>({
   required R root,
   required UnitOfWork<R, D> work,
-  required OutboxStore Function(D dependencies) outbox,
+  required OutboxStore Function(D deps) outbox,
   required EffectRegistry<D> effects,
   required RelayJobOptions options,
 }) => .new(
@@ -95,7 +95,7 @@ final class OutboxRelayHandler<R, D> extends JobHandler<DateTime> {
   final UnitOfWork<R, D> work;
 
   /// Gives the outbox store from the dependencies of a work.
-  final OutboxStore Function(D dependencies) outbox;
+  final OutboxStore Function(D deps) outbox;
 
   /// The effect routes of the app.
   final EffectRegistry<D> effects;

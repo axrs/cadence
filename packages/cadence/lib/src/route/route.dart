@@ -14,13 +14,13 @@ import '../work/work_options.dart';
 ///
 /// The factory is plain and synchronous, and it cannot fail. The dependency injection of the app can fail. If it
 /// can, make it fail when the app makes [D], not for each request.
-typedef HandlerFactory<I, D> = ApiHandler<I> Function(D dependencies);
+typedef HandlerFactory<I, D> = ApiHandler<I> Function(D deps);
 
-/// Answers one request of the incoming type [I] with the [dependencies] of the request.
+/// Answers one request of the incoming type [I] with the [deps] of the request.
 ///
 /// The incoming value comes first, the context second and the dependencies third. Do not throw. Give a `Reject` for
 /// a failure. If the function throws, the safety net gives `500`.
-typedef HandlerFunction<I, D> = Future<Reply> Function(I incoming, RequestContext ctx, D dependencies);
+typedef HandlerFunction<I, D> = Future<Reply> Function(I incoming, RequestContext ctx, D deps);
 
 /// A route of an app: the public [endpoint], the [create] factory for the handler, and an optional [authenticator].
 ///
@@ -104,12 +104,12 @@ final class Route<I, D> {
   /// Whether the route handles each request with a function, from [Route.handle]. Such a route is an action.
   bool get isFunction => _function != null;
 
-  /// Makes the handler for one request with the [dependencies] of the request.
-  ApiHandler<I> create(D dependencies) => switch ((_factory, _function)) {
-    (final factory?, _) => factory(dependencies),
-    (null, final function?) => _FunctionHandler(function, dependencies),
+  /// Makes the handler for one request with the [deps] of the request.
+  ApiHandler<I> create(D deps) => switch ((_factory, _function)) {
+    (final factory?, _) => factory(deps),
+    (null, final function?) => _FunctionHandler(function, deps),
     // Each constructor sets one of the two functions. Thus this case does not occur.
-    (null, null) => _FunctionHandler(_noHandler, dependencies),
+    (null, null) => _FunctionHandler(_noHandler, deps),
   };
 
   /// The authenticator of this route, or `null` for the authenticator of the app. Only the server uses it.
@@ -149,7 +149,7 @@ final class Route<I, D> {
   String toString() => 'Route(${endpoint.name}, ${endpoint.routeKey})';
 }
 
-Future<Reply> _noHandler(Object? incoming, RequestContext ctx, Object? dependencies) async =>
+Future<Reply> _noHandler(Object? incoming, RequestContext ctx, Object? deps) async =>
     Reply.fail(const Unexpected('the route has no handler'));
 
 /// The handler of a route that [Route.handle] made: it gives each request to the function.

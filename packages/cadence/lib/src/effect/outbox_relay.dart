@@ -126,7 +126,7 @@ final class OutboxRelay<R, D> {
   final UnitOfWork<R, D> work;
 
   /// Gives the outbox store from the dependencies of a work.
-  final OutboxStore Function(D dependencies) outbox;
+  final OutboxStore Function(D deps) outbox;
 
   /// The effect routes of the app. The relay finds the route of an entry by its type.
   final EffectRegistry<D> effects;
@@ -369,7 +369,7 @@ final class OutboxRelay<R, D> {
   /// Runs [body] in a new work. If [body] gives `Pass`, commits the work. Else rolls back the work.
   ///
   /// If [body] throws, the work rolls back, and the result is `Fail` with `Unexpected`. This method does not throw.
-  Future<Checked<T>> _inWork<T>(String requestId, Future<Checked<T>> Function(D dependencies) body) async {
+  Future<Checked<T>> _inWork<T>(String requestId, Future<Checked<T>> Function(D deps) body) async {
     final Work<D> begun;
     switch (await work.begin(root, requestId: requestId)) {
       case Fail(:final issues):
@@ -379,7 +379,7 @@ final class OutboxRelay<R, D> {
     }
     Checked<T> result;
     try {
-      result = await Work.runIn(begun, () => body(begun.dependencies));
+      result = await Work.runIn(begun, () => body(begun.deps));
     } on Object catch (error, stackTrace) {
       result = Fail(Issues.single(Unexpected(error, stackTrace)));
     }

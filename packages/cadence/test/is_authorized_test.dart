@@ -22,11 +22,11 @@ final class FakeAuthenticator implements Authenticator<String> {
   FakeAuthenticator(this.outcome);
 
   AuthOutcome outcome;
-  final List<String> dependencies = [];
+  final List<String> deps = [];
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, String dependencies) async {
-    this.dependencies.add(dependencies);
+  Future<AuthOutcome> authenticate(RawRequest request, String deps) async {
+    this.deps.add(deps);
     return outcome;
   }
 }
@@ -135,13 +135,13 @@ void main() {
     final handled = await app(authenticator).handle(get('/open'));
     expect(handled.response.status, 204);
     expect(answerOf(handled.trace), Answer.skipped);
-    expect(authenticator.dependencies, isEmpty);
+    expect(authenticator.deps, isEmpty);
   });
 
   test('the authenticator gets the dependencies that unbound makes from the root', () async {
     final authenticator = FakeAuthenticator(const Anonymous());
     await app(authenticator).handle(get('/optional'));
-    expect(authenticator.dependencies, ['deps of shop']);
+    expect(authenticator.deps, ['deps of shop']);
   });
 
   group('an anonymous caller', () {
@@ -301,7 +301,7 @@ void main() {
         authenticator: authenticator,
       ).valueOrNull!;
       await built.handle(get('/optional'));
-      expect(authenticator.dependencies, ['the root']);
+      expect(authenticator.deps, ['the root']);
     });
 
     test('without unbound, a root that is not a D fails the build at /settings/unbound', () {
@@ -315,5 +315,5 @@ void main() {
 
 final class ThrowingAuthenticator implements Authenticator<String> {
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, String dependencies) => throw StateError('broken');
+  Future<AuthOutcome> authenticate(RawRequest request, String deps) => throw StateError('broken');
 }

@@ -46,7 +46,7 @@ final class DynamoIdempotencyStoreUnderTest implements IdempotencyStoreUnderTest
     IdempotencyScopedKey key,
     String fingerprint, {
     required Duration lease,
-  }) async => (await begin()).dependencies.claim(key, fingerprint, lease: lease);
+  }) async => (await begin()).deps.claim(key, fingerprint, lease: lease);
 
   @override
   Future<Checked<void>> complete(
@@ -55,14 +55,14 @@ final class DynamoIdempotencyStoreUnderTest implements IdempotencyStoreUnderTest
     required Duration retention,
   }) async {
     final begun = await begin();
-    if (await begun.dependencies.complete(key, response, retention: retention) case Fail(:final issues)) {
+    if (await begun.deps.complete(key, response, retention: retention) case Fail(:final issues)) {
       return Fail(issues);
     }
     return begun.commit();
   }
 
   @override
-  Future<Checked<void>> release(IdempotencyScopedKey key) async => (await begin()).dependencies.release(key);
+  Future<Checked<void>> release(IdempotencyScopedKey key) async => (await begin()).deps.release(key);
 }
 
 void main() {
@@ -81,7 +81,7 @@ void main() {
     test('a completion that rolls back keeps the claim in progress', () async {
       await underTest.claim(key, 'f1', lease: const Duration(minutes: 1));
       final begun = await underTest.begin();
-      expect(await begun.dependencies.complete(key, response, retention: const Duration(hours: 1)), isPass());
+      expect(await begun.deps.complete(key, response, retention: const Duration(hours: 1)), isPass());
       expect(await begun.rollback(), isPass());
       expect(await underTest.claim(key, 'f1', lease: const Duration(minutes: 1)), isPass(isA<InProgress>()));
     });
@@ -89,21 +89,21 @@ void main() {
     test('a completion commits with the data of the request, or neither commits', () async {
       await underTest.claim(key, 'f1', lease: const Duration(minutes: 1));
       final begun = await underTest.begin();
-      final batch = begun.dependencies.batch;
+      final batch = begun.deps.batch;
       batch.put(underTest.table, {
         'pk': {'S': 'data'},
       });
-      await begun.dependencies.complete(key, response, retention: const Duration(hours: 1));
+      await begun.deps.complete(key, response, retention: const Duration(hours: 1));
       expect(await begun.commit(), isPass());
       expect(await underTest.claim(key, 'f1', lease: const Duration(minutes: 1)), isPass(isA<Replay>()));
 
       // The claim of an other key is not there. The commit fails, and the data of the batch is not written.
       const other = IdempotencyScopedKey(subject: 'usr_1', endpoint: 'CreateRefund', key: 'k2');
       final second = await underTest.begin();
-      second.dependencies.batch.put(underTest.table, {
+      second.deps.batch.put(underTest.table, {
         'pk': {'S': 'lost'},
       });
-      await second.dependencies.complete(other, response, retention: const Duration(hours: 1));
+      await second.deps.complete(other, response, retention: const Duration(hours: 1));
       expect(await second.commit(), isFail(hasIssue(code: 'cadence.conflict')));
       final read = await underTest.client('GetItem', {
         'TableName': underTest.table,
@@ -117,19 +117,19 @@ void main() {
     test('a request that lost its claim does not commit, and does not release the new claim', () async {
       const lease = Duration(minutes: 1);
       final first = await underTest.begin();
-      expect(await first.dependencies.claim(key, 'f1', lease: lease), isPass(isA<Fresh>()));
+      expect(await first.deps.claim(key, 'f1', lease: lease), isPass(isA<Fresh>()));
       underTest.advance(const Duration(minutes: 2));
       final second = await underTest.begin();
-      expect(await second.dependencies.claim(key, 'f1', lease: lease), isPass(isA<Fresh>()));
+      expect(await second.deps.claim(key, 'f1', lease: lease), isPass(isA<Fresh>()));
 
       // The first request runs for longer than its lease. Its completion does not commit over the second claim.
-      await first.dependencies.complete(key, response, retention: const Duration(hours: 1));
+      await first.deps.complete(key, response, retention: const Duration(hours: 1));
       expect(await first.commit(), isFail(hasIssue(code: 'cadence.conflict')));
-      expect(await first.dependencies.release(key), isPass());
+      expect(await first.deps.release(key), isPass());
       expect(await underTest.claim(key, 'f1', lease: lease), isPass(isA<InProgress>()));
 
       // The second request completes its own claim.
-      await second.dependencies.complete(key, response, retention: const Duration(hours: 1));
+      await second.deps.complete(key, response, retention: const Duration(hours: 1));
       expect(await second.commit(), isPass());
       expect(await underTest.claim(key, 'f1', lease: lease), isPass(isA<Replay>()));
     });
@@ -138,7 +138,7 @@ void main() {
       await underTest.claim(key, 'f1', lease: const Duration(minutes: 1));
       underTest.advance(const Duration(minutes: 2));
       final late = await underTest.begin();
-      await late.dependencies.complete(key, response, retention: const Duration(hours: 1));
+      await late.deps.complete(key, response, retention: const Duration(hours: 1));
       expect(await late.commit(), isFail(hasIssue(code: 'cadence.conflict')));
 
       underTest.advance(const Duration(minutes: 2));
@@ -153,10 +153,10 @@ void main() {
       final begun = await underTest.begin();
       await begun.rollback();
       expect(
-        await begun.dependencies.complete(key, response, retention: const Duration(hours: 1)),
+        await begun.deps.complete(key, response, retention: const Duration(hours: 1)),
         isFail(hasIssue(code: 'cadence.work_closed')),
       );
-      expect(await begun.dependencies.release(key), isPass());
+      expect(await begun.deps.release(key), isPass());
       expect(await underTest.claim(key, 'f2', lease: const Duration(minutes: 1)), isPass(isA<Fresh>()));
     });
   });

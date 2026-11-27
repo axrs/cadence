@@ -133,20 +133,20 @@ void main() {
 
     test('append is in the transaction: a rollback keeps no entry, and a commit keeps each entry', () async {
       final dropped = await begin();
-      await dropped.dependencies.outbox.append([envelope('a')]);
+      await dropped.deps.outbox.append([envelope('a')]);
       await dropped.rollback();
       expect(entries(), isEmpty);
 
       final kept = await begin();
-      await kept.dependencies.outbox.append([envelope('a'), envelope('b')]);
-      expect(await kept.dependencies.outbox.append([envelope('a')]), isFail(hasIssue(code: 'cadence.conflict')));
+      await kept.deps.outbox.append([envelope('a'), envelope('b')]);
+      expect(await kept.deps.outbox.append([envelope('a')]), isFail(hasIssue(code: 'cadence.conflict')));
       await kept.commit();
       expect(entries(), [('ProductCreated', 'pending'), ('ProductCreated', 'pending')]);
     });
 
     test('claim gives one entry of an ordering key at a time, and the entries of other keys', () async {
       final work = await begin();
-      final outbox = work.dependencies.outbox;
+      final outbox = work.deps.outbox;
       await outbox.append([envelope('a1', key: 'a'), envelope('a2', key: 'a', second: 1), envelope('b1', key: 'b')]);
       Future<List<String>> claim() async => [
         for (final entry in (await outbox.claim(

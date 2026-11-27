@@ -100,7 +100,7 @@ final class EffectContext {
 /// A function that does an effect of the type [E] with the dependencies [D].
 ///
 /// It returns a `Checked` and does not throw.
-typedef EffectHandler<E, D> = Future<Checked<void>> Function(E effect, EffectContext ctx, D dependencies);
+typedef EffectHandler<E, D> = Future<Checked<void>> Function(E effect, EffectContext ctx, D deps);
 
 /// When the engine delivers an effect.
 enum EffectDelivery {
@@ -142,7 +142,7 @@ final class EffectRoute<D> {
     name ?? '$E',
     .afterCommit,
     (effect) => effect is E,
-    (effect, ctx, dependencies) => handle(effect as E, ctx, dependencies),
+    (effect, ctx, deps) => handle(effect as E, ctx, deps),
   );
 
   /// Registers the effects of the type [E] for delivery through the outbox, with [handle].
@@ -168,7 +168,7 @@ final class EffectRoute<D> {
     name ?? contract.name,
     .outbox,
     (effect) => effect is E,
-    (effect, ctx, dependencies) => handle(effect as E, ctx, dependencies),
+    (effect, ctx, deps) => handle(effect as E, ctx, deps),
     eager: eager,
     retry: retry,
     encode: (effect) => contract.encode(effect as E),
@@ -192,7 +192,7 @@ final class EffectRoute<D> {
   /// with an id that it saw before.
   static EffectRoute<D> publish<E extends Object, D>(
     Contract<E> contract, {
-    required EventPublisher Function(D dependencies) publisher,
+    required EventPublisher Function(D deps) publisher,
     required String topic,
     required String source,
     bool eager = false,
@@ -200,22 +200,21 @@ final class EffectRoute<D> {
     RetryPolicy? retry,
     String? name,
   }) {
-    Future<Checked<void>> handle(E effect, EffectContext ctx, D dependencies) async =>
-        switch (contract.encode(effect)) {
-          Fail(:final issues) => Fail(issues),
-          Pass(value: final data) => publisher(dependencies).publish(
-            CloudEvent(
-              id: ctx.effectId,
-              type: contract.name,
-              source: source,
-              time: ctx.recordedAt,
-              topic: topic,
-              data: data,
-              traceparent: ctx.traceparent,
-              orderingKey: orderingKey?.call(effect),
-            ),
-          ),
-        };
+    Future<Checked<void>> handle(E effect, EffectContext ctx, D deps) async => switch (contract.encode(effect)) {
+      Fail(:final issues) => Fail(issues),
+      Pass(value: final data) => publisher(deps).publish(
+        CloudEvent(
+          id: ctx.effectId,
+          type: contract.name,
+          source: source,
+          time: ctx.recordedAt,
+          topic: topic,
+          data: data,
+          traceparent: ctx.traceparent,
+          orderingKey: orderingKey?.call(effect),
+        ),
+      ),
+    };
 
     final route = outbox<E, D>(
       contract,
@@ -257,7 +256,7 @@ final class EffectRoute<D> {
     name,
     .outbox,
     (effect) => effect is E,
-    (effect, ctx, dependencies) => handle(effect as E, ctx, dependencies),
+    (effect, ctx, deps) => handle(effect as E, ctx, deps),
     eager: eager,
     retry: retry,
     encode: (effect) => encode(effect as E),
@@ -281,19 +280,19 @@ final class EffectRoute<D> {
   /// - [name]: the default is the name of the [contract].
   static EffectRoute<D> analytics<E extends Object, D>(
     Contract<E> contract, {
-    required AnalyticsSink Function(D dependencies) sink,
+    required AnalyticsSink Function(D deps) sink,
     AnalyticsPolicy policy = const AnalyticsPolicy.drop(),
     EffectDelivery delivery = .afterCommit,
     RetryPolicy? retry,
     String? name,
   }) {
     SchemaDescription? described;
-    Future<Checked<void>> handle(Object effect, EffectContext ctx, D dependencies) async {
+    Future<Checked<void>> handle(Object effect, EffectContext ctx, D deps) async {
       final event = (effect as Analytics).event as E;
       final description = described ??= contract.describe();
       return switch (contract.encode(event)) {
         Fail(:final issues) => Fail(issues),
-        Pass(value: final data) => sink(dependencies).send(
+        Pass(value: final data) => sink(deps).send(
           AnalyticsEvent(
             name: contract.name,
             data: policy.apply(data, description),
@@ -377,7 +376,7 @@ final class EffectRoute<D> {
   String? orderingKeyOf(Object effect) => _orderingKey?.call(effect);
 
   /// Calls the handler with [effect]. Give only an effect that this route [accepts].
-  Future<Checked<void>> handle(Object effect, EffectContext ctx, D dependencies) => _handle(effect, ctx, dependencies);
+  Future<Checked<void>> handle(Object effect, EffectContext ctx, D deps) => _handle(effect, ctx, deps);
 
   @override
   String toString() => 'EffectRoute($name, ${delivery.name})';

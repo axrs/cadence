@@ -36,12 +36,12 @@ void main() {
       final begun = (await work.begin(client, requestId: 'req_1')).valueOrNull!;
       expect(await begun.commit(), isPass());
       expect(begun.state, WorkState.closed);
-      expect(begun.dependencies.put('notes', note('a', 'x')), isFail(hasIssue(code: 'cadence.work_closed')));
+      expect(begun.deps.put('notes', note('a', 'x')), isFail(hasIssue(code: 'cadence.work_closed')));
       expect(await begun.rollback(), isFail(hasIssue(code: 'cadence.work_closed')));
     });
 
     test('a batch takes 100 items at most', () async {
-      final batch = (await work.begin(client, requestId: 'req_2')).valueOrNull!.dependencies;
+      final batch = (await work.begin(client, requestId: 'req_2')).valueOrNull!.deps;
       for (var i = 0; i < TransactWrite.maxItems; i++) {
         expect(
           batch.delete('notes', {
@@ -62,13 +62,13 @@ void main() {
     test('a write from the zone of a different work is refused', () async {
       final first = (await work.begin(client, requestId: 'req_3')).valueOrNull!;
       final second = (await work.begin(client, requestId: 'req_4')).valueOrNull!;
-      final result = Work.runIn(second, () => first.dependencies.put('notes', note('a', 'x')));
+      final result = Work.runIn(second, () => first.deps.put('notes', note('a', 'x')));
       expect(result, isFail(hasIssue(code: 'cadence.work_mismatch')));
     });
 
     test('a failed connection gives UpstreamFailed', () async {
       final begun = (await work.begin(client, requestId: 'req_5')).valueOrNull!;
-      begun.dependencies.put('notes', note('a', 'x'));
+      begun.deps.put('notes', note('a', 'x'));
       expect(await begun.commit(), isFail(hasIssue(code: 'cadence.upstream_failed')));
     });
 
@@ -180,8 +180,8 @@ void main() {
 
     test('a commit writes every item of the batch', () async {
       final begun = (await work.begin(client, requestId: 'req_1')).valueOrNull!;
-      expect(begun.dependencies.put(table, note('a', 'first')), isPass());
-      expect(begun.dependencies.put(table, note('b', 'second')), isPass());
+      expect(begun.deps.put(table, note('a', 'first')), isPass());
+      expect(begun.deps.put(table, note('b', 'second')), isPass());
       expect(await textOf('a'), isNull, reason: 'nothing is written before the commit');
       expect(await begun.commit(), isPass());
       expect([await textOf('a'), await textOf('b')], ['first', 'second']);
@@ -189,18 +189,18 @@ void main() {
 
     test('a rollback writes nothing', () async {
       final begun = (await work.begin(client, requestId: 'req_2')).valueOrNull!;
-      begun.dependencies.put(table, note('a', 'first'));
+      begun.deps.put(table, note('a', 'first'));
       expect(await begun.rollback(), isPass());
       expect(await textOf('a'), isNull);
     });
 
     test('a failed condition gives a Conflict, and no item of the batch is written', () async {
       final first = (await work.begin(client, requestId: 'req_3')).valueOrNull!;
-      first.dependencies.put(table, note('a', 'first'));
+      first.deps.put(table, note('a', 'first'));
       await first.commit();
 
       final second = (await work.begin(client, requestId: 'req_4')).valueOrNull!;
-      second.dependencies
+      second.deps
         ..put(table, note('b', 'second'))
         ..put(table, note('a', 'again'), condition: 'attribute_not_exists(pk)');
       final committed = await second.commit();

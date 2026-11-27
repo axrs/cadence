@@ -105,7 +105,7 @@ final class App<R, D> {
     this.effectRegistry,
     this.jobRegistry,
     this._jobStore,
-    this._effectDependencies,
+    this._effectDeps,
     this._table,
     this.authenticator,
     this.codecs,
@@ -231,7 +231,7 @@ final class App<R, D> {
     Clock clock = const Clock.system(),
     String namespace = Problem.defaultNamespace,
     FlagSource? flags,
-    OperationStore Function(D dependencies)? operations,
+    OperationStore Function(D deps)? operations,
   }) {
     final startup = StartupIssues();
     // Read each function through a method of its group. A direct read throws if Dart inferred `D` wider than the
@@ -316,7 +316,7 @@ final class App<R, D> {
       }
     }
     final appAuthenticator = authenticator ?? NoAuthenticator<D>();
-    final D Function(R root)? dependencies = switch ((unbound, root)) {
+    final D Function(R root)? deps = switch ((unbound, root)) {
       (final function?, _) => function,
       (null, D _) => (root) => root as D,
       (null, _) => null,
@@ -330,15 +330,15 @@ final class App<R, D> {
         severity: .warning,
       );
     }
-    if (dependencies == null && (work == null || work is NoUnitOfWork)) {
+    if (deps == null && (work == null || work is NoUnitOfWork)) {
       startup.setting(
         'unbound',
         const Required(),
         'the root is a ${root.runtimeType}, not a $D. Give App.build an unbound function that makes a $D.',
       );
     }
-    final effectDependencies = dependencies ?? work?.unbound;
-    if (allEffects.routes.isNotEmpty && effectDependencies == null) {
+    final effectDeps = deps ?? work?.unbound;
+    if (allEffects.routes.isNotEmpty && effectDeps == null) {
       startup.setting(
         'unbound',
         const Required(),
@@ -346,7 +346,7 @@ final class App<R, D> {
             'App.build an unbound function, or give the work one.',
       );
     }
-    if (jobRegistry.jobs.isNotEmpty && effectDependencies == null) {
+    if (jobRegistry.jobs.isNotEmpty && effectDeps == null) {
       startup.setting(
         'unbound',
         const Required(),
@@ -391,7 +391,7 @@ final class App<R, D> {
         startup.route(name, const NotOneOf(_routeScopes), _attemptOnRoute);
       }
       if (hasWork && _scopeOf(route, workDefaults) == .none) {
-        if (work.unbound == null && dependencies == null) {
+        if (work.unbound == null && deps == null) {
           startup.route(
             name,
             const Required(),
@@ -479,11 +479,11 @@ final class App<R, D> {
         work,
         workDefaults,
         commitWhen ?? Commit.statusBelow(400),
-        dependencies,
+        deps,
         allEffects,
         jobRegistry,
         jobStore,
-        effectDependencies,
+        effectDeps,
         table!,
         appAuthenticator,
         registry,
@@ -638,13 +638,13 @@ final class App<R, D> {
   final IdempotencyPolicy idempotencyPolicy;
 
   /// Gives the idempotency store from the dependencies of a request, or `null` if the app has no store.
-  final IdempotencyStore Function(D dependencies)? _idempotency;
+  final IdempotencyStore Function(D deps)? _idempotency;
 
   /// Gives the outbox store from the dependencies of a request, or `null` if the app has no store.
-  final OutboxStore Function(D dependencies)? _outbox;
+  final OutboxStore Function(D deps)? _outbox;
 
   /// Gives the outbox store from the dependencies of a work, or `null` if the app has no outbox.
-  OutboxStore Function(D dependencies)? get outbox => _outbox;
+  OutboxStore Function(D deps)? get outbox => _outbox;
 
   /// Makes the dependencies outside a unit of work, or `null` if the app has no way to make them.
   ///
@@ -652,7 +652,7 @@ final class App<R, D> {
   /// [work]. The effect handlers and the job handlers with the scope `WorkScope.none` use it.
   // The getter gives the dependencies of the effects of a work with no unit.
   // ignore: match-getter-setter-field-names
-  D Function(R root)? get unbound => _effectDependencies;
+  D Function(R root)? get unbound => _effectDeps;
 
   /// The API versions of the app, and where a request gives its version.
   final VersionPolicy versions;
@@ -771,7 +771,7 @@ final class App<R, D> {
   final FlagSource? flags;
 
   /// Gives the store of the long-running operations, or `null`. `App.build(operations:)` gives it.
-  final OperationStore Function(D dependencies)? operationsBuilder;
+  final OperationStore Function(D deps)? operationsBuilder;
 
   /// The namespace of the codes of the framework in a problem. `App.build(namespace:)` gives it.
   final String namespace;
@@ -879,13 +879,13 @@ final class App<R, D> {
   /// The background jobs and the options of their queues: the registry of the `Jobs` of `App.build`.
   final JobRegistry<D> jobRegistry;
 
-  final JobStore Function(D dependencies)? _jobStore;
+  final JobStore Function(D deps)? _jobStore;
 
   /// Gives the job store from the dependencies of a work, or `null` if the app has no job store.
-  JobStore Function(D dependencies)? get jobStore => _jobStore;
+  JobStore Function(D deps)? get jobStore => _jobStore;
 
   final D Function(R root)? _unbound;
-  final D Function(R root)? _effectDependencies;
+  final D Function(R root)? _effectDeps;
   final RouteTable<D> _table;
   final ReplyEncoder _encoder;
 
@@ -965,7 +965,7 @@ final class App<R, D> {
     effectRegistry,
     jobRegistry,
     _jobStore,
-    _effectDependencies,
+    _effectDeps,
     table,
     authenticator,
     codecs,
@@ -2054,7 +2054,7 @@ final class App<R, D> {
             exchange,
             route,
             accept,
-            begun.dependencies,
+            begun.deps,
             opened: (opened) => ctx = opened,
             claimed: (value) => claim = value,
           ),
@@ -2110,7 +2110,7 @@ final class App<R, D> {
           Pass(value: final envelopes) when envelopes.isEmpty => Checked.ok,
           Pass(value: final envelopes) => await Work.runIn(begun, () async {
             trace.note('effects.appended', envelopes.length);
-            return _outbox!(begun.dependencies).append(envelopes);
+            return _outbox!(begun.deps).append(envelopes);
           }),
           Fail(:final issues) => Fail<void>(issues),
         };
@@ -2124,7 +2124,7 @@ final class App<R, D> {
         final pending = _pendingOperations(records, ctx);
         if (pending.isNotEmpty) {
           // Add the operations in the work, so that a client can read them as soon as it gets the response.
-          final added = await Work.runIn(begun, () => _addOperations(begun.dependencies, pending));
+          final added = await Work.runIn(begun, () => _addOperations(begun.deps, pending));
           if (added case Fail(:final issues)) {
             trace.visit(.settle, .fail, issues: issues);
             return (
@@ -2366,10 +2366,10 @@ final class App<R, D> {
               logger: _requestLogger(request),
             );
             final done = await Work.runIn(begun, () async {
-              if (await route.handle(record.effect, ctx, begun.dependencies) case Fail(:final issues)) {
+              if (await route.handle(record.effect, ctx, begun.deps) case Fail(:final issues)) {
                 return Fail<void>(issues);
               }
-              return _outbox!(begun.dependencies).delivered(record.effectId);
+              return _outbox!(begun.deps).delivered(record.effectId);
             }, onRefused: (work, refusal) => _logRefused(request, work, refusal));
             if (done case Fail(:final issues)) {
               failure = _logger.redaction.codes(issues);
@@ -2409,7 +2409,7 @@ final class App<R, D> {
     return _settler.deliver(
       [for (final effect in settled) effect.record],
       origin,
-      dependencies: () => _effectDependencies!(root),
+      deps: () => _effectDeps!(root),
       thrown: (error, stackTrace) => _logThrown(request, error, stackTrace, afterResponse: true),
       settled: (record, {required delivered}) => byId[record.effectId]!._status = delivered ? .delivered : .failed,
     );
@@ -2449,12 +2449,12 @@ final class App<R, D> {
     }
   }
 
-  /// Runs the REQUEST, ACCEPT and PROCESS phases of the request, with the [dependencies] of the request.
+  /// Runs the REQUEST, ACCEPT and PROCESS phases of the request, with the [deps] of the request.
   Future<Handled> _processWith(
     Exchange<R> exchange,
     Route<Object?, D> route,
     AcceptHeader accept,
-    D dependencies, {
+    D deps, {
     void Function(RequestContext ctx)? opened,
     void Function(_KeyClaim claim)? claimed,
   }) async {
@@ -2470,9 +2470,9 @@ final class App<R, D> {
       if (issue != null) return halt(.isCrossSiteWrite, .yes, Issues.of(issue));
       trace.visit(.isCrossSiteWrite, .no);
     }
-    final handler = route.create(dependencies);
+    final handler = route.create(deps);
     final Identity? identity;
-    final (authorized, challenges) = await _authorize(request, route, dependencies, trace);
+    final (authorized, challenges) = await _authorize(request, route, deps, trace);
     switch (authorized) {
       case Fail(:final issues):
         return halt(.isAuthorized, .fail, issues, challenges: challenges);
@@ -2628,7 +2628,7 @@ final class App<R, D> {
     }
 
     final _KeyClaim? claim;
-    switch (await _checkIdempotency(endpoint, content, identity, dependencies, trace, version: '${exchange.version}')) {
+    switch (await _checkIdempotency(endpoint, content, identity, deps, trace, version: '${exchange.version}')) {
       case (final issues?, _, _):
         final rejected = halt(.checkIdempotency, .fail, issues);
         if (issues.first.kind is! IdempotencyInProgress) return rejected;
@@ -2939,7 +2939,7 @@ final class App<R, D> {
     Endpoint<Object?> endpoint,
     _Content content,
     Identity? identity,
-    D dependencies,
+    D deps,
     TraceRecorder trace, {
     required String version,
   }) async {
@@ -2948,7 +2948,7 @@ final class App<R, D> {
       trace.visit(.checkIdempotency, .skipped);
       return (null, null, null);
     }
-    final store = _idempotency?.call(dependencies);
+    final store = _idempotency?.call(deps);
     final scoped = idempotencyScopedKeyOf(endpoint, content.parts, key, identity: identity);
     if (store == null || scoped == null) {
       // `App.build` makes sure that a store and a subject exist. Thus this is an error of the app.
@@ -3209,7 +3209,7 @@ final class App<R, D> {
   Future<(Checked<Identity?>, List<String>)> _authorize(
     RawRequest request,
     Route<Object?, D> route,
-    D dependencies,
+    D deps,
     TraceRecorder trace,
   ) async {
     final endpoint = route.endpoint;
@@ -3217,7 +3217,7 @@ final class App<R, D> {
       trace.visit(.isAuthorized, .skipped);
       return (const Pass<Identity?>(null), const <String>[]);
     }
-    final outcome = await (route.authenticator ?? authenticator).authenticate(request, dependencies);
+    final outcome = await (route.authenticator ?? authenticator).authenticate(request, deps);
     switch (outcome) {
       case Refused(:final issues, :final challenges):
         for (final issue in issues) {
@@ -3403,11 +3403,11 @@ final class App<R, D> {
         ),
   ];
 
-  /// Adds the [pending] operations to the store of [dependencies]. If the app has no store, gives a `Fail`.
-  Future<Checked<void>> _addOperations(D dependencies, List<StoredOperation> pending) async {
+  /// Adds the [pending] operations to the store of [deps]. If the app has no store, gives a `Fail`.
+  Future<Checked<void>> _addOperations(D deps, List<StoredOperation> pending) async {
     final make = operationsBuilder;
     if (make == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'operations'));
-    final store = make(dependencies);
+    final store = make(deps);
     for (final operation in pending) {
       if (await store.create(operation) case Fail(:final issues)) return Fail(issues);
     }

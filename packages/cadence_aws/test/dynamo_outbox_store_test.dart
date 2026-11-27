@@ -55,7 +55,7 @@ final class DynamoOutboxStoreUnderTest implements OutboxStoreUnderTest {
   @override
   Future<Checked<void>> appendInWork(List<EffectEnvelope> envelopes, {required bool commit}) async {
     final begun = await begin();
-    final result = await begun.dependencies.append(envelopes);
+    final result = await begun.deps.append(envelopes);
     if (commit && result is Pass<void>) {
       if (await begun.commit() case Fail(:final issues)) return Fail(issues);
     } else {
@@ -164,7 +164,7 @@ void main() {
       test('a closed work refuses each call', () async {
         final begun = await underTest.begin();
         await begun.commit();
-        final store = begun.dependencies;
+        final store = begun.deps;
         expect(await store.append([envelope('a')]), isFail(hasIssue(code: 'cadence.work_closed')));
         expect(
           await store.claim(limit: 1, lease: lease, eagerGrace: grace),

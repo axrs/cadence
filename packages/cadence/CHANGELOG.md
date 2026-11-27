@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: name the dependencies of the app deps in core
 - feature: give the stores the same names
 - fix: index the stores in memory and the dispatch of Lambda
 - feature: warn about a text pattern with no maximum length

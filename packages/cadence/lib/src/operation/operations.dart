@@ -26,13 +26,13 @@ final class Operations<D> {
   ///
   /// If [cancellable] is `true`, the routes have `DELETE /operations/:operationId`.
   const Operations({
-    required OperationStore Function(D dependencies) store,
+    required OperationStore Function(D deps) store,
     this.cancellable = false,
     this.clock = const Clock.system(),
   }) : storeBuilder = store;
 
   /// Gives the store of the operations from the dependencies of a request.
-  final OperationStore Function(D dependencies) storeBuilder;
+  final OperationStore Function(D deps) storeBuilder;
 
   /// Whether a caller can cancel an operation that is not finished.
   final bool cancellable;
@@ -42,11 +42,11 @@ final class Operations<D> {
 
   /// The routes: `GET /operations/:operationId`, and `DELETE` if [cancellable] is `true`.
   List<Route<Object?, D>> get routes => [
-    Route<String, D>.of(OperationEndpoints.get, (dependencies) => _GetHandler(this, storeBuilder(dependencies))),
+    Route<String, D>.of(OperationEndpoints.get, (deps) => _GetHandler(this, storeBuilder(deps))),
     if (cancellable)
       Route<String, D>.of(
         OperationEndpoints.cancel,
-        (dependencies) => _CancelHandler(this, storeBuilder(dependencies)),
+        (deps) => _CancelHandler(this, storeBuilder(deps)),
       ),
   ];
 

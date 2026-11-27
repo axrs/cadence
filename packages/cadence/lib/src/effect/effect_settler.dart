@@ -161,16 +161,16 @@ final class EffectSettler<D> {
 
   /// Gives each `afterCommit` effect in [records] to its handler, one at a time. The other effects stay.
   ///
-  /// The handlers get the dependencies from [dependencies], outside the unit of work. This is best effort. If a
+  /// The handlers get the dependencies from [deps], outside the unit of work. This is best effort. If a
   /// handler gives a `Fail` or throws, the logger of [origin] writes an `error` record, and the effect is dropped.
   ///
   /// The settler calls [settled] with each effect that it tried, and `true` if the handler gave `Pass`. If
-  /// [dependencies] throws, each effect fails, and the settler gives the error to [thrown]. This method does not
+  /// [deps] throws, each effect fails, and the settler gives the error to [thrown]. This method does not
   /// throw.
   Future<void> deliver(
     List<RecordedEffect> records,
     EffectOrigin origin, {
-    required D Function() dependencies,
+    required D Function() deps,
     required void Function(Object error, StackTrace stackTrace) thrown,
     void Function(RecordedEffect record, {required bool delivered})? settled,
   }) async {
@@ -181,7 +181,7 @@ final class EffectSettler<D> {
     if (delivered.isEmpty) return;
     final D made;
     try {
-      made = dependencies();
+      made = deps();
     } on Object catch (error, stackTrace) {
       for (final record in delivered) {
         settled?.call(record, delivered: false);

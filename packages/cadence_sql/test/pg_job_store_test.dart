@@ -227,7 +227,7 @@ void main() {
       );
       final work = (await unit.begin(pool, requestId: 'req_1')).valueOrNull!;
       await work.commit();
-      final store = work.dependencies;
+      final store = work.deps;
       expect((await store.enqueue(job('a'))).issuesOrNull!.single.kind, isA<WorkClosed>());
       expect((await store.claim(queue: 'standard', limit: 1, lease: lease)).isPass, isFalse);
       expect((await store.finish('a', state: .done)).issuesOrNull!.single.kind, isA<WorkClosed>());

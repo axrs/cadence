@@ -382,7 +382,7 @@ final class _LocalOnly<D> implements Authenticator<D> {
   static const _hosts = {'localhost', '127.0.0.1', '[::1]'};
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, D dependencies) async {
+  Future<AuthOutcome> authenticate(RawRequest request, D deps) async {
     if (request.meta.clientIp case final ip? when !_isLoopback(ip)) return _refused('not_local');
     final headers = request.headers;
     final host = headers.first('host')?.trim().toLowerCase();

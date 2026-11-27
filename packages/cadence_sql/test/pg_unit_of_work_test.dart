@@ -217,10 +217,10 @@ void main() {
         final a = (await work.begin(root, requestId: 'req_a')).valueOrNull!;
         final b = (await work.begin(root, requestId: 'req_b')).valueOrNull!;
         await Future.wait([
-          Work.runIn(a, () => a.dependencies.add('a')),
-          Work.runIn(b, () => b.dependencies.add('b')),
+          Work.runIn(a, () => a.deps.add('a')),
+          Work.runIn(b, () => b.deps.add('b')),
         ]);
-        expect(a.dependencies.tx, isNot(same(b.dependencies.tx)));
+        expect(a.deps.tx, isNot(same(b.deps.tx)));
         expect((await a.commit()).isPass, isTrue);
         expect((await b.rollback()).isPass, isTrue);
         expect(await count(pool), 1);
@@ -232,7 +232,7 @@ void main() {
       test('a store refuses a call on a closed work', () async {
         final w = (await work.begin(Root(pool), requestId: 'req_c')).valueOrNull!;
         await w.commit();
-        final late = await Work.runIn(w, () => w.dependencies.add('late'));
+        final late = await Work.runIn(w, () => w.deps.add('late'));
         expect(late.issuesOrNull!.single.kind, isA<WorkClosed>());
         expect(await count(pool), 0);
       });
@@ -243,8 +243,8 @@ void main() {
           requestId: 'req_d',
           options: const WorkOptions(readOnly: true),
         )).valueOrNull!;
-        expect(w.dependencies.tx.options.readOnly, isTrue);
-        final write = await Work.runIn(w, () => w.dependencies.add('no'));
+        expect(w.deps.tx.options.readOnly, isTrue);
+        final write = await Work.runIn(w, () => w.deps.add('no'));
         expect(serverCode(write), '25006');
         await w.rollback();
       });

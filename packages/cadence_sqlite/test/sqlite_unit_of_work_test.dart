@@ -134,11 +134,11 @@ void main() {
     );
     expect(unit.retry.attempts, 1);
     final work = (await unit.begin(db, requestId: 'req_1', options: kWrite)).valueOrNull!;
-    await work.dependencies.tx.execute('INSERT INTO notes (text) VALUES (?)', ['from a request']);
+    await work.deps.tx.execute('INSERT INTO notes (text) VALUES (?)', ['from a request']);
     expect((await work.commit()).isPass, isTrue);
     expect(await count(), 1);
     final read = (await unit.begin(db, requestId: 'req_2', options: kRead)).valueOrNull!;
-    expect(read.dependencies.tx.writes, isFalse);
+    expect(read.deps.tx.writes, isFalse);
     expect((await read.commit()).isPass, isTrue);
   });
 }

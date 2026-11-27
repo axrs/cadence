@@ -7,7 +7,7 @@ final class SubjectAuthenticator implements Authenticator<String> {
   const SubjectAuthenticator();
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, String dependencies) async => switch (request.header(
+  Future<AuthOutcome> authenticate(RawRequest request, String deps) async => switch (request.header(
     'x-subject',
   )) {
     final subject? => Authenticated(Identity(subject: subject, issuer: 'test', kind: .user)),

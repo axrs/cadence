@@ -62,9 +62,9 @@ final class DevActivity {
       jobs: JobRegistry([for (final job in runner.jobs.jobs) _observeRelay<R, D>(job)], queues: runner.jobs.queues),
       effects: runner.effects,
       work: runner.work,
-      outbox: outbox == null ? null : (dependencies) => _ObservedOutbox(outbox(dependencies), this),
+      outbox: outbox == null ? null : (deps) => _ObservedOutbox(outbox(deps), this),
       unbound: runner.unbound,
-      store: store == null ? null : (dependencies) => _ObservedJobs(store(dependencies), this),
+      store: store == null ? null : (deps) => _ObservedJobs(store(deps), this),
       operations: runner.operationsBuilder,
       clock: runner.clock,
       maxEffects: runner.maxEffects,
@@ -128,11 +128,11 @@ final class DevActivity {
       timeout: job.timeout,
       queue: job.queue,
       work: job.work,
-      create: (dependencies) => switch (job.create(dependencies)) {
+      create: (deps) => switch (job.create(deps)) {
         final OutboxRelayHandler<R, D> relay => OutboxRelayHandler<R, D>(
           root: relay.root,
           work: relay.work,
-          outbox: (dependencies) => _ObservedOutbox(relay.outbox(dependencies), this),
+          outbox: (deps) => _ObservedOutbox(relay.outbox(deps), this),
           effects: relay.effects,
           options: relay.options,
         ),

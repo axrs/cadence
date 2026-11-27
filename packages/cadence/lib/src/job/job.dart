@@ -231,7 +231,7 @@ abstract class JobHandler<I> {
 }
 
 /// Makes the handler of a job from the dependencies [D] of the app.
-typedef JobHandlerFactory<I, D> = JobHandler<I> Function(D dependencies);
+typedef JobHandlerFactory<I, D> = JobHandler<I> Function(D deps);
 
 /// A queue of jobs. Each queue has its own workers, so a slow job does not stop the jobs of other queues.
 final class JobQueue {

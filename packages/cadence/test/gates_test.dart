@@ -50,7 +50,7 @@ final class HeaderAuthenticator implements Authenticator<Shop> {
   const HeaderAuthenticator();
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, Shop dependencies) async => switch (request.header('x-user')) {
+  Future<AuthOutcome> authenticate(RawRequest request, Shop deps) async => switch (request.header('x-user')) {
     final subject? => Authenticated(Identity(subject: subject, issuer: 'test', kind: .user)),
     null => const Anonymous(),
   };

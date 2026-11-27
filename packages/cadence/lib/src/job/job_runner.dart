@@ -87,7 +87,7 @@ final class JobRunner<R, D> {
     this.outbox,
     this.unbound,
     this.store,
-    OperationStore Function(D dependencies)? operations,
+    OperationStore Function(D deps)? operations,
     this.clock = const Clock.system(),
     this.maxEffects = defaultMaxEffects,
     this.lease = const Duration(minutes: 5),
@@ -142,7 +142,7 @@ final class JobRunner<R, D> {
   final UnitOfWork<R, D>? work;
 
   /// Gives the outbox store from the dependencies of a work, or `null`.
-  final OutboxStore Function(D dependencies)? outbox;
+  final OutboxStore Function(D deps)? outbox;
 
   /// Makes the dependencies outside a work, or `null`.
   final D Function(R root)? unbound;
@@ -163,7 +163,7 @@ final class JobRunner<R, D> {
   late final EffectSettler<D> _settler = .new(effects, maxEffects: maxEffects);
 
   /// Gives the job store from the dependencies of a work, or `null`.
-  final JobStore Function(D dependencies)? store;
+  final JobStore Function(D deps)? store;
 
   /// How long a claim holds a job.
   final Duration lease;
@@ -175,7 +175,7 @@ final class JobRunner<R, D> {
   /// - `running` at the start of an attempt.
   /// - The progress of the job.
   /// - The final state, in the work that records the result of the job.
-  final OperationStore Function(D dependencies)? operationsBuilder;
+  final OperationStore Function(D deps)? operationsBuilder;
 
   /// Claims a maximum of [limit] due jobs of [queue], and runs one attempt of each, one after the other.
   ///
@@ -330,11 +330,11 @@ final class JobRunner<R, D> {
     final attempt = await _attempt(
       job,
       claimed.attempt,
-      (dependencies, outcome) async {
+      (deps, outcome) async {
         final decision = decide(JobAttempt(job: job, attempt: claimed.attempt, outcome: outcome));
-        final recorded = await _record(make(dependencies), job.jobId, claimed.attempt, decision);
+        final recorded = await _record(make(deps), job.jobId, claimed.attempt, decision);
         if (recorded is Fail<void>) return recorded;
-        return _finishOperation(dependencies, operation, decision, outcome);
+        return _finishOperation(deps, operation, decision, outcome);
       },
       operation: operation,
     );
@@ -342,10 +342,10 @@ final class JobRunner<R, D> {
     await operation?.writing;
     final decision = decide(attempt);
     if (attempt.passed) return JobResult(attempt, decision, recorded: .ok);
-    final recorded = await _inWorkWith(job.jobId, (dependencies) async {
-      final stored = await _record(make(dependencies), job.jobId, claimed.attempt, decision);
+    final recorded = await _inWorkWith(job.jobId, (deps) async {
+      final stored = await _record(make(deps), job.jobId, claimed.attempt, decision);
       if (stored is Fail<void>) return stored;
-      return _finishOperation(dependencies, operation, decision, null);
+      return _finishOperation(deps, operation, decision, null);
     });
     return JobResult(attempt, decision, recorded: recorded);
   }
@@ -374,7 +374,7 @@ final class JobRunner<R, D> {
     for (var next = operation.next; next != null; next = operation.next) {
       operation.next = null;
       final status = next;
-      final written = await _inWorkWith(jobId, (dependencies) => operationsBuilder!(dependencies).update(status));
+      final written = await _inWorkWith(jobId, (deps) => operationsBuilder!(deps).update(status));
       if (written case Fail(:final issues)) {
         if (_finishedIn(issues)) {
           operation.cancelled = true;
@@ -399,8 +399,8 @@ final class JobRunner<R, D> {
   Future<_Operation?> _startOperation(String jobId) async {
     final make = operationsBuilder;
     if (make == null) return null;
-    final found = await _inWorkWith(jobId, (dependencies) async {
-      final operationStore = make(dependencies);
+    final found = await _inWorkWith(jobId, (deps) async {
+      final operationStore = make(deps);
       switch (await operationStore.find(jobId)) {
         case Fail(:final issues):
           return Fail<OperationStatus?>(issues);
@@ -416,12 +416,12 @@ final class JobRunner<R, D> {
     return null;
   }
 
-  /// Writes the final state of the [operation] after the [decision], in the work of [dependencies].
+  /// Writes the final state of the [operation] after the [decision], in the work of [deps].
   ///
   /// A job that runs again keeps the state `running`. A dead letter gives `failed` with the problem of its issues.
   /// If the caller cancelled the operation while the job ran, the operation stays `cancelled`.
   Future<Checked<void>> _finishOperation(
-    D dependencies,
+    D deps,
     _Operation? operation,
     JobDecision decision,
     JobOutcome? outcome,
@@ -437,7 +437,7 @@ final class JobRunner<R, D> {
     };
     if (next == null) return Checked.ok;
     // The store keeps a finished state, for example a cancel of the caller. Then the state does not change.
-    final updated = await operationsBuilder!(dependencies).update(next);
+    final updated = await operationsBuilder!(deps).update(next);
     if (updated case Fail(:final issues) when _finishedIn(issues)) return Checked.ok;
     if (updated is Pass) operation.status = next;
     return updated;
@@ -506,18 +506,18 @@ final class JobRunner<R, D> {
   Future<Checked<T>> _inWork<T>(String id, Future<Checked<T>> Function(JobStore store) body) {
     final make = store;
     if (make == null) return Future.value(Fail(Issues.single(const Required(), at: IssuePath.root / 'store')));
-    return _inWorkWith(id, (dependencies) => body(make(dependencies)));
+    return _inWorkWith(id, (deps) => body(make(deps)));
   }
 
   /// Runs [body] with the dependencies of a new work if the app has one, else with the unbound dependencies.
   /// Commits after `Pass`, and rolls back after `Fail`. This method does not throw.
-  Future<Checked<T>> _inWorkWith<T>(String id, Future<Checked<T>> Function(D dependencies) body) async {
+  Future<Checked<T>> _inWorkWith<T>(String id, Future<Checked<T>> Function(D deps) body) async {
     try {
       final unit = work;
       if (unit == null) {
-        final dependencies = unbound;
-        if (dependencies == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'unbound'));
-        return await body(dependencies(root));
+        final deps = unbound;
+        if (deps == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'unbound'));
+        return await body(deps(root));
       }
       final Work<D> begun;
       switch (await unit.begin(root, requestId: id)) {
@@ -528,7 +528,7 @@ final class JobRunner<R, D> {
       }
       Checked<T> result;
       try {
-        result = await Work.runIn(begun, () => body(begun.dependencies));
+        result = await Work.runIn(begun, () => body(begun.deps));
       } on Object catch (error, stackTrace) {
         result = Fail(Issues.single(Unexpected(error, stackTrace)));
       }
@@ -565,7 +565,7 @@ final class JobRunner<R, D> {
     await operation.writing;
     final finished = await _inWorkWith(
       job.jobId,
-      (dependencies) => _finishOperation(dependencies, operation, decide(result), result.outcome),
+      (deps) => _finishOperation(deps, operation, decide(result), result.outcome),
     );
     if (finished case Fail(:final issues)) {
       logger.log(.error, 'The runner did not write the state of an operation.', {
@@ -581,7 +581,7 @@ final class JobRunner<R, D> {
   Future<JobAttempt> _attempt(
     QueuedJob job,
     int attempt,
-    Future<Checked<void>> Function(D dependencies, JobOutcome outcome)? record, {
+    Future<Checked<void>> Function(D deps, JobOutcome outcome)? record, {
     _Operation? operation,
   }) async {
     final span = SpanContext.of(null);
@@ -619,7 +619,7 @@ final class JobRunner<R, D> {
   Future<JobAttempt> _attemptIn(
     QueuedJob job,
     int attempt,
-    Future<Checked<void>> Function(D dependencies, JobOutcome outcome)? record,
+    Future<Checked<void>> Function(D deps, JobOutcome outcome)? record,
     SpanContext span,
     _Operation? operation,
   ) async {
@@ -646,7 +646,7 @@ final class JobRunner<R, D> {
     final deadline = started.add(definition.timeout);
     final scoped = definition.scope == .attempt;
     Work<D>? begun;
-    final D dependencies;
+    final D deps;
     try {
       if (scoped) {
         final unit = work;
@@ -662,12 +662,12 @@ final class JobRunner<R, D> {
             return failed(issues);
           case Pass(:final value):
             begun = value;
-            dependencies = value.dependencies;
+            deps = value.deps;
         }
       } else {
         final make = unbound;
         if (make == null) return failed(Issues.single(const Required(), at: IssuePath.root / 'unbound'));
-        dependencies = make(root);
+        deps = make(root);
       }
     } on Object catch (error, stackTrace) {
       return failed(Issues.single(Unexpected(error, stackTrace)));
@@ -691,7 +691,7 @@ final class JobRunner<R, D> {
     );
     var committed = false;
     try {
-      final result = await _run(definition, dependencies, input, ctx, begun, definition.timeout);
+      final result = await _run(definition, deps, input, ctx, begun, definition.timeout);
       final records = recorded.records;
       final JobOutcome outcome;
       switch (result) {
@@ -732,15 +732,15 @@ final class JobRunner<R, D> {
           );
         }
         final work = begun;
-        if (await Work.runIn(work, () => store(work.dependencies).append(envelopes)) case Fail(:final issues)) {
+        if (await Work.runIn(work, () => store(work.deps).append(envelopes)) case Fail(:final issues)) {
           return failed(issues, records);
         }
       }
       if (record != null) {
         final work = begun;
         final recorded = work == null
-            ? await record(dependencies, outcome)
-            : await Work.runIn(work, () => record(dependencies, outcome));
+            ? await record(deps, outcome)
+            : await Work.runIn(work, () => record(deps, outcome));
         if (recorded case Fail(:final issues)) return failed(issues, records);
       }
       if (begun != null) {
@@ -751,7 +751,7 @@ final class JobRunner<R, D> {
         await _settler.deliver(
           records,
           origin,
-          dependencies: () => make(root),
+          deps: () => make(root),
           thrown: (error, _) => ctx.logger.log(
             .error,
             'An effect handler failed after the commit. The engine dropped the effect.',
@@ -777,13 +777,13 @@ final class JobRunner<R, D> {
   /// becomes `DeadlineExceeded`.
   Future<Checked<JobOutcome>> _run(
     Job<Object?, D> job,
-    D dependencies,
+    D deps,
     Object? input,
     JobContext ctx,
     Work<D>? work,
     Duration timeout,
   ) async {
-    Future<Checked<JobOutcome>> body() => .sync(() => job.create(dependencies).run(input, ctx));
+    Future<Checked<JobOutcome>> body() => .sync(() => job.create(deps).run(input, ctx));
     try {
       final running = work == null ? body() : Work.runIn(work, body);
       return await running.timeout(timeout, onTimeout: () => Fail(Issues.single(const DeadlineExceeded())));

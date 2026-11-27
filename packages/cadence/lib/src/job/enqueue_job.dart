@@ -90,7 +90,7 @@ extension EnqueueJobs on Effects {
 ///
 /// The route is eager. The engine gives each job to the [store] after the response. The relay gives each job that
 /// the engine did not give.
-EffectRoute<D> enqueueJobRoute<D>(JobRegistry<D> jobs, JobStore Function(D dependencies) store) {
+EffectRoute<D> enqueueJobRoute<D>(JobRegistry<D> jobs, JobStore Function(D deps) store) {
   final names = [for (final job in jobs.jobs) job.name];
 
   Fail<T> violation<T>(Issues? causes) => .new(
@@ -122,7 +122,7 @@ EffectRoute<D> enqueueJobRoute<D>(JobRegistry<D> jobs, JobStore Function(D depen
       if (name is! String || !names.contains(name)) return unknown(name);
       return Pass(EnqueueJob._(name, Pass(data['input']), Duration(milliseconds: delay), key as String?));
     },
-    handle: (effect, ctx, dependencies) => store(dependencies).enqueue(
+    handle: (effect, ctx, deps) => store(deps).enqueue(
       QueuedJob(
         jobId: ctx.effectId,
         name: effect.job,

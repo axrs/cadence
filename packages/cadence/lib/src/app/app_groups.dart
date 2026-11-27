@@ -25,7 +25,7 @@ final class IdempotencyKeys<D> {
   ///
   /// The engine calls it with the bound dependencies, so the store can use the transaction of the request. An
   /// endpoint that uses idempotency keys needs a store.
-  final IdempotencyStore Function(D dependencies)? store;
+  final IdempotencyStore Function(D deps)? store;
 
   /// Gives [store] as a function of the dependencies [A] of the app, or `null` if [store] is `null`.
   ///
@@ -33,8 +33,8 @@ final class IdempotencyKeys<D> {
   /// `Object?`. Then a read of [store] from outside the class throws a `TypeError`. The function of this method reads
   /// [store] in the class, and checks that the dependencies are a [D] when it runs. If they are not, the error names
   /// the setting and the two types.
-  IdempotencyStore Function(A dependencies)? storeOf<A>() => switch (store) {
-    final store? => (dependencies) => store(_dependenciesFor<D>(dependencies, 'idempotency.store')),
+  IdempotencyStore Function(A deps)? storeOf<A>() => switch (store) {
+    final store? => (deps) => store(_depsFor<D>(deps, 'idempotency.store')),
     null => null,
   };
 
@@ -70,7 +70,7 @@ final class EffectHandling<D> {
   ///
   /// The engine calls it with the bound dependencies, and adds the outbox effects in the unit of work. An outbox route
   /// in [registry] needs it. The jobs of an app also need it, because `EnqueueJob` goes through the outbox.
-  final OutboxStore Function(D dependencies)? outbox;
+  final OutboxStore Function(D deps)? outbox;
 
   /// Gives [outbox] as a function of the dependencies [A] of the app, or `null` if [outbox] is `null`.
   ///
@@ -78,8 +78,8 @@ final class EffectHandling<D> {
   /// `Object?`. Then a read of [outbox] from outside the class throws a `TypeError`. The function of this method reads
   /// [outbox] in the class, and checks that the dependencies are a [D] when it runs. If they are not, the error names the
   /// setting and the two types.
-  OutboxStore Function(A dependencies)? outboxOf<A>() => switch (outbox) {
-    final outbox? => (dependencies) => outbox(_dependenciesFor<D>(dependencies, 'effects.outbox')),
+  OutboxStore Function(A deps)? outboxOf<A>() => switch (outbox) {
+    final outbox? => (deps) => outbox(_depsFor<D>(deps, 'effects.outbox')),
     null => null,
   };
 
@@ -115,7 +115,7 @@ final class Jobs<D> {
   /// Gives the job store from the dependencies of a work, or `null` if the app has no store.
   ///
   /// The `EnqueueJob` route gives each job to it.
-  final JobStore Function(D dependencies)? store;
+  final JobStore Function(D deps)? store;
 
   /// Gives [store] as a function of the dependencies [A] of the app, or `null` if [store] is `null`.
   ///
@@ -123,8 +123,8 @@ final class Jobs<D> {
   /// `Object?`. Then a read of [store] from outside the class throws a `TypeError`. The function of this method reads
   /// [store] in the class, and checks that the dependencies are a [D] when it runs. If they are not, the error names
   /// the setting and the two types.
-  JobStore Function(A dependencies)? storeOf<A>() => switch (store) {
-    final store? => (dependencies) => store(_dependenciesFor<D>(dependencies, 'jobs.store')),
+  JobStore Function(A deps)? storeOf<A>() => switch (store) {
+    final store? => (deps) => store(_depsFor<D>(deps, 'jobs.store')),
     null => null,
   };
 }
@@ -156,15 +156,15 @@ final class Languages {
   final String defaultLanguage;
 }
 
-/// Gives the [dependencies] as a [D] for the function of the [setting], for example `idempotency.store`.
+/// Gives the [deps] as a [D] for the function of the [setting], for example `idempotency.store`.
 ///
-/// If the [dependencies] are not a [D], throws a `StateError` that names the [setting] and the two types. Only a
+/// If the [deps] are not a [D], throws a `StateError` that names the [setting] and the two types. Only a
 /// function of the engine calls this function, and the safety net of the engine catches the error. A bare cast gives
 /// a `TypeError` that does not name the setting.
-D _dependenciesFor<D>(Object? dependencies, String setting) {
-  if (dependencies is D) return dependencies;
+D _depsFor<D>(Object? deps, String setting) {
+  if (deps is D) return deps;
   throw StateError(
     'the function of `$setting` takes a `$D`, but the dependencies of the request are a '
-    '`${dependencies.runtimeType}`. Give the setting a function of the type of the dependencies of the request',
+    '`${deps.runtimeType}`. Give the setting a function of the type of the dependencies of the request',
   );
 }

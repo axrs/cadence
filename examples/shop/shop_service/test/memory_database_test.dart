@@ -58,7 +58,7 @@ void main() {
 
   test('a commit applies the writes of the transaction', () async {
     final work = await _begin(database);
-    final created = (await work.dependencies.products.create(_desk())).valueOrNull!;
+    final created = (await work.deps.products.create(_desk())).valueOrNull!;
     expect(await _committed(database, created.id), isNull, reason: 'the write is not visible before the commit');
     expect(await work.commit(), isPass());
     expect((await _committed(database, created.id))?.name, 'Standing desk');
@@ -66,21 +66,21 @@ void main() {
 
   test('a new product never gets the id of a deleted product', () async {
     final first = await _begin(database);
-    final desk = (await first.dependencies.products.create(_desk())).valueOrNull!;
+    final desk = (await first.deps.products.create(_desk())).valueOrNull!;
     expect(await first.commit(), isPass());
     final second = await _begin(database);
-    expect(await second.dependencies.products.delete(desk), isPass());
+    expect(await second.deps.products.delete(desk), isPass());
     expect(await second.commit(), isPass());
     final third = await _begin(database);
-    final next = (await third.dependencies.products.create(_desk(sku: 'DESK-02'))).valueOrNull!;
+    final next = (await third.deps.products.create(_desk(sku: 'DESK-02'))).valueOrNull!;
     expect(next.id, isNot(desk.id));
   });
 
   test('a rollback drops the writes, and no change stays', () async {
     final work = await _begin(database);
-    final lamp = (await work.dependencies.products.findById(_lamp)).valueOrNull!;
-    expect(await work.dependencies.products.delete(lamp), isPass());
-    expect(await work.dependencies.products.create(_desk()), isPass());
+    final lamp = (await work.deps.products.findById(_lamp)).valueOrNull!;
+    expect(await work.deps.products.delete(lamp), isPass());
+    expect(await work.deps.products.create(_desk()), isPass());
     expect(await work.rollback(), isPass());
     expect((await _committed(database, _lamp))?.version, 1);
     expect((await database.products.search(const ProductSearch())).valueOrNull!.map((p) => p.sku.value), [
@@ -91,17 +91,17 @@ void main() {
   test('a transaction does not see a commit that comes after its begin', () async {
     final first = await _begin(database);
     final second = await _begin(database);
-    await second.dependencies.products.create(_desk());
+    await second.deps.products.create(_desk());
     expect(await second.commit(), isPass());
-    expect((await first.dependencies.products.search(const ProductSearch())).valueOrNull, hasLength(1));
+    expect((await first.deps.products.search(const ProductSearch())).valueOrNull, hasLength(1));
   });
 
   test('if an other transaction changed the same row first, the commit is a concurrent update', () async {
     final first = await _begin(database);
     final second = await _begin(database);
-    final lamp = (await first.dependencies.products.findById(_lamp)).valueOrNull!;
-    await first.dependencies.products.update(_renamed(lamp, 'Red lamp'));
-    await second.dependencies.products.update(_renamed(lamp, 'Blue lamp'));
+    final lamp = (await first.deps.products.findById(_lamp)).valueOrNull!;
+    await first.deps.products.update(_renamed(lamp, 'Red lamp'));
+    await second.deps.products.update(_renamed(lamp, 'Blue lamp'));
     expect(await first.commit(), isPass());
     expect(await second.commit(), isFail(hasIssue(code: 'cadence.conflict', params: {'reason': 'concurrent_update'})));
     expect((await _committed(database, _lamp))?.name, 'Red lamp');
@@ -110,9 +110,9 @@ void main() {
   test('two transactions that change different rows both commit', () async {
     final first = await _begin(database);
     final second = await _begin(database);
-    final lamp = (await first.dependencies.products.findById(_lamp)).valueOrNull!;
-    await first.dependencies.products.update(_renamed(lamp, 'Red lamp'));
-    await second.dependencies.products.create(_desk());
+    final lamp = (await first.deps.products.findById(_lamp)).valueOrNull!;
+    await first.deps.products.update(_renamed(lamp, 'Red lamp'));
+    await second.deps.products.create(_desk());
     expect(await first.commit(), isPass());
     expect(await second.commit(), isPass());
   });
@@ -120,15 +120,15 @@ void main() {
   test('two transactions that add the same SKU are a concurrent update for the second commit', () async {
     final first = await _begin(database);
     final second = await _begin(database);
-    await first.dependencies.products.create(_desk());
-    await second.dependencies.products.create(_desk());
+    await first.deps.products.create(_desk());
+    await second.deps.products.create(_desk());
     expect(await first.commit(), isPass());
     expect(await second.commit(), isFail(hasIssue(code: 'cadence.conflict')));
   });
 
   test('after the commit, a store of the work refuses each call', () async {
     final work = await _begin(database);
-    final products = work.dependencies.products;
+    final products = work.deps.products;
     await work.commit();
     expect(await products.findById(_lamp), isFail(hasIssue(kind: isA<WorkClosed>())));
     expect(await products.create(_desk()), isFail(hasIssue(kind: isA<WorkClosed>())));
@@ -153,16 +153,16 @@ void main() {
 
     test('a read-only transaction reads, and refuses each write with Unexpected', () async {
       final work = await begin(const WorkOptions(readOnly: true));
-      final lamp = (await work.dependencies.products.findById(_lamp)).valueOrNull!;
-      expect(await work.dependencies.products.search(const ProductSearch()), isPass());
-      expect(await work.dependencies.products.create(_desk()), isFail(hasIssue(kind: isA<Unexpected>())));
+      final lamp = (await work.deps.products.findById(_lamp)).valueOrNull!;
+      expect(await work.deps.products.search(const ProductSearch()), isPass());
+      expect(await work.deps.products.create(_desk()), isFail(hasIssue(kind: isA<Unexpected>())));
       expect(
-        await work.dependencies.products.update(_renamed(lamp, 'Lamp')),
+        await work.deps.products.update(_renamed(lamp, 'Lamp')),
         isFail(hasIssue(kind: isA<Unexpected>())),
       );
-      expect(await work.dependencies.products.delete(lamp), isFail(hasIssue(kind: isA<Unexpected>())));
+      expect(await work.deps.products.delete(lamp), isFail(hasIssue(kind: isA<Unexpected>())));
       expect(
-        await work.dependencies.idempotency.claim(
+        await work.deps.idempotency.claim(
           const IdempotencyScopedKey(subject: 'anonymous', endpoint: 'CreateProduct', key: 'k1-0123456789abcdef'),
           'f1',
           lease: const Duration(minutes: 1),
@@ -174,9 +174,9 @@ void main() {
 
     test('after the timeout, the stores refuse each call, and the commit fails with no change', () async {
       final work = await begin(const WorkOptions(timeout: Duration(seconds: 5)));
-      expect(await work.dependencies.products.create(_desk()), isPass(), reason: 'the time limit did not end');
+      expect(await work.deps.products.create(_desk()), isPass(), reason: 'the time limit did not end');
       clock.advance(const Duration(seconds: 5));
-      expect(await work.dependencies.products.findById(_lamp), isFail(hasIssue(kind: isA<DeadlineExceeded>())));
+      expect(await work.deps.products.findById(_lamp), isFail(hasIssue(kind: isA<DeadlineExceeded>())));
       expect(await work.commit(), isFail(hasIssue(kind: isA<DeadlineExceeded>())));
       expect(await _committed(database, const ProductId('prd_2')), isNull);
     });
@@ -184,7 +184,7 @@ void main() {
     test('with no options, the transaction can write and has no time limit', () async {
       final work = await begin(const WorkOptions());
       clock.advance(const Duration(days: 1));
-      expect(await work.dependencies.products.create(_desk()), isPass());
+      expect(await work.deps.products.create(_desk()), isPass());
       expect(await work.commit(), isPass());
     });
   });
@@ -199,13 +199,12 @@ void main() {
       options: WorkOptions(isolation: isolation),
     )).valueOrNull!;
 
-    Future<Product> lampOf(Work<ShopDeps> work) async =>
-        (await work.dependencies.products.findById(_lamp)).valueOrNull!;
+    Future<Product> lampOf(Work<ShopDeps> work) async => (await work.deps.products.findById(_lamp)).valueOrNull!;
 
     /// An other transaction renames the lamp, and commits.
     Future<void> renameLamp(String name) async {
       final other = await begin();
-      expect(await other.dependencies.products.update(_renamed(await lampOf(other), name)), isPass());
+      expect(await other.deps.products.update(_renamed(await lampOf(other), name)), isPass());
       expect(await other.commit(), isPass());
     }
 
@@ -216,11 +215,11 @@ void main() {
       await renameLamp('Brass lamp');
       final lamp = await lampOf(work);
       expect(lamp.name, 'Brass lamp', reason: 'the read sees the commit after begin');
-      expect(await work.dependencies.products.update(_renamed(lamp, 'Lamp')), isPass());
+      expect(await work.deps.products.update(_renamed(lamp, 'Lamp')), isPass());
       expect(await work.commit(), isPass(), reason: 'the row did not change after the read');
 
       final late = await begin(.readCommitted);
-      expect(await late.dependencies.products.update(_renamed(await lampOf(late), 'Old lamp')), isPass());
+      expect(await late.deps.products.update(_renamed(await lampOf(late), 'Old lamp')), isPass());
       await renameLamp('New lamp');
       expect(await late.commit(), concurrentUpdate);
     });
@@ -230,7 +229,7 @@ void main() {
       await renameLamp('Brass lamp');
       final lamp = await lampOf(work);
       expect(lamp.name, isNot('Brass lamp'), reason: 'the read does not see the commit after begin');
-      expect(await work.dependencies.products.update(_renamed(lamp, 'Lamp')), isPass());
+      expect(await work.deps.products.update(_renamed(lamp, 'Lamp')), isPass());
       expect(await work.commit(), concurrentUpdate);
     });
 
@@ -242,7 +241,7 @@ void main() {
         database = MemoryDatabase(products: [aProduct(version: 1)]);
         final work = await begin(isolation);
         await lampOf(work);
-        expect(await work.dependencies.products.create(_desk()), isPass());
+        expect(await work.deps.products.create(_desk()), isPass());
         await renameLamp('Brass lamp');
         expect(await work.commit(), matcher, reason: '$isolation');
       }
@@ -250,10 +249,10 @@ void main() {
 
     test('serializable refuses a write after a search, if an other commit added a row', () async {
       final work = await begin(.serializable);
-      expect(await work.dependencies.products.search(const ProductSearch()), isPass());
-      expect(await work.dependencies.products.update(_renamed(await lampOf(work), 'Lamp')), isPass());
+      expect(await work.deps.products.search(const ProductSearch()), isPass());
+      expect(await work.deps.products.update(_renamed(await lampOf(work), 'Lamp')), isPass());
       final other = await begin();
-      expect(await other.dependencies.products.create(_desk()), isPass());
+      expect(await other.deps.products.create(_desk()), isPass());
       expect(await other.commit(), isPass());
       expect(await work.commit(), concurrentUpdate);
     });

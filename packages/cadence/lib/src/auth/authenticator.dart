@@ -52,13 +52,13 @@ final class Refused extends AuthOutcome {
 /// [D] is the dependency type of the app. An authenticator can use it, for example to find the user of a subject.
 abstract interface class Authenticator<D> {
   /// Reads the credential of [request], and gives the outcome. This method must not throw.
-  Future<AuthOutcome> authenticate(RawRequest request, D dependencies);
+  Future<AuthOutcome> authenticate(RawRequest request, D deps);
 }
 
 /// Finds the user of the app for the [subject]. The app writes it with its own dependencies.
 ///
 /// A `Pass(null)` means that the subject has no user. Then the response is `403` with `IdentityUnresolvable`.
-typedef ResolveUser<D> = Future<Checked<Object?>> Function(String subject, D dependencies);
+typedef ResolveUser<D> = Future<Checked<Object?>> Function(String subject, D deps);
 
 /// An authenticator that makes each request [Anonymous].
 ///
@@ -70,7 +70,7 @@ final class NoAuthenticator<D> implements Authenticator<D> {
   const NoAuthenticator();
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, D dependencies) async => const Anonymous();
+  Future<AuthOutcome> authenticate(RawRequest request, D deps) async => const Anonymous();
 
   @override
   String toString() => 'NoAuthenticator';

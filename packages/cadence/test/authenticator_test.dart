@@ -24,8 +24,8 @@ final class FakeAuthenticator implements Authenticator<String> {
   final String subject;
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, String dependencies) async =>
-      Authenticated(Identity(subject: subject, issuer: dependencies, kind: .user));
+  Future<AuthOutcome> authenticate(RawRequest request, String deps) async =>
+      Authenticated(Identity(subject: subject, issuer: deps, kind: .user));
 }
 
 final request = RawRequest(

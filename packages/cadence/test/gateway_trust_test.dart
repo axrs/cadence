@@ -6,7 +6,7 @@ final class _Trusting implements Authenticator<Object?>, TrustsGateway {
   const _Trusting();
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, Object? dependencies) async => const Anonymous();
+  Future<AuthOutcome> authenticate(RawRequest request, Object? deps) async => const Anonymous();
 
   @override
   String toString() => 'Trusting';
@@ -31,7 +31,7 @@ void main() {
         authentication: .none,
         responses: const {204: ResponseSpec.empty()},
       ),
-      (incoming, ctx, dependencies) async => const Reply.noContent(),
+      (incoming, ctx, deps) async => const Reply.noContent(),
       authenticator: authenticator,
     );
     App<Object?, Object?> app({

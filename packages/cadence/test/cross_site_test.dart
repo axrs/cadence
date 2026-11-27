@@ -39,7 +39,7 @@ final class _CookieAuthenticator implements Authenticator<Object?>, ReadsCookies
   bool get readsCookies => true;
 
   @override
-  Future<AuthOutcome> authenticate(RawRequest request, Object? dependencies) async => switch (request.cookies['sid']) {
+  Future<AuthOutcome> authenticate(RawRequest request, Object? deps) async => switch (request.cookies['sid']) {
     final sid? => Authenticated(Identity(subject: sid, issuer: 'test', kind: .user)),
     null => const Anonymous(),
   };

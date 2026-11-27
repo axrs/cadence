@@ -97,9 +97,9 @@ void main() {
       );
       final first = (await shopWork.begin(root, requestId: 'req_1')).valueOrNull!;
       final second = (await shopWork.begin(root, requestId: 'req_2')).valueOrNull!;
-      expect((await first.dependencies.idempotency.claim(_key, 'f1', lease: _lease)).valueOrNull, isA<Fresh>());
-      expect(await first.dependencies.products.create(_desk), isPass());
-      expect(await second.dependencies.products.create(_desk), isPass());
+      expect((await first.deps.idempotency.claim(_key, 'f1', lease: _lease)).valueOrNull, isA<Fresh>());
+      expect(await first.deps.products.create(_desk), isPass());
+      expect(await second.deps.products.create(_desk), isPass());
       expect(await second.commit(), isPass());
       expect(await first.commit(), isFail(), reason: 'both transactions wrote the product prd_1');
       expect(await claim(database.begin()), isA<Fresh>());
@@ -129,7 +129,7 @@ void main() {
         requestId: 'req_1',
       )).valueOrNull!;
       expect(await work.rollback(), isPass());
-      final store = work.dependencies.idempotency;
+      final store = work.deps.idempotency;
       expect(await store.claim(_key, 'f1', lease: _lease), isFail());
       expect(await store.release(_key), isPass());
     });

@@ -98,7 +98,7 @@ void main() {
         bind: (root, batch, work) => DynamoOutboxStore(client: root, table: table, batch: batch),
       );
       final begun = (await work.begin(client, requestId: 'req')).valueOrNull!;
-      await begun.dependencies.append([envelope('eff_1', recorded), envelope('eff_2', recorded)]);
+      await begun.deps.append([envelope('eff_1', recorded), envelope('eff_2', recorded)]);
       expect(await begun.commit(), isPass());
       final relay = DynamoOutboxStore(client: client, table: table);
       await relay.claim(limit: 1, lease: const Duration(minutes: 1), eagerGrace: .zero);

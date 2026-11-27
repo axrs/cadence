@@ -48,7 +48,7 @@ void main() {
 
   test('begin gives an open work with the request dependencies bound to its transaction', () async {
     final work = (await memoryWork().begin(root, requestId: 'req_1')).valueOrNull!;
-    expect((work.id, work.state, work.dependencies.tx?.number), ('req_1', WorkState.open, 1));
+    expect((work.id, work.state, work.deps.tx?.number), ('req_1', WorkState.open, 1));
     expect(root.log, ['begin#1']);
   });
 
@@ -77,7 +77,7 @@ void main() {
     final unit = memoryWork();
     final first = (await unit.begin(root, requestId: 'req_1')).valueOrNull!;
     final second = (await unit.begin(root, requestId: 'req_2')).valueOrNull!;
-    expect(identical(first.dependencies.tx, second.dependencies.tx), isFalse);
+    expect(identical(first.deps.tx, second.deps.tx), isFalse);
     expect(await second.commit(), isA<Pass<void>>());
     expect(await first.rollback(), isA<Pass<void>>());
     expect(root.log, ['begin#1', 'begin#2', 'commit#2', 'rollback#1']);

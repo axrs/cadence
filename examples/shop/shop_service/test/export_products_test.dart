@@ -68,7 +68,7 @@ void main() {
     }
 
     final work = (await shopWork.begin(root, requestId: 'req_1')).valueOrNull!;
-    final created = (await work.dependencies.products.create(_desk)).valueOrNull!;
+    final created = (await work.deps.products.create(_desk)).valueOrNull!;
     expect(await ids(), isNot(contains(created.id.value)), reason: 'the transaction did not commit');
     expect(await work.commit(), isPass());
     expect(await ids(), contains(created.id.value));

@@ -97,7 +97,7 @@ void main() {
   test('the request dependencies are the root dependencies', () async {
     deps.products.next(MkReply.pass('Lamp'));
     await app.send(MkRequest.get('/products/p1'));
-    expect(work.works.single.dependencies, same(deps));
+    expect(work.works.single.deps, same(deps));
     expect(work.unbound(deps), same(deps));
   });
 

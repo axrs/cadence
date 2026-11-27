@@ -129,7 +129,7 @@ abstract interface class Work<D> {
   WorkState get state;
 
   /// The request dependencies. Their stores use the transaction of this work.
-  D get dependencies;
+  D get deps;
 
   /// Makes the changes of the work permanent, and closes the work.
   ///
@@ -217,7 +217,7 @@ final class TransactionUnitOfWork<R, D, T> implements UnitOfWork<R, D> {
       case Pass(value: final transaction):
         final work = _TransactionWork<D, T>(requestId, transaction, _commit, _rollback);
         try {
-          work.dependencies = _bind(root, transaction, work);
+          work.deps = _bind(root, transaction, work);
         } on Object catch (error, stackTrace) {
           // Close the open transaction. Else it stays open, and on SQLite it stops each write after it.
           try {
@@ -240,7 +240,7 @@ final class _TransactionWork<D, T> implements Work<D> {
 
   // The `bind` function makes the dependencies after the work. Thus the field is late.
   @override
-  late final D dependencies;
+  late final D deps;
 
   final T _transaction;
   final Future<Checked<void>> Function(T transaction) _commit;
