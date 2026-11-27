@@ -203,7 +203,9 @@ final class CadenceHost<R, D> implements RunningServer {
       case Pass(value: final server):
         return server;
       case Fail(:final issues):
-        _errors.writeln('The server did not open ${ip.address}:$port: ${issues.first.describe()}');
+        _errors.writeln(
+          'The server did not open ${ip.address}:$port: ${issues.map((issue) => issue.describe()).join(' ')}',
+        );
         exit(1);
     }
   }

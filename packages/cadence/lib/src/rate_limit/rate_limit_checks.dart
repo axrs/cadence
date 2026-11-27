@@ -1,6 +1,8 @@
 /// The checks of the rate limits for one request.
 library;
 
+import 'dart:typed_data';
+
 import 'package:cadence_contract/cadence_contract.dart';
 
 import '../handler/request_context.dart';
@@ -130,9 +132,9 @@ String addressKey(String? ip) {
   } on FormatException {
     return ip;
   }
-  final mapped = bytes.take(10).every((byte) => byte == 0) && bytes[10] == 0xff && bytes[11] == 0xff;
-  if (mapped) return bytes.skip(12).join('.');
-  final groups = [for (var i = 0; i < 8; i += 2) (bytes[i] << 8 | bytes[i + 1]).toRadixString(16)];
+  if (bytes case [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, ...final ipv4]) return ipv4.join('.');
+  final view = ByteData.sublistView(Uint8List.fromList(bytes));
+  final groups = [for (var i = 0; i < 8; i += 2) view.getUint16(i).toRadixString(16)];
   // Remove the zero groups at the end, as the canonical form (RFC 5952) does with `::`.
   while (groups.isNotEmpty && groups.last == '0') {
     groups.removeLast();

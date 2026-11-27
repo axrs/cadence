@@ -278,7 +278,7 @@ final class JobRunner<R, D> {
                 case Pass():
                   break;
                 case Fail(:final issues) when issues.any((issue) => issue.kind is Conflict):
-                  slots.last = ScheduledSlot(job.name, slot, .enqueued);
+                  slots.setAll(slots.length - 1, [ScheduledSlot(job.name, slot, .enqueued)]);
                 case Fail(:final issues):
                   return Fail(issues);
               }

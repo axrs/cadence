@@ -80,9 +80,9 @@ Future<void> expectPagination<D>(
       if (sortValue != null) {
         final values = [for (final item in forward.items) sortValue(item, field)];
         for (var i = 1; i < values.length; i++) {
-          final order = _compare(values[i - 1], values[i]);
-          if (sort.startsWith('-') ? order < 0 : order > 0) {
-            fail('step 2: $sort is not in order: ${values[i - 1] ?? 'null'} comes before ${values[i] ?? 'null'}');
+          final (before, after) = (values.elementAtOrNull(i - 1), values[i]);
+          if (_compare(before, after) * (sort.startsWith('-') ? -1 : 1) > 0) {
+            fail('step 2: $sort is not in order: ${before ?? 'null'} comes before ${after ?? 'null'}');
           }
         }
       }

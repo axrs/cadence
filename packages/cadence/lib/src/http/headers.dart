@@ -65,6 +65,8 @@ final class Headers {
   /// Returns the first value of the header [name], or `null`.
   String? first(String name) {
     final lower = name.toLowerCase();
+    // The index has a list only for a name with one value or more.
+    // ignore: avoid-unsafe-collection-methods
     if (_indexOrNull() case final index?) return index[lower]?.first;
     for (final entry in _entries) {
       if (_matches(entry.key, lower)) return entry.value;

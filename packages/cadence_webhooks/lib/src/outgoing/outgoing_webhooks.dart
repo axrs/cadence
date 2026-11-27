@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:cadence/cadence.dart';
 import 'package:cadence_contract/cadence_contract.dart';
@@ -377,6 +378,8 @@ final class _Deliver<D> extends JobHandler<WebhookDelivery> {
     if (await webhooks.refusal(url) case final reason?) return (null, reason);
     return switch (await webhooks.post(url, {...headers, 'content-type': 'application/json'}, body, webhooks.timeout)) {
       Pass(:final value) => (value, null),
+      // An `Issues` always has one issue or more.
+      // ignore: avoid-unsafe-collection-methods
       Fail(:final issues) => (null, issues.first.code),
     };
   }
@@ -409,9 +412,10 @@ bool isPublicAddress(InternetAddress address) {
         (a == 169 && b == 254));
   }
   // An IPv6 address: the unique local addresses fc00::/7, the unspecified address, and IPv4 in IPv6 (::ffff:0:0/96).
-  if ((bytes.first & 0xfe) == 0xfc || bytes.every((byte) => byte == 0)) return false;
-  if (bytes.take(10).every((byte) => byte == 0) && bytes[10] == 0xff && bytes[11] == 0xff) {
-    return isPublicAddress(InternetAddress.fromRawAddress(bytes.sublist(12)));
+  final [top, ..._] = bytes;
+  if ((top & 0xfe) == 0xfc || bytes.every((byte) => byte == 0)) return false;
+  if (bytes case [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, ...final ipv4]) {
+    return isPublicAddress(InternetAddress.fromRawAddress(Uint8List.fromList(ipv4)));
   }
   return true;
 }

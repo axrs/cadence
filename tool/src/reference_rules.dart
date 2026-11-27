@@ -77,6 +77,8 @@ List<IssueKindRow> issueKindsIn(Directory root) {
   }
   final rows = <IssueKindRow>[];
   for (final MapEntry(key: path, value: source) in sources.entries) {
+    // `split` always gives one item or more, so the list is not empty.
+    // ignore: avoid-unsafe-collection-methods
     final package = path.substring(path.indexOf('/packages/') + '/packages/'.length).split('/').first;
     for (final (name, body) in _classesOf(source)) {
       final info = _info.firstMatch(body);
@@ -351,10 +353,14 @@ List<CommandRow> commandsIn(Directory root) {
     if (indent == 2) {
       flush();
       final parts = trimmed.split(RegExp(r'\s{2,}'));
+      // `split` always gives one item or more, so the list is not empty.
+      // ignore: avoid-unsafe-collection-methods
       (forms ??= []).add(parts.first);
       if (parts.length > 1) description.write('${parts.skip(1).join(' ')} ');
     } else if (trimmed.startsWith('--')) {
       final parts = trimmed.split(RegExp(r'\s{2,}'));
+      // `split` always gives one item or more, so the list is not empty.
+      // ignore: avoid-unsafe-collection-methods
       options.add((parts.first, parts.skip(1).join(' ')));
     } else if (options.isNotEmpty) {
       final (name, text) = options.removeLast();
@@ -375,6 +381,8 @@ List<String> usageProblems(List<CommandRow> rows) => [
   for (final row in rows)
     for (final (name, text) in row.options)
       if (text.isEmpty)
+        // A command always has one form or more.
+        // ignore: avoid-unsafe-collection-methods
         'The option `$name` of `cadence ${row.forms.first}` has no text in $_usageSource. Put two or more spaces '
             'between the option and its text.',
 ];
@@ -387,6 +395,8 @@ String _prose(String text) => text
 /// Gives the form of a command with one form, or else the words that each form of the command starts with.
 String _heading(List<String> forms) {
   if (forms.length == 1) return forms.single;
+  // A command always has one form or more.
+  // ignore: avoid-unsafe-collection-methods
   final words = forms.first.split(' ');
   var common = words.length;
   for (final form in forms.skip(1)) {
@@ -487,6 +497,8 @@ Map<String, List<PolicySetting>> policiesIn(Directory root) => {
 };
 
 List<PolicySetting> _settingsOf(String source, String name) {
+  // Each policy of the table has its class in the file. If not, the tool must stop.
+  // ignore: avoid-unsafe-collection-methods
   final body = _classesOf(source).firstWhere((entry) => entry.$1 == name).$2;
   final open = body.indexOf(
     RegExp(
@@ -773,9 +785,13 @@ List<LintRow> lintsIn(Directory root) {
           if (part.startsWith('$key:')) part.substring(key.length + 1),
       ].firstOrNull;
       rows.add((
+        // Each rule of a lint has its name and its problem first.
+        // ignore: avoid-unsafe-collection-methods
         name: text(parts[0]),
         severity: (RegExp(r'(?:DiagnosticSeverity)?\.(\w+)').firstMatch(named('severity') ?? '')?.group(1) ?? 'INFO')
             .toLowerCase(),
+        // Each rule of a lint has its name and its problem first.
+        // ignore: avoid-unsafe-collection-methods
         problem: text(parts[1]),
         fix: text(named('correctionMessage') ?? ''),
         finds: _paragraphBefore(source, source.indexOf(body)),

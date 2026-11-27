@@ -64,17 +64,20 @@ sealed class RangeAsked {
       if (start < size) ranges.add(ByteRange(start, last.isEmpty ? size - 1 : min(_number(last), size - 1)));
     }
     if (ranges.isEmpty) return const RangeNotInBody();
-    var irregular = 0;
-    for (var i = 1; i < ranges.length; i++) {
-      final current = ranges[i];
-      if (current.start < ranges[i - 1].start || ranges.take(i).any((before) => _overlap(before, current))) {
-        irregular++;
-      }
-    }
-    if (irregular > maxIrregular) return const WholeBody();
-    final merged = _merge(ranges);
-    return merged.length == 1 ? OneRange(merged.single) : ManyRanges(merged);
+    if (_irregular(ranges) > maxIrregular) return const WholeBody();
+    return switch (_merge(ranges)) {
+      [final one] => OneRange(one),
+      final merged => ManyRanges(merged),
+    };
   }
+
+  /// Counts the [ranges] that start before the range before them, or that overlap a range before them.
+  static int _irregular(List<ByteRange> ranges) => [
+    for (var i = 1; i < ranges.length; i++)
+      // The loop keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
+      if (ranges[i].start < ranges[i - 1].start || ranges.take(i).any((before) => _overlap(before, ranges[i]))) i,
+  ].length;
 
   static final _spec = RegExp(r'^(\d*)\s*-\s*(\d*)$');
 
@@ -89,10 +92,16 @@ sealed class RangeAsked {
   /// Sorts the [ranges] by their start, and merges the ranges that overlap or touch.
   static List<ByteRange> _merge(List<ByteRange> ranges) {
     final sorted = [...ranges]..sort((a, b) => a.start.compareTo(b.start));
+    // The caller gives one range or more, so the list is not empty.
+    // ignore: avoid-unsafe-collection-methods
     final merged = [sorted.first];
     for (final range in sorted.skip(1)) {
+      // The list starts with one range, so it is not empty.
+      // ignore: avoid-unsafe-collection-methods
       final last = merged.last;
       if (range.start <= last.end + 1) {
+        // The list starts with one range, so it is not empty.
+        // ignore: avoid-unsafe-collection-methods
         merged.last = ByteRange(last.start, max(last.end, range.end));
       } else {
         merged.add(range);
@@ -258,14 +267,14 @@ Future<Checked<EncodedBody>> _multipart(
   final hash = sha256.convert(utf8.encode('$etag ${ranges.join(',')} $size')).toString().substring(0, 32);
   final boundary = 'cadence-$hash';
   final type = body.contentType;
-  List<int> head(int index) {
-    final range = ranges[index];
-    return ascii.encode(
+  List<int> head(int index) => switch (ranges.elementAtOrNull(index)) {
+    null => const [],
+    final range => ascii.encode(
       '${index == 0 ? '' : '\r\n'}--$boundary\r\n'
       '${type == null ? '' : 'Content-Type: $type\r\n'}'
       'Content-Range: bytes ${range.start}-${range.end}/$size\r\n\r\n',
-    );
-  }
+    ),
+  };
 
   final tail = ascii.encode('\r\n--$boundary--\r\n');
   final length =
@@ -340,8 +349,8 @@ Stream<List<int>> _skip(
   var started = false;
   await for (final chunk in source) {
     final next = offset + chunk.length;
-    while (index < ranges.length && ranges[index].start < next) {
-      final range = ranges[index];
+    for (final range in ranges.skip(index)) {
+      if (range.start >= next) break;
       if (!started) {
         final bytes = head(index);
         if (bytes.isNotEmpty) yield bytes;

@@ -37,7 +37,7 @@ Future<Checked<Map<String, Object?>>> awsJsonCall({
     final text = await utf8.decodeStream(response);
     final data = text.isEmpty ? const <String, Object?>{} : jsonDecode(text) as Map<String, Object?>;
     if (response.statusCode == 200) return Pass(data);
-    final type = '${data['__type'] ?? ''}'.split('#').last;
+    final type = '${data['__type'] ?? ''}'.split('#').lastOrNull ?? '';
     return Fail(
       Issues.single(
         UpstreamFailed(

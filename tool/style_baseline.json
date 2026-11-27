@@ -470,7 +470,7 @@
   },
   "packages/cadence/lib/src/reply/byte_ranges.dart": {
     "RangeAsked.parse": {
-      "function-length": 34
+      "function-length": 29
     },
     "_multipart": {
       "function-length": 39,
@@ -1873,7 +1873,7 @@
       "positional-parameters": 4
     },
     "_classify": {
-      "function-length": 73,
+      "function-length": 72,
       "positional-parameters": 4
     },
     "_classifyEvent": {

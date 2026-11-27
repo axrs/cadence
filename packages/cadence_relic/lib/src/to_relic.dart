@@ -118,7 +118,7 @@ extension CadenceRelicApp on relic.RelicApp {
 /// If [guard] is not `null`, the body goes as a stream with its time limit.
 relic.Response toRelicResponse(RawResponse response, {WriteGuard? guard}) {
   final headers = response.wireHeaders()..remove('content-length');
-  final type = _bodyType(headers.remove('content-type')?.single);
+  final type = _bodyType(headers.remove('content-type')?.firstOrNull);
   final body = response.body;
   return relic.Response(
     response.status,

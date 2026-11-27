@@ -15,6 +15,8 @@ void main(List<String> args) {
   final all = args.contains('--all');
   final strict = args.contains('--strict');
   final paths = args.where((arg) => !arg.startsWith('--')).toList();
+  // The check above keeps the index in the range of the list.
+  // ignore: avoid-unsafe-collection-methods
   final findings = steFindingsIn(Directory(paths.isEmpty ? '.' : paths.first));
   stdout.write(steReport(findings, first: all ? null : 10));
   if (findings.isEmpty) {

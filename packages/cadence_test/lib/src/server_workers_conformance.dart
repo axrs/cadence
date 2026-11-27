@@ -64,10 +64,14 @@ void _relayRestart(ServerUnderTest Function() underTest) =>
       await _until(() => notes.started.isNotEmpty);
       // Stop the server and do not wait. The delivery did not finish, so the entry keeps its lease.
       await first.close();
+      // The test expects one item. If the count is different, `single` fails the test.
+      // ignore: avoid-unsafe-collection-methods
       expect(outbox.records.single.status, FakeOutboxStatus.claimed);
       final (second, _) = await startedForTest(underTest, _relayApp(outbox, notes), options: ServerStart(relay: _fast));
       await _until(() => notes.delivered.isNotEmpty);
       expect(notes.delivered, ['a 2'], reason: 'the second relay claims the entry after the lease');
+      // The test expects one item. If the count is different, `single` fails the test.
+      // ignore: avoid-unsafe-collection-methods
       expect(outbox.records.single.status, FakeOutboxStatus.delivered);
       expect(await second.running.stop(), isTrue);
     });

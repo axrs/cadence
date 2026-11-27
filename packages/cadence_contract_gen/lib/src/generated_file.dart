@@ -41,6 +41,8 @@ Future<void> writeGenerated(BuildStep buildStep, String extension, GenerateSourc
   if (input.path.endsWith('.g.dart')) return;
   if (!await buildStep.resolver.isLibrary(input)) return;
   final library = await buildStep.resolver.libraryFor(input);
+  // The path of an asset always has one segment or more.
+  // ignore: avoid-unsafe-collection-methods
   final generated = generate(library, input.pathSegments.last);
   for (final error in generated.errors) {
     log.severe('${input.path}: $error');

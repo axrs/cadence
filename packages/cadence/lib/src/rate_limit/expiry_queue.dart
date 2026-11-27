@@ -1,6 +1,9 @@
 /// A priority queue of the expiry times of keys, for the stores in memory.
 library;
 
+// Each index of the heap is a parent or a child in the range of the lists, or the code checks it first.
+// ignore_for_file: avoid-unsafe-collection-methods
+
 /// Keeps one expiry time for each key, and gives the keys that ended before a time.
 ///
 /// The queue is a binary heap with the earliest time at the top. It also keeps the position of each key in the heap.

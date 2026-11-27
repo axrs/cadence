@@ -122,7 +122,7 @@ void runWebhookStoreConformance(String name, Future<WebhookStoreUnderTest> Funct
     test('an unknown id gives NotFound, and delete removes one subscription', () async {
       await store.save(subscription('sub_1'));
       await store.save(subscription('sub_2'));
-      Object? code(Checked<Object?> result) => result.issuesOrNull?.first.code;
+      Object? code(Checked<Object?> result) => result.issuesOrNull?.firstOrNull?.code;
       expect(code(await store.recordOutcome('sub_9', delivered: true, at: start)), 'cadence.not_found');
       expect(code(await store.disable('sub_9', at: start, reason: 'x')), 'cadence.not_found');
       expect(code(await store.enable('sub_9')), 'cadence.not_found');

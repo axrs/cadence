@@ -56,7 +56,7 @@ final class DynamoSessionStore implements SessionStore {
       'Item': item,
       'ConditionExpression': 'attribute_not_exists(pk)',
     })) {
-      Fail(issues: Issues(first: Issue(kind: Conflict(reason: 'condition_failed')))) => Fail(
+      Fail(issues: Issues(firstOrNull: Issue(kind: Conflict(reason: 'condition_failed')))) => Fail(
         Issues.single(SessionStore.sessionExists, source: .store),
       ),
       Fail(:final issues) => Fail(issues),
@@ -87,7 +87,7 @@ final class DynamoSessionStore implements SessionStore {
       'ConditionExpression': 'idle_expires_at > :now',
       'ExpressionAttributeValues': {':now': millisValue(now), ':end': millisValue(touched.idleExpiresAt)},
     })) {
-      Fail(issues: Issues(first: Issue(kind: Conflict(reason: 'condition_failed')))) => const Pass(false),
+      Fail(issues: Issues(firstOrNull: Issue(kind: Conflict(reason: 'condition_failed')))) => const Pass(false),
       Fail(:final issues) => Fail(issues),
       Pass() => const Pass(true),
     };
@@ -137,7 +137,7 @@ final class DynamoSessionStore implements SessionStore {
       switch (written) {
         case Pass():
           return Pass(moved);
-        case Fail(issues: Issues(first: Issue(kind: Conflict()))):
+        case Fail(issues: Issues(firstOrNull: Issue(kind: Conflict()))):
           await Future<void>.delayed(Duration(milliseconds: 5 + _random.nextInt(20 * (attempt + 1))));
         case Fail(:final issues):
           return Fail(issues);
@@ -179,7 +179,7 @@ final class DynamoSessionStore implements SessionStore {
         })) {
           case Pass():
             removed++;
-          case Fail(issues: Issues(first: Issue(kind: Conflict()))):
+          case Fail(issues: Issues(firstOrNull: Issue(kind: Conflict()))):
             break;
           case Fail(:final issues):
             return Fail(issues);

@@ -204,7 +204,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
 
   /// Changes a failed condition into `NotFound`: the subscription does not exist.
   static Checked<T> _orNotFound<T>(String id, Checked<T> result) => switch (result) {
-    Fail(:final issues) when issues.first.kind == const Conflict(reason: 'condition_failed') => Fail(
+    Fail(:final issues) when issues.firstOrNull?.kind == const Conflict(reason: 'condition_failed') => Fail(
       Issues.single(NotFound('subscription', id)),
     ),
     _ => result,

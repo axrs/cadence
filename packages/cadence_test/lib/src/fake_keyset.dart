@@ -58,12 +58,14 @@ final class FakeKeyset<T, S extends Enum> {
     return Page(
       items: found,
       request: request,
-      next: end < sorted.length && found.isNotEmpty ? _keys(found.last, request) : null,
-      prev: start > 0 && found.isNotEmpty ? _keys(found.first, request) : null,
+      next: end < sorted.length ? _keysOrNull(found.lastOrNull, request) : null,
+      prev: start > 0 ? _keysOrNull(found.firstOrNull, request) : null,
     );
   }
 
   /// The sort values of [item] for the sort of [request], with the tie-breaker last.
+  List<Object?>? _keysOrNull(T? item, PageRequest<S> request) => item == null ? null : _keys(item, request);
+
   List<Object?> _keys(T item, PageRequest<S> request) => [
     for (final key in request.sort) sorts[key.field]!(item),
     tieBreaker(item),

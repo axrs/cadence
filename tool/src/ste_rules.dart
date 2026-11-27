@@ -351,10 +351,14 @@ bool isInstruction(String sentence) {
   final words = wordsOf(sentence);
   if (words.isEmpty) return false;
   var start = 0;
+  // The check above keeps the index in the range of the list.
+  // ignore: avoid-unsafe-collection-methods
   if (_conditions.contains(_bare(words.first)) && sentence.contains(',')) {
     final comma = words.indexWhere((word) => word.endsWith(','));
     if (comma < 0 || comma + 1 >= words.length) return false;
     start = comma + 1;
+    // The check above keeps the index in the range of the list.
+    // ignore: avoid-unsafe-collection-methods
   } else if (!RegExp('^[A-Z]').hasMatch(words.first)) {
     return false;
   }
@@ -373,6 +377,8 @@ List<String> phrasalVerbsIn(String sentence) {
   final words = [for (final word in wordsOf(sentence)) _bare(word)];
   final found = <String>[];
   for (final MapEntry(key: phrase, value: forms) in phrasalVerbs.entries) {
+    // `split` always gives one item or more, so the list is not empty.
+    // ignore: avoid-unsafe-collection-methods
     final particle = phrase.split(' ').last;
     for (var i = 0; i + 1 < words.length; i++) {
       // The loop keeps the indexes in the range of the list.
@@ -400,6 +406,8 @@ List<SteFinding> commentFindings(String path, List<List<CommentLine>> blocks) {
           ..write(' ');
       }
       final text = buffer.toString();
+      // The list of starts always has the first line.
+      // ignore: avoid-unsafe-collection-methods
       int lineAt(int offset) => starts.lastWhere((start) => start.$1 <= offset, orElse: () => starts.first).$2;
       var offset = 0;
       for (final raw in text.split(_sentenceEnd)) {

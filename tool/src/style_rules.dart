@@ -213,6 +213,8 @@ String _relative(Directory root, File file) =>
 
 String _packageOf(String path) {
   final parts = path.split('/');
+  // The check above keeps the index in the range of the list.
+  // ignore: avoid-unsafe-collection-methods
   return parts.length > 1 && parts.first == 'packages' ? parts[1] : path;
 }
 

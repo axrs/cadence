@@ -327,6 +327,8 @@ final class _Calendar {
     ];
     final instants = valid.isEmpty ? [for (final offset in offsets) ms - offset] : valid;
     instants.sort();
+    // The set of offsets is never empty, so the list of instants is not empty.
+    // ignore: avoid-unsafe-collection-methods
     return DateTime.fromMillisecondsSinceEpoch(valid.isEmpty ? instants.last : instants.first, isUtc: true);
   }
 }
@@ -403,19 +405,29 @@ final class _Cron {
   ///
   /// The check applies only if the day of the week is `*`. Else a day of the week can match.
   static List<String> _neverProblems(String expression, List<_Field> fields) {
+    // A cron expression always has five fields, so the index is always in the range.
+    // ignore: avoid-unsafe-collection-methods
     final (dom, month, dow) = (fields[2], fields[3], fields[4]);
     if (dom.star || !dow.star) return const [];
+    // A month is 1 to 12, so the index is always in the range.
+    // ignore: avoid-unsafe-collection-methods
     final possible = month.values.any((m) => dom.values.any((day) => day <= _monthDays[m - 1]));
     if (possible) return const [];
     return ['no month of the cron expression "$expression" has its day of the month, so the job never runs.'];
   }
 
   List<(int, int)> get times => [
+    // A cron expression always has five fields, so the index is always in the range.
+    // ignore: avoid-unsafe-collection-methods
     for (final hour in _fields[1].values.toList()..sort())
+      // A cron expression always has five fields, so the index is always in the range.
+      // ignore: avoid-unsafe-collection-methods
       for (final minute in _fields[0].values.toList()..sort()) (hour, minute),
   ];
 
   bool matches(DateTime day) {
+    // A cron expression always has five fields, so the index is always in the range.
+    // ignore: avoid-unsafe-collection-methods
     final (dom, month, dow) = (_fields[2], _fields[3], _fields[4]);
     if (!month.values.contains(day.month)) return false;
     final weekday = day.weekday % 7;

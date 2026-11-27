@@ -80,7 +80,7 @@ ORDER BY started_at DESC LIMIT @limit''');
 
   @override
   Future<Checked<WebhookSubscription?>> find(String id) async =>
-      (await _run(_find, {'id': id})).map((rows) => rows.isEmpty ? null : _subscriptionOf(rows.first));
+      (await _run(_find, {'id': id})).map((rows) => rows.map(_subscriptionOf).firstOrNull);
 
   @override
   Future<Checked<List<WebhookSubscription>>> enabledFor(String eventType) async =>
@@ -92,7 +92,10 @@ ORDER BY started_at DESC LIMIT @limit''');
     required bool delivered,
     required DateTime at,
   }) async => (await _run(_outcome, {'id': id, 'delivered': delivered, 'at': at.toUtc()})).andThen(
-    (rows) => rows.isEmpty ? _notFound(id) : Pass(_subscriptionOf(rows.first)),
+    (rows) => switch (rows.map(_subscriptionOf).firstOrNull) {
+      final found? => Pass(found),
+      null => _notFound(id),
+    },
   );
 
   @override
@@ -121,20 +124,7 @@ ORDER BY started_at DESC LIMIT @limit''');
   @override
   Future<Checked<List<WebhookAttempt>>> attempts(String subscriptionId, {int limit = 50}) async =>
       (await _run(_attempts, {'subscription': subscriptionId, 'limit': limit})).map(
-        (rows) => [
-          for (final row in rows)
-            WebhookAttempt(
-              subscriptionId: row[0]! as String,
-              messageId: row[1]! as String,
-              eventType: row[2]! as String,
-              attempt: row[3]! as int,
-              at: (row[4]! as DateTime).toUtc(),
-              outcome: AttemptOutcome.values.byName(row[5]! as String),
-              status: row[6] as int?,
-              error: row[7] as String?,
-              duration: Duration(milliseconds: row[8]! as int),
-            ),
-        ],
+        (rows) => [for (final row in rows) _attemptOf(row)],
       );
 
   @override
@@ -155,14 +145,32 @@ ORDER BY started_at DESC LIMIT @limit''');
 
   static Checked<T> _notFound<T>(String id) => Fail(Issues.single(NotFound('subscription', id)));
 
-  static WebhookSubscription _subscriptionOf(ResultRow row) => .new(
-    id: row[0]! as String,
-    url: Uri.parse(row[1]! as String),
-    secrets: (row[2]! as List<Object?>).cast(),
-    eventTypes: (row[3]! as List<Object?>).cast<String>().toSet(),
-    state: SubscriptionState.values.byName(row[4]! as String),
-    failingSince: (row[5] as DateTime?)?.toUtc(),
-    disabledAt: (row[6] as DateTime?)?.toUtc(),
-    disabledReason: row[7] as String?,
-  );
+  static WebhookSubscription _subscriptionOf(ResultRow row) {
+    final [id, url, secrets, eventTypes, state, failingSince, disabledAt, disabledReason] = row;
+    return .new(
+      id: id! as String,
+      url: Uri.parse(url! as String),
+      secrets: (secrets! as List<Object?>).cast(),
+      eventTypes: (eventTypes! as List<Object?>).cast<String>().toSet(),
+      state: SubscriptionState.values.byName(state! as String),
+      failingSince: (failingSince as DateTime?)?.toUtc(),
+      disabledAt: (disabledAt as DateTime?)?.toUtc(),
+      disabledReason: disabledReason as String?,
+    );
+  }
+
+  static WebhookAttempt _attemptOf(ResultRow row) {
+    final [subscriptionId, messageId, eventType, attempt, at, outcome, status, error, durationMs] = row;
+    return .new(
+      subscriptionId: subscriptionId! as String,
+      messageId: messageId! as String,
+      eventType: eventType! as String,
+      attempt: attempt! as int,
+      at: (at! as DateTime).toUtc(),
+      outcome: AttemptOutcome.values.byName(outcome! as String),
+      status: status as int?,
+      error: error as String?,
+      duration: Duration(milliseconds: durationMs! as int),
+    );
+  }
 }

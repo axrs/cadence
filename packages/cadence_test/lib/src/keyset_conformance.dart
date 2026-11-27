@@ -136,6 +136,8 @@ PageRequest<KeysetSort> _request(List<SortKey<KeysetSort>> sort, {Cursor? cursor
 Cursor _cursor(PageDirection direction, List<Object?> keys) => .new(direction: direction, keys: keys, text: 'c');
 
 /// The keys of the cursor of item [n] for the sort by the newest item.
+// Each test gives `n` from 1 to the count of `keysetItems`.
+// ignore: avoid-unsafe-collection-methods
 List<Object?> _keys(int n) => [keysetItems[n - 1].createdAt.toIso8601String(), 'itm_$n'];
 
 List<String> _ids(Page<KeysetItem> page) => [for (final item in page.items) item.id];

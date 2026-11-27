@@ -123,6 +123,8 @@ final class StaticFiles {
   /// - Each other file gets `public, max-age=3600`.
   static String? cacheOf(String path) {
     if (_extensionOf(path) case 'html' || 'htm') return 'no-cache';
+    // `split` always gives one item or more, so the list is not empty.
+    // ignore: avoid-unsafe-collection-methods
     if (_hashed.hasMatch(path.split('/').last)) return immutable;
     return 'public, max-age=3600';
   }
@@ -202,6 +204,8 @@ final class StaticFiles {
   static final _hashed = RegExp(r'[.\-_][0-9a-fA-F]{8,}\.[A-Za-z0-9]+$');
 
   static String _extensionOf(String path) {
+    // `split` always gives one item or more, so the list is not empty.
+    // ignore: avoid-unsafe-collection-methods
     final last = path.split('/').last;
     final dot = last.lastIndexOf('.');
     return dot < 0 ? '' : last.substring(dot + 1).toLowerCase();
@@ -235,7 +239,7 @@ final class _StaticHandler extends ActionHandler<Object?> {
     final candidates = [
       if (segments.isNotEmpty) path,
       if (index != null) segments.isEmpty ? index : '$path/$index',
-      if (fallback != null && segments.isNotEmpty && !segments.last.contains('.')) fallback,
+      if (fallback != null && segments.lastOrNull?.contains('.') == false) fallback,
     ];
     for (final candidate in candidates) {
       switch (await files.source.stat(candidate)) {
@@ -292,6 +296,8 @@ final class _StaticHandler extends ActionHandler<Object?> {
     final qualities = <String, double>{};
     for (final part in header.split(',')) {
       final pieces = part.split(';');
+      // `split` always gives one item or more, so the list is not empty.
+      // ignore: avoid-unsafe-collection-methods
       var name = pieces.first.trim().toLowerCase();
       if (name.isEmpty) continue;
       if (name == 'x-gzip') name = 'gzip';

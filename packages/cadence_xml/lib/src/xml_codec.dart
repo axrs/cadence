@@ -131,7 +131,11 @@ final class XmlCodec implements ProblemCodec {
   static int _startTags(Uint8List bytes, int limit) {
     var count = 0;
     for (var i = 0; i + 1 < bytes.length && count <= limit; i++) {
+      // The loop keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       if (bytes[i] != 0x3C) continue;
+      // The loop keeps the index in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       final next = bytes[i + 1];
       final letter = (next | 0x20) >= 0x61 && (next | 0x20) <= 0x7A;
       if (letter || next == 0x5F || next == 0x3A || next >= 0x80) count++;

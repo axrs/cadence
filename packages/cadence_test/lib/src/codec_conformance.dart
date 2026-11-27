@@ -96,7 +96,7 @@ void _dataTests(CodecUnderTest underTest) {
   });
 
   test('a value that is not Data gives an internal issue with its pointer, and not its value', () {
-    final issue = codec.encode(_notData).issuesOrNull?.single;
+    final issue = codec.encode(_notData).issuesOrNull?.singleOrNull;
 
     expect(issue?.kind, isA<Unexpected>().having((k) => '${k.error}', 'error', _pointerAndType));
   });
@@ -119,7 +119,7 @@ void _nodeTests(CodecUnderTest underTest) {
   });
 
   test('a body with more values than maxNodes gives TooLarge with the limit', () {
-    final issue = underTest.limitedTo(10).decode(_encoded(codec, List.filled(10, ''))).issuesOrNull?.single;
+    final issue = underTest.limitedTo(10).decode(_encoded(codec, List.filled(10, ''))).issuesOrNull?.singleOrNull;
 
     expect((issue?.code, issue?.params['limit']), ('cadence.too_large', 10));
   });
@@ -127,7 +127,7 @@ void _nodeTests(CodecUnderTest underTest) {
   test('the default of maxNodes is Codec.defaultMaxNodes', () {
     final wide = _encoded(codec, List.filled(Codec.defaultMaxNodes, ''));
 
-    expect(codec.decode(wide).issuesOrNull?.single.code, 'cadence.too_large');
+    expect(codec.decode(wide).issuesOrNull?.singleOrNull?.code, 'cadence.too_large');
   });
 }
 
@@ -138,7 +138,7 @@ void _keyTests(Codec codec, Codec Function(int maxKeysPerObject) limitedTo) {
   });
 
   test('a map with more keys than maxKeysPerObject gives TooLarge with the limit', () {
-    final issue = limitedTo(10).decode(_encoded(codec, {'outer': _keys(11)})).issuesOrNull?.single;
+    final issue = limitedTo(10).decode(_encoded(codec, {'outer': _keys(11)})).issuesOrNull?.singleOrNull;
 
     expect((issue?.code, issue?.params['limit'], issue?.params['measure']), ('cadence.too_large', 10, 'items'));
   });
@@ -147,7 +147,10 @@ void _keyTests(Codec codec, Codec Function(int maxKeysPerObject) limitedTo) {
     final most = _encoded(codec, _keys(Codec.defaultMaxKeysPerObject));
     final over = _encoded(codec, _keys(Codec.defaultMaxKeysPerObject + 1));
 
-    expect((codec.decode(most).isPass, codec.decode(over).issuesOrNull?.single.code), (true, 'cadence.too_large'));
+    expect(
+      (codec.decode(most).isPass, codec.decode(over).issuesOrNull?.singleOrNull?.code),
+      (true, 'cadence.too_large'),
+    );
   });
 }
 
@@ -161,7 +164,7 @@ void _depthTests(Codec codec) {
   });
 
   test('lists deeper than Codec.maxDepth give Malformed', () {
-    final issue = codec.decode(_encoded(codec, _nested(Codec.maxDepth + 1))).issuesOrNull?.single;
+    final issue = codec.decode(_encoded(codec, _nested(Codec.maxDepth + 1))).issuesOrNull?.singleOrNull;
 
     expect(issue?.kind, isA<Malformed>());
   });

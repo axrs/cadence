@@ -45,6 +45,8 @@ final class SecretsManagerClient {
         );
       case _:
         final issues = [...?credentials.issuesOrNull, ...?region.issuesOrNull, ...?http.issuesOrNull];
+        // This case runs only after a `Fail`, so the list is not empty.
+        // ignore: avoid-unsafe-collection-methods
         return Fail(Issues.of(issues.first, issues.skip(1)));
     }
   }

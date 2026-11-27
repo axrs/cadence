@@ -71,9 +71,6 @@
   "packages/cadence/lib/src/interceptor/compression_interceptor.dart": {
     "avoid-unsafe-collection-methods": 2
   },
-  "packages/cadence/lib/src/job/schedule.dart": {
-    "avoid-unsafe-collection-methods": 7
-  },
   "packages/cadence/lib/src/openapi/openapi.dart": {
     "avoid-unsafe-collection-methods": 2
   },
@@ -188,9 +185,6 @@
   "packages/cadence_contract/lib/src/rules/file_upload.dart": {
     "avoid-unsafe-collection-methods": 9
   },
-  "packages/cadence_contract_gen/lib/builder.dart": {
-    "avoid-unsafe-collection-methods": 2
-  },
   "packages/cadence_contract_gen/lib/src/client_responses.dart": {
     "avoid-unsafe-collection-methods": 5
   },
@@ -225,7 +219,7 @@
     "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_relic/lib/src/serve_relic.dart": {
-    "avoid-unsafe-collection-methods": 2
+    "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_server/lib/src/serve_cadence.dart": {
     "avoid-unsafe-collection-methods": 3
@@ -237,7 +231,7 @@
     "avoid-unsafe-collection-methods": 4
   },
   "packages/cadence_sql/lib/src/pg_keyset.dart": {
-    "avoid-unsafe-collection-methods": 10
+    "avoid-unsafe-collection-methods": 8
   },
   "packages/cadence_sql/lib/src/pg_idempotency_store.dart": {
     "avoid-unsafe-collection-methods": 1
@@ -260,16 +254,10 @@
   "packages/cadence_test/lib/src/auth/expect_jwt_hardening.dart": {
     "avoid-unsafe-collection-methods": 1
   },
-  "packages/cadence_test/lib/src/contract_diff.dart": {
-    "avoid-unsafe-collection-methods": 4
-  },
   "packages/cadence_test/lib/src/expect_pagination.dart": {
     "avoid-unsafe-collection-methods": 2
   },
   "packages/cadence_test/lib/src/expect_secure_defaults.dart": {
-    "avoid-unsafe-collection-methods": 2
-  },
-  "packages/cadence_test/lib/src/in_memory_keyset.dart": {
     "avoid-unsafe-collection-methods": 2
   },
   "packages/cadence_test/lib/src/issue_coverage.dart": {
@@ -309,7 +297,7 @@
     "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_uploads/lib/src/upload_purpose.dart": {
-    "avoid-unsafe-collection-methods": 2
+    "avoid-unsafe-collection-methods": 1
   },
   "tool/check_docs.dart": {
     "avoid-unsafe-collection-methods": 1
@@ -328,8 +316,5 @@
   },
   "tool/src/import_rules.dart": {
     "avoid-unsafe-collection-methods": 1
-  },
-  "tool/src/reference_rules.dart": {
-    "avoid-unsafe-collection-methods": 7
   }
 }

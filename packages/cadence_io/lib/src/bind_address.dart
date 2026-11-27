@@ -62,7 +62,7 @@ Future<Checked<(TrackedServerSocket, TrackedServerSocket?)>> bindPorts(
   final ServerSocket main;
   switch (await bindServer(host, port)) {
     case Fail(:final issues):
-      err.writeln('The server did not open $host:$port: ${issues.first.describe()}');
+      err.writeln('The server did not open $host:$port: ${issues.map((issue) => issue.describe()).join(' ')}');
       return Fail(issues);
     case Pass(:final value):
       main = value;
@@ -71,7 +71,9 @@ Future<Checked<(TrackedServerSocket, TrackedServerSocket?)>> bindPorts(
   switch (await bindServer(main.address, adminPort)) {
     case Fail(:final issues):
       await main.close();
-      err.writeln('The admin server did not open $host:$adminPort: ${issues.first.describe()}');
+      err.writeln(
+        'The admin server did not open $host:$adminPort: ${issues.map((issue) => issue.describe()).join(' ')}',
+      );
       return Fail(issues);
     case Pass(:final value):
       return Pass((TrackedServerSocket(main), TrackedServerSocket(value)));

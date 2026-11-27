@@ -127,18 +127,20 @@ RETURNING $_columns''');
     }
   }
 
-  static Session? _sessionOf(Result rows) => switch (rows.firstOrNull) {
-    null => null,
-    final row => .new(
-      hash: row[0]! as String,
-      subject: row[1]! as String,
-      data: (row[2]! as Map).cast(),
-      createdAt: (row[3]! as DateTime).toUtc(),
-      touchedAt: (row[4]! as DateTime).toUtc(),
-      idle: Duration(milliseconds: row[5]! as int),
-      expiresAt: (row[6]! as DateTime).toUtc(),
-    ),
-  };
+  static Session? _sessionOf(Result rows) => rows.map(_rowOf).firstOrNull;
+
+  static Session _rowOf(ResultRow row) {
+    final [hash, subject, data, createdAt, touchedAt, idle, expiresAt] = row;
+    return .new(
+      hash: hash! as String,
+      subject: subject! as String,
+      data: (data! as Map).cast(),
+      createdAt: (createdAt! as DateTime).toUtc(),
+      touchedAt: (touchedAt! as DateTime).toUtc(),
+      idle: Duration(milliseconds: idle! as int),
+      expiresAt: (expiresAt! as DateTime).toUtc(),
+    );
+  }
 
   @override
   String toString() => 'PgSessionStore';

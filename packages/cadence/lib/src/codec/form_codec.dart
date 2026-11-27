@@ -82,6 +82,8 @@ final class FormCodec implements Codec {
   int _fieldCount(Uint8List bytes) {
     var count = 0;
     for (var i = 0; i < bytes.length && count <= maxNodes; i++) {
+      // The loop and the check keep the indexes in the range of the list.
+      // ignore: avoid-unsafe-collection-methods
       if (bytes[i] != 0x26 && (i == 0 || bytes[i - 1] == 0x26)) count++;
     }
     return count;

@@ -125,7 +125,7 @@ ContractChange _change(ContractChangeKind kind, List<String> at, Object? before,
 /// A client that reads a response or an event does not know the new discriminator value, as for a new value of an
 /// enum. Thus a new outgoing variant is breaking. A new incoming variant is not breaking.
 ContractChange _newVariant(List<String> at, Object? after) {
-  final incoming = at.first != eventsKey && at.elementAtOrNull(1) == 'incoming';
+  final incoming = at.firstOrNull != eventsKey && at.elementAtOrNull(1) == 'incoming';
   final pointer = at.map((key) => '/${FieldKey(key).escaped}').join();
   return ContractChange(
     .added,
@@ -185,7 +185,7 @@ const _information = {'deprecated', 'deprecatedSince', 'sunset', 'sensitive'};
   // This value stays next to `added`, which has the same form.
   // ignore: move-variable-closer-to-its-usage
   final removed = kind == .removed;
-  if (at.first == eventsKey) return _classifyEvent(kind, at, before, after);
+  if (at.firstOrNull == eventsKey) return _classifyEvent(kind, at, before, after);
   if (at.length == 1) return added ? (false, 'a new endpoint') : (true, 'the endpoint is gone');
   switch (at.elementAtOrNull(1)) {
     case 'method' || 'path':
@@ -195,7 +195,7 @@ const _information = {'deprecated', 'deprecatedSince', 'sunset', 'sensitive'};
     case 'fields':
       return _classifyFields(kind, before, after);
   }
-  final incoming = at[1] == 'incoming';
+  final incoming = at.elementAtOrNull(1) == 'incoming';
   if (!incoming && at.length == 3) return added ? (false, 'a new response') : (true, 'the response is gone');
   if (!incoming && at.length == 4) {
     final (gained, lost) = _sets(before, after);
@@ -209,8 +209,7 @@ const _information = {'deprecated', 'deprecatedSince', 'sunset', 'sensitive'};
       _ => (true, 'the body of the response changed'),
     };
   }
-  final last = at.last;
-  final parent = at[at.length - 2];
+  final (last, parent) = (at.lastOrNull, at.elementAtOrNull(at.length - 2));
   if (parent == 'children') {
     if (added) return (false, incoming ? 'a new incoming part, not required' : 'a new outgoing field');
     if (removed) return (true, incoming ? 'a client that sends this part gets an issue' : 'an outgoing field is gone');

@@ -109,6 +109,8 @@ String? _checkRun(String run, Set<String> tasks) {
   final called = <String>[];
   for (var index = 1; index < words.length; index++) {
     final word = words[index];
+    // `split` always gives one item or more, so the list is not empty.
+    // ignore: avoid-unsafe-collection-methods
     final option = word.split('=').first;
     if (kTaskOptionsWithValue.contains(word)) {
       index++;
