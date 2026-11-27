@@ -28,7 +28,7 @@ void main() {
     final store = FileTraceStore('${temp.path}/traces');
     expect((await store.recent()).valueOrNull, isEmpty, reason: 'no directory yet');
     for (final id in ['req_1', 'req/2', 'req_3']) {
-      expect((await store.put(_stored(id))).isPass, isTrue);
+      expect((await store.save(_stored(id))).isPass, isTrue);
     }
     expect((await store.find('req/2')).valueOrNull?.requestId, 'req/2');
     expect((await store.find('req_9')).valueOrNull, isNull);
@@ -37,27 +37,27 @@ void main() {
   });
 
   test('a new store on the same directory reads the traces, and continues the sequence', () async {
-    await FileTraceStore(temp.path).put(_stored('req_1'));
+    await FileTraceStore(temp.path).save(_stored('req_1'));
     final again = FileTraceStore(temp.path);
-    await again.put(_stored('req_2'));
+    await again.save(_stored('req_2'));
     expect(_ids((await again.recent()).valueOrNull!), ['req_2', 'req_1']);
   });
 
   test('a trace with the same id replaces the old one, and the oldest files go when the store is full', () async {
     final store = FileTraceStore(temp.path, maxTraces: 2);
-    await store.put(_stored('req_1'));
-    await store.put(_stored('req_2'));
-    await store.put(_stored('req_1', status: 500));
+    await store.save(_stored('req_1'));
+    await store.save(_stored('req_2'));
+    await store.save(_stored('req_1', status: 500));
     expect(_ids((await store.recent()).valueOrNull!), ['req_1', 'req_2']);
     expect((await store.find('req_1')).valueOrNull?.status, 500);
-    await store.put(_stored('req_3'));
+    await store.save(_stored('req_3'));
     expect(_ids((await store.recent()).valueOrNull!), ['req_3', 'req_1']);
     expect(temp.listSync(), hasLength(2));
   });
 
   test('a file that is not a trace is not in the result', () async {
     final store = FileTraceStore(temp.path);
-    await store.put(_stored('req_1'));
+    await store.save(_stored('req_1'));
     File('${temp.path}/999999999999-bad.json').writeAsStringSync('{not json');
     File('${temp.path}/999999999998-other.json').writeAsStringSync('{"requestId": 1}');
     expect(_ids((await store.recent()).valueOrNull!), ['req_1']);
@@ -65,7 +65,7 @@ void main() {
 
   test('an error of the file system gives a Fail with Unexpected', () async {
     final file = File('${temp.path}/file')..writeAsStringSync('x');
-    final result = await FileTraceStore('${file.path}/traces').put(_stored('req_1'));
+    final result = await FileTraceStore('${file.path}/traces').save(_stored('req_1'));
     expect(result.issuesOrNull!.single.kind, isA<Unexpected>());
   });
 }

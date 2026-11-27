@@ -74,7 +74,7 @@ final class StoredTrace {
 /// - `FileTraceStore` of `cadence_shelf` keeps each trace in a file on the local disk.
 abstract interface class TraceStore {
   /// Keeps the [trace]. A trace with the same request id replaces the earlier trace.
-  Future<Checked<void>> put(StoredTrace trace);
+  Future<Checked<void>> save(StoredTrace trace);
 
   /// Gives the trace of the request [requestId], or `null` if the store does not have it.
   Future<Checked<StoredTrace?>> find(String requestId);
@@ -100,7 +100,7 @@ final class RingBufferTraceStore implements TraceStore {
   int get length => _traces.length;
 
   @override
-  Future<Checked<void>> put(StoredTrace trace) async {
+  Future<Checked<void>> save(StoredTrace trace) async {
     _traces
       ..remove(trace.requestId)
       ..[trace.requestId] = trace;

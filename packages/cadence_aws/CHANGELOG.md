@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the stores the same names
 - feature: share the suite of the upload stores
 - feature: share the keyset page of the SQL stores
 - feature: name the conflict reasons of the stores once

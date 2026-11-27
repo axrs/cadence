@@ -129,7 +129,7 @@ static Checked<SimpleApp<ReportDeps>> build(ReportDeps root, UnitOfWork<ReportDe
 - `ctx.progress` does not wait for its write. The runner writes the last progress in its own work, one write at a
   time. A store with one write connection, for example SQLite, writes it after the attempt, so the client sees the
   final state there.
-- An operation stays in the store until `OperationStore.purge(before)` removes it. Call it in a
+- An operation stays in the store until `OperationStore.purge(before:)` removes it. Call it in a
   [scheduled job](jobs.md) with the retention that you want, for example 7 days.
 
 | Store | Use |

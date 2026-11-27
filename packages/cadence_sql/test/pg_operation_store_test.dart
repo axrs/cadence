@@ -57,7 +57,7 @@ void main() {
       final first = await begin();
       final pending = OperationStatus.pending('op_1', 'ExportOrders', DateTime.utc(2026, 12, 10));
       expect(
-        await PgOperationStore(first).add(StoredOperation(pending, subject: 'usr_1', issuer: 'https://id.example')),
+        await PgOperationStore(first).create(StoredOperation(pending, subject: 'usr_1', issuer: 'https://id.example')),
         isA<Pass<void>>(),
       );
       expect(await seen(), isNull);

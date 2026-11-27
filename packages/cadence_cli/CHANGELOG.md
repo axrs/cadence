@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the stores the same names
 - fix: index the stores in memory and the dispatch of Lambda
 - feature: give the servers the same names
 - feature: warn about a text pattern with no maximum length

@@ -104,7 +104,7 @@ void main() {
     await second.tx.rollback();
   });
 
-  test('deleteExpired deletes the rows whose lease ended, a maximum of limit each time', () async {
+  test('purge deletes the rows whose lease ended, a maximum of limit each time', () async {
     final clock = MkClock(DateTime.utc(2026, 12, 6));
     final store = SqliteIdempotencyStore(await begin(), clock: clock);
     for (final name in ['a', 'b', 'c']) {
@@ -114,9 +114,12 @@ void main() {
         lease: kLease,
       );
     }
-    expect((await store.deleteExpired()).valueOrNull, 0);
+    expect((await store.purge(now: clock.now())).valueOrNull, 0);
     clock.advance(const Duration(minutes: 2));
-    expect([(await store.deleteExpired(limit: 2)).valueOrNull, (await store.deleteExpired()).valueOrNull], [2, 1]);
+    expect(
+      [(await store.purge(now: clock.now(), limit: 2)).valueOrNull, (await store.purge(now: clock.now())).valueOrNull],
+      [2, 1],
+    );
     await store.tx.commit();
   });
 }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the stores the same names
 - fix: index the stores in memory and the dispatch of Lambda
 - feature: warn about a text pattern with no maximum length
 - fix: build the pointer of a value only when the encoder fails

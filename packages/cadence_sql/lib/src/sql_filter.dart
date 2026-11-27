@@ -5,13 +5,16 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 /// The column of a filter.
 ///
-/// The [name] is the SQL text of the column, for example `supplier_id`. The [param] function changes a value of
+/// The [name] is the SQL text of the column, for example `supplier_id`. The function `param` changes a value of
 /// the filter into a parameter of the query, for example a money text into minor units. The default gives the name
-/// of an `Enum`, and each other value with no change. Make sure that [param] does not throw. The contract of the
+/// of an `Enum`, and each other value with no change. Make sure that `param` does not throw. The contract of the
 /// filter parsed the value before.
 final class PgFilterColumn {
   /// Makes the column [name] of a single value.
-  const PgFilterColumn(this.name, {this.param}) : array = false, elementType = null;
+  const PgFilterColumn(this.name, {Object? Function(Object? value)? param})
+    : array = false,
+      elementType = null,
+      _paramBuilder = param;
 
   /// Makes the column [name] of an SQL array, for example `tags text[]`.
   ///
@@ -21,7 +24,9 @@ final class PgFilterColumn {
   /// The [elementType] is the SQL type of an item of the array, for example `integer` for `sizes integer[]`. The
   /// default is `text`. Postgres needs it for `in`. A parameter with no type gives a `text[]`, and `integer[] &&
   /// text[]` is not a valid operator.
-  const PgFilterColumn.array(this.name, {this.param, String this.elementType = 'text'}) : array = true;
+  const PgFilterColumn.array(this.name, {Object? Function(Object? value)? param, String this.elementType = 'text'})
+    : array = true,
+      _paramBuilder = param;
 
   /// The SQL text of the column.
   final String name;
@@ -32,8 +37,13 @@ final class PgFilterColumn {
   /// The SQL type of an item of an array column, or `null` for a column of a single value.
   final String? elementType;
 
-  /// Changes a value of the filter into a parameter of the query, or `null` for the default.
-  final Object? Function(Object? value)? param;
+  final Object? Function(Object? value)? _paramBuilder;
+
+  /// Changes the [value] of a filter into a parameter of the query.
+  Object? paramOf(Object? value) => switch (_paramBuilder) {
+    final param? => param(value),
+    null => value is Enum ? value.name : value,
+  };
 }
 
 /// The SQL condition of the filters of a request, with `?` placeholders.
@@ -82,7 +92,7 @@ final class PgFilter {
         continue;
       }
       for (final condition in filter.conditions) {
-        final values = [for (final value in condition.values) (column.param ?? _default)(value)];
+        final values = [for (final value in condition.values) column.paramOf(value)];
         if (column.elementType case final type? when !_sqlType.hasMatch(type)) {
           problems.add('the element type of $field is not an SQL type name: $type');
           continue;
@@ -149,8 +159,6 @@ final class PgFilter {
 
   /// The characters that `LIKE` reads as a wildcard or an escape.
   static final _wildcard = RegExp(r'[\\%_]');
-
-  static Object? _default(Object? value) => value is Enum ? value.name : value;
 }
 
 /// The old name of [PgFilterColumn].

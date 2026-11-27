@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the stores the same names
 - feature: share the suites of the keysets, the filters and the codecs
 - feature: share the keyset page of the SQL stores
 - feature: name the conflict reasons of the stores once

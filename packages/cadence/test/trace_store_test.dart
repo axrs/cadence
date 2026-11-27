@@ -51,7 +51,7 @@ void main() {
     test('finds a trace by its request id, and gives the recent traces first', () async {
       final store = RingBufferTraceStore();
       for (final id in ['req_1', 'req_2', 'req_3']) {
-        await store.put(_stored(id));
+        await store.save(_stored(id));
       }
       expect((await store.find('req_2')).valueOrNull?.requestId, 'req_2');
       expect((await store.find('req_9')).valueOrNull, isNull);
@@ -61,12 +61,12 @@ void main() {
 
     test('a full store removes the oldest trace, and a new trace with the same id replaces the old one', () async {
       final store = RingBufferTraceStore(capacity: 2);
-      await store.put(_stored('req_1'));
-      await store.put(_stored('req_2'));
-      await store.put(_stored('req_1', status: 500));
+      await store.save(_stored('req_1'));
+      await store.save(_stored('req_2'));
+      await store.save(_stored('req_1', status: 500));
       expect([for (final trace in (await store.recent()).valueOrNull!) trace.requestId], ['req_1', 'req_2']);
       expect((await store.find('req_1')).valueOrNull?.status, 500);
-      await store.put(_stored('req_3'));
+      await store.save(_stored('req_3'));
       expect(store.length, 2);
       expect((await store.find('req_2')).valueOrNull, isNull);
     });

@@ -43,8 +43,9 @@ void runOperationStoreConformance(String name, Future<OperationStoreUnderTest> F
       Fail(:final issues) => fail('find($id) failed: $issues'),
     };
 
-    test('add keeps the status and the caller, and find gives them', () async {
-      expect(await underTest.store.add(StoredOperation(pending, subject: 'usr_1', tenant: 'acme')), isA<Pass<void>>());
+    test('create keeps the status and the caller, and find gives them', () async {
+      final created = await underTest.store.create(StoredOperation(pending, subject: 'usr_1', tenant: 'acme'));
+      expect(created, isA<Pass<void>>());
       final found = await find('op_1');
       expect(found?.subject, 'usr_1');
       expect(found?.tenant, 'acme');
@@ -52,15 +53,15 @@ void runOperationStoreConformance(String name, Future<OperationStoreUnderTest> F
       expect(await find('op_unknown'), isNull);
     });
 
-    test('a second add with the same id gives Conflict', () async {
-      await underTest.store.add(StoredOperation(pending));
-      final again = await underTest.store.add(StoredOperation(pending, subject: 'usr_2'));
+    test('a second create with the same id gives Conflict', () async {
+      await underTest.store.create(StoredOperation(pending));
+      final again = await underTest.store.create(StoredOperation(pending, subject: 'usr_2'));
       expect(again.issuesOrNull?.firstOrNull?.kind, isA<Conflict>());
       expect((await find('op_1'))?.subject, isNull);
     });
 
     test('update keeps the caller and each value of the status', () async {
-      await underTest.store.add(StoredOperation(pending, subject: 'usr_1'));
+      await underTest.store.create(StoredOperation(pending, subject: 'usr_1'));
       final running = pending.to(.running, start.add(const Duration(seconds: 1)), fraction: 0.5, note: 'half');
       final failed = running.to(
         .failed,
@@ -73,18 +74,15 @@ void runOperationStoreConformance(String name, Future<OperationStoreUnderTest> F
         expect(found?.subject, 'usr_1');
         expect(OperationStatus.toData(found!.status), OperationStatus.toData(status));
       }
-      await underTest.store.add(StoredOperation(OperationStatus.pending('op_2', 'ExportOrders', start)));
-      final succeeded = OperationStatus.pending(
-        'op_2',
-        'ExportOrders',
-        start,
-      ).to(.succeeded, start, fraction: 1, resultAt: Uri.parse('/files/1.csv'));
+      final second = OperationStatus.pending('op_2', 'ExportOrders', start);
+      await underTest.store.create(StoredOperation(second));
+      final succeeded = second.to(.succeeded, start, fraction: 1, resultAt: Uri.parse('/files/1.csv'));
       await underTest.store.update(succeeded);
       expect((await find('op_2'))?.status.location, Uri.parse('/files/1.csv'));
     });
 
     test('update does not change a finished state, and gives Conflict', () async {
-      await underTest.store.add(StoredOperation(pending));
+      await underTest.store.create(StoredOperation(pending));
       final cancelled = pending.to(.cancelled, start.add(const Duration(seconds: 1)), note: 'cancelled by the caller');
       expect(await underTest.store.update(cancelled), isA<Pass<void>>());
       final late = pending.to(.running, start.add(const Duration(seconds: 2)), fraction: 0.6);
@@ -100,12 +98,12 @@ void runOperationStoreConformance(String name, Future<OperationStoreUnderTest> F
 
     test('purge removes only the finished operations whose last change is before the time', () async {
       final later = start.add(const Duration(days: 1));
-      await underTest.store.add(StoredOperation(pending));
-      await underTest.store.add(StoredOperation(OperationStatus.pending('op_2', 'ExportOrders', start)));
-      await underTest.store.add(StoredOperation(OperationStatus.pending('op_3', 'ExportOrders', start)));
+      await underTest.store.create(StoredOperation(pending));
+      await underTest.store.create(StoredOperation(OperationStatus.pending('op_2', 'ExportOrders', start)));
+      await underTest.store.create(StoredOperation(OperationStatus.pending('op_3', 'ExportOrders', start)));
       await underTest.store.update(OperationStatus.pending('op_2', 'ExportOrders', start).to(.succeeded, start));
       await underTest.store.update(OperationStatus.pending('op_3', 'ExportOrders', start).to(.cancelled, later));
-      expect((await underTest.store.purge(later)).valueOrNull, 1);
+      expect((await underTest.store.purge(before: later)).valueOrNull, 1);
       expect(await find('op_1'), isNotNull);
       expect(await find('op_2'), isNull);
       expect(await find('op_3'), isNotNull);

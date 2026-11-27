@@ -831,7 +831,7 @@
     "DynamoWebhookStore.enabledFor": {
       "function-length": 25
     },
-    "DynamoWebhookStore.prune": {
+    "DynamoWebhookStore.purge": {
       "function-length": 25
     }
   },
@@ -851,7 +851,7 @@
     }
   },
   "packages/cadence_aws/lib/src/s3_trace_store.dart": {
-    "S3TraceStore.put": {
+    "S3TraceStore.save": {
       "function-length": 26
     }
   },
@@ -1479,7 +1479,7 @@
     "FileTraceStore._sequence": {
       "mutable-field": 1
     },
-    "FileTraceStore.put": {
+    "FileTraceStore.save": {
       "function-length": 21
     }
   },
@@ -2258,7 +2258,7 @@
   },
   "packages/cadence_test/lib/src/operation_store_under_test.dart": {
     "runOperationStoreConformance": {
-      "function-length": 82
+      "function-length": 80
     }
   },
   "packages/cadence_test/lib/src/outbox_store_conformance.dart": {

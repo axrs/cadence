@@ -15,7 +15,7 @@ import 'sqlite_tx.dart';
 /// - [complete] writes the stored response in the same row. The commit of the request makes it visible.
 /// - [release] removes the row in the transaction. After a rollback, the row is not there, so a release does nothing.
 ///
-/// The store writes, so use it only in a work that writes. Delete the old rows with [deleteExpired].
+/// The store writes, so use it only in a work that writes. Delete the old rows with [purge].
 ///
 /// Make the table with the file `lib/sql/sqlite/cadence_idempotency.sql` of this package. Copy the file into the
 /// migrations of your service, and apply it with your migration tool, for example Flyway. The table keeps each time
@@ -58,7 +58,7 @@ RETURNING 1 AS completed''';
 
   static const _release = 'DELETE FROM cadence_idempotency WHERE subject = ?1 AND endpoint = ?2 AND key = ?3';
 
-  static const _deleteExpired = '''
+  static const _purge = '''
 DELETE FROM cadence_idempotency WHERE rowid IN (
   SELECT rowid FROM cadence_idempotency WHERE expires_at <= ?1 LIMIT ?2
 )''';
@@ -129,13 +129,13 @@ DELETE FROM cadence_idempotency WHERE rowid IN (
     };
   }
 
-  /// Deletes a maximum of [limit] rows whose lease or retention ended, and gives the number of deleted rows.
+  /// Deletes a maximum of [limit] rows whose lease or retention ended at [now], and gives the number of deleted rows.
   ///
   /// Run it in a work of its own that writes, for example in a scheduled job, and commit the work. Call it again
   /// while it gives [limit]. Thus each transaction stays short, and the other writes do not wait long.
-  Future<Checked<int>> deleteExpired({int limit = 1000}) async {
+  Future<Checked<int>> purge({required DateTime now, int limit = 1000}) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
-    final deleted = await tx.execute(_deleteExpired, [_us(_clock.now().toUtc()), limit]);
+    final deleted = await tx.execute(_purge, [_us(now), limit]);
     return deleted.map((result) => result.updatedRows);
   }
 

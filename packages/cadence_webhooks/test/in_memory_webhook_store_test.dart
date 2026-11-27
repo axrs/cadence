@@ -42,17 +42,17 @@ void main() {
     expect(await minutesOf(store, 20), isEmpty);
   });
 
-  test('prune removes the old attempts of each subscription, and keeps the sequence of the others', () async {
+  test('purge removes the old attempts of each subscription, and keeps the sequence of the others', () async {
     for (var id = 0; id < 5; id++) {
       for (final minute in [3, 1, 4, 2]) {
         await store.record(attempt(id, minute));
       }
     }
-    expect((await store.prune(before: t0.add(const Duration(minutes: 3)))).valueOrNull, 10);
+    expect((await store.purge(before: t0.add(const Duration(minutes: 3)))).valueOrNull, 10);
     for (var id = 0; id < 5; id++) {
       expect(await minutesOf(store, id), [4, 3]);
     }
-    expect((await store.prune(before: t0.add(const Duration(hours: 1)))).valueOrNull, 10);
+    expect((await store.purge(before: t0.add(const Duration(hours: 1)))).valueOrNull, 10);
     expect(await minutesOf(store, 0), isEmpty);
     await store.record(attempt(0, 1));
     expect(await minutesOf(store, 0), [1]);

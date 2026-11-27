@@ -125,7 +125,7 @@ void main() {
       expect(await pool.pool.execute('SELECT * FROM cadence_idempotency'), isEmpty);
     });
 
-    test('deleteExpired deletes the ended rows in batches, and keeps the live rows', () async {
+    test('purge deletes the ended rows in batches, and keeps the live rows', () async {
       final clock = MkClock(DateTime.utc(2026, 12, 8));
       final tx = (await pool.begin(const WorkOptions())).valueOrNull!;
       open.add(tx);
@@ -137,15 +137,15 @@ void main() {
       await store.claim(key, 'f1', lease: lease);
       await store.complete(key, response, retention: const Duration(hours: 24));
       clock.advance(const Duration(hours: 1));
-      expect((await store.deleteExpired(limit: 3)).valueOrNull, 3);
-      expect((await store.deleteExpired(limit: 3)).valueOrNull, 2);
-      expect((await store.deleteExpired()).valueOrNull, 0);
+      expect((await store.purge(now: clock.now(), limit: 3)).valueOrNull, 3);
+      expect((await store.purge(now: clock.now(), limit: 3)).valueOrNull, 2);
+      expect((await store.purge(now: clock.now())).valueOrNull, 0);
       expect((await store.claim(key, 'f1', lease: lease)).valueOrNull, isA<Replay>());
       clock.advance(const Duration(hours: 24));
-      expect((await store.deleteExpired()).valueOrNull, 1);
+      expect((await store.purge(now: clock.now())).valueOrNull, 1);
     });
 
-    test('deleteExpired does not wait for a row that an open request locked', () async {
+    test('purge does not wait for a row that an open request locked', () async {
       final clock = MkClock(DateTime.utc(2026, 12, 8));
       final setup = PgIdempotencyStore((await pool.begin(const WorkOptions())).valueOrNull!, clock: clock);
       await setup.claim(key, 'f1', lease: lease);
@@ -159,7 +159,7 @@ void main() {
       );
       final cleanup = PgIdempotencyStore((await pool.begin(const WorkOptions())).valueOrNull!, clock: clock);
       open.add(cleanup.tx);
-      expect((await cleanup.deleteExpired()).valueOrNull, 0);
+      expect((await cleanup.purge(now: clock.now())).valueOrNull, 0);
     });
 
     test('a completion with no live claim is NotFound, and a closed work refuses a claim', () async {

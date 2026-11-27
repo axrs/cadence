@@ -77,7 +77,7 @@ void main() {
     expect(built.issuesOrNull, isNull);
     final app = built.valueOrNull!;
     final now = DateTime.now().toUtc();
-    await operations.add(StoredOperation(OperationStatus.pending('job_1', 'Export', now)));
+    await operations.create(StoredOperation(OperationStatus.pending('job_1', 'Export', now)));
     final tx = (await SqliteTx.begin(db, const WorkOptions(), queueTimeout: queueTimeout)).valueOrNull!;
     final queued = QueuedJob(jobId: 'job_1', name: 'Export', input: '2026-11', enqueuedAt: now, dueAt: now);
     expect(await SqliteJobStore(tx).enqueue(queued), isA<Pass<void>>());

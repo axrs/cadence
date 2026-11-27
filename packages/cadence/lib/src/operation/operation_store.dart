@@ -8,14 +8,14 @@ import 'package:cadence_contract/cadence_contract.dart';
 /// The engine adds a pending operation in the unit of work of the request, so that it commits with the data. The job
 /// runner changes the state. Each method gives a `Fail` if the store cannot do the operation. No method throws.
 abstract interface class OperationStore {
-  /// The kind of an operation that exists: `Conflict` with the reason `operation_exists`. [add] gives it.
+  /// The kind of an operation that exists: `Conflict` with the reason `operation_exists`. [create] gives it.
   static const operationExists = Conflict(reason: 'operation_exists');
 
   /// The kind of a finished operation: `Conflict` with the reason `operation_finished`. [update] gives it.
   static const operationFinished = Conflict(reason: 'operation_finished');
 
-  /// Adds the [operation]. If an operation with its id exists, gives a `Fail` with [operationExists].
-  Future<Checked<void>> add(StoredOperation operation);
+  /// Adds the new [operation]. If an operation with its id exists, gives a `Fail` with [operationExists].
+  Future<Checked<void>> create(StoredOperation operation);
 
   /// Gives the operation [id], or `null` if the store does not have it.
   Future<Checked<StoredOperation?>> find(String id);
@@ -30,7 +30,7 @@ abstract interface class OperationStore {
 
   /// Removes each finished operation whose last change is before [before], and gives the number of operations that
   /// it removed. Call it in a scheduled job.
-  Future<Checked<int>> purge(DateTime before);
+  Future<Checked<int>> purge({required DateTime before});
 }
 
 /// An operation as a store keeps it: the [status], and the caller that started it.
@@ -67,7 +67,7 @@ final class InMemoryOperationStore implements OperationStore {
   Map<String, StoredOperation> get operations => .unmodifiable(_operations);
 
   @override
-  Future<Checked<void>> add(StoredOperation operation) async {
+  Future<Checked<void>> create(StoredOperation operation) async {
     if (_operations.containsKey(operation.id)) {
       return Fail(Issues.single(OperationStore.operationExists));
     }
@@ -93,7 +93,7 @@ final class InMemoryOperationStore implements OperationStore {
   }
 
   @override
-  Future<Checked<int>> purge(DateTime before) async {
+  Future<Checked<int>> purge({required DateTime before}) async {
     final old = [
       for (final MapEntry(:key, :value) in _operations.entries)
         if (value.status.state.finished && value.status.updatedAt.isBefore(before)) key,

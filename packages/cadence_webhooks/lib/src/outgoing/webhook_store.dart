@@ -155,7 +155,7 @@ abstract interface class DeliveryStore {
   Future<Checked<List<WebhookAttempt>>> attempts(String subscriptionId, {int limit = 50});
 
   /// Removes each attempt that started before [before], and gives the number of attempts that it removed.
-  Future<Checked<int>> prune({required DateTime before});
+  Future<Checked<int>> purge({required DateTime before});
 }
 
 /// A [SubscriptionStore] and a [DeliveryStore] in the memory of the process, for tests and `cadence dev`.
@@ -222,7 +222,7 @@ final class InMemoryWebhookStore implements SubscriptionStore, DeliveryStore {
   );
 
   @override
-  Future<Checked<int>> prune({required DateTime before}) async {
+  Future<Checked<int>> purge({required DateTime before}) async {
     var count = 0;
     for (final log in _attempts.values) {
       final length = log.length;

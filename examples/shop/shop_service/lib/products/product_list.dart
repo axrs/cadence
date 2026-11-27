@@ -35,7 +35,7 @@ Checked<Page<Product>> listInMemory(List<Product> products, PageRequest<ListSort
       final backward = request.cursor?.direction == .backward;
       final last = request.sort.lastOrNull?.descending ?? false;
       final descending = [for (final key in request.sort) key.descending != backward, last != backward];
-      List<Object?> keys(Product p) => [for (final column in columns) column.value(p)];
+      List<Object?> keys(Product p) => [for (final column in columns) column.valueOf(p)];
       int compare(List<Object?> a, List<Object?> b) {
         for (var i = 0; i < a.length; i++) {
           final order = (a[i]! as Comparable<Object>).compareTo(b[i]!);
@@ -45,9 +45,7 @@ Checked<Page<Product>> listInMemory(List<Product> products, PageRequest<ListSort
       }
 
       final after = switch (request.cursor) {
-        final cursor? => [
-          for (final (index, column) in columns.indexed) (column.param ?? (key) => key)(cursor.keys[index]),
-        ],
+        final cursor? => [for (final (index, column) in columns.indexed) column.paramOf(cursor.keys[index])],
         null => null,
       };
       final rows = [

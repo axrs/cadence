@@ -18,7 +18,7 @@ import 'package:cadence_contract/cadence_contract.dart';
 ///
 /// The core package `cadence` has no `dart:io`, so this store is in `cadence_shelf`, as `LogOutputs.file` is.
 final class FileTraceStore implements TraceStore {
-  /// Makes the store in the [directory]. The store makes the directory at the first [put].
+  /// Makes the store in the [directory]. The store makes the directory at the first [save].
   FileTraceStore(String directory, {this.maxTraces = 10000}) : directory = io.Directory(directory);
 
   /// The directory of the files.
@@ -45,7 +45,7 @@ final class FileTraceStore implements TraceStore {
   static String _name(io.File file) => file.uri.pathSegments.last;
 
   @override
-  Future<Checked<void>> put(StoredTrace trace) => Checked.guardAsync(() async {
+  Future<Checked<void>> save(StoredTrace trace) => Checked.guardAsync(() async {
     await directory.create(recursive: true);
     final suffix = _suffix(trace.requestId);
     final files = await _files();

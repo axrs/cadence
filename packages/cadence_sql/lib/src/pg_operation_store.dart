@@ -49,7 +49,7 @@ DELETE FROM cadence_operations
 WHERE state IN ('succeeded', 'failed', 'cancelled') AND updated_at < @before''');
 
   @override
-  Future<Checked<void>> add(StoredOperation operation) async {
+  Future<Checked<void>> create(StoredOperation operation) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final added = await tx.execute(
       _add,
@@ -96,7 +96,7 @@ WHERE state IN ('succeeded', 'failed', 'cancelled') AND updated_at < @before''')
   }
 
   @override
-  Future<Checked<int>> purge(DateTime before) async {
+  Future<Checked<int>> purge({required DateTime before}) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final deleted = await tx.execute(_purge, parameters: {'before': before.toUtc()});
     return deleted.map((result) => result.affectedRows);

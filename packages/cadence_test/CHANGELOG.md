@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the stores the same names
 - feature: warn about a text pattern with no maximum length
 - feature: share the suite of the upload stores
 - fix: refuse an object with too many keys, and seed the hash of the sets of a client

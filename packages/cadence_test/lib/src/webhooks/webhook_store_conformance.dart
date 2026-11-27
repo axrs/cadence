@@ -26,7 +26,7 @@ abstract interface class WebhookStoreUnderTest {
 /// - `enabledFor` gives the enabled subscriptions of a type or of `*`, in the sequence of the ids.
 /// - `failingSince` is the time of the first failure after the last delivery.
 /// - `disable`, `enable` and `delete` change one subscription, and give `NotFound` for an unknown id.
-/// - The log gives the attempts of one subscription, newest first, and `prune` removes the old attempts.
+/// - The log gives the attempts of one subscription, newest first, and `purge` removes the old attempts.
 ///
 /// The times of the suite are whole seconds in UTC.
 ///
@@ -171,11 +171,11 @@ void runWebhookStoreConformance(String name, Future<WebhookStoreUnderTest> Funct
       expect((await log.attempts('sub_9')).valueOrNull, isEmpty);
     });
 
-    test('prune removes each attempt before the time, and gives the number', () async {
+    test('purge removes each attempt before the time, and gives the number', () async {
       for (var i = 1; i <= 4; i++) {
         await log.record(attempt('sub_1', i));
       }
-      expect((await log.prune(before: start.add(const Duration(minutes: 3)))).valueOrNull, 2);
+      expect((await log.purge(before: start.add(const Duration(minutes: 3)))).valueOrNull, 2);
       expect([for (final a in (await log.attempts('sub_1')).valueOrNull!) a.attempt], [4, 3]);
     });
   });

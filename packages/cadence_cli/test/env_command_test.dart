@@ -123,7 +123,7 @@ void main() {
 
   test('trace --env writes a trace of the store as text or JSON, and a missing trace gives 1', () async {
     final traces = RingBufferTraceStore();
-    await traces.put(stored('req_1', status: 404));
+    await traces.save(stored('req_1', status: 404));
     expect(await traceFromEnvironment(traces, 'req_1', name: 'prod', out: out, err: err), exitOk);
     expect(out.toString(), contains('404'));
     final json = StringBuffer();
@@ -135,7 +135,7 @@ void main() {
 
   test('with a namespace, explorer --env serves the explorer and its API at /_<namespace>', () async {
     final traces = RingBufferTraceStore();
-    await traces.put(stored('req_1', status: 500));
+    await traces.save(stored('req_1', status: 500));
     final stop = Completer<void>();
     final listening = Completer<Uri>();
     final served = explorerFromEnvironment(
@@ -168,7 +168,7 @@ void main() {
 
   test('explorer --env serves the page, the requests and the traces of the store, and stops', () async {
     final traces = RingBufferTraceStore();
-    await traces.put(stored('req_1', status: 500));
+    await traces.save(stored('req_1', status: 500));
     final stop = Completer<void>();
     final listening = Completer<Uri>();
     final served = explorerFromEnvironment(
@@ -204,7 +204,7 @@ void main() {
       final bucket = 'cadence-env-${Random().nextInt(1 << 30)}';
       final client = S3Client.fromEnvironment(environment).valueOrNull!;
       expect(await client.send('PUT', bucket, ''), isPass());
-      await S3TraceStore(client: client, bucket: bucket, prefix: 'qa/').put(stored('req_1', status: 418));
+      await S3TraceStore(client: client, bucket: bucket, prefix: 'qa/').save(stored('req_1', status: 418));
       await File('${dir.path}/cadence.yaml').writeAsString('$shop\nenvironments:\n  qa: { traces: s3://$bucket/qa }\n');
       final code = await runCli(
         ['trace', 'req_1', '--env', 'qa', '--json'],

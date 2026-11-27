@@ -34,7 +34,7 @@ final class _Throws extends ActionHandler<String> {
 /// A store that fails each call.
 final class _Broken implements TraceStore {
   @override
-  Future<Checked<void>> put(StoredTrace trace) async => throw StateError('the disk is full');
+  Future<Checked<void>> save(StoredTrace trace) async => throw StateError('the disk is full');
 
   @override
   Future<Checked<StoredTrace?>> find(String requestId) async => const Pass(null);

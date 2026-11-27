@@ -1148,7 +1148,7 @@ final class App<R, D> {
         if (after != null) await after();
         try {
           if (StoredTrace.of(result.trace, redaction: observability.redaction) case Pass(:final value)) {
-            await store.put(value);
+            await store.save(value);
           }
         } on Object {
           // Drop the trace. A trace store must not stop the work after the response.
@@ -3409,7 +3409,7 @@ final class App<R, D> {
     if (make == null) return Fail(Issues.single(const Required(), at: IssuePath.root / 'operations'));
     final store = make(dependencies);
     for (final operation in pending) {
-      if (await store.add(operation) case Fail(:final issues)) return Fail(issues);
+      if (await store.create(operation) case Fail(:final issues)) return Fail(issues);
     }
     return Checked.ok;
   }

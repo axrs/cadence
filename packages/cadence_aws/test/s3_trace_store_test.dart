@@ -45,7 +45,7 @@ void main() {
     test('keeps each trace, finds it by id, and gives the recent traces first', () async {
       expect(await store.recent(), isPass(isEmpty));
       for (final id in ['req_1', 'req/2', 'req <3> & more']) {
-        expect(await store.put(stored(id)), isPass());
+        expect(await store.save(stored(id)), isPass());
       }
       expect((await store.find('req/2')).valueOrNull?.requestId, 'req/2');
       expect(await store.find('req_9'), isPass(isNull));
@@ -55,16 +55,16 @@ void main() {
     });
 
     test('a trace with the same request id replaces the earlier trace and becomes the most recent', () async {
-      await store.put(stored('req_1'));
-      await store.put(stored('req_2'));
-      await store.put(stored('req_1', status: 500));
+      await store.save(stored('req_1'));
+      await store.save(stored('req_2'));
+      await store.save(stored('req_1', status: 500));
       expect(ids((await store.recent()).valueOrNull!), ['req_1', 'req_2']);
       expect((await store.find('req_1')).valueOrNull?.status, 500);
       expect(await client.list(bucket, prefix: 'traces/recent/'), isPass(hasLength(2)));
     });
 
     test('an object that is not a trace is not in the result', () async {
-      await store.put(stored('req_1'));
+      await store.save(stored('req_1'));
       await client.send('PUT', bucket, 'traces/recent/0000000000000-junk.json', body: 'not json'.codeUnits);
       expect(ids((await store.recent()).valueOrNull!), ['req_1']);
     });
@@ -72,7 +72,7 @@ void main() {
     test('a bucket that is not there gives a Fail', () async {
       final missing = S3TraceStore(client: client, bucket: 'cadence-missing-${Random().nextInt(1 << 30)}');
       expect(await missing.recent(), isFail(hasIssue(code: 'cadence.upstream_failed')));
-      expect(await missing.put(stored('req_1')), isFail(hasIssue(code: 'cadence.upstream_failed')));
+      expect(await missing.save(stored('req_1')), isFail(hasIssue(code: 'cadence.upstream_failed')));
     });
   });
 }

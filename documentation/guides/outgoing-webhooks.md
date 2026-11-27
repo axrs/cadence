@@ -148,7 +148,7 @@ and the new secret: each delivery has a signature for each one.
 | `DynamoWebhookStore` | `cadence_aws` | `subscriptionsDefinition` and `attemptsDefinition`. |
 
 Each store passes `runWebhookStoreConformance` of `package:cadence_test/webhooks.dart`. Run the suite on your own
-store too. Delete the old attempts with `prune(before:)` in a scheduled job.
+store too. Delete the old attempts with `purge(before:)` in a scheduled job.
 
 ## Security
 

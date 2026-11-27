@@ -16,7 +16,7 @@ import 'pg_pool.dart';
 /// - [complete] writes the stored response in the same row. The commit of the request makes it visible.
 /// - [release] removes the row in the transaction. After a rollback, the row is not there, so a release does nothing.
 ///
-/// Make the table before the first request. Delete the old rows with [deleteExpired].
+/// Make the table before the first request. Delete the old rows with [purge].
 ///
 /// Make the table with the file `lib/sql/postgres/cadence_idempotency.sql` of this package. Copy the file into the migrations of
 /// your service, and apply it with your migration tool, for example Flyway.
@@ -125,20 +125,20 @@ RETURNING 1''');
     return (await tx.execute(_release, parameters: _keyOf(key))).map((_) {});
   }
 
-  /// Deletes a maximum of [limit] rows whose lease or retention ended, and gives the number of deleted rows.
+  /// Deletes a maximum of [limit] rows whose lease or retention ended at [now], and gives the number of deleted rows.
   ///
   /// Run it in a work of its own, for example in a scheduled job, and commit the work. Call it again while it gives
   /// [limit], so that each transaction stays short. The method does not wait for a row that an open request locked.
-  Future<Checked<int>> deleteExpired({int limit = 1000}) async {
+  Future<Checked<int>> purge({required DateTime now, int limit = 1000}) async {
     if (_work?.check() case Fail(:final issues)) return Fail(issues);
     final deleted = await tx.execute(
-      _deleteExpired,
-      parameters: {'now': _clock.now().toUtc(), 'limit': limit},
+      _purge,
+      parameters: {'now': now.toUtc(), 'limit': limit},
     );
     return deleted.map((result) => result.affectedRows);
   }
 
-  static final _deleteExpired = Sql.named('''
+  static final _purge = Sql.named('''
 DELETE FROM cadence_idempotency WHERE (subject, endpoint, key) IN (
   SELECT subject, endpoint, key FROM cadence_idempotency WHERE expires_at <= @now
   LIMIT @limit FOR UPDATE SKIP LOCKED

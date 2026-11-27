@@ -271,7 +271,7 @@ void main() {
       await app.jobs.runUntilSettled();
       clock.advance(const Duration(days: 30));
       expect(await app.send(MkRequest.get('/operations/$id')), hasStatus(200));
-      expect((await store.purge(clock.now())).valueOrNull, 1);
+      expect((await store.purge(before: clock.now())).valueOrNull, 1);
       expect(await app.send(MkRequest.get('/operations/$id')), hasStatus(404));
     });
   });

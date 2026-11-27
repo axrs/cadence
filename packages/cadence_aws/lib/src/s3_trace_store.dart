@@ -43,7 +43,7 @@ final class S3TraceStore implements TraceStore {
   String _pointerKey(String requestId) => '${prefix}by-id/${_id(requestId)}.json';
 
   @override
-  Future<Checked<void>> put(StoredTrace trace) async {
+  Future<Checked<void>> save(StoredTrace trace) async {
     final String? earlier;
     switch (await _pointer(trace.requestId)) {
       case Fail(:final issues):

@@ -12,7 +12,7 @@ import 'dynamo_tables.dart';
 ///
 /// Each method calls DynamoDB at once, not in the work of a request. Make the tables with [subscriptionsDefinition] and
 /// [attemptsDefinition]. `enabledFor` reads the subscriptions with a `Scan`, so the store fits some thousands of
-/// subscriptions. Delete the old attempts with [prune] in a scheduled job.
+/// subscriptions. Delete the old attempts with [purge] in a scheduled job.
 final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
   /// Makes the store on the tables [subscriptionTable] and [attemptTable].
   const DynamoWebhookStore({
@@ -164,7 +164,7 @@ final class DynamoWebhookStore implements SubscriptionStore, DeliveryStore {
   )).map((output) => [for (final item in _items(output)) _attemptOf(item)]);
 
   @override
-  Future<Checked<int>> prune({required DateTime before}) async {
+  Future<Checked<int>> purge({required DateTime before}) async {
     var removed = 0;
     Object? start;
     do {

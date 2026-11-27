@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- feature: give the stores the same names
 - feature: give the servers the same names
 - feature: share the stop and the count of open requests
 - feature: send each request through one guarded path

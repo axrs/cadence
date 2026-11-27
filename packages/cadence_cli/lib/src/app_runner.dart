@@ -772,7 +772,7 @@ shelf.Handler _handlerOf<R, D>(App<R, D> app, AfterResponseQueue queue) {
     final handled = await app.handle(fromShelf(request));
     if (handled.afterResponse case final work?) queue.schedule(work);
     if (StoredTrace.of(handled.trace, redaction: app.observability.redaction) case Pass(:final value)) {
-      await _traces.put(value);
+      await _traces.save(value);
     }
     final status = handled.response.status;
     if (status >= 400) {

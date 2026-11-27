@@ -6,26 +6,34 @@ import 'package:cadence_contract/cadence_contract.dart';
 
 /// A column that a keyset sorts on, for items of type [T].
 ///
-/// The [name] is the SQL text of the column, for example `created_at`. The [value] function gives the sort value of
+/// The [name] is the SQL text of the column, for example `created_at`. The function `value` gives the sort value of
 /// an item. The engine writes this value in a cursor as JSON. Thus the value must be a text, a number, a flag or a
 /// `DateTime`. The keyset writes a `DateTime` as an ISO 8601 text in UTC.
 ///
-/// The [param] function changes a key of a cursor back into a parameter of the query. Use it if the JSON value is
+/// The function `param` changes a key of a cursor back into a parameter of the query. Use it if the JSON value is
 /// not the value of the column, for example `DateTime.parse` for a timestamp. The default gives the key with no
-/// change. Make sure that [param] does not throw. The cursor has a signature, so its keys are the keys that the
+/// change. Make sure that `param` does not throw. The cursor has a signature, so its keys are the keys that the
 /// keyset wrote.
 final class PgSortColumn<T> {
   /// Makes the column [name] with the [value] function and the optional [param] function.
-  const PgSortColumn(this.name, this.value, {this.param});
+  const PgSortColumn(this.name, Object? Function(T item) value, {Object? Function(Object? key)? param})
+    : _valueBuilder = value,
+      _paramBuilder = param;
 
   /// The SQL text of the column.
   final String name;
 
-  /// Gives the sort value of an item.
-  final Object? Function(T item) value;
+  final Object? Function(T item) _valueBuilder;
+  final Object? Function(Object? key)? _paramBuilder;
 
-  /// Changes a key of a cursor into a parameter of the query, or `null` to use the key with no change.
-  final Object? Function(Object? key)? param;
+  /// Gives the sort value of the [item].
+  Object? valueOf(T item) => _valueBuilder(item);
+
+  /// Changes the [key] of a cursor into a parameter of the query.
+  Object? paramOf(Object? key) => switch (_paramBuilder) {
+    final param? => param(key),
+    null => key,
+  };
 }
 
 /// The SQL parts of one page of keyset paging, for the [request] of a list endpoint.
@@ -118,7 +126,7 @@ final class PgKeyset<T, S extends Enum> {
     final cursor = request.cursor;
     if (cursor == null) return const [];
     final values = [
-      for (final (index, column) in _columns.indexed) (column.param ?? _same)(cursor.keys[index]),
+      for (final (index, column) in _columns.indexed) column.paramOf(cursor.keys[index]),
     ];
     final query = _query;
     if (query.every((descending) => descending == query.first)) return values;
@@ -137,9 +145,7 @@ final class PgKeyset<T, S extends Enum> {
   Page<T> page(List<T> rows) => keysetPageOf(request, rows, keysOf: _keys);
 
   /// The sort values of [item], with the tie-breaker last. A `DateTime` becomes an ISO 8601 text in UTC.
-  List<Object?> _keys(T item) => [for (final column in _columns) cursorKeyOf(column.value(item))];
-
-  static Object? _same(Object? key) => key;
+  List<Object?> _keys(T item) => [for (final column in _columns) cursorKeyOf(column.valueOf(item))];
 }
 
 /// The old name of [PgSortColumn].

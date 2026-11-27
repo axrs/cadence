@@ -12,7 +12,7 @@ import 'pg_pool.dart';
 ///
 /// Each method runs one statement on the [pool], not in the work of a request. Make the tables with the files
 /// `lib/sql/postgres/cadence_webhook_subscriptions.sql` and `lib/sql/postgres/cadence_webhook_attempts.sql` of this
-/// package. Delete the old attempts with [prune] in a scheduled job.
+/// package. Delete the old attempts with [purge] in a scheduled job.
 final class PgWebhookStore implements SubscriptionStore, DeliveryStore {
   /// Makes the store on the [pool].
   const PgWebhookStore(this.pool);
@@ -64,7 +64,7 @@ SELECT subscription_id, message_id, event_type, attempt, started_at, outcome, st
 FROM cadence_webhook_attempts WHERE subscription_id = @subscription
 ORDER BY started_at DESC LIMIT @limit''');
 
-  static final _prune = Sql.named('DELETE FROM cadence_webhook_attempts WHERE started_at < @before');
+  static final _purge = Sql.named('DELETE FROM cadence_webhook_attempts WHERE started_at < @before');
 
   @override
   Future<Checked<void>> save(WebhookSubscription subscription) async => (await _run(_save, {
@@ -138,8 +138,8 @@ ORDER BY started_at DESC LIMIT @limit''');
       );
 
   @override
-  Future<Checked<int>> prune({required DateTime before}) async =>
-      (await _run(_prune, {'before': before.toUtc()})).map((result) => result.affectedRows);
+  Future<Checked<int>> purge({required DateTime before}) async =>
+      (await _run(_purge, {'before': before.toUtc()})).map((result) => result.affectedRows);
 
   /// Runs one statement on the pool. A failure is a `Fail` with `UpstreamFailed`. This method does not throw.
   Future<Checked<Result>> _run(Sql statement, Map<String, Object?> parameters) async {

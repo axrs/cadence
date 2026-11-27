@@ -264,6 +264,22 @@ Sibling packages use the same name for the same concept
 | The `RequestContext` of cadence | `ctx`. The `RequestContext context` of dart_frog is the type of dart_frog: keep it | |
 | The entry of a dart_frog host | `CadenceHost.run(handler, ip, port)`: the signature of a custom entry point of dart_frog | |
 
+### Stores
+
+The stores of `cadence`, `cadence_sql`, `cadence_sqlite`, `cadence_aws`, `cadence_auth`, `cadence_uploads` and
+`cadence_webhooks`, and the fakes of `cadence_test`.
+
+| Concept | Name | Not |
+|---|---|---|
+| A store class | `<Prefix><Thing>Store`: `Pg…`, `Sqlite…`, `Dynamo…`, `S3…`, `LocalDisk…`; `InMemory…` for an app, `Fake…` in a test library | |
+| Delete the rows that ended | `purge`, with a named time: `now` when a row has its own end (sessions, idempotency keys), `before` for a retention (webhook attempts, operations) | `prune`, `deleteExpired`, a positional time |
+| Add a record that must be new | `create`, which gives `Conflict` if the record exists | `add` |
+| Keep a record, and replace an earlier one | `save` | `put` |
+| Try a job or an effect again later | `retryLater` (outbox) and `requeue` (job): `requeue` also puts back a job that asked for more time | |
+| The value and the parameter of a column | the methods `valueOf(item)` and `paramOf(value)` | public function fields `value`, `param` |
+| A column of an array | `PgFilterColumn.array`, `SqliteFilterColumn.json`: the name tells the storage | |
+| A reason of a `Conflict` | the `const` of the interface that owns it, for example `JobStore.claimLost` | a string literal |
+
 ## A checklist for a review
 
 - [ ] Each public function reads as a list of named steps, at one level of detail.
