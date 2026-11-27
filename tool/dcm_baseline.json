@@ -236,7 +236,7 @@
   "packages/cadence_sql/example/example.dart": {
     "avoid-unsafe-collection-methods": 4
   },
-  "packages/cadence_sql/lib/src/keyset.dart": {
+  "packages/cadence_sql/lib/src/pg_keyset.dart": {
     "avoid-unsafe-collection-methods": 10
   },
   "packages/cadence_sql/lib/src/pg_idempotency_store.dart": {
@@ -245,10 +245,10 @@
   "packages/cadence_sql/lib/src/pg_job_store.dart": {
     "avoid-unsafe-collection-methods": 1
   },
-  "packages/cadence_sql/lib/src/postgres_container.dart": {
+  "packages/cadence_sql/lib/src/pg_container.dart": {
     "avoid-unsafe-collection-methods": 1
   },
-  "packages/cadence_sql/lib/src/sql_filter.dart": {
+  "packages/cadence_sql/lib/src/pg_filter.dart": {
     "avoid-unsafe-collection-methods": 1
   },
   "packages/cadence_test/example/fake_pattern.dart": {

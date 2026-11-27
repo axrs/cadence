@@ -3,94 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cadence/cadence.dart';
-import 'package:cadence_server/cadence_server.dart';
 import 'package:test/test.dart';
 
-/// Opens a `dart:io` server that changes each request with [fromHttpRequest], and answers with [respond].
-Future<(HttpServer, List<RawRequest>)> serve(
-  RawResponse Function(RawRequest request) respond, {
-  ClientIp clientIp = const ClientIp.socket(),
-}) async {
-  final server = await HttpServer.bind('localhost', 0);
-  server.defaultResponseHeaders.clear();
-  final seen = <RawRequest>[];
-  // The test server answers each request on its own. The stream does not wait for the answer.
-  // ignore: avoid-passing-async-when-sync-expected
-  server.listen((request) async {
-    final raw = fromHttpRequest(request, clientIp: clientIp);
-    seen.add(raw);
-    await raw.body.read().drain<void>();
-    await writeRawResponse(respond(raw), request.response);
-  });
-  return (server, seen);
-}
-
-/// Sends [method] to [path] with [headers], and gives the response with its body as text.
-Future<(HttpClientResponse, String)> send(
-  HttpServer server,
-  String method,
-  String path, {
-  Map<String, List<String>> headers = const {},
-}) async {
-  final client = HttpClient();
-  try {
-    final request = await client.openUrl(method, Uri.parse('http://localhost:${server.port}$path'));
-    for (final MapEntry(:key, :value) in headers.entries) {
-      request.headers.noFolding(key);
-      for (final item in value) {
-        request.headers.add(key, item);
-      }
-    }
-    final response = await request.close();
-    return (response, await response.transform(utf8.decoder).join());
-  } finally {
-    client.close();
-  }
-}
+import 'support/round_trip.dart';
 
 void main() {
-  group('fromHttpRequest', () {
-    test('keeps each value of a repeated header, and gives the source, the request id and the client', () async {
-      final (server, seen) = await serve((_) => const RawResponse(status: 204));
-      addTearDown(server.close);
-      await send(
-        server,
-        'GET',
-        '/notes?tag=a',
-        headers: {
-          'cookie': ['a=1', 'b=2'],
-          'x-forwarded-for': ['203.0.113.7'],
-        },
-      );
-      final request = seen.single;
-      expect(request.method, HttpMethod.get);
-      expect(request.uri, Uri.parse('http://localhost:${server.port}/notes?tag=a'));
-      expect(request.headers.values('cookie'), ['a=1', 'b=2']);
-      expect(request.meta.source, 'server');
-      expect(request.meta.requestId, matches(RegExp(r'^req_[0-9a-f]{24}$')));
-      expect(request.meta.clientIp, anyOf('127.0.0.1', '::1'), reason: 'the default trusts no header');
-      expect(request.meta.raw, isA<HttpRequest>());
-    });
-
-    test('a client cannot change the scheme with X-Forwarded-Proto, but a trusted proxy can', () async {
-      final (direct, seenDirect) = await serve((_) => const RawResponse(status: 204));
-      addTearDown(direct.close);
-      final (proxied, seenProxied) = await serve(
-        (_) => const RawResponse(status: 204),
-        clientIp: const ClientIp.fromForwarded(trustedHops: 1),
-      );
-      addTearDown(proxied.close);
-      const headers = {
-        'x-forwarded-proto': ['https'],
-        'x-forwarded-for': ['203.0.113.7'],
-      };
-      await send(direct, 'GET', '/', headers: headers);
-      await send(proxied, 'GET', '/', headers: headers);
-      expect(seenDirect.single.uri.scheme, 'http');
-      expect((seenProxied.single.uri.scheme, seenProxied.single.meta.clientIp), ('https', '203.0.113.7'));
-    });
-  });
-
   group('writeRawResponse', () {
     test('writes each value of a repeated header on its own line, and the type and the length of the body', () async {
       final (server, _) = await serve(

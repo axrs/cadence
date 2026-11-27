@@ -3,4 +3,4 @@
 /// Import this library only in tests and in local tools. It starts a container with `docker` or `podman`.
 library;
 
-export 'src/postgres_container.dart';
+export 'src/pg_container.dart';

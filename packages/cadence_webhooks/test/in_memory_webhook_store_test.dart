@@ -1,4 +1,5 @@
 import 'package:cadence_contract/cadence_contract.dart';
+import 'package:cadence_test/webhooks.dart';
 import 'package:cadence_webhooks/cadence_webhooks.dart';
 import 'package:test/test.dart';
 
@@ -25,6 +26,8 @@ Future<List<int>> minutesOf(InMemoryWebhookStore store, int subscription, {int l
 ];
 
 void main() {
+  runWebhookStoreConformance('InMemoryWebhookStore', () async => InMemoryWebhookStoreUnderTest());
+
   late InMemoryWebhookStore store;
   setUp(() => store = InMemoryWebhookStore());
 

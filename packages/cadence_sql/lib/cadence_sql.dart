@@ -32,14 +32,14 @@ import 'cadence_sql.dart';
 
 // `StoredIssue` is now in `cadence`. This library exports it again, so an import of it from here still operates.
 export 'package:cadence/cadence.dart' show StoredIssue;
-export 'src/keyset.dart';
+export 'src/pg_filter.dart';
 export 'src/pg_idempotency_store.dart';
 export 'src/pg_job_store.dart';
+export 'src/pg_keyset.dart';
 export 'src/pg_operation_store.dart';
 export 'src/pg_outbox_store.dart';
 export 'src/pg_outbox_wake.dart';
 export 'src/pg_pool.dart' show PgErrors, PgPool, PgTx;
 export 'src/pg_session_store.dart';
+export 'src/pg_unit_of_work.dart';
 export 'src/pg_webhook_store.dart';
-export 'src/sql_filter.dart';
-export 'src/sql_unit_of_work.dart';

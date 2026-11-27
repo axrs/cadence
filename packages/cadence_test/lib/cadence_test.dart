@@ -94,7 +94,7 @@ export 'src/mk_runtime_api.dart';
 export 'src/mk_server_event.dart';
 export 'src/mk_telemetry.dart';
 export 'src/mock_server_handler.dart';
-export 'src/operation_store_under_test.dart';
+export 'src/operation_store_conformance.dart';
 export 'src/outbox_store_conformance.dart';
 export 'src/rate_limit_store_conformance.dart';
 export 'src/response_matchers.dart';

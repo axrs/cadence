@@ -1677,6 +1677,19 @@
       "function-length": 26
     }
   },
+  "packages/cadence_sql/lib/src/pg_container.dart": {
+    "PgContainer.start": {
+      "function-length": 27
+    }
+  },
+  "packages/cadence_sql/lib/src/pg_filter.dart": {
+    "PgFilter._arrayTerm": {
+      "positional-parameters": 4
+    },
+    "PgFilter.of": {
+      "function-length": 31
+    }
+  },
   "packages/cadence_sql/lib/src/pg_idempotency_store.dart": {
     "PgIdempotencyStore.complete": {
       "function-length": 24
@@ -1721,19 +1734,6 @@
     },
     "PgTx._opened": {
       "mutable-field": 1
-    }
-  },
-  "packages/cadence_sql/lib/src/postgres_container.dart": {
-    "PgContainer.start": {
-      "function-length": 27
-    }
-  },
-  "packages/cadence_sql/lib/src/sql_filter.dart": {
-    "PgFilter._arrayTerm": {
-      "positional-parameters": 4
-    },
-    "PgFilter.of": {
-      "function-length": 31
     }
   },
   "packages/cadence_sqlite/lib/src/sqlite_connection.dart": {
@@ -2256,7 +2256,7 @@
       "function-length": 45
     }
   },
-  "packages/cadence_test/lib/src/operation_store_under_test.dart": {
+  "packages/cadence_test/lib/src/operation_store_conformance.dart": {
     "runOperationStoreConformance": {
       "function-length": 80
     }
