@@ -329,37 +329,11 @@ Checked<PageRequest<S>> readPage<S extends Enum>(
   ParseContext context,
   Map<String, List<String>> query,
 ) {
-  final issues = <Issue>[];
-  var limit = paging.limit;
-  if (query['limit'] case [final text, ...]) {
-    switch (const Integer(min: 1).parse(text, context: context)) {
-      case Pass(:final value) when value > paging.maxLimit:
-        issues.add(
-          Issue(
-            TooLarge(Bound(measure: .value, limit: paging.maxLimit)),
-            at: const IssuePath([FieldKey('limit')]),
-            received: Recorded(text),
-          ),
-        );
-      case Pass(:final value):
-        limit = value;
-      case Fail(issues: final found):
-        issues.addAll(found.prefixed(const FieldKey('limit')));
-    }
-  }
+  final (limit, limitIssues) = _readLimit(paging, context, query['limit']?.firstOrNull);
+  final issues = [...limitIssues];
   final sort = _readSort(paging, query['sort']?.join(','), issues, context: context);
-  Cursor? cursor;
-  if (query['cursor']?.firstOrNull case final text?) {
-    const at = FieldKey('cursor');
-    switch (context.policy.cursors?.verify(text, query: normalQuery(sort, query))) {
-      case Pass(:final value):
-        cursor = value;
-      case Fail(issues: final found):
-        issues.addAll(found.prefixed(at));
-      case null:
-        issues.add(Issue(const InvalidCursor(), at: const IssuePath([at])));
-    }
-  }
+  final (cursor, cursorIssues) = _readCursor(context, query, sort: sort);
+  issues.addAll(cursorIssues);
   final maxOffset = paging.maxOffset;
   if (maxOffset == null) return passOrFail(issues, () => PageRequest(limit: limit, sort: sort, cursor: cursor));
   final (offset, offsetIssues) = _readOffset(maxOffset, context, query, cursor: cursor);
@@ -367,6 +341,46 @@ Checked<PageRequest<S>> readPage<S extends Enum>(
     [...issues, ...offsetIssues],
     () => PageRequest(limit: limit, sort: sort, cursor: cursor, offset: offset, maxOffset: maxOffset),
   );
+}
+
+/// Reads the limit of the page from the [text] of `?limit=`. If the text is `null`, gives the limit of the [paging].
+(int, List<Issue>) _readLimit(Paging<Enum> paging, ParseContext context, String? text) {
+  if (text == null) return (paging.limit, const []);
+  return switch (const Integer(min: 1).parse(text, context: context)) {
+    Pass(:final value) when value > paging.maxLimit => (
+      paging.limit,
+      [
+        Issue(
+          TooLarge(Bound(measure: .value, limit: paging.maxLimit)),
+          at: const IssuePath([FieldKey('limit')]),
+          received: Recorded(text),
+        ),
+      ],
+    ),
+    Pass(:final value) => (value, const []),
+    Fail(:final issues) => (paging.limit, [...issues.prefixed(const FieldKey('limit'))]),
+  };
+}
+
+/// Reads the cursor of `?cursor=` in the [query]. The cursor must agree with the [sort] and the other parameters.
+(Cursor?, List<Issue>) _readCursor(
+  ParseContext context,
+  Map<String, List<String>> query, {
+  required List<SortKey<Enum>> sort,
+}) {
+  final text = query['cursor']?.firstOrNull;
+  if (text == null) return (null, const []);
+  const at = FieldKey('cursor');
+  return switch (context.policy.cursors?.verify(text, query: normalQuery(sort, query))) {
+    Pass(:final value) => (value, const []),
+    Fail(:final issues) => (null, [...issues.prefixed(at)]),
+    null => (
+      null,
+      [
+        Issue(const InvalidCursor(), at: const IssuePath([at])),
+      ],
+    ),
+  };
 }
 
 /// Reads the offset of offset paging from `offset` or from the [cursor]. Gives the offset and its issues.
@@ -481,18 +495,24 @@ final class _FilterReader implements FilterReader {
     final before = _issues.length;
     final conditions = <Condition<V>>[];
     for (final (wire, text) in entries) {
-      final at = IssuePath([const FieldKey('filter'), FieldKey(name), FieldKey(wire)]);
-      final op = FilterOp.byWire(wire);
-      if (op == null || !ops.contains(op)) {
-        _issues.add(Issue(NotOneOf(_wires(ops)), at: at, received: Recorded(wire)));
-      } else if (_condition(schema, op, text, at: at) case final condition?) {
-        conditions.add(condition);
-      }
+      if (_conditionOf(schema, ops, (name, wire, text)) case final condition?) conditions.add(condition);
       if (!capIssues(_context, _issues)) return _FilterField.failed(name);
     }
     return _issues.length == before
         ? _FilterField.passed(Filter(List.unmodifiable(conditions)))
         : _FilterField.failed(name);
+  }
+
+  /// Parses the condition of one [entry]: the name of the field, the operator on the wire and the text.
+  ///
+  /// If the operator is not in [ops], adds a `NotOneOf` issue and gives `null`.
+  Condition<V>? _conditionOf<V>(Schema<V> schema, Set<FilterOp> ops, (String, String, String) entry) {
+    final (name, wire, text) = entry;
+    final at = IssuePath([const FieldKey('filter'), FieldKey(name), FieldKey(wire)]);
+    final op = FilterOp.byWire(wire);
+    if (op != null && ops.contains(op)) return _condition(schema, op, text, at: at);
+    _issues.add(Issue(NotOneOf(_wires(ops)), at: at, received: Recorded(wire)));
+    return null;
   }
 
   Condition<V>? _condition<V>(Schema<V> schema, FilterOp op, String text, {required IssuePath at}) {

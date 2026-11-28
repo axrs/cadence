@@ -133,7 +133,13 @@ final class ParseContext {
     policy: policy,
   );
 
-  const ParseContext._(this.coercion, this.policy, this.depth, this.row, this.ignoreUnknownFields);
+  const ParseContext._({
+    required this.coercion,
+    required this.policy,
+    required this.depth,
+    required this.row,
+    required this.ignoreUnknownFields,
+  });
 
   /// How a schema reads a value of the wrong type.
   final Coercion coercion;
@@ -151,7 +157,13 @@ final class ParseContext {
   final bool ignoreUnknownFields;
 
   /// Returns this context with one more recursive level.
-  ParseContext deeper() => ._(coercion, policy, depth + 1, row, ignoreUnknownFields);
+  ParseContext deeper() => ._(
+    coercion: coercion,
+    policy: policy,
+    depth: depth + 1,
+    row: row,
+    ignoreUnknownFields: ignoreUnknownFields,
+  );
 }
 
 /// A structural description of a schema.
@@ -250,7 +262,13 @@ abstract base class Schema<T> {
   /// If the context is for a row, a `Fail` has one `ContractViolation` with the issues of the row as its causes.
   Checked<T> parse(Object? data, {ParseContext context = const ParseContext()}) {
     if (context.row case final table?) {
-      final inner = ParseContext._(context.coercion, context.policy, context.depth, null, context.ignoreUnknownFields);
+      final inner = ParseContext._(
+        coercion: context.coercion,
+        policy: context.policy,
+        depth: context.depth,
+        row: null,
+        ignoreUnknownFields: context.ignoreUnknownFields,
+      );
       return parse(data, context: inner).mapIssues(
         (issues) => Issues.of(Issue(ContractViolation(table, direction: .row), causes: issues)),
       );

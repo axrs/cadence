@@ -356,27 +356,33 @@ final class RateLimit {
   Map<String, Object?> toData() => isExempt
       ? {'exempt': exemptReason}
       : isConcurrent
-      ? {
-          'name': name,
-          'key': key!.name,
-          'limit': limit,
-          'kind': 'concurrent',
-          'queue': queue,
-          'waitMs': wait!.inMilliseconds,
-        }
-      : {
-          'name': name,
-          'key': key!.name,
-          'hook': ?hook?.name,
-          'limit': limit,
-          'per': ?per?.inSeconds,
-          'every': ?every?.name,
-          if (cost != 1) 'cost': cost,
-          'algorithm': effectiveAlgorithm.name,
-          'kind': kind.name,
-          'sizedBy': ?sizedBy?.name,
-          'onStoreFailure': ?onStoreFailure?.name,
-        };
+      ? _concurrentData()
+      : _windowData();
+
+  /// Gives the Data of a concurrent limit.
+  Map<String, Object?> _concurrentData() => {
+    'name': name,
+    'key': key!.name,
+    'limit': limit,
+    'kind': 'concurrent',
+    'queue': queue,
+    'waitMs': wait!.inMilliseconds,
+  };
+
+  /// Gives the Data of a limit of requests in a window of time.
+  Map<String, Object?> _windowData() => {
+    'name': name,
+    'key': key!.name,
+    'hook': ?hook?.name,
+    'limit': limit,
+    'per': ?per?.inSeconds,
+    'every': ?every?.name,
+    if (cost != 1) 'cost': cost,
+    'algorithm': effectiveAlgorithm.name,
+    'kind': kind.name,
+    'sizedBy': ?sizedBy?.name,
+    'onStoreFailure': ?onStoreFailure?.name,
+  };
 
   @override
   String toString() => switch (this) {

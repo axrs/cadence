@@ -1180,31 +1180,7 @@
       "function-length": 102
     }
   },
-  "packages/cadence_contract/lib/src/operation_status.dart": {
-    "OperationStatus._read": {
-      "function-length": 26
-    }
-  },
-  "packages/cadence_contract/lib/src/rate_limit.dart": {
-    "RateLimit.toData": {
-      "function-length": 23
-    }
-  },
-  "packages/cadence_contract/lib/src/request/paging.dart": {
-    "readPage": {
-      "function-length": 38
-    }
-  },
   "packages/cadence_contract/lib/src/request/request_contract.dart": {
-    "RequestContract._upgraded": {
-      "positional-parameters": 4
-    },
-    "RequestContract.describe": {
-      "function-length": 30
-    },
-    "_Describer._record": {
-      "positional-parameters": 4
-    },
     "_Describer.bodyDescription": {
       "mutable-field": 1
     },
@@ -1213,11 +1189,6 @@
     },
     "_Reader._rejectUnknownQuery": {
       "mutable-field": 1
-    }
-  },
-  "packages/cadence_contract/lib/src/schema.dart": {
-    "ParseContext._": {
-      "positional-parameters": 5
     }
   },
   "packages/cadence_contract_gen/lib/src/client_responses.dart": {

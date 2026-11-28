@@ -181,10 +181,14 @@ final class RequestContract<I> {
       body = BodyRule.required,
       upgradedFrom = null;
 
-  RequestContract._upgraded(this.name, RequestBuilder<I> read, this.body, RequestContract<Object?> this.upgradedFrom)
-    : _read = read,
-      _toRequest = null,
-      _bodyContract = null;
+  RequestContract._upgraded(
+    this.name,
+    RequestBuilder<I> read,
+    this.body, {
+    required RequestContract<Object?> this.upgradedFrom,
+  }) : _read = read,
+       _toRequest = null,
+       _bodyContract = null;
 
   final RequestBuilder<I>? _read;
 
@@ -241,38 +245,44 @@ final class RequestContract<I> {
   /// - The constraint `body` of the request is the name of the [body] rule.
   ///
   /// The description is the same on each run, so a contract snapshot can compare it.
-  SchemaDescription describe() {
+  SchemaDescription describe() => SchemaDescription(
+    'request',
+    name: name,
+    constraints: {'body': body.name},
+    children: _partsOf(_readAll()),
+  );
+
+  /// Runs [read] on a describer, and gives the describer with the reads.
+  _Describer _readAll() {
     final reader = _Describer();
     try {
       read(reader);
     } on Object {
       // A read function can read a value before `build`. The reads until then are in the description.
     }
-    return SchemaDescription(
-      'request',
-      name: name,
-      constraints: {'body': body.name},
-      children: {
-        if (reader.paths.isNotEmpty)
-          'path': SchemaDescription(
-            'object',
-            constraints: {
-              'required': [...reader.paths.keys],
-            },
-            children: reader.paths,
-          ),
-        if (reader.queries.isNotEmpty)
-          'query': SchemaDescription(
-            'object',
-            constraints: {if (reader.strictQuery) 'strict': true},
-            children: reader.queries,
-          ),
-        if (reader.headers.isNotEmpty) 'headers': SchemaDescription('object', children: reader.headers),
-        if (reader.cookies.isNotEmpty) 'cookies': SchemaDescription('object', children: reader.cookies),
-        'body': ?reader.bodyDescription,
-      },
-    );
+    return reader;
   }
+
+  /// Gives the description of each part of the request that the [reader] read.
+  static Map<String, SchemaDescription> _partsOf(_Describer reader) => {
+    if (reader.paths.isNotEmpty)
+      'path': SchemaDescription(
+        'object',
+        constraints: {
+          'required': [...reader.paths.keys],
+        },
+        children: reader.paths,
+      ),
+    if (reader.queries.isNotEmpty)
+      'query': SchemaDescription(
+        'object',
+        constraints: {if (reader.strictQuery) 'strict': true},
+        children: reader.queries,
+      ),
+    if (reader.headers.isNotEmpty) 'headers': SchemaDescription('object', children: reader.headers),
+    if (reader.cookies.isNotEmpty) 'cookies': SchemaDescription('object', children: reader.cookies),
+    'body': ?reader.bodyDescription,
+  };
 
   /// The contract that reads the request in its wire shape, if this contract comes from [upgrade]. Otherwise `null`.
   ///
@@ -293,7 +303,7 @@ final class RequestContract<I> {
   /// The engine calls [upgrade] only after a parse with no issues. Thus each issue refers to the old shape. The
   /// result has no `toRequest`. A client uses [upgradedFrom].
   RequestContract<J> upgrade<J>(J Function(I value) upgrade) =>
-      ._upgraded(name, (r) => read(r).map(upgrade), body, this);
+      ._upgraded(name, (r) => read(r).map(upgrade), body, upgradedFrom: this);
 
   @override
   String toString() => upgradedFrom == null ? 'RequestContract($name)' : 'RequestContract($name, upgraded)';
@@ -308,13 +318,13 @@ final class _Describer implements RequestReader {
   SchemaDescription? bodyDescription;
   bool strictQuery = false;
 
-  static SchemaDescription _describe(Schema<Object?> schema, [Object? fallback]) =>
+  static SchemaDescription _describe(Schema<Object?> schema, {Object? fallback}) =>
       Data.isData(fallback) && fallback != null
       ? schema.describe().constrained({'default': fallback})
       : schema.describe();
 
-  Field<T> _record<T>(Map<String, SchemaDescription> part, String name, Schema<Object?> schema, [Object? fallback]) {
-    part[name] = _describe(schema, fallback);
+  Field<T> _record<T>(Map<String, SchemaDescription> part, String name, Schema<Object?> schema, {Object? fallback}) {
+    part[name] = _describe(schema, fallback: fallback);
     return _Field<T>.failed(name);
   }
 
@@ -325,7 +335,7 @@ final class _Describer implements RequestReader {
   Field<T?> query<T>(String name, Schema<T> schema) => _record(queries, name, schema);
 
   @override
-  Field<T> queryOr<T>(String name, Schema<T> schema, T fallback) => _record(queries, name, schema, fallback);
+  Field<T> queryOr<T>(String name, Schema<T> schema, T fallback) => _record(queries, name, schema, fallback: fallback);
 
   @override
   Field<T?> header<T>(String name, Schema<T> schema) => _record(headers, name.toLowerCase(), schema);
@@ -341,7 +351,7 @@ final class _Describer implements RequestReader {
 
   @override
   Field<T> bodyOr<T>(Schema<T> schema, T fallback) {
-    bodyDescription = _describe(schema, fallback);
+    bodyDescription = _describe(schema, fallback: fallback);
     return _Field<T>.failed('body');
   }
 

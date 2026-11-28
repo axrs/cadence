@@ -79,33 +79,44 @@ final class OperationStatus {
   );
 
   static Checked<OperationStatus> _read(ObjectReader f) {
-    final id = f.required('id', const TextRule(minLength: 1));
-    final name = f.required('name', const TextRule(minLength: 1));
-    final state = f.required('state', const Choice(OperationState.values));
-    final createdAt = f.required('createdAt', const Timestamp());
-    final updatedAt = f.required('updatedAt', const Timestamp());
+    final required = _readRequired(f);
     final progress = f.optional('progress', const Number(min: 0, max: 1));
     final message = f.optional('message', const TextRule());
     final location = f.optional('location', _location);
     final problem = f.optional('problem', const ObjectRule(_readProblem));
     return f.build(
       () => OperationStatus(
-        id: id.value,
-        name: name.value,
-        state: state.value,
-        createdAt: createdAt.value,
-        updatedAt: updatedAt.value,
+        id: required.id.value,
+        name: required.name.value,
+        state: required.state.value,
+        createdAt: required.createdAt.value,
+        updatedAt: required.updatedAt.value,
         progress: progress.value,
         message: message.value,
-        location: switch (location.value) {
-          // The rule `_location` accepts only a text that `Uri.tryParse` reads.
-          final text? => Uri.tryParse(text),
-          null => null,
-        },
+        location: _uriOf(location.value),
         problem: problem.value,
       ),
     );
   }
+
+  /// Reads the required fields of a status.
+  static ({
+    Field<String> id,
+    Field<String> name,
+    Field<OperationState> state,
+    Field<DateTime> createdAt,
+    Field<DateTime> updatedAt,
+  })
+  _readRequired(ObjectReader f) => (
+    id: f.required('id', const TextRule(minLength: 1)),
+    name: f.required('name', const TextRule(minLength: 1)),
+    state: f.required('state', const Choice(OperationState.values)),
+    createdAt: f.required('createdAt', const Timestamp()),
+    updatedAt: f.required('updatedAt', const Timestamp()),
+  );
+
+  /// Gives the URI of the [text], or `null`. The rule `_location` accepts only a text that `Uri.tryParse` reads.
+  static Uri? _uriOf(String? text) => text == null ? null : Uri.tryParse(text);
 
   /// Gives the Data of the [status].
   static Map<String, Object?> toData(OperationStatus status) => {
